@@ -510,3 +510,51 @@ def test_birth_receipt_scope_survives_flag_changes_and_rejects_tampering(
     finally:
         owner.dispose()
     assert ledger.nodes == ledger.entries == 0
+
+
+@pytest.mark.parametrize("failure", (RuntimeError, KeyboardInterrupt))
+def test_border_metric_failure_rolls_back_only_new_receipt(
+    monkeypatch: pytest.MonkeyPatch, failure: type[BaseException]
+) -> None:
+    from number_compiler.resources.metric_keys import reverse_add as keys
+
+    ledger = ResourceLedger()
+    owner = ReversePairQ19OutputOwner(
+        ledger, tuple(map(int, "900544455998"[::-1])), base=10
+    )
+    try:
+        source = owner.initial
+        retained = owner.certify_border_growth(source, steps=2, window_digits=2)
+        memo = owner.issuance_registry.border_certificates
+        original_usage = ledger.account_usage(memo.owner)
+        original_bump = ledger.bump
+
+        def fail_certificate(counter: str, amount: int = 1) -> None:
+            if counter == keys.REVERSE_Q19_BORDER_CONTROL_CERTIFICATES:
+                raise failure("injected certificate metric failure")
+            original_bump(counter, amount)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(ledger, "bump", fail_certificate)
+            with pytest.raises(failure, match="injected certificate metric failure"):
+                owner.certify_border_growth(source, steps=3, window_digits=2)
+        assert ledger.account_usage(memo.owner) == original_usage
+        assert owner.issuance_registry.lookup_border(source, 2, 2) is retained
+        assert owner.issuance_registry.lookup_border(source, 3, 2) is None
+
+        def hidden_lookup(*_args: object, **_kwargs: object) -> None:
+            return None
+
+        with monkeypatch.context() as patch:
+            patch.setattr(owner.issuance_registry, "lookup_border", hidden_lookup)
+            patch.setattr(ledger, "bump", fail_certificate)
+            with pytest.raises(failure, match="injected certificate metric failure"):
+                owner.certify_border_growth(source, steps=2, window_digits=2)
+        assert ledger.account_usage(memo.owner) == original_usage
+        assert owner.issuance_registry.lookup_border(source, 2, 2) is retained
+        retained.validate(owner, source)
+        retry = owner.certify_border_growth(source, steps=3, window_digits=2)
+        retry.validate(owner, source)
+    finally:
+        owner.dispose()
+    assert ledger.nodes == ledger.entries == 0

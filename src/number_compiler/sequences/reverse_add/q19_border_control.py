@@ -970,10 +970,13 @@ def _issue_border(
     retained = owner.issuance_registry.retain_border(record)
     try:
         retained.__post_init__()
-    except BaseException:
-        owner.issuance_registry.discard_border(record)
+        owner.ledger.bump(_reverse_add_keys.REVERSE_Q19_BORDER_CONTROL_CERTIFICATES)
+    except BaseException as error:
+        try:
+            owner.issuance_registry.discard_border(record)
+        except BaseException as cleanup_error:
+            raise cleanup_error from error
         raise
-    owner.ledger.bump(_reverse_add_keys.REVERSE_Q19_BORDER_CONTROL_CERTIFICATES)
     return retained
 
 
