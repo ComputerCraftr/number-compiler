@@ -80,12 +80,14 @@ an authenticated first birth and agreement across the inlet alternatives.
 
 The separate reflected C0 extension uses
 `NUMBER_COMPILER_BUILD_REFLECTED_MULTIPLY=1`
-at build time. When installed, it automatically handles initial-source
-`2rev10` scheduler actions of 512–1,024 physical ticks for positive seeds
-of at most 16 bits. The issuer must reach a protected border within 16
-ticks with an even remainder, admit the physical widths and have an uncapped
-ledger. `NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY=0` forces the Python
-route. Setting it to `1` also allows the existing bounded dyadic C0 calls.
+at build time. On ARM64, the scheduler tries the installed C0 extension
+at the original `2rev10` source for 512–8,192 physical ticks and positive
+seeds of at most 16 bits. The issuer must reach a protected border within
+16 ticks with an even remainder, admit the physical widths, and have an
+uncapped ledger. From 4,096 ticks, the installed native reverse extension
+can supply an eligible whole-source diagonal when the C0 route declines.
+`NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY=0` opts out of those root
+paths. Setting it to `1` also allows the existing bounded dyadic C0 calls.
 
 Use four-space indentation for C++. On macOS, use Homebrew LLVM to check
 formatting, C++20 compiler warnings, and clang-tidy under the command guard.

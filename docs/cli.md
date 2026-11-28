@@ -108,12 +108,12 @@ accepted. A base-five port is not a bit-fibre certificate.
 `2rev10` uses `U(n) = 2 * reverse10(n)`, including decimal normalization,
 for example `10 → 2`. Its decimal grammar is applied through the shared
 scheduler. Admitted four-phase boundary cylinders use temporal HashLife
-composition of the exact two-step cellular rule. A bounded source probe can
-select a padded cone for a long, wide request outside the cylinder. Short
-requests keep their packed route. `--max-steps` and `--max-state-bits` both
-default to 4,096. The family supports output formats, output bases, the bounded
-`--first-palindrome-within` selector and the observations in its generated
-capability table.
+composition of the exact two-step cellular rule. On ARM64, native wheels
+can select an authenticated root endpoint before splitting eligible
+requests. Other requests use the exact bounded cone or packed paths.
+`--max-steps` and `--max-state-bits` both default to 4,096. The family supports
+output formats, output bases, the bounded `--first-palindrome-within`
+selector and the observations in its generated capability table.
 
 The demanded `temporal.closed-form` packet reports source-bound carry and moment
 ports from the completed endpoint. `--temporal-closed-form-modulus M` projects

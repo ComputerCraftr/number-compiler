@@ -4060,3 +4060,95 @@ The fresh installed wheel at `13a8d713` passed 351 focused tests and refused
 the five Comma release indices because its admitted Future registry was empty.
 The combined Linux repository policy check reached its 60-second guard. The
 integrated macOS policy check at `adc2b1c5` passed in 46.98 seconds.
+
+### ARM64 2rev10 source-root dispatch
+
+The receiving baseline was `c89420f6`. In `c625508e`, the
+2rev10 source adapter tries the native C0 suffix through 8,192 physical ticks
+and then the existing bounded whole-source diagonal on eligible ARM64
+requests. It binds the original source before publication, keeps the guarded
+fallback, and rolls provisional arena nodes back if publication fails.
+`a1556871` checks the installed default with the reflected enable variable
+unset and adds a fresh pure-wheel fallback control. The explicit opt-out is
+`NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY=0`.
+
+Five interleaved trials of fresh macOS ARM64 native wheels returned exact
+endpoints. Both seeds used one successful composite at 4,096 and 16,384
+ticks. The 4,096-tick requests fell from 3,072 packed row evaluations to zero,
+and the 16,384-tick requests fell from 15,360 to zero.
+
+| Seed | Ticks | Baseline median | Candidate median |
+| --- | ---: | ---: | ---: |
+| 73 | 512 | 201.83 ms | 198.88 ms |
+| 73 | 4,096 | 342.38 ms | 262.55 ms |
+| 196 | 4,096 | 301.62 ms | 239.77 ms |
+| 73 | 16,384 | 1,050.81 ms | 396.29 ms |
+| 196 | 16,384 | 1,036.20 ms | 378.30 ms |
+
+At seed 196 and 16,384 ticks the ledger peaked at 5,544,685 nodes and
+5,548,587 entries, including the conservative scratch reservation. The proof
+scope is the existing compiled reflected-word, physical fringe, and writer
+theorems. Exact installed arithmetic and refusal tests cover the native
+implementation and the receiving scheduler. The guarded Linux ARM64 native
+and pure-wheel controls and the focused strict typing and lint also passed.
+
+The 32,768-bit cap returned the exact seed-196 16,384-tick result with two
+composites and 8,192 packed rows on the installed macOS and Linux ARM64 wheels.
+`d4d93032` repairs the inherited stale-handle failure by validating the
+owner, node range, storage, and birth generation before refreshing memo
+entries. The final focused guarded selection passed 63 tests. The prior
+reordering without the additional storage check passed all 941 affected
+source tests.
+
+### Fixed-cut modular CF
+
+`379b5cce` exposes the fixed-cut modular continuant through
+`--continued-fraction-temporal-band`. It preserves zero padding and
+MSD-first row order for cuts 4 through 18. Before opening the source, the
+receiver reduces the requested horizon by a checked identity span. It reads
+the shorter forward or complementary suffix within the work cap. The latter
+uses the ordered adjugate with the exact determinant sign.
+`27bc9a75` keeps the same work counters under the named metrics keys.
+
+The registered `Mahler_Source_Transport` build passed with its oracle and
+skipped-proof audits. The session elapsed time was 235.6 seconds under the
+300-second guard, with a 4.42-GiB guarded process peak. The 42 focused
+tests, strict typing, lint, and formatting passed. A fresh Linux ARM64
+wheel matched both moduli, the forward and inverse paths, budget refusal,
+and the existing exact band and cylinder option checks. For cut 18 modulo 5,
+the independent literal comparator traversed 3,932,160 rows. The CLI opened
+zero rows for the identity and three for the inverse suffix. Earlier paired
+cold controls were 91.28 to 91.91 ms and 106.43 to 112.00 ms. A later batch
+varied too widely to establish a precise startup change.
+
+The modulus-5 identity uses 60 full physical periods and the modulus-25
+identity uses 300. The tighter half-period, recursive modulo-5 sections,
+and modulo-25 paired half-cycle remain outside the shipped route.
+
+### Q19 protected digit readout
+
+`a585510e` connects the source-issued symmetric EQ cone to the live
+`NumberCompiler.project_digit` path for 2 through 128 ticks. The receiver
+checks the same owner, initial occurrence, coordinate, horizon, and EQ
+symbol before consuming the reset. The registered `Reverse_Residuals`
+session covers the equal-inlet first row for both birth and quiet, the
+eroding fixed reset region, and the exact selected digit. Its oracle and
+skipped-proof audits passed. The guarded build and dependencies took
+246.2 seconds.
+
+Five guarded source tests and targeted typing and lint passed. A fresh
+Linux ARM64 pure wheel returned digits 9 and 0 for the two equal-inlet
+controls with zero primitive or four-tick actions, even with temporal
+and width-word acquisition poisoned. Broken halos and opposite inlets
+matched the exact fallback. A valid cone from a foreign owner was refused.
+Five interleaved installed API measurements including compiler setup and
+cleanup moved from 199.83 to 166.61 ms on the protected control. This proof
+covers symmetric digit readout. The asymmetric 1,024-tick Hermite demand
+still requires a physical outer-width transition and a directional
+erosion proof before CLI admission.
+
+The finite 2rev10 cut-415 proof, Q19 powered first failure, and shared
+preissued affine and ordered transport remain separate. The repository
+proof-index check reports the same Comma authority findings as
+`c89420f6`. C1-free ordered Future, v4 export, and Comma installed
+admission remain open.
