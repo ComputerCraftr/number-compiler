@@ -18,6 +18,9 @@ from number_compiler.arithmetic.fields.boolean_transfer import (
     BooleanMatrix,
     BooleanStateSpace,
 )
+from number_compiler.arithmetic.fields.radix import (
+    ordered_decimal_pair_index as pair_index,
+)
 
 from ._temporal_bank_authority import (
     SourceAuthorizedRecord,
@@ -54,16 +57,6 @@ ALL_PAIRS: tuple[tuple[int, int], ...] = tuple(
 _PAIR_STATE_SPACE: BooleanStateSpace[tuple[int, int]] = BooleanStateSpace(
     "double_reverse.decimal-pair", ALL_PAIRS
 )
-
-
-def pair_index(pair: tuple[int, int]) -> int:
-    if (
-        type(pair) is not tuple
-        or len(pair) != 2
-        or any(type(digit) is not int or not 0 <= digit <= 9 for digit in pair)
-    ):
-        raise ValueError("inward pair must consist of two decimal digits")
-    return 10 * pair[0] + pair[1]
 
 
 def outer_port_class(current: BirthRingState, left: int, right: int) -> tuple[int, int]:
@@ -174,11 +167,11 @@ class BooleanPairMatrix:
 
     @property
     def edge_count(self) -> int:
-        return sum(row.bit_count() for row in self.rows)
+        return self._relation.edge_count
 
     @property
     def maximum_successors(self) -> int:
-        return max((row.bit_count() for row in self.rows), default=0)
+        return self._relation.maximum_successors
 
 
 def outer_step_matrix(

@@ -89,6 +89,10 @@ class BooleanMatrix(Generic[_State]):
     def edge_count(self) -> int:
         return sum(row.bit_count() for row in self.rows)
 
+    @property
+    def maximum_successors(self) -> int:
+        return max((row.bit_count() for row in self.rows), default=0)
+
 
 @dataclass(frozen=True, slots=True, eq=False)
 class BooleanSparseRows(Generic[_State]):

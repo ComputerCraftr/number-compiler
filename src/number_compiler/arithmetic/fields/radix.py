@@ -23,6 +23,21 @@ def pair_field_descriptor_bits(first: int, second: int) -> int:
     return bit_width(first) + bit_width(second) + 2
 
 
+def ordered_decimal_pair_index(pair: tuple[int, int]) -> int:
+    """Encode digits in the caller's declared order in a 100-state coordinate."""
+    if type(pair) is not tuple or len(pair) != 2:
+        raise ValueError("ordered pair must contain two exact decimal digits")
+    first, second = pair
+    if (
+        type(first) is not int
+        or type(second) is not int
+        or not 0 <= first <= 9
+        or not 0 <= second <= 9
+    ):
+        raise ValueError("ordered pair must contain two exact decimal digits")
+    return 10 * first + second
+
+
 def compose_radix_endpoint_rows(
     earlier: tuple[int, ...],
     later: tuple[int, ...],

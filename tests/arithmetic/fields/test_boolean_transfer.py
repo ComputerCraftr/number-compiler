@@ -80,6 +80,8 @@ def test_typed_boolean_matrices_require_the_same_state_space_owner() -> None:
     assert first.then(after).rows == (0b10, 0b01)
     assert first.power(0) == BooleanMatrix[tuple[int, int]].identity(first_space)
     assert first.image(0b01) == 0b10
+    branching = BooleanMatrix(first_space, (0, 0b11))
+    assert branching.edge_count == branching.maximum_successors == 2
     with pytest.raises(ValueError, match="state-space identities"):
         first.then(foreign)
 

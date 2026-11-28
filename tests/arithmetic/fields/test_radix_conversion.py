@@ -93,6 +93,17 @@ def test_digit_threshold_masks_partition_the_radix_alphabet() -> None:
             radix.digit_threshold_mask(*arguments)
 
 
+def test_ordered_decimal_pair_index_keeps_distinct_coordinates() -> None:
+    for first in range(10):
+        for second in range(10):
+            assert radix.ordered_decimal_pair_index((first, second)) == int(
+                f"{first}{second}"
+            )
+    for malformed in ((True, 1), (0, -1), (10, 0)):
+        with pytest.raises(ValueError, match="two exact decimal digits"):
+            radix.ordered_decimal_pair_index(malformed)
+
+
 @pytest.mark.parametrize("value", (0, 1, 123))
 def test_single_digit_large_base_does_not_build_power_tree(
     value: int, monkeypatch: pytest.MonkeyPatch

@@ -18,6 +18,9 @@ from number_compiler.arithmetic.fields.boolean_transfer import (
     BooleanMatrix,
     BooleanStateSpace,
 )
+from number_compiler.arithmetic.fields.radix import (
+    ordered_decimal_pair_index as pair_index,
+)
 
 from ._q19_issuance import issue_q19_record
 
@@ -35,16 +38,6 @@ _PAIR_STATE_SPACE: BooleanStateSpace[tuple[int, int]] = BooleanStateSpace(
     "reverse_add.decimal-pair", ALL_PAIRS
 )
 _ISSUER = object()
-
-
-def pair_index(pair: tuple[int, int]) -> int:
-    if (
-        type(pair) is not tuple
-        or len(pair) != 2
-        or any(type(digit) is not int or not 0 <= digit <= 9 for digit in pair)
-    ):
-        raise ValueError("ordered pair must contain two exact decimal digits")
-    return 10 * pair[0] + pair[1]
 
 
 @dataclass(frozen=True, slots=True, init=False)
@@ -79,11 +72,9 @@ class BooleanPairMatrix:
 
     @classmethod
     def identity(cls) -> BooleanPairMatrix:
-        relation: BooleanMatrix[tuple[int, int]] = BooleanMatrix(
-            _PAIR_STATE_SPACE,
-            tuple(1 << state for state in range(_PAIR_STATE_SPACE.size)),
+        return cls._from_relation(
+            BooleanMatrix[tuple[int, int]].identity(_PAIR_STATE_SPACE)
         )
-        return cls._from_relation(relation)
 
     def then(self, later: BooleanPairMatrix) -> BooleanPairMatrix:
         if type(later) is not BooleanPairMatrix:
@@ -101,11 +92,11 @@ class BooleanPairMatrix:
 
     @property
     def edge_count(self) -> int:
-        return sum(row.bit_count() for row in self.rows)
+        return self._relation.edge_count
 
     @property
     def maximum_successors(self) -> int:
-        return max((row.bit_count() for row in self.rows), default=0)
+        return self._relation.maximum_successors
 
 
 def _offset_mask_product(left: int, right: int, multiplier: int) -> int:
