@@ -1,7 +1,9 @@
 #include "causal_add.hpp"
 #include "wide_laurent.hpp"
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -13,6 +15,39 @@ static void require(bool ok, const char *message) {
         throw std::runtime_error(message);
     }
 }
+
+// The inverse EQ walk carries forward and reverse inlets around the four
+// physical phases (10, 00, 01, 11). Bind the reversed midpoint residue while
+// opening each checked source pair. A failed or nonclosing walk publishes
+// nothing and leaves the original folded source available to the wide band.
+static std::optional<int> inverse_eq_midpoint(const Word &half, int center) {
+    if (center >= 0 || half.size() < 4 || half.front() != 4U) {
+        return std::nullopt;
+    }
+    constexpr int forward[] = {1, 0, 0, 1};
+    constexpr int reverse[] = {0, 0, 1, 1};
+    int phase = 1;
+    U midpoint = 0;
+    for (std::size_t i = 0; i < half.size(); ++i) {
+        int sum = half[i];
+        int next = phase;
+        if ((sum == 4 && phase < 2) || (sum == 14 && phase >= 2)) {
+            next = (phase + 1) % 4;
+        } else if (sum != 9 || (phase & 1) != 0) {
+            return std::nullopt;
+        }
+        midpoint +=
+            static_cast<U>(wide::d(sum, reverse[next])) * wide::power10(i);
+        midpoint += static_cast<U>(wide::d(sum, forward[phase])) *
+                    wide::power10(2 * half.size() - 1 - i);
+        phase = next;
+    }
+    if ((phase & 1) == 0) {
+        return std::nullopt;
+    }
+    return static_cast<int>(midpoint % wide::modulus);
+}
+
 LaurentProjection project_laurent(const std::string &source, U steps) {
     require(!source.empty() && steps <= 16384 && source.size() <= 20000 - steps,
             "invalid Laurent source extent");
@@ -36,6 +71,19 @@ LaurentProjection project_laurent(const std::string &source, U steps) {
         return out;
     }
     int center = ((source.size() % 2) != 0U) ? source[half.size()] - '0' : -1;
+    if (steps >= 2U) {
+        if (const auto middle = inverse_eq_midpoint(half, center)) {
+            // The admitted second endpoint consists entirely of nines.
+            const int endpoint = wide::mod(
+                static_cast<std::int64_t>(wide::power10(source.size())) - 1);
+            out.second = wide::mod(*middle - out.source);
+            out.first = wide::mod(out.source + endpoint - *middle);
+            out.forward = out.reverse = endpoint;
+            ++out.work.bands;
+            std::fill(half.begin(), half.end(), std::uint8_t{18});
+            steps -= 2U;
+        }
+    }
     wide::advance_weighted(half, center, steps, out);
     return out;
 }

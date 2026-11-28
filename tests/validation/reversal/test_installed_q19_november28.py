@@ -91,3 +91,30 @@ def test_inverse_separator_installed_source_guard(
     result, work = _run(installed_cli, args, native=False)
     assert work.get("inverse_separator_squares", 0) == squares
     assert result["value"] == str(literal_reverse_add(seed, 64))
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize(
+    ("seed", "tile_limit"), ((4999405500, 3906), (4999405510, 3880))
+)
+def test_weighted_inverse_eq_preserves_the_ordered_midpoint(
+    installed_cli: Path, seed: int, tile_limit: int
+) -> None:
+    args = [
+        "--seed",
+        str(seed),
+        "--nth",
+        "512",
+        "--no-value",
+        "--info",
+        "temporal.matrix",
+        "--temporal-matrix-kind",
+        "innovation",
+        "--temporal-matrix-modulus",
+        "198",
+    ]
+    candidate, work = _run(installed_cli, args, native=True)
+    exact, _ = _run(installed_cli, args, native=False)
+    assert candidate == exact
+    assert work["laurent_weighted_bands"] == 256
+    assert 0 < (work["laurent_weighted_tiles"] or 0) <= tile_limit

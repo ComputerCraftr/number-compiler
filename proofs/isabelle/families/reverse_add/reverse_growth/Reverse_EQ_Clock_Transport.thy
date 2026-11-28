@@ -275,13 +275,72 @@ proof (rule inverse_eq_physical_two_ticks)
     by (simp add: inverse_eq_phase_def)
 qed
 
+fun inverse_eq_msd_value :: "nat list \<Rightarrow> nat" where
+  "inverse_eq_msd_value [] = 0"
+| "inverse_eq_msd_value (d # ds) = d * 10^(length ds) + inverse_eq_msd_value ds"
+
+lemma inverse_eq_msd_value_snoc:
+  "inverse_eq_msd_value (ds @ [d]) = 10 * inverse_eq_msd_value ds + d"
+  by (induction ds) (simp_all add: power_Suc algebra_simps)
+
+fun inverse_eq_weighted_midpoint :: "nat list \<Rightarrow> bool \<Rightarrow> nat" where
+  "inverse_eq_weighted_midpoint [] a = 0"
+| "inverse_eq_weighted_midpoint (s # xs) a =
+    ((s + (if a then 1 else 0)) mod 10) * 10^(2 * length xs + 1) +
+    10 * inverse_eq_weighted_midpoint xs (carry_apply (domain s) a) +
+    ((s + (if a then 0 else 1)) mod 10)"
+
+lemma inverse_eq_weighted_midpoint_exact:
+  assumes "inverse_eq_walk xs a r"
+  shows "inverse_eq_weighted_midpoint xs a =
+    inverse_eq_msd_value (emit a (xs @ rev xs))"
+  using assms
+proof (induction xs arbitrary: a r)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons s xs)
+  let ?left = "carry_apply (domain s) a"
+  let ?inner = "xs @ rev xs"
+  have walk: "inverse_eq_walk xs ?left (\<not> a)" using Cons.prems by simp
+  have carry: "carry_out ?left ?inner = (\<not> a)"
+    using inverse_eq_paired_emit[OF walk] by blast
+  have first: "emit a ((s # xs) @ rev (s # xs)) =
+    ((s + (if a then 1 else 0)) mod 10) # emit ?left (?inner @ [s])"
+    by (simp only: append_Cons rev.simps append_assoc emit.simps)
+  have inner: "emit ?left (?inner @ [s]) =
+    emit ?left ?inner @ emit (carry_out ?left ?inner) [s]"
+    by (rule emit_append)
+  have digits: "emit a ((s # xs) @ rev (s # xs)) =
+    ((s + (if a then 1 else 0)) mod 10) #
+      (emit ?left ?inner @ [(s + (if a then 0 else 1)) mod 10])"
+    by (simp only: first inner carry emit.simps; cases a; simp)
+  show ?case using Cons.IH[OF walk]
+    by (simp only: digits inverse_eq_weighted_midpoint.simps inverse_eq_msd_value.simps
+        inverse_eq_msd_value_snoc; simp add: mult_2)
+qed
+
+corollary inverse_eq_weighted_reversed_physical_midpoint:
+  assumes "\<exists>phase \<in> {1,3}. inverse_eq_phase_run xs 1 = Some phase"
+  shows "inverse_eq_weighted_midpoint xs False = inverse_eq_msd_value (digits (xs @ rev xs))"
+proof -
+  have walk: "inverse_eq_walk xs False False"
+    using assms inverse_eq_phase_walk[of xs False False]
+    by (simp add: inverse_eq_phase_def)
+  have quiet: "\<not> carry_out False (xs @ rev xs)"
+    using inverse_eq_paired_emit[OF walk] by blast
+  show ?thesis using inverse_eq_weighted_midpoint_exact[OF walk]
+    by (simp add: digits_def quiet)
+qed
+
 ML \<open>
   val checked = @{thms reverse_eq_growth_source_cell reverse_eq_growth_backward_reset
     reverse_eq_physical_clock_observation reverse_eq_physical_clock_observations
     reverse_eq_quiet_complete_endpoint reverse_eq_grammar_complete_endpoint
     reverse_eq_outer_seventeen_two_ticks inverse_eq_paired_emit
     inverse_eq_atom_physical inverse_eq_phase_walk inverse_eq_phase_run_append
-    inverse_eq_physical_two_ticks inverse_eq_phase_physical_two_ticks};
+    inverse_eq_physical_two_ticks inverse_eq_phase_physical_two_ticks
+    inverse_eq_weighted_reversed_physical_midpoint};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Reverse EQ clock transport depends on an oracle";
   val _ = if Thm_Deps.has_skip_proof checked
