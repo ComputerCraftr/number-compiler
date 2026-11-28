@@ -1,5 +1,5 @@
 theory Comma_Symbolic_Class_Step
-  imports Comma_Symbolic_Near_Source.Comma_Semantic_Phase_Program_Round
+  imports Comma_Symbolic_Near_Source.Comma_Source_Class_Step
     Comma_Semantic_Phase_Class_Endpoint
     Comma_Phase_Class_Rank
 begin
@@ -10,61 +10,6 @@ admitted sector-1 representative. The recursive evaluator receives only the
 program, external phase, and shift; the physical source is used here only to
 establish the binding and exactness theorem.
 \<close>
-
-definition comma_phase_program_continue_observer ::
-    "nat \<Rightarrow> nat \<Rightarrow> comma_round_result \<Rightarrow> bool" where
-  "comma_phase_program_continue_observer target phase output =
-    (case output of
-       Comma_Round_Cross (Comma_Entry f delta x) \<Rightarrow>
-         comma_decade_root_admitted (Comma_Entry f delta x) \<and>
-         (phase+delta) mod 924 = (phase+1) mod 924 \<and>
-         comma_offset_orbit x=target
-     | _ \<Rightarrow> False)"
-
-definition comma_semantic_phase_program_continue_guard ::
-    "nat \<Rightarrow> comma_semantic_port_program \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> bool" where
-  "comma_semantic_phase_program_continue_guard phase program shift target =
-    comma_semantic_phase_program_fold
-      (comma_phase_program_continue_observer target) phase program shift"
-
-lemma comma_semantic_phase_program_continue_guard_exact:
-  "comma_semantic_phase_program_continue_guard phase program shift target =
-    (comma_phase_classify_decade_control comma_offset_orbit
-      (comma_decade_decode phase
-        (comma_semantic_phase_program_round phase program shift)) =
-      Comma_Phase_Class_Continue ((phase+1) mod 924) target)"
-proof -
-  have fused:
-    "comma_semantic_phase_program_continue_guard phase program shift target =
-      comma_phase_program_continue_observer target phase
-        (comma_semantic_phase_program_round phase program shift)"
-    unfolding comma_semantic_phase_program_continue_guard_def
-    by (rule comma_semantic_phase_program_fold_observer_fusion)
-  show ?thesis
-    using fused
-    by (cases "comma_semantic_phase_program_round phase program shift")
-      (auto simp: comma_phase_program_continue_observer_def
-        split: comma_finite_position.splits)
-qed
-
-definition comma_semantic_phase_program_for_class ::
-    "nat \<Rightarrow> comma_semantic_port_program option" where
-  "comma_semantic_phase_program_for_class cid =
-    (if cid<46 then
-       comma_entry_control_program 1 (comma_offset_representatives!cid)
-     else None)"
-
-definition comma_semantic_phase_program_class_step ::
-    "nat \<Rightarrow> nat \<Rightarrow> nat comma_phase_class_action" where
-  "comma_semantic_phase_program_class_step phase cid =
-    (if phase<924 \<and> cid<46 then
-       (case comma_semantic_phase_program_for_class cid of
-          None \<Rightarrow> Comma_Phase_Class_Invalid
-        | Some program \<Rightarrow>
-            comma_phase_classify_decade_control comma_offset_orbit
-              (comma_decade_decode phase
-                (comma_semantic_phase_program_round phase program 0)))
-     else Comma_Phase_Class_Invalid)"
 
 lemma comma_semantic_phase_program_class_step_exact:
   assumes phase: "phase<924" and class_bound: "cid<46"
@@ -165,19 +110,13 @@ lemma comma_semantic_phase_program_class_step_continue_closed:
   shows "next_phase=(phase+1) mod 924"
     "comma_semantic_phase_class_valid next_phase next_class"
 proof -
-  have phase: "phase<924" and class_bound: "cid<46"
+  have bounds: "phase<924" "cid<46"
     using valid by (auto simp: comma_semantic_phase_class_valid_def)
-  have exact:
-    "comma_semantic_phase_program_class_step phase cid =
-      comma_semantic_phase_class_step phase cid"
-    by (rule comma_semantic_phase_program_class_step_exact[OF phase class_bound])
-  have old_continue:
-      "comma_semantic_phase_class_step phase cid =
-        Comma_Phase_Class_Continue next_phase next_class"
-    using exact continued by simp
-  show "next_phase=(phase+1) mod 924"
-    and "comma_semantic_phase_class_valid next_phase next_class"
-    by (rule comma_semantic_phase_class_continue_closed[OF valid old_continue])+
+  have closure: "next_phase=(phase+1) mod 924 \<and> next_class<46"
+    by (rule comma_source_class_step_continue_closed[OF bounds continued])
+  show "next_phase=(phase+1) mod 924" using closure by simp
+  show "comma_semantic_phase_class_valid next_phase next_class"
+    using closure by (simp add: comma_semantic_phase_class_valid_def)
 qed
 
 theorem comma_semantic_phase_program_class_step_B32_if_no_27:

@@ -236,6 +236,7 @@ session Comma_Decisive_Endpoint_Quotient in comma_decisive_endpoint_quotient = C
   sessions Comma_Decade_Orbit Comma_Cyclotomic_Clock
   theories
     Comma_Decisive_Endpoint_Quotient
+    Comma_Decisive_Crossing_Shape
     Comma_Source_Continuation_DAG
 session Comma_Phase_Action_Source in comma_phase_action_source = Comma_Decade_Residual_Core +
   options [document = false, quick_and_dirty = false]
@@ -243,7 +244,7 @@ session Comma_Phase_Action_Source in comma_phase_action_source = Comma_Decade_Re
     Comma_Phase_Action_Source
 session Comma_Symbolic_Near_Source in comma_symbolic_near_source = Comma_Decisive_Endpoint_Quotient +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Terminal_Event
+  sessions Comma_Terminal_Event Comma_Phase_Action_Source
   theories
     Comma_Source_Guarded_Port
     Comma_Symbolic_Near_Source
@@ -252,6 +253,7 @@ session Comma_Symbolic_Near_Source in comma_symbolic_near_source = Comma_Decisiv
     Comma_Semantic_Phase_Action_Program
     Comma_Semantic_Phase_Program_Source_Specialization
     Comma_Semantic_Phase_Program_Round
+    Comma_Source_Class_Step
 session Comma_Compact_B1 in comma_compact_b1 = Comma_Decisive_Endpoint_Quotient +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Sparse_Core Shared_S_Arithmetic

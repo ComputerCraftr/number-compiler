@@ -163,6 +163,14 @@ Neither the qualitative wf result nor the typed existential above supplies it.\<
 
 ML \<open>
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context}
+    "Phase-134 source continuation excludes legacy authority"
+    ["comma_round_close", "comma_finite_macro", "comma_terminal_weight_decode",
+     "comma_phase_class_survival_lengths", "comma_python_first_terminal_walk"]
+    @{thms comma_continue_phase_134_qualitative_wf};
+\<close>
+
+ML \<open>
+  val _ = Comma_Proof_Dependency_Audit.require_paths @{context}
     "Phase-134 qualitative typed Stop composition"
     ["comma_continue_qualitative_source_typed_stop", "comma_single_source_summary_if_not_survives_draft",
      "comma_frontier_m204_bellman_native", "comma_program_absent_power_draft",
