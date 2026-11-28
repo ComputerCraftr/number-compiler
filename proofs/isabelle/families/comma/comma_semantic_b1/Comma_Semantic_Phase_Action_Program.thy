@@ -1,6 +1,6 @@
 theory Comma_Semantic_Phase_Action_Program
   imports Comma_Semantic_Phase_Class_Endpoint
-    Comma_Near_Symbolic_Operator
+    Comma_Symbolic_Near_Source.Comma_Symbolic_Near_Source
 begin
 
 text \<open>

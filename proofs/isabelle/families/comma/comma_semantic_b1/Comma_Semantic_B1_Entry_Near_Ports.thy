@@ -1,5 +1,5 @@
 theory Comma_Semantic_B1_Entry_Near_Ports
-  imports Comma_C1_B1_Source_Action Comma_Semantic_B1_Guarded_Port_Action
+  imports Comma_C1_B1_Source_Action Comma_Symbolic_Near_Source.Comma_Source_Guarded_Port
 begin
 
 text \<open>

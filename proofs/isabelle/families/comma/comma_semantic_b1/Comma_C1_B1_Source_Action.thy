@@ -1,6 +1,6 @@
 theory Comma_C1_B1_Source_Action
   imports Comma_Semantic_B1_Table_Transform
-    Comma_Semantic_B1_Guarded_Port_Action
+    Comma_Symbolic_Near_Source.Comma_Source_Guarded_Port
     Comma_C1_Occurrence.Comma_C1_Entry_Chart_Refinement
     Comma_C1_Occurrence.Comma_C1_Normalization_Morphism
 begin

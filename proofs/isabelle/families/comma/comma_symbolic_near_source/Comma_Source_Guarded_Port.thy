@@ -1,5 +1,5 @@
-theory Comma_Semantic_B1_Guarded_Port_Action
-  imports Comma_Semantic_B1
+theory Comma_Source_Guarded_Port
+  imports Comma_Decisive_Endpoint_Quotient.Comma_Source_Continuation_DAG
 begin
 
 text \<open>
@@ -50,7 +50,7 @@ definition comma_semantic_b1_source_port_action ::
         (comma_source_continuation_base source) of
        Comma_Near f delta h \<Rightarrow>
          comma_semantic_b1_near_control_port_action f delta h
-     | Comma_Entry f delta offset \<Rightarrow> Comma_Continuation_Invalid)"
+     | Comma_Entry f delta source_x \<Rightarrow> Comma_Continuation_Invalid)"
 
 definition comma_semantic_b1_source_port_actions ::
     "comma_finite_position \<Rightarrow> comma_source_continuation_action list" where
@@ -136,5 +136,15 @@ ML \<open>
     else error "Guarded semantic B1 port bridge depends on an oracle";
 \<close>
 
-end
+ML \<open>
+  val checked = @{thms comma_semantic_b1_near_control_port_action_packet
+    comma_semantic_b1_source_port_action_packet comma_semantic_b1_source_id_ports};
+  val _ = if null (Thm_Deps.all_oracles checked) then () else error "Source port oracle";
+  val _ = if Thm_Deps.has_skip_proof checked then error "Source port skipped proof" else ();
+  val _ = Comma_Proof_Dependency_Audit.require_paths @{context}
+    "Source port excludes legacy authority"
+    ["comma_round_close", "comma_finite_macro", "comma_terminal_weight_decode",
+     "comma_phase_class_survival_lengths", "comma_python_first_terminal_walk"] checked;
+\<close>
 
+end

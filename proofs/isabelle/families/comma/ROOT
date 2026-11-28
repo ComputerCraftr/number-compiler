@@ -237,6 +237,12 @@ session Comma_Decisive_Endpoint_Quotient in comma_decisive_endpoint_quotient = C
   theories
     Comma_Decisive_Endpoint_Quotient
     Comma_Source_Continuation_DAG
+session Comma_Symbolic_Near_Source in comma_symbolic_near_source = Comma_Decisive_Endpoint_Quotient +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Terminal_Event
+  theories
+    Comma_Source_Guarded_Port
+    Comma_Symbolic_Near_Source
 session Comma_Compact_B1 in comma_compact_b1 = Comma_Decisive_Endpoint_Quotient +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Sparse_Core Shared_S_Arithmetic
@@ -273,7 +279,7 @@ session Comma_Semantic_Future in comma_semantic_future = Comma_Semantic_B1 +
 session Comma_Semantic_B1 in comma_semantic_b1 = Comma_Terminal_Weight +
   options [document = false, quick_and_dirty = false]
   sessions Shared_S_Arithmetic Comma_C1_Occurrence Comma_Decade_Orbit Comma_Entry_Port
-    Comma_Terminal_Event "HOL-Library"
+    Comma_Terminal_Event Comma_Symbolic_Near_Source "HOL-Library"
   theories
     Comma_Semantic_B1
     Comma_Semantic_Weighted_Action
@@ -317,7 +323,6 @@ session Comma_Semantic_B1 in comma_semantic_b1 = Comma_Terminal_Weight +
     Comma_C1_B1_Source_Action
     Comma_Near_Symbolic_Operator
     Comma_Semantic_Phase_Class
-    Comma_Semantic_B1_Guarded_Port_Action
     Comma_Semantic_B1_Entry_Near_Ports
     Comma_Semantic_Phase_Class_Endpoint
     Comma_Semantic_Phase_Action_Program
