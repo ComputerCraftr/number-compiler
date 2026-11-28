@@ -670,30 +670,12 @@ class DoubleReverseTemporalHashlife(TemporalHashlifeAuditBase):
             self.ledger.bump(_double_reverse_keys.DOUBLE_REVERSE_HASHLIFE_CONE_HITS)
             return cached
 
-        from number_compiler.sequences.double_reverse.temporal_carry_spacetime import (
-            try_source_bound_square_cone,
-        )
-        from number_compiler.sequences.double_reverse.temporal_packed_diagonal import (
-            PACKED_DIAGONAL_MIN_STEPS,
-        )
+        from .temporal_carry_spacetime import try_publish_square_cone
+        from .temporal_packed_diagonal import PACKED_DIAGONAL_MIN_STEPS
 
-        def try_packed(block: int, time_steps: int) -> int | None:
-            publication_checkpoint = len(self.arena.nodes)
-            powered = try_source_bound_square_cone(
-                self.arena, block, time_steps, self.scratch_owner
-            )
-            if powered is not None:
-                try:
-                    self._cone[(block, time_steps)] = powered
-                except BaseException as error:
-                    try:
-                        self.arena.rollback_unpublished_suffix(publication_checkpoint)
-                    except BaseException as cleanup_error:
-                        raise error from cleanup_error
-                    raise
-            return powered
-
-        powered = try_packed(root, steps)
+        powered = try_publish_square_cone(
+            self.arena, root, steps, self.scratch_owner, self._cone
+        )
         if powered is not None:
             return powered
 
@@ -715,15 +697,15 @@ class DoubleReverseTemporalHashlife(TemporalHashlifeAuditBase):
                             _double_reverse_keys.DOUBLE_REVERSE_HASHLIFE_CONE_HITS
                         )
                         continue
-                    # A refused whole cone may still contain a complete child
-                    # whose exact packed construction fits the live ledger.
-                    # Probe only after the child's memo miss and before its
-                    # descendants are opened.
-                    if PACKED_DIAGONAL_MIN_STEPS <= time_steps <= 256 and (
-                        block,
-                        time_steps,
-                    ) != (root, steps):
-                        child = try_packed(block, time_steps)
+                    # A refused root may contain an admitted packed child.
+                    if PACKED_DIAGONAL_MIN_STEPS <= time_steps <= min(256, steps - 1):
+                        child = try_publish_square_cone(
+                            self.arena,
+                            block,
+                            time_steps,
+                            self.scratch_owner,
+                            self._cone,
+                        )
                         if child is not None:
                             values.append(child)
                             continue

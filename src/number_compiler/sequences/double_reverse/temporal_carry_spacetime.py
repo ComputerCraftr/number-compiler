@@ -9,7 +9,7 @@ constructor, not an all-depth period certificate.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, MutableMapping
 from typing import TYPE_CHECKING, Protocol, cast
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
@@ -276,6 +276,28 @@ def temporal_square_cone(
                     raise
 
 
+def try_publish_square_cone(
+    arena: LedgerSLPArena,
+    root: int,
+    steps: int,
+    scratch_owner: int,
+    memo: MutableMapping[tuple[int, int], int],
+) -> int | None:
+    """Publish a completed cone atomically into its owning memo."""
+    checkpoint = len(arena.nodes)
+    result = try_source_bound_square_cone(arena, root, steps, scratch_owner)
+    if result is not None:
+        try:
+            memo[(root, steps)] = result
+        except BaseException as error:
+            try:
+                arena.rollback_unpublished_suffix(checkpoint)
+            except BaseException as cleanup_error:
+                raise error from cleanup_error
+            raise
+    return result
+
+
 def try_source_bound_square_cone(
     arena: LedgerSLPArena,
     root: int,
@@ -370,6 +392,7 @@ __all__ = [
     "TemporalSquarePublicationFailed",
     "TemporalSquareScratchCapacityRefused",
     "temporal_square_cone",
+    "try_publish_square_cone",
     "try_source_bound_square_cone",
     "try_native_reflected_endpoint",
 ]
