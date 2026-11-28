@@ -1,5 +1,5 @@
 theory Comma_Semantic_Phase_Class_Action
-  imports Comma_Phase_Class_Rank
+  imports Comma_Phase_Action_Source.Comma_Phase_Action_Source
 begin
 
 text \<open>

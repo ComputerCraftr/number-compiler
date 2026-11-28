@@ -1,5 +1,5 @@
 theory Comma_Phase_Class_Rank
-  imports Comma_Decade_Residual_Core.Comma_Decade_Residual_Core
+  imports Comma_Phase_Action_Source.Comma_Phase_Action_Source
 begin
 
 text \<open>
@@ -8,46 +8,6 @@ identifier.  The phase remains explicit at both ends of a continuation.
 This generic bridge assumes a checked class transition and an exact source
 control refinement; it does not construct or infer either certificate.
 \<close>
-
-datatype 'c comma_phase_class_action =
-    Comma_Phase_Class_Invalid
-  | Comma_Phase_Class_Fork nat nat
-  | Comma_Phase_Class_Landmine nat
-  | Comma_Phase_Class_Continue nat 'c
-
-fun comma_phase_classify_decade_control ::
-    "(nat \<Rightarrow> 'c) \<Rightarrow> comma_decade_outcome \<Rightarrow>
-      'c comma_phase_class_action"
-where
-  "comma_phase_classify_decade_control class_of (Comma_Decade_Fork a d) =
-    Comma_Phase_Class_Fork a d"
-| "comma_phase_classify_decade_control class_of (Comma_Decade_Landmine d) =
-    Comma_Phase_Class_Landmine d"
-| "comma_phase_classify_decade_control class_of
-      (Comma_Decade_Continue (Comma_Decade phase x)) =
-    Comma_Phase_Class_Continue phase (class_of x)"
-| "comma_phase_classify_decade_control class_of Comma_Decade_Invalid =
-    Comma_Phase_Class_Invalid"
-
-lemma comma_phase_classify_invalid_iff:
-  "comma_phase_classify_decade_control class_of outcome =
-      Comma_Phase_Class_Invalid \<longleftrightarrow>
-    outcome = Comma_Decade_Invalid"
-proof (cases outcome)
-  case (Comma_Decade_Continue target)
-  then show ?thesis by (cases target) simp
-qed simp_all
-
-lemma comma_phase_classify_continue_iff:
-  "comma_phase_classify_decade_control class_of outcome =
-      Comma_Phase_Class_Continue next_phase next_class \<longleftrightarrow>
-    (\<exists>next_offset. outcome =
-      Comma_Decade_Continue (Comma_Decade next_phase next_offset) \<and>
-      next_class = class_of next_offset)"
-proof (cases outcome)
-  case (Comma_Decade_Continue target)
-  then show ?thesis by (cases target) auto
-qed auto
 
 definition comma_phase_class_rank_check ::
     "(nat \<Rightarrow> 'c \<Rightarrow> bool) \<Rightarrow>

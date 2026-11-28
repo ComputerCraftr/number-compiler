@@ -1,5 +1,6 @@
 theory Comma_Symbolic_Class_Step
   imports Comma_Semantic_Phase_Program_Round
+    Comma_Phase_Class_Rank
 begin
 
 text \<open>

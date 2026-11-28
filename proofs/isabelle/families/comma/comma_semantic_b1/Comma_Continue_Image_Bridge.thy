@@ -1,5 +1,6 @@
 theory Comma_Continue_Image_Bridge
   imports Comma_Symbolic_Class_Step Comma_Core_Value_Guards
+    Comma_Phase_Class_Rank
 begin
 
 lemma comma_entry_guard_selects_action:

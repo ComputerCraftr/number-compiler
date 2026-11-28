@@ -1,5 +1,6 @@
 theory Comma_Phase_Class_Rank_Masks
   imports Comma_Semantic_Phase_Class_Action Comma_Symbolic_Phase_Masks
+    Comma_Phase_Class_Rank
 begin
 
 text \<open>

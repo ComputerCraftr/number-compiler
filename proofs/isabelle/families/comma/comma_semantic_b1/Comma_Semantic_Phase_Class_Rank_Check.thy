@@ -1,6 +1,7 @@
 theory Comma_Semantic_Phase_Class_Rank_Check
   imports Comma_Semantic_Phase_Class Comma_Weighted_CRT_Data
     Comma_Semantic_Phase_Class_Action
+    Comma_Phase_Class_Rank
 begin
 
 text \<open>

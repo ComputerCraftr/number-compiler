@@ -1,5 +1,5 @@
 theory Comma_Semantic_Phase_Class
-  imports Comma_Phase_Class_Rank
+  imports Comma_Phase_Action_Source.Comma_Phase_Action_Source
     Comma_Decade_Orbit.Comma_Endpoint_Orbit_Interface
     Comma_Decade_Helix.Comma_Decade_Helix
 begin

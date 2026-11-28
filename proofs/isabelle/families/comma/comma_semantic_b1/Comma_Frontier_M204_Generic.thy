@@ -1,5 +1,6 @@
 theory Comma_Frontier_M204_Generic
   imports Comma_Symbolic_Class_Step Comma_Semantic_Action_Power
+    Comma_Phase_Class_Rank
 begin
 
 text \<open>

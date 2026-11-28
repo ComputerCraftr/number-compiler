@@ -1,6 +1,7 @@
 theory Comma_Semantic_Phase_Class_Endpoint
   imports Comma_Semantic_B1_Entry_Near_Ports Comma_Semantic_Action_Power
     Comma_Semantic_Phase_Class_Action Comma_Semantic_Phase_Class
+    Comma_Phase_Class_Rank
 begin
 
 text \<open>
