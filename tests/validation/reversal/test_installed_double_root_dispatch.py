@@ -16,17 +16,27 @@ pytestmark = pytest.mark.validation
 
 
 def _run(
-    seed: int, ticks: int, bits: int, enabled: bool
+    seed: int, ticks: int, bits: int, enabled: bool, *, pure: bool = False
 ) -> tuple[int, dict[str, Any] | str]:
-    python = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
-    if python is None or os.environ.get("NUMBER_COMPILER_TEST_NATIVE_ROOT") != "1":
-        pytest.skip("set the installed native wheel and native root test flag")
-    if platform.machine().lower() not in {"arm64", "aarch64"}:
+    key = (
+        "NUMBER_COMPILER_INSTALLED_PURE_PYTHON"
+        if pure
+        else "NUMBER_COMPILER_INSTALLED_PYTHON"
+    )
+    python = os.environ.get(key)
+    if python is None or (
+        not pure and os.environ.get("NUMBER_COMPILER_TEST_NATIVE_ROOT") != "1"
+    ):
+        pytest.skip("set the appropriate installed wheel interpreter")
+    if not pure and platform.machine().lower() not in {"arm64", "aarch64"}:
         pytest.skip("automatic extended root dispatch is admitted on ARM64")
     env = os.environ.copy()
     env.pop("PYTHONPATH", None)
     env.pop("PYTHONHOME", None)
-    env["NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY"] = "1" if enabled else "0"
+    if enabled:
+        env.pop("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", None)
+    else:
+        env["NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY"] = "0"
     process = subprocess.run(
         [
             str(Path(python).with_name("number-compiler")),
@@ -109,3 +119,13 @@ def test_installed_root_keeps_state_bit_refusal() -> None:
     code, packet = _run(196, 4096, 4096, True)
     assert code == 2
     assert isinstance(packet, str) and "state-bit budget" in packet
+
+
+def test_installed_pure_wheel_keeps_exact_fallback() -> None:
+    code, packet = _run(196, 4096, 8192, True, pure=True)
+    assert code == 0 and isinstance(packet, dict)
+    assert hashlib.sha256(packet["value"].encode()).hexdigest() == (
+        "99fc540f0be06f693927c2c49dce12dfff6d5cf948905bd258afd59bbdc6d86c"
+    )
+    work = packet["info"]["metrics"]["execution_metrics"]["construction"]
+    assert dict(work["packed_diagonal_work"])["row_evaluations"] > 0
