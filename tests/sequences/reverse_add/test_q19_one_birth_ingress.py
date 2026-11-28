@@ -374,6 +374,32 @@ def test_equal_initial_border_and_inlet_do_not_authorize_the_next_return() -> No
     assert next_inlets == [1, 0]
 
 
+def test_issued_quiet_window_forces_the_next_birth_inlet() -> None:
+    value = 9111111111111118
+    ledger = ResourceLedger()
+    owner = ReversePairQ19OutputOwner(
+        ledger, tuple(map(int, str(value)[::-1])), base=10
+    )
+    try:
+        source = owner.initial
+        certificate = owner.certify_border_growth(source, steps=2, window_digits=6)
+        certificate.validate(owner, source)
+        assert certificate.growth_word == (1, 0)
+        assert certificate.window_tiles[1] == BorderTile(6, 172222, 222237)
+        assert certificate.outer_pairs[2] == (9, 8)
+        value += int(str(value)[::-1])
+        first = str(value)
+        pairs = tuple(int(a) + int(b) for a, b in zip(first, first[::-1], strict=True))
+        assert pairs[:6] == (8, 10, 4, 4, 4, 4)
+        value += int(first[::-1])
+        returned = tuple(map(int, str(value)[::-1]))
+        inlet, _ = first_birth_inner_carry(returned, 100)
+        assert inlet == _physical_carry(returned) == 1
+    finally:
+        owner.dispose()
+    assert ledger.nodes == ledger.entries == 0
+
+
 def test_equal_issued_half_summaries_do_not_authorize_successor_inlet(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
