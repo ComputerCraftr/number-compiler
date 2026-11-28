@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import gc
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from typing import cast
@@ -17,11 +18,56 @@ from number_compiler.resources.ownership import audit_execution_ownership
 from number_compiler.resources.process_cache import (
     MISSING,
     CacheLease,
+    CacheRecord,
     CacheRecordIssuerMismatch,
+    FullKey,
     ImmutableValue,
+    IssuedWrites,
     ProcessCache,
 )
 from tests.support.ledger_failures import inject_release_failure
+
+
+def test_issued_batch_restores_replaced_row_and_rejects_foreign_issuer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cache = ProcessCache()
+    issuer = object()
+    with cache.acquire("family", "batch", ("source",)) as lease:
+        assert lease.put_issued(("frontier",), (1,), issuer)
+        writes: IssuedWrites = {("frontier",): (2,), ("landmark",): (3,)}
+        with pytest.raises(CacheRecordIssuerMismatch):
+            lease.put_issued_batch(
+                writes, object(), keep=lambda _key, _old, _new: False
+            )
+        before = cache.stats()
+        original = cast(
+            Callable[[OwnedMemo[FullKey, CacheRecord], FullKey, CacheRecord], None],
+            object.__getattribute__(OwnedMemo, "__setitem__"),
+        )
+        entry_store: object = object.__getattribute__(cache, "_entries")
+
+        def fail_last(
+            store: OwnedMemo[FullKey, CacheRecord], key: FullKey, row: CacheRecord
+        ) -> None:
+            original(store, key, row)
+            if store is entry_store and key[1] == ("landmark",):
+                raise RuntimeError("batch write interrupted")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(OwnedMemo, "__setitem__", fail_last)
+            with pytest.raises(RuntimeError, match="batch write interrupted"):
+                lease.put_issued_batch(
+                    writes, issuer, keep=lambda _key, _old, _new: False
+                )
+        assert lease.get_issued(("frontier",), issuer) == (1,)
+        assert lease.get_issued(("landmark",), issuer) is MISSING
+        after = cache.stats()
+        assert (after.entries, after.bytes, after.puts) == (
+            before.entries,
+            before.bytes,
+            before.puts,
+        )
 
 
 def _lease_token_for_test(lease: CacheLease) -> int:

@@ -4192,3 +4192,19 @@ arity, and retained size. The ARM64 installed F5 matrix matched the
 and ordinary packets matched, and their median timings were within 2% or
 improved. The existing F5 witness and wrapped-product admission are
 independent of this verifier change.
+
+### Q19 atomic checkpoint publication
+
+The Q19 receiver stages exact packed states, endpoints, and frontiers in a
+ledger reservation. The existing process cache publishes the bounded batch
+under one lease, including both the H12 prefix and its image continuation.
+Local and physical landmarks use the same exact source-and-duration key.
+Publication preserves a concurrent longer frontier and restores the touched
+rows on a write failure. Capacity refusal leaves the exact result usable
+with no retained partial receipt.
+
+On Mac ARM64, the seed-196 1,024-tick fresh CLI kept its native path and
+matched the literal endpoint. Five interleaved cold medians were 262.5 and
+264.8 ms. The warm H12 108-to-64 comparison moved from 81.9 to 46.0 us and
+reused all 64 ticks in both wheels. Injected failures after early and late
+writes left zero reuse on the 64-step retry, including the H12 path.

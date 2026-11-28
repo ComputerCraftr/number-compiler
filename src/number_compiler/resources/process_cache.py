@@ -29,6 +29,7 @@ _ENTRY_OVERHEAD: Final = 128
 # Covers one hash-table slot plus the retained pin/authority tuple and scalar
 # fields.  Deep sizes below separately include all caller-supplied key material.
 _LEASE_OVERHEAD: Final = 192
+_MAX_ISSUED_BATCH: Final = 256
 _UpdateMetadata = TypeVar("_UpdateMetadata")
 
 
@@ -45,6 +46,10 @@ ImmutableAtom = int | str | bytes | bool | None
 ImmutableValue = ImmutableAtom | tuple["ImmutableValue", ...]
 PartitionKey = tuple[str, str, tuple[ImmutableValue, ...]]
 FullKey = tuple[PartitionKey, tuple[ImmutableValue, ...]]
+IssuedWrites = dict[tuple[ImmutableValue, ...], ImmutableValue]
+IssuedKeep = Callable[
+    [tuple[ImmutableValue, ...], ImmutableValue, ImmutableValue], bool
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -276,6 +281,25 @@ class CacheLease:
     def stats(self) -> CacheStats:
         self._check_live()
         return self._cache.stats()
+
+    def put_issued_batch(
+        self, writes: IssuedWrites, issuer: object, *, keep: IssuedKeep
+    ) -> bool:
+        """Commit a bounded group of issued records under this one lease."""
+        self._require_open()
+        if type(issuer) is not object:
+            raise TypeError("cache record issuer must be an exact object capability")
+        if type(writes) is not dict or not callable(keep):
+            raise TypeError(
+                "issued cache batch requires an exact write map and selector"
+            )
+        return self._cache.put_issued_batch_for_lease(
+            self._partition,
+            writes,
+            issuer,
+            keep,
+            (id(self), self._token, self._generation),
+        )
 
     def close(self) -> None:
         with self._cache.lease_transaction():
@@ -777,6 +801,81 @@ class ProcessCache:
                 issuer=issuer,
             )
             return stored, metadata
+
+    def put_issued_batch_for_lease(
+        self,
+        partition: PartitionKey,
+        writes: IssuedWrites,
+        issuer: object,
+        keep: IssuedKeep,
+        authority: tuple[int, int, int],
+    ) -> bool:
+        """Preflight one group and restore its exact previous rows on failure."""
+        with self._lock:
+            identity, token, generation = authority
+            self.validate_lease(identity, token, partition, generation)
+            if not self.enabled or len(writes) > _MAX_ISSUED_BATCH:
+                self._bypasses += 1
+                return False
+            previous: dict[FullKey, CacheRecord | None] = {}
+            plan: list[tuple[FullKey, ImmutableValue, int]] = []
+            extra_entries = extra_bytes = 0
+            for key, proposed in writes.items():
+                full_key = self._qualified_key(partition, key)
+                old = self._entries.get(full_key)
+                previous[full_key] = old
+                if old is not None:
+                    if old[4] is not issuer:
+                        raise CacheRecordIssuerMismatch(
+                            "process-cache record has another publisher capability"
+                        )
+                    if keep(key, old[1], proposed):
+                        continue
+                payload = _validate_immutable(proposed, "cache payload")
+                old_cost = 0 if old is None else old[2]
+                # Retain prepaid bytes until eviction. The commit then needs
+                # no fallible debit after its rows have become authoritative.
+                cost = max(
+                    old_cost, _deep_size((full_key, payload, issuer)) + _ENTRY_OVERHEAD
+                )
+                extra_entries += int(old is None)
+                extra_bytes += cost - old_cost
+                plan.append((full_key, payload, cost))
+            self.validate_lease(identity, token, partition, generation)
+            if any(self._entries.get(key) is not old for key, old in previous.items()):
+                return False
+            self._settle_byte_account()
+            if not self._make_room(extra_entries, extra_bytes, excluded=None):
+                self._bypasses += 1
+                return False
+            attempted: list[tuple[FullKey, CacheRecord]] = []
+            old_bytes, old_puts = self._entry_bytes, self._puts
+            try:
+                if extra_bytes:
+                    self.ledger.reserve(self._byte_owner, nodes=extra_bytes)
+                for full_key, payload, cost in plan:
+                    tick = self._next_tick()
+                    row = (partition, payload, cost, tick, issuer, tick)
+                    attempted.append((full_key, row))
+                    self._entries[full_key] = row
+                self._entry_bytes += extra_bytes
+                self._puts += len(plan)
+            except BaseException:
+                self._entry_bytes, self._puts = old_bytes, old_puts
+                try:
+                    for full_key, row in reversed(attempted):
+                        if self._entries.get(full_key) is row:
+                            old = previous[full_key]
+                            if old is None:
+                                del self._entries[full_key]
+                            else:
+                                self._entries[full_key] = old
+                    self._settle_byte_account()
+                except BaseException:
+                    self._reset_pending = True
+                    raise
+                raise
+            return True
 
     def _make_room(
         self,

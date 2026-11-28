@@ -3,7 +3,7 @@
 from collections.abc import Callable, Generator
 from contextlib import contextmanager, nullcontext
 from heapq import merge
-from typing import Final, cast
+from typing import Final
 
 from number_compiler.arithmetic.carry.event_memory import pair_plane_bits
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
@@ -13,6 +13,8 @@ from number_compiler.resources.owned_memo import LedgerReservation
 from number_compiler.resources.process_cache import (
     MISSING,
     CacheLease,
+    ImmutableValue,
+    IssuedWrites,
     get_process_cache,
 )
 from number_compiler.sequences.reverse_add.q19_broadword_publisher import (
@@ -59,43 +61,14 @@ def _frontier_record(value: object) -> tuple[int, tuple[object, object, object]]
     return age, (pairs, count, center)
 
 
-def _physical_landmarks(
-    value: object, offset: int
-) -> tuple[tuple[int, tuple[int, int, int | None]], ...]:
-    """Read one issuer-owned bundle of physical dyadic checkpoints."""
-    if value is MISSING:
-        return ()
-    if not is_exact_object_tuple(value):
-        raise ValueError("invalid issued Q19 physical landmarks")
-    previous = 0
-    for item in value:
-        if not is_exact_object_tuple(item) or len(item) != 2:
-            raise ValueError("invalid issued Q19 physical landmark")
-        age, raw = item
-        if (
-            type(age) is not int
-            or age <= previous
-            or (age + offset) & (age + offset - 1)
-        ):
-            raise ValueError("invalid issued Q19 physical landmark age")
-        if not is_exact_object_tuple(raw) or len(raw) != 3:
-            raise ValueError("invalid issued Q19 physical landmark payload")
-        pairs, count, center = raw
-        if (
-            type(pairs) is not int
-            or pairs < 0
-            or type(count) is not int
-            or count < 0
-            or pairs.bit_length() > 6 * count
-            or (
-                center is not None and (type(center) is not int or not 0 <= center <= 9)
-            )
-            or (count == 0 and center is None)
-            or (count > 0 and pairs & 63 == 0)
-        ):
-            raise ValueError("invalid issued Q19 physical landmark payload")
-        previous = age
-    return cast(tuple[tuple[int, tuple[int, int, int | None]], ...], value)
+def _keep_receipt(
+    key: tuple[ImmutableValue, ...], old: ImmutableValue, new: ImmutableValue
+) -> bool:
+    if key[-1] == -1:
+        return _frontier_record(old)[0] >= _frontier_record(new)[0]
+    if old != new:
+        raise ValueError("conflicting issued Q19 endpoint")
+    return True
 
 
 def _image_guard(source: PackedQ19, target: PackedQ19) -> None:
@@ -185,6 +158,7 @@ def _native_segment(
 @contextmanager
 def _segment(
     lease: CacheLease | None,
+    writes: IssuedWrites,
     source: PackedQ19,
     steps: int,
     before_step: Callable[[int, int], None],
@@ -215,9 +189,6 @@ def _segment(
 
     reused = 0
     pending: list[tuple[int, tuple[int, int, int | None], bool, int]] = []
-    landmark_key = (*source_key, -2, landmark_offset)
-    raw_physical: object = MISSING
-    physical_landmarks: tuple[tuple[int, tuple[int, int, int | None]], ...] = ()
     try:
         if carry_window:
             # This guard must not be replaced by a bare same-residue or carry-mask
@@ -231,12 +202,6 @@ def _segment(
                 else source.advance_repeated(steps, before_step=before_step)
             )
         else:
-            raw_physical = (
-                lease.get_issued(landmark_key, _CONTINUATION_ISSUER)
-                if landmark_offset
-                else MISSING
-            )
-            physical_landmarks = _physical_landmarks(raw_physical, landmark_offset)
             frontier = lease.get_issued((*source_key, -1), _CONTINUATION_ISSUER)
             start = 0
             frame = source
@@ -266,15 +231,6 @@ def _segment(
                     _dyadic_durations(steps), physical_powers, reverse=True
                 ):
                     known = lease.get_issued((*source_key, age), _CONTINUATION_ISSUER)
-                    if known is MISSING:
-                        known = next(
-                            (
-                                payload
-                                for item_age, payload in physical_landmarks
-                                if item_age == age
-                            ),
-                            MISSING,
-                        )
                     if known is not MISSING:
                         frame = PackedQ19.from_record(known)
                         start = age
@@ -324,57 +280,24 @@ def _segment(
                     pending.append((position, _record(frame), not local, nodes))
             target = frame
 
-        yield target, reused
         if lease is not None:
-            for duration, payload, is_optional, _nodes in pending:
-                if not is_optional:
-                    lease.put_issued(
-                        (*source_key, duration), payload, _CONTINUATION_ISSUER
-                    )
-            lease.put_issued(key, _record(target), _CONTINUATION_ISSUER)
-            if steps > 0:
-                # Atomic max-frontier update under the source-qualified lease. A
-                # later shorter request cannot overwrite a longer certified state.
-                def advance_frontier(old: object) -> tuple[object, None]:
-                    if old is MISSING:
-                        return (steps, *_record(target)), None
-                    previous, _ = _frontier_record(old)
-                    if previous >= steps:
-                        return MISSING, None
-                    return (steps, *_record(target)), None
-
-                lease.update_issued(
-                    (*source_key, -1), _CONTINUATION_ISSUER, advance_frontier
-                )
-            staged_landmarks = tuple(
-                (age, payload)
-                for age, payload, is_optional, _ in pending
-                if is_optional
+            assert scratch is not None
+            # Packed checkpoint payloads are already charged. Reserve the
+            # write plan, exact endpoint, and frontier receipt before handing
+            # the frame to a consumer. The frontier shares the endpoint limbs.
+            scratch.reserve(
+                nodes=4 * (len(pending) + 2) + (target.pairs.bit_length() + 63) // 64
             )
-            if staged_landmarks and not carry_window:
-                assert scratch is not None
-                try:
-                    scratch.reserve(
-                        entries=len(physical_landmarks) + len(staged_landmarks) + 1,
-                        nodes=len(physical_landmarks) + len(staged_landmarks) + 1,
-                    )
-                except BlockContextBudgetExceeded:
-                    pass
-                else:
-                    merged = dict(physical_landmarks)
-                    merged.update(staged_landmarks)
-                    bundle = tuple(sorted(merged.items()))
-
-                    def update_landmarks(old: object) -> tuple[object, None]:
-                        # Do not overwrite a concurrent receiving source's
-                        # longer set of already-issued landmarks.
-                        if old != raw_physical:
-                            return MISSING, None
-                        return bundle, None
-
-                    lease.update_issued(
-                        landmark_key, _CONTINUATION_ISSUER, update_landmarks
-                    )
+            for duration, payload, _optional, _nodes in pending:
+                writes[(*source_key, duration)] = payload
+            endpoint = _record(target)
+            writes[key] = endpoint
+            if steps:
+                frontier_key = (*source_key, -1)
+                staged = writes.get(frontier_key, MISSING)
+                if staged is MISSING or _frontier_record(staged)[0] < steps:
+                    writes[frontier_key] = (steps, *endpoint)
+        yield target, reused
     finally:
         pending.clear()
 
@@ -417,9 +340,11 @@ def completed_continuation(
             else nullcontext(None)
         ) as lease,
     ):
+        writes: IssuedWrites = {}
         if not carry_window or steps == DECIMAL_CARRY_WINDOW:
             with _segment(
                 lease,
+                writes,
                 source,
                 steps,
                 before_step,
@@ -429,39 +354,39 @@ def completed_continuation(
                 owner=scratch_owner,
             ) as result:
                 yield result
-            return
-        if lease is not None:
-            key = (source.pairs, source.count, source.center, steps)
-            whole = lease.get_issued(key, _CONTINUATION_ISSUER)
-            if whole is not MISSING:
-                yield PackedQ19.from_record(whole), steps
-                return
-
-        with _segment(
-            lease,
-            source,
-            DECIMAL_CARRY_WINDOW,
-            before_step,
-            carry_window=True,
-            scratch=scratch,
-            ledger=ledger,
-            owner=scratch_owner,
-        ) as (image, prefix_reused):
-            remaining = steps - DECIMAL_CARRY_WINDOW
-            if remaining == DECIMAL_CARRY_WINDOW and image == source:
-                yield image, prefix_reused + remaining
-                return
+        else:
+            if lease is not None:
+                key = (*_record(source), steps)
+                whole = lease.get_issued(key, _CONTINUATION_ISSUER)
+                if whole is not MISSING:
+                    yield PackedQ19.from_record(whole), steps
+                    return
             with _segment(
                 lease,
-                image,
-                remaining,
+                writes,
+                source,
+                DECIMAL_CARRY_WINDOW,
                 before_step,
+                carry_window=True,
                 scratch=scratch,
-                landmark_offset=DECIMAL_CARRY_WINDOW,
                 ledger=ledger,
                 owner=scratch_owner,
-            ) as (
-                target,
-                suffix_reused,
-            ):
-                yield target, prefix_reused + suffix_reused
+            ) as (image, prefix_reused):
+                remaining = steps - DECIMAL_CARRY_WINDOW
+                if remaining == DECIMAL_CARRY_WINDOW and image == source:
+                    yield image, prefix_reused + remaining
+                else:
+                    with _segment(
+                        lease,
+                        writes,
+                        image,
+                        remaining,
+                        before_step,
+                        scratch=scratch,
+                        landmark_offset=DECIMAL_CARRY_WINDOW,
+                        ledger=ledger,
+                        owner=scratch_owner,
+                    ) as (target, suffix_reused):
+                        yield target, prefix_reused + suffix_reused
+        if lease is not None and writes:
+            lease.put_issued_batch(writes, _CONTINUATION_ISSUER, keep=_keep_receipt)
