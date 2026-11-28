@@ -3876,3 +3876,111 @@ The combined guarded Colima selection passed 112 tests on `f73f5701`.
 Strict mypy, Pyright, Ruff and formatting passed on the four changed Python
 files. The first combined source-policy check timed out at 60 seconds.
 The recheck passed in 44.01 seconds on the same tree.
+
+### Ordered clip and source authority follow-up from `e4df0053`
+
+`b3fa5a63` selects the intersection of a reciprocal clip with the certified
+six-column suffix before opening the irregular head. The source supplies
+the exponent and physical width. Removing the ordered right boundary uses
+the existing `Mahler_CF_Low_Period` and `Mahler_CF_Reciprocal_Native_Head`
+laws. Across 22 installed reciprocal requests, row opens fell from 103 to
+87 and opened digits from 409 to 376. At 256 ticks the mixed pivot opened
+one irregular digit, and the next settled-only pivot opened none.
+
+Five interleaved installed trials matched every CF packet. For the
+3,840-tick reciprocal control, warm medians were 3.960 and 3.767 ms, and
+4,096-tick medians were 3.970 and 4.002 ms. A matched confirmation gave
+5.423 and 4.996 ms at 3,840 and 4.486 and 4.349 ms at 4,096. The 63-tick
+cold control changed from 115.386 to 124.140 ms on the first run and
+192.208 to 192.756 ms on confirmation. At 256 ticks the warm result rose
+by 0.112 and 0.111 ms across the two runs. These samples support reduced
+source work for the admitted clips. The native transport remains opt-in.
+
+`f5c626b9` and `b7299d8d` add exact collar and field controls. At tick 9,967 the
+installed two-place 5rev10 fields return 25, 175, and 175 for seeds 1,
+196, and 205, respectively. All three-place requests refuse. Independent
+literal checks give the exact lifts 925, 175, and 400 and find the
+trailing-five predicate at tick 9,965 for seeds 1 and 196. The current
+moving cut cannot issue that predicate. `d2c56e70` proves the physical
+two-step condition, the field residue 50 modulo 125, and the guarded lift
+modulo 1,125. The registered `Five_Reverse` gate passed in 164.01 seconds
+with its oracle and skipped-proof checks. The 2rev10 collar fixture keeps
+identical low 415 digits, C0 phase and width, and changes the next inward
+digit. At four ticks the exact selected digit changes from 7 to 9.
+
+A bounded capacity probe of the exact 2rev10 pointed kernel recovered
+digit 6 at seed 1, tick 9,967 through overlapping windows of at most 512
+two-tick steps. It retained 5,541 nodes and 10,932 entries before cleanup,
+and executed 13,120 packed row evaluations plus 573 semantic cones. The
+same fresh wheel refused the 1,024-, 256-, 128-, and 64-step stride
+variants at the 10,000-node budget. The installed cut query still needs a
+source-issued action that avoids this packed work. The odd and even
+return closures remain separate proof obligations.
+
+`90351701` tries an eligible packed child on a memo miss after genuine
+whole-cone refusal. A dense 512-digit input at 128 two-tick steps completed
+at cap 1,350 through five admitted children. Cap 1,300 still refused.
+Publication-failure controls restore the arena and can retry the same
+source. `a249b8cb` shares publication with the carry-spacetime owner,
+keeps the scheduler at 999 lines, and passes strict typing and source
+policy. The final installed ARM64 wheel repeated the 1,350-cap child
+dispatch, 1,300-cap refusal, and periodic root hit with exact memo reuse.
+The installed CLI controls all used their ordinary root path. Cold
+medians stayed within 3% across five matched trials. The seed-196,
+tick-64 warm-process control was 3.169 and 3.304 ms. The measured capacity
+gain belongs to the genuine root-refusal fixture.
+
+The original 2,048-digit, 512-two-tick input also reproduced on the
+installed wheels. At cap 5,000 the baseline refused at node 5,001 and
+the candidate matched literal arithmetic through five 256-step children
+and 380 scalar cone visits. Warm memo lookup made no further packed
+attempts. Cap 4,700 still refused. This fixture compares capacity and
+executed work; the CLI controls do not exercise its child path.
+
+`c2532d70` passed the registered `Reverse_Residuals` session. It proves
+the newborn carry after a specific authenticated quiet window and the
+following separately checked birth. The later seed-196 sources at 64,
+66, and 68 have exact projected seams `(85,47)`, `(66,56)`, and `(35,53)`
+from the six-digit relation, with ambiguous whole receiving windows.
+Their projections preserve both unresolved inlets. The existing source
+transfer ring accepts the g66 seam. It refuses the second carry phase at
+g64 and g68. The live splice still needs checked physical clipping and
+compound border and ring publication. `268a6cd4` independently restores
+exact-record rollback if accounting fails after border retention. The
+fault tests preserve earlier same-key and other-key receipts.
+
+`1104435d` moves the guarded port and symbolic Near action to one clean
+source session and switches the real Entry and phase-program consumers.
+The new session and changed `Comma_Semantic_B1` receiving build passed
+with their configured dependency checks. `9197386f` also moves the typed
+phase alphabet out of the rank theory for its two class consumers. The
+standalone alphabet and changed receiving session checked. The mixed
+phase-class endpoint still supplies transitive rank and occurrence
+authority. Whole-decade termination, ordered Future coverage, and release
+export remain open.
+
+`96c15601` moves the Entry core and rebase, typed phase action, source
+specialization, and ordered round evaluator to the clean source session.
+The existing B1 receiver consumes them, while the packed-output adapter remains with
+its legacy consumers. The clean source build passed in 81 seconds. The
+exact final receiver, including the source dependency audit, passed in
+217 seconds following a whitespace-only correction to the line cap.
+Five guarded release-source tests and repository policy passed. The
+phase-134 termination proof still reaches `Comma_Continue_Image_Bridge`.
+
+The fresh wheel refused indices 1, 20,000, and 412,987,859 through
+412,987,861 with exit 3 because its kernel-admitted Future registry is
+empty. The guarded release proof-index run at `a249b8cb` reported missing
+oracle audits, retired Comma authorities, and missing symbolic authorities
+before its 60-second timeout. The aggregate release gate remains open.
+
+The guarded CF and rev10 selection passed 149 tests, including the fresh
+Linux ARM64 installed-wheel controls. Strict typing, Ruff, and formatting
+passed on seven changed Python files. The source-policy recheck passed in
+46.97 seconds after an earlier 60-second timeout. The later guarded
+selection passed 173 tests against the integrated source and fresh ARM64
+wheel, including the synthetic Comma release dependency guards. The
+integrated scheduler correction's source-policy check passed in 54.53
+seconds. The follow-up guarded five-reverse selection passed 41 tests
+with all three late seed controls against that wheel. Integrated source
+policy at `96c15601` passed in 47.16 seconds.
