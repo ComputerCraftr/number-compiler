@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from contextlib import closing
+from contextlib import AbstractContextManager, closing
 from dataclasses import dataclass
 from typing import Final, cast
 
@@ -44,6 +44,8 @@ from number_compiler.sequences.double_reverse.temporal_hashlife_types import (
     DoubleReverseSourcePrefix,
     UncertifiedPointedStencilError,
 )
+
+from .temporal_carry_spacetime import native_root_transaction, try_native_root_endpoint
 
 DOUBLE_REVERSE_SOURCE_IMAGE_VERSION: Final[str] = "decimal-2rev-source-image-v1"
 
@@ -133,6 +135,9 @@ class DoubleReverseMachine:
 class DoubleReverseSourceAdapter:
     family = "double-reverse"
     semantic_version = DOUBLE_REVERSE_SOURCE_IMAGE_VERSION
+
+    def composite_transaction(self) -> AbstractContextManager[None]:
+        return native_root_transaction(self)
 
     @property
     def closed(self) -> bool:
@@ -706,14 +711,12 @@ class DoubleReverseSourceAdapter:
         if (
             prior.action.steps == 0
             and prior.root == self.source.root
-            and 512 <= exact_action.steps <= 1024
-            and 0 < self.source.seed.bit_length() <= 16
+            and exact_action.steps >= 512
         ):
-            from .temporal_carry_spacetime import try_native_source_suffix
-
-            result = try_native_source_suffix(self, exact_action.steps)
+            result = try_native_root_endpoint(self, exact_action.steps)
         if (
-            exact_action.steps >= 256
+            result is None
+            and exact_action.steps >= 256
             and self.source.seed.bit_length() >= 425
             and prior.action.steps == 0
             and prior.root == self.source.root
@@ -784,9 +787,7 @@ class DoubleReverseSourceAdapter:
         if result is None:
             return None
         combined = self.compose_actions(prior.action, exact_action)
-        # The published engine action is retained in its own ledger memo. The
-        # scheduler payload needs only the exact output root; duplicating the
-        # action here created a second, weakly bound provenance record.
+        # The engine retains its action; the scheduler payload owns the root.
         payload = _DoubleReverseImage(self.issuer, self.source, combined, result)
         self.ledger.bump(
             _double_reverse_keys.DOUBLE_REVERSE_COMPLETED_T2_PUBLICATIONS,

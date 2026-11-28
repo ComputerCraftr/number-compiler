@@ -10,6 +10,7 @@ constructor, not an all-depth period certificate.
 from __future__ import annotations
 
 from collections.abc import Callable, MutableMapping
+from contextlib import AbstractContextManager
 from typing import TYPE_CHECKING, Protocol, cast
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
@@ -468,6 +469,70 @@ def try_native_source_suffix(
             adapter.width_bits(width) <= adapter.max_state_bits
         ),
     )
+
+
+def try_native_root_endpoint(
+    adapter: DoubleReverseSourceAdapter, ticks: int
+) -> int | None:
+    """Try a bounded native endpoint on the exact original source."""
+    import os
+    import platform
+
+    if type(ticks) is not int or not 0 <= ticks <= adapter.max_steps:
+        raise ValueError("native reflected root exceeds its admitted horizon")
+    native_arm = platform.machine().lower() in {"arm64", "aarch64"}
+    if (
+        512 <= ticks <= (8192 if native_arm else 1024)
+        and 0 < adapter.source.seed.bit_length() <= 16
+    ):
+        result = try_native_source_suffix(adapter, ticks)
+        if result is not None:
+            return result
+    if (
+        ticks < 4096
+        or os.environ.get("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", "1") != "1"
+        or not native_arm
+    ):
+        return None
+    from number_compiler.arithmetic.carry.native_reverse_actions import (
+        diagonal_endpoint,
+    )
+
+    checkpoint = len(adapter.arena.nodes)
+    try:
+        return diagonal_endpoint(
+            adapter.ledger,
+            adapter.scratch_owner,
+            adapter.source.seed,
+            2,
+            ticks,
+            adapter.max_state_bits,
+            lambda digits, _work: adapter.arena.word(
+                bytes(ord(digit) - 48 for digit in digits)
+            ),
+        )
+    except BaseException as error:
+        if len(adapter.arena.nodes) > checkpoint:
+            try:
+                adapter.arena.rollback_unpublished_suffix(checkpoint)
+            except BaseException as cleanup_error:
+                raise error from cleanup_error
+        raise
+
+
+def native_root_transaction(
+    adapter: DoubleReverseSourceAdapter,
+) -> AbstractContextManager[None]:
+    """Keep candidate arena nodes provisional through scheduler publication."""
+    from number_compiler.resources.lifecycle import cleanup_on_error
+
+    checkpoint = len(adapter.arena.nodes)
+
+    def rollback() -> None:
+        if len(adapter.arena.nodes) > checkpoint:
+            adapter.arena.rollback_unpublished_suffix(checkpoint)
+
+    return cleanup_on_error(rollback)
 
 
 def _native_reflected_endpoint(
