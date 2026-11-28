@@ -36,6 +36,11 @@ def installed_supplied_period_checks_each_oriented_word_once() -> None:
             patch.object(
                 bank, "advance_periodic_state", side_effect=AssertionError("replay")
             ),
+            patch.object(
+                bank.RelativePairAction,
+                "frame",
+                side_effect=AssertionError("relative counts opened a joint frame"),
+            ),
         ):
             rc = main(
                 [

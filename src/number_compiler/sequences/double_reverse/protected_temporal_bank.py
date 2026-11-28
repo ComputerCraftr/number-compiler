@@ -28,6 +28,7 @@ from number_compiler.arithmetic.automata.slp_interval import (
 )
 from number_compiler.arithmetic.automata.slp_walks import symbol_at
 from number_compiler.arithmetic.automata.word_period import canonical_primitive_rotation
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.fields.decimal_pair_partition import (
     DECIMAL_PAIR_BANDS,
     DecimalPairBand,
@@ -50,7 +51,8 @@ from ._temporal_bank_authority import (
     issue_source_record,
     validate_source_record,
 )
-from .relative_stencil import checked_translation, relative_digit
+from .relative_bank_counts import rail_digit, relative_counts
+from .relative_stencil import checked_translation
 from .stencil_moore import stencil_cell
 from .temporal_hashlife import edge_phase, growth_ports
 
@@ -576,31 +578,16 @@ class RelativePairAction:
 
     def digits(self, tick: int) -> tuple[int, int]:
         left_births, right_births = growth_ports(self.phase, tick)
-        if self.block_ticks == 1:
-            return (
-                self.left[(self.left_entry + self.left_shift * tick) % len(self.left)],
-                self.right[
-                    (
-                        self.right_entry
-                        + self.right_shift * tick
-                        + right_births
-                        - left_births
-                    )
-                    % len(self.right)
-                ],
-            )
-        blocks, remainder = divmod(tick, self.block_ticks)
         return (
-            relative_digit(
-                self.left, self.left_entry + self.left_shift * blocks, remainder
+            rail_digit(
+                self.left, self.left_entry, self.left_shift, self.block_ticks, tick
             ),
-            relative_digit(
+            rail_digit(
                 self.right,
-                self.right_entry
-                + self.right_shift * blocks
-                + right_births
-                - left_births,
-                remainder,
+                self.right_entry + right_births - left_births,
+                self.right_shift,
+                self.block_ticks,
+                tick,
             ),
         )
 
@@ -612,22 +599,9 @@ class RelativePairAction:
         )
 
     def counts(self, extent: int) -> dict[str, int]:
-        # Both primitive periods divide the supplied spatial motif length.
-        # Contract the two parity-track source residue classes with their
-        # exact multiplicities. No requested temporal interval is expanded,
-        # no successor states or temporal frame word are retained.
-        result = {bank_channel_name(c): 0 for c in BANK_CHANNELS}
-        track = self.return_multiple // 2
-        for parity in (0, 1):
-            copies, tail = divmod((extent + 1 - parity) // 2, track)
-            for j in range(track if copies else tail):
-                weight = copies + int(j < tail)
-                if not weight:
-                    continue
-                f = self.frame(2 * j + parity)
-                for c in BANK_CHANNELS:
-                    result[bank_channel_name(c)] += weight * f.scalar(c)
-        return result
+        return relative_counts(
+            self, extent, {bank_channel_name(c): 0 for c in BANK_CHANNELS}
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -708,10 +682,45 @@ class ProtectedPeriodicBank(SourceAuthorizedRecord):
         )
         return frames, authority
 
-    def counts(self) -> dict[str, int]:
+    def counts(
+        self,
+        *,
+        ledger: ResourceLedger | None = None,
+        scratch_owner: int | None = None,
+    ) -> dict[str, int]:
         validate_source_record(self)
+        if (ledger is None) != (scratch_owner is None):
+            raise ValueError("relative count resource handles are incomplete")
         if self.relative is not None:
-            return self.relative.counts(self.f_steps)
+            action = self.relative
+            if ledger is None:
+                return action.counts(self.f_steps)
+            assert scratch_owner is not None
+            slots = len(action.left) + len(action.right)
+            with ExitStack() as scratch:
+                try:
+                    scratch.enter_context(
+                        ledger.reservation(
+                            scratch_owner, nodes=32 + 16 * slots, entries=4 * slots
+                        )
+                    )
+                except BlockContextBudgetExceeded:
+                    # Optional support storage cannot expand the query budget.
+                    # The old exact weighted period scan holds one frame.
+                    count = action.return_multiple
+                    copies, tail = divmod(self.f_steps, count)
+                    result = {
+                        bank_channel_name(channel): 0 for channel in BANK_CHANNELS
+                    }
+                    for tick in range(count if copies else tail):
+                        frame = action.frame(tick)
+                        weight = copies + (tick < tail)
+                        for channel in BANK_CHANNELS:
+                            result[bank_channel_name(channel)] += weight * frame.scalar(
+                                channel
+                            )
+                    return result
+                return action.counts(self.f_steps)
         return {
             bank_channel_name(channel): (
                 sum(frame.scalar(channel) for frame in self.prefix_frames)

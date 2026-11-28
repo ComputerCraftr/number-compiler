@@ -619,8 +619,30 @@ def test_three_phase_return_grammar_cli_matches_literal_counts(
     assert packet["relative"]["block_ticks"] == 3
     assert packet["represented_steps"] == 400
     assert packet["counts"]["carry_xor"] == 278
-    assert evaluated == 90
+    assert evaluated == 0
     assert packet["prefix_frames"] == packet["motif"] == packet["suffix"] == []
+
+
+@pytest.mark.parametrize("lengths", ((7, 13), (12, 18), (2, 8), (1, 1)))
+def test_relative_crt_counts_include_every_partial_residue(
+    lengths: tuple[int, int],
+) -> None:
+    from number_compiler.sequences.double_reverse.relative_bank_counts import (
+        periodic_pair_weights,
+    )
+
+    lsize, rsize = lengths
+    left = tuple((i * i + 3) % 10 for i in range(lsize))
+    right = tuple((i * 3 + 7) % 10 for i in range(rsize))
+    for extent in (1, lsize, rsize, lsize * rsize - 1, lsize * rsize + 7, 1001):
+        expected = [0] * 19
+        xor = 0
+        for tick in range(extent):
+            a = left[tick % lsize]
+            b = right[tick % rsize]
+            expected[a + b] += 1
+            xor += (a >= 5) != (b >= 5)
+        assert periodic_pair_weights(left, right, extent) == (expected, xor)
 
 
 def test_three_phase_return_rejects_nonreturning_or_corrupt_halo() -> None:

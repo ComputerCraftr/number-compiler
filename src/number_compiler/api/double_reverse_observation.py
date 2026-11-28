@@ -362,7 +362,9 @@ def _observe_double_reverse_cylinder(
                 name,
                 {
                     **shape,
-                    "counts": bank.counts(),
+                    "counts": bank.counts(
+                        ledger=term.resource_ledger, scratch_owner=term.scratch_owner
+                    ),
                     "represented_steps": bank.represented_steps,
                     "position_unit": "entry_outer_to_inner_pair",
                     "region_unit": "entry_source_half_open_digits",

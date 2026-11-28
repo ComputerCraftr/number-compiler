@@ -253,11 +253,24 @@ The carry coefficient is source-selected at each position.  Modulo 32 only
 the projected carry polynomial is recovered; it is not a certificate for a
 full tape or for the next source word.\<close>
 
+lemma double_reverse_relative_crt_coordinate:
+  fixes left inverse ring winding start k :: int
+  assumes transport: "left * inverse = 1 + winding * ring"
+  shows "((start + k * left) * inverse) mod ring =
+    (start * inverse + k) mod ring"
+proof -
+  have "(start + k * left) * inverse = start * inverse + k * (left * inverse)"
+    by (simp add: algebra_simps)
+  also have "... = (start * inverse + k) + (k*winding)*ring"
+    unfolding transport by (simp add: algebra_simps)
+  finally show ?thesis by simp
+qed
+
 ML \<open>
   val checked = @{thms double_reverse_cut_column_balance
     double_reverse_cut_columns_normalize
     double_reverse_cut_mod32_carry_projection
-    double_reverse_cut_integer_carry_projection};
+    double_reverse_cut_integer_carry_projection double_reverse_relative_crt_coordinate};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Double-reverse carry-cut refinement depends on an oracle";
   val _ = if Thm_Deps.has_skip_proof checked
