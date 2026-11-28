@@ -48,6 +48,7 @@ def main() -> None:
 
     opens: list[tuple[int, int, int]] = []
     requested_clips: set[tuple[int, int]] = set()
+    settled_clips: set[tuple[int, int]] = set()
     raw_interval = tiles.reciprocal_row_interval
 
     def row_interval(q: int, row: int, width: int, start: int, count: int) -> int:
@@ -70,7 +71,24 @@ def main() -> None:
                     return original(tile, start, length)
         return original(tile, start, length)
 
-    for horizon, count, check in ((2048, 269, segment), (3584, 471, boundary_segment)):
+    def settled_segment(tile: tiles.ReciprocalTile, start: int, length: int) -> Matrix2:
+        if not tile.sealed or tile.first_exponent != 9:
+            return original(tile, start, length)
+        clip = (start, length)
+        if clip not in ((0, 3), (3, 2)):
+            return original(tile, start, length)
+        with patch.object(tiles, "reciprocal_row_interval", wraps=raw_interval) as read:
+            matrix = original(tile, start, length)
+        expected = [(5**9, 0, 7, 0, 1)] if start == 0 else []
+        assert [call.args for call in read.call_args_list] == expected
+        settled_clips.add(clip)
+        return matrix
+
+    for horizon, count, check in (
+        (256, 36, settled_segment),
+        (2048, 269, segment),
+        (3584, 471, boundary_segment),
+    ):
         args = [*args_prefix, str(horizon)]
         with (
             patch.dict(os.environ, {"NUMBER_COMPILER_ENABLE_CF_CONTINUANT": "0"}),
@@ -88,6 +106,7 @@ def main() -> None:
         assert packet["coefficient_count"] == count
     assert (28, 5) in hits
     assert opens == [(2, 0, 1)]
+    assert settled_clips == {(0, 3), (3, 2)}
     print(f"{len(hits)} installed irregular clips and 2 reused complete rows")
 
 

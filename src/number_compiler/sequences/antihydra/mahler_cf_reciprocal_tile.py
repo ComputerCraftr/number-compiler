@@ -58,6 +58,17 @@ def _indexed_interval(prefixes: bytes, start: int, length: int) -> MatrixEntries
     return multiply_entries(_adjugate(first, start), end)
 
 
+def _settled_interval(exponent: int, length: int, trailing: int) -> MatrixEntries:
+    """Remove the right boundary of a settled action in physical order."""
+    if length == trailing == 1:
+        return SETTLED_TENS_ACTION
+    action = settled_low_action(exponent, length + trailing)
+    if trailing:
+        tail = settled_low_action(exponent, trailing)
+        return multiply_entries(action, _adjugate(tail, trailing))
+    return action
+
+
 def _native_continuant() -> _NativeContinuant | None:
     return cast(_NativeContinuant | None, native_continuant_module())
 
@@ -195,11 +206,9 @@ class ReciprocalTile:
                 # The retained irregular head and the settled suffix cover
                 # this clip. Remove the right tail in physical matrix order.
                 right = width - end
-                successor = self.first_exponent + 1
-                tail = settled_low_action(successor, width - max(position, cut))
-                if right:
-                    trailing = settled_low_action(successor, right)
-                    tail = multiply_entries(tail, _adjugate(trailing, right))
+                tail = _settled_interval(
+                    self.first_exponent + 1, end - max(position, cut), right
+                )
                 if position < cut:
                     head = _indexed_interval(
                         self.last_prefixes, position, cut - position
@@ -245,28 +254,16 @@ class ReciprocalTile:
             exponent = (
                 None if self.first_exponent is None else self.first_exponent + row
             )
-            # Only an interval ending at the physical low edge admits the
-            # settled suffix action directly; a moving cut uses the exact path.
-            suffix_count = (
-                min(_SETTLED_COLUMNS, count, width, exponent)
-                if exponent is not None and start + count == width
-                else 0
-            )
-            action = (
-                settled_low_action(exponent, suffix_count)
-                if exponent is not None and suffix_count
-                else None
-            )
-            if (
-                exponent is not None
-                and exponent >= 2
-                and width >= 2
-                and start + count == width - 1
-            ):
-                # A clipped prefix ending on the settled tens digit of 25.
-                suffix_count = 1
-                action = SETTLED_TENS_ACTION
-            prefix_count = count - suffix_count
+            trailing = width - start - count
+            prefix_count = count
+            action = None
+            if exponent is not None and trailing < _SETTLED_COLUMNS:
+                # Open only the irregular head. The intersecting low columns
+                # use the same phase action after removing their right boundary.
+                suffix_count = min(count, min(_SETTLED_COLUMNS, exponent) - trailing)
+                if suffix_count > 0:
+                    action = _settled_interval(exponent, suffix_count, trailing)
+                    prefix_count -= suffix_count
             if (
                 self._building
                 and self.index_last

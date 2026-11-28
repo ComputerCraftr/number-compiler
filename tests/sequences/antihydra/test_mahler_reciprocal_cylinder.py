@@ -478,14 +478,16 @@ def test_interrupted_first_reciprocal_clip_releases_optional_charge(
 
     ledger = ResourceLedger()
     with Pow5OrderedBlockSource(ledger, reciprocal=True) as source:
+        source.next_block(4, 1000)
+        source.next_block(4, 1000)
         block = source.next_block(4, 1000)
         reserved = ledger.nodes
         with monkeypatch.context() as patch:
             patch.setattr(tiles, "reciprocal_row_interval", interrupted)
             with pytest.raises(KeyboardInterrupt, match="clip interrupted"):
-                block.segment(3, 1)
+                block.segment(0, 1)  # The irregular leading digit of 5**9.
         assert ledger.nodes == reserved
-        assert block.segment(3, 1).entries == (2, 1, 1, 0)
+        assert block.segment(0, 1).entries == (2, 1, 1, 0)
     assert ledger.nodes == ledger.entries == 0
 
 

@@ -70,8 +70,10 @@ def test_reciprocal_physical_suffix_is_selected_before_digit_read(
         tile = tiles.ReciprocalTile(value, (width,), 0, width, exponent)
         observed.add(min(width, 6))
         assert tile.product == _literal(value, width)
-        for start in range(max(0, width - 6), width):
-            count = width - start
-            assert tile.segment(start, count) == _literal(value % 10**count, count)
+        for start in range(width):
+            for end in range(start + 1, width + 1):
+                count = end - start
+                clip = value // 10 ** (width - end) % 10**count
+                assert tile.segment(start, count) == _literal(clip, count)
     assert {5, 6} <= observed
     assert calls
