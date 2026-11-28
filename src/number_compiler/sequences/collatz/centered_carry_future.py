@@ -89,6 +89,15 @@ class CenteredCarryFuture:
             8 * (self.precision + self.centered.bit_length() + len(cuts) * 65 + 64)
         )
         boundaries = sorted({cut for cut in cuts if cut > self.headroom})
+        # A complete consecutive low-cut demand is a unit return, so its
+        # exact first hit is available without a phase walk. Sparse and
+        # single-cut requests retain their original bounded evaluator.
+        if len(boundaries) >= 2 and all(
+            cut == self.headroom + index
+            for index, cut in enumerate(boundaries, start=1)
+        ):
+            first = 1 << (len(boundaries) - 1)
+            return CarryEventHits(first if first <= horizon else None)
         segments: list[tuple[int, int, bool]] = []
         previous = 0
         for cut in boundaries:

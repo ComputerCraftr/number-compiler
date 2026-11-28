@@ -4208,3 +4208,14 @@ matched the literal endpoint. Five interleaved cold medians were 262.5 and
 264.8 ms. The warm H12 108-to-64 comparison moved from 81.9 to 46.0 us and
 reused all 64 ticks in both wheels. Injected failures after early and late
 writes left zero reuse on the 64-step retry, including the H12 path.
+
+### Collatz consecutive carry cuts
+
+The live carry demand uses the common unit return for consecutive active
+cuts starting immediately above the authenticated source valuation. The
+registered `Collatz_Cylinder_Refinement` session checked the exact first
+return for multipliers 3, 5, and 15 and the incompatible corrected cut.
+The installed wheel found the first hit at 4,096 for cuts 10,001–10,013
+with a one-state phase budget. The installed CLI reported normalized and
+physical offsets 4 and 8 for seed 31 and cuts 6–8. Sparse demands retain
+their budgeted exact evaluator.
