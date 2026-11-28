@@ -558,3 +558,49 @@ def test_border_metric_failure_rolls_back_only_new_receipt(
     finally:
         owner.dispose()
     assert ledger.nodes == ledger.entries == 0
+
+
+def test_pointed_equal_first_observation_does_not_merge_ordered_successors() -> None:
+    """The original and newborn inward ports must remain separate."""
+    observations: list[tuple[tuple[int, int], tuple[int, int, int]]] = []
+    for value in (8390199009, 8390190009):
+        source = str(value)
+        source_pairs = tuple(
+            int(left) + int(right)
+            for left, right in zip(source, source[::-1], strict=True)
+        )
+        assert source_pairs[:3] == (17, 3, 9)
+        ledger = ResourceLedger()
+        owner = ReversePairQ19OutputOwner(
+            ledger, tuple(map(int, source[::-1])), base=10
+        )
+        try:
+            certificate = owner.certify_border_growth(
+                owner.initial, steps=2, window_digits=3
+            )
+            certificate.validate(owner, owner.initial)
+            assert certificate.growth_word == (1, 0)
+        finally:
+            owner.dispose()
+        assert ledger.nodes == ledger.entries == 0
+        born = value + int(source[::-1])
+        born_text = str(born)
+        born_pairs = tuple(
+            int(left) + int(right)
+            for left, right in zip(born_text, born_text[::-1], strict=True)
+        )
+
+        def reset(pairs: tuple[int, ...]) -> int:
+            return next((int(pair > 9) for pair in pairs if pair != 9), 0)
+
+        inlets = (reset(source_pairs[3:]), reset(born_pairs[3:]))
+        successor = born + int(born_text[::-1])
+        successor_text = str(successor)
+        successor_pairs = tuple(
+            int(left) + int(right)
+            for left, right in zip(successor_text, successor_text[::-1], strict=True)
+        )
+        observations.append(
+            (inlets, (successor_pairs[0], successor_pairs[1], successor_pairs[2]))
+        )
+    assert observations == [((1, 0), (17, 3, 7)), ((0, 0), (17, 3, 5))]
