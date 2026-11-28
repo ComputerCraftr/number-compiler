@@ -26,6 +26,40 @@ lemma conditioned_birth_reset:
   shows "pair_sum_inlet b s x = pair_sum_inlet b s False"
   using assms by (cases x; auto simp: pair_sum_inlet_def carry_bit_def; arith)
 
+text \<open>The two-cell first-birth guard retains both the selected carry and
+the emitted pair sum. A non-EQ source coefficient sends both inlet choices
+to the same pointed successor, before any future reset is examined.\<close>
+
+definition q19_birth_guard_successor ::
+  "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> bool \<Rightarrow> nat \<times> nat" where
+  "q19_birth_guard_successor source low prior inlet =
+    ((source + carry_bit inlet) div 10,
+      low + (prior + (source + carry_bit inlet) div 10) mod 10)"
+
+lemma q19_birth_non_eq_pointed_successor:
+  assumes "source < 19" "source \<noteq> 9"
+  shows "q19_birth_guard_successor source low prior False =
+    q19_birth_guard_successor source low prior True"
+  using nat_less_nineteen_cases[OF assms(1)] assms(2)
+  by (elim disjE; simp_all add: q19_birth_guard_successor_def carry_bit_def)
+
+lemma q19_birth_eq_pointed_successor:
+  "q19_birth_guard_successor 9 low prior False = (0, low + prior mod 10)"
+  "q19_birth_guard_successor 9 low prior True = (1, low + (prior + 1) mod 10)"
+  by (simp_all add: q19_birth_guard_successor_def carry_bit_def)
+
+lemma q19_birth_non_eq_shared_pointed_projection:
+  assumes "source < 19" "source \<noteq> 9"
+  shows "case_prod (\<lambda>low high. if selector then high else low)
+    (pointed_pair_image (q19_birth_guard_successor source low prior False)
+      (q19_birth_guard_successor source low prior True) project) =
+    project (q19_birth_guard_successor source low prior False)"
+  using pointed_pair_image_exact[of selector
+    "q19_birth_guard_successor source low prior False"
+    "q19_birth_guard_successor source low prior True" project]
+    q19_birth_non_eq_pointed_successor[OF assms]
+  by simp
+
 lemma conditioned_birth_double_eq:
   assumes "2 \<le> b"
   shows "conditioned_birth_carry b (b-1) (b-1) u v c =
@@ -195,9 +229,13 @@ qed
 ML \<open>
   val checked = @{thms conditioned_birth_decimal conditioned_birth_double_eq conditioned_birth_cubic
     conditioned_birth_decimal_selection conditioned_quiet_decimal quiet_cubic_edges conditioned_quiet_cubic_decimal_controls
-    quiet_cubic_last_digit quiet_cubic_even_interior quiet_cubic_odd_interior};
-  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
-    then () else error "Unchecked conditioned birth carry";
+    quiet_cubic_last_digit quiet_cubic_even_interior quiet_cubic_odd_interior
+    q19_birth_non_eq_pointed_successor q19_birth_eq_pointed_successor
+    q19_birth_non_eq_shared_pointed_projection};
+  val _ = if null (Thm_Deps.all_oracles checked) then ()
+    else error "Conditioned birth carry depends on an oracle";
+  val _ = if Thm_Deps.has_skip_proof checked
+    then error "Skipped conditioned birth carry proof" else ();
 \<close>
 
 end

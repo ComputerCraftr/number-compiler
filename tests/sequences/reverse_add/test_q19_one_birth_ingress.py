@@ -64,7 +64,7 @@ def test_live_border_uses_all_inlet_singleton_before_second_step(
 ) -> None:
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_Q19_ONE_BIRTH_INGRESS", "1")
     digits = tuple(map(int, "900544455998"[::-1]))  # 196 after 23 physical ticks
-    results: list[tuple[tuple[int, ...], int]] = []
+    results: list[tuple[tuple[int, ...], int, int, int]] = []
     original = first_birth_inner_carry
 
     def no_inlet(
@@ -97,6 +97,12 @@ def test_live_border_uses_all_inlet_singleton_before_second_step(
                     (
                         cert.growth_word,
                         ledger.counters["reverse_q19_border_control_edge_transitions"],
+                        ledger.counters.get(
+                            "reverse_quotient_q19_birth_guard_contracted_rows", 0
+                        ),
+                        ledger.counters.get(
+                            "reverse_quotient_q19_birth_guard_evaluated_rows", 0
+                        ),
                     )
                 )
             finally:
@@ -105,6 +111,7 @@ def test_live_border_uses_all_inlet_singleton_before_second_step(
     assert original(digits, 8192)[0] in (0, 1)
     assert results[0][0] == results[1][0] == (1, 0, 1, 0, 1, 0, 1, 0)
     assert results[1][1] < results[0][1]
+    assert results[1][2:] == (1, 3)
 
 
 def _all_inlet_carries(pair_word: tuple[int, ...]) -> set[int]:

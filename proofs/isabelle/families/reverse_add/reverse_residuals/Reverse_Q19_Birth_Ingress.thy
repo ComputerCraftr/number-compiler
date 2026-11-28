@@ -1,5 +1,5 @@
 theory Reverse_Q19_Birth_Ingress
-  imports Reverse_Q19_Mixed_EQ_Phase
+  imports Reverse_Q19_Mixed_EQ_Phase Reverse_Conditioned_Birth_Carry
 begin
 
 text \<open>The first-birth border carries are kept as two ordered inlet
@@ -158,10 +158,49 @@ theorem q19_bi_physical_source_cell:
   using q19_mixed_actual_source_cell[OF assms(1-3)] assms(4)
   by (simp add: q19_mixed_digit_def q19_mixed_bit_carry q19_bi_bit_def carry_bit_def)
 
+lemma q19_bi_non_eq_pointed_join:
+  assumes "s \<noteq> 9"
+  shows "bi_zero (q19_bi_step st s) = bi_one (q19_bi_step st s)"
+  using assms
+  by (simp add: q19_bi_step_def domain_def Let_def split: if_splits)
+
+theorem q19_bi_physical_non_eq_pointed_source:
+  assumes valid: "valid_pair source" and positive: "0 < i"
+    and bound: "i < length source" and growth: "carry_out False source"
+    and reset: "source ! i \<noteq> 9"
+  shows "step source ! i =
+    snd (q19_birth_guard_successor (source ! i)
+      ((source ! i + q19_bi_bit (carry_out False (take i source))) mod 10)
+      (source ! (i - 1) mod 10) False)"
+proof -
+  have member: "source ! i \<in> set source" using bound by (rule nth_mem)
+  have coefficient: "source ! i < 19"
+    using valid member unfolding valid_pair_def by (auto; arith)
+  have reset_carry:
+    "carry_apply (domain (source ! i))
+        (carry_out False (rev (drop (Suc i) source))) =
+      carry_apply (domain (source ! i)) False"
+    using reset by (simp add: domain_def)
+  have carry_number:
+    "q19_bi_bit (carry_apply (domain (source ! i)) False) =
+      (source ! i + carry_bit False) div 10"
+    using q19_bi_source_carry_exact[OF coefficient, of False]
+    by (simp add: q19_bi_bit_def carry_bit_def)
+  have cell:
+    "step source ! i =
+      (source ! i + q19_bi_bit (carry_out False (take i source))) mod 10 +
+      (source ! (i - 1) + (source ! i + carry_bit False) div 10) mod 10"
+    using q19_bi_physical_source_cell[OF valid positive bound growth]
+    by (simp only: reset_carry carry_number)
+  show ?thesis using cell
+    by (simp only: q19_birth_guard_successor_def snd_conv mod_add_left_eq)
+qed
+
 ML \<open>
   val checked = @{thms q19_bi_domain_exact q19_bi_source_carry_exact q19_bi_step_response q19_bi_ordered_fold
     q19_bi_singleton_successor_closed q19_bi_singleton_prefix_extension
-    q19_bi_singleton_all_inlets q19_bi_physical_source_cell};
+    q19_bi_singleton_all_inlets q19_bi_physical_source_cell
+    q19_bi_non_eq_pointed_join q19_bi_physical_non_eq_pointed_source};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Q19 birth ingress depends on an oracle";
   val _ = if Thm_Deps.has_skip_proof checked then

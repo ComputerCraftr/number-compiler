@@ -1,0 +1,72 @@
+"""Installed source-bound first-birth guard and ordered readout."""
+
+import json
+import os
+import subprocess
+from pathlib import Path
+from typing import cast
+
+import pytest
+
+from tests.support.reference_arithmetic import literal_reverse_add
+
+
+@pytest.mark.validation
+def test_installed_source_transfer_contracts_the_pointed_first_birth() -> None:
+    python = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
+    if python is None:
+        pytest.skip("requires a fresh installed wheel")
+    cli = Path(python).with_name("number-compiler")
+    env = os.environ.copy()
+    env.pop("PYTHONPATH", None)
+    env.pop("PYTHONHOME", None)
+    env["NUMBER_COMPILER_ENABLE_Q19_ONE_BIRTH_INGRESS"] = "1"
+    args = [
+        str(cli),
+        "reverse-add",
+        "--seed",
+        "196",
+        "--nth",
+        "23",
+        "--no-value",
+        "--info",
+        "temporal.matrix",
+        "--temporal-matrix-kind",
+        "source-transfer",
+        "--temporal-matrix-pair-depth",
+        "2",
+        "--temporal-matrix-steps",
+        "2",
+        "--info",
+        "metrics",
+        "--format",
+        "json",
+    ]
+    run = subprocess.run(args, env=env, capture_output=True, text=True, timeout=15)
+    assert run.returncode == 0, run.stderr
+    packet = cast(dict[str, object], json.loads(run.stdout))
+    info = cast(dict[str, object], packet["info"])
+    matrix = cast(dict[str, object], info["temporal.matrix"])
+    metrics = cast(dict[str, dict[str, dict[str, object]]], info["metrics"])
+    counters = dict(
+        cast(
+            list[tuple[str, int]],
+            metrics["execution_metrics"]["observations"]["reverse_quotient_work"],
+        )
+    )
+    assert counters["q19_birth_guard_contracted_rows"] == 1
+    assert counters["q19_birth_guard_evaluated_rows"] == 3
+    assert matrix["source_width_growth"] == [1, 0]
+    assert matrix["future_q19_roots_constructed"] is False
+    source = str(literal_reverse_add(196, 23))
+    target = str(literal_reverse_add(196, 25))
+    assert matrix["source_pair"] == [int(source[-3]), int(source[2])]
+    endpoints = cast(list[list[int]], matrix["conditional_endpoint_pairs"])
+    assert [int(target[-3]), int(target[2])] in endpoints
+
+    refused = args.copy()
+    refused[refused.index("--temporal-matrix-steps") + 1] = "7"
+    miss = subprocess.run(refused, env=env, capture_output=True, text=True, timeout=15)
+    assert miss.returncode == 2
+    assert not miss.stdout
+    assert "no certified K-digit carry phase" in miss.stderr

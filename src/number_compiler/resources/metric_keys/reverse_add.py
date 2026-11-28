@@ -14,6 +14,12 @@ REVERSE_Q19_GRAM_COMPOSITIONS: Final = "reverse_q19_gram_compositions"
 
 REVERSE_Q19_BROADWORD_SEMANTIC_STEPS: Final = "reverse_q19_broadword_semantic_steps"
 REVERSE_Q19_REUSED_CONTINUATION_STEPS: Final = "reverse_q19_reused_continuation_steps"
+REVERSE_Q19_BIRTH_GUARD_CONTRACTED_ROWS: Final = (
+    "reverse_quotient_q19_birth_guard_contracted_rows"
+)
+REVERSE_Q19_BIRTH_GUARD_EVALUATED_ROWS: Final = (
+    "reverse_quotient_q19_birth_guard_evaluated_rows"
+)
 REVERSE_Q19_INVERSE_SEPARATOR_SOURCE_NODES: Final = (
     "reverse_quotient_inverse_separator_source_nodes"
 )

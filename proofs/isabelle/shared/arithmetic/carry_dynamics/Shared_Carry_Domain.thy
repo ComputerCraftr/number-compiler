@@ -32,6 +32,16 @@ lemma carry_apply_decimal_threshold:
   "carry_apply (domain s) c = (10 \<le> s + (if c then 1 else 0))"
   by (cases c; auto simp: domain_def split: if_splits; arith)
 
+definition pointed_pair_image :: "'a \<Rightarrow> 'a \<Rightarrow> ('a \<Rightarrow> 'b) \<Rightarrow> 'b \<times> 'b" where
+  "pointed_pair_image zero one project =
+    (let low = project zero in (low, if zero = one then low else project one))"
+
+lemma pointed_pair_image_exact:
+  "case_prod (\<lambda>low high. if selector then high else low)
+      (pointed_pair_image zero one project) =
+    project (if selector then one else zero)"
+  by (cases selector; simp add: pointed_pair_image_def Let_def)
+
 lemma decimal_double_digit_floor_carry:
   assumes digit: "d < 10"
   shows "carry_apply (domain (d + d)) c =
@@ -64,10 +74,12 @@ proof -
 qed
 
 ML \<open>
-  val checked = @{thms carry_then_apply carry_apply_decimal_threshold
+  val checked = @{thms carry_then_apply carry_apply_decimal_threshold pointed_pair_image_exact
       carry_domain_idempotent decimal_double_digit_floor_carry};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Shared carry-domain proof depends on an oracle";
+  val _ = if Thm_Deps.has_skip_proof checked
+    then error "Skipped shared carry-domain proof" else ();
 \<close>
 
 end

@@ -36,7 +36,7 @@ def first_birth_inner_carry(
     if digits[0] + digits[-1] != 17 or max_inspections < 3:
         return None, 1
     q = digits[1] + digits[-2]
-    carry, inspected = _first_birth_at(
+    carry, inspected, _ = _first_birth_at(
         width, digits.__getitem__, q, max_inspections - 2
     )
     return carry, inspected + 2
@@ -44,31 +44,34 @@ def first_birth_inner_carry(
 
 def _first_birth_at(
     width: int, digit: Callable[[int], int], q: int, max_inspections: int
-) -> tuple[int | None, int]:
+) -> tuple[int | None, int, int]:
     carry = (q + 1) // 10
     prior = q % 10
     reset0 = reset1 = -1
     inspected = 0
+    contracted = 0
     for i in range(2, width // 2 - 1):
         if inspected >= max_inspections:
-            return None, inspected
+            return None, inspected, contracted
         pair = digit(i) + digit(width - 1 - i)
         low = (pair + carry) % 10
         out0 = pair // 10
-        out1 = (pair + 1) // 10
-        old0, old1 = reset0, reset1
-        r0 = old1 if out0 else old0
-        r1 = old1 if out1 else old0
-        v0 = low + (prior + out0) % 10
-        v1 = low + (prior + out1) % 10
-        reset0 = r0 if r0 >= 0 else -1 if v0 == 9 else int(v0 > 9)
-        reset1 = r1 if r1 >= 0 else -1 if v1 == 9 else int(v1 > 9)
+        selected = reset1 if out0 else reset0
+        value = low + (prior + out0) % 10
+        next0 = selected if selected >= 0 else -1 if value == 9 else int(value > 9)
+        if pair == 9:
+            value1 = low + (prior + 1) % 10
+            reset1 = reset1 if reset1 >= 0 else -1 if value1 == 9 else int(value1 > 9)
+        else:
+            reset1 = next0
+            contracted += 1
+        reset0 = next0
         inspected += 1
         if reset0 == reset1 and reset0 >= 0:
-            return reset0, inspected
+            return reset0, inspected, contracted
         carry = (pair + carry) // 10
         prior = pair % 10
-    return None, inspected
+    return None, inspected, contracted
 
 
 def one_birth_enabled() -> bool:
@@ -101,11 +104,18 @@ def bound_first_birth_inlet(
             return digits[index]
         return owner.digit(source, index)
 
-    carry, visited = _first_birth_at(physical_width, digit, q, remaining)
+    carry, visited, contracted = _first_birth_at(physical_width, digit, q, remaining)
     if visited:
         owner.ledger.bump(
             _reverse_add_keys.REVERSE_Q19_BORDER_CONTROL_SOURCE_PAIR_INSPECTIONS,
             visited,
+        )
+        owner.ledger.bump(
+            _reverse_add_keys.REVERSE_Q19_BIRTH_GUARD_CONTRACTED_ROWS, contracted
+        )
+        owner.ledger.bump(
+            _reverse_add_keys.REVERSE_Q19_BIRTH_GUARD_EVALUATED_ROWS,
+            2 * visited - contracted,
         )
     return carry, visited
 
