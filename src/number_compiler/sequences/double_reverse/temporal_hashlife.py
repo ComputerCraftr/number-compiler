@@ -209,15 +209,16 @@ class DoubleReverseTemporalHashlife(TemporalHashlifeAuditBase):
     def _root(self, handle: DoubleReverseSLPID) -> int:
         if type(handle) is not DoubleReverseSLPID:
             raise ValueError("temporal action has a malformed SLP handle")
-        self._refresh_node_memos()
         root = handle.validate(
             self.issuer, "double_reverse_slp", size=len(self.arena.nodes)
         ).local_id
         if (
-            type(handle.birth_generation) is not int
+            self.arena.node_storage_poisoned
+            or type(handle.birth_generation) is not int
             or self.arena.nodes[root].birth_generation != handle.birth_generation
         ):
             raise ValueError("double-reverse SLP handle is stale")
+        self._refresh_node_memos()
         return root
 
     def root_of(self, handle: DoubleReverseSLPID) -> int:
