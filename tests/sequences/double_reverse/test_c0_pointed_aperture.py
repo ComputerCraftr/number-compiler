@@ -2,7 +2,9 @@
 
 from itertools import product
 
-from number_compiler.sequences.double_reverse.pointed_beatty import select_aperture
+from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
+    select_c0_aperture,
+)
 
 
 def test_first_viable_aperture_by_all_width_residues() -> None:
@@ -19,7 +21,7 @@ def test_first_viable_aperture_by_all_width_residues() -> None:
             if halo <= widths[anchor]:
                 expected = anchor, widths[anchor], halo
                 break
-        plan = select_aperture(5, phase, ticks, stop)
+        plan = select_c0_aperture(5, phase, ticks, stop)
         assert (
             None if plan is None else (plan.offset, plan.width, plan.halo)
         ) == expected

@@ -9,7 +9,7 @@ import pytest
 
 @pytest.mark.validation
 @pytest.mark.parametrize("mode", ("native", "pure"))
-def test_installed_beatty_point(mode: str) -> None:
+def test_installed_c0_pointed_aperture(mode: str) -> None:
     setting = (
         "NUMBER_COMPILER_INSTALLED_PYTHON"
         if mode == "native"
@@ -22,7 +22,7 @@ def test_installed_beatty_point(mode: str) -> None:
         [
             installed,
             "-I",
-            str(Path(__file__).with_name("beatty_aperture_fixture.py")),
+            str(Path(__file__).with_name("c0_pointed_aperture_fixture.py")),
             mode,
         ],
         check=True,

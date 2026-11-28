@@ -25,7 +25,7 @@ def _width(width: int, phase: int, ticks: int) -> int:
 
 
 @dataclass(frozen=True, slots=True)
-class Aperture:
+class C0AperturePlan:
     offset: int
     width: int
     phase: int
@@ -33,7 +33,9 @@ class Aperture:
     pairs: int
 
 
-def select_aperture(width: int, phase: int, ticks: int, stop: int) -> Aperture | None:
+def select_c0_aperture(
+    width: int, phase: int, ticks: int, stop: int
+) -> C0AperturePlan | None:
     """Find the earliest same-parity anchor with sufficient suffix width."""
     best = None
     for first in (ticks % 2, ticks % 2 + 2):
@@ -46,7 +48,7 @@ def select_aperture(width: int, phase: int, ticks: int, stop: int) -> Aperture |
         jumps = max(0, (halo - available + 2) // 3)
         offset = first + 4 * jumps
         if offset <= ticks and (best is None or offset < best.offset):
-            best = Aperture(
+            best = C0AperturePlan(
                 offset,
                 available + 2 * jumps,
                 current,
@@ -56,7 +58,7 @@ def select_aperture(width: int, phase: int, ticks: int, stop: int) -> Aperture |
     return best
 
 
-def _work(width: int, phase: int, plan: Aperture) -> tuple[int, int]:
+def _work(width: int, phase: int, plan: C0AperturePlan) -> tuple[int, int]:
     cycles, tail = divmod(plan.offset, 4)
     cycle_width = sum(_width(width, phase, j) for j in range(4))
     literal = cycles * (cycle_width + 4 * (cycles - 1))
@@ -67,7 +69,7 @@ def _work(width: int, phase: int, plan: Aperture) -> tuple[int, int]:
     return literal, plan.pairs * plan.halo - lost
 
 
-class _NativeAperture(Protocol):
+class _NativeC0Aperture(Protocol):
     def __call__(
         self,
         source: bytes,
@@ -82,15 +84,15 @@ class _NativeAperture(Protocol):
     ) -> tuple[bytes, int, int]: ...
 
 
-def _native() -> _NativeAperture | None:
+def _native() -> _NativeC0Aperture | None:
     if os.environ.get("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", "1") != "1":
         return None
     run = getattr(reflected_multiply_module(), "cut_aperture", None)
-    return cast(_NativeAperture, run) if callable(run) else None
+    return cast(_NativeC0Aperture, run) if callable(run) else None
 
 
 def _portable(
-    source: tuple[int, ...], plan: Aperture, stop: int
+    source: tuple[int, ...], plan: C0AperturePlan, stop: int
 ) -> tuple[bytes, int, int]:
     row = source
     literal = 0
@@ -120,7 +122,7 @@ def _portable(
 
 
 @dataclass(frozen=True, slots=True)
-class BeattyPoint:
+class C0PointedAperture:
     digit: int
     width: int
     phase_in: int
@@ -148,7 +150,7 @@ class BeattyPoint:
         }
 
 
-def beatty_point(
+def c0_pointed_aperture(
     seed: int,
     generation: int,
     position: int,
@@ -156,7 +158,7 @@ def beatty_point(
     max_steps: int,
     max_state_bits: int,
     ledger: ResourceLedger,
-) -> BeattyPoint | None:
+) -> C0PointedAperture | None:
     """Issue the demanded digit if four checked physical cells suffice."""
     if position < 3 or generation < 4 or generation > 2 * _CELL_CAP:
         return None
@@ -184,7 +186,7 @@ def beatty_point(
         stop = position + 1
         if stop >= _width(len(source), entry.phase, ticks):
             return None
-        plan = select_aperture(len(source), entry.phase, ticks, stop)
+        plan = select_c0_aperture(len(source), entry.phase, ticks, stop)
         if plan is None or entry.generation + plan.offset > min(
             _LITERAL_CAP, max_steps
         ):
@@ -223,7 +225,7 @@ def beatty_point(
         )
         if lower != upper:
             return None
-        return BeattyPoint(
+        return C0PointedAperture(
             lower,
             _width(len(source), entry.phase, ticks + 4),
             plan.phase,

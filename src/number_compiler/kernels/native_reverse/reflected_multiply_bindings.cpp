@@ -1,4 +1,4 @@
-#include "cut_aperture.hpp"
+#include "c0_pointed_aperture.hpp"
 #include "rev10.hpp"
 #include <Python.h> // IWYU pragma: keep
 #include <cstddef>
@@ -83,7 +83,7 @@ PyObject *cut_aperture(PyObject * /*unused*/, PyObject *args) {
         return nullptr;
     }
     try {
-        const auto result = rev10::cut_aperture(
+        const auto result = rev10::c0_pointed_aperture(
             std::string_view(data, static_cast<std::size_t>(size)),
             static_cast<std::size_t>(offset), static_cast<std::size_t>(width),
             phase == 0 || phase == 3, static_cast<std::size_t>(halo),

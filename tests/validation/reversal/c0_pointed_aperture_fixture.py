@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.double_reverse import pointed_beatty
+from number_compiler.sequences.double_reverse import c0_pointed_aperture
 from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
 
 
@@ -21,8 +21,8 @@ def main(expect_native: bool) -> None:
         group="console_scripts", name="number-compiler"
     )
     run = entry.load()
-    route = pointed_beatty.beatty_point
-    observed: list[pointed_beatty.BeattyPoint] = []
+    route = c0_pointed_aperture.c0_pointed_aperture
+    observed: list[c0_pointed_aperture.C0PointedAperture] = []
     seed = 1
     args = [
         "2rev10",
@@ -43,7 +43,7 @@ def main(expect_native: bool) -> None:
         max_steps: int,
         max_state_bits: int,
         ledger: ResourceLedger,
-    ) -> pointed_beatty.BeattyPoint | None:
+    ) -> c0_pointed_aperture.C0PointedAperture | None:
         point = route(
             seed,
             generation,
@@ -79,7 +79,7 @@ def main(expect_native: bool) -> None:
     for tick in (9967, 9969):
         with (
             patch.object(DoubleReverseTerm, "__init__", forbidden),
-            patch.object(pointed_beatty, "beatty_point", observe),
+            patch.object(c0_pointed_aperture, "c0_pointed_aperture", observe),
             redirect_stdout(StringIO()) as output,
         ):
             assert (
@@ -129,7 +129,7 @@ def main(expect_native: bool) -> None:
         assert "step budget" in errors.getvalue()
 
     ledger = ResourceLedger(max_nodes=1024)
-    with patch.object(pointed_beatty, "_native", forbidden):
+    with patch.object(c0_pointed_aperture, "_native", forbidden):
         try:
             route(seed, 9967, 414, max_steps=4096, max_state_bits=16384, ledger=ledger)
         except BlockContextBudgetExceeded as error:

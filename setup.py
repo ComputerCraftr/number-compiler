@@ -18,7 +18,7 @@ if os.environ.get("NUMBER_COMPILER_BUILD_REFLECTED_MULTIPLY") == "1":
             depends=[
                 source + name
                 for name in (
-                    "cut_aperture.hpp",
+                    "c0_pointed_aperture.hpp",
                     "rev10.hpp",
                     "relative_return.hpp",
                     "dense_digitplanes.hpp",

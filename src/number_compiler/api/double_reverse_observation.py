@@ -70,9 +70,11 @@ def _observe(context: QueryContext, name: ObservationId, view: View | None) -> P
         and context.request.observations.info == (ObservationId.SPATIAL_STENCIL,)
     ):
         from number_compiler.resources.ledger import ResourceLedger
-        from number_compiler.sequences.double_reverse.pointed_beatty import beatty_point
+        from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
+            c0_pointed_aperture,
+        )
 
-        point = beatty_point(
+        point = c0_pointed_aperture(
             query.seed,
             query.index,
             options.stencil_position,

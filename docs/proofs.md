@@ -21,6 +21,13 @@ lexicographic prefix comparison has differential coverage. A direct refinement
 of that implementation remains open. The current build and performance
 evidence is recorded in the [integration sprint](sprints/week-of-2026-11-15/november-20-performance-ports.md).
 
+Within `Double_Reverse_Temporal_Refinement`,
+[`Double_Reverse_Point_Receiving`](../proofs/isabelle/families/double_reverse/temporal_double_reverse/Double_Reverse_Point_Receiving.thy)
+checks the physical collared suffix step and earliest feasible C0 anchor
+within a width residue class. `rev10_equal_receiving_responses` licenses
+eliding the fifth-cell selector for an equal digit response. Continuation
+requires a separately authenticated outgoing seam.
+
 ## Canonical spatial and finite-clock lemmas
 
 [`Reverse_Boundary_Germ_Local`](../proofs/isabelle/families/reverse_add/reverse_residuals/Reverse_Boundary_Germ_Local.thy)

@@ -621,7 +621,7 @@ lemma rev10_cut415_correlated_witness:
     rev10_receiving_byte (rev10_receiving_state [3,3,2,7]) 8) = (0,5)"
   by code_simp+
 
-lemma rev10_equal_receiving_roots:
+lemma rev10_equal_receiving_responses:
   assumes "d < 10"
     and equal: "rev10_receiving_byte state 0 = rev10_receiving_byte state 5"
   shows "rev10_receiving_byte state d = rev10_receiving_byte state 0"
@@ -639,7 +639,7 @@ proof -
   have responses: "rev10_receiving_byte (rev10_receiving_state [5,0,8,5]) 0 = 6"
     "rev10_receiving_byte (rev10_receiving_state [5,0,8,5]) 5 = 6"
     by code_simp+
-  show ?thesis using rev10_equal_receiving_roots[OF assms, of "rev10_receiving_state [5,0,8,5]"]
+  show ?thesis using rev10_equal_receiving_responses[OF assms, of "rev10_receiving_state [5,0,8,5]"]
     responses by simp
 qed
 
@@ -706,7 +706,7 @@ ML \<open>
   val checked = @{thms rev10_receiving_selects_physical_digit
     rev10_same_digit_does_not_bind_outgoing_seam rev10_receiving_ids_admitted
     rev10_receiving_source_window_cells rev10_inward_carry_from_first_pair
-    rev10_cut415_correlated_witness rev10_equal_receiving_roots
+    rev10_cut415_correlated_witness rev10_equal_receiving_responses
     rev10_cut415_physical_four_cell_response
     rev10_adjacent_aperture_refusals rev10_physical_collared_suffix_step
     rev10_aperture_earliest_residue};

@@ -89,6 +89,33 @@ latter. The 19-column closure uses the specified lower drive and
 moving chart. Extending it to a receiving source requires exact inlet,
 width and both centered carry transports.
 
+## Periodic C0 pointed aperture
+
+For seed 1, the checked C0 entry is tick 9, width 5, phase 1. The width
+events are `0011`, so for `d >= 0` the width at tick `9+d` is
+`5 + 2*(d//4) + max(0, d%4-2)`. The point owner compares the two
+same-parity anchor classes. Moving one anchor four ticks later adds two
+physical digits and removes one required halo digit. The initial slack
+therefore determines the earliest feasible anchor by division by three.
+The implementation constructs that bounded literal prefix and then applies
+the one-sided clipped physical recurrence.
+
+The two ordered receiving responses give the digit for each fifth-cell
+class. The selector can be omitted when the responses agree.
+`rev10_equal_receiving_responses` certifies precisely that observation.
+Continuation requires its own ordered outgoing seam. The seed-1 query at
+tick 9967 returns digit 6 at LSD-first position 414 under its explicit
+packed-state allowance. The finite observation and its installed controls
+are recorded in the [integration sprint](../sprints/week-of-2026-11-15/november-20-performance-ports.md#periodic-c0-aperture-weighted-reset-bulk-and-sparse-carry).
+
+## Beatty conjecture for strict lift multipliers
+
+Here Beatty refers to the separate proposed word of multipliers at
+successive strict rev10 lifts. The reported joint words for seeds 1 and
+168 contradict the proposed fixed slope `log10(8/5)`. Seed 196's observed
+word `322232222` fits that slope on the observed prefix. Its next joint
+×3 remains unverified, and the all-depth law remains open.
+
 ## 2rev10 four-port successor and the mod-32 cut
 
 For `2rev10`, the physical action is `2R`. The two-step action has four

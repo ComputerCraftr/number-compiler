@@ -1,5 +1,5 @@
-#ifndef NUMBER_COMPILER_REV10_CUT_APERTURE_HPP
-#define NUMBER_COMPILER_REV10_CUT_APERTURE_HPP
+#ifndef NUMBER_COMPILER_REV10_C0_POINTED_APERTURE_HPP
+#define NUMBER_COMPILER_REV10_C0_POINTED_APERTURE_HPP
 
 #include "relative_return.hpp"
 #include <algorithm>
@@ -11,7 +11,7 @@
 #include <vector>
 
 namespace rev10 {
-struct CutAperture {
+struct C0PointedAperture {
     std::array<char, 4> cells{};
     std::uint64_t literal = 0;
     std::uint64_t clipped = 0;
@@ -34,10 +34,10 @@ constexpr auto cut_stencil() {
 
 // Exact literal prefix followed by LSD-first collared pairs. The two buffer
 // lengths, literal cells and clipped pair cells are independently bounded.
-inline CutAperture cut_aperture(std::string_view source, std::size_t offset,
-                                std::size_t width, bool birth, std::size_t halo,
-                                std::size_t pairs, std::size_t stop,
-                                std::uint64_t cap) {
+inline C0PointedAperture
+c0_pointed_aperture(std::string_view source, std::size_t offset,
+                    std::size_t width, bool birth, std::size_t halo,
+                    std::size_t pairs, std::size_t stop, std::uint64_t cap) {
     if (source.size() < 5 || source.size() > width || offset > 4096 ||
         width > 4096 || stop < 4 || stop > halo || halo > width ||
         pairs > 16384 || cap > (8U * 1024U * 1024U) || source.front() == 0 ||
@@ -53,7 +53,7 @@ inline CutAperture cut_aperture(std::string_view source, std::size_t offset,
     for (char digit : source) {
         row.push_back(static_cast<std::uint8_t>(digit));
     }
-    CutAperture result;
+    C0PointedAperture result;
     for (std::size_t tick = 0; tick < offset; ++tick) {
         result.literal += row.size();
         if (result.literal > cap) {
