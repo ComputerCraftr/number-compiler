@@ -4251,3 +4251,20 @@ first failure. The warm median moved from 28.791 to 16.126 µs. Across
 500 reads the support refinements fell from 500 to zero, with the same
 2,000 local leaf steps. Installed finite-safety CLI controls compared
 complete packets separately from that source-owner measurement.
+
+### Five-reversal four-tick receiving digit
+
+The typed `5rev10` digit projection checks positive physical image membership
+and derives the units-first displacement from the last three source digits.
+At generation four, the strict-interior path reads five ordered source cells
+and selects the digit through the receiving table. The outgoing seam retains
+its own state. The registered `Five_Reverse` build and oracle audit passed in
+124.2 seconds. The guarded family and installed-wheel selection passed 340 tests,
+including 90,000 source controls, 16,200 admitted windows, fringe and nonimage
+fallback, and a state-budget refusal.
+
+Against `726005a5`, five installed ARM64 trials per version measured
+785.505 → 366.294 µs for the first typed read. The admitted read opened zero
+cones and executed zero physical ticks. Repeated reads measured
+12.821 → 18.186 µs with the baseline endpoint already cached. Ordinary CLI
+packets matched exactly, with cold medians of 114.101 → 114.388 ms.

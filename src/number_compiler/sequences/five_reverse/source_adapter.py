@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Hashable
+from collections.abc import Callable, Hashable
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Final, cast
@@ -95,6 +95,44 @@ class FiveReverseSourceAdapter:
             or not 0 <= action.steps <= self.term.max_steps
         ):
             raise ValueError("five-reversal action exceeds its admitted horizon")
+
+    def pointed_digit(
+        self, source: FiveReverseSource, position: int, scratch_owner: int
+    ) -> int | None:
+        self.term.check_open()
+        if (
+            self.term.generation != 4
+            or self.term.max_state_bits < self.term.seed.bit_length() + 24
+            or self.ledger.max_nodes is not None
+            or self.ledger.max_cache_entries is not None
+        ):
+            return None
+        self.validate_source(source)
+        from .pointed_four_tick_digit import pointed_four_tick_digit
+
+        return pointed_four_tick_digit(
+            source.seed, position, self.ledger, scratch_owner
+        )
+
+    def digit(
+        self,
+        source: FiveReverseSource,
+        position: int,
+        scratch_owner: int,
+        endpoint: Callable[[], int],
+        *,
+        use_receiver: bool,
+    ) -> int:
+        if use_receiver:
+            pointed = self.pointed_digit(source, position, scratch_owner)
+            if pointed is not None:
+                return pointed
+        value = endpoint()
+        for _ in range(position):
+            value //= 10
+            if value == 0:
+                return 0
+        return value % 10
 
     def validate_payload(self, payload: object) -> None:
         if type(payload) is not int or payload < 0:

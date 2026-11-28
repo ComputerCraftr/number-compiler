@@ -1,0 +1,117 @@
+"""Bounded physical five-reversal receiving controls."""
+
+import pytest
+
+from number_compiler.api.number_api import NumberCompiler
+from number_compiler.api.query_types import FiveReverseTermQuery
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.arithmetic.contracts.scoped_handles import ArenaToken
+from number_compiler.arithmetic.fields.radix import digits_lsd
+from number_compiler.sequences.five_reverse import pointed_four_tick_digit as receiver
+from number_compiler.sequences.five_reverse.source_adapter import (
+    FiveReverseSource,
+    FiveReverseSourceAdapter,
+)
+from number_compiler.sequences.five_reverse.term import FiveReverseTerm
+from tests.support.exact_integer_power import exact_integer_power
+
+
+def _step(source: int) -> int:
+    return 5 * int(str(source)[::-1])
+
+
+def _literal_values(source: int) -> tuple[int, int]:
+    middle = _step(_step(source))
+    return middle, _step(_step(middle))
+
+
+def _decimal_digit(value: int, position: int) -> int:
+    return value // exact_integer_power(10, position) % 10
+
+
+@pytest.mark.validation
+def test_five_digit_image_and_receiving_action_against_literal() -> None:
+    admitted = 0
+    for source in range(10000, 100000):
+        quotient, remainder = divmod(source, 5)
+        shift = receiver.five_receiving_alignment(source)
+        predecessor = int(str(quotient)[::-1])
+        if remainder or _step(predecessor) != source:
+            assert shift is None
+            continue
+        assert shift is not None
+        admitted += 1
+        middle, endpoint = _literal_values(source)
+
+        expected_shift = (
+            len(str(_step(source)))
+            - len(str(source))
+            + len(str(_step(middle)))
+            - len(str(middle))
+        )
+        assert shift == expected_shift
+        assert receiver.five_four_tick_digit(digits_lsd(source, 10, 5)) == (
+            _decimal_digit(endpoint, 2 + shift)
+        )
+    assert admitted == 16200
+
+
+@pytest.mark.parametrize(
+    ("source", "shift"),
+    ((123456789110, 0), (123456789310, -1), (123456789140, -1), (123456789340, 0)),
+)
+def test_source_owned_receiving_before_endpoint(
+    source: int, shift: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert receiver.five_receiving_alignment(source) == shift
+    expected = _literal_values(source)[1]
+
+    def forbidden(_owner: FiveReverseTerm) -> int:
+        raise AssertionError(
+            "strict-interior demand materialized the complete endpoint"
+        )
+
+    monkeypatch.setattr(FiveReverseTerm, "_endpoint_value", forbidden)
+    compiler = NumberCompiler()
+    try:
+        query = FiveReverseTermQuery(4, seed=source)
+        for center in range(2, len(str(source)) - 2):
+            assert compiler.project_digit(query, center + shift) == _decimal_digit(
+                expected, center + shift
+            )
+    finally:
+        compiler.clear_powered_cache()
+
+
+def test_exact_fringe_nonimage_and_tight_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def forbidden(_cells: tuple[int, ...]) -> int:
+        raise AssertionError("unadmitted source consumed the receiving table")
+
+    monkeypatch.setattr(receiver, "five_four_tick_digit", forbidden)
+    for source, position, bits in (
+        (123456789110, 0, 4096),
+        (123456789100, 4, 4096),
+        (123456789110, 4, 42),
+    ):
+        with FiveReverseTerm(source, 4, max_state_bits=bits) as term:
+            assert term.digit(position) == _decimal_digit(
+                _literal_values(source)[1], position
+            )
+    with FiveReverseTerm(123456789110, 4, max_state_bits=37) as term:
+        with pytest.raises(BlockContextBudgetExceeded, match="next state"):
+            term.digit(4)
+
+
+def test_foreign_source_and_changed_binding_fail_closed() -> None:
+    with FiveReverseTerm(123456789110, 4) as term:
+        issuer = ArenaToken("five-reversal-test")
+        source = FiveReverseSource(issuer, term.seed)
+        adapter = FiveReverseSourceAdapter(term, term.resource_ledger, source, issuer)
+        foreign = FiveReverseSource(issuer, term.seed)
+        with pytest.raises(ValueError, match="foreign"):
+            adapter.pointed_digit(foreign, 4, 0)
+        term.seed = 123456789310
+        with pytest.raises(ValueError, match="binding"):
+            term.digit(4)

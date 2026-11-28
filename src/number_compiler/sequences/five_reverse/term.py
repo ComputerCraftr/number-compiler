@@ -952,12 +952,14 @@ class FiveReverseTerm:
 
     def digit(self, index: int) -> int:
         index = require_integer(index, "digit coordinate", 0)
-        value = self._endpoint_value()
-        for _ in range(index):
-            value //= 10
-            if value == 0:
-                return 0
-        return value % 10
+        with self._lock:
+            return self._adapter.digit(
+                self._source,
+                index,
+                self._scratch_owner,
+                self._endpoint_value,
+                use_receiver=self._endpoint is None,
+            )
 
     def dispose(self) -> None:
         with self._lock:
