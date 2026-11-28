@@ -41,9 +41,15 @@ class DigitField225State:
     def next_mod1125(self, *, leading_source_digit: int) -> int:
         """Lift one successor using an independently issued leading digit."""
         digit = require_integer(leading_source_digit, "leading source digit", 0, 9)
-        parent = self.successor().residue
         low = 25 if digit % 2 else 25 * digit % 125
-        return parent + 225 * ((parent // 25 - low // 25) % 5)
+        return self.successor().lift_mod1125(low)
+
+    def lift_mod1125(self, low_field: int) -> int:
+        """Combine this field with a caller-authenticated residue modulo 125."""
+        low = require_integer(low_field, "field residue modulo 125", 0, 124)
+        if self.residue % 25 != low % 25:
+            raise ValueError("digit-field residues disagree modulo 25")
+        return self.residue + 225 * ((self.residue // 25 - low // 25) % 5)
 
 
 def _digit_field225_initial(seed: int) -> int:

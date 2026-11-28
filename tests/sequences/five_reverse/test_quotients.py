@@ -71,6 +71,8 @@ def test_mod225_field_successor_and_power_are_compositional() -> None:
     assert state.successor() == digit_field225(196, 38)
     assert state.power(29) == digit_field225(196, 66)
     assert digit_field225(196, 0).residue == 80
+    with pytest.raises(ValueError, match="disagree modulo 25"):
+        state.lift_mod1125(51)
 
 
 def test_late_mod1125_lift_requires_the_physical_leading_port() -> None:

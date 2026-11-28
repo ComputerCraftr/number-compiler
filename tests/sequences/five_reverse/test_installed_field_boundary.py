@@ -12,7 +12,11 @@ import pytest
 
 
 def _field(
-    seed: int, generation: int, places: int, expected_exit: int = 0
+    seed: int,
+    generation: int,
+    places: int,
+    expected_exit: int = 0,
+    extra: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     python = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
     if python is None:
@@ -37,6 +41,7 @@ def _field(
             str(places),
             "--format",
             "json",
+            *extra,
         ],
         check=False,
         capture_output=True,
@@ -70,3 +75,15 @@ def test_installed_third_place_distinguishes_equal_mod225() -> None:
         50,
         275,
     )
+
+
+@pytest.mark.parametrize(("generation", "residue"), ((183, 550), (184, 50)))
+def test_installed_trailing_five_field_obeys_step_cap(
+    generation: int, residue: int
+) -> None:
+    field = _field(196, generation, 3)
+    assert field["status"] == "available"
+    assert field["value"]["field_residue"] == residue
+    assert field["value"]["source_occurrences_materialized"] is False
+    limited = _field(196, generation, 3, 3, ("--max-steps", str(generation - 1)))
+    assert limited["status"] == "unavailable"

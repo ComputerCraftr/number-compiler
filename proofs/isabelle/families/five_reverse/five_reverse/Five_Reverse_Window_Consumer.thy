@@ -1,5 +1,5 @@
 theory Five_Reverse_Window_Consumer
-  imports Five_Reverse_Prefix_Bridge
+  imports Five_Reverse_Prefix_Bridge Five_Reverse_Moving_Cut_Limits
 begin
 
 text \<open>The border recurrence mirrors the finite Python port evaluator.
@@ -97,6 +97,15 @@ theorem five_reverse_seed196_window_action_growth_matches_width:
           decimal_reverse_block3_def map_option_case option.case
           five_reverse_seed196_window_digit_widths list.map upt_rec_numeral}) 1\<close>)
 
+theorem five_reverse_seed196_window_trailing_five:
+  "five_reverse_orbit 181 196 mod 10 = 5"
+  "five_reverse_orbit 182 196 mod 10 = 5"
+  by (simp_all add: five_reverse_seed196_orbit_181 five_reverse_seed196_orbit_182)
+
+lemmas five_reverse_seed196_window_digit_field =
+  five_trailing_five_lift_mod1125[OF five_reverse_seed196_window_trailing_five(1)]
+  five_trailing_five_lift_mod1125[OF five_reverse_seed196_window_trailing_five(2)]
+
 ML \<open>
   val checked = @{thms five_reverse_shared_border_reversal_boundaries decimal_reverse_block3_def
     five_reverse_guarded_border_action_def
@@ -104,7 +113,8 @@ ML \<open>
     five_reverse_seed196_window_border_actions
     five_reverse_seed196_window_digit_widths
     five_reverse_seed196_window_physical_width_growth
-    five_reverse_seed196_window_action_growth_matches_width};
+    five_reverse_seed196_window_action_growth_matches_width
+    five_reverse_seed196_window_digit_field};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Five-reverse finite border consumer depends on an oracle";
   val _ = if Thm_Deps.has_skip_proof checked

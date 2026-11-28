@@ -136,11 +136,29 @@ def test_seed_196_window_rejects_mutated_singleton_authority() -> None:
         window, "borders", ((348, 960), (348, 216), *original_borders[2:])
     )
     try:
+        with pytest.raises(ValueError, match="authority seal"):
+            source_window_module.has_issued_trailing_five(
+                196, 183, max_steps=183, max_state_bits=4096
+            )
         with FiveReverseTerm(196, 180, max_steps=180) as term:
             with pytest.raises(ValueError, match="authority seal"):
                 term.source_transfer(0)
     finally:
         object.__setattr__(window, "borders", original_borders)
+
+
+def test_trailing_five_field_refuses_an_underfunded_source_window() -> None:
+    window = source_window_module.SEED196_SOURCE_WINDOW
+    bits = window.state_bits_bound_through(183)
+    assert source_window_module.has_issued_trailing_five(
+        196, 183, max_steps=183, max_state_bits=bits
+    )
+    assert not source_window_module.has_issued_trailing_five(
+        196, 183, max_steps=183, max_state_bits=bits - 1
+    )
+    assert not source_window_module.has_issued_trailing_five(
+        205, 183, max_steps=183, max_state_bits=bits
+    )
 
 
 def test_seed_196_cursor_revalidates_stage_type_and_incoming_growth() -> None:

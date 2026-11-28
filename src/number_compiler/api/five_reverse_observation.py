@@ -143,8 +143,22 @@ def _digit_field(
     parent = state.residue
     modulus = 9 * 5**places
     materialized = False
+    trailing_five = False
+    if places == 3 and context.request.presentation.no_value:
+        from number_compiler.sequences.five_reverse.source_window import (
+            has_issued_trailing_five,
+        )
+
+        trailing_five = has_issued_trailing_five(
+            query.seed,
+            query.index,
+            max_steps=query.max_steps,
+            max_state_bits=query.max_state_bits,
+        )
     if places <= 2:
         residue = parent % modulus
+    elif trailing_five:
+        residue = state.lift_mod1125(50)
     else:
         suffix, materialized = _physical_suffix(context, query, places - 1)
         residue = digit_field_residue(suffix, 2 * parent % 9, places)

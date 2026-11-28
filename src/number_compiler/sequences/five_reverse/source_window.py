@@ -128,3 +128,18 @@ def validates_seed196_source_window(window: object) -> bool:
 
 
 SEED196_SOURCE_WINDOW = FiveFiniteSourceWindow(*_SEED196_SOURCE_WINDOW_SEAL)
+
+
+def has_issued_trailing_five(
+    seed: int, generation: int, *, max_steps: int, max_state_bits: int
+) -> bool:
+    """Read the sealed source port two physical ticks before a field demand."""
+    window = SEED196_SOURCE_WINDOW
+    prior = generation - 2
+    if generation > max_steps or not window.supports(seed, prior, generation):
+        return False
+    if not validates_seed196_source_window(window):
+        raise ValueError("five-reversal source window failed its authority seal")
+    if max_state_bits < window.state_bits_bound_through(generation):
+        return False
+    return window.borders[prior - window.start_generation][1] % 10 == 5

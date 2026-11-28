@@ -128,6 +128,45 @@ def test_five_reverse_reflected_projection_uses_the_moving_cut(
     assert field["successor_closed"] is False
 
 
+@pytest.mark.parametrize("index", (183, 184))
+def test_five_reverse_window_field_skips_physical_suffix(
+    monkeypatch: pytest.MonkeyPatch, index: int
+) -> None:
+    from number_compiler.sequences.five_reverse import quotients
+
+    def forbidden(*args: object, **kwargs: object) -> None:
+        raise AssertionError("the certified field must not open physical digits")
+
+    monkeypatch.setattr(quotients, "physical_low_band_from_h", forbidden)
+    monkeypatch.setattr(NumberCompiler, "project", forbidden)
+    request = parse_request(
+        [
+            "5rev10",
+            "--seed",
+            "196",
+            "--nth",
+            str(index),
+            "--no-value",
+            "--info",
+            "arithmetic.modular",
+            "--arithmetic-modular-kind",
+            "digit-field",
+            "--arithmetic-modular-places",
+            "3",
+        ]
+    )
+    assert request is not None
+    with QueryContext(request, NumberCompiler()) as context:
+        field = view_value(context.information()["arithmetic.modular"], "digit-field")
+    value = 196
+    for _ in range(index):
+        value = 5 * int(str(value)[::-1])
+    literal = int("".join(str(5 * int(digit)) for digit in str(value)))
+    assert field["field_residue"] == literal % 1125
+    assert field["source_occurrences_materialized"] is False
+    assert field["execution_authority"] is False
+
+
 def test_five_reverse_combined_matrix_demands_share_admission(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
