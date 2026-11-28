@@ -1,6 +1,5 @@
 theory Comma_Semantic_Phase_Action_Program
-  imports Comma_Semantic_Phase_Class_Endpoint
-    Comma_Symbolic_Near_Source.Comma_Symbolic_Near_Source
+  imports Comma_Entry_Source Comma_Symbolic_Near_Source
 begin
 
 text \<open>
@@ -775,28 +774,6 @@ proof -
   show ?thesis using packet port by simp
 qed
 
-lemma comma_phase_program_action_at_source_round_output:
-  assumes canonical: "comma_canonical_position_admitted source"
-    and admitted: "comma_round_admitted source"
-    and normalized: "source=comma_source_continuation_base source"
-  shows "\<exists>action.
-    comma_phase_program_action_at_source phase source = Some action \<and>
-    comma_semantic_b1_source_slot_output phase action =
-      comma_semantic_b1_round_output phase source"
-proof -
-  have action:
-    "comma_phase_program_action_at_source phase source =
-      Some (comma_semantic_b1_source_port_action source phase)"
-    by (rule comma_phase_program_action_at_source_port_exact
-      [OF canonical admitted normalized])
-  have output_fact:
-    "comma_semantic_b1_source_slot_output phase
-        (comma_semantic_b1_source_port_action source phase) =
-      comma_semantic_b1_round_output phase source"
-    by (rule comma_semantic_b1_port_round_output[OF admitted normalized])
-  show ?thesis using action output_fact by blast
-qed
-
 lemma comma_near_residual_program_at_sector_seam_f5:
   "comma_near_control_program 5 2 =
     Comma_Near_Residual_Program 5 ((10-2 mod 10) mod 10) 0"
@@ -980,8 +957,7 @@ ML \<open>
       comma_phase_program_operator_contract
       comma_phase_program_at_entry_operator_nf
       comma_phase_program_action_at_source_exact
-      comma_phase_program_action_at_source_port_exact
-      comma_phase_program_action_at_source_round_output};
+      comma_phase_program_action_at_source_port_exact};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "Comma Semantic Phase Action Program" source_program_rules;
 \<close>

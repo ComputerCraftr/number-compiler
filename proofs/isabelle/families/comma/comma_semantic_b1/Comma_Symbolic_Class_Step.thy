@@ -1,5 +1,6 @@
 theory Comma_Symbolic_Class_Step
-  imports Comma_Semantic_Phase_Program_Round
+  imports Comma_Symbolic_Near_Source.Comma_Semantic_Phase_Program_Round
+    Comma_Semantic_Phase_Class_Endpoint
     Comma_Phase_Class_Rank
 begin
 

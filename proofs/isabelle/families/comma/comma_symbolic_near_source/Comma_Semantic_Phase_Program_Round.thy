@@ -1,7 +1,6 @@
 theory Comma_Semantic_Phase_Program_Round
   imports Comma_Semantic_Phase_Program_Source_Specialization
 begin
-
 text \<open>
 The executable local step uses a normalized phase program and an external
 clock. A Goto successor is immediately rebound to its child program; a
@@ -9,12 +8,10 @@ crossing retains its exact endpoint payload. Structural admission is proved
 equivalent to the existence of an admitted application without searching for
 physical headroom at execution time. Complete-round refinement is separate.
 \<close>
-
 fun comma_phase_program_sector :: "comma_semantic_port_program \<Rightarrow> nat" where
   "comma_phase_program_sector (Comma_Entry_Core_Program f d x core) = f"
 | "comma_phase_program_sector (Comma_Near_Residual_Program f d x) = f"
 | "comma_phase_program_sector (Comma_Near_Boundary_Program f) = f"
-
 definition comma_phase_program_structurally_admitted ::
     "comma_semantic_port_program \<Rightarrow> bool" where
   "comma_phase_program_structurally_admitted program =
@@ -31,12 +28,10 @@ definition comma_phase_program_structurally_admitted ::
           in 1\<le>f \<and> f\<le>9 \<and> d<10 \<and> residual<P \<and>
              H\<le>540 \<and> d=(10-H mod 10) mod 10)
      | Comma_Near_Boundary_Program f \<Rightarrow> 1\<le>f \<and> f<9)"
-
 definition comma_phase_program_source_valid ::
     "comma_semantic_port_program \<Rightarrow> bool" where
   "comma_phase_program_source_valid program \<longleftrightarrow>
     (\<exists>application. comma_phase_program_application_admitted program application)"
-
 lemma comma_phase_program_source_valid_cases:
   "comma_phase_program_source_valid program \<longleftrightarrow>
     comma_phase_program_application_admitted program Comma_Entry_Program_Application \<or>
@@ -58,7 +53,6 @@ next
   then show "comma_phase_program_source_valid program"
     unfolding comma_phase_program_source_valid_def by blast
 qed
-
 lemma comma_phase_program_source_valid_iff_structural:
   "comma_phase_program_source_valid program =
     comma_phase_program_structurally_admitted program"
@@ -153,14 +147,12 @@ next
       comma_phase_program_application_admitted.simps
       split: if_splits intro!: exI[of _ 1])
 qed
-
 datatype comma_phase_program_step =
     Comma_Program_Goto comma_semantic_port_program nat
   | Comma_Program_Exit comma_finite_position nat
   | Comma_Program_Fork nat nat
   | Comma_Program_Landmine nat
   | Comma_Program_Invalid
-
 fun comma_phase_program_step_of_action ::
     "comma_source_continuation_action \<Rightarrow> comma_phase_program_step" where
   "comma_phase_program_step_of_action (Comma_Continuation_Goto source shift) =
@@ -175,7 +167,6 @@ fun comma_phase_program_step_of_action ::
     Comma_Program_Landmine shift"
 | "comma_phase_program_step_of_action Comma_Continuation_Invalid =
     Comma_Program_Invalid"
-
 definition comma_phase_program_step_at ::
     "comma_semantic_port_program \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow>
       comma_phase_program_step" where
@@ -185,7 +176,6 @@ definition comma_phase_program_step_at ::
          (comma_source_continuation_transport shift
            (comma_phase_program_operator_nf program ((phase+shift) mod 924)))
      else Comma_Program_Invalid)"
-
 lemma comma_phase_program_operator_nf_structural_selector:
   assumes structural: "comma_phase_program_structurally_admitted program"
   shows "comma_phase_program_operator_nf program phase =
@@ -992,6 +982,16 @@ ML \<open>
     @{thms comma_phase_program_source_valid_iff_structural
       comma_semantic_phase_program_round_exact
       comma_semantic_phase_program_fold_observer_fusion};
+\<close>
+
+ML \<open>
+  val checked = @{thms comma_semantic_phase_program_round_exact};
+  val _ = if null (Thm_Deps.all_oracles checked) then () else error "Source round oracle";
+  val _ = if Thm_Deps.has_skip_proof checked then error "Source round skipped proof" else ();
+  val _ = Comma_Proof_Dependency_Audit.require_paths @{context}
+    "Source round excludes legacy authority"
+    ["comma_round_close", "comma_finite_macro", "comma_terminal_weight_decode",
+     "comma_phase_class_survival_lengths", "comma_python_first_terminal_walk"] checked;
 \<close>
 
 end

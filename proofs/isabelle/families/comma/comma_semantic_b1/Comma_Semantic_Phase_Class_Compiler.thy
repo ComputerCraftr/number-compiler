@@ -1,7 +1,7 @@
 theory Comma_Semantic_Phase_Class_Compiler
   imports Comma_Semantic_Port_Program_Congruence
     Comma_Semantic_Phase_Class_Rank_Check
-    Comma_Semantic_Phase_Program_Source_Specialization
+    Comma_Symbolic_Near_Source.Comma_Semantic_Phase_Program_Source_Specialization
     Comma_Weighted_CRT_Data
 begin
 

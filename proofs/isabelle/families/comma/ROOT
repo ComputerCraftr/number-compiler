@@ -247,6 +247,11 @@ session Comma_Symbolic_Near_Source in comma_symbolic_near_source = Comma_Decisiv
   theories
     Comma_Source_Guarded_Port
     Comma_Symbolic_Near_Source
+    Comma_Entry_Core_Source
+    Comma_Entry_Source
+    Comma_Semantic_Phase_Action_Program
+    Comma_Semantic_Phase_Program_Source_Specialization
+    Comma_Semantic_Phase_Program_Round
 session Comma_Compact_B1 in comma_compact_b1 = Comma_Decisive_Endpoint_Quotient +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Sparse_Core Shared_S_Arithmetic
@@ -329,9 +334,6 @@ session Comma_Semantic_B1 in comma_semantic_b1 = Comma_Terminal_Weight +
     Comma_Semantic_Phase_Class
     Comma_Semantic_B1_Entry_Near_Ports
     Comma_Semantic_Phase_Class_Endpoint
-    Comma_Semantic_Phase_Action_Program
-    Comma_Semantic_Phase_Program_Source_Specialization
-    Comma_Semantic_Phase_Program_Round
     Comma_Symbolic_Class_Step
     Comma_Frontier_M204_Generic
     Comma_Frontier_M204_Checker
@@ -364,6 +366,7 @@ session Comma_Semantic_B1 in comma_semantic_b1 = Comma_Terminal_Weight +
     Comma_Direct_Action_MDD
     Comma_Direct_Bellman_Projection
     Comma_Core_Value_Guards
+    Comma_Semantic_Phase_Program_Legacy_Output
     Comma_Semantic_Port_Program_Congruence
     Comma_Semantic_Phase_Class_Rank_Check
     Comma_Semantic_Phase_Class_Compiler

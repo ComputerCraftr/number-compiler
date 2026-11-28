@@ -1,5 +1,5 @@
 theory Comma_Semantic_Port_Program_Congruence
-  imports Comma_Semantic_Phase_Program_Source_Specialization
+  imports Comma_Semantic_Phase_Program_Legacy_Output
 begin
 
 text \<open>

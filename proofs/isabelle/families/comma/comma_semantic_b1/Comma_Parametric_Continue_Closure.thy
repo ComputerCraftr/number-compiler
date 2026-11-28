@@ -1,6 +1,6 @@
 theory Comma_Parametric_Continue_Closure
   imports "HOL-Library.Code_Target_Nat"
-    Comma_Semantic_Phase_Action_Program
+    Comma_Symbolic_Near_Source.Comma_Semantic_Phase_Action_Program
     Comma_Parametric_Continue_Action
     Comma_Continue_Frontier24_Core_Guard
     Comma_CRT_MDD_Multiway

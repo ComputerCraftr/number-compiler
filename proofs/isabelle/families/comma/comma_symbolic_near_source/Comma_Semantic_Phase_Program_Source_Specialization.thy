@@ -282,25 +282,6 @@ proof -
   show ?thesis using phase_exact representative_exact packet_same by simp
 qed
 
-lemma comma_phase_program_action_at_source_selected_round_output:
-  assumes canonical: "comma_canonical_position_admitted source"
-    and admitted: "comma_round_admitted source"
-    and normalized: "source=comma_source_continuation_base source"
-    and selected: "comma_phase_program_action_at_source phase source = Some action"
-  shows "comma_semantic_b1_source_slot_output phase action =
-    comma_semantic_b1_round_output phase source"
-proof -
-  obtain chosen where chosen:
-      "comma_phase_program_action_at_source phase source = Some chosen"
-    and selected_output:
-      "comma_semantic_b1_source_slot_output phase chosen =
-        comma_semantic_b1_round_output phase source"
-    using comma_phase_program_action_at_source_round_output
-      [OF canonical admitted normalized] by blast
-  have "chosen=action" using chosen selected by simp
-  then show ?thesis using selected_output by simp
-qed
-
 lemma comma_phase_program_action_at_source_operator_nf:
   assumes canonical: "comma_canonical_position_admitted source"
     and admitted: "comma_round_admitted source"
@@ -464,7 +445,6 @@ ML \<open>
       comma_phase_program_source_application_admitted
       comma_phase_program_source_local_period
       comma_phase_program_action_at_source_periodic
-      comma_phase_program_action_at_source_selected_round_output
       comma_phase_program_action_at_source_operator_nf
       comma_phase_program_action_at_source_selector_operator_nf
       comma_phase_program_source_operator_function};

@@ -1,5 +1,5 @@
 theory Comma_Core_Value_Guards
-  imports Comma_CRT_Columns Comma_Semantic_Phase_Action_Program
+  imports Comma_CRT_Columns Comma_Symbolic_Near_Source.Comma_Semantic_Phase_Action_Program
 begin
 
 definition comma_core_guard_clock ::
