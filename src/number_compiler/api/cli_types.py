@@ -294,6 +294,7 @@ class AntihydraObservationOptions:
     fractional_tail: Fraction | None = None
     temporal_macro_copies: int | None = None
     continued_fraction_band: tuple[int, ...] | None = None
+    continued_fraction_temporal_band: tuple[int, ...] | None = None
     continued_fraction_max_coefficients: int | None = None
 
     def __post_init__(self) -> None:
@@ -363,8 +364,29 @@ class AntihydraObservationOptions:
             raise ValueError("--temporal-macro-copies requires graph-action")
 
         band = self.continued_fraction_band
+        temporal_band = self.continued_fraction_temporal_band
         continued_fraction = ObservationId.ARITHMETIC_CONTINUED_FRACTION in self.info
-        cylinder = continued_fraction and band is None
+        if temporal_band is not None:
+            if not continued_fraction:
+                raise ValueError(
+                    "--continued-fraction-temporal-band requires arithmetic.continued-fraction"
+                )
+            if band is not None or finite or graph:
+                raise ValueError(
+                    "temporal CF band cannot be combined with another Mahler view"
+                )
+            if not is_exact_integer_tuple(temporal_band) or len(temporal_band) != 4:
+                raise ValueError("temporal CF band requires N,CUT,WIDTH,ROWS")
+            exponent, cut, width, rows = temporal_band
+            if not (
+                4 <= cut <= 18 and 1 <= width <= cut and exponent >= cut and rows >= 0
+            ):
+                raise ValueError("temporal CF band exceeds its coordinate limits")
+            if max(exponent.bit_length(), rows.bit_length()) > 4096:
+                raise ValueError("temporal CF coordinates exceed the bit budget")
+            if self.modulus not in (5, 25):
+                raise ValueError("temporal CF band requires --modulus 5 or 25")
+        cylinder = continued_fraction and band is None and temporal_band is None
         if finite or cylinder:
             require_integer(self.safety_horizon, "--safety-horizon", 0, 4096)
         elif self.safety_horizon is not None:

@@ -1,5 +1,7 @@
 """Metadata-only Antihydra declaration for the canonical family registry."""
 
+from dataclasses import replace
+
 from number_compiler.api.cli_types import AntihydraObservationOptions
 from number_compiler.api.family_observation_views import family_observation_views
 from number_compiler.api.family_types import (
@@ -81,10 +83,25 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                 "fractional_tail",
                 "temporal_macro_copies",
                 "continued_fraction_band",
+                "continued_fraction_temporal_band",
                 "continued_fraction_max_coefficients",
             ),
         ),
-        observer_options=common_options
+        observer_options=tuple(
+            (
+                name,
+                replace(
+                    option,
+                    information=(
+                        *option.information,
+                        ObservationId.ARITHMETIC_CONTINUED_FRACTION,
+                    ),
+                ),
+            )
+            if name == "modulus"
+            else (name, option)
+            for name, option in common_options
+        )
         + (
             (
                 "safety_horizon",
@@ -120,6 +137,15 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                 ),
             ),
             (
+                "continued_fraction_temporal_band",
+                OptionSpec(
+                    None,
+                    (ObservationId.ARITHMETIC_CONTINUED_FRACTION,),
+                    value_kind=OptionValueKind.BIG_INTEGER_VECTOR,
+                    help="fixed-cut temporal band N,CUT,WIDTH,ROWS (requires modulus 5 or 25)",
+                ),
+            ),
+            (
                 "continued_fraction_max_coefficients",
                 OptionSpec(
                     None,
@@ -134,6 +160,7 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                     (
                         ObservationId.TEMPORAL_SPACETIME,
                         ObservationId.TEMPORAL_DIAGONAL_CARRY,
+                        ObservationId.ARITHMETIC_CONTINUED_FRACTION,
                     ),
                 ),
             ),

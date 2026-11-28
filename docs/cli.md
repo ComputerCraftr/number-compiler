@@ -202,6 +202,19 @@ number-compiler antihydra --nth 0 --no-value --format json \
   --info arithmetic.continued-fraction --continued-fraction-band 1530,33,1,6
 ```
 
+A fixed-cut temporal band instead reads the first `WIDTH` digits of the
+zero-padded `CUT`-digit residue of each successive power of five. Its packet
+contains the ordered continuant modulo 5 or 25. The source exponent must be at
+least the cut, the cut is 4 through 18, and the row count may be zero or a
+bounded 4,096-bit integer. The view can skip complete identity periods; a
+remainder that exceeds the bounded observer-work budget is unavailable.
+
+```sh
+number-compiler antihydra --nth 0 --no-value --format json \
+  --info arithmetic.continued-fraction \
+  --continued-fraction-temporal-band 4,4,2,240 --modulus 5
+```
+
 A finite continued-fraction cylinder uses `--safety-horizon` in physical
 ticks, from 0 through 4,096. Its input concatenates the decimal digits of
 `5^1, 5^2, ...` in most-significant-first order within each power and adds

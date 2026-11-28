@@ -577,11 +577,17 @@ class FamilySpec:
         ):
             raise ValueError("symbolic output requires a term value")
         for name, option in self.observer_options_map().items():
+            if name not in specified or not option.information:
+                continue
+            matched_information = info.intersection(option.information)
             if (
-                name in specified
-                and option.information
-                and not info.intersection(option.information)
+                name in {"modulus", "max_observer_terms"}
+                and matched_information == {ObservationId.ARITHMETIC_CONTINUED_FRACTION}
+                and isinstance(request.observations, AntihydraObservationOptions)
+                and request.observations.continued_fraction_temporal_band is None
             ):
+                matched_information.clear()
+            if not matched_information:
                 raise ValueError(
                     f"--{name.replace('_', '-')} ({name}) requires its matching --info"
                 )

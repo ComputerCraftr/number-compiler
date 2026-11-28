@@ -86,7 +86,23 @@ def observe_continued_fraction(
             raise TypeError("continued-fraction observer received a foreign context")
         ledger = payload.term.ledger
     band = options.continued_fraction_band
-    if band is None:
+    temporal_band = options.continued_fraction_temporal_band
+    if temporal_band is not None:
+        from number_compiler.sequences.antihydra.mahler_cf_temporal_band import (
+            temporal_band as build_temporal_band,
+        )
+
+        exponent, cut, width, rows = temporal_band
+        packet = build_temporal_band(
+            exponent,
+            cut,
+            width,
+            rows,
+            options.modulus,
+            ledger=ledger,
+            max_observer_terms=options.max_observer_terms,
+        )
+    elif band is None:
         from number_compiler.sequences.antihydra.mahler_continued_fraction_cylinder import (
             continued_fraction_cylinder,
         )

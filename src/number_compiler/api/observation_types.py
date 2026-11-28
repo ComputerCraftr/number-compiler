@@ -71,6 +71,7 @@ class OptionValueKind(StrEnum):
     BOOLEAN = "boolean"
     CHOICE = "choice"
     INTEGER_VECTOR = "integer-vector"
+    BIG_INTEGER_VECTOR = "big-integer-vector"
     RATIONAL = "rational"
     REPEATED_CHOICE = "repeated-choice"
 
@@ -183,7 +184,10 @@ class OptionSpec:
                 raise ValueError("choice option default must be one of its choices")
         elif self.value_kind is OptionValueKind.RATIONAL and self.default is not None:
             raise ValueError("rational options require explicit input")
-        elif self.value_kind is OptionValueKind.INTEGER_VECTOR:
+        elif self.value_kind in (
+            OptionValueKind.INTEGER_VECTOR,
+            OptionValueKind.BIG_INTEGER_VECTOR,
+        ):
             if self.default is not None and not is_exact_integer_tuple(self.default):
                 raise TypeError("integer vector default must be an integer tuple")
 

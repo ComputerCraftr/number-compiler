@@ -134,6 +134,19 @@ def cli_integer_vector(text: str) -> tuple[int, ...]:
     return values
 
 
+def cli_big_integer_vector(text: str) -> tuple[int, ...]:
+    """Parse four bounded exact coordinates for a temporal source band."""
+    if len(text) > 2500:
+        raise argparse.ArgumentTypeError("temporal band exceeds parser budget")
+    pieces = text.split(",")
+    if len(pieces) != 4:
+        raise argparse.ArgumentTypeError("temporal band requires N,CUT,WIDTH,ROWS")
+    values = tuple(cli_integer(piece.strip()) for piece in pieces)
+    if any(abs(value).bit_length() > 4096 for value in values):
+        raise argparse.ArgumentTypeError("temporal band coordinate exceeds 4096 bits")
+    return values
+
+
 class UniqueValue(argparse.Action):
     def __call__(
         self,
@@ -246,6 +259,16 @@ def _add_family_options(command: argparse.ArgumentParser, spec: FamilySpec) -> N
             )
             continue
         if option.value_kind is not OptionValueKind.INTEGER:
+            if option.value_kind is OptionValueKind.BIG_INTEGER_VECTOR:
+                command.add_argument(
+                    option.flag,
+                    dest=option.name,
+                    type=cli_big_integer_vector,
+                    default=option.default,
+                    action=UniqueValue,
+                    help=option.help,
+                )
+                continue
             if option.value_kind is OptionValueKind.INTEGER_VECTOR:
                 command.add_argument(
                     option.flag,
