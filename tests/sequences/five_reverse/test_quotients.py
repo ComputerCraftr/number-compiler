@@ -74,24 +74,34 @@ def test_mod225_field_successor_and_power_are_compositional() -> None:
 
 
 def test_late_mod1125_lift_requires_the_physical_leading_port() -> None:
-    lifted: list[int] = []
-    for seed in (196, 205):
+    for seed, trailing_five, expected in (
+        (1, True, 925),
+        (196, True, 175),
+        (205, False, 400),
+    ):
         value = seed
-        for _ in range(9966):
+        for _ in range(9965):
             value = 5 * _reverse10(value)
+        assert (value % 10 == 5) is trailing_five
+        value = 5 * _reverse10(value)
         predecessor = digit_field225(seed, 9966)
-        assert predecessor.residue == 125
+        if seed != 1:
+            assert predecessor.residue == 125
         field = "".join(str(5 * int(digit)) for digit in str(5 * _reverse10(value)))
         # Evaluate the literal decimal word without creating an oversized int.
         exact = 0
         for digit in field:
             exact = (10 * exact + int(digit)) % 1125
-        assert exact % 225 == predecessor.successor().residue == 175
+        parent = predecessor.successor().residue
+        assert exact == expected and exact % 225 == parent
         assert (
             predecessor.next_mod1125(leading_source_digit=int(str(value)[0])) == exact
         )
-        lifted.append(exact)
-    assert lifted == [175, 400]
+        if trailing_five:
+            assert exact == parent + 225 * ((parent // 25 - 2) % 5)
+        else:
+            assert parent == 175
+            assert exact != parent + 225 * ((parent // 25 - 2) % 5)
 
 
 def test_h_fixed_precision_power_matches_integer_operator() -> None:

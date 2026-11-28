@@ -51,11 +51,11 @@ def _field(
     )
 
 
-@pytest.mark.parametrize("seed", (196, 205))
-def test_installed_large_field_retains_bounded_refusal(seed: int) -> None:
+@pytest.mark.parametrize(("seed", "residue"), ((1, 25), (196, 175), (205, 175)))
+def test_installed_large_field_retains_bounded_refusal(seed: int, residue: int) -> None:
     two = _field(seed, 9967, 2)
     assert two["status"] == "available"
-    assert two["value"]["field_residue"] == 175
+    assert two["value"]["field_residue"] == residue
     assert two["value"]["source_occurrences_materialized"] is False
     three = _field(seed, 9967, 3, expected_exit=3)
     assert three["status"] == "unavailable"
