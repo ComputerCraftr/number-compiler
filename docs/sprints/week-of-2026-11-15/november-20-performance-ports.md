@@ -4327,3 +4327,69 @@ local lemmas reduce the aperture needed for the tick-9,967 observation.
 The registered session and oracle audit passed in 213.4 seconds.
 The checked seed-to-aperture transport under the default budgets is
 still open.
+
+### November 28 donor rebase integration
+
+The receiving revision was `d6753c2e`. The four patch inventories contain
+167 file entries, 285 hunks and 119 additions. The audit compared them with
+the existing callers and authority. The native patch applied in isolation.
+The other three overlapped receiving code in centered carry, Mahler source
+and scheduler transport, or harmonic verification. The production changes
+below were ported selectively.
+
+The existing Collatz admission already owns modular upper-action transport.
+The CF band owner already owns ordered compilation and phase composition.
+Both remain the receiving interfaces. Q19 still uses the atomic publication
+from `2bb2fa21` and the grouped residue renderer. Fermat retains the F5
+proper-divisor witness and the existing harmonic comparison fast path.
+
+| Repair | Verified production outcome | Open boundary |
+| --- | --- | --- |
+| Collatz future action | The live sparse Bellman query restricts candidate phases to the unit subgroup forced by consecutive low cuts. It evaluates residual cuts in the reduced ring. Diagonal carry reads use the sealed gain from the issued action, and F5 uses the authenticated endpoint residue. The installed cap-one high-cut case still returns 4,096. | The restored four-port absolute and relative minima would need a receiving demand with a source-bound lease. The live first-hit query evaluates at most one joint period. Importing the donor's period DAG here would build an additional phase-row tape and would not recover a joint first hit from individual column minima. |
+| Cyclic Antihydra and Mahler | Source-independent 4- and 8-cell admission selects the finite repeat transfer before child discovery. Certified complete and majority prefixes power the ordered motif and consume the exact clipped tail. The guarded test forbids the original run fold on an admitted 117-tick source and changes bit 40 to exercise the exact remainder route. The existing x15 receiver retains its binary borrow and decimal floor correction, and `726005a5` remains the first-failure owner. | The donor's source-locked physical and Laurent grammars expose additional observations. Extending them across an unadmitted seam requires a receiving-source proof beyond the finite defect's admitted width. The new bounded repeat does not license that extension. |
+| Q19 native quotient | The Laurent consumer uses the weighted native band with the existing extension opt-in and exact fallback. The default inverse separator folds the authentic pair SLP and issues two steps after checking the equal-carry seam. The typed `--quotient-only` admission uses the existing residue request and returns 22 for seed 196 at index `10^12`. Native H12 continuation retains both local and physical landmarks in the existing atomic batch. The failed receiver keeps no usable receipt. | The wider ordered guard still lacks a source-to-final-pair receipt. With source `971405376441322310000000000000000000000008`, four ticks and a two-digit window, the source owner certifies `1010` and leaves the final outer pair unresolved. Literal arithmetic yields `(9, 8)`. The growth word alone cannot bind its final quiet inlet. Higher inward-period and width/port closure therefore retain exact fallback. |
+| Fermat and Mahler ordered quotient | The Fermat matrix and halo bind exact child identities and validate each child at use. Same-value replacements and a changed nested digit are refused. Fixed tripling uses the shared affine ring action. The signed halo and both directions of the adjacent Mahler CF cut use the same dyadic split algebra. Non-adjacent band and tight-ledger paths retain their existing exact construction. | General wrapped multiplication needs a two-source consumer that authenticates its physical carry. At width four, `16 * 16` and `1 * 1` give the same residue modulo 17 and different high carries. The fixed tripling request and the existing F5 witness do not grant an arbitrary product or a multi-square orbit. |
+
+Five matched installed macOS ARM64 trials compared the same mathematical
+packets against the receiving wheel. Times are milliseconds. The cold
+column includes launching the CLI, importing, and rendering. The warm
+column uses a fresh query in an already started process.
+
+| Workload | Cold before → after | Warm before → after |
+| --- | ---: | ---: |
+| Collatz sparse carry Bellman | 231.26 → 231.50 | 4.443 → 2.588 |
+| Collatz seed 1486 diagonal carry | 279.22 → 278.09 | 3.744 → 3.706 |
+| Mahler root at 1,024 | 171.58 → 171.88 | 5.108 → 4.964 |
+| Q19 Laurent at 4,096 | 154.76 → 126.54 | 32.630 → 3.576 |
+| Q19 inverse separator at 64 | 275.91 → 276.50 | 3.844 → 4.073 |
+| Fermat decimal matrix | 168.89 → 167.85 | 19.952 → 16.502 |
+| Fermat negacyclic tripling halo | 141.57 → 143.86 | 0.520 → 0.537 |
+
+The installed 4,096-tick Laurent query replaced 3,517,136 Decimal digit
+visits with 2,048 weighted bands and 221,334 weighted tiles. The physical
+tick count remains 4,096. The inverse separator used 11 grammar nodes and
+skipped two packed updates on its admitted source. The same-outer-sum
+control used the exact continuation. In the native H12 transaction test,
+a failed 4,096-tick receiver reused zero work on retry. After the successful
+retry, requests for 2,048 and 1,024 ticks each reused their complete prefix
+and added zero native bands. The installed CLI at indices 4,097, 2,049 and
+1,025 used 762, 0 and 0 native bands, down from 1,054, 542 and 286. Across
+that sequence the medians were 39.724, 19.221 and 11.299 ms before
+and 44.298, 18.794 and 10.961 ms after. The initial request pays to retain
+landmarks. These measurements show a work reuse win and a first-query
+cost on the opted-in route.
+
+The registered Isabelle checks completed for `Collatz_Cylinder_Refinement`,
+`Reverse_Growth_Admission`, `Etale_Primary_Carry` and
+`Mahler_Source_Transport`. The Fermat and final Mahler session runs took
+98 and 248 seconds. The finite-defect audit now exposes independent oracle
+and skipped-proof checks to the proof index. Repository-wide proof-index
+acceptance still reports pre-existing missing audits and the separate
+Comma release-owner failure. The native Laurent kernel was also compared
+with 320 independent integer controls.
+
+The final guarded selection passed 505 tests, including the installed
+native controls. A separate pure-Python wheel exercised the exact Laurent
+fallback and residue-only selection. Strict mypy and Pyright, Ruff, source
+policy, and the changed native units' Clang checks passed. The global native
+style check still reports diagnostics in the pre-existing CF sources.
