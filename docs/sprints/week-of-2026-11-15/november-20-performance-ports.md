@@ -4497,3 +4497,81 @@ inactive, and its commit `7f2d3db5` was reachable from main and durable
 refs. The other six missing registrations had history outside main.
 Present checkouts were retained where ownership, dirty files, refs, or
 ignored test evidence prevented safe removal.
+
+### Periodic C0 aperture, weighted reset bulk, and sparse carry
+
+On `e5d95110`, the installed source-only query
+`number-compiler 2rev10 --seed 1 --nth 9967 --no-value --info spatial.stencil --spatial-stencil-position 414 --max-state-bits 16384 --format json`
+now returns digit 6. Tick 9969 independently returns 4. Both take the
+earliest aperture anchor at tick 3875. The seed enters C0 at tick 9 with
+width 5 and phase 1. The periodic width events are 0011. Within each of
+the two compatible classes, advancing the anchor by four increases
+width by two and decreases the required halo by one. The exact
+inequality therefore selects the first anchor by division by three.
+The checked two-tick suffix restriction transports one physical collar
+at each step, and the four-tick receiver can omit the fifth source cell
+when both ordered responses are equal.
+
+At 9967 the anchor and halo have width 1937. The request accounts for
+3,752,939 literal prefix cells and 3,579,744 clipped pair cells. The
+state bound for the byte rail is 15,496 bits. The default 4,096-bit
+state budget still refuses this query. With explicit state admission,
+the default 4,096 literal-step cap remains in force. The clipped path
+has an independent 8,388,608-cell total bound and a scratch reservation.
+The point-only CLI accepts a single no-value stencil demand. The
+installed controls check state and step limits one below the required
+values, a tight scratch ledger, and the neighboring aperture at position
+415, whose ordered responses disagree. The supplied even 216-to-432
+lower-drive comparisons remain separate from this finite odd readout.
+
+| Installed macOS ARM64 workload | Cold ms before → after | Warm bypass ms before → after |
+| --- | --- | --- |
+| `2rev10` point at 9967 | refused → 116.38 | refused → 11.234 |
+| `2rev10` point at 9969 | refused → 115.39 | refused → 11.231 |
+| Collatz sparse cuts 4065, 4066, 4068, 4075, 4077, 4080 | 220.17 → 217.29 | 3.197 → 2.976 |
+| Q19 weighted reset run, 4292 digits, 512 ticks | 133.58 → 129.04 | 3.296 → 2.668 |
+| Q19 seed 196, 512 ticks | 129.09 → 126.54 | 1.388 → 1.387 |
+
+Five interleaved trials matched full packets for admitted requests.
+The native weighted route remains opt-in. The 4/15 run cuts weighted
+tile visits from 141,100 to 70,058 for the same 256 bands. Both collars
+retain more than one cell per tick of fringe loss. The correction
+preserves physical center and original source residues, and restores
+even and odd weights separately. Changing 15 to 14 refuses contraction
+and preserves the portable result. The 18,512-digit donor input exceeds
+the usual CLI integer parser cap and is exercised directly through the
+native projection. The Collatz scalar route checks masked source bits
+on the surviving subgroup and short-circuits on the first rejecting
+gain. Hit 4064 still needs a 2032-state phase allowance, and 2031 refuses.
+
+The following scopes remain separate.
+
+- The Q19 `1010` seed
+  `971405376441322310000000000000000000000008` leaves the final outer
+  pair unresolved in the source issuer. On the literal tick-3 row,
+  the first inward non-nine after the two-digit border is column 17,
+  value 10, and the final pair is `(9, 8)`. Issue that reset from the
+  original owned source through all three width and dual-port steps
+  before using a long neutral-run scan. Keep the folded carry tables
+  until the terminal two-lane and mod-10 center/birth comparisons pass.
+- The Mahler `11011110` source fixture already issues the full 4093-tick
+  finite action and finds the first failure at 2038. Its wider, signed
+  binary/decimal Laurent seam still needs ordered physical port transport.
+  For Collatz, the incompatible source-15 per-column minima still need
+  an independently checked four-port joint selector.
+- The CF synthetic rank-one benchmark supplies the previous 256-row
+  product. The executing band owner currently admits identical or
+  adjacent same-endpoint geometry. Before dispatching the rank-one
+  correction, obtain two source-authorized clips in the same geometry
+  with one certified digit change and measure acquisition. The
+  quarter-precision exponent candidate needs more than the public
+  exponent cap supplies. Retain the fixed-cut modular/cylinder boundary.
+- The Fermat source path currently issues both channels for fixed
+  tripling. For a two-source receiver, bind the canonical residue to
+  both exact normalized operands and the same width before reading a
+  low-product aperture. At width four the residue of `16*16` and
+  `1*1` is 1, while their raw high parts are 16 and 0. At general
+  `B=2^n`, `(B,B/2+1)` and `(1,B/2)` share residue `B/2` but have
+  distinct high and low limbs. These are receiving controls for that
+  missing source authority.
+- Comma B32, ordered Future, writer, and v4 release admission remain open.
