@@ -12,6 +12,8 @@ from number_compiler.arithmetic.fields.ordered_matrix import (
     Matrix2,
     MatrixEntries,
     append_decimal_value,
+    decimal_action_inverse,
+    multiply_entries,
 )
 
 # Each phase adds its most significant digit to an already shared suffix.
@@ -58,6 +60,17 @@ def settled_low_action(exponent: int, columns: int) -> MatrixEntries:
 
         actions = ACTIONS[columns - 5]
     return actions[(exponent - columns) % len(actions)]
+
+
+def settled_interval(exponent: int, length: int, trailing: int) -> MatrixEntries:
+    """Remove the right boundary of a settled action in physical order."""
+    if length == trailing == 1:
+        return SETTLED_TENS_ACTION
+    action = settled_low_action(exponent, length + trailing)
+    if trailing:
+        tail = settled_low_action(exponent, trailing)
+        return multiply_entries(action, decimal_action_inverse(tail, trailing))
+    return action
 
 
 def low_suffix_response(

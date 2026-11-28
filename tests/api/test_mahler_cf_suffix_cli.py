@@ -7,6 +7,7 @@ import pytest
 
 from number_compiler.api.cli import main
 from number_compiler.arithmetic.fields.ordered_matrix import Matrix2
+from number_compiler.sequences.antihydra import mahler_cf_low_period as low_period
 from number_compiler.sequences.antihydra import mahler_cf_reciprocal_tile as tiles
 from number_compiler.sequences.antihydra.mahler_cf_low_period import settled_low_action
 from tests.sequences.antihydra.test_mahler_cf_cylinder import literal_cylinder
@@ -57,7 +58,7 @@ def test_public_cylinder_reuses_settled_suffix_before_decode(
             expected = json.loads(capsys.readouterr().out)
         with monkeypatch.context() as observed:
             observed.setattr(tiles, "reciprocal_row_interval", checked_interval)
-            observed.setattr(tiles, "settled_low_action", checked_action)
+            observed.setattr(low_period, "settled_low_action", checked_action)
             assert main(args) == expected_status
             result = json.loads(capsys.readouterr().out)
         assert result == expected
@@ -110,7 +111,7 @@ def test_public_spatial_cylinder_uses_settled_action_before_trace(
 
     monkeypatch.setattr(tiles.ReciprocalTile, "segment", watched)
     monkeypatch.setattr(Pow5SpatialTrace, "issue", no_trace)
-    monkeypatch.setattr(tiles, "settled_low_action", watch_action)
+    monkeypatch.setattr(low_period, "settled_low_action", watch_action)
     monkeypatch.setattr(tiles, "reciprocal_row_interval", watch_interval)
     assert (
         main(

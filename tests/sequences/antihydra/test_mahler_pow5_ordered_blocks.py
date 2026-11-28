@@ -11,10 +11,15 @@ from number_compiler.arithmetic.automata.carry_spacetime_trace import Pow5Spatia
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.automata.slp_interval import fold_slp_dag
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
-from number_compiler.arithmetic.fields.ordered_matrix import Matrix2
+from number_compiler.arithmetic.fields.ordered_matrix import (
+    Matrix2,
+    MatrixEntries,
+    append_decimal_digits,
+)
 from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
 from number_compiler.sequences.antihydra.mahler_cf_reciprocal_tile import ReciprocalTile
 from number_compiler.sequences.antihydra.mahler_pow5_ordered_blocks import (
+    Pow5OrderedBlock,
     Pow5OrderedBlockSource,
 )
 
@@ -30,6 +35,12 @@ def literal_segment(tile: ReciprocalTile, begin: int, length: int) -> Matrix2:
     digits = "".join(str(tile.quotient * 5**row) for row in range(len(tile.widths)))
     start = tile.start + begin
     return literal_action(digits[start : start + length])
+
+
+def _assert_all_segments(block: Pow5OrderedBlock, word: str, *, first: int = 0) -> None:
+    for start in range(first, len(word) + 1):
+        for end in range(start, len(word) + 1):
+            assert block.segment(start, end - start) == literal_action(word[start:end])
 
 
 @pytest.mark.parametrize("spatial,reciprocal", [(True, False), (False, True)])
@@ -188,11 +199,7 @@ def test_segments_preserve_order_and_source_authentication(
         word = "".join(str(5**exponent) for exponent in range(1, 9))[
             : block.coefficient_count
         ]
-        for start in range(len(word) + 1):
-            for end in range(start, len(word) + 1):
-                assert block.segment(start, end - start) == literal_action(
-                    word[start:end]
-                )
+        _assert_all_segments(block, word)
         source.next_block(1, 10)
         with pytest.raises(ValueError, match="stale or foreign"):
             block.segment(0, 0)
@@ -352,6 +359,35 @@ def test_settled_spatial_rejects_changed_cursor_and_foreign_tile() -> None:
         object.__setattr__(source, "_value", value + 1)
         with pytest.raises(ValueError, match="source cursor binding changed"):
             source.next_block(1, 1)
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_spatial_ordered_block_uses_only_open_head_and_guarded_suffix(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.antihydra import mahler_cf_packed_segment as packed
+
+    reads: list[int] = []
+
+    def count(digits: bytes, entries: MatrixEntries) -> MatrixEntries:
+        reads.append(len(digits))
+        return append_decimal_digits(digits, entries)
+
+    monkeypatch.setattr(packed, "append_decimal_digits", count)
+    ledger = ResourceLedger()
+    with Pow5OrderedBlockSource(ledger, spatial=True) as source:
+        for _ in range(25):
+            source.next_block(1, 40)
+        row = str(5**26)
+        block = source.next_block(1, 40)
+        assert block.product == literal_action(row)
+        assert reads == [len(row) - 6]
+        reads.clear()
+        _assert_all_segments(block, row, first=len(row) - 6)
+        assert reads == []
+        object.__setattr__(source, "_exponent", 27)
+        with pytest.raises(ValueError, match="source binding changed"):
+            _ = block.product
     assert ledger.nodes == ledger.entries == 0
 
 

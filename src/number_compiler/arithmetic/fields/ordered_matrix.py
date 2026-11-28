@@ -24,6 +24,12 @@ def multiply_entries(left: MatrixEntries, right: MatrixEntries) -> MatrixEntries
     return a * e + b * g, a * f + b * h, c * e + d * g, c * f + d * h
 
 
+def decimal_action_inverse(entries: MatrixEntries, length: int) -> MatrixEntries:
+    """Invert an issued exact digit product using its checked length parity."""
+    a, b, c, d = entries
+    return (-d, b, c, -a) if length & 1 else (d, -b, -c, a)
+
+
 def _ring(modulus: int | None) -> None:
     if modulus is not None:
         require_integer(modulus, "matrix modulus", 2)
@@ -114,21 +120,22 @@ def ordered_decimal_continuant(
     modulus is checked by the returned matrix's coefficient-ring owner.
     """
     if modulus is None:
-        return _exact_continuant(digits, (1, 0, 0, 1))
+        return Matrix2(append_decimal_digits(digits, (1, 0, 0, 1)))
     result = Matrix2.identity(modulus)
     for digit in digits:
         result = result.multiply(Matrix2.digit(digit + 1, modulus))
     return result
 
 
-def _exact_continuant(
-    digits: Iterable[int], entries: tuple[int, int, int, int]
-) -> Matrix2:
+def append_decimal_digits(
+    digits: Iterable[int], entries: MatrixEntries
+) -> MatrixEntries:
+    """Append admitted decimal digits to four exact ordered entries."""
     q, r, p, s = entries
     for digit in digits:
         coefficient = digit + 1
         q, r, p, s = q * coefficient + r, q, p * coefficient + s, p
-    return Matrix2((q, r, p, s))
+    return q, r, p, s
 
 
 def _fixed_decimal_digits(value: int, place: int) -> Iterator[int]:

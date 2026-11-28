@@ -7,10 +7,60 @@ import os
 from contextlib import redirect_stdout
 from importlib.metadata import distribution
 from io import StringIO
+from typing import Protocol
 from unittest.mock import patch
 
-from number_compiler.arithmetic.fields.ordered_matrix import Matrix2
+from number_compiler.arithmetic.fields.ordered_matrix import (
+    Matrix2,
+    append_decimal_digits,
+    ordered_decimal_continuant,
+)
+from number_compiler.sequences.antihydra import mahler_cf_packed_segment as packed
 from number_compiler.sequences.antihydra import mahler_cf_reciprocal_tile as tiles
+from number_compiler.sequences.antihydra import mahler_pow5_ordered_blocks as blocks
+from number_compiler.sequences.antihydra.mahler_cf_low_period import settled_interval
+
+
+class _RunCLI(Protocol):
+    def __call__(self, args: list[str], *, shared_cache: bool) -> int: ...
+
+
+def _check_spatial_suffix(run: _RunCLI, args_prefix: list[str]) -> None:
+    for cap, exit_code in ((539, 3), (540, 0)):
+        args = [*args_prefix, "4096", "--continued-fraction-max-coefficients", str(cap)]
+        reference = None
+        reference_decoded = 0
+        for minimum, expect_reuse in ((33, False), (18, True)):
+            with (
+                patch.dict(os.environ, {"NUMBER_COMPILER_ENABLE_CF_RECIPROCAL": "0"}),
+                patch.object(blocks, "_PACKED_ORDERED_MIN_WIDTH", minimum),
+                patch.object(
+                    blocks,
+                    "ordered_decimal_continuant",
+                    wraps=ordered_decimal_continuant,
+                ) as decimal,
+                patch.object(
+                    packed, "append_decimal_digits", wraps=append_decimal_digits
+                ) as head,
+                patch.object(
+                    packed, "settled_interval", wraps=settled_interval
+                ) as tail,
+                redirect_stdout(StringIO()) as output,
+            ):
+                assert run(args, shared_cache=False) == exit_code
+            packet = json.loads(output.getvalue())
+            decoded = sum(
+                len(call.args[0])
+                for call in (*decimal.call_args_list, *head.call_args_list)
+            )
+            if expect_reuse:
+                assert packet == reference
+                assert (
+                    head.call_count and tail.call_count and decoded < reference_decoded
+                )
+            else:
+                assert head.call_count == tail.call_count == 0
+                reference, reference_decoded = packet, decoded
 
 
 def main() -> None:
@@ -107,6 +157,7 @@ def main() -> None:
     assert (28, 5) in hits
     assert opens == [(2, 0, 1)]
     assert settled_clips == {(0, 3), (3, 2)}
+    _check_spatial_suffix(run, args_prefix)
     print(f"{len(hits)} installed irregular clips and 2 reused complete rows")
 
 

@@ -7,6 +7,7 @@ import json
 import pytest
 
 from number_compiler.api.cli import main
+from number_compiler.sequences.antihydra import mahler_cf_low_period as low_period
 from number_compiler.sequences.antihydra import mahler_cf_reciprocal_tile as tiles
 from number_compiler.sequences.antihydra.mahler_cf_low_period import settled_low_action
 from tests.sequences.antihydra.test_mahler_pow5_ordered_blocks import literal_segment
@@ -49,7 +50,7 @@ def test_public_cylinder_reads_heads_after_complete_phase_actions(
         head_digits += count
         return interval(q, t, width, start, count)
 
-    monkeypatch.setattr(tiles, "settled_low_action", select)
+    monkeypatch.setattr(low_period, "settled_low_action", select)
     monkeypatch.setattr(tiles, "reciprocal_row_interval", head)
     assert main(args) == 0
     packet = json.loads(capsys.readouterr().out)

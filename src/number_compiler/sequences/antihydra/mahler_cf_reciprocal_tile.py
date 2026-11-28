@@ -9,12 +9,12 @@ from number_compiler.arithmetic.fields.ordered_matrix import (
     Matrix2,
     MatrixEntries,
     append_decimal_value,
+    decimal_action_inverse,
     multiply_entries,
 )
 from number_compiler.kernels import native_continuant_module
 from number_compiler.sequences.antihydra.mahler_cf_low_period import (
-    SETTLED_TENS_ACTION,
-    settled_low_action,
+    settled_interval,
 )
 
 
@@ -45,28 +45,12 @@ def reciprocal_indexed_columns(width: int) -> int:
     return 0
 
 
-def _adjugate(entries: MatrixEntries, length: int) -> MatrixEntries:
-    a, b, c, d = entries
-    return (-d, b, c, -a) if length & 1 else (d, -b, -c, a)
-
-
 def _indexed_interval(prefixes: bytes, start: int, length: int) -> MatrixEntries:
     end = _PREFIX.unpack_from(prefixes, (start + length) * _PREFIX.size)
     if start == 0:
         return end
     first = _PREFIX.unpack_from(prefixes, start * _PREFIX.size)
-    return multiply_entries(_adjugate(first, start), end)
-
-
-def _settled_interval(exponent: int, length: int, trailing: int) -> MatrixEntries:
-    """Remove the right boundary of a settled action in physical order."""
-    if length == trailing == 1:
-        return SETTLED_TENS_ACTION
-    action = settled_low_action(exponent, length + trailing)
-    if trailing:
-        tail = settled_low_action(exponent, trailing)
-        return multiply_entries(action, _adjugate(tail, trailing))
-    return action
+    return multiply_entries(decimal_action_inverse(first, start), end)
 
 
 def _native_continuant() -> _NativeContinuant | None:
@@ -221,7 +205,7 @@ class ReciprocalTile:
                 # The retained irregular head and the settled suffix cover
                 # this clip. Remove the right tail in physical matrix order.
                 right = width - end
-                tail = _settled_interval(
+                tail = settled_interval(
                     self.first_exponent + 1, end - max(position, cut), right
                 )
                 if position < cut:
@@ -256,7 +240,8 @@ class ReciprocalTile:
                     # Cancel the already-issued left boundary in matrix order.
                     offset = begin + length - remaining
                     whole = multiply_entries(
-                        _adjugate(self.row_prefixes[row - 1], offset), whole
+                        decimal_action_inverse(self.row_prefixes[row - 1], offset),
+                        whole,
                     )
                 entries = (
                     whole if remaining == length else multiply_entries(entries, whole)
@@ -277,7 +262,7 @@ class ReciprocalTile:
                 # use the same phase action after removing their right boundary.
                 suffix_count = min(count, min(_SETTLED_COLUMNS, exponent) - trailing)
                 if suffix_count > 0:
-                    action = _settled_interval(exponent, suffix_count, trailing)
+                    action = settled_interval(exponent, suffix_count, trailing)
                     prefix_count -= suffix_count
             if (
                 self._building

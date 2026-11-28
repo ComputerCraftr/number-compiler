@@ -82,6 +82,17 @@ theorem mahler_cf_low_suffix_ordered_consumer:
         dyadic_unit_phase_period 5 columns) mod 2^columns)))"
   using mahler_cf_settled_low_suffix[OF assms] by simp
 
+theorem mahler_cf_spatial_clipped_suffix_append:
+  fixes exponent columns count :: nat
+  assumes "0 < columns" "columns \<le> exponent" "count \<le> columns"
+  shows "mahler_cf_word (head @ take count
+      (mahler_cf_decimal_digits columns (5^exponent mod 10^columns))) =
+    ordered_matrix2_multiply (mahler_cf_word head)
+      (mahler_cf_word (take count (mahler_cf_decimal_digits columns
+        (5^columns * (5^((exponent-columns) mod
+           dyadic_unit_phase_period 5 columns) mod 2^columns)))))"
+  by (simp only: mahler_cf_word_append mahler_cf_settled_low_suffix[OF assms(1,2)])
+
 
 lemma mahler_cf_settled_low_return:
   fixes columns offset :: nat
@@ -137,6 +148,7 @@ qed
 ML \<open>
   val checked = @{thms mahler_cf_low_dyadic_phase
     mahler_cf_settled_low_suffix mahler_cf_low_suffix_ordered_consumer
+    mahler_cf_spatial_clipped_suffix_append
     mahler_cf_settled_low_return mahler_cf_low_suffix_ordered_period};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Mahler low-column phase depends on an oracle";

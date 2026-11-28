@@ -26,6 +26,8 @@ from number_compiler.arithmetic.fields.radix import radix_width
 from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
 from number_compiler.resources.lifecycle import cleanup_all, cleanup_on_error
 
+from .mahler_cf_packed_segment import PackedPow5Row, packed_pow5_segment
+
 if TYPE_CHECKING:
     from number_compiler.arithmetic.automata.carry_spacetime_trace import (
         Pow5SpatialTrace,
@@ -40,6 +42,7 @@ _MAX_SPATIAL_WIDTH = 32
 # 5**8 is the last whole row with a six-column settled action.
 _SETTLED_SPATIAL_END = 8
 _SPATIAL_DIGIT_BITS = 24
+_PACKED_ORDERED_MIN_WIDTH = 18
 _ASCII_DECIMAL = bytes(range(48, 58))
 _NUMERIC_TO_ASCII = bytes.maketrans(bytes(range(10)), _ASCII_DECIMAL)
 
@@ -204,7 +207,10 @@ class Pow5OrderedBlockSource:
         self._pending_reservation: LedgerReservation | None = None
         self._spatial_trace: Pow5SpatialTrace | None = None
         self._spatial_value = False
-        self._word: bytes | None = None
+        self._word: bytes | tuple[PackedPow5Row, ...] | None = None
+        self._packed_binding: (
+            tuple[tuple[PackedPow5Row, ...], int, MatrixEntries] | None
+        ) = None
         self._word_product: Matrix2 | None = None
         if spatial:
             from number_compiler.arithmetic.automata.carry_spacetime_trace import (
@@ -237,6 +243,7 @@ class Pow5OrderedBlockSource:
         self._arena_binding = None
         self._value = 0
         self._word = None
+        self._packed_binding = None
         self._word_product = None
         self._tile = None
         self._tile_binding = None
@@ -258,6 +265,23 @@ class Pow5OrderedBlockSource:
             raise RuntimeError("ordered CF source is closed")
         if block is not self._block or epoch != self._epoch:
             raise ValueError("ordered CF block is stale or foreign")
+        if self._packed_binding is not None:
+            rows, _, product = self._packed_binding
+            if (
+                self._word is not rows
+                or self._word_product is None
+                or self._word_product.entries != product
+                or self._word_product.modulus is not None
+                or (
+                    self._value,
+                    self._exponent,
+                    self._offset,
+                    self._width,
+                    self._threshold,
+                )
+                != self._source_binding
+            ):
+                raise ValueError("packed CF block source binding changed")
         if self._arena_binding is not None:
             arena, generation, root, root_node = self._arena_binding
             if (
@@ -306,6 +330,8 @@ class Pow5OrderedBlockSource:
         self._authenticate(block, epoch)
         if self._tile is not None:
             return self._tile.length
+        if self._packed_binding is not None:
+            return self._packed_binding[1]
         if self._word is not None:
             return len(self._word)
         assert self._arenas is not None
@@ -344,7 +370,9 @@ class Pow5OrderedBlockSource:
             if start == 0 and length == count:
                 assert self._word_product is not None
                 return self._word_product
-            return ordered_decimal_continuant(self._word[start : start + length])
+            if isinstance(self._word, bytes):
+                return ordered_decimal_continuant(self._word[start : start + length])
+            return packed_pow5_segment(self._word, start, length)
         assert self._arenas is not None
         arena = self._arenas[self._active]
         if length == 0:
@@ -653,6 +681,14 @@ class Pow5OrderedBlockSource:
         ):
             return self._next_reciprocal(max_rows, max_coefficients)
 
+        if self._spatial_value and (
+            type(self._value) is not int
+            or type(self._exponent) is not int
+            or (self._value, self._exponent, self._offset, self._width, self._threshold)
+            != self._source_binding
+        ):
+            raise ValueError("packed CF source cursor binding changed")
+
         # The same reservation covers the packed lanes, content-action map,
         # and the transient interval traversal for any prefix of this block.
         estimated = min(max_coefficients, max_rows * (self._exponent + max_rows + 1))
@@ -690,6 +726,7 @@ class Pow5OrderedBlockSource:
                 slots = max_rows
                 forest: list[tuple[int, int]] = []
                 digit_bytes = bytearray()
+                packed_rows: list[PackedPow5Row] = []
                 spatial_value = self._spatial_value
                 if spatial_value:
                     width = (
@@ -712,7 +749,24 @@ class Pow5OrderedBlockSource:
                         level += 1
                     forest.append((level, node))
 
-                def emit(row: int, start: int, count: int, width: int) -> None:
+                packed_mode = spatial_value and width >= _PACKED_ORDERED_MIN_WIDTH
+                if packed_mode:
+                    # At most four row descriptors plus the working interval
+                    # and entries coexist; the prior reservation covers the
+                    # original packed digit operands and their exact limbs.
+                    try:
+                        reservation.reserve(nodes=128)
+                    except BlockContextBudgetExceeded:
+                        packed_mode = False
+
+                def emit(
+                    row: int, start: int, count: int, width: int, physical_exponent: int
+                ) -> None:
+                    if packed_mode:
+                        packed_rows.append(
+                            (row, width, start, count, physical_exponent)
+                        )
+                        return
                     if spatial_value:
                         if count < width:
                             row >>= _SPATIAL_DIGIT_BITS * (width - start - count)
@@ -732,7 +786,7 @@ class Pow5OrderedBlockSource:
 
                 if offset:
                     size = min(width - offset, remaining)
-                    emit(value, offset, size, width)
+                    emit(value, offset, size, width, exponent)
                     remaining -= size
                     slots -= 1
                     offset += size
@@ -756,7 +810,7 @@ class Pow5OrderedBlockSource:
                         outputs = self._geometric_rows(value, rows, lane_width)
                     for lane, width in outputs:
                         size = min(width, remaining)
-                        emit(lane, 0, size, width)
+                        emit(lane, 0, size, width, exponent + 1)
                         remaining -= size
                         exponent += 1
                         value = lane
@@ -764,15 +818,22 @@ class Pow5OrderedBlockSource:
                         if remaining == 0:
                             break
 
-                if not forest and not digit_bytes:
+                if not forest and not digit_bytes and not packed_rows:
                     raise StopIteration("power-of-five source exponent exceeds 4096")
-                word = None
+                word: bytes | tuple[PackedPow5Row, ...] | None = None
                 word_product = None
+                packed_binding = None
                 values: dict[int, Matrix2] = {}
                 if arena is None:
                     root = 0
-                    word = bytes(digit_bytes)
-                    word_product = ordered_decimal_continuant(word)
+                    if packed_rows:
+                        word = tuple(packed_rows)
+                        extent = max_coefficients - remaining
+                        word_product = packed_pow5_segment(word, 0, extent)
+                        packed_binding = (word, extent, word_product.entries)
+                    else:
+                        word = bytes(digit_bytes)
+                        word_product = ordered_decimal_continuant(word)
                 else:
                     _, root = forest[0]
                     for _, node in forest[1:]:
@@ -788,6 +849,7 @@ class Pow5OrderedBlockSource:
                     self._closed = True
                     self._block = None
                     self._word = None
+                    self._packed_binding = None
                     self._word_product = None
                     self._values.clear()
                     self._arena_binding = None
@@ -822,12 +884,22 @@ class Pow5OrderedBlockSource:
                     self._tile = None
                     self._tile_binding = None
                     self._word = word
+                    self._packed_binding = packed_binding
                     self._word_product = word_product
                     self._block = block
                     self._exponent = exponent
                     self._value = value
                     self._spatial_value = spatial_value
                     self._offset = offset
+                    if spatial_value:
+                        self._width = width
+                        self._source_binding = (
+                            value,
+                            exponent,
+                            offset,
+                            width,
+                            self._threshold,
+                        )
                     self._epoch += 1
                     self._pending_reservation = None
         return block
