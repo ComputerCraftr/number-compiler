@@ -140,18 +140,6 @@ def binary_cell(workspace: DyadicReturnImageWorkspace, position: int) -> int:
     return germ.at(source.lift)
 
 
-def odd_steps(workspace: DyadicReturnImageWorkspace) -> int:
-    return workspace.saturated_summary().odd_steps
-
-
-def delta(workspace: DyadicReturnImageWorkspace) -> int:
-    return workspace.saturated_summary().delta
-
-
-def minimum(workspace: DyadicReturnImageWorkspace) -> int:
-    return workspace.saturated_summary().minimum
-
-
 def branch_segments(
     workspace: DyadicReturnImageWorkspace,
 ) -> Iterator[tuple[int, int, int]]:
@@ -462,6 +450,9 @@ def _saturated_first_failure(
             else:
                 return _cycle_first_failure(workspace, metadata, balance, start)
         while width > workspace.MAX_LEAF_STEPS:
+            witness = workspace.symbolic_first_failure(width, residue, balance)
+            if witness is not None:
+                return start + witness
             left_width = width // 2
             left = balanced_residue_effect(
                 workspace, left_width, low_bits(residue, left_width), retain_cache=True

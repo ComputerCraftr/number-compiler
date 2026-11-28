@@ -252,6 +252,18 @@ class AntihydraArithmeticImageWorkspace(DyadicReturnImageWorkspace):
         self.bump_metric("temporal_run_actions")
         self.bump_metric("temporal_run_operand_bits", length.bit_length())
 
+    def symbolic_first_failure(
+        self, width: int, residue: int, balance: int
+    ) -> int | None:
+        from .mahler_transient_carry_sheet import repeat_first_failure
+
+        if not 12 <= width <= MAX_MAHLER_SOURCE_EXTENT or residue <= 1:
+            return None
+        self.validate_law()
+        return repeat_first_failure(
+            residue, width, balance, self.ledger, self.counter_prefix, self.bump_metric
+        )
+
     def transient_powered_effect(
         self, width: int, residue: int
     ) -> DyadicReturnSupportRecord | None:

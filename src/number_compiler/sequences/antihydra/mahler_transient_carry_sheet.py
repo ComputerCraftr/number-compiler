@@ -11,12 +11,16 @@ from __future__ import annotations
 import os
 from collections.abc import Callable
 from functools import lru_cache
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.fields.consumer_pullback import (
     compose_prefix_safety_values,
 )
 from number_compiler.arithmetic.fields.two_adic import v2_positive
+
+if TYPE_CHECKING:
+    from number_compiler.resources.ledger import ResourceLedger
 
 LEAF_BITS = 8
 LEAF_GAIN = 3**LEAF_BITS
@@ -97,6 +101,60 @@ def select_repeat_response(h: int, width: int) -> tuple[int, int, int, int, int]
     return None
 
 
+def repeat_defect(
+    h: int, width: int, atom: int, correction: int
+) -> tuple[int, int, int]:
+    """Return the gain difference, signed defect, and certified prefix length."""
+    factor = 3**atom - (1 << atom)
+    defect = factor * h - correction
+    length = width if defect == 0 else min(width, v2_positive(abs(defect)))
+    return factor, defect, length
+
+
+def repeat_first_failure(
+    h: int,
+    width: int,
+    balance: int,
+    ledger: ResourceLedger,
+    prefix: str,
+    count_step: Callable[[str], None],
+) -> int | None:
+    """Select the first failing copy and inspect only one motif or its tail."""
+    selected = select_repeat_response(h, width)
+    if selected is None:
+        return None
+    from number_compiler.hashlife.execution.dyadic_return_runs import (
+        RunArithmeticWorkspace,
+    )
+
+    scratch = RunArithmeticWorkspace.for_ledger(ledger, f"{prefix}-transient-power")
+    with scratch.scope():
+        try:
+            scratch.require_bits(8 * (h.bit_length() + balance.bit_length() + 128))
+        except BlockContextBudgetExceeded:
+            return None
+        atom, correction, delta, minimum, _ = selected
+        _, _, length = repeat_defect(h, width, atom, correction)
+        copies, tail = divmod(length, atom)
+        if balance + minimum < 0:
+            failing_copy = 0
+        elif delta < 0:
+            failing_copy = (balance + minimum) // -delta + 1
+        else:
+            failing_copy = copies
+        selected_copy = min(failing_copy, copies)
+        balance += selected_copy * delta
+        limit = atom if selected_copy < copies else tail
+        for offset in range(limit):
+            parity = h & 1
+            count_step("first_failure_leaf_steps")
+            balance += 2 - 3 * parity
+            if balance < 0:
+                return selected_copy * atom + offset
+            h = (3 * h - parity) >> 1
+    return None
+
+
 def evaluate_repeat_response(
     h: int,
     width: int,
@@ -105,10 +163,8 @@ def evaluate_repeat_response(
 ) -> tuple[tuple[int, int, int, int, int], int]:
     """Fold the selected row; caller owns scratch and work accounting."""
     atom, correction, block_delta, block_minimum, block_odd = selected
-    factor = 3**atom - (1 << atom)
     require_bits(8 * (h.bit_length() + 3 * atom + 16))
-    defect = factor * h - correction
-    length = width if defect == 0 else min(width, v2_positive(abs(defect)))
+    factor, defect, length = repeat_defect(h, width, atom, correction)
     repetitions, tail = divmod(length, atom)
     full_length = atom * repetitions
     require_bits(8 * (h.bit_length() + 3 * length + 64))

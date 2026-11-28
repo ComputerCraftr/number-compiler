@@ -4236,3 +4236,18 @@ Five matched ARM64 trials at seed 173488 and position 4 gave cold CLI
 medians of 152.381 and 152.772 ms against 2ed1ba27. The warm installed
 pointed read fell from 20.821 to 17.897 µs. Each 500-read sample used
 zero temporal tiles instead of 500.
+
+### Antihydra source-certified first failure
+
+The saturated source-image reader checks the affine defect to license
+complete periodic copies and the physical partial tail. It uses the
+ordered minimum to choose the first failing copy, then reads at most eight
+local symbols. A refused or insufficient certificate leaves the exact
+support descent available. The registered Mahler source-transport build
+and oracle audit passed in 157.5 seconds.
+
+Five installed ARM64 source-owner trials against 2ed1ba27 matched the
+first failure. The warm median moved from 28.791 to 16.126 µs. Across
+500 reads the support refinements fell from 500 to zero, with the same
+2,000 local leaf steps. Installed finite-safety CLI controls compared
+complete packets separately from that source-owner measurement.

@@ -22,6 +22,7 @@ session Mahler_Source_Transport in mahler_transport = Mahler_Safety_Cylinders +
     Mahler_Exact_Even_Event_Threshold
     Mahler_Joint_Quotient_Algebra
     Mahler_Reachable_Repetition
+    Mahler_Finite_Defect_Transport
     Mahler_Spatial_Carry_Pump
     Mahler_Finite_Safety_Refinement
     Mahler_Powered_Graph_Refinement

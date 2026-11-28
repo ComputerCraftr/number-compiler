@@ -3,6 +3,7 @@
 import pytest
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.hashlife.execution import dyadic_return_observers
 from number_compiler.hashlife.execution.dyadic_return_actions import append_source
 from number_compiler.hashlife.execution.dyadic_return_records import (
     DyadicReturnSourceRecord,
@@ -185,6 +186,15 @@ def test_all_four_step_phases_preserve_original_source_and_safety() -> None:
         assert value == literal_antihydra_summary(source, 28)[0]
 
 
+def _literal_first_failure(source: int, width: int, balance: int) -> int | None:
+    for pos in range(width):
+        balance += 2 - 3 * (source & 1)
+        if balance < 0:
+            return pos
+        source += source // 2
+    return None
+
+
 @pytest.mark.parametrize("low", (2, 39, 74, 127, 198, 255))
 @pytest.mark.parametrize("width", (25, 31, 63, 65, 127))
 def test_repeat_consumes_the_admitted_partial_motif(low: int, width: int) -> None:
@@ -230,3 +240,88 @@ def test_repeat_only_returns_the_certified_partial_leaf() -> None:
         parts = tuple(workspace.punctured_steps(source, 127, scratch, repeat_only=True))
     expected, delta, minimum, odd, _ = literal_antihydra_summary(source, 127)
     assert parts == ((127, delta, minimum, odd, expected - 1),)
+
+
+@pytest.mark.parametrize("low", (2, 39, 74, 127, 198, 255))
+@pytest.mark.parametrize("width", (24, 64, 127, 128))
+@pytest.mark.parametrize("balance", (0, 1, 4, 30, 1000))
+def test_certified_prefix_first_failure_matches_literal(
+    low: int, width: int, balance: int
+) -> None:
+    source = repeated_source(low, 136)
+    workspace = AntihydraArithmeticTerm(0).arithmetic_image()
+    result = workspace.symbolic_first_failure(width, source, balance)
+    assert result == _literal_first_failure(source, width, balance)
+
+
+def test_unadmitted_source_and_budget_refusal_do_not_guess() -> None:
+    workspace = AntihydraArithmeticTerm(0).arithmetic_image()
+    source = repeated_source(39, 136)
+    assert workspace.symbolic_first_failure(11, source, 0) is None
+    workspace.ledger.max_nodes = workspace.ledger.nodes
+    assert workspace.symbolic_first_failure(128, source, 0) is None
+
+
+def test_source_issued_witness_avoids_first_failure_refinement(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = repeated_source(198, 136)
+    width = 128
+    workspace = AntihydraArithmeticTerm(0).arithmetic_image()
+    record = DyadicReturnSourceRecord(
+        source % (1 << width), width, source >> width, None, None, None, 0, True
+    )
+    source_id = append_source(workspace, record)
+    image = workspace.scheduler.source_image(
+        workspace, source_id, workspace.action_for_extent(width)
+    )
+    view = workspace.scheduler.source_image_core().view(image)
+
+    def forbidden(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("certified failure rebuilt a support subtree")
+
+    monkeypatch.setattr(dyadic_return_observers, "balanced_residue_effect", forbidden)
+    assert workspace.first_failure(view) == 3
+    assert (
+        workspace.ledger.counters.get(
+            f"{workspace.counter_prefix}_first_failure_leaf_steps", 0
+        )
+        == 4
+    )
+    assert (
+        workspace.ledger.counters.get(
+            f"{workspace.counter_prefix}_first_failure_refinements", 0
+        )
+        == 0
+    )
+
+
+def test_all_eight_bit_source_words_keep_ordered_first_failure() -> None:
+    width = 80
+    workspace = AntihydraArithmeticTerm(0).arithmetic_image()
+    checked = 0
+    for low in range(256):
+        source = repeated_source(low, width)
+        for balance in (0, 2, 7, 19, 41):
+            actual = workspace.symbolic_first_failure(width, source, balance)
+            assert actual is None or actual == _literal_first_failure(
+                source, width, balance
+            )
+            checked += actual is not None
+    assert checked > 0
+
+
+@pytest.mark.parametrize("width", (24, 25))
+def test_tied_zero_minimum_defers_failure_to_next_copy(width: int) -> None:
+    source = repeated_source(5, 136)
+    workspace = AntihydraArithmeticTerm(0).arithmetic_image()
+    # The eight-step motif has delta = minimum = -2. Its first copy
+    # reaches zero exactly; the first symbol of copy two is the failure.
+    assert workspace.symbolic_first_failure(width, source, 2) == 8
+
+
+def test_first_failure_in_authenticated_partial_tail() -> None:
+    source = repeated_source(5, 136)
+    workspace = AntihydraArithmeticTerm(0).arithmetic_image()
+    assert workspace.symbolic_first_failure(25, source, 6) == 24
+    assert workspace.symbolic_first_failure(24, source, 6) is None

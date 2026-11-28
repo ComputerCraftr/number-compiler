@@ -378,6 +378,12 @@ class DyadicReturnImageWorkspace(
         """Offer a source-admitted action before opening a nonretained subtree."""
         return None
 
+    def symbolic_first_failure(
+        self, width: int, residue: int, balance: int
+    ) -> int | None:
+        """Offer a source-certified witness before support refinement."""
+        return None
+
     def retain_chronological_support(self) -> bool:
         """Whether complete composite publication retains its support tree."""
         return True
@@ -935,19 +941,13 @@ class DyadicReturnImageWorkspace(
         return endpoint(self)
 
     def odd_steps(self) -> int:
-        from number_compiler.hashlife.execution.dyadic_return_observers import odd_steps
-
-        return odd_steps(self)
+        return self.saturated_summary().odd_steps
 
     def delta(self) -> int:
-        from number_compiler.hashlife.execution.dyadic_return_observers import delta
-
-        return delta(self)
+        return self.saturated_summary().delta
 
     def minimum(self) -> int:
-        from number_compiler.hashlife.execution.dyadic_return_observers import minimum
-
-        return minimum(self)
+        return self.saturated_summary().minimum
 
     def branch_segments(self) -> Iterator[tuple[int, int, int]]:
         from number_compiler.hashlife.execution.dyadic_return_observers import (
