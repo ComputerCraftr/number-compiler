@@ -21,6 +21,11 @@ and ledger queries. The skew and pinned centered `11` prefix determine the
 finite cap law. Source, action, extent, law and tail-offset checks remain
 required. Hensel is a separate observation; neither requests physical roofs.
 
+The registered `mahler_boundary_vieta` gives the characteristic identity
+`M² − 5M + 6I = 0` for either fixed boundary update matrix. It applies the
+same selected matrix twice. Mixed source-selected actions still use their
+ordered composition.
+
 **Checked finite root chart:** with `theta=2t=r²`, the source-selected action is
 `theta'=(3/2)^n theta-2C`. The root-shell lemmas in
 [Mahler_Source_Event_Safety](../../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Source_Event_Safety.thy)

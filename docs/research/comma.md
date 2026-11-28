@@ -158,6 +158,14 @@ tracks its implementation and acceptance.
 
 ### Punctured decimal ports
 
+`comma_vieta_root` is the historical Isabelle name for the signed row
+crossing threshold. It subtracts the orbit offset, accumulated physical
+displacement, and current phase gap from `10*M`. The strict decrease and
+first-crossing lemmas select an ordered row under the exact frame
+premises. Source anchoring and ordered successor authentication remain
+separate obligations for release. Diagnostic live-set minimization
+provides no source or successor certificate.
+
 - **Implemented local constructor:** the ordered root residual factors into
   a port `(f,d)`, `1 <= f,d <= 9`, and an occurrence row `m`. The port has
   81 possibilities. Its low residual is `(d+f+1) mod 10` for `f<9`, and

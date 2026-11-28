@@ -131,6 +131,11 @@ born row at the two-column cut has that value for every continuation of the
 unread source and born-row inlets. The conclusion applies to this cut after
 one birth; it does not establish a later return or a first-failure position.
 
+The Q19 guard join uses an exact selector-aware contraction of the
+ordered responses. A non-EQ reset can identify the two responses at the
+requested observation. When a continuation consumes a successor, its
+ordered carry and emission remain tied to the selecting inlet.
+
 ### Finite Pascal summaries and carry-event evaluation
 
 A finite MSB-first word has signed Pascal moments
