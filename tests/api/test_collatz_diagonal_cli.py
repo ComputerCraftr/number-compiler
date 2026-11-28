@@ -6,6 +6,7 @@ from collections.abc import Callable
 import pytest
 
 from number_compiler.api.cli import main
+from number_compiler.arithmetic.fields.dyadic_unit_phase import DyadicUnitPhase
 from tests.support.cold_import import assert_import_stays_lazy
 
 
@@ -123,6 +124,11 @@ def test_diagonal_cli_reuses_issued_endpoint(
         return original(seam, bits, reserve_bits=capture, max_width=max_width)
 
     monkeypatch.setattr(CollatzDiagonalSeam, "field", checked)
+
+    def forbidden_phase(*args: object, **kwargs: object) -> None:
+        pytest.fail("the diagonal receiver rebuilt a phase from its sealed gain")
+
+    monkeypatch.setattr(DyadicUnitPhase, "from_exponent", forbidden_phase)
     assert (
         main(
             [
