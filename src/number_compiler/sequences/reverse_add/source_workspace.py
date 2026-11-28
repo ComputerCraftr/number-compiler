@@ -565,12 +565,12 @@ class ReverseSourceImageWorkspace:
             max_states=128,
         )
 
-    def _certified_gt_bank_digit(self, position: int) -> int | None:
-        """Try the bounded original-source GT bank for one low-side digit.
+    def _certified_bank_digit(self, position: int) -> int | None:
+        """Try an authenticated original-source bank for one low-side digit.
 
         The bank is a pointed consumer only.  It returns no complete image or
         width claim, and every refusal remains the scheduler's normal descent
-        case.  The finite border tape comes only from the live owner's exact
+        case.  The GT bank's finite border tape comes only from the owner's exact
         original source relation; conditional CLI growth words never enter
         this physical demand path.
         """
@@ -610,6 +610,28 @@ class ReverseSourceImageWorkspace:
             self.ledger.bump(_reverse_add_keys.REVERSE_Q19_POINTED_GT_BANK_CACHE_HITS)
             frame = cached.frame(depth - 1)
             return frame.digits_low[position % len(cached.period)]
+        # An EQ cone with equal authenticated inlets resets on its first
+        # transition to a uniform 18 or 0 pair.  The corresponding low digit
+        # is then 9 or 0 throughout the protected interval.  Test the source
+        # pair before asking the owner to inspect the larger cone.
+        if source.digits[position] + source.digits[-position - 1] == 9:
+            try:
+                cone = owner.authorize_temporal_cell(
+                    owner.initial, steps=depth, coordinate=position
+                )
+            except (BlockContextBudgetExceeded, UniformConeNotAuthorized):
+                pass
+            else:
+                cone.validate()
+                if (
+                    cone.owner is not owner
+                    or cone.source is not owner.initial
+                    or cone.coordinate != position
+                    or cone.steps != depth
+                    or cone.source_symbol != 9
+                ):
+                    raise ValueError("protected EQ cone does not match its receiver")
+                return (9 + cone.source_ingress) % 10
         try:
             control = owner.certify_border_growth(
                 owner.initial, steps=depth, window_digits=6, max_states=8192
@@ -688,7 +710,7 @@ class ReverseSourceImageWorkspace:
         # keeps its established cache/projection precedence.  The bounded bank
         # is only an initial point-demand constructor on a cold workspace.
         if self._image is None:
-            pointed = self._certified_gt_bank_digit(position)
+            pointed = self._certified_bank_digit(position)
             if pointed is not None:
                 return pointed
         demand = SourceImageDemand("digit", (position,))

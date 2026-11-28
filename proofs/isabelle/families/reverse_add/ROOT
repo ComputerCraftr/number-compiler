@@ -39,6 +39,7 @@ session Reverse_Residuals in reverse_residuals = Shared_Carry_Dynamics +
     Reverse_Conditioned_Port_Period
     Reverse_Conditioned_Birth_Carry
     Reverse_Native_Slab_Core
+    Reverse_Q19_EQ_Selected_Digit
     Reverse_Laurent_Modular_Projection
     Reverse_Punctured_Event_Intervals
     Reverse_Growth_Coboundary
