@@ -9,14 +9,16 @@ No source occurrence, parity word, or intermediate level is retained.
 from __future__ import annotations
 
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from functools import lru_cache
+from types import MappingProxyType
 from typing import TYPE_CHECKING, cast
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.fields.consumer_pullback import (
     compose_prefix_safety_values,
 )
+from number_compiler.arithmetic.fields.skew_transfer import SkewTransfer
 from number_compiler.arithmetic.fields.two_adic import v2_positive
 
 if TYPE_CHECKING:
@@ -88,16 +90,28 @@ def physical_carry_at(steps: int, residue: int) -> tuple[int, int, int, int]:
     return correction, delta, minimum, odd
 
 
+@lru_cache(maxsize=2)
+def _repeat_guard(
+    atom: int,
+) -> Mapping[int, tuple[int, int, int, int, int]]:
+    modulus = 1 << (3 * atom)
+    inverse = pow(3**atom - (1 << atom), -1, modulus)
+    return MappingProxyType(
+        {
+            correction * inverse % modulus: (atom, correction, delta, minimum, odd)
+            for correction, delta, minimum, odd in physical_carry_sheet(atom)
+        }
+    )
+
+
 def select_repeat_response(h: int, width: int) -> tuple[int, int, int, int, int] | None:
     """Select a bounded row for immediate use at this source seam."""
     for atom in (8, 4):
         if width < atom * 3:
             continue
-        correction, delta, minimum, odd = physical_carry_at(atom, h & ((1 << atom) - 1))
-        factor = 3**atom - (1 << atom)
-        guard = (1 << (atom * 3)) - 1
-        if not (factor * (h & guard) - correction) & guard:
-            return atom, correction, delta, minimum, odd
+        selected = _repeat_guard(atom).get(h & ((1 << (3 * atom)) - 1))
+        if selected is not None:
+            return selected
     return None
 
 
@@ -109,6 +123,39 @@ def repeat_defect(
     defect = factor * h - correction
     length = width if defect == 0 else min(width, v2_positive(abs(defect)))
     return factor, defect, length
+
+
+def repeat_transfer(
+    h: int, width: int, selected: tuple[int, int, int, int, int]
+) -> tuple[int, SkewTransfer[int], int, int, int, int] | None:
+    """Construct the admitted majority transfer without evaluating an endpoint."""
+    atom, correction, delta, minimum, odd = selected
+    factor, _, length = repeat_defect(h, width, atom, correction)
+    if length < (width + 1) // 2:
+        return None
+    copies, tail = divmod(length, atom)
+    full_width = atom * copies
+    lower = 1 << full_width
+    upper = 3**full_width
+    geometric, remainder = divmod(upper - lower, factor)
+    if remainder:
+        raise ArithmeticError("repeat geometric factor is not integral")
+    offset = -correction * geometric
+    low = min(0, minimum + min(0, (copies - 1) * delta)) if copies else 0
+    total = copies * delta
+    odd *= copies
+    if tail:
+        remainder_k, tail_delta, tail_minimum, tail_odd = physical_carry_at(
+            tail, h & ((1 << tail) - 1)
+        )
+        tail_gain = 3**tail
+        offset = tail_gain * offset - lower * remainder_k
+        upper *= tail_gain
+        lower <<= tail
+        total, low = compose_prefix_safety_values(total, low, tail_delta, tail_minimum)
+        odd += tail_odd
+    work_bits = h.bit_length() + upper.bit_length() + offset.bit_length() + length
+    return length, SkewTransfer(upper, offset, lower), odd, total, low, work_bits
 
 
 def repeat_first_failure(

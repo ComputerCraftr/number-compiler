@@ -274,6 +274,7 @@ class AntihydraArithmeticImageWorkspace(DyadicReturnImageWorkspace):
         if centered_low in (0, (1 << 12) - 1):
             return None
         from number_compiler.sequences.antihydra.mahler_transient_carry_sheet import (
+            repeat_transfer,
             select_repeat_response,
         )
 
@@ -289,22 +290,20 @@ class AntihydraArithmeticImageWorkspace(DyadicReturnImageWorkspace):
                 work.require_bits(8 * (6 * width + 128))
             except BlockContextBudgetExceeded:
                 return None
-            length, delta, minimum, odd_steps, centered = self._evaluate_repeat(
-                residue, width, selected, work
-            )
-            if length < (width + 1) // 2:
+            issued = repeat_transfer(residue, width, selected)
+            if issued is None:
                 return None
-            denominator = 1 << length
-            gain = 3**length
-            offset = denominator * (centered + 1) - gain * residue
+            length, transfer, odd_steps, delta, minimum, operand_bits = issued
+            self.bump_metric("temporal_run_actions")
+            self.bump_metric("temporal_run_operand_bits", operand_bits)
             self.bump_metric("finite_block_lookups")
             self.bump_metric("finite_block_misses")
             self.bump_metric("finite_block_cold_atoms")
             self.bump_metric("transient_leaf_steps", length)
             return DyadicReturnSupportRecord(
                 length,
-                residue & (denominator - 1),
-                SkewTransfer(gain, offset, denominator),
+                residue & (transfer.lower - 1),
+                transfer,
                 odd_steps,
                 delta,
                 minimum,

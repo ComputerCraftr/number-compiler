@@ -9,6 +9,7 @@ from number_compiler.hashlife.execution.dyadic_return_records import (
     DyadicReturnSourceRecord,
 )
 from number_compiler.hashlife.execution.dyadic_return_runs import RunArithmeticWorkspace
+from number_compiler.sequences.antihydra import mahler_joint_future
 from number_compiler.sequences.antihydra.runtime import AntihydraArithmeticTerm
 from tests.support.mahler_harmonic_reference import literal_antihydra_summary
 from tests.support.source_image_assertions import dyadic_image_summary
@@ -20,6 +21,33 @@ def repeated_source(low: int, bits: int) -> int:
         current = 3 * current // 2
     correction = 3**8 * low - (current << 8)
     return correction * pow(3**8 - 2**8, -1, 1 << bits) % (1 << bits)
+
+
+def test_complete_source_repeat_issues_future_without_opening_runs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    action = mahler_joint_future.MahlerJointFutureAction
+    source = repeated_source(39, 120) - 1
+    expected = action()
+    current = source
+    for _ in range(117):
+        parity = current & 1
+        expected = expected.then(action.bit(parity))
+        current = (3 * current + parity) // 2
+
+    def forbidden(*args: object, **kwargs: object) -> None:
+        pytest.fail("complete cyclic source was reopened as chronological runs")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(mahler_joint_future, "balanced_fold", forbidden)
+        actual = action.from_source_prefix(source, 117)
+    assert actual == expected
+    assert actual.endpoint(source) == current
+    assert not actual.integer_admits(source + (1 << 40))
+    mutated = source + (1 << 40)
+    assert action.from_source_prefix(mutated, 117).endpoint(mutated) == (
+        literal_antihydra_summary(mutated + 1, 117)[0] - 1
+    )
 
 
 @pytest.mark.parametrize("low", (2, 39, 74, 127, 198, 255))

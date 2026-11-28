@@ -502,11 +502,19 @@ class MahlerJointFutureAction:
             or length > MAX_MAHLER_SOURCE_EXTENT
         ):
             raise BlockContextBudgetExceeded("source prefix discovery exceeds budget")
-        current = source
+        from .mahler_cyclic_prefix import issued_cyclic_prefix
+
+        prefix = issued_cyclic_prefix(source, length)
+        if prefix is not None and prefix.extent == length:
+            return prefix
+        current = source if prefix is None else prefix.endpoint(source)
 
         def source_runs() -> Iterator[MahlerJointFutureAction]:
             nonlocal current
             remaining = length
+            if prefix is not None:
+                remaining -= prefix.extent
+                yield prefix
             # The source selects maximal even runs and odd-to-odd event
             # blocks. Consecutive odd symbols remain separate events. Each
             # block is clipped to the requested horizon; no next parity is
