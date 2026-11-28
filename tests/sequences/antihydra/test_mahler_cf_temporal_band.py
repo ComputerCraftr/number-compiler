@@ -107,3 +107,63 @@ def test_temporal_band_rejects_invalid_scope_and_releases_failed_reservation() -
     with pytest.raises(BlockContextBudgetExceeded):
         temporal.temporal_band(4, 4, 1, 0, 5, ledger=ledger, max_observer_terms=0)
     assert ledger.nodes == 0
+
+
+@pytest.mark.parametrize("modulus,group_exponent", [(5, 60), (25, 300)])
+@pytest.mark.parametrize("inverse", [False, True])
+def test_period_compiles_once_with_ordered_tail_and_budget_fallback(
+    modulus: int, group_exponent: int, inverse: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cut, width, exponent = 6, 5, 9
+    period = 1 << (cut - 2)
+    residual = 5 * period + 3
+    rows = group_exponent * period - residual if inverse else residual
+    expected = _literal(exponent, cut, width, rows, modulus)
+    ledger = ResourceLedger()
+    packet = temporal.temporal_band(
+        exponent,
+        cut,
+        width,
+        rows,
+        modulus,
+        ledger=ledger,
+        max_observer_terms=period * width,
+    )
+    assert packet["matrix"] == expected
+    assert packet["coefficient_count"] == rows * width
+    assert packet["work"] == {"rows": period, "digits": 80, "matrix_joins": 85}
+    assert ledger.nodes == 0
+
+    scratch_bits = 4 * (exponent.bit_length() + rows.bit_length() + 16 * cut + 128)
+    tight = ResourceLedger(max_nodes=16 + (scratch_bits + 63) // 64)
+    fallback = temporal.temporal_band(
+        exponent,
+        cut,
+        width,
+        rows,
+        modulus,
+        ledger=tight,
+        max_observer_terms=residual * width,
+    )
+    assert fallback["matrix"] == expected
+    assert fallback["work"] == {
+        "rows": residual,
+        "digits": residual * width,
+        "matrix_joins": residual * width,
+    }
+    assert tight.nodes == 0
+
+    def forbidden(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("an under-budget action opened source rows")
+
+    monkeypatch.setattr(temporal, "pow", forbidden, raising=False)
+    refused = temporal.temporal_band(
+        exponent,
+        cut,
+        width,
+        rows,
+        modulus,
+        ledger=ledger,
+        max_observer_terms=period * width - 1,
+    )
+    assert refused["status"] == "unavailable"

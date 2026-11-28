@@ -4125,6 +4125,19 @@ The modulus-5 identity uses 60 full physical periods and the modulus-25
 identity uses 300. The tighter half-period, recursive modulo-5 sections,
 and modulo-25 paired half-cycle remain outside the shipped route.
 
+The fixed-cut aggregate compiles one physical period and captures the
+ordered tail from the same fold. The guarded `Mahler_Source_Transport`
+build and oracle audit passed in 189.1 seconds. The ARM64 wheel comparison
+against `3c949221` used five interleaved trials. Both 563-row cases at cut
+8 opened 64 rows instead of 563, with 453 matrix joins instead of 3,941.
+Process-warm medians changed from 2.305 to 1.824 ms for the modulo-5 forward
+case and from 2.377 to 1.848 ms for the modulo-25 inverse case. Cold CLI
+medians changed from 112.732 to 113.696 ms and 115.112 to 112.561 ms.
+Short-band, zero-read identity, and ordinary cylinder controls stayed
+within 2%. The installed CLI admitted a budget of 448 opened digits and
+refused at 447 before opening any. A tight scratch budget keeps the exact
+direct fold when its work fits.
+
 ### Q19 protected digit readout
 
 `a585510e` connects the source-issued symmetric EQ cone to the live

@@ -2,13 +2,71 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.hashlife.execution.dyadic_return_runs import RunArithmeticWorkspace
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import antihydra as _keys
 
+if TYPE_CHECKING:
+    from number_compiler.arithmetic.fields.ordered_matrix import MatrixEntries
+
 _MAX_DIGIT_WORK = 4096
 _MAX_COORDINATE_BITS = 4096
+
+
+def _fold_rows(
+    start: int, cut: int, width: int, modulus: int, rows: int, prefix_rows: int
+) -> tuple[MatrixEntries, MatrixEntries]:
+    radix: int = 10**cut
+    residue: int = pow(5, start, radix)
+    discard = 10 ** (cut - width)
+    first_place = 10 ** (width - 1)
+    prefix = (1, 0, 0, 1)
+    a, b, c, d = prefix
+    # Snapshot the requested prefix while building the one full period.
+    for count in (prefix_rows, rows - prefix_rows):
+        prefix = (a, b, c, d)
+        for _ in range(count):
+            value = residue // discard
+            place = first_place
+            while place:
+                digit, value = divmod(value, place)
+                coefficient = digit + 1
+                a, b, c, d = (
+                    (a * coefficient + b) % modulus,
+                    a,
+                    (c * coefficient + d) % modulus,
+                    c,
+                )
+                place //= 10
+            residue = residue * 5 % radix
+    return (a, b, c, d), prefix
+
+
+def _admit_period(
+    scratch: RunArithmeticWorkspace,
+    scratch_bits: int,
+    copies: int,
+    tail_rows: int,
+    saved_digits: int,
+) -> bool:
+    from number_compiler.arithmetic.fields.morphism_core import (
+        binary_power_composition_count,
+    )
+
+    # A matrix join costs more than a single digit step. Require savings
+    # before reserving space for the simultaneous period and power entries.
+    joins = binary_power_composition_count(copies) + bool(tail_rows)
+    if 4 * joins > saved_digits:
+        return False
+    try:
+        scratch.require_bits(scratch_bits + 512)
+    except BlockContextBudgetExceeded:
+        return False
+    return True
 
 
 def temporal_band(
@@ -52,11 +110,11 @@ def temporal_band(
     }
     opened_rows = 0
     digit_work = 0
+    matrix_joins = 0
     scratch = RunArithmeticWorkspace.for_ledger(ledger, "mahler-cf-temporal-band")
     with scratch.scope():
-        scratch.require_bits(
-            4 * (exponent.bit_length() + rows.bit_length() + 16 * cut + 128)
-        )
+        scratch_bits = 4 * (exponent.bit_length() + rows.bit_length() + 16 * cut + 128)
+        scratch.require_bits(scratch_bits)
         period = 1 << (cut - 2)
         identity_period = (60 if modulus == 5 else 300) * period
         remainder = rows % identity_period
@@ -66,8 +124,23 @@ def temporal_band(
         else:
             inverse = remainder > identity_period // 2
             opened_rows = identity_period - remainder if inverse else remainder
+            copies, tail_rows = divmod(opened_rows, period)
+            digit_limit = min(_MAX_DIGIT_WORK, max_observer_terms)
+            use_period = (
+                copies >= 2
+                and period * width <= digit_limit
+                and _admit_period(
+                    scratch,
+                    scratch_bits,
+                    copies,
+                    tail_rows,
+                    (opened_rows - period) * width,
+                )
+            )
+            if use_period:
+                opened_rows = period
             digit_work = opened_rows * width
-            if digit_work > min(_MAX_DIGIT_WORK, max_observer_terms):
+            if digit_work > digit_limit:
                 return {
                     "status": "unavailable",
                     "reason": "temporal remainder exceeds the bounded work budget",
@@ -75,28 +148,23 @@ def temporal_band(
                     "work": {"rows": 0, "digits": 0, "matrix_joins": 0},
                 }
             start = exponent + (remainder % period if inverse else 0)
-            radix = 10**cut
-            residue = pow(5, start, radix)
-            discard = 10 ** (cut - width)
-            first_place = 10 ** (width - 1)
-            a, b, c, d = 1, 0, 0, 1
-            for _ in range(opened_rows):
-                value = residue // discard
-                place = first_place
-                while place:
-                    digit, value = divmod(value, place)
-                    coefficient = digit + 1
-                    a, b, c, d = (
-                        (a * coefficient + b) % modulus,
-                        a,
-                        (c * coefficient + d) % modulus,
-                        c,
-                    )
-                    place //= 10
-                residue = residue * 5 % radix
+            matrix, tail = _fold_rows(
+                start, cut, width, modulus, opened_rows, tail_rows if use_period else 0
+            )
+            matrix_joins = digit_work
+            if use_period:
+                from number_compiler.arithmetic.fields.ordered_matrix import Matrix2
+
+                action, joins = Matrix2(matrix, modulus).power_with_work(copies)
+                if tail_rows:
+                    action = action.multiply(Matrix2(tail, modulus))
+                    joins += 1
+                matrix = action.entries
+                matrix_joins += joins
+            a, b, c, d = matrix
             ledger.bump(_keys.MAHLER_CF_TEMPORAL_OPENED_ROWS, opened_rows)
             ledger.bump(_keys.MAHLER_CF_TEMPORAL_OPENED_DIGITS, digit_work)
-            ledger.bump(_keys.MAHLER_CF_TEMPORAL_MATRIX_JOINS, digit_work)
+            ledger.bump(_keys.MAHLER_CF_TEMPORAL_MATRIX_JOINS, matrix_joins)
             if inverse:
                 determinant = (a * d - b * c) % modulus
                 if determinant not in (1, modulus - 1):
@@ -109,13 +177,15 @@ def temporal_band(
                     sign * a % modulus,
                 )
                 ledger.bump(_keys.MAHLER_CF_TEMPORAL_INVERSE_SUFFIXES)
-            else:
-                matrix = (a, b, c, d)
     a, b, c, d = matrix
     return {
         "status": "available",
         **packet,
         "coefficient_count": rows * width,
         "matrix": ((a, b), (c, d)),
-        "work": {"rows": opened_rows, "digits": digit_work, "matrix_joins": digit_work},
+        "work": {
+            "rows": opened_rows,
+            "digits": digit_work,
+            "matrix_joins": matrix_joins,
+        },
     }

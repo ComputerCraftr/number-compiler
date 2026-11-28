@@ -365,6 +365,40 @@ next
       mahler_cf_temporal_word_period[OF assms] mahler_cf_integer_word_append Suc.IH fold)
 qed
 
+lemma mahler_cf_temporal_period_with_tail:
+  assumes bounds: "4 \<le> c" "c \<le> n"
+  defines "P \<equiv> (2::nat)^(c-2)"
+  shows "cf_int_matrix_mod m (mahler_cf_integer_word
+      (mahler_cf_temporal_word c w n (k*P+h))) =
+    cf_int_matrix_mod m (ordered_matrix2_multiply
+      (ordered_matrix2_power (cf_int_matrix_mod m (mahler_cf_integer_word
+        (mahler_cf_temporal_word c w n P))) k)
+      (cf_int_matrix_mod m (mahler_cf_integer_word (mahler_cf_temporal_word c w n h))))"
+proof -
+  let ?R = "cf_int_matrix_mod m"
+  let ?A = "mahler_cf_integer_word (mahler_cf_temporal_word c w n P)"
+  let ?T = "mahler_cf_integer_word (mahler_cf_temporal_word c w n h)"
+  let ?M = "ordered_matrix2_multiply"
+  let ?power = "ordered_matrix2_power"
+  have after: "mahler_cf_temporal_word c w (n+k*P) h =
+      mahler_cf_temporal_word c w n h"
+    unfolding P_def by (rule mahler_cf_temporal_word_period_multiple[OF bounds])
+  have prefix: "mahler_cf_integer_word (mahler_cf_temporal_word c w n (k*P)) = ?power ?A k"
+    unfolding P_def by (rule mahler_cf_temporal_power[OF bounds])
+  have complete: "mahler_cf_integer_word (mahler_cf_temporal_word c w n (k*P+h)) =
+      ?M (?power ?A k) ?T"
+    by (simp only: mahler_cf_temporal_word_append after mahler_cf_integer_word_append prefix)
+  have power_mod: "?R (?power ?A k) = ?R (?power (?R ?A) k)"
+    by (rule cf_int_matrix_mod_power_cong) (rule cf_int_matrix_mod_idem[symmetric])
+  have "?R (mahler_cf_integer_word (mahler_cf_temporal_word c w n (k*P+h))) =
+      ?R (?M (?R (?power ?A k)) (?R ?T))"
+    unfolding complete by (rule cf_int_matrix_mod_product)
+  also have "... = ?R (?M (?power (?R ?A) k) (?R ?T))"
+    using cf_int_matrix_mod_product[of m "?power (?R ?A) k" "?R ?T"]
+    by (simp only: power_mod cf_int_matrix_mod_idem)
+  finally show ?thesis .
+qed
+
 definition mahler_cf_temporal_identity_span :: "int \<Rightarrow> nat \<Rightarrow> nat" where
   "mahler_cf_temporal_identity_span m c = (if m=5 then 60 else 300)*2^(c-2)"
 
@@ -540,6 +574,7 @@ lemma mahler_cf_temporal_residue_step:
 
 ML \<open>
   val cf_temporal_checked = @{thms
+    mahler_cf_temporal_period_with_tail
     mahler_cf_temporal_identity mahler_cf_fixed_cut_modular_remainder
     mahler_cf_fixed_cut_modular_inverse_suffix mahler_cf_temporal_offset_reduction
     mahler_cf_temporal_phase_reduction mahler_cf_temporal_digit_fold

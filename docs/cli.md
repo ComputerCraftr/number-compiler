@@ -206,8 +206,10 @@ A fixed-cut temporal band instead reads the first `WIDTH` digits of the
 zero-padded `CUT`-digit residue of each successive power of five. Its packet
 contains the ordered continuant modulo 5 or 25. The source exponent must be at
 least the cut, the cut is 4 through 18, and the row count may be zero or a
-bounded 4,096-bit integer. The view can skip complete identity periods; a
-remainder that exceeds the bounded observer-work budget is unavailable.
+bounded 4,096-bit integer. The view skips complete identity spans and can
+raise a single ordered physical-period product to cover multiple cycles.
+The observer-work budget bounds opened digits, including all digits needed
+for an ordered tail. Requests above that budget are unavailable.
 
 ```sh
 number-compiler antihydra --nth 0 --no-value --format json \
