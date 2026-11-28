@@ -56,10 +56,10 @@ def five_four_tick_digit(cells: tuple[int, ...]) -> int:
 def pointed_four_tick_digit(
     source: int, position: int, ledger: ResourceLedger, owner: int
 ) -> int | None:
-    """Read the strict interior of the exact source without a physical row."""
+    """Read one zero-extended point of the exact source without a physical row."""
     bits = source.bit_length()
     width_bound = (bits * 30103 + 99999) // 100000
-    if position < 1 or position > width_bound:
+    if position < 0 or position > width_bound + 1:
         return None
     # A power, quotient and remainder may coexist with the bounded cell tuple.
     scratch = 16 + (4 * bits + 63) // 64
@@ -68,9 +68,9 @@ def pointed_four_tick_digit(
         if displacement is None:
             return None
         center = position - displacement
-        if center < 2 or center + 2 >= width_bound:
-            return None
-        window = source // 10 ** (center - 2)
-        if window < 10000:
-            return None
+        start = center - 2
+        if start >= 0:
+            window = source // 10**start
+        else:
+            window = source % 100000 * 10**-start
         return five_four_tick_digit(digits_lsd(window % 100000, 10, 5))

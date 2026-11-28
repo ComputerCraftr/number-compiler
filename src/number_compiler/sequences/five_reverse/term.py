@@ -951,6 +951,7 @@ class FiveReverseTerm:
                 return
 
     def digit(self, index: int) -> int:
+        """Return a zero-extended digit in units-first order."""
         index = require_integer(index, "digit coordinate", 0)
         with self._lock:
             return self._adapter.digit(

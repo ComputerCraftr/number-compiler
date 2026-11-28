@@ -31,9 +31,11 @@ def _decimal_digit(value: int, position: int) -> int:
 
 
 @pytest.mark.validation
-def test_five_digit_image_and_receiving_action_against_literal() -> None:
+def test_small_image_and_point_receiving_against_literal() -> None:
     admitted = 0
-    for source in range(10000, 100000):
+    ledger = ResourceLedger()
+    owner = ledger.register("fringe-oracle", "temporary_work")
+    for source in range(1, 100000):
         quotient, remainder = divmod(source, 5)
         shift = receiver.five_receiving_alignment(source)
         predecessor = int(str(quotient)[::-1])
@@ -54,7 +56,12 @@ def test_five_digit_image_and_receiving_action_against_literal() -> None:
         assert receiver.five_four_tick_digit(digits_lsd(source, 10, 5)) == (
             _decimal_digit(endpoint, 2 + shift)
         )
-    assert admitted == 16200
+        for position in range(len(str(endpoint))):
+            assert receiver.pointed_four_tick_digit(
+                source, position, ledger, owner
+            ) == (_decimal_digit(endpoint, position))
+    ledger.mark_disposed(owner)
+    assert admitted == 18000
 
 
 @pytest.mark.parametrize(
@@ -84,7 +91,36 @@ def test_source_owned_receiving_before_endpoint(
         compiler.clear_powered_cache()
 
 
-def test_exact_fringe_nonimage_and_tight_budget(
+@pytest.mark.parametrize(
+    ("source", "position", "present", "digit"),
+    (
+        (2000010, 7, False, 0),
+        (1500010, 7, True, 3),
+        (123456789110, 0, True, 0),
+        (2200010, 6, True, 2),
+        (2210010, 6, False, 0),
+    ),
+)
+def test_fringe_keeps_physical_presence_separate(
+    source: int,
+    position: int,
+    present: bool,
+    digit: int,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    endpoint = _literal_values(source)[1]
+    assert (position < len(str(endpoint))) is present
+    assert _decimal_digit(endpoint, position) == digit
+
+    def forbidden(_owner: FiveReverseTerm) -> int:
+        raise AssertionError("fringe demand materialized the complete endpoint")
+
+    monkeypatch.setattr(FiveReverseTerm, "_endpoint_value", forbidden)
+    with FiveReverseTerm(source, 4) as term:
+        assert term.digit(position) == digit
+
+
+def test_exact_nonimage_far_coordinate_and_tight_budget(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def forbidden(_cells: tuple[int, ...]) -> int:
@@ -92,7 +128,7 @@ def test_exact_fringe_nonimage_and_tight_budget(
 
     monkeypatch.setattr(receiver, "five_four_tick_digit", forbidden)
     for source, position, bits in (
-        (123456789110, 0, 4096),
+        (123456789110, 20, 4096),
         (123456789100, 4, 4096),
         (123456789110, 4, 42),
     ):

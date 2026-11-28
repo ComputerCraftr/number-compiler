@@ -4298,3 +4298,22 @@ disposal released the retained charge. The guarded selection passed
 Five installed ARM64 trials against `e69ec2a2` measured 367.754 → 367.290 µs
 for the first typed read and 18.203 → 12.799 µs for a repeated read.
 Ordinary CLI packets matched, with cold medians of 114.050 → 114.336 ms.
+
+### Five-reversal four-tick fringe
+
+The typed digit receiver uses the same ordered action at both physical
+edges. It inserts zeros at signed source coordinates outside the word.
+Isabelle checks the padded digit and the physical width separately.
+Only the leading pairs 22, 26, 82, and 86 leave two possible final widths
+after reading the first two digits. At their single ambiguous coordinate,
+a nonzero result establishes presence. The installed controls include
+`2000010` and `1500010` at index 7, and a present zero at the lower edge.
+The registered session and oracle audit passed in 121.4 seconds. The
+guarded family and installed selection passed 351 tests.
+
+Five interleaved ARM64 trials against `e3bb6d3f` moved first typed fringe
+reads from 527–534 µs to 104–109 µs. Each eligible first read selected five
+padded cells and constructed zero endpoints and cones. Repeated reads
+stayed near 13 µs. The ordinary CLI packets matched, with cold medians of
+115.213 and 115.126 ms. Nonimage, distant coordinates, and limited ledgers
+retain their exact paths and budget checks.
