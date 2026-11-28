@@ -312,8 +312,12 @@ PyObject *add_small_radix(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyMethodDef methods[] = {
-    {"add_laurent", add_laurent, METH_VARARGS,
-     "Fold bounded weighted carry bands."},
+    {
+        "add_laurent",
+        add_laurent,
+        METH_VARARGS,
+        "Fold bounded weighted carry bands.",
+    },
     {
         "multiply_front_profiled",
         multiply_front_profiled,
