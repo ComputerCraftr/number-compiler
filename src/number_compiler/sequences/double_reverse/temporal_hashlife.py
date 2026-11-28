@@ -673,23 +673,28 @@ class DoubleReverseTemporalHashlife(TemporalHashlifeAuditBase):
         from number_compiler.sequences.double_reverse.temporal_carry_spacetime import (
             try_source_bound_square_cone,
         )
-
-        publication_checkpoint = len(self.arena.nodes)
-        powered = try_source_bound_square_cone(
-            self.arena,
-            root,
-            steps,
-            self.scratch_owner,
+        from number_compiler.sequences.double_reverse.temporal_packed_diagonal import (
+            PACKED_DIAGONAL_MIN_STEPS,
         )
-        if powered is not None:
-            try:
-                self._cone[key] = powered
-            except BaseException as error:
+
+        def try_packed(block: int, time_steps: int) -> int | None:
+            publication_checkpoint = len(self.arena.nodes)
+            powered = try_source_bound_square_cone(
+                self.arena, block, time_steps, self.scratch_owner
+            )
+            if powered is not None:
                 try:
-                    self.arena.rollback_unpublished_suffix(publication_checkpoint)
-                except BaseException as cleanup_error:
-                    raise error from cleanup_error
-                raise
+                    self._cone[(block, time_steps)] = powered
+                except BaseException as error:
+                    try:
+                        self.arena.rollback_unpublished_suffix(publication_checkpoint)
+                    except BaseException as cleanup_error:
+                        raise error from cleanup_error
+                    raise
+            return powered
+
+        powered = try_packed(root, steps)
+        if powered is not None:
             return powered
 
         # Depth-first ternary subdivision keeps the work stack logarithmic.
@@ -710,6 +715,18 @@ class DoubleReverseTemporalHashlife(TemporalHashlifeAuditBase):
                             _double_reverse_keys.DOUBLE_REVERSE_HASHLIFE_CONE_HITS
                         )
                         continue
+                    # A refused whole cone may still contain a complete child
+                    # whose exact packed construction fits the live ledger.
+                    # Probe only after the child's memo miss and before its
+                    # descendants are opened.
+                    if PACKED_DIAGONAL_MIN_STEPS <= time_steps <= 256 and (
+                        block,
+                        time_steps,
+                    ) != (root, steps):
+                        child = try_packed(block, time_steps)
+                        if child is not None:
+                            values.append(child)
+                            continue
                     self.ledger.bump(_double_reverse_keys.DOUBLE_REVERSE_HASHLIFE_CONES)
                     if time_steps == 1:
                         a, b, c, d = (symbol_at(self.arena, block, i) for i in range(4))
