@@ -255,12 +255,12 @@ def _root_fiber(
 
 @dataclass(frozen=True, slots=True)
 class CollatzPoweredRootVietaProgram:
-    """Lazy anonymous F5 coefficient program, with no source-port authority.
+    """Lazy multiplicities of anonymous F5 affine actions.
 
     Construction and composition retain only a symbol count. Explicit evaluation
     uses binary powering of twenty Cayley multiplicities; those integers can have
-    a number of bits linear in ``symbols``. Integer coordinate power sums are
-    descriptive Vieta data, not a proof about exact Collatz successors.
+    a number of bits linear in ``symbols``. The historical Vieta name denotes
+    coordinate power sums. Exact Collatz successors use their source ports.
     """
 
     symbols: int
@@ -292,9 +292,14 @@ class CollatzPoweredRootVietaProgram:
         if type(order) is not int or order < 0:
             raise ValueError("Vieta moment order must be nonnegative")
         counts = self.evaluate().counts
-        roots = tuple(5 * action.scale + action.offset for action in F5_AFFINE_ALPHABET)
+        coordinates = tuple(
+            5 * action.scale + action.offset for action in F5_AFFINE_ALPHABET
+        )
         return tuple(
-            sum(count * root**degree for root, count in zip(roots, counts, strict=True))
+            sum(
+                count * coordinate**degree
+                for coordinate, count in zip(coordinates, counts, strict=True)
+            )
             for degree in range(order + 1)
         )
 

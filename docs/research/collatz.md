@@ -32,6 +32,12 @@ sources retain balanced residue construction. Neither route retains an
 itinerary for the ordinary endpoint. Run count and integer operand work are
 separate from represented ticks. A finite F5/root-sum fiber is an optional
 anonymous observer, not an equality test for exact source continuations.
+The exported `CollatzPoweredRootVietaProgram` describes multiplicities of
+the finite F5 affine actions. Its `vieta_moments` method returns ordinary
+integer power sums of the encoded action coordinates, weighted by those
+multiplicities. The historical Python, packet, and metrics names denote
+this observation. A physical successor requires its own source-bound
+selector and ordered action.
 
 **Cost scope:** bounded leaves still classify source-dependent branches.
 Balanced composition removes growing-prefix recomposition; the sum of operand
