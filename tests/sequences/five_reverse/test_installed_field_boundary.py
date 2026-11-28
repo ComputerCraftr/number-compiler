@@ -51,12 +51,13 @@ def _field(
     )
 
 
-def test_installed_large_field_retains_bounded_refusal() -> None:
-    two = _field(196, 9967, 2)
+@pytest.mark.parametrize("seed", (196, 205))
+def test_installed_large_field_retains_bounded_refusal(seed: int) -> None:
+    two = _field(seed, 9967, 2)
     assert two["status"] == "available"
     assert two["value"]["field_residue"] == 175
     assert two["value"]["source_occurrences_materialized"] is False
-    three = _field(196, 9967, 3, expected_exit=3)
+    three = _field(seed, 9967, 3, expected_exit=3)
     assert three["status"] == "unavailable"
     assert three["value"]["reason"] == "physical low band exceeds the source budget"
 

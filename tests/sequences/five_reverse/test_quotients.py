@@ -73,6 +73,27 @@ def test_mod225_field_successor_and_power_are_compositional() -> None:
     assert digit_field225(196, 0).residue == 80
 
 
+def test_late_mod1125_lift_requires_the_physical_leading_port() -> None:
+    lifted: list[int] = []
+    for seed in (196, 205):
+        value = seed
+        for _ in range(9966):
+            value = 5 * _reverse10(value)
+        predecessor = digit_field225(seed, 9966)
+        assert predecessor.residue == 125
+        field = "".join(str(5 * int(digit)) for digit in str(5 * _reverse10(value)))
+        # Evaluate the literal decimal word without creating an oversized int.
+        exact = 0
+        for digit in field:
+            exact = (10 * exact + int(digit)) % 1125
+        assert exact % 225 == predecessor.successor().residue == 175
+        assert (
+            predecessor.next_mod1125(leading_source_digit=int(str(value)[0])) == exact
+        )
+        lifted.append(exact)
+    assert lifted == [175, 400]
+
+
 def test_h_fixed_precision_power_matches_integer_operator() -> None:
     for source in range(1, 80):
         value = source

@@ -64,6 +64,27 @@ def test_single_border_growth_quotient_is_closed_on_random_admitted_words() -> N
         assert left_growth + right_growth == 2
 
 
+def test_cut415_needs_the_next_inward_digit_even_with_a_c0_border() -> None:
+    source = int("17" + "1" * 416 + "42")
+    changed = source + 4 * 10**415
+    assert source % 10**415 == changed % 10**415
+    assert edge_phase_of_integer(source) == edge_phase_of_integer(changed) == 1
+
+    digits: list[int] = []
+    for seed in (source, changed):
+        value = seed
+        for _ in range(4):
+            value = _step(value)
+        assert len(str(value)) == 422
+        with DoubleReverseTerm(seed, 4) as term:
+            point = term.pointed_stencil(414)
+            assert point.prefix_steps == 0
+            assert point.digit == value // 10**414 % 10
+            assert term.published_image is None
+            digits.append(point.digit)
+    assert digits == [7, 9]
+
+
 def test_both_cli_observers_reuse_one_authenticated_defect_cone(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
