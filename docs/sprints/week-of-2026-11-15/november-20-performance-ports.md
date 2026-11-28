@@ -4183,3 +4183,12 @@ with the existing guard. Cold CLI medians were 119.8 and 122.1 ms,
 respectively. Native and pure wheels agreed at caps 539 and 540, including
 the first decisive cut. The 145 guarded tests include stale windows,
 interruption, exact source clips, and the existing modular controls.
+
+The same follow-up removes per-token verifier dispatch in the live Fermat
+matrix snapshot check. It checks exact primitive types and NaNs, child
+arity, and retained size. The ARM64 installed F5 matrix matched the
+`e324b6db` packet in five interleaved trials. Warm medians were 20.214 and
+18.408 ms, respectively. The final cold matrix, negacyclic, primality,
+and ordinary packets matched, and their median timings were within 2% or
+improved. The existing F5 witness and wrapped-product admission are
+independent of this verifier change.

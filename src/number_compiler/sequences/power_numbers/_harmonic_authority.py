@@ -166,20 +166,35 @@ def harmonic_snapshot_matches(
             kind = type(value)
             if kind is not token.value_type:
                 return False
+            token_value = token.value
             if kind in _PRIMITIVE_TYPES:
-                encoded = _primitive_value(value)
-                if type(encoded) is not type(token.value) or encoded != token.value:
+                encoded = (
+                    value.hex() if type(value) is float and isnan(value) else value
+                )
+                if type(encoded) is not type(token_value) or encoded != token_value:
                     return False
             else:
                 limit = snapshot.retained_nodes - index - 1 - len(pending)
-                arity = token.value
+                arity = token_value
                 if type(arity) is not int or not 0 <= arity <= limit:
                     return False
-                children = _ordered_children(value, arity)
-                if len(children) != arity:
-                    return False
-                pending.extend(reversed(children))
-            retained_bytes += _token_size(token)
+                if is_exact_object_tuple(value):
+                    if len(value) != arity:
+                        return False
+                    pending.extend(reversed(value))
+                else:
+                    children = _ordered_children(value, arity)
+                    if len(children) != arity:
+                        return False
+                    pending.extend(reversed(children))
+            if type(token_value) is int:
+                retained_bytes += 32 + max(1, (token_value.bit_length() + 7) // 8)
+            elif type(token_value) is str:
+                retained_bytes += 32 + 4 * len(token_value)
+            elif type(token_value) is bytes:
+                retained_bytes += 32 + len(token_value)
+            else:
+                retained_bytes += 32
             if retained_bytes > snapshot.retained_bytes:
                 return False
         return not pending and retained_bytes == snapshot.retained_bytes
