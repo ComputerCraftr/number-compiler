@@ -671,13 +671,45 @@ lemma rev10_adjacent_aperture_refusals:
   "rev10_receiving_byte (rev10_receiving_state [0,8,5,2]) 5 = 5"
   by code_simp+
 
+lemma rev10_stencil_drops_left_collar:
+  "drop (Suc (length prefix)) (double_reverse_four_port_t2_stencil_word previous
+     (prefix @ collar # suffix)) =
+   double_reverse_four_port_t2_stencil_word collar suffix"
+  by (induction prefix arbitrary: previous) simp_all
+
+theorem rev10_physical_collared_suffix_step:
+  assumes "double_reverse_canonical_source (prefix @ collar # suffix)"
+  defines "source \<equiv> prefix @ collar # suffix"
+  shows "drop (Suc (length prefix) +
+     (if double_reverse_reverse_out (double_reverse_four_port_row source 0 0) = 1
+      then 1 else 0)) (rev10_f_word source) =
+    double_reverse_four_port_t2_stencil_word collar suffix @
+    (if double_reverse_forward_out (double_reverse_four_port_row source 0 0) = 1
+     then [2] else [])"
+  using rev10_f_word_stencil[of source] assms
+  by (simp add: rev10_stencil_drops_left_collar double_reverse_t2_stencil_word_length)
+
+lemma rev10_aperture_earliest_residue:
+  fixes halo width jumps :: nat
+  shows "(halo - jumps \<le> width + 2 * jumps) =
+    ((halo + 2 - width) div 3 \<le> jumps)"
+proof -
+  have division: "((halo + 2 - width) div 3 \<le> jumps) =
+      (halo + 2 - width < Suc jumps * 3)"
+    using div_less_iff_less_mult[of 3 "halo + 2 - width" "Suc jumps"]
+    by (simp add: less_Suc_eq_le)
+  have next_width: "Suc jumps * 3 = Suc (2 + 3 * jumps)" by arith
+  show ?thesis unfolding division next_width less_Suc_eq_le le_diff_conv by arith
+qed
+
 ML \<open>
   val checked = @{thms rev10_receiving_selects_physical_digit
     rev10_same_digit_does_not_bind_outgoing_seam rev10_receiving_ids_admitted
     rev10_receiving_source_window_cells rev10_inward_carry_from_first_pair
     rev10_cut415_correlated_witness rev10_equal_receiving_roots
     rev10_cut415_physical_four_cell_response
-    rev10_adjacent_aperture_refusals};
+    rev10_adjacent_aperture_refusals rev10_physical_collared_suffix_step
+    rev10_aperture_earliest_residue};
   val _ = if null (Thm_Deps.all_oracles checked) then () else error "rev10 receiving digit uses an oracle";
   val _ = if Thm_Deps.has_skip_proof checked then error "rev10 receiving digit skips proofs" else ();
 \<close>

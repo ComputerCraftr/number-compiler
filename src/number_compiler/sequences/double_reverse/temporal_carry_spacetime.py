@@ -415,17 +415,9 @@ def try_native_reflected_endpoint(
 
 
 def _reflected_kernel() -> _ReflectedMultiply | None:
-    from importlib import import_module
+    from number_compiler.kernels import reflected_multiply_module
 
-    try:
-        return cast(
-            _ReflectedMultiply,
-            import_module("number_compiler.kernels._reflected_multiply"),
-        )
-    except ModuleNotFoundError as error:
-        if error.name != "number_compiler.kernels._reflected_multiply":
-            raise
-        return None
+    return cast(_ReflectedMultiply | None, reflected_multiply_module())
 
 
 def try_native_source_suffix(

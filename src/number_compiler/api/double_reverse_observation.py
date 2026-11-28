@@ -61,6 +61,31 @@ def _observe(context: QueryContext, name: ObservationId, view: View | None) -> P
     from number_compiler.api.number_api import DoubleReverseTermPayload
 
     options = observation_options(context, DoubleReverseObservationOptions)
+    query = context.request.execution
+    if (
+        name is ObservationId.SPATIAL_STENCIL
+        and isinstance(query, DoubleReverseTermQuery)
+        and query.index > query.max_steps
+        and context.request.presentation.no_value
+        and context.request.observations.info == (ObservationId.SPATIAL_STENCIL,)
+    ):
+        from number_compiler.resources.ledger import ResourceLedger
+        from number_compiler.sequences.double_reverse.pointed_beatty import beatty_point
+
+        point = beatty_point(
+            query.seed,
+            query.index,
+            options.stencil_position,
+            max_steps=query.max_steps,
+            max_state_bits=query.max_state_bits,
+            ledger=ResourceLedger(
+                context.compiler.max_context_nodes, context.compiler.max_cache_entries
+            ),
+        )
+        if point is not None:
+            return publish_observation(
+                context, name, point.packet(options.stencil_position)
+            )
     payload = context.term.payload
     if not isinstance(payload, DoubleReverseTermPayload):
         raise TypeError("2rev10 observer received a foreign term payload")

@@ -1,9 +1,11 @@
+#include "cut_aperture.hpp"
 #include "rev10.hpp"
 #include <Python.h> // IWYU pragma: keep
 #include <cstddef>
 #include <exception>
 #include <new>
 #include <string>
+#include <string_view>
 
 // CPython derives this symbol from the extension module name.
 // NOLINTNEXTLINE(bugprone-reserved-identifier)
@@ -66,7 +68,44 @@ PyObject *multiply_profiled(PyObject * /*unused*/, PyObject *args) {
 PyObject *multiply_front_profiled(PyObject * /*unused*/, PyObject *args) {
     return multiply_impl(args, 2);
 }
+PyObject *cut_aperture(PyObject * /*unused*/, PyObject *args) {
+    const char *data = nullptr;
+    Py_ssize_t size = 0;
+    int offset = 0, width = 0, phase = 0, halo = 0, pairs = 0, stop = 0;
+    unsigned long long cap = 0;
+    if (PyArg_ParseTuple(args, "y#iiiiiiK", &data, &size, &offset, &width,
+                         &phase, &halo, &pairs, &stop, &cap) == 0) {
+        return nullptr;
+    }
+    if (offset < 0 || width < 0 || phase < 0 || phase > 3 || halo < 0 ||
+        pairs < 0 || stop < 0) {
+        PyErr_SetString(PyExc_ValueError, "invalid C0 aperture coordinates");
+        return nullptr;
+    }
+    try {
+        const auto result = rev10::cut_aperture(
+            std::string_view(data, static_cast<std::size_t>(size)),
+            static_cast<std::size_t>(offset), static_cast<std::size_t>(width),
+            phase == 0 || phase == 3, static_cast<std::size_t>(halo),
+            static_cast<std::size_t>(pairs), static_cast<std::size_t>(stop),
+            cap);
+        if (PyErr_CheckSignals() < 0) {
+            return nullptr;
+        }
+        return Py_BuildValue("y#KK", result.cells.data(),
+                             static_cast<Py_ssize_t>(result.cells.size()),
+                             static_cast<unsigned long long>(result.literal),
+                             static_cast<unsigned long long>(result.clipped));
+    } catch (const std::bad_alloc &) {
+        return PyErr_NoMemory();
+    } catch (const std::exception &error) {
+        PyErr_SetString(PyExc_ValueError, error.what());
+        return nullptr;
+    }
+}
 PyMethodDef methods[] = {
+    {"cut_aperture", cut_aperture, METH_VARARGS,
+     "Acquire one bounded C0 receiving aperture."},
     {
         "multiply_front_profiled",
         multiply_front_profiled,

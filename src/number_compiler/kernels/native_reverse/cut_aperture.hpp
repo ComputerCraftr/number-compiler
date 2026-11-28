@@ -1,0 +1,112 @@
+#ifndef NUMBER_COMPILER_REV10_CUT_APERTURE_HPP
+#define NUMBER_COMPILER_REV10_CUT_APERTURE_HPP
+
+#include "relative_return.hpp"
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <stdexcept>
+#include <string_view>
+#include <vector>
+
+namespace rev10 {
+struct CutAperture {
+    std::array<char, 4> cells{};
+    std::uint64_t literal = 0;
+    std::uint64_t clipped = 0;
+};
+
+constexpr auto cut_stencil() {
+    std::array<std::uint8_t, 1000> table{};
+    for (int left = 0; left < 10; ++left) {
+        for (int center = 0; center < 10; ++center) {
+            for (int right = 0; right < 10; ++right) {
+                table[static_cast<std::size_t>((100 * left) + (10 * center) +
+                                               right)] =
+                    static_cast<std::uint8_t>(
+                        relative_cell(2, 5, right, center, left));
+            }
+        }
+    }
+    return table;
+}
+
+// Exact literal prefix followed by LSD-first collared pairs. The two buffer
+// lengths, literal cells and clipped pair cells are independently bounded.
+inline CutAperture cut_aperture(std::string_view source, std::size_t offset,
+                                std::size_t width, bool birth, std::size_t halo,
+                                std::size_t pairs, std::size_t stop,
+                                std::uint64_t cap) {
+    if (source.size() < 5 || source.size() > width || offset > 4096 ||
+        width > 4096 || stop < 4 || stop > halo || halo > width ||
+        pairs > 16384 || cap > (8U * 1024U * 1024U) || source.front() == 0 ||
+        source.back() == 0 ||
+        std::any_of(source.begin(), source.end(),
+                    [](char digit) { return digit < 0 || digit > 9; })) {
+        throw std::invalid_argument("invalid C0 aperture extent");
+    }
+    std::vector<std::uint8_t> row;
+    std::vector<std::uint8_t> next;
+    row.reserve(width);
+    next.reserve(width);
+    for (char digit : source) {
+        row.push_back(static_cast<std::uint8_t>(digit));
+    }
+    CutAperture result;
+    for (std::size_t tick = 0; tick < offset; ++tick) {
+        result.literal += row.size();
+        if (result.literal > cap) {
+            throw std::invalid_argument("C0 literal aperture work exceeded");
+        }
+        next.resize(row.size());
+        int carry = 0;
+        for (std::size_t i = 0; i < row.size(); ++i) {
+            const int merged = (2 * row[row.size() - 1 - i]) + carry;
+            next[i] = static_cast<std::uint8_t>(merged % 10);
+            carry = merged / 10;
+        }
+        if (carry != 0) {
+            if (next.size() == width) {
+                throw std::invalid_argument(
+                    "C0 literal aperture width exceeded");
+            }
+            next.push_back(static_cast<std::uint8_t>(carry));
+        }
+        row.swap(next);
+    }
+    if (row.size() != width || (row.front() >= 5) != birth) {
+        throw std::invalid_argument("C0 aperture anchor mismatch");
+    }
+    row.resize(halo);
+    static constexpr auto table = cut_stencil();
+    for (std::size_t step = 0; step < pairs; ++step, birth = !birth) {
+        const std::size_t size = row.size() - static_cast<std::size_t>(!birth);
+        result.clipped += size;
+        if (size < stop || result.literal + result.clipped > cap) {
+            throw std::invalid_argument("C0 clipped aperture budget exceeded");
+        }
+        next.resize(size);
+        if (birth) {
+            next[0] = 2;
+        }
+        std::uint8_t left = 0;
+        for (std::size_t j = 0; j + 1 < row.size(); ++j) {
+            const auto middle = row[j];
+            const auto key = static_cast<std::size_t>(
+                (100 * left) + (10 * middle) + row[j + 1]);
+            next[j + static_cast<std::size_t>(birth)] = table[key];
+            left = middle;
+        }
+        row.swap(next);
+    }
+    if (row.size() != stop) {
+        throw std::invalid_argument("C0 aperture did not end at its demand");
+    }
+    for (std::size_t i = 0; i < 4; ++i) {
+        result.cells[i] = static_cast<char>(row[row.size() - 4 + i]);
+    }
+    return result;
+}
+} // namespace rev10
+#endif

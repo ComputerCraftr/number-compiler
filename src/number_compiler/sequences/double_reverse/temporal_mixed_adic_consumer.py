@@ -141,6 +141,14 @@ def source_entry(
     source beyond the first C0 entry. The finite edge induction then owns all
     future projected steps. A non-admitted seed returns None, never a guess.
     """
+    issued = source_entry_word(seed, max_prefix, max_state_bits=max_state_bits)
+    return None if issued is None else issued[0]
+
+
+def source_entry_word(
+    seed: int, max_prefix: int, *, max_state_bits: int
+) -> tuple[SourceEntry, tuple[int, ...], int] | None:
+    """Return the C0 entry with its same-source LSD word and literal work."""
     require_integer(seed, "mixed-adic seed", 0)
     require_integer(max_prefix, "mixed-adic admission steps", 0, 64)
     require_integer(max_state_bits, "mixed-adic admission bits", 1, 4096)
@@ -148,6 +156,7 @@ def source_entry(
         return None
     certified_edge_action()
     x = seed
+    work = 0
     for n in range(max_prefix + 1):
         if x.bit_length() > max_state_bits:
             return None
@@ -158,8 +167,10 @@ def source_entry(
                 phase = edge_phase(edge[:2], edge[2:])
                 if phase is None:
                     raise AssertionError("source entry missing a protected phase")
-                return SourceEntry(n, edge, phase, len(digits) % 2, x % _MOD99)
+                entry = SourceEntry(n, edge, phase, len(digits) % 2, x % _MOD99)
+                return entry, digits, work
         if n != max_prefix:
+            work += len(digits)
             x = 2 * value_from_lsd_digits(reversed(digits), 10)
     return None
 
