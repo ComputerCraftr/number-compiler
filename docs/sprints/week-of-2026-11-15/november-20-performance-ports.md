@@ -4393,3 +4393,37 @@ native controls. A separate pure-Python wheel exercised the exact Laurent
 fallback and residue-only selection. Strict mypy and Pyright, Ruff, source
 policy, and the changed native units' Clang checks passed. The global native
 style check still reports diagnostics in the pre-existing CF sources.
+
+### Pointed reversal guards
+
+On baseline `253adb20`, `9a028e42` reduced the installed four-tick `2rev10`
+stencil for seed `17580588`, position 4, from five source reads to four with
+zero cone calls. The packed bank keeps the two ordered digit responses in
+one byte. Distinct responses still read the physical selector. The checked
+receiving theorem binds the selected digit, with outgoing carry handled by
+its own seam. Both supplied cut-415 apertures passed. The ordinary seed-1
+query at tick 9967 still refuses before aperture acquisition under its step
+budget.
+
+`3e8d5cb1` contracts equal non-EQ successor rows in the opted-in Q19
+first-birth issuer. The shared projection law and the physical two-cell
+theorem retain the ordered carry and emission. The installed seed-196
+source-transfer at tick 23 evaluated three rows instead of four. The
+seven-tick request refused. Quiet inlet and width transport for a powered
+successor remain open.
+
+Five interleaved ARM64 wheel pairs reproduced exact packets. Cold medians
+were 163.39 to 160.72 ms for the four-read `2rev10` point and 306.40 to
+299.08 ms for Q19. Same-process medians were 37.63 to 37.38 µs for the
+repeated `2rev10` point and 33.09 to 33.14 ms for Q19's CLI call. The
+63 focused tests passed, including installed and negative controls.
+Registered `Double_Reverse_Temporal_Refinement`, `Reverse_Residuals`,
+and `Reverse_Growth_Admission` sessions completed in 218, 90, and 32
+seconds with their oracle and skipped-proof checks.
+
+The two cut-415 scratch comparisons matched all 12,960 local support sets
+per anchor. With cold local memo tables, instrumented H reads fell from
+205,964 to 157,963 at 16384 and to 157,833 at 24576. This comparison uses a
+supplied lower drive. Production admission still requires an authenticated
+issuer for that drive. Comma's source-only B32 run stops at class-0 layer 7
+under the 300-second cap.
