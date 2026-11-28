@@ -98,6 +98,48 @@ def test_landmarks_publish_only_after_receipt(
         ledger.mark_disposed(owner)
 
 
+def test_native_segment_keeps_h12_physical_landmarks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = PackedQ19.from_digits((6, 9, 1))
+    ledger = ResourceLedger()
+    owner = ledger.register("native physical landmarks", "scratch")
+    segments: list[int] = []
+
+    def native(
+        frame: PackedQ19, steps: int, _ledger: ResourceLedger | None, _owner: int | None
+    ) -> PackedQ19 | None:
+        if steps < 64:
+            return None
+        segments.append(steps)
+        return frame.advance_repeated(steps)
+
+    def run(steps: int) -> tuple[PackedQ19, int]:
+        with window.completed_continuation(
+            source,
+            steps,
+            carry_window=True,
+            shared_cache=True,
+            before_step=lambda _cells, _rounds: None,
+            ledger=ledger,
+            scratch_owner=owner,
+        ) as receipt:
+            return receipt
+
+    monkeypatch.setattr(window, "_native_segment", native)
+    try:
+        with temporary_process_cache(ProcessCache()):
+            assert run(512) == (source.advance_repeated(512), 0)
+            assert segments
+            before = tuple(segments)
+            for steps in (256, 128):
+                assert run(steps) == (source.advance_repeated(steps), steps)
+            assert tuple(segments) == before
+            assert ledger.account_usage(owner) == (0, 0)
+    finally:
+        ledger.mark_disposed(owner)
+
+
 @pytest.mark.parametrize("guarded", [False, True])
 @pytest.mark.parametrize("fail_late", [False, True])
 def test_failed_landmark_publication_leaves_no_partial_receipt(

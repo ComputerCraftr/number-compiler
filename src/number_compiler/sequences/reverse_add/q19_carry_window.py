@@ -237,10 +237,6 @@ def _segment(
                         break
             reused = start
             position = start
-            accelerated = _native_segment(frame, steps - start, ledger, owner)
-            if accelerated is not None:
-                frame = accelerated
-                position = steps
             while position < steps:
                 next_power = 1 << position.bit_length()
                 next_physical_power = (
@@ -249,7 +245,13 @@ def _segment(
                     else next_power
                 )
                 stop = min(steps, next_power, next_physical_power)
-                frame = frame.advance_repeated(stop - position, before_step=before_step)
+                span = stop - position
+                accelerated = _native_segment(frame, span, ledger, owner)
+                frame = (
+                    accelerated
+                    if accelerated is not None
+                    else frame.advance_repeated(span, before_step=before_step)
+                )
                 position = stop
                 local = position & (position - 1) == 0
                 physical = bool(
