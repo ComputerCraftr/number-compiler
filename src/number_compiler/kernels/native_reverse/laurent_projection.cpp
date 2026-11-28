@@ -16,6 +16,68 @@ static void require(bool ok, const char *message) {
     }
 }
 
+struct ResetInterior {
+    std::size_t cut;
+    std::size_t removed;
+    int digit;
+};
+
+static std::optional<ResetInterior> resetting_interior(const Word &half,
+                                                       U steps) {
+    const auto collar = static_cast<std::size_t>(steps) + 2;
+    if (steps < 8 || half.size() < 4 * collar) {
+        return std::nullopt;
+    }
+    std::size_t start = 0, best = 0;
+    std::optional<ResetInterior> result;
+    for (std::size_t end = 2; end <= half.size(); ++end) {
+        if (end < half.size() && half[end] == half[end - 2]) {
+            continue;
+        }
+        const auto length = end - start;
+        if (length >= 4 * collar && length > best) {
+            const int x = half[start], y = half[start + 1];
+            const int digit = wide::d(x, y > 9);
+            if (x != 9 && y != 9 && digit == wide::d(y, x > 9)) {
+                // The collars retain a reset on either side of the cut at
+                // every tick. A growing step can move the cut one cell.
+                const auto interior = length - 2 * collar;
+                result = ResetInterior{start + collar, interior - interior % 6,
+                                       digit};
+                best = length;
+            }
+        }
+        start = end - 1;
+    }
+    return result;
+}
+
+static void restore_reset_weights(const ResetInterior &interior, U steps,
+                                  LaurentProjection &out) {
+    constexpr int powers[] = {1, 2, 4, 8, 7, 5};
+    const auto emitted = [&](U tick) -> int {
+        const int d = interior.digit;
+        return d == 0 || d == 9 ? d : (d * powers[(tick - 1) % 6]) % 9;
+    };
+    std::int64_t odd = 0, even = 0;
+    for (U tick = 1; tick <= 6 && tick <= steps; ++tick) {
+        const auto copies = static_cast<std::int64_t>(1 + (steps - tick) / 6);
+        ((tick % 2 != 0) ? odd : even) += copies * emitted(tick);
+    }
+    // All inserted positions are positive because the exterior collar is
+    // retained. Each six consecutive powers contributes 2310 modulo 1386
+    // for both orientations, regardless of center or subsequent births.
+    const int factor =
+        wide::mod(2 * static_cast<std::int64_t>(interior.removed / 6) * 2310);
+    const int delta = wide::mod((even - odd) * factor);
+    const int last = wide::mod(emitted(steps) * factor);
+    const bool last_odd = steps % 2 != 0;
+    out.first = wide::mod(out.first + delta + (last_odd ? last : 0));
+    out.second = wide::mod(out.second - delta + (last_odd ? 0 : last));
+    out.forward = wide::mod(out.forward + last);
+    out.reverse = wide::mod(out.reverse + last);
+}
+
 // The inverse EQ walk carries forward and reverse inlets around the four
 // physical phases (10, 00, 01, 11). Bind the reversed midpoint residue while
 // opening each checked source pair. A failed or nonclosing walk publishes
@@ -71,6 +133,18 @@ LaurentProjection project_laurent(const std::string &source, U steps) {
         return out;
     }
     int center = ((source.size() % 2) != 0U) ? source[half.size()] - '0' : -1;
+    if (const auto interior = resetting_interior(half, steps)) {
+        // Remove a whole number of two-column returns and preserve the
+        // absolute outer port, center and initial uncontracted residues.
+        const auto cut =
+            half.begin() + static_cast<Word::difference_type>(interior->cut);
+        const auto resume =
+            cut + static_cast<Word::difference_type>(interior->removed);
+        half.erase(cut, resume);
+        wide::advance_weighted(half, center, steps, out);
+        restore_reset_weights(*interior, steps, out);
+        return out;
+    }
     if (steps >= 2U) {
         if (const auto middle = inverse_eq_midpoint(half, center)) {
             // The admitted second endpoint consists entirely of nines.

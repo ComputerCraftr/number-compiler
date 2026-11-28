@@ -118,3 +118,33 @@ def test_weighted_inverse_eq_preserves_the_ordered_midpoint(
     assert candidate == exact
     assert work["laurent_weighted_bands"] == 256
     assert 0 < (work["laurent_weighted_tiles"] or 0) <= tile_limit
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("second", (15, 14))
+def test_weighted_resetting_bulk_uses_live_cli_source(
+    installed_cli: Path, second: int
+) -> None:
+    half = (3, 7) + (4, second) * 1071 + (8, 12)
+    digits = tuple(min(pair, 9) for pair in half)
+    other = tuple(pair - digit for pair, digit in zip(half, digits, strict=True))
+    seed = "".join(map(str, (*digits, *reversed(other))))
+    args = [
+        "--seed",
+        seed,
+        "--nth",
+        "512",
+        "--no-value",
+        "--info",
+        "temporal.matrix",
+        "--temporal-matrix-kind",
+        "innovation",
+        "--temporal-matrix-modulus",
+        "198",
+    ]
+    candidate, work = _run(installed_cli, args, native=True)
+    exact, _ = _run(installed_cli, args, native=False)
+    assert candidate == exact
+    assert work["laurent_weighted_bands"] == 256
+    tiles = work["laurent_weighted_tiles"] or 0
+    assert tiles > 0 and (tiles < 100_000) == (second == 15)

@@ -333,6 +333,47 @@ proof -
     by (simp add: digits_def quiet)
 qed
 
+lemma reverse_q19_two_reset_emissions:
+  assumes "x < 19" "y < 19" "x \<noteq> 9" "y \<noteq> 9"
+  shows "reverse_eq_phase_digit x (carry_apply (domain y) incoming) =
+          reverse_eq_phase_digit x (9 < y)"
+    and "reverse_eq_phase_digit y (carry_apply (domain x) incoming) =
+          reverse_eq_phase_digit y (9 < x)"
+  using reverse_eq_reset_independent_carry[OF assms(1,3), of incoming]
+    reverse_eq_reset_independent_carry[OF assms(2,4), of incoming]
+    reverse_eq_phase_carry_exact[OF assms(1), of incoming]
+    reverse_eq_phase_carry_exact[OF assms(2), of incoming]
+  by simp_all
+
+lemma reverse_q19_homogeneous_reset:
+  assumes "digit < 10"
+  shows "2*digit \<noteq> 9"
+    and "reverse_eq_phase_digit (2*digit) (9 < 2*digit) =
+       (if digit = 9 then 9 else (2*digit) mod 9)"
+proof -
+  have cases: "digit=0 \<or> digit=1 \<or> digit=2 \<or> digit=3 \<or> digit=4 \<or>
+      digit=5 \<or> digit=6 \<or> digit=7 \<or> digit=8 \<or> digit=9"
+    using assms by arith
+  then show "2*digit \<noteq> 9" by auto
+  show "reverse_eq_phase_digit (2*digit) (9 < 2*digit) =
+       (if digit = 9 then 9 else (2*digit) mod 9)"
+    using cases by (elim disjE; simp add: reverse_eq_phase_digit_def carry_bit_def)
+qed
+
+lemma reverse_q19_shifted_six_weights:
+  "(10^k * (10+100+1000+10000+100000+1000000) :: nat) mod 1386 = 924"
+proof (induction k)
+  case 0
+  show ?case by simp
+next
+  case (Suc k)
+  have reduce: "((10::nat) * ((10^k * (10+100+1000+10000+100000+1000000))
+                          mod 1386)) mod 1386 = 924"
+    using Suc.IH by simp
+  then show ?case
+    by (simp only: power_Suc mult.assoc mod_mult_right_eq)
+qed
+
 ML \<open>
   val checked = @{thms reverse_eq_growth_source_cell reverse_eq_growth_backward_reset
     reverse_eq_physical_clock_observation reverse_eq_physical_clock_observations
@@ -340,7 +381,9 @@ ML \<open>
     reverse_eq_outer_seventeen_two_ticks inverse_eq_paired_emit
     inverse_eq_atom_physical inverse_eq_phase_walk inverse_eq_phase_run_append
     inverse_eq_physical_two_ticks inverse_eq_phase_physical_two_ticks
-    inverse_eq_weighted_reversed_physical_midpoint};
+    inverse_eq_weighted_reversed_physical_midpoint
+    reverse_q19_two_reset_emissions reverse_q19_homogeneous_reset
+    reverse_q19_shifted_six_weights};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Reverse EQ clock transport depends on an oracle";
   val _ = if Thm_Deps.has_skip_proof checked
