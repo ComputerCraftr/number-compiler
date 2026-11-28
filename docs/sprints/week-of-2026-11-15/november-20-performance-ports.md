@@ -4427,3 +4427,73 @@ per anchor. With cold local memo tables, instrumented H reads fell from
 supplied lower drive. Production admission still requires an authenticated
 issuer for that drive. Comma's source-only B32 run stops at class-0 layer 7
 under the 300-second cap.
+
+### November 28 donor follow-up
+
+The receiving tree was `eebb22dc`. Five interleaved native-wheel pairs
+on macOS ARM64 matched complete CLI packets. Warm timings used fresh
+queries in an already started process with the shared cache bypassed.
+
+| Live route | Measured work before → after | Cold ms | Warm ms |
+| --- | --- | --- | --- |
+| `2rev10` supplied 30-symbol motif, three-phase return | 90 → 0 joint frames; finite rail counts include clipped returns | 170.52 → 168.41 | 6.762 → 6.101 |
+| Q19 weighted inverse EQ, 1,600 digits, 512 ticks, native opt-in | 54,914 → 54,714 tile visits; signed reversed midpoint retained | 112.42 → 113.99 | 1.580 → 1.592 |
+| Default CF cylinder, 4,096 ticks | 668 → 578 decoded digits in 10 ordered spatial segment folds | 125.93 → 124.05 | 5.082 → 5.187 |
+
+The CF 64-tick control took 120.15 → 122.84 ms cold and 2.043 → 2.104 ms
+warm. Both 539 refusal and 540 first-decisive packets matched, and the
+wide default route used settled suffix products without decoding their
+digits. The tight route retains the original emitter when the optional
+row descriptors exceed the reservation. The weighted Q19 test compares
+the full packet with the portable route. Wrong source/parity keeps the
+exact native weighted band.
+
+The guarded selection passed 200 tests. The registered
+`Double_Reverse_Temporal_Refinement`, `Reverse_Growth_Admission`, and
+`Mahler_Source_Transport` sessions passed in 217, 34, and 196 seconds with
+oracle and skipped-proof checks. The refinements cover synchronized CRT
+coordinates, the reversed physical midpoint, and ordered clipped
+suffix append. Binary/ternary from `83f29817` matched installed native and
+portable packets at binary seed 22 ticks 128/129 and ternary seeds 1 and
+196 at tick 1,000.
+
+| Donor | Disposition and next check |
+| --- | --- |
+| Hasse/Hermite | Signed relative counts and weighted inverse EQ now execute through the receiving owners. Reciprocal upper cuts already cancel the discarded factor of five. All 121 observed reciprocal interval acquisitions at horizons 63–4,096 used that branch. The public exponent cap is 4,096, while the donor Hasse branch requires more than 64 exponent bits. To justify the single-change tail correction, first issue two admitted clips at equal geometry with a checked common prefix and measure acquisition before choosing a rank-one transport. |
+| Spatial CF ordered actions | The default wide route folds bounded packed heads and reuses the exact settled action. It keeps the existing 32-digit ceiling. Its source owner holds at most four packed lanes under the existing ledger. |
+| Terminal carry bisimulation | The donor drops final digit information from forward descriptors and restores it in two receiving lanes. Current `compile_levels`, `compile_cells`, and `compile_hinges` carry that digit through. Establish the receiving two-lane fold for native height 3, width 2 before replacing the forward table. |
+| Mod-10 bisimulation | The 30-symbol complement codec remains open on the folded endpoint path. It depends on the exact terminal-lane restoration. Use the donor height 3, width 2 comparison, including center and final birth, and charge hot orientation projections against the existing 4 MiB table limit. |
+| November 26 reverse repair | The source-owned root route in `c625508e`, bounded joint slab, and atomic native checkpoint publication already cover the corresponding callers. Larger tile sides and alternate codecs have different peak-table admissions. Compare them in the receiving owner before considering dispatch. |
+| Stronger production quotient | The exact inverse separator is live since `3b189fab`. The wider CF complementary return and sparse tail transport still need ordered physical source fixtures. A donor anti-period outside the public exponent cap cannot qualify for dispatch. |
+| Relative-return source | The seed-independent reflected miter and supplied-period admission through 128 already execute. The count contraction here preserves within-block phase, canonical entries, and border skew. The older reset-only reverse/add interior still needs exact receiving collars and checking that removed interior columns preserve the physical center. |
+| CF quotient-first source | The fixed-cut modular action, bounded period detection, settled exact suffix, and adjacent-cut transport already have live owners. Longer complementary overlaps still need a source-authenticated physical positive before enabling the donor's proposed path. |
+| Wide Laurent source | The weighted two-tick, eight-lane executor shipped in `3b189fab`. The Hasse weighted resetting bulk is separate. Reproduce a 512-tick run of interior 10s or alternating 4/15, bind both reset collars, and account for initial, midpoint, and final residues at their actual positions. |
+
+Four November 28 boundaries remain open. The Collatz independent-minima
+fixture uses source 15, initial exponent 1, horizon 3, cuts 5 and 6, and
+one observed bit. The corrected ×3 cut-5 minimum occurs at relative
+ticks 1 and 3, while homogeneous ×3 cut 5 attains its minimum only at 2.
+A source-owned joint search must intersect the admissible phases before
+selecting a hit, without restoring a phase tape. The Mahler wider seam
+fixture uses motif 11011110 for 4,093 ticks and initial balance
+`4093 // 8`; its literal first failure is 2,038. Extend the signed
+binary and decimal defect transport to both physical boundary ports
+before issuing that response from the donor's source lift. Construct the fixture with `action.correction * pow(action.difference, -1, 1 << 4093) % (1 << 4093)` using the donor cyclic action.
+
+For Q19, the source `971405376441322310000000000000000000000008` still
+certifies growth 1010 and leaves its final two-digit window unresolved.
+At tick 3, folded sums at columns 2–16 are all 9 and column 17 is 10
+(zero-based). The next quiet high inlet is 1. The physical outer pair is
+`(9, 8)`. Bind that reset through the three issued width transitions and
+ordered ports before allowing the final quiet action. For Fermat, test
+`16 * 16` and `1 * 1` with width four. Both are 1 modulo 17, with physical
+high parts 16 and 0. The required next inlet admits two separately
+authenticated operands and binds the physical split before wrap. Neither
+cut-415 source transport nor Comma v4 admission changed.
+
+The worktree audit kept 49 of 50 registrations. The removed checkout
+`/private/tmp/nc43-reflected-cherry` was already missing, unlocked,
+inactive, and its commit `7f2d3db5` was reachable from main and durable
+refs. The other six missing registrations had history outside main.
+Present checkouts were retained where ownership, dirty files, refs, or
+ignored test evidence prevented safe removal.
