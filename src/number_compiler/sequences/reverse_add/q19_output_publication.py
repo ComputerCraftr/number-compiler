@@ -50,6 +50,7 @@ class Q19OutputPublicationMixin:
     _issued: OwnedMemo[tuple[int, int], ReversePairOutputOccurrence]
     _scratch_owner: int
     _frontiers: OwnedMemo[int, tuple[int, bool]]
+    initial: ReversePairOutputOccurrence
 
     def validate_open(self) -> None:
         raise NotImplementedError
@@ -275,12 +276,27 @@ class Q19OutputPublicationMixin:
                 previous = None
                 if hint is not None and hint[0] < temporal_steps:
                     previous = self.issued_occurrence((hint[1], hint[0]))
-                if previous is None:
-                    frame = PackedQ19.from_digits(self._digits)
-                else:
-                    frame = self._resume_owned_broadword_frame(previous)
+                if previous is not None:
                     assert hint is not None
                     resumed_age = hint[0]
+                inverse_steps = 0
+                frame = None
+                if (
+                    self.base == 10
+                    and not carry_window
+                    and temporal_steps - resumed_age >= 2
+                ):
+                    source = self.initial if previous is None else previous
+                    frame = self._inverse_separator_frame(source)
+                    if frame is not None:
+                        inverse_steps = 2
+                        resumed_age += inverse_steps
+                if frame is None:
+                    frame = (
+                        PackedQ19.from_digits(self._digits)
+                        if previous is None
+                        else self._resume_owned_broadword_frame(previous)
+                    )
 
                 def record_step_work(count: int, rounds: int) -> None:
                     # Logical recurrence accounting, including the bounded
@@ -311,7 +327,7 @@ class Q19OutputPublicationMixin:
                     ledger=self.ledger,
                     scratch_owner=self._scratch_owner,
                 ) as (target, reused):
-                    reused_prefix = resumed_age - 1 + reused
+                    reused_prefix = resumed_age - 1 - inverse_steps + reused
                     if reused_prefix:
                         self.ledger.bump(
                             _reverse_add_keys.REVERSE_Q19_REUSED_CONTINUATION_STEPS,
@@ -363,6 +379,34 @@ class Q19OutputPublicationMixin:
                             if oldest == temporal_steps:
                                 inserted_frontier = False
                     return published
+
+    def _inverse_separator_frame(
+        self, source: ReversePairOutputOccurrence
+    ) -> PackedQ19 | None:
+        if source.pair_width < 8 or source.pair_width & 1:
+            return None
+        if self.symbol_at(source.root, 1) != 4:
+            return None
+        from .q19_broadword_publisher import PackedQ19
+        from .q19_inverse_separator import admits_even_eq_square
+
+        self.validate_issued_occurrence(source)
+        try:
+            admitted = admits_even_eq_square(
+                self.arena,
+                source.root,
+                source.pair_width,
+                self.ledger,
+                self._scratch_owner,
+            )
+        except BlockContextBudgetExceeded:
+            return None
+        if not admitted:
+            return None
+        count = source.pair_width // 2
+        frame = PackedQ19(18 * ((1 << (6 * count)) - 1) // 63, count, None)
+        self.ledger.bump(_reverse_add_keys.REVERSE_Q19_INVERSE_SEPARATOR_SQUARES)
+        return frame
 
     def symbol_at(self, root: int, index: int) -> int:
         return slp_symbol_at(self.arena, root, index)

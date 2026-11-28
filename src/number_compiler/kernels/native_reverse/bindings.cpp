@@ -83,6 +83,36 @@ PyObject *multiply_front_profiled(PyObject * /*unused*/, PyObject *args) {
     return multiply_impl(args, true);
 }
 
+PyObject *add_laurent(PyObject * /*unused*/, PyObject *args) {
+    const char *source = nullptr;
+    Py_ssize_t size = 0;
+    unsigned long long steps = 0;
+    if (PyArg_ParseTuple(args, "s#K", &source, &size, &steps) == 0) {
+        return nullptr;
+    }
+    if (steps > 16384 || size < 1 || size > 20000 ||
+        static_cast<unsigned long long>(size) > 20000 - steps) {
+        PyErr_SetString(PyExc_ValueError,
+                        "native Laurent exceeds finite limits");
+        return nullptr;
+    }
+    try {
+        const auto out = causal_add::project_laurent(
+            std::string(source, static_cast<std::size_t>(size)), steps);
+        if (PyErr_CheckSignals() < 0) {
+            return nullptr;
+        }
+        return Py_BuildValue(
+            "(iiiiii)KK", out.source, out.source_reverse, out.forward,
+            out.reverse, out.first, out.second,
+            static_cast<unsigned long long>(out.work.bands),
+            static_cast<unsigned long long>(out.work.weighted_tiles));
+    } catch (...) {
+        translate_exception(std::current_exception());
+        return nullptr;
+    }
+}
+
 PyObject *add(PyObject * /*unused*/, PyObject *args) {
     const char *source = nullptr;
     Py_ssize_t size = 0;
@@ -282,6 +312,8 @@ PyObject *add_small_radix(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyMethodDef methods[] = {
+    {"add_laurent", add_laurent, METH_VARARGS,
+     "Fold bounded weighted carry bands."},
     {
         "multiply_front_profiled",
         multiply_front_profiled,

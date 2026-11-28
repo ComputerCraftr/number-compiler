@@ -1,0 +1,93 @@
+"""Installed CLI evidence for the source-bound November 28 Q19 paths."""
+
+import json
+import os
+import subprocess
+from pathlib import Path
+from typing import cast
+
+import pytest
+
+from tests.support.reference_arithmetic import literal_reverse_add
+
+
+@pytest.fixture
+def installed_cli() -> Path:
+    python = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
+    if python is None:
+        pytest.skip("requires a fresh native installed wheel")
+    return Path(python).with_name("number-compiler")
+
+
+def _run(
+    cli: Path, args: list[str], *, native: bool
+) -> tuple[dict[str, object], dict[str, int | None]]:
+    env = os.environ.copy()
+    env.pop("PYTHONPATH", None)
+    env.pop("PYTHONHOME", None)
+    env["NUMBER_COMPILER_ENABLE_NATIVE_REVERSE"] = "1" if native else "0"
+    completed = subprocess.run(
+        [str(cli), "reverse-add", *args, "--info", "metrics", "--format", "json"],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=True,
+    )
+    packet: dict[str, object] = json.loads(completed.stdout)
+    views = cast(dict[str, object], packet["info"])
+    metrics = cast(dict[str, dict[str, dict[str, object]]], views.pop("metrics"))
+    counters = metrics["execution_metrics"]["observations"]
+    work = dict(
+        cast(list[tuple[str, int]] | None, counters["reverse_quotient_work"]) or ()
+    )
+    return packet, {
+        **work,
+        "source_ticks": cast(int | None, counters["reverse_laurent_source_ticks"]),
+        "native_digit_visits": cast(
+            int | None, counters["reverse_laurent_native_digit_visits"]
+        ),
+    }
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize(("generation", "modulus"), ((511, 7), (512, 7), (1025, 198)))
+def test_weighted_laurent_installed_dispatch(
+    installed_cli: Path, generation: int, modulus: int
+) -> None:
+    args = [
+        "--seed",
+        "196",
+        "--nth",
+        str(generation),
+        "--no-value",
+        "--info",
+        "temporal.matrix",
+        "--temporal-matrix-kind",
+        "innovation",
+        "--temporal-matrix-modulus",
+        str(modulus),
+    ]
+    native, native_work = _run(installed_cli, args, native=True)
+    exact, fallback_work = _run(installed_cli, args, native=False)
+    assert native == exact
+    assert not fallback_work.get("laurent_weighted_bands")
+    assert native_work["source_ticks"] == generation
+    if generation >= 512:
+        assert native_work["laurent_weighted_bands"] == (generation + 1) // 2
+        assert (native_work["laurent_weighted_tiles"] or 0) > 0
+        assert not native_work["native_digit_visits"]
+    else:
+        assert not native_work.get("laurent_weighted_bands")
+        assert (native_work["native_digit_visits"] or 0) > 0
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize(("seed", "squares"), ((4999405500, 1), (4999405510, 0)))
+def test_inverse_separator_installed_source_guard(
+    installed_cli: Path, seed: int, squares: int
+) -> None:
+    args = ["--seed", str(seed), "--nth", "64"]
+    result, work = _run(installed_cli, args, native=False)
+    assert work.get("inverse_separator_squares", 0) == squares
+    assert result["value"] == str(literal_reverse_add(seed, 64))

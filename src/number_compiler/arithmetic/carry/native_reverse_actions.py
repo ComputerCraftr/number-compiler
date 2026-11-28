@@ -83,6 +83,10 @@ class _Kernels(Protocol):
         self, interior: bytes, returns: int, endpoint: bool, node_cap: int
     ) -> tuple[int, int, int]: ...
 
+    def add_laurent(
+        self, source: str, steps: int
+    ) -> tuple[tuple[int, int, int, int, int, int], int, int]: ...
+
 
 @cache
 def _load() -> _Kernels | None:
@@ -110,6 +114,24 @@ def _decimal(value: int) -> str:
     except ValueError:
         digits = bytes(digit + 48 for digit in iter_digits_lsd(value, 10))
         return digits[::-1].decode("ascii")
+
+
+def native_laurent_projection(
+    ledger: ResourceLedger, source: int, steps: int
+) -> tuple[tuple[int, int, int, int, int, int], int, int] | None:
+    """The receiving owner reserves the spatial band and commits its projection."""
+    if not 512 <= steps <= 16_384 or not source:
+        return None
+    if ledger.max_nodes is not None or ledger.max_cache_entries is not None:
+        return None
+    from number_compiler.kernels import native_reverse_enabled
+
+    if not native_reverse_enabled():
+        return None
+    native = _load()
+    if native is None or not hasattr(native, "add_laurent"):
+        return None
+    return native.add_laurent(_decimal(source), steps)
 
 
 def diagonal_endpoint(

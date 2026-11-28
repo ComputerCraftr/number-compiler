@@ -35,7 +35,12 @@ if os.environ.get("NUMBER_COMPILER_BUILD_NATIVE_REVERSE") == "1":
             "number_compiler.kernels._reverse_quotients",
             sources=[
                 source + name
-                for name in ("bindings.cpp", "causal_add.cpp", "rev10.cpp")
+                for name in (
+                    "bindings.cpp",
+                    "causal_add.cpp",
+                    "laurent_projection.cpp",
+                    "rev10.cpp",
+                )
             ],
             depends=[
                 source + name
@@ -50,6 +55,8 @@ if os.environ.get("NUMBER_COMPILER_BUILD_NATIVE_REVERSE") == "1":
                     "joint_slab.hpp",
                     "guarded_q19_clock.hpp",
                     "q19_four_tile.hpp",
+                    "wide_laurent.hpp",
+                    "wide_moore.hpp",
                 )
             ],
             define_macros=[("PY_SSIZE_T_CLEAN", None)],

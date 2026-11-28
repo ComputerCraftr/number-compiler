@@ -17,6 +17,18 @@ struct Work {
                   tile_refusals = 0, tile_converted_pairs = 0,
                   tile_peak_bytes = 0, tile_edge_clocks = 0;
 };
+struct LaurentWork {
+    std::uint64_t bands = 0;
+    std::uint64_t births = 0;
+    std::uint64_t weighted_tiles = 0;
+};
+struct LaurentProjection {
+    int source = 0, source_reverse = 0, forward = 0, reverse = 0, first = 0,
+        second = 0;
+    LaurentWork work;
+};
+LaurentProjection project_laurent(const std::string &source,
+                                  std::uint64_t steps);
 struct Result {
     std::string digits; // MSD-first; empty if the input is already the endpoint
     std::vector<std::uint8_t> pairs; // complete symmetric field, LSD-first

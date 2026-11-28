@@ -125,9 +125,12 @@ def test_bounded_palindrome_search_reports_first_positive_arrival() -> None:
     assert ReverseAddPoweredTerm(98, 0).first_palindrome_within(1) is None
 
 
-@pytest.mark.parametrize("seed", (1, 196))
+@pytest.mark.parametrize(
+    ("seed", "inverse_squares"), ((1, 0), (196, 0), (4999405500, 1), (4999405510, 0))
+)
 def test_root_decimal_broadword_publisher_issues_exact_terminal_output(
     seed: int,
+    inverse_squares: int,
 ) -> None:
     ledger = ResourceLedger()
     owner = ReversePairQ19OutputOwner(ledger, radix_digits_lsd(seed, 10), base=10)
@@ -138,7 +141,13 @@ def test_root_decimal_broadword_publisher_issues_exact_terminal_output(
             seed, 64
         )
         counters = ledger.counters
-        assert counters["reverse_q19_broadword_semantic_steps"] == 63
+        assert (
+            counters["reverse_q19_broadword_semantic_steps"] == 63 - 2 * inverse_squares
+        )
+        assert (
+            counters.get("reverse_quotient_inverse_separator_squares", 0)
+            == inverse_squares
+        )
         assert counters["reverse_q19_broadword_endpoint_publications"] == 1
         assert counters.get("reverse_q19_primitive_pair_applications", 0) == 0
     finally:

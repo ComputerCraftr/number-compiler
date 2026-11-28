@@ -14,6 +14,12 @@ REVERSE_Q19_GRAM_COMPOSITIONS: Final = "reverse_q19_gram_compositions"
 
 REVERSE_Q19_BROADWORD_SEMANTIC_STEPS: Final = "reverse_q19_broadword_semantic_steps"
 REVERSE_Q19_REUSED_CONTINUATION_STEPS: Final = "reverse_q19_reused_continuation_steps"
+REVERSE_Q19_INVERSE_SEPARATOR_SOURCE_NODES: Final = (
+    "reverse_quotient_inverse_separator_source_nodes"
+)
+REVERSE_Q19_INVERSE_SEPARATOR_SQUARES: Final = (
+    "reverse_quotient_inverse_separator_squares"
+)
 REVERSE_Q19_BROADWORD_PREFIX_ROUNDS: Final = "reverse_q19_broadword_prefix_rounds"
 REVERSE_Q19_BROADWORD_OPERAND_BITS: Final = "reverse_q19_broadword_operand_bits"
 REVERSE_Q19_BROADWORD_ENDPOINT_PUBLICATIONS: Final = (
@@ -516,6 +522,8 @@ REVERSE_LAURENT_RUN_RECORD_VISITS: Final = "reverse_laurent_run_record_visits"
 REVERSE_LAURENT_SOURCE_TICKS: Final = "reverse_laurent_source_ticks"
 REVERSE_LAURENT_NATIVE_TICKS: Final = "reverse_laurent_native_ticks"
 REVERSE_LAURENT_NATIVE_DIGIT_VISITS: Final = "reverse_laurent_native_digit_visits"
+REVERSE_LAURENT_WEIGHTED_BANDS: Final = "reverse_quotient_laurent_weighted_bands"
+REVERSE_LAURENT_WEIGHTED_TILES: Final = "reverse_quotient_laurent_weighted_tiles"
 REVERSE_CENTER11_PREFIX: Final = "reverse_center11_"
 REVERSE_CENTER11_SOURCE_TICKS: Final = "reverse_center11_source_ticks"
 REVERSE_CENTER11_COEFFICIENT_VISITS: Final = "reverse_center11_coefficient_visits"

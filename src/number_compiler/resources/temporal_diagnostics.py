@@ -733,6 +733,7 @@ def collect_temporal_diagnostics(
             reverse_laurent_native_digit_visits=_count(
                 counters, _reverse_add_keys.REVERSE_LAURENT_NATIVE_DIGIT_VISITS
             ),
+            reverse_quotient_work=_named_work(counters, "reverse_quotient_"),
             reverse_center11_work=_named_work(
                 counters, _reverse_add_keys.REVERSE_CENTER11_PREFIX
             ),

@@ -142,6 +142,8 @@ class _LaurentWork:
     paired_blocks_checked: int = 0
     native_ticks: int = 0
     native_digit_visits: int = 0
+    weighted_bands: int = 0
+    weighted_tiles: int = 0
 
 
 def _from_seed_native(
@@ -471,6 +473,43 @@ def _digits_to_runs(digits_lsd: Sequence[int]) -> DigitRuns:
     return tuple(runs)
 
 
+def _weighted_projection(
+    seed: int, generation: int, ledger: ResourceLedger, work: _LaurentWork
+) -> SourceBoundLaurentResult | None:
+    from number_compiler.arithmetic.carry.native_reverse_actions import (
+        native_laurent_projection,
+    )
+
+    projection = native_laurent_projection(ledger, seed, generation)
+    if projection is None:
+        return None
+    (source, reverse, target, target_reverse, first, second), bands, tiles = projection
+    work.source_ticks = work.native_ticks = generation
+    work.weighted_bands, work.weighted_tiles = bands, tiles
+    if (
+        source != seed % _RESIDUE_MODULUS
+        or bands != (generation + 1) // 2
+        or (first + second) % _RESIDUE_MODULUS
+        != (target_reverse if generation & 1 else target)
+    ):
+        raise ArithmeticError("weighted Laurent source or endpoint mismatch")
+    return SourceBoundLaurentResult(
+        generation,
+        source % 7,
+        reverse % 7,
+        target % 7,
+        target_reverse % 7,
+        source % 198,
+        reverse % 198,
+        target % 198,
+        target_reverse % 198,
+        first % 7,
+        second % 7,
+        first % 198,
+        second % 198,
+    )
+
+
 def source_bound_laurent_projection(
     seed: int,
     generation: int,
@@ -495,11 +534,13 @@ def source_bound_laurent_projection(
     work = _LaurentWork()
     try:
         with ledger.reservation(scratch_owner, nodes=scratch_nodes):
-            result = _from_seed(
-                seed,
-                generation,
-                work=work,
+            result = (
+                _weighted_projection(seed, generation, ledger, work)
+                if max_width <= MAX_EXACT_DECIMAL_BLOCK_WIDTH
+                else None
             )
+            if result is None:
+                result = _from_seed(seed, generation, work=work)
         return result
     except BaseException:
         ledger.bump(_metric_keys.REVERSE_LAURENT_FAILED_WORK)
@@ -520,6 +561,8 @@ def source_bound_laurent_projection(
             _metric_keys.REVERSE_LAURENT_PAIRED_BLOCKS,
             work.paired_blocks_checked,
         )
+        ledger.bump(_metric_keys.REVERSE_LAURENT_WEIGHTED_BANDS, work.weighted_bands)
+        ledger.bump(_metric_keys.REVERSE_LAURENT_WEIGHTED_TILES, work.weighted_tiles)
 
 
 __all__ = [
