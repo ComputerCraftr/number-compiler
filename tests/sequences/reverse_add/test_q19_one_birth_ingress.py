@@ -19,6 +19,12 @@ from number_compiler.sequences.reverse_add.q19_one_birth_ingress import (
 from number_compiler.sequences.reverse_add.q19_output import ReversePairQ19OutputOwner
 
 
+def _literal_pair_sums(text: str) -> tuple[int, ...]:
+    return tuple(
+        int(left) + int(right) for left, right in zip(text, text[::-1], strict=True)
+    )
+
+
 def _physical_carry(digits: tuple[int, ...]) -> int:
     source = int("".join(map(str, reversed(digits))))
     born = source + int(str(source)[::-1])
@@ -389,7 +395,7 @@ def test_issued_quiet_window_forces_the_next_birth_inlet() -> None:
         assert certificate.outer_pairs[2] == (9, 8)
         value += int(str(value)[::-1])
         first = str(value)
-        pairs = tuple(int(a) + int(b) for a, b in zip(first, first[::-1], strict=True))
+        pairs = _literal_pair_sums(first)
         assert pairs[:6] == (8, 10, 4, 4, 4, 4)
         value += int(first[::-1])
         returned = tuple(map(int, str(value)[::-1]))
@@ -565,10 +571,7 @@ def test_pointed_equal_first_observation_does_not_merge_ordered_successors() -> 
     observations: list[tuple[tuple[int, int], tuple[int, int, int]]] = []
     for value in (8390199009, 8390190009):
         source = str(value)
-        source_pairs = tuple(
-            int(left) + int(right)
-            for left, right in zip(source, source[::-1], strict=True)
-        )
+        source_pairs = _literal_pair_sums(source)
         assert source_pairs[:3] == (17, 3, 9)
         ledger = ResourceLedger()
         owner = ReversePairQ19OutputOwner(
@@ -585,10 +588,7 @@ def test_pointed_equal_first_observation_does_not_merge_ordered_successors() -> 
         assert ledger.nodes == ledger.entries == 0
         born = value + int(source[::-1])
         born_text = str(born)
-        born_pairs = tuple(
-            int(left) + int(right)
-            for left, right in zip(born_text, born_text[::-1], strict=True)
-        )
+        born_pairs = _literal_pair_sums(born_text)
 
         def reset(pairs: tuple[int, ...]) -> int:
             return next((int(pair > 9) for pair in pairs if pair != 9), 0)
@@ -596,11 +596,33 @@ def test_pointed_equal_first_observation_does_not_merge_ordered_successors() -> 
         inlets = (reset(source_pairs[3:]), reset(born_pairs[3:]))
         successor = born + int(born_text[::-1])
         successor_text = str(successor)
-        successor_pairs = tuple(
-            int(left) + int(right)
-            for left, right in zip(successor_text, successor_text[::-1], strict=True)
-        )
+        successor_pairs = _literal_pair_sums(successor_text)
         observations.append(
             (inlets, (successor_pairs[0], successor_pairs[1], successor_pairs[2]))
         )
     assert observations == [((1, 0), (17, 3, 7)), ((0, 0), (17, 3, 5))]
+
+
+@pytest.mark.parametrize(
+    ("value", "first_failed_return"), ((8390199009, 5), (8390190009, 4))
+)
+def test_pointed_pair_sources_have_distinct_first_failed_return(
+    value: int, first_failed_return: int
+) -> None:
+    """Count birth/quiet returns, rather than physical ticks or aperture depth."""
+    for return_index in range(1, first_failed_return + 1):
+        source = str(value)
+        assert int(source[0]) + int(source[-1]) == 17
+        born = value + int(source[::-1])
+        born_text = str(born)
+        assert len(born_text) == len(source) + 1
+        pairs = _literal_pair_sums(born_text)
+        assert pairs[0] == 8
+        inward = next((int(pair > 9) for pair in pairs[2:] if pair != 9), 0)
+        successor = born + int(born_text[::-1])
+        assert len(str(successor)) == len(born_text)
+        succeeds = pairs[1] + inward >= 10
+        next_outer = int(str(successor)[0]) + successor % 10
+        assert next_outer == (17 if succeeds else 16)
+        assert succeeds == (return_index < first_failed_return)
+        value = successor
