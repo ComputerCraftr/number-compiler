@@ -3984,3 +3984,79 @@ integrated scheduler correction's source-policy check passed in 54.53
 seconds. The follow-up guarded five-reverse selection passed 41 tests
 with all three late seed controls against that wheel. Integrated source
 policy at `96c15601` passed in 47.16 seconds.
+
+### Pointed carry and ordered action follow-up from `7e15fc7d`
+
+Keep the family source owners at the application boundary. Reuse the existing
+ordered Boolean relation and carry monoid only after physical inlet joins are
+authenticated. An exact two-branch projection must preserve the source
+selector and the corresponding ordered successor, even when its demanded
+output agrees between branches. No additional lookup table or action cache was
+needed by the checked slices below.
+
+`4f644c58` shares the exact ordered decimal-pair codec and relation row counts
+between the live reverse/add and 2rev10 transfer matrices. The two nominal
+state spaces and their physical coordinate orders stay distinct. Installed
+packets matched on both transfer routes. Reverse/add made 111 pair-index
+calls and the explicit 2rev10 trace made 73, each now without the old digit
+validation generator. Five matched trials gave 11.07 to 11.10 ms warm for
+reverse/add and 46.33 to 46.12 ms for the 2rev10 trace. The guarded matrix
+and arithmetic selection passed 176 tests.
+
+`440a23a3` exercises the actual 2rev10 pointed owner against two independent
+literal witnesses with first rank 0 and second ranks 0 and 3. The separate
+8,000-context replay reproduced 830 false refusals after replacing correlated
+inputs by independent marginals. The finite seed-1 digit at tick 9,967 still
+needs a licensed seed-to-cut issuer that meets the step, width, and scratch
+limits. Odd-144 and even-216-to-432 recurrence proofs remain separate from
+finite readout.
+
+`609a36e1` exercises the Q19 three-cell owner on `8390199009` and
+`8390190009`. The two physical source bindings give equal first projected
+cells and different adjacent results, 7 and 5. Keep both original and newborn
+inlets when composing successor actions. `6c05df65` reuses one literal
+pair-sum oracle and verifies the first failed birth/quiet returns are 5 and 4,
+respectively. The bounded projection supplies no powered first-failure
+admission on its own. The last bounded Isabelle successor check stopped at
+the first birth-cell carry rewrite. The two-cell theorem remains outside the
+registered production closure.
+
+ARM64 donor reproduction matched all 65,536 affine pairs. Direct terminal
+evaluation took 3.46 ns per traced pair, preissued evaluation 2.32 ns, and
+charged prefix discovery and application 9.04 ns in this run. CF's ordered
+one-end shear matched 29 derived windows, with 5.83 ns direct and 1.41 ns with
+the matrix already issued. The supplied 31-fragment trace yielded one unique
+fragment with a usable arithmetic delta after decoding. It lacks a receiving
+proof that identifies the change before digit opening. Collatz, Antihydra, and
+CF keep their specialized dispatch for these requests.
+
+`95bb9693` consumes the existing seed-196 source window's authenticated
+trailing five at ticks 181 and 182. The three-place no-value field requests
+at ticks 183 and 184 use this guard with the already issued mod-225 parent. Fresh
+Linux ARM64 wheels matched complete baseline packets and reduced both
+requests from 182 modular H steps to zero. Warm medians across five
+interleaved samples were 7.26 to 3.24 ms and 3.83 to 1.28 ms. Cold startup
+varied widely across the controls. An insufficient step bound or an
+unmatched or underfunded source falls through to the exact bounded route.
+No source-window witness in this slice covers tick 9,965, so the tick-9,967
+three-place requests remain unavailable. The registered `Five_Reverse`
+session and rebuilt shared dependency completed within the existing limits.
+The guarded installed and source selection passed 324 tests and the affected
+Python files passed strict typing, lint, and formatting.
+
+`13a8d713` moves the class-step producer to source authority and feeds the
+checked receiving phase and class bounds into the actual phase-134
+well-foundedness proof. That theorem passes an explicit dependency audit
+excluding round-close, packed terminal decoding, macro fuel, and survival
+length. The changed B1 and first-sector writer sessions passed in 246.6 and
+71.7 seconds respectively. `adc2b1c5` moves the literal barrier and the
+qualitative termination proof into the source session. The exact changed
+B1 receiver passed in 224.2 seconds, and five source-contract tests passed.
+The physical typed Stop still calls `comma_decade_control`. The whole-decade
+writer needs its direct source join before ordered Future and v4 admission.
+The first-sector receipt still obtains its physical Entry/Near path through
+the C1 occurrence-session proof behind `comma_fused_entry_prefix_consumer(5)`.
+The fresh installed wheel at `13a8d713` passed 351 focused tests and refused
+the five Comma release indices because its admitted Future registry was empty.
+The combined Linux repository policy check reached its 60-second guard. The
+integrated macOS policy check at `adc2b1c5` passed in 46.98 seconds.
