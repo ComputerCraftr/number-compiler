@@ -96,7 +96,6 @@ class FermatPoweredPortMatrix:
 
     def issuer_payload(self) -> tuple[object, ...]:
         return (
-            self.macro.issuer_payload(),
             self.base,
             self.position,
             self.physical_offset,
@@ -110,7 +109,7 @@ class FermatPoweredPortMatrix:
     @property
     def producer_verified(self) -> bool:
         return self.macro.producer_verified and harmonic_verified(
-            self, self.issuer_payload(), issuer=_POWERED_ISSUER
+            self, self.issuer_payload(), issuer=_POWERED_ISSUER, children=(self.macro,)
         )
 
     @property
@@ -212,7 +211,12 @@ class FermatPoweredPortMatrix:
                 total_steps=self.physical_steps + later.physical_steps,
             ),
         )
-        issue_harmonic(joined, joined.issuer_payload(), issuer=_POWERED_ISSUER)
+        issue_harmonic(
+            joined,
+            joined.issuer_payload(),
+            issuer=_POWERED_ISSUER,
+            children=(self.macro,),
+        )
         if not joined.producer_verified:
             raise ArithmeticError("Fermat child-summary join publication failed")
         return joined
@@ -480,7 +484,9 @@ def _compile_at(
         endpoints,
         tuple(points),
     )
-    issue_harmonic(result, result.issuer_payload(), issuer=_POWERED_ISSUER)
+    issue_harmonic(
+        result, result.issuer_payload(), issuer=_POWERED_ISSUER, children=(macro,)
+    )
     if not result.producer_verified:
         raise ArithmeticError("Fermat powered matrix publication failed")
     return result

@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from number_compiler.arithmetic.automata.affine_port_action import AffinePortAction
+from number_compiler.arithmetic.fields.dyadic_cut import DyadicCut
 from number_compiler.sequences.power_numbers._harmonic_authority import (
     harmonic_verified,
     issue_harmonic,
@@ -41,7 +42,6 @@ class FermatNegacyclicHalo:
 
     def issuer_payload(self) -> tuple[object, ...]:
         return (
-            self.source.issuer_payload(),
             self.width,
             self.physical_steps,
             self.wrap_bits,
@@ -55,7 +55,7 @@ class FermatNegacyclicHalo:
     @property
     def producer_verified(self) -> bool:
         return self.source.producer_verified and harmonic_verified(
-            self, self.issuer_payload(), issuer=_HALO_ISSUER
+            self, self.issuer_payload(), issuer=_HALO_ISSUER, children=(self.source,)
         )
 
     @property
@@ -118,11 +118,9 @@ def demand_fixed_multiplier_halo(
     modulus = (1 << width) + 1
     # Do not reduce this exponent by an assumed Euler period: 3 may divide M.
     source = pow(3, 1 << level, modulus)
-    high, low = divmod(3 * source, 1 << width)
+    inlet, high = DyadicCut.split(3 * source, width)
     packed_modulus = modulus << wrap_bits
-    action = AffinePortAction.reduced(
-        packed_modulus, pow(3, physical_steps, packed_modulus), 0
-    )
+    action = AffinePortAction.reduced(packed_modulus, 3, 0).power(physical_steps)
     wrap, endpoint = divmod(action.apply(source), modulus)
     result = FermatNegacyclicHalo(
         source_owner,
@@ -132,10 +130,12 @@ def demand_fixed_multiplier_halo(
         source,
         endpoint,
         wrap if wrap_bits else None,
-        low,
+        inlet.defect,
         -high,
     )
-    issue_harmonic(result, result.issuer_payload(), issuer=_HALO_ISSUER)
+    issue_harmonic(
+        result, result.issuer_payload(), issuer=_HALO_ISSUER, children=(source_owner,)
+    )
     if not result.producer_verified:
         raise ArithmeticError("negacyclic halo publication failed")
     return result

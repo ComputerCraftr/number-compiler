@@ -16,6 +16,7 @@ from number_compiler.arithmetic.contracts.input_validation import (
     is_exact_object_tuple,
     require_integer,
 )
+from number_compiler.arithmetic.fields.dyadic_cut import DyadicCut
 from number_compiler.arithmetic.fields.ordered_matrix import (
     Matrix2,
     compile_dyadic_ordered_band,
@@ -169,14 +170,15 @@ def _band_action(
                     return same[0], same[1], True
                 if previous is not None:
                     q, action = previous
-                    return q >> 1, _drop_first_band_row(q, width, action), False
+                    _, receiving = DyadicCut.split(q, 1)
+                    return receiving, _drop_first_band_row(q, width, action), False
                 assert following is not None
                 q, action = following
                 # The cached band begins one row later at the same endpoint.
                 # Recover the missing low lift bit at precisely the required
                 # precision, then prepend the admitted first row.
                 low = 10**width * int.__pow__(5, exponent - cut, 1 << (cut + 1))
-                quotient = 2 * q + ((low >> cut) & 1)
+                quotient = DyadicCut(1, (low >> cut) & 1).recover(q)
                 first = fold_fixed_decimal_row(
                     quotient % 10**width,
                     10 ** (width - 1),

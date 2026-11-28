@@ -20,6 +20,9 @@ from number_compiler.sequences.power_numbers.fermat_powered_port_matrix import (
     FermatPoweredPortMatrix,
 )
 from number_compiler.sequences.power_numbers.numbers import FermatNumberSpec
+from number_compiler.sequences.power_numbers.three_power_signed_border_action import (
+    SourceWeightedTriplingAction,
+)
 
 
 def test_batch_matches_independent_ports_and_authenticates_once(
@@ -32,12 +35,16 @@ def test_batch_matches_independent_ports_and_authenticates_once(
     calls = 0
 
     def checked(
-        record: object, payload: tuple[object, ...], *, issuer: HarmonicIssuer
+        record: object,
+        payload: tuple[object, ...],
+        *,
+        issuer: HarmonicIssuer,
+        children: tuple[object, ...] = (),
     ) -> bool:
         nonlocal calls
         if record is macro:
             calls += 1
-        return harmonic_verified(record, payload, issuer=issuer)
+        return harmonic_verified(record, payload, issuer=issuer, children=children)
 
     monkeypatch.setattr(fermat_boundary_macros, "harmonic_verified", checked)
     assert macro.certified_checkpoint_ports(offsets) == expected
@@ -52,6 +59,40 @@ def test_batch_rejects_foreign_sources_and_bad_clocks() -> None:
     for offsets in ((), (1, 0), (0, 0), (False,), (4097,)):
         with pytest.raises(ValueError, match="checkpoints"):
             macro.certified_checkpoint_ports(offsets)
+
+
+def test_matrix_rejects_equal_payload_from_another_issuer() -> None:
+    first = FermatNumberSpec(5).demand_fermat_powered_port_matrix(31, 16, position=8)
+    second = FermatNumberSpec(5).demand_fermat_powered_port_matrix(31, 16, position=8)
+    assert first.packet() == second.packet()
+    assert first.macro is not second.macro
+    macro = first.macro
+    object.__setattr__(first, "macro", second.macro)
+    try:
+        assert not first.producer_verified
+    finally:
+        object.__setattr__(first, "macro", macro)
+    root = macro.source
+    object.__setattr__(macro, "source", second.macro.source)
+    try:
+        assert not macro.producer_verified
+        assert not first.producer_verified
+    finally:
+        object.__setattr__(macro, "source", root)
+    assert first.producer_verified
+    assert isinstance(root, SourceWeightedTriplingAction)
+    bank = root.origin.decimal_phase_bank
+    assert bank is not None
+    field = bank.positions[0]
+    digit = field.digit
+    object.__setattr__(field, "digit", (digit + 1) % 10)
+    try:
+        assert not first.producer_verified
+        with pytest.raises(ValueError, match="unissued"):
+            first.packet()
+    finally:
+        object.__setattr__(field, "digit", digit)
+    assert first.producer_verified
 
 
 def test_batch_still_checks_each_crt_port(monkeypatch: pytest.MonkeyPatch) -> None:

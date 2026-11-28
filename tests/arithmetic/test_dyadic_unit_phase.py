@@ -6,6 +6,7 @@ from typing import Literal
 
 import pytest
 
+from number_compiler.arithmetic.fields.dyadic_cut import DyadicCut
 from number_compiler.arithmetic.fields.dyadic_unit_phase import (
     DyadicUnitPhase,
     dyadic_borrow_frontier,
@@ -160,3 +161,16 @@ def test_packed_borrow_frontier_reports_internal_and_final_outlets_together() ->
         assert cut.borrow_in == int(raw % low < correction % low)
         assert cut.borrow_out == int(raw % high < correction % high)
         assert cut.physical_chunk == ((raw - correction) // low) % (1 << width)
+
+
+def test_ordered_cut_binds_its_defect_and_reconstructs_the_receiving_source() -> None:
+    source = 1029
+    first, receiving = DyadicCut.split(source, 2)
+    following, high = DyadicCut.split(receiving, 3)
+    combined = first.then(following)
+    assert combined == DyadicCut(5, 5)
+    assert combined.recover(high) == source
+    assert combined.apply(source) == high
+    assert following.then(first).recover(high) != source
+    with pytest.raises(ValueError, match="moving-cut defect"):
+        combined.apply(source ^ 1)

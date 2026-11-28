@@ -54,3 +54,17 @@ def test_halo_wrap_precision_endpoints() -> None:
     assert without_wrap.canonical_source_wrap is None
     assert maximal.canonical_source_wrap == (16 * 3**11 // 17) % (1 << 256)
     assert without_wrap.endpoint_residue == maximal.endpoint_residue
+
+
+def test_signed_cut_rejects_a_different_issued_source() -> None:
+    halo = demand_fixed_multiplier_halo(4, 15, 11)
+    equal = demand_fixed_multiplier_halo(4, 15, 11)
+    assert equal.packet() == halo.packet()
+    original = halo.source
+    object.__setattr__(halo, "source", equal.source)
+    try:
+        with pytest.raises(ValueError, match="unissued"):
+            halo.packet()
+    finally:
+        object.__setattr__(halo, "source", original)
+    assert halo.producer_verified

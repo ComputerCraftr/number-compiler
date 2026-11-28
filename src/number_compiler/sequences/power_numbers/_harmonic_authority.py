@@ -56,6 +56,7 @@ class _HarmonicSeal(NamedTuple):
     issuer: HarmonicIssuer
     record: ReferenceType[object]
     snapshot: HarmonicSnapshot
+    children: tuple[ReferenceType[object], ...]
 
 
 def _primitive_value(value: object) -> object:
@@ -207,12 +208,20 @@ def issue_harmonic(
     payload: tuple[object, ...],
     *,
     issuer: HarmonicIssuer,
+    children: tuple[object, ...] = (),
 ) -> None:
     if type(issuer) is not HarmonicIssuer or type(record) is not issuer.record_type:
         raise TypeError("harmonic issuer does not own this record type")
     if getattr(record, "_issuer", None) is not None:
         raise ValueError("harmonic record has already been issued")
-    seal = _HarmonicSeal(issuer, ref(record), snapshot_harmonic_payload(payload))
+    # Child identity edges are not proof by themselves. The producer must
+    # independently authenticate every child before issuing/using a parent.
+    seal = _HarmonicSeal(
+        issuer,
+        ref(record),
+        snapshot_harmonic_payload(payload),
+        tuple(ref(child) for child in children),
+    )
     object.__setattr__(record, "_issuer", seal)
 
 
@@ -221,6 +230,7 @@ def harmonic_verified(
     payload: tuple[object, ...],
     *,
     issuer: HarmonicIssuer,
+    children: tuple[object, ...] = (),
 ) -> bool:
     seal = getattr(record, "_issuer", None)
     return (
@@ -229,6 +239,10 @@ def harmonic_verified(
         and type(seal) is _HarmonicSeal
         and seal.issuer is issuer
         and seal.record() is record
+        and len(seal.children) == len(children)
+        and all(
+            edge() is child for edge, child in zip(seal.children, children, strict=True)
+        )
         and harmonic_snapshot_matches(payload, seal.snapshot)
     )
 

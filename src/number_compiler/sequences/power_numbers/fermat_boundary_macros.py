@@ -239,11 +239,9 @@ class FermatBorderMacro:
         else:
             raise TypeError("macro payload has an unsupported source owner")
         return (
-            # Bind the complete signed source authority, not just its public
-            # exponent/index. A same-index algebraic root has different radial
-            # semantics and cannot inherit this macro's guards.
+            # The exact issued source is separately bound by the seal edge.
+            # Its source kind and local guard are checked here.
             source_kind,
-            self.source.issuer_payload(),
             tuple(clock.issuer_payload() for clock in self.clocks),
             self.root_radial_prefix,
             self.root_radial_places,
@@ -282,7 +280,7 @@ class FermatBorderMacro:
     @property
     def producer_verified(self) -> bool:
         return self.source.producer_verified and harmonic_verified(
-            self, self.issuer_payload(), issuer=_MACRO_ISSUER
+            self, self.issuer_payload(), issuer=_MACRO_ISSUER, children=(self.source,)
         )
 
     def clock(self, identity: FermatClockId) -> NamedFermatClock:
@@ -592,7 +590,9 @@ def issue_fermat_border_macro(
         ),
         radial_guard_verified=signed or level <= 1,
     )
-    issue_harmonic(macro, macro.issuer_payload(), issuer=_MACRO_ISSUER)
+    issue_harmonic(
+        macro, macro.issuer_payload(), issuer=_MACRO_ISSUER, children=(source,)
+    )
     if (
         not macro.producer_verified
         or dict(macro.puncture(0))[FermatClockId.DECIMAL_4_DIGITS]

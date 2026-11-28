@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Self
 
+from number_compiler.arithmetic.fields.morphism_core import binary_power
+
 
 @dataclass(frozen=True, slots=True)
 class AffinePortAction:
@@ -46,6 +48,22 @@ class AffinePortAction:
         if self.modulus is None:
             return AffinePortAction(None, gain, carry)
         return AffinePortAction.reduced(self.modulus, gain, carry)
+
+    def power(self, count: int) -> AffinePortAction:
+        """Power the complete ordered response in its existing coefficient ring."""
+        if type(count) is not int or count < 0:
+            raise ValueError("nonnegative affine repetition required")
+        if self.modulus is None:
+            identity = AffinePortAction(None, 1, 0)
+        elif self.carry == 0:
+            return AffinePortAction.reduced(
+                self.modulus, pow(self.gain, count, self.modulus), 0
+            )
+        else:
+            identity = AffinePortAction.reduced(self.modulus, 1, 0)
+        return binary_power(
+            self, count, identity=identity, compose=AffinePortAction.then
+        ).value
 
 
 @lru_cache(maxsize=256, typed=True)

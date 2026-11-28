@@ -135,12 +135,14 @@ class RefinedMiddleRelation:
     @property
     def source_authenticated(self) -> bool:
         return self.border.producer_verified and harmonic_verified(
-            self, self.structural_payload(), issuer=_REFINED_MIDDLE_ISSUER
+            self,
+            self.structural_payload(),
+            issuer=_REFINED_MIDDLE_ISSUER,
+            children=(self.border,),
         )
 
     def structural_payload(self) -> tuple[object, ...]:
         return (
-            *harmonic_payload(self.border),
             self.windows,
             self.possible_actions,
             self.possible_high_ingress,
@@ -264,7 +266,12 @@ def refine_middle_source_windows(
         allowed,
         tuple(sorted({f[border.low_carry] for f in allowed})),
     )
-    issue_harmonic(result, result.structural_payload(), issuer=_REFINED_MIDDLE_ISSUER)
+    issue_harmonic(
+        result,
+        result.structural_payload(),
+        issuer=_REFINED_MIDDLE_ISSUER,
+        children=(border,),
+    )
     return result
 
 

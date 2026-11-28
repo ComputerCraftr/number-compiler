@@ -36,7 +36,6 @@ from number_compiler.arithmetic.carry.tripling_transfer import (
 from number_compiler.arithmetic.fields.three_power_radix import decimal_tripling_order
 from number_compiler.arithmetic.fields.walsh import WalshH5
 from number_compiler.sequences.power_numbers._harmonic_authority import (
-    harmonic_payload,
     harmonic_verified,
     issue_harmonic,
     new_harmonic_issuer,
@@ -337,6 +336,29 @@ def _unknown_block(start: int, width: int) -> WeightedBinaryCarryBlock:
     )
 
 
+def _authority_children(action: SourceWeightedTriplingAction) -> tuple[object, ...]:
+    origin = action.origin
+    return (origin.binary_middle, origin.decimal_middle) + tuple(
+        bank
+        for bank in (origin.binary_phase_bank, origin.decimal_phase_bank)
+        if bank is not None
+    )
+
+
+def _local_issuer_payload(action: SourceWeightedTriplingAction) -> tuple[object, ...]:
+    # The middle relations own both radix borders; the phase banks own
+    # their positional/H5 fields. Only the weighted action's own fields
+    # and the shape of those child edges belong in this seal.
+    return (
+        action.origin.bilateral.index,
+        action.origin.bilateral.level,
+        action.origin.binary_phase_bank is not None,
+        action.origin.decimal_phase_bank is not None,
+        action.blocks,
+        action.admissible_edges,
+    )
+
+
 @dataclass(frozen=True, slots=True, weakref_slot=True)
 class SourceWeightedTriplingAction:
     """Bilateral spatial 3X action retaining unknown U and all signed ports.
@@ -353,67 +375,26 @@ class SourceWeightedTriplingAction:
 
     @property
     def producer_verified(self) -> bool:
+        origin = self.origin
         return (
-            self.origin.bilateral.binary.producer_verified
-            and self.origin.bilateral.decimal.producer_verified
-            and self.origin.binary_middle.source_authenticated
-            and self.origin.decimal_middle.source_authenticated
+            origin.binary_middle.border is origin.bilateral.binary
+            and origin.decimal_middle.border is origin.bilateral.decimal
+            and origin.binary_middle.source_authenticated
+            and origin.decimal_middle.source_authenticated
             and (
-                self.origin.binary_phase_bank is None
-                or self.origin.binary_phase_bank.producer_verified
+                origin.binary_phase_bank is None
+                or origin.binary_phase_bank.producer_verified
             )
             and (
-                self.origin.decimal_phase_bank is None
-                or self.origin.decimal_phase_bank.producer_verified
+                origin.decimal_phase_bank is None
+                or origin.decimal_phase_bank.producer_verified
             )
-            and harmonic_verified(self, self.issuer_payload(), issuer=_WEIGHTED_ISSUER)
-        )
-
-    def issuer_payload(self) -> tuple[object, ...]:
-        binary = self.origin.bilateral.binary
-        decimal = self.origin.bilateral.decimal
-        bin_middle = self.origin.binary_middle
-        dec_middle = self.origin.decimal_middle
-        # Issuer seals themselves contain weakrefs/nonces. Snapshot ONLY the
-        # authenticated immutable data, including the decimal constraints and
-        # both temporally phased carry/H5 banks. Omitting decimal here would
-        # recreate the independent-port integration error.
-        positions = tuple(
-            None
-            if bank is None
-            else (
-                bank.base,
-                bank.level,
-                bank.depth,
-                bank.source_prefix,
-                bank.preperiod,
-                bank.source_period,
-                bank.source_phase,
-                bank.carry_vector,
-                bank.carry_h5,
+            and harmonic_verified(
+                self,
+                _local_issuer_payload(self),
+                issuer=_WEIGHTED_ISSUER,
+                children=_authority_children(self),
             )
-            for bank in (self.origin.binary_phase_bank, self.origin.decimal_phase_bank)
-        )
-        return (
-            self.origin.bilateral.index,
-            self.origin.bilateral.level,
-            harmonic_payload(binary),
-            harmonic_payload(decimal),
-            tuple(
-                (w.start, w.width, w.radix_value, w.transfer)
-                for w in bin_middle.windows
-            ),
-            bin_middle.possible_actions,
-            bin_middle.possible_high_ingress,
-            tuple(
-                (w.start, w.width, w.radix_value, w.transfer)
-                for w in dec_middle.windows
-            ),
-            dec_middle.possible_actions,
-            dec_middle.possible_high_ingress,
-            positions,
-            self.blocks,
-            self.admissible_edges,
         )
 
     @property
@@ -823,7 +804,12 @@ def signed_action_from_interior(
         if blocks[-1].emission_h5(ci, co) != dict(border.high_h5_options)[ci]:
             raise ArithmeticError("weighted high H5 contradicts certified border")
     result = SourceWeightedTriplingAction(origin, tuple(blocks), tuple(result_edges))
-    issue_harmonic(result, result.issuer_payload(), issuer=_WEIGHTED_ISSUER)
+    issue_harmonic(
+        result,
+        _local_issuer_payload(result),
+        issuer=_WEIGHTED_ISSUER,
+        children=_authority_children(result),
+    )
     return result
 
 
