@@ -4165,3 +4165,21 @@ preissued affine and ordered transport remain separate. The repository
 proof-index check reports the same Comma authority findings as
 `c89420f6`. C1-free ordered Future, v4 export, and Comma installed
 admission remain open.
+
+### November 28 exact cylinder follow-up
+
+The opt-in reciprocal cursor keeps one authenticated geometry window and
+folds only the requested prefix. The opt-in native guard composes up to 300
+ticks under a directed dyadic enclosure and checks exact rational
+containment before updating the action. `Mahler_Source_Transport` accepted
+the enclosure and prefix width bounds and its oracle audit in 165.2
+seconds. The source owner retains the exact path on capacity refusal or
+extension absence.
+
+Five interleaved ARM64 installed trials based on `e324b6db` matched full
+packets. At horizon 4,096 the combined route used 31 native guard calls,
+with a warm median of 1.600 ms versus 2.608 ms for the reciprocal cursor
+with the existing guard. Cold CLI medians were 119.8 and 122.1 ms,
+respectively. Native and pure wheels agreed at caps 539 and 540, including
+the first decisive cut. The 145 guarded tests include stale windows,
+interruption, exact source clips, and the existing modular controls.

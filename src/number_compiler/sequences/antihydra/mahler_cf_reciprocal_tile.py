@@ -109,7 +109,8 @@ class ReciprocalTile:
     first_exponent: int | None = None
     index_last: bool = False
     retain_row_prefixes: bool = False
-    product: Matrix2 = field(init=False)
+    defer_product: bool = False
+    retained_product: Matrix2 | None = field(init=False, default=None)
     # This bounded response belongs to the issued tile, never to a shared
     # semantic key. The owner's staging reservation covers its integer limbs.
     first_row_prefix: tuple[int, MatrixEntries] | None = field(init=False)
@@ -119,6 +120,11 @@ class ReciprocalTile:
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "first_row_prefix", None)
+        if self.defer_product:
+            if self.index_last or self.retain_row_prefixes:
+                raise ValueError("deferred tile cannot prebuild prefix indices")
+            object.__setattr__(self, "_building", False)
+            return
         object.__setattr__(
             self, "_building", len(self.widths) == 2 or self.retain_row_prefixes
         )
@@ -151,7 +157,9 @@ class ReciprocalTile:
                     object.__setattr__(self, "first_row_prefix", (width, first))
                     object.__setattr__(self, "last_prefixes", prefixes)
                     object.__setattr__(
-                        self, "product", Matrix2(multiply_entries(first, second))
+                        self,
+                        "retained_product",
+                        Matrix2(multiply_entries(first, second)),
                     )
                     object.__setattr__(self, "_building", False)
                     return
@@ -169,11 +177,18 @@ class ReciprocalTile:
                 pairs = emit(self.quotient, self.widths, (self.first_exponent - 6) % 16)
                 if pairs is not None:
                     object.__setattr__(
-                        self, "product", Matrix2(multiply_entries(pairs[0], pairs[1]))
+                        self,
+                        "retained_product",
+                        Matrix2(multiply_entries(pairs[0], pairs[1])),
                     )
                     return
-        object.__setattr__(self, "product", self.segment(0, self.length))
+        object.__setattr__(self, "retained_product", self.segment(0, self.length))
         object.__setattr__(self, "_building", False)
+
+    @property
+    def product(self) -> Matrix2:
+        retained = self.retained_product
+        return self.segment(0, self.length) if retained is None else retained
 
     @property
     def sealed(self) -> bool:

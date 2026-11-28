@@ -164,7 +164,7 @@ class Pow5OrderedBlockSource:
                 tuple[int, ...],
                 int,
                 int,
-                tuple[int, int, int, int],
+                tuple[int, int, int, int] | None,
                 int | None,
                 int | None,
                 tuple[int, tuple[int, int, int, int]] | None,
@@ -172,6 +172,7 @@ class Pow5OrderedBlockSource:
                 bytes | None,
                 bool,
                 tuple[MatrixEntries, ...],
+                bool,
             ]
             | None
         ) = None
@@ -283,14 +284,19 @@ class Pow5OrderedBlockSource:
                     tile.widths,
                     tile.start,
                     tile.length,
-                    tile.product.entries,
-                    tile.product.modulus,
+                    None
+                    if tile.retained_product is None
+                    else tile.retained_product.entries,
+                    None
+                    if tile.retained_product is None
+                    else tile.retained_product.modulus,
                     tile.first_exponent,
                     tile.first_row_prefix,
                     tile.index_last,
                     tile.last_prefixes,
                     tile.retain_row_prefixes,
                     tile.row_prefixes,
+                    tile.defer_product,
                 )
                 != binding
             ):
@@ -320,9 +326,18 @@ class Pow5OrderedBlockSource:
         require_integer(start, "ordered block segment start", 0, count)
         require_integer(length, "ordered block segment length", 0, count - start)
         if self._tile is not None:
-            if start == 0 and length == count:
-                return self._tile.product
-            if self._reciprocal and self.shared_cache and 0 < length <= _CLIP_LETTERS:
+            if (
+                start == 0
+                and length == count
+                and self._tile.retained_product is not None
+            ):
+                return self._tile.retained_product
+            if (
+                self._reciprocal
+                and not self._tile.defer_product
+                and self.shared_cache
+                and 0 < length <= _CLIP_LETTERS
+            ):
                 return self._reciprocal_clip(self._tile, epoch, start, length)
             return self._tile.segment(start, length)
         if self._word is not None:
@@ -441,7 +456,10 @@ class Pow5OrderedBlockSource:
             yield reservation
 
     def _next_reciprocal(
-        self, max_rows: int, max_coefficients: int
+        self,
+        max_rows: int,
+        max_coefficients: int,
+        prefix_limit: int | None = None,
     ) -> Pow5OrderedBlock:
         from number_compiler.sequences.antihydra.mahler_cf_reciprocal_tile import (
             ReciprocalTile,
@@ -477,7 +495,8 @@ class Pow5OrderedBlockSource:
         # Predict only a complete two-row window near the measured width.
         # Capped ledgers retain their existing admission and optional fallback.
         staged_index = (
-            self.ledger.max_nodes is None
+            prefix_limit is None
+            and self.ledger.max_nodes is None
             and self._offset == 0
             and max_rows == 2
             and 26 <= self._width <= 32
@@ -503,8 +522,10 @@ class Pow5OrderedBlockSource:
             value = quotient * (1, 5, 25, 125, 625)[ticks] if ticks else quotient
             threshold *= 10 ** (widths[-1] - width)
             width = widths[-1]
+            deferred = prefix_limit is not None and prefix_limit < length
             index_last = (
-                len(widths) == 2
+                not deferred
+                and len(widths) == 2
                 and reciprocal_indexed_columns(widths[-1]) > 0
                 and length == sum(widths) - start
                 and (staged_index or native_prefix_available())
@@ -517,7 +538,8 @@ class Pow5OrderedBlockSource:
                 except BlockContextBudgetExceeded:
                     index_last = False
             retain_rows = (
-                len(widths) >= 3
+                not deferred
+                and len(widths) >= 3
                 and start == 0
                 and length == sum(widths)
                 and 19 <= widths[0] <= widths[-1] <= 32
@@ -529,7 +551,14 @@ class Pow5OrderedBlockSource:
                 except BlockContextBudgetExceeded:
                     retain_rows = False
             tile = ReciprocalTile(
-                quotient, widths, start, length, first, index_last, retain_rows
+                quotient,
+                widths,
+                start,
+                length,
+                first,
+                index_last,
+                retain_rows,
+                defer_product=deferred,
             )
             block = Pow5OrderedBlock(self, self._epoch + 1)
 
@@ -555,14 +584,19 @@ class Pow5OrderedBlockSource:
                     tile.widths,
                     tile.start,
                     tile.length,
-                    tile.product.entries,
-                    tile.product.modulus,
+                    None
+                    if tile.retained_product is None
+                    else tile.retained_product.entries,
+                    None
+                    if tile.retained_product is None
+                    else tile.retained_product.modulus,
                     tile.first_exponent,
                     tile.first_row_prefix,
                     tile.index_last,
                     tile.last_prefixes,
                     tile.retain_row_prefixes,
                     tile.row_prefixes,
+                    tile.defer_product,
                 )
                 self._block = block
                 self._spatial_value = (
@@ -581,19 +615,37 @@ class Pow5OrderedBlockSource:
                 self._epoch += 1
         return block
 
-    def next_block(self, max_rows: int, max_coefficients: int) -> Pow5OrderedBlock:
-        """Issue a bounded block, preserving the prior source on admission failure."""
+    def next_block(
+        self,
+        max_rows: int,
+        max_coefficients: int,
+        *,
+        prefix_limit: int | None = None,
+    ) -> Pow5OrderedBlock:
+        """Issue a bounded block, preserving the prior source on admission failure.
+
+        A reciprocal prefix limit defers the full product when the admitted
+        geometry extends beyond the current demand. Only requested segments
+        are then folded. The block epoch still owns the complete geometry.
+        """
         if self._closed:
             raise RuntimeError("ordered CF source is closed")
-        if self._block is not None and self._arena_binding is not None:
+        if self._block is not None and (
+            self._arena_binding is not None
+            or (self._tile is not None and self._tile.defer_product)
+        ):
             self._authenticate(self._block, self._epoch)
         require_integer(max_rows, "ordered block row bound", 1, _MAX_BLOCK_ROWS)
         require_integer(max_coefficients, "ordered coefficient bound", 1, 100000)
         if self._exponent >= _MAX_EXPONENT and self._offset == 0:
             raise StopIteration("power-of-five source exponent exceeds 4096")
 
+        if prefix_limit is not None:
+            require_integer(prefix_limit, "ordered prefix demand", 1, max_coefficients)
+            if not self._reciprocal:
+                raise ValueError("prefix windows require reciprocal source")
         if self._reciprocal:
-            return self._next_reciprocal(max_rows, max_coefficients)
+            return self._next_reciprocal(max_rows, max_coefficients, prefix_limit)
         if self._spatial_trace is not None and (
             self._exponent < _SETTLED_SPATIAL_END
             or self._offset

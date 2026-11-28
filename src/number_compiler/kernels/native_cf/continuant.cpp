@@ -1,4 +1,5 @@
 #include "antihydra_leaf.hpp"
+#include "fractional_batch.hpp"
 #include <Python.h> // IWYU pragma: keep
 #include <array>
 #include <bytesobject.h>
@@ -456,6 +457,10 @@ PyObject *indexed_pair(PyObject * /*unused*/, PyObject *args) {
 #endif
 
 PyMethodDef methods[] = {
+#if defined(__SIZEOF_INT128__) && PY_VERSION_HEX >= 0x030D0000
+    {"fractional_batch", number_compiler::fractional_batch, METH_VARARGS,
+     "Compose a bounded checkpoint-scale exact fractional guard."},
+#endif
 #if defined(__SIZEOF_INT128__) && PY_VERSION_HEX >= 0x030D0000
     {
         "antihydra_leaf",

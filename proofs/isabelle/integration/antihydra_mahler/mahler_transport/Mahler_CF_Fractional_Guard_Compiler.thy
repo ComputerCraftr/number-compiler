@@ -867,8 +867,53 @@ proof -
   show ?thesis using mod_add_cong[OF product refl] exact by (rule trans)
 qed
 
+lemma mahler_cf_native_enclosure_sound:
+  assumes valid: "mahler_cf_guard_invariant st"
+    and rounded: "cf_lower st \<le> floor_left" "ceil_right \<le> cf_upper st"
+    and inlet: "floor_left \<le> left" "right \<le> ceil_right"
+  shows "\<forall>x. left \<le> x \<and> x < right \<longrightarrow>
+      mahler_cf_physical_safe (cf_word st) x"
+  by (rule mahler_cf_chart_interval_sound[OF valid]; use rounded inlet in linarith)
+
+lemma mahler_cf_prefix_width_necessary:
+  fixes gain modulus phase left right denominator :: real
+  assumes positive: "0 < gain" "0 < modulus" "0 < denominator"
+    and span: "right - left = inverse denominator"
+    and safe: "0 \<le> (gain * left - phase) / modulus"
+      "(gain * right - phase) / modulus \<le> 1/2"
+  shows "2 * gain \<le> modulus * denominator"
+proof -
+  have nonneg: "0 \<le> gain * left - phase"
+    using safe(1) positive(2) by (simp add: le_divide_eq)
+  have high: "gain * right - phase \<le> (1/2) * modulus"
+    using safe(2) positive(2) by (simp add: divide_le_eq)
+  have "2 * gain * (right-left) \<le> modulus"
+    using nonneg high by (simp add: algebra_simps; linarith)
+  then have "(2 * gain) / denominator \<le> modulus"
+    by (simp add: span divide_inverse)
+  then show ?thesis using positive(3) by (simp add: divide_le_eq)
+qed
+
+lemma mahler_cf_prefix_right_growth_bound:
+  fixes digit q r :: nat
+  assumes "digit \<le> 10" "r \<le> q"
+  shows "(digit*q+r)*((digit*q+r)+q) \<le> 128*(q*(q+r))"
+proof -
+  have digit: "digit*q \<le> 10*q" by (rule mult_right_mono[OF assms(1)]) simp
+  have first: "digit*q+r \<le> 11*q" using digit assms(2) by arith
+  have second: "(digit*q+r)+q \<le> 11*(q+r)" using digit by arith
+  have "(digit*q+r)*((digit*q+r)+q) \<le> (11*q)*(11*(q+r))"
+    by (rule mult_le_mono[OF first second])
+  also have "... = (11*11)*(q*(q+r))"
+    by (simp only: mult_ac)
+  also have "... \<le> 128*(q*(q+r))"
+    by (rule mult_right_mono; simp)
+  finally show ?thesis .
+qed
+
 ML \<open>
-  val checked = @{thms mahler_cf_packed_chart_interval_exact mahler_cf_packed_chart_initial mahler_cf_packed_chart_step mahler_cf_packed_reachable_bounds
+  val checked = @{thms mahler_cf_native_enclosure_sound mahler_cf_prefix_width_necessary
+    mahler_cf_prefix_right_growth_bound mahler_cf_packed_chart_interval_exact mahler_cf_packed_chart_initial mahler_cf_packed_chart_step mahler_cf_packed_reachable_bounds
     mahler_cf_packed_chart_u32 mahler_cf_packed_chart_u32_edge mahler_cf_chart_source_action mahler_cf_guard_compose_exact
     mahler_cf_chart_edge_scaled mahler_cf_chart_interval_exact
     mahler_cf_chart_safe_words_unique mahler_cf_chart_rejected_width

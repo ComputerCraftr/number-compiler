@@ -1,11 +1,16 @@
 """Finite source-independent fractional branch actions and exact guards."""
 
+from __future__ import annotations
+
 from bisect import bisect_right
 from dataclasses import dataclass
-from fractions import Fraction
 from functools import cache
 from io import BytesIO
 from struct import Struct
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from number_compiler.sequences.antihydra.mahler_cf_dyadic_terminal import Ratio
 
 BRANCH_BLOCK_TICKS = 8
 BRANCH_BLOCK_GAIN = 3**BRANCH_BLOCK_TICKS
@@ -69,13 +74,13 @@ class FractionalPath:
     chart: tuple[tuple[int, ...], bytes] | None = None
     packed_chart: bytes | None = None
 
-    def endpoint(self, source: Fraction) -> tuple[int, int]:
+    def endpoint(self, source: Ratio) -> tuple[int, int]:
         return (
             self.gain * source.numerator - self.innovation * source.denominator,
             self.modulus * source.denominator,
         )
 
-    def extend(self, low: Fraction, high: Fraction, horizon: int) -> None:
+    def extend(self, low: Ratio, high: Ratio, horizon: int) -> None:
         left_n, left_d = self.endpoint(low)
         right_n, right_d = self.endpoint(high)
         packed = self.packed_chart
@@ -174,7 +179,7 @@ class FractionalPath:
             self.lower = max(scale * self.lower, self.innovation)
             self.upper = min(scale * self.upper, 2 * self.innovation + self.modulus)
 
-    def contains(self, low: Fraction, high: Fraction) -> bool:
+    def contains(self, low: Ratio, high: Ratio) -> bool:
         return (
             self.lower * low.denominator <= low.numerator * self.gain
             and high.numerator * (2 * self.gain) <= self.upper * high.denominator

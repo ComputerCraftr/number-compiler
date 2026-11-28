@@ -182,3 +182,5 @@ ANTIHYDRA_ARITHMETIC_DIAGONAL_CELLS: Final = "antihydra_arithmetic_diagonal_cell
 ANTIHYDRA_ARITHMETIC_DIAGONAL_OPERAND_BITS: Final = (
     "antihydra_arithmetic_diagonal_operand_bits"
 )
+
+MAHLER_CF_NATIVE_GUARD_CALLS: Final = "mahler_cf_native_guard_calls"

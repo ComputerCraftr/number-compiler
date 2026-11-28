@@ -66,7 +66,11 @@ if os.environ.get("NUMBER_COMPILER_BUILD_CF_CONTINUANT") == "1":
                 "src/number_compiler/kernels/native_cf/" + name
                 for name in ("continuant.cpp", "antihydra_leaf.cpp")
             ],
-            depends=["src/number_compiler/kernels/native_cf/antihydra_leaf.hpp"],
+            depends=[
+                "src/number_compiler/kernels/native_cf/antihydra_leaf.hpp",
+                "src/number_compiler/kernels/native_cf/fractional_batch.hpp",
+                "src/number_compiler/kernels/native_cf/fractional_section.hpp",
+            ],
             define_macros=[("PY_SSIZE_T_CLEAN", None)],
             extra_compile_args=["-std=c++20"],
             language="c++",
