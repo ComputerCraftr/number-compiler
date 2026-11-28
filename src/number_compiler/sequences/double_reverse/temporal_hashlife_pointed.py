@@ -366,18 +366,22 @@ def pointed_stencil(
         and engine.ledger.max_nodes is None
         and engine.ledger.max_cache_entries is None
     ):
-        from .pointed_four_tick_digit import four_tick_source_digit
+        from .pointed_four_tick_digit import four_tick_source_responses
 
         with engine.ledger.reservation(engine.scratch_owner, entries=8, nodes=8):
-            digit = four_tick_source_digit(
+            lower, upper = four_tick_source_responses(
                 (
                     symbol_at(engine.arena, root, center + 2),
                     symbol_at(engine.arena, root, center + 1),
                     symbol_at(engine.arena, root, center),
                     symbol_at(engine.arena, root, center - 1),
-                    symbol_at(engine.arena, root, center - 2),
                 )
             )
+            if lower == upper:
+                digit = lower
+            else:
+                selector = symbol_at(engine.arena, root, center - 2) // 5
+                digit = (lower, upper)[selector]
         engine.ledger.bump(
             _double_reverse_keys.DOUBLE_REVERSE_HASHLIFE_POWERED_T2_STEPS, steps
         )

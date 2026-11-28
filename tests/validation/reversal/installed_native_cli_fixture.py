@@ -33,7 +33,7 @@ def profile_pointed_receiver(run: Callable[[list[str]], int], args: list[str]) -
     from number_compiler.arithmetic.automata.slp_walks import symbol_at
     from number_compiler.sequences.double_reverse import temporal_hashlife_pointed
     from number_compiler.sequences.double_reverse.pointed_four_tick_digit import (
-        four_tick_source_digit,
+        four_tick_source_responses,
     )
     from number_compiler.sequences.double_reverse.temporal_hashlife import (
         DoubleReverseTemporalHashlife,
@@ -45,7 +45,7 @@ def profile_pointed_receiver(run: Callable[[list[str]], int], args: list[str]) -
         if event != "call":
             return
         code = frame.f_code
-        if code is four_tick_source_digit.__code__:
+        if code is four_tick_source_responses.__code__:
             work["receiving_actions"] += 1
         elif (
             code is DoubleReverseTemporalHashlife.cone_step_for_pointed_window.__code__

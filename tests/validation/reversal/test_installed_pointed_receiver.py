@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from number_compiler.api.json_output import is_string_object_mapping
+from number_compiler.sequences.double_reverse.stencil_moore import stencil_cell
 from tests.support.reverse_add_source_data import iterate_double_reverse
 
 
@@ -77,6 +78,43 @@ def test_installed_receiving_route(
     assert stencil["paired_steps"] == 2 and stencil["prefix_steps"] == 0
 
 
+@pytest.mark.validation
+def test_installed_four_cell_source_guard_skips_the_fifth_read() -> None:
+    installed, fixture = _installed()
+    seed = 17580588
+    result = subprocess.run(
+        [
+            installed,
+            "-I",
+            str(fixture),
+            "pointed",
+            "2rev10",
+            "--seed",
+            str(seed),
+            "--nth",
+            "4",
+            "--no-value",
+            "--info",
+            "spatial.stencil",
+            "--spatial-stencil-position",
+            "4",
+            "--format",
+            "json",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
+    assert _work(result) == {
+        "receiving_actions": 1,
+        "selected_source_reads": 4,
+        "cone_calls": 0,
+    }
+    point = json.loads(result.stdout)["info"]["spatial.stencil"]
+    assert point["digit"] == int(str(iterate_double_reverse(seed, 4))[-5])
+
+
 def _literal_seed_one_rows(targets: Collection[int]) -> dict[int, str]:
     """Independent decimal arithmetic retaining only the requested fixtures."""
     last = max(targets)
@@ -128,6 +166,19 @@ def _read_aperture(
     return _work(result)
 
 
+def _source_read_count(source: str, position: int) -> int:
+    """Predict whether both physical inlet classes give the same point."""
+    values = tuple(int(source[-1 - (position - 3 + offset)]) for offset in range(4))
+    a, b, c, d = values
+
+    def response(e: int) -> int:
+        return stencil_cell(
+            stencil_cell(e, d, c), stencil_cell(d, c, b), stencil_cell(c, b, a)
+        )
+
+    return 4 if response(0) == response(5) else 5
+
+
 @pytest.mark.validation
 @pytest.mark.parametrize(
     ("anchor", "phase", "expected"),
@@ -154,7 +205,7 @@ def test_cut415_carry_distinction_precedes_the_digit(
             tmp_path, f"seed-one-{tick}.txt", cut415_rows[tick], digit
         ) == {
             "receiving_actions": 1,
-            "selected_source_reads": 5,
+            "selected_source_reads": _source_read_count(cut415_rows[tick], 414),
             "cone_calls": 0,
         }
 
@@ -168,7 +219,7 @@ def test_seed_one_cut415_requires_a_source_owned_aperture(
     assert cut415_rows[9969][-415] == "4"
     assert _read_aperture(tmp_path, "seed-one-9963.txt", cut415_rows[9963], 6) == {
         "receiving_actions": 1,
-        "selected_source_reads": 5,
+        "selected_source_reads": 4,
         "cone_calls": 0,
     }
     result = subprocess.run(

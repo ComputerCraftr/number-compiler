@@ -8,8 +8,11 @@ import pytest
 
 from number_compiler.api.number_api import NumberCompiler
 from number_compiler.api.query_types import DoubleReverseTermQuery
+from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
+from number_compiler.arithmetic.automata.slp_walks import symbol_at
 from number_compiler.sequences.double_reverse.pointed_four_tick_digit import (
     four_tick_source_digit,
+    four_tick_source_responses,
 )
 from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
 from number_compiler.sequences.double_reverse.stencil_moore import stencil_cell
@@ -72,6 +75,41 @@ def test_digit_action_rejects_non_decimal_and_short_sources() -> None:
         four_tick_source_digit((False, 0, 0, 0, 0))
 
 
+@pytest.mark.parametrize(("word", "reads"), (("5085", 4), ("0852", 5)))
+def test_receiving_relation_contracts_only_equal_inlets(
+    word: str, reads: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from number_compiler.sequences.double_reverse import temporal_hashlife_pointed
+
+    # LSD-first 5-cell window has one unknown selector followed by this word.
+    seed = int("17" + word[::-1] + "88")
+    source_digits = str(seed)
+    center = 3
+    selected: list[int] = []
+    original = symbol_at
+
+    def counted(arena: LedgerSLPArena, root: int, index: int) -> int:
+        selected.append(index)
+        return original(arena, root, index)
+
+    with DoubleReverseTerm(seed, 4, max_steps=128) as term:
+        engine = term.temporal_engine
+        phase = engine.certify(term.source_root)
+        assert phase is not None
+        left, _ = growth_ports(phase, 2)
+        with monkeypatch.context() as patch:
+            patch.setattr(temporal_hashlife_pointed, "symbol_at", counted)
+            point = engine.pointed_stencil(term.source_root, 2, phase, center + left)
+        assert len(selected) == reads
+        assert point.digit == int(str(iterate_double_reverse(seed, 4))[center + left])
+        assert term.published_image is None
+    assert source_digits[center - 1 : center + 3] == word[::-1]
+    low, high = four_tick_source_responses(
+        (int(word[0]), int(word[1]), int(word[2]), int(word[3]))
+    )
+    assert (low == high) == (reads == 4)
+
+
 def test_bounded_ledger_keeps_existing_causal_path(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -80,7 +118,9 @@ def test_bounded_ledger_keeps_existing_causal_path(
     def forbidden(*_args: object, **_kwargs: object) -> int:
         raise AssertionError("bounded ledger entered the optional digit action")
 
-    monkeypatch.setattr(pointed_four_tick_digit, "four_tick_source_digit", forbidden)
+    monkeypatch.setattr(
+        pointed_four_tick_digit, "four_tick_source_responses", forbidden
+    )
     with DoubleReverseTerm(173488, 4, max_context_nodes=100_000) as term:
         engine = term.temporal_engine
         phase = engine.certify(term.source_root)

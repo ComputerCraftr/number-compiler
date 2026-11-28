@@ -417,24 +417,27 @@ definition rev10_response_ids :: "nat list" where
   "rev10_response_ids = [0,1,7,0,8,0,8,7,1,8,14,15,19,14,20,14,20,19,15,20,27,25,2,27,0,27,0,2,25,0,8,9,13,8,14,8,14,13,9,14,20,21,26,20,27,20,27,26,21,27,4,5,10,4,11,4,11,10,5,11,17,18,22,17,23,17,23,22,18,23,30,28,6,30,4,30,4,6,28,4,11,12,16,11,17,11,17,16,12,17,23,24,29,23,30,23,30,29,24,30]"
 
 definition rev10_response_values :: "nat list" where
-  "rev10_response_values = [0,0,0,2,0,8,0,0,1,1,1,3,1,9,2,0,2,2,2,4,3,1,3,3,3,5,4,2,4,4,4,6,5,3,5,5,5,7,6,4,6,6,6,8,7,5,7,7,7,9,8,0,8,6,8,8,9,1,9,7,9,9]"
+  "rev10_response_values = [0,2,8,0,11,13,19,20,22,24,31,33,35,42,44,46,53,55,57,64,66,68,75,77,79,80,86,88,91,97,99]"
+
+definition rev10_response_decode :: "nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "rev10_response_decode value half = (if half = 0 then value div 10 else value mod 10)"
 
 definition rev10_receiving_byte :: "(nat \<times> nat) \<Rightarrow> nat \<Rightarrow> nat" where
   "rev10_receiving_byte s d =
-    rev10_response_values ! (2 * (rev10_response_ids ! (fst s + 10 * snd s)) + d div 5)"
+    rev10_response_decode (rev10_response_values ! (rev10_response_ids ! (fst s + 10 * snd s))) (d div 5)"
 
 lemma rev10_pair_chain_digit_high:
   "snd (rev10_pair_chain s d) = snd (rev10_pair_chain s (5 * (d div 5)))"
   by (simp add: rev10_pair_chain_def rev10_gate_pair_out Let_def)
 
 lemma rev10_receiving_ids_admitted:
-  "length rev10_response_ids = 100 \<and> length rev10_response_values = 62 \<and>
+  "length rev10_response_ids = 100 \<and> length rev10_response_values = 31 \<and>
     list_all (\<lambda>id. id < 31 \<and> id \<noteq> 3) rev10_response_ids"
   by code_simp
 
 lemma rev10_receiving_bank_checked:
   "list_all (\<lambda>index. list_all (\<lambda>b.
-    rev10_response_values ! (2*(rev10_response_ids ! index) + b) =
+    rev10_response_decode (rev10_response_values ! (rev10_response_ids ! index)) b =
       snd (rev10_pair_chain (index mod 10, index div 10) (5*b))) [0..<2]) [0..<100]"
   by code_simp
 
@@ -449,7 +452,7 @@ proof -
   have low: "?index mod 10 = fst s" using assms by simp
   have upper: "?index div 10 = snd s"
     using assms by (simp add: add.commute mult.commute)
-  have exact: "rev10_response_values ! (2*(rev10_response_ids ! ?index) + ?b) =
+  have exact: "rev10_response_decode (rev10_response_values ! (rev10_response_ids ! ?index)) ?b =
       snd (rev10_pair_chain (?index mod 10, ?index div 10) (5*?b))"
     using rev10_receiving_bank_checked index high by (simp add: list_all_iff)
   then show ?thesis unfolding rev10_receiving_byte_def
@@ -618,6 +621,17 @@ lemma rev10_cut415_correlated_witness:
     rev10_receiving_byte (rev10_receiving_state [3,3,2,7]) 8) = (0,5)"
   by code_simp+
 
+lemma rev10_equal_receiving_roots:
+  assumes "d < 10"
+    and equal: "rev10_receiving_byte state 0 = rev10_receiving_byte state 5"
+  shows "rev10_receiving_byte state d = rev10_receiving_byte state 0"
+proof -
+  have half: "d div 5 = 0 \<or> d div 5 = 1"
+    using rev10_gate_digit_high[OF assms(1)] by (simp split: if_splits)
+  then show ?thesis
+    using equal by (auto simp add: rev10_receiving_byte_def)
+qed
+
 lemma rev10_cut415_four_cell_aperture:
   assumes "d<10"
   shows "rev10_receiving_byte (rev10_receiving_state [5,0,8,5]) d = 6"
@@ -625,24 +639,8 @@ proof -
   have responses: "rev10_receiving_byte (rev10_receiving_state [5,0,8,5]) 0 = 6"
     "rev10_receiving_byte (rev10_receiving_state [5,0,8,5]) 5 = 6"
     by code_simp+
-  have half: "d div 5=0 \<or> d div 5=1" using rev10_gate_digit_high[OF assms]
-    by (simp split: if_splits)
-  have low: "d div 5=0 \<Longrightarrow>
-      rev10_receiving_byte (rev10_receiving_state [5,0,8,5]) d =
-      rev10_receiving_byte (rev10_receiving_state [5,0,8,5]) 0"
-    by (simp add: rev10_receiving_byte_def)
-  have high: "d div 5=1 \<Longrightarrow>
-      rev10_receiving_byte (rev10_receiving_state [5,0,8,5]) d =
-      rev10_receiving_byte (rev10_receiving_state [5,0,8,5]) 5"
-    by (simp add: rev10_receiving_byte_def)
-  from half show ?thesis
-  proof
-    assume "d div 5=0"
-    then show ?thesis by (rule trans[OF low responses(1)])
-  next
-    assume "d div 5=1"
-    then show ?thesis by (rule trans[OF high responses(2)])
-  qed
+  show ?thesis using rev10_equal_receiving_roots[OF assms, of "rev10_receiving_state [5,0,8,5]"]
+    responses by simp
 qed
 
 theorem rev10_cut415_physical_four_cell_response:
@@ -677,10 +675,11 @@ ML \<open>
   val checked = @{thms rev10_receiving_selects_physical_digit
     rev10_same_digit_does_not_bind_outgoing_seam rev10_receiving_ids_admitted
     rev10_receiving_source_window_cells rev10_inward_carry_from_first_pair
-    rev10_cut415_correlated_witness rev10_cut415_physical_four_cell_response
+    rev10_cut415_correlated_witness rev10_equal_receiving_roots
+    rev10_cut415_physical_four_cell_response
     rev10_adjacent_aperture_refusals};
-  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
-    then () else error "rev10 receiving digit depends on oracles or skipped proofs";
+  val _ = if null (Thm_Deps.all_oracles checked) then () else error "rev10 receiving digit uses an oracle";
+  val _ = if Thm_Deps.has_skip_proof checked then error "rev10 receiving digit skips proofs" else ();
 \<close>
 
 end
