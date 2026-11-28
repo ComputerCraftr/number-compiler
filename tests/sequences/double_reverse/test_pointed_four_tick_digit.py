@@ -1,0 +1,112 @@
+"""A source-authenticated four-tick digit may discard outgoing seam ports."""
+
+from __future__ import annotations
+
+from itertools import product
+
+import pytest
+
+from number_compiler.api.number_api import NumberCompiler
+from number_compiler.api.query_types import DoubleReverseTermQuery
+from number_compiler.sequences.double_reverse.pointed_four_tick_digit import (
+    four_tick_source_digit,
+)
+from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
+from number_compiler.sequences.double_reverse.stencil_moore import stencil_cell
+from number_compiler.sequences.double_reverse.temporal_hashlife import (
+    DoubleReverseTemporalHashlife,
+    growth_ports,
+)
+from tests.support.reverse_add_source_data import iterate_double_reverse
+
+
+@pytest.mark.validation
+def test_four_gate_digit_matches_all_literal_local_windows() -> None:
+    for a, b, c, d, e in product(range(10), repeat=5):
+        first = stencil_cell(e, d, c)
+        second = stencil_cell(d, c, b)
+        third = stencil_cell(c, b, a)
+        assert four_tick_source_digit((a, b, c, d, e)) == stencil_cell(
+            first, second, third
+        )
+
+
+@pytest.mark.parametrize("seed", (173488, 1768742, 4957342, 174388, 1763388))
+def test_pointed_receiver_consumes_digit_action_before_cone(
+    seed: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    expected = iterate_double_reverse(seed, 4)
+
+    def forbidden(*_args: object, **_kwargs: object) -> int:
+        raise AssertionError("four-tick point opened a temporal cone")
+
+    with DoubleReverseTerm(seed, 4, max_steps=128) as term:
+        engine = term.temporal_engine
+        phase = engine.certify(term.source_root)
+        assert phase is not None
+        left, _right = growth_ports(phase, 2)
+        source_width = term.source_arena.nodes[term.source_root].length
+        for index, digit in enumerate(str(expected)):
+            center = index - left
+            with monkeypatch.context() as patch:
+                if 2 <= center and center + 2 < source_width:
+                    patch.setattr(
+                        DoubleReverseTemporalHashlife,
+                        "cone_step_for_pointed_window",
+                        forbidden,
+                    )
+                point = engine.pointed_stencil(term.source_root, 2, phase, index)
+            assert point.digit == int(digit)
+            assert point.width == len(str(expected))
+        with pytest.raises(ValueError):
+            engine.pointed_stencil(term.source_root, 2, (phase + 1) % 4, 0)
+        with pytest.raises(IndexError):
+            engine.pointed_stencil(term.source_root, 2, phase, len(str(expected)))
+        assert term.published_image is None
+
+
+def test_digit_action_rejects_non_decimal_and_short_sources() -> None:
+    with pytest.raises(ValueError):
+        four_tick_source_digit((0, 0, 0, 0, 10))
+    with pytest.raises(ValueError):
+        four_tick_source_digit((False, 0, 0, 0, 0))
+
+
+def test_bounded_ledger_keeps_existing_causal_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.double_reverse import pointed_four_tick_digit
+
+    def forbidden(*_args: object, **_kwargs: object) -> int:
+        raise AssertionError("bounded ledger entered the optional digit action")
+
+    monkeypatch.setattr(pointed_four_tick_digit, "four_tick_source_digit", forbidden)
+    with DoubleReverseTerm(173488, 4, max_context_nodes=100_000) as term:
+        engine = term.temporal_engine
+        phase = engine.certify(term.source_root)
+        assert phase is not None
+        left, _right = growth_ports(phase, 2)
+        index = left + 2
+        point = engine.pointed_stencil(term.source_root, 2, phase, index)
+        value = iterate_double_reverse(173488, 4)
+        assert point.digit == int(str(value)[index])
+
+
+def test_public_digit_demand_skips_temporal_cone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def forbidden(*_args: object, **_kwargs: object) -> int:
+        raise AssertionError("public digit request opened a temporal cone")
+
+    monkeypatch.setattr(
+        DoubleReverseTemporalHashlife, "cone_step_for_pointed_window", forbidden
+    )
+    value = iterate_double_reverse(173488, 4)
+    with DoubleReverseTerm(173488, 4, max_steps=128) as source:
+        phase = source.temporal_engine.certify(source.source_root)
+        assert phase is not None
+        left, _right = growth_ports(phase, 2)
+        position = len(str(value)) - 1 - (left + 2)
+    compiler = NumberCompiler()
+    query = DoubleReverseTermQuery(4, seed=173488, max_steps=128)
+    assert compiler.project_digit(query, position) == int(str(value)[-position - 1])

@@ -355,8 +355,38 @@ def pointed_stencil(
         or engine.certify(root) != phase
     ):
         raise ValueError("pointed stencil requires a certified source cylinder")
-    digit = _pointed_causal_window(engine, root, steps, phase, msd_index, 1)[0]
-    width = engine.arena.nodes[root].length + sum(growth_ports(phase, steps))
+    source_width = engine.arena.nodes[root].length
+    left, right = growth_ports(phase, steps)
+    width = source_width + left + right
+    center = msd_index - left
+    if (
+        steps == 2
+        and 2 <= center
+        and center + 2 < source_width
+        and engine.ledger.max_nodes is None
+        and engine.ledger.max_cache_entries is None
+    ):
+        from .pointed_four_tick_digit import four_tick_source_digit
+
+        with engine.ledger.reservation(engine.scratch_owner, entries=8, nodes=8):
+            digit = four_tick_source_digit(
+                (
+                    symbol_at(engine.arena, root, center + 2),
+                    symbol_at(engine.arena, root, center + 1),
+                    symbol_at(engine.arena, root, center),
+                    symbol_at(engine.arena, root, center - 1),
+                    symbol_at(engine.arena, root, center - 2),
+                )
+            )
+        engine.ledger.bump(
+            _double_reverse_keys.DOUBLE_REVERSE_HASHLIFE_POWERED_T2_STEPS, steps
+        )
+        engine.ledger.bump(_double_reverse_keys.DOUBLE_REVERSE_HASHLIFE_POWER_CHUNKS)
+        engine.ledger.bump(
+            _double_reverse_keys.DOUBLE_REVERSE_POINTED_STENCIL_PUBLICATIONS
+        )
+    else:
+        digit = _pointed_causal_window(engine, root, steps, phase, msd_index, 1)[0]
     return PointedDigitStencil(
         engine.scoped_handle(root),
         steps,

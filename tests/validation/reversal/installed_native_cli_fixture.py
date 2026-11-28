@@ -9,11 +9,12 @@ from __future__ import annotations
 import json
 import os
 import sys
+from collections.abc import Callable
 from importlib import import_module
 from importlib.metadata import Distribution, distribution
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
-from types import ModuleType
+from types import FrameType, ModuleType
 from typing import Any, cast
 
 
@@ -28,6 +29,44 @@ def assert_owned_module(owned: frozenset[Path], module: ModuleType) -> None:
     assert actual in owned, f"{actual} is not owned by the installed distribution"
 
 
+def pointed_receiver_cli(run: Callable[[list[str]], int], args: list[str]) -> int:
+    from number_compiler.arithmetic.automata.slp_walks import symbol_at
+    from number_compiler.sequences.double_reverse import temporal_hashlife_pointed
+    from number_compiler.sequences.double_reverse.pointed_four_tick_digit import (
+        four_tick_source_digit,
+    )
+    from number_compiler.sequences.double_reverse.temporal_hashlife import (
+        DoubleReverseTemporalHashlife,
+    )
+
+    work = dict(receiving_actions=0, selected_source_reads=0, cone_calls=0)
+
+    def profile(frame: FrameType, event: str, _value: object) -> None:
+        if event != "call":
+            return
+        code = frame.f_code
+        if code is four_tick_source_digit.__code__:
+            work["receiving_actions"] += 1
+        elif (
+            code is DoubleReverseTemporalHashlife.cone_step_for_pointed_window.__code__
+        ):
+            work["cone_calls"] += 1
+        elif (
+            code is symbol_at.__code__
+            and frame.f_back is not None
+            and frame.f_back.f_code
+            is temporal_hashlife_pointed.pointed_stencil.__code__
+        ):
+            work["selected_source_reads"] += 1
+
+    sys.setprofile(profile)
+    try:
+        return run(args)
+    finally:
+        sys.setprofile(None)
+        print("POINTED_WORK", json.dumps(work), file=sys.stderr)
+
+
 def main() -> int:
     import number_compiler
 
@@ -36,7 +75,7 @@ def main() -> int:
         Any,
         (
             None
-            if mode.removesuffix("-source") == "reflected"
+            if mode.removesuffix("-source") in ("reflected", "pointed")
             else import_module("number_compiler.kernels._reverse_quotients")
         ),
     )
@@ -57,6 +96,8 @@ def main() -> int:
         )
         run = entry.load()
     args = sys.argv[2:]
+    if mode == "pointed":
+        return pointed_receiver_cli(run, args)
     if mode == "reflected":
         reflected_native: Any = import_module(
             "number_compiler.kernels._reflected_multiply"

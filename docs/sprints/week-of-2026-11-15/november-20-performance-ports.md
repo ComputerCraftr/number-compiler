@@ -4219,3 +4219,20 @@ The installed wheel found the first hit at 4,096 for cuts 10,001–10,013
 with a one-state phase budget. The installed CLI reported normalized and
 physical offsets 4 and 8 for seed 31 and cuts 6–8. Sparse demands retain
 their budgeted exact evaluator.
+
+### Source-certified four-tick 2rev10 digit
+
+The installed pointed stencil now consumes the 31-class receiving table
+on a strict five-cell interior of a certified source. The registered
+theorem checks the ordered source window, the phase-derived physical
+width transport, and the selected output digit. Exact outgoing ports
+remain independent of the emitted-digit class. The installed ARM64 test
+recorded one receiving action, five source reads, and zero cone calls.
+The fringe used one exact cone. The tight state budget refused before
+either route. The guarded registered build and oracle audit passed in 213.5 seconds.
+Cut-415 and the 5rev10 receiving map still need their own physical guards.
+
+Five matched ARM64 trials at seed 173488 and position 4 gave cold CLI
+medians of 152.381 and 152.772 ms against 2ed1ba27. The warm installed
+pointed read fell from 20.821 to 17.897 µs. Each 500-read sample used
+zero temporal tiles instead of 500.
