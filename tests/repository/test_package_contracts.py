@@ -20,8 +20,11 @@ def test_package_ownership_is_derived_and_unambiguous() -> None:
     assert len(modules) == len(set(modules.values()))
 
 
-def test_public_api_is_deliberate_and_has_no_dynamic_compatibility_dispatch() -> None:
+def test_public_api_is_deliberate_and_has_no_dynamic_compatibility_dispatch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     import number_compiler
+    from number_compiler.api import lazy_exports
 
     assert len(number_compiler.__all__) == len(set(number_compiler.__all__))
     assert {
@@ -50,21 +53,17 @@ def test_public_api_is_deliberate_and_has_no_dynamic_compatibility_dispatch() ->
     )
     owners = ast.literal_eval(table)
     assert set(owners) == set(number_compiler.__all__)
-    resolver = next(
-        node
-        for node in tree.body
-        if isinstance(node, ast.FunctionDef) and node.name == "__getattr__"
-    )
-    assert len(resolver.body) == 1
-    assert ast.unparse(resolver.body[0]) == (
-        "return _resolve_export(name, _EXPORT_MODULES, globals())"
-    )
     for name in number_compiler.__all__:
         assert owners[name].startswith("number_compiler.")
         assert owners[name] not in {"number_compiler", "number_compiler.api"}
         assert getattr(number_compiler, name) is getattr(
             importlib.import_module(owners[name]), name
         )
+
+    def unexpected_import(module: str) -> None:
+        pytest.fail(f"rejected public export attempted to import {module}")
+
+    monkeypatch.setattr(lazy_exports, "import_module", unexpected_import)
     for name in (
         "ComposedBlockEffect",
         "TileArena",
