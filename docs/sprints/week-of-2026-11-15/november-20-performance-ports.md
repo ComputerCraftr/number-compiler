@@ -4268,3 +4268,20 @@ Against `726005a5`, five installed ARM64 trials per version measured
 cones and executed zero physical ticks. Repeated reads measured
 12.821 → 18.186 µs with the baseline endpoint already cached. Ordinary CLI
 packets matched exactly, with cold medians of 114.101 → 114.388 ms.
+
+### Two-reversal cut-415 carry witness
+
+The registered `Double_Reverse_Temporal_Refinement` session and oracle audit
+passed in 209.0 seconds. The checked local rule retains the outgoing inward
+carry separately from the selected digit. At the seed-1 anchors 16,384 and
+24,576, the sampled sheets agree through digit 415 at phases 143 and 39.
+The carries already differ. At phases 144 and 40 the observed digits are
+7/5 and 5/7, respectively.
+
+The installed ARM64 typed receiver matched all four source rows with five
+selected reads and zero temporal cones per request. The exact path also
+resolved the altered-border control. Given the independently acquired
+tick-9,963 source row, the four-tick receiver returned 6 at cut 415. The
+installed seed-1 tick-9,967 stencil still refused before opening a cone.
+The missing guard is a checked, budgeted transport from the owned seed to
+the exact ordered aperture, including its inward collar and phase.

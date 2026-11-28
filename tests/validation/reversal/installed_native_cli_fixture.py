@@ -29,7 +29,7 @@ def assert_owned_module(owned: frozenset[Path], module: ModuleType) -> None:
     assert actual in owned, f"{actual} is not owned by the installed distribution"
 
 
-def pointed_receiver_cli(run: Callable[[list[str]], int], args: list[str]) -> int:
+def profile_pointed_receiver(run: Callable[[list[str]], int], args: list[str]) -> int:
     from number_compiler.arithmetic.automata.slp_walks import symbol_at
     from number_compiler.sequences.double_reverse import temporal_hashlife_pointed
     from number_compiler.sequences.double_reverse.pointed_four_tick_digit import (
@@ -67,6 +67,26 @@ def pointed_receiver_cli(run: Callable[[list[str]], int], args: list[str]) -> in
         print("POINTED_WORK", json.dumps(work), file=sys.stderr)
 
 
+def pointed_receiver_api(args: list[str]) -> int:
+    from decimal import Decimal
+
+    from number_compiler.api.number_api import NumberCompiler
+    from number_compiler.api.query_types import DoubleReverseTermQuery
+
+    source_path, position = args
+    source = int(Decimal(Path(source_path).read_text(encoding="ascii")))
+    compiler = NumberCompiler()
+    try:
+        digit = compiler.project_digit(
+            DoubleReverseTermQuery(4, seed=source, max_state_bits=65536),
+            int(position),
+        )
+        print(json.dumps({"digit": digit}))
+    finally:
+        compiler.clear_powered_cache()
+    return 0
+
+
 def main() -> int:
     import number_compiler
 
@@ -75,7 +95,7 @@ def main() -> int:
         Any,
         (
             None
-            if mode.removesuffix("-source") in ("reflected", "pointed")
+            if mode.removesuffix("-source") in ("reflected", "pointed", "pointed-api")
             else import_module("number_compiler.kernels._reverse_quotients")
         ),
     )
@@ -96,8 +116,10 @@ def main() -> int:
         )
         run = entry.load()
     args = sys.argv[2:]
-    if mode == "pointed":
-        return pointed_receiver_cli(run, args)
+    if mode in ("pointed", "pointed-api"):
+        return profile_pointed_receiver(
+            pointed_receiver_api if mode == "pointed-api" else run, args
+        )
     if mode == "reflected":
         reflected_native: Any = import_module(
             "number_compiler.kernels._reflected_multiply"

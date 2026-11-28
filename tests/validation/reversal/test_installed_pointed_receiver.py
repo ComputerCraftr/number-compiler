@@ -3,11 +3,29 @@
 import json
 import os
 import subprocess
+from collections.abc import Callable, Collection
+from decimal import Context, Decimal, Inexact, Rounded
 from pathlib import Path
 
 import pytest
 
+from number_compiler.api.json_output import is_string_object_mapping
 from tests.support.reverse_add_source_data import iterate_double_reverse
+
+
+def _installed() -> tuple[str, Path]:
+    installed = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
+    if installed is None:
+        pytest.skip("requires an installed number-compiler wheel")
+    return installed, Path(__file__).with_name("installed_native_cli_fixture.py")
+
+
+def _work(result: subprocess.CompletedProcess[str]) -> dict[str, object]:
+    _, marker, profile = result.stderr.rpartition("POINTED_WORK ")
+    assert marker, result.stderr
+    work: object = json.loads(profile)
+    assert is_string_object_mapping(work)
+    return dict(work)
 
 
 @pytest.mark.validation
@@ -18,10 +36,7 @@ from tests.support.reverse_add_source_data import iterate_double_reverse
 def test_installed_receiving_route(
     ticks: int, position: int, bits: int, receives: int, reads: int, cones: int
 ) -> None:
-    installed = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
-    if installed is None:
-        pytest.skip("requires an installed number-compiler wheel")
-    fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
+    installed, fixture = _installed()
     seed = 173488
     command = [
         installed,
@@ -44,9 +59,7 @@ def test_installed_receiving_route(
         "json",
     ]
     result = subprocess.run(command, capture_output=True, text=True, timeout=30)
-    _, marker, profile = result.stderr.rpartition("POINTED_WORK ")
-    assert marker, result.stderr
-    assert json.loads(profile) == {
+    assert _work(result) == {
         "receiving_actions": receives,
         "selected_source_reads": reads,
         "cone_calls": cones,
@@ -62,3 +75,143 @@ def test_installed_receiving_route(
     assert stencil["digit"] == int(str(value)[-position - 1])
     assert stencil["width"] == len(str(value))
     assert stencil["paired_steps"] == 2 and stencil["prefix_steps"] == 0
+
+
+def _literal_seed_one_rows(targets: Collection[int]) -> dict[int, str]:
+    """Independent decimal arithmetic retaining only the requested fixtures."""
+    last = max(targets)
+    row = "1"
+    advance = _literal_decimal_step(last + 1)
+    rows: dict[int, str] = {}
+    for tick in range(last + 1):
+        if tick in targets:
+            rows[tick] = row
+        if tick < last:
+            row = advance(row)
+    return rows
+
+
+def _literal_decimal_step(width: int) -> Callable[[str], str]:
+    context = Context(prec=width, traps=[Inexact, Rounded])
+    two = Decimal(2)
+
+    def step(row: str) -> str:
+        return str(context.multiply(Decimal(row[::-1]), two))
+
+    return step
+
+
+@pytest.fixture(scope="module")
+def cut415_rows() -> dict[int, str]:
+    requested = {9963, 9967, 9969}
+    for anchor, phase in ((16384, 143), (24576, 39)):
+        for sheet in (1, 2):
+            tick = anchor + 4 * (216 * sheet + phase)
+            requested.update((tick, tick + 2, tick + 4))
+    return _literal_seed_one_rows(requested)
+
+
+def _read_aperture(
+    tmp_path: Path, name: str, source_row: str, digit: int
+) -> dict[str, object]:
+    installed, fixture = _installed()
+    source = tmp_path / name
+    source.write_text(source_row, encoding="ascii")
+    result = subprocess.run(
+        [installed, "-I", str(fixture), "pointed-api", str(source), "414"],
+        capture_output=True,
+        text=True,
+        timeout=25,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {"digit": digit}
+    return _work(result)
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize(
+    ("anchor", "phase", "expected"),
+    [(16384, 143, ((1, 7), (0, 5))), (24576, 39, ((0, 5), (1, 7)))],
+)
+def test_cut415_carry_distinction_precedes_the_digit(
+    tmp_path: Path,
+    cut415_rows: dict[int, str],
+    anchor: int,
+    phase: int,
+    expected: tuple[tuple[int, int], tuple[int, int]],
+) -> None:
+    ticks = tuple(anchor + 4 * (216 * sheet + phase) for sheet in (1, 2))
+    earlier, later = (cut415_rows[tick] for tick in ticks)
+    assert earlier[-415:] == later[-415:]
+    assert earlier[-415] == later[-415] == "7"
+    assert earlier[-416] != later[-416]
+    for tick, (carry, digit) in zip(ticks, expected, strict=True):
+        midpoint = cut415_rows[tick + 2]
+        lower, inward = int(midpoint[-416]), int(midpoint[-417])
+        assert (2 * (lower % 5) + inward // 5) // 5 == carry
+        assert int(cut415_rows[tick + 4][-415]) == digit
+        assert _read_aperture(
+            tmp_path, f"seed-one-{tick}.txt", cut415_rows[tick], digit
+        ) == {
+            "receiving_actions": 1,
+            "selected_source_reads": 5,
+            "cone_calls": 0,
+        }
+
+
+@pytest.mark.validation
+def test_seed_one_cut415_requires_a_source_owned_aperture(
+    tmp_path: Path, cut415_rows: dict[int, str]
+) -> None:
+    installed, fixture = _installed()
+    assert cut415_rows[9967][-415] == "6"
+    assert cut415_rows[9969][-415] == "4"
+    assert _read_aperture(tmp_path, "seed-one-9963.txt", cut415_rows[9963], 6) == {
+        "receiving_actions": 1,
+        "selected_source_reads": 5,
+        "cone_calls": 0,
+    }
+    result = subprocess.run(
+        [
+            installed,
+            "-I",
+            str(fixture),
+            "pointed",
+            "2rev10",
+            "--seed",
+            "1",
+            "--nth",
+            "9967",
+            "--no-value",
+            "--info",
+            "spatial.stencil",
+            "--spatial-stencil-position",
+            "414",
+            "--format",
+            "json",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=25,
+    )
+    assert result.returncode == 2
+    assert "double-reverse generation exceeds its step budget" in result.stderr
+    assert not result.stdout
+    assert _work(result) == {
+        "receiving_actions": 0,
+        "selected_source_reads": 0,
+        "cone_calls": 0,
+    }
+
+
+@pytest.mark.validation
+def test_cut415_altered_border_uses_exact_fallback(
+    tmp_path: Path,
+    cut415_rows: dict[int, str],
+) -> None:
+    source = cut415_rows[9963][:-1] + "0"
+    step = _literal_decimal_step(len(source) + 5)
+    digit = int(step(step(step(step(source))))[-415])
+    work = _read_aperture(tmp_path, "altered-border.txt", source, digit)
+    assert work["receiving_actions"] == 0
+    assert work["selected_source_reads"] == 0

@@ -575,10 +575,54 @@ proof -
   finally show ?thesis .
 qed
 
+lemma rev10_pair_chain_second_carry:
+  "snd (fst (rev10_pair_chain
+      (fst (rev10_pair_chain (fst (rev10_pair_chain s a)) b)) c)) div 5 =
+    (2 * (snd (rev10_gate_pair
+         (fst (rev10_gate_pair (fst s) a)) b) mod 5) +
+      snd (rev10_gate_pair
+        (fst (rev10_gate_pair (fst (rev10_gate_pair (fst s) a)) b)) c) div 5) div 5"
+  by (simp only: rev10_pair_chain_def Let_def fst_conv snd_conv rev10_gate_pair_ports)
+
+definition rev10_inward_carry :: "nat list \<Rightarrow> nat \<Rightarrow> nat" where
+  "rev10_inward_carry before d =
+    snd (fst (rev10_pair_chain (rev10_receiving_state before) d)) div 5"
+
+lemma rev10_inward_carry_from_first_pair:
+  assumes "b < 10" "c < 10" "d < 10" "e < 10"
+  shows "rev10_inward_carry [a,b,c,d] e =
+    (2 * (double_reverse_t2_digit d c b mod 5) +
+      double_reverse_t2_digit e d c div 5) div 5"
+proof -
+  let ?s = "rev10_receiving_state [a,b]"
+  let ?a = "rev10_receiving_state [a]"
+  have s: "fst ?s = fst (rev10_gate_pair (fst ?a) b)"
+    by (simp add: rev10_receiving_state_def rev10_pair_chain_def Let_def)
+  have state: "rev10_receiving_state [a,b,c,d] =
+      fst (rev10_pair_chain (fst (rev10_pair_chain ?s c)) d)"
+    by (simp add: rev10_receiving_state_def)
+  show ?thesis unfolding rev10_inward_carry_def state
+    by (simp only: rev10_pair_chain_second_carry s
+        rev10_gate_pair_local[OF assms(1,2,3)]
+        rev10_gate_pair_local[OF assms(2,3,4)])
+qed
+
+text \<open>The two observed apertures agree through the cut and differ just
+inward of it. The outgoing carry already separates the observations; the
+selected digit one four-tick block later separates them as well.\<close>
+
+lemma rev10_cut415_correlated_witness:
+  "(rev10_inward_carry [3,2,7,0] 9,
+    rev10_receiving_byte (rev10_receiving_state [3,3,2,7]) 0) = (1,7)"
+  "(rev10_inward_carry [3,2,7,8] 3,
+    rev10_receiving_byte (rev10_receiving_state [3,3,2,7]) 8) = (0,5)"
+  by code_simp+
+
 ML \<open>
   val checked = @{thms rev10_receiving_selects_physical_digit
     rev10_same_digit_does_not_bind_outgoing_seam rev10_receiving_ids_admitted
-    rev10_receiving_source_window_cells};
+    rev10_receiving_source_window_cells rev10_inward_carry_from_first_pair
+    rev10_cut415_correlated_witness};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "rev10 receiving digit depends on oracles or skipped proofs";
 \<close>
