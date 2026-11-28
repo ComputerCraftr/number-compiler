@@ -9,6 +9,7 @@ import pytest
 from number_compiler.api import cli, cli_render
 from number_compiler.api.cli_requests import parse_request
 from number_compiler.api.number_api import NumberCompiler
+from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
 from tests.support.observation_views import information_only_view
 
 
@@ -69,6 +70,38 @@ def test_nondecimal_source_rejected_before_term_execution() -> None:
                 "residue",
             ]
         )
+
+
+def test_quotient_only_reuses_the_predictive_packet(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def forbidden(*args: object, **kwargs: object) -> None:
+        pytest.fail("residue demand opened a physical continuation")
+
+    monkeypatch.setattr(ReverseAddPoweredTerm, "__init__", forbidden)
+    request = [
+        "reverse-add",
+        "--seed",
+        "196",
+        "--nth-power10",
+        "12",
+        "--info",
+        "arithmetic.modular",
+        "--arithmetic-modular-kind",
+        "residue",
+        "--format",
+        "json",
+    ]
+    assert cli.main([*request, "--no-value"], shared_cache=False) == 0
+    expected = json.loads(capsys.readouterr().out)
+    assert (
+        cli.main([*request, "--no-value", "--quotient-only"], shared_cache=False) == 0
+    )
+    assert json.loads(capsys.readouterr().out) == expected
+    assert cli.main([*request, "--quotient-only"], shared_cache=False) == 2
+    assert (
+        "requires the decimal residue view with --no-value" in capsys.readouterr().err
+    )
 
 
 @pytest.mark.parametrize(

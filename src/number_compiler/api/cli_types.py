@@ -97,9 +97,12 @@ class ReverseAddObservationOptions:
     pair_bank_position: int = 0
     bank_morphism_count: int = 16
     grammar_period: int = 2
+    quotient_only: bool = False
 
     def __post_init__(self) -> None:
         _validate_info_names(self.info)
+        if type(self.quotient_only) is not bool:
+            raise TypeError("quotient_only must be a boolean")
         require_integer(self.pair_bank_position, "--spatial-pair-bank-position", 0)
         require_integer(self.bank_morphism_count, "--spatial-bank-morphism-count", 1)
         require_integer(self.grammar_period, "--temporal-grammar-period", 1)
@@ -558,6 +561,17 @@ class QueryRequest:
         if isinstance(self.observations, ReverseAddObservationOptions):
             from number_compiler.api.query_types import ReverseAddTermQuery
 
+            if self.observations.quotient_only and (
+                not isinstance(self.execution, ReverseAddTermQuery)
+                or self.execution.base != 10
+                or not self.presentation.no_value
+                or self.presentation.output_base != 10
+                or self.observations.info != (ObservationId.ARITHMETIC_MODULAR,)
+                or self.views != (ObservationView.RESIDUE,)
+            ):
+                raise ValueError(
+                    "--quotient-only requires the decimal residue view with --no-value"
+                )
             if isinstance(self.execution, ReverseAddTermQuery):
                 if ObservationView.RESIDUE in self.views and self.execution.base != 10:
                     raise ValueError("temporal residue99 requires decimal base")

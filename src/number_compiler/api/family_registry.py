@@ -161,11 +161,21 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
                 "pair_bank_position",
                 "bank_morphism_count",
                 "grammar_period",
+                "quotient_only",
             ),
         ),
         observer_options=_opts("width")
         + (
             ("modulus", OptionSpec(None, (ObservationId.ARITHMETIC_MODULAR,))),
+            (
+                "quotient_only",
+                OptionSpec(
+                    False,
+                    (ObservationId.ARITHMETIC_MODULAR,),
+                    value_kind=OptionValueKind.BOOLEAN,
+                    help="Require a certified residue query without a physical term",
+                ),
+            ),
             (
                 "max_digits",
                 OptionSpec(
