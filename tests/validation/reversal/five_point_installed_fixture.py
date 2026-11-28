@@ -30,7 +30,7 @@ def main() -> None:
         Path(str(dist.locate_file(entry))).resolve() == module
         for entry in dist.files or ()
     )
-    source, coordinate, bits = (int(arg) for arg in sys.argv[1:])
+    source, coordinate, bits, repeats = (int(arg) for arg in sys.argv[1:])
     counts = dict(
         actions=0, source_reads=0, guard_reads=0, cones=0, endpoints=0, steps=0
     )
@@ -58,9 +58,10 @@ def main() -> None:
     compiler = NumberCompiler()
     sys.setprofile(observe)
     try:
-        digit = compiler.project_digit(
-            FiveReverseTermQuery(4, seed=source, max_state_bits=bits), coordinate
-        )
+        query = FiveReverseTermQuery(4, seed=source, max_state_bits=bits)
+        digit = compiler.project_digit(query, coordinate)
+        for _ in range(repeats):
+            assert compiler.project_digit(query, coordinate) == digit
     except BlockContextBudgetExceeded as exc:
         packet: dict[str, object] = {"error": str(exc)}
     else:

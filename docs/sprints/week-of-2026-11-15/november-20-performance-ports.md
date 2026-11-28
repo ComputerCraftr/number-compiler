@@ -4285,3 +4285,16 @@ tick-9,963 source row, the four-tick receiver returned 6 at cut 415. The
 installed seed-1 tick-9,967 stencil still refused before opening a cone.
 The missing guard is a checked, budgeted transport from the owned seed to
 the exact ordered aperture, including its inward collar and phase.
+
+### Five-reversal repeated pointed reads
+
+The source owner retains the first admitted coordinate under a one-entry,
+three-node ledger charge. Four subsequent installed requests used the
+same digit without further source reads, cones, or physical steps.
+Cancellation before publication left the scratch account balanced, and
+disposal released the retained charge. The guarded selection passed
+357 tests. Strict typing, Ruff, and source policy passed.
+
+Five installed ARM64 trials against `e69ec2a2` measured 367.754 → 367.290 µs
+for the first typed read and 18.203 → 12.799 µs for a repeated read.
+Ordinary CLI packets matched, with cold medians of 114.050 → 114.336 ms.

@@ -7,6 +7,7 @@ from number_compiler.api.query_types import FiveReverseTermQuery
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.scoped_handles import ArenaToken
 from number_compiler.arithmetic.fields.radix import digits_lsd
+from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.five_reverse import pointed_four_tick_digit as receiver
 from number_compiler.sequences.five_reverse.source_adapter import (
     FiveReverseSource,
@@ -115,3 +116,45 @@ def test_foreign_source_and_changed_binding_fail_closed() -> None:
         term.seed = 123456789310
         with pytest.raises(ValueError, match="binding"):
             term.digit(4)
+
+
+def test_one_point_is_retained_after_success_and_released(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = 123456789110
+    term = FiveReverseTerm(source, 4)
+    ledger = term.resource_ledger
+    scratch = next(
+        owner.owner for owner in ledger.inventory() if owner.role == "temporary_work"
+    )
+    reserve = ResourceLedger.reserve
+
+    def cancel_publication(
+        owner_ledger: ResourceLedger, owner: int, entries: int = 0, nodes: int = 0
+    ) -> None:
+        if owner_ledger is ledger and (entries, nodes) == (1, 3):
+            raise InterruptedError("pointed publication cancelled")
+        reserve(owner_ledger, owner, entries, nodes)
+
+    with term:
+        with monkeypatch.context() as patch:
+            patch.setattr(ResourceLedger, "reserve", cancel_publication)
+            with pytest.raises(InterruptedError, match="pointed publication"):
+                term.digit(4)
+        assert ledger.account_usage(scratch) == (0, 0)
+
+        endpoint = _literal_values(source)[1]
+        assert term.digit(4) == _decimal_digit(endpoint, 4)
+        assert term.digit(5) == _decimal_digit(endpoint, 5)
+        assert ledger.account_usage(scratch) == (1, 3)
+
+        def forbid_decode(*_args: object) -> int:
+            raise AssertionError("a retained coordinate reopened the source")
+
+        monkeypatch.setattr(receiver, "pointed_four_tick_digit", forbid_decode)
+        assert term.digit(4) == _decimal_digit(endpoint, 4)
+        term.seed = 123456789310
+        with pytest.raises(ValueError, match="binding"):
+            term.digit(4)
+    assert ledger.account_usage(scratch) == (0, 0)
+    assert ledger.account_status(scratch).disposed

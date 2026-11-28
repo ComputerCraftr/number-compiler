@@ -31,7 +31,15 @@ def test_installed_five_point(
         pytest.skip("requires a fresh installed wheel")
     runner = Path(__file__).with_name("five_point_installed_fixture.py")
     run = subprocess.run(
-        [python, "-I", str(runner), str(source), str(position), str(bits)],
+        [
+            python,
+            "-I",
+            str(runner),
+            str(source),
+            str(position),
+            str(bits),
+            str(action * 4),
+        ],
         capture_output=True,
         text=True,
         timeout=30,

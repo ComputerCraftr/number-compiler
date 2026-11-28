@@ -75,6 +75,7 @@ class FiveReverseSourceAdapter:
         self.ledger = ledger
         self.source = source
         self.issuer = issuer
+        self._pointed: tuple[int, int, int] | None = None
 
     def validate_source(self, source: object) -> None:
         if (
@@ -108,11 +109,24 @@ class FiveReverseSourceAdapter:
         ):
             return None
         self.validate_source(source)
+        cached = self._pointed
+        if cached is not None and cached[0] == position and cached[2] == scratch_owner:
+            return cached[1]
         from .pointed_four_tick_digit import pointed_four_tick_digit
 
-        return pointed_four_tick_digit(
+        digit = pointed_four_tick_digit(
             source.seed, position, self.ledger, scratch_owner
         )
+        if digit is not None and cached is None:
+            # Keep the first admitted coordinate for the life of this source.
+            self.ledger.reserve(scratch_owner, entries=1, nodes=3)
+            self._pointed = position, digit, scratch_owner
+        return digit
+
+    def release_pointed_digit(self) -> None:
+        if self._pointed is not None:
+            self.ledger.release(self._pointed[2], entries=1, nodes=3)
+            self._pointed = None
 
     def digit(
         self,
