@@ -121,6 +121,56 @@ def test_list_request_has_no_term_execution() -> None:
     assert cli_requests.parse_request(["--list-families"]) is None
 
 
+def test_reflected_help_groups_registered_controls(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    command = cli_requests.parser(demanded_family=FamilyId.DOUBLE_REVERSE)
+    with pytest.raises(SystemExit) as stopped:
+        command.parse_args(["2rev10", "--help"])
+    assert stopped.value.code == 0
+    headings: dict[str, set[str]] = {}
+    section = ""
+    for line in capsys.readouterr().out.splitlines():
+        if line and not line[0].isspace() and line.endswith(":"):
+            section = line[:-1]
+        elif flag := re.match(r"^  (--[\w-]+)(?: |$)", line):
+            headings.setdefault(section, set()).add(flag[1])
+    assert {"--nth", "--nth-power10", "--seed"} <= headings["Term selection"]
+    assert {"--format", "--no-value", "--output-base"} <= headings[
+        "Output and presentation"
+    ]
+    assert {
+        "--max-steps",
+        "--max-state-bits",
+        "--max-index-bits",
+        "--max-output-bits",
+    } <= headings["Resource limits"]
+    assert "--info" in headings["Observation options"]
+    assert "--spatial-stencil-position" in headings["Spatial observation options"]
+    assert "--temporal-matrix-steps" in headings["Temporal observation options"]
+    assert headings.get("options", set()) == set()
+
+
+def test_default_and_explicit_accumulator_view_have_one_typed_request() -> None:
+    args = [
+        "reverse-add",
+        "--nth",
+        "16",
+        "--seed",
+        "196",
+        "--no-value",
+        "--info",
+        "temporal.accumulator",
+        "--format",
+        "json",
+    ]
+    plain = cli_requests.parse_request(args)
+    explicit = cli_requests.parse_request(
+        [*args, "--temporal-accumulator-kind=alternating", "--seed=196"]
+    )
+    assert plain is not None and plain == explicit
+
+
 def test_collatz_help_distinguishes_term_and_event_information(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -129,16 +179,9 @@ def test_collatz_help_distinguishes_term_and_event_information(
         command.parse_args(["collatz", "--help"])
     assert stopped.value.code == 0
     help_text = re.sub(r"\s+", " ", capsys.readouterr().out)
-    assert (
-        "--nth: temporal, metrics, temporal.matrix, temporal.clock, temporal.accumulator, "
-        "temporal.diagonal-carry, temporal.carry-bellman, temporal.macro, "
-        "temporal.innovation-borrow"
-    ) in help_text
-    assert (
-        "--events: temporal, temporal.clock, arithmetic.modular, arithmetic.twisted, "
-        "arithmetic.hasse, arithmetic.hensel, arithmetic.tropical, arithmetic.factor, "
-        "safety.execution" in help_text
-    )
+    spec = CAPABILITIES[FamilyId.COLLATZ]
+    assert f"--nth: {', '.join(spec.nth_info)}" in help_text
+    assert f"--events: {', '.join(spec.event_info)}" in help_text
 
     assert "--events uses accelerated_odd_events" in help_text
 

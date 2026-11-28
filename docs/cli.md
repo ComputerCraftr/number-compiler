@@ -18,6 +18,37 @@ number-compiler collatz --events 20 --seed 27 --info safety.execution --format j
 number-compiler antihydra --verify-nonhalting certificate.json
 ```
 
+Family help groups term selection, presentation, resource limits, and
+observation controls. The observation groups reflect the registered scope of
+each control. Shared controls appear once, even when several views consume them.
+
+## `2rev10` help groups
+
+The registered controls below accompany the selectors and `--info` on the
+`2rev10 --help` page.
+
+<!-- cli-2rev10-groups:start -->
+| Help group | Registered controls |
+| --- | --- |
+| Term selection | `--seed` |
+| Output and presentation | `--format`, `--output-base`, `--no-value` |
+| Resource limits | `--max-output-bits`, `--max-index-bits`, `--max-steps`, `--max-state-bits` |
+| Observation options | `--spatial-pair-bank-position`, `--spatial-bank-morphism-count`, `--temporal-grammar-period`, `--arithmetic-radix-places` |
+| Arithmetic observation options | `--arithmetic-modular-kind` |
+| Temporal observation options | `--temporal-clock-detail`, `--temporal-accumulator-kind`, `--temporal-closed-form-kind`, `--temporal-matrix-kind`, `--temporal-matrix-steps`, `--temporal-matrix-pair-depth`, `--temporal-matrix-band-width`, `--temporal-matrix-coefficients`, `--temporal-matrix-modulus`, `--temporal-prefix-horizon`, `--temporal-period-samples`, `--temporal-defect-digits`, `--temporal-period-stride`, `--temporal-period-depth`, `--temporal-period-max-lag`, `--temporal-period-drivers`, `--temporal-closed-form-modulus`, `--temporal-open-ring-lookback`, `--temporal-grammar-position`, `--temporal-walsh-start` |
+| Spatial observation options | `--spatial-stencil-position` |
+<!-- cli-2rev10-groups:end -->
+
+## Shared observation work
+
+| Requests | Shared work and output |
+| --- | --- |
+| Reverse/add default `temporal.accumulator` and explicit `--temporal-accumulator-kind alternating` | Both select the same registered accumulator view. |
+| Reverse/add alternating accumulator and mod-99 innovation matrix | Both use the same powered mod-99 source action. The matrix needs the source reversal residue. Each request keeps its own packet. |
+| Antihydra `spatial.tape` and `arithmetic.twisted` | Both request the same signed tape with the same controls. A joint query shares the tape and publishes both observation names. |
+| `temporal.matrix` and `temporal.matrix.trace` | A joint query shares the admitted matrix action. The trace packet carries the explicitly demanded chronological detail. |
+| Reverse/add `temporal.stencil` and `2rev10` `spatial.stencil` | The former observes chronological carry and borrow structure. The latter selects an LSD-indexed spatial position under the reflected source law. |
+
 ## Indices and parameters
 
 `--nth-power10 K` selects the exact index `10^K` for an integer `K ≥ 0`.

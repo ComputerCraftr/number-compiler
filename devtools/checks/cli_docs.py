@@ -11,11 +11,15 @@ from pathlib import Path
 from number_compiler.api.cli_requests import parse_request
 from number_compiler.api.family_registry import CAPABILITIES
 from number_compiler.api.observation_views import VIEW_FLAGS
+from number_compiler.api.registry_cli import family_option_groups
+from number_compiler.arithmetic.contracts.family_identity import FamilyId
 
 START = "<!-- cli-capabilities:start -->"
 END = "<!-- cli-capabilities:end -->"
 VIEWS_START = "<!-- cli-views:start -->"
 VIEWS_END = "<!-- cli-views:end -->"
+GROUPS_START = "<!-- cli-2rev10-groups:start -->"
+GROUPS_END = "<!-- cli-2rev10-groups:end -->"
 
 
 def capability_table() -> str:
@@ -55,6 +59,17 @@ def observation_view_table() -> str:
     return "\n".join(rows)
 
 
+def reflected_option_group_table() -> str:
+    rows = ["| Help group | Registered controls |", "| --- | --- |"]
+    for heading, options in family_option_groups(
+        CAPABILITIES[FamilyId.DOUBLE_REVERSE]
+    ).items():
+        if options:
+            flags = ", ".join(f"`{option.flag}`" for option in options)
+            rows.append(f"| {heading} | {flags} |")
+    return "\n".join(rows)
+
+
 def check_cli_docs(root: Path) -> list[str]:
     errors: list[str] = []
     guide = root / "docs/cli.md"
@@ -68,6 +83,9 @@ def check_cli_docs(root: Path) -> list[str]:
             errors.append(
                 "docs/cli.md:1: generated CLI observation view table is stale"
             )
+        expected = f"{GROUPS_START}\n{reflected_option_group_table()}\n{GROUPS_END}"
+        if expected not in text:
+            errors.append("docs/cli.md:1: generated 2rev10 help groups are stale")
     for path in (root / "README.md", guide, root / "docs/development.md"):
         if not path.exists():
             continue

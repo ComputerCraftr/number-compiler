@@ -5,8 +5,10 @@ from __future__ import annotations
 from dataclasses import fields
 
 from number_compiler.api.cli_types import PresentationOptions, QueryRequest
-from number_compiler.api.family_registry import CAPABILITIES
+from number_compiler.api.family_registry import CAPABILITIES, FamilySpec
 from number_compiler.api.observation_types import (
+    OBSERVATION_REGISTRY,
+    OptionGroup,
     OptionSpec,
     OptionValueKind,
     OutputFormat,
@@ -62,6 +64,7 @@ def presentation_options() -> dict[str, OptionSpec]:
             name=field.name,
             value_kind=kind,
             choices=choices,
+            group=OptionGroup.for_field(field.name, OptionGroup.PRESENTATION),
         )
     max_index_bits = next(
         field for field in fields(QueryRequest) if field.name == "max_index_bits"
@@ -70,8 +73,30 @@ def presentation_options() -> dict[str, OptionSpec]:
         option_default(max_index_bits.default),
         (),
         name="max_index_bits",
+        group=OptionGroup.LIMITS,
     )
     return result
+
+
+def family_option_groups(spec: FamilySpec) -> dict[str, list[OptionSpec]]:
+    """Group the options that the family parser actually accepts."""
+    groups: dict[str, list[OptionSpec]] = {group.value: [] for group in OptionGroup}
+    for option in (
+        *spec.view_options().values(),
+        *presentation_options().values(),
+        *spec.parser_options().values(),
+    ):
+        heading = option.group.value
+        if option.group is OptionGroup.OBSERVATIONS:
+            categories = {
+                OBSERVATION_REGISTRY[item].category for item in option.information
+            }
+            if len(categories) == 1:
+                heading = (
+                    f"{next(iter(categories)).value.capitalize()} observation options"
+                )
+        groups.setdefault(heading, []).append(option)
+    return groups
 
 
 def option_argv(name: str, value: object) -> list[str]:
@@ -84,4 +109,9 @@ def option_argv(name: str, value: object) -> list[str]:
     return [flag, str(value)]
 
 
-__all__ = ["family_listing", "option_argv", "presentation_options"]
+__all__ = [
+    "family_listing",
+    "family_option_groups",
+    "option_argv",
+    "presentation_options",
+]

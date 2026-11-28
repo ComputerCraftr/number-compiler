@@ -76,6 +76,18 @@ class OptionValueKind(StrEnum):
     REPEATED_CHOICE = "repeated-choice"
 
 
+class OptionGroup(StrEnum):
+    SELECTION = "Term selection"
+    PRESENTATION = "Output and presentation"
+    LIMITS = "Resource limits"
+    OBSERVATIONS = "Observation options"
+
+    @classmethod
+    def for_field(cls, name: str, default: OptionGroup) -> OptionGroup:
+        """Typed query and presentation limits use the max_* field convention."""
+        return cls.LIMITS if name.startswith("max_") else default
+
+
 OptionDefault: TypeAlias = int | bool | str | StrEnum | tuple[int, ...] | None
 
 
@@ -153,6 +165,7 @@ class OptionSpec:
     help: str = ""
     choices: tuple[str, ...] = ()
     flag_name: str | None = None
+    group: OptionGroup = OptionGroup.OBSERVATIONS
 
     def __post_init__(self) -> None:
         if type(self.name) is not str or type(self.help) is not str:
@@ -169,6 +182,8 @@ class OptionSpec:
             raise TypeError("option flag name must be a string")
         if type(self.value_kind) is not OptionValueKind:
             raise TypeError("option value kind must be declared by OptionValueKind")
+        if type(self.group) is not OptionGroup:
+            raise TypeError("option group must be declared by OptionGroup")
         if type(self.required) is not bool:
             raise TypeError("option required flag must be Boolean")
         if self.value_kind is OptionValueKind.INTEGER and self.default is not None:
@@ -353,6 +368,7 @@ __all__ = [
     "ObservationCategory",
     "ObservationId",
     "ObservationSpec",
+    "OptionGroup",
     "OptionSpec",
     "OptionDefault",
     "OptionValueKind",

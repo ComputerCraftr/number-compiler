@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from functools import lru_cache
 from typing import TYPE_CHECKING
 
@@ -22,6 +22,8 @@ from number_compiler.api.family_registry import (
 from number_compiler.api.observation_types import (
     IndexEncoding,
     ObservationId,
+    OptionGroup,
+    OptionSpec,
     OptionValueKind,
     SelectorId,
     observation_id,
@@ -37,7 +39,7 @@ from number_compiler.api.query_types import (
     QueryOptionError,
     ReverseAddTermQuery,
 )
-from number_compiler.api.registry_cli import presentation_options
+from number_compiler.api.registry_cli import family_option_groups
 from number_compiler.arithmetic.contracts.family_identity import (
     FamilyId,
     family_id,
@@ -209,7 +211,11 @@ def parser(
 
 
 def _add_family_options(command: argparse.ArgumentParser, spec: FamilySpec) -> None:
-    selectors = command.add_mutually_exclusive_group(required=True)
+    options = family_option_groups(spec)
+    groups = {heading: command.add_argument_group(heading) for heading in options}
+    selectors = groups[OptionGroup.SELECTION].add_mutually_exclusive_group(
+        required=True
+    )
     selectors.add_argument("--nth", type=cli_index_token, action=UniqueValue)
     selectors.add_argument(
         "--nth-power10",
@@ -240,122 +246,71 @@ def _add_family_options(command: argparse.ArgumentParser, spec: FamilySpec) -> N
             action=UniqueValue,
             metavar="PATH",
         )
-    _add_information_option(command, spec)
-    for option in spec.view_options().values():
-        command.add_argument(
-            option.flag, action="append", choices=option.choices, help=option.help
-        )
-    _add_presentation_options(command)
-    for name, option in spec.parser_options().items():
-        if not option.name:
-            raise ValueError(f"registry option {name!r} has no canonical name")
-        if option.value_kind is OptionValueKind.RATIONAL:
-            command.add_argument(
-                option.flag,
-                dest=option.name,
-                type=cli_rational,
-                action=UniqueValue,
-                help=option.help,
-            )
-            continue
-        if option.value_kind is not OptionValueKind.INTEGER:
-            if option.value_kind is OptionValueKind.BIG_INTEGER_VECTOR:
-                command.add_argument(
-                    option.flag,
-                    dest=option.name,
-                    type=cli_big_integer_vector,
-                    default=option.default,
-                    action=UniqueValue,
-                    help=option.help,
-                )
-                continue
-            if option.value_kind is OptionValueKind.INTEGER_VECTOR:
-                command.add_argument(
-                    option.flag,
-                    dest=option.name,
-                    type=cli_integer_vector,
-                    default=option.default,
-                    action=UniqueValue,
-                    help=option.help,
-                )
-                continue
-            if option.value_kind is OptionValueKind.BOOLEAN:
-                command.add_argument(
-                    option.flag,
-                    dest=option.name,
-                    action=UniqueValue,
-                    nargs=0,
-                    const=True,
-                    default=option.default,
-                    help=option.help,
-                )
-                continue
-            if option.value_kind is OptionValueKind.CHOICE:
-                command.add_argument(
-                    option.flag,
-                    dest=option.name,
-                    choices=option.choices,
-                    default=option.default,
-                    action=UniqueValue,
-                    help=option.help,
-                )
-                continue
-            raise ValueError(f"unsupported parser value kind {option.value_kind!r}")
-        command.add_argument(
-            option.flag,
-            dest=option.name,
-            type=cli_integer,
-            default=option.default,
-            action=UniqueValue,
-            help=option.help,
-        )
+    _add_information_option(groups[OptionGroup.OBSERVATIONS].add_argument, spec)
+    for heading, declarations in options.items():
+        for option in declarations:
+            _add_option(groups[heading].add_argument, option)
 
 
-def _add_information_option(command: argparse.ArgumentParser, spec: FamilySpec) -> None:
-    supported = tuple(dict.fromkeys(item.identifier for item in spec.observation_specs))
+def _add_information_option(
+    add_argument: Callable[..., argparse.Action], spec: FamilySpec
+) -> None:
+    supported = tuple(dict.fromkeys(spec.nth_info + spec.event_info))
     help_text = "requested information; repeat for multiple observations"
     if spec.event_info:
         help_text += (
             f"; --nth: {', '.join(spec.nth_info)}"
             f"; --events: {', '.join(spec.event_info)}"
         )
-    command.add_argument(
+    add_argument(
         "--info", action="append", choices=supported, default=[], help=help_text
     )
 
 
-def _add_presentation_options(command: argparse.ArgumentParser) -> None:
-    for option in presentation_options().values():
-        if option.value_kind is OptionValueKind.BOOLEAN:
-            command.add_argument(
-                option.flag,
-                dest=option.name,
-                action=UniqueValue,
-                nargs=0,
-                const=True,
-                default=option.default,
-                help=option.help,
-            )
-        elif option.value_kind is OptionValueKind.CHOICE:
-            command.add_argument(
-                option.flag,
-                dest=option.name,
-                choices=option.choices,
-                default=option.default,
-                action=UniqueValue,
-                help=option.help,
-            )
-        elif option.value_kind is OptionValueKind.INTEGER:
-            command.add_argument(
-                option.flag,
-                dest=option.name,
-                type=cli_integer,
-                default=option.default,
-                action=UniqueValue,
-                help=option.help,
-            )
-        else:
-            raise ValueError(f"unsupported presentation option {option.value_kind!r}")
+def _add_option(
+    add_argument: Callable[..., argparse.Action], option: OptionSpec
+) -> None:
+    if not option.name:
+        raise ValueError("registry option has no canonical name")
+    kind = option.value_kind
+    if kind is OptionValueKind.REPEATED_CHOICE:
+        add_argument(
+            option.flag, action="append", choices=option.choices, help=option.help
+        )
+    elif kind is OptionValueKind.CHOICE:
+        add_argument(
+            option.flag,
+            dest=option.name,
+            choices=option.choices,
+            default=option.default,
+            action=UniqueValue,
+            help=option.help,
+        )
+    elif kind is OptionValueKind.BOOLEAN:
+        add_argument(
+            option.flag,
+            dest=option.name,
+            action=UniqueValue,
+            nargs=0,
+            const=True,
+            default=option.default,
+            help=option.help,
+        )
+    else:
+        numeric_parser = {
+            OptionValueKind.INTEGER: cli_integer,
+            OptionValueKind.INTEGER_VECTOR: cli_integer_vector,
+            OptionValueKind.BIG_INTEGER_VECTOR: cli_big_integer_vector,
+            OptionValueKind.RATIONAL: cli_rational,
+        }[kind]
+        add_argument(
+            option.flag,
+            dest=option.name,
+            type=numeric_parser,
+            default=option.default,
+            action=UniqueValue,
+            help=option.help,
+        )
 
 
 # Embedded CLI calls use the same stock option schema repeatedly.  Cache only

@@ -29,6 +29,7 @@ from number_compiler.api.observation_types import (
     ObservationCategory,
     ObservationId,
     ObservationSpec,
+    OptionGroup,
     OptionSpec,
     OptionValueKind,
     OutputFormat,
@@ -356,6 +357,7 @@ class FamilySpec:
                     field.default is MISSING,
                     field.name,
                     help=f"{field.name.replace('_', ' ')} for {self.capability.unit}",
+                    group=OptionGroup.for_field(field.name, OptionGroup.SELECTION),
                 )
         return result
 
@@ -386,6 +388,7 @@ class FamilySpec:
                     or f"used by --info {', '.join(observer.information)}",
                     observer.choices,
                     observer.flag_name,
+                    OptionGroup.for_field(name, observer.group),
                 )
             else:
                 result[name] = OptionSpec(
@@ -397,6 +400,7 @@ class FamilySpec:
                     observer.help or current.help,
                     observer.choices or current.choices,
                     observer.flag_name or current.flag_name,
+                    current.group,
                 )
         return result
 
