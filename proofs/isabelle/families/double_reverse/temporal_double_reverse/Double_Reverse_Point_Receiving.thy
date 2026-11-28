@@ -618,11 +618,67 @@ lemma rev10_cut415_correlated_witness:
     rev10_receiving_byte (rev10_receiving_state [3,3,2,7]) 8) = (0,5)"
   by code_simp+
 
+lemma rev10_cut415_four_cell_aperture:
+  assumes "d<10"
+  shows "rev10_receiving_byte (rev10_receiving_state [5,0,8,5]) d = 6"
+proof -
+  have responses: "rev10_receiving_byte (rev10_receiving_state [5,0,8,5]) 0 = 6"
+    "rev10_receiving_byte (rev10_receiving_state [5,0,8,5]) 5 = 6"
+    by code_simp+
+  have half: "d div 5=0 \<or> d div 5=1" using rev10_gate_digit_high[OF assms]
+    by (simp split: if_splits)
+  have low: "d div 5=0 \<Longrightarrow>
+      rev10_receiving_byte (rev10_receiving_state [5,0,8,5]) d =
+      rev10_receiving_byte (rev10_receiving_state [5,0,8,5]) 0"
+    by (simp add: rev10_receiving_byte_def)
+  have high: "d div 5=1 \<Longrightarrow>
+      rev10_receiving_byte (rev10_receiving_state [5,0,8,5]) d =
+      rev10_receiving_byte (rev10_receiving_state [5,0,8,5]) 5"
+    by (simp add: rev10_receiving_byte_def)
+  from half show ?thesis
+  proof
+    assume "d div 5=0"
+    then show ?thesis by (rule trans[OF low responses(1)])
+  next
+    assume "d div 5=1"
+    then show ?thesis by (rule trans[OF high responses(2)])
+  qed
+qed
+
+theorem rev10_cut415_physical_four_cell_response:
+  assumes canonical: "double_reverse_canonical_source source"
+    and border: "double_reverse_word_border source \<in> double_reverse_closed_border"
+    and inside: "2\<le>i" "i+2<length source"
+    and cells: "[source ! (i+2), source ! (i+1), source ! i, source ! (i-1)] = [5,0,8,5]"
+  shows "rev10_f_word (rev10_f_word source) !
+      (i + fst (double_reverse_closed_border_growth_trace 2
+        (double_reverse_border_phase (double_reverse_word_border source)))) = 6"
+proof -
+  have decimal: "list_all (\<lambda>d. d<10) source"
+    using canonical by (simp add: double_reverse_canonical_source_def)
+  have index: "i-2<length source" using inside by arith
+  have fifth: "source ! (i-2)<10" using decimal nth_mem[OF index] by (simp add: list_all_iff)
+  have "rev10_receive_source_digit source i=6"
+    unfolding rev10_receive_source_digit_def cells
+    by (rule rev10_cut415_four_cell_aperture[OF fifth])
+  then show ?thesis using rev10_receiving_selects_physical_digit(1)[OF canonical border inside] by simp
+qed
+
+lemma rev10_adjacent_aperture_refusals:
+  "rev10_receiving_byte (rev10_receiving_state [0,8,5,2]) 4 = 7"
+  "rev10_receiving_byte (rev10_receiving_state [2,8,5,2]) 4 = 6"
+  "rev10_receiving_byte (rev10_receiving_state [0,0,5,2]) 4 = 2"
+  "rev10_receiving_byte (rev10_receiving_state [0,8,0,2]) 4 = 6"
+  "rev10_receiving_byte (rev10_receiving_state [0,8,5,0]) 4 = 5"
+  "rev10_receiving_byte (rev10_receiving_state [0,8,5,2]) 5 = 5"
+  by code_simp+
+
 ML \<open>
   val checked = @{thms rev10_receiving_selects_physical_digit
     rev10_same_digit_does_not_bind_outgoing_seam rev10_receiving_ids_admitted
     rev10_receiving_source_window_cells rev10_inward_carry_from_first_pair
-    rev10_cut415_correlated_witness};
+    rev10_cut415_correlated_witness rev10_cut415_physical_four_cell_response
+    rev10_adjacent_aperture_refusals};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "rev10 receiving digit depends on oracles or skipped proofs";
 \<close>

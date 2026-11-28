@@ -4317,3 +4317,13 @@ padded cells and constructed zero endpoints and cones. Repeated reads
 stayed near 13 µs. The ordinary CLI packets matched, with cold medians of
 115.213 and 115.126 ms. Nonimage, distant coordinates, and limited ledgers
 retain their exact paths and budget checks.
+
+### Two-reversal cut-415 aperture reduction
+
+For the checked receiving geometry, the four ordered cells `5085`
+force digit 6 for either fifth-digit class. The adjacent `08524`
+response is 7, and changing any single cell can change it. These
+local lemmas reduce the aperture needed for the tick-9,967 observation.
+The registered session and oracle audit passed in 213.4 seconds.
+The checked seed-to-aperture transport under the default budgets is
+still open.
