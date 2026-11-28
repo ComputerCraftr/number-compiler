@@ -10,10 +10,6 @@ authority or a claim of Moore minimality. The receiving phase remains a
 separate coordinate; exact physical weights belong to the application.
 \<close>
 
-definition comma_semantic_phase_class_valid :: "nat \<Rightarrow> nat \<Rightarrow> bool" where
-  "comma_semantic_phase_class_valid phase class \<longleftrightarrow>
-    phase<924 \<and> class<46"
-
 definition comma_semantic_phase_class_step ::
     "nat \<Rightarrow> nat \<Rightarrow> nat comma_phase_class_action" where
   "comma_semantic_phase_class_step phase class =

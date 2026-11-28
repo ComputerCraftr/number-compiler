@@ -2,6 +2,10 @@ theory Comma_Phase_Action_Source
   imports Comma_Decade_Residual_Core.Comma_Decade_Residual_Core
 begin
 
+definition comma_semantic_phase_class_valid :: "nat \<Rightarrow> nat \<Rightarrow> bool" where
+  "comma_semantic_phase_class_valid phase class \<longleftrightarrow>
+    phase<924 \<and> class<46"
+
 datatype 'c comma_phase_class_action =
     Comma_Phase_Class_Invalid
   | Comma_Phase_Class_Fork nat nat

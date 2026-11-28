@@ -254,6 +254,9 @@ session Comma_Symbolic_Near_Source in comma_symbolic_near_source = Comma_Decisiv
     Comma_Semantic_Phase_Program_Source_Specialization
     Comma_Semantic_Phase_Program_Round
     Comma_Source_Class_Step
+    Comma_Source_Class_Iteration
+    Comma_Phase_134_Continue_Barrier
+    Comma_Source_Phase134_Termination
 session Comma_Compact_B1 in comma_compact_b1 = Comma_Decisive_Endpoint_Quotient +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Sparse_Core Shared_S_Arithmetic
@@ -341,7 +344,6 @@ session Comma_Semantic_B1 in comma_semantic_b1 = Comma_Terminal_Weight +
     Comma_Frontier_M204_Checker
     Comma_Frontier_M204_Direct_Source_Morphism
     Comma_Continue_Image_Bridge
-    Comma_Phase_134_Continue_Barrier
     Comma_Qualitative_Stop
     Comma_Phase134_Qualitative_Stop
     Comma_Symbolic_Decade_Provider

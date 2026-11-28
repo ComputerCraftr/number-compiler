@@ -160,6 +160,24 @@ proof -
   qed (use action continued in auto)
 qed
 
+lemma comma_semantic_phase_program_class_step_continue_closed:
+  assumes valid: "comma_semantic_phase_class_valid phase cid"
+    and continued:
+      "comma_semantic_phase_program_class_step phase cid =
+        Comma_Phase_Class_Continue next_phase next_class"
+  shows "next_phase=(phase+1) mod 924"
+    "comma_semantic_phase_class_valid next_phase next_class"
+proof -
+  have bounds: "phase<924" "cid<46"
+    using valid by (auto simp: comma_semantic_phase_class_valid_def)
+  have closure: "next_phase=(phase+1) mod 924 \<and> next_class<46"
+    by (rule comma_source_class_step_continue_closed[OF bounds continued])
+  show "next_phase=(phase+1) mod 924" using closure by simp
+  show "comma_semantic_phase_class_valid next_phase next_class"
+    using closure by (simp add: comma_semantic_phase_class_valid_def)
+qed
+
+
 ML \<open>
   val checked = @{thms comma_direct_round_orbit_congruent comma_direct_program_source_action
     comma_source_class_step_continue_closed};

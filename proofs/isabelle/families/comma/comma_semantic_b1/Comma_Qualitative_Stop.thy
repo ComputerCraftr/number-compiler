@@ -1,13 +1,7 @@
 theory Comma_Qualitative_Stop
   imports Comma_Symbolic_Class_Step
+    Comma_Symbolic_Near_Source.Comma_Source_Class_Iteration
 begin
-
-definition comma_program_continue_relation_qualitative ::
-    "((nat \<times> nat) \<times> (nat \<times> nat)) set" where
-  "comma_program_continue_relation_qualitative = {(child,parent).
-    comma_semantic_phase_class_valid (fst parent) (snd parent) \<and>
-    comma_semantic_phase_program_class_step (fst parent) (snd parent) =
-      Comma_Phase_Class_Continue (fst child) (snd child)}"
 
 theorem comma_qualitative_wf_source_typed_stop:
   fixes phase offset :: nat

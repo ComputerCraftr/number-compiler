@@ -1,5 +1,5 @@
 theory Comma_Phase_134_Continue_Barrier
-  imports Comma_Continue_Image_Bridge
+  imports Comma_Source_Class_Iteration
 begin
 
 text \<open>A single checked phase barrier for qualitative Continue termination.
