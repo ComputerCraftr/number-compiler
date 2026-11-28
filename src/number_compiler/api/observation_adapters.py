@@ -16,6 +16,7 @@ from number_compiler.api.cli_types import (
     SpecialObservationOptions,
 )
 from number_compiler.api.json_output import json_integers
+from number_compiler.api.matrix_contracts import InnovationMatrixRequest
 from number_compiler.api.observation_types import (
     IndexEncoding,
     ObservationId,
@@ -339,10 +340,16 @@ def observe_reverse(context: QueryContext, name: ObservationId) -> Packet:
             context, name, asdict(payload.term.observe_boundary_macro())
         )
     if name is ObservationId.TEMPORAL_ACCUMULATOR:
+        matrix = context.request.matrix
+        needs_source_reverse = (
+            isinstance(matrix, InnovationMatrixRequest) and matrix.modulus == 99
+        )
         packet = publish_observation(
             context,
             name,
-            payload.term.temporal_accumulator99().packet(),
+            payload.term.temporal_accumulator99(
+                include_source_reverse=needs_source_reverse
+            ).packet(),
             coordinates=(("generation",),),
         )
         return publish_views(context, name, {View.ALTERNATING: packet})

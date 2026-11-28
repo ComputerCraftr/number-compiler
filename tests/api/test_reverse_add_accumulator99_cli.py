@@ -11,11 +11,14 @@ from number_compiler.api.cli_requests import parse_request
 from number_compiler.arithmetic.contracts.block_effect import (
     BlockContextBudgetExceeded,
 )
+from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import reverse_add as reverse_add_metrics
+from number_compiler.sequences.reverse_add import temporal_accumulator99
 from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
 from number_compiler.sequences.reverse_add.temporal_accumulator99 import (
     AccumulatorMooreState99,
     AccumulatorStateKey99,
+    PoweredAccumulator99,
     RankOneAccumulatorAction99,
     from_seed,
 )
@@ -96,19 +99,49 @@ def test_modular_matrix_and_accumulator_cli_do_not_construct_q19(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     def forbidden(*args: object, **kwargs: object) -> None:
-        raise AssertionError("the modular right congruence must bypass Q19")
+        raise AssertionError("the modular views must bypass Q19 and late source scans")
+
+    acquisitions: list[bool] = []
+    original = temporal_accumulator99.from_seed_guarded
+
+    def acquire(
+        seed: int,
+        generation: int,
+        *,
+        ledger: ResourceLedger,
+        include_source_reverse: bool = False,
+    ) -> PoweredAccumulator99:
+        acquisitions.append(include_source_reverse)
+        return original(
+            seed,
+            generation,
+            ledger=ledger,
+            include_source_reverse=include_source_reverse,
+        )
 
     monkeypatch.setattr(ReverseAddPoweredTerm, "source_workspace", forbidden)
     monkeypatch.setattr(ReverseAddPoweredTerm, "completed_q19_occurrence", forbidden)
     monkeypatch.setattr(cli_render, "render_value", forbidden)
+    monkeypatch.setattr(
+        temporal_accumulator99, "source_reverse_mod99_guarded", forbidden
+    )
+    monkeypatch.setattr(temporal_accumulator99, "from_seed_guarded", acquire)
     n = 10**12
-    for info, extra in [
-        ("temporal.accumulator", []),
-        (
-            "temporal.matrix",
-            ["--temporal-matrix-kind", "innovation", "--temporal-matrix-modulus", "99"],
-        ),
-    ]:
+    accumulator, matrix = "temporal.accumulator", "temporal.matrix"
+    baseline: dict[str, object] = {}
+    matrix_digit_steps: int | None = None
+    for names in (
+        (accumulator,),
+        (matrix,),
+        (accumulator, matrix),
+        (matrix, accumulator),
+    ):
+        acquisitions.clear()
+        extra = (
+            ["--temporal-matrix-kind", "innovation", "--temporal-matrix-modulus", "99"]
+            if matrix in names
+            else []
+        )
         assert (
             cli.main(
                 [
@@ -118,9 +151,10 @@ def test_modular_matrix_and_accumulator_cli_do_not_construct_q19(
                     "--nth",
                     str(n),
                     "--no-value",
-                    "--info",
-                    info,
+                    *(argument for name in names for argument in ("--info", name)),
                     *extra,
+                    "--info",
+                    "metrics",
                     "--format",
                     "json",
                 ]
@@ -129,15 +163,28 @@ def test_modular_matrix_and_accumulator_cli_do_not_construct_q19(
         )
         packet = json.loads(capsys.readouterr().out)
         assert packet["value"] is None
-        if info == "temporal.accumulator":
-            row = packet["info"][info]["views"]["alternating"]["value"]
+        assert acquisitions == [matrix in names]
+        info = packet["info"]
+        work = info["metrics"]["execution_metrics"]["observations"]
+        digit_steps = work[
+            reverse_add_metrics.REVERSE_ACCUMULATOR99_BOOTSTRAP_DIGIT_STEPS
+        ]
+        assert isinstance(digit_steps, int) and digit_steps > 0
+        if len(names) == 2:
+            assert {name: info[name] for name in names} == baseline
+            assert digit_steps == matrix_digit_steps
+        elif names == (accumulator,):
+            baseline[accumulator] = info[accumulator]
+            row = info[accumulator]["views"]["alternating"]["value"]
             assert row["bootstrap_generation"] == 4
             assert row["even_blocks_powered"] == (n - 4) // 2
             assert row["complete_integer_certified"] is False
             assert row["integer_mod99"] == 22
             assert row["difference_mod99"] == 54
         else:
-            row = packet["info"][info]
+            baseline[matrix] = info[matrix]
+            matrix_digit_steps = digit_steps
+            row = info[matrix]
             assert row["modulus"] == 99
             assert row["execution_authority"] is False
 
