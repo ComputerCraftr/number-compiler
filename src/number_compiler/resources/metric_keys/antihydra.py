@@ -126,6 +126,11 @@ TAPE_PROJECTION_CELLS: Final = "tape_projection_cells"
 MAHLER_SOURCE_BOUND_COMPOSITIONS: Final = "mahler_source_bound_compositions"
 MAHLER_SOURCE_BOUND_POWERS: Final = "mahler_source_bound_powers"
 MAHLER_RADIX_PORT_DEMANDS: Final = "mahler_radix_port_demands"
+MAHLER_CF_TEMPORAL_IDENTITY_HITS: Final = "mahler_cf_temporal_identity_hits"
+MAHLER_CF_TEMPORAL_OPENED_ROWS: Final = "mahler_cf_temporal_opened_rows"
+MAHLER_CF_TEMPORAL_OPENED_DIGITS: Final = "mahler_cf_temporal_opened_digits"
+MAHLER_CF_TEMPORAL_MATRIX_JOINS: Final = "mahler_cf_temporal_matrix_joins"
+MAHLER_CF_TEMPORAL_INVERSE_SUFFIXES: Final = "mahler_cf_temporal_inverse_suffixes"
 
 MAHLER_CENTER_MATRIX_DEMANDS: Final = "mahler_center_matrix_demands"
 

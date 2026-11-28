@@ -5,6 +5,7 @@ from __future__ import annotations
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.hashlife.execution.dyadic_return_runs import RunArithmeticWorkspace
 from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.resources.metric_keys import antihydra as _keys
 
 _MAX_DIGIT_WORK = 4096
 _MAX_COORDINATE_BITS = 4096
@@ -60,7 +61,7 @@ def temporal_band(
         identity_period = (60 if modulus == 5 else 300) * period
         remainder = rows % identity_period
         if remainder == 0:
-            ledger.bump("mahler_cf_temporal_identity_hits")
+            ledger.bump(_keys.MAHLER_CF_TEMPORAL_IDENTITY_HITS)
             matrix = (1, 0, 0, 1)
         else:
             inverse = remainder > identity_period // 2
@@ -93,9 +94,9 @@ def temporal_band(
                     )
                     place //= 10
                 residue = residue * 5 % radix
-            ledger.bump("mahler_cf_temporal_opened_rows", opened_rows)
-            ledger.bump("mahler_cf_temporal_opened_digits", digit_work)
-            ledger.bump("mahler_cf_temporal_matrix_joins", digit_work)
+            ledger.bump(_keys.MAHLER_CF_TEMPORAL_OPENED_ROWS, opened_rows)
+            ledger.bump(_keys.MAHLER_CF_TEMPORAL_OPENED_DIGITS, digit_work)
+            ledger.bump(_keys.MAHLER_CF_TEMPORAL_MATRIX_JOINS, digit_work)
             if inverse:
                 determinant = (a * d - b * c) % modulus
                 if determinant not in (1, modulus - 1):
@@ -107,7 +108,7 @@ def temporal_band(
                     -sign * c % modulus,
                     sign * a % modulus,
                 )
-                ledger.bump("mahler_cf_temporal_inverse_suffixes")
+                ledger.bump(_keys.MAHLER_CF_TEMPORAL_INVERSE_SUFFIXES)
             else:
                 matrix = (a, b, c, d)
     a, b, c, d = matrix
