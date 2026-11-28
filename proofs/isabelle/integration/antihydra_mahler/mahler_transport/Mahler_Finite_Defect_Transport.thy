@@ -432,8 +432,10 @@ ML \<open>
     physical_word_from_matching_source_residue mahler_guarded_block_defect_transport
     mahler_finite_defect_certifies_block_inlets mahler_finite_defect_retains_tail_inlet
     mahler_ordered_first_exclusion_from_minimum mahler_first_negative_copy_threshold};
-  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
-  then () else error "finite defect transport depends on an oracle or skipped proof";
+  val _ = if null (Thm_Deps.all_oracles checked) then ()
+    else error "Finite defect transport depends on an oracle";
+  val _ = if Thm_Deps.has_skip_proof checked
+    then error "Skipped finite defect transport proof" else ();
 \<close>
 
 end
