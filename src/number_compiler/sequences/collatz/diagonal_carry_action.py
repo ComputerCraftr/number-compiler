@@ -18,8 +18,7 @@ from number_compiler.arithmetic.carry.carry_normalization import (
 )
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.dyadic_unit_phase import (
-    DyadicUnitPhase,
-    dyadic_carry_frontier,
+    binary_affine_carry_columns,
 )
 from number_compiler.sequences.collatz.dyadic_terminal_cocycle import (
     DyadicTerminalFieldAction,
@@ -508,21 +507,13 @@ class CollatzDiagonalSeam:
         _validate_query_width(max_width)
         if width > max_width:
             raise ValueError("macro carry width exceeds its requested width")
-        if width == 0:
-            return ()
-        if self._action.gain != pow(3, self.odd_symbols):
-            raise ValueError("issued Collatz action has an incompatible odd count")
-        carry_width = self._action.gain.bit_length()
-        phase = DyadicUnitPhase.from_exponent(3, self.odd_symbols, width + carry_width)
-        frontier = dyadic_carry_frontier(
-            phase,
+        return binary_affine_carry_columns(
+            self._action.gain,
             self.source,
             self._action.offset,
-            tuple(range(1, width + 1)),
-            carry_width=carry_width,
+            width,
             reserve_bits=reserve_bits,
         )
-        return tuple(cut.carry for cut in frontier.cuts)
 
     def macro_laurent_defect(
         self,

@@ -88,29 +88,53 @@ class CenteredCarryFuture:
         reserve_bits(
             8 * (self.precision + self.centered.bit_length() + len(cuts) * 65 + 64)
         )
-        boundaries = sorted({cut for cut in cuts if cut > self.headroom})
-        # A complete consecutive low-cut demand is a unit return, so its
-        # exact first hit is available without a phase walk. Sparse and
-        # single-cut requests retain their original bounded evaluator.
-        if len(boundaries) >= 2 and all(
-            cut == self.headroom + index
-            for index, cut in enumerate(boundaries, start=1)
-        ):
-            first = 1 << (len(boundaries) - 1)
-            return CarryEventHits(first if first <= horizon else None)
-        segments: list[tuple[int, int, bool]] = []
-        previous = 0
+        # Strip the common source valuation BEFORE choosing the multiplier
+        # ring. For every remaining cut j, the exact carry parity depends
+        # only on the odd inlet modulo 2**j and the unit modulo 2**(j+1).
+        boundaries = sorted(
+            {cut - self.headroom for cut in cuts if cut > self.headroom}
+        )
+        active_width = boundaries[-1] + 1
+        odd_source = (self.centered >> self.headroom) & ((1 << active_width) - 1)
+        prefix = 0
         for cut in boundaries:
-            span = cut - previous
-            digits = (self.centered >> previous) & ((1 << span) - 1)
-            # The low bits of -2**tick cross exactly the cuts above the
-            # source valuation throughout the admitted interval.
-            segments.append((span, digits, cut > self.headroom))
-            previous = cut
-        mask = (1 << self.precision) - 1
+            if cut != prefix + 1:
+                break
+            prefix = cut
+        period = 1 << max(1, active_width - 2)
+        if prefix >= 2 or (prefix and len(boundaries) > 1):
+            # At cut j, even carry is equivalent to equality of bit j in
+            # a**t * odd_source and odd_source (a is odd). Bit 0 already
+            # agrees. Consecutive cuts 1..prefix therefore force the common
+            # unit return modulo 2**(prefix+1), since the inlet is odd.
+            # The corrected 3 lane is incompatible with the homogeneous
+            # 15 lane at cut 1: 3 and 15 have the same power modulo 4.
+            # This is an exact congruence, not a search over its occurrences.
+            stride = 1 << max(1, prefix - 1)
+            if stride > horizon:
+                return CarryEventHits()
+            if prefix == len(boundaries):
+                return CarryEventHits(stride)
+            # Sparse constraints above the closed prefix remain open. Work
+            # only on the surviving unit subgroup, with the phase budget
+            # counting its distinct states, not the discarded time prefix.
+            return CarryEventHits(
+                _first_subgroup_even(
+                    odd_source,
+                    boundaries[prefix:],
+                    active_width,
+                    stride,
+                    horizon,
+                    period,
+                    max_phase_states,
+                )
+            )
+        # Keep the small scalar route (including its phase-budget contract)
+        # for isolated/open cuts, but evaluate it in the reduced unit ring.
+        segments = _carry_segments(odd_source, boundaries)
+        mask = (1 << active_width) - 1
         multiplier3 = multiplier5 = 1
         homogeneous = corrected = None
-        period = self.period
         limit = min(horizon, period, max_phase_states)
         for tick in range(1, limit + 1):
             multiplier3 = multiplier3 * 3 & mask
@@ -118,11 +142,13 @@ class CenteredCarryFuture:
             plain_match = homogeneous is None
             corrected_match = include_correction and corrected is None
             carry = 0
-            for span, digits, correction in segments:
+            for span, digits in segments:
                 carry = (multiplier3 * digits + carry) >> span
                 parity = carry & 1
                 plain_match = plain_match and parity == 0
-                corrected_match = corrected_match and parity == correction
+                # In the admitted all-odd interval t<=v2(source+1),
+                # the -2**t correction flips every active carry parity.
+                corrected_match = corrected_match and parity == 1
                 if not (plain_match or corrected_match):
                     break
             if (
@@ -143,9 +169,50 @@ class CenteredCarryFuture:
         return CarryEventHits(homogeneous, corrected)
 
 
-def _even_carry_row(multiplier: int, segments: list[tuple[int, int, bool]]) -> bool:
+def _carry_segments(source: int, boundaries: list[int]) -> list[tuple[int, int]]:
+    segments: list[tuple[int, int]] = []
+    previous = 0
+    for cut in boundaries:
+        span = cut - previous
+        segments.append((span, (source >> previous) & ((1 << span) - 1)))
+        previous = cut
+    return segments
+
+
+def _first_subgroup_even(
+    source: int,
+    boundaries: list[int],
+    width: int,
+    stride: int,
+    horizon: int,
+    period: int,
+    budget: int,
+) -> int | None:
+    """Bounded search over the residual unit quotient, not physical ticks."""
+    modulus = 1 << width
+    mask = modulus - 1
+    step3 = pow(3, stride, modulus)
+    step5 = pow(5, stride, modulus)
+    m3 = m5 = 1
+    segments = _carry_segments(source, boundaries)
+    extent = min(horizon, period) // stride
+    for phase in range(1, min(extent, budget) + 1):
+        m3 = m3 * step3 & mask
+        m5 = m5 * step5 & mask
+        if (
+            _even_carry_row(m3, segments)
+            and _even_carry_row(m5, segments)
+            and _even_carry_row(m3 * m5 & mask, segments)
+        ):
+            return phase * stride
+    if extent > budget:
+        raise ValueError("future carry phase budget exceeded")
+    return None
+
+
+def _even_carry_row(multiplier: int, segments: list[tuple[int, int]]) -> bool:
     carry = 0
-    for span, digits, _correction in segments:
+    for span, digits in segments:
         carry = (multiplier * digits + carry) >> span
         if carry & 1:
             return False

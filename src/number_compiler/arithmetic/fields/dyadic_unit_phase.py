@@ -7,7 +7,7 @@ periodic word; family issuers must establish those facts separately.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -173,16 +173,64 @@ def dyadic_carry_frontier(
             + 64
         )
     )
-    multiplier = phase.multiplier_at(required_precision)
     mask = (1 << carry_width) - 1
+    ordered = sorted(set(positions))
+    exact = _binary_affine_cuts(
+        phase.multiplier_at(required_precision), source, offset, ordered
+    )
+    # Truncate the observations only. Later cuts still need the high inlet planes.
+    by_position = dict(zip(ordered, (carry & mask for carry in exact), strict=True))
+    cuts = tuple(
+        DyadicCarryCut(position, by_position[position]) for position in positions
+    )
+    return DyadicCarryFrontier(phase, cuts, carry_width)
+
+
+def binary_affine_carry_columns(
+    gain: int,
+    source: int,
+    offset: int,
+    width: int,
+    *,
+    reserve_bits: Callable[[int], None],
+) -> tuple[int, ...]:
+    """Read adjacent outgoing carries from a caller's already-issued gain."""
+    gain = require_integer(gain, "affine carry gain", 0)
+    source = require_integer(source, "affine carry source")
+    offset = require_integer(offset, "affine carry offset")
+    width = require_integer(width, "affine carry width", 0, MAX_DYADIC_PHASE_PRECISION)
+    if not callable(reserve_bits):
+        raise TypeError("affine carry columns require a scratch reservation callback")
+    if not width:
+        return ()
+    carry_width = max(1, gain.bit_length())
+    precision = require_integer(
+        width + carry_width, "affine carry precision", 1, MAX_DYADIC_PHASE_PRECISION
+    )
+    reserve_bits(
+        8
+        * (
+            precision
+            + source.bit_length()
+            + offset.bit_length()
+            + width * (carry_width + 64)
+            + 64
+        )
+    )
+    return tuple(_binary_affine_cuts(gain, source, offset, range(1, width + 1)))
+
+
+def _binary_affine_cuts(
+    multiplier: int, source: int, offset: int, positions: Sequence[int]
+) -> Iterator[int]:
+    max_position = positions[-1]
     byte_count = (max_position + 7) // 8
     low_mask = (1 << max_position) - 1
     source_bytes = (source & low_mask).to_bytes(byte_count, "little")
     offset_bytes = (offset & low_mask).to_bytes(byte_count, "little")
-    carries_by_position: dict[int, int] = {}
     start = 0
     inlet = 0
-    for position in sorted(set(positions)):
+    for position in positions:
         gap = position - start
         byte, bit = divmod(start, 8)
         if gap == 1:
@@ -199,15 +247,8 @@ def dyadic_carry_frontier(
                 int.from_bytes(offset_bytes[byte:stop_byte], "little") >> bit
             ) & chunk_mask
             inlet = (inlet + multiplier * source_chunk + offset_chunk) >> gap
-        # Only the observation is truncated. High inlet planes may reach a
-        # later cut after a right shift.
-        carries_by_position[position] = inlet & mask
+        yield inlet
         start = position
-    cuts = tuple(
-        DyadicCarryCut(position, carries_by_position[position])
-        for position in positions
-    )
-    return DyadicCarryFrontier(phase, cuts, carry_width)
 
 
 @dataclass(frozen=True, slots=True)

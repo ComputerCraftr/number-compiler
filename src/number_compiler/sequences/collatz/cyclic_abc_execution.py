@@ -176,10 +176,8 @@ def consume_source_cyclic_abc_row(
     if next_normalized_f5 is not None or next_physical_f5 is not None:
         if next_normalized_f5 is None or next_physical_f5 is None:
             raise AssertionError("F5 demand lacks its source-issued paired action")
-        inverse = pow(2, -action.steps, 5)
-        f5 = CollatzF5AffineAction(
-            action.gain * inverse % 5, action.offset * inverse % 5
-        )
+        scale = pow(3, action.odds, 5) * pow(2, -action.steps, 5) % 5
+        f5 = CollatzF5AffineAction(scale, (endpoint % 5 - scale * (source % 5)) % 5)
         next_normalized_f5 = next_normalized_f5.then(f5)
         next_physical_f5 = next_physical_f5.then(f5)
     if parity_builder is not None:

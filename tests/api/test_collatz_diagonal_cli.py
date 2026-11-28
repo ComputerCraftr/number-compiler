@@ -52,6 +52,18 @@ def test_diagonal_cli_preserves_physical_endpoint_and_half_step(
     )
     assert packet["complete"] is True
     assert packet["weighted_laurent_complete"] is True
+    source = 27
+    gain, offset = 1, 0
+    for step in range(packet["normalized_steps"]):
+        if source & 1:
+            gain *= 3
+            offset = 3 * offset + (1 << step)
+            source = 3 * source + 1
+        source >>= 1
+    assert packet["macro_affine_carries_lsb"] == [
+        (gain * (27 % 2**cut) + offset % 2**cut) // 2**cut
+        for cut in range(1, packet["field_width"] + 1)
+    ]
 
 
 def test_diagonal_cli_reports_bounded_prefix_as_incomplete(
