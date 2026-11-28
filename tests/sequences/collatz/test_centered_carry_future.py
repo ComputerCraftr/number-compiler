@@ -143,3 +143,28 @@ def test_signal_persistent_close_failure_keeps_retired_reservation_retryable(
     ledger.mark_disposed(account.owner)
     assert ledger.nodes == ledger.entries == 0
     assert ledger.inventory()[-1].disposed
+
+
+def test_packed_sparse_phases_preserve_joint_first_hit_and_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.collatz import centered_carry_future as future
+
+    source = (2064683 << 4064) - 1
+    cuts = (4065, 4066, 4068, 4075, 4077, 4080)
+
+    def forbidden(*_args: object) -> None:
+        raise AssertionError("the admitted subgroup reopened segmented carry rows")
+
+    monkeypatch.setattr(future, "_first_segmented_phase", forbidden)
+    ledger = ResourceLedger()
+    signal = centered_carry_signal(
+        source, cuts, horizon=4064, ledger=ledger, max_phase_states=2032
+    )
+    assert signal.hits.homogeneous == 4064 and signal.hits.corrected is None
+    assert ledger.entries == ledger.nodes == 0
+    with pytest.raises(ValueError, match="phase budget"):
+        centered_carry_signal(
+            source, cuts, horizon=4064, ledger=ledger, max_phase_states=2031
+        )
+    assert ledger.entries == ledger.nodes == 0

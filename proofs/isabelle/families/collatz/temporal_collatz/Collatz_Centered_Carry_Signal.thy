@@ -3,6 +3,8 @@ theory Collatz_Centered_Carry_Signal
     "HOL.Bit_Operations"
 begin
 
+unbundle bit_operations_syntax
+
 text \<open>For a receiving source with exact dyadic headroom h, the scaled
 physical endpoint has correction -2^t. At every admitted tick t, adding
 its lower bits increments the multiplication carry precisely at the cuts
@@ -241,6 +243,43 @@ proof -
       cases "even ((a*(u mod 2^j)) div 2^j)"; simp)
 qed
 
+theorem collatz_sparse_joint_carry_mask:
+  fixes a b u cuts :: nat
+  assumes "odd a" "odd b"
+  shows "(cuts AND ((a*u XOR u) OR (b*u XOR u) OR (a*b*u XOR u)) = 0) =
+    (\<forall>j. bit cuts j \<longrightarrow>
+      even ((a * (u mod 2^j)) div 2^j) \<and>
+      even ((b * (u mod 2^j)) div 2^j) \<and>
+      even (((a*b) * (u mod 2^j)) div 2^j))"
+proof -
+  have "odd (a*b)" using assms by simp
+  have zero: "(cuts AND ((a*u XOR u) OR (b*u XOR u) OR (a*b*u XOR u)) = 0) =
+    (\<forall>j. bit cuts j \<longrightarrow>
+      bit (a*u) j = bit u j \<and> bit (b*u) j = bit u j \<and> bit (a*b*u) j = bit u j)"
+  proof
+    assume equal: "(cuts AND ((a*u XOR u) OR (b*u XOR u) OR (a*b*u XOR u))) = 0"
+    show "\<forall>j. bit cuts j \<longrightarrow>
+      bit (a*u) j = bit u j \<and> bit (b*u) j = bit u j \<and> bit (a*b*u) j = bit u j"
+    proof (intro allI impI)
+      fix j assume selected: "bit cuts j"
+      have "\<not> bit (cuts AND ((a*u XOR u) OR (b*u XOR u) OR (a*b*u XOR u))) j"
+        unfolding equal by simp
+      then show "bit (a*u) j = bit u j \<and> bit (b*u) j = bit u j \<and> bit (a*b*u) j = bit u j"
+        using selected by (simp add: bit_and_iff bit_or_iff bit_xor_iff)
+    qed
+  next
+    assume lanes: "\<forall>j. bit cuts j \<longrightarrow>
+      bit (a*u) j = bit u j \<and> bit (b*u) j = bit u j \<and> bit (a*b*u) j = bit u j"
+    show "(cuts AND ((a*u XOR u) OR (b*u XOR u) OR (a*b*u XOR u))) = 0"
+      by (rule bit_eqI) (use lanes in \<open>auto simp: bit_and_iff bit_or_iff bit_xor_iff\<close>)
+  qed
+  show ?thesis
+    using collatz_carry_parity_is_unit_bit[OF assms(1)]
+      collatz_carry_parity_is_unit_bit[OF assms(2)]
+      collatz_carry_parity_is_unit_bit[OF \<open>odd (a*b)\<close>]
+    by (simp add: zero)
+qed
+
 theorem collatz_dense_parity_unit_bridge:
   fixes a u r :: nat
   assumes "odd a" "odd u"
@@ -438,7 +477,7 @@ ML \<open>
     collatz_centered_signal_at_admitted_phase collatz_valuation_covered_first_carry_event
     collatz_dense_unit_exact_order collatz_dense_unit_first_return
     collatz_exact_headroom_first_cut collatz_carry_parity_is_unit_bit
-    collatz_dense_parity_unit_bridge
+    collatz_dense_parity_unit_bridge collatz_sparse_joint_carry_mask
     collatz_carry_strip_source_valuation collatz_dense_centered_parity_unit_bridge
     collatz_dense_centered_parity_unit_return
     collatz_dense_joint_return collatz_first_active_joint_unit_return

@@ -193,10 +193,46 @@ def _first_subgroup_even(
     mask = modulus - 1
     step3 = pow(3, stride, modulus)
     step5 = pow(5, stride, modulus)
-    m3 = m5 = 1
-    segments = _carry_segments(source, boundaries)
     extent = min(horizon, period) // stride
-    for phase in range(1, min(extent, budget) + 1):
+    limit = min(extent, budget)
+    find = (
+        _first_packed_phase
+        if width <= 32 and len(boundaries) >= 2 and limit >= 128
+        else _first_segmented_phase
+    )
+    found = find(source, boundaries, mask, step3, step5, limit)
+    if found is not None:
+        return found * stride
+    if extent > budget:
+        raise ValueError("future carry phase budget exceeded")
+    return None
+
+
+def _first_packed_phase(
+    source: int, boundaries: list[int], mask: int, step3: int, step5: int, limit: int
+) -> int | None:
+    """Use the source bits at the residual cuts for all three odd gains."""
+    cuts = sum(1 << cut for cut in boundaries)
+    required = source & cuts
+    m3 = m5 = 1
+    for phase in range(1, limit + 1):
+        m3 = m3 * step3 & mask
+        m5 = m5 * step5 & mask
+        if (
+            (m3 * source) & cuts == required
+            and (m5 * source) & cuts == required
+            and (m3 * m5 * source) & cuts == required
+        ):
+            return phase
+    return None
+
+
+def _first_segmented_phase(
+    source: int, boundaries: list[int], mask: int, step3: int, step5: int, limit: int
+) -> int | None:
+    segments = _carry_segments(source, boundaries)
+    m3 = m5 = 1
+    for phase in range(1, limit + 1):
         m3 = m3 * step3 & mask
         m5 = m5 * step5 & mask
         if (
@@ -204,9 +240,7 @@ def _first_subgroup_even(
             and _even_carry_row(m5, segments)
             and _even_carry_row(m3 * m5 & mask, segments)
         ):
-            return phase * stride
-    if extent > budget:
-        raise ValueError("future carry phase budget exceeded")
+            return phase
     return None
 
 
