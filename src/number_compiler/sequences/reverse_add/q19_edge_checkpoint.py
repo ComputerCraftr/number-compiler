@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import os
-import platform
-import sys
 from collections.abc import Callable, Generator
 from contextlib import ExitStack, contextmanager, nullcontext
 from typing import TYPE_CHECKING, Final, NamedTuple
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import is_exact_object_tuple
-from number_compiler.kernels import checked_decimal_edges, decimal_edge_kernel
+from number_compiler.kernels import (
+    checked_decimal_edges,
+    decimal_edge_kernel,
+    decimal_edge_platform_supported,
+)
 from number_compiler.resources.metric_keys import reverse_add as keys
 from number_compiler.resources.process_cache import MISSING, get_process_cache
 
@@ -75,8 +77,7 @@ def source_edges(
     workspace = observer.source_workspace
     if (
         os.environ.get("NUMBER_COMPILER_ENABLE_Q19_EDGE_CHECKPOINT") != "1"
-        or sys.platform != "darwin"
-        or platform.machine().lower() not in ("arm64", "aarch64")
+        or not decimal_edge_platform_supported()
         or workspace is None
         or not 32 <= steps <= 96
         or width < 2 * _EDGE_DEPTH

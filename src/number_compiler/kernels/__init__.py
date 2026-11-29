@@ -40,12 +40,19 @@ def decimal_edge_kernel() -> DecimalEdgeKernel | None:
     )
 
 
+def decimal_edge_platform_supported() -> bool:
+    """Identify the measured platform for native edge actions."""
+    return sys.platform == "darwin" and platform.machine().lower() in (
+        "arm64",
+        "aarch64",
+    )
+
+
 def reflected_decimal_edge_kernel() -> DecimalEdgeKernel | None:
     """Admit the opt-in native edge transition on the measured platform."""
     if (
         os.environ.get("NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS") != "1"
-        or sys.platform != "darwin"
-        or platform.machine().lower() not in ("arm64", "aarch64")
+        or not decimal_edge_platform_supported()
     ):
         return None
     return decimal_edge_kernel()

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import platform
 import sys
 from contextlib import redirect_stdout
 from io import StringIO
@@ -76,14 +77,17 @@ def compare(packet: dict[str, object], source: str, generation: int) -> dict[str
 
 clear_process_cache()
 kernel = decimal_edge_kernel()
-if sys.argv[1] == "pure":
-    assert kernel is None
+assert (kernel is not None) == (sys.argv[1] == "native")
+if (
+    kernel is None
+    or sys.platform != "darwin"
+    or platform.machine().lower() not in ("arm64", "aarch64")
+):
     with_flag = cast(dict[str, object], run(seed, 64, status=3)["info"])
     os.environ["NUMBER_COMPILER_ENABLE_Q19_EDGE_CHECKPOINT"] = "0"
     without_flag = cast(dict[str, object], run(seed, 64, status=3)["info"])
     assert with_flag["temporal.macro"] == without_flag["temporal.macro"]
     sys.exit(0)
-assert kernel is not None
 eq_high, eq_low, eq_width, _eq_work = kernel(
     bytes([4]) * 256, bytes([5]) * 256, 700, 64, 1, 764
 )

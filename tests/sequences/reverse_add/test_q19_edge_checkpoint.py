@@ -12,6 +12,13 @@ from number_compiler.sequences.reverse_add import q19_edge_checkpoint
 from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
 
 
+@pytest.fixture(autouse=True)
+def measured_edge_platform(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        q19_edge_checkpoint, "decimal_edge_platform_supported", lambda: True
+    )
+
+
 def _physical(value: int, steps: int) -> int:
     for _ in range(steps):
         value += int(str(value)[::-1])
