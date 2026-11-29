@@ -1079,3 +1079,9 @@ session Comma_Symbolic_Boundary_Raw_04 in comma_symbolic_boundary_raw_04 = Comma
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_Boundary_Raw_04
+
+session Comma_Symbolic_Boundary_Receiver in comma_symbolic_boundary_receiver = Comma_Symbolic_Full_Source_Levels +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Boundary_Actions
+  theories
+    Comma_Symbolic_Boundary_Receiver
