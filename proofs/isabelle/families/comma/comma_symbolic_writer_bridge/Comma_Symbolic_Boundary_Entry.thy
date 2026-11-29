@@ -37,7 +37,7 @@ qed
 theorem comma_symbolic_north_selected_cut:
   fixes a p elapsed t j :: nat and event :: comma_finite_move
   assumes lower: "2 \<le> a" and upper: "a \<le> 9" and exponent: "5 \<le> p"
-    and packet: "comma_c1_first_sector a p 0 (89+a) = (elapsed,t,event)"
+    and packet: "comma_source_first_sector a p 0 (89+a) = (elapsed,t,event)"
     and cut: "j \<le> elapsed"
   shows "comma_literal_path (Suc j)
       (comma_chart_value p (Comma_Near (a-1) 0 1))

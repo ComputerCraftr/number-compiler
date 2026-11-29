@@ -1,5 +1,5 @@
 theory Comma_Symbolic_First_Sector_Writer
-  imports Comma_Symbolic_Writer Comma_Symbolic_Near_Cut
+  imports Comma_Symbolic_Writer_Algebra.Comma_Symbolic_Writer Comma_Symbolic_Near_Cut
 begin
 
 text \<open>The source-bound Entry and strict Near prefix form one physical writer
@@ -38,7 +38,7 @@ theorem comma_first_sector_writer_cut_exact:
     and event :: comma_finite_move
   assumes sector: "1 \<le> f" "f \<le> 9"
     and exponent: "5 \<le> p" and offset: "offset \<le> 98"
-    and packet: "comma_c1_first_sector f p delta offset = (elapsed,t,event)"
+    and packet: "comma_source_first_sector f p delta offset = (elapsed,t,event)"
     and bound: "j \<le> elapsed"
   defines "h \<equiv> comma_finite_headroom f (p mod 924) delta offset"
     and "steps \<equiv> ((10 ^ (p + delta) - offset - h) div
@@ -55,7 +55,7 @@ proof -
     by (simp_all add: h_def)
   have elapsed: "elapsed = steps + n"
     and prefix: "comma_near_prefix n f h t"
-    using comma_c1_first_sector_source[OF sector exponent offset packet]
+    using comma_source_first_sector_source[OF sector exponent offset packet]
     by (simp_all add: h_def steps_def n_def)
   have both: "comma_literal_path j (comma_chart_value p (Comma_Entry f delta offset))
       (comma_first_sector_writer_point f p delta offset j) \<and>
@@ -73,7 +73,7 @@ proof -
         True by (simp_all add: h_def steps_def)
     have near: "comma_literal_path n (comma_chart_value p (Comma_Near f delta h))
         (comma_chart_value p (Comma_Near f delta t))"
-      by (rule comma_c1_near_chart_prefix_refinement(3)[OF sector exponent h prefix])
+      by (rule comma_near_prefix_literal[OF sector exponent h prefix])
     have tail: "comma_literal_path ((steps-j)+n)
         (comma_symbolic_entry_cut f p delta offset j)
         (comma_chart_value p (Comma_Near f delta t))"
@@ -130,7 +130,7 @@ qed
 theorem comma_first_sector_writer_source:
   assumes sector: "1 \<le> f" "f \<le> 9"
     and exponent: "5 \<le> p" and offset: "offset \<le> 98"
-    and packet: "comma_c1_first_sector f p delta offset = (elapsed,t,event)"
+    and packet: "comma_source_first_sector f p delta offset = (elapsed,t,event)"
   shows "comma_symbolic_writer_action_sound
       (comma_first_sector_writer_value f p delta offset t) (\<lambda>_. True)
       (comma_first_sector_writer f p delta offset elapsed t)"
@@ -159,7 +159,7 @@ qed
 theorem comma_first_sector_writer_selected_cut:
   assumes sector: "1 \<le> f" "f \<le> 9"
     and exponent: "5 \<le> p" and offset: "offset \<le> 98"
-    and packet: "comma_c1_first_sector f p delta offset = (elapsed,t,event)"
+    and packet: "comma_source_first_sector f p delta offset = (elapsed,t,event)"
     and bound: "j \<le> elapsed"
   shows "comma_literal_path j (comma_chart_value p (Comma_Entry f delta offset))
       (comma_writer_point (comma_first_sector_writer f p delta offset elapsed t) False j)"
@@ -176,7 +176,7 @@ theorem comma_first_sector_writer_selected_cut:
 theorem comma_first_sector_writer_continue:
   assumes sector: "1 \<le> f" "f \<le> 9"
     and exponent: "5 \<le> p" and offset: "offset \<le> 98"
-    and packet: "comma_c1_first_sector f p delta offset =
+    and packet: "comma_source_first_sector f p delta offset =
       (elapsed,t,Comma_Next target)"
   defines "writer \<equiv> comma_first_sector_writer f p delta offset elapsed t"
   shows "comma_literal_path (Suc (comma_writer_duration writer False))
@@ -197,19 +197,19 @@ proof -
   show "comma_literal_path (Suc (comma_writer_duration writer False))
       (comma_first_sector_writer_value f p delta offset t False)
       (comma_chart_value p target)"
-    using comma_c1_first_sector_next(1)[OF sector exponent offset packet]
+    using comma_source_first_sector_next(1)[OF sector exponent offset packet]
     by (simp add: writer_def comma_first_sector_writer_def
       comma_first_sector_writer_value_def)
   show "comma_large_children f (p+delta) (comma_writer_point writer False elapsed) =
       [comma_chart_value p target]"
-    using comma_c1_first_sector_next(2)[OF sector exponent offset packet]
+    using comma_source_first_sector_next(2)[OF sector exponent offset packet]
     by (simp only: endpoint)
 qed
 
 theorem comma_first_sector_writer_fork:
   assumes sector: "1 \<le> f" "f \<le> 9"
     and exponent: "5 \<le> p" and offset: "offset \<le> 98"
-    and packet: "comma_c1_first_sector f p delta offset =
+    and packet: "comma_source_first_sector f p delta offset =
       (elapsed,t,Comma_Fork a delta)"
   defines "writer \<equiv> comma_first_sector_writer f p delta offset elapsed t"
   shows "comma_writer_duration writer False = elapsed"
@@ -233,14 +233,14 @@ proof -
       comma_chart_value p (Comma_Near f delta t)" by (rule endpoint)
   show "comma_large_children f (p+delta) (comma_writer_point writer False elapsed) =
       [comma_near_boundary a (p+delta), comma_zero_boundary a (p+delta)]"
-    using comma_c1_first_sector_fork(3)[OF sector exponent offset packet]
+    using comma_source_first_sector_fork(3)[OF sector exponent offset packet]
     by (simp only: endpoint)
 qed
 
 theorem comma_first_sector_writer_landmine:
   assumes sector: "1 \<le> f" "f \<le> 9"
     and exponent: "5 \<le> p" and offset: "offset \<le> 98"
-    and packet: "comma_c1_first_sector f p delta offset =
+    and packet: "comma_source_first_sector f p delta offset =
       (elapsed,t,Comma_Landmine delta)"
   defines "writer \<equiv> comma_first_sector_writer f p delta offset elapsed t"
   shows "comma_writer_duration writer False = elapsed"
@@ -258,7 +258,7 @@ proof -
   show "comma_writer_duration writer False = elapsed"
     by (simp add: writer_def comma_first_sector_writer_def)
   show "\<nexists>target. comma_child (comma_writer_point writer False elapsed) target"
-    by (subst endpoint) (rule comma_c1_first_sector_landmine(2)[OF sector exponent offset packet])
+    by (subst endpoint) (rule comma_source_first_sector_landmine(2)[OF sector exponent offset packet])
 qed
 
 ML \<open>

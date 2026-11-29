@@ -395,9 +395,10 @@ def test_symbolic_entry_owner_has_no_c1_ancestry(
     assert owner.theories == ("Comma_Symbolic_Entry_Cut",)
     assert owner.name in writer.dependencies
     reached = session_dependency_closure(
-        tuple(repository_sessions.values()), (owner.name,)
+        tuple(repository_sessions.values()), (writer.name,)
     )
     assert "Comma_C1_Occurrence" not in reached
+    assert "Comma_Cylinder" not in reached
     path = ISABELLE / owner.directory / "Comma_Symbolic_Entry_Cut.thy"
     _, imports = parse_theory_header(path.read_text(), path)
     assert set(imports) == {

@@ -261,12 +261,12 @@ proof -
     using comma_near_germ_from_maximal_displacement[where f=1 and h=177 and d=3 and n=3]
       comma_near_closed_germ_correct[where f=1 and h=177]
     by (simp add: before at_crossing)
-  have selected: "comma_c1_first_sector 1 5 0 3 =
+  have selected: "comma_source_first_sector 1 5 0 3 =
       (2173,54,Comma_Next (Comma_Entry 2 0 8))"
-    by (simp add: comma_c1_first_sector_def Let_def comma_finite_period_def headroom germ
+    by (simp add: comma_source_first_sector_def Let_def comma_finite_period_def headroom germ
       comma_cycle_length_def comma_finite_step_def)
   have suffix: "comma_literal_path 2174 100003 200008"
-    using comma_c1_first_sector_next(1)
+    using comma_source_first_sector_next(1)
       [where f=1 and p=5 and delta=0 and offset=3 and
         elapsed=2173 and t=54 and target="Comma_Entry 2 0 8"]
       selected by (simp add: comma_chart_value_def)

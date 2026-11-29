@@ -8,7 +8,7 @@ physical elapsed time, not a traversal budget.\<close>
 
 fun comma_symbolic_sector_duration :: "nat \<Rightarrow> comma_finite_position \<Rightarrow> nat" where
   "comma_symbolic_sector_duration p (Comma_Entry f delta offset) =
-    fst (comma_c1_first_sector f p delta offset)"
+    fst (comma_source_first_sector f p delta offset)"
 | "comma_symbolic_sector_duration p (Comma_Near f delta h) =
     fst (comma_near_closed_germ f h)"
 
@@ -32,8 +32,8 @@ proof (cases source)
   have sector: "1 \<le> f" "f \<le> 9" and offset: "offset \<le> 98"
     using source by (simp_all add: Comma_Entry)
   obtain elapsed t event where packet:
-      "comma_c1_first_sector f p delta offset = (elapsed,t,event)"
-    by (cases "comma_c1_first_sector f p delta offset") auto
+      "comma_source_first_sector f p delta offset = (elapsed,t,event)"
+    by (cases "comma_source_first_sector f p delta offset") auto
   have bound: "j \<le> elapsed" using cut packet by (simp add: Comma_Entry)
   note exact = comma_symbolic_decisive_entry_packet[OF sector exponent offset packet bound]
   have target: "comma_decisive_sector_target (p mod 924) (Comma_Entry f delta offset) =

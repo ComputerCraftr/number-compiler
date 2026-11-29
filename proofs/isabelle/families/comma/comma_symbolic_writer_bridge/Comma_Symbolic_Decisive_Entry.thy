@@ -12,7 +12,7 @@ theorem comma_symbolic_decisive_entry_packet:
   fixes f p delta offset elapsed t j :: nat and event :: comma_finite_move
   assumes sector: "1 \<le> f" "f \<le> 9"
     and exponent: "5 \<le> p" and offset: "offset \<le> 98"
-    and packet: "comma_c1_first_sector f p delta offset = (elapsed,t,event)"
+    and packet: "comma_source_first_sector f p delta offset = (elapsed,t,event)"
     and cut: "j \<le> elapsed"
   shows "comma_decisive_endpoint_packet (p mod 924) (Comma_Entry f delta offset) =
       (Comma_Near f delta t,event)"
@@ -37,9 +37,9 @@ proof -
     using comma_decisive_sector_target_refines_fast[OF admitted, of "p mod 924"] step
     by (simp add: comma_fast_sector_target.simps)
   have residual: "snd (comma_near_closed_germ f ?h) = t"
-    using packet by (auto simp: comma_c1_first_sector_def Let_def split: prod.splits)
+    using packet by (auto simp: comma_source_first_sector_def Let_def split: prod.splits)
   have action: "event = comma_finite_step (p mod 924) (Comma_Near f delta t)"
-    using comma_c1_first_sector_source(7)[OF sector exponent offset packet] .
+    using comma_source_first_sector_source(7)[OF sector exponent offset packet] .
   show "comma_decisive_endpoint_packet (p mod 924) (Comma_Entry f delta offset) =
       (Comma_Near f delta t,event)"
     using target residual action

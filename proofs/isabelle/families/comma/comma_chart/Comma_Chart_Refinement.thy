@@ -1,5 +1,5 @@
 theory Comma_Chart_Refinement
-  imports Comma_Cylinder.Comma_Finite_Transition
+  imports Comma_Chart_Arithmetic.Comma_Chart_Arithmetic
 begin
 
 text \<open>The finite Near chart stores headroom, not a guessed next

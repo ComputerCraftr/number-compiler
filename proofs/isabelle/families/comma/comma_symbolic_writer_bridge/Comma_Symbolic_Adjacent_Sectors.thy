@@ -14,9 +14,9 @@ theorem comma_symbolic_adjacent_sector_cut:
     and exponent: "5 \<le> p"
     and first_offset: "offset \<le> 98"
     and second_offset: "offset' \<le> 98"
-    and first_packet: "comma_c1_first_sector f p delta offset =
+    and first_packet: "comma_source_first_sector f p delta offset =
       (elapsed,t,Comma_Next (Comma_Entry g delta' offset'))"
-    and second_packet: "comma_c1_first_sector g p delta' offset' =
+    and second_packet: "comma_source_first_sector g p delta' offset' =
       (elapsed',t',event)"
     and cut: "j \<le> elapsed'"
   shows "comma_literal_path (Suc elapsed+j)
@@ -35,7 +35,7 @@ proof -
     and ordered: "comma_large_children f (p+delta)
       (comma_chart_value p (Comma_Near f delta t)) =
       [comma_chart_value p (Comma_Entry g delta' offset')]"
-    using comma_c1_first_sector_next[OF first_sector exponent first_offset first_packet] by blast+
+    using comma_source_first_sector_next[OF first_sector exponent first_offset first_packet] by blast+
   note second = comma_first_sector_writer_selected_cut[OF second_sector exponent second_offset second_packet cut]
   show "comma_literal_path (Suc elapsed+j)
       (comma_chart_value p (Comma_Entry f delta offset))

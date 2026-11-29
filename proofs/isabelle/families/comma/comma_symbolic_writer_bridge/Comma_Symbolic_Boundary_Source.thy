@@ -10,7 +10,7 @@ by the receiving boundary, while the physical exponent remains unchanged.\<close
 theorem comma_symbolic_zero_boundary_source:
   fixes a p elapsed t j :: nat and event :: comma_finite_move
   assumes lower: "2 \<le> a" and upper: "a \<le> 9" and exponent: "5 \<le> p"
-    and packet: "comma_c1_first_sector a p 0 0 = (elapsed,t,event)"
+    and packet: "comma_source_first_sector a p 0 0 = (elapsed,t,event)"
     and cut: "j \<le> elapsed"
   shows "comma_decisive_endpoint_packet (p mod 924)
       (comma_finite_initial (Comma_Z,a,p mod 924)) = (Comma_Near a 0 t,event)"
@@ -40,7 +40,7 @@ qed
 theorem comma_symbolic_north_boundary_source:
   fixes a p elapsed t j :: nat and event :: comma_finite_move
   assumes lower: "2 \<le> a" and upper: "a \<le> 9" and exponent: "5 \<le> p"
-    and packet: "comma_c1_first_sector a p 0 (89+a) = (elapsed,t,event)"
+    and packet: "comma_source_first_sector a p 0 (89+a) = (elapsed,t,event)"
     and cut: "j \<le> elapsed"
   shows "comma_finite_step (p mod 924) (comma_finite_initial (Comma_N,a,p mod 924)) =
       Comma_Next (Comma_Entry a 0 (89+a))"
@@ -76,7 +76,7 @@ qed
 theorem comma_symbolic_zero_boundary_round:
   fixes a p elapsed t j :: nat and event :: comma_finite_move
   assumes lower: "2 \<le> a" and upper: "a \<le> 9" and exponent: "5 \<le> p"
-    and packet: "comma_c1_first_sector a p 0 0 = (elapsed,t,event)"
+    and packet: "comma_source_first_sector a p 0 0 = (elapsed,t,event)"
     and cut: "j \<le> elapsed"
   shows "comma_decisive_endpoint_round (p mod 924)
       (comma_finite_initial (Comma_Z,a,p mod 924)) =

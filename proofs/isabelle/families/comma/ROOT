@@ -65,7 +65,10 @@ session Comma_Scalar_Reference in comma_scalar = Comma_Arithmetic +
   theories
     Comma_Macro_Constructor
     Comma_Weighted_Macro
-session Comma_Cylinder in comma_cutover = Comma_Arithmetic +
+session Comma_Chart_Arithmetic in comma_chart_arithmetic = Comma_Arithmetic +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Chart_Arithmetic
+session Comma_Cylinder in comma_cutover = Comma_Chart_Arithmetic +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Finite_Transition
@@ -75,7 +78,7 @@ session Comma_Future_Selector in comma_future_selector = Comma_Cylinder +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Future_Selector
-session Comma_Chart_Bridge in comma_chart = Comma_Cylinder +
+session Comma_Chart_Bridge in comma_chart = Comma_Chart_Arithmetic +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Chart_Refinement
@@ -84,6 +87,7 @@ session Comma_Symbolic_Entry_Source in comma_symbolic_entry_source = Comma_Chart
   theories Comma_Symbolic_Entry_Cut
 session Comma_Literal_Bridge in comma_literal = Comma_Chart_Bridge +
   options [document = false, quick_and_dirty = false]
+  sessions Comma_Cylinder
   theories
     Comma_Weighted_Selection
     Comma_Macro_Selection
@@ -170,6 +174,7 @@ session Comma_Weighted_Round in comma_weighted_round = Comma_Weighted_Run_Germ +
     Comma_Weighted_Round
 session Comma_Total_Macro in comma_total_macro = Comma_Decade_Residual_Core +
   options [document = false, quick_and_dirty = false]
+  sessions Comma_Cylinder
   theories
     Comma_Total_Macro
 session Comma_Decade_Rank_Data in comma_decade_rank_data = Comma_Decade_Totality +
@@ -185,6 +190,9 @@ session Comma_Closed_Near in comma_closed_near = Comma_Near_Period +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Closed_Near
+session Comma_Source_First_Sector in comma_source_first_sector = Comma_Closed_Near +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Source_First_Sector
 session Comma_Near_Period in comma_near_period = Comma_Run_Germ +
   options [document = false, quick_and_dirty = false]
   theories
@@ -673,7 +681,7 @@ session Comma_Decade_Occurrence_Lift in comma_decade_occurrence_lift = Comma_Dec
     Comma_Decade_Occurrence_Lift
 session Comma_C1_Occurrence in comma_c1_occurrence = Comma_C1_Borrow_Cocycle +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Chart_Bridge Comma_Near_Period Comma_Closed_Near Shared_Carry_Dynamics
+  sessions Comma_Chart_Bridge Comma_Near_Period Comma_Source_First_Sector Shared_Carry_Dynamics
   theories
     Comma_C1_Occurrence
     Comma_C1_Source_Coefficients

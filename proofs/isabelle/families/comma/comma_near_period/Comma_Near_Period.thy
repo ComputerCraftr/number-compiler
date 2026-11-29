@@ -16,6 +16,35 @@ lemma comma_near_prefix_append:
   shows "comma_near_prefix (n+m) f h t"
   using assms by (induction n arbitrary: h) auto
 
+lemma comma_near_prefix_literal:
+  assumes sector: "1 \<le> f" "f \<le> 9" and exponent: "5 \<le> p"
+    and initial: "1 \<le> h" "h \<le> 540" and prefix: "comma_near_prefix n f h t"
+  shows "comma_literal_path n (comma_chart_value p (Comma_Near f delta h))
+    (comma_chart_value p (Comma_Near f delta t))"
+  using prefix initial
+proof (induction n arbitrary: h)
+  case 0
+  then show ?case by (simp add: comma_literal_path.zero)
+next
+  case (Suc n)
+  obtain u where step: "comma_finite_step 0 (Comma_Near f 0 h) = Comma_Next (Comma_Near f 0 u)"
+    and tail: "comma_near_prefix n f u t" using Suc.prems(1) by auto
+  have bound: "1 \<le> u" "u \<le> 540"
+    using step comma_near_internal_iff[OF sector Suc.prems(2,3), of u] Suc.prems(3)
+    by (cases "f < 9"; simp; arith)+
+  have physical: "comma_finite_step (p mod 924) (Comma_Near f delta h) =
+    Comma_Next (Comma_Near f delta u)"
+    using comma_near_step_delta_transport[where source="p mod 924" and f=f
+      and delta=0 and k=delta and headroom=h and other=0] step by simp
+  have first: "comma_literal_path 1 (comma_chart_value p (Comma_Near f delta h))
+    (comma_chart_value p (Comma_Near f delta u))"
+    by (rule comma_near_chart_next_literal(1)[OF sector exponent Suc.prems(2,3) physical])
+  have suffix: "comma_literal_path n (comma_chart_value p (Comma_Near f delta u))
+    (comma_chart_value p (Comma_Near f delta t))"
+    by (rule Suc.IH[OF tail bound])
+  show ?case using comma_literal_path_append[OF first suffix] by simp
+qed
+
 lemma comma_near_prefix_decisive_germ:
   assumes "comma_near_prefix n f h t" "comma_near_decisive f t"
   shows "comma_near_germ f h=(n,t)"
@@ -305,7 +334,7 @@ qed
 
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
-    @{thms comma_near_internal_iff comma_near_prefix_append
+    @{thms comma_near_internal_iff comma_near_prefix_append comma_near_prefix_literal
       comma_near_prefix_decisive_germ comma_near_complement_digit
       comma_near_phase_headroom_digit comma_near_prefix_from_displacement
       comma_near_complete_cycles_prefix comma_near_initial_digit_aligned
@@ -314,6 +343,8 @@ ML \<open>
       comma_near_prefix_displacement_refines comma_near_phase_tail
       comma_near_displacement_tail}) then ()
     else error "Near period bridge depends on an oracle";
+  val _ = if Thm_Deps.has_skip_proof @{thm comma_near_prefix_literal} then
+    error "Skipped Near prefix proof" else ();
 \<close>
 
 end

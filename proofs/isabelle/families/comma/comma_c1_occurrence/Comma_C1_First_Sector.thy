@@ -1,6 +1,6 @@
 theory Comma_C1_First_Sector
   imports Comma_C1_Fused_Entry_Refinement
-    Comma_Closed_Near.Comma_Closed_Near
+    Comma_Source_First_Sector.Comma_Source_First_Sector
 begin
 
 text \<open>
@@ -291,24 +291,13 @@ proof -
   then show ?thesis unfolding mod_exp_def .
 qed
 
-definition comma_c1_first_sector ::
-  "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow>
-    nat \<times> nat \<times> comma_finite_move" where
-  "comma_c1_first_sector f p delta offset =
-    (let h = comma_finite_headroom f (p mod 924) delta offset;
-         P = comma_finite_period f (offset mod 10);
-         L = comma_cycle_length f;
-         steps = ((10 ^ (p + delta) - offset - h) div P) * L;
-         (n,t) = comma_near_closed_germ f h
-     in (steps + n,t,comma_finite_step (p mod 924) (Comma_Near f delta t)))"
-
 theorem comma_c1_first_sector_source:
   fixes f p delta offset elapsed t h steps n :: nat
     and event :: comma_finite_move
   assumes sector: "1 \<le> f" "f \<le> 9"
     and exponent: "5 \<le> p"
     and offset: "offset \<le> 98"
-    and packet: "comma_c1_first_sector f p delta offset = (elapsed,t,event)"
+    and packet: "comma_source_first_sector f p delta offset = (elapsed,t,event)"
   defines "h \<equiv> comma_finite_headroom f (p mod 924) delta offset"
     and "steps \<equiv> ((10 ^ (p + delta) - offset - h) div
       comma_finite_period f (offset mod 10)) * comma_cycle_length f"
@@ -330,9 +319,9 @@ proof -
     by (cases "comma_near_closed_germ f h") auto
   have germ: "comma_near_germ f h = (k,u)"
     using comma_near_closed_germ_correct[OF sector h_bounds] closed by simp
-  have checked: "comma_c1_first_sector f p delta offset =
+  have checked: "comma_source_first_sector f p delta offset =
       (steps + k,u,comma_finite_step (p mod 924) (Comma_Near f delta u))"
-    by (simp only: comma_c1_first_sector_def Let_def h_def[symmetric]
+    by (simp only: comma_source_first_sector_def Let_def h_def[symmetric]
       steps_def[symmetric] closed prod.case)
   have fields: "n = k" "t = u" "elapsed = steps + k"
     "event = comma_finite_step (p mod 924) (Comma_Near f delta u)"
@@ -376,7 +365,7 @@ lemma comma_c1_first_sector_minimum_projection:
   fixes f p delta offset elapsed t h d first steps :: nat and event :: comma_finite_move
   assumes sector: "1 \<le> f" "f \<le> 9"
     and exponent: "5 \<le> p" and offset: "offset \<le> 98"
-    and packet: "comma_c1_first_sector f p delta offset = (elapsed,t,event)"
+    and packet: "comma_source_first_sector f p delta offset = (elapsed,t,event)"
   defines "h \<equiv> comma_finite_headroom f (p mod 924) delta offset"
     and "d \<equiv> (10 - h mod 10) mod 10"
     and "first \<equiv> comma_first_crossing_time f d (comma_cycle_length f)
@@ -398,7 +387,7 @@ proof -
   show "t = h - comma_period_displacement f d (first - 1)"
     and "elapsed = steps + (first - 1)"
     using packet germ closed
-    by (simp_all add: comma_c1_first_sector_def Let_def h_def[symmetric] steps_def)
+    by (simp_all add: comma_source_first_sector_def Let_def h_def[symmetric] steps_def)
 qed
 
 text \<open>The first-sector packet retains the exact physical prefix weight and
@@ -410,7 +399,7 @@ theorem comma_c1_first_sector_first_cut:
     and event :: comma_finite_move
   assumes sector: "1 \<le> f" "f \<le> 9"
     and exponent: "5 \<le> p" and offset: "offset \<le> 98"
-    and packet: "comma_c1_first_sector f p delta offset = (elapsed,t,event)"
+    and packet: "comma_source_first_sector f p delta offset = (elapsed,t,event)"
   defines "h \<equiv> comma_finite_headroom f (p mod 924) delta offset"
     and "d \<equiv> (10 - h mod 10) mod 10"
     and "first \<equiv> comma_first_crossing_time f d (comma_cycle_length f)
@@ -447,83 +436,10 @@ proof -
     using minimum(3)[of k] k unfolding first_def by arith
 qed
 
-theorem comma_c1_first_sector_next:
-  assumes sector: "1 \<le> f" "f \<le> 9"
-    and exponent: "5 \<le> p" and offset: "offset \<le> 98"
-    and packet: "comma_c1_first_sector f p delta offset =
-      (elapsed,t,Comma_Next target)"
-  shows "comma_literal_path (Suc elapsed)
-      (comma_chart_value p (Comma_Entry f delta offset)) (comma_chart_value p target)"
-    and "comma_large_children f (p + delta)
-      (comma_chart_value p (Comma_Near f delta t)) = [comma_chart_value p target]"
-proof -
-  have prefix: "comma_literal_path elapsed
-      (comma_chart_value p (Comma_Entry f delta offset))
-      (comma_chart_value p (Comma_Near f delta t))"
-    and t: "1 \<le> t" "t \<le> 540"
-    and outcome: "Comma_Next target =
-      comma_finite_step (p mod 924) (Comma_Near f delta t)"
-    using comma_c1_first_sector_source[OF sector exponent offset packet] by blast+
-  have step: "comma_finite_step (p mod 924) (Comma_Near f delta t) = Comma_Next target"
-    using outcome by simp
-  note result = comma_near_chart_next_literal[OF sector exponent t step]
-  show "comma_literal_path (Suc elapsed)
-      (comma_chart_value p (Comma_Entry f delta offset)) (comma_chart_value p target)"
-    using comma_literal_path_append[OF prefix result(1)] by simp
-  show "comma_large_children f (p + delta)
-      (comma_chart_value p (Comma_Near f delta t)) = [comma_chart_value p target]"
-    using result(3) .
-qed
-
-theorem comma_c1_first_sector_fork:
-  assumes sector: "1 \<le> f" "f \<le> 9"
-    and exponent: "5 \<le> p" and offset: "offset \<le> 98"
-    and packet: "comma_c1_first_sector f p delta offset =
-      (elapsed,t,Comma_Fork a delta)"
-  shows "a = f + 1" "f < 9"
-    "comma_large_children f (p + delta) (comma_chart_value p (Comma_Near f delta t)) =
-      [comma_near_boundary a (p + delta), comma_zero_boundary a (p + delta)]"
-proof -
-  have t: "1 \<le> t" "t \<le> 540"
-    and event: "Comma_Fork a delta =
-      comma_finite_step (p mod 924) (Comma_Near f delta t)"
-    using comma_c1_first_sector_source[OF sector exponent offset packet] by blast+
-  have source: "comma_sector f (p + delta) (comma_chart_value p (Comma_Near f delta t))"
-    by (rule comma_near_chart_checked_sector[OF sector exponent t])
-  have step: "comma_finite_step (p mod 924) (Comma_Near f delta t) = Comma_Fork a delta"
-    using event by simp
-  show "a = f + 1" "f < 9"
-    "comma_large_children f (p + delta) (comma_chart_value p (Comma_Near f delta t)) =
-      [comma_near_boundary a (p + delta), comma_zero_boundary a (p + delta)]"
-    using comma_near_chart_fork[OF source _ refl refl step] exponent by auto
-qed
-
-theorem comma_c1_first_sector_landmine:
-  assumes sector: "1 \<le> f" "f \<le> 9"
-    and exponent: "5 \<le> p" and offset: "offset \<le> 98"
-    and packet: "comma_c1_first_sector f p delta offset =
-      (elapsed,t,Comma_Landmine delta)"
-  shows "comma_large_children f (p + delta) (comma_chart_value p (Comma_Near f delta t)) = []"
-    and "\<nexists>target. comma_child (comma_chart_value p (Comma_Near f delta t)) target"
-proof -
-  have t: "1 \<le> t" "t \<le> 540"
-    and event: "Comma_Landmine delta =
-      comma_finite_step (p mod 924) (Comma_Near f delta t)"
-    using comma_c1_first_sector_source[OF sector exponent offset packet] by blast+
-  have source: "comma_sector f (p + delta) (comma_chart_value p (Comma_Near f delta t))"
-    by (rule comma_near_chart_checked_sector[OF sector exponent t])
-  have step: "comma_finite_step (p mod 924) (Comma_Near f delta t) = Comma_Landmine delta"
-    using event by simp
-  show "comma_large_children f (p + delta) (comma_chart_value p (Comma_Near f delta t)) = []"
-    "\<nexists>target. comma_child (comma_chart_value p (Comma_Near f delta t)) target"
-    using comma_near_chart_landmine[OF source _ refl refl step] exponent by auto
-qed
-
-
 corollary comma_c1_first_sector_fork_order:
   assumes sector: "1 \<le> f" "f \<le> 9"
     and exponent: "5 \<le> p" and offset: "offset \<le> 98"
-    and packet: "comma_c1_first_sector f p delta offset =
+    and packet: "comma_source_first_sector f p delta offset =
       (elapsed,t,Comma_Fork a delta)"
   shows "comma_large_children f (p + delta) (comma_chart_value p (Comma_Near f delta t))
     \<noteq> [comma_zero_boundary a (p + delta), comma_near_boundary a (p + delta)]"
@@ -532,7 +448,7 @@ proof -
     and children: "comma_large_children f (p + delta)
         (comma_chart_value p (Comma_Near f delta t)) =
       [comma_near_boundary a (p + delta), comma_zero_boundary a (p + delta)]"
-    using comma_c1_first_sector_fork[OF sector exponent offset packet] by blast+
+    using comma_source_first_sector_fork[OF sector exponent offset packet] by blast+
   have positive: "0 < a * 10 ^ (p + delta)" using sector a by simp
   have unequal: "a * 10 ^ (p + delta) - 1 \<noteq> a * 10 ^ (p + delta)"
     using positive by arith
@@ -541,8 +457,8 @@ proof -
 qed
 
 lemma comma_c1_first_sector_terminal_disjoint:
-  assumes "comma_c1_first_sector f p delta offset = (elapsed,t,Comma_Fork a delta)"
-  shows "comma_c1_first_sector f p delta offset \<noteq> (elapsed,t,Comma_Landmine delta)"
+  assumes "comma_source_first_sector f p delta offset = (elapsed,t,Comma_Fork a delta)"
+  shows "comma_source_first_sector f p delta offset \<noteq> (elapsed,t,Comma_Landmine delta)"
   using assms by simp
 
 ML \<open>
@@ -550,8 +466,8 @@ ML \<open>
     comma_first_crossing_source_threshold comma_c1_first_sector_minimum_projection
     comma_first_crossing_phase_period comma_signed_ceiling_period_translate
     comma_first_crossing_quotient_order comma_first_crossing_admitted_positive_gap
-    comma_cycle_catalog_common_modulus comma_common_modulus_924_period comma_c1_first_sector_source comma_c1_first_sector_next
-    comma_c1_first_sector_fork comma_c1_first_sector_landmine
+    comma_cycle_catalog_common_modulus comma_common_modulus_924_period comma_c1_first_sector_source comma_source_first_sector_next
+    comma_source_first_sector_fork comma_source_first_sector_landmine
     comma_c1_first_sector_fork_order comma_c1_first_sector_terminal_disjoint};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Source first-sector certificate depends on an oracle";

@@ -1,6 +1,6 @@
 theory Comma_Symbolic_Near_Cut
   imports Comma_Symbolic_Entry_Source.Comma_Symbolic_Entry_Cut
-    Comma_C1_Occurrence.Comma_C1_First_Sector
+    Comma_Source_First_Sector.Comma_Source_First_Sector
 begin
 
 text \<open>Split an already admitted strict Near prefix. The selected
@@ -66,11 +66,11 @@ proof -
   have vbounds: "1 \<le> v" "v \<le> 540" using vb by auto
   show "comma_literal_path j (comma_chart_value p (Comma_Near f delta h))
       (comma_chart_value p (Comma_Near f delta u))"
-    using comma_c1_near_chart_prefix_refinement(3)[OF sector exponent headroom left, where delta=delta]
+    using comma_near_prefix_literal[OF sector exponent headroom left, where delta=delta]
     by (simp add: uv)
   show "comma_literal_path (n-j) (comma_chart_value p (Comma_Near f delta u))
       (comma_chart_value p (Comma_Near f delta t))"
-    using comma_c1_near_chart_prefix_refinement(3)[OF sector exponent vbounds right, where delta=delta]
+    using comma_near_prefix_literal[OF sector exponent vbounds right, where delta=delta]
     by (simp add: uv)
 qed
 
@@ -83,7 +83,7 @@ theorem comma_symbolic_first_sector_near_cut:
     and event :: comma_finite_move
   assumes sector: "1 \<le> f" "f \<le> 9" and exponent: "5 \<le> p"
     and offset: "offset \<le> 98"
-    and packet: "comma_c1_first_sector f p delta offset = (elapsed,t,event)"
+    and packet: "comma_source_first_sector f p delta offset = (elapsed,t,event)"
   defines "h \<equiv> comma_finite_headroom f (p mod 924) delta offset"
     and "steps \<equiv> ((10 ^ (p + delta) - offset - h) div
       comma_finite_period f (offset mod 10)) * comma_cycle_length f"
@@ -100,10 +100,10 @@ proof -
     by (simp_all add: h_def)
   have first: "comma_literal_path steps (comma_chart_value p (Comma_Entry f delta offset))
       (comma_chart_value p (Comma_Near f delta h))"
-    using comma_fused_entry_prefix_consumer(3)[OF sector exponent offset, where delta=delta]
-    by (simp add: h_def steps_def)
+    using comma_entry_chart_exact_literal_path(4)[OF sector exponent offset, of delta]
+    by (simp add: h_def steps_def diff_diff_left)
   have prefix: "comma_near_prefix n f h t" and elapsed: "elapsed=steps+n"
-    using comma_c1_first_sector_source[OF sector exponent offset packet]
+    using comma_source_first_sector_source[OF sector exponent offset packet]
     by (simp_all add: h_def steps_def n_def)
   have near: "comma_literal_path j (comma_chart_value p (Comma_Near f delta h))
       (comma_chart_value p (Comma_Near f delta (comma_symbolic_near_cut f h j)))"

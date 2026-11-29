@@ -1,5 +1,6 @@
 theory Comma_Total_Macro
   imports Comma_Decade_Residual_Core.Comma_Decade_Residual_Core
+    Comma_Cylinder.Comma_Finite_Transition
 begin
 
 declare comma_round_close.simps [simp del]

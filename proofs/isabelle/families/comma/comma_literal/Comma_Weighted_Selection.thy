@@ -1,5 +1,6 @@
 theory Comma_Weighted_Selection
   imports Comma_Chart_Bridge.Comma_Chart_Refinement
+    Comma_Cylinder.Comma_Finite_Transition
 begin
 
 text \<open>Partial selection within an admitted Entry block.  A selected

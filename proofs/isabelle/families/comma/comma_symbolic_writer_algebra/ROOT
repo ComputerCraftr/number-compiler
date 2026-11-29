@@ -1,0 +1,5 @@
+session Comma_Symbolic_Writer_Algebra = Comma_Arithmetic +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Writer
+    Comma_Symbolic_Weighted_Power
