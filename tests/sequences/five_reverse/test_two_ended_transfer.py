@@ -95,6 +95,35 @@ def test_same_source_advances_a_checked_two_ended_checkpoint(
         assert term.resource_ledger.counters["five_reverse_two_end_publications"] == 2
         assert term.resource_ledger.counters["five_reverse_two_end_cells"] > 0
         assert term.resource_ledger.counters["five_reverse_two_end_source_digits"] > 0
+        original_digits = str(_literal(seed, 32))
+        positions = (
+            0,
+            1,
+            2,
+            len(original_digits) - 3,
+            len(original_digits) - 1,
+            len(original_digits),
+        )
+        before_cells = term.resource_ledger.counters["five_reverse_two_end_cells"]
+
+        def forbidden_endpoint(_self: FiveReverseTerm) -> int:
+            raise AssertionError("issued border opened the complete endpoint")
+
+        with monkeypatch.context() as guarded:
+            guarded.setattr(FiveReverseTerm, "_endpoint_value", forbidden_endpoint)
+            for position in positions:
+                expected = (
+                    int(original_digits[-1 - position])
+                    if position < len(original_digits)
+                    else 0
+                )
+                assert term.digit(position) == expected
+        assert (
+            term.resource_ledger.counters["five_reverse_two_end_cells"] == before_cells
+        )
+        assert term.resource_ledger.counters["five_reverse_two_end_digit_hits"] == len(
+            positions
+        )
         clean = collect_ledger_metrics(term.resource_ledger, audit_payloads=True)
         assert clean.resource_audit_complete == 1
         assert clean.forbidden_future_payloads == 0
@@ -110,6 +139,8 @@ def test_same_source_advances_a_checked_two_ended_checkpoint(
             assert damaged.forbidden_future_payloads > 0
             with pytest.raises(ValueError, match="stale or foreign"):
                 term.source_transfer(17)
+            with pytest.raises(ValueError, match="stale or foreign"):
+                term.digit(0)
         finally:
             object.__setattr__(checkpoint, "width", original)
         physical = seed
@@ -134,6 +165,8 @@ def test_same_source_advances_a_checked_two_ended_checkpoint(
         with pytest.raises(ValueError, match="source/action binding changed"):
             term.source_transfer(17)
         term.seed -= 1
+        assert term.digit(3) == int(original_digits[-4])
+        assert term.resource_ledger.counters["five_reverse_endpoint_publications"] == 1
 
 
 def test_two_ended_revalidates_source_and_falls_back_on_missing_kernel(

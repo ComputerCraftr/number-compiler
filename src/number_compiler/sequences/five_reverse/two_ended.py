@@ -176,6 +176,46 @@ class FiveEdgeOwner:
         self._states.dispose()
         self._issued = None
 
+    def initial_digit(
+        self,
+        source: FiveReverseSource,
+        generation: int,
+        max_steps: int,
+        max_state_bits: int,
+        scratch_owner: int,
+        position: int,
+    ) -> int | None:
+        """Project the already-issued initial border without opening its source."""
+        if source is not self.source or self.binding != (
+            source,
+            generation,
+            max_steps,
+            max_state_bits,
+            scratch_owner,
+        ):
+            raise ValueError("five-reversal edge checkpoint guard changed")
+        retained = self._states.get(0)
+        if retained is None:
+            return None
+        if (
+            type(retained) is not FiveEdgeCheckpoint
+            or retained.source is not source
+            or retained.start != generation
+            or _snapshot(retained) != self._issued
+        ):
+            raise ValueError("five-reversal edge checkpoint is stale or foreign")
+        port = retained.initial
+        if position >= port.decimal_width:
+            result = 0
+        elif position < 3:
+            result = port.low_digits[position] if position < len(port.low_digits) else 0
+        elif (from_high := port.decimal_width - 1 - position) < 3:
+            result = port.high_digits[from_high]
+        else:
+            return None
+        self.ledger.bump(keys.FIVE_REVERSE_TWO_END_DIGIT_HITS)
+        return result
+
     def transfer(
         self,
         source: FiveReverseSource,

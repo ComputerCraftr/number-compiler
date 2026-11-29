@@ -176,6 +176,18 @@ class FiveReverseSourceAdapter:
             pointed = self.pointed_digit(source, position, scratch_owner)
             if pointed is not None:
                 return pointed
+            if self._edges is not None:
+                self.validate_source(source)
+                digit = self._edges.initial_digit(
+                    source,
+                    self.term.generation,
+                    self.term.max_steps,
+                    self.term.max_state_bits,
+                    scratch_owner,
+                    position,
+                )
+                if digit is not None:
+                    return digit
         value = endpoint()
         for _ in range(position):
             value //= 10

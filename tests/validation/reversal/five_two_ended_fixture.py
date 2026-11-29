@@ -108,6 +108,23 @@ def main() -> None:
                 assert terminal["low_digits"] == list(
                     map(int, str(int(text) % 1000)[::-1])
                 )
+                original_digits = str(literal(seed, 32))
+                before = len(work)
+                for position in (
+                    0,
+                    1,
+                    2,
+                    len(original_digits) - 3,
+                    len(original_digits) - 1,
+                    len(original_digits),
+                ):
+                    expected = (
+                        int(original_digits[-1 - position])
+                        if position < len(original_digits)
+                        else 0
+                    )
+                    assert context.term.digit(position) == expected
+                assert len(work) == before
     assert [ticks for ticks, _ in work] == [32, 16, 32, 16, 1]
     compiler.clear_powered_cache()
 
