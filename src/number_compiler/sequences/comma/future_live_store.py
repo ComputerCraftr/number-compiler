@@ -27,6 +27,7 @@ from number_compiler.sequences.comma.future_live_graph import (
 )
 from number_compiler.sequences.comma.future_source_mdd import SourceBranch
 from number_compiler.sequences.comma.physical_nth_candidate import _source20_from_graph
+from number_compiler.sequences.comma.physical_writer_candidate import PhysicalFragment
 
 # Populating this requires the checked v4 session, theorem, contract, claim set
 # and exact export digest to be reviewed as a single release change.
@@ -175,12 +176,21 @@ class _RankFreeFutureStore:
             finally:
                 self._loading = False
 
+    def _require_active(self) -> None:
+        with self._lock:
+            if self._closed or self._graph is None or self._admission is None:
+                raise PermissionError("rank-free Future store has no active admission")
+            current = _registered_v4_release()
+            if current is None or _admission_signature(current) != self._admission:
+                raise PermissionError("rank-free Future registration changed")
+
     def _nth(
         self,
         index: int,
         *,
         charge_work: Callable[[int], None],
         charge_bits: Callable[[int], None],
+        visit: Callable[[PhysicalFragment | None, int], None] | None = None,
     ) -> int:
         """Use the retained graph for one zero-based source-20 cut."""
         if type(index) is not int or index < 0:
@@ -194,7 +204,7 @@ class _RankFreeFutureStore:
             current = _registered_v4_release()
             if current is None or _admission_signature(current) != admission:
                 raise PermissionError("rank-free Future registration changed")
-            value = _source20_from_graph(graph, index, charge_work, charge_bits)
+            value = _source20_from_graph(graph, index, charge_work, charge_bits, visit)
             current = _registered_v4_release()
             if (
                 self._closed
@@ -233,11 +243,18 @@ class _RankFreeFutureLease:
     def resource_ledger(self) -> ResourceLedger:
         return self._store._ledger
 
+    def require_active(self) -> None:
+        """Check registration and lifetime before using retained results."""
+        self._store._require_active()
+
     def nth(
         self,
         index: int,
         *,
         charge_work: Callable[[int], None],
         charge_bits: Callable[[int], None],
+        visit: Callable[[PhysicalFragment | None, int], None] | None = None,
     ) -> int:
-        return self._store._nth(index, charge_work=charge_work, charge_bits=charge_bits)
+        return self._store._nth(
+            index, charge_work=charge_work, charge_bits=charge_bits, visit=visit
+        )

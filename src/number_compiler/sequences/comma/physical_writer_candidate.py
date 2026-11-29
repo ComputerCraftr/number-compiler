@@ -117,6 +117,26 @@ class PhysicalStop:
         """Inspect bounded round fragments without flattening the writer."""
         return _iter_fragments(self._tree)
 
+    def visit_prefix(
+        self,
+        offset: int,
+        visit: Callable[[PhysicalFragment, int], None],
+    ) -> None:
+        """Visit only represented weighted fragment prefixes, never literal steps."""
+        if type(offset) is not int or not 0 <= offset <= self.duration:
+            raise ValueError("offset is outside the physical path")
+        if not callable(visit):
+            raise TypeError("physical prefix needs a fragment visitor")
+        remaining = offset
+        for fragment in self.iter_fragments():
+            if remaining == 0:
+                break
+            taken = min(remaining, fragment.steps)
+            visit(fragment, taken)
+            remaining -= taken
+        if remaining:
+            raise ArithmeticError("physical fragments do not cover their duration")
+
     def at(
         self, offset: int, *, charge_work: Charge = None, charge_bits: Charge = None
     ) -> int:

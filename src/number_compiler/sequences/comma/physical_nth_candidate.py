@@ -18,6 +18,7 @@ from number_compiler.sequences.comma.future_live_graph import (
     parse_live_graph_payload,
 )
 from number_compiler.sequences.comma.physical_writer_candidate import (
+    PhysicalFragment,
     physical_first_stop,
     source20_first_stop,
 )
@@ -64,6 +65,7 @@ def _nth_from_boundary(
     index: int,
     charge_work: Callable[[int], None],
     charge_bits: Callable[[int], None],
+    visit: Callable[[PhysicalFragment | None, int], None] | None = None,
 ) -> int:
     while True:
         charge_work(1)
@@ -90,7 +92,12 @@ def _nth_from_boundary(
                 "physical continuation source changed during selection"
             )
         if index <= writer.duration:
+            if visit is not None:
+                writer.visit_prefix(index, visit)
             return writer.at(index, charge_work=charge_work, charge_bits=charge_bits)
+        if visit is not None:
+            writer.visit_prefix(writer.duration, visit)
+            visit(None, 1)
         index -= writer.duration + 1
         exponent = writer.exponent
         current = selected
@@ -117,6 +124,7 @@ def _source20_from_graph(
     index: int,
     charge_work: Callable[[int], None],
     charge_bits: Callable[[int], None],
+    visit: Callable[[PhysicalFragment | None, int], None] | None = None,
 ) -> int:
     """Evaluate a source-20 query against an already checked graph snapshot."""
     prelude = source20_first_stop(charge_work=charge_work, charge_bits=charge_bits)
@@ -131,7 +139,12 @@ def _source20_from_graph(
         raise ValueError("source-20 first Fork has a different live slot")
     charge_bits(index.bit_length() + 1)
     if index <= prelude.duration:
+        if visit is not None:
+            prelude.visit_prefix(index, visit)
         return prelude.at(index, charge_work=charge_work, charge_bits=charge_bits)
+    if visit is not None:
+        prelude.visit_prefix(prelude.duration, visit)
+        visit(None, 1)
     return _nth_from_boundary(
         graph,
         north,
@@ -139,4 +152,5 @@ def _source20_from_graph(
         index - prelude.duration - 1,
         charge_work,
         charge_bits,
+        visit,
     )
