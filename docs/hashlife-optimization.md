@@ -19,8 +19,6 @@ See [shared research](research/shared.md) for the algebra and
 - Count reflected coordinates as chart transport. Reverse/add physical carry
   travels only LSD to MSD.
 
-The removed decimal 757/179 machine has no production or oracle exemption.
-Generic finite-effect arithmetic and the separate Collatz resources remain.
 Proofs for supplied actions do not establish cheap discovery of those actions.
 
 ## Measurements
@@ -29,17 +27,11 @@ Use [metrics schema 8](metrics.md#metrics-schema-8). Report construction, discov
 failed work, retained nodes and peak storage separately. A small final root,
 large symbolic exponent or warm cache hit does not establish a construction bound.
 
-Canonical commands:
-
-```console
-python -m devtools.benchmarks.causal_tile_growth_runner --output /tmp/NEW-growth.json
-python -m devtools.checks.action_morphism_adversarial_audit --help
-```
-
-The growth runner preserves horizons 16–1024, five cold trials per sample and
-60-second/4-GiB worker guards. Missing samples, refused construction and timeouts
-remain failures. Its report distinguishes the requested, observed and missing
-manifests; it does not certify the complete production release.
+The [causal tile growth runner](../devtools/benchmarks/causal_tile_growth_runner.py)
+records requested, observed and missing samples under guarded execution.
+Missing samples, refused construction and timeouts remain failures. Use the
+[development guide](development.md#reproducible-release-commands) for
+reproduction and release checks.
 
 Measure warm and cache-bypassed queries separately from fresh installed CLI
 processes. Include discovery and construction in cold cost. Use independent

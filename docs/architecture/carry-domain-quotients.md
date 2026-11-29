@@ -209,12 +209,9 @@ September 10, 2026. Their SHA-256 content identities are:
 - Two-wire carry and Frobenius response: `866559371c478e836da5b5e3bbb4c9c7ef145499090bc78c025ea22eb63f0c5a`.
 - Reverse transport/birth cancellation: `9829aece2b4b40c1f644b83503f8bf3d35aafc752c206facf0d02f9d1d4bd6ef`.
 
-Implemented here: bounded two-wire carry metadata, constant-size eligible-radix
-semigroup construction, exact successor-sharing regressions, and removal of
-unused one-interval causal scans. Not established: arbitrary-depth active
-consumer discharge, a complete Collatz domain/innovation quotient, or universal
-sublinear cold execution. Release measurements must count remaining exact
-causal construction alongside successful bounded-summary reuse.
+The implemented two-wire metadata admits constant-size semigroup construction
+in eligible radices. Arbitrary-depth consumer discharge, a complete Collatz
+domain/innovation quotient, and a universal sublinear cold bound remain open.
 
 All prefix, source-death, symmetry, and synchronizing-blank identities are
 conditional certificates. Their consumers must check the kernel identity,

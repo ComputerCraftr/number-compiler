@@ -74,8 +74,7 @@ The original source carry domains determine the producer's spatial midpoint
 ports. Known producer ports specialize `ReversePrimitiveOutputMorphism`
 before decision-function construction, using the admitted primitive kernel
 as the canonical scalar evaluator. Its result is a bounded local output
-literal. The fully parametric local law is independently checked at all
-20 × 43 × 5 symbol/port assignments, including blank and growth edges.
+literal. The independently checked local law includes blank and growth edges.
 
 Local outputs map into `ReverseBoundOutput`: a function of **every** next
 primitive consumer carry state. Spatial composition is memoized by these
@@ -121,18 +120,10 @@ annihilation is inferred from the separate mod-32 sector certificate.
 
 ## Checked scope and remaining release obligations
 
-The tests exhaust all 1,444 local symbol/carry combinations, check exact output
-and threshold projections, and compare the combined F5 function with its
-transport-plus-birth construction. They verify both supplied cancellation
-witnesses **coordinate by coordinate** with tile construction poisoned. The
-test-only witness oracle supplies original carry boundaries; it is not a new
-production row scanner or a whole-row behavior ID.
-
-All 361 symmetric width-three inputs also pass with symbolic forward prefix
-actions and growth selection, including the next output carry action. Local
-symbolic substitution agrees with direct composition. Homogeneous temporal
-composition agrees with independent Laurent convolution. These checks are
-distinct from executing arbitrary reverse/add temporal squares.
+Exhaustive local checks cover the exact output and threshold projections,
+including both supplied cancellation witnesses at every coordinate.
+Independent comparisons verify symbolic substitution and homogeneous Laurent
+composition. The checks leave arbitrary temporal squaring open.
 
 Still required before active whole-profile scheduler admission:
 
@@ -146,7 +137,5 @@ Still required before active whole-profile scheduler admission:
    non-injectivity measurements over input bindings, and the public 196
    N=16 through 1024 scaling gate.
 
-The connected carry projection does not manufacture an active
-`FutureBehaviorClassID` from a finite output observation. Its elimination of
-primitive-edge work does not establish a better asymptotic point-query scaling
-curve; see the current morphism-connection checkpoint for measured work.
+The connected projection supplies a finite output observation. A reusable
+`FutureBehaviorClassID` requires the full continuation argument above.

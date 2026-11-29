@@ -155,7 +155,11 @@ derived from the endpoint and supplies no new predictive source certificate.
 Metrics alone never construct these ports.
 
 `--info spatial.stencil --spatial-stencil-position P` demands one LSD-indexed
-digit from an admitted temporal cylinder. `--info temporal.bank` reports the
+digit from an admitted temporal cylinder. A single stencil request with
+`--no-value` can use a source-certified C0 aperture beyond the full-term step
+limit. The finite prefix, clipped recurrence, and packed state must still fit
+their budgets. This route returns the selected digit.
+`--info temporal.bank` reports the
 admitted border’s forced growth/carry word and separately labeled bounds for
 conditional observers. Both share bounded, charged entry discovery and avoid
 rendering the full endpoint. A source without a certified entry returns an
@@ -529,12 +533,10 @@ For example, `number-compiler reverse-add --seed 196 --nth 20` emits
 length reads the admitted extent without rendering digits or replaying a
 separate carry history. Metrics-only requests leave that construction lazy.
 
-The scheduler applies bounded T2/T4 pair blocks and composes larger requests
-from completed children. The old decimal 128-iteration cap is removed; resource
-budgets still apply. This does not establish an unrestricted temporal quotient,
-a subquadratic cold-construction bound or cross-request reverse cache savings.
-Nondecimal fallback limits are unchanged. Guarded homogeneous/alternating
-interior formulas alone do not authorize a whole-integer endpoint.
+Resource budgets apply to requests at any horizon. Guarded
+homogeneous or alternating interiors require a separate whole-endpoint
+certificate to supply a value. See [reverse/add research](research/reverse-add.md)
+for construction scope.
 
 `--info temporal.matrix --temporal-matrix-kind innovation` reports endpoint-consistent innovation moments from
 the completed decimal occurrence. With `--temporal-matrix-modulus M`, it transports

@@ -129,26 +129,11 @@ execution oracle. `cache_admit` abstracts optional cache reservation, so cache
 refusal cannot change the numeric result. A request-wide budget failure in
 Python still refuses the request rather than satisfying a success theorem.
 
-Build the concrete bridge (which builds its registered dependencies) with:
-
-```console
-.venv/bin/python -m devtools.checks.release --suite proofs --session Balanced_Dyadic_Integration
-```
-
-The new theories audit exported theorem dependencies for oracles. Session
-registration disables quick-and-dirty proofs. The project guard remains
-300 seconds per Isabelle session, 6 GiB across the process tree and four prover
-threads, with one session building at a time.
-
-The bounded differential checks in
-[`test_balanced_proof_refinement.py`](../../tests/hashlife/execution/test_balanced_proof_refinement.py)
-compare both laws, arbitrary split boundaries, high fibers, safety summaries,
-retained branch support, exact memo reuse, eviction, and optional memo refusal
-against an independent literal two-branch reference. Existing lifecycle and
-authority tests in `test_dyadic_effect_reuse.py` cover constructor budget
-rollback, stale/foreign handles, and exact-cycle high-fiber separation.
-These tests can catch a bad refinement mapping; they do not turn Python into
-verified code or establish global Collatz/Antihydra claims.
+The registered `Balanced_Dyadic_Integration` session audits exported theorem
+dependencies for oracles. The [validation guide](../development.md#reproducible-release-commands)
+owns its build and resource policy. Bounded differential and ownership checks
+cover the executable mapping. Global Collatz and Antihydra claims remain
+separate.
 
 ## Shifted parity arithmetic and its integration boundary
 
@@ -281,8 +266,8 @@ proves `256 * H^8(x) = M(x mod 256) * x + B(x mod 256)`.
 The executable forward-coefficient recurrence supplies `M,B`, and
 `collatz_qprefix_low` establishes that every higher lift selects the same
 normalized symbols. This is the arithmetic used by the lazy production D8
-table. Independent finite tests check all 256 residues, several large lifts,
-physical clocks, optional F5 transport and exact cycle entry.
+table. The local arithmetic also admits independent finite checks of its
+physical clock and source lifts.
 
 The theorem is unconditional finite arithmetic. It does not certify Python
 cache authority, prove the scheduler's publication code, or bound the number
@@ -331,10 +316,7 @@ matching a finite quotient label does not discharge that invariant.
 work avoided by a valid memo hit. They do not erase key construction, admission,
 integer arithmetic or Python storage validation.
 
-The normalized parity germ has moved into the focused `Source_Cache_Integration`
-session. It imports its actual physical-map and dyadic-source dependencies,
-without the unused full physical-cylinder/balanced-family branch. The broader
-session imports this canonical owner; no arithmetic was copied. Build with
-`python -m devtools.checks.release --suite proofs --session Source_Cache_Integration`.
-Whole-constructor refinement, generation-qualified Python cache lifecycle,
-reverse output publication and cold construction bounds remain separate gates.
+The normalized parity germ belongs to `Source_Cache_Integration`, with its
+physical-map and dyadic-source dependencies. Whole-constructor refinement,
+generation-qualified Python cache lifecycle, reverse output publication and
+cold construction bounds remain separate gates.

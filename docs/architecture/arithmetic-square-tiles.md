@@ -14,11 +14,9 @@ Each step sign-canonicalizes its input, calls the shared adaptive convolution,
 reduces through the block's canonical quotient ring, signed-lifts the exact
 folded coefficients, and calls the shared `RadixCarryBlock` end-around
 normalizer.  The next canonical block is built directly from the normalized
-digits.  The old family-specific cyclic and negacyclic projection entrypoints
-are no longer on this execution path, and all convolution and carry work is
-still charged.
+digits. Convolution and carry work are both charged.
 
-The shared square convolution now has a square-specific triangular kernel.  A
+The shared square convolution has a square-specific triangular kernel. A
 leaf computes each unordered digit pair once, doubles cross terms, and charges
 that doubling as an addition; recursive blocks use three subsquares.  It does
 not route a square through the general two-input multiplication kernel.  This

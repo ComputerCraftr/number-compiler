@@ -497,12 +497,12 @@ not create another versioned microtask report.
   requirement and a link to its evidence owner. Do not copy run counts, timing
   tables, receipt lists or previous dispositions into this page.
 - **Weekly sprints:** the owning topic records changes and the evidence needed
-  to assess them. Keep one scoped result and receipt per check; replace
-  superseded checkpoints in an active topic instead of appending every failed
-  attempt and successful rerun. Retain a baseline only when it supports a real
-  before/after comparison, and a failure only while it explains an unresolved
-  obligation or a useful rejected approach. Do not repeat receipt details in
-  multiple sections. Completed dated records remain historical, not current gates.
+  to assess them. Keep the source identity, durable outcome, measurement scope
+  and concise open obligations. Summarize the reason for an unresolved gate or
+  a useful rejected approach. Keep machine paths, commands, run diagnostics,
+  fixture setup and detailed counters with local evidence or executable tests.
+  Record meaningful before/after comparisons once. Completed dated records
+  describe their original checkout.
 - **Research papers:** definitions, propositions, assumptions, proof sketches,
   counterexamples and open mathematical constructions. Link to sprint evidence
   and release status. Do not duplicate test tallies, operational failure logs or
@@ -510,7 +510,8 @@ not create another versioned microtask report.
   counterexample remains relevant even after an implementation bug is fixed.
 - **Architecture and API guides:** current responsibilities and user-visible
   behavior. The proof index owns formal statements, assumptions and build
-  references; the validation guide owns commands and execution limits.
+  references. The CLI and development guides own supported commands and
+  execution limits.
 
 Weeks run Sunday–Saturday. File a topic once in its completion week and state
 its actual date range; keep the weekly index short. Use Git for prior versions
@@ -557,9 +558,10 @@ Historical summaries record what a particular run observed. Their raw artifact
 paths describe local outputs and are not downloadable evidence in this checkout.
 Historical fingerprints and reported passes do not certify a later source tree.
 
-Generate fresh evidence with canonical `devtools` commands. Historical checkpoint launchers have been retired; their recorded commands describe those historical runs only. Comparisons may require a separately measured baseline. Use a fresh run directory and preserve it locally
-while reviewing a result. Keep concise conclusions, commands, limitations and
-source provenance in reviewed summaries; do not paste console transcripts.
+Generate fresh evidence with canonical `devtools` commands. Comparisons may
+require a separately measured baseline. Preserve the fresh run directory
+locally while reviewing a result. Keep conclusions, limitations and source
+provenance in the reviewed summary.
 
 This retention policy does not change release gates. Full release evidence must
 still be generated and checked against the current source, using the existing

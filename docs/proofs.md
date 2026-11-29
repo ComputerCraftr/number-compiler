@@ -91,12 +91,8 @@ connects the shared skew endpoint and finite inverse-threshold envelope:
 
 These are finite algebra and rewrite lemmas. Full Python hull-stack refinement,
 canonicality, source-selector refinement and a bound on source application are
-not implied. Oracle audits cover the exported results. Build the registered
-core and Mahler consumer with:
-
-```sh
-python -m devtools.checks.release --suite proofs --session Associated_Action_Core --session Antihydra_Mahler_Integration
-```
+not implied. Oracle audits cover the exported results in the registered
+`Associated_Action_Core` and `Antihydra_Mahler_Integration` sessions.
 
 ## Inventory and existing branches
 
@@ -291,13 +287,8 @@ session dispositions are recorded in the [release gates](release-status.md).
 safety. Its integer orbit is the existing Antihydra source owner. It proves
 finite exclusions and necessary all-time conditions, not a global decision.
 
-```console
-python -m devtools.checks.release --suite proofs --session Mahler_Safety_Cylinders
-```
-
-Use the shared release runner and current per-session policy for acceptance. The four
-theories audit their exported results with `Thm_Deps.all_oracles`. A successful
-focused build does not replace aggregate release validation.
+The four theories audit their exported results with `Thm_Deps.all_oracles`.
+A successful focused build does not replace aggregate release validation.
 
 The same session includes
 [`Mahler_Cyclotomic_Boundary`](../proofs/isabelle/integration/antihydra_mahler/mahler_safety/Mahler_Cyclotomic_Boundary.thy):
@@ -334,10 +325,6 @@ spatial observer for source authority. The production comparison is
 it uses the shared Collatz carry/F5 owner and Antihydra arithmetic cylinders.
 F5 table refinement, temporal grammar closure and non-halting remain separate.
 
-```console
-python -m devtools.checks.release --suite proofs --session Mahler_Source_Transport
-```
-
 ## Joint-adic arithmetic and history-free projections
 
 The shared session now includes:
@@ -353,11 +340,7 @@ The shared session now includes:
 The family source-lift interpretations already discharge their one-step laws.
 The new results do not prove source discovery is logarithmic, identify observer
 equality with source authority, or establish an all-time safe/fail invariant.
-The shared session's oracle audit includes the new lemmas. Reproduce with:
-
-```console
-python -m devtools.checks.release --suite proofs --session Shared_S_Arithmetic
-```
+The `Shared_S_Arithmetic` session's oracle audit includes these lemmas.
 
 The [dated shared record](sprints/week-of-2026-09-20/shared.md) retains the
 earlier validation history. Focused results do not replace all-session release
@@ -396,21 +379,9 @@ its input must be a completed spatial image. Temporal witnesses are rejected,
 including witnesses in undemanded siblings. The theorem does not prove temporal
 closure, source extent, the iterative Python worklist or its complexity bound.
 
-Verify the focused theory with:
-
-```console
-python -m devtools.checks.release --suite proofs --session Reverse_Cylinder_Length_Refinement
-```
-
-For **all repository sessions and their dependencies**, use:
-
-```console
-python -m devtools.checks.release --suite proofs
-```
-
-The shared runner enforces the current per-session validation policy. `-d ... -a` instead
-selects every installed session, including unrelated Isabelle examples; a
-result from that broader invocation is not the repository aggregate check.
+The registered `Reverse_Cylinder_Length_Refinement` session owns the focused
+theory. The shared runner enforces the repository session policy described in
+the [validation guide](development.md#reproducible-release-commands).
 
 ## Comma arithmetic and boundary cutover
 
@@ -437,7 +408,7 @@ boundary-cutover acceptance target. The split provides focused feedback:
 | `Comma_Weighted_Macro` | Given an admitted sector with exponent at least two and a successful macro result, `comma_macro_run_literal_refinement` proves an exact literal path with `weight=w+n`, terminal chart and complete ordered children. Also proves exact cycle weights and valid-state set cardinality 14,784. | Successful evaluation is still a premise: totality within the fuel bound, affine fragment selection and the Python consumer are not discharged by this induction. |
 | `Comma_Finite_Transition` | One weighted Entry/Near constructor; control erasure, exact chart interpretation, closed repeated guard and maximal cycle count, symbolic weight evaluation, and terminal-chart retention. | `boundary_chart.py` owns the corresponding Python moves. `boundary_quotient.py` consumes their emitted weights; finite-graph tooling erases them. Successful bounded evaluation remains a premise of general run results; this theory does not establish all-state totality or the winning-cycle instance. |
 | `Comma_Round_Closure` | A well-founded, fuel-free decimal-round constructor. Non-crossing chart moves strictly decrease `(9-f)*1024+600` for Entry and `(9-f)*1024+H` for Near; the result refines an exact canonical trace to a fork, landmine, crossing or invalid input. | Derived control over the same weighted owner. A round stops at the first 9-to-1 crossing; this theorem does not prove termination of repeated rounds, exclude invalid results for all admitted inputs, or justify branch pruning. |
-| `Comma_Decade_Control` | Admitted rounds exclude Invalid, preserve the source exponent until crossing, and normalize the crossing target to its residue phase and bounded offset. A checked decreasing rank implies repeated-round termination. | `comma_decade_control` returns only an outcome; operation counts are separate diagnostics. Build `isabelle-163-decade` checks these generic results, not the 84,084-state rank instance or future branch safety. |
+| `Comma_Decade_Control` | Admitted rounds exclude Invalid, preserve the source exponent until crossing, and normalize the crossing target to its residue phase and bounded offset. A checked decreasing rank implies repeated-round termination. | The return is the control outcome. Concrete all-state admission and branch safety require separate proofs. |
 | `Comma_Canonical_Domain` | Separates the coarse Entry box from `x ≤ 89+f` sector publication and the sector-1 decade root. Proves canonical `Next` preservation, crossing-to-root conversion and fabricated-root rejection. | This diagnostic establishes necessary domain bounds. Global reachability and future branch safety require separate proofs. |
 | `Comma_Decade_Observation` | The demanded decade outcome is the weighted round's terminal projection. On admitted states it equals the existing decade control, so checking the observed rank obligations checks that same rank. | Downstream bridge avoids a dependency cycle. The direct evaluator preserves the source equation without reconstructing a scalar round or full weighted certificate per row. |
 | `Comma_Decade_Rank_Data` / `Comma_Fast_Rank_Smoke` | The data-only session defines untrusted exact-height candidates. Selected lookup is shared with the one-step checker; the smoke retains all 91 phase-zero rows, numeral-alias coverage and rejection of a flat rank or insufficient bound. | Candidate bytes are independently reproduced for all 84,084 states. A checked first phase is not the full Isabelle instance. The former observed-rank checker and duplicate full instance were removed; their positive canonical rank assertion belongs to `Comma_Fast_Totality`. |
@@ -478,7 +449,7 @@ boundary-cutover acceptance target. The split provides focused feedback:
 | `Comma_Future_Check` session | Kernel-checked generic complete-child rank checking, exact exponent-gain cycle checking, and conditional lifting to positive infinite literal paths and losing-branch exclusion. | The generic checker supplies conditional lemmas. Concrete source-wide ordered Future and weighted selection require separate proofs. |
 | `Comma_Unique_Path` / `Comma_Future_Source` | Generic unique-path composition and endpoint lemmas have one owner in Literal Bridge. Source-20 applications depend on that owner downstream. | Generic Future checks reuse the source-20 prelude. Source-20 applications require their own checked source bindings. |
 | `Comma_Round_Phase_Slice` | Exact round equations for all 91 offsets at phase five, including complete terminal charts and gains. | Bounded regression only. Its retained round equations do not supply the full 84,084-state rank check or the separate branch-safety classification. Timings and cache measurements belong to the weekly record. |
-| `Comma_Round_Weights` | A canonical control prefix has a weighted prefix over the same edges. With matching residue/exponent phase, exponent at least five and an admitted source chart, that prefix refines a literal path. Crossing adds one literal transition; fork and landmine inspections add none. | Build `isabelle-178-round-weights` checks the observation and admitted literal-path corollaries. Entry edges may represent many literal transitions, so control-operation counts cannot be substituted for CLI indices. This does not establish global constructor totality. |
+| `Comma_Round_Weights` | A canonical control prefix has a weighted prefix over the same edges. With matching residue/exponent phase, exponent at least five and an admitted source chart, that prefix refines a literal path. Crossing adds one literal transition; fork and landmine inspections add none. | Entry edges may represent many literal transitions. CLI indices count the literal transitions, and global constructor totality requires separate proof. |
 | `Comma_Chart_Action` | Chronological affine chart composition reuses the shared skew action. Guard pullback preserves all five comparison relations, ordered event decorations and the first matching decoration. Canonical Entry, internal Near and seam transitions refine chart coordinates; ordinary and power-of-ten seam regressions are checked. | `Comma_Chart_Action` is a focused session. These are chart and guard laws, not the complete guarded/weighted round constructor, totality instance or infinite-branch theorem. Guards cannot be replaced by a scalar minimum without a further reduction proof. |
 | `Comma_Terminal_Event` | Exact Near-event guard classification, canonical chart action, complete ordered children, and zero/unit literal weights. The source digit is derived from admitted headroom. | The focused child session reuses the checked chart heap. Fork/landmine inspection consumes no edge; landmine admission conjoins both walls. This does not establish a complete round or future branch safety. |
 | `Comma_Run_Germ` | An executable `(sector, headroom)` Near germ refines the canonical prefix, literal count and first decisive event. Actual signed headroom displacement telescopes to `t-h`. Sector composition refines `comma_round_close` and terminates within nine sector calls on admitted sources. | This is exact control refinement. Its round literal-prefix result provides an existential weight; it is not the complete guarded/weighted constructor or a production weighted selector. |
@@ -511,18 +482,12 @@ selection development. Its child `Comma_Literal_Bridge` checks
 with binary prefix selection, including both endpoints, conditional on a
 successful canonical trace. This remains distinct
 from total construction and the Python fragment encoding refinement.
-The unused, unbuilt `Comma_Source_Prelude` draft and its 42 scalar checkpoint
-rows have been deleted. Its intended literal-path and terminal-child assertions
-remain in `Comma_Source_Entry`, which inherits the canonical literal bridge.
-Its parent `Comma_Source_Entry_Witness` checks the 230 candidate chart positions
-and their exact weights (build `isabelle-170-entry-witness`). Saving that parent
-heap avoids repeating those checks during repairs to the downstream source proof.
-Build `isabelle-187-source-entry` checks the small-exponent-to-weighted handoff
-and a literal path of 412,987,858 transitions from 20 to 19,999,999,918, together
-with its complete two-child set. Build `isabelle-201-source-unique` additionally
-checks `comma_source20_to_fork_unique`: every preceding transition has exactly
-one child, with no remaining premises. Neither result selects the infinite
-child at that fork or retires the scalar reference.
+`Comma_Source_Entry_Witness` checks the candidate chart positions and
+exact weights. `Comma_Source_Entry` checks the small-exponent handoff,
+the literal path of 412,987,858 transitions from 20 to 19,999,999,918,
+and its complete two-child set. `comma_source20_to_fork_unique` proves
+that every preceding transition has exactly one child. Infinite-child
+selection at the fork requires separate authority.
 The current source proof uses `comma_control_trace_indexed`, an induction on
 the checked control trace, rather than `comma_finite_weighted_run`. The source
 entry, exact transition count and uniqueness theorems pass the native
@@ -537,10 +502,8 @@ coverage of every boundary state is required before the maximum witness depth
 becomes a global bound. The tiny `Z(7,5)` instance and corrupted-witness
 rejections are checked. No all-state instance or fuel removal follows from
 this generic checker alone.
-The literal bridge passes build `isabelle-132-selection`; the local witness
-checker and preserved regression pass `isabelle-128-witness-regression`.
-`Comma_Round_Totality` passes build `isabelle-144-round` and imports the chart
-bridge directly, without forest or scalar-reference ancestry. Repeated-round
+The literal bridge and local witness checker pass their focused checks.
+`Comma_Round_Totality` imports the chart bridge directly. Repeated-round
 totality still needs the concrete internal-rank instance; that rank concerns
 constructor termination, separately from the losing rank for literal branches.
 Source entry and prefix uniqueness are checked; global totality and future

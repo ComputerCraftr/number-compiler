@@ -19,17 +19,12 @@ Fermat and Mersenne share the concrete `sequences.power_numbers` algebra rather
 than duplicating it into two implementations. Their public specifications and
 compiled terms remain separate.
 
-Public reverse-add, physical Collatz, and supported generic compositions now
-construct `TileScheduler` applications. Temporal powers are compiled as a binary
-DAG; observations and explicit completion use the same canonical tile/result
-arena. Required causal output tiles and completed midpoint results can be reused
-without a continuation backend.
-
-Legacy higher-continuation modules remain in the tree for still-unmigrated private
-tests and developer comparisons. They are no longer selected by the public index
-constructor. Removing those modules and their remaining callers is unfinished;
-this routing change does not establish the performance release gate. Radix
-consumer migration is tracked in the release status.
+Public reverse/add, physical Collatz, and supported generic compositions use
+`TileScheduler`. Temporal composition shares canonical tiles, completed
+midpoints, and results with admitted observations. Family adapters establish
+the exact source, applicable action, and scope of that reuse. See
+[release status](release-status.md) for the remaining construction and
+performance obligations.
 
 Developer checks, independent proof construction, benchmarks and experiments
 live in regular `devtools` packages outside the production distribution.
@@ -46,6 +41,6 @@ maps the local carry/output and radial research to these owners without reviving
 the old image/provider runtime.
 
 The [carry-domain quotient notes](architecture/carry-domain-quotients.md) document
-the newer reverse transport/birth collision witnesses, Collatz two-wire carry
+the reverse/add transport and birth collision witnesses, Collatz two-wire carry
 law, projected frame characters, and the distinction between those research
 results and validated production reuse.

@@ -112,17 +112,10 @@ is not replaced by this radix-64 implementation.
 
 ## Evidence and remaining work
 
-Tests prove the complete raw partition, exact affine reconstruction, every
-primitive carry assignment, all 24,576 raw two-cell/phase shift assignments,
-and all 18 growth cases. They check symbolic carry/correction aliases, local
-temporal composition, invalid sorts and budgets, independent ownership and
-payload audits, and live routing with the previous raw-field builder poisoned.
-
-Streaming one-, two- and four-event results agree with independent arithmetic
-on boundary witnesses and deterministic random sources through 2,048 bits.
-Two-event execution also agrees for all 2,048 positive odd sources below 4,096,
-covering all six residual phases. Existing sentinel differential tests provide
-additional cross-radix validation.
+Exhaustive primitive checks cover the raw partition, affine reconstruction,
+joined shifts and growth. Bounded streaming results agree with independent
+arithmetic, including the six residual phases. Executable checks also cover
+budget refusal and source ownership.
 
 Universal temporal minimization, an authenticated affine-register update law
 for the claimed two-event potential, Frobenius reduction of that register,
@@ -131,9 +124,8 @@ state counts and terminal-halo bounds are not compiler guarantees.
 
 ## Carry-domain and Hensel validation — September 10
 
-The [September 7–13 retrospective validation checkpoint](../sprints/history/2026-09-07--2026-09-13/README.md)
-adds `tests/validation/research/collatz/test_carry_domain_hensel_quotient.py`.
-It is research evidence only; no new production identity is admitted.
+The [September 7–13 retrospective](../sprints/history/2026-09-07--2026-09-13/README.md)
+records the finite research evidence. It grants no new production identity.
 
 The five primitive carry actions have fibers `21/1/20/1/21` across the 64
 digits. This `64 -> 5` current-domain partition is different from the
@@ -146,8 +138,8 @@ The full EQ regression uses source 58723, with radix-64 digits `(35,21,14)`.
 The accelerated output is `(21,32,21)` and the following frame crop removes
 one low sentinel, leaving `(32,21)`. Position one is EQ both before the event
 and after the crop. A raw-output-only EQ argument cannot authorize a rewrite
-on the complete temporal path. The growth check covers every positive odd
-16-bit source, including the empty normalized field of an all-sentinel input.
+on the complete temporal path. The normalized field of an all-sentinel input
+can be empty.
 
 For normalized source m and residual phase e, the next valuation pulls back
 exactly to `v2(9*m + 3 + 2**e) - e`. `RationalPadicRootGerm` obtains it from

@@ -104,12 +104,8 @@ an Isabelle refinement of this normalizer remains open.
 germ, but their next physical images at `Y=0` are `1` and `7`, respectively
 blank and one at that coordinate. This rejects current-point equality as
 temporal identity, not recursive source-parameterized demand grammars.
-The downloaded flat future DFA and reverse finite-reader experiments remain
-references; their state growth is not imported into production.
-The later recursive patch avoids that flat DFA but permits appending time
-after source information has been erased into a terminal point leaf. The
-weekly record gives an exact failing call and distinguishes it from the
-still-open source-bound recursive construction.
+A terminal point leaf that has erased source information cannot authorize
+appending physical time. A source-bound recursive construction remains open.
 
 [Selective import, input fingerprints and demand measurements](../sprints/week-of-2026-09-20/shared.md#affine-point-germ-consumers).
 
@@ -123,10 +119,9 @@ still-open source-bound recursive construction.
   and three edge bits loses skew-offset information. Distinct exact source
   occurrences remain inputs to any shared transformer; their different future
   effects alone are not a failure of occurrence-parameterized composition.
-- **Performance scope:** a bounded leaf-only sample found no additional reuse
-  from reduced precision. A proposed linear scan was therefore not installed.
-  Exact memo keys remain source-cylinder bound; no production minimality or
-  new asymptotic bound is claimed.
+- **Performance scope:** exact memo keys remain source-cylinder bound. The
+  reduced-precision law does not establish a minimal production quotient or a
+  new construction bound.
 
 [Corpora, collision witnesses and cost measurements](../sprints/week-of-2026-09-20/shared.md#powered-boundary-germ-audit).
 
@@ -446,13 +441,9 @@ Confusing these clocks changes the source cylinder.
   still have `2^k` possibilities; modular forgetting does not bound the retained
   Archimedean high fiber or establish convergence.
 
-Independent regression checks are in
-[test_integer_cylinder_chart.py](../../tests/arithmetic/fields/test_integer_cylinder_chart.py).
-They include variable clocks, forged skews, a singleton cycle with enormous
-precision, and poisoned input reconstruction/history readers. The supplied
-`collatz_joint_adic_quotient_report.md`, `collatz_future_grammar_closure_report.md`
-and patch remain external research inputs; their experiment claims are not
-current-source release evidence.
+The [independent regression checks](../../tests/arithmetic/fields/test_integer_cylinder_chart.py)
+cover source admission and variable clocks. Finite experiments do not establish
+the source-selected future at arbitrary depth.
 
 <a id="updated-saturated-publication-patch"></a>
 
@@ -500,10 +491,8 @@ were not accepted as replacements for the source-bound scheduler.
   and `repeated_prefix_minimum_closed` in
   [Associated_Action_Pullback.thy](../../proofs/isabelle/integration/associated_actions/integration/Associated_Action_Pullback.thy)
   establish inverse/max transport, chronological safety and the repetition
-  formula by induction. The same theory passes an isolated HOL-based build
-  with its oracle audit. The full integration build remains blocked by the
-  35-second parent-session rebuild. These algebraic statements do not prove
-  the Python hull algorithm, source admission or first-failure worklist.
+  formula by induction. These algebraic statements do not prove the Python
+  hull algorithm, source admission or first-failure worklist.
 - **Open scope:** neither finite threshold reduction nor exact cycle skipping
   proves that every Collatz source reaches a cycle, or supplies a general
   sublinear cold source-discovery bound. Generic reverse D4+ and global
@@ -613,11 +602,9 @@ is not a proof of a globally Moore-minimal Collatz endpoint transducer.
 
 ### Verification and remaining work
 
-The tests compare bounded integer powers, independent dyadic shifts, huge
-symbolic exponents, physical/event clocks and admitted Mahler actions. The
-exhaustive arithmetic sweeps retain their original workloads in the validation
-lane. Current guarded receipts are recorded in the weekly implementation record;
-downloaded direct-test counts are not release evidence for this tree.
+The arithmetic is validated over bounded powers, dyadic shifts and admitted
+Mahler actions. The homogeneous multiplier clock does not determine the
+centered affine offset or source reachability.
 
 ### Coupled affine high digits and repeated parity words
 

@@ -60,5 +60,4 @@ certified finite temporal quotient. Node counts alone do not prove entropy
 or asymptotic compression bounds.
 
 The [September 7–13 retrospective validation checkpoint](../sprints/history/2026-09-07--2026-09-13/README.md)
-records exhaustive widths, repunit controls, per-plane 196 measurements,
-temporal composition checks, formal theorem scope, and failed probes.
+records bounded comparison, temporal composition and the proof scope.

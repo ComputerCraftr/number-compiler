@@ -455,10 +455,8 @@ supplied spatial runs. They do not prove source discovery, the full executable
 constructor, or a temporal compression bound. A span of `2^200` can be
 expressed with four domain actions and two signed resets.
 
-Bounded D20 emits `70446464506`, but each research advance still discovers
-new boundaries. Spatial reset recovery improves that work without proving a
-temporal pump or satisfying CLI cutover. The five-trial measurements and
-incomplete baseline group belong to the original sprint.
+Spatial reset recovery does not prove a temporal pump or establish a
+source-derived CLI cutover.
 
 [Dated evidence](../sprints/week-of-2026-09-20/reverse-add.md#centered-carry-recovery-measurements).
 
@@ -795,23 +793,11 @@ The next D4/D8 constructor check must build `D2=NF(D1 star D1)`, then
 The normalized D4 result must be the input to the D8 composition. A supplied
 repeated word or a fresh chain of primitive successors is not that experiment.
 
-During temporal construction require zero future digit-grammar or pair-grammar
-creation, ordinary successor steps, temporal point queries, causal
-reconstruction and universal wreath contexts. Original source admission and
-final demanded output are measured separately. Preserve existing positive CLI
-tests as well; absence of forbidden operations does not establish correctness.
-
-Report these distinct populations, including cumulative construction costs:
-
-- raw slab occurrences and surviving nonlinear action occurrences;
-- newly constructed normalized complete effects;
-- checked rebase, reflection, growth-chart and innovation aliases;
-- arithmetic work, source reads, peak/retained storage and final demand work.
-
-A small wrapper around four or eight unresolved slab generations does not
-close this gate. Demonstrate actual residual reduction or a proved parameter
-pump, with exact output/growth and subsequent-consumer equivalence. Alias
-counts alone are not a correctness certificate.
+The construction must derive complete effects without replaying ordinary
+successors or rebuilding their digit and pair grammars. Source admission,
+construction, storage and demanded output have separate costs. The intended
+result preserves exact output, growth and subsequent-consumer equivalence.
+Repeated aliases alone do not establish a residual reduction or a pump.
 
 ### Replacing persistence of the slab
 

@@ -97,15 +97,10 @@ independent predicate information beyond the exact occurrence.
 For an ordinary finite source covered by the input width, subsequent source
 chunks are zero. The translated midpoint still need not have zero high bits.
 The normalized interval is `(3*t/A, (C+3*t)/A)`; positivity is equivalent to
-`C>0`. The [independent bounded check](../../tests/validation/proofs/test_mahler_recursive_boundary.py)
-verifies the cancellation, ordered interval nesting and the `39 → 6 → 0`
-survivor counts at widths 8, 16 and 32 for sources 1–255.
-
-**Constructor candidate:** the downloaded recursive selector composes D8 source
-blocks without calling the primitive source builder after bootstrap. Its poison
-tests pass, but a cold source-53 probe still creates `D/8-1` wider compositions.
-This supports finite balanced construction, not logarithmic total construction
-or a proved asymptotic bound. The candidate is not the production scheduler.
+`C>0`. Finite source checks support the cancellation and ordered interval
+nesting. A recursive D8 selector supports balanced construction for admitted
+blocks, while its source-dependent composition work leaves a logarithmic total
+construction bound unproved. The candidate is not the production scheduler.
 **Open theorem:** every positive finite source must eventually leave the nested
 interval. Monotonicity alone does not prove crossing, and Mahler failure still
 does not imply Antihydra ledger failure.
@@ -120,13 +115,9 @@ High-fiber and fractional probes range over finite initial families, not a
 single blank-tape trajectory. Full keys observe a completed edge and are tested
 against subsequent continuation; they do not predict that edge without construction.
 
-**Finite evidence:** the full-prime depth-32 sample has 1,377 rows, 254 repeated
-keys and no coarse conflicts, but 476 exact-continuation differences. A
-three-prime depth-8 sample has eight coarse conflicts. At source 13, width 4,
-exponent 3 and suffix `(1,2)`, fractions `885/2048` and `1935095/4194304` share
-the current clause but disagree on next-event safety. Sources 20 and 46,676
-also share a finite key while reaching 230 and 531,671. These witnesses refute
-those observer identities, not the complete parameterized cylinder.
+At source 13, width 4, exponent 3 and suffix `(1,2)`, fractions `885/2048`
+and `1935095/4194304` share the current clause but disagree on next-event
+safety. This witness rejects that observer identity for exact continuations.
 
 **Checked algebra:** [Mahler_Joint_Quotient_Algebra](../../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Joint_Quotient_Algebra.thy)
 proves suffix composition, base-three encoding modulo 729 and distinct lane
@@ -621,12 +612,9 @@ The chart `a=D+1` sends centered residue `r` and high fiber `k` at precision
 `N` to `((r+1) mod 2^N, k+(r+1) div 2^N)`; the wrap at the all-ones residue
 is retained. `centered_finite_cylinder_conjugacy` in the same theory proves
 the finite orbit identity, including the moving high fiber for every `n<=N`.
-Bounded differential tests compare all residues through eight bits, all their
-chronological splits, and selected 16/32/64-bit cylinders with the production
-`ArithmeticCylinder`. Separate witnesses prevent equating fractional safety
-with physical ledger admission. This connects actual arithmetic construction;
-it does not yet make the research worklist a production scheduler adapter or
-construct the proposed multiplication macrotiles.
+Fractional safety and physical ledger admission remain separate claims. This
+finite bridge does not make the research worklist a production scheduler
+adapter or construct the proposed multiplication macrotiles.
 
 `finite_repeated_clause_transport` composes a supplied finite event clause and
 retains its half-open guard. This is **finite reparameterization**, not an
@@ -671,18 +659,13 @@ blocks the carry is `h+floor((c-h+s*(1+b+...+b^(n-1)))/b^n)`.
 If `s>0`, a geometric sum at least `M` puts this at `h`; if `s=0`, the
 eventual value is `h` or `h-1` according to the incoming side. Thus
 `ceil(log_b M)+1` is sufficient for valid ports. The implementation checks
-the actual fixed point before publishing a repetition; the logarithmic
-transient bound itself is not yet an Isabelle theorem. Finite tests cover all
-64 one-limb values and all incoming ports for multipliers 3 and 729; supplied
-repetitions of length `10^12` need at most two or three transient steps in the
-tested cases. This helper is not yet a production source-SLP consumer.
+the actual fixed point before publishing a repetition. The logarithmic
+transient bound is not yet an Isabelle theorem, and this helper is not yet a
+production source-SLP consumer.
 
 **Implemented safe-consumer sharing:** `ReachableFutureGrammar.first_failure`
-uses interned translated safe-block kernels. Finite width-6, 8 and 10 censuses
-contain respectively 18, 40 and 90 live source occurrences but only 12, 18 and
-26 shared kernels. All source blocks and failure paths remain retained; these
-counts measure reuse of derived kernels, not a reduction in total baseline
-storage or a bound on future grammar growth. At width 4, residues 5 and 14
+uses interned translated safe-block kernels while retaining source blocks and
+failure paths. At width 4, residues 5 and 14
 share a normalized safe kernel, yet fractional input zero first fails at
 steps 1 and 2. This regression prevents treating safe-kernel equality as
 complete future equivalence. The translated interval/output identities are
@@ -814,8 +797,6 @@ already uses the same action algebra; this change does not add a second
 production executor.
 
 **Scope:** exact rational margins do not establish a finite all-depth state
-bound. The downloaded depth-500 counts and the first-lift-bit repair concern
-their finite corpus, not an unconditional Mahler or Antihydra safety theorem.
-Those reports do not replace the source-global reachability obligation.
+bound or source-global reachability.
 
 [Independent recurrence checks and patch audit](../sprints/week-of-2026-09-27/shared.md#recursive-dyadic-report-integration).

@@ -17,9 +17,10 @@ apply to their recorded checkout, not later source.
 ## Research syntheses
 
 Each paper distinguishes definitions, assumptions, checked results, implemented
-construction, finite experiments and open obligations. Patch histories,
-profiling details and Git-attributed validation belong in the weekly
-records below; see the [placement guide](development.md#documentation-placement).
+construction, finite experiments and open obligations. Weekly records summarize
+dated implementation and validation outcomes. Detailed profiles and run
+diagnostics stay with local evidence. See the
+[placement guide](development.md#documentation-placement).
 
 - [Shared actions, cylinders, and resource ownership](research/shared.md)
 - [Prime ranks, wheel actions, and Goldbach obligations](research/primes-goldbach.md)
@@ -62,13 +63,13 @@ coverage as retrospectives, not weekly records:
 
 - [September 7–13 retrospective](sprints/history/2026-09-07--2026-09-13/README.md)
 - [September 14–20 retrospective](sprints/history/2026-09-14--2026-09-20/README.md)
-- [Historical hygiene evidence and 206-failure baseline](sprints/history/hygiene-disposition-2026-09-20.md)
+- [Historical repository hygiene and validation disposition](sprints/history/hygiene-disposition-2026-09-20.md)
 - [Historical API and CLI migrations](sprints/history/api-cli-migrations.md)
 - [Historical research and preserved external reports](history.md)
 - [Document migration and provenance](provenance.md)
 
 The [`archive/`](archive/) retains selected derivations and historical evidence.
-The decimal pair paper and carry-slab jump report identified in the history
-index are preserved verbatim as external sources. Old proposals do not
+The externally supplied reports identified in the history index are
+preserved verbatim. Old proposals do not
 authorize restoring retired execution.
 The machine-readable current-document catalog is [`catalog.toml`](catalog.toml).

@@ -63,17 +63,11 @@ of all 19 source atoms and rejects an issued but incorrect replacement ID.
 
 ## Evidence and limits
 
-The unit tests compare the three stencils with the independent pair-step
-oracle for all 361 symmetric width-four fields. They retain the no-growth
-seven-band merge, reject the growth-interior 7/8 merge, and refine only the
-distinctions required by that declared context. A context-only negative test
-rejects merging even when the carry observation stays constant.
-
-A complete two-event growth/alignment example merges five admitted one-cell
-values into three residual classes. Both transitions execute with source
-evaluation, cofactor construction and tile construction poisoned. Other tests
-cover simultaneous pullback, invalid domains, budgets, foreign ownership and
-corrupted retained mappings.
+Independent bounded checks support the no-growth seven-band merge and
+reject the growth-interior 7/8 merge. A changed context can require a
+distinction even when the carry observation stays constant. In one
+growth/alignment example, five admitted source values merge into three
+residual classes for two events.
 
 The supplied exhaustive width-eight counts remain research evidence; this
 change does not reproduce that experiment. It supplies the contextual
@@ -85,11 +79,11 @@ remain required before calling the 196 carry-domain quotient complete.
 
 ## Formal validation and continuation counterexamples
 
-The [September 7–13 retrospective checkpoint](../sprints/history/2026-09-07--2026-09-13/README.md)
-now proves the carry law, the seven-band no-growth factorization, exact
-pair-field invariant closure containing the 196 seed, and the generic
-factor-through/iteration theorems without oracle dependencies. The generic
-congruence premise remains unproved for a full active 196 quotient.
+Isabelle proves the carry law, the seven-band no-growth factorization, an
+exact pair-field invariant containing seed 196, and the generic
+factor-through/iteration results. The [September 7–13 retrospective](../sprints/history/2026-09-07--2026-09-13/README.md)
+records the original oracle-clean scope. The congruence premise
+remains unproved for an active seed-196 quotient.
 
 It also proves that the earlier five-source example requires all five
 distinctions by the third event. The compiler regression rejects extending
@@ -105,12 +99,10 @@ but these merges cannot be promoted to an all-future domain-state quotient.
 
 ## Counted-run control and fixed-point refinement
 
-The [September 7–13 retrospective checkpoint](../sprints/history/2026-09-07--2026-09-13/README.md)
-adds an exact counted-run successor that uses the existing decimal normalizer
-and carry actions. It never expands a run or stores a carry track. This remains
-an explicit reference endpoint representation, guarded by `exact_oracle()`;
-it is not admitted as a production future ID. Seeds 1, 1111 and 196 each agree
-with `pair_step` for 100 successors. Ordinary runs still fragment.
+The exact counted-run reference successor uses the decimal normalizer and
+carry actions without expanding runs. Independent bounded checks agree with
+the literal pair step. The representation stays in the diagnostic oracle
+scope, and ordinary runs can still fragment.
 
 `Reverse_Uniform_Runs.thy` proves, for every positive length L,
 `2^L -> 4^L -> 8^L -> 16^L -> 7 14^(L-1) 7`, where powers denote counted

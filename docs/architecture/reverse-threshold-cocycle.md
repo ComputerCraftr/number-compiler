@@ -71,19 +71,15 @@ interior is `7+7=14`, not `7+6=13`.
 
 ## Evidence boundaries
 
-The Isabelle theory `Reverse_Threshold_Cocycle` proves CRT inversion,
-additive normalization, additive F5/F2 output coordinates, exact domain
-recovery, and the decimal carry cocycle identity. Its transitive oracle
-dependency check is empty. It proves the stated mathematical scalar model;
-it is not a machine-checked refinement of Python or a recursive 196 theorem.
+The [threshold cocycle theory](../../proofs/isabelle/families/reverse_add/reverse_residuals/Reverse_Threshold_Cocycle.thy)
+uses the checked scalar CRT and carry identities to refine emission,
+growth, the encoded pair-field step, and its finite iteration. Its
+oracle audit checks the exported results. Python publication and compact
+recursive construction for seed 196 remain separate obligations.
 
-The temporal control `(x,y) -> (x+y mod 10,y)` with an observed carry consumer
-squares through 1,024 steps after primitive construction and point evaluation
-are poisoned. All 100 source digit pairs agree with an independent closed
-form at every power. The bounded reverse/add interface is separately checked
-against arithmetic, including growth and capacity failure. Passing either
-control must not be reported as a successful powered 196 run.
+The temporal control `(x,y) -> (x+y mod 10,y)` has the exact power
+`(x+n*y mod 10,y)`. Its carry observer and the bounded reverse/add
+arithmetic checks leave powered seed-196 construction open.
 
-See the dated result report for node counts, budget failures, and the exact
-validation scope. Production admission still requires a complete, compact
+Production admission still requires a complete, compact
 contextual action for the nonquiescent 196 cone under existing budgets.
