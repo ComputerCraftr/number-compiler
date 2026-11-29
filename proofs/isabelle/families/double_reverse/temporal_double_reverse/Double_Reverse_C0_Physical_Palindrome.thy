@@ -125,4 +125,14 @@ proof -
   qed
 qed
 
+ML \<open>
+  val checked = @{thms double_reverse_closed_word_nonpalindrome
+    double_reverse_c0_physical_palindrome_absence
+    double_reverse_c0_source_prefix_excludes_future_palindromes
+    double_reverse_checked_prefix_and_c0_exclude_positive_hits};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+    not (Thm_Deps.has_skip_proof checked) then ()
+    else error "Oracle or skipped proof in Double_Reverse_C0_Physical_Palindrome";
+\<close>
+
 end

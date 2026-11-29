@@ -195,4 +195,25 @@ proof -
     by (auto simp: nth_map nth_upt less_Suc_eq_0_disj)
 qed
 
+ML \<open>
+  val checked = @{thms reverse_palindrome_equal_digit_carry_seam
+    reverse_decimal_no_carry_emission
+    reverse_decimal_no_carry_final
+    reverse_decimal_palindrome_preimage_no_growth
+    reverse_q19_no_growth_palindrome
+    reverse_growth_bit_emission
+    reverse_growth_bit_final
+    reverse_emit_append_zero
+    reverse_zip_discard_extra
+    reverse_decimal_palindrome_preimage_growth
+    first_true_append
+    first_true_none_iff
+    first_true_some
+    first_arrival_exact
+    reverse_q19_first_arrival_exact};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+    not (Thm_Deps.has_skip_proof checked) then ()
+    else error "Oracle or skipped proof in Reverse_First_Hit_Composition";
+\<close>
+
 end

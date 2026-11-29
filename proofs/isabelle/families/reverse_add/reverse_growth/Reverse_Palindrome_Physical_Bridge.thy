@@ -54,4 +54,14 @@ proof -
     by (simp add: normalized_growth_digit_def reverse_palindrome_prefix_carry_def carry_bit_def)
 qed
 
+ML \<open>
+  val checked = @{thms reverse_palindrome_prefix_carry_bit
+    reverse_palindrome_prefix_carry_step
+    reverse_palindrome_normalized_digit
+    reverse_palindrome_physical_digit};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+    not (Thm_Deps.has_skip_proof checked) then ()
+    else error "Oracle or skipped proof in Reverse_Palindrome_Physical_Bridge";
+\<close>
+
 end

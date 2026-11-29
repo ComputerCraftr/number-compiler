@@ -79,4 +79,12 @@ proof -
   show ?thesis using reverse_no_growth_palindrome_preimage_exact[OF valid no_growth] guard by simp
 qed
 
+ML \<open>
+  val checked = @{thms reverse_no_growth_palindrome_preimage_exact
+    reverse_q19_no_growth_preimage_exact};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+    not (Thm_Deps.has_skip_proof checked) then ()
+    else error "Oracle or skipped proof in Reverse_Palindrome_Physical_Iff";
+\<close>
+
 end

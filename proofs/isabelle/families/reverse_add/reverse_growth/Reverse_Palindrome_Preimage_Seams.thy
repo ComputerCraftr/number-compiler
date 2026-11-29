@@ -187,4 +187,19 @@ next
   qed
 qed
 
+ML \<open>
+  val checked = @{thms reverse_palindrome_no_growth_mirrored_carries
+    reverse_palindrome_no_growth_all_carries_zero
+    reverse_palindrome_no_growth_pair_bound
+    reverse_palindrome_growth_digit_equation
+    reverse_decimal_carry_one_lower_bound
+    reverse_decimal_carry_zero_upper_bound
+    reverse_palindrome_growth_forces_equal_carries
+    reverse_palindrome_growth_outer
+    reverse_palindrome_growth_inward};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+    not (Thm_Deps.has_skip_proof checked) then ()
+    else error "Oracle or skipped proof in Reverse_Palindrome_Preimage_Seams";
+\<close>
+
 end

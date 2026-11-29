@@ -23,4 +23,11 @@ lemma double_reverse_c0_mixed_mask_phase:
     double_reverse_low_mixed_digit_def double_reverse_phase_mixed_mask_def
     double_reverse_border_phase_def)
 
+ML \<open>
+  val checked = @{thms double_reverse_c0_mixed_mask_phase};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+    not (Thm_Deps.has_skip_proof checked) then ()
+    else error "Oracle or skipped proof in Double_Reverse_C0_Mixed_Mask";
+\<close>
+
 end

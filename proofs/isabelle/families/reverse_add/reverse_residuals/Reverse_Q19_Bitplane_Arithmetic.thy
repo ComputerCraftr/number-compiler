@@ -265,4 +265,33 @@ theorem q19_plane_two_physical_digits:
   using q19_plane_digit_refinement[OF l, of c] q19_plane_digit_refinement[OF r, of t]
   by (simp only: ls_def rs_def q19_plane_add4_exact q19_plane_digit_lanes_value)
 
+ML \<open>
+  val checked = @{thms q19_plane_classifications
+    q19_plane_decimal_digit
+    q19_plane_half_or
+    q19_plane_half_xor
+    q19_plane_scan_half
+    q19_plane_scan_word
+    q19_plane_scan_physical_step
+    q19_plane_scan_machine_u64
+    q19_plane_scan_reverse
+    q19_plane_add4_exact
+    q19_plane_word_generate
+    q19_plane_word_propagate
+    q19_plane_word_digit_lane
+    q19_plane_word_add_lane
+    q19_plane_scan_source_disjoint
+    q19_plane_carry_apply
+    q19_plane_digit_refinement
+    q19_plane_scan_fold
+    q19_plane_scan_source
+    q19_plane_machine_source_carry
+    q19_plane_machine_reverse_word
+    q19_plane_digit_lanes_value
+    q19_plane_two_physical_digits};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+    not (Thm_Deps.has_skip_proof checked) then ()
+    else error "Oracle or skipped proof in Reverse_Q19_Bitplane_Arithmetic";
+\<close>
+
 end
