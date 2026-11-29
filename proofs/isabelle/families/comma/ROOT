@@ -1381,3 +1381,8 @@ session Comma_Symbolic_Boundary_Lift in comma_symbolic_boundary_lift = Comma_Sym
   sessions Comma_Symbolic_Future_Ordered_Slots
   theories
     Comma_Symbolic_Boundary_Lift
+
+session Comma_Symbolic_Future_Mask_Leaf_Slice in comma_symbolic_future_mask_leaf_slice = Comma_Symbolic_Future_Class_Indexed_Wellformed +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_M204_Mask_Leaf_Slice
