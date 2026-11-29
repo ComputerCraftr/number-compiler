@@ -33,6 +33,9 @@ from number_compiler.sequences.collatz.physical_pair_certificate import (
     ReachableLeftState,
     load_verified_c4_pair_left,
 )
+from number_compiler.sequences.collatz.tile_family_hooks import (
+    collatz_compatibility_tile_hooks,
+)
 
 if TYPE_CHECKING:
     import types
@@ -62,6 +65,7 @@ def test_deterministic_artifact_and_complete_old_functional_carrier(
         primitive,
         primitive,
         budget=BlockContextBudget(max_nodes=180000, max_cache_entries=180000),
+        family_hooks=collatz_compatibility_tile_hooks(primitive),
     )
     states = context.boundary_universe(BoundarySide.LEFT, max_states=10000)
     assert states is not None and len(states) == len(certificate.states)
