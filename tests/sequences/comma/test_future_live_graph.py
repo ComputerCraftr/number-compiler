@@ -84,7 +84,7 @@ def test_rank_free_graph_checks_physical_children_in_both_ordered_slots() -> Non
     with pytest.raises(ValueError, match="ordered class slot"):
         graph.select_ordered_source_child(
             source,
-            (BoundaryState("N", 2, 0), live_child),
+            (BoundaryState("N", 2, 0), BoundaryState("Z", 2, 0)),
             charge_work=lambda _amount: None,
         )
 
