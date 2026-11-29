@@ -387,7 +387,9 @@ class Q19OutputPublicationMixin:
         if width < 8:
             return None
         grows = bool(width & 1)
-        if grows and width < 4097:
+        # The reset fold pays for its DAG, while the existing two packed
+        # steps pay for a pair field. Keep dense grammars on the packed path.
+        if grows and (width < 4097 or 64 * len(self.arena.nodes) > width):
             return None
         outer = self.symbol_at(source.root, 1)
         if outer != (18 if grows else 4):

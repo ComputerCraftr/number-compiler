@@ -186,6 +186,33 @@ def test_inverse_birth_reset_preserves_ordered_source_and_first_failed_edge(
         assert ledger.entries == ledger.nodes == 0
 
 
+def test_dense_reset_language_keeps_the_packed_endpoint() -> None:
+    random = Random(19)
+    half = [18]
+    while len(half) < 2049:
+        if len(half) < 2048 and random.randrange(2):
+            half.extend((9, half[-1]))
+        else:
+            half.append(18 - half[-1])
+    high = [min(pair, 9) for pair in half[:-1]]
+    low = [pair - digit for pair, digit in zip(half[:-1], high, strict=True)]
+    digits = (*low, half[-1] // 2, *reversed(high))
+    seed = int("".join(str(digit) for digit in reversed(digits)))
+    ledger = ResourceLedger()
+    owner = ReversePairQ19OutputOwner(ledger, digits, base=10)
+    try:
+        output = owner.publish_broadword_source(64)
+        assert tuple(owner.iter_digits(output)) == literal_reverse_add_digits(seed, 64)
+        assert (
+            ledger.counters.get("reverse_quotient_inverse_separator_source_nodes", 0)
+            == 0
+        )
+        assert ledger.counters["reverse_q19_broadword_semantic_steps"] == 63
+    finally:
+        owner.dispose()
+        assert ledger.entries == ledger.nodes == 0
+
+
 def test_broadword_owner_hit_precedes_source_pair_reconstruction(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
