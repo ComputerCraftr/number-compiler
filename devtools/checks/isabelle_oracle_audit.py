@@ -21,6 +21,15 @@ _COMMAND_START = re.compile(
 )
 _LEMMAS_START = re.compile(r"(?m)^[ \t]*lemmas\b")
 _LOCAL_DECLARATION_BOUNDARY = re.compile(r"\b(?:val|fun|in)\b")
+_COMMA_PATH_SETS = frozenset({"native_paths", "symbolic_release_paths"})
+_COMMA_PATH_SET = (
+    r"\bComma_Proof_Dependency_Audit\s*\.\s*(?:native_paths|symbolic_release_paths)\b"
+)
+_LITERAL_AUTHORITY_LIST = r'\[\s*""(?:\s*,\s*"")*\s*\]'
+_AUTHORITY_PART = rf"(?:{_LITERAL_AUTHORITY_LIST}|{_COMMA_PATH_SET})"
+_CLOSED_PATHS = (
+    rf"(?:{_AUTHORITY_PART}|\(\s*{_AUTHORITY_PART}(?:\s*@\s*{_AUTHORITY_PART})+\s*\))"
+)
 
 
 def _executed_ml_structure(
@@ -362,7 +371,9 @@ def audited_theorems(
             )
         )
         unknown_methods = sorted(
-            {reference.group(1) for reference in audit_references} - audit_methods
+            {reference.group(1) for reference in audit_references}
+            - audit_methods
+            - _COMMA_PATH_SETS
         )
         if unknown_methods:
             raise ValueError(
@@ -385,12 +396,16 @@ def audited_theorems(
             r"([A-Za-z][A-Za-z0-9_']*)\b"
         )
 
+        scoped_path_references: set[int] = set()
+
         def executed_argument(
             method: str,
             rest: str,
             offset: int,
             *,
+            rest_start: int,
             bare: bool,
+            path_references: set[int],
             path_methods: frozenset[str] = frozenset(authority_methods),
         ) -> tuple[str, ...] | None:
             context_and_label = re.match(r'\s+@\{context\}\s+""\s+', rest)
@@ -402,9 +417,18 @@ def audited_theorems(
                 raise ValueError(f"unsupported {method} invocation syntax or arguments")
             argument_text = rest[context_and_label.end() :]
             if method in path_methods:
-                authorities = re.match(r'\[\s*""(?:\s*,\s*"")*\s*\]\s+', argument_text)
+                form = (
+                    _CLOSED_PATHS
+                    if method == "require_paths"
+                    else _LITERAL_AUTHORITY_LIST
+                )
+                authorities = re.match(rf"{form}\s+", argument_text)
                 if authorities is None:
                     raise ValueError(f"unsupported {method} authority list")
+                path_references.update(
+                    rest_start + context_and_label.end() + reference.start()
+                    for reference in re.finditer(_COMMA_PATH_SET, authorities.group())
+                )
                 argument_text = argument_text[authorities.end() :]
             argument = re.match(
                 r"(?:@\{thms?\s+.*?\}|\[[^\]]*\]|"
@@ -436,10 +460,35 @@ def audited_theorems(
             if method in query_methods:
                 continue
             resolved = executed_argument(
-                method, segment[call.end() :], start + call.start(), bare=True
+                method,
+                segment[call.end() :],
+                start + call.start(),
+                rest_start=start + call.end(),
+                bare=True,
+                path_references=scoped_path_references,
             )
             if resolved is not None:
                 names.extend(resolved)
+
+        for call in direct_calls:
+            binding, method = call.groups()
+            if method in query_methods:
+                continue
+            resolved = executed_argument(
+                method,
+                block[call.end() :],
+                call.start(),
+                rest_start=call.end(),
+                bare=False,
+                path_references=scoped_path_references,
+            )
+            if resolved is None:
+                continue
+            if binding != "_":
+                raise ValueError(
+                    f"executed {method} call is not a release audit binding"
+                )
+            names.extend(resolved)
 
         captured_call = re.compile(
             r"Exn\.capture\s*\(\s*fn\s*\(\s*\)\s*=>\s*"
@@ -468,6 +517,7 @@ def audited_theorems(
             )
         }
         direct_reference_offsets.update(local_runtime_offsets)
+        direct_reference_offsets.update(scoped_path_references)
         for reference in audit_references:
             if reference.start() in direct_reference_offsets:
                 continue
@@ -475,20 +525,6 @@ def audited_theorems(
                 continue
             raise ValueError("unsupported Comma_Proof_Dependency_Audit invocation form")
 
-        for call in direct_calls:
-            binding, method = call.groups()
-            if method in query_methods:
-                continue
-            resolved = executed_argument(
-                method, block[call.end() :], call.start(), bare=False
-            )
-            if resolved is None:
-                continue
-            if binding != "_":
-                raise ValueError(
-                    f"executed {method} call is not a release audit binding"
-                )
-            names.extend(resolved)
     expanded: list[str] = []
     bundles = bundle_members or {}
     for name in names:

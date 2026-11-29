@@ -18,6 +18,33 @@ def test_symbolic_release_audit_counts_only_the_checked_endpoint() -> None:
 
 
 @pytest.mark.parametrize(
+    "paths",
+    [
+        "Comma_Proof_Dependency_Audit.symbolic_release_paths",
+        "(Comma_Proof_Dependency_Audit.native_paths @ "
+        'Comma_Proof_Dependency_Audit.symbolic_release_paths @ ["Comma_C1_"])',
+    ],
+)
+def test_source_guard_audit_accepts_canonical_banned_paths(paths: str) -> None:
+    source = (
+        "ML \\<open>val checked = @{thms source_guard}; "
+        "val _ = Comma_Proof_Dependency_Audit.require_paths "
+        f'@{{context}} "source guard" {paths} checked;\\<close>'
+    )
+    assert isabelle_oracle_audit.audited_theorems(source) == ("source_guard",)
+
+
+def test_path_set_reference_is_scoped_to_the_executed_audit() -> None:
+    source = (
+        "ML \\<open>val alias = Comma_Proof_Dependency_Audit.native_paths; "
+        "val _ = Comma_Proof_Dependency_Audit.require_paths "
+        '@{context} "source guard" alias @{thms source_guard};\\<close>'
+    )
+    with pytest.raises(ValueError, match="require_paths authority list"):
+        isabelle_oracle_audit.audited_theorems(source)
+
+
+@pytest.mark.parametrize(
     "wrapper", ["(* {} *)", "(* outer (* {} *) *)", "text \\<open>{}\\<close>"]
 )
 def test_comment_or_documentation_cannot_forge_audit(wrapper: str) -> None:
