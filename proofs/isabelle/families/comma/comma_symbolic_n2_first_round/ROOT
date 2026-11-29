@@ -5,3 +5,8 @@ session Comma_Symbolic_N2_First_Round = Comma_Source_Action_Writer_Bridge +
     Comma_Symbolic_N2_First_Sector
     Comma_Symbolic_N2_First_Round
     Comma_Symbolic_N2_First_Crossing
+    Comma_Symbolic_N2_Phase11_Packets
+    Comma_Symbolic_N2_Phase11_Round
+    Comma_Symbolic_N2_Phase12_Packets
+    Comma_Symbolic_N2_Phase12_Round
+    Comma_Symbolic_N2_Three_Decades
