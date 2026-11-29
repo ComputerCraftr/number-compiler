@@ -14,12 +14,15 @@ from typing import Final
 from number_compiler.arithmetic.contracts.input_validation import (
     is_object_list_instance,
 )
-from number_compiler.sequences.comma.boundary_quotient import BoundaryState
+from number_compiler.sequences.comma.boundary_quotient import (
+    BoundaryState,
+    boundary_state_signature,
+)
 from number_compiler.sequences.comma.future_authority import (
     FutureClassRow,
     FutureControl,
 )
-from number_compiler.sequences.comma.future_provider_codec import (
+from number_compiler.sequences.comma.future_codec_common import (
     FUTURE_SOURCE_UNIVERSE,
     SOURCE_COUNT,
     charge_work_amount,
@@ -90,6 +93,38 @@ class ParsedLiveGraph:
         class_id = self.source_classes.lookup(source, charge_work=charge_work)
         slot, child = self.selected_live_child(class_id, charge_work=charge_work)
         return class_id, slot, child
+
+    def select_ordered_source_child(
+        self,
+        source: BoundaryState,
+        children: tuple[BoundaryState, BoundaryState],
+        *,
+        charge_work: Callable[[int], None],
+    ) -> tuple[int, BoundaryState]:
+        """Match supplied slots to candidate classes without issuing authority."""
+        if (
+            type(children) is not tuple
+            or len(children) != 2
+            or any(type(child) is not BoundaryState for child in children)
+        ):
+            raise TypeError("future source requires two ordered boundary children")
+        if children[0].kind != "N" or children[1].kind != "Z":
+            raise ValueError("physical children must retain ordered N/Z slots")
+        source_signature = boundary_state_signature(source)
+        child_signatures = tuple(boundary_state_signature(child) for child in children)
+        class_id, selected_slot, _ = self.select_source(source, charge_work=charge_work)
+        expected = self.rows[class_id].ordered_children
+        for slot, child in enumerate(children):
+            actual = self.source_classes.lookup(child, charge_work=charge_work)
+            if actual != expected[slot]:
+                raise ValueError("physical child does not match its ordered class slot")
+        if (
+            boundary_state_signature(source) != source_signature
+            or tuple(boundary_state_signature(child) for child in children)
+            != child_signatures
+        ):
+            raise PermissionError("source or ordered children changed during selection")
+        return selected_slot, children[selected_slot]
 
 
 def _decode_rows(

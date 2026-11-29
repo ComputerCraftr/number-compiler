@@ -60,6 +60,47 @@ def test_rank_free_graph_preserves_a_live_left_slot() -> None:
     assert graph.selected_live_child(2, charge_work=lambda _amount: None) == (0, 2)
 
 
+def test_rank_free_graph_checks_physical_children_in_both_ordered_slots() -> None:
+    graph = parse_live_graph_candidate(
+        _graph_record(), charge_work=lambda _amount: None
+    )
+    source = BoundaryState("Z", 2, 0)
+    dead_child = BoundaryState("N", 2, 1)
+    live_child = BoundaryState("Z", 2, 0)
+    slot, target = graph.select_ordered_source_child(
+        source, (dead_child, live_child), charge_work=lambda _amount: None
+    )
+    assert slot == 1
+    assert target is live_child
+    with pytest.raises(ValueError, match="ordered N/Z slots"):
+        graph.select_ordered_source_child(
+            source, (live_child, dead_child), charge_work=lambda _amount: None
+        )
+    with pytest.raises(ValueError, match="ordered class slot"):
+        graph.select_ordered_source_child(
+            source,
+            (BoundaryState("N", 2, 0), live_child),
+            charge_work=lambda _amount: None,
+        )
+
+
+def test_ordered_child_selection_refuses_mutation_during_work_charging() -> None:
+    graph = parse_live_graph_candidate(
+        _graph_record(), charge_work=lambda _amount: None
+    )
+    source = BoundaryState("Z", 2, 0)
+    dead_child = BoundaryState("N", 2, 1)
+    live_child = BoundaryState("Z", 2, 0)
+
+    def mutate(_amount: int) -> None:
+        object.__setattr__(live_child, "exponent_residue", 2)
+
+    with pytest.raises(PermissionError, match="changed during selection"):
+        graph.select_ordered_source_child(
+            source, (dead_child, live_child), charge_work=mutate
+        )
+
+
 def test_rank_free_graph_accepts_authored_class_proposal_without_rank() -> None:
     record = authored_candidate_record()
     children = cast(list[list[int | None]], record["ordered_children"])
