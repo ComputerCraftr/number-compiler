@@ -1267,3 +1267,9 @@ session Comma_Symbolic_P5_Fork_Classes in comma_symbolic_p5_fork_classes = Comma
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_P5_Fork_Classes
+
+session Comma_Source20_Symbolic_Weighted in comma_source20_symbolic_weighted = Comma_Source20_Symbolic_Unique +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Source_Writer_Atom
+  theories
+    Comma_Source20_Symbolic_Weighted
