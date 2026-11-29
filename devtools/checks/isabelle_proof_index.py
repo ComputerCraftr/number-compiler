@@ -7,7 +7,6 @@ import ast
 import json
 import re
 from pathlib import Path
-from typing import TypeGuard
 
 from devtools.checks.isabelle_oracle_audit import (
     audited_theorems,
@@ -41,7 +40,10 @@ from devtools.checks.ownership_policy import (
 )
 from devtools.checks.source_discovery import authored_files
 from devtools.paths import isabelle_root, repository_root
-from number_compiler.arithmetic.contracts.input_validation import string_keyed_mapping
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_object_list,
+    string_keyed_mapping,
+)
 
 ROOT = repository_root()
 ISABELLE = isabelle_root(ROOT)
@@ -381,10 +383,6 @@ def _declaration_records(
 def declarations(text: str) -> tuple[dict[str, object], ...]:
     """Return lexical navigation declarations; Isabelle checks their meaning."""
     return _declaration_records(extract_isabelle_declarations(text))
-
-
-def _object_list(value: object) -> TypeGuard[list[object]]:
-    return type(value) is list
 
 
 def ml_file_references(text: str, path: Path) -> tuple[str, ...]:
@@ -777,7 +775,7 @@ def main() -> int:
         options.json.write_text(json.dumps(index, indent=2) + "\n")
     sessions = index["sessions"]
     theories = index["theories"]
-    if not _object_list(sessions) or not _object_list(theories):
+    if not is_object_list(sessions) or not is_object_list(theories):
         raise TypeError("proof index collections have invalid types")
     comma_owner = string_keyed_mapping(index["comma_release_owner"])
     if comma_owner is None:
