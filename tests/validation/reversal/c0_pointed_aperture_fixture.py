@@ -98,6 +98,14 @@ def main(expect_native: bool) -> None:
                 digits.append(48 + carry)
             row = bytes(digits).rstrip(b"0")
 
+    zero_extended_seed = 10**1300
+    zero_extended_168 = 168 * zero_extended_seed
+    for extended, original in ((zero_extended_seed, 1), (zero_extended_168, 168)):
+        for tick in (9963, 9967, 9969):
+            wanted[extended, tick] = wanted[original, tick]
+        for tick in (9959, 9961, 9963, 9965, 9967):
+            literal_sources[extended, tick] = literal_sources[original, tick]
+
     for tick in (9967, 9969):
         with (
             patch.object(DoubleReverseTerm, "__init__", forbidden),
@@ -200,6 +208,7 @@ def main(expect_native: bool) -> None:
         if expect_native and native is not None:
             stack.enter_context(patch.object(native, "cut_aperture_rail", traced_rail))
 
+    source_168_cells: int | None = None
     for source, tick, expected in (
         (1, 9967, 6),
         (1, 9969, 4),
@@ -207,6 +216,8 @@ def main(expect_native: bool) -> None:
         (168, 9967, 0),
         (196, 9963, 9),
         (196, 9969, 5),
+        (zero_extended_seed, 9967, 6),
+        (zero_extended_168, 9967, 0),
     ):
         query_arguments = [
             "2rev10",
@@ -249,7 +260,7 @@ def main(expect_native: bool) -> None:
         assert owners[-1].ledger.counters["double_reverse_c0_point_acquisitions"] == 1
         assert owners[-1].ledger.counters["double_reverse_c0_point_publications"] == 1
         assert owners[-1].ledger.counters["double_reverse_c0_point_cache_hits"] == 1
-        if source in (1, 4, 168, 196):
+        if source in (1, 4, 168, 196, zero_extended_seed, zero_extended_168):
             owner = owners[-1]
             demand = c0_pointed_aperture.C0PointedDemand(source, tick, 414, 4096, 16384)
             exact_source = literal_sources[source, tick - 4]
@@ -271,6 +282,26 @@ def main(expect_native: bool) -> None:
                     3580850,
                 )
             assert owner.ledger.counters["double_reverse_c0_point_acquisitions"] == 1
+            if source == zero_extended_seed:
+                rail = owner.acquire(demand)
+                assert rail is not None
+                assert rail.literal_cells == 3756814 + 1300
+                assert (
+                    owner.ledger.counters["double_reverse_c0_zero_source_digits"]
+                    == 1301
+                )
+            if source == 168:
+                rail = owner.acquire(demand)
+                assert rail is not None
+                source_168_cells = rail.literal_cells
+            if source == zero_extended_168:
+                rail = owner.acquire(demand)
+                assert rail is not None and source_168_cells is not None
+                assert rail.literal_cells == source_168_cells + 1300
+                assert (
+                    owner.ledger.counters["double_reverse_c0_zero_source_digits"]
+                    == 1303
+                )
             repeated = owner.paired_source_views(demand, len(exact_source))
             assert repeated is not None
             assert bytes(repeated[1]) == exact
@@ -288,8 +319,32 @@ def main(expect_native: bool) -> None:
             assert owner.ledger.counters["double_reverse_c0_rail_pair_cells"] == cells
             assert owner.ledger.counters["double_reverse_c0_rail_pair_hits"] == 1
             assert owner.ledger.counters["double_reverse_c0_point_acquisitions"] == 1
-    assert len({id(owner) for owner in owners}) == 6
+    assert len({id(owner) for owner in owners}) == 8
     compiler.clear_powered_cache()
+    for extended in (zero_extended_seed, zero_extended_168):
+        selected = args.copy()
+        selected[selected.index("--seed") + 1] = str(extended)
+        with (
+            patch.dict(os.environ, {"NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS": "0"}),
+            redirect_stderr(StringIO()) as errors,
+        ):
+            assert (
+                run(
+                    [
+                        *selected,
+                        "--nth",
+                        "9967",
+                        "--max-state-bits",
+                        "16384",
+                        "--spatial-stencil-position",
+                        "414",
+                    ]
+                )
+                == 2
+            )
+        assert "step budget" in errors.getvalue()
+        assert "C0 " not in errors.getvalue()
+
     for tick in (9963, 9969):
         default_args = args.copy()
         default_args[default_args.index("--seed") + 1] = "196"
@@ -337,6 +392,46 @@ def main(expect_native: bool) -> None:
             )
             assert "step budget" in errors.getvalue()
         assert (rail_calls, portable_calls) == (before_native, before_portable)
+    for rejected_seed, state_cap, counter, detail in (
+        (
+            zero_extended_seed + 1,
+            16384,
+            "double_reverse_c0_source_guard_refusals",
+            "source guard",
+        ),
+        (
+            zero_extended_seed,
+            10407,
+            "double_reverse_c0_source_bound_refusals",
+            "packed-width bound exceeds its budget",
+        ),
+    ):
+        selected = args.copy()
+        selected[selected.index("--seed") + 1] = str(rejected_seed)
+        before = len(owners)
+        with (
+            patch.dict(os.environ, {"NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS": "1"}),
+            patch.object(c0_pointed_aperture.C0PointedOwner, "acquire", trace_owner),
+            redirect_stderr(StringIO()) as errors,
+        ):
+            assert (
+                run(
+                    [
+                        *selected,
+                        "--nth",
+                        "9967",
+                        "--max-state-bits",
+                        str(state_cap),
+                        "--spatial-stencil-position",
+                        "414",
+                    ]
+                )
+                == 2
+            )
+        assert "step budget" in errors.getvalue()
+        assert detail in errors.getvalue()
+        assert len(owners) > before and owners[-1].ledger.counters[counter] >= 1
+
     for position, options in (
         ("414", ()),
         ("414", ("--max-state-bits", "15495")),

@@ -23,6 +23,7 @@ from number_compiler.api.observation_adapters import (
 from number_compiler.api.observation_types import ObservationId
 from number_compiler.api.observation_views import ObservationView as View
 from number_compiler.api.query_types import DoubleReverseTermQuery
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 
 if TYPE_CHECKING:
     from number_compiler.api.cli_context import QueryContext
@@ -64,6 +65,7 @@ def _observe(context: QueryContext, name: ObservationId, view: View | None) -> P
 
     options = observation_options(context, DoubleReverseObservationOptions)
     query = context.request.execution
+    source_refusal: str | None = None
     if (
         name is ObservationId.SPATIAL_STENCIL
         and isinstance(query, DoubleReverseTermQuery)
@@ -73,9 +75,6 @@ def _observe(context: QueryContext, name: ObservationId, view: View | None) -> P
     ):
         import os
 
-        from number_compiler.arithmetic.contracts.block_effect import (
-            BlockContextBudgetExceeded,
-        )
         from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
             C0PointedAperture,
             C0PointedDemand,
@@ -92,9 +91,36 @@ def _observe(context: QueryContext, name: ObservationId, view: View | None) -> P
             query.max_state_bits,
         )
 
+        from number_compiler.resources.metric_keys import double_reverse as keys
+
+        reasons = (
+            (
+                keys.DOUBLE_REVERSE_C0_SOURCE_BUDGET_REFUSALS,
+                "C0 physical state, packed width, step or work budget exceeded",
+            ),
+            (
+                keys.DOUBLE_REVERSE_C0_SOURCE_BOUND_REFUSALS,
+                "C0 conservative packed-width bound exceeds its budget",
+            ),
+            (
+                keys.DOUBLE_REVERSE_C0_INNER_LIMIT_REFUSALS,
+                "C0 normalized source exceeds the inner admission limit",
+            ),
+            (
+                keys.DOUBLE_REVERSE_C0_CONVERSION_LIMIT_REFUSALS,
+                "C0 source conversion exceeded its interpreter limit",
+            ),
+            (
+                keys.DOUBLE_REVERSE_C0_SOURCE_GUARD_REFUSALS,
+                "C0 source guard was not admitted",
+            ),
+        )
         point: C0PointedAperture | None = None
 
         def read(owner: C0PointedOwner) -> C0PointedAperture | None:
+            nonlocal source_refusal
+            counters = owner.ledger.counters
+            before = tuple(counters.get(key, 0) for key, _ in reasons)
             if retain_source:
                 try:
                     issued = owner.acquire(demand, retain_source=True)
@@ -102,7 +128,17 @@ def _observe(context: QueryContext, name: ObservationId, view: View | None) -> P
                     issued = None
                 if issued is not None:
                     return issued
-            return owner.acquire(demand)
+            issued = owner.acquire(demand)
+            if issued is None:
+                source_refusal = next(
+                    (
+                        message
+                        for (key, message), old in zip(reasons, before, strict=True)
+                        if counters.get(key, 0) > old
+                    ),
+                    None,
+                )
+            return issued
 
         def issue() -> C0PointedOwner:
             nonlocal point
@@ -131,7 +167,12 @@ def _observe(context: QueryContext, name: ObservationId, view: View | None) -> P
             return publish_observation(
                 context, name, point.packet(options.stencil_position)
             )
-    payload = context.term.payload
+    try:
+        payload = context.term.payload
+    except BlockContextBudgetExceeded as exc:
+        if source_refusal is None:
+            raise
+        raise BlockContextBudgetExceeded(f"{exc}; {source_refusal}") from exc
     if not isinstance(payload, DoubleReverseTermPayload):
         raise TypeError("2rev10 observer received a foreign term payload")
     if name is ObservationId.ARITHMETIC_RADIX25_SHIFT:

@@ -491,7 +491,9 @@ def c0_pointed_aperture(
         return None
     admission_ticks = min(64, max_steps, generation - 4)
     admission_bits = min(4096, max_state_bits)
-    if seed.bit_length() > admission_bits:
+    if seed.bit_length() > max_state_bits:
+        if retain_source:
+            ledger.bump(_keys.DOUBLE_REVERSE_C0_SOURCE_BUDGET_REFUSALS)
         return None
     # An admission step can add at most one decimal digit. Reserve the
     # transient digit lists and integer operands before opening the seed.
@@ -501,28 +503,89 @@ def c0_pointed_aperture(
     owner = ledger.register("C0-point-aperture", "observer-scratch")
     with LedgerReservation(ledger, owner) as scratch:
         scratch.reserve(nodes=128 + 6 * admission_width)
-        issued = source_entry_word(
-            seed,
-            admission_ticks,
-            max_state_bits=admission_bits,
-        )
+        if seed.bit_length() <= admission_bits:
+            issued = source_entry_word(
+                seed, admission_ticks, max_state_bits=admission_bits
+            )
+        else:
+            if not retain_source:
+                return None
+            # Removing decimal zeros before the first reversal is exact. The
+            # original physical input still obeys the caller's state and
+            # packed-cell bounds; the successor obeys the unchanged inner cap.
+            if admission_ticks == 0:
+                ledger.bump(_keys.DOUBLE_REVERSE_C0_SOURCE_BUDGET_REFUSALS)
+                return None
+            # Three binary bits fit below one decimal digit: 2**3 < 10.
+            width_bound = (seed.bit_length() + 2) // 3
+            if width_bound > _CELL_CAP or 8 * width_bound > max_state_bits:
+                ledger.bump(_keys.DOUBLE_REVERSE_C0_SOURCE_BOUND_REFUSALS)
+                return None
+            if seed % 10:
+                ledger.bump(_keys.DOUBLE_REVERSE_C0_SOURCE_GUARD_REFUSALS)
+                return None
+            scratch.reserve(nodes=6 * max(0, width_bound - admission_width))
+            try:
+                word = str(seed)
+            except ValueError:
+                ledger.bump(_keys.DOUBLE_REVERSE_C0_CONVERSION_LIMIT_REFUSALS)
+                return None
+            ledger.bump(_keys.DOUBLE_REVERSE_C0_ZERO_SOURCE_DIGITS, len(word))
+            trimmed = word.rstrip("0")
+            inner_width = (admission_bits + 2) // 3
+            if len(trimmed) > inner_width:
+                ledger.bump(_keys.DOUBLE_REVERSE_C0_INNER_LIMIT_REFUSALS)
+                return None
+            try:
+                first = 2 * int(trimmed[::-1])
+            except ValueError:
+                ledger.bump(_keys.DOUBLE_REVERSE_C0_CONVERSION_LIMIT_REFUSALS)
+                return None
+            if first.bit_length() > admission_bits:
+                ledger.bump(_keys.DOUBLE_REVERSE_C0_INNER_LIMIT_REFUSALS)
+                return None
+            normalized = source_entry_word(
+                first, admission_ticks - 1, max_state_bits=admission_bits
+            )
+            if normalized is None:
+                return None
+            initial, source, work = normalized
+            issued = (
+                replace(initial, generation=initial.generation + 1),
+                source,
+                work + len(word),
+            )
         if issued is None:
             return None
         entry, source, admission = issued
         ticks = generation - 4 - entry.generation
         stop = position + 1 + retain_source
         if stop >= _width(len(source), entry.phase, ticks):
+            if retain_source:
+                ledger.bump(_keys.DOUBLE_REVERSE_C0_SOURCE_GUARD_REFUSALS)
             return None
         plan = select_c0_aperture(len(source), entry.phase, ticks, stop)
-        if plan is None or entry.generation + plan.offset > min(
-            _LITERAL_CAP, max_steps
-        ):
+        if plan is None:
+            if retain_source:
+                ledger.bump(_keys.DOUBLE_REVERSE_C0_SOURCE_GUARD_REFUSALS)
+            return None
+        if entry.generation + plan.offset > max_steps:
+            if retain_source:
+                ledger.bump(_keys.DOUBLE_REVERSE_C0_SOURCE_BUDGET_REFUSALS)
+            return None
+        if entry.generation + plan.offset > _LITERAL_CAP:
+            if retain_source:
+                ledger.bump(_keys.DOUBLE_REVERSE_C0_INNER_LIMIT_REFUSALS)
             return None
         # Eight bits per packed cell, including physical leading zero room.
         if 8 * plan.width > max_state_bits:
+            if retain_source:
+                ledger.bump(_keys.DOUBLE_REVERSE_C0_SOURCE_BUDGET_REFUSALS)
             return None
         literal, clipped = _work(len(source), entry.phase, plan)
         if admission + literal + clipped > _CELL_CAP:
+            if retain_source:
+                ledger.bump(_keys.DOUBLE_REVERSE_C0_SOURCE_BUDGET_REFUSALS)
             return None
         # Reserve the portable peak as well as the native buffers. Tuple
         # cells and the two directional passes may coexist during clipping.

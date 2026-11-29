@@ -56,6 +56,118 @@ def test_exact_fifth_digit_selects_an_unequal_receiving_action(
     assert value // 1000 % 10 == exact.digit
 
 
+@pytest.mark.parametrize("mantissa", (1, 168))
+def test_large_zero_suffix_uses_the_physical_first_step_without_widening_caps(
+    mantissa: int,
+) -> None:
+    seed = mantissa * 10**1300
+    ledger = ResourceLedger()
+    result = c0_pointed_aperture(
+        seed,
+        30,
+        3,
+        max_steps=200,
+        max_state_bits=16384,
+        ledger=ledger,
+        retain_source=True,
+    )
+    control = c0_pointed_aperture(
+        mantissa,
+        30,
+        3,
+        max_steps=200,
+        max_state_bits=16384,
+        ledger=ResourceLedger(),
+        retain_source=True,
+    )
+    assert result is not None and control is not None
+    assert (result.digit, result.width, result.source_low) == (
+        control.digit,
+        control.width,
+        control.source_low,
+    )
+    assert result.literal_cells == control.literal_cells + 1300
+    assert ledger.counters["double_reverse_c0_zero_source_digits"] == 1300 + len(
+        str(mantissa)
+    )
+    assert ledger.entries == ledger.nodes == 0
+    assert (
+        c0_pointed_aperture(
+            seed,
+            30,
+            3,
+            max_steps=200,
+            max_state_bits=16384,
+            ledger=ResourceLedger(),
+            retain_source=False,
+        )
+        is None
+    )
+
+    source_guard = ResourceLedger()
+    assert (
+        c0_pointed_aperture(
+            seed + 1,
+            30,
+            3,
+            max_steps=200,
+            max_state_bits=16384,
+            ledger=source_guard,
+            retain_source=True,
+        )
+        is None
+    )
+    assert source_guard.counters["double_reverse_c0_source_guard_refusals"] == 1
+    packed_bound = 8 * ((seed.bit_length() + 2) // 3)
+    assert (
+        c0_pointed_aperture(
+            seed,
+            30,
+            3,
+            max_steps=200,
+            max_state_bits=packed_bound,
+            ledger=ResourceLedger(),
+            retain_source=True,
+        )
+        is not None
+    )
+    for rejected, cap, counter in (
+        (seed, seed.bit_length() - 1, "double_reverse_c0_source_budget_refusals"),
+        (seed, packed_bound - 1, "double_reverse_c0_source_bound_refusals"),
+        (seed + 1, packed_bound - 1, "double_reverse_c0_source_bound_refusals"),
+    ):
+        limited = ResourceLedger()
+        assert (
+            c0_pointed_aperture(
+                rejected,
+                30,
+                3,
+                max_steps=200,
+                max_state_bits=cap,
+                ledger=limited,
+                retain_source=True,
+            )
+            is None
+        )
+        assert limited.counters[counter] == 1
+        assert limited.entries == limited.nodes == 0
+    limited = ResourceLedger()
+    assert (
+        c0_pointed_aperture(
+            (10**1233 + 1) * 10**68,
+            30,
+            3,
+            max_steps=200,
+            max_state_bits=16384,
+            ledger=limited,
+            retain_source=True,
+        )
+        is None
+    )
+    assert limited.counters["double_reverse_c0_inner_limit_refusals"] == 1
+    assert limited.entries == limited.nodes == 0
+
+
 def test_first_viable_aperture_by_all_width_residues() -> None:
     for phase, ticks, stop in product(range(4), range(37), range(4, 27)):
         widths = [5]

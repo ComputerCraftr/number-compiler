@@ -3,6 +3,20 @@
 from typing import Final
 
 DOUBLE_REVERSE_C0_POINT_ACQUISITIONS: Final = "double_reverse_c0_point_acquisitions"
+DOUBLE_REVERSE_C0_ZERO_SOURCE_DIGITS: Final = "double_reverse_c0_zero_source_digits"
+DOUBLE_REVERSE_C0_SOURCE_GUARD_REFUSALS: Final = (
+    "double_reverse_c0_source_guard_refusals"
+)
+DOUBLE_REVERSE_C0_SOURCE_BUDGET_REFUSALS: Final = (
+    "double_reverse_c0_source_budget_refusals"
+)
+DOUBLE_REVERSE_C0_SOURCE_BOUND_REFUSALS: Final = (
+    "double_reverse_c0_source_bound_refusals"
+)
+DOUBLE_REVERSE_C0_INNER_LIMIT_REFUSALS: Final = "double_reverse_c0_inner_limit_refusals"
+DOUBLE_REVERSE_C0_CONVERSION_LIMIT_REFUSALS: Final = (
+    "double_reverse_c0_conversion_limit_refusals"
+)
 DOUBLE_REVERSE_C0_POINT_CACHE_HITS: Final = "double_reverse_c0_point_cache_hits"
 DOUBLE_REVERSE_C0_RAIL_PAIR_CELLS: Final = "double_reverse_c0_rail_pair_cells"
 DOUBLE_REVERSE_C0_RAIL_PAIR_HITS: Final = "double_reverse_c0_rail_pair_hits"

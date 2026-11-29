@@ -41,6 +41,26 @@ lemma double_reverse_T_ignores_zero_suffix:
   "double_reverse_T (n * 10^zeros) = double_reverse_T n"
   by (simp only: double_reverse_T_def decimal_reverse_ignores_zero_suffix)
 
+lemma double_reverse_decimal_storage_bound:
+  fixes source bits :: nat
+  assumes "source < 2 ^ bits"
+  shows "source < 10 ^ ((bits + 2) div 3)"
+proof -
+  let ?width = "(bits + 2) div 3"
+  have width: "bits \<le> 3 * ?width" by presburger
+  have binary: "(2::nat) ^ bits \<le> 2 ^ (3 * ?width)"
+    by (rule power_increasing[OF width]) simp
+  have decimal: "(2::nat) ^ (3 * ?width) \<le> 10 ^ ?width"
+    by (simp only: power_mult; intro power_mono; simp)
+  show ?thesis using assms binary decimal by linarith
+qed
+
+theorem double_reverse_T_run_zero_suffix_after_first:
+  "double_reverse_T_run (Suc steps) (n * 10^zeros) =
+    double_reverse_T_run (Suc steps) n"
+  unfolding double_reverse_T_run_def
+  by (simp only: funpow_Suc_right comp_apply double_reverse_T_ignores_zero_suffix)
+
 theorem double_reverse_T2_ignores_zero_suffix:
   "double_reverse_T (double_reverse_T (n * 10^zeros)) =
     double_reverse_T (double_reverse_T n)"
@@ -66,6 +86,8 @@ lemma double_reverse_T_mod_power_five:
 lemmas double_reverse_decimal_arithmetic_oracle_audit_bundle =
   double_reverse_T_ignores_trailing_zero
   double_reverse_T_ignores_zero_suffix
+  double_reverse_decimal_storage_bound
+  double_reverse_T_run_zero_suffix_after_first
   double_reverse_T2_ignores_zero_suffix
   double_reverse_T_mod_power_two double_reverse_T_mod_power_five
 
