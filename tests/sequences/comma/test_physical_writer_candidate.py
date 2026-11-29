@@ -10,7 +10,7 @@ from number_compiler.sequences.comma.physical_writer_candidate import (
 
 
 def _children(value: int) -> list[int]:
-    children = []
+    children: list[int] = []
     for leading in range(1, 10):
         child = value + 10 * (value % 10) + leading
         if int(str(child)[0]) == leading:
