@@ -280,6 +280,23 @@ def decimal_sector(value: int) -> DecimalSector:
     return _decimal_sector_from_scale(value, scale, exponent)
 
 
+def sector_tropical(sector: DecimalSector) -> dict[str, int | str]:
+    """Describe exact scalar seam margins for an authenticated decimal sector."""
+    digit = sector.digit
+    if sector.leading == 9:
+        return {
+            "seam_kind": "power_of_ten_landmine",
+            "headroom": sector.headroom,
+            "lower_margin": sector.headroom - (10 * digit + 1),
+            "upper_margin": sector.headroom - (10 * digit + 9),
+        }
+    return {
+        "seam_kind": "next_leading_digit_fork",
+        "headroom": sector.headroom,
+        "margin": sector.headroom - (10 * digit + sector.leading + 1),
+    }
+
+
 def _decimal_sector_from_scale(value: int, scale: int, exponent: int) -> DecimalSector:
     """Use an already authenticated decimal scale for a monotone sector walk."""
     if (

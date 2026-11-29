@@ -34,6 +34,7 @@ from number_compiler.sequences.comma.arithmetic import (
     decimal_sector,
     large_sector_children,
     safe_complete_cycles_from_sector,
+    sector_tropical,
 )
 from number_compiler.sequences.comma.boundary_quotient import MacroTemplate
 from number_compiler.sequences.comma.boundary_receipt import (
@@ -974,20 +975,7 @@ class CommaTerm:
             self.require_open()
             value = self.resolve_index()
             self.arena.charge_bits(3 * value.bit_length())
-            sector = decimal_sector(value)
-            digit = sector.digit
-            if sector.leading == 9:
-                return {
-                    "seam_kind": "power_of_ten_landmine",
-                    "headroom": sector.headroom,
-                    "lower_margin": sector.headroom - (10 * digit + 1),
-                    "upper_margin": sector.headroom - (10 * digit + 9),
-                }
-            return {
-                "seam_kind": "next_leading_digit_fork",
-                "headroom": sector.headroom,
-                "margin": sector.headroom - (10 * digit + sector.leading + 1),
-            }
+            return sector_tropical(decimal_sector(value))
 
 
 __all__ = [
