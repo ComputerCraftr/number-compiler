@@ -1169,3 +1169,9 @@ session Comma_Symbolic_Full_Source_Frontier in comma_symbolic_full_source_fronti
   sessions Comma_Symbolic_Boundary_Raw_Branches
   theories
     Comma_Symbolic_Full_Source_Frontier
+
+session Comma_Symbolic_Full_Source_Bucket in comma_symbolic_full_source_bucket = Comma_Symbolic_Full_Source_Frontier +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_B32_Frontier_Bucket
+  theories
+    Comma_Symbolic_Full_Source_Bucket
