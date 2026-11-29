@@ -1178,6 +1178,7 @@ session Comma_Symbolic_Full_Source_Bucket in comma_symbolic_full_source_bucket =
 
 session Comma_Symbolic_Full_Source_Seed_Vector in comma_symbolic_full_source_seed_vector = Comma_Symbolic_Full_Source_Levels +
   options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Sparse_Insert_Prefix
   theories
     Comma_Symbolic_Full_Source_Seed_Vector
 

@@ -2,6 +2,34 @@
    source rows nor supplies phase-selection assumptions. *)
 structure Comma_Full_Source_Seed_Vector =
 struct
+  fun normalize_receipt ctxt fact =
+    let
+      val (head,args) = strip_comb (HOLogic.dest_Trueprop (Thm.prop_of fact))
+      val (row,source) = (case args of [r,s] => if head aconv @{term comma_guarded_phase_equiv} then (r,s)
+          else error "full source receipt is not a phase equivalence"
+        | _ => error "full source receipt has foreign arguments")
+      val _ = if null (Thm.hyps_of fact) andalso Thm.nprems_of fact = 0 andalso
+        null (Thm.tpairs_of fact) then () else error "full source receipt is conditional"
+      val result = (case try HOLogic.dest_list row of
+          SOME _ => fact
+        | NONE => let
+            val (row_head,row_args) = strip_comb row
+            val suffix = (case (row_head,row_args) of
+                (Const (name,_),[_,value]) => if name = @{const_name append} then value
+                  else error "full source row is not a literal append"
+              | _ => error "full source row is not a literal append")
+            val _ = ignore (HOLogic.dest_list suffix)
+            val eq = Comma_Sparse_Insert_Prefix.literal_append (Thm.cterm_of ctxt row)
+          in Conv.fconv_rule (Conv.arg_conv (Conv.fun_conv (Conv.arg_conv (Conv.rewr_conv eq)))) fact end)
+      val (new_head,new_args) = strip_comb (HOLogic.dest_Trueprop (Thm.prop_of result))
+      val _ = (case new_args of [literal,actual] =>
+          if new_head aconv head andalso actual aconv source andalso is_some (try HOLogic.dest_list literal)
+          then () else error "full source row normalization changed its authority"
+        | _ => error "normalized full source receipt has foreign arguments")
+      val _ = if null (Thm.hyps_of result) andalso Thm.nprems_of result = 0 andalso
+        null (Thm.tpairs_of result) then () else error "full source normalization is conditional"
+    in result end
+
   fun assemble ctxt facts =
     let
       val _ = if length facts = 46 then () else error "Full source vector requires 46 receipts"
@@ -24,7 +52,8 @@ struct
 
   fun seed_equivalence ctxt facts =
     let
-      val {decoded,theorem} = assemble ctxt facts
+      val normalized = map (normalize_receipt ctxt) facts
+      val {decoded,theorem} = assemble ctxt normalized
       val atom = @{term comma_guarded_decade_atom}
       fun check (cid,(row,actual)) =
         let

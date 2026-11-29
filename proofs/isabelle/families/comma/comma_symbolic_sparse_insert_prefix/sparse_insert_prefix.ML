@@ -2,6 +2,24 @@
    checks all earlier label inequalities and the one exact bitwise union. *)
 structure Comma_Sparse_Insert_Prefix =
 struct
+  (* Rewrite only the already-literal append spine, leaving the inserted
+     cell and suffix terms untouched. The two list rules are kernel facts. *)
+  fun literal_append ct =
+    let
+      val (head,args) = strip_comb (Thm.term_of ct)
+      val prefix = (case (head,args) of
+          (Const (name,_),[left,_]) => if name = @{const_name append} then left
+            else error "expected literal append"
+        | _ => error "expected literal append")
+      val (rule,more) = (case strip_comb prefix of
+          (Const (name,_),[]) => if name = @{const_name Nil} then (@{thm append.simps(1)},false)
+            else error "append prefix is not literal Nil"
+        | (Const (name,_),[_,_]) => if name = @{const_name Cons} then (@{thm append.simps(2)},true)
+            else error "append prefix is not literal Cons"
+        | _ => error "append prefix is not a literal list")
+      val step = Conv.rewr_conv (rule RS @{thm eq_reflection}) ct
+    in if more then Thm.transitive step (Conv.arg_conv literal_append (Thm.rhs_of step))
+      else step end
   fun make ctxt =
     let
       val rowT = @{typ comma_guarded_row}
@@ -14,24 +32,6 @@ struct
       val labels = arithmetic |> Simplifier.add_simps
         @{thms list_all_Nil_iff list_all_Cons_iff prod.case comma_guarded_decade.inject comma_guarded_decade.distinct
           comma_decade_terminal.inject comma_decade_terminal.distinct}
-      (* Rewrite only the already-literal append spine, leaving the inserted
-         cell and suffix terms untouched. The two list rules are kernel facts. *)
-      fun literal_append ct =
-        let
-          val (head,args) = strip_comb (Thm.term_of ct)
-          val prefix = (case (head,args) of
-              (Const (name,_),[left,_]) => if name = @{const_name append} then left
-                else error "expected literal append"
-            | _ => error "expected literal append")
-          val (rule,more) = (case strip_comb prefix of
-              (Const (name,_),[]) => if name = @{const_name Nil} then (@{thm append.simps(1)},false)
-                else error "append prefix is not literal Nil"
-            | (Const (name,_),[_,_]) => if name = @{const_name Cons} then (@{thm append.simps(2)},true)
-                else error "append prefix is not literal Cons"
-            | _ => error "append prefix is not a literal list")
-          val step = Conv.rewr_conv (rule RS @{thm eq_reflection}) ct
-        in if more then Thm.transitive step (Conv.arg_conv literal_append (Thm.rhs_of step))
-          else step end
       fun insert cell row =
         let
           val (bits,out) = HOLogic.dest_prod cell
