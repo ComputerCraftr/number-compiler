@@ -132,13 +132,13 @@ def test_guarded_timeout_retains_incomplete_scope(tmp_path: Path) -> None:
     entered = {"invocation": "replay", "parent": "root", "stage": "bind-root"}
     records = b"".join(
         (
-            event(1, "start"),
+            event(1, "start", stage="guarded-row"),
             event(2, "start", **finished),
             event(3, "done", **finished),
             event(4, "start", **entered),
         )
     )
-    late = event(5, "fail", **entered) + event(6, "fail")
+    late = event(5, "fail", **entered) + event(6, "fail", stage="guarded-row")
     script = "\n".join(
         (
             "import pathlib, signal, time",
@@ -169,6 +169,7 @@ def test_guarded_timeout_retains_incomplete_scope(tmp_path: Path) -> None:
     completed = before["last_completed"]
     assert completed is not None and completed["stage"] == "freeze-source"
     assert [scope["stage"] for scope in before["active"]] == ["bind-root"]
+    assert [scope["stage"] for scope in before["active_semantic"]] == ["guarded-row"]
     assert before["last_failure"] is None
     assert before["unread_bytes"] == len(late)
     watchdog.finish_output(time.monotonic())
