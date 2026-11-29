@@ -1460,3 +1460,21 @@ session Comma_Symbolic_Sparse_Compact_Disjoint in comma_symbolic_sparse_compact_
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_Sparse_Compact_Disjoint
+
+session Comma_Symbolic_Full_Compact_Reuse in comma_symbolic_full_compact_reuse = Comma_Symbolic_Sparse_Compact_Disjoint +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Full_Source_Seed_Vector
+  theories
+    Comma_Symbolic_Full_Compact_Reuse
+
+session Comma_Symbolic_Full_Zero_Compact_Reuse_Pilot in comma_symbolic_full_zero_compact_reuse_pilot = Comma_Symbolic_Full_Source_Selective_Zero +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Sparse_Compact_Real_Candidate Comma_Symbolic_Full_Compact_Reuse
+  theories
+    Comma_Symbolic_Full_Zero_Compact_Reuse_Pilot
+
+session Comma_Symbolic_Full_Zero_Compact_Reuse_Compare in comma_symbolic_full_zero_compact_reuse_compare = Comma_Symbolic_Full_Zero_Compact_Reuse_Pilot +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Full_Source_Zero_Compact_Pilot
+  theories
+    Comma_Symbolic_Full_Zero_Compact_Reuse_Compare
