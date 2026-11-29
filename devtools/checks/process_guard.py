@@ -288,7 +288,7 @@ def read_member_footprint(
 ) -> int:
     """Read one sampled identity, retrying transient procfs read races.
 
-    A denied procfs/libproc read is ambiguous: the process may have exited
+    An unavailable procfs/libproc read is ambiguous: the process may have exited
     after the preceding membership snapshot, or access to a still-live worker
     may genuinely be unavailable. Refresh identity before deciding. A missing,
     exited, or replaced PID contributes zero for the old identity; a matching
@@ -298,7 +298,7 @@ def read_member_footprint(
         try:
             return read_memory(member.pid)
         except OSError as error:
-            if error.errno not in {errno.EPERM, errno.EACCES, errno.EAGAIN}:
+            if error.errno not in {errno.EPERM, errno.EACCES, errno.EAGAIN, errno.ESRCH}:
                 raise
             current = process_snapshot().get(member.pid)
             if (

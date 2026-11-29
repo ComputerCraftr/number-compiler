@@ -511,9 +511,11 @@ def test_pid_reuse_does_not_retain_a_tracked_process() -> None:
 
 
 @pytest.mark.parametrize("snapshot_kind", ["missing", "zombie", "reused"])
+@pytest.mark.parametrize("read_errno", [errno.EPERM, errno.ESRCH])
 def test_permission_race_discards_vanished_or_replaced_identity(
     monkeypatch: pytest.MonkeyPatch,
     snapshot_kind: Literal["missing", "zombie", "reused"],
+    read_errno: int,
 ) -> None:
     member = process_guard.ProcessIdentity(123, 1, 123, "S", "original")
     current: Mapping[int, process_guard.ProcessIdentity] = {
@@ -525,7 +527,7 @@ def test_permission_race_discards_vanished_or_replaced_identity(
 
     def denied(pid: int) -> int:
         read_pids.append(pid)
-        raise PermissionError(errno.EPERM, "process exited during footprint read", pid)
+        raise OSError(read_errno, "process exited during footprint read", pid)
 
     monkeypatch.setattr(process_guard, "process_snapshot", lambda: current)
 
@@ -554,8 +556,10 @@ def test_permission_race_rechecks_identity_after_bounded_retry(
     assert read_pids == [member.pid, member.pid]
 
 
+@pytest.mark.parametrize("read_errno", [errno.EPERM, errno.ESRCH])
 def test_permission_failure_for_same_live_identity_remains_fail_closed(
     monkeypatch: pytest.MonkeyPatch,
+    read_errno: int,
 ) -> None:
     member = process_guard.ProcessIdentity(123, 1, 123, "S", "original")
     snapshot_calls = 0
@@ -569,13 +573,11 @@ def test_permission_failure_for_same_live_identity_remains_fail_closed(
     def denied(pid: int) -> int:
         nonlocal read_calls
         read_calls += 1
-        raise PermissionError(
-            errno.EPERM, "live process footprint is inaccessible", pid
-        )
+        raise OSError(read_errno, "live process footprint is inaccessible", pid)
 
     monkeypatch.setattr(process_guard, "process_snapshot", snapshot)
 
-    with pytest.raises(PermissionError, match="live process footprint is inaccessible"):
+    with pytest.raises(OSError, match="live process footprint is inaccessible"):
         process_guard.read_member_footprint(member, denied)
     assert snapshot_calls == 2
     assert read_calls == 2
