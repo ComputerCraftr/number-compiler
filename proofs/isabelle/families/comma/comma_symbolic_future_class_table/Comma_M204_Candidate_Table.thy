@@ -6,10 +6,10 @@ text \<open>Load the existing untrusted proposal and construct its complete HOL
  table. The definition and selected-path facts authenticate proposal lookup,
  not physical source correspondence or liveness.\<close>
 
-ML_file "../../comma_crt_mdd/crt_mdd_arena.ML"
-ML_file "../../comma_crt_mdd/crt_mdd_proof_utils.ML"
-ML_file "../../comma_crt_mdd/crt_balanced_table.ML"
-ML_file "../m204_candidate_data.ML"
+ML_file "../comma_crt_mdd/crt_mdd_arena.ML"
+ML_file "../comma_crt_mdd/crt_mdd_proof_utils.ML"
+ML_file "../comma_crt_mdd/crt_balanced_table.ML"
+ML_file "../comma_symbolic_future_class/m204_candidate_data.ML"
 
 local_setup \<open>fn lthy =>
   let
