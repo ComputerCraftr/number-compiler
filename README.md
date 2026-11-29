@@ -8,6 +8,11 @@ for the A367620 comma sequence.
 Comma production output awaits the checked global proof artifact. See the
 [current release gates](docs/release-status.md).
 
+**Licensing.** The project code is licensed under GNU GPL version 2. The
+file `tests/support/oeis/b367620.txt` is separate third-party test data under
+CC BY-SA 4.0 and falls outside the project's GPL coverage. See the
+[project license](LICENSE) and [fixture attribution](tests/support/oeis/README.md).
+
 ```bash
 python -m pip install -e '.[dev]'
 number-compiler --list-families
