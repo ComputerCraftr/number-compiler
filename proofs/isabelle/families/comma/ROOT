@@ -1498,3 +1498,20 @@ session Comma_Symbolic_Future_Sparse_Pairs in comma_symbolic_future_sparse_pairs
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_Future_Sparse_Pairs
+
+session Comma_Symbolic_Future_Root_Source_Bridge in comma_symbolic_future_root_source_bridge = Comma_Symbolic_Future_Sparse_Pairs +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Future_MDD_Mask_Literal
+  theories
+    Comma_M204_Root_Source_Bridge
+
+session Comma_Symbolic_Future_Root_Family_Table in comma_symbolic_future_root_family_table = Comma_Symbolic_Future_Root_Source_Bridge +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Future_N2_Table_Binding
+  theories
+    Comma_M204_Root_Family_Table
+
+session Comma_Symbolic_Future_Root_Table_Publisher in comma_symbolic_future_root_table_publisher = Comma_Symbolic_Future_Root_Family_Table +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_M204_Root_Table_Publisher
