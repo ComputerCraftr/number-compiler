@@ -1,8 +1,10 @@
 structure Comma_Grouped_Seed =
 struct
+  (* Closed source-step theorems live in the compiler heap. Descendant
+     sessions may reuse only exact request-keyed kernel receipts. *)
+  val shared_extract = Comma_Source_Frontier_Extract.make @{context}
   fun issue session requested_classes lthy =
   let
-  val shared_extract = Comma_Source_Frontier_Extract.make (Local_Theory.target_of lthy)
   fun issue_class cid current =
   Comma_Proof_Profile.semantic_scope session
     "source-row" (SOME cid) NONE "guarded-row" (fn parent =>

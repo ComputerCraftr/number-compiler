@@ -863,3 +863,13 @@ session Comma_Symbolic_B32_Grouped_Class_Two in comma_symbolic_b32_grouped_class
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_Two
+
+session Comma_Symbolic_B32_Grouped_Class_Three in comma_symbolic_b32_grouped_class_three = Comma_Symbolic_B32_Grouped_Compiler +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Grouped_Class_Three
+
+session Comma_Symbolic_B32_Grouped_Class_Four in comma_symbolic_b32_grouped_class_four = Comma_Symbolic_B32_Grouped_Class_Three +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Grouped_Class_Four
