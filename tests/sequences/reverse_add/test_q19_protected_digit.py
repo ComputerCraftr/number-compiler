@@ -99,6 +99,7 @@ def test_pointed_digit_rejects_a_valid_foreign_cone(
     ledger = ResourceLedger()
     workspace = ReverseSourceImageWorkspace(ledger, source, 16, base=10)
     try:
+
         def foreign_cone(*_args: object, **_kwargs: object) -> CertifiedUniformCone:
             return cone
 
