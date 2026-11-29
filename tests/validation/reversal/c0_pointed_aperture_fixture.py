@@ -190,6 +190,16 @@ def main(expect_native: bool) -> None:
             owner, demand, retain_source=retain_source, source_width=source_width
         )
 
+    def trace_rail_execution(stack: ExitStack) -> None:
+        stack.enter_context(
+            patch.dict(os.environ, {"NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS": "1"})
+        )
+        stack.enter_context(
+            patch.object(c0_pointed_aperture, "_portable", traced_portable)
+        )
+        if expect_native and native is not None:
+            stack.enter_context(patch.object(native, "cut_aperture_rail", traced_rail))
+
     for source, tick, expected in (
         (1, 9967, 6),
         (1, 9969, 4),
@@ -218,16 +228,7 @@ def main(expect_native: bool) -> None:
         assert request is not None
         before_native, before_portable = rail_calls, portable_calls
         with ExitStack() as stack:
-            stack.enter_context(
-                patch.dict(os.environ, {"NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS": "1"})
-            )
-            stack.enter_context(
-                patch.object(c0_pointed_aperture, "_portable", traced_portable)
-            )
-            if expect_native and native is not None:
-                stack.enter_context(
-                    patch.object(native, "cut_aperture_rail", traced_rail)
-                )
+            trace_rail_execution(stack)
             with (
                 patch.object(DoubleReverseTerm, "__init__", forbidden),
                 redirect_stdout(StringIO()) as output,
@@ -319,16 +320,7 @@ def main(expect_native: bool) -> None:
         selected[selected.index("--seed") + 1] = "196"
         before_native, before_portable = rail_calls, portable_calls
         with ExitStack() as stack:
-            stack.enter_context(
-                patch.dict(os.environ, {"NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS": "1"})
-            )
-            stack.enter_context(
-                patch.object(c0_pointed_aperture, "_portable", traced_portable)
-            )
-            if expect_native and native is not None:
-                stack.enter_context(
-                    patch.object(native, "cut_aperture_rail", traced_rail)
-                )
+            trace_rail_execution(stack)
             errors = stack.enter_context(redirect_stderr(StringIO()))
             assert (
                 run(
