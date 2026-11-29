@@ -1273,3 +1273,8 @@ session Comma_Source20_Symbolic_Weighted in comma_source20_symbolic_weighted = C
   sessions Comma_Symbolic_Source_Writer_Atom
   theories
     Comma_Source20_Symbolic_Weighted
+
+session Comma_Symbolic_Boundary_Raw_09 in comma_symbolic_boundary_raw_09 = Comma_Symbolic_Boundary_Raw_08 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Boundary_Raw_09
