@@ -773,3 +773,6 @@ session Comma_Symbolic_B32_Branches in comma_symbolic_b32_branches = Comma_Symbo
 session Comma_Symbolic_B32_Row in comma_symbolic_b32_row = Comma_Symbolic_B32_Branches +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_B32_Row
+session Comma_Symbolic_B32_Sparse_Join in comma_symbolic_b32_sparse_join = Comma_Source_Guarded_Join +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_B32_Sparse_Join
