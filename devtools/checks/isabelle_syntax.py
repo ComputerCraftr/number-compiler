@@ -69,6 +69,7 @@ def mask_comments(text: str) -> str:
 
 
 _DOCUMENT_START = re.compile(r"(?m)^[ \t]*text(?:_raw)?\s+\\<open>")
+_QUOTE_OR_ESCAPE = re.compile(r'["\\]')
 _OPEN = "\\<open>"
 _CLOSE = "\\<close>"
 
@@ -79,14 +80,24 @@ def unquoted_matches(pattern: re.Pattern[str], text: str) -> tuple[re.Match[str]
     offset = 0
     quoted = False
     for match in pattern.finditer(text):
-        while offset < match.start():
-            if quoted and text[offset] == "\\":
-                offset += 2
-            elif text[offset] == '"':
-                quoted = not quoted
-                offset += 1
+        start = match.start()
+        while offset < start:
+            if quoted:
+                token = _QUOTE_OR_ESCAPE.search(text, offset, start)
+                if token is None:
+                    break
+                offset = token.end()
+                if token[0] == "\\":
+                    offset += 1
+                else:
+                    quoted = False
             else:
-                offset += 1
+                quote = text.find('"', offset, start)
+                if quote < 0:
+                    break
+                offset = quote + 1
+                quoted = True
+        offset = max(offset, start)
         if not quoted:
             found.append(match)
     return tuple(found)
