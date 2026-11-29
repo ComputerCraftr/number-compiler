@@ -589,7 +589,21 @@ def test_weighted_comma_ancestry_excludes_legacy_execution(
         pending_theories.extend(
             Path(imported.split(".")[-1]).name for imported in headers[name]
         )
-    assert "Comma_Finite_Transition" in reached
+    assert "Comma_Chart_Arithmetic" in reached
+    source_owned = target in {
+        "Comma_Round_Totality",
+        "Comma_Decade_Totality",
+        "Comma_Round_Witness_Check",
+        "Comma_Round_Weights",
+        "Comma_Short_Phase",
+        "Comma_Round_Phase_Slice",
+        "Comma_Decade_Residual_Core",
+        "Comma_Decade_Blocks",
+    }
+    if source_owned:
+        assert "Comma_Finite_Transition" not in reached
+    else:
+        assert "Comma_Finite_Transition" in reached
     assert "Comma_Literal_Path" in reached
     if rank_free:
         assert "Comma_Decade_Residual_Core" in reached
