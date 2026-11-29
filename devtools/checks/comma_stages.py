@@ -10,7 +10,7 @@ from devtools.runs import EvidenceRun
 from number_compiler.sequences.comma.future_authority import GLOBAL_RELEASE_SESSION_ID
 
 Stage = Literal["source", "kernel", "export", "installed"]
-_SOURCE_SESSION = "Comma_Symbolic_Near_Source"
+_SOURCE_SESSION = "Comma_Source_Clock_Partition"
 
 
 def check_stage(run: EvidenceRun, stage: Stage, isabelle: str) -> bool:

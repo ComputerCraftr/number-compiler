@@ -55,7 +55,9 @@ def test_stage_routes(
         )
     assert tuple(calls) == actions
     if stage == "source":
-        builds.assert_called_once_with(run, "isabelle", ("Comma_Symbolic_Near_Source",))
+        builds.assert_called_once_with(
+            run, "isabelle", ("Comma_Source_Clock_Partition",)
+        )
     if stage in ("kernel", "export"):
         command_call = commands.call_args
         assert command_call is not None
