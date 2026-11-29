@@ -64,6 +64,30 @@ proof (unfold comma_guarded_phase_equiv_def, intro allI impI)
       (use available in blast)
 qed
 
+lemma comma_guarded_project_phase_cong:
+  assumes "comma_guarded_phase_equiv left right"
+  shows "comma_guarded_phase_equiv (comma_guarded_project_support support left)
+    (comma_guarded_project_support support right)"
+proof (unfold comma_guarded_phase_equiv_def, intro allI impI)
+  fix phase :: nat and out :: comma_guarded_decade
+  assume phase: "phase < 924"
+  have selected: "(\<exists>g. (g,out) \<in> set left \<and> bit g phase) =
+      (\<exists>g. (g,out) \<in> set right \<and> bit g phase)"
+    using assms phase by (auto simp: comma_guarded_phase_equiv_def)
+  show "(\<exists>g. (g,out) \<in> set (comma_guarded_project_support support left) \<and> bit g phase) =
+    (\<exists>g. (g,out) \<in> set (comma_guarded_project_support support right) \<and> bit g phase)"
+    by (simp only: comma_guarded_project_support_point selected)
+qed
+
+lemma comma_guarded_bad_round_reuse:
+  assumes included: "support AND available = support"
+    and receipt: "comma_guarded_phase_equiv (comma_guarded_bad_round_rows program shift available) rows"
+  shows "comma_guarded_phase_equiv (comma_guarded_bad_round_rows program shift support)
+    (comma_guarded_project_support support rows)"
+  using comma_guarded_bad_round_superset_projection[OF included, of program shift]
+    comma_guarded_project_phase_cong[OF receipt, of support]
+  by (auto simp: comma_guarded_phase_equiv_def)
+
 lemma comma_guarded_group_source_rounds:
   "comma_guarded_phase_equiv
     (prefix @ comma_guarded_bad_round_rows program shift a @ middle @
@@ -84,7 +108,8 @@ qed
 
 ML \<open>
   val checked = @{thms comma_guarded_project_support_point comma_guarded_bad_round_full_projection
-    comma_guarded_bad_round_superset_projection
+    comma_guarded_bad_round_superset_projection comma_guarded_project_phase_cong
+    comma_guarded_bad_round_reuse
     comma_guarded_group_source_rounds};
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "Source support projection"
     (Comma_Proof_Dependency_Audit.native_paths @
