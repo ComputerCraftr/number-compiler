@@ -1,7 +1,7 @@
 theory Comma_Decisive_Endpoint_Quotient
   imports Comma_Decade_Orbit.Comma_Endpoint_Orbit_Interface
     Comma_Decade_Residual_Core.Comma_Decade_Residual_Core
-    Comma_AddSub_Entry_Core_Bridge.Comma_AddSub_Entry_Core_Bridge
+    Comma_Entry_Port.Comma_Entry_Port_Refinement
     Comma_Cyclotomic_Clock.Comma_Cyclotomic_Clock
 begin
 
@@ -85,16 +85,14 @@ lemma comma_decisive_entry_clock_key_with_core_exact:
     comma_decisive_entry_clock_key C f x"
   by (simp only: core comma_decisive_entry_clock_key_def)
 
-lemma comma_decisive_entry_clock_key_refines_core:
+lemma comma_decisive_entry_clock_key_refines_diagonal:
   assumes sector: "1\<le>f" "f\<le>9"
-    and source_bound: "x\<le>98"
     and clock: "C=comma_cyclotomic_clock_of ((r+delta) mod 924)"
-  shows "comma_decisive_entry_clock_key C f x =
-    comma_addsub_entry_core_key (comma_c1_phase_of f x) r delta"
+  shows "comma_decisive_entry_clock_key C f x = comma_entry_diagonal_key f r delta x"
 proof -
-  have x_bound: "x<100" using source_bound by arith
   let ?P = "comma_finite_period_fast f (x mod 10)"
   let ?c = "comma_core_modulus ?P"
+  let ?T = "comma_short_period ?P"
   have catalog: "?P\<in>comma_cycle_displacements"
     by (rule comma_entry_period_catalog[OF sector])
   have core_residue:
@@ -104,13 +102,24 @@ proof -
           (comma_cyclotomic_phase C (comma_core_period ?c) 919)) mod ?c)"
     using comma_cyclotomic_clock_core_residue[OF catalog,
       of "(r+delta) mod 924"] clock by (simp add: Let_def)
-  show ?thesis using core_residue x_bound
+  have phase: "comma_entry_alphabet_phase f r delta x =
+      (((r+delta) mod 924 + 919) mod ?T)"
+    by (simp add: comma_entry_alphabet_phase_def mod_add_left_eq)
+  have table_residue:
+    "comma_power_table ?P ! comma_entry_alphabet_phase f r delta x =
+      comma_power_residue_fast ?P ((r+delta) mod 924)"
+    by (simp only: comma_power_residue_fast_def phase)
+  have power_residue:
+    "comma_power_table ?P ! comma_entry_alphabet_phase f r delta x =
+      comma_recursive_core_power_residue ?P ((r+delta) mod 924)"
+    using comma_power_residue_fast_correct[OF catalog, of "(r+delta) mod 924"]
+      comma_recursive_core_power_residue_refines[OF catalog, of "(r+delta) mod 924"]
+      table_residue by simp
+  show ?thesis using core_residue power_residue
     by (simp add: comma_decisive_entry_clock_key_def
       comma_decisive_entry_clock_key_with_core_def
       comma_decisive_entry_clock_key_from_core_residue_def
-      comma_cyclotomic_clock_core_value_def
-      comma_addsub_entry_core_key_def comma_c1_phase_of_def
-      comma_c1_decode_residue Let_def)
+      comma_cyclotomic_clock_core_value_def comma_entry_diagonal_key_def Let_def)
 qed
 
 theorem comma_decisive_entry_core_clock_refines:
@@ -124,44 +133,11 @@ theorem comma_decisive_entry_core_clock_refines:
     residual<comma_port_dwell f active \<and>
     comma_fast_sector_target r (Comma_Entry f delta x)=Comma_Near f delta h"
 proof -
-  let ?C = "comma_c1_phase_of f x"
-  have phase_admitted: "comma_c1_phase_admitted ?C"
-    by (rule comma_c1_phase_of_admitted[OF sector])
-  have x_bound: "x<100" using source_bound by arith
-  have decoded:
-    "comma_c1_decode (c1_mod4 ?C) (c1_mod25 ?C)=x"
-    using x_bound by (simp add: comma_c1_phase_of_def comma_c1_decode_residue)
-  have offset: "comma_c1_decode (c1_mod4 ?C) (c1_mod25 ?C)\<le>98"
-    using decoded source_bound by simp
-  have bridge_source:
-    "\<exists>d eta active residual h.
-      comma_addsub_entry_core_key ?C r delta=(d,eta) \<and>
-      comma_entry_port_refined_locator f d eta=Some (active,residual,h) \<and>
-      1\<le>active \<and> active\<le>9 \<and>
-      residual<comma_port_dwell f active \<and>
-      comma_fast_sector_target r (Comma_Entry f delta x)=Comma_Near f delta h"
-    using comma_addsub_entry_core_locator_refines[OF phase_admitted] offset
-    by (simp add: comma_c1_phase_of_def comma_c1_decode_residue x_bound)
-  obtain d eta active residual h where bridge:
-    "comma_addsub_entry_core_key ?C r delta=(d,eta) \<and>
-     comma_entry_port_refined_locator f d eta=Some (active,residual,h) \<and>
-     1\<le>active \<and> active\<le>9 \<and>
-     residual<comma_port_dwell f active \<and>
-     comma_fast_sector_target r (Comma_Entry f delta x)=Comma_Near f delta h"
-    using bridge_source by blast
-  have clock_key:
-    "comma_decisive_entry_clock_key
+  have key: "comma_decisive_entry_clock_key
       (comma_cyclotomic_clock_of ((r+delta) mod 924)) f x =
-      comma_addsub_entry_core_key ?C r delta"
-    by (rule comma_decisive_entry_clock_key_refines_core[OF sector source_bound refl])
-  have clock_result:
-    "comma_decisive_entry_clock_key
-      (comma_cyclotomic_clock_of ((r+delta) mod 924)) f x=(d,eta)"
-    using bridge clock_key by simp
-  show ?thesis
-    by (intro exI[of _ d] exI[of _ eta] exI[of _ active]
-      exI[of _ residual] exI[of _ h])
-      (use bridge clock_result in simp)
+      comma_entry_diagonal_key f r delta x"
+    by (rule comma_decisive_entry_clock_key_refines_diagonal[OF sector refl])
+  show ?thesis by (rule comma_entry_reduced_key_locator_refines_source[OF sector source_bound key])
 qed
 
 text \<open>The executable endpoint constructor owns the Entry phase by the
@@ -229,32 +205,10 @@ proof -
   have sector: "1\<le>f" "f\<le>9"
     and source_bound: "x\<le>98"
     using admitted by (simp_all add: comma_round_admitted.simps)
-  have source_lt_100: "x<100"
-    using source_bound by arith
   let ?C = "comma_cyclotomic_clock_of ((r+delta) mod 924)"
   let ?key = "comma_decisive_entry_clock_key ?C f x"
-  have phase_admitted: "comma_c1_phase_admitted (comma_c1_phase_of f x)"
-    by (rule comma_c1_phase_of_admitted[OF sector])
-  have key_core:
-    "?key = comma_addsub_entry_core_key (comma_c1_phase_of f x) r delta"
-    by (rule comma_decisive_entry_clock_key_refines_core[OF sector source_bound refl])
-  have key_diagonal:
-    "comma_addsub_entry_core_key (comma_c1_phase_of f x) r delta =
-      comma_entry_diagonal_key f r delta x"
-  proof -
-    have decoded:
-      "comma_c1_decode
-        (c1_mod4 (comma_c1_phase_of f x))
-        (c1_mod25 (comma_c1_phase_of f x)) = x"
-      using source_lt_100
-      by (simp add: comma_c1_phase_of_def comma_c1_decode_residue)
-    show ?thesis
-      using comma_addsub_entry_core_key_refines[OF phase_admitted, of r delta]
-        decoded
-      by (simp add: comma_c1_phase_of_def comma_c1_decode_residue)
-  qed
   have clock_diagonal: "?key = comma_entry_diagonal_key f r delta x"
-    by (rule trans[OF key_core key_diagonal])
+    by (rule comma_decisive_entry_clock_key_refines_diagonal[OF sector refl])
   have diagonal_fst:
     "fst (comma_entry_diagonal_key f r delta x)=x mod 10"
     by (simp add: comma_entry_diagonal_key_def)
@@ -797,15 +751,14 @@ ML \<open>
     else error "Legacy endpoint compatibility comparison depends on an oracle"
   val _ = Comma_Decisive_Endpoint_Profile.report "Endpoint quotient stage=legacy-oracle-audit checked"
   val core_endpoint = @{thms comma_cyclotomic_clock_core_value_bound
-    comma_decisive_entry_clock_key_refines_core
+    comma_decisive_entry_clock_key_refines_diagonal
     comma_decisive_entry_core_clock_refines comma_decisive_entry_target_diagonal}
   val _ = if null (Thm_Deps.all_oracles core_endpoint) then ()
     else error "Decisive Entry core bridge depends on an oracle"
   val _ = Comma_Decisive_Endpoint_Profile.report "Endpoint quotient stage=core-oracle-audit checked"
   val _ = Comma_Proof_Dependency_Audit.require_expected_paths @{context}
     "Decisive Entry core/clock endpoint authority"
-    ["comma_addsub_entry_core_locator_refines",
-      "comma_addsub_entry_core_key_refines",
+    ["comma_entry_reduced_key_locator_refines_source",
       "comma_entry_diagonal_refines",
       "comma_recursive_core_power_residue_refines",
       "comma_cyclotomic_clock_core_residue",

@@ -248,7 +248,7 @@ session Comma_Decade_Masks in comma_mask_safety = Comma_Sparse_Core +
   sessions Comma_Total_Macro
   theories
     Comma_Mask_Safety
-session Comma_Decisive_Endpoint_Quotient in comma_decisive_endpoint_quotient = Comma_AddSub_Entry_Core_Bridge +
+session Comma_Decisive_Endpoint_Quotient in comma_decisive_endpoint_quotient = Comma_Entry_Port +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Decade_Orbit Comma_Cyclotomic_Clock
   theories
@@ -1313,3 +1313,9 @@ session Comma_Symbolic_Boundary_Receiver_Issuer in comma_symbolic_boundary_recei
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_Boundary_Receiver_Issuer
+
+session Comma_Decisive_C1_Entry_Audit in comma_decisive_c1_entry_audit = Comma_Decisive_Endpoint_Quotient +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_AddSub_Entry_Core_Bridge
+  theories
+    Comma_Decisive_C1_Entry_Audit
