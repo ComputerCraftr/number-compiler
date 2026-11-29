@@ -669,11 +669,54 @@ corollary comma_source20_fork_endpoint_unique:
   shows "target = 19999999918"
   using comma_unique_literal_path_endpoint[OF comma_source20_to_fork_unique assms] .
 
+lemma comma_source20_north_literal_path:
+  "comma_literal_path 412987859 20 19999999999"
+proof -
+  have edge: "comma_child 19999999918 19999999999"
+    by (simp add: comma_source20_first_fork_children)
+  show ?thesis
+    using comma_literal_path_snoc[
+      OF comma_unique_literal_path_literal[OF comma_source20_to_fork_unique] edge] by simp
+qed
+
+lemma comma_source20_first_choice_from_losing:
+  assumes right: "\<not>(\<exists>tail :: nat \<Rightarrow> nat. tail 0=20000000000 \<and>
+      (\<forall>j. comma_child (tail j) (tail (Suc j))))"
+    and initial: "path 0=20"
+    and edges: "\<And>j. comma_child (path j) (path (Suc j))"
+  shows "path 412987859 = 19999999999"
+proof -
+  have prefix: "comma_literal_path 412987858 20 (path 412987858)"
+    using comma_infinite_literal_prefix[where path=path and n=412987858, OF edges] initial by simp
+  have terminal: "path 412987858 = 19999999918"
+    by (rule comma_unique_literal_path_endpoint[OF comma_source20_to_fork_unique prefix])
+  have alternatives: "path 412987859=19999999999 \<or> path 412987859=20000000000"
+    using edges[of 412987858] terminal comma_source20_first_fork_children by simp
+  show ?thesis
+  proof (rule ccontr)
+    assume "path 412987859\<noteq>19999999999"
+    then have initial: "path 412987859=20000000000" using alternatives by blast
+    have tail_edges: "\<forall>j. comma_child (path (412987859+j))
+        (path (412987859+Suc j))"
+    proof
+      fix j
+      show "comma_child (path (412987859+j)) (path (412987859+Suc j))"
+        using edges[of "412987859+j"] by (simp only: add_Suc_right)
+    qed
+    have "\<exists>tail :: nat \<Rightarrow> nat. tail 0=20000000000 \<and>
+      (\<forall>j. comma_child (tail j) (tail (Suc j)))"
+      by (rule exI[of _ "\<lambda>j. path (412987859+j)"])
+        (use initial tail_edges in simp)
+    then show False using right by contradiction
+  qed
+qed
+
 ML \<open>
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "Source-20 exact entry and unique prelude"
     @{thms comma_source20_to_fork comma_source20_to_fork_unique
-      comma_source20_fork_endpoint_unique};
+      comma_source20_fork_endpoint_unique comma_source20_north_literal_path
+      comma_source20_first_choice_from_losing};
   val _ = if null (Thm_Deps.all_oracles
     @{thms comma_unique_literal_path_append comma_unique_literal_path_literal
       comma_unique_literal_path_endpoint comma_unique_literal_path_from_points
@@ -682,7 +725,8 @@ ML \<open>
       comma_source_fixed_sector_unique comma_source_startup_unique_children
       comma_source_startup_unique comma_source_small_sector_unique
       comma_source20_to_p5_unique comma_source20_to_fork_unique
-      comma_source20_fork_endpoint_unique})
+      comma_source20_fork_endpoint_unique comma_source20_north_literal_path
+      comma_source20_first_choice_from_losing})
     then () else error "Comma unique-prefix proof depends on an oracle";
 \<close>
 
