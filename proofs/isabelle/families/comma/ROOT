@@ -836,3 +836,30 @@ session Comma_Symbolic_Future_Class_Table in comma_symbolic_future_class_table =
   options [document = false, quick_and_dirty = false]
   theories
     Comma_M204_Candidate_Table
+
+session Comma_Symbolic_B32_Frontier_Bucket in comma_symbolic_b32_frontier_bucket = Comma_Symbolic_B32_Frontier_Issuance +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_B32_Support_Projection
+  theories
+    Comma_Symbolic_B32_Frontier_Bucket
+
+session Comma_Symbolic_B32_Index_Mask in comma_symbolic_b32_index_mask = Comma_Symbolic_B32_Frontier_Bucket +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Index_Mask
+
+session Comma_Symbolic_B32_Bucket_Issuance in comma_symbolic_b32_bucket_issuance = Comma_Symbolic_B32_Index_Mask +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Bucket_Issuance
+
+session Comma_Symbolic_B32_Grouped_Compiler in comma_symbolic_b32_grouped_compiler = Comma_Symbolic_B32_Frontier_Extract +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_B32_Bucket_Issuance
+  theories
+    Comma_Symbolic_B32_Grouped_Compiler
+
+session Comma_Symbolic_B32_Grouped_Class_Two in comma_symbolic_b32_grouped_class_two = Comma_Symbolic_B32_Grouped_Compiler +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Grouped_Class_Two

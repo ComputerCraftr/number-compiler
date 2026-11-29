@@ -7,6 +7,8 @@ struct
       val clock = Comma_Guarded_Clock_Conversion.make ctxt {max_nodes=8192}
       val guards = #guards clock
       val endpoint = Comma_Semantic_Program_Arithmetic.make ctxt
+      val step_cache = Unsynchronized.ref (Termtab.empty : thm Termtab.table)
+      val step_hits = Unsynchronized.ref 0
       val arithmetic = Comma_Entry_Arithmetic.natural_context ctxt
       val periods = arithmetic |> Simplifier.add_simps @{thms
         comma_guard_program_period.simps comma_phase_core_modulus.simps comma_core_period_def}
@@ -29,6 +31,22 @@ struct
             val _ = if Thm.term_of (Thm.lhs_of eq) aconv request then ()
               else error "source frontier conversion changed request"
         in eq end
+      fun source_step request =
+        (case Termtab.lookup (!step_cache) request of
+          SOME theorem =>
+            let
+              val _ = if Thm.term_of (Thm.lhs_of theorem) aconv request andalso
+                  null (Thm.hyps_of theorem) andalso Thm.nprems_of theorem = 0 andalso
+                  null (Thm.tpairs_of theorem) then () else error "cached source step changed request"
+              val _ = step_hits := !step_hits + 1
+            in theorem end
+        | NONE =>
+            let
+              val theorem = rewrite (#context endpoint) request
+              val _ = if null (Thm.hyps_of theorem) andalso Thm.nprems_of theorem = 0 andalso
+                  null (Thm.tpairs_of theorem) then () else error "source step is conditional"
+              val _ = step_cache := Termtab.update (request,theorem) (!step_cache)
+            in theorem end)
       fun nonzero bits = Goal.prove ctxt [] []
         (HOLogic.mk_Trueprop (HOLogic.mk_not (HOLogic.mk_eq (bits,nat 0))))
         (fn {context,...} => simp_tac (Comma_Entry_Arithmetic.natural_context context) 1)
@@ -70,7 +88,7 @@ struct
                 in decided (rule OF [guard_fact]) end
               else
                 let
-                  val step = rewrite (#context endpoint)
+                  val step = source_step
                     (@{term comma_phase_program_step_at} $ program $ slot $ shift)
                   val (head,args) = strip_comb (Thm.term_of (Thm.rhs_of step))
                 in
@@ -97,7 +115,9 @@ struct
                 end
             end
           val parts = map branch (0 upto (period-1))
-          val fragments = HOLogic.mk_list @{typ comma_source_fragment} (map #2 parts)
+          val empty_decided = @{term "Comma_Source_Decided []"}
+          val fragments = HOLogic.mk_list @{typ comma_source_fragment}
+            (filter (fn fragment => not (fragment aconv empty_decided)) (map #2 parts))
           val outer = Drule.infer_instantiate ctxt
             [(("program",0),Thm.cterm_of ctxt program),(("shift",0),Thm.cterm_of ctxt shift),
              (("support",0),Thm.cterm_of ctxt support)] @{thm comma_guarded_bad_round_branches}
@@ -112,5 +132,6 @@ struct
               Simplifier.add_simps @{thms list.map concat.simps append.simps comma_source_fragment_rows.simps} |>
               Simplifier.add_simp eq) 1)
         in {fragments=fragments, theorem=theorem} end
-    in {issue=issue} end
+      fun counts () = "source_step_cache_hits=" ^ Int.toString (!step_hits)
+    in {issue=issue,counts=counts,hits=fn () => !step_hits} end
 end

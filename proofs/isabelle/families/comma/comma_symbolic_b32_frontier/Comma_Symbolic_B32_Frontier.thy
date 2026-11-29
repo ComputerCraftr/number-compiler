@@ -14,14 +14,18 @@ fun comma_source_fragment_rows where
 | "comma_source_fragment_rows (Comma_Source_Decided rows) = rows"
 
 fun comma_source_insert where
-  "comma_source_insert x [] = [x]"
+  "comma_source_insert (Comma_Source_Decided rows) items = Comma_Source_Decided rows # items"
+| "comma_source_insert (Comma_Source_Goto program shift support) [] =
+    [Comma_Source_Goto program shift support]"
 | "comma_source_insert (Comma_Source_Goto program shift support)
       (Comma_Source_Goto other other_shift other_support # rest) =
     (if program = other \<and> shift = other_shift
      then Comma_Source_Goto program shift (support OR other_support) # rest
      else Comma_Source_Goto other other_shift other_support #
        comma_source_insert (Comma_Source_Goto program shift support) rest)"
-| "comma_source_insert x (y # rest) = y # comma_source_insert x rest"
+| "comma_source_insert (Comma_Source_Goto program shift support)
+      (Comma_Source_Decided rows # rest) =
+    Comma_Source_Decided rows # comma_source_insert (Comma_Source_Goto program shift support) rest"
 
 definition comma_source_select where
   "comma_source_select phase out rows \<longleftrightarrow> (\<exists>g. (g,out) \<in> set rows \<and> bit g phase)"
@@ -48,7 +52,7 @@ lemma comma_source_insert_select:
     list_ex (comma_source_fragment_select phase out) items) =
    list_ex (comma_source_fragment_select phase out) (comma_source_insert item items)"
 proof (induction items arbitrary: item)
-  case Nil then show ?case by simp
+  case Nil then show ?case by (cases item) simp_all
 next
   case (Cons a items)
   show ?case by (cases item; cases a)
