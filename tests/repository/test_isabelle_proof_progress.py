@@ -234,3 +234,25 @@ def test_each_session_has_its_own_serialized_sequence() -> None:
     )
     progress.observe(event(1, "start"), frozenset({"Target"}))
     assert progress.report("Target")["active"][0]["invocation"] == "root"
+
+
+def test_detailed_timeout_preserves_semantic_parent_and_last_semantic_stage() -> None:
+    progress = ProofProgress("guard-a", frozenset({"Target"}))
+    active = frozenset({"Target"})
+    progress.observe(event(1, "start", stage="constructor"), active, 1.0)
+    progress.observe(event(2, "done", stage="constructor"), active, 2.0)
+    progress.observe(
+        event(3, "start", invocation="row", stage="guarded-row"), active, 3.0
+    )
+    progress.observe(
+        event(4, "start", invocation="tactic", parent="row", stage="mask-rewrite"),
+        active,
+        4.0,
+    )
+    progress.observe(b"", active, 9.0)
+    report = progress.report("Target")
+    assert [item["stage"] for item in report["active"]] == ["mask-rewrite"]
+    assert [item["stage"] for item in report["active_semantic"]] == ["guarded-row"]
+    assert report["active_semantic"][0]["elapsed_observed_seconds"] == 6.0
+    assert report["last_semantic_completed"] is not None
+    assert report["last_semantic_completed"]["stage"] == "constructor"

@@ -61,6 +61,17 @@ struct
           (case result of Exn.Res _ => "done" | Exn.Exn _ => "fail")
       in Exn.release result end
 
+  (* Semantic scopes are stable across profiler modes. Nested tactic scopes are
+     only recorded when explicitly requested, preserving the enclosing
+     invocation in coarse mode. Neither scope affects proof results. *)
+  fun semantic_scope session lane root parent stage work =
+    progress_scope session lane root parent stage work
+
+  fun detail_scope session lane root parent stage work =
+    if progress_mode () = "detailed" then
+      progress_scope session lane root parent stage work
+    else work parent
+
   fun elapsed_ms started =
     LargeInt.toString (Time.toMilliseconds (Time.- (Time.now (), started)))
 

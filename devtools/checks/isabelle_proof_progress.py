@@ -20,6 +20,9 @@ from number_compiler.arithmetic.contracts.input_validation import is_object_dict
 _MAX_LINE = 16 * 1024
 _MAX_ACTIVE = 4096
 _MAX_INVOCATIONS = 100_000
+_SEMANTIC_STAGES = frozenset(
+    {"constructor", "guarded-row", "dyadic-level", "b32-closure", "future", "writer"}
+)
 _FIELDS = frozenset(
     {
         "run",
@@ -58,6 +61,8 @@ class ProgressReport(TypedDict):
     scope: Literal["requested", "prerequisite"]
     active: list[ActiveRecord]
     last_completed_by_lane: dict[str, EventRecord]
+    active_semantic: list[ActiveRecord]
+    last_semantic_completed: EventRecord | None
     elapsed_clock: Literal["guard-monotonic-observation"]
     pending_records: int
     last_completed: EventRecord | None
@@ -193,6 +198,7 @@ class ProofProgress:
         self._seen: set[tuple[str, str, str]] = set()
         self._completed: dict[str, ProofEvent] = {}
         self._failures: dict[str, ProofEvent] = {}
+        self._semantic_completed: dict[str, ProofEvent] = {}
         self.rejected = 0
 
     def observe(
@@ -289,6 +295,8 @@ class ProofProgress:
             del self._starts[key]
             if event.event == "done":
                 self._lane_completed[(event.session, event.lane)] = event
+                if event.stage in _SEMANTIC_STAGES:
+                    self._semantic_completed[event.session] = event
             (self._completed if event.event == "done" else self._failures)[
                 event.session
             ] = event
@@ -326,6 +334,19 @@ class ProofProgress:
                 for (owner, lane), event in self._lane_completed.items()
                 if owner == session
             },
+            "active_semantic": [
+                {
+                    **_record(event),
+                    "elapsed_observed_seconds": max(
+                        0.0, self._observation_time - self._starts[key]
+                    ),
+                }
+                for key, event in self._active.items()
+                if event.session == session and event.stage in _SEMANTIC_STAGES
+            ],
+            "last_semantic_completed": _record(self._semantic_completed[session])
+            if session in self._semantic_completed
+            else None,
             "elapsed_clock": "guard-monotonic-observation",
             "pending_records": sum(
                 1 for event, _ in self._pending if event.session == session
