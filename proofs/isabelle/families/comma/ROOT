@@ -1493,3 +1493,8 @@ session Comma_Symbolic_Future_MDD_Root_Issuer_Core in comma_symbolic_future_mdd_
   options [document = false, quick_and_dirty = false]
   theories
     Comma_M204_MDD_Root_Issuer_Core
+
+session Comma_Symbolic_Future_Sparse_Pairs in comma_symbolic_future_sparse_pairs = Comma_Symbolic_Future_Export_Binding +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Future_Sparse_Pairs
