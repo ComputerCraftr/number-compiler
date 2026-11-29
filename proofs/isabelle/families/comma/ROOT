@@ -766,3 +766,7 @@ session Comma_Symbolic_B32_Clock in comma_symbolic_b32_clock = Comma_Symbolic_B3
   options [document = false, quick_and_dirty = false]
   sessions Comma_Decade_Orbit
   theories Comma_Symbolic_B32_Clock
+session Comma_Symbolic_B32_Branches in comma_symbolic_b32_branches = Comma_Symbolic_B32_Atoms +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_B32_Clock
+  theories Comma_Symbolic_B32_Branches
