@@ -506,7 +506,9 @@ default. Timeout summaries retain the last completed scope and the innermost
 active scope observed before termination. The `active_semantic` and
 `last_semantic_completed` fields retain the enclosing constructor, guarded-row,
 dyadic-level, b32-closure, future, or writer scope when detailed tactic scopes
-are nested inside it. Set `NUMBER_COMPILER_PROOF_PROGRESS=off`
+are nested inside it. `last_semantic_completed_by_stage` records each stage's
+most recent observed duration. Durations use guard observation times, so scopes
+observed in the same poll can report zero. Set `NUMBER_COMPILER_PROOF_PROGRESS=off`
 and leave `ISABELLE_PROOF_PROFILE_LOG` unset for an uninstrumented comparison.
 Set `NUMBER_COMPILER_PROOF_PROGRESS=detailed` to include detailed timings.
 These settings leave the per-session proof budget and acceptance checks unchanged.

@@ -257,3 +257,37 @@ def test_detailed_timeout_preserves_semantic_parent_and_last_semantic_stage() ->
     assert report["active_semantic"][0]["elapsed_observed_seconds"] == 6.0
     assert report["last_semantic_completed"] is not None
     assert report["last_semantic_completed"]["stage"] == "constructor"
+
+
+def test_completed_semantic_durations_use_guard_observation_times() -> None:
+    progress = ProofProgress(
+        "guard-a", frozenset({"Target"}), frozenset({"Target", "Prerequisite"})
+    )
+    active = frozenset({"Target", "Prerequisite"})
+    progress.observe(event(1, "start", stage="constructor"), active, 2.0)
+    progress.observe(event(2, "done", stage="constructor"), active, 5.5)
+    progress.observe(
+        event(3, "start", invocation="row", stage="guarded-row")
+        + event(4, "done", invocation="row", stage="guarded-row"),
+        active,
+        6.0,
+    )
+    progress.observe(
+        event(5, "start", invocation="retry", stage="constructor"), active, 7.0
+    )
+    progress.observe(
+        event(6, "fail", invocation="retry", stage="constructor"), active, 8.0
+    )
+    progress.observe(
+        event(1, "start", session="Prerequisite", stage="constructor"), active, 8.0
+    )
+    progress.observe(
+        event(2, "done", session="Prerequisite", stage="constructor"), active, 9.0
+    )
+    completed = progress.report("Target")["last_semantic_completed_by_stage"]
+    assert completed["constructor"]["elapsed_observed_seconds"] == 3.5
+    assert completed["guarded-row"]["elapsed_observed_seconds"] == 0.0
+    assert completed["constructor"]["invocation"] == "root"
+    assert progress.report("Prerequisite")["last_semantic_completed_by_stage"][
+        "constructor"
+    ]["elapsed_observed_seconds"] == 1.0
