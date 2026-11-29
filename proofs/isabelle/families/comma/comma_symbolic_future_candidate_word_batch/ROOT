@@ -1,0 +1,4 @@
+session Comma_Symbolic_Future_Candidate_Word_Batch = Comma_Symbolic_Future_Candidate +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Future_Word_Elimination
+  theories Comma_M204_Candidate_Word_Batch

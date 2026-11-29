@@ -48,6 +48,14 @@ proof -
       comma_future_word_remove_def nth_list_update bit_unset_bit_iff dest: same)
 qed
 
+lemma comma_future_word_list_update_one:
+  "(x # xs)[1 := y] = x # xs[0 := y]"
+  by (simp only: One_nat_def list_update_code)
+
+lemma comma_future_word_list_update_numeral:
+  "(x # xs)[numeral k := y] = x # xs[pred_numeral k := y]"
+  by (subst numeral_eq_Suc) (simp only: list_update_code)
+
 fun comma_future_word_check_prefix ::
     "(nat \<Rightarrow> nat list) \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list option" where
   "comma_future_word_check_prefix children words [] = Some words"
@@ -56,6 +64,14 @@ fun comma_future_word_check_prefix ::
         list_all (\<lambda>r. \<not> comma_future_word_member words r) (children q)
      then comma_future_word_check_prefix children (comma_future_word_remove words q) rest
      else None)"
+
+lemma comma_future_word_check_prefix_step:
+  assumes "comma_future_word_member words q"
+    and "list_all (\<lambda>r. \<not> comma_future_word_member words r) (children q)"
+    and "comma_future_word_remove words q = following"
+  shows "comma_future_word_check_prefix children words (q # rest) =
+    comma_future_word_check_prefix children following rest"
+  using assms by simp
 
 fun comma_future_elimination_prefix ::
     "('a \<times> 'a) set \<Rightarrow> 'a set \<Rightarrow> 'a list \<Rightarrow> 'a set \<Rightarrow> bool" where
@@ -120,7 +136,9 @@ proof (rule comma_future_elimination_acyclic)
 qed
 
 ML \<open>
-  val checked = @{thms comma_future_unset_set_bit_nat comma_future_word_remove_vertices comma_future_word_prefix_sound
+  val checked = @{thms comma_future_unset_set_bit_nat comma_future_word_remove_vertices
+    comma_future_word_list_update_one comma_future_word_list_update_numeral
+    comma_future_word_check_prefix_step comma_future_word_prefix_sound
     comma_future_elimination_prefix_append comma_future_elimination_prefix_empty
     comma_future_elimination_prefix_compose comma_future_word_vertices_all_zero
     comma_future_elimination_prefix_acyclic};
