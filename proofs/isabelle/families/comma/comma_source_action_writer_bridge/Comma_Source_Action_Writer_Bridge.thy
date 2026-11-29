@@ -54,7 +54,7 @@ proof -
       comma_chart_initial_refines_boundary[OF valid, of p] by simp
   have cid: "comma_offset_orbit x < 46" by (rule comma_offset_orbit_bound)
   have receiver_phase: "(Suc p) mod 924 = (snd (snd q)+1) mod 924"
-    by (simp add: phase mod_add_left_eq add_1_right)
+    by (simp only: phase mod_add_left_eq Suc_eq_plus1)
   have receiver: "comma_guarded_source_action 0 (comma_offset_orbit x) ((snd (snd q)+1) mod 924) =
     comma_guard_round_result (snd (snd (comma_symbolic_round_receipt (Suc p) (Comma_Entry 1 0 x))))"
     using comma_source_writer_decade_atom[OF x, of "Suc p"] by (simp only: receiver_phase)
