@@ -507,6 +507,16 @@ evidence, and application allocation budgets remain independently enforced.
 
 Use `python -m devtools.checks.package_release --output-dir results/runs/package-review` for a clean staged wheel build and installed-distribution verification. The tool stages current source in a fresh directory, builds the wheel in isolation, and exercises the installed CLI and kernel admission outside the checkout. Package identity comes from current project metadata; stale local build products cannot supply deleted modules.
 
+Use `python -m devtools.checks.release --comma-stage source` for the source certificate,
+or substitute `kernel`, `export`, or `installed` to check the corresponding
+release boundary. The kernel and export stages require a clean checkout and
+check the symbolic release ownership before building. The export stage compares
+the guarded native export with the packaged source asset. The installed stage
+builds a fresh wheel through the normal package check. Each run records
+wall time and peak memory with the standard limits. Add `--profile` to collect
+the available detailed native work counters. Full release acceptance still uses
+`--suite all --acceptance`.
+
 Canonical probe entry points accept `--output-dir PATH`. Choose a fresh directory for every invocation; an existing directory is rejected. Without this option, a unique timestamp/UUID directory is allocated under `results/runs/`. Reports share the invocation's directory and `manifest.json`, which records command, tool versions, metrics schema, limits, Git provenance, effective limits, and completion outcome. Interrupted work remains diagnostic; dirty development runs never certify a commit. Raw JSON, logs and profiles stay local; summarize scoped conclusions in the reviewed sprint topic.
 
 For configurable current public-route comparisons, use `python -m devtools.benchmarks.public_query_comparison --family collatz --horizons 16 32 64 --trials 5 --modes cold warm bypass --bases 2 10 --position 0 --output-dir results/runs/public-query-review`. The report retains warm priming and all CLI/point samples; it measures route agreement and states its timing scope without introducing a release threshold. Point positions must be valid at every requested horizon, including cycle values.

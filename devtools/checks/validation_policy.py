@@ -40,6 +40,22 @@ PYTHON_TEST = ExecutionPolicy(PYTHON_TEST_SECONDS, PYTHON_MEMORY_BYTES)
 PYTHON_SUITE = ExecutionPolicy(PYTHON_SUITE_SECONDS, PYTHON_MEMORY_BYTES)
 
 
+def evidence_limits() -> dict[str, int]:
+    """Publish the same guard configuration for each validation selection."""
+    return {
+        "policy_version": POLICY_VERSION,
+        "python_test_seconds": PYTHON_TEST_SECONDS,
+        "python_suite_seconds": PYTHON_SUITE_SECONDS,
+        "python_command_seconds": PYTHON_COMMAND_SECONDS,
+        "python_memory_bytes": PYTHON_MEMORY_BYTES,
+        "isabelle_session_seconds": ISABELLE_SESSION_SECONDS,
+        "isabelle_memory_bytes": ISABELLE_MEMORY_BYTES,
+        "isabelle_threads": ISABELLE_THREADS,
+        "isabelle_parallel_proofs": ISABELLE_PARALLEL_PROOFS,
+        "isabelle_jobs": ISABELLE_JOBS,
+    }
+
+
 def isabelle_policy(session_count: int) -> ExecutionPolicy:
     """Allow orchestration overhead without extending native session timeouts."""
     if type(session_count) is not int or session_count < 0:

@@ -31,6 +31,12 @@ def utc_now() -> str:
     return datetime.now(UTC).isoformat()
 
 
+def default_evidence_directory(root: Path) -> Path:
+    """Choose a fresh evidence destination under the owning repository."""
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    return root / "results" / "runs" / f"{stamp}-{uuid4().hex}"
+
+
 def _node_version(root: Path) -> str:
     """Record the Node version only when the private checker is installed."""
     if pyright_version(root) == "unavailable":
@@ -136,10 +142,7 @@ class EvidenceRun:
         if evidence_mode == "acceptance" and self._git_before.dirty:
             raise ValueError("acceptance evidence requires a clean committed tree")
         self.evidence_mode = evidence_mode
-        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-        self.path = (
-            output_dir or self.root / "results" / "runs" / f"{stamp}-{uuid4().hex}"
-        )
+        self.path = output_dir or default_evidence_directory(self.root)
         self.path = self.path.resolve()
         # mkdir itself is the atomic claim, including under timestamp collisions.
         self.path.mkdir(parents=True, exist_ok=False)
@@ -390,8 +393,7 @@ def _guard_standalone_command() -> int | None:
         if argument == "--output-dir" and index + 1 < len(command):
             requested = Path(command[index + 1]).resolve()
             break
-    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    run_path = root / "results" / "runs" / f"{stamp}-{uuid4().hex}"
+    run_path = default_evidence_directory(root)
     run_path.mkdir(parents=True, exist_ok=False)
     probe_output = run_path / "probe"
     child_command = command

@@ -9,6 +9,12 @@ struct
   fun run lthy =
     let
       val started = Time.now ()
+      val totals = Comma_Proof_Profile.make_stage_totals "phase134"
+        ["class-step", "barrier-root"]
+      fun report_totals phase =
+        if Comma_Proof_Profile.enabled () then
+          report phase (Comma_Proof_Profile.stage_profile_stats totals) started
+        else ()
       val ctxt = Local_Theory.target_of lthy
       val certify_step = Comma_Semantic_Program_Arithmetic.class_step_store ctxt
       val action_type = @{typ "nat comma_phase_class_action"}
@@ -36,14 +42,20 @@ struct
       fun inst cxt key value rule =
         Drule.infer_instantiate cxt [((key,0), Thm.cterm_of cxt value)] rule
       fun batch (phase,depth,proposals) lthy =
+        Comma_Proof_Profile.progress_scope "Comma_Symbolic_Near_Source" "phase-134"
+          NONE NONE "phase-barrier" (fn parent =>
         let
           val first_visit = Time.now ()
           val _ = report phase ("class steps=" ^ Int.toString (length proposals) ^ " start") started
-          fun verify (index,row) =
+          fun verify (index,row as ((source_phase,cid),_)) =
             let
-              val fact = certificate row
+              val fact = Comma_Proof_Profile.progress_scope
+                "Comma_Symbolic_Near_Source" "phase-134" (SOME cid) parent
+                ("source-class-step-p" ^ Int.toString source_phase) (fn _ =>
+                  Comma_Proof_Profile.time_stage totals "class-step" (fn () => certificate row))
               val _ = if (index+1) mod 16 = 0 then
-                report phase ("verified=" ^ Int.toString (index+1)) first_visit else ()
+                (report phase ("verified=" ^ Int.toString (index+1)) first_visit;
+                 report_totals phase) else ()
             in fact end
           val facts = map_index verify proposals
           val _ = report phase ("step facts=" ^ Int.toString (length facts)) first_visit
@@ -58,11 +70,16 @@ struct
             (HOLogic.mk_Trueprop (HOLogic.mk_eq (unary depth,nat depth)))
             (simp_tac arithmetic 1)
           fun check_root cid =
+            Comma_Proof_Profile.progress_scope "Comma_Symbolic_Near_Source" "phase-134"
+              (SOME cid) parent "barrier-root" (fn _ =>
             let
               val point = HOLogic.mk_prod (nat phase,nat cid)
               val goal = HOLogic.mk_Trueprop (HOLogic.mk_eq (power $ unary depth $ point,none))
-              val fact = prove ctxt goal (simp_tac closure_context 1)
-            in Simplifier.rewrite_rule basis [mk_meta_eq depth_equation] fact end
+              val fact = Comma_Proof_Profile.time_stage totals "barrier-root" (fn () =>
+                prove ctxt goal (simp_tac closure_context 1))
+              val _ = if (cid+1) mod 16 = 0 orelse cid=45
+                then report_totals phase else ()
+            in Simplifier.rewrite_rule basis [mk_meta_eq depth_equation] fact end)
           val root_facts = map check_root roots
           val _ = report phase "proved 46 point powers" compose
           val free = Free ("cid",@{typ nat})
@@ -74,6 +91,7 @@ struct
           val ranged = Simplifier.rewrite_rule basis [Thm.symmetric (mk_meta_eq range)] all_roots
           val result = @{thm comma_phase_134_intro} OF [ranged]
           val _ = report phase "assembled all 46 roots" compose
+          val _ = report_totals phase
           val _ = (case Exn.capture certificate ((phase,0),Candidate.Fork 0) of
               Exn.Exn (ERROR _) => ()
             | Exn.Exn exn => Exn.reraise exn
@@ -83,6 +101,6 @@ struct
           val name = "comma_continue_phase_" ^ Int.toString phase ^ "_checked"
           val (_, lthy') = Local_Theory.note ((Binding.name name, []), [result]) lthy
           val _ = report phase "total" started
-        in lthy' end
+        in lthy' end)
     in fold batch Candidate.batches lthy end
 end

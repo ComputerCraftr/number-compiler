@@ -12,7 +12,6 @@ import time
 from collections.abc import Mapping
 from contextlib import nullcontext
 from dataclasses import asdict
-from datetime import UTC, datetime
 from pathlib import Path
 from types import FrameType
 from uuid import uuid4
@@ -57,24 +56,20 @@ from devtools.checks.validation_policy import (
     ISABELLE_MEMORY_BYTES,
     ISABELLE_ML_OPTIONS,
     ISABELLE_OPTIONS,
-    ISABELLE_PARALLEL_PROOFS,
     ISABELLE_SESSION_SECONDS,
-    ISABELLE_THREADS,
     POLICY_VERSION,
     PYTEST_RUNNER_ENV,
     PYTHON_COMMAND,
-    PYTHON_COMMAND_SECONDS,
-    PYTHON_MEMORY_BYTES,
     PYTHON_SUITE,
-    PYTHON_SUITE_SECONDS,
     PYTHON_TEST,
     PYTHON_TEST_SECONDS,
     ExecutionPolicy,
+    evidence_limits,
     isabelle_policy,
 )
 from devtools.git_source import acceptance_checkout, git_source
 from devtools.paths import isabelle_root, repository_root
-from devtools.runs import EvidenceRun
+from devtools.runs import EvidenceRun, default_evidence_directory
 from number_compiler.arithmetic.contracts.input_validation import (
     is_object_list_instance,
 )
@@ -849,46 +844,37 @@ def comma_release_export(run: EvidenceRun, executable: str) -> bool:
     return True
 
 
-def _output_path(
-    repository: Path, requested: Path | None, acceptance: bool
-) -> Path | None:
-    if not acceptance:
-        return requested
-    if requested is not None:
-        return requested.resolve()
-    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    return repository / "results" / "runs" / f"{stamp}-{uuid4().hex}"
-
-
 def _run(
     root: Path,
     repository: Path,
     options: argparse.Namespace,
     acceptance: bool,
 ) -> tuple[int, EvidenceRun]:
-    output_dir = _output_path(repository, options.output_dir, acceptance)
+    output_dir = options.output_dir
+    if acceptance:
+        output_dir = (
+            output_dir.resolve()
+            if output_dir is not None
+            else default_evidence_directory(repository)
+        )
     if acceptance and output_dir is not None and output_dir.is_relative_to(root):
         raise ValueError("acceptance output must be outside its temporary worktree")
-    limits = {
-        "policy_version": POLICY_VERSION,
-        "python_test_seconds": PYTHON_TEST_SECONDS,
-        "python_suite_seconds": PYTHON_SUITE_SECONDS,
-        "python_command_seconds": PYTHON_COMMAND_SECONDS,
-        "python_memory_bytes": PYTHON_MEMORY_BYTES,
-        "isabelle_session_seconds": ISABELLE_SESSION_SECONDS,
-        "isabelle_memory_bytes": ISABELLE_MEMORY_BYTES,
-        "isabelle_threads": ISABELLE_THREADS,
-        "isabelle_parallel_proofs": ISABELLE_PARALLEL_PROOFS,
-        "isabelle_jobs": ISABELLE_JOBS,
-    }
+    comma_stage = getattr(options, "comma_stage", None)
     with EvidenceRun(
         root=root,
         output_dir=output_dir,
         command=tuple(sys.orig_argv),
-        limits=limits,
+        limits=evidence_limits(),
         evidence_mode="acceptance" if acceptance else "development",
     ) as run:
         passed = True
+        if comma_stage is not None:
+            from devtools.checks.comma_stages import check_stage
+
+            run.record(
+                {"name": "comma-stage", "stage": comma_stage, "outcome": "selected"}
+            )
+            passed = check_stage(run, comma_stage, options.isabelle)
         if options.suite in ("quality", "all"):
             passed = quality(run, acceptance=acceptance) and passed
         if options.suite in ("unit", "p0", "all"):
@@ -933,8 +919,10 @@ def interrupted(number: int, frame: FrameType | None) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--suite", choices=("quality", "unit", "proofs", "p0", "all"), required=True
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--suite", choices=("quality", "unit", "proofs", "p0", "all"))
+    mode.add_argument(
+        "--comma-stage", choices=("source", "kernel", "export", "installed")
     )
     parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--select", action="append", default=[])
@@ -947,7 +935,7 @@ def main() -> int:
     parser.add_argument(
         "--profile",
         action="store_true",
-        help="Profile Python calls under unchanged validation limits",
+        help="Profile Python calls or collect detailed Comma proof work",
     )
     parser.add_argument(
         "--isabelle",
@@ -958,9 +946,18 @@ def main() -> int:
     )
     parser.add_argument("--session", action="append", default=[])
     options = parser.parse_args()
+    if options.comma_stage is not None:
+        if options.select or options.session or options.unit_only:
+            parser.error("Comma stages have fixed selections")
+        if options.profile:
+            os.environ["NUMBER_COMPILER_PROOF_PROGRESS"] = "detailed"
     if options.unit_only and options.suite != "unit":
         parser.error("--unit-only requires --suite unit")
-    if options.profile and (options.acceptance or options.suite not in ("unit", "p0")):
+    if (
+        options.profile
+        and options.comma_stage is None
+        and (options.acceptance or options.suite not in ("unit", "p0"))
+    ):
         parser.error("--profile is for development Python selections only")
     if options.suite in ("unit", "p0", "all"):
         forbidden = forbidden_environment_overrides(os.environ)
@@ -978,11 +975,11 @@ def main() -> int:
     repository = repository_root().resolve()
     acceptance_run: EvidenceRun | None = None
     try:
-        if options.acceptance:
+        if options.acceptance or options.comma_stage in ("kernel", "export"):
             with acceptance_checkout(repository) as checkout:
                 status, acceptance_run = _run(checkout, repository, options, True)
             assert acceptance_run is not None
-            if status == 0:
+            if status == 0 and options.comma_stage is None:
                 acceptance_run.mark_acceptance_complete()
             return status
         status, _run_evidence = _run(repository, repository, options, False)
