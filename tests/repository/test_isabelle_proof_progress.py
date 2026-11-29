@@ -288,6 +288,9 @@ def test_completed_semantic_durations_use_guard_observation_times() -> None:
     assert completed["constructor"]["elapsed_observed_seconds"] == 3.5
     assert completed["guarded-row"]["elapsed_observed_seconds"] == 0.0
     assert completed["constructor"]["invocation"] == "root"
-    assert progress.report("Prerequisite")["last_semantic_completed_by_stage"][
-        "constructor"
-    ]["elapsed_observed_seconds"] == 1.0
+    assert (
+        progress.report("Prerequisite")["last_semantic_completed_by_stage"][
+            "constructor"
+        ]["elapsed_observed_seconds"]
+        == 1.0
+    )
