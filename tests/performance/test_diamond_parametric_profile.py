@@ -6,6 +6,9 @@ from typing import Never
 import pytest
 
 import devtools.benchmarks.diamond_parametric_profile as profile
+from devtools.benchmarks.diamond_continuation_profile import (
+    profile as continuation_profile,
+)
 from devtools.checks.validation_policy import (
     PYTHON_COMMAND_SECONDS,
     PYTHON_MEMORY_BYTES,
@@ -28,6 +31,18 @@ def test_profile_small_worker_reports_real_observations_and_inventory() -> None:
         assert report["resource_accounting_mismatch"] == 0
         assert item["process_peak_rss_bytes"] > 0
     json.dumps(row)
+
+
+@pytest.mark.validation
+def test_collatz_profiles_execute_a_nonzero_physical_step() -> None:
+    continuation = continuation_profile(1, 180_000, 16, width=True)
+    assert continuation["status"] == "complete"
+    assert (continuation["digit"], continuation["width"]) == (0, 18)
+
+    parametric = profile.worker("collatz", 1, 16)
+    assert parametric["status"] == "completed"
+    assert parametric["exact_completed_observations"]
+    assert parametric["representation_audits_complete"]
 
 
 def test_failed_construction_preserves_failure_and_null_skipped_work(

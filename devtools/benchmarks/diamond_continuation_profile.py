@@ -40,6 +40,9 @@ from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEf
 from number_compiler.sequences.collatz.compilation import (
     compile_physical_diamond,
 )
+from number_compiler.sequences.collatz.tile_family_hooks import (
+    collatz_runtime_tile_hooks,
+)
 
 if TYPE_CHECKING:
     import typing
@@ -138,7 +141,7 @@ def profile(
     steps: int, cap: int, source_bits: int = 11, *, width: bool = False
 ) -> dict[str, object]:
     ledger = ResourceLedger(max_cache_entries=cap)
-    compiler = LazyCompiler(ledger)
+    compiler = LazyCompiler(ledger, family_hooks=collatz_runtime_tile_hooks())
     if source_bits < 1:
         raise ValueError("source bit count must be positive")
     bits = (1,) * source_bits

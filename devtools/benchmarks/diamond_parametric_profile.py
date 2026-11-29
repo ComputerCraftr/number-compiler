@@ -134,8 +134,11 @@ def construct(
     from number_compiler.sequences.collatz.compilation import (
         compile_physical_diamond,
     )
+    from number_compiler.sequences.collatz.tile_family_hooks import (
+        collatz_runtime_tile_hooks,
+    )
 
-    compiler = LazyCompiler(ledger)
+    compiler = LazyCompiler(ledger, family_hooks=collatz_runtime_tile_hooks())
     digits = tuple((seed >> index) & 1 for index in range(seed.bit_length()))
     extent = len(digits) + steps + 8
     source = SourceGeometry(
