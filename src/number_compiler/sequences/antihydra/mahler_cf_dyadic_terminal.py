@@ -54,21 +54,16 @@ def extend_dyadic(
     recenter = False
     while path.extent + total < horizon:
         remaining = min(max_terminal, horizon - path.extent - total)
-        if recenter:
-            n = 0
-            recenter = False
-        else:
-            n, g, i, lo, hi, l2, r2 = terminal(left, right, remaining)
+        proposal = None if recenter else terminal(left, right, remaining)
+        if proposal is not None:
             calls += 1
-            # If the returned enclosure straddles the next physical split,
-            # the same inlet cannot certify a further branch. Recenter from
-            # the exact rationals without requesting the same failed action.
-            recenter = 0 < n < remaining and 3 * l2 < 1 << scale_bits < 3 * r2
+        n = 0 if proposal is None else proposal[0]
+        recenter = False
         if not 0 <= n <= remaining:
             raise ArithmeticError(
                 "native fractional terminal exceeded its admitted span"
             )
-        if not n:
+        if proposal is None or n == 0:
             al = gain * ln - innovation * ld
             ar = gain * rn - innovation * rd
             ad = modulus * ld
@@ -81,6 +76,10 @@ def extend_dyadic(
                 break
             l2 = ((g * al - i * ad) << (scale_bits - 1)) // ad
             r2 = -((-(g * ar - i * bd) << (scale_bits - 1)) // bd)
+        else:
+            n, g, i, lo, hi, l2, r2 = proposal
+            # Recenter if the returned enclosure straddles the next split.
+            recenter = n < remaining and 3 * l2 < 1 << scale_bits < 3 * r2
         left, right = l2, r2
         lower = max(g * lower, g * innovation + modulus * lo)
         upper = min(g * upper, 2 * g * innovation + modulus * hi)

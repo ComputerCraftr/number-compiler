@@ -55,7 +55,7 @@ def _bounded_fermat_factor(index: int) -> int | None:
     return None
 
 
-def _fermat_shaped_factor_certificate(
+def fermat_shaped_factor_certificate(
     index: int,
 ) -> SpecialDepthCertificateSummary | None:
     """Issue a bounded source factor without constructing the Fermat modulus."""
@@ -287,7 +287,7 @@ def fermat_depth_certificate(
                 specialization_raw_squarings=squares,
             )
 
-    factor = _fermat_shaped_factor_certificate(n) if collect_gcd_packet else None
+    factor = fermat_shaped_factor_certificate(n) if collect_gcd_packet else None
     if factor is not None:
         return factor
 

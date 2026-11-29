@@ -327,10 +327,10 @@ def with_etale_factor(
         ):
             raise ValueError("foreign Fermat factor source")
         from number_compiler.sequences.power_numbers.certificate import (
-            _fermat_shaped_factor_certificate,
+            fermat_shaped_factor_certificate,
         )
 
-        checked = _fermat_shaped_factor_certificate(result.parameter)
+        checked = fermat_shaped_factor_certificate(result.parameter)
         if checked is not None:
             return replace(
                 result,

@@ -146,7 +146,7 @@ def issued_quiet_return(candidate: CertifiedBorderGrowth | None) -> bool:
     if tile is None or tile.k != 6:
         return False
     high, low = tile.high, tile.low
-    sums = []
+    sums: list[int] = []
     for power in (100000, 10000, 1000, 100, 10, 1):
         sums.append(high // power % 10 + low % 10)
         low //= 10
