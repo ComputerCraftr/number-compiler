@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import re
 from pathlib import Path
@@ -72,6 +73,9 @@ _COMMA_RETIRED_RELEASE_THEORIES = frozenset(
         "Comma_Frontier_M204_Direct_Bellman_Concrete",
         "Comma_Future_Checked_Instance",
         "Comma_Future_Structural_Instance",
+        "Comma_C1_Occurrence",
+        "Comma_C1_Near_Chart_Refinement",
+        "Comma_C1_Fused_Entry_Refinement",
     }
 )
 _COMMA_RETIRED_RELEASE_AUTHORITY = re.compile(
@@ -83,6 +87,8 @@ _COMMA_RETIRED_RELEASE_AUTHORITY = re.compile(
     r"|comma_future_descent_check"
     r"|comma_finite_(?:weighted_)?macro"
     r"|comma_root_forest|comma_forest_certificate"
+    r"|comma_c1_physical_occurrence|comma_c1_fixed_sector_(?:powered_)?occurrence_path"
+    r"|comma_c1_near_chart_prefix_refinement|comma_fused_entry_prefix_consumer"
     r"|comma_python_(?:first_terminal_walk|writer_run|boundary_indexed_macro_fields))\w*\b"
 )
 _ML_STRING_LITERAL = re.compile(r'"(?:\\.|[^"\\])*"')
@@ -104,6 +110,35 @@ _RECURSIVE_ENVIRONMENT_COMPILER = (
 _PRIORITY_REPLAY_OWNER = re.compile(
     r"\bstructure\s+Comma_CRT_MDD_Multiway_Replay\s*=\s*struct\b"
 )
+_DYNAMIC_ML_LOADER = re.compile(
+    r"(?<![A-Za-z0-9_'.])(?:use|PolyML\.use|ML_Compiler\.eval_file|"
+    r"Thy_Info\.(?:use_thy|use_theories))\b"
+)
+_RETIRED_RUNTIME_SELECTOR = "select_unique_unranked_child"
+
+
+def _retired_runtime_findings(repository: Path) -> tuple[str, ...]:
+    """Locate the old rank-selected child entry point in production sources."""
+    source = repository / "src/number_compiler/sequences/comma"
+    findings: list[str] = []
+    for path in sorted(source.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                retired = node.name == _RETIRED_RUNTIME_SELECTOR
+            elif isinstance(node, ast.Call):
+                retired = (
+                    isinstance(node.func, ast.Attribute)
+                    and node.func.attr == _RETIRED_RUNTIME_SELECTOR
+                )
+            else:
+                continue
+            if retired:
+                findings.append(
+                    f"{path.relative_to(repository).as_posix()}:{node.lineno}: "
+                    f"retired rank-selected child entry point {_RETIRED_RUNTIME_SELECTOR}"
+                )
+    return tuple(findings)
 
 
 def _release_proof_replay_findings(source: str) -> tuple[str, ...]:
@@ -114,8 +149,14 @@ def _release_proof_replay_findings(source: str) -> tuple[str, ...]:
     kernel builds remain the authority for theorem validity.
     """
     code = mask_comments(source)
+    dynamic_loader = bool(unquoted_matches(_DYNAMIC_ML_LOADER, code))
     code = _ML_STRING_LITERAL.sub(lambda match: " " * len(match.group()), code)
     findings: list[str] = []
+    if dynamic_loader:
+        findings.append(
+            "dynamic ML loading is outside the release dependency audit; "
+            "declare the resource with ML_file"
+        )
     if _PRIORITY_REPLAY_OWNER.search(code) is not None:
         findings.append(
             "recursive CRT priority proof replay is registered in the release closure"
@@ -156,8 +197,8 @@ def comma_release_owner_audit(
     release root are outside scope and may retain independent proof engines.
     A checkout with no Comma sessions (for example, an isolated unit fixture)
     receives a not-configured result rather than a false failure. All ML_file
-    targets attached to reached theories are followed; nested or dynamic ML
-    ``use`` paths are outside this bounded source audit.
+    targets attached to reached theories are followed. Dynamic ML loading in
+    reached resources is rejected because its dependencies cannot be resolved.
     """
     by_name = {session.name: session for session in sessions}
     comma_sessions = tuple(
@@ -167,7 +208,7 @@ def comma_release_owner_audit(
         return {
             "status": "NOT_CONFIGURED",
             "scope": "bounded source-derived session/theory/ML resource audit",
-            "limitations": "follows theory ML_file targets; does not resolve nested or dynamic ML use paths",
+            "limitations": "follows theory ML_file targets; rejects recognized dynamic ML loaders",
             "roots": [],
             "violations": [],
         }
@@ -181,27 +222,37 @@ def comma_release_owner_audit(
         code = _ML_STRING_LITERAL.sub(" ", source) + " " + " ".join(names)
         return retired_references(code), notes
 
-    def theory_artifact(source: str) -> tuple[tuple[str, ...], set[str]]:
+    def theory_artifact(
+        source: str,
+    ) -> tuple[tuple[str, ...], set[str], tuple[str, ...]]:
         clean = executable_text(source)
         references: set[str] = set()
         notes: set[str] = set()
+        dynamic_findings: list[str] = []
         previous_end = 0
         for start, end, block in dynamic_cartouche_spans(clean):
             references.update(retired_references(clean[previous_end:start]))
             found, published = ml_artifact(block)
             references.update(found)
             notes.update(published)
+            if unquoted_matches(_DYNAMIC_ML_LOADER, block):
+                dynamic_findings.append(
+                    "dynamic ML loading is outside the release dependency audit; "
+                    "declare the resource with ML_file"
+                )
             previous_end = end
         references.update(retired_references(clean[previous_end:]))
-        return tuple(sorted(references)), notes
+        return tuple(sorted(references)), notes, tuple(dynamic_findings)
 
     theory_artifacts = {
         name: theory_artifact(source)
         for name, source in theory_sources.items()
         if _COMMA_RETIRED_RELEASE_AUTHORITY.search(source) is not None
         or _ML_NOTED_FACT.search(source) is not None
+        or _DYNAMIC_ML_LOADER.search(source) is not None
     }
     violations: list[str] = []
+    violations.extend(_retired_runtime_findings(repository))
     root_reports: list[dict[str, object]] = []
     missing_roots = [
         name for name in _COMMA_RELEASE_SESSION_ROOTS if name not in by_name
@@ -236,8 +287,11 @@ def comma_release_owner_audit(
                 root_findings.append(
                     {"resource": name, "finding": "retired concrete release theory"}
                 )
-            references, published = theory_artifacts.get(name, ((), set()))
+            references, published, dynamic = theory_artifacts.get(name, ((), set(), ()))
             notes.update(published)
+            root_findings.extend(
+                {"resource": name, "finding": finding} for finding in dynamic
+            )
             for reference in references:
                 root_findings.append(
                     {
@@ -294,7 +348,7 @@ def comma_release_owner_audit(
     return {
         "status": "FAIL" if violations else "PASS",
         "scope": "bounded source-derived session/theory/ML resource audit; not ML semantic proof",
-        "limitations": "follows theory ML_file targets; does not resolve nested or dynamic ML use paths",
+        "limitations": "follows theory ML_file targets; rejects recognized dynamic ML loaders",
         "roots": root_reports,
         "violations": tuple(violations),
     }

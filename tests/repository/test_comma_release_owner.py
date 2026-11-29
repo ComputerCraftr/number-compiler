@@ -228,6 +228,129 @@ fun compile_program frame memo active env key program source =
     assert gate["status"] == "PASS"
 
 
+@pytest.mark.parametrize(
+    "loader",
+    [
+        'use "nested.ML"',
+        'PolyML.use "nested.ML"',
+        "ML_Compiler.eval_file path context",
+        "Thy_Info.use_theories options theories",
+    ],
+)
+@pytest.mark.parametrize("in_theory", (False, True))
+def test_release_audit_rejects_untracked_dynamic_ml_loading(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loader: str, in_theory: bool
+) -> None:
+    _release_owner_fixture(
+        tmp_path,
+        monkeypatch,
+        production_compiler=not in_theory,
+        audit_compiler=False,
+        production_source_override=f"val _ = {loader}\n",
+        bridge_body=f"ML \\<open>val _ = {loader}\\<close>\n" if in_theory else "",
+    )
+
+    gate = string_keyed_mapping(index.build_index()["comma_release_owner"])
+    assert gate is not None
+    assert gate["status"] == "FAIL"
+    violations = gate["violations"]
+    assert _strings(violations)
+    assert any("dynamic ML loading" in item for item in violations)
+
+
+def test_release_audit_ignores_dynamic_loader_text_in_comments_and_strings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _release_owner_fixture(
+        tmp_path,
+        monkeypatch,
+        production_compiler=True,
+        audit_compiler=False,
+        production_source_override=(
+            '(* PolyML.use "nested.ML" *)\n'
+            'val documentation = "ML_Compiler.eval_file path context"\n'
+        ),
+        bridge_body=(
+            'ML \\<open>(* use "nested.ML" *) '
+            'val documentation = "Thy_Info.use_thys options theories"\\<close>\n'
+        ),
+    )
+    gate = string_keyed_mapping(index.build_index()["comma_release_owner"])
+    assert gate is not None
+    assert gate["status"] == "PASS"
+
+
+@pytest.mark.parametrize(
+    "legacy_authority",
+    (
+        "comma_c1_physical_occurrence",
+        "comma_c1_fixed_sector_occurrence_path",
+        "comma_c1_fixed_sector_powered_occurrence_path",
+        "comma_c1_near_chart_prefix_refinement",
+        "comma_fused_entry_prefix_consumer",
+    ),
+)
+def test_release_audit_rejects_c1_occurrence_replay_authority(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, legacy_authority: str
+) -> None:
+    _release_owner_fixture(
+        tmp_path,
+        monkeypatch,
+        production_compiler=False,
+        audit_compiler=False,
+        bridge_body=f'definition uses_legacy where "uses_legacy = {legacy_authority}"\n',
+    )
+    gate = string_keyed_mapping(index.build_index()["comma_release_owner"])
+    assert gate is not None
+    assert gate["status"] == "FAIL"
+    violations = gate["violations"]
+    assert _strings(violations)
+    assert any(legacy_authority in item for item in violations)
+
+
+def test_release_audit_allows_c1_phase_arithmetic(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _release_owner_fixture(
+        tmp_path,
+        monkeypatch,
+        production_compiler=False,
+        audit_compiler=False,
+        bridge_body='definition phase where "phase = comma_c1_phase_of x"\n',
+    )
+    gate = string_keyed_mapping(index.build_index()["comma_release_owner"])
+    assert gate is not None
+    assert gate["status"] == "PASS"
+
+
+def test_release_audit_finds_retired_rank_selected_runtime_entry_points(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _release_owner_fixture(
+        tmp_path, monkeypatch, production_compiler=False, audit_compiler=False
+    )
+    runtime = tmp_path / "src/number_compiler/sequences/comma/renamed.py"
+    runtime.parent.mkdir(parents=True)
+    runtime.write_text(
+        "class Provider:\n"
+        "    def select_unique_unranked_child(self):\n"
+        "        return None\n"
+        "def caller(provider):\n"
+        "    return provider.select_unique_unranked_child()\n"
+    )
+    gate = string_keyed_mapping(index.build_index()["comma_release_owner"])
+    assert gate is not None
+    assert gate["status"] == "FAIL"
+    violations = gate["violations"]
+    assert _strings(violations)
+    assert len([item for item in violations if "rank-selected child" in item]) == 2
+
+    runtime.write_text('description = "select_unique_unranked_child"\n')
+    gate = string_keyed_mapping(index.build_index()["comma_release_owner"])
+    assert gate is not None
+    assert gate["status"] == "PASS"
+
+
 @pytest.mark.parametrize("reachable", (False, True))
 def test_release_audit_requires_priority_replay_to_stay_outside_production(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reachable: bool
