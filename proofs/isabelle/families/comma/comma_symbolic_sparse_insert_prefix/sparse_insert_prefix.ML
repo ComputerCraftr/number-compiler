@@ -84,26 +84,27 @@ struct
             ("sparse_prefix_progress phase=" ^ phase ^ " input_cells=" ^ Int.toString total ^
               " count=" ^ Int.toString count ^ " " ^ Comma_Proof_Profile.stage_profile_stats times)
           val _ = report "start" 0
-          val cellT = @{typ "nat \<times> comma_guarded_decade"}
-          val empty = HOLogic.mk_list cellT []
-          val fold = @{term "foldr comma_sparse_insert"}
-          val insert_head = @{term comma_sparse_insert}
-          fun loop [] = timed "fold_unfold" (fn () =>
-                Conv.rewr_conv (@{thm comma_sparse_foldr_applied_nil} RS @{thm eq_reflection})
-                  (Thm.cterm_of ctxt (fold $ empty $ empty)))
-            | loop (cell::rest) =
+          val literal_row = Thm.cterm_of ctxt row
+          val empty = @{cterm "[] :: comma_guarded_row"}
+          val fold = @{cterm "foldr comma_sparse_insert"}
+          val insert_head = @{cterm comma_sparse_insert}
+          val nil_rule = @{thm comma_sparse_foldr_applied_nil} RS @{thm eq_reflection}
+          val cons_rule = @{thm comma_sparse_foldr_applied_cons} RS @{thm eq_reflection}
+          fun fold_request suffix = Thm.apply (Thm.apply fold suffix) empty
+          fun loop suffix [] = timed "fold_unfold" (fn () =>
+                Conv.rewr_conv nil_rule (fold_request suffix))
+            | loop suffix (cell::rest) =
                 let
                   val _ = descent := !descent + 1
                   val _ = if !descent mod 32 = 0 orelse !descent = total
                     then report "fold-descent" (!descent) else ()
-                  val suffix = HOLogic.mk_list cellT (cell::rest)
                   val step = timed "fold_unfold" (fn () =>
-                    Conv.rewr_conv (@{thm comma_sparse_foldr_applied_cons} RS @{thm eq_reflection})
-                      (Thm.cterm_of ctxt (fold $ suffix $ empty)))
-                  val tail = loop rest
+                    Conv.rewr_conv cons_rule (fold_request suffix))
+                  val tail = loop (Thm.dest_arg suffix) rest
                   val previous = Thm.term_of (Thm.rhs_of tail)
+                  val certified_cell = Thm.dest_arg (Thm.dest_fun suffix)
                   val lifted = Thm.combination
-                    (Thm.reflexive (Thm.cterm_of ctxt (insert_head $ cell))) tail
+                    (Thm.reflexive (Thm.apply insert_head certified_cell)) tail
                   val chosen = timed "insertion" (fn () => insert cell previous)
                   val result = timed "assembly" (fn () => Thm.transitive step (Thm.transitive lifted chosen))
                   val _ = completed := !completed + 1
@@ -111,8 +112,8 @@ struct
                     then report "insert-complete" (!completed) else ()
                 in result end
           val definition = Conv.rewr_conv (mk_meta_eq @{thm comma_sparse_compact_def})
-            (Thm.cterm_of ctxt (@{term comma_sparse_compact} $ row))
-          val result = Thm.transitive definition (loop cells)
+            (Thm.apply @{cterm comma_sparse_compact} literal_row)
+          val result = Thm.transitive definition (loop literal_row cells)
           val _ = if Thm.term_of (Thm.lhs_of result) aconv (@{term comma_sparse_compact} $ row) andalso
             null (Thm.hyps_of result) andalso Thm.nprems_of result = 0 andalso
             null (Thm.tpairs_of result) then () else error "prefix compact changed exact request"
