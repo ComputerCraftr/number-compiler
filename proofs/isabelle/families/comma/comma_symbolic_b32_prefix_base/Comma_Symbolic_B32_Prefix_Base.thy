@@ -17,8 +17,9 @@ struct
 end
 \<close>
 
-ML \<open>
-  val ctxt = @{context};
+local_setup \<open>fn lthy =>
+let
+  val ctxt = Local_Theory.target_of lthy;
   val empty = @{term "[]::comma_guarded_row"};
   val first = @{term "[(1,Comma_Guarded_Stop 0 (Comma_Terminal_Fork 2)),(2,Comma_Guarded_Live 1)]::comma_guarded_row"};
   val second = @{term "[(4,Comma_Guarded_Stop 0 Comma_Terminal_Landmine),(8,Comma_Guarded_Stop 0 Comma_Terminal_Landmine)]::comma_guarded_row"};
@@ -33,8 +34,16 @@ ML \<open>
       "Comma_Symbolic_B32_Prefix_Base") wrong rows) () of
       Exn.Exn (ERROR _) => () | Exn.Exn exn => Exn.reraise exn
     | Exn.Res _ => error "injected base accepted a foreign row theorem");
-  val _ = if null (Thm_Deps.all_oracles [baseline,candidate]) andalso
-      not (Thm_Deps.has_skip_proof [baseline,candidate]) then ()
-    else error "injected base fixture uses oracle or skipped proof";
+  val (_,lthy') = Local_Theory.note
+    ((Binding.name "comma_b32_prefix_base_fixture",[]),[baseline,candidate]) lthy;
+in lthy' end
+\<close>
+
+ML \<open>
+  val checked = @{thms comma_b32_prefix_base_fixture};
+  val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "B32 prefix base fixture"
+    (Comma_Proof_Dependency_Audit.native_paths @ Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
+  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
+    then () else error "injected base fixture uses oracle or skipped proof";
 \<close>
 end
