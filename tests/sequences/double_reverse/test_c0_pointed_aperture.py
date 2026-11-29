@@ -6,13 +6,54 @@ from typing import cast
 import pytest
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_collection import collect_ledger_metrics
 from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
     C0PointedAperture,
     C0PointedDemand,
     C0PointedOwner,
+    c0_pointed_aperture,
     select_c0_aperture,
 )
+
+
+def test_exact_fifth_digit_selects_an_unequal_receiving_action(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def forbidden(_digits: tuple[int, int, int, int]) -> tuple[int, int]:
+        raise AssertionError("five-cell selection repeated the four-cell guard")
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(
+            "number_compiler.sequences.double_reverse.c0_pointed_aperture.four_tick_source_responses",
+            forbidden,
+        )
+        exact = c0_pointed_aperture(
+            1,
+            30,
+            3,
+            max_steps=200,
+            max_state_bits=1024,
+            ledger=ResourceLedger(),
+            retain_source=True,
+        )
+    assert exact is not None and exact.digit == 2
+    assert tuple(exact.source_low[:5]) == (2, 4, 3, 3, 3)
+    assert (
+        c0_pointed_aperture(
+            1,
+            30,
+            3,
+            max_steps=200,
+            max_state_bits=1024,
+            ledger=ResourceLedger(),
+        )
+        is None
+    )
+    value = 1
+    for _ in range(30):
+        value = 2 * int(str(value)[::-1])
+    assert value // 1000 % 10 == exact.digit
 
 
 def test_first_viable_aperture_by_all_width_residues() -> None:

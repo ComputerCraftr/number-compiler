@@ -486,7 +486,7 @@ def c0_pointed_aperture(
     ledger: ResourceLedger,
     retain_source: bool = False,
 ) -> C0PointedAperture | None:
-    """Issue the demanded digit if four checked physical cells suffice."""
+    """Issue a four-cell invariant digit or a source-selected five-cell digit."""
     if position < 3 or generation < 4 or generation > 2 * _CELL_CAP:
         return None
     admission_ticks = min(64, max_steps, generation - 4)
@@ -552,14 +552,18 @@ def c0_pointed_aperture(
             raise ArithmeticError(
                 "C0 aperture did not satisfy its admitted work and extent"
             )
-        cells = low[position - 3 : position + 1] if retain_source else low
-        lower, upper = four_tick_source_responses(
-            (cells[0], cells[1], cells[2], cells[3])
-        )
-        if lower != upper:
-            return None
+        if retain_source:
+            cells = low[position - 3 : position + 2]
+            selected = four_tick_source_digit(
+                (cells[0], cells[1], cells[2], cells[3], cells[4])
+            )
+        else:
+            lower, upper = four_tick_source_responses((low[0], low[1], low[2], low[3]))
+            if lower != upper:
+                return None
+            selected = lower
         return C0PointedAperture(
-            lower,
+            selected,
             _width(len(source), entry.phase, ticks + 4),
             plan.phase,
             (entry.phase + ticks + 4) % 4,
