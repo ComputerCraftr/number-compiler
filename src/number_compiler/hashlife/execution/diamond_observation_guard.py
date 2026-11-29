@@ -56,10 +56,6 @@ def _bound_input(
     return True, 1
 
 
-def bound_program_input(node_at: Callable[[int], BoundaryExprNode], root: int) -> bool:
-    return _bound_input(node_at, root)[0]
-
-
 def retain_response(
     node_at: Callable[[int], BoundaryExprNode], result: int, inputs: Sequence[int]
 ) -> tuple[bool, int, int]:

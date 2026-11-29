@@ -36,7 +36,6 @@ from number_compiler.hashlife.interfaces.diamond_kernel_bridge import (
     from_expression,
     input_expression,
     observation_inputs,
-    substitution_bindings,
     to_expression,
 )
 from number_compiler.resources.metric_keys import (
@@ -203,16 +202,6 @@ class PrimitivePairMacros:
             self.kernels.intern(self.actions.primitive(first)),
             self.kernels.intern(self.actions.primitive(second)),
         )
-
-    def _replace(
-        self,
-        expression: TransferSummaryID,
-        replacements: tuple[tuple[PortVariable, int, TransferSummaryID], ...],
-    ) -> TransferSummaryID:
-        bindings: dict[PortVariable, TransferSummaryID] = {}
-        for port, domain, value in replacements:
-            bindings.update(substitution_bindings(self.kernels, domain, port, value))
-        return self.kernels.substitute(expression, bindings)
 
     def cache_probe(
         self, action: ActionProgramID, cell: CellID
