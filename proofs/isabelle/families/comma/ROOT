@@ -1283,3 +1283,8 @@ session Comma_Symbolic_Boundary_Raw_10 in comma_symbolic_boundary_raw_10 = Comma
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_Boundary_Raw_10
+
+session Comma_Symbolic_Boundary_Raw_11 in comma_symbolic_boundary_raw_11 = Comma_Symbolic_Boundary_Raw_10 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Boundary_Raw_11
