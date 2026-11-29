@@ -1422,3 +1422,9 @@ session Comma_Symbolic_Boundary_Writer_Unique in comma_symbolic_boundary_writer_
   theories
     Comma_Symbolic_Boundary_Writer_Unique
     Comma_Symbolic_Writer_Terminal
+
+session Comma_Symbolic_Full_Source_Zero_Compact_Pilot in comma_symbolic_full_source_zero_compact_pilot = Comma_Symbolic_Full_Source_Selective_Zero +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Sparse_Insert_Prefix Comma_Symbolic_Full_Source_Seed_Vector
+  theories
+    Comma_Symbolic_Full_Source_Zero_Compact_Pilot
