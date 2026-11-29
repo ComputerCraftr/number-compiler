@@ -251,6 +251,19 @@ def test_comma_release_filename_is_shared_by_runtime_and_native_checks() -> None
     assert FUTURE_PROVIDER_ASSET != RETIRED_FUTURE_PROVIDER_ASSET
 
 
+def test_comma_installed_reference_cases_use_pinned_oeis_data(tmp_path: Path) -> None:
+    cases = installed_distribution.comma_installed_reference_cases(repository_root())
+    assert cases[0] == (1, 20)
+    assert tuple(index for index, _ in cases) == (1, 2, 5, 100, 20000)
+    assert cases[-1] == (20000, 1039404)
+
+    fixture = tmp_path / "tests/support/oeis/b367620.txt"
+    fixture.parent.mkdir(parents=True)
+    fixture.write_text("1 20\n", encoding="ascii")
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        installed_distribution.comma_installed_reference_cases(tmp_path)
+
+
 def test_wheel_packages_the_reviewed_comma_name_from_project_metadata(
     tmp_path: Path,
 ) -> None:

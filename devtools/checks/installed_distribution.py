@@ -31,6 +31,24 @@ from number_compiler.sequences.comma.future_artifact import (
 COMMA_NATIVE_EXPORT = FUTURE_NATIVE_EXPORT
 COMMA_RELEASE_ASSET = FUTURE_PROVIDER_ASSET
 _NATIVE_ROOT = Path("number_compiler/kernels")
+_COMMA_REFERENCE_SHA256 = "6b905a1bd72888bfef1bbea65d75c286a0a07e5652f3365a6bddd4a1f1011a5b"
+
+
+def comma_installed_reference_cases(root: Path) -> tuple[tuple[int, int], ...]:
+    """Read the pinned independent OEIS fixture for installed CLI checks."""
+    source = root / "tests/support/oeis/b367620.txt"
+    raw = source.read_bytes()
+    if sha256(raw).hexdigest() != _COMMA_REFERENCE_SHA256:
+        raise ValueError("A367620 reference fixture checksum mismatch")
+    selected = {1, 2, 5, 100, 20000}
+    cases = tuple(
+        (int(index), int(value))
+        for index, value in (line.split() for line in raw.decode("ascii").splitlines())
+        if int(index) in selected
+    )
+    if {index for index, _ in cases} != selected or len(cases) != len(selected):
+        raise ValueError("A367620 reference fixture is missing selected indices")
+    return cases
 
 
 def verify_comma_native_export(export_root: Path, packaged_asset: Path) -> str:
@@ -641,8 +659,6 @@ print(json.dumps({'python_version': list(sys.version_info[:3]), 'public_exports'
                 "8852285932234405389895643040879413465879935133421405821588",
             ),
             (["reverse-add", "--nth", "0", "--seed", "0"], 0, "0"),
-            (["a367620", "--nth", "1"], 0, "20"),
-            (["a367620", "--nth", "20000"], 0, "1039404"),
             (["a367620", "--nth", "412987859"], 0, "19999999918"),
             (["a367620", "--nth", "412987860"], 0, "19999999999"),
             (["a367620", "--nth", "412987861"], 0, "20000000091"),
@@ -722,6 +738,10 @@ print(json.dumps({'python_version': list(sys.version_info[:3]), 'public_exports'
             ),
             (["not-a-family", "--nth", "0"], 2, ""),
         ]
+        commands.extend(
+            (["a367620", "--nth", str(index)], 0, str(value))
+            for index, value in comma_installed_reference_cases(repository_root())
+        )
         for family, index, steps, source_options in (
             ("reverse-add", 79, 2, ("--seed", "196")),
             ("2rev10", 32, 10, ("--seed", "196")),
