@@ -22,10 +22,14 @@ constexpr auto cut_stencil() {
     for (int left = 0; left < 10; ++left) {
         for (int center = 0; center < 10; ++center) {
             for (int right = 0; right < 10; ++right) {
-                table[static_cast<std::size_t>((100 * left) + (10 * center) +
-                                               right)] =
-                    static_cast<std::uint8_t>(
-                        relative_cell(2, 5, right, center, left));
+                const auto index = (100 * static_cast<std::size_t>(left)) +
+                                   (10 * static_cast<std::size_t>(center)) +
+                                   static_cast<std::size_t>(right);
+                // The receiving aperture is ordered from the units end.
+                const int physical_left = right;
+                const int physical_right = left;
+                table[index] = static_cast<std::uint8_t>(
+                    relative_cell(2, 5, physical_left, center, physical_right));
             }
         }
     }
@@ -40,8 +44,8 @@ c0_pointed_aperture(std::string_view source, std::size_t offset,
                     std::size_t pairs, std::size_t stop, std::uint64_t cap) {
     if (source.size() < 5 || source.size() > width || offset > 4096 ||
         width > 4096 || stop < 4 || stop > halo || halo > width ||
-        pairs > 16384 || cap > (8U * 1024U * 1024U) || source.front() == 0 ||
-        source.back() == 0 ||
+        pairs > 16384 || cap > (std::uint64_t{8} * 1024U * 1024U) ||
+        source.front() == 0 || source.back() == 0 ||
         std::any_of(source.begin(), source.end(),
                     [](char digit) { return digit < 0 || digit > 9; })) {
         throw std::invalid_argument("invalid C0 aperture extent");

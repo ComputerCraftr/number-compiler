@@ -154,9 +154,54 @@ proof -
     by (cases i) (simp_all add: reflected_M_digit_def reflected_previous_def)
 qed
 
+lemma reflected_M_pass_endpoints:
+  "reflected_M_pass m (prefix @ suffix) c =
+    take (length prefix) (reflected_M_pass m prefix c) @
+      reflected_M_pass m suffix (last (reflected_M_pass m prefix c))"
+proof (induction prefix arbitrary: c)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons d ds)
+  have "reflected_M_pass m ds (m * d div 10) \<noteq> []"
+    by (cases ds) simp_all
+  then show ?case using Cons.IH[of "m * d div 10"] by simp
+qed
+
+lemma reflected_M_pass_zeros:
+  "reflected_M_pass m (replicate z 0) c = c # replicate z 0"
+  by (induction z arbitrary: c) simp_all
+
+theorem reflected_ordered_edges_with_trim:
+  fixes prefix :: "nat list" and c :: nat
+  assumes m: "m = 2 \<or> m = 5" and d: "0 < d" "d < 10"
+  shows "dropWhile ((=) 0)
+      (rev (reflected_M_pass m (prefix @ d # replicate z 0) c)) =
+    (let p = reflected_M_pass m prefix c;
+         q = m * d div 10;
+         a = m * (d mod (10 div m)) + last p
+     in (if q = 0 then [] else [q]) @ a # rev (take (length prefix) p))"
+proof -
+  let ?p = "reflected_M_pass m prefix c"
+  let ?q = "m * d div 10"
+  let ?a = "m * (d mod (10 div m)) + last ?p"
+  have raw:
+    "rev (reflected_M_pass m (prefix @ d # replicate z 0) c) =
+      replicate z 0 @ ?q # ?a # rev (take (length prefix) ?p)"
+    by (simp add: reflected_M_pass_endpoints reflected_M_pass_zeros)
+  have small: "d = 1 \<or> d = 2 \<or> d = 3 \<or> d = 4 \<or> d = 5 \<or>
+      d = 6 \<or> d = 7 \<or> d = 8 \<or> d = 9"
+    using d by arith
+  have positive: "?q = 0 \<Longrightarrow> ?a \<noteq> 0"
+    using m small by auto
+  show ?thesis unfolding raw Let_def using positive
+    by (induction z) (auto split: if_splits)
+qed
+
 ML \<open>
   val checked = @{thms reflected_multiplier_column_exact
-    reflected_padded_pass_M_exact reflected_padded_multiply_M_source};
+    reflected_padded_pass_M_exact reflected_padded_multiply_M_source
+    reflected_M_pass_endpoints reflected_ordered_edges_with_trim};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Reflected M word proof depends on an oracle";
   val _ = if Thm_Deps.has_skip_proof checked

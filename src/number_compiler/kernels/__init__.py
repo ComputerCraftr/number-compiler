@@ -1,9 +1,16 @@
 """Lazy admission helpers for optional bounded native actions."""
 
 import os
+import platform
+import sys
+from collections.abc import Callable
 from functools import cache
 from importlib import import_module
 from types import ModuleType
+from typing import cast
+
+DecimalEdgeResult = tuple[bytes | None, bytes | None, int, int]
+DecimalEdgeKernel = Callable[[bytes, bytes, int, int, int, int], DecimalEdgeResult]
 
 
 def native_reverse_enabled() -> bool:
@@ -23,6 +30,53 @@ def _optional_module(name: str) -> ModuleType | None:
 def reflected_multiply_module() -> ModuleType | None:
     """Load the optional reflected multiplier for a demanded source action."""
     return _optional_module("number_compiler.kernels._reflected_multiply")
+
+
+def decimal_edge_kernel() -> DecimalEdgeKernel | None:
+    """Find the optional numerical transition, without issuing source authority."""
+    return cast(
+        "DecimalEdgeKernel | None",
+        getattr(reflected_multiply_module(), "advance_decimal_edges", None),
+    )
+
+
+def reflected_decimal_edge_kernel() -> DecimalEdgeKernel | None:
+    """Admit the opt-in native edge transition on the measured platform."""
+    if (
+        os.environ.get("NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS") != "1"
+        or sys.platform != "darwin"
+        or platform.machine().lower() not in ("arm64", "aarch64")
+    ):
+        return None
+    return decimal_edge_kernel()
+
+
+def checked_decimal_edges(
+    result: DecimalEdgeResult,
+    *,
+    extent: int,
+    width_limit: int,
+    cell_limit: int,
+) -> tuple[bytes, bytes, int] | None:
+    """Check the numerical response before a receiving owner uses its digits."""
+    high, low, width, cells = result
+    if type(cells) is not int or not 0 <= cells <= cell_limit:
+        raise ValueError("decimal edge response has invalid work")
+    if high is None and low is None and type(width) is int and width == 0:
+        return None
+    if (
+        type(high) is not bytes
+        or type(low) is not bytes
+        or len(high) != len(low)
+        or not 1 <= len(high) <= extent
+        or type(width) is not int
+        or not 2 * len(high) <= width <= width_limit
+        or high[0] == 0
+        or max(high) > 9
+        or max(low) > 9
+    ):
+        raise ValueError("invalid decimal edge response")
+    return high, low, width
 
 
 @cache

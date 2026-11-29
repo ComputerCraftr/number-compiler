@@ -1,6 +1,8 @@
 #include "c0_pointed_aperture.hpp"
+#include "decimal_edges.hpp"
 #include "rev10.hpp"
 #include <Python.h> // IWYU pragma: keep
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <exception>
@@ -105,6 +107,61 @@ PyObject *cut_aperture(PyObject * /*unused*/, PyObject *args) {
     }
 }
 
+PyObject *advance_decimal_edges(PyObject * /*unused*/, PyObject *args) {
+    const char *high_data = nullptr;
+    const char *low_data = nullptr;
+    Py_ssize_t high_size = 0;
+    Py_ssize_t low_size = 0;
+    int width = 0, ticks = 0, multiplier = 0, max_width = 0;
+    if (PyArg_ParseTuple(args, "y#y#iiii", &high_data, &high_size, &low_data,
+                         &low_size, &width, &ticks, &multiplier,
+                         &max_width) == 0) {
+        return nullptr;
+    }
+    if (high_size < 1 || high_size != low_size || width < 2 ||
+        high_size > width / 2 || ticks < 0 || max_width < 0 ||
+        (multiplier != 1 && multiplier != 2 && multiplier != 5)) {
+        PyErr_SetString(PyExc_ValueError, "invalid decimal edge geometry");
+        return nullptr;
+    }
+    constexpr int edge_width_limit = 262144;
+    if (width > edge_width_limit || ticks > 8192) {
+        return Py_BuildValue("OOiK", Py_None, Py_None, 0, 0ULL);
+    }
+    const auto high =
+        std::string_view(high_data, static_cast<std::size_t>(high_size));
+    const auto low =
+        std::string_view(low_data, static_cast<std::size_t>(low_size));
+    const auto digit = [](char x) {
+        return static_cast<unsigned char>(x) <= 9;
+    };
+    if (high.front() == 0 || !std::ranges::all_of(high, digit) ||
+        !std::ranges::all_of(low, digit)) {
+        PyErr_SetString(PyExc_ValueError, "invalid decimal edge digits");
+        return nullptr;
+    }
+    try {
+        const auto result = decimal_edges::advance(
+            high, low, static_cast<std::size_t>(width),
+            static_cast<std::size_t>(ticks), multiplier,
+            static_cast<std::size_t>(std::min(max_width, edge_width_limit)));
+        if (PyErr_CheckSignals() < 0) {
+            return nullptr;
+        }
+        const auto cells = static_cast<unsigned long long>(result.cells);
+        if (result.width == 0) {
+            return Py_BuildValue("OOiK", Py_None, Py_None, 0, cells);
+        }
+        return Py_BuildValue("y#y#iK", result.high.data() + result.high_offset,
+                             static_cast<Py_ssize_t>(result.low.size()),
+                             result.low.data(),
+                             static_cast<Py_ssize_t>(result.low.size()),
+                             static_cast<int>(result.width), cells);
+    } catch (const std::bad_alloc &) {
+        return PyErr_NoMemory();
+    }
+}
+
 constexpr std::size_t terminal_depth_limit = 64;
 using Cone = std::array<int, (2 * terminal_depth_limit) + 2>;
 
@@ -182,13 +239,23 @@ PyObject *c0_terminal_border(PyObject * /*unused*/, PyObject *args) {
 
 PyMethodDef methods[] = {
     {
+        "advance_decimal_edges",
+        advance_decimal_edges,
+        METH_VARARGS,
+        "Advance disjoint decimal edges while their carry guards hold.",
+    },
+    {
         "c0_terminal_border",
         c0_terminal_border,
         METH_VARARGS,
         "Read the terminal two-digit boundaries from two bounded cones.",
     },
-    {"cut_aperture", cut_aperture, METH_VARARGS,
-     "Acquire one bounded C0 receiving aperture."},
+    {
+        "cut_aperture",
+        cut_aperture,
+        METH_VARARGS,
+        "Acquire one bounded C0 receiving aperture.",
+    },
     {
         "multiply_front_profiled",
         multiply_front_profiled,
