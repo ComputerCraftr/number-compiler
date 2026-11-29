@@ -1415,3 +1415,10 @@ session Comma_Symbolic_B32_Base_Row_One_Pilot in comma_symbolic_b32_base_row_one
   sessions Comma_Symbolic_B32_Base_Row_Issuer
   theories
     Comma_Symbolic_B32_Base_Row_One_Pilot
+
+session Comma_Symbolic_Boundary_Writer_Unique in comma_symbolic_boundary_writer_unique = Comma_Symbolic_Boundary_Lift +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Round_Unique Comma_Symbolic_Boundary_Writer_Binding
+  theories
+    Comma_Symbolic_Boundary_Writer_Unique
+    Comma_Symbolic_Writer_Terminal
