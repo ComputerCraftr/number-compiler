@@ -152,6 +152,29 @@ struct
           null (Thm.hyps_of proof) andalso null (Thm.tpairs_of proof)
         then () else error "Candidate word block has an unexpected proposition"
     in (proof,result_mask) end
+
+  fun issue_slice ctxt first count =
+    let
+      val blocks = chop_groups 8 order
+      val _ = if first >= 0 andalso count > 0 andalso first + count <= length blocks
+        then () else error "Candidate word slice is outside the proposed order"
+      val preceding = take (8 * first) order
+      val initial_mask = fold (fn q => fn mask => IntInf.- (mask, IntInf.pow (2,q)))
+        preceding start_mask
+      val selected = take count (drop first blocks)
+      val started = Time.now ()
+      val _ = detailed_operations := false
+      fun issue_one ids (mask, offset, receipts) =
+        let
+          val _ = if offset mod 16 = 0 then
+            Comma_Proof_Profile.report ("M204 word slice: block=" ^ Int.toString (first+offset) ^
+              " elapsed_ms=" ^ LargeInt.toString (Time.toMilliseconds (Time.- (Time.now (), started))))
+            else ()
+          val (receipt, next_mask) = issue ctxt mask ids
+        in (next_mask, offset+1, receipt::receipts) end
+      val (final_mask, checked_count, reversed) = fold issue_one selected (initial_mask, 0, [])
+      val _ = if checked_count = count then () else error "Candidate word slice extent disagrees"
+    in (rev reversed, initial_mask, final_mask) end
 end
 \<close>
 
