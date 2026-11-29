@@ -134,6 +134,21 @@ def test_rank_free_graph_accepts_authored_class_proposal_without_rank() -> None:
         assert graph.rows[index].ordered_children[slot] == target
         assert graph.rows[target].live
 
+    # The authored N2/phase-10 proposal predicts this first Fork and ordering.
+    # Source issuance and physical elapsed weight remain separate proof obligations.
+    source = BoundaryState("N", 2, 10)
+    north = BoundaryState("N", 7, 12)
+    zero = BoundaryState("Z", 7, 12)
+    assert graph.select_source(source, charge_work=lambda _amount: None) == (6, 0, 1653)
+    slot, selected = graph.select_ordered_source_child(
+        source, (north, zero), charge_work=lambda _amount: None
+    )
+    assert slot == 0 and selected is north
+    with pytest.raises(ValueError, match="ordered N/Z slots"):
+        graph.select_ordered_source_child(
+            source, (zero, north), charge_work=lambda _amount: None
+        )
+
 
 @pytest.mark.parametrize(
     ("field", "values", "message"),
