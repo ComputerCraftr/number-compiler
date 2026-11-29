@@ -11,6 +11,13 @@ ML_file "../comma_crt_mdd/crt_mdd_proof_utils.ML"
 ML_file "../comma_crt_mdd/crt_balanced_table.ML"
 ML_file "../comma_symbolic_future_class/m204_candidate_data.ML"
 
+ML \<open>
+  structure Comma_M204_Table_Lookup =
+  struct
+    val state = Unsynchronized.ref (NONE: (term * thm * (int -> thm)) option)
+  end
+\<close>
+
 local_setup \<open>fn lthy =>
   let
     val seeds = Comma_Future_M204_Candidate_Data.classes_seeds ()
@@ -30,6 +37,7 @@ local_setup \<open>fn lthy =>
           branch $ nat axis $ HOLogic.mk_list @{typ nat} (map nat children)
     val (table, lthy1) = Comma_CRT_Balanced_Table.make
       "comma_m204_candidate_nodes" nodeT (map make_node seeds) lthy
+    val _ = Comma_M204_Table_Lookup.state := SOME (#table table, #size table, #lookup table)
     val (_, lthy2) = Local_Theory.note
       ((Binding.name "comma_m204_candidate_nodes_size", []), [#size table]) lthy1
     val selected = [4815,4781,4772,4768,5273,5222,5203,5201,
