@@ -47,11 +47,15 @@ local_setup \<open>fn lthy =>
     val (_, lthy3c) = Local_Theory.note
       ((Binding.name "comma_m204_candidate_root_4815_children", []),
        map (fn i => #lookup table i RS @{thm meta_eq_to_obj_eq}) [4748,4814]) lthy3b
+    val (_, lthy3d) = Local_Theory.note
+      ((Binding.name "comma_m204_candidate_path_branch_children", []),
+       map (fn i => #lookup table i RS @{thm meta_eq_to_obj_eq})
+         [4756,4764,4780,4765,4766,4767,4769,4770,4771]) lthy3c
     val roots = HOLogic.mk_list @{typ nat}
       (map nat Comma_Future_M204_Candidate_Data.classes_roots)
     val (_, lthy4) = Local_Theory.define
       ((Binding.name "comma_m204_candidate_roots", NoSyn),
-       ((Binding.name "comma_m204_candidate_roots_def", []), roots)) lthy3c
+       ((Binding.name "comma_m204_candidate_roots_def", []), roots)) lthy3d
   in lthy4 end\<close>
 
 lemma comma_m204_candidate_nodes_bound: "6001 < length comma_m204_candidate_nodes"
