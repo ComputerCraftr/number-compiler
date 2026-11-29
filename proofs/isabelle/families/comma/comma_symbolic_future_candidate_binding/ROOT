@@ -1,0 +1,4 @@
+session Comma_Symbolic_Future_Candidate_Binding = Comma_Symbolic_Future_Class_Table +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Future_Candidate
+  theories Comma_M204_N2_Candidate_Binding

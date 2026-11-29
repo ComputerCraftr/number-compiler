@@ -1,0 +1,4 @@
+session Comma_Symbolic_Future_Candidate = Comma_Entry_Arithmetic +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Future_Graph Comma_CRT_MDD
+  theories Comma_M204_Rankfree_Candidate
