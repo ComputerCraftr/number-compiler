@@ -3,6 +3,7 @@ session Comma_Symbolic_Future_Graph in comma_symbolic_future_graph = HOL +
   theories
     Comma_Symbolic_Future_Graph
     Comma_Symbolic_Future_Source_Lift
+    Comma_Symbolic_Future_Elimination
 session Comma_Proof_Dependency_Audit_Smoke in "audit/comma_dependency_audit_smoke" = HOL +
   options [document = false, quick_and_dirty = false]
   theories
