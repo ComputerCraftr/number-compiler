@@ -22,6 +22,7 @@ from number_compiler.resources.bounded_json import (
 from number_compiler.sequences.comma.boundary_chart import PERIOD
 from number_compiler.sequences.comma.future_authority import (
     FutureClass,
+    FutureClassRow,
     FutureControl,
 )
 from number_compiler.sequences.comma.future_source_mdd import (
@@ -67,6 +68,42 @@ class ParsedFutureCandidate:
     artifact_sha256: str
 
 
+def decode_control_and_children(
+    raw_control: object, raw_row: object, *, class_count: int
+) -> tuple[FutureControl, FutureClassRow]:
+    """Validate a terminal and preserve its two ordered child slots."""
+    if not is_object_list_instance(raw_control) or len(raw_control) != 2:
+        raise ValueError("future class control is malformed")
+    kind, coefficient = raw_control
+    if type(kind) is not str:
+        raise ValueError("future class control is neither Fork nor Landmine")
+    if kind == "fork":
+        if type(coefficient) is not int or not 2 <= coefficient <= 9:
+            raise ValueError("future Fork control needs its exact coefficient")
+        control = FutureControl("fork", coefficient)
+    elif kind == "landmine":
+        if coefficient is not None:
+            raise ValueError("future Landmine control cannot carry a coefficient")
+        control = FutureControl("landmine", coefficient)
+    else:
+        raise ValueError("future class control is neither Fork nor Landmine")
+    if not is_object_list_instance(raw_row) or len(raw_row) != 2:
+        raise ValueError("future class row must preserve two ordered slots")
+    children: list[int | None] = []
+    for target in raw_row:
+        if target is None:
+            children.append(None)
+        elif type(target) is int and 0 <= target < class_count:
+            children.append(target)
+        else:
+            raise ValueError("future ordered child leaves the class table")
+    if control.kind == "landmine" and children != [None, None]:
+        raise ValueError("future Landmine row carries child edges")
+    if control.kind == "fork" and any(child is None for child in children):
+        raise ValueError("future Fork row lost an ordered child")
+    return control, (children[0], children[1])
+
+
 def decode_class_rows(
     raw_controls: list[object],
     raw_children: list[object],
@@ -78,42 +115,16 @@ def decode_class_rows(
     for raw_control, raw_row, raw_rank in zip(
         raw_controls, raw_children, raw_ranks, strict=True
     ):
-        if not is_object_list_instance(raw_control) or len(raw_control) != 2:
-            raise ValueError("future class control is malformed")
-        kind, coefficient = raw_control
-        if type(kind) is not str:
-            raise ValueError("future class control is neither Fork nor Landmine")
-        if kind == "fork":
-            if type(coefficient) is not int or not 2 <= coefficient <= 9:
-                raise ValueError("future Fork control needs its exact coefficient")
-            control = FutureControl("fork", coefficient)
-        elif kind == "landmine":
-            if coefficient is not None:
-                raise ValueError("future Landmine control cannot carry a coefficient")
-            control = FutureControl("landmine", coefficient)
-        else:
-            raise ValueError("future class control is neither Fork nor Landmine")
-        if not is_object_list_instance(raw_row) or len(raw_row) != 2:
-            raise ValueError("future class row must preserve two ordered slots")
-        children: list[int | None] = []
-        for target in raw_row:
-            if target is None:
-                children.append(None)
-            elif type(target) is int and 0 <= target < class_count:
-                children.append(target)
-            else:
-                raise ValueError("future ordered child leaves the class table")
-        if control.kind == "landmine" and children != [None, None]:
-            raise ValueError("future Landmine row carries child edges")
-        if control.kind == "fork" and any(child is None for child in children):
-            raise ValueError("future Fork row lost an ordered child")
+        control, children = decode_control_and_children(
+            raw_control, raw_row, class_count=class_count
+        )
         if raw_rank is None:
             rank = None
         elif type(raw_rank) is int and raw_rank >= 0:
             rank = raw_rank
         else:
             raise ValueError("future rank must be a nonnegative integer or null")
-        result.append(FutureClass(control, (children[0], children[1]), rank))
+        result.append(FutureClass(control, children, rank))
     return tuple(result)
 
 
@@ -346,6 +357,7 @@ __all__ = [
     "canonical_json_bytes",
     "charge_work_amount",
     "decode_class_rows",
+    "decode_control_and_children",
     "decode_source_mdd",
     "FUTURE_CANDIDATE_AUTHORITY",
     "FUTURE_CANDIDATE_FORMAT",

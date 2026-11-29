@@ -23,6 +23,7 @@ from number_compiler.sequences.comma.future_provider_codec import (
     FUTURE_SOURCE_UNIVERSE,
     SOURCE_COUNT,
     charge_work_amount,
+    decode_control_and_children,
     decode_source_mdd,
     future_candidate_sha256,
     preflight_future_candidate,
@@ -97,34 +98,12 @@ def _decode_rows(
     size = len(controls)
     rows: list[LiveGraphRow] = []
     for raw_control, raw_row, raw_live in zip(controls, children, live, strict=True):
-        if not is_object_list_instance(raw_control) or len(raw_control) != 2:
-            raise ValueError("future class control is malformed")
-        kind, coefficient = raw_control
-        if kind == "fork" and type(kind) is str:
-            if type(coefficient) is not int or not 2 <= coefficient <= 9:
-                raise ValueError("future Fork needs an exact coefficient")
-            control = FutureControl("fork", coefficient)
-        elif kind == "landmine" and type(kind) is str and coefficient is None:
-            control = FutureControl("landmine", None)
-        else:
-            raise ValueError("future class control is neither Fork nor Landmine")
-        if not is_object_list_instance(raw_row) or len(raw_row) != 2:
-            raise ValueError("future class row must have two ordered slots")
-        targets: list[int | None] = []
-        for target in raw_row:
-            if target is None:
-                targets.append(None)
-            elif type(target) is int and 0 <= target < size:
-                targets.append(target)
-            else:
-                raise ValueError("future ordered child leaves the class table")
-        if control.kind == "landmine" and targets != [None, None]:
-            raise ValueError("future Landmine row carries child edges")
-        if control.kind == "fork" and any(target is None for target in targets):
-            raise ValueError("future Fork row lost an ordered child")
+        control, targets = decode_control_and_children(
+            raw_control, raw_row, class_count=size
+        )
         if type(raw_live) is not bool:
             raise ValueError("future live classification must contain exact booleans")
-        rows.append(LiveGraphRow(control, (targets[0], targets[1]), raw_live))
+        rows.append(LiveGraphRow(control, targets, raw_live))
     return tuple(rows)
 
 
