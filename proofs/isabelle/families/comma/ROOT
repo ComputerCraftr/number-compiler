@@ -1288,3 +1288,8 @@ session Comma_Symbolic_Boundary_Raw_11 in comma_symbolic_boundary_raw_11 = Comma
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_Boundary_Raw_11
+
+session Comma_Symbolic_Boundary_Raw_12 in comma_symbolic_boundary_raw_12 = Comma_Symbolic_Boundary_Raw_11 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Boundary_Raw_12
