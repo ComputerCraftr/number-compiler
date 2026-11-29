@@ -321,12 +321,15 @@ def audited_theorems(
 
         pattern = (
             r"\bval\s+_\s*=\s*if\s+null\s*\(\s*Thm_Deps\.all_oracles\s+"
-            r"(@\{thms?\s+.*?\}|[A-Za-z]\w*)\s*\)\s*then\s*\(\s*\)\s*else\s+error\b"
+            r"(?P<argument>@\{thms?\s+.*?\}|[A-Za-z]\w*)\s*\)"
+            r"(?:\s+andalso\s+not\s*\(\s*Thm_Deps\.has_skip_proof\s+"
+            r"(?P=argument)\s*\))?"
+            r"\s*then\s*\(\s*\)\s*else\s+error\b"
         )
         for audit in re.finditer(pattern, block, re.DOTALL):
             if audit.start() not in executed_bindings:
                 continue
-            argument = audit.group(1)
+            argument = audit.group("argument")
             direct = re.fullmatch(r"@\{thms?\s+(.*?)\}", argument, re.DOTALL)
             if direct is not None:
                 names.extend(names_from_body(direct.group(1)))

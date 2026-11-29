@@ -34,6 +34,26 @@ def test_string_literal_cannot_forge_audit() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    "condition,names",
+    [
+        ("andalso not (Thm_Deps.has_skip_proof checked)", ("live",)),
+        ("andalso not (Thm_Deps.has_skip_proof other)", ()),
+        ("orelse not (Thm_Deps.has_skip_proof checked)", ()),
+        ("andalso Thm_Deps.has_skip_proof checked", ()),
+    ],
+)
+def test_combined_audit_requires_both_checks_on_the_same_theorems(
+    condition: str, names: tuple[str, ...]
+) -> None:
+    source = (
+        "ML \\<open>val checked = @{thms live}; val other = @{thms different};"
+        f"val _ = if null (Thm_Deps.all_oracles checked) {condition}"
+        ' then () else error "untrusted";\\<close>'
+    )
+    assert isabelle_oracle_audit.audited_theorems(source) == names
+
+
 def test_native_dependency_audit_rejects_a_binding_declared_after_its_use() -> None:
     source = (
         "ML \\<open>"
