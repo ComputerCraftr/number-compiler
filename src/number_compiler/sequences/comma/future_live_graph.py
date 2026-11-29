@@ -112,12 +112,20 @@ class ParsedLiveGraph:
             or any(type(child) is not BoundaryState for child in children)
         ):
             raise TypeError("future source requires two ordered boundary children")
-        if children[0].kind != "N" or children[1].kind != "Z":
-            raise ValueError("physical children must retain ordered N/Z slots")
         source_signature = boundary_state_signature(source)
         child_signatures = tuple(boundary_state_signature(child) for child in children)
+        if tuple(signature[0] for signature in child_signatures) != ("N", "Z"):
+            raise ValueError("physical children must retain ordered N/Z slots")
         class_id, selected_slot, _ = self.select_source(source, charge_work=charge_work)
-        expected = self.rows[class_id].ordered_children
+        row = self.rows[class_id]
+        if any(
+            signature[1] != row.control.fork_coefficient
+            for signature in child_signatures
+        ):
+            raise ValueError("physical child coefficient differs from the Fork control")
+        if child_signatures[0][2] != child_signatures[1][2]:
+            raise ValueError("physical children have different exponent residues")
+        expected = row.ordered_children
         for slot, child in enumerate(children):
             actual = self.source_classes.lookup(child, charge_work=charge_work)
             if actual != expected[slot]:

@@ -71,7 +71,7 @@ def test_rank_free_graph_checks_physical_children_in_both_ordered_slots() -> Non
     )
     source = BoundaryState("Z", 2, 0)
     dead_child = BoundaryState("N", 2, 1)
-    live_child = BoundaryState("Z", 2, 0)
+    live_child = BoundaryState("Z", 2, 1)
     slot, target = graph.select_ordered_source_child(
         source, (dead_child, live_child), charge_work=lambda _amount: None
     )
@@ -89,13 +89,39 @@ def test_rank_free_graph_checks_physical_children_in_both_ordered_slots() -> Non
         )
 
 
+def test_ordered_child_selection_rejects_coefficient_and_phase_aliases() -> None:
+    graph = parse_live_graph_candidate(
+        _graph_record(), charge_work=lambda _amount: None
+    )
+    source = BoundaryState("Z", 2, 0)
+    north = BoundaryState("N", 2, 1)
+    # Both Z alternatives map to the expected live class, despite the
+    # physical coefficient or phase differing from the North child.
+    with pytest.raises(ValueError, match="coefficient"):
+        graph.select_ordered_source_child(
+            source, (north, BoundaryState("Z", 3, 1)), charge_work=lambda _amount: None
+        )
+    with pytest.raises(ValueError, match="different exponent residues"):
+        graph.select_ordered_source_child(
+            source, (north, BoundaryState("Z", 2, 0)), charge_work=lambda _amount: None
+        )
+
+    altered = _graph_record()
+    cast(list[object], altered["controls"])[2] = ["fork", 3]
+    graph = parse_live_graph_candidate(altered, charge_work=lambda _amount: None)
+    with pytest.raises(ValueError, match="coefficient"):
+        graph.select_ordered_source_child(
+            source, (north, BoundaryState("Z", 2, 1)), charge_work=lambda _amount: None
+        )
+
+
 def test_ordered_child_selection_refuses_mutation_during_work_charging() -> None:
     graph = parse_live_graph_candidate(
         _graph_record(), charge_work=lambda _amount: None
     )
     source = BoundaryState("Z", 2, 0)
     dead_child = BoundaryState("N", 2, 1)
-    live_child = BoundaryState("Z", 2, 0)
+    live_child = BoundaryState("Z", 2, 1)
 
     def mutate(_amount: int) -> None:
         object.__setattr__(live_child, "exponent_residue", 2)
