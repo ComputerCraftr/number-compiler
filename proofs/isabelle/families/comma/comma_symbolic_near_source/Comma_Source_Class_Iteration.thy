@@ -84,4 +84,15 @@ definition comma_program_continue_relation_qualitative ::
 
 ML_file "semantic_program_arithmetic.ML"
 
+ML \<open>
+  val checked = @{thms comma_phase_class_continue_option_step_none
+    comma_phase_class_continue_power_0
+    comma_phase_class_continue_power_option
+    comma_phase_class_continue_power_Suc
+    comma_phase_class_continue_power_add};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+    not (Thm_Deps.has_skip_proof checked) then ()
+    else error "Oracle or skipped proof in Comma_Source_Class_Iteration";
+\<close>
+
 end
