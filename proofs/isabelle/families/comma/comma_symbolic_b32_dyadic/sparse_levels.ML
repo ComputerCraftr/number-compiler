@@ -45,40 +45,44 @@ struct
       val levels = @{term comma_sparse_levels}
       val empty_row = HOLogic.mk_list @{typ "nat \<times> comma_guarded_decade"} []
       val expected_empty = HOLogic.mk_list @{typ comma_guarded_row} (replicate 46 empty_row)
+      fun check_cell cell =
+        let
+          val (bits,result) = HOLogic.dest_prod cell
+          val _ =
+            (case number bits of
+              SOME n => if n > 0 andalso n < Integer.pow 924 2 then ()
+                else error "Sparse source guard outside its nonzero 924-bit support"
+            | NONE => error "Sparse source guard is not a closed numeral")
+        in
+          (case strip_comb result of
+            (Const (name, _), [target]) =>
+              if name = @{const_name Comma_Guarded_Live} andalso is_some (number target)
+              then () else error "Sparse source row has a foreign continuation"
+          | (Const (name, _), [elapsed,terminal]) =>
+              if allow_stops andalso name = @{const_name Comma_Guarded_Stop} andalso is_some (number elapsed)
+              then (case strip_comb terminal of
+                (Const (kind,_),[digit]) =>
+                  if kind = @{const_name Comma_Terminal_Fork} andalso is_some (number digit) then ()
+                  else error "Sparse source row has a foreign stop terminal"
+              | (Const (kind,_),[]) =>
+                  if kind = @{const_name Comma_Terminal_Landmine} then ()
+                  else error "Sparse source row has a foreign stop terminal"
+              | _ => error "Sparse source stop terminal is not fully reduced")
+              else error "Sparse source row is not fully reduced"
+          | (Const (name, _), []) =>
+              if name = @{const_name Comma_Guarded_Invalid}
+              then () else error "Sparse source row has a foreign terminal"
+          | _ => error "Sparse source row is not fully reduced")
+        end
+      fun checked_row term =
+        let val cells = HOLogic.dest_list term
+          val _ = List.app check_cell cells
+        in cells end
       fun checked_rows term =
         let
           val rows = HOLogic.dest_list term
           val _ = if length rows = 46 then () else error "Sparse levels require 46 source rows"
-          fun check_cell cell =
-            let
-              val (bits,result) = HOLogic.dest_prod cell
-              val _ =
-                (case number bits of
-                  SOME n => if n > 0 andalso n < Integer.pow 924 2 then ()
-                    else error "Sparse source guard outside its nonzero 924-bit support"
-                | NONE => error "Sparse source guard is not a closed numeral")
-            in
-              (case strip_comb result of
-                (Const (name, _), [target]) =>
-                  if name = @{const_name Comma_Guarded_Live} andalso is_some (number target)
-                  then () else error "Sparse source row has a foreign continuation"
-              | (Const (name, _), [elapsed,terminal]) =>
-                  if allow_stops andalso name = @{const_name Comma_Guarded_Stop} andalso is_some (number elapsed)
-                  then (case strip_comb terminal of
-                    (Const (kind,_),[digit]) =>
-                      if kind = @{const_name Comma_Terminal_Fork} andalso is_some (number digit) then ()
-                      else error "Sparse source row has a foreign stop terminal"
-                  | (Const (kind,_),[]) =>
-                      if kind = @{const_name Comma_Terminal_Landmine} then ()
-                      else error "Sparse source row has a foreign stop terminal"
-                  | _ => error "Sparse source stop terminal is not fully reduced")
-                  else error "Sparse source row is not fully reduced"
-              | (Const (name, _), []) =>
-                  if name = @{const_name Comma_Guarded_Invalid}
-                  then () else error "Sparse source row has a foreign terminal"
-              | _ => error "Sparse source row is not fully reduced")
-            end
-          val _ = List.app (List.app check_cell o HOLogic.dest_list) rows
+          val _ = List.app (ignore o checked_row) rows
         in rows end
       fun output expected eq =
         let
@@ -116,6 +120,22 @@ struct
               in output (request (level+1)) (Thm.transitive prefix next) end)
           fun extend k acc = successor (k,hd acc) :: acc
         in rev (fold extend (0 upto 4) [base]) end
+      fun compact_join span left right =
+        Comma_Proof_Profile.semantic_scope session "sparse-dyadic" NONE NONE
+          "single-receiver-join" (fn _ =>
+          let
+            val _ = checked_row left
+            val _ = checked_rows right
+            val receiver = @{term comma_sparse_receive} $ right
+            val joined = @{term comma_guarded_decade_join} $ nat span $ left $ receiver
+            val request = @{term comma_sparse_compact} $ joined
+            val exact = Simplifier.rewrite replay (Thm.cterm_of ctxt request)
+            val _ = if Thm.term_of (Thm.lhs_of exact) aconv request andalso
+              Thm.nprems_of exact = 0 andalso null (Thm.hyps_of exact) andalso
+              null (Thm.tpairs_of exact) then ()
+              else error "Sparse dyadic replay lost the single receiver request"
+            val _ = checked_row (Thm.term_of (Thm.rhs_of exact))
+          in exact end)
       fun close last =
         Comma_Proof_Profile.semantic_scope session "sparse-dyadic" (SOME 5) NONE "b32-closure"
           (fn _ =>
@@ -171,7 +191,7 @@ struct
           val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
             then () else error "Concrete sparse B32 source used an oracle or skipped proof"
         in {provider=provider,levels=levels,closure=closed} end
-    in {compile=compile,close=close,certify=certify} end
+    in {compile=compile,compact_join=compact_join,close=close,certify=certify} end
   fun make ctxt session = make_mode ctxt session false
   fun make_full ctxt session = make_mode ctxt session true
 end

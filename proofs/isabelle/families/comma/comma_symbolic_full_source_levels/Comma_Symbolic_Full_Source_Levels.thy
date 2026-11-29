@@ -81,13 +81,18 @@ ML \<open>
     | Exn.Res _ => error "bad-only compiler accepted Stop");
   val levels = #compile full seeds;
   val first_join = hd (HOLogic.dest_list (Thm.term_of (Thm.rhs_of (nth levels 1))));
+  val base_rows = Thm.term_of (Thm.rhs_of (hd levels));
+  val base_first = hd (HOLogic.dest_list base_rows);
+  val single = #compact_join full 1 base_first base_rows;
+  val _ = if Thm.term_of (Thm.rhs_of single) aconv first_join then ()
+    else error "Single source join differs from the whole dyadic level";
   val cells = HOLogic.dest_list first_join;
   val preserved = @{term "(1,Comma_Guarded_Stop 0 (Comma_Terminal_Fork 2))::nat \<times> comma_guarded_decade"};
   val lifted = @{term "(2,Comma_Guarded_Stop 1 Comma_Terminal_Landmine)::nat \<times> comma_guarded_decade"};
   val _ = if exists (fn cell => cell aconv preserved) cells andalso
       exists (fn cell => cell aconv lifted) cells then ()
     else error ("full source join changed first-stop semantics: " ^ Syntax.string_of_term ctxt first_join);
-  val _ = if null (Thm_Deps.all_oracles levels) then () else error "full source fixture uses oracle";
-  val _ = if Thm_Deps.has_skip_proof levels then error "full source fixture skips proof" else ();
+  val _ = if null (Thm_Deps.all_oracles (single :: levels)) then () else error "full source fixture uses oracle";
+  val _ = if Thm_Deps.has_skip_proof (single :: levels) then error "full source fixture skips proof" else ();
 \<close>
 end
