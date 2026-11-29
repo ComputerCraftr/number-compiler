@@ -7,6 +7,7 @@ import pytest
 from number_compiler.arithmetic.fields.dyadic_unit_phase import DyadicUnitPhase
 from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
 from number_compiler.sequences.collatz.centered_carry_future import (
+    CarryEventHits,
     CenteredCarryFuture,
 )
 from number_compiler.sequences.collatz.future_carry_bellman import (
@@ -36,6 +37,13 @@ def _literal(
     return None
 
 
+def _literal_hits(source: int, cuts: tuple[int, ...], horizon: int) -> CarryEventHits:
+    return CarryEventHits(
+        _literal(source, cuts, horizon),
+        _literal(source, cuts, horizon, corrected=True),
+    )
+
+
 @pytest.mark.parametrize("source", (3, 7, 15, 31, 63, 127, 255, 1023, 1535))
 @pytest.mark.parametrize("cuts", ((0,), (1, 3), (7, 1, 7), (4, 12)))
 def test_same_time_carries_match_independent_integer_oracle(
@@ -46,8 +54,7 @@ def test_same_time_carries_match_independent_integer_oracle(
     for horizon in range(headroom + 1):
         ledger = ResourceLedger()
         signal = centered_carry_signal(source, cuts, horizon=horizon, ledger=ledger)
-        assert signal.hits.homogeneous == _literal(source, cuts, horizon)
-        assert signal.hits.corrected == _literal(source, cuts, horizon, corrected=True)
+        assert signal.hits == _literal_hits(source, cuts, horizon)
         literal = source
         for _ in range(horizon):
             assert literal & 1
@@ -89,8 +96,7 @@ def test_valuation_covered_source_skips_joint_phase_construction(
     for source, cuts, horizon in ((127, (0, 2, 7), 7), (15, (4,), 1)):
         ledger = ResourceLedger()
         signal = centered_carry_signal(source, cuts, horizon=horizon, ledger=ledger)
-        assert signal.hits.homogeneous == _literal(source, cuts, horizon)
-        assert signal.hits.corrected == _literal(source, cuts, horizon, corrected=True)
+        assert signal.hits == _literal_hits(source, cuts, horizon)
         assert signal.numerator_residue == (3**horizon * (source + 1) - 2**horizon) % (
             1 << (max(cuts) + 1)
         )
@@ -187,8 +193,7 @@ def test_wide_sparse_subgroup_matches_exact_carry_oracle(
     monkeypatch.setattr(future, "_first_segmented_phase", forbidden)
     ledger = ResourceLedger()
     signal = centered_carry_signal(source, cuts, horizon=valuation, ledger=ledger)
-    assert signal.hits.homogeneous == _literal(source, cuts, valuation)
-    assert signal.hits.corrected == _literal(source, cuts, valuation, corrected=True)
+    assert signal.hits == _literal_hits(source, cuts, valuation)
     with pytest.raises(ValueError, match="phase budget"):
         centered_carry_signal(
             source, cuts, horizon=valuation, ledger=ledger, max_phase_states=128
