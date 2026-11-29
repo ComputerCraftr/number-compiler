@@ -1085,3 +1085,8 @@ session Comma_Symbolic_Boundary_Receiver in comma_symbolic_boundary_receiver = C
   sessions Comma_Symbolic_Boundary_Actions
   theories
     Comma_Symbolic_Boundary_Receiver
+
+session Comma_Symbolic_Future_Mask_Rows in comma_symbolic_future_mask_rows = Comma_Symbolic_Future_Phase_Masks +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Future_Mask_Rows
