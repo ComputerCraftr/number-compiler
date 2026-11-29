@@ -322,10 +322,14 @@ session Comma_Semantic_Future in comma_semantic_future = Comma_Semantic_B1 +
     Comma_Future_M204_Class_Bridge
     Comma_Future_M204_Class_Rank_Lift
     Comma_Future_M204_Class_Decoder
+session Comma_CRT_MDD in comma_crt_mdd = HOL +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_MDD
+
 session Comma_Semantic_B1 in comma_semantic_b1 = Comma_Terminal_Weight +
   options [document = false, quick_and_dirty = false]
   sessions Shared_S_Arithmetic Comma_C1_Occurrence Comma_Decade_Orbit Comma_Entry_Port
-    Comma_Terminal_Event Comma_Symbolic_Near_Source Comma_Phase_Action_Source "HOL-Library"
+    Comma_Terminal_Event Comma_Symbolic_Near_Source Comma_Phase_Action_Source Comma_CRT_MDD "HOL-Library"
   theories
     Comma_Semantic_B1
     Comma_Semantic_Weighted_Action
@@ -349,7 +353,6 @@ session Comma_Semantic_B1 in comma_semantic_b1 = Comma_Terminal_Weight +
     Comma_Semantic_B1_Power
     Comma_Semantic_Action_Power
     Comma_CRT_Columns
-    Comma_CRT_MDD
     Comma_CRT_MDD_Extension
     Comma_CRT_MDD_Preimage
     Comma_CRT_MDD_Bind

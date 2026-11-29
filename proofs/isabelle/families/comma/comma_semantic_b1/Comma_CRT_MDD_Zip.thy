@@ -1,5 +1,5 @@
 theory Comma_CRT_MDD_Zip
-  imports Comma_CRT_MDD
+  imports Comma_CRT_MDD.Comma_CRT_MDD
 begin
 
 text \<open>A zip certificate relates three independently shaped diagrams.  A

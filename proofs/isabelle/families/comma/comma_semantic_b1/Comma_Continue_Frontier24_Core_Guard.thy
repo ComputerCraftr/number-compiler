@@ -1,5 +1,5 @@
 theory Comma_Continue_Frontier24_Core_Guard
-  imports Comma_CRT_MDD Comma_Program_Continue_Guard_Exact
+  imports Comma_CRT_MDD.Comma_CRT_MDD Comma_Program_Continue_Guard_Exact
 begin
 
 text \<open>

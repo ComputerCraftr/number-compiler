@@ -1,5 +1,5 @@
 theory Comma_CRT_MDD_Extension
-  imports Comma_CRT_MDD
+  imports Comma_CRT_MDD.Comma_CRT_MDD
 begin
 
 text \<open>
