@@ -1180,3 +1180,8 @@ session Comma_Symbolic_Full_Source_Seed_Vector in comma_symbolic_full_source_see
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_Full_Source_Seed_Vector
+
+session Comma_Symbolic_Future_Writer in comma_symbolic_future_writer = Comma_Symbolic_Future_Physical +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Future_Writer
