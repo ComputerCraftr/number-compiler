@@ -1135,3 +1135,11 @@ session Comma_Symbolic_B32_Row_Square in comma_symbolic_b32_row_square = Comma_S
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Row_Square
+
+session Comma_Source20_Prelude in comma_source20_prelude = Comma_Literal_Unique +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Source20_Prelude
+
+session Comma_Decimal_Root_Pure in comma_decimal_root_pure = Comma_Source20_Prelude +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Decimal_Root_Pure
