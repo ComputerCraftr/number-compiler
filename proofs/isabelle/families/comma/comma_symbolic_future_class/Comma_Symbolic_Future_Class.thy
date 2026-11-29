@@ -65,50 +65,50 @@ theorem comma_symbolic_m204_three_path_evaluations:
 proof -
   have r4815: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 10) 4815 =
       comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 10) 4781"
-    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b4815, where coordinate="\<lambda>_. 10"] bound by simp
+    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b4815, where coordinate="\<lambda>_. 10"] bound by (simp; arith)
   have r4781: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 10) 4781 =
       comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 10) 4772"
-    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b4781, where coordinate="\<lambda>_. 10"] bound by simp
+    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b4781, where coordinate="\<lambda>_. 10"] bound by (simp; arith)
   have r4772: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 10) 4772 =
       comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 10) 4768"
-    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b4772, where coordinate="\<lambda>_. 10"] bound by simp
+    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b4772, where coordinate="\<lambda>_. 10"] bound by (simp; arith)
   have r4768: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 10) 4768 =
       comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 10) 6"
-    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b4768, where coordinate="\<lambda>_. 10"] bound by simp
+    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b4768, where coordinate="\<lambda>_. 10"] bound by (simp; arith)
   have v4815: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 10) 6 = Some 6"
-    by (rule comma_crt_mdd_eval_raw_leaf[OF _ l6]) (use bound in simp)
+    by (rule comma_crt_mdd_eval_raw_leaf[OF _ l6]) (use bound in arith)
   show "comma_crt_mdd_eval_phase [3,4,7,11] nodes 10 4815 = Some 6"
     using r4815 r4781 r4772 r4768 v4815 wf by (simp add: comma_crt_mdd_eval_phase_def comma_crt_mdd_eval_def)
   have r5273: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5273 =
       comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5222"
-    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b5273, where coordinate="\<lambda>_. 12"] bound by simp
+    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b5273, where coordinate="\<lambda>_. 12"] bound by (simp; arith)
   have r5222: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5222 =
       comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5203"
-    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b5222, where coordinate="\<lambda>_. 12"] bound by simp
+    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b5222, where coordinate="\<lambda>_. 12"] bound by (simp; arith)
   have r5203: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5203 =
       comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5201"
-    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b5203, where coordinate="\<lambda>_. 12"] bound by simp
+    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b5203, where coordinate="\<lambda>_. 12"] bound by (simp; arith)
   have r5201: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5201 =
       comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 1653"
-    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b5201, where coordinate="\<lambda>_. 12"] bound by simp
+    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b5201, where coordinate="\<lambda>_. 12"] bound by (simp; arith)
   have v5273: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 1653 = Some 1653"
-    by (rule comma_crt_mdd_eval_raw_leaf[OF _ l1653]) (use bound in simp)
+    by (rule comma_crt_mdd_eval_raw_leaf[OF _ l1653]) (use bound in arith)
   show "comma_crt_mdd_eval_phase [3,4,7,11] nodes 12 5273 = Some 1653"
     using r5273 r5222 r5203 r5201 v5273 wf by (simp add: comma_crt_mdd_eval_phase_def comma_crt_mdd_eval_def)
   have r6001: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 6001 =
       comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5955"
-    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b6001, where coordinate="\<lambda>_. 12"] bound by simp
+    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b6001, where coordinate="\<lambda>_. 12"] bound by (simp; arith)
   have r5955: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5955 =
       comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5932"
-    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b5955, where coordinate="\<lambda>_. 12"] bound by simp
+    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b5955, where coordinate="\<lambda>_. 12"] bound by (simp; arith)
   have r5932: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5932 =
       comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5931"
-    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b5932, where coordinate="\<lambda>_. 12"] bound by simp
+    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b5932, where coordinate="\<lambda>_. 12"] bound by (simp; arith)
   have r5931: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5931 =
       comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 1"
-    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b5931, where coordinate="\<lambda>_. 12"] bound by simp
+    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b5931, where coordinate="\<lambda>_. 12"] bound by (simp; arith)
   have v6001: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 1 = Some 1"
-    by (rule comma_crt_mdd_eval_raw_leaf[OF _ l1]) (use bound in simp)
+    by (rule comma_crt_mdd_eval_raw_leaf[OF _ l1]) (use bound in arith)
   show "comma_crt_mdd_eval_phase [3,4,7,11] nodes 12 6001 = Some 1"
     using r6001 r5955 r5932 r5931 v6001 wf by (simp add: comma_crt_mdd_eval_phase_def comma_crt_mdd_eval_def)
 qed
