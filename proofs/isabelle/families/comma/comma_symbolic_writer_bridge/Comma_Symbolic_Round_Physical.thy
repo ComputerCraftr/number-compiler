@@ -152,12 +152,12 @@ proof (induction p source rule: comma_symbolic_round_receipt.induct[case_names s
   show ?case
   proof (cases event)
     case (Comma_Next successor)
-    have next: "comma_round_admitted successor"
+    have admitted_successor: "comma_round_admitted successor"
       using move Comma_Next comma_round_next_admitted[OF admitted] by simp
     show ?thesis
     proof (cases "comma_round_crossing target successor")
       case True
-      show ?thesis using step.prems packet Comma_Next True next
+      show ?thesis using step.prems packet Comma_Next True admitted_successor
         by (subst comma_symbolic_round_receipt.simps) (simp add: Let_def)
     next
       case False
@@ -167,7 +167,7 @@ proof (induction p source rule: comma_symbolic_round_receipt.induct[case_names s
           Comma_Round_Fork a delta \<Rightarrow> comma_finite_step (p mod 924) terminal = Comma_Fork a delta
         | Comma_Round_Landmine delta \<Rightarrow> comma_finite_step (p mod 924) terminal = Comma_Landmine delta
         | _ \<Rightarrow> True)"
-        using step.IH step.prems packet Comma_Next False next by (auto simp: Let_def)
+        using step.IH step.prems packet Comma_Next False admitted_successor by (auto simp: Let_def)
       show ?thesis using step.prems packet Comma_Next False tail
         by (subst comma_symbolic_round_receipt.simps) (simp add: Let_def split: prod.splits)
     qed
@@ -185,7 +185,7 @@ proof -
     and fork: "comma_finite_step (p mod 924) terminal = Comma_Fork a delta"
     using comma_symbolic_round_terminal_chart[OF source, of p] receipt by simp_all
   obtain f delta' h where terminal: "terminal = Comma_Near f delta' h"
-    using fork by (cases terminal) (auto simp: comma_entry_control_formula)
+    using fork by (cases terminal) (auto simp: comma_entry_control_formula split: if_splits)
   have extent: "delta' = delta"
     using fork terminal by (auto simp: comma_near_control_formula Let_def split: if_splits)
   have bounds: "1 \<le> f" "f \<le> 9" "1 \<le> h" "h \<le> 540"
