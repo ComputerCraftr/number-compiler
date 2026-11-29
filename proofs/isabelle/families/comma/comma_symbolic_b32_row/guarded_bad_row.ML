@@ -19,6 +19,8 @@ struct
       val assemble_context = arithmetic |> Simplifier.add_simps
         @{thms list.map concat.simps append.simps upt_rec}
       val cache = Unsynchronized.ref (Termtab.empty : thm Termtab.table)
+      val step_cache = Unsynchronized.ref (Termtab.empty : thm Termtab.table)
+      val step_hits = Unsynchronized.ref 0
       val active = Unsynchronized.ref Termtab.empty
       val rounds = Unsynchronized.ref 0
       val branches = Unsynchronized.ref 0
@@ -39,6 +41,13 @@ struct
         in theorem end
       fun eval context label request = exact label request
         (Simplifier.rewrite context (Thm.cterm_of ctxt request))
+      fun source_step request =
+        (case Termtab.lookup (!step_cache) request of
+          SOME theorem => (step_hits := !step_hits + 1; exact "cached source step" request theorem)
+        | NONE => let
+            val theorem = eval (#context endpoint) "source step" request
+            val _ = step_cache := Termtab.update (request,theorem) (!step_cache)
+          in theorem end)
       fun nonzero bits =
         let
           val _ = if natural "active guard" bits > 0 then () else error "inactive source branch"
@@ -145,7 +154,7 @@ struct
                     in fact end
                   else
                     let
-                      val step_eq = eval (#context endpoint) "source step" step_request
+                      val step_eq = source_step step_request
                       val (head,args) = strip_comb (Thm.term_of (Thm.rhs_of step_eq))
                     in
                       (case (head,args) of
@@ -193,6 +202,7 @@ struct
         end
       fun counts () = "source_rounds=" ^ Int.toString (!rounds) ^
         " source_branches=" ^ Int.toString (!branches) ^
-        " source_cache_hits=" ^ Int.toString (!cache_hits)
+        " source_cache_hits=" ^ Int.toString (!cache_hits) ^
+        " source_step_cache_hits=" ^ Int.toString (!step_hits)
     in {issue=issue,guards=guards,counts=counts} end
 end
