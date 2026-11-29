@@ -29,6 +29,26 @@ from number_compiler.sequences.comma.future_source_mdd import SourceBranch
 from number_compiler.sequences.comma.physical_nth_candidate import _source20_from_graph
 from number_compiler.sequences.comma.physical_writer_candidate import PhysicalFragment
 
+V4_RELEASE_SESSION_ID: Final = "Comma_Symbolic_Release_Instance"
+V4_RELEASE_THEOREM_ID: Final = (
+    "Comma_Rankfree_Release.comma_semantic_producer_global_live_release_contract"
+)
+V4_RELEASE_CONTRACT_ID: Final = "comma-semantic-producer-global-release-v4"
+V4_RELEASE_CLAIMS: Final = frozenset(
+    {
+        "b32-exact-first-stop-within-thirty-two-decades",
+        "complete-source-map",
+        "semantic-control-equality",
+        "ordered-child-equality",
+        "rank-independent-liveness",
+        "physical-writer-point-and-prefix-refinement",
+        "global-decimal-roots-have-infinite-path-iff-20",
+        "source20-first-child-19999999999-at-path-index-412987859",
+        "all-source20-infinite-paths-agree-at-every-index",
+        "positive-infinite-start-is-at-least-20",
+    }
+)
+
 # Populating this requires the checked v4 session, theorem, contract, claim set
 # and exact export digest to be reviewed as a single release change.
 _REGISTERED_V4_RELEASES: Final[Mapping[str, KernelInstanceAdmission]] = (
@@ -61,9 +81,12 @@ def _registered_v4_release() -> KernelInstanceAdmission | None:
                 admission.contract_id,
             )
         )
+        or admission.instance_id != V4_RELEASE_SESSION_ID
+        or admission.theorem_id != V4_RELEASE_THEOREM_ID
+        or admission.contract_id != V4_RELEASE_CONTRACT_ID
         or type(admission.claims) is not frozenset
-        or not admission.claims
-        or any(type(claim) is not str or not claim for claim in admission.claims)
+        or any(type(claim) is not str for claim in admission.claims)
+        or admission.claims != V4_RELEASE_CLAIMS
     ):
         raise PermissionError("rank-free Future registration is invalid")
     return admission

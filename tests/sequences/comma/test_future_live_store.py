@@ -1,5 +1,6 @@
 """Rank-free admission is distinct from untrusted graph parsing."""
 
+from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
 from types import MappingProxyType
@@ -47,10 +48,10 @@ def _register(monkeypatch: pytest.MonkeyPatch, root: Path, payload: bytes) -> No
     digest = sha256(payload).hexdigest()
     admission = KernelInstanceAdmission(
         digest,
-        "TEST_ONLY: session",
-        "TEST_ONLY: theorem",
-        "TEST_ONLY: contract",
-        frozenset({"test-only"}),
+        future_live_store.V4_RELEASE_SESSION_ID,
+        future_live_store.V4_RELEASE_THEOREM_ID,
+        future_live_store.V4_RELEASE_CONTRACT_ID,
+        future_live_store.V4_RELEASE_CLAIMS,
         "kernel-release",
     )
     monkeypatch.setattr(
@@ -70,6 +71,29 @@ def test_empty_registration_refuses_before_resolving_package(
     monkeypatch.setattr(future_live_store, "files", forbidden)
     store = future_live_store._RankFreeFutureStore(ResourceLedger())
     with pytest.raises(PermissionError, match="no rank-free"):
+        store.load_registered(charge_work=lambda _: None)
+    store.close()
+
+
+def test_same_digest_with_wrong_theorem_is_rejected_before_opening_asset(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _register(monkeypatch, tmp_path, _candidate())
+    admission = future_live_store._registered_v4_release()
+    assert admission is not None
+    wrong = replace(admission, theorem_id="Other.release")
+    monkeypatch.setattr(
+        future_live_store,
+        "_REGISTERED_V4_RELEASES",
+        MappingProxyType({wrong.artifact_sha256: wrong}),
+    )
+
+    def forbidden(_name: str) -> Path:
+        raise AssertionError("wrong theorem must be refused before package access")
+
+    monkeypatch.setattr(future_live_store, "files", forbidden)
+    store = future_live_store._RankFreeFutureStore(ResourceLedger())
+    with pytest.raises(PermissionError, match="registration is invalid"):
         store.load_registered(charge_work=lambda _: None)
     store.close()
 
