@@ -16,8 +16,10 @@ def literal(
     exponent: int, cut: int, width: int, rows: int, modulus: int
 ) -> list[list[int]]:
     a, b, c, d = 1, 0, 0, 1
+    decimal_modulus = int(10**cut)
+    scale = int(10 ** (cut - width))
     for row in range(rows):
-        value = pow(5, exponent + row, 10**cut) // 10 ** (cut - width)
+        value = pow(5, exponent + row, decimal_modulus) // scale
         for digit in f"{value:0{width}d}":
             coefficient = int(digit) + 1
             a, b, c, d = (
