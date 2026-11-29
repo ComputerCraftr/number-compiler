@@ -1369,3 +1369,9 @@ session Comma_Symbolic_Sparse_Insert_Prefix in comma_symbolic_sparse_insert_pref
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_Sparse_Insert_Prefix
+
+session Comma_Symbolic_Sparse_Compact_Real_Candidate in comma_symbolic_sparse_compact_real_candidate = Comma_Symbolic_B32_Row +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Sparse_Insert_Prefix
+  theories
+    Comma_Symbolic_Sparse_Compact_Real_Candidate
