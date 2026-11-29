@@ -1455,3 +1455,8 @@ session Comma_Symbolic_Future_MDD_Mask_Sparse_Parent in comma_symbolic_future_md
   options [document = false, quick_and_dirty = false]
   theories
     Comma_M204_MDD_Mask_Sparse_Parent
+
+session Comma_Symbolic_Sparse_Compact_Disjoint in comma_symbolic_sparse_compact_disjoint = Comma_Symbolic_Sparse_Insert_Prefix +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Sparse_Compact_Disjoint
