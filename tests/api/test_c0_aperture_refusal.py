@@ -10,6 +10,11 @@ from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
     C0PointedOwner,
 )
 
+# This bounded seed-1 query reaches the C0 acquisition before the step fallback.
+_C0_APERTURE_TICK = 9_967
+_C0_CUT_FROM_UNITS = 414  # The 415th digit in units-first order.
+_APERTURE_STATE_BITS = 16_384
+
 
 def test_stale_refusal_counter_does_not_label_a_new_fallback(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
@@ -45,14 +50,14 @@ def test_stale_refusal_counter_does_not_label_a_new_fallback(
                 "--seed",
                 "1",
                 "--nth",
-                "9967",
+                str(_C0_APERTURE_TICK),
                 "--max-state-bits",
-                "16384",
+                str(_APERTURE_STATE_BITS),
                 "--no-value",
                 "--info",
                 "spatial.stencil",
                 "--spatial-stencil-position",
-                "414",
+                str(_C0_CUT_FROM_UNITS),
                 "--format",
                 "json",
             ],

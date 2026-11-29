@@ -253,10 +253,18 @@ def test_delayed_quiet_controls_do_not_create_future_authority() -> None:
         2,
         16,
     )
-    for changed, expected_return in ((False, 140), (True, 131)):
-        pairs = list(prefix) + [2] * (220 - len(prefix))
+    # Keep the initial collar fixed and alter the 45th folded column only.
+    width_in_pairs = 220
+    changed_column = 44
+    original_first_deficit_return = 140
+    changed_first_deficit_return = 131
+    for changed, expected_return in (
+        (False, original_first_deficit_return),
+        (True, changed_first_deficit_return),
+    ):
+        pairs = list(prefix) + [2] * (width_in_pairs - len(prefix))
         if changed:
-            pairs[44] = 5
+            pairs[changed_column] = 5
         low = [min(value, 9) for value in pairs]
         high = [value - digit for value, digit in zip(pairs, low, strict=True)]
         value = int("".join(map(str, low + high[::-1])))

@@ -12,6 +12,10 @@ from number_compiler.sequences.antihydra.mahler_continued_fraction_cylinder impo
     continued_fraction_cylinder,
 )
 
+# The independent cylinder first decides this horizon at coefficient 540.
+_LONG_HORIZON_TICKS = 4_096
+_FIRST_DECISIVE_COEFFICIENT = 540
+
 
 def literal_guarded_cylinder(horizon: int, budget: int) -> dict[str, object]:
     """Refine one decimal coefficient and execute one physical step at a time."""
@@ -92,7 +96,10 @@ def literal_guarded_cylinder(horizon: int, budget: int) -> dict[str, object]:
     [
         *product((0, 1, 2, 3, 8, 15, 20, 63, 96, 256, 512), (1, 2, 3, 7, 31, 64, 600)),
         *product((1024, 2048, 3072), (64, 600)),
-        *product((4096,), (32, 64, 539, 540)),
+        *product(
+            (_LONG_HORIZON_TICKS,),
+            (32, 64, _FIRST_DECISIVE_COEFFICIENT - 1, _FIRST_DECISIVE_COEFFICIENT),
+        ),
     ],
 )
 def test_literal_exact_partial_clock_and_packet(horizon: int, budget: int) -> None:
