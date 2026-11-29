@@ -1444,3 +1444,9 @@ session Comma_Symbolic_B32_Edge_0_1_Probe in comma_symbolic_b32_edge_0_1_probe =
   sessions Comma_Symbolic_Sparse_Compact_Real_Candidate
   theories
     Comma_Symbolic_B32_Edge_0_1_Probe
+
+session Comma_Symbolic_Source20_Writer in comma_symbolic_source20_writer = Comma_Symbolic_Global_Root +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Future_Writer
+  theories
+    Comma_Symbolic_Source20_Writer
