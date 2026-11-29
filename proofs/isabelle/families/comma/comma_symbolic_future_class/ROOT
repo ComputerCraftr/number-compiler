@@ -1,0 +1,4 @@
+session Comma_Symbolic_Future_Class = Comma_Symbolic_N2_First_Round +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_MDD
+  theories Comma_Symbolic_Future_Class

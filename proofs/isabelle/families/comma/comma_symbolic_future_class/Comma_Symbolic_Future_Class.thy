@@ -1,0 +1,116 @@
+theory Comma_Symbolic_Future_Class
+  imports Comma_Symbolic_N2_First_Round.Comma_Symbolic_N2_Three_Decades
+    Comma_CRT_MDD.Comma_CRT_MDD
+begin
+
+text \<open>The class map is an untrusted proposal until its source correspondence
+and graph closure are established. Keep malformed MDDs explicit as None.\<close>
+
+definition comma_symbolic_future_class ::
+  "nat comma_crt_mdd_node list \<Rightarrow> nat list \<Rightarrow> comma_boundary_state \<Rightarrow> nat option" where
+  "comma_symbolic_future_class nodes roots q =
+    (case q of (kind,a,phase) \<Rightarrow>
+      if 2 \<le> a \<and> a \<le> 9 \<and> length roots = 16 then
+        comma_crt_mdd_eval_phase [3,4,7,11] nodes phase
+          (roots ! (case kind of Comma_N \<Rightarrow> a-2 | Comma_Z \<Rightarrow> 8+(a-2)))
+      else None)"
+
+definition comma_symbolic_m204_candidate_roots :: "nat list" where
+  "comma_symbolic_m204_candidate_roots =
+    [4815,4915,5012,5102,5197,5273,5357,5457,
+     5554,5646,5738,5825,5925,6001,6101,6201]"
+
+text \<open>These are conditional lookup bindings, not a certification that
+the proposed classes model physical source transitions. The three MDD
+evaluation premises must themselves be kernel proved against the candidate
+table, and global source-to-class correspondence remains separate.\<close>
+
+theorem comma_symbolic_n2_candidate_class_bindings:
+  assumes north2: "comma_crt_mdd_eval_phase [3,4,7,11] nodes 10 4815 = Some 6"
+    and north7: "comma_crt_mdd_eval_phase [3,4,7,11] nodes 12 5273 = Some 1653"
+    and zero7: "comma_crt_mdd_eval_phase [3,4,7,11] nodes 12 5925 = Some 1"
+  shows "comma_symbolic_future_class nodes comma_symbolic_m204_candidate_roots (Comma_N,2,10) = Some 6"
+    and "comma_symbolic_future_class nodes comma_symbolic_m204_candidate_roots (Comma_N,7,12) = Some 1653"
+    and "comma_symbolic_future_class nodes comma_symbolic_m204_candidate_roots (Comma_Z,7,12) = Some 1"
+    and "comma_literal_path 143298005692 19999999999 6999999999963 \<and>
+      comma_large_children 6 12 6999999999963 = [6999999999999,7000000000000]"
+  using north2 north7 zero7 comma_symbolic_n2_to_first_fork
+  by (simp_all add: comma_symbolic_future_class_def comma_symbolic_m204_candidate_roots_def)
+
+text \<open>The individual node premises are exact selected-path bindings into the
+candidate table. They and wellformedness remain explicit until the complete
+candidate table is constructed and checked.\<close>
+
+theorem comma_symbolic_m204_three_path_evaluations:
+  assumes wf: "comma_crt_mdd_table_wellformed [3,4,7,11] nodes"
+    and bound: "5925 < length nodes"
+    and b4815: "nodes ! 4815 = Comma_CRT_MDD_Branch 0 [4748,4781,4814]"
+    and b4781: "nodes ! 4781 = Comma_CRT_MDD_Branch 1 [4756,4764,4772,4780]"
+    and b4772: "nodes ! 4772 = Comma_CRT_MDD_Branch 2 [4765,4766,4767,4768,4769,4770,4771]"
+    and b4768: "nodes ! 4768 = Comma_CRT_MDD_Branch 3 [1,11,84,342,1,1,47,310,218,121,6]"
+    and b5273: "nodes ! 5273 = Comma_CRT_MDD_Branch 0 [5222,5255,5272]"
+    and b5222: "nodes ! 5222 = Comma_CRT_MDD_Branch 1 [5203,5209,5216,5221]"
+    and b5203: "nodes ! 5203 = Comma_CRT_MDD_Branch 2 [1,5198,5199,5200,1,5201,5202]"
+    and b5201: "nodes ! 5201 = Comma_CRT_MDD_Branch 3 [1,1653,1821,1,31,1866,1800,1734,9,1842,1]"
+    and b5925: "nodes ! 5925 = Comma_CRT_MDD_Branch 0 [5858,5891,5924]"
+    and b5858: "nodes ! 5858 = Comma_CRT_MDD_Branch 1 [5833,5841,5849,5857]"
+    and b5833: "nodes ! 5833 = Comma_CRT_MDD_Branch 2 [5826,5827,5828,5829,5830,5831,5832]"
+    and b5831: "nodes ! 5831 = Comma_CRT_MDD_Branch 3 [232,1,31,3763,1,1,1,3739,3668,1,1]"
+    and l6: "nodes ! 6 = Comma_CRT_MDD_Leaf 6"
+    and l1653: "nodes ! 1653 = Comma_CRT_MDD_Leaf 1653"
+    and l1: "nodes ! 1 = Comma_CRT_MDD_Leaf 1"
+  shows "comma_crt_mdd_eval_phase [3,4,7,11] nodes 10 4815 = Some 6"
+    and "comma_crt_mdd_eval_phase [3,4,7,11] nodes 12 5273 = Some 1653"
+    and "comma_crt_mdd_eval_phase [3,4,7,11] nodes 12 5925 = Some 1"
+proof -
+  have r4815: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 10) 4815 =
+      comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 10) 4781"
+    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b4815, where coordinate="\<lambda>_. 10"] bound by simp
+  have r4781: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 10) 4781 =
+      comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 10) 4772"
+    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b4781, where coordinate="\<lambda>_. 10"] bound by simp
+  have r4772: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 10) 4772 =
+      comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 10) 4768"
+    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b4772, where coordinate="\<lambda>_. 10"] bound by simp
+  have r4768: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 10) 4768 =
+      comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 10) 6"
+    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b4768, where coordinate="\<lambda>_. 10"] bound by simp
+  have v4815: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 10) 6 = Some 6"
+    by (rule comma_crt_mdd_eval_raw_leaf[OF _ l6]) (use bound in simp)
+  show "comma_crt_mdd_eval_phase [3,4,7,11] nodes 10 4815 = Some 6"
+    using r4815 r4781 r4772 r4768 v4815 wf by (simp add: comma_crt_mdd_eval_phase_def comma_crt_mdd_eval_def)
+  have r5273: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5273 =
+      comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5222"
+    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b5273, where coordinate="\<lambda>_. 12"] bound by simp
+  have r5222: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5222 =
+      comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5203"
+    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b5222, where coordinate="\<lambda>_. 12"] bound by simp
+  have r5203: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5203 =
+      comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5201"
+    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b5203, where coordinate="\<lambda>_. 12"] bound by simp
+  have r5201: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5201 =
+      comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 1653"
+    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b5201, where coordinate="\<lambda>_. 12"] bound by simp
+  have v5273: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 1653 = Some 1653"
+    by (rule comma_crt_mdd_eval_raw_leaf[OF _ l1653]) (use bound in simp)
+  show "comma_crt_mdd_eval_phase [3,4,7,11] nodes 12 5273 = Some 1653"
+    using r5273 r5222 r5203 r5201 v5273 wf by (simp add: comma_crt_mdd_eval_phase_def comma_crt_mdd_eval_def)
+  have r5925: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5925 =
+      comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5858"
+    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b5925, where coordinate="\<lambda>_. 12"] bound by simp
+  have r5858: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5858 =
+      comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5833"
+    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b5858, where coordinate="\<lambda>_. 12"] bound by simp
+  have r5833: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5833 =
+      comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5831"
+    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b5833, where coordinate="\<lambda>_. 12"] bound by simp
+  have r5831: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 5831 =
+      comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 1"
+    using comma_crt_mdd_eval_raw_branch_selected[OF wf _ b5831, where coordinate="\<lambda>_. 12"] bound by simp
+  have v5925: "comma_crt_mdd_eval_raw [3,4,7,11] nodes (\<lambda>_. 12) 1 = Some 1"
+    by (rule comma_crt_mdd_eval_raw_leaf[OF _ l1]) (use bound in simp)
+  show "comma_crt_mdd_eval_phase [3,4,7,11] nodes 12 5925 = Some 1"
+    using r5925 r5858 r5833 r5831 v5925 wf by (simp add: comma_crt_mdd_eval_phase_def comma_crt_mdd_eval_def)
+qed
+
+end
