@@ -88,7 +88,7 @@ session Comma_Symbolic_Entry_Source in comma_symbolic_entry_source = Comma_Chart
   theories Comma_Symbolic_Entry_Cut
 session Comma_Literal_Bridge in comma_literal = Comma_Chart_Bridge +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Cylinder
+  sessions Comma_Cylinder Comma_Literal_Unique
   theories
     Comma_Weighted_Selection
     Comma_Macro_Selection
@@ -977,3 +977,13 @@ session Comma_Symbolic_B32_Grouped_Class_16 in comma_symbolic_b32_grouped_class_
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_16
+
+session Comma_Literal_Unique in comma_literal_unique = Comma_Arithmetic +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Literal_Unique
+
+session Comma_Symbolic_Round_Unique in comma_symbolic_round_unique = Comma_Source_Action_Writer_Bridge +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_First_Sector_Writer Comma_Literal_Unique
+  theories
+    Comma_Symbolic_Round_Unique
