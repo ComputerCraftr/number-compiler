@@ -109,6 +109,32 @@ def test_batch_actual_consumer(monkeypatch: pytest.MonkeyPatch) -> None:
                     assert got["coefficient_count"] == min(cap, 540)
 
 
+def test_reciprocal_cursor_reuses_partial_guard_before_recenter(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    native = native_continuant_module()
+    terminal = _method("fractional_batch")
+    for key in ("DYADIC", "RECIPROCAL", "CONTINUANT", "PREFIX_CURSOR"):
+        monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_" + key, "1")
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_BATCH", "0")
+    expected = cf.continued_fraction_cylinder(4096, 540, ledger=ResourceLedger())
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_BATCH", "1")
+    spans: list[int] = []
+
+    def observed(left: int, right: int, limit: int) -> tuple[int, ...]:
+        result = terminal(left, right, limit)
+        spans.append(result[0])
+        return result
+
+    monkeypatch.setattr(native, "fractional_batch", observed)
+    ledger = ResourceLedger()
+    actual = cf.continued_fraction_cylinder(4096, 540, ledger=ledger)
+    assert actual == expected
+    assert 0 not in spans
+    assert len(spans) == ledger.counters["mahler_cf_native_guard_calls"] == 20
+    assert ledger.nodes == ledger.entries == 0
+
+
 def test_batch_missing_native_method(monkeypatch: pytest.MonkeyPatch) -> None:
     _method("fractional_batch")
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_DYADIC", "1")

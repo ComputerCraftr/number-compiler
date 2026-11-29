@@ -51,10 +51,19 @@ def extend_dyadic(
     right = -((-rn << scale_bits) // rd)
     gain, innovation, modulus, lower, upper, total = 1, 0, 1, 0, 1, 0
     calls = 0
+    recenter = False
     while path.extent + total < horizon:
         remaining = min(max_terminal, horizon - path.extent - total)
-        n, g, i, lo, hi, l2, r2 = terminal(left, right, remaining)
-        calls += 1
+        if recenter:
+            n = 0
+            recenter = False
+        else:
+            n, g, i, lo, hi, l2, r2 = terminal(left, right, remaining)
+            calls += 1
+            # If the returned enclosure straddles the next physical split,
+            # the same inlet cannot certify a further branch. Recenter from
+            # the exact rationals without requesting the same failed action.
+            recenter = 0 < n < remaining and 3 * l2 < 1 << scale_bits < 3 * r2
         if not 0 <= n <= remaining:
             raise ArithmeticError(
                 "native fractional terminal exceeded its admitted span"
