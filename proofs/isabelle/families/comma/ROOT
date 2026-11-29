@@ -987,3 +987,13 @@ session Comma_Symbolic_Round_Unique in comma_symbolic_round_unique = Comma_Sourc
   sessions Comma_Symbolic_First_Sector_Writer Comma_Literal_Unique
   theories
     Comma_Symbolic_Round_Unique
+
+session Comma_Symbolic_Boundary_Raw_01 in comma_symbolic_boundary_raw_01 = Comma_Symbolic_Boundary_Raw_Row +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Boundary_Raw_01
+
+session Comma_Symbolic_Boundary_Raw_02 in comma_symbolic_boundary_raw_02 = Comma_Symbolic_Boundary_Raw_01 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Boundary_Raw_02
