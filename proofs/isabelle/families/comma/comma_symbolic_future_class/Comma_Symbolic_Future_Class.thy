@@ -113,4 +113,10 @@ proof -
     using r6001 r5955 r5932 r5931 v6001 wf by (simp add: comma_crt_mdd_eval_phase_def comma_crt_mdd_eval_def)
 qed
 
+ML \<open>
+  val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
+    "Selected symbolic Future class paths"
+    @{thms comma_symbolic_n2_candidate_class_bindings comma_symbolic_m204_three_path_evaluations};
+\<close>
+
 end
