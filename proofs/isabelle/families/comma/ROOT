@@ -1185,3 +1185,9 @@ session Comma_Symbolic_Future_Writer in comma_symbolic_future_writer = Comma_Sym
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_Future_Writer
+
+session Comma_Source20_Symbolic_Packets in comma_source20_symbolic_tail = Comma_Symbolic_N2_First_Round +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Source20_Symbolic_Packets
+    Comma_Source20_Symbolic_Rounds
