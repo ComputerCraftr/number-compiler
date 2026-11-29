@@ -44,6 +44,26 @@ proof (unfold comma_guarded_phase_equiv_def, intro allI impI)
       bit_mask_iff phase possible_bit_nat simp_thms)
 qed
 
+lemma comma_guarded_bad_round_superset_projection:
+  assumes included: "support AND available = support"
+  shows "comma_guarded_phase_equiv (comma_guarded_bad_round_rows program shift support)
+    (comma_guarded_project_support support (comma_guarded_bad_round_rows program shift available))"
+proof (unfold comma_guarded_phase_equiv_def, intro allI impI)
+  fix phase :: nat and out :: comma_guarded_decade
+  assume phase: "phase < 924"
+  have available: "bit support phase \<Longrightarrow> bit available phase"
+  proof -
+    assume selected: "bit support phase"
+    have "bit (support AND available) phase" using included selected by simp
+    then show "bit available phase" by (simp add: bit_and_iff)
+  qed
+  show "(\<exists>g. (g,out) \<in> set (comma_guarded_bad_round_rows program shift support) \<and> bit g phase) =
+    (\<exists>g. (g,out) \<in> set (comma_guarded_project_support support
+      (comma_guarded_bad_round_rows program shift available)) \<and> bit g phase)"
+    by (simp only: comma_guarded_project_support_point comma_guarded_bad_round_rows_point[OF phase])
+      (use available in blast)
+qed
+
 lemma comma_guarded_group_source_rounds:
   "comma_guarded_phase_equiv
     (prefix @ comma_guarded_bad_round_rows program shift a @ middle @
@@ -64,6 +84,7 @@ qed
 
 ML \<open>
   val checked = @{thms comma_guarded_project_support_point comma_guarded_bad_round_full_projection
+    comma_guarded_bad_round_superset_projection
     comma_guarded_group_source_rounds};
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "Source support projection"
     (Comma_Proof_Dependency_Audit.native_paths @
