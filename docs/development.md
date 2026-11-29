@@ -104,6 +104,38 @@ can supply an eligible whole-source diagonal when the C0 route declines.
 `NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY=0` opts out of those root
 paths. Setting it to `1` also allows the existing bounded dyadic C0 calls.
 
+### Optional 2rev10 return miter
+
+From a checkout, use a Python interpreter with the optional `z3-solver`
+package to run the developer audit. The ordinary CLI uses the existing exact
+algebra and certificate paths.
+
+```bash
+PYTHONPATH=src python3 -m devtools.verification.double_reverse_return_miter cut415 --seed 1 --anchor 16384
+PYTHONPATH=src python3 -m devtools.verification.double_reverse_return_miter projected --seed 168
+```
+
+`cut415` accepts the two reviewed seed-1 records at ticks 16,384 and 24,576.
+It validates the recorded width, phase, three lower lanes, correlated
+20-column collar, and selected digit-and-carry readouts. The records were
+issued by composing the finite 216-block lower drive. The miter checks whether
+a word of the recorded two-return image can escape the entry support. It
+replays the maximal proper-divisor readout witnesses and does not acquire the
+physical source or recompute its entire collar image. `--poison-support`
+inserts a synthetic escaping word after admission to exercise the SAT path.
+
+`projected` takes seeds 1, 168, and 196 through the source owner. It checks
+the mod-198 accumulator at its admitted period and optional `--multiple`,
+and replays counterexamples at the maximal proper divisors. Its four-tick
+macro clock applies to the projected triple only.
+
+A `solver-checked` result means Z3 found no mismatch for the admitted
+encoding. The audit does not request or independently replay a solver proof
+object. An independently replayed SAT witness exits 1. Invalid admission,
+an unavailable solver, or a timeout or unknown result exits 2.
+
+### Guarded edge checkpoints
+
 On macOS ARM64, `NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS=1` allows guarded
 two-ended evaluation for the 2rev10 bank window and 5rev10 terminal source
 transfer. The retained fringe carries exact physical width and both digit
