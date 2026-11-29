@@ -13,7 +13,19 @@ definition comma_guarded_project_support ::
 lemma comma_guarded_project_support_point:
   "(\<exists>g. (g,out) \<in> set (comma_guarded_project_support support rows) \<and> bit g phase) =
     (bit support phase \<and> (\<exists>g. (g,out) \<in> set rows \<and> bit g phase))"
-  by (auto simp: comma_guarded_project_support_def bit_and_iff image_iff split: prod.splits)
+proof
+  assume "\<exists>g. (g,out) \<in> set (comma_guarded_project_support support rows) \<and> bit g phase"
+  then show "bit support phase \<and> (\<exists>g. (g,out) \<in> set rows \<and> bit g phase)"
+    by (auto simp: comma_guarded_project_support_def bit_and_iff image_iff split: prod.splits)
+next
+  assume "bit support phase \<and> (\<exists>g. (g,out) \<in> set rows \<and> bit g phase)"
+  then obtain g where member: "(g,out) \<in> set rows" and guard: "bit g phase" and support: "bit support phase" by blast
+  have active: "bit (g AND support) phase" using guard support by (simp add: bit_and_iff)
+  have nonzero: "g AND support \<noteq> 0" using active by auto
+  have "(g AND support,out) \<in> set (comma_guarded_project_support support rows)"
+    using member nonzero by (auto simp: comma_guarded_project_support_def)
+  with active show "\<exists>g. (g,out) \<in> set (comma_guarded_project_support support rows) \<and> bit g phase" by blast
+qed
 
 lemma comma_guarded_bad_round_full_projection:
   "comma_guarded_phase_equiv (comma_guarded_bad_round_rows program shift support)
