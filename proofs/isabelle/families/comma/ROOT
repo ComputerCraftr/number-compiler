@@ -1175,3 +1175,8 @@ session Comma_Symbolic_Full_Source_Bucket in comma_symbolic_full_source_bucket =
   sessions Comma_Symbolic_B32_Frontier_Bucket
   theories
     Comma_Symbolic_Full_Source_Bucket
+
+session Comma_Symbolic_Full_Source_Seed_Vector in comma_symbolic_full_source_seed_vector = Comma_Symbolic_Full_Source_Levels +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Full_Source_Seed_Vector
