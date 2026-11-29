@@ -783,13 +783,15 @@ class FiveReverseTerm:
                 tuple(transitions),
                 source_coverage=OrderedSourceCoverage.FIVE_GUARDED_WINDOW,
             )
+        if not trace and self._endpoint is None:
+            projected = self._adapter.two_ended_transfer(steps, self._scratch_owner)
+            if projected is not None:
+                if type(projected) is not FiveSourceTransfer:
+                    raise TypeError("five-reversal edge transfer has another type")
+                return projected
         value = self._endpoint_value()
         initial = self._port(value)
         if not trace:
-            # One source-bound endpoint action is sufficient for a terminal
-            # port. Replaying a second independent chronological observer
-            # discarded the already-admitted packed/H production executor.
-            # The adapter still checks every intermediate state-bit bound.
             terminal_value = self._adapter.apply_steps(value, steps)
             terminal = initial if steps == 0 else self._port(terminal_value)
         else:

@@ -21,6 +21,7 @@ from number_compiler.resources.ledger import ResourceLedger
 
 if TYPE_CHECKING:
     from .term import FiveReverseTerm
+    from .two_ended import FiveEdgeOwner
 
 
 FIVE_REVERSE_IMAGE_VERSION: Final[str] = "five-reverse-decimal-source-v1"
@@ -76,6 +77,7 @@ class FiveReverseSourceAdapter:
         self.source = source
         self.issuer = issuer
         self._pointed: tuple[int, int, int] | None = None
+        self._edges: FiveEdgeOwner | None = None
 
     def validate_source(self, source: object) -> None:
         if (
@@ -127,6 +129,39 @@ class FiveReverseSourceAdapter:
         if self._pointed is not None:
             self.ledger.release(self._pointed[2], entries=1, nodes=3)
             self._pointed = None
+        if self._edges is not None:
+            self._edges.dispose()
+            self._edges = None
+
+    def two_ended_transfer(self, steps: int, scratch_owner: int) -> object | None:
+        """Use a bounded source-owned endpoint checkpoint when admitted."""
+        import os
+
+        if os.environ.get("NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS") != "1":
+            return None
+        self.term.check_open()
+        self.validate_source(self.source)
+        if self.term.generation < 32 or self.source.seed.bit_length() < 2048:
+            return None
+        from .two_ended import FiveEdgeOwner
+
+        if self._edges is None:
+            self._edges = FiveEdgeOwner(
+                self.source,
+                self.ledger,
+                self.term.generation,
+                self.term.max_steps,
+                self.term.max_state_bits,
+                scratch_owner,
+            )
+        return self._edges.transfer(
+            self.source,
+            self.term.generation,
+            steps,
+            self.term.max_steps,
+            self.term.max_state_bits,
+            scratch_owner,
+        )
 
     def digit(
         self,
