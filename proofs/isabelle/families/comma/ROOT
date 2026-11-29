@@ -751,3 +751,7 @@ session Comma_Symbolic_B32_Contract in comma_symbolic_b32 = Comma_Source_Guarded
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Contract
+session Comma_Symbolic_B32_Filter in comma_symbolic_b32_filter = Comma_Symbolic_B32_Contract +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Filter
