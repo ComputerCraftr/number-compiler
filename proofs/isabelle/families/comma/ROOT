@@ -1358,3 +1358,9 @@ session Comma_Symbolic_Full_Source_Selective_One in comma_symbolic_full_source_s
   sessions Comma_Symbolic_Full_Source_Selective_Shard
   theories
     Comma_Symbolic_Full_Source_Selective_One
+
+session Comma_Symbolic_Full_Source_Selective_Three in comma_symbolic_full_source_selective_three = Comma_Symbolic_Full_Source_Selective_One +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_B32_Grouped_Class_Three
+  theories
+    Comma_Symbolic_Full_Source_Selective_Three
