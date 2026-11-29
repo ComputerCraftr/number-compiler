@@ -46,6 +46,48 @@ MAX_OPEN_MOORE_STATES = 4096
 OpenOutputWord = tuple[tuple[int, ...], int, tuple[int, ...]]
 
 
+def open_ring_fast_candidate(
+    source: PointedBankSource, final_start: int, count: int
+) -> bool:
+    """Cheap selector only; never a source proof or an input-period claim.
+
+    Avoid the O(D) source-cone port audit when a short repeating bank is
+    implausible. All selected candidates still receive the *complete* exact
+    inlet certificate before an open Moore action may be published.
+    """
+    steps = source.f_steps
+    if not 6 <= steps <= 12 or not 4 <= count <= 8:
+        return False
+    left_births, _ = growth_ports(source.phase, steps)
+    entry_start = final_start - left_births
+    width = source.width_in
+    right_start = width - entry_start - count
+    if (
+        entry_start < steps + 1
+        or right_start < steps + 1
+        or entry_start + count + steps + 2 > width
+        or right_start + count + steps + 2 > width
+    ):
+        return False
+    for period in (1, 2, 3, 4):
+        # This check is a fast preselection, NOT an exhaustive periodic halo
+        # matcher. The open ring still certifies every physical future port.
+        left = tuple(
+            symbol_at(source.arena, source.root, entry_start + i)
+            for i in range(2 * period)
+        )
+        right = tuple(
+            symbol_at(source.arena, source.root, right_start + i)
+            for i in range(2 * period)
+        )
+        if all(
+            left[i] == left[i % period] and right[i] == right[i % period]
+            for i in range(2 * period)
+        ):
+            return True
+    return False
+
+
 class OpenTemporalRingRefused(UncertifiedPointedStencilError):
     """The bounded source does not authorize this open-ring projection."""
 

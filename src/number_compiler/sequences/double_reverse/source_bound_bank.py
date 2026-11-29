@@ -23,6 +23,7 @@ from number_compiler.sequences.double_reverse.open_temporal_ring import (
     CertifiedOpenTemporalBank,
     OpenTemporalRingRefused,
     certified_open_temporal_bank,
+    open_ring_fast_candidate,
 )
 from number_compiler.sequences.double_reverse.protected_temporal_bank import (
     MAX_PROTECTED_PERIOD,
@@ -264,50 +265,12 @@ def exact_temporal_pair_digits(
     return final_pair, used_periodic_bank
 
 
-def _try_open_ring_fast_candidate(
-    source: PointedBankSource, final_start: int, count: int
-) -> bool:
-    """Cheap selector only; never a source proof or an input-period claim.
-
-    Avoid the O(D) source-cone port audit when a short repeating bank is
-    implausible. All selected candidates still receive the *complete* exact
-    inlet certificate before an open Moore action may be published.
-    """
-    steps = source.f_steps
-    if not 6 <= steps <= 12 or not 4 <= count <= 8:
-        return False
-    left_births, _ = growth_ports(source.phase, steps)
-    entry_start = final_start - left_births
-    width = source.width_in
-    right_start = width - entry_start - count
-    if (
-        entry_start < steps + 1
-        or right_start < steps + 1
-        or entry_start + count + steps + 2 > width
-        or right_start + count + steps + 2 > width
-    ):
-        return False
-    for period in (1, 2, 3, 4):
-        # This check is a fast preselection, NOT an exhaustive periodic halo
-        # matcher. The open ring still certifies every physical future port.
-        left = tuple(
-            symbol_at(source.arena, source.root, entry_start + i)
-            for i in range(2 * period)
-        )
-        right = tuple(
-            symbol_at(source.arena, source.root, right_start + i)
-            for i in range(2 * period)
-        )
-        if all(
-            left[i] == left[i % period] and right[i] == right[i % period]
-            for i in range(2 * period)
-        ):
-            return True
-    return False
-
-
 def exact_temporal_bank_window(
-    source: PointedBankSource, final_pair_start: int, pair_count: int
+    source: PointedBankSource,
+    final_pair_start: int,
+    pair_count: int,
+    *,
+    source_owner: DoubleReverseBankMixin | None = None,
 ) -> ExactPointedBankWindow:
     """Produce a bounded, unpumped output interval and its next-frame ports."""
     source.validate(require_issued_cursor=True)
@@ -335,7 +298,7 @@ def exact_temporal_bank_window(
             "pointed bank next-frame borrow exceeds the admitted bit budget"
         )
     open_bank: CertifiedOpenTemporalBank | None = None
-    if _try_open_ring_fast_candidate(source, final_pair_start, pair_count):
+    if open_ring_fast_candidate(source, final_pair_start, pair_count):
         try:
             open_bank = certified_open_temporal_bank(
                 source, final_pair_start, pair_count
@@ -356,6 +319,7 @@ def exact_temporal_bank_window(
             paired_window_frames(
                 source,
                 (final_pair_start, pair_count, birth_left, birth_right, next_width),
+                source_owner=source_owner,
             )
             if batch_admitted(source, pair_count)
             else []
@@ -483,6 +447,7 @@ class DoubleReverseBankMixin(CarrySafetyAuditBase):
     _cleanup_complete: bool
     _threshold_memo: OwnedMemo[int, bytes]
     _palindrome_cache: OwnedMemo[int, PalindromeCursor] | None
+    source_digits: tuple[int, ...]
 
     @property
     def source_adapter(self) -> DoubleReverseSourceAdapter:
@@ -728,7 +693,9 @@ class DoubleReverseBankMixin(CarrySafetyAuditBase):
             max_prefix=min(32, self.generation - 2)
         )
         try:
-            return exact_temporal_bank_window(source, final_pair_start, pair_count)
+            return exact_temporal_bank_window(
+                source, final_pair_start, pair_count, source_owner=self
+            )
         except OpenTemporalRingRefused as exc:
             raise UncertifiedPointedStencilError(str(exc)) from exc
 

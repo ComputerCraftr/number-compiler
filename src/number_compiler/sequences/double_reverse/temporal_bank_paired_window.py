@@ -4,11 +4,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from number_compiler.kernels import checked_decimal_edges, reflected_decimal_edge_kernel
+from number_compiler.resources.metric_keys import double_reverse as keys
+
 from .temporal_bank_output_morphism import frame_from_digits
 
 if TYPE_CHECKING:
     from .protected_temporal_bank import PeriodicBankFrame
-    from .source_bound_bank import PointedBankSource
+    from .source_bound_bank import DoubleReverseBankMixin, PointedBankSource
 
 
 def batch_admitted(source: PointedBankSource, count: int) -> bool:
@@ -20,8 +23,14 @@ def batch_admitted(source: PointedBankSource, count: int) -> bool:
 def paired_window_frames(
     source: PointedBankSource,
     coordinates: tuple[int, int, int, int, int],
+    *,
+    source_owner: DoubleReverseBankMixin | None = None,
 ) -> list[PeriodicBankFrame]:
     """Read both reflected banks and their next physical F-row in order."""
+    if source_owner is not None:
+        native_frames = _native_edge_frames(source, coordinates, source_owner)
+        if native_frames is not None:
+            return native_frames
     start, count, birth_left, birth_right, next_width = coordinates
     frames: list[PeriodicBankFrame] = []
     engine = source.engine
@@ -59,3 +68,78 @@ def paired_window_frames(
                     frame_from_digits((a, b), (c, d), birth_left, birth_right)
                 )
     return frames
+
+
+def _native_edge_frames(
+    source: PointedBankSource,
+    coordinates: tuple[int, int, int, int, int],
+    source_owner: DoubleReverseBankMixin,
+) -> list[PeriodicBankFrame] | None:
+    start, count, birth_left, birth_right, next_width = coordinates
+    ticks = 2 * source.f_steps
+    stop = start + count
+    reach = stop + birth_left
+    if source.physical_prefix or not 32 <= ticks <= 512 or stop > 64:
+        return None
+    extent = reach + 2 * (ticks + 2)
+    width = source.width_in
+    if 2 * extent > width:
+        return None
+    kernel = reflected_decimal_edge_kernel()
+    if kernel is None:
+        return None
+    source_owner.validate_source_binding()
+    original_lsd = source_owner.source_digits
+    if (
+        source_owner.source_adapter.temporal_hashlife is not source.engine
+        or source_owner.source_root != source.root
+        or len(original_lsd) != width
+    ):
+        raise ValueError("2rev10 edge request has a foreign source owner")
+    # The issued C0 width clock is nondecreasing. The clipped transition also
+    # checks the exact width before accepting each physical row.
+    amount = 8 * extent + 4 * count + 128
+    with source.ledger.reservation(source.scratch_owner, entries=amount, nodes=amount):
+        high = bytes(reversed(original_lsd[-extent:]))
+        low = bytes(original_lsd[:extent])
+        response = kernel(high, low, width, ticks, 2, next_width)
+        current = checked_decimal_edges(
+            response,
+            extent=extent,
+            width_limit=next_width,
+            cell_limit=2 * extent * ticks,
+        )
+        source.ledger.bump(keys.DOUBLE_REVERSE_TWO_END_CELLS, response[3])
+        if current is None:
+            return None
+        high, low, current_width = current
+        if current_width != source.width_out:
+            raise ValueError("2rev10 edge result violates its issued width clock")
+        if len(high) < stop:
+            return None
+        response = kernel(high, low, current_width, 2, 2, next_width)
+        following = checked_decimal_edges(
+            response,
+            extent=len(high),
+            width_limit=next_width,
+            cell_limit=4 * len(high),
+        )
+        source.ledger.bump(keys.DOUBLE_REVERSE_TWO_END_CELLS, response[3])
+        if following is None:
+            return None
+        next_high, next_low, end_width = following
+        if end_width != next_width:
+            raise ValueError("2rev10 edge result violates its issued width clock")
+        if len(next_high) < reach:
+            return None
+        frames = [
+            frame_from_digits(
+                (high[i], low[i]),
+                (next_high[i + birth_left], next_low[i + birth_left]),
+                birth_left,
+                birth_right,
+            )
+            for i in range(start, stop)
+        ]
+        source.ledger.bump(keys.DOUBLE_REVERSE_TWO_END_NEXT_TICKS, 2)
+        return frames

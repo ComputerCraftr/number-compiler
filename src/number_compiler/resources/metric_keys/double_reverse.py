@@ -385,3 +385,6 @@ DOUBLE_REVERSE_PERIODIC_BANK_RELATIVE_CHECKS: Final = (
 DOUBLE_REVERSE_PERIODIC_BANK_RELATIVE_ACTIONS: Final = (
     "double_reverse_periodic_bank_relative_actions"
 )
+
+DOUBLE_REVERSE_TWO_END_CELLS: Final = "double_reverse_two_end_cells"
+DOUBLE_REVERSE_TWO_END_NEXT_TICKS: Final = "double_reverse_two_end_next_ticks"
