@@ -80,6 +80,18 @@ def verify_comma_native_export(export_root: Path, packaged_asset: Path) -> str:
             f"{packaged_asset} sha256={packaged_digest}; "
             f"{native_path} sha256={native_digest}"
         )
+    # Byte identity alone cannot establish that the producer emitted the v4
+    # rank-free contract. Parsing remains structural, not kernel admission.
+    from number_compiler.sequences.comma.future_live_graph import (
+        parse_live_graph_payload,
+    )
+
+    try:
+        parse_live_graph_payload(native, charge_work=lambda _amount: None)
+    except (TypeError, ValueError) as error:
+        raise ValueError(
+            f"native comma export violates the rank-free graph schema: {error}"
+        ) from error
     return native_digest
 
 

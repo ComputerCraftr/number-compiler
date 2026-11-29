@@ -244,7 +244,28 @@ def test_comma_release_binds_packaged_bytes_to_the_native_export(
     export = tmp_path / "export"
     export.mkdir()
     asset = tmp_path / installed_distribution.COMMA_RELEASE_ASSET
-    payload = b'{"artifact":"native fixture"}\n'
+    from number_compiler.sequences.comma.future_codec_common import (
+        FUTURE_SOURCE_UNIVERSE,
+        canonical_json_bytes,
+    )
+    from number_compiler.sequences.comma.future_live_graph import (
+        LIVE_GRAPH_AUTHORITY,
+        LIVE_GRAPH_FORMAT,
+    )
+
+    payload = canonical_json_bytes(
+        {
+            "format": LIVE_GRAPH_FORMAT,
+            "authority": LIVE_GRAPH_AUTHORITY,
+            "state_universe": FUTURE_SOURCE_UNIVERSE,
+            "source_radices": [3, 4, 7, 11],
+            "source_roots": [0] * 16,
+            "source_nodes": [[0]],
+            "controls": [["landmine", None]],
+            "ordered_children": [[None, None]],
+            "live_classes": [False],
+        }
+    )
     asset.write_bytes(b"stale wheel data" if fault == "stale" else payload)
     if fault != "missing":
         (export / installed_distribution.COMMA_NATIVE_EXPORT).write_bytes(payload)
@@ -294,6 +315,17 @@ def test_comma_native_export_diagnostics_identify_missing_or_changed_files(
         installed_distribution.verify_comma_native_export(export, asset)
     assert str(native) in str(multiple.value)
     assert str(duplicate) in str(multiple.value)
+
+
+def test_comma_native_export_rejects_identical_non_v4_bytes(tmp_path: Path) -> None:
+    export = tmp_path / "export"
+    export.mkdir()
+    payload = b'{"artifact":"native fixture"}\n'
+    (export / installed_distribution.COMMA_NATIVE_EXPORT).write_bytes(payload)
+    asset = tmp_path / installed_distribution.COMMA_RELEASE_ASSET
+    asset.write_bytes(payload)
+    with pytest.raises(ValueError, match="rank-free graph schema"):
+        installed_distribution.verify_comma_native_export(export, asset)
 
 
 def test_comma_release_filename_is_shared_by_runtime_and_native_checks() -> None:
