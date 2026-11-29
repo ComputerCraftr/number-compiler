@@ -1539,3 +1539,23 @@ session Comma_Symbolic_B32_Base_Row_01 in comma_symbolic_b32_base_row_01 = Comma
   sessions Comma_Symbolic_B32_Base_Row_One_Pilot
   theories
     Comma_Symbolic_B32_Base_Row_01
+
+session Comma_Symbolic_B32_Base_Row_02 in comma_symbolic_b32_base_row_02 = Comma_Symbolic_B32_Base_Row_01 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_02
+
+session Comma_Symbolic_B32_Base_Row_03 in comma_symbolic_b32_base_row_03 = Comma_Symbolic_B32_Base_Row_02 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_03
+
+session Comma_Symbolic_B32_Base_Row_04 in comma_symbolic_b32_base_row_04 = Comma_Symbolic_B32_Base_Row_03 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_04
+
+session Comma_Symbolic_B32_Base_Row_05 in comma_symbolic_b32_base_row_05 = Comma_Symbolic_B32_Base_Row_04 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_05
