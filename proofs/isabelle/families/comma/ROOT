@@ -74,6 +74,9 @@ session Comma_Chart_Bridge in comma_chart = Comma_Cylinder +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Chart_Refinement
+session Comma_Symbolic_Entry_Source in comma_symbolic_entry_source = Comma_Chart_Bridge +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_Entry_Cut
 session Comma_Literal_Bridge in comma_literal = Comma_Chart_Bridge +
   options [document = false, quick_and_dirty = false]
   theories
@@ -257,6 +260,9 @@ session Comma_Symbolic_Near_Source in comma_symbolic_near_source = Comma_Decisiv
     Comma_Source_Class_Iteration
     Comma_Phase_134_Continue_Barrier
     Comma_Source_Phase134_Termination
+session Comma_Source_Clock_Partition in comma_source_clock_partition = Comma_Symbolic_Near_Source +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Source_Clock_Partition
 session Comma_Compact_B1 in comma_compact_b1 = Comma_Decisive_Endpoint_Quotient +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Sparse_Core Shared_S_Arithmetic

@@ -1,5 +1,6 @@
 theory Comma_Symbolic_Near_Cut
-  imports Comma_Symbolic_Entry_Cut
+  imports Comma_Symbolic_Entry_Source.Comma_Symbolic_Entry_Cut
+    Comma_C1_Occurrence.Comma_C1_First_Sector
 begin
 
 text \<open>Split an already admitted strict Near prefix. The selected

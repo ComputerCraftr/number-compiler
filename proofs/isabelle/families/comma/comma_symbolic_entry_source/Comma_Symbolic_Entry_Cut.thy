@@ -1,5 +1,6 @@
 theory Comma_Symbolic_Entry_Cut
-  imports Comma_C1_Occurrence.Comma_C1_First_Sector
+  imports Comma_Chart_Bridge.Comma_Chart_Refinement
+    Comma_Arithmetic.Comma_Literal_Path
 begin
 
 text \<open>Demanded Entry cut before the Near seam. The physical position is
