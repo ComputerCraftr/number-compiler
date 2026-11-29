@@ -5,6 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from devtools.verification.diamond_parametric_query import (
+    admit_point,
+    admit_width,
+)
 from number_compiler.arithmetic.contracts.exact_tree_context import source_reads_only
 from number_compiler.arithmetic.contracts.scoped_handles import (
     ActionProgramID,
@@ -23,10 +27,6 @@ from number_compiler.hashlife.execution.continuations.diamond_higher_tasks impor
     HigherUnarySummary,
 )
 from number_compiler.hashlife.interfaces.diamond_boundary_expr import ExprID
-from number_compiler.hashlife.observation.diamond_parametric_query import (
-    admit_point,
-    admit_width,
-)
 
 if TYPE_CHECKING:
     from number_compiler.hashlife.execution.continuations.diamond_runtime import (

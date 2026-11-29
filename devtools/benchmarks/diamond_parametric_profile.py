@@ -28,11 +28,11 @@ from devtools.checks.validation_policy import (
 )
 from devtools.git_source import git_source
 from devtools.paths import repository_root
-from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
-from number_compiler.hashlife.observation.diamond_parametric_query import (
+from devtools.verification.diamond_parametric_query import (
     parametric_point,
     parametric_width,
 )
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.hashlife.observation.diamond_query import DiamondApplication
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_collection import collect_ledger_metrics

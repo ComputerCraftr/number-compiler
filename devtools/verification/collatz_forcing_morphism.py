@@ -8,7 +8,7 @@ from devtools.verification.collatz_semantic_action import (
     CollatzBlockAction,
     CollatzBlockActionArena,
 )
-from number_compiler.arithmetic.contracts.successor_congruence import (
+from devtools.verification.successor_congruence import (
     ExactTargetCacheIdentity,
 )
 from number_compiler.arithmetic.fields.dyadic_tile import (

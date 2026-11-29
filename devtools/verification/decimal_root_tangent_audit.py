@@ -12,7 +12,7 @@ import json
 from dataclasses import asdict, dataclass
 from itertools import product
 
-from number_compiler.arithmetic.carry.decimal_jet_cylinder import (
+from devtools.verification.decimal_jet_cylinder import (
     DecimalCarryJetBlock,
     clock_power,
 )

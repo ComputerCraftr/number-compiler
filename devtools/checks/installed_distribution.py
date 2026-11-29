@@ -196,18 +196,22 @@ from io import StringIO
 from importlib.util import find_spec
 from importlib.resources import files
 import number_compiler as api
-from number_compiler.sequences.collatz.physical_kernel import PhysicalCollatzFourBlockEffect
 assert all(hasattr(api, name) for name in api.__all__)
 assert not hasattr(api, 'ComposedBlockEffect')
 assert api.ReverseAddPoweredTerm(196, 0).digit(0) == 6
-kernel = PhysicalCollatzFourBlockEffect()
-assert kernel.left_count > 0 and kernel.right_count > 0
+assert api.PoweredCollatzTerm(7, 4).materialize(max_bits=16) == 17
 for removed in ('classical_ceiling', 'digit_power'):
     assert find_spec('number_compiler.sequences.power_numbers.' + removed) is None
 assert find_spec('number_compiler.sequences.comma.forest_verifier') is None
 assert not files('number_compiler').joinpath('kernels/comma_prefix_v1.jsonl.gz').is_file()
 for removed in (
+    'arithmetic.carry.decimal_jet_cylinder',
+    'arithmetic.contracts.successor_congruence',
     'sequences.collatz.clocked_target_seam',
+    'sequences.collatz.hensel_occurrence',
+    'sequences.collatz.hensel_slabs',
+    'sequences.comma.symbolic_return',
+    'sequences.power_numbers.idempotent_output',
     'hashlife.execution.continuations.higher_input',
     'hashlife.actions.power',
     'hashlife.actions.native_power',
@@ -217,6 +221,7 @@ for removed in (
     'hashlife.execution.temporal_leaf_diamond',
     'hashlife.execution.diamond_reverse_kernel',
     'hashlife.execution.diamond_reverse_expression',
+    'hashlife.observation.diamond_parametric_query',
     'sequences.reverse_add.source_carry',
     'sequences.reverse_add.source_length',
     'sequences.reverse_add.factored_planes',
@@ -489,7 +494,7 @@ finally:
     AntihydraArithmeticImageWorkspace.complete_composite_candidate = original_candidate
     AntihydraArithmeticImageWorkspace._run_candidate = original_run
 api.NumberCompiler.clear_shared_cache()
-print(json.dumps({'python_version': list(sys.version_info[:3]), 'public_exports': len(api.__all__), 'kernel_left_states': kernel.left_count, 'kernel_right_states': kernel.right_count, 'installed_path': api.__file__, 'arithmetic_cli_roof_poison': 'passed', 'homogeneous_run_cli_actions': reuse['collatz_physical_temporal_run_actions'], 'mahler_composed_image': 'passed', 'cross_seed_macrocells': 'passed', 'antihydra_digit_parent_reuse': 'passed'}))
+print(json.dumps({'python_version': list(sys.version_info[:3]), 'public_exports': len(api.__all__), 'collatz_endpoint': 'passed', 'installed_path': api.__file__, 'arithmetic_cli_roof_poison': 'passed', 'homogeneous_run_cli_actions': reuse['collatz_physical_temporal_run_actions'], 'mahler_composed_image': 'passed', 'cross_seed_macrocells': 'passed', 'antihydra_digit_parent_reuse': 'passed'}))
 """,
                 COMMA_RELEASE_ASSET,
             ],

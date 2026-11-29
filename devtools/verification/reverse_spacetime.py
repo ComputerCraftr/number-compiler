@@ -31,6 +31,10 @@ from devtools.verification.reverse_action import (
     reconstruct_slab_span,
 )
 from devtools.verification.semantic_action import ReverseAddAffineActionArena
+from devtools.verification.successor_congruence import (
+    SuccessorCongruenceAudit,
+    SuccessorObservation,
+)
 from devtools.verification.temporal_quotient import ReverseAddCarryCutState
 from number_compiler.arithmetic.automata.symmetry_powering import (
     BinaryLiftEngine,
@@ -40,10 +44,6 @@ from number_compiler.arithmetic.carry.carry_symmetry import reverse_add_carry_ke
 from number_compiler.arithmetic.carry.event_memory import event_memory_horizon
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.scoped_handles import ActionProgramID
-from number_compiler.arithmetic.contracts.successor_congruence import (
-    SuccessorCongruenceAudit,
-    SuccessorObservation,
-)
 from number_compiler.arithmetic.fields.causal_domain import (
     CanonicalDomainArena,
     NormalizedDomainFrame,

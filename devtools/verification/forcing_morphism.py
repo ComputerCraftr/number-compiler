@@ -35,12 +35,12 @@ from dataclasses import dataclass
 from devtools.verification import require_exact_oracle
 from devtools.verification.reverse_action import reconstruct_slab_span
 from devtools.verification.semantic_action import ReverseAddAffineAction
+from devtools.verification.successor_congruence import (
+    ExactTargetCacheIdentity,
+)
 from devtools.verification.temporal_quotient import ReverseAddCarryCutState
 from number_compiler.arithmetic.carry.event_memory import event_memory_horizon
 from number_compiler.arithmetic.contracts.scoped_handles import ArenaToken
-from number_compiler.arithmetic.contracts.successor_congruence import (
-    ExactTargetCacheIdentity,
-)
 from number_compiler.arithmetic.fields.dyadic_tile import (
     DyadicSpan,
     align_span,

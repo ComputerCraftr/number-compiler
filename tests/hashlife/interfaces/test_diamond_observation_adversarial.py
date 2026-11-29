@@ -8,6 +8,9 @@ from typing import cast
 
 import pytest
 
+from devtools.verification.diamond_parametric_query import (
+    parametric_point,
+)
 from number_compiler.hashlife.execution.continuations.diamond_expression_eval import (
     LowerFinite,
     ResolveExpr,
@@ -20,9 +23,6 @@ from number_compiler.hashlife.interfaces.diamond_boundary_expr import (
     ExprID,
     StateSort,
     SymbolSort,
-)
-from number_compiler.hashlife.observation.diamond_parametric_query import (
-    parametric_point,
 )
 from tests.support.diamond_observation_adversarial import (
     bound_observation_fixture,

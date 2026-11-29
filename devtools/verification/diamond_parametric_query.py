@@ -1,4 +1,4 @@
-"""Public generic observations through the shared runtime K/U carrier."""
+"""Verification observations through the classic Diamond K/U carrier."""
 
 from __future__ import annotations
 

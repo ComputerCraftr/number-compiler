@@ -1,4 +1,4 @@
-"""Fermat/Mersenne digit observers after idempotent specialization."""
+"""Experimental Fermat and Mersenne digit readout after idempotent specialization."""
 
 from __future__ import annotations
 

@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from math import lcm
 from typing import Generic, TypeVar
 
+from devtools.verification.comma_symbolic_return import least_cyclic_rotation
 from number_compiler.arithmetic.functions.finite_observer import (
     class_members,
     minimize_finite_observer,
@@ -31,7 +32,6 @@ from number_compiler.sequences.comma.semantic_continuation import (
     SemanticContinuation,
     WeightedAction,
 )
-from number_compiler.sequences.comma.symbolic_return import least_cyclic_rotation
 
 from .comma_b1_quotient import offset_orbit
 from .comma_b1_right_congruence_values import (

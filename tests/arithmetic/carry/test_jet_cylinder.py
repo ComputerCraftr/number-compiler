@@ -5,13 +5,13 @@ from itertools import pairwise, product
 
 import pytest
 
+from devtools.verification.decimal_jet_cylinder import (
+    DecimalCarryJetBlock as Block,
+)
 from number_compiler.arithmetic.carry.carry_monoid import (
     apply_carry_fn,
     compose_carry_fn,
     scan_carry_automaton,
-)
-from number_compiler.arithmetic.carry.decimal_jet_cylinder import (
-    DecimalCarryJetBlock as Block,
 )
 from number_compiler.arithmetic.carry.event_memory import (
     forcing_event_from_carry,

@@ -4,7 +4,7 @@ from devtools.verification.collatz_spacetime import (
     CollatzCausalSpacetimeEngine,
     CollatzRadixField,
 )
-from number_compiler.arithmetic.contracts.successor_congruence import (
+from devtools.verification.successor_congruence import (
     ExactTargetCacheIdentity,
     SuccessorCongruenceAudit,
     SuccessorCongruenceViolation,

@@ -1,4 +1,4 @@
-"""Reduced labelled 2-adic cylinder unions and admitted branch composition.
+"""Experimental labelled 2-adic cylinder unions and branch composition.
 
 Labels denote idempotent forcing observations, not an ordered event trace.
 Different labels remain simultaneously observable on overlaps. Transport and

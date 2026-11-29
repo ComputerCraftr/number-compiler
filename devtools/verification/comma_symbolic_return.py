@@ -1,4 +1,4 @@
-"""Optional symbolic complete-return functions for comma continuations.
+"""Reference symbolic complete-return functions for comma continuations.
 
 The builder is a consumer/audit boundary around the public
 ``SemanticFunctionArena``.  It turns each already compiled continuation into a

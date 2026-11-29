@@ -20,6 +20,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from devtools.experiments.power_numbers.idempotent_digit_block import (
+    IdempotentSpecialDigitBlock,
+)
 from devtools.experiments.power_numbers.special_germ_descent import (
     GermOrientationAudit,
     mersenne_m29_mixed_orientation_audit,
@@ -37,9 +40,6 @@ from number_compiler.projection.output_quotient import (
     BinaryOutputCoordinate,
     audit_binary_source_factor,
     minimize_projection_machine,
-)
-from number_compiler.sequences.power_numbers.idempotent_output import (
-    IdempotentSpecialDigitBlock,
 )
 from number_compiler.sequences.power_numbers.numbers import (
     FermatNumberSpec,

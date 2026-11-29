@@ -4,14 +4,14 @@ from typing import Never
 
 import pytest
 
+from devtools.verification.diamond_parametric_query import (
+    parametric_point,
+    parametric_width,
+)
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.block_kernel import BaseBlockEffect
 from number_compiler.hashlife.execution.continuations.diamond_runtime import (
     DiamondRuntime,
-)
-from number_compiler.hashlife.observation.diamond_parametric_query import (
-    parametric_point,
-    parametric_width,
 )
 from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
 from number_compiler.sequences.collatz.tile_family_hooks import (

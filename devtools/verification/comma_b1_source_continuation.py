@@ -21,6 +21,11 @@ from devtools.verification.comma_b1_quotient import (
     observe_b1,
     offset_representatives,
 )
+from devtools.verification.comma_symbolic_return import (
+    CanonicalShiftResult,
+    build_symbolic_returns,
+    least_cyclic_rotation,
+)
 from number_compiler.arithmetic.functions.finite_function_types import (
     SemanticFunctionID,
 )
@@ -30,11 +35,6 @@ from number_compiler.sequences.comma.semantic_continuation import (
     ContinuationID,
     SemanticContinuation,
     SemanticContinuationArena,
-)
-from number_compiler.sequences.comma.symbolic_return import (
-    CanonicalShiftResult,
-    build_symbolic_returns,
-    least_cyclic_rotation,
 )
 
 ActionLabel = tuple[str, int | None, int | None, int]

@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import json
 
-from devtools.verification import exact_oracle
-from number_compiler.arithmetic.automata.program_word import from_values
-from number_compiler.arithmetic.fields.radix import digits_lsd
-from number_compiler.sequences.collatz.hensel_occurrence import (
+from devtools.experiments.collatz.hensel_occurrence import (
     CollatzHenselAction,
     CollatzHenselOccurrence,
     CollatzHenselOccurrenceCarrier,
 )
+from devtools.verification import exact_oracle
+from number_compiler.arithmetic.automata.program_word import from_values
+from number_compiler.arithmetic.fields.radix import digits_lsd
 
 
 def report() -> dict[str, int | bool]:

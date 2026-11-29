@@ -1,4 +1,4 @@
-"""Live Collatz Hensel occurrences over an exact canonical radix-4 suffix.
+"""Collatz Hensel occurrence experiments over an exact canonical radix-4 suffix.
 
 An occurrence represents the odd value
 

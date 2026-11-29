@@ -6,6 +6,7 @@ from dataclasses import fields, replace
 import pytest
 
 import number_compiler.sequences.collatz.root_germs as root_module
+from devtools.experiments.collatz.hensel_occurrence import CollatzHenselAction
 from number_compiler.arithmetic.automata import program_word
 from number_compiler.arithmetic.automata.program_word import (
     CanonicalWord,
@@ -22,7 +23,6 @@ from number_compiler.arithmetic.automata.program_word import (
 from number_compiler.arithmetic.carry.collatz_output_quotient import radix64_domain
 from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.arithmetic.fields.two_adic import v2_nonzero
-from number_compiler.sequences.collatz.hensel_occurrence import CollatzHenselAction
 from number_compiler.sequences.collatz.root_germs import (
     PadicAngularBoundaryGerm,
     RationalPadicRootGerm,

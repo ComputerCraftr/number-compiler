@@ -9,10 +9,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from number_compiler.arithmetic.carry.carry_monoid import scan_carry_automaton
-from number_compiler.arithmetic.carry.decimal_jet_cylinder import (
+from devtools.verification.decimal_jet_cylinder import (
     DecimalCarryJetBlock,
 )
+from number_compiler.arithmetic.carry.carry_monoid import scan_carry_automaton
 from number_compiler.arithmetic.carry.event_memory import (
     carry_field,
     forcing_event,

@@ -5,13 +5,13 @@ from itertools import permutations
 
 import pytest
 
+from devtools.experiments.collatz.hensel_slabs import (
+    HenselSlabArena,
+    normalize_cylinders,
+)
 from number_compiler.sequences.collatz.hensel_cylinders import (
     HenselAffineBlock,
     HenselCylinder,
-)
-from number_compiler.sequences.collatz.hensel_slabs import (
-    HenselSlabArena,
-    normalize_cylinders,
 )
 
 

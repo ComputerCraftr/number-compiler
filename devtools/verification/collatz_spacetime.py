@@ -19,15 +19,15 @@ from devtools.verification.collatz_forcing_morphism import (
 from devtools.verification.collatz_semantic_action import CollatzBlockActionArena
 from devtools.verification.collatz_symbolic_action import CollatzSymbolicActionArena
 from devtools.verification.lazy_collatz import LazyCollatzApplication, LazyCollatzResult
+from devtools.verification.successor_congruence import (
+    SuccessorCongruenceAudit,
+)
 from number_compiler.arithmetic.automata.action_power import ActionPowerArena
 from number_compiler.arithmetic.automata.symmetry_powering import (
     BinaryLiftMetrics,
     FiniteKernel,
 )
 from number_compiler.arithmetic.contracts.scoped_handles import LoweringCapability
-from number_compiler.arithmetic.contracts.successor_congruence import (
-    SuccessorCongruenceAudit,
-)
 from number_compiler.arithmetic.fields.causal_domain import (
     CanonicalDomainArena,
     NormalizedDomainFrame,

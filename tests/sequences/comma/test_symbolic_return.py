@@ -9,9 +9,14 @@ from typing import cast
 
 import pytest
 
+from devtools.verification import comma_symbolic_return as symbolic_return
 from devtools.verification.comma_b1_quotient import offset_orbit, offset_representatives
 from devtools.verification.comma_b1_source_continuation import (
     production_semantic_owner,
+)
+from devtools.verification.comma_symbolic_return import (
+    SymbolicReturnView,
+    build_symbolic_returns,
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.scoped_handles import ArenaToken
@@ -25,7 +30,7 @@ from number_compiler.arithmetic.functions.semantic_functions import (
     SemanticFunctionArena,
 )
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.comma import return_scope_observer, symbolic_return
+from number_compiler.sequences.comma import return_scope_observer
 from number_compiler.sequences.comma.boundary_chart import PERIOD, BoundaryChart
 from number_compiler.sequences.comma.return_mdd import (
     _mdd_cardinality,
@@ -54,10 +59,6 @@ from number_compiler.sequences.comma.semantic_continuation import (
     ContinuationID,
     SemanticAction,
     SemanticContinuation,
-)
-from number_compiler.sequences.comma.symbolic_return import (
-    SymbolicReturnView,
-    build_symbolic_returns,
 )
 
 

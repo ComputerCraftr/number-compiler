@@ -1,4 +1,4 @@
-"""Decimal carry/forcing views of one two-port primary-jet cylinder.
+"""Reference decimal carry and forcing views of a two-port primary-jet cylinder.
 
 Only the spatial occurrence retains width. Carries, signed reset and the
 physical reverse/add forcing jet are views of the same occupancy emission.

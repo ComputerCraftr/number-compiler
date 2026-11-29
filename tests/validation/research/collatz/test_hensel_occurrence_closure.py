@@ -2,10 +2,10 @@
 
 import pytest
 
-from devtools.verification import exact_oracle
-from number_compiler.sequences.collatz.hensel_occurrence import (
+from devtools.experiments.collatz.hensel_occurrence import (
     CollatzHenselOccurrenceCarrier,
 )
+from devtools.verification import exact_oracle
 from number_compiler.sequences.collatz.pair import accelerated_odd_collatz
 
 

@@ -16,7 +16,7 @@ from devtools.verification.reverse_spacetime import (
     ReverseAddCausalSpacetimeEngine,
     ReverseAddPairField,
 )
-from number_compiler.arithmetic.contracts.successor_congruence import (
+from devtools.verification.successor_congruence import (
     SuccessorCongruenceAudit,
     SuccessorObservation,
 )

@@ -1,9 +1,9 @@
 """Special-number output observers at nontrivial CRT idempotents."""
 
-from number_compiler.arithmetic.fields.idempotent_output import IdempotentModElement
-from number_compiler.sequences.power_numbers.idempotent_output import (
+from devtools.experiments.power_numbers.idempotent_digit_block import (
     IdempotentSpecialDigitBlock,
 )
+from number_compiler.arithmetic.fields.idempotent_output import IdempotentModElement
 
 
 def test_digit_length_and_carry_are_evaluated_after_nontrivial_idempotent_specialization() -> (
