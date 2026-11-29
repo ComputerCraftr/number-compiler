@@ -284,14 +284,21 @@ def resolve_special_theorem(
         factored_projection=projection,
     )
     return (
-        with_etale_factor(result, max_products=max_factor_products)
+        with_etale_factor(
+            result,
+            max_products=max_factor_products,
+            _shape_checked=family == "fermat" and 9 <= parameter <= 14,
+        )
         if collect_etale_factor
         else result
     )
 
 
 def with_etale_factor(
-    result: SpecialTheoremResolution, *, max_products: int = 4096
+    result: SpecialTheoremResolution,
+    *,
+    max_products: int = 4096,
+    _shape_checked: bool = False,
 ) -> SpecialTheoremResolution:
     """Demand a separate, budgeted coefficient-gcd witness.
 
@@ -303,6 +310,38 @@ def with_etale_factor(
         raise ValueError("max_products must be a nonnegative integer")
     if result.factor_witness is not None:
         return replace(result, factor_query_status="available")
+    if (
+        result.family == "fermat"
+        and not _shape_checked
+        and 9 <= result.parameter <= 14
+        and result.primality is not None
+        and result.primality.status == "unknown"
+    ):
+        if (
+            result.source_guard.family != result.family
+            or result.source_guard.parameter != result.parameter
+            or result.primality.family.value != result.family
+            or result.primality.parameter != result.parameter
+            or result.primality.modulus_bits != (1 << result.parameter) + 1
+            or result.source_guard.failure_bit is not None
+        ):
+            raise ValueError("foreign Fermat factor source")
+        from number_compiler.sequences.power_numbers.certificate import (
+            _fermat_shaped_factor_certificate,
+        )
+
+        checked = _fermat_shaped_factor_certificate(result.parameter)
+        if checked is not None:
+            return replace(
+                result,
+                source_guard=SpecialSourceGuard.from_certificate_status(
+                    result.family, result.parameter, checked.status, checked.method
+                ),
+                primality=checked,
+                projection_method=checked.method,
+                factor_witness=checked.factor_witness,
+                factor_query_status="available",
+            )
     if result.source_guard.failure_bit is False:
         return replace(result, factor_query_status="not-applicable")
     if result.composite_exponent_factor is not None:

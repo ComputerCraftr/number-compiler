@@ -149,14 +149,31 @@ lemma fermat_integral_radial_unit_small_control:
   "(3::int)^(2*3) mod 5 = (2^3 * (2::int)^3) mod 5"
   by (simp add: numeral_eq_Suc)
 
+theorem fermat_bounded_factor_from_residue:
+  fixes divisor width :: nat
+  assumes proper: "1 < divisor" "divisor < 2^width + 1"
+    and residue: "2^width mod divisor = divisor - 1"
+  shows "divisor dvd (2^width + 1) \<and> 1 < divisor \<and> divisor < 2^width + 1"
+proof -
+  have "(2^width + 1) mod divisor = (2^width mod divisor + 1) mod divisor"
+    by (rule mod_add_left_eq[symmetric])
+  also have "... = ((divisor - 1) + 1) mod divisor"
+    by (simp only: residue)
+  also have "... = 0" using proper by simp
+  finally show ?thesis using proper by (simp add: dvd_eq_mod_eq_0)
+qed
+
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
     @{thms negacyclic_power_difference_dvd
       negacyclic_binomial_term fermat_alternating_binomial_fold_divisibility
       fermat_alternating_binomial_fold_source
       fermat_integral_radial_unit_pump
-      fermat_integral_radial_unit_small_control}) then ()
+      fermat_integral_radial_unit_small_control
+      fermat_bounded_factor_from_residue}) then ()
     else error "Fermat negacyclic binomial source depends on an oracle";
+  val _ = if Thm_Deps.has_skip_proof @{thms fermat_bounded_factor_from_residue}
+    then error "Skipped bounded Fermat factor proof" else ();
 \<close>
 
 end

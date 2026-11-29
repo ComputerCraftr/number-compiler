@@ -2,7 +2,8 @@
 
 Production uses a fully source-covered Boolean counter and Pépin's sufficient
 criterion for Fermat indices 1–3, a signed binomial factor for F5, and a
-checked preissued modular annihilator for F6.
+checked preissued modular annihilator for F6. An explicit factor demand can
+search a finite dyadic-shape family before constructing a wide modulus.
 Other indices use the constrained terminal étale threshold. Incomplete
 source recovery is reported as ``UNKNOWN``.
 Finite residue windows never stand in for global coverage, and reference
@@ -35,6 +36,41 @@ _BOUNDED_BOOLEAN_FULL_COVERAGE_PEPIN_METHOD: Final[str] = (
 FERMAT_FIVE_BINOMIAL_FACTOR: Final = (5 << 7) + 1
 FERMAT_FIVE_BINOMIAL_METHOD: Final = "fermat-binomial-signed-factor"
 FERMAT_SIX_ANNIHILATOR_METHOD: Final = "fermat-preissued-annihilator-contradiction"
+FERMAT_SHAPED_FACTOR_METHOD: Final = "fermat-bounded-dyadic-factor"
+
+
+def _bounded_fermat_factor(index: int) -> int | None:
+    """Find a proper source divisor in the bounded odd-coefficient family."""
+    if not 9 <= index <= 14:
+        return None
+    width = 1 << index
+    for coefficient in range(1, 64, 2):
+        for shift in range(index + 2, index + 11):
+            candidate = (coefficient << shift) + 1
+            if (
+                candidate.bit_length() <= width
+                and pow(2, width, candidate) == candidate - 1
+            ):
+                return candidate
+    return None
+
+
+def _fermat_shaped_factor_certificate(
+    index: int,
+) -> SpecialDepthCertificateSummary | None:
+    """Issue a bounded source factor without constructing the Fermat modulus."""
+    factor = _bounded_fermat_factor(index)
+    if factor is None:
+        return None
+    return SpecialDepthCertificateSummary(
+        FamilyId.FERMAT,
+        index,
+        (1 << index) + 1,
+        "composite",
+        FERMAT_SHAPED_FACTOR_METHOD,
+        scalable_construction=False,
+        factor_witness=factor,
+    )
 
 
 def _fermat_five_binomial_factor(width: int) -> int:
@@ -156,8 +192,9 @@ def fermat_depth_certificate(
 
     Indices 1–3 may use the bounded Boolean-counter proof only after every
     signed transition through the terminal unit is source-authenticated.  The
-    terminal threshold handles indices outside the admitted certificates and
-    can return ``UNKNOWN`` when its finite source demand is incomplete. ``max_exact_width`` is kept
+    A bounded dyadic-shape factor demand can issue a checked proper factor. The
+    terminal threshold handles the remaining indices and can return
+    ``UNKNOWN`` when its finite source demand is incomplete. ``max_exact_width`` is kept
     as a compatibility keyword but ignored. Production never re-enters the
     old exhaustive bounded carrier or factor-slot tropical scan.
 
@@ -249,6 +286,10 @@ def fermat_depth_certificate(
                 scalable_construction=False,
                 specialization_raw_squarings=squares,
             )
+
+    factor = _fermat_shaped_factor_certificate(n) if collect_gcd_packet else None
+    if factor is not None:
+        return factor
 
     threshold = terminal_threshold_probe(
         "fermat", n, max_candidate_bits=max_candidate_bits
