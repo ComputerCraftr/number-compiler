@@ -31,7 +31,9 @@ from number_compiler.sequences.comma.future_artifact import (
 COMMA_NATIVE_EXPORT = FUTURE_NATIVE_EXPORT
 COMMA_RELEASE_ASSET = FUTURE_PROVIDER_ASSET
 _NATIVE_ROOT = Path("number_compiler/kernels")
-_COMMA_REFERENCE_SHA256 = "6b905a1bd72888bfef1bbea65d75c286a0a07e5652f3365a6bddd4a1f1011a5b"
+_COMMA_REFERENCE_SHA256 = (
+    "6b905a1bd72888bfef1bbea65d75c286a0a07e5652f3365a6bddd4a1f1011a5b"
+)
 
 
 def comma_installed_reference_cases(root: Path) -> tuple[tuple[int, int], ...]:

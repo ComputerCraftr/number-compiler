@@ -1,0 +1,127 @@
+"""Rank-free graph candidates retain ordered slots and cannot grant authority."""
+
+from copy import deepcopy
+from typing import cast
+
+import pytest
+
+from devtools.verification.comma_borrow_vieta_audit import greatest_live_fixed_point
+from devtools.verification.comma_semantic_quotients import CommaFutureGraph
+from number_compiler.sequences.comma.boundary_quotient import BoundaryState
+from number_compiler.sequences.comma.future_live_graph import (
+    LIVE_GRAPH_FORMAT,
+    parse_live_graph_candidate,
+)
+from number_compiler.sequences.comma.future_provider import SemanticFutureProvider
+from tests.support.comma_future_provider_fixture import (
+    authored_candidate_record,
+    candidate_record,
+    work_log,
+)
+
+
+def _graph_record() -> dict[str, object]:
+    record = candidate_record()
+    del record["class_rank_candidate"]
+    record["format"] = LIVE_GRAPH_FORMAT
+    record["live_classes"] = [False, False, True]
+    return record
+
+
+def test_rank_free_graph_selects_the_exact_ordered_live_slot() -> None:
+    record = _graph_record()
+    charges, charge = work_log()
+    graph = parse_live_graph_candidate(record, charge_work=charge)
+    assert graph.source_classes.lookup(BoundaryState("N", 2, 0)) == 0
+    assert graph.source_classes.lookup(BoundaryState("N", 2, 1)) == 1
+    assert graph.source_classes.lookup(BoundaryState("Z", 2, 0)) == 2
+    assert graph.selected_live_child(2, charge_work=charge) == (1, 2)
+    assert graph.select_source(BoundaryState("Z", 2, 0), charge_work=charge) == (
+        2,
+        1,
+        2,
+    )
+    assert sum(charges) > len(graph.rows)
+    assert not isinstance(graph, SemanticFutureProvider)
+    with pytest.raises(ValueError, match="no live"):
+        graph.selected_live_child(1, charge_work=charge)
+    with pytest.raises(ValueError, match="out of range"):
+        graph.selected_live_child(True, charge_work=charge)
+
+    # The immutable snapshot cannot change after the caller mutates input.
+    cast(list[object], record["live_classes"])[2] = False
+    assert graph.selected_live_child(2, charge_work=charge) == (1, 2)
+
+
+def test_rank_free_graph_preserves_a_live_left_slot() -> None:
+    record = _graph_record()
+    cast(list[object], record["ordered_children"])[2] = [2, 1]
+    graph = parse_live_graph_candidate(record, charge_work=lambda _amount: None)
+    assert graph.selected_live_child(2, charge_work=lambda _amount: None) == (0, 2)
+
+
+def test_rank_free_graph_accepts_authored_class_proposal_without_rank() -> None:
+    record = authored_candidate_record()
+    children = cast(list[list[int | None]], record["ordered_children"])
+    edges = tuple((row[0], row[1]) for row in children)
+    states = tuple(BoundaryState("N", 2, 0) for _ in edges)
+    live = greatest_live_fixed_point(CommaFutureGraph(states, edges, (0,) * len(edges)))
+    del record["class_rank_candidate"]
+    record["format"] = LIVE_GRAPH_FORMAT
+    record["live_classes"] = [index in live for index in range(len(edges))]
+
+    graph = parse_live_graph_candidate(record, charge_work=lambda _amount: None)
+    assert len(graph.rows) == 4716
+    assert sum(row.live for row in graph.rows) == 314
+    for index in live:
+        slot, target = graph.selected_live_child(
+            index, charge_work=lambda _amount: None
+        )
+        assert graph.rows[index].ordered_children[slot] == target
+        assert graph.rows[target].live
+
+
+@pytest.mark.parametrize(
+    ("field", "values", "message"),
+    [
+        ("live_classes", [False, False, 1], "exact booleans"),
+        ("live_classes", [False, False], "columns differ"),
+        ("live_classes", [False, False, False], "contains a cycle"),
+        ("live_classes", [False, True, True], "one live ordered slot"),
+        ("ordered_children", [[None, None], [2, 0], [1, 2]], "dead future class"),
+        ("ordered_children", [[None, None], [0, 0], [2, 2]], "one live ordered slot"),
+        ("ordered_children", [[None, None], [0, 0], [1, True]], "leaves the class"),
+        ("ordered_children", [[None, 0], [0, 0], [1, 2]], "Landmine row"),
+        ("source_radices", [3, 4, 7, 10], "source radices"),
+    ],
+)
+def test_rank_free_graph_rejects_malformed_or_false_liveness(
+    field: str, values: object, message: str
+) -> None:
+    record = deepcopy(_graph_record())
+    record[field] = values
+    with pytest.raises((TypeError, ValueError), match=message):
+        parse_live_graph_candidate(record, charge_work=lambda _amount: None)
+
+
+def test_old_ranked_candidate_is_not_a_v4_live_graph() -> None:
+    with pytest.raises(ValueError, match="fields differ"):
+        parse_live_graph_candidate(candidate_record(), charge_work=lambda _amount: None)
+
+
+def test_graph_parser_stops_when_work_admission_fails() -> None:
+    calls: list[int] = []
+
+    def reject(amount: int) -> None:
+        calls.append(amount)
+        raise RuntimeError("budget refused")
+
+    with pytest.raises(RuntimeError, match="budget refused"):
+        parse_live_graph_candidate(_graph_record(), charge_work=reject)
+    assert calls
+
+    graph = parse_live_graph_candidate(
+        _graph_record(), charge_work=lambda _amount: None
+    )
+    with pytest.raises(RuntimeError, match="budget refused"):
+        graph.select_source(BoundaryState("Z", 2, 0), charge_work=reject)

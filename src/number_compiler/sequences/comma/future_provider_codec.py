@@ -256,35 +256,10 @@ def charge_work_amount(charge: WorkCharger, amount: int) -> None:
     charge(amount)
 
 
-def validate_record(
-    record: Mapping[str, object], *, charge_work: WorkCharger
-) -> tuple[FutureSourceMDD, tuple[FutureClass, ...]]:
-    """Validate a candidate's exact fields and decode its ordered class table."""
-    if not is_mapping_instance(record) or any(type(key) is not str for key in record):
-        raise TypeError("future candidate must be a string-keyed object")
-    if frozenset(record) != RECORD_FIELDS:
-        raise ValueError("future candidate fields differ from the supported schema")
-    if record.get("format") != FUTURE_CANDIDATE_FORMAT:
-        raise ValueError("unsupported semantic future candidate version")
-    if record.get("authority") != FUTURE_CANDIDATE_AUTHORITY:
-        raise ValueError("future candidate producer authority marker is unsupported")
-    if record.get("state_universe") != FUTURE_SOURCE_UNIVERSE:
-        raise ValueError("future candidate source universe differs from the contract")
-
-    raw_controls = record.get("controls")
-    raw_children = record.get("ordered_children")
-    raw_ranks = record.get("class_rank_candidate")
-    if not is_object_list_instance(raw_controls) or not is_object_list_instance(
-        raw_children
-    ):
-        raise TypeError("future controls and ordered children must be arrays")
-    if not is_object_list_instance(raw_ranks):
-        raise TypeError("future candidate ranks must be an array")
-    class_count = len(raw_controls)
-    if not 0 < class_count <= SOURCE_COUNT:
-        raise ValueError("future class table has an invalid bounded size")
-    if len(raw_children) != class_count or len(raw_ranks) != class_count:
-        raise ValueError("future class controls, children, and ranks differ in size")
+def decode_source_mdd(
+    record: Mapping[str, object], *, class_count: int, charge_work: WorkCharger
+) -> FutureSourceMDD:
+    """Decode and charge a canonical, fully reachable source classifier."""
     raw_radices = record.get("source_radices")
     raw_roots = record.get("source_roots")
     raw_nodes = record.get("source_nodes")
@@ -298,7 +273,6 @@ def validate_record(
         raise TypeError("future source roots and nodes must be arrays")
     if len(raw_roots) != 16 or not 0 < len(raw_nodes) <= MAX_NODES:
         raise ValueError("future source MDD exceeds its node bound")
-    # Account for decoding, both ordered-edge passes, and the later binding copy.
     charge_work_amount(charge_work, len(raw_nodes) * 28 + 3 * class_count + 16)
     nodes: list[SourceNode] = []
     for row in raw_nodes:
@@ -328,6 +302,41 @@ def validate_record(
     )
     if not class_ids.validate(class_count):
         raise ValueError("future source MDD violates its structural contract")
+    return class_ids
+
+
+def validate_record(
+    record: Mapping[str, object], *, charge_work: WorkCharger
+) -> tuple[FutureSourceMDD, tuple[FutureClass, ...]]:
+    """Validate a candidate's exact fields and decode its ordered class table."""
+    if not is_mapping_instance(record) or any(type(key) is not str for key in record):
+        raise TypeError("future candidate must be a string-keyed object")
+    if frozenset(record) != RECORD_FIELDS:
+        raise ValueError("future candidate fields differ from the supported schema")
+    if record.get("format") != FUTURE_CANDIDATE_FORMAT:
+        raise ValueError("unsupported semantic future candidate version")
+    if record.get("authority") != FUTURE_CANDIDATE_AUTHORITY:
+        raise ValueError("future candidate producer authority marker is unsupported")
+    if record.get("state_universe") != FUTURE_SOURCE_UNIVERSE:
+        raise ValueError("future candidate source universe differs from the contract")
+
+    raw_controls = record.get("controls")
+    raw_children = record.get("ordered_children")
+    raw_ranks = record.get("class_rank_candidate")
+    if not is_object_list_instance(raw_controls) or not is_object_list_instance(
+        raw_children
+    ):
+        raise TypeError("future controls and ordered children must be arrays")
+    if not is_object_list_instance(raw_ranks):
+        raise TypeError("future candidate ranks must be an array")
+    class_count = len(raw_controls)
+    if not 0 < class_count <= SOURCE_COUNT:
+        raise ValueError("future class table has an invalid bounded size")
+    if len(raw_children) != class_count or len(raw_ranks) != class_count:
+        raise ValueError("future class controls, children, and ranks differ in size")
+    class_ids = decode_source_mdd(
+        record, class_count=class_count, charge_work=charge_work
+    )
     classes = decode_class_rows(raw_controls, raw_children, raw_ranks, class_count)
 
     return class_ids, classes
@@ -337,6 +346,7 @@ __all__ = [
     "canonical_json_bytes",
     "charge_work_amount",
     "decode_class_rows",
+    "decode_source_mdd",
     "FUTURE_CANDIDATE_AUTHORITY",
     "FUTURE_CANDIDATE_FORMAT",
     "FUTURE_SOURCE_UNIVERSE",
