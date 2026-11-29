@@ -903,3 +903,8 @@ session Comma_Symbolic_B32_Grouped_Class_09 in comma_symbolic_b32_grouped_class_
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_09
+
+session Comma_Symbolic_B32_Grouped_Class_10 in comma_symbolic_b32_grouped_class_10 = Comma_Symbolic_B32_Grouped_Class_09 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Grouped_Class_10
