@@ -1438,3 +1438,9 @@ session Comma_Symbolic_Future_MDD_Mask_Literal in comma_symbolic_future_mdd_mask
   options [document = false, quick_and_dirty = false]
   theories
     Comma_M204_MDD_Mask_Literal
+
+session Comma_Symbolic_B32_Edge_0_1_Probe in comma_symbolic_b32_edge_0_1_probe = Comma_Symbolic_B32_Base_Row_One_Pilot +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Sparse_Compact_Real_Candidate
+  theories
+    Comma_Symbolic_B32_Edge_0_1_Probe
