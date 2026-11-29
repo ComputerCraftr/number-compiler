@@ -16,8 +16,14 @@ from number_compiler.sequences.prime.select import (
     PrimePrefixRank,
     nth_prime_at_or_after,
 )
+from tests.support.oeis import oeis_rows
 
 pytestmark = pytest.mark.usefixtures("isolated_process_cache")
+
+# Reference comparisons use a roomy budget; separate tests exercise refusals.
+_RANK_STATE_LIMIT = 131_072
+_RANK_WORK_LIMIT = 1_000_000
+_RANK_STAGE_LIMIT = 4_096
 
 
 def reference_primes(high: int) -> list[int]:
@@ -29,7 +35,11 @@ def factor_snapshot(owner: PrimePrefixRank) -> tuple[int, ...]:
 
 
 def test_counts_include_square_boundary_and_extend_past_eleven_stages() -> None:
-    owner = PrimePrefixRank(max_states=131072, max_work=1000000, max_stages=4096)
+    owner = PrimePrefixRank(
+        max_states=_RANK_STATE_LIMIT,
+        max_work=_RANK_WORK_LIMIT,
+        max_stages=_RANK_STAGE_LIMIT,
+    )
     reference = reference_primes(1600)
     try:
         for high in (0, 1, 2, 3, 4, 8, 9, 48, 49, 50, 961, 1368, 1369, 1600):
@@ -60,6 +70,27 @@ def test_source_selection_matches_independent_prime_reference(start: int) -> Non
                 metrics.retained_entries == metrics.dag_states + metrics.factor_stages
             )
             assert metrics.leaf_length == 1
+
+
+def test_oeis_prime_ranks_use_zero_based_selection_and_inclusive_counts() -> None:
+    primes = dict(oeis_rows("A000040"))
+    owner = PrimePrefixRank(
+        max_states=_RANK_STATE_LIMIT,
+        max_work=_RANK_WORK_LIMIT,
+        max_stages=_RANK_STAGE_LIMIT,
+    )
+    try:
+        for cut, expected in oeis_rows("A000720"):
+            if cut <= 100:
+                assert owner.count_leq(cut) == expected
+        # Check the first and last entries, and both sides of a composite gap.
+        for rank in (1, 2, 10, 25, 100):
+            prime = primes[rank]
+            assert nth_prime_at_or_after(2, rank - 1)[0] == prime
+            assert owner.count_leq(prime) == rank
+            assert owner.count_leq(prime - 1) == rank - 1
+    finally:
+        owner.close()
 
 
 def test_one_dag_reuses_prefix_states_across_extension() -> None:

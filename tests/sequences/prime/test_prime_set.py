@@ -5,10 +5,11 @@ from number_compiler.sequences.prime.set import (
     composite_convolution,
     project_odd_prime_block,
 )
+from tests.support.oeis import oeis_rows
 
 
 def test_multiplicative_convolution_is_exact_without_prime_table() -> None:
-    primes = {2, 3, 5, 7, 11, 13, 17, 19, 23, 29}
+    primes = {value for _, value in oeis_rows("A000040") if value <= 30}
     for n in range(2, 31):
         assert composite_convolution(n) == (n not in primes)
 

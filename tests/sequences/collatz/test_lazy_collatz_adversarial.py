@@ -23,6 +23,7 @@ from number_compiler.projection.microblock_cache import MicroblockCache
 from number_compiler.resources.metric_collection import collect_ledger_metrics
 from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
 from tests.support.assertions import forbid_explicit_lowering as _forbid
+from tests.support.oeis import oeis_rows
 
 
 def _microblock_cache(application: LazyCollatzApplication) -> MicroblockCache:
@@ -53,7 +54,7 @@ def _physical(value: int, steps: int) -> int:
     "seed,steps",
     (
         pytest.param(54, 64, marks=pytest.mark.validation),
-        pytest.param(27, 111, marks=pytest.mark.validation),
+        pytest.param(27, dict(oeis_rows("A006577"))[27], marks=pytest.mark.validation),
         (1, 10**9),
         (1, 10**9 + 1),
         (1, 10**9 + 2),

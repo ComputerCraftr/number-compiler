@@ -21,11 +21,15 @@ from number_compiler.sequences.reverse_add.source_images import (
 from number_compiler.sequences.reverse_add.source_workspace import (
     ReverseSourceImageWorkspace,
 )
+from tests.support.oeis import oeis_rows
 from tests.support.reverse_cutover import (
     assert_completed_child_work,
     assert_q19_output_authority,
     forbid_uniform_context_compilation,
 )
+
+_DECIMAL_REVERSE_ADD_ORBIT = dict(oeis_rows("A006960"))
+_ORBIT_SEED = _DECIMAL_REVERSE_ADD_ORBIT[0]
 
 
 def _forbidden(*_args: object, **_kwargs: object) -> Never:
@@ -41,43 +45,38 @@ def forbid_universal_context_compilation(monkeypatch: pytest.MonkeyPatch) -> Non
 
 def _checked_cli_term(
     steps: int,
-    expected: str,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> ReverseAddPoweredTerm:
     monkeypatch.setattr(CausalTileEngine, "__init__", _forbidden)
     monkeypatch.setattr(HashLifeBlockIndex, "__init__", _forbidden)
-    assert main(["reverse-add", "--seed", "196", "--nth", str(steps)]) == 0
+    expected = str(_DECIMAL_REVERSE_ADD_ORBIT[steps])
+    assert main(["reverse-add", "--seed", str(_ORBIT_SEED), "--nth", str(steps)]) == 0
     captured = capsys.readouterr()
     assert captured.out == expected + "\n"
     assert captured.err == ""
-    term = ReverseAddPoweredTerm(196, steps)
+    term = ReverseAddPoweredTerm(_ORBIT_SEED, steps)
     assert term.digits() == tuple(map(int, reversed(expected)))
     return term
 
 
-@pytest.mark.parametrize("steps,expected", [(0, "196"), (1, "887"), (2, "1675")])
+@pytest.mark.parametrize("steps", (0, 1, 2))
 def test_available_cli_terms_use_source_only_scheduler(
     steps: int,
-    expected: str,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    term = _checked_cli_term(steps, expected, monkeypatch, capsys)
+    term = _checked_cli_term(steps, monkeypatch, capsys)
     assert term.published_workspace is not None
 
 
-@pytest.mark.parametrize(
-    ("steps", "expected"),
-    [(3, "7436"), (20, "70446464506")],
-)
+@pytest.mark.parametrize("steps", (3, 20))
 def test_completed_child_constructor_answers_rejected_same_carry_without_legacy_work(
     steps: int,
-    expected: str,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    term = _checked_cli_term(steps, expected, monkeypatch, capsys)
+    term = _checked_cli_term(steps, monkeypatch, capsys)
     counters = term.resource_ledger.counters
     assert_completed_child_work(counters)
     assert_q19_output_authority(term)

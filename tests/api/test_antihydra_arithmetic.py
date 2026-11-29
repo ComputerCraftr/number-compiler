@@ -33,6 +33,14 @@ from number_compiler.sequences.antihydra.runtime import (
     CylinderEngine,
     run,
 )
+from tests.support.oeis import oeis_rows
+
+
+def test_public_arithmetic_terms_match_oeis_a_state() -> None:
+    # The public term is the arithmetic state after this many returns.
+    compiler = NumberCompiler()
+    for returns, expected_a in oeis_rows("A386792"):
+        assert compiler.nth(AntihydraTermQuery(returns)) == expected_a
 
 
 def _reference(returns: int) -> tuple[int, int, int, int | None]:

@@ -17,6 +17,7 @@ from number_compiler.sequences.collatz.temporal_dyadic import (
 from number_compiler.sequences.collatz.temporal_run_quotient import (
     compile_collatz_temporal_run_quotient,
 )
+from tests.support.oeis import oeis_rows
 
 
 def test_complete_d8_source_residues_bind_all_lifts() -> None:
@@ -277,7 +278,10 @@ def test_boundary_template_scratch_close_failure_is_retried_on_dispose(
     assert scratch.disposed
 
 
-@pytest.mark.parametrize("seed,entry", [(1, 0), (2, 1), (4, 2), (27, 111)])
+@pytest.mark.parametrize(
+    "seed,entry",
+    [(seed, ticks) for seed, ticks in oeis_rows("A006577") if seed in (1, 2, 4, 27)],
+)
 @pytest.mark.parametrize("phase,endpoint", [(0, 1), (1, 4), (2, 2)])
 def test_d8_preserves_first_cycle_entry_and_every_physical_phase(
     seed: int, entry: int, phase: int, endpoint: int

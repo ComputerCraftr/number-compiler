@@ -3,11 +3,12 @@ from number_compiler.sequences.prime.quotient import (
     prime_count_quotient,
 )
 from number_compiler.sequences.prime.set import project_odd_prime_block
+from tests.support.oeis import oeis_rows
 
 
 def test_hyperbolic_quotient_prime_counts_known_values() -> None:
-    expected = {10: 4, 100: 25, 1_000: 168, 10_000: 1229, 100_000: 9592}
-    for n, count in expected.items():
+    # Small adjacent cuts check inclusivity; larger cuts exercise the quotient sieve.
+    for n, count in oeis_rows("A000720"):
         result = prime_count_quotient(n)
         assert result.count == count
         assert result.quotient_states <= 2 * int(n**0.5) + 2

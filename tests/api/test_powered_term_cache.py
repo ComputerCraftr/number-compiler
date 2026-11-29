@@ -14,6 +14,7 @@ from number_compiler.api.number_api import (
 from number_compiler.api.query_types import CollatzTermQuery, ReverseAddTermQuery
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+from tests.support.oeis import oeis_rows
 
 
 def test_alias_reuses_warm_hashlife_owner_without_recompiling(
@@ -47,15 +48,17 @@ def test_alias_reuses_warm_hashlife_owner_without_recompiling(
 
 
 def test_collatz_radix_views_share_the_binary_owner_not_the_payload() -> None:
+    physical_tick = 4
+    expected = dict(oeis_rows("A008884"))[physical_tick]
     compiler = NumberCompiler()
-    binary = compiler.project(CollatzTermQuery(4, seed=27, radix=2))
-    ternary = compiler.project(CollatzTermQuery(4, seed=27, radix=3))
+    binary = compiler.project(CollatzTermQuery(physical_tick, seed=27, radix=2))
+    ternary = compiler.project(CollatzTermQuery(physical_tick, seed=27, radix=3))
     assert isinstance(binary.payload, PoweredCollatzTermPayload)
     assert isinstance(ternary.payload, PoweredCollatzTermPayload)
     assert binary.payload.term is ternary.payload.term
     assert binary.source_radix == 2 and ternary.source_radix == 3
-    assert binary.digit(0) == 0 and ternary.digit(0) == 2  # exact endpoint 62
-    assert binary.materialize() == ternary.materialize() == 62
+    assert binary.digit(0) == expected % 2 and ternary.digit(0) == expected % 3
+    assert binary.materialize() == ternary.materialize() == expected
     assert compiler.powered_cache_info()["hits"] == 1
 
 
@@ -81,6 +84,7 @@ def test_seeds_powers_and_radices_keep_distinct_reverse_add_owners() -> None:
 
 def test_lru_eviction_and_clear_leave_returned_owners_alive() -> None:
     compiler = NumberCompiler(max_cached_terms=2)
+    expected = dict(oeis_rows("A006960"))[2]
     old = compiler.project(ReverseAddTermQuery(2, seed=196))
     compiler.project(ReverseAddTermQuery(0, seed=196))
     assert compiler.project(ReverseAddTermQuery(2, seed=196)).payload == old.payload
@@ -91,10 +95,10 @@ def test_lru_eviction_and_clear_leave_returned_owners_alive() -> None:
     assert compiler.powered_cache_info()["evictions"] == 1
     compiler.clear_powered_cache()
     assert compiler.powered_cache_info()["retained_terms"] == 0
-    assert old.materialize() == 1675
+    assert old.materialize() == expected
     fresh = compiler.project(ReverseAddTermQuery(2, seed=196))
     assert fresh.payload != old.payload
-    assert fresh.materialize() == 1675
+    assert fresh.materialize() == expected
 
 
 def test_disabled_cache_and_invalid_requests_do_not_reuse_an_owner() -> None:

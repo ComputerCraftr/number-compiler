@@ -12,6 +12,7 @@ from number_compiler.api.cli_types import NoObservations, QueryRequest
 from number_compiler.api.number_api import NumberCompiler, ProjectedNumberTerm
 from number_compiler.api.query_types import PrimeTermQuery, TermQuery
 from number_compiler.sequences.prime.select import PrimeRankSelectMetrics
+from tests.support.oeis import oeis_rows
 
 pytestmark = pytest.mark.usefixtures("isolated_process_cache")
 
@@ -116,12 +117,16 @@ def test_prime_rank_query_fails_closed_at_each_resource_boundary(
 def test_prime_cli_reports_real_descriptor_work_without_parent_gaps(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    index = 10
     assert (
-        cli.main(["prime", "--nth", "10", "--info", "metrics", "--format", "json"]) == 0
+        cli.main(
+            ["prime", "--nth", str(index), "--info", "metrics", "--format", "json"]
+        )
+        == 0
     )
     row = json.loads(capsys.readouterr().out)
     metrics = row["info"]["metrics"]
-    assert row["value"] == "31"
+    assert row["value"] == str(dict(oeis_rows("A000040"))[index + 1])
     assert metrics["prime_dag_states"] > 0
     assert metrics["prime_cache_hits"] > 0
     assert metrics["prime_factor_stages"] > 0

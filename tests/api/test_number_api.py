@@ -15,22 +15,30 @@ from number_compiler.api.query_types import (
     PrimeTermQuery,
     ReverseAddTermQuery,
 )
+from tests.support.oeis import oeis_rows
 from tests.support.power_assertions import assert_collatz_radices
 from tests.support.reverse_cutover import assert_q19_output_authority
 
 
 def test_nth_terms_are_exact_across_all_canonical_families() -> None:
     c = NumberCompiler()
-    assert c.nth(ReverseAddTermQuery(0, seed=196)) == 196
-    assert c.nth(ReverseAddTermQuery(5, seed=196)) == 52514
-    assert c.nth(ReverseAddTermQuery(5, seed=196, base=10)) == 52514
+    reverse_add = dict(oeis_rows("A006960"))
+    seed = reverse_add[0]
+    assert c.nth(ReverseAddTermQuery(0, seed=seed)) == seed
+    assert c.nth(ReverseAddTermQuery(5, seed=seed)) == reverse_add[5]
+    assert c.nth(ReverseAddTermQuery(5, seed=seed, base=10)) == reverse_add[5]
     assert_collatz_radices(c)
-    assert c.nth(PrimeTermQuery(10, start=2)) == 31
-    assert c.nth(PrimeTermQuery(0, start=100)) == 101
-    assert c.nth(PrimeTermQuery(3, start=100)) == 109
-    assert c.nth(FermatTermQuery(0)) == 3
-    assert c.nth(FermatTermQuery(4)) == 65537
-    assert c.nth(MersenneTermQuery(13)) == 8191
+    primes = dict(oeis_rows("A000040"))
+    assert c.nth(PrimeTermQuery(10, start=2)) == primes[10 + 1]
+    start = 100
+    primes_at_or_after_start = [prime for prime in primes.values() if prime >= start]
+    assert c.nth(PrimeTermQuery(0, start=start)) == primes_at_or_after_start[0]
+    assert c.nth(PrimeTermQuery(3, start=start)) == primes_at_or_after_start[3]
+    fermat_values = dict(oeis_rows("A000215"))
+    mersenne_values = dict(oeis_rows("A000225"))
+    assert c.nth(FermatTermQuery(0)) == fermat_values[0]
+    assert c.nth(FermatTermQuery(4)) == fermat_values[4]
+    assert c.nth(MersenneTermQuery(13)) == mersenne_values[13]
 
 
 def test_projection_phase_does_not_materialize_formula_terms(
