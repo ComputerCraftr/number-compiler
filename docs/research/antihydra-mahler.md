@@ -391,6 +391,18 @@ states this exact witness. Consequently `source_seven_not_Z` is neither a
 halting witness nor a non-halting certificate for Antihydra. Production
 certificate verification and its all-time source obligation remain unchanged.
 
+**Conditional first failure.** For positive centered source `D`, suppose
+`D+t` is Z-safe at every tick with `0 ≤ t < 1/2`. On that same integer orbit
+every finite initial ledger balance has a first negative tick. A two-tick
+odd return forces the next odd return to take at least six ticks. Together
+those returns lose at least two ledger units. If the ledger stayed nonnegative,
+its least balance among odd ticks would force every subsequent odd return to
+take three ticks. Its neutral update satisfies `8(19D'+9)=27(19D+9)`, forcing
+arbitrarily large powers of two to divide the positive initial `19D+9`.
+The [conditional theorem](../../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Conditional_Halt.thy)
+requires an all-time Z-safe tail as a premise. The bounded cylinder controls
+and the standard source-seven halting question retain their separate scope.
+
 The supplied September 20, 2026 Mahler safety review left the
 source-to-branch bridge, global Mahler theorem and Antihydra non-halting open.
 Its carry-transfer and tree-address experiments also left legal-continuation
