@@ -345,20 +345,6 @@ def _authority_children(action: SourceWeightedTriplingAction) -> tuple[object, .
     )
 
 
-def _local_issuer_payload(action: SourceWeightedTriplingAction) -> tuple[object, ...]:
-    # The middle relations own both radix borders; the phase banks own
-    # their positional/H5 fields. Only the weighted action's own fields
-    # and the shape of those child edges belong in this seal.
-    return (
-        action.origin.bilateral.index,
-        action.origin.bilateral.level,
-        action.origin.binary_phase_bank is not None,
-        action.origin.decimal_phase_bank is not None,
-        action.blocks,
-        action.admissible_edges,
-    )
-
-
 @dataclass(frozen=True, slots=True, weakref_slot=True)
 class SourceWeightedTriplingAction:
     """Bilateral spatial 3X action retaining unknown U and all signed ports.
@@ -372,6 +358,18 @@ class SourceWeightedTriplingAction:
     blocks: tuple[WeightedBinaryCarryBlock, ...]
     admissible_edges: tuple[tuple[tuple[int, int], ...], ...]
     _issuer: object = None
+
+    def issuer_payload(self) -> tuple[object, ...]:
+        """Snapshot local fields while the issuer checks the child authorities."""
+        origin = self.origin
+        return (
+            origin.bilateral.index,
+            origin.bilateral.level,
+            origin.binary_phase_bank is not None,
+            origin.decimal_phase_bank is not None,
+            self.blocks,
+            self.admissible_edges,
+        )
 
     @property
     def producer_verified(self) -> bool:
@@ -391,7 +389,7 @@ class SourceWeightedTriplingAction:
             )
             and harmonic_verified(
                 self,
-                _local_issuer_payload(self),
+                self.issuer_payload(),
                 issuer=_WEIGHTED_ISSUER,
                 children=_authority_children(self),
             )
@@ -806,7 +804,7 @@ def signed_action_from_interior(
     result = SourceWeightedTriplingAction(origin, tuple(blocks), tuple(result_edges))
     issue_harmonic(
         result,
-        _local_issuer_payload(result),
+        result.issuer_payload(),
         issuer=_WEIGHTED_ISSUER,
         children=_authority_children(result),
     )
