@@ -859,12 +859,13 @@ session Comma_Symbolic_B32_Grouped_Compiler in comma_symbolic_b32_grouped_compil
   theories
     Comma_Symbolic_B32_Grouped_Compiler
 
-session Comma_Symbolic_B32_Grouped_Class_Two in comma_symbolic_b32_grouped_class_two = Comma_Symbolic_B32_Grouped_Compiler +
+session Comma_Symbolic_B32_Grouped_Class_Two in comma_symbolic_b32_grouped_class_two = Comma_Symbolic_B32_Seed_One +
   options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_B32_Grouped_Compiler
   theories
     Comma_Symbolic_B32_Grouped_Class_Two
 
-session Comma_Symbolic_B32_Grouped_Class_Three in comma_symbolic_b32_grouped_class_three = Comma_Symbolic_B32_Grouped_Compiler +
+session Comma_Symbolic_B32_Grouped_Class_Three in comma_symbolic_b32_grouped_class_three = Comma_Symbolic_B32_Grouped_Class_Two +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_Three
