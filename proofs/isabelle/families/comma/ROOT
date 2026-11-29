@@ -1403,3 +1403,14 @@ session Comma_Symbolic_B32_Prefix_Base in comma_symbolic_b32_prefix_base = Comma
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Prefix_Base
+
+session Comma_Symbolic_B32_Base_Row_Issuer in comma_symbolic_b32_base_row_issuer = Comma_Symbolic_Sparse_Insert_Prefix +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_Issuer
+
+session Comma_Symbolic_B32_Base_Row_One_Pilot in comma_symbolic_b32_base_row_one_pilot = Comma_Symbolic_B32_Seed_One +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_B32_Base_Row_Issuer
+  theories
+    Comma_Symbolic_B32_Base_Row_One_Pilot
