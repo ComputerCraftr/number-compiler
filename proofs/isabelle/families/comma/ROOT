@@ -893,3 +893,8 @@ session Comma_Symbolic_B32_Grouped_Class_Eight in comma_symbolic_b32_grouped_cla
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_Eight
+
+session Comma_Symbolic_Global_Root in comma_symbolic_global_root = Comma_Source_Uniqueness +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Global_Root
