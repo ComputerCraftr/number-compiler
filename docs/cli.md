@@ -513,6 +513,10 @@ An undecided special-number factor query reports `unknown` and exits 3.
 Printed witnesses retain their
 checked integer target and discovery accounting.
 
+Fermat index 6 resolves as composite by verifying a supplied modular
+annihilator and its gcd with the Fermat exponent. The primality packet
+carries no factor from this certificate.
+
 Collatz `safety.execution` asks whether any event in the admitted finite prefix fell
 strictly below the starting seed. Its exact affine endpoint, Hensel cylinder
 and normalized inverse-threshold envelope are included. Events stop at one,

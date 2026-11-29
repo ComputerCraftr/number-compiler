@@ -1,7 +1,8 @@
 """Fermat/Mersenne theorem certificates with explicit finite proof boundaries.
 
 Production uses a fully source-covered Boolean counter and Pépin's sufficient
-criterion for Fermat indices 1–3 and a signed binomial factor for F5.
+criterion for Fermat indices 1–3, a signed binomial factor for F5, and a
+checked preissued modular annihilator for F6.
 Other indices use the constrained terminal étale threshold. Incomplete
 source recovery is reported as ``UNKNOWN``.
 Finite residue windows never stand in for global coverage, and reference
@@ -33,6 +34,7 @@ _BOUNDED_BOOLEAN_FULL_COVERAGE_PEPIN_METHOD: Final[str] = (
 )
 FERMAT_FIVE_BINOMIAL_FACTOR: Final = (5 << 7) + 1
 FERMAT_FIVE_BINOMIAL_METHOD: Final = "fermat-binomial-signed-factor"
+FERMAT_SIX_ANNIHILATOR_METHOD: Final = "fermat-preissued-annihilator-contradiction"
 
 
 def _fermat_five_binomial_factor(width: int) -> int:
@@ -229,6 +231,24 @@ def fermat_depth_certificate(
             scalable_construction=True,
             factor_witness=_fermat_five_binomial_factor(width),
         )
+
+    if n == 6:
+        from number_compiler.sequences.power_numbers.fermat_order_witness import (
+            F6_BASE_THREE_ANNIHILATOR,
+            check_fermat_annihilator,
+        )
+
+        checked, squares = check_fermat_annihilator(F6_BASE_THREE_ANNIHILATOR)
+        if checked:
+            return SpecialDepthCertificateSummary(
+                FamilyId.FERMAT,
+                n,
+                modulus_bits,
+                "composite",
+                FERMAT_SIX_ANNIHILATOR_METHOD,
+                scalable_construction=False,
+                specialization_raw_squarings=squares,
+            )
 
     threshold = terminal_threshold_probe(
         "fermat", n, max_candidate_bits=max_candidate_bits
