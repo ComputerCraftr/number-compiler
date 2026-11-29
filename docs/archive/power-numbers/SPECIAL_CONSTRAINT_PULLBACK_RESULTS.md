@@ -91,11 +91,3 @@ The exponential tropical kernel is no longer a production algorithm or fallback.
 This release also does **not** claim that source shape alone proves primality.  A prime and composite instance of the same Fermat/Mersenne integer have the same raw digits, length, and ordinary representation carries.  Cheap source constraints resolve the theorem sheet only when a **proved theorem-dependent branch reconstruction** disagrees with those independently known facts.  Candidate-ring defects likewise must come from a proved theorem-sensitive powered block.
 
 The next performance question is narrower and honest: whether the nonlinear Pépin/LL transition itself admits a constant/polylogarithmic successor-closed quotient under binary powering.  Until that closure is proved, v0.53.0 has a classical linear-step worst case rather than hiding the work in an exponential support scan.
-
-Reproduce the release metrics with:
-
-```text
-PYTHONPATH=src python bench/special_constraint_pullback_probe.py
-```
-
-The generated metrics are stored in `results/special_constraint_pullback_metrics.json`.

@@ -51,7 +51,7 @@ The old work is available only through `CanonicalSequenceCompiler.resolve_specia
 
 ## Executable controls
 
-`bench/special_lazy_hotpath_probe.py` regenerates `results/special_lazy_hotpath_metrics.json`.  The probe confirms:
+The historical probe confirms:
 
 - raw F2/F4/F5/F12 and M11/M13/M15/M31/M8191 attach no theorem/factor state;
 - source cache size after those two source compilations is 2 and theorem cache size is 0;

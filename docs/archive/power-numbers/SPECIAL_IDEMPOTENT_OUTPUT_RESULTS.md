@@ -18,5 +18,5 @@
 
 ## Evidence
 
-- Probe: `bench/special_idempotent_output_probe.py`.
-- Metrics: `results/special_idempotent_output_metrics.json`.
+The maintained [power-number research synthesis](../../research/fermat-mersenne.md)
+records the present mathematical scope.

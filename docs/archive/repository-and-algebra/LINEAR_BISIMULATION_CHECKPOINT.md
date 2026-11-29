@@ -37,7 +37,6 @@ Machine-rung applications are exactly:
 
 For every row: sequential-generation advances = 0, spatial occurrence-history bindings = 0, forbidden future payloads = 0, representation boundary complete = 1, and temporal cutover complete = 1.
 
-Machine-readable evidence: `results/linear_bisimulation_checkpoint_v1.json`.
 
 ## What this checkpoint does not claim
 
@@ -49,6 +48,6 @@ The reverse initial partition should use the proven bounded mod-32/H=20 live-for
 
 ## Required validation
 
-The dedicated `tests/test_linear_bisimulation_checkpoint.py` poisons the retired sequential family methods, checks exact T²/C⁴ rung counts, verifies the former seed-140137/step-11/radix-3 timeout path, checks capped transient storage, and verifies warm-point no-replay.
-
-Final validation on this checkpoint tree: full pytest **2,862/2,862 passing** in 480.11 s; the focused checkpoint/representation/accounting batch is **275/275 passing** in 24.23 s; repository structural checks are **67/67 passing**. The former C4 fourth RIGHT16 35-second profile gate passes unchanged. Ruff and strict mypy were not installed and could not be fetched in this execution environment, so their earlier checkpoint passes are not relabeled as fresh final-tree runs.
+The historical checkpoint selection and full suite passed their bounded
+correctness checks. Ruff and strict mypy were unavailable for the final two
+source edits, so earlier static-check results did not certify that final tree.

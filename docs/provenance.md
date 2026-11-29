@@ -1,23 +1,20 @@
 # Documentation migration and provenance
 
-This is the single old-path map for superseded authored prose. The six
+This is the old-path map for superseded authored prose. The
 [research syntheses](index.md#research-syntheses) preserve the mathematical
 assumptions and claim boundaries; weekly records preserve implementation
-status. The complete per-report evidence inventory and 206-node baseline
-failure disposition are in [repository hygiene evidence](sprints/history/hygiene-disposition-2026-09-20.md).
-Redirect stubs were deliberately not created.
+status. The per-report source identities and historical release disposition
+are in [repository hygiene evidence](sprints/history/hygiene-disposition-2026-09-20.md).
 
-Raw logs, JSON, profiles, patches, and machine-readable fingerprints were not
-bulk deleted. Externally supplied decimal pair research remains verbatim at
+Externally supplied decimal pair research remains verbatim at
 [`DECIMAL_PAIR_QUOTIENT_RESEARCH.md`](archive/reverse-add/DECIMAL_PAIR_QUOTIENT_RESEARCH.md)
 with SHA-256
 `023599ebc89d1f17601bb84f4fda49c2daaff3308a39e3a7179630cd41683cbe`.
 
 ## September 27 Sunday-start sprint correction
 
-Sprint folders now use their Sunday start date and cover Sunday–Saturday.
-The former W39 file had accumulated more than 5,000 lines; its implementation
-records are now categorized under the September 20 and September 27 weeks.
+Sprint folders use their Sunday start date and cover Sunday–Saturday.
+The former W39 records are categorized under the September 20 and September 27 weeks.
 September 20 records formerly filed in W38 belong to the September 20 week.
 The September 26–27 comma rank record is retained once in its completion week,
 with the original two-day scope explicit.
@@ -25,9 +22,8 @@ with the original two-day scope explicit.
 The older September 7–13 and September 14–20 aggregate syntheses cannot be
 reliably split into daily events. They remain cross-week retrospectives under
 `docs/sprints/history/`; Sunday-start weekly indexes link to them without claiming
-new dates. Section links and catalog destinations were updated. Original
-fingerprints, measurements and raw evidence paths remain unchanged; no raw
-evidence or external archive was moved. This edit does not validate production.
+new dates. The retrospective summaries retain the source identities and
+dated outcomes of the original records.
 
 ## September 22 research/sprint separation
 
@@ -38,14 +34,12 @@ papers, with links to the dated records. No external archive was edited.
 
 | Original material | Preserved destination | Scope |
 | --- | --- | --- |
-| September 20 reverse/add carry recovery, spatial grammar, slab comparison and failed cutover measurements | [September 20 evidence](sprints/week-of-2026-09-20/README.md#additional-dated-evidence) | Original commands, missing-evidence qualifications and fingerprints retained |
+| September 20 reverse/add carry recovery, spatial grammar, slab comparison and cutover measurements | [September 20 evidence](sprints/week-of-2026-09-20/README.md#additional-dated-evidence) | Missing-evidence qualifications and source fingerprints retained |
 | September 20 Mahler proof builds, fractional census, reachable grammar and event pruning | [September 20 evidence](sprints/week-of-2026-09-20/README.md#additional-dated-evidence) | Finite validation remains separate from source-global claims |
 | September 21–22 shared audits and family integrations | [September 20–26 topic records](sprints/week-of-2026-09-20/README.md#provenance-and-reading-guide) | Original implementation snapshots and their later supersession remain explicit |
 | Collatz source-macro and cycle measurements | [September 21–22 evidence](sprints/week-of-2026-09-20/README.md#additional-dated-evidence) | Construction boundaries and cold/warm qualifications retained |
 
-This is a documentation reorganization, not new code or proof validation.
-Historical artifact paths remain local evidence references. The
-[placement guide](development.md#documentation-placement) governs future updates.
+The [placement guide](development.md#documentation-placement) governs evidence summaries.
 
 ## Checkpoint evidence capsules
 
@@ -69,12 +63,10 @@ later run.
 | `docs/archive/repository-and-algebra/TECH_DEBT_CLEANUP_RESULTS.md` | `3a14d4339f902712b7ea81217c2da208f4012285ea132658a7e99a02ba1d352b` | No source fingerprint; implementation cleanup inventory, no complete gate outcome | Not recorded | Self-report only | [development](development.md) and [shared synthesis](research/shared.md) |
 | `docs/archive/repository-and-algebra/TEST_RESULTS.md` | `4d3076fa812f747bb19a91da97ad99ba321237dc61bca304e68b9388a602130d` | Source `994fa53f9182`: 4,348 passed / 10 failed in 380.09 s. Source `64244f87626f`: 4,324 passed / 10 failed in 386.08 s. An earlier unidentified tree reported 1,901 passed in 519.85 s. | Serial, unfiltered suite was stated for `64244f87626f`; exact command, memory limit, and tool versions not recorded | No independent reviewer identified; targeted checks were author-run | this table and retained topic reports |
 
-The path map below records where historical summaries moved. Use the tracked
-sprint and research links for evidence available in a checkout. Paths under
-`results/` are historical artifact identifiers, not links to committed logs.
-Any retained local or CI logs describe only the run and source revision they
-record. For the 2026-09-20 hygiene baseline, see the tracked
-[disposition record](sprints/history/hygiene-disposition-2026-09-20.md).
+The path map records where historical summaries moved. Use the tracked
+sprint and research links for evidence available in a checkout. Former
+`results/` paths identify migrated documents. Raw evidence, where retained,
+remains with its source revision in local or CI storage.
 
 ## Superseded authored paths
 
@@ -292,10 +284,11 @@ record. For the 2026-09-20 hygiene baseline, see the tracked
 
 ## Evidence rule
 
-A durable checkpoint records source fingerprint or commit, command and resource
-guard, tool versions, every pass/fail/timeout/unrun outcome, theorem assumptions,
-oracle status, artifact hashes or stable locations, independent review scope,
-and supersession. A later fingerprint never inherits an earlier pass.
+A durable checkpoint records the source identity, scoped result, relevant
+theorem assumptions and oracle status, and any supersession. Keep required
+artifact identities and release provenance. Exact invocations, tool versions
+and run diagnostics belong in the guarded evidence manifest. An earlier pass
+applies to its recorded source.
 
-Reviewed prose is consolidated once per ISO week. Generated evidence stays in
-ignored result directories and is not a maintained navigation target.
+Weekly topics follow the Sunday-start calendar in the
+[documentation guide](development.md#documentation-placement).

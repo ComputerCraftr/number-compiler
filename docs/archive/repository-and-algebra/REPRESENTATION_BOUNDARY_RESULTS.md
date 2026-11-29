@@ -28,29 +28,20 @@ The legacy mixed-unit totals remain compatibility fields. New consumers use `res
 
 ## Validation
 
-The regression suite includes independent arithmetic oracles, foreign-handle probes, false family dispatch, kernel mutation/identity tests, exhausted budgets, weak-source lifetime tests, interleaved-index accounting, poisoned endpoint lowering during point/width queries, and adversarial Collatz tails and event boundaries. The saved pre-fix evidence remains in `ADVERSARIAL_ACTION_AUDIT.md`. The current adversarial gate (local artifact: `../../../results/action_morphism_adversarial_validation_v2.json`) reruns invariant assertions in fresh test processes and rejects missing, failed or skipped coverage.
+The regression suite includes independent arithmetic oracles, foreign-handle probes, false family dispatch, kernel mutation/identity tests, exhausted budgets, weak-source lifetime tests, interleaved-index accounting, poisoned endpoint lowering during point/width queries, and adversarial Collatz tails and event boundaries. The saved pre-fix evidence remains in `ADVERSARIAL_ACTION_AUDIT.md`. The current adversarial gate reruns invariant assertions in fresh test processes and rejects missing, failed or skipped coverage.
 
-Final validation: **965 pytest tests passed**, including **26 repository-policy checks**; Ruff passed; strict mypy passed for **156 source files**. The independent saved adversarial gate passed **39 tests across 10 cases**, with no failures, errors or skips. The full run took 476.55 seconds on this machine. Machine-readable validation record (local artifact: `../../../results/representation_boundary_validation_v2.json`).
+The historical full test suite and independent adversarial selection passed,
+alongside Ruff and strict typing. These checks do not establish a temporal
+closure theorem.
 
 ## Cold measurements
 
-Each row uses a fresh interpreter and one point query. The exact digit is checked against a scalar oracle afterward. All rows have complete registered-payload audit coverage, matching observed ledger counts, zero forbidden future payloads, and zero explicit endpoint lowerings. Full inventories and warm-query observations are in the schema-2 artifact (local artifact: `../../../results/lazy_resource_audit_v2.json`).
-
-| Family | N | Branch observations | Summary evaluations | Bounded arithmetic operations | Memo/interner slots | Retained payload nodes | Cold seconds |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| reverse | 16 | 15 | 7 | 68,442 | 158 | 93 | 0.039 |
-| reverse | 32 | 31 | 25 | 285,354 | 294 | 179 | 0.180 |
-| reverse | 64 | 63 | 104 | 1,259,091 | 603 | 390 | 0.622 |
-| reverse | 128 | 127 | 434 | 4,872,539 | 1,387 | 980 | 2.472 |
-| reverse | 256 | 255 | 1,734 | 19,845,208 | 3,589 | 2,796 | 9.704 |
-| collatz | 16 | 7 | 9 | 414 | 63 | 41 | 0.001 |
-| collatz | 32 | 14 | 16 | 1,814 | 95 | 58 | 0.001 |
-| collatz | 64 | 27 | 29 | 9,095 | 153 | 88 | 0.005 |
-| collatz | 128 | 42 | 44 | 29,512 | 223 | 124 | 0.013 |
-| collatz | 256 | 42 | 44 | 29,470 | 225 | 126 | 0.015 |
-
-The largest observed arithmetic payload was 9 bits for reverse and 3 bits for Collatz. Reverse arithmetic work grows roughly quadratically in these samples. Elapsed times are observations from this machine, not complexity bounds. Ledger bookkeeping and Python object overhead are not payload-node or memo-slot units.
+The historical fresh-process point queries matched independent scalar
+oracles and reconciled ownership. Reverse/add arithmetic work grew
+roughly quadratically over the measured horizons.
 
 ## Remaining proof and performance milestone
 
-Cold nonlinear branch discovery can remain O(N). Canonical program syntax and finite carry-port effects are not a proof that the complete nonlinear temporal action is successor-closed. The source-independent, output-complete logarithmic cold-powering claim remains disabled. Explicit endpoint output remains proportional to the amount of requested output.
+Source-independent cold powering requires a complete successor-closed
+action. Explicit endpoint output remains proportional to the amount of
+requested output.

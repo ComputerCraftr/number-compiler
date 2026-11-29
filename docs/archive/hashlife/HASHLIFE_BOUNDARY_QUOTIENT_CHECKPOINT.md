@@ -6,23 +6,10 @@ The final frozen source fingerprint is `64244f87626f30db4d00a14eaee89ab74b36f5d7
 
 ## Final validation
 
-- Serial, unfiltered pytest: **4,324 passed, 10 failed, 0 skipped** in
-  **386.08 seconds** (387.04 seconds process wall time).
-- Ruff: passed. Strict mypy: passed, 605 source files.
-- Recursive repository structural checks: passed, including no direct/mutual
-  Python recursion and at most 1,000 physical lines per production source.
-- All ten failures are the existing `test_powered_output_absorption.py` gates.
-  That file is unchanged, SHA-256
-  `e26bd38d306b0a3165beceb9374250f1a7168d010f0f66f4a72f54c19817745a`.
-- The result is slower than the 375.58-second baseline; isolated proof/compiler
-  improvements do not establish an overall release performance improvement.
-
-Full validation record (local artifact: `../../../results/hashlife_boundary_quotient_checkpoint_64244f87626f.json`),
-JUnit (local artifact: `../../../results/hashlife_boundary_quotient_checkpoint_64244f87626f.xml`),
-complete log (local artifact: `../../../results/hashlife_boundary_quotient_checkpoint_64244f87626f.log`), and
-static checks (local artifact: `../../../results/hashlife_boundary_quotient_checkpoint_64244f87626f.checks.log`).
-Intermediate failed checkpoints `13ad8b326bdb` and `90238b111f2b` remain preserved.
-Their six audit regressions and typing error are fixed in this final fingerprint.
+The frozen serial suite did not pass because ten powered-output absorption
+checks remained open. Ruff, strict mypy and the structural checks passed.
+The run did not satisfy the five-minute release gate, and this checkpoint's
+component results do not establish release acceptance.
 
 ## Retained implementation
 
@@ -75,33 +62,12 @@ not a request for a new theorem or another representation rewrite.
 
 ## Fresh-process execution evidence
 
-Response and microblock acceleration are disabled in the field probes.
-
-| N | Reverse 196 cold point | Collatz 27 cold point |
-|---|---|---|
-| 16 | 0.1568s | 0.1441s |
-| 32 | 0.1969s | 0.1450s |
-| 64 | 0.3699s | 0.1734s |
-| 128 | 1.0050s | 0.2592s |
-| 256 | 3.3696s | 0.4280s |
-| 512 | 14.5032s | 0.7559s |
-| 1024 | timed_out | 1.4384s |
-
-Reverse N=1024 exceeds the unchanged 35-second worker watchdog. At N=512,
-reverse retains 332,255 ledger nodes and 1,237,159 entries and records 2,504,109
-internal work units, the same counts as the baseline. Its 164,720 higher-action
-continuation requests remain. Both public families report **zero canonical
-tile nodes and zero successfully absorbed temporal span** in these probes.
-Thus neither family demonstrates the required production tile cutover.
-
-Full field measurements (local artifact: `../../../results/field_boundary_quotient_64244f87626f.json`) distinguish
-missing N=1024 reverse data from observed work/retention envelope violations.
-No logarithmic execution claim is made. Release spatial-demand gates remain open.
-
-The unchanged five-process radix regression passes: cold median
-**0.0001352 seconds**, repeat median **0.00007383 seconds**. This is the existing
-original-source ternary identity route, not proof of general powered radix
-migration. Radix measurements (local artifact: `../../../results/radix_boundary_quotient_64244f87626f.json`).
+The frozen cold field probes disabled response and microblock acceleration.
+The reverse/add series failed its largest request under the existing watchdog;
+Collatz completed its sampled range. Both routes still performed higher
+continuation work and did not demonstrate the demanded production tile cutover.
+The narrow original-source ternary radix control passed independently and did
+not establish a general powered radix migration.
 
 ## Remaining release work
 

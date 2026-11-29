@@ -19,5 +19,5 @@
 
 ## Evidence
 
-- Probe: `bench/special_theorem_behavioral_quotient_probe.py`.
-- Metrics: `results/special_theorem_behavioral_quotient_metrics.json`.
+The maintained [power-number research synthesis](../../research/fermat-mersenne.md)
+records the present mathematical scope.

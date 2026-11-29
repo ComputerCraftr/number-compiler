@@ -80,46 +80,16 @@ Other incomplete paths:
 
 ## Validation
 
-The serial unfiltered run and checks are recorded under
-`results/hashlife_two_sided_checkpoint_994fa53f9182.*`.
-The frozen serial run has **4,348 passed, 10 failed, 0 skipped in 380.09 s**
-(380.94 s wall). The source fingerprint before and after is identical. The ten
-failures are the unchanged powered-output absorption gates. All new execution,
-contract and accounting tests pass.
-
-Ruff passes; strict mypy passes over 608 source files. The full run includes
-passing recursive source-size, recursion, package/export, proof-boundary and
-resource-store checks. The serial five-minute gate fails. The time difference
-from the previous 386.08-second checkpoint does not establish an improvement
-in the unchanged public deep-query algorithm.
-No test fixture, budget, tracing option or watchdog was weakened.
-
-The intermediate `ecc6baa1a5bc` run (4,344 passed, ten failed, 377.65 s) is
-preserved. The final tree adds the validation-order repair and four regressions;
-its separate frozen run is the current evidence.
+The frozen serial suite retained ten failing powered-output absorption gates
+and did not meet the five-minute release limit. The new contract and ownership
+checks, Ruff, strict mypy and structural checks passed on the recorded source.
+A timing comparison with the earlier checkpoint does not establish an
+improvement in the public deep-query algorithm.
 
 ## Final cold observations
 
-Source-matched evidence: `results/field_two_sided_994fa53f9182.json` and
-`results/radix_two_sided_994fa53f9182.json`. Response and microblock acceleration
-are disabled in the field probes.
-
-| N | Reverse 196 cold seconds | Collatz 27 cold seconds |
-|---|---:|---:|
-| 16 | 0.2084 | 0.1527 |
-| 32 | 0.2603 | 0.1515 |
-| 64 | 0.4411 | 0.1794 |
-| 128 | 1.1418 | 0.2747 |
-| 256 | 3.4352 | 0.4401 |
-| 512 | 12.5933 | 0.7742 |
-| 1024 | 35-second watchdog timeout | 1.4748 |
-
-Both public families still report zero canonical production tile nodes and zero
-absorbed temporal span. At reverse N=512 the counts remain exactly 164,720
-higher-continuation requests, 2,504,109 internal work units, 1,237,159 ledger
-entries and 332,255 ledger nodes. This is not a production performance cutover.
-Reverse and Collatz probe status is RED; the missing N=1024 reverse sample is
-reported separately from the observed prefix-envelope violations.
-
-The fixed five-process radix gate passes: cold median 0.000178917 s, repeat median 0.000094167 s. This is the existing narrow original-source radix regression,
-not evidence of demanded powered-radix migration.
+The frozen probes disabled response and microblock acceleration. Reverse/add
+failed its largest sampled cold point under the existing watchdog. Collatz
+completed the sampled points but both public families still executed higher
+continuations. The narrow original-source radix control passed independently.
+Neither result established a production temporal-absorption cutover.

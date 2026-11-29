@@ -15,7 +15,7 @@ The historical phase quotient remains exact. v0.54.0 additionally closes the car
 
 The remaining prime frontier is no longer "how do I rank/select without expanding the parent gap cycle?"; it is how to collapse the increasing number of exact factor/wheel stages needed by arbitrary-magnitude nth-prime selection. The Legendre recurrence is exact but is not advertised as polylogarithmic in wheel depth.
 
-The [September 13 owner audit](../../prime-clock-owner-audit-2026-09-13.md)
-reproduces the eleven-stage million-bound count, adds a gate poisoning all
-parent-gap construction, and distinguishes the current query-local DAG from
-the separate nth-prime CLI path. It also records exact scopes for state counts.
+The [September 7–13 retrospective](../../sprints/history/2026-09-07--2026-09-13/README.md)
+records the broader historical integration. The owner audit reported an
+eleven-stage million-bound count, a parent-gap construction refusal control,
+and separate query-local and CLI paths.

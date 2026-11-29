@@ -21,4 +21,5 @@
 
 ## Evidence
 
-- Metrics: `results/special_source_certificate_metrics.json`.
+The maintained [power-number research synthesis](../../research/fermat-mersenne.md)
+records the present mathematical scope.

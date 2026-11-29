@@ -7,4 +7,3 @@
 - **Multiple orders:** `collatz_radial_characters_word()` computes one character at the LCM of requested orders and quotients it to every divisor order, avoiding repeated source scans.
 - **Exact successor unchanged:** when the caller genuinely needs the accelerated successor or exact `k`, the existing 2-adic root/germ path remains the fail-closed exact fallback.
 - **Boundary:** a Jacobi/Dirichlet character does not magically recover arbitrary `v2`; only the one-bit growth predicate is a direct `chi4` character. Higher radial phases are finite cyclic-character projections of the valuation.
-- Reproducible measurements: `bench/collatz_character_probe.py` and `results/collatz_character_metrics.json`.

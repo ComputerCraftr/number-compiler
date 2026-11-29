@@ -5,5 +5,3 @@
 - **Prime recursive index:** a wheel is represented by `(p_1,...,p_k)`. Exact prefix count uses `C_a(x)=C_(a-1)(x)-C_(a-1)(floor(x/p_a))`; binary rank descent selects residues without constructing any ancestor residue/gap carrier. Nested extension through `(2,3,5,7,11,13)` is covered by exact tests.
 - **Fermat extent:** `F_n` semantic width is `DyadicExtent(n,+1)` and cyclotomic order is `DyadicExtent(n+1,0)`. Comparisons use bit-length/power-of-two logic; lowering to a Python integer is explicit. A regression compiles `F_1,000,000` while forbidding large `DyadicExtent.materialize()` calls.
 - **Boundary:** these changes close the spatial/source-carrier blockers named above. They do not manufacture a temporal Collatz/196 closure, a polylog wheel-depth theorem for nth-prime, or a theorem-free Fermat primality classifier.
-
-Machine-readable smoke metrics are in `results/endpoint_wheel_extent_metrics.json`.

@@ -28,37 +28,11 @@ Finite spatial transfer equivalence remains distinct from a source-independent, 
 
 ## Validation
 
-Final validation passed: **1,221 pytest tests** in 435.65 seconds, with no failures, errors, or skips. This includes **26 repository-policy checks** enforcing no direct or mutual Python recursion and a global maximum of **1,000 physical lines per source file**, with no smaller module limits. **Ruff passed**, and **strict mypy passed for 167 source files**. See the machine-readable validation record (local artifact: `../../../results/production_transfer_validation_v4.json`).
-
-The adversarial gate (local artifact: `../../../results/followup_representation_audit_v4.json`) passed **288 tests across 23 groups**. Every group executed in a fresh pytest process against final production source: 22 groups in the initial final batch and the updated release-probe group afterward. No prior-revision results were reused. Historical v2 and v3 artifacts remain unchanged.
-
-The gates cover proof-oracle rejection before cold/warm/zero-step access, foreign and malformed scoped IDs before mutation, exact-constructor poisoning on public point/width paths, packed-history and proof-object injections into registered stores, and inspection of transient carry-query frames. They also compare actual engine inventories with public metrics.
-
-```sh
-ruff check .
-mypy --strict src
-python -m pytest -q
-python bench/action_morphism_adversarial_audit.py --output results/followup_representation_audit_v4.json
-PYTHONPATH=src python bench/lazy_resource_audit.py
-```
+The historical v4 selection and full test suite passed, as did Ruff and strict
+mypy. Adversarial checks covered proof-oracle scope, foreign scoped IDs,
+source authority, publication and retained-store ownership. The result does
+not establish output-complete temporal closure.
 
 ## Cold measurements
 
-The v4 resource matrix (local artifact: `../../../results/lazy_resource_audit_v4.json`) runs each row in a fresh process and checks the requested digit against an independent scalar oracle. All ten rows have matching ledger and independently observed counts, complete audit coverage, zero unowned stores, zero forbidden future payloads, and zero explicit endpoint lowerings. Composition requests equal hits plus evaluations. Slots, payload nodes, and operation counts are separate units; none is a byte-accurate memory measurement.
-
-The public metrics distinguish the three one-symbol carry functions from the seven complete spatial interval effects. The compatibility class-code width is three bits; it is not the storage size of a Python handle and is not a temporal closure bound. The reverse carry cursor peak remains at most 40.
-
-| Family | N | Branch observations | Summary evaluations | Bounded arithmetic operations | Memo/interner slots | Retained payload nodes | Cold seconds |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| reverse | 16 | 15 | 46 | 12,489 | 211 | 139 | 0.014 |
-| reverse | 32 | 31 | 144 | 92,772 | 427 | 305 | 0.110 |
-| reverse | 64 | 63 | 508 | 305,811 | 1,021 | 801 | 0.381 |
-| reverse | 128 | 127 | 1,922 | 1,095,579 | 2,889 | 2,475 | 1.578 |
-| reverse | 256 | 255 | 7,309 | 10,621,780 | 9,178 | 8,378 | 15.349 |
-| collatz | 16 | 7 | 9 | 414 | 63 | 41 | 0.001 |
-| collatz | 32 | 14 | 16 | 1,814 | 95 | 58 | 0.002 |
-| collatz | 64 | 27 | 29 | 9,095 | 153 | 88 | 0.009 |
-| collatz | 128 | 42 | 44 | 29,512 | 223 | 124 | 0.024 |
-| collatz | 256 | 42 | 44 | 29,470 | 225 | 126 | 0.024 |
-
-These results still show 15/31/63/127/255 reverse branch observations. Removing eager histories does not remove branch discovery, and the measured arithmetic and retention are not logarithmic.
+The historical resource matrix checked outputs against independent scalar oracles and reconciled ownership. The seven interval effects describe a spatial transfer, and their class count is not a temporal closure bound. Reverse branch discovery still grew with the sampled horizon.

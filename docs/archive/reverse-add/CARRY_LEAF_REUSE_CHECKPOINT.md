@@ -34,54 +34,14 @@ The earlier two-sided checkpoint and historical measurements remain unchanged.
 
 ## Validation
 
-The final serial unfiltered run produced **4,389 passed, ten failed, no skipped
-tests or errors**. Pytest reports **513.18 seconds**; the JUnit suite reports
-513.44 seconds and the enclosing command took 515.53 seconds. Source
-fingerprints before and after match. The five-minute gate fails.
-
-- Ruff passes over `src`, `tests` and `bench`.
-- Strict mypy passes over 608 source files.
-- Recursive structural, package, source-size and recursion checks pass in the
-  full run.
-- All ten failures remain in `tests/test_powered_output_absorption.py`; that
-  file remains byte-for-byte unchanged, SHA-256
-  `e26bd38d306b0a3165beceb9374250f1a7168d010f0f66f4a72f54c19817745a`.
-- The fixed five-process radix regression passes: cold median 0.0001423 seconds,
-  repeat median 0.0000762 seconds. This is narrow regression evidence, not
-  evidence of powered radix cutover.
-
-Evidence:
-
-- `results/carry_leaf_reuse_e7586f01a016.json`, `.xml` and `.log`
-- `results/field_carry_leaf_e7586f01a016.json`
-- `results/radix_carry_leaf_e7586f01a016.json`
-
-The earlier `carry_leaf_reuse_cbadc175359f` run was interrupted to repair the
-orphan-admission audit finding. Its record explicitly marks the run incomplete;
-its elapsed duration is not a passing full-suite measurement.
+The historical serial release run did not pass its powered-output absorption
+gates or the five-minute limit. The new bounded contract and ownership checks,
+Ruff, strict mypy and structural checks passed at the frozen source. A narrow
+original-source radix control did not establish a powered radix cutover.
 
 ## Cold execution remains red
 
-Acceleration is disabled in the fresh-process field probes.
-
-| N | Reverse 196 cold seconds | Collatz 27 cold seconds |
-|---|---:|---:|
-| 16 | 0.1643 | 0.1713 |
-| 32 | 0.2048 | 0.1724 |
-| 64 | 0.3877 | 0.2063 |
-| 128 | 1.0213 | 0.3194 |
-| 256 | 3.4203 | 0.5553 |
-| 512 | 13.3601 | 0.9328 |
-| 1024 | 35-second watchdog timeout | 1.9403 |
-
-Public deep queries still report zero canonical tile nodes and zero absorbed
-temporal span. Reverse N=512 still performs 164,720 higher continuation
-requests and 2,504,109 internal operations, retaining 1,237,159 ledger entries
-and 332,255 nodes: exactly the preceding checkpoint's counts. These changes
-therefore establish no improvement to that algorithm or its growth envelope.
-
-The arbitrary-depth composed fused transfer, real branch-dependent reverse
-algebra, production family/radix routing, complete symmetry normalization and
-cross-arena atomic publication remain unfinished. No primitive depth guard was
-removed, no retired evaluator was renamed, and no fixture, trace, budget or
-watchdog was weakened to conceal those missing pieces.
+The frozen field probes disabled acceleration. Reverse/add failed its largest
+sampled request within the watchdog and both families still used higher
+temporal continuations. The bounded carry-leaf reuse result did not establish
+the demanded public HashLife cutover.

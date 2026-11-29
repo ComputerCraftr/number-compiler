@@ -91,15 +91,6 @@ Collatz seed 27 compiled `F^N` is `169, 172, 175, 178, 181`, bounded temporal cl
 
 Do not "fix" this by reintroducing raw prefix/tail history, scalar lengths, post-hoc aliases, or by relabeling spatial occurrences as temporal states.
 
-Machine-readable evidence:
-
-- `results/hashlife_state_action_growth_reverse_196.json`
-- `results/hashlife_state_action_growth_collatz_27.json`
-- `results/hashlife_cache_audit_reverse_196_n256.json`
-- `results/hashlife_cache_audit_collatz_27_n256.json`
-- `results/reverse_temporal_power_metrics.json`
-- `results/collatz_temporal_power_metrics.json`
-
 ## Exact nth-prime
 
 **OPEN.** Recursive fixed-wheel rank/select no longer expands ancestor wheel

@@ -38,5 +38,3 @@
 - Repeated support observers reuse the memoized fixed-window packet.
 - The first unseen BSGS polynomial/multipoint evaluation remains sublinear Strassen/Karatsuba-scale, not polylogarithmic.
 - Raw Fermat/Mersenne digit generation never enters BSGS or primality machinery at all.
-
-See `results/digit_generation_performance_metrics.json` for machine-readable measurements.

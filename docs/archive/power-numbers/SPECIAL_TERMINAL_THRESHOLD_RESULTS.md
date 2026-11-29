@@ -97,23 +97,9 @@ stable-residual recovery is a separate, stronger optional theorem.
 
 ## Validation
 
-The frozen v0.51 cutover validates the stricter oracle boundary:
-
-```text
-modified/oracle dependency cone          124/124 PASS
-isolated pytest modules                  63/64 PASS
-completed-module tests                   480/480 PASS
-historical successor-generator module   baseline timeout
-compiler architecture audit              125/125 PASS
-sequence compiler reachable modules      50
-slow special production reachability     0
-slow special root exports                0
-selftest                                 PASS
-compileall                               PASS
-```
-
-The non-completing successor-generator research module hits the same watchdog on the untouched pre-cutover checkpoint and is not counted as a v0.51 pass.
-
+The frozen v0.51 cutover checked the stricter oracle boundary and the bounded
+production dependency scope. One successor-generator research module did not
+complete and was not counted as a passing result.
 
 ## r-level Frobenius chunk integration
 

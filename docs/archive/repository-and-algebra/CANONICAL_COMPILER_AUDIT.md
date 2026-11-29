@@ -6,7 +6,6 @@
 - Checks passed: **133/133**.
 - Production modules scanned: **111**.
 - Modules reachable from `sequence_compiler`: **63**.
-- The exhaustive check map and primitive-definition counts are stored in `results/compiler_audit_metrics.json`; Markdown does not duplicate that table.
 
 ## Canonical ownership
 
@@ -37,5 +36,4 @@
 
 ## Reproduce
 
-- Run `PYTHONPATH=src:. python bench/compiler_audit.py`.
-- Inspect `results/compiler_audit_metrics.json` for every individual check and count.
+Historical findings describe the recorded implementation checkpoint.

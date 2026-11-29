@@ -30,37 +30,11 @@ Point radix ports support radices through `2**63`; larger point radices raise an
 
 ## Validation artifacts
 
-Final validation passed: **1,186 pytest tests**, including **26 repository-policy checks**, with no failures, errors, or skips. Ruff passed, and strict mypy passed for **163 source modules**. The complete pytest run took 369.29 seconds. The global rules remain no direct or mutual Python recursion and at most 1,000 physical lines per source file, with no smaller module limits. See the machine-readable final validation record (local artifact: `../../../results/followup_representation_validation_v3.json`).
-
-The saved adversarial gate (local artifact: `../../../results/followup_representation_audit_v3.json`) records **250 passing tests across 20 groups**. Its provenance is explicit: the initial expensive radix trace passed, and 19 other groups were reexecuted after the final store and admission fixes. The final full-suite run also passed that trace on the final source.
-
-The earlier release results remain in `results/*_v2.json`. Both audit runners protect their historical outputs, and the resource runner now defaults to the v3 path. The public metrics schema remains version 2; v3 identifies this audit revision.
-
-```sh
-python bench/action_morphism_adversarial_audit.py --output results/followup_representation_audit_v3.json
-PYTHONPATH=src python bench/lazy_resource_audit.py
-ruff check .
-mypy --strict src
-python -m pytest -q --junitxml=/tmp/number-compiler-followup-pytest.xml
-```
+The historical focused adversarial selection and full test suite passed at
+the recorded v3 checkpoint, alongside Ruff and strict mypy. The checks covered
+ownership, stale handles, exact-source authority, publication and resource
+accounting. This validation does not establish logarithmic cold execution.
 
 ## Cold measurements
 
-The fresh-process resource matrix (local artifact: `../../../results/lazy_resource_audit_v3.json`) covers reverse/add seed 196 and Collatz seed 27 at N=16,32,64,128,256. All ten rows match independent scalar oracles and report complete audit coverage, matching independently observed counts, zero unowned stores, zero forbidden future payloads, and zero explicit endpoint lowerings. Composition requests equal cache hits plus evaluations.
-
-The source/endpoint lifetime probe returns the exact arena from 0 to 11 to 0 live nodes after explicit lowering and collection. The benchmark inventories distinguish source references from program and summary nodes; weak shared populations are reported separately.
-
-| Family | N | Branch observations | Summary evaluations | Bounded arithmetic operations | Memo/interner slots | Retained payload nodes | Cold seconds |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| reverse | 16 | 15 | 7 | 68,442 | 158 | 93 | 0.028 |
-| reverse | 32 | 31 | 25 | 285,354 | 294 | 179 | 0.121 |
-| reverse | 64 | 63 | 104 | 1,259,091 | 603 | 390 | 0.543 |
-| reverse | 128 | 127 | 434 | 4,872,539 | 1,387 | 980 | 2.115 |
-| reverse | 256 | 255 | 1,734 | 19,845,208 | 3,589 | 2,796 | 8.260 |
-| collatz | 16 | 7 | 9 | 414 | 63 | 41 | 0.001 |
-| collatz | 32 | 14 | 16 | 1,814 | 95 | 58 | 0.002 |
-| collatz | 64 | 27 | 29 | 9,095 | 153 | 88 | 0.007 |
-| collatz | 128 | 42 | 44 | 29,512 | 223 | 124 | 0.020 |
-| collatz | 256 | 42 | 44 | 29,470 | 225 | 126 | 0.019 |
-
-These samples still show 15/31/63/127/255 reverse branch observations and approximately quadratic bounded arithmetic work. The largest observed arithmetic payload is 9 bits for reverse and 3 bits for Collatz. Neither syntax canonicalization nor these measurements prove source-independent, output-complete temporal closure. Elapsed times are observations from this machine, not complexity bounds.
+The fresh-process historical matrix matched independent scalar oracles and reconciled ownership. Reverse/add branch discovery and bounded arithmetic still grew with the sampled horizon; this did not prove source-independent temporal closure.

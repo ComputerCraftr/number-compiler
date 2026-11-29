@@ -24,6 +24,5 @@
 
 ## Evidence
 
-- Probe: `bench/special_successor_generator_probe.py`.
-- Machine-readable metrics: `results/special_successor_generator_metrics.json`.
-- Research implementation: `research/special_successor_generators.py`.
+The maintained [power-number research synthesis](../../research/fermat-mersenne.md)
+records the present mathematical scope.

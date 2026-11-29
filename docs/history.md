@@ -23,17 +23,19 @@ its executable and raw measurement environment have not been recovered.
 The [comparison](research/reverse-add.md#comparison-with-the-current-output-morphism-gates)
 separates those results from current production cutover acceptance.
 
-Original generated measurements remain in the local, ignored `results/` directory,
-which is not included in clean acceptance checkouts. Reviewed
-checkpoint prose is consolidated by Sunday-start week, while ignored logs, profiles and
-fingerprints retain their original evidence paths. Current validation is
-recorded separately in [release status](release-status.md).
+The supplied [NC43 binary and ternary report](archive/reverse-add/NC43_binary_ternary_production_report.md)
+is preserved verbatim (SHA-256
+`cc9e37ba195ae30f1b714dbcf4bdbef6e53f62a877ef92b447d7905ad5be28c4`).
+The [reverse/add synthesis](research/reverse-add.md) describes the integrated
+binary phase theorem and the bounded packed executor.
 
-The retained archive is a mixed-provenance collection. The decimal pair
-paper and carry-slab jump report identified above are externally supplied.
-The other entries are authored
-historical research; they are retained only where a derivation, measurement,
-or design boundary is not fully reproduced in the maintained syntheses.  In
+Reviewed checkpoint prose is consolidated by Sunday-start week. Raw
+measurements, where retained, are local or CI evidence. Current validation
+is recorded separately in [release status](release-status.md).
+
+The retained archive is a mixed-provenance collection. Alongside the
+supplied reports above it retains authored historical research with unique
+derivations, measurements, or design boundaries. In
 particular, a filename ending in `RESULTS` does not make a report external or a
 current release result.
 

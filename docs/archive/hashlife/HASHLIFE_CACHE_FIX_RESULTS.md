@@ -58,47 +58,13 @@ runtime.
 
 ## Final cold-cache measurements
 
-| family | N | retained | macro | recursive values | scalar emit | recursive actions | macro hit rate | first recursive |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| reverse/add 196 | 64 | 16,663 | 6,688 | 2,013 | 1,346 | 1,637 | 56.2% | T^8 |
-| reverse/add 196 | 256 | 170,688 | 94,259 | 32,633 | 20,312 | 22,261 | 58.6% | T^8 |
-| Collatz 27 | 64 | **5,489** | **2,953** | **1,094** | **880** | **870** | 61.3% | **T^16** |
-| Collatz 27 | 256 | **82,126** | **49,027** | **20,802** | **11,530** | **13,106** | **63.8%** | **T^16** |
-
-At Collatz N=256, compared with the previous recursive-finished tree, macro
-misses fall 85,273 -> 49,027 (-42.5%) and tile-output misses fall 47,392 ->
-26,605 (-43.9%). The old retained-cache percentage used incomplete accounting
-and is superseded by `HASHLIFE_METRICS_INTEGRITY_RESULTS.md`. See
-`HASHLIFE_ACTION_FIX_RESULTS.md` for the action-layer before/after table.
-
-All representative probes report:
-
-```text
-source_index_advance_entries             0
-raw_spacetime_boundary_cache_entries     0
-retained_cache_accounting_delta          0
-scalar_emit_compiler_probes              0
-sparse_carrier_layers_left/right         0/0
-```
-
-The Collatz symbolic-output row cache at N=256 records 1,831 hits / 184 misses;
-those rows are compiled compositionally and do not populate the scalar runtime
-memo.
+The historical Collatz N=256 comparison reduced macro misses by 42.5% and
+tile-output misses by 43.9%. The earlier retained-memory percentage used
+incomplete accounting. The [action follow-up](HASHLIFE_ACTION_FIX_RESULTS.md)
+and [metrics integrity audit](HASHLIFE_METRICS_INTEGRITY_RESULTS.md) retain
+the corrected scope. Neither measurement closes cold first-use scaling.
 
 ## Verification
 
-HashLife/reverse/Collatz targeted release suite after the action-layer follow-up:
-
-```text
-62 passed
-```
-
-The whole repository test suite is broader than this subsystem and is not
-reported as a completed pass in this artifact.
-
-## Audit commands
-
-```sh
-PYTHONPATH=src python bench/hashlife_cache_audit.py reverse 196 256 --position 0
-PYTHONPATH=src python bench/hashlife_cache_audit.py collatz 27 256 --position 0
-```
+The focused HashLife, reverse/add and Collatz selection passed at this
+checkpoint. It did not constitute a full repository release.

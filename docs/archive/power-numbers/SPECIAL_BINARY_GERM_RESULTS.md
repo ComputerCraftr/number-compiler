@@ -129,5 +129,3 @@ on unresolved candidates.
 - `test_special_successor_generators.py`: **19 collected**, first 3 pass and the
   unchanged long-running fourth test exceeds the execution window, matching the
   pre-existing stress-test behavior recorded by earlier releases.
-
-Machine-readable metrics are in `results/special_binary_germ_metrics.json`.

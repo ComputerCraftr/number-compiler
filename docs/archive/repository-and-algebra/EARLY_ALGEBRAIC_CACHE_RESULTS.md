@@ -54,5 +54,3 @@ This release fixes cache identity, not the still-open behavioral quotients.
 - BSGS: canonical algebraic structure is `O(log b)` width shapes on the balanced controls, but exact unseen coefficient/support specialization is still charged separately and remains non-polylogarithmic.
 - Collatz: equivalent root/frame states now converge before valuation emission, but genuinely distinct future normalized frame states can still grow with event count.  No claim is made that arbitrary Collatz event generation is logarithmic.
 - Production Fermat/Mersenne theorem resolution retains the exact lazy-constraint + Pepin/Lucas--Lehmer ceiling.
-
-Reproduce with `PYTHONPATH=src:. python bench/early_algebraic_cache_probe.py`; metrics are written to `results/early_algebraic_cache_metrics.json`.

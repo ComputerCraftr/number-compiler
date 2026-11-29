@@ -6,13 +6,9 @@ Audit date: 2026-09-02. Three agents independently inspected reporting/accountin
 
 **The earlier assurances were too broad. Public metrics omit real work and retention; exact intermediate states are still materialized; integer-ID ownership and operator classification have demonstrated wrong-result bugs. Passing the existing test suite does not establish the requested architecture.**
 
-The reproducible observations are in `results/action_morphism_adversarial_audit.json`. Run the audit from the repository root with:
-
-```sh
-PYTHONPATH=src python3 bench/action_morphism_adversarial_audit.py
-```
-
-Each case runs in a fresh interpreter. `--case NAME` selects one case. This script records counterexamples; a successful script exit does not mean that the implementation satisfies the audited invariants. Reference digits and fully expanded oracle coefficients are created after the measured production request.
+The independently reproduced counterexamples below describe the audited
+historical implementation. The follow-up representation report records the
+subsequent fixes.
 
 ## P1: public metrics report false zeros and omit active owners
 
@@ -134,6 +130,8 @@ The cache agent also reproduced a generic finite-kernel identity weakness: `Fini
 
 The coordinating agent reran the public metric mismatch, hidden reverse offsets, physical fallback, full intermediate scalar, foreign-ID alias, incorrect operator dispatch, late budget rejection and interleaved metric contamination. The durable audit adds a probe for pre-endpoint full-B lowering.
 
-Ruff passed for the audit script. The existing repository-policy, HashLife behavior, reverse-action and Collatz symbolic-action tests still pass: **47 passed**. That result demonstrates the coverage gap; it does not contradict the counterexamples. The previously reported full-suite result was 864 passes before this audit. No production fixes were made as part of this audit.
+The existing historical regression selection passed while the demonstrated
+counterexamples remained, showing a coverage gap in that checkpoint. No
+production fixes were made as part of the audit.
 
 Correctness fixes should precede performance claims. Reporting then needs a shared ownership inventory and explicit work counters. Finally, removing exact intermediate offsets/scalars and physical fallback requires substantive execution changes, not metric renaming or suppressing the observed work.

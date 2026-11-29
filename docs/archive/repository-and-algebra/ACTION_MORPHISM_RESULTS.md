@@ -2,9 +2,13 @@
 
 The current implementation and its verification scope are documented in [EARLY_CANONICAL_LOOKUP.md](EARLY_CANONICAL_LOOKUP.md). Public projection now uses source-backed lazy programs, scoped handles, and a per-index resource ledger. Exact slab/tape oracles require an explicit proof context. The sections below describe the earlier implementation and must not be read as claims about the current production path.
 
-Current measured results are in results/lazy_resource_audit_v5.json (local artifact: `../../../results/lazy_resource_audit_v5.json`): each row uses a fresh process, compares its requested digit with an independent scalar oracle, reports actual retained containers, and separates bounded arithmetic work from retained program size. These measurements do not establish logarithmic cold execution; reverse/add still discovers nonlinear branches linearly in the sampled generations.
+The historical observations used fresh processes and independent scalar
+oracles, with bounded arithmetic work separated from retained program size.
+They did not establish logarithmic cold execution.
 
-The original counterexamples remain in [ADVERSARIAL_ACTION_AUDIT.md](ADVERSARIAL_ACTION_AUDIT.md) and `results/action_morphism_adversarial_audit.json`. The current counterpart, `bench/action_morphism_adversarial_audit.py`, runs the corresponding regression assertions and rejects failures, missing tests, or skips. The expanded result is saved as `results/followup_representation_audit_v5.json`; its coverage and provenance are described in [EARLY_CANONICAL_LOOKUP.md](EARLY_CANONICAL_LOOKUP.md). The prior v2, v3, and v4 validation remains historical evidence.
+The original counterexamples remain in the [adversarial audit](ADVERSARIAL_ACTION_AUDIT.md).
+The later [early canonical lookup record](EARLY_CANONICAL_LOOKUP.md) describes
+the associated representation and accounting changes.
 
 The historical counters below omitted some retained work and state, and historical passing checks did not establish the requested representation guarantees.
 
@@ -36,7 +40,7 @@ These measurements use seed 196 in base 10, a fresh interpreter for each request
 | 128 | 127 | 107 | 309 | 210 | 1 | 2 | 1 | 13,315 | 17,627 |
 | 256 | 255 | 235 | 691 | 466 | 1 | 2 | 1 | 49,312 | 60,094 |
 
-Primitive pair-application memo entries remain at 185 after the bootstrap for N>=32. Carry-port action counts are 41, 147, 483, and 1,630 respectively. Machine-readable measurements are in `results/reverse_action_power_metrics.json`.
+Primitive pair-application memo entries remain at 185 after the bootstrap for N>=32. Carry-port action counts are 41, 147, 483, and 1,630 respectively.
 
 The requested elimination of the cold 15/31/63/127/255 work sequence is therefore **not achieved**. A successor-complete macrocell closure that avoids discovering each unseen branch remains necessary.
 
@@ -71,6 +75,8 @@ Reverse regression tests cover complete carry-output aliases, affine composition
 
 Collatz checks include exact endpoints and cocycles for randomized 4–160-bit sources, a cold 16-event run with scalar and primitive multiplication paths forbidden, and a billion-event fixed-point request without coefficient materialization.
 
-Final stable-tree verification: `ruff check` passed; `mypy --strict src` passed for all 144 source files; `pytest -q` passed all 864 tests in 151.89 seconds. Passing those checks validates the implemented exactness and structural changes; it does not prove the missing logarithmic cold closure.
+Historical stable-tree tests, Ruff and strict typing passed. These checks
+supported the local exactness and structural changes, while logarithmic cold
+closure remained open.
 
 The structural policy has also been corrected: source files have one global cap of 1000 physical lines, with no smaller module-specific caps. Documentation and generated data have no line-count limit. The prohibition on direct and mutual Python recursion remains enforced.

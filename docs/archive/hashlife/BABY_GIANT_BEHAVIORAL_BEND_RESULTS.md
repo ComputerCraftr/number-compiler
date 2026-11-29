@@ -19,5 +19,5 @@
 
 ## Evidence
 
-- Probe: `bench/baby_giant_behavioral_bend_probe.py`.
-- Metrics: `results/baby_giant_behavioral_bend_metrics.json`.
+The maintained [power-number research synthesis](../../research/fermat-mersenne.md)
+records the present mathematical scope.

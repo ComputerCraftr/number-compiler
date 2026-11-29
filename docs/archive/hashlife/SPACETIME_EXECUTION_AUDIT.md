@@ -44,42 +44,18 @@ No source-independent, output-complete successor-closed temporal action has been
 
 ## Cold execution measurements
 
-The v6 matrix (local artifact: `../../../results/lazy_resource_audit_v6.json`) runs each row in a fresh process with one worker. All ten rows match an independent scalar oracle, reconcile retained ownership, and report zero forbidden future payloads and zero explicitly materialized endpoints. Historical v5 artifacts are preserved. Final timing observations overlap repository validation and do not establish a wall-time speedup.
-
-| Family | N | Branch observations | Bounded-limb operations | Summary evaluations | Temporal program nodes | Spatial binding slots | Total cache slots | Retained nodes |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| reverse 196 | 16 | 15 | 7,054 | 32 | 71 | 35 | 215 | 126 |
-| reverse 196 | 32 | 31 | 50,909 | 97 | 137 | 100 | 398 | 259 |
-| reverse 196 | 64 | 63 | 191,582 | 340 | 267 | 343 | 873 | 634 |
-| reverse 196 | 128 | 127 | 628,128 | 1,287 | 525 | 1,290 | 2,276 | 1,841 |
-| reverse 196 | 256 | 255 | 5,786,760 | 4,901 | 1,039 | 4,904 | 6,797 | 5,971 |
-| Collatz 27 | 16 | 7 | 362 | 3 | 14 | 11 | 63 | 45 |
-| Collatz 27 | 32 | 14 | 1,677 | 7 | 24 | 22 | 102 | 67 |
-| Collatz 27 | 64 | 27 | 8,759 | 20 | 37 | 48 | 172 | 103 |
-| Collatz 27 | 128 | 42 | 28,975 | 29 | 56 | 72 | 250 | 146 |
-| Collatz 27 | 256 | 42 | 28,933 | 29 | 58 | 72 | 256 | 150 |
-
-At N=256, reverse/add retains 4,865 leaf bindings, 36 demanded parent bindings, and three original-source action bindings. The ten canonical transfer nodes do not account for those occurrence bindings or the millions of evaluator operations. Compared with v5, measured bounded-limb work fell from 7,592,429 to 5,786,760 and retained nodes from 6,525 to 5,971. These are reductions in the measured workload, not logarithmic scaling.
-
-An immediately repeated point adds one response request and one response hit, with no evaluator work or retained allocation. The separate adjacent/revisited query phases still expose replay: reverse N=256 revisiting coordinate zero after coordinate one adds 8,102 bounded-limb operations. Caching the last response therefore does not hide the remaining evaluator cost.
-
-The matrix exposes every recorded work-counter key and each transient maximum independently. Reverse N=256 reaches 110 evaluator stack frames and 92 coefficient dependencies. Collatz N=256 reaches 83 live leaf ports and 84 aggregate carry-payload bits; individual carry states remain bounded, but the collection grows with program depth. These are workspace populations, not additional retained DAG nodes. Process high-water bytes include interpreter, imports, source, retained objects, and transient work, and are explicitly labelled as such. Counters do not measure every internal Python operation, including hashing, equality, and modular-inverse implementation work; CPU and memory observations retain their separate scopes.
-
-The deterministic sampled envelope is `1.25 * (first_value + 1) * (1 + log2(N)) / (1 + log2(first_N))`, with all observed counters and disjoint retained categories included. It is an empirical release criterion, not an asymptotic proof. Reverse has 51 cold and 32 adjacent/revisited metric failures; Collatz 27 has 36 cold and two adjacent/revisited failures. There are no missing required instrumentation fields. The release remains blocked independently by absent temporal successor closure and continuing temporal branch discovery.
+The historical fresh-process matrix checked exact outputs against independent
+scalar oracles and reconciled ownership. The timing work overlapped other
+validation and was not a controlled wall-time comparison. Reverse/add still
+observed a branch for each sampled generation, so the measured bounded state
+did not establish logarithmic cold execution.
 
 ## Fixed-source noncycle Collatz probe
 
-Seed 27 reaches the fixed orbit during the standard matrix. The separate noncycle stress matrix (local artifact: `../../../results/lazy_resource_stress_v6.json`) uses the same original source `(1 << 513) - 1` for every horizon. Its independent scalar oracle verifies that all first 128 odd events have valuation one. Each row is exact, has reconciled ownership, and retains no forbidden future payload or materialized endpoint.
-
-| Physical steps | Odd events | Bounded-limb operations | Leaf DAG visits | Peak live carry ports | Spatial binding slots | Total cache slots | Retained nodes |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 16 | 8 | 18,785 | 65 | 16 | 466 | 549 | 61 |
-| 32 | 16 | 71,611 | 257 | 32 | 991 | 1,118 | 92 |
-| 64 | 32 | 283,821 | 1,025 | 64 | 2,055 | 2,280 | 158 |
-| 128 | 64 | 1,165,585 | 4,097 | 128 | 4,237 | 4,660 | 290 |
-| 256 | 128 | 5,007,461 | 16,385 | 256 | 8,830 | 9,448 | 453 |
-
-The source width is fixed; this growth cannot be attributed to progressively larger inputs. The current implementation shows approximately quadratic discovery work and linearly growing transient ports. This orbit has the elementary closed form `3**h * 2**(513-h) - 1` after `h` complete odd/even pairs within the measured range. That formula is an oracle observation, not a production integer materialization. The measured cost exposes missing run compression, not an inherent lower bound or evidence that a faster algorithm is impossible. The stress gate reports 36 cold and eight adjacent/revisited failures, no immediate-repeat failures, and no missing required instrumentation.
+A separate noncycle stress case used the same source `(1 << 513) - 1` for
+each horizon. Its first 128 odd events have valuation one, checked by an
+independent scalar oracle. The inspected results were exact with reconciled
+ownership. This bounded case did not establish arbitrary-source closure.
 
 ## Validation
 
