@@ -343,7 +343,7 @@ ML \<open>
       comma_near_prefix_displacement_refines comma_near_phase_tail
       comma_near_displacement_tail}) then ()
     else error "Near period bridge depends on an oracle";
-  val _ = if Thm_Deps.has_skip_proof @{thm comma_near_prefix_literal} then
+  val _ = if Thm_Deps.has_skip_proof @{thms comma_near_prefix_literal} then
     error "Skipped Near prefix proof" else ();
 \<close>
 

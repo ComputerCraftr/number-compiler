@@ -285,6 +285,10 @@ session Comma_Source_Guarded_Join in comma_source_guarded_join = Comma_Source_Cl
     Comma_Source_Guarded_Join
     Comma_Source_Dyadic_Levels
     Comma_Source_Bad_Guard
+session Comma_Source_Action_Writer_Bridge in comma_source_action_writer_bridge = Comma_Source_Guarded_Join +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_First_Sector_Writer
+  theories Comma_Source_Action_Writer_Bridge
 session Comma_Compact_B1 in comma_compact_b1 = Comma_Decisive_Endpoint_Quotient +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Sparse_Core Shared_S_Arithmetic
