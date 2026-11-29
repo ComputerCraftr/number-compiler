@@ -30,7 +30,10 @@ local_setup \<open>fn lthy =>
     val (_, lthy3) = Local_Theory.note
       ((Binding.name "comma_m204_graph_rows_six", []),
        [#lookup table 6 RS @{thm meta_eq_to_obj_eq}]) lthy2
-    val lthy4 = define "comma_m204_graph_dead_order" (nat_list order) lthy3
+    val (_, lthy3a) = Local_Theory.note
+      ((Binding.name "comma_m204_graph_rows_one", []),
+       [#lookup table 1 RS @{thm meta_eq_to_obj_eq}]) lthy3
+    val lthy4 = define "comma_m204_graph_dead_order" (nat_list order) lthy3a
     val lthy5 = define "comma_m204_graph_live" (nat_list live) lthy4
     val bits = Syntax.read_term (Local_Theory.target_of lthy5)
       (Comma_M204_Rankfree_Graph_Proposal.dead_bits_decimal ^ " :: nat")
@@ -52,8 +55,13 @@ lemma comma_m204_graph_row_six:
   using comma_m204_graph_rows_size comma_m204_graph_rows_six
   by (simp add: comma_m204_graph_children_def)
 
+lemma comma_m204_graph_row_one:
+  "comma_m204_graph_children 1 = []"
+  using comma_m204_graph_rows_size comma_m204_graph_rows_one
+  by (simp add: comma_m204_graph_children_def)
+
 ML \<open>
-  val checked = @{thms comma_m204_graph_row_six};
+  val checked = @{thms comma_m204_graph_row_six comma_m204_graph_row_one};
   val _ = if null (Thm_Deps.all_oracles checked) then () else error "Candidate row used an oracle";
   val _ = if Thm_Deps.has_skip_proof checked then error "Candidate row contains skipped proofs" else ();
 \<close>

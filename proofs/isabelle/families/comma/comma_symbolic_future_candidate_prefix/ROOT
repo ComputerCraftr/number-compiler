@@ -1,0 +1,3 @@
+session Comma_Symbolic_Future_Candidate_Prefix = Comma_Symbolic_Future_Candidate +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_M204_Candidate_Elimination_Prefix
