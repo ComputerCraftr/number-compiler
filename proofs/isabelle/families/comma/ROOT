@@ -1521,3 +1521,21 @@ session Comma_Symbolic_B32_Seed_Portfolio in comma_symbolic_b32_seed_portfolio =
   sessions Comma_Symbolic_B32_Dyadic Comma_Symbolic_B32_Row_Square
   theories
     Comma_Symbolic_B32_Seed_Portfolio
+
+session Comma_Symbolic_B32_Base_Row_Shards in comma_symbolic_b32_base_row_shards = Comma_Symbolic_B32_Seed_Portfolio +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_B32_Base_Row_Issuer
+  theories
+    Comma_Symbolic_B32_Base_Row_Shards
+
+session Comma_Symbolic_B32_Base_Row_00 in comma_symbolic_b32_base_row_00 = Comma_Symbolic_B32_Base_Row_Shards +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Sparse_Compact_Real_Candidate
+  theories
+    Comma_Symbolic_B32_Base_Row_00
+
+session Comma_Symbolic_B32_Base_Row_01 in comma_symbolic_b32_base_row_01 = Comma_Symbolic_B32_Base_Row_00 +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_B32_Base_Row_One_Pilot
+  theories
+    Comma_Symbolic_B32_Base_Row_01
