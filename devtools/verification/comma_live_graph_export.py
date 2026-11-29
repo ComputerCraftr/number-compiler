@@ -13,14 +13,12 @@ from typing import cast
 from number_compiler.sequences.comma.future_codec_common import (
     MAX_CANDIDATE_BYTES,
     WorkCharger,
-    canonical_json_bytes,
     charge_work_amount,
-    preflight_future_candidate,
     reject_duplicate_keys,
 )
 from number_compiler.sequences.comma.future_live_graph import (
     ParsedLiveGraph,
-    parse_live_graph_candidate,
+    parse_live_graph_candidate_with_bytes,
 )
 
 
@@ -28,9 +26,10 @@ def stage_live_graph_bytes(
     record: Mapping[str, object], *, charge_work: WorkCharger
 ) -> bytes:
     """Validate one bounded proposal and encode its immutable JSON snapshot."""
-    snapshot = preflight_future_candidate(record, charge_work=charge_work)
-    parse_live_graph_candidate(snapshot, charge_work=charge_work)
-    return canonical_json_bytes(snapshot)
+    _graph, payload = parse_live_graph_candidate_with_bytes(
+        record, charge_work=charge_work
+    )
+    return payload
 
 
 def read_staged_live_graph(
@@ -54,9 +53,9 @@ def read_staged_live_graph(
         ) from exc
     if type(raw) is not dict:
         raise ValueError("staged future graph JSON root must be an object")
-    snapshot = preflight_future_candidate(
+    graph, canonical = parse_live_graph_candidate_with_bytes(
         cast(dict[str, object], raw), charge_work=charge_work
     )
-    if canonical_json_bytes(snapshot) != payload:
+    if canonical != payload:
         raise ValueError("staged future graph is not canonical JSON")
-    return parse_live_graph_candidate(snapshot, charge_work=charge_work)
+    return graph

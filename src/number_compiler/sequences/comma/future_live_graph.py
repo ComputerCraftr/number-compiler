@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections import deque
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from hashlib import sha256
 from typing import Final
 
 from number_compiler.arithmetic.contracts.input_validation import (
@@ -25,10 +26,10 @@ from number_compiler.sequences.comma.future_authority import (
 from number_compiler.sequences.comma.future_codec_common import (
     FUTURE_SOURCE_UNIVERSE,
     SOURCE_COUNT,
+    canonical_json_bytes,
     charge_work_amount,
     decode_control_and_children,
     decode_source_mdd,
-    future_candidate_sha256,
     preflight_future_candidate,
 )
 from number_compiler.sequences.comma.future_source_mdd import FutureSourceMDD
@@ -184,10 +185,10 @@ def _validate_liveness(rows: tuple[LiveGraphRow, ...]) -> None:
         raise ValueError("dead future subgraph contains a cycle")
 
 
-def parse_live_graph_candidate(
+def parse_live_graph_candidate_with_bytes(
     record: Mapping[str, object], *, charge_work: Callable[[int], None]
-) -> ParsedLiveGraph:
-    """Snapshot and structurally validate an untrusted rank-free graph section."""
+) -> tuple[ParsedLiveGraph, bytes]:
+    """Validate an untrusted graph and return its canonical snapshot bytes."""
     snapshot = preflight_future_candidate(record, charge_work=charge_work)
     if frozenset(snapshot) != _GRAPH_FIELDS:
         raise ValueError("future graph fields differ from the supported schema")
@@ -217,4 +218,15 @@ def parse_live_graph_candidate(
     charge_work_amount(charge_work, 6 * size)
     rows = _decode_rows(controls, children, live)
     _validate_liveness(rows)
-    return ParsedLiveGraph(source, rows, future_candidate_sha256(snapshot))
+    payload = canonical_json_bytes(snapshot)
+    return ParsedLiveGraph(source, rows, sha256(payload).hexdigest()), payload
+
+
+def parse_live_graph_candidate(
+    record: Mapping[str, object], *, charge_work: Callable[[int], None]
+) -> ParsedLiveGraph:
+    """Snapshot and structurally validate an untrusted rank-free graph section."""
+    graph, _payload = parse_live_graph_candidate_with_bytes(
+        record, charge_work=charge_work
+    )
+    return graph

@@ -208,6 +208,11 @@ def test_staged_graph_export_roundtrip_is_deterministic_and_untrusted() -> None:
     reordered = dict(reversed(tuple(record.items())))
     assert stage_live_graph_bytes(reordered, charge_work=charge) == payload
     graph = read_staged_live_graph(payload, charge_work=charge)
+    parser_charges, parser_charge = work_log()
+    encoder_charges, encoder_charge = work_log()
+    parse_live_graph_candidate(record, charge_work=parser_charge)
+    stage_live_graph_bytes(record, charge_work=encoder_charge)
+    assert encoder_charges == parser_charges
     assert graph.artifact_sha256 == sha256(payload).hexdigest()
     assert graph.selected_live_child(2, charge_work=charge) == (1, 2)
     assert not isinstance(graph, SemanticFutureProvider)
