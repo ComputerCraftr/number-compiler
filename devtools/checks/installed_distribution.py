@@ -18,6 +18,10 @@ from devtools.checks.package_contracts import DEVELOPER_ROOTS
 from number_compiler.api.family_registry import family_spec
 from number_compiler.arithmetic.contracts.family_identity import family_id
 from number_compiler.arithmetic.contracts.input_validation import string_keyed_mapping
+from number_compiler.kernels._native_build import EXTENSION_FLAGS
+from number_compiler.kernels._native_build import (
+    requested_extensions as requested_extensions,
+)
 from number_compiler.sequences.comma.future_artifact import (
     FUTURE_NATIVE_EXPORT,
     FUTURE_PROVIDER_ASSET,
@@ -26,20 +30,7 @@ from number_compiler.sequences.comma.future_artifact import (
 
 COMMA_NATIVE_EXPORT = FUTURE_NATIVE_EXPORT
 COMMA_RELEASE_ASSET = FUTURE_PROVIDER_ASSET
-_EXTENSION_FLAGS = {
-    "_reverse_quotients": "NUMBER_COMPILER_BUILD_NATIVE_REVERSE",
-    "_reflected_multiply": "NUMBER_COMPILER_BUILD_REFLECTED_MULTIPLY",
-    "_cf_continuant": "NUMBER_COMPILER_BUILD_CF_CONTINUANT",
-    "_collatz_carry": "NUMBER_COMPILER_BUILD_COLLATZ_CARRY",
-}
 _NATIVE_ROOT = Path("number_compiler/kernels")
-
-
-def requested_extensions() -> tuple[str, ...]:
-    """Return the ABI modules selected for this wheel build."""
-    return tuple(
-        name for name, flag in _EXTENSION_FLAGS.items() if os.environ.get(flag) == "1"
-    )
 
 
 def verify_comma_native_export(export_root: Path, packaged_asset: Path) -> str:
@@ -63,7 +54,7 @@ def validate_wheel_contents(
 ) -> list[str]:
     """Reject stale build products and missing or changed package resources."""
     suffix = sysconfig.get_config_var("EXT_SUFFIX")
-    if not set(extensions) <= _EXTENSION_FLAGS.keys():
+    if not set(extensions) <= EXTENSION_FLAGS.keys():
         raise ValueError("unknown native extension requested")
     binaries = {(_NATIVE_ROOT / (name + str(suffix))).as_posix() for name in extensions}
     if extensions and (not isinstance(suffix, str) or not suffix):

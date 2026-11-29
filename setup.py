@@ -1,13 +1,16 @@
 """Optional bounded native arithmetic extensions."""
 
-import os
+from runpy import run_path
 
 from setuptools import Extension, setup
 
 source = "src/number_compiler/kernels/native_reverse/"
 extensions: list[Extension] = []
+requested = run_path("src/number_compiler/kernels/_native_build.py")[
+    "requested_extensions"
+]()
 
-if os.environ.get("NUMBER_COMPILER_BUILD_REFLECTED_MULTIPLY") == "1":
+if "_reflected_multiply" in requested:
     extensions.append(
         Extension(
             "number_compiler.kernels._reflected_multiply",
@@ -30,7 +33,7 @@ if os.environ.get("NUMBER_COMPILER_BUILD_REFLECTED_MULTIPLY") == "1":
         )
     )
 
-if os.environ.get("NUMBER_COMPILER_BUILD_NATIVE_REVERSE") == "1":
+if "_reverse_quotients" in requested:
     extensions.append(
         Extension(
             "number_compiler.kernels._reverse_quotients",
@@ -66,7 +69,7 @@ if os.environ.get("NUMBER_COMPILER_BUILD_NATIVE_REVERSE") == "1":
         )
     )
 
-if os.environ.get("NUMBER_COMPILER_BUILD_CF_CONTINUANT") == "1":
+if "_cf_continuant" in requested:
     extensions.append(
         Extension(
             "number_compiler.kernels._cf_continuant",
@@ -85,7 +88,7 @@ if os.environ.get("NUMBER_COMPILER_BUILD_CF_CONTINUANT") == "1":
         )
     )
 
-if os.environ.get("NUMBER_COMPILER_BUILD_COLLATZ_CARRY") == "1":
+if "_collatz_carry" in requested:
     extensions.append(
         Extension(
             "number_compiler.kernels._collatz_carry",

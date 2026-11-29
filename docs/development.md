@@ -28,9 +28,12 @@ separately by installing the wheel with the minimum interpreter. The existing
 installed-distribution checker accepts `--python-executable /path/to/python3.11`
 for that smoke check; it remains subject to the normal command guard.
 
-Default wheels are pure Python. To include the optional reversal and CF
-extensions, use a C++20 compiler and a fresh build directory. Each build
-option can be set independently.
+macOS ARM64 CPython wheel builds include the reversal, reflected C0, and
+continued-fraction extensions by default. Use a C++20 compiler and a fresh
+build directory. On other targets these extensions are opt-in. To build a
+pure-Python wheel, set `NUMBER_COMPILER_BUILD_NATIVE_REVERSE=0`,
+`NUMBER_COMPILER_BUILD_REFLECTED_MULTIPLY=0`, and
+`NUMBER_COMPILER_BUILD_CF_CONTINUANT=0`, with the Collatz build flag unset.
 
 ```bash
 NUMBER_COMPILER_BUILD_NATIVE_REVERSE=1 NUMBER_COMPILER_BUILD_CF_CONTINUANT=1 python -m pip wheel --no-deps .
@@ -40,13 +43,21 @@ NUMBER_COMPILER_BUILD_NATIVE_REVERSE=1 NUMBER_COMPILER_BUILD_CF_CONTINUANT=1 pyt
 kernel. An installed macOS ARM64 wheel uses it for eligible sparse
 subgroups. Set `NUMBER_COMPILER_ENABLE_COLLATZ_CARRY=0` to select Python.
 
-After installing the wheel, these commands opt into the bounded native
-routes. A refused request uses the existing exact route within its budget.
+After installing the wheel, workload-specific dispatch uses the eligible
+native routes. A refused request uses the existing exact route within its
+budget. These overrides exercise additional bounded routes for diagnosis.
 
 ```bash
 NUMBER_COMPILER_ENABLE_NATIVE_REVERSE=1 number-compiler 5rev10 --seed 73 --nth 1024
 NUMBER_COMPILER_ENABLE_CF_RECIPROCAL=1 NUMBER_COMPILER_ENABLE_CF_CONTINUANT=1 number-compiler antihydra --nth 0 --no-value --info arithmetic.continued-fraction --safety-horizon 4096
 ```
+
+On macOS ARM64, installed reversal wheels use the weighted Q19 projection
+at the 512-tick checkpoint for admitted source widths. They also use the
+5rev10 diagonal for admitted small-source actions from 1,024 through 4,096
+ticks. `NUMBER_COMPILER_ENABLE_NATIVE_REVERSE=0` selects the portable
+alternatives. `NUMBER_COMPILER_ENABLE_5REV10_NATIVE=0` disables only the
+5rev10 dispatch.
 
 For an installed native reversal wheel, `NUMBER_COMPILER_ENABLE_REV10_DENSE=1`
 selects the four-tick digitplane kernel on admitted reflected requests.
@@ -82,9 +93,9 @@ precision or on a pure-Python wheel use the portable carry fold.
 two-digit Q19 inlet check for source-transfer queries. The check requires
 an authenticated first birth and agreement across the inlet alternatives.
 
-The separate reflected C0 extension uses
-`NUMBER_COMPILER_BUILD_REFLECTED_MULTIPLY=1`
-at build time. On ARM64, the scheduler tries the installed C0 extension
+The reflected C0 extension can also be requested explicitly with
+`NUMBER_COMPILER_BUILD_REFLECTED_MULTIPLY=1`.
+On ARM64, the scheduler tries the installed C0 extension
 at the original `2rev10` source for 512–8,192 physical ticks and positive
 seeds of at most 16 bits. The issuer must reach a protected border within
 16 ticks with an even remainder, admit the physical widths, and have an

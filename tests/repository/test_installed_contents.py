@@ -92,6 +92,9 @@ def test_wheel_native_reversal_has_one_opt_in_abi_member(
 
 
 def test_cf_build_flag_requests_its_abi(monkeypatch: pytest.MonkeyPatch) -> None:
+    import sys
+
+    monkeypatch.setattr(sys, "platform", "linux")
     for flag in (
         "NUMBER_COMPILER_BUILD_CF_CONTINUANT",
         "NUMBER_COMPILER_BUILD_NATIVE_REVERSE",
@@ -109,6 +112,32 @@ def test_cf_build_flag_requests_its_abi(monkeypatch: pytest.MonkeyPatch) -> None
     )
     monkeypatch.setenv("NUMBER_COMPILER_BUILD_COLLATZ_CARRY", "1")
     assert installed_distribution.requested_extensions()[-1] == "_collatz_carry"
+
+
+def test_mac_arm64_default_wheel_and_pure_override(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import sys
+    import sysconfig
+
+    from number_compiler.kernels._native_build import EXTENSION_FLAGS
+
+    for flag in EXTENSION_FLAGS.values():
+        monkeypatch.delenv(flag, raising=False)
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(sysconfig, "get_platform", lambda: "macosx-14.0-arm64")
+    assert installed_distribution.requested_extensions() == (
+        "_reverse_quotients",
+        "_reflected_multiply",
+        "_cf_continuant",
+    )
+    monkeypatch.setattr(sysconfig, "get_platform", lambda: "macosx-14.0-universal2")
+    assert installed_distribution.requested_extensions() == ()
+    monkeypatch.setattr(sysconfig, "get_platform", lambda: "macosx-14.0-arm64")
+    monkeypatch.setenv("NUMBER_COMPILER_BUILD_NATIVE_REVERSE", "0")
+    monkeypatch.setenv("NUMBER_COMPILER_BUILD_REFLECTED_MULTIPLY", "0")
+    monkeypatch.setenv("NUMBER_COMPILER_BUILD_CF_CONTINUANT", "0")
+    assert installed_distribution.requested_extensions() == ()
 
 
 @pytest.mark.parametrize("leak", [False, True])
