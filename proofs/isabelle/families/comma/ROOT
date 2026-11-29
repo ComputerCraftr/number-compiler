@@ -1090,3 +1090,8 @@ session Comma_Symbolic_Future_Mask_Rows in comma_symbolic_future_mask_rows = Com
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_Future_Mask_Rows
+
+session Comma_Symbolic_B32_Grouped_Class_25 in comma_symbolic_b32_grouped_class_25 = Comma_Symbolic_B32_Grouped_Class_24 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Grouped_Class_25
