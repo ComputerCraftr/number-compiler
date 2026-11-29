@@ -1,0 +1,4 @@
+session Comma_Symbolic_Source_Fork_N2 = Comma_Symbolic_Future_N2_Table_Binding +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Source_Fork_Class
+  theories Comma_Symbolic_Source_Fork_N2
