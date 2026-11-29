@@ -26,4 +26,12 @@ ML \<open>
     | Exn.Res _ => error "Rank-free graph encoded mismatched controls");
 \<close>
 
+text \<open>Audit the checked kernel inputs to this issuer or encoding; this does not certify its generated data.\<close>
+ML \<open>
+  val checked = @{thms comma_m204_candidate_paths_if_wellformed};
+  val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context} "Kernel inputs" checked;
+  val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "Kernel inputs"
+    (Comma_Proof_Dependency_Audit.native_paths @ Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
+\<close>
+
 end
