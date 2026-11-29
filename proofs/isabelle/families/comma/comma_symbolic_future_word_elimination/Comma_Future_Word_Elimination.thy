@@ -6,6 +6,24 @@ text \<open>Bounded words represent only the remaining vertices in an
 elimination proof. They are proof-certificate state, not a rank or a semantic
 source key.\<close>
 
+lemma comma_future_unset_set_bit_nat:
+  fixes n k :: nat
+  assumes present: "bit n k"
+  shows "unset_bit k n = n - 2 ^ k"
+proof -
+  have odd: "odd (n div 2 ^ k)"
+    using present by (simp add: bit_iff_odd_drop_bit drop_bit_eq_div)
+  have positive: "0 < n div 2 ^ k"
+    by (rule odd_pos[OF odd])
+  have bound: "2 ^ k \<le> n"
+    using positive by (simp add: div_greater_zero_iff)
+  have cast: "int (unset_bit k n) = int n - int (2 ^ k)"
+    using present by (simp add: of_nat_unset_bit_eq Bit_Operations.unset_bit_eq bit_of_nat_iff_bit)
+  have "int (unset_bit k n) = int (n - 2 ^ k)"
+    using cast bound by (simp add: of_nat_diff)
+  then show ?thesis by simp
+qed
+
 definition comma_future_word_member :: "nat list \<Rightarrow> nat \<Rightarrow> bool" where
   "comma_future_word_member words q \<longleftrightarrow>
     q div 64 < length words \<and> bit (words ! (q div 64)) (q mod 64)"
@@ -78,9 +96,34 @@ lemma comma_future_elimination_prefix_empty:
     comma_future_eliminates edges before order"
   by (induction order arbitrary: before) auto
 
+lemma comma_future_elimination_prefix_compose:
+  assumes "comma_future_elimination_prefix edges before first middle"
+    and "comma_future_elimination_prefix edges middle rest after"
+  shows "comma_future_elimination_prefix edges before (first @ rest) after"
+  using assms by (auto simp: comma_future_elimination_prefix_append)
+
+lemma comma_future_word_vertices_all_zero:
+  assumes "list_all (\<lambda>w. w=0) words"
+  shows "comma_future_word_vertices words = {}"
+  using assms
+  by (auto simp: comma_future_word_vertices_def comma_future_word_member_def list_all_iff
+      dest!: nth_mem)
+
+lemma comma_future_elimination_prefix_acyclic:
+  assumes "comma_future_elimination_prefix (comma_future_list_edges children vertices) vertices order {}"
+  shows "acyclic (comma_future_list_edges children vertices)"
+proof (rule comma_future_elimination_acyclic)
+  show "comma_future_eliminates (comma_future_list_edges children vertices) vertices order"
+    using assms by (simp only: comma_future_elimination_prefix_empty)
+  show "comma_future_list_edges children vertices \<subseteq> vertices \<times> vertices"
+    by (auto simp: comma_future_list_edges_def)
+qed
+
 ML \<open>
-  val checked = @{thms comma_future_word_remove_vertices comma_future_word_prefix_sound
-    comma_future_elimination_prefix_append comma_future_elimination_prefix_empty};
+  val checked = @{thms comma_future_unset_set_bit_nat comma_future_word_remove_vertices comma_future_word_prefix_sound
+    comma_future_elimination_prefix_append comma_future_elimination_prefix_empty
+    comma_future_elimination_prefix_compose comma_future_word_vertices_all_zero
+    comma_future_elimination_prefix_acyclic};
   val _ = if null (Thm_Deps.all_oracles checked) then () else error "Word elimination used an oracle";
   val _ = if Thm_Deps.has_skip_proof checked then error "Word elimination contains skipped proofs" else ();
 \<close>
