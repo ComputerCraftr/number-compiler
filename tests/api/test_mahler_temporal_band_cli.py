@@ -20,6 +20,12 @@ def _packet(output: str) -> Mapping[object, object]:
     return mapping(mapping(mapping(response)["info"])["arithmetic.continued-fraction"])
 
 
+def _assert_refusal(output: str) -> None:
+    packet = _packet(output)
+    assert packet["status"] == "unavailable"
+    assert packet["work"] == {"rows": 0, "digits": 0, "matrix_joins": 0}
+
+
 @pytest.mark.parametrize("modulus,group_exponent", [(5, 60), (25, 300)])
 def test_temporal_band_identity_is_public_and_source_independent(
     modulus: int,
@@ -74,9 +80,7 @@ def test_temporal_band_preserves_padded_digits_and_refuses_before_work(
     assert packet["matrix"] == [[24, 8], [15, 4]]
     assert packet["work"] == {"rows": 2, "digits": 4, "matrix_joins": 4}
     assert main([*flags, "3"]) == 3
-    refused = _packet(capsys.readouterr().out)
-    assert refused["status"] == "unavailable"
-    assert refused["work"] == {"rows": 0, "digits": 0, "matrix_joins": 0}
+    _assert_refusal(capsys.readouterr().out)
 
 
 @pytest.mark.parametrize(
@@ -195,9 +199,7 @@ def test_temporal_band_mod5_half_period_respects_work_budget(
         "--max-observer-terms",
     ]
     assert main([*flags, "1023"]) == 3
-    refused = _packet(capsys.readouterr().out)
-    assert refused["status"] == "unavailable"
-    assert refused["work"] == {"rows": 0, "digits": 0, "matrix_joins": 0}
+    _assert_refusal(capsys.readouterr().out)
     assert main([*flags, "1024"]) == 0
     admitted = _packet(capsys.readouterr().out)
     assert admitted["status"] == "available"
@@ -217,9 +219,7 @@ def test_temporal_band_mod5_cut18_refusal_and_inverse_suffix(
     ]
     suffix = ["--modulus", "5", "--max-observer-terms"]
     assert main([*flags, f"{exponent},{cut},1,{full_period + 1}", *suffix, "4096"]) == 3
-    refused = _packet(capsys.readouterr().out)
-    assert refused["status"] == "unavailable"
-    assert refused["work"] == {"rows": 0, "digits": 0, "matrix_joins": 0}
+    _assert_refusal(capsys.readouterr().out)
 
     assert main([*flags, f"{exponent},{cut},1,{span - 1}", *suffix, "1"]) == 0
     packet = _packet(capsys.readouterr().out)

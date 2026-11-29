@@ -12,10 +12,12 @@ from unittest.mock import patch
 from number_compiler.sequences.antihydra import mahler_cf_temporal_band as temporal
 
 
-def literal(exponent: int, width: int, rows: int, modulus: int) -> list[list[int]]:
+def literal(
+    exponent: int, cut: int, width: int, rows: int, modulus: int
+) -> list[list[int]]:
     a, b, c, d = 1, 0, 0, 1
     for row in range(rows):
-        value = pow(5, exponent + row, 10000) // 10 ** (4 - width)
+        value = pow(5, exponent + row, 10**cut) // 10 ** (cut - width)
         for digit in f"{value:0{width}d}":
             coefficient = int(digit) + 1
             a, b, c, d = (
@@ -25,6 +27,13 @@ def literal(exponent: int, width: int, rows: int, modulus: int) -> list[list[int
                 c,
             )
     return [[a, b], [c, d]]
+
+
+def _matrix_and_work(output: str) -> tuple[object, dict[str, int]]:
+    response = cast(dict[str, object], json.loads(output))
+    info = cast(dict[str, object], response["info"])
+    packet = cast(dict[str, object], info["arithmetic.continued-fraction"])
+    return packet["matrix"], cast(dict[str, int], packet["work"])
 
 
 def main() -> None:
@@ -74,11 +83,8 @@ def main() -> None:
                     else:
                         code = run(args, shared_cache=False)
                 assert code == 0
-                response = cast(dict[str, object], json.loads(output.getvalue()))
-                info = cast(dict[str, object], response["info"])
-                packet = cast(dict[str, object], info["arithmetic.continued-fraction"])
-                assert packet["matrix"] == literal(11, width, rows, modulus)
-                work = cast(dict[str, int], packet["work"])
+                matrix, work = _matrix_and_work(output.getvalue())
+                assert matrix == literal(11, 4, width, rows, modulus)
                 if rows in (0, period):
                     assert work == {"rows": 0, "digits": 0, "matrix_joins": 0}
                 elif rows in (period - 2, period - 1):
@@ -87,10 +93,6 @@ def main() -> None:
 
     # One real public request crosses the half period but not the full period.
     # Literal folding remains independent of either periodic implementation.
-    a, b, c, d = 1, 0, 0, 1
-    for offset in range(3000):
-        digit = pow(5, 13 + offset, 10**13) // 10**12
-        a, b, c, d = ((a * (digit + 1) + b) % 5, a, (c * (digit + 1) + d) % 5, c)
     args = [
         "antihydra",
         "--nth",
@@ -111,11 +113,8 @@ def main() -> None:
     with contextlib.redirect_stdout(output):
         code = run(args, shared_cache=False)
     assert code == 0
-    response = cast(dict[str, object], json.loads(output.getvalue()))
-    info = cast(dict[str, object], response["info"])
-    packet = cast(dict[str, object], info["arithmetic.continued-fraction"])
-    assert packet["matrix"] == [[a, b], [c, d]]
-    work = cast(dict[str, int], packet["work"])
+    matrix, work = _matrix_and_work(output.getvalue())
+    assert matrix == literal(13, 13, 1, 3000, 5)
     assert work["rows"] == 1024
     assert work["digits"] == 1024
 
