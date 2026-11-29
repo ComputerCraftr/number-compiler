@@ -39,7 +39,7 @@ def test_bounded_literal_cuts(kind: Literal["N", "Z"], digit: int) -> None:
         assert result.at(offset) == value
         (value,) = _children(value)
     assert result.at(min(60, result.duration)) == value
-    for fragment in result.fragments:
+    for fragment in result.iter_fragments():
         for offset in {0, fragment.steps // 2, fragment.steps - 1}:
             assert _children(fragment.at(offset)) == [fragment.at(offset + 1)]
     children = _children(result.terminal)
@@ -53,3 +53,48 @@ def test_exponent_admission_and_cut_bounds() -> None:
     for offset in (-1, result.duration + 1):
         with pytest.raises(ValueError, match="outside"):
             result.at(offset)
+
+
+def test_weighted_cuts_at_every_fragment_boundary() -> None:
+    result = physical_first_stop("N", 2, 10)
+    offset = 0
+    for fragment in result.iter_fragments():
+        assert result.at(offset) == fragment.source
+        offset += fragment.steps
+        assert result.at(offset) == fragment.at(fragment.steps)
+    assert offset == result.duration
+
+
+def test_callbacks_charge_and_stop_before_large_power() -> None:
+    class FalsyCharge:
+        def __init__(self) -> None:
+            self.amounts: list[int] = []
+
+        def __bool__(self) -> bool:
+            return False
+
+        def __call__(self, amount: int) -> None:
+            self.amounts.append(amount)
+
+    work = FalsyCharge()
+    bits = FalsyCharge()
+    result = physical_first_stop("N", 2, 5, charge_work=work, charge_bits=bits)
+    assert work.amounts and bits.amounts
+    assert bits.amounts[0] == 21
+    old_work = len(work.amounts)
+    old_bits = len(bits.amounts)
+    result.at(result.duration // 2, charge_work=work, charge_bits=bits)
+    assert len(work.amounts) > old_work
+    assert len(bits.amounts) > old_bits
+
+    def refuse(amount: int) -> None:
+        raise RuntimeError(f"refused {amount}")
+
+    with pytest.raises(RuntimeError, match="refused 4000001"):
+        physical_first_stop("N", 2, 1_000_000, charge_bits=refuse)
+
+
+def test_boolean_offsets_are_not_admitted() -> None:
+    result = physical_first_stop("N", 2, 5)
+    with pytest.raises(ValueError, match="outside"):
+        result.at(False)

@@ -1,13 +1,14 @@
 """Rank-free physical first-stop writer candidate for comma boundaries.
 
-This executable construction is not a production authority.  Its bounded
+This executable construction is not a production authority. Its bounded
 receiver composition still requires the native source and Future proofs.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, TypeAlias
 
 from number_compiler.sequences.comma.arithmetic import (
     classify_near_port,
@@ -20,6 +21,19 @@ from number_compiler.sequences.comma.boundary_chart import (
     initial_chart,
 )
 
+Charge = Callable[[int], None] | None
+
+
+def _charge(callback: Charge, amount: int) -> None:
+    if callback is not None:
+        callback(amount)
+
+
+def _scale(exponent: int, charge_bits: Charge) -> int:
+    # 10**n has fewer than 4*n+1 bits; charge before materializing it.
+    _charge(charge_bits, 4 * exponent + 1)
+    return 10**exponent
+
 
 @dataclass(frozen=True, slots=True)
 class PhysicalFragment:
@@ -30,9 +44,13 @@ class PhysicalFragment:
     steps: int
     strict_increment: int | None = None
 
-    def at(self, offset: int) -> int:
+    def at(
+        self, offset: int, *, charge_work: Charge = None, charge_bits: Charge = None
+    ) -> int:
         if type(offset) is not int or not 0 <= offset <= self.steps:
             raise ValueError("offset is outside the physical fragment")
+        _charge(charge_work, 1)
+        _charge(charge_bits, self.source.bit_length() + offset.bit_length() + 16)
         if self.strict_increment is not None:
             return self.source + offset * self.strict_increment
         return self.source + phase_prefix_displacement(
@@ -41,10 +59,46 @@ class PhysicalFragment:
 
 
 @dataclass(frozen=True, slots=True)
-class PhysicalStop:
-    """First terminal and its literal path, including both endpoints."""
-
+class _Leaf:
     fragments: tuple[PhysicalFragment, ...]
+    duration: int
+    source: int
+    target: int
+
+
+@dataclass(frozen=True, slots=True)
+class _Join:
+    left: _Node
+    right: _Node
+    duration: int
+    source: int
+    target: int
+
+
+_Node: TypeAlias = _Leaf | _Join
+
+
+def _join(left: _Node, right: _Node, charge_work: Charge, charge_bits: Charge) -> _Join:
+    _charge(charge_work, 1)
+    _charge(charge_bits, left.duration.bit_length() + right.duration.bit_length())
+    if left.target != right.source:
+        raise ArithmeticError("physical writer fragments do not join")
+    return _Join(left, right, left.duration + right.duration, left.source, right.target)
+
+
+def _iter_fragments(node: _Node) -> Iterator[PhysicalFragment]:
+    if isinstance(node, _Leaf):
+        yield from node.fragments
+    else:
+        yield from _iter_fragments(node.left)
+        yield from _iter_fragments(node.right)
+
+
+@dataclass(frozen=True, slots=True)
+class PhysicalStop:
+    """First terminal and its balanced weighted path, including both endpoints."""
+
+    _tree: _Node
     source: int
     terminal: int
     exponent: int
@@ -53,82 +107,155 @@ class PhysicalStop:
 
     @property
     def duration(self) -> int:
-        return sum(fragment.steps for fragment in self.fragments)
+        return self._tree.duration
 
-    def at(self, offset: int) -> int:
+    def iter_fragments(self) -> Iterator[PhysicalFragment]:
+        """Inspect bounded round fragments without flattening the writer."""
+        return _iter_fragments(self._tree)
+
+    def at(
+        self, offset: int, *, charge_work: Charge = None, charge_bits: Charge = None
+    ) -> int:
         if type(offset) is not int or not 0 <= offset <= self.duration:
             raise ValueError("offset is outside the physical path")
-        for fragment in self.fragments:
+        node = self._tree
+        while isinstance(node, _Join):
+            _charge(charge_work, 1)
+            _charge(charge_bits, offset.bit_length() + node.left.duration.bit_length())
+            if offset <= node.left.duration:
+                node = node.left
+            else:
+                offset -= node.left.duration
+                node = node.right
+        for fragment in node.fragments:
+            _charge(charge_work, 1)
             if offset <= fragment.steps:
-                return fragment.at(offset)
+                return fragment.at(
+                    offset, charge_work=charge_work, charge_bits=charge_bits
+                )
             offset -= fragment.steps
-        return self.terminal
+        return node.target
 
 
 @dataclass(frozen=True, slots=True)
 class _Round:
-    fragments: tuple[PhysicalFragment, ...]
+    tree: _Leaf
     chart: BoundaryChart
     exponent: int
     fork_digit: int | None
     stopped: bool
 
 
-def _chart_value(chart: BoundaryChart, exponent: int) -> int:
-    scale = 10 ** (exponent + chart.delta)
+def _chart_value(chart: BoundaryChart, exponent: int, charge_bits: Charge) -> int:
+    scale = _scale(exponent + chart.delta, charge_bits)
     if chart.kind == "entry":
         return chart.leading * scale + chart.coordinate
     return (chart.leading + 1) * scale - chart.coordinate
 
 
-def _weight_value(weight: ChartWeight, exponent: int) -> int:
+def _weight_value(weight: ChartWeight, exponent: int, charge_bits: Charge) -> int:
     scaled = (
         0
         if weight.scale == 0
-        else weight.scale * 10 ** (exponent + weight.exponent_delta)
+        else weight.scale * _scale(exponent + weight.exponent_delta, charge_bits)
     )
+    _charge(charge_bits, scaled.bit_length() + weight.offset.bit_length() + 16)
     value, remainder = divmod(scaled + weight.offset, weight.denominator)
     if remainder or value < 0:
         raise ArithmeticError("physical chart weight is not a nonnegative integer")
     return value
 
 
-def _round(chart: BoundaryChart, exponent: int) -> _Round:
+def _check_progress(chart: BoundaryChart, target: BoundaryChart) -> None:
+    if chart.kind == "entry":
+        valid = (
+            target.kind == "near"
+            and target.leading == chart.leading
+            and target.delta == chart.delta
+        )
+    elif target.kind == "near":
+        valid = (
+            target.leading == chart.leading
+            and target.delta == chart.delta
+            and 0 < target.coordinate < chart.coordinate
+        )
+    else:
+        valid = target.leading == (
+            chart.leading % 9
+        ) + 1 and target.delta == chart.delta + int(chart.leading == 9)
+    if not valid:
+        raise ArithmeticError("physical chart does not make strict sector progress")
+
+
+def _round(
+    chart: BoundaryChart, exponent: int, charge_work: Charge, charge_bits: Charge
+) -> _Round:
     """Follow one decade by grouped Entry and Near transfers."""
     fragments: list[PhysicalFragment] = []
+    source = _chart_value(chart, exponent, charge_bits)
+    duration = 0
     while True:
+        _charge(charge_work, 1)
         if chart.kind == "near" and chart.coordinate > (
             10 * ((-chart.coordinate) % 10) + chart.leading + int(chart.leading < 9)
         ):
-            near = classify_near_port(chart.leading, chart.coordinate)
+            near = classify_near_port(
+                chart.leading,
+                chart.coordinate,
+                charge_work=charge_work,
+                charge_bits=charge_bits,
+            )
             steps = near.physical_steps
+            if steps <= 0:
+                raise ArithmeticError("grouped Near prefix has no physical progress")
             target = BoundaryChart(
                 "near", chart.leading, chart.delta, near.terminal_headroom
             )
             fork_digit = None
             strict_increment = None
         else:
-            move = chart_step(exponent % 924, chart)
-            steps = _weight_value(move.weight, exponent)
+            move = chart_step(exponent % 924, chart, charge_bits=charge_bits)
+            steps = _weight_value(move.weight, exponent, charge_bits)
             target = move.next_chart
             fork_digit = move.fork_a
             strict_increment = move.literal_increment if chart.kind == "near" else None
+        if target is not None:
+            _check_progress(chart, target)
         if steps:
             fragment = PhysicalFragment(
-                _chart_value(chart, exponent), chart.leading, steps, strict_increment
+                _chart_value(chart, exponent, charge_bits),
+                chart.leading,
+                steps,
+                strict_increment,
             )
-            if target is None or fragment.at(steps) != _chart_value(target, exponent):
+            if target is None or fragment.at(
+                steps, charge_work=charge_work, charge_bits=charge_bits
+            ) != _chart_value(target, exponent, charge_bits):
                 raise ArithmeticError(
                     "physical fragment does not reach its chart target"
                 )
             fragments.append(fragment)
+            _charge(charge_bits, duration.bit_length() + steps.bit_length())
+            duration += steps
         if target is None:
-            return _Round(tuple(fragments), chart, exponent, fork_digit, True)
+            leaf = _Leaf(
+                tuple(fragments),
+                duration,
+                source,
+                _chart_value(chart, exponent, charge_bits),
+            )
+            return _Round(leaf, chart, exponent, fork_digit, True)
         if target.delta != chart.delta:
             if target.delta != 1 or target.kind != "entry" or target.leading != 1:
                 raise ArithmeticError("invalid physical decade crossing")
-            return _Round(
+            leaf = _Leaf(
                 tuple(fragments),
+                duration,
+                source,
+                _chart_value(target, exponent, charge_bits),
+            )
+            return _Round(
+                leaf,
                 BoundaryChart("entry", 1, 0, target.coordinate),
                 exponent + 1,
                 None,
@@ -138,42 +265,52 @@ def _round(chart: BoundaryChart, exponent: int) -> _Round:
 
 
 def _dyadic(
-    level: int, chart: BoundaryChart, exponent: int
-) -> tuple[list[PhysicalFragment], _Round, int]:
+    level: int,
+    chart: BoundaryChart,
+    exponent: int,
+    charge_work: Charge,
+    charge_bits: Charge,
+) -> tuple[_Node, _Round, int]:
     """Compose 2**level source decades, retaining the first terminal."""
+    _charge(charge_work, 1)
     if level == 0:
-        result = _round(chart, exponent)
-        return list(result.fragments), result, 0 if result.stopped else 1
-    fragments, result, crossed = _dyadic(level - 1, chart, exponent)
+        result = _round(chart, exponent, charge_work, charge_bits)
+        return result.tree, result, 0 if result.stopped else 1
+    first, result, crossed = _dyadic(
+        level - 1, chart, exponent, charge_work, charge_bits
+    )
     if result.stopped:
-        return fragments, result, crossed
-    later, result, more = _dyadic(level - 1, result.chart, result.exponent)
-    return fragments + later, result, crossed + more
+        return first, result, crossed
+    later, result, more = _dyadic(
+        level - 1, result.chart, result.exponent, charge_work, charge_bits
+    )
+    return _join(first, later, charge_work, charge_bits), result, crossed + more
 
 
 def physical_first_stop(
-    kind: Literal["N", "Z"], digit: int, exponent: int
+    kind: Literal["N", "Z"],
+    digit: int,
+    exponent: int,
+    *,
+    charge_work: Charge = None,
+    charge_bits: Charge = None,
 ) -> PhysicalStop:
     """Construct the first physical fork or landmine from one boundary."""
     if type(exponent) is not int or exponent < 5:
         raise ValueError("comma boundary exponent must be at least five")
     chart = initial_chart(kind, digit)
-    source = _chart_value(chart, exponent)
-    first = _round(chart, exponent)
-    fragments = list(first.fragments)
+    first = _round(chart, exponent, charge_work, charge_bits)
+    tree: _Node = first.tree
     crossed = 0 if first.stopped else 1
     result = first
     if not result.stopped:
-        later, result, more = _dyadic(5, result.chart, result.exponent)
-        fragments.extend(later)
+        later, result, more = _dyadic(
+            5, result.chart, result.exponent, charge_work, charge_bits
+        )
+        tree = _join(tree, later, charge_work, charge_bits)
         crossed += more
     if not result.stopped:
         raise ArithmeticError("symbolic receiver remained open after 32 decades")
     return PhysicalStop(
-        tuple(fragments),
-        source,
-        _chart_value(result.chart, result.exponent),
-        result.exponent,
-        result.fork_digit,
-        crossed,
+        tree, tree.source, tree.target, result.exponent, result.fork_digit, crossed
     )
