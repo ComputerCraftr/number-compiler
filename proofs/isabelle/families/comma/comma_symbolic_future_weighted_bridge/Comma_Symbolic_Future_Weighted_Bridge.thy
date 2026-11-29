@@ -60,9 +60,77 @@ qed
 
 end
 
+definition comma_symbolic_writer_append_child ::
+    "('s \<Rightarrow> nat) \<Rightarrow> ('s \<Rightarrow> 's) \<Rightarrow>
+      's comma_symbolic_writer_action \<Rightarrow> 's comma_symbolic_writer_action" where
+  "comma_symbolic_writer_append_child value selected action =
+    \<lparr>comma_writer_advance = selected,
+     comma_writer_duration = (\<lambda>s. Suc (comma_writer_duration action s)),
+     comma_writer_point = (\<lambda>s i. if i \<le> comma_writer_duration action s
+        then comma_writer_point action s i else value (selected s))\<rparr>"
+
+lemma comma_symbolic_writer_append_child_duration:
+  "0 < comma_writer_duration (comma_symbolic_writer_append_child value selected action) s"
+  by (simp add: comma_symbolic_writer_append_child_def)
+
+theorem comma_symbolic_writer_append_child_sound:
+  assumes sound: "comma_symbolic_writer_action_sound value admitted action"
+    and selected_admitted: "\<And>s. admitted s \<Longrightarrow> admitted (selected s)"
+    and child: "\<And>s. admitted s \<Longrightarrow>
+      comma_child (value (comma_writer_advance action s)) (value (selected s))"
+  shows "comma_symbolic_writer_action_sound value admitted
+    (comma_symbolic_writer_append_child value selected action)"
+  unfolding comma_symbolic_writer_action_sound_def
+proof (intro allI impI)
+  fix s
+  assume source: "admitted s"
+  let ?extended = "comma_symbolic_writer_append_child value selected action"
+  let ?duration = "comma_writer_duration action s"
+  let ?terminal = "value (comma_writer_advance action s)"
+  have first: "comma_writer_point action s 0 = value s"
+    and terminal: "comma_writer_point action s ?duration = ?terminal"
+    using sound source by (simp_all add: comma_symbolic_writer_action_sound_def)
+  have end_to_child: "comma_child ?terminal (value (selected s))"
+    by (rule child[OF source])
+  have cut: "comma_literal_path i (value s) (comma_writer_point ?extended s i) \<and>
+      comma_literal_path (Suc ?duration - i) (comma_writer_point ?extended s i) (value (selected s))"
+    if within: "i \<le> Suc ?duration" for i
+  proof (cases "i \<le> ?duration")
+    case True
+    have prefix: "comma_literal_path i (value s) (comma_writer_point action s i)"
+      and suffix: "comma_literal_path (?duration-i) (comma_writer_point action s i) ?terminal"
+      using comma_symbolic_writer_checked_cut[OF sound source True] by blast+
+    have extended_suffix: "comma_literal_path (Suc (?duration-i)) (comma_writer_point action s i)
+        (value (selected s))"
+      by (rule comma_literal_path_snoc[OF suffix end_to_child])
+    have "Suc ?duration - i = Suc (?duration-i)" using True by arith
+    with prefix extended_suffix True show ?thesis
+      by (simp add: comma_symbolic_writer_append_child_def)
+  next
+    case False
+    have index: "i = Suc ?duration" using within False by arith
+    have before: "comma_literal_path ?duration (value s) ?terminal"
+      using comma_symbolic_writer_checked_cut[OF sound source, of ?duration] terminal by simp
+    have path: "comma_literal_path (Suc ?duration) (value s) (value (selected s))"
+      by (rule comma_literal_path_snoc[OF before end_to_child])
+    show ?thesis using path index by (simp add: comma_symbolic_writer_append_child_def comma_literal_path.zero)
+  qed
+  show "admitted (comma_writer_advance ?extended s) \<and>
+      comma_writer_point ?extended s 0 = value s \<and>
+      comma_writer_point ?extended s (comma_writer_duration ?extended s) =
+        value (comma_writer_advance ?extended s) \<and>
+      (\<forall>i\<le>comma_writer_duration ?extended s.
+        comma_literal_path i (value s) (comma_writer_point ?extended s i) \<and>
+        comma_literal_path (comma_writer_duration ?extended s-i)
+          (comma_writer_point ?extended s i) (value (comma_writer_advance ?extended s)))"
+    using selected_admitted[OF source] first cut
+    by (auto simp: comma_symbolic_writer_append_child_def)
+qed
+
 ML \<open>
   val checked = @{thms comma_symbolic_future_source.selected_weighted_writer_cut
-    comma_symbolic_future_source.selected_source_dyadic_writer_cut};
+    comma_symbolic_future_source.selected_source_dyadic_writer_cut
+    comma_symbolic_writer_append_child_duration comma_symbolic_writer_append_child_sound};
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "Future weighted writer bridge"
     (Comma_Proof_Dependency_Audit.native_paths @
       Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
