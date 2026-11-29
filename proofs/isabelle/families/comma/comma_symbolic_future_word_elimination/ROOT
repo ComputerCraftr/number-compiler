@@ -1,0 +1,3 @@
+session Comma_Symbolic_Future_Word_Elimination = Comma_Symbolic_Future_Graph +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Future_Word_Elimination
