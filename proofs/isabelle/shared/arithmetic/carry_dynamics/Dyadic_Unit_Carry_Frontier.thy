@@ -113,6 +113,17 @@ proof -
   finally show ?thesis .
 qed
 
+corollary dyadic_subtract_outgoing_borrow_bit:
+  fixes raw correction :: int
+  assumes "position < width"
+  shows "bit (drop_bit 1 (raw XOR correction XOR
+        take_bit (Suc width) (raw - correction))) position
+    \<longleftrightarrow> raw mod 2^(Suc position) < correction mod 2^(Suc position)"
+  using dyadic_subtract_borrow_bit[where cut="Suc position"
+      and precision="Suc width" and raw=raw and correction=correction]
+    assms by (simp only: bit_drop_bit_eq comp_apply One_nat_def add_Suc add_0_left
+      Suc_less_eq)
+
 lemma dyadic_unit_power_phase_reduction:
   fixes a :: nat
   assumes unit_return: "a^period mod 2^precision = 1"
@@ -515,6 +526,7 @@ qed
 ML \<open>
   val checked = @{thms dyadic_affine_carry_at_def
     radix_affine_carry_after_block int_subtract_prefix_borrow dyadic_subtract_borrow_bit
+    dyadic_subtract_outgoing_borrow_bit
     dyadic_affine_carry_shift_source
     dyadic_unit_power_phase_reduction dyadic_unit_return_doubles
     dyadic_unit_phase_period_def dyadic_three_return_large

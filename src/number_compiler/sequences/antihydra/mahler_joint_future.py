@@ -27,6 +27,7 @@ from number_compiler.arithmetic.fields.consumer_pullback import (
 from number_compiler.arithmetic.fields.consumer_pullback import (
     HalfOpenInterval as Interval,
 )
+from number_compiler.arithmetic.fields.dyadic_unit_phase import dyadic_difference_word
 from number_compiler.arithmetic.fields.integer_congruence import exact_modular_power
 from number_compiler.arithmetic.fields.morphism_core import balanced_fold, binary_power
 from number_compiler.arithmetic.fields.two_adic import v2_positive
@@ -875,7 +876,8 @@ class MahlerJointFutureAction:
             ((next_five - r2) * exact_modular_power(modulus_2, -1, modulus_5))
             % modulus_5
         )
-        if next_decimal != next_source % (10**decimal_places):
+        decimal_modulus = modulus_2 * modulus_5
+        if next_decimal != next_source % decimal_modulus:
             raise ArithmeticError("joint CRT reconstruction disagrees with source")
         next_fraction = None if fraction is None else self.fraction_endpoint(fraction)
         next_branch_safe = (
@@ -883,14 +885,11 @@ class MahlerJointFutureAction:
             if next_fraction is None
             else self.bit(epsilon).guard.contains(next_fraction)
         )
-        source_decimal = current % (10**decimal_places)
-        binary_borrows = decimal_borrows = 0
-        carry = 0
-        for i in range(bits):
-            out_bit = (next_binary >> i) & 1
-            in_bit = (current >> i) & 1
-            carry = int(out_bit < in_bit + carry)
-            binary_borrows |= carry << i
+        source_decimal = current % decimal_modulus
+        # The extra top bit retains the final outgoing borrow.
+        _, incoming_borrows = dyadic_difference_word(next_binary, a, limb - 1)
+        binary_borrows = incoming_borrows >> 1
+        decimal_borrows = 0
         carry = 0
         decimal_in: int = source_decimal
         decimal_out: int = next_decimal

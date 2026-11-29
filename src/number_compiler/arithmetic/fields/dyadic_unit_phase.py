@@ -273,6 +273,12 @@ class DyadicBorrowFrontier:
     cuts: tuple[DyadicBorrowCut, ...]
 
 
+def dyadic_difference_word(minuend: int, subtrahend: int, mask: int) -> tuple[int, int]:
+    """Return the wrapped difference and incoming borrows of two reduced words."""
+    difference = (minuend - subtrahend) & mask
+    return difference, minuend ^ subtrahend ^ difference
+
+
 def dyadic_borrow_frontier(
     raw_phase: DyadicUnitPhase,
     raw_source: int,
@@ -327,8 +333,9 @@ def dyadic_borrow_frontier(
         correction_multiplier * (correction_source & prefix_mask)
     ) & prefix_mask
     width_mask = (1 << chunk_width) - 1
-    physical_window = (raw_prefix_window - correction_prefix_window) & prefix_mask
-    borrow_bits = raw_prefix_window ^ correction_prefix_window ^ physical_window
+    physical_window, borrow_bits = dyadic_difference_word(
+        raw_prefix_window, correction_prefix_window, prefix_mask
+    )
     terminal_borrow = int(raw_prefix_window < correction_prefix_window)
     chunks_by_position: dict[int, DyadicBorrowCut] = {}
     for position in set(positions):
