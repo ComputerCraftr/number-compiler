@@ -947,3 +947,8 @@ session Comma_Symbolic_Full_Source_Levels in comma_symbolic_full_source_levels =
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_Full_Source_Levels
+
+session Comma_Symbolic_Future_Export_Encoding in comma_symbolic_future_export_encoding = Comma_Symbolic_Future_Class_Table +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Future_Export_Encoding
