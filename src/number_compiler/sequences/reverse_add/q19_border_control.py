@@ -37,7 +37,7 @@ from .border_carry_safety import (
     conditional_return_from_trace,
 )
 from .diagonal_growth_bank import BorderWidthWork
-from .q19_border_scratch import _border_width_scratch
+from .q19_border_scratch import border_width_scratch
 from .q19_border_snapshots import (
     outer_pairs_snapshot,
     tuple_snapshot,
@@ -387,7 +387,7 @@ class CertifiedBorderGrowth:
             self.owner.ledger.bump(_BORDER_WIDTH_METRIC_KEYS[kind], amount)
 
         try:
-            with _border_width_scratch(self.owner) as adjust_memory:
+            with border_width_scratch(self.owner) as adjust_memory:
                 power = UniversalBorderWidthPower(
                     self.window_tiles[0],
                     entry_width=self.source.pair_width,

@@ -542,6 +542,10 @@ def test_four_step_quiet_aperture_is_source_bound_and_transactional(
         assert ledger.counters["reverse_quotient_q19_edge_source_reads"] == reads
         assert ledger.counters["reverse_quotient_q19_edge_cells"] == work
         assert certificate.aperture_budget > 0
+        ring = certificate.temporal_ring_bank(duration=2, positions=(0,))
+        comparison = certificate.directed_growth_diagonal(0, 0, window=2)
+        ring.validate()
+        comparison.validate_source_authority()
         assert ledger.audit_payload_contracts().owns_root(
             "reverse_add", owner, ledger=ledger
         )
@@ -607,7 +611,7 @@ def test_quiet_aperture_refusal_and_budget_publish_nothing(
             owner, owner.initial, [1, 0, 1, 0], 214, (outer, tiles)
         ) == (21, 0)
         assert calls == 1
-        assert outer == tiles == [None] * 5
+        assert outer == [None] * 5 and tiles == [None] * 5
         assert ledger.counters["reverse_quotient_q19_edge_cells"] == 5
 
         def wrong_width(
@@ -620,7 +624,7 @@ def test_quiet_aperture_refusal_and_budget_publish_nothing(
             quiet.fill_final_quiet(
                 owner, owner.initial, [1, 0, 1, 0], 214, (outer, tiles)
             )
-        assert outer == tiles == [None] * 5
+        assert outer == [None] * 5 and tiles == [None] * 5
         other_ledger = ResourceLedger()
         other = ReversePairQ19OutputOwner(other_ledger, (1,) * 42, base=10)
         try:

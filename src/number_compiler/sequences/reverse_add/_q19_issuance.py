@@ -38,7 +38,7 @@ class _SnapshotRecord(Protocol):
 _Record = TypeVar("_Record", bound=_SnapshotRecord)
 
 
-def _border_certificate_key(
+def border_certificate_key(
     source: ReversePairOutputOccurrence,
     steps: int,
     window_digits: int,
@@ -337,7 +337,7 @@ class Q19IssuanceRegistry:
     ]:
         self.check_open()
         self.owner.validate_occurrence(source)
-        key = _border_certificate_key(source, steps, window_digits, guarded, aperture)
+        key = border_certificate_key(source, steps, window_digits, guarded, aperture)
         return key, self.border_certificates.get(key)
 
     def lookup_border(
@@ -431,7 +431,7 @@ class Q19IssuanceRegistry:
         if self.owner.is_disposed:
             return
         self.check_open()
-        key = _border_certificate_key(
+        key = border_certificate_key(
             certificate.source,
             len(certificate.growth_word),
             certificate.window_digits,

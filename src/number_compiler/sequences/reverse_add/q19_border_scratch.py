@@ -11,7 +11,7 @@ if TYPE_CHECKING:
 
 
 @contextmanager
-def _border_width_scratch(
+def border_width_scratch(
     owner: ReversePairQ19OutputOwner,
 ) -> Generator[Callable[[int, int], None], None, None]:
     """Dynamically reserve the live graph frontier on its owner ledger."""

@@ -24,6 +24,7 @@ from number_compiler.resources.owned_memo import (
     OwnedMemoAuditSnapshot,
 )
 from number_compiler.resources.stores import LedgerDict, LedgerList
+from number_compiler.sequences.reverse_add._q19_issuance import border_certificate_key
 from number_compiler.sequences.reverse_add.q19_summary_audit import (
     occurrence_summary,
     summary_matches,
@@ -638,9 +639,8 @@ def audit_reverse_pair_output_roots(
                 and certificate_binding == certificate.publication_snapshot()
                 and type(certificate_key) is tuple
                 and certificate_key
-                == (
-                    certificate.source.root,
-                    certificate.source.temporal_steps,
+                == border_certificate_key(
+                    certificate.source,
                     len(certificate.growth_word),
                     certificate.window_digits,
                     certificate.birth_inlet is not None,
@@ -804,14 +804,12 @@ def audit_reverse_pair_output_roots(
                     and ring.certificate.source.owner is state.authority
                     and _memo_get(
                         state.border_certificates,
-                        (
-                            (
-                                ring.certificate.source.root,
-                                ring.certificate.source.temporal_steps,
-                                len(ring.certificate.growth_word),
-                                ring.certificate.window_digits,
-                                ring.certificate.birth_inlet is not None,
-                            )
+                        border_certificate_key(
+                            ring.certificate.source,
+                            len(ring.certificate.growth_word),
+                            ring.certificate.window_digits,
+                            ring.certificate.birth_inlet is not None,
+                            ring.certificate.aperture_budget > 0,
                         ),
                     )
                     is not None
@@ -857,14 +855,12 @@ def audit_reverse_pair_output_roots(
                     is comparison.certificate.source
                     and _memo_get(
                         state.border_certificates,
-                        (
-                            (
-                                comparison.certificate.source.root,
-                                comparison.certificate.source.temporal_steps,
-                                len(comparison.certificate.growth_word),
-                                comparison.certificate.window_digits,
-                                comparison.certificate.birth_inlet is not None,
-                            )
+                        border_certificate_key(
+                            comparison.certificate.source,
+                            len(comparison.certificate.growth_word),
+                            comparison.certificate.window_digits,
+                            comparison.certificate.birth_inlet is not None,
+                            comparison.certificate.aperture_budget > 0,
                         ),
                     )
                     is not None
