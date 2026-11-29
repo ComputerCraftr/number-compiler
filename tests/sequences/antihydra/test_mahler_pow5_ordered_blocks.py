@@ -362,6 +362,40 @@ def test_settled_spatial_rejects_changed_cursor_and_foreign_tile() -> None:
     assert ledger.nodes == ledger.entries == 0
 
 
+@pytest.mark.parametrize("exponent", [9, 48])
+def test_spatial_byte_fallback_seals_the_word_and_successor(
+    monkeypatch: pytest.MonkeyPatch, exponent: int
+) -> None:
+    ledger = ResourceLedger(max_nodes=10_000)
+    with Pow5OrderedBlockSource(ledger, spatial=True) as source:
+        for _ in range(exponent - 1):
+            source.next_block(1, 40)
+        block = source.next_block(1, 40)
+        row = str(5**exponent)
+        assert isinstance(object.__getattribute__(source, "_word"), bytes)
+        assert block.product == literal_action(row)
+        with monkeypatch.context() as changed:
+            changed.setattr(source, "_word", bytes(len(row)))
+            with pytest.raises(ValueError, match="word source binding changed"):
+                block.segment(1, 1)
+        product = block.product
+        entries = product.entries
+        object.__setattr__(product, "entries", (1, 0, 0, 1))
+        try:
+            with pytest.raises(ValueError, match="word source binding changed"):
+                _ = block.product
+        finally:
+            object.__setattr__(product, "entries", entries)
+        monkeypatch.setattr(source, "_exponent", exponent + 1)
+        with pytest.raises(ValueError, match="word source binding changed"):
+            source.next_block(1, 40)
+        monkeypatch.setattr(source, "_exponent", exponent)
+        assert source.next_block(1, 40).product == literal_action(
+            str(5 ** (exponent + 1))
+        )
+    assert ledger.nodes == ledger.entries == 0
+
+
 def test_spatial_ordered_block_uses_only_open_head_and_guarded_suffix(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -208,8 +208,8 @@ class Pow5OrderedBlockSource:
         self._spatial_trace: Pow5SpatialTrace | None = None
         self._spatial_value = False
         self._word: bytes | tuple[PackedPow5Row, ...] | None = None
-        self._packed_binding: (
-            tuple[tuple[PackedPow5Row, ...], int, MatrixEntries] | None
+        self._word_binding: (
+            tuple[bytes | tuple[PackedPow5Row, ...], int, MatrixEntries] | None
         ) = None
         self._word_product: Matrix2 | None = None
         if spatial:
@@ -243,7 +243,7 @@ class Pow5OrderedBlockSource:
         self._arena_binding = None
         self._value = 0
         self._word = None
-        self._packed_binding = None
+        self._word_binding = None
         self._word_product = None
         self._tile = None
         self._tile_binding = None
@@ -265,12 +265,13 @@ class Pow5OrderedBlockSource:
             raise RuntimeError("ordered CF source is closed")
         if block is not self._block or epoch != self._epoch:
             raise ValueError("ordered CF block is stale or foreign")
-        if self._packed_binding is not None:
-            rows, _, product = self._packed_binding
+        if self._word is not None or self._word_binding is not None:
+            word_binding = self._word_binding
             if (
-                self._word is not rows
+                word_binding is None
+                or self._word is not word_binding[0]
                 or self._word_product is None
-                or self._word_product.entries != product
+                or self._word_product.entries != word_binding[2]
                 or self._word_product.modulus is not None
                 or (
                     self._value,
@@ -281,7 +282,7 @@ class Pow5OrderedBlockSource:
                 )
                 != self._source_binding
             ):
-                raise ValueError("packed CF block source binding changed")
+                raise ValueError("ordered CF word source binding changed")
         if self._arena_binding is not None:
             arena, generation, root, root_node = self._arena_binding
             if (
@@ -330,10 +331,8 @@ class Pow5OrderedBlockSource:
         self._authenticate(block, epoch)
         if self._tile is not None:
             return self._tile.length
-        if self._packed_binding is not None:
-            return self._packed_binding[1]
-        if self._word is not None:
-            return len(self._word)
+        if self._word_binding is not None:
+            return self._word_binding[1]
         assert self._arenas is not None
         return self._arenas[self._active].nodes[self._root].length
 
@@ -660,6 +659,8 @@ class Pow5OrderedBlockSource:
             raise RuntimeError("ordered CF source is closed")
         if self._block is not None and (
             self._arena_binding is not None
+            or self._word is not None
+            or self._word_binding is not None
             or (self._tile is not None and self._tile.defer_product)
         ):
             self._authenticate(self._block, self._epoch)
@@ -822,7 +823,7 @@ class Pow5OrderedBlockSource:
                     raise StopIteration("power-of-five source exponent exceeds 4096")
                 word: bytes | tuple[PackedPow5Row, ...] | None = None
                 word_product = None
-                packed_binding = None
+                word_binding = None
                 values: dict[int, Matrix2] = {}
                 if arena is None:
                     root = 0
@@ -830,10 +831,11 @@ class Pow5OrderedBlockSource:
                         word = tuple(packed_rows)
                         extent = max_coefficients - remaining
                         word_product = packed_pow5_segment(word, 0, extent)
-                        packed_binding = (word, extent, word_product.entries)
                     else:
                         word = bytes(digit_bytes)
+                        extent = len(word)
                         word_product = ordered_decimal_continuant(word)
+                    word_binding = (word, extent, word_product.entries)
                 else:
                     _, root = forest[0]
                     for _, node in forest[1:]:
@@ -849,7 +851,7 @@ class Pow5OrderedBlockSource:
                     self._closed = True
                     self._block = None
                     self._word = None
-                    self._packed_binding = None
+                    self._word_binding = None
                     self._word_product = None
                     self._values.clear()
                     self._arena_binding = None
@@ -884,14 +886,14 @@ class Pow5OrderedBlockSource:
                     self._tile = None
                     self._tile_binding = None
                     self._word = word
-                    self._packed_binding = packed_binding
+                    self._word_binding = word_binding
                     self._word_product = word_product
                     self._block = block
                     self._exponent = exponent
                     self._value = value
                     self._spatial_value = spatial_value
                     self._offset = offset
-                    if spatial_value:
+                    if word is not None:
                         self._width = width
                         self._source_binding = (
                             value,
