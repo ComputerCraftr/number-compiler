@@ -117,7 +117,7 @@ ML \<open>
       not (Thm_Deps.has_skip_proof [receipt,advanced,reference]) then ()
     else error "row square fixture uses oracle or skipped proof";
   val checked = @{thms comma_sparse_square_from_row_receipts};
-  val _ = Comma_Proof_Dependency_Audit.require_paths ctxt "Exact dyadic row square"
+  val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "Exact dyadic row square"
     (Comma_Proof_Dependency_Audit.native_paths @ Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
 \<close>
 end

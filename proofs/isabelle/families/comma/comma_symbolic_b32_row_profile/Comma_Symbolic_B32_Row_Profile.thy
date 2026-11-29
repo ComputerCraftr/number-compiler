@@ -83,7 +83,7 @@ ML \<open>
   val _ = if null (Thm_Deps.all_oracles [row]) andalso not (Thm_Deps.has_skip_proof [row])
     then () else error "profile fixture uses oracle or skipped proof";
   val checked = @{thms comma_sparse_square_from_row_receipts};
-  val _ = Comma_Proof_Dependency_Audit.require_paths ctxt "Sparse row composition"
+  val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "Sparse row composition"
     (Comma_Proof_Dependency_Audit.native_paths @ Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "sparse row composition uses oracle or skipped proof";
