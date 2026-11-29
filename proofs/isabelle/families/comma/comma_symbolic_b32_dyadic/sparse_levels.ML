@@ -95,11 +95,39 @@ struct
 
       fun base seeds =
         Comma_Proof_Profile.semantic_scope session "sparse-dyadic" (SOME 0) NONE
-          "dyadic-level" (fn _ => let
-            val _ = checked_rows seeds
+          "dyadic-level" (fn parent => let
+            val rows = checked_rows seeds
             val request = level_request seeds 0
-            val context = replay |> Simplifier.add_simps @{thms comma_sparse_levels.simps(1)}
-          in output request (Simplifier.rewrite context (Thm.cterm_of ctxt request)) end)
+            val compact = @{term comma_sparse_compact}
+            val map_compact = @{term "map comma_sparse_compact"}
+            val rowT = @{typ comma_guarded_row}
+            val listT = HOLogic.listT rowT
+            val cons = Const (@{const_name Cons},rowT --> listT --> listT)
+            fun loop _ [] =
+                  Conv.rewr_conv (@{thm list.map(1)} RS @{thm eq_reflection})
+                    (Thm.cterm_of ctxt (map_compact $ HOLogic.mk_list rowT []))
+              | loop cid (row::rest) =
+                  let
+                    val suffix = HOLogic.mk_list rowT (row::rest)
+                    val step = Conv.rewr_conv (@{thm list.map(2)} RS @{thm eq_reflection})
+                      (Thm.cterm_of ctxt (map_compact $ suffix))
+                    val row_request = compact $ row
+                    val row_eq = Comma_Proof_Profile.detail_scope session "sparse-dyadic" (SOME cid)
+                      parent "base-row-compact" (fn _ =>
+                        Simplifier.rewrite replay (Thm.cterm_of ctxt row_request))
+                    val _ = if Thm.term_of (Thm.lhs_of row_eq) aconv row_request andalso
+                      null (Thm.hyps_of row_eq) andalso Thm.nprems_of row_eq = 0 andalso
+                      null (Thm.tpairs_of row_eq) then () else error "base row compact changed request"
+                    val _ = ignore (checked_row (Thm.term_of (Thm.rhs_of row_eq)))
+                    val tail_eq = loop (cid+1) rest
+                    val combined = Thm.combination
+                      (Thm.combination (Thm.reflexive (Thm.cterm_of ctxt cons)) row_eq) tail_eq
+                  in Thm.transitive step combined end
+            val step = Drule.infer_instantiate ctxt
+              [(("rows",0),Thm.cterm_of ctxt seeds)] @{thm comma_sparse_levels.simps(1)} |> mk_meta_eq
+            val result = Comma_Proof_Profile.detail_scope session "sparse-dyadic" (SOME 0)
+              parent "base-map-assembly" (fn _ => Thm.transitive step (loop 0 rows))
+          in output request result end)
 
       fun square seeds level previous =
         Comma_Proof_Profile.semantic_scope session "sparse-dyadic" (SOME (level+1)) NONE
