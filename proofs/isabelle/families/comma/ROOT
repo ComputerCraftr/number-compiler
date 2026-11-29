@@ -797,3 +797,9 @@ session Comma_Symbolic_B32_Dyadic in comma_symbolic_b32_dyadic = Comma_Symbolic_
   sessions Comma_Symbolic_B32_Clock
   theories
     Comma_Symbolic_B32_Dyadic
+
+session Comma_Symbolic_B32_Seed_One in comma_symbolic_b32_seed_one = Comma_Symbolic_B32_Row +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Near_Source Comma_Symbolic_B32_Support_Projection
+  theories
+    Comma_Symbolic_B32_Seed_One
