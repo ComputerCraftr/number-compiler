@@ -50,6 +50,24 @@ def test_wheel_rejects_obsolete_build_products(tmp_path: Path, fault: str) -> No
             validate_wheel_contents(wheel, source)
 
 
+def test_comma_wheel_rejects_duplicate_resource_even_if_last_copy_matches(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "src"
+    resource = source / "number_compiler" / "kernels" / FUTURE_PROVIDER_ASSET
+    resource.parent.mkdir(parents=True)
+    resource.write_bytes(b"reviewed artifact")
+    name = f"number_compiler/kernels/{FUTURE_PROVIDER_ASSET}"
+    wheel = tmp_path / "package.whl"
+    with ZipFile(wheel, "w") as archive:
+        archive.writestr(name, b"different artifact")
+        with pytest.warns(UserWarning, match="Duplicate name"):
+            archive.writestr(name, b"reviewed artifact")
+    with pytest.raises(ValueError, match="duplicate package files") as duplicate:
+        validate_wheel_contents(wheel, source)
+    assert name in str(duplicate.value)
+
+
 @pytest.mark.parametrize(
     "shape", ["pure", "native", "unrequested", "missing", "wrong-abi", "source-leak"]
 )

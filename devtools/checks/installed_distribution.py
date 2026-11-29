@@ -10,6 +10,7 @@ import sys
 import sysconfig
 import tempfile
 import zipfile
+from collections import Counter
 from hashlib import sha256
 from pathlib import Path
 from time import perf_counter
@@ -120,11 +121,17 @@ def validate_wheel_contents(
             raise ValueError(
                 "wheel contains multiple copies of a requested native extension"
             )
-        packaged = {
+        package_members = [
             name
             for name in members
             if name.startswith("number_compiler/") and not name.endswith("/")
-        }
+        ]
+        duplicates = sorted(
+            name for name, count in Counter(package_members).items() if count > 1
+        )
+        if duplicates:
+            raise ValueError(f"wheel contains duplicate package files: {duplicates}")
+        packaged = set(package_members)
         if packaged != expected_names:
             raise ValueError(
                 {
