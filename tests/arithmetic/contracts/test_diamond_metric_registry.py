@@ -51,24 +51,6 @@ def test_unpublished_reservation_does_not_create_a_reported_diamond_node() -> No
     assert ledger.snapshot().nodes == 10
 
 
-def test_mixed_cell_arena_reports_actual_image_records_without_double_counting() -> (
-    None
-):
-    from number_compiler.hashlife.actions.diamond_actions import CellNode
-
-    ledger = ResourceLedger()
-    owner = ledger.register("mixed cells", "diamond_cell")
-    records: LedgerList[object]
-    records = ledger.make_list(owner)
-    ledger.reserve(owner, entries=2, nodes=2)
-    records.extend(
-        (CellNode("source", 0, source_tile=0), CellNode("image", 0, left=0, action=0))
-    )
-    counts = observed_node_partition(ledger.inventory(), dict(ledger.iter_containers()))
-    assert counts["image_action_nodes"] == counts["diamond_cell_nodes"] == 1
-    assert sum(counts.values()) == 2
-
-
 def test_diamond_roles_cannot_reclassify_a_packed_history_as_an_action() -> None:
     for role in ("temporal_action", "image_action", "diamond_cell"):
         ledger = ResourceLedger()

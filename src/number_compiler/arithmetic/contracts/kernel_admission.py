@@ -44,9 +44,6 @@ def immutable_atom(
         clone = NonblankBlockEffect(effect.base, effect.blank)
     elif family_hooks is not None and family_hooks.owns_effect(effect):
         clone = family_hooks.clone(effect)
-    elif family_hooks is not None and family_hooks.owns_compatibility(effect):
-        family_hooks.validate_compatibility(effect)
-        clone = effect
     else:
         raise UnsupportedInterfaceError(
             "generic lazy atoms require a complete immutable finite interface"

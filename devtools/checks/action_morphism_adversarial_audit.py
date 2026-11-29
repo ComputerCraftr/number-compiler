@@ -24,27 +24,14 @@ from number_compiler.resources.temporal_diagnostics import METRICS_SCHEMA_VERSIO
 
 ROOT = repository_root()
 CASES = {
-    "diamond_semantic_payloads": (
+    "canonical_tile_payloads": (
         "tests/hashlife/observation/test_diamond_payload_audit.py",
         "tests/arithmetic/contracts/test_diamond_metric_registry.py",
-        "tests/hashlife/execution/test_diamond_geometry_payloads.py",
+        "tests/hashlife/execution/test_tile_public_routes.py",
     ),
-    "diamond_complete_kernels": (
+    "canonical_primitive_kernels": (
         "tests/arithmetic/contracts/test_diamond_kernel.py",
-        "tests/arithmetic/contracts/test_diamond_kernel_bridge.py",
-    ),
-    "diamond_scoped_actions": (
-        "tests/arithmetic/contracts/test_diamond_actions.py",
-        "tests/arithmetic/contracts/test_diamond_boundary.py",
-    ),
-    "diamond_midpoint_execution": (
-        "tests/arithmetic/contracts/test_diamond_runtime.py",
-        "tests/hashlife/execution/test_diamond_query.py",
-        "tests/hashlife/interfaces/test_diamond_runtime_security.py",
-    ),
-    "diamond_parametric_macro_transfers": (
-        "tests/arithmetic/contracts/test_diamond_pair_macros.py",
-        "tests/hashlife/execution/test_diamond_primitive_pair.py",
+        "tests/arithmetic/contracts/test_primitive_semantics.py",
     ),
     "certificate_binding": (
         "tests/arithmetic/contracts/test_certificate_binding_audit.py",

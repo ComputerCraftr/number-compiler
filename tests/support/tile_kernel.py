@@ -29,7 +29,9 @@ from number_compiler.hashlife.tiles.tiles import (
 )
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
-from number_compiler.sequences.collatz.tile_family_hooks import collatz_tile_hooks
+from number_compiler.sequences.collatz.tile_family_hooks import (
+    collatz_runtime_tile_hooks,
+)
 from number_compiler.sequences.reverse_add.tile_pair_transfer import (
     ReverseAddFinitePairTransferFactory,
 )
@@ -48,7 +50,11 @@ def make_tile_runtime(
     kernels = DiamondKernelArena(ledger)
     interfaces = DiamondQuotientArena(SemanticFunctionArena(ledger))
     tiles = TileArena(ledger)
-    hooks = collatz_tile_hooks() if type(effect) is CollatzPhysicalBlockEffect else None
+    hooks = (
+        collatz_runtime_tile_hooks()
+        if type(effect) is CollatzPhysicalBlockEffect
+        else None
+    )
     # BaseBlockEffect names the reverse/add family at every radix. Its
     # decimal-only morphism is an internal strategy branch, not its admission.
     pair_transfer_factory = (

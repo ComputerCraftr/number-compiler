@@ -117,14 +117,7 @@ def verify_wheel(
     _report_stage("wheel-content-validation:complete")
     if "number_compiler/py.typed" not in members:
         raise ValueError("installed distribution has no typing marker")
-    resources = [
-        name
-        for name in members
-        if name.startswith("number_compiler/kernels/") and name.endswith(".zlib")
-    ]
-    if not resources:
-        raise ValueError("installed distribution has no immutable kernel resources")
-    if any(Path(name).name.startswith("base10_t2_") for name in resources):
+    if any(name.startswith("number_compiler/kernels/base10_t2_") for name in members):
         raise ValueError("retired reverse/add proof-machine resource was packaged")
     required_future_asset = f"number_compiler/kernels/{COMMA_RELEASE_ASSET}"
     if f"number_compiler/kernels/{RETIRED_FUTURE_PROVIDER_ASSET}" in members:
@@ -167,6 +160,21 @@ def verify_wheel(
             text=True,
         )
         _report_stage("wheel-install:complete")
+        subprocess.run(
+            [
+                str(python),
+                "-I",
+                str(
+                    repository_root()
+                    / "tests/validation/runtime/collatz_tile_installed_fixture.py"
+                ),
+            ],
+            cwd=work,
+            env=environment,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
         if extensions:
             subprocess.run(
                 [
@@ -199,7 +207,6 @@ import number_compiler as api
 assert all(hasattr(api, name) for name in api.__all__)
 assert not hasattr(api, 'ComposedBlockEffect')
 assert api.ReverseAddPoweredTerm(196, 0).digit(0) == 6
-assert api.PoweredCollatzTerm(7, 4).materialize(max_bits=16) == 17
 for removed in ('classical_ceiling', 'digit_power'):
     assert find_spec('number_compiler.sequences.power_numbers.' + removed) is None
 assert find_spec('number_compiler.sequences.comma.forest_verifier') is None
@@ -855,7 +862,7 @@ print(json.dumps({'python_version': list(sys.version_info[:3]), 'public_exports'
         _report_stage("cold-cli:complete")
         return {
             "wheel": wheel.name,
-            "kernel_resources": resources,
+            "kernel_resources": [required_future_asset],
             "smoke": json.loads(smoke.stdout),
             "cli_value": "2",
             "cli_m11_factor": 23,

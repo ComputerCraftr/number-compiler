@@ -41,7 +41,9 @@ from number_compiler.projection.tile_radix import (
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.payload_audit import audit_registered_payloads
 from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
-from number_compiler.sequences.collatz.tile_family_hooks import collatz_tile_hooks
+from number_compiler.sequences.collatz.tile_family_hooks import (
+    collatz_runtime_tile_hooks,
+)
 from tests.support.assertions import assert_rejected_atomically
 from tests.support.private_attributes import private_test_attribute
 
@@ -85,7 +87,7 @@ def _runtime(
     tiles = TileArena(ledger)
     kernels = DiamondKernelArena(ledger)
     adapter = PrimitiveTileKernelAdapter(
-        tiles, kernels, quotients, family_hooks=collatz_tile_hooks()
+        tiles, kernels, quotients, family_hooks=collatz_runtime_tile_hooks()
     )
     action = adapter.admit(_finite_division_effect(radix))
     results = CompletedResultArena(
@@ -465,7 +467,7 @@ def test_actual_collatz_completed_tile_feeds_radix_projection(
     tiles = TileArena(ledger)
     kernels = DiamondKernelArena(ledger)
     adapter = PrimitiveTileKernelAdapter(
-        tiles, kernels, quotients, family_hooks=collatz_tile_hooks()
+        tiles, kernels, quotients, family_hooks=collatz_runtime_tile_hooks()
     )
     collatz = adapter.admit(CollatzPhysicalBlockEffect())
     results = CompletedResultArena(
@@ -540,7 +542,7 @@ def test_collatz_radix_observation_composes_without_endpoint_completion(
     projection = build_tile_projection(
         power.root,
         SourceGeometry(ledger, source),
-        family_hooks=collatz_tile_hooks(),
+        family_hooks=collatz_runtime_tile_hooks(),
     )
     radix = TileRadixObservation(projection, 3)
     endpoint_emissions = ledger.counters.get("tile_endpoint_emissions", 0)
@@ -590,7 +592,7 @@ def test_warm_radix_observation_rejects_a_foreign_application_before_lookup() ->
         return build_tile_projection(
             power.root,
             SourceGeometry(ledger, source),
-            family_hooks=collatz_tile_hooks(),
+            family_hooks=collatz_runtime_tile_hooks(),
         )
 
     first = projection()

@@ -30,8 +30,6 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 number_compiler = [
-    "kernels/*.zlib",
-    "kernels/*.gz",
     "kernels/comma_semantic_future_v4.json",
     "py.typed",
 ]

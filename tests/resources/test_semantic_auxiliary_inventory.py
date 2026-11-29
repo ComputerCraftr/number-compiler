@@ -8,19 +8,13 @@ from typing import TYPE_CHECKING, Never, cast
 import pytest
 
 from number_compiler.arithmetic.contracts.exact_tree_context import source_reads_only
-from number_compiler.arithmetic.contracts.scoped_handles import ArenaToken
 from number_compiler.arithmetic.functions.finite_function_types import (
     BOOL,
     FunctionSignature,
 )
-from number_compiler.arithmetic.functions.finite_port_action import PortVariable
 from number_compiler.arithmetic.functions.semantic_functions import (
     SemanticFunctionArena,
 )
-from number_compiler.hashlife.execution.diamond_payload import DiamondPayloadRegistry
-from number_compiler.hashlife.interfaces.semantic_bits import BitFunctionArena
-from number_compiler.hashlife.interfaces.semantic_state_codec import StateCodecArena
-from number_compiler.hashlife.interfaces.semantic_structures import StructureArena
 from number_compiler.projection.lazy_radix import collatz_radix_digit
 from number_compiler.projection.radix_fused_action import (
     FusedDivisionAction,
@@ -31,6 +25,9 @@ from number_compiler.projection.radix_original_source import OriginalRadixArena
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_collection import collect_ledger_metrics
 from number_compiler.resources.owned_memo import OwnedMemo
+from number_compiler.resources.primitive_kernel_payload import (
+    PrimitiveKernelPayloadAudit,
+)
 from number_compiler.resources.semantic_payload import SemanticPayloadRegistry
 from number_compiler.resources.stores import LedgerDict
 from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
@@ -38,86 +35,16 @@ from tests.support.assertions import (
     assert_mutation_rejected,
     assert_rejected_atomically,
 )
-from tests.support.collatz_diamond_fixtures import collatz_continuation_runtime
 
 if TYPE_CHECKING:
-    from number_compiler.hashlife.interfaces.semantic_state_codec import (
-        StateCodec,
-    )
+    pass
 
 
 def registry(
     ledger: ResourceLedger,
 ) -> SemanticPayloadRegistry:
-    diamond = DiamondPayloadRegistry(ledger)
+    diamond = PrimitiveKernelPayloadAudit(ledger)
     return SemanticPayloadRegistry(ledger, lambda value: False, diamond.valid_handle)
-
-
-def codec() -> tuple[StateCodecArena, StateCodec]:
-    runtime, action = collatz_continuation_runtime()
-    arena = StateCodecArena(runtime, StructureArena(BitFunctionArena(runtime.ledger)))
-    record = arena.compile(runtime.actions.compose(action, action), 0)
-    return arena, record
-
-
-@pytest.mark.parametrize("composed", (False, True))
-def test_codec_inventory_is_complete_read_only_and_requires_issued_record(
-    composed: bool,
-) -> None:
-    runtime, action = collatz_continuation_runtime()
-    arena = StateCodecArena(runtime, StructureArena(BitFunctionArena(runtime.ledger)))
-    record = arena.compile(
-        runtime.actions.compose(action, action) if composed else action, 0
-    )
-    before = runtime.ledger.snapshot()
-    audit = registry(runtime.ledger)
-    assert audit.valid(record) and audit.valid(record.request)
-    assert not audit.valid(replace(record))
-    metrics = collect_ledger_metrics(runtime.ledger)
-    assert metrics.resource_audit_complete == 1
-    assert metrics.forbidden_future_payloads == 0
-    assert runtime.ledger.snapshot() == before
-
-
-@pytest.mark.parametrize(
-    "field,value",
-    (
-        ("owner", ArenaToken("unissued")),
-        ("anchor_cardinality", True),
-        ("anchor_cardinality", 1 << 1000),
-        ("continuation_cardinality", True),
-        ("component_ports", []),
-        ("ports", []),
-        ("argument_port", None),
-    ),
-)
-def test_codec_rechecks_mutated_record_domains_and_all_immutable_fields(
-    field: str, value: object
-) -> None:
-    arena, record = codec()
-    assert_mutation_rejected(
-        record, field, value, lambda candidate: registry(arena.ledger).valid(candidate)
-    )
-
-
-def test_codec_rejects_same_ledger_wrong_structure_owner_and_wrong_namespace() -> None:
-    arena, record = codec()
-    other = StateCodecArena(
-        arena.runtime, StructureArena(BitFunctionArena(arena.ledger))
-    )
-    foreign = other.compile(record.request.action, 0)
-    original = record.structure
-    object.__setattr__(record, "structure", foreign.structure)
-    try:
-        assert not registry(arena.ledger).valid(record)
-    finally:
-        object.__setattr__(record, "structure", original)
-    old = record.request.namespace
-    object.__setattr__(record.request, "namespace", PortVariable(5, 0, "wrong", 0))
-    try:
-        assert not registry(arena.ledger).valid(record)
-    finally:
-        object.__setattr__(record.request, "namespace", old)
 
 
 @pytest.mark.parametrize("physical", (False, True))

@@ -27,7 +27,9 @@ from number_compiler.resources.stores import (
     TrackedDict,
 )
 from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
-from number_compiler.sequences.collatz.tile_family_hooks import collatz_tile_hooks
+from number_compiler.sequences.collatz.tile_family_hooks import (
+    collatz_runtime_tile_hooks,
+)
 from tests.support.diamond_quotient import division_interface
 
 
@@ -39,7 +41,6 @@ def _retained(
         tuple(arena.audit_snapshot().nodes),
         tuple(arena.audit_snapshot().keys.items()),
         tuple(arena.audit_snapshot().normalizations.items()),
-        tuple(arena.audit_snapshot().parents.items()),
         snapshot.entries,
         snapshot.nodes,
         snapshot.inventory,
@@ -77,7 +78,7 @@ def test_arithmetic_interface_store_failure_rolls_back_publication(
     with build_tile_projection(
         CollatzPhysicalBlockEffect(),
         SourceGeometry(ledger, source),
-        family_hooks=collatz_tile_hooks(),
+        family_hooks=collatz_runtime_tile_hooks(),
     ) as projection:
         _unused_adapter_binding, _unused_action_binding, interface_id, arena = (
             division_interface(projection)
@@ -140,7 +141,7 @@ def test_arithmetic_interface_reservation_failure_cancels_before_publication(
     with build_tile_projection(
         CollatzPhysicalBlockEffect(),
         SourceGeometry(ledger, source),
-        family_hooks=collatz_tile_hooks(),
+        family_hooks=collatz_runtime_tile_hooks(),
     ) as projection:
         _unused_adapter_binding, _unused_action_binding, interface_id, arena = (
             division_interface(projection)

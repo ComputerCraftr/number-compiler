@@ -1,8 +1,7 @@
 """Output-complete local interfaces over scoped original source cells.
 
 This module is the production carrier for the thirteen fixed-padded-cell
-channels.  It ports the primitive spatial equations out of ``DiamondRuntime``:
-source occurrences are read through :class:`SourceCellArena`, while every
+channels. Source occurrences are read through :class:`SourceCellArena`, while every
 published result is a canonical :class:`LocalInterfaceID`.  No image cell,
 future tile, emitted word, or coordinate-indexed output collection is owned by
 this compiler.

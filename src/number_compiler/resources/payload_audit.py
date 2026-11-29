@@ -104,22 +104,12 @@ def audit_registered_payloads(
     from number_compiler.hashlife.execution.continuations.concrete_port_scheduler import (
         ConcretePortScheduler,
     )
-    from number_compiler.hashlife.execution.continuations.diamond_expression_eval import (
-        ResolveExpr,
-    )
-    from number_compiler.hashlife.execution.continuations.diamond_runtime import (
-        DiamondRuntime,
-    )
     from number_compiler.hashlife.execution.continuations.higher_primitive_tables import (
         HigherPrimitiveTables,
-    )
-    from number_compiler.hashlife.execution.diamond_payload import (
-        DiamondPayloadRegistry,
     )
     from number_compiler.hashlife.execution.field_images import RecursiveFieldImageArena
     from number_compiler.hashlife.execution.field_transfers import FieldTransferArena
     from number_compiler.hashlife.execution.tile_scheduler import TileScheduler
-    from number_compiler.hashlife.interfaces.diamond_boundary_expr import ExprID
     from number_compiler.hashlife.interfaces.diamond_kernel import (
         PrimitiveKernel,
     )
@@ -173,6 +163,9 @@ def audit_registered_payloads(
     from number_compiler.resources.payload_effect_metadata import (
         audit_effect_key_metadata,
     )
+    from number_compiler.resources.primitive_kernel_payload import (
+        PrimitiveKernelPayloadAudit,
+    )
     from number_compiler.resources.radix_provider_payload_audit import (
         audit_radix_provider_payloads,
     )
@@ -189,7 +182,7 @@ def audit_registered_payloads(
     )
 
     family_effects = FamilyEffectPayloadAudit(execution_roots)
-    diamond = DiamondPayloadRegistry(ledger)
+    kernels = PrimitiveKernelPayloadAudit(ledger)
     from number_compiler.resources.payload_geometry import geometry_field_policy
 
     geometry_fields = geometry_field_policy()
@@ -424,14 +417,7 @@ def audit_registered_payloads(
         if id(definition) in definition_seen:
             continue
         definition_seen.add(id(definition))
-        proof_c4 = family_effects.valid_compatibility(definition)
-        if type(definition) in family_effects.compatibility_types and not proof_c4:
-            continue
-        if (
-            type(definition) in literal_types
-            or type(definition) is ProgramComposition
-            or proof_c4
-        ):
+        if type(definition) in literal_types or type(definition) is ProgramComposition:
             effect = cast(BlockEffect, definition)
             radix_bound = max(radix_bound, effect.base)
             if type(definition) is BaseBlockEffect:
@@ -480,11 +466,9 @@ def audit_registered_payloads(
     semantic = SemanticPayloadRegistry(
         ledger,
         approved_key,
-        diamond.valid_handle,
-        diamond.valid,
+        kernels.valid_handle,
     )
     forbidden.update(semantic.auxiliary.invalid_bindings)
-    forbidden.update(semantic.primitive_macros.invalid_bindings)
     retained_snapshot = ledger.snapshot() if snapshot is None else snapshot
     identity_bound = retained_snapshot.nodes + retained_snapshot.entries + 2
     semantic_hints: dict[type[object], dict[str, object]] = {}
@@ -523,8 +507,6 @@ def audit_registered_payloads(
             )
         if owner is not None and slp_payloads.approves(owner, value):
             return True
-        if type(value) in family_effects.compatibility_types:
-            return family_effects.valid_compatibility(value)
         if source_bound.recognizes(value):
             return source_bound.valid(value)
         if associated.recognizes(value):
@@ -583,9 +565,9 @@ def audit_registered_payloads(
             except (TypeError, ValueError, AttributeError):
                 return False
             return True
-        if diamond.recognizes(value):
-            return diamond.valid(value)
-        if diamond.domain(value):
+        if kernels.recognizes(value):
+            return kernels.valid(value)
+        if kernels.domain(value):
             return True
         if type(value) is PointResponse:
             return id(value) in response_records
@@ -614,15 +596,6 @@ def audit_registered_payloads(
 
     semantic_component = SemanticComponentAuditMemo(semantic_component_uncached)
 
-    head_scopes = {
-        root.expression_heads.owner: root
-        for root in ledger.iter_execution_roots()
-        if type(root) is DiamondRuntime
-    }
-    forbidden.update(diamond.expressions.invalid_response_objects)
-    forbidden.update(diamond.higher.invalid_response_objects)
-    forbidden.update(diamond.continuations.invalid_response_objects)
-    forbidden.update(diamond.interfaces.invalid_response_objects)
     for owner, container in ledger.iter_containers():
         role = roles[owner]
         if role == "higher_primitive_kernel_table":
@@ -661,35 +634,6 @@ def audit_registered_payloads(
                     or payload_bytes != cache.payload_bytes
                 ):
                     forbidden.add((owner, id(container)))
-        scope = head_scopes.get(owner)
-        container_mapping = object_mapping(container)
-        if scope is not None and container_mapping is not None:
-            for request, result in audit_mapping_items(container_mapping):
-                first = (
-                    diamond.expressions.expression(request.expression)
-                    if type(request) is ResolveExpr
-                    else None
-                )
-                second = (
-                    diamond.expressions.expression(result)
-                    if type(result) is ExprID
-                    else None
-                )
-                if (
-                    type(request) is not ResolveExpr
-                    or type(result) is not ExprID
-                    or not diamond.valid(request)
-                    or first is None
-                    or second is None
-                    or first.sort != second.sort
-                    or not first.free_ports
-                    or not second.free_ports
-                    or not diamond.expressions.universal_program(request.expression)
-                    or not diamond.expressions.universal_program(result)
-                    or request.expression.owner is not scope.higher.expressions.token
-                    or result.owner is not scope.higher.expressions.token
-                ):
-                    forbidden.update(((owner, id(request)), (owner, id(result))))
         if roles[owner] in ("exact_source", "exact_endpoint"):
             forbidden.update(
                 (owner, identity) for identity in _proof_objects(container)
@@ -737,10 +681,6 @@ def audit_registered_payloads(
             if identity not in field_images.virtual_interfaces:
                 forbidden.add(identity)
             continue
-        if type(value) in family_effects.compatibility_types:
-            if not family_effects.valid_compatibility(value):
-                forbidden.add(identity)
-            continue
         if contract_audit.approves_member(approved_payload_members, value, owner):
             continue
         if slp_payloads.approves(owner, value):
@@ -784,8 +724,8 @@ def audit_registered_payloads(
             if not semantic.valid(value):
                 forbidden.add(identity)
             continue
-        if diamond.recognizes(value):
-            if not diamond.valid(value):
+        if kernels.recognizes(value):
+            if not kernels.valid(value):
                 forbidden.add(identity)
             continue
         if role in ("exact_source", "exact_endpoint", "explicit_lowering", "lowering"):

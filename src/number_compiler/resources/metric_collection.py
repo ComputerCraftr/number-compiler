@@ -331,7 +331,7 @@ def collect_ledger_metrics(
             if normalize_payload_role(item.role) in roles
         )
 
-    partition = observed_node_partition(inventory, dict(ledger.iter_containers()))
+    partition = observed_node_partition(inventory)
     source_nodes = partition["source_payload_nodes"]
     program_nodes = partition["temporal_program_nodes"]
     canonical_nodes = partition["canonical_transfer_nodes"]
@@ -366,13 +366,7 @@ def collect_ledger_metrics(
             pending_sources.extend(item for _, item in audit_mapping_items(mapping))
         elif isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
             pending_sources.extend(cast(Sequence[object], value))
-    from number_compiler.hashlife.interfaces.semantic_primitive_macro import (
-        PrimitiveMacroArena,
-    )
     from number_compiler.hashlife.interfaces.semantic_structures import StructureArena
-    from number_compiler.resources.semantic_profile_payload import (
-        profile_storage_metrics,
-    )
 
     actual_stores = dict(ledger.iter_containers())
     tile_memo_items: list[tuple[object, object]] = []
@@ -439,14 +433,9 @@ def collect_ledger_metrics(
                 leased_boundary_views.extend((view,) * count)
     retained_boundary_views = set(boundary_tile_views)
     retained_boundary_views.update(leased_boundary_views)
-    primitive_entries = 0
     declaration_entries = 0
     for root in execution_roots:
-        if type(root) is PrimitiveMacroArena and root.ledger is ledger:
-            binding_snapshot = root.bindings.audit_snapshot()
-            if actual_stores.get(binding_snapshot.owner) is binding_snapshot.container:
-                primitive_entries += len(binding_snapshot.container)
-        elif type(root) is StructureArena and root.ledger is ledger:
+        if type(root) is StructureArena and root.ledger is ledger:
             declaration_snapshot = root.declaration_audit_snapshot()
             if (
                 actual_stores.get(declaration_snapshot.owner)
@@ -454,8 +443,6 @@ def collect_ledger_metrics(
             ):
                 declaration_entries += len(declaration_snapshot.container)
     report = LedgerMetrics(
-        **profile_storage_metrics(ledger),
-        primitive_macro_cache_entries=primitive_entries,
         semantic_structure_declaration_cache_entries=declaration_entries,
         # Certification of an issued production application is performed by
         # collect_projection_metrics from the live tile stack. A bare ledger

@@ -77,8 +77,8 @@ def test_canonical_child_ids_hit_before_derived_support_work(
 def test_support_metadata_cannot_change_semantic_identity_but_is_audited() -> None:
     from dataclasses import replace
 
-    from number_compiler.hashlife.execution.diamond_payload import (
-        DiamondPayloadRegistry,
+    from number_compiler.resources.primitive_kernel_payload import (
+        PrimitiveKernelPayloadAudit,
     )
     from number_compiler.resources.semantic_payload import SemanticPayloadRegistry
 
@@ -88,7 +88,7 @@ def test_support_metadata_cannot_change_semantic_identity_but_is_audited() -> No
     original = node.support
     object.__setattr__(node, "support", ())
     try:
-        diamond = DiamondPayloadRegistry(bits.ledger)
+        diamond = PrimitiveKernelPayloadAudit(bits.ledger)
         registry = SemanticPayloadRegistry(
             bits.ledger, lambda item: False, diamond.valid_handle
         )

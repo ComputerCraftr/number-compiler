@@ -29,7 +29,9 @@ from number_compiler.resources.ownership import audit_execution_ownership
 from number_compiler.resources.payload_audit import audit_registered_payloads
 from number_compiler.resources.stores import LedgerList
 from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
-from number_compiler.sequences.collatz.tile_family_hooks import collatz_tile_hooks
+from number_compiler.sequences.collatz.tile_family_hooks import (
+    collatz_runtime_tile_hooks,
+)
 from tests.support.diamond_quotient import curried_increment
 
 
@@ -78,7 +80,7 @@ def test_primitive_records_are_admitted_through_the_actual_kernel(
 ) -> None:
     ledger = ResourceLedger()
     kernels = DiamondKernelArena(ledger)
-    kernels.bind_family_hooks(collatz_tile_hooks())
+    kernels.bind_family_hooks(collatz_runtime_tile_hooks())
     functions = SemanticFunctionArena(ledger)
     adapter = PrimitiveSemanticsAdapter(kernels, functions)
     adapter.compile(CollatzPhysicalBlockEffect())
@@ -112,7 +114,7 @@ def test_orphan_and_malformed_semantic_records_do_not_gain_class_name_authority(
 
 
 def test_forged_finite_effect_identity_is_rejected_without_repair() -> None:
-    from tests.support.diamond_observation_adversarial import neighbor_xor
+    from tests.support.semantic_oracles import neighbor_xor
 
     ledger = ResourceLedger()
     effect = neighbor_xor()

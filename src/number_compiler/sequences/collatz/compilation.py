@@ -3,14 +3,12 @@
 from __future__ import annotations
 
 from number_compiler.arithmetic.contracts.block_power_types import BlockPower
-from number_compiler.arithmetic.contracts.scoped_handles import ActionProgramID
-from number_compiler.hashlife.actions.diamond_actions import TemporalActionArena
 from number_compiler.hashlife.actions.lazy_compiler import LazyCompiler
 from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
 
 
 def compile_collatz_physical_power(compiler: LazyCompiler, steps: int) -> BlockPower:
-    """Compile C**steps without importing the proof-only C4 state domain."""
+    """Compile C**steps from the checked primitive law."""
     if type(steps) is not int or steps < 0:
         raise ValueError("physical step count must be nonnegative")
     from number_compiler.arithmetic.contracts.block_effect import BlockContextBudget
@@ -41,14 +39,4 @@ def compile_collatz_physical_power(compiler: LazyCompiler, steps: int) -> BlockP
     )
 
 
-def compile_physical_diamond(
-    compiler: LazyCompiler, actions: TemporalActionArena, steps: int
-) -> ActionProgramID:
-    """Import the physical Collatz power into its owning temporal arena."""
-    if actions.compiler is not compiler:
-        raise ValueError("temporal actions belong to another compiler")
-    power = compile_collatz_physical_power(compiler, steps)
-    return actions.identity if power.root is None else actions.intern(power.root)
-
-
-__all__ = ["compile_collatz_physical_power", "compile_physical_diamond"]
+__all__ = ["compile_collatz_physical_power"]

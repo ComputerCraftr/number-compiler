@@ -1,87 +1,19 @@
 """Primitive summary admission and public generic midpoint boundaries."""
 
 from array import array
-from dataclasses import replace
-from functools import partial
 from typing import Never, cast
 
 import pytest
 
 from number_compiler.arithmetic.contracts.block_kernel import (
-    BaseBlockEffect,
     FiniteBlockEffect,
 )
 from number_compiler.arithmetic.contracts.source_geometry import SourceGeometry
-from number_compiler.arithmetic.functions.finite_port_action import PortVariable
 from number_compiler.hashlife.actions.lazy_compiler import LazyCompiler
-from number_compiler.hashlife.execution.continuations.diamond_tasks import (
-    SpatialSummary,
-)
 from number_compiler.hashlife.observation.hashlife_projection import HashLifeBlockIndex
 from number_compiler.hashlife.observation.tile_projection import LazyProjection
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
-from tests.support.assertions import assert_rejected_atomically
-from tests.support.collatz_diamond_fixtures import build_collatz_diamond_runtime
 from tests.support.diamond_runtime import oracle
-
-
-def test_direct_spatial_compile_cannot_skip_source_and_action_admission() -> None:
-    runtime, action = build_collatz_diamond_runtime(
-        CollatzPhysicalBlockEffect(), (1,), 2, 1
-    )
-    other, other_action = build_collatz_diamond_runtime(
-        CollatzPhysicalBlockEffect(), (1,), 2, 1
-    )
-    wrong_alphabet = runtime.actions.intern(
-        runtime.actions.compiler.atom(BaseBlockEffect(3))
-    )
-    good = SpatialSummary(action, runtime.cells.source(0, 0), 0)
-    for warm in (False, True):
-        if warm:
-            runtime.execute(good)
-        for invalid in (
-            replace(good, action=wrong_alphabet),
-            replace(good, action=other_action),
-            replace(good, cell=other.cells.source(0, 0)),
-            replace(good, side=True),
-        ):
-            before = runtime.ledger.snapshot()
-            generator = runtime.spatial.compile(invalid)
-            try:
-                with pytest.raises((TypeError, ValueError)):
-                    next(generator)
-            finally:
-                generator.close()
-            assert runtime.ledger.snapshot() == before
-
-
-def test_foreign_or_wrong_port_summary_rejects_before_cold_or_warm_kernel_memo() -> (
-    None
-):
-    runtime, action = build_collatz_diamond_runtime(
-        CollatzPhysicalBlockEffect(), (1,), 2, 1
-    )
-    other, _ = build_collatz_diamond_runtime(CollatzPhysicalBlockEffect(), (1,), 2, 1)
-    state = runtime.boundaries.literal(action, 0, 0)
-    foreign = other.kernels.constant(6, 0)
-    wrong_port = runtime.kernels.variable(
-        6, PortVariable(0, 0, "another-input-port", 0)
-    )
-    wrong_domain = runtime.kernels.constant(3, 0)
-    assert not runtime.primitive_ids
-    for warm in (False, True):
-        if warm:
-            summary = runtime.execute(
-                SpatialSummary(action, runtime.cells.source(0, 0), 0)
-            )
-            runtime.spatial.observe(action, 0, summary, state)
-        for invalid in (foreign, wrong_port, wrong_domain):
-            assert_rejected_atomically(
-                runtime.ledger,
-                partial(runtime.spatial.observe, action, 0, invalid, state),
-                ValueError,
-            )
 
 
 def test_public_custom_finite_composition_uses_diamonds_without_future_tiles(

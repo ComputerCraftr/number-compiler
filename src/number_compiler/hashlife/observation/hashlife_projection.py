@@ -35,8 +35,6 @@ from number_compiler.hashlife.execution.tile_execution_adapter import FamilyTile
 from number_compiler.hashlife.observation.tile_projection import (
     LazyProjection,
     build_tile_projection,
-    lower_fixed_tile_compatibility,
-    validate_fixed_tile_compatibility,
 )
 from number_compiler.projection.microblock_cache import (
     ExactMicroblock,
@@ -127,9 +125,6 @@ class HashLifeBlockIndex:
             elif compiler_hooks is not None and compiler_hooks is not family_hooks:
                 raise ValueError("compiler is already bound to another family adapter")
         self._family_hooks = family_hooks
-        # Authenticate a recognized compatibility artifact before this index
-        # creates or registers any ledger-owned runtime object.
-        validate_fixed_tile_compatibility(effect, family_hooks)
         if certificate is not None:
             certificate.validate(effect)
         self._ledger = (
@@ -152,11 +147,6 @@ class HashLifeBlockIndex:
         )
         if compiler is not None and family_hooks is not None:
             self._compiler.bind_family_hooks(family_hooks)
-        effect = lower_fixed_tile_compatibility(
-            effect,
-            self._compiler,
-            family_hooks=family_hooks,
-        )
         self._microblocks = (
             MicroblockCache.shared(
                 self._ledger,

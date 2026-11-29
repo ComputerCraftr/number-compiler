@@ -16,16 +16,11 @@ from number_compiler.hashlife.tiles.ordered_boolean_support import (
 from number_compiler.hashlife.tiles.temporal_cocycle import TemporalCocycle
 
 if TYPE_CHECKING:
-    from number_compiler.arithmetic.contracts.scoped_handles import ActionProgramID
     from number_compiler.arithmetic.functions.finite_function_types import (
         AtomSort,
         FinitePort,
     )
     from number_compiler.hashlife.actions.field_actions import FieldCellActionID
-    from number_compiler.hashlife.actions.lazy_compiler import LazyCompiler
-    from number_compiler.hashlife.execution.continuations.diamond_runtime import (
-        DiamondRuntime,
-    )
     from number_compiler.hashlife.execution.tile_causal import CausalTileEngine
     from number_compiler.hashlife.execution.tile_kernel import (
         PrimitiveTileKernelAdapter,
@@ -110,29 +105,8 @@ class FamilyTileHooks:
     """
 
     effect_type: type[BlockEffect]
-    compatibility_type: type[BlockEffect] | None
     clone_effect: Callable[[BlockEffect], BlockEffect]
-    lower_compatibility_effect: (
-        Callable[[BlockEffect, LazyCompiler], BlockEffect] | None
-    )
-    validate_compatibility_effect: Callable[[BlockEffect], None] | None
-    compatibility_right_halo: Callable[[BlockEffect], int | None] | None
-    compatibility_right_reset_radius: Callable[[BlockEffect], int | None] | None
-    source_profile_type: type[object] | None
-    validate_source_profile_action: (
-        Callable[[DiamondRuntime, ActionProgramID], bool] | None
-    )
-    make_source_profile: Callable[[DiamondRuntime, ActionProgramID], object] | None
     certified_program_leaf: Callable[[BlockEffect], tuple[int, int] | None] | None
-    cycle_projection_type: type[object] | None
-    make_cycle_projection: (
-        Callable[[DiamondRuntime, ActionProgramID], object | None] | None
-    )
-    validate_cycle_projection: (
-        Callable[[DiamondRuntime, ActionProgramID, object], bool] | None
-    )
-    project_cycle_point: Callable[[object, int], int] | None
-    project_cycle_width: Callable[[object, int | None], int] | None
     spatial_events_add: bool
     make_support_arena: Callable[[int, ResourceLedger], OrderedBooleanSupportArena]
     primitive_support: Callable[
@@ -170,9 +144,6 @@ class FamilyTileHooks:
         ],
         FactoredFunctionID,
     ]
-    compatibility_tile_admission_error: Callable[[BlockEffect], str | None] | None = (
-        None
-    )
 
     def __post_init__(self) -> None:
         if (
@@ -180,63 +151,10 @@ class FamilyTileHooks:
             or self.effect_type is BlockEffect
         ):
             raise TypeError("family tile hook requires an exact effect type")
-        if self.compatibility_type is not None and (
-            not is_runtime_instance(self.compatibility_type, type)
-            or self.compatibility_type is BlockEffect
-            or self.compatibility_type is self.effect_type
-        ):
-            raise TypeError("family compatibility hook requires a distinct exact type")
-        if (self.compatibility_type is None) != (
-            self.lower_compatibility_effect is None
-        ):
-            raise TypeError("compatibility type and lowering callback must be paired")
-        compatibility_callbacks = (
-            self.validate_compatibility_effect,
-            self.compatibility_right_halo,
-            self.compatibility_right_reset_radius,
-            self.compatibility_tile_admission_error,
-        )
-        if self.compatibility_type is None:
-            if any(callback is not None for callback in compatibility_callbacks):
-                raise TypeError("compatibility callbacks require a compatibility type")
-        elif any(not callable(callback) for callback in compatibility_callbacks):
-            raise TypeError(
-                "compatibility hooks require validation and geometry callbacks"
-            )
-        profile_callbacks = (
-            self.validate_source_profile_action,
-            self.make_source_profile,
-        )
-        if self.source_profile_type is None:
-            if any(callback is not None for callback in profile_callbacks):
-                raise TypeError(
-                    "source profile callbacks require an exact profile type"
-                )
-        elif not is_runtime_instance(self.source_profile_type, type) or any(
-            not callable(callback) for callback in profile_callbacks
-        ):
-            raise TypeError("source profile hook requires exact typed callbacks")
-        if self.lower_compatibility_effect is not None and not callable(
-            self.lower_compatibility_effect
-        ):
-            raise TypeError("compatibility lowering must be callable")
         if self.certified_program_leaf is not None and not callable(
             self.certified_program_leaf
         ):
             raise TypeError("family certificate leaf verifier must be callable")
-        cycle_callbacks = (
-            self.make_cycle_projection,
-            self.validate_cycle_projection,
-            self.project_cycle_point,
-            self.project_cycle_width,
-        )
-        if self.cycle_projection_type is None:
-            if any(callback is not None for callback in cycle_callbacks):
-                raise TypeError("cycle projection type and callbacks must be paired")
-        elif not is_runtime_instance(self.cycle_projection_type, type) or any(
-            not callable(callback) for callback in cycle_callbacks
-        ):
-            raise TypeError("cycle projection requires an exact type and callbacks")
         if type(self.spatial_events_add) is not bool:
             raise TypeError("family spatial-event flag must be Boolean")
         if any(
@@ -259,96 +177,6 @@ class FamilyTileHooks:
     def owns_effect(self, effect: BlockEffect) -> bool:
         return type(effect) is self.effect_type
 
-    def owns_compatibility(self, effect: BlockEffect) -> bool:
-        return (
-            self.compatibility_type is not None
-            and type(effect) is self.compatibility_type
-        )
-
-    def validate_compatibility(self, effect: BlockEffect) -> None:
-        if not self.owns_compatibility(effect):
-            raise TypeError("family hook received a foreign compatibility effect")
-        validate = self.validate_compatibility_effect
-        if validate is None:
-            raise TypeError("family hook has no compatibility validator")
-        validate(effect)
-
-    def compatibility_tile_error(self, effect: BlockEffect) -> str | None:
-        """Validate a compatibility effect and report its tile-specific rejection."""
-        self.validate_compatibility(effect)
-        callback = self.compatibility_tile_admission_error
-        if callback is None:
-            return None
-        message = callback(effect)
-        if message is not None and (type(message) is not str or not message):
-            raise TypeError("compatibility tile error must be a nonempty string")
-        return message
-
-    def compatibility_halo(self, effect: BlockEffect) -> int | None:
-        return self._compatibility_geometry(
-            effect, self.compatibility_right_halo, "right halo"
-        )
-
-    def compatibility_reset_radius(self, effect: BlockEffect) -> int | None:
-        return self._compatibility_geometry(
-            effect,
-            self.compatibility_right_reset_radius,
-            "right reset radius",
-        )
-
-    def admits_source_profile(
-        self, runtime: DiamondRuntime, action: ActionProgramID
-    ) -> bool:
-        check = self.validate_source_profile_action
-        if check is None:
-            return False
-        result = check(runtime, action)
-        if type(result) is not bool:
-            raise TypeError("source profile validator must return an exact Boolean")
-        return result
-
-    def source_profile(
-        self, runtime: DiamondRuntime, action: ActionProgramID
-    ) -> object:
-        if not self.admits_source_profile(runtime, action):
-            raise ValueError("family hook rejected this source profile action")
-        make = self.make_source_profile
-        if make is None:
-            raise TypeError("family hook has no source profile loader")
-        result = make(runtime, action)
-        if type(result) is not self.source_profile_type:
-            raise TypeError("family source profile loader returned another type")
-        return result
-
-    def _compatibility_geometry(
-        self,
-        effect: BlockEffect,
-        callback: Callable[[BlockEffect], int | None] | None,
-        label: str,
-    ) -> int | None:
-        self.validate_compatibility(effect)
-        if callback is None:
-            raise TypeError(f"family hook has no compatibility {label} projection")
-        result = callback(effect)
-        if result is not None and (type(result) is not int or result < 0):
-            raise TypeError(f"compatibility {label} must be a nonnegative integer")
-        return result
-
-    def lower_compatibility(
-        self, effect: BlockEffect, compiler: LazyCompiler
-    ) -> BlockEffect:
-        if not self.owns_compatibility(effect):
-            raise TypeError("family hook received a foreign compatibility effect")
-        lower = self.lower_compatibility_effect
-        if lower is None:
-            raise TypeError("family hook does not lower compatibility effects")
-        lowered = lower(effect, compiler)
-        if lowered.base != effect.base or lowered.blank != effect.blank:
-            raise ValueError("compatibility lowering changed the cell alphabet")
-        if lowered.exponent != effect.exponent:
-            raise ValueError("compatibility lowering changed the temporal span")
-        return lowered
-
     def program_leaf_counts(self, effect: BlockEffect) -> tuple[int, int] | None:
         verifier = self.certified_program_leaf
         if verifier is None:
@@ -363,68 +191,6 @@ class FamilyTileHooks:
         ):
             raise TypeError("family certificate callback returned invalid counts")
         return result
-
-    def make_cycle(
-        self, runtime: DiamondRuntime, root: ActionProgramID
-    ) -> object | None:
-        make = self.make_cycle_projection
-        if make is None:
-            return None
-        projection = make(runtime, root)
-        if projection is None:
-            return None
-        if type(projection) is not self.cycle_projection_type:
-            raise TypeError("family cycle builder returned another projection type")
-        if not self.validate_cycle(runtime, root, projection):
-            raise ValueError(
-                "family cycle builder returned an unauthenticated projection"
-            )
-        return projection
-
-    def is_cycle_projection(self, value: object) -> bool:
-        return (
-            self.cycle_projection_type is not None
-            and type(value) is self.cycle_projection_type
-        )
-
-    def validate_cycle(
-        self, runtime: DiamondRuntime, root: ActionProgramID, projection: object
-    ) -> bool:
-        validate = self.validate_cycle_projection
-        if validate is None or not self.is_cycle_projection(projection):
-            return False
-        result = validate(runtime, root, projection)
-        if type(result) is not bool:
-            raise TypeError("family cycle validator must return an exact Boolean")
-        return result
-
-    def cycle_point(self, projection: object, coordinate: int) -> int:
-        if not self.is_cycle_projection(projection):
-            raise TypeError("cycle point requires a canonical family projection")
-        result = self._require_cycle_callback(self.project_cycle_point)(
-            projection, coordinate
-        )
-        if type(result) is not int:
-            raise TypeError("family cycle point must return an exact symbol")
-        return result
-
-    def cycle_width(self, projection: object, maximum: int | None) -> int:
-        if not self.is_cycle_projection(projection):
-            raise TypeError("cycle width requires a canonical family projection")
-        result = self._require_cycle_callback(self.project_cycle_width)(
-            projection, maximum
-        )
-        if type(result) is not int:
-            raise TypeError("family cycle width must return an exact integer")
-        return result
-
-    @staticmethod
-    def _require_cycle_callback(
-        callback: Callable[..., object] | None,
-    ) -> Callable[..., object]:
-        if callback is None:
-            raise TypeError("family has no cycle projection callback")
-        return callback
 
     def clone(self, effect: BlockEffect) -> BlockEffect:
         if not self.owns_effect(effect):

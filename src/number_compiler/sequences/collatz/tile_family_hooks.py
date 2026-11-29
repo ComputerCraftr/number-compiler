@@ -2,12 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
-from threading import Lock
 from typing import TYPE_CHECKING
 
 from number_compiler.arithmetic.contracts.block_effect import BoundarySide
-from number_compiler.arithmetic.contracts.scoped_handles import ActionProgramID
 from number_compiler.hashlife.execution.tile_execution_adapter import FamilyTileHooks
 from number_compiler.hashlife.interfaces.tile_interface_compilation import (
     validate_symbol_observation_context,
@@ -18,13 +15,6 @@ from number_compiler.hashlife.tiles.ordered_boolean_support import (
 from number_compiler.hashlife.tiles.temporal_cocycle import TemporalCocycle
 from number_compiler.resources.metric_keys import collatz as _collatz_keys
 from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
-from number_compiler.sequences.collatz.diamond_cycle import (
-    PhysicalCycleProjection,
-    cycle_active_width,
-    cycle_point,
-    physical_cycle,
-    validate_physical_cycle,
-)
 from number_compiler.sequences.collatz.physical_support import (
     PhysicalSupport,
     PhysicalSupportArena,
@@ -42,10 +32,6 @@ if TYPE_CHECKING:
         FinitePort,
     )
     from number_compiler.hashlife.actions.field_actions import FieldCellActionID
-    from number_compiler.hashlife.actions.lazy_compiler import LazyCompiler
-    from number_compiler.hashlife.execution.continuations.diamond_runtime import (
-        DiamondRuntime,
-    )
     from number_compiler.hashlife.execution.tile_kernel import (
         PrimitiveTileKernelAdapter,
     )
@@ -114,105 +100,9 @@ def _clone_effect(effect: BlockEffect) -> BlockEffect:
     return CollatzPhysicalBlockEffect()
 
 
-def _lower_compatibility(
-    effect: BlockEffect,
-    compiler: LazyCompiler,
-) -> BlockEffect:
-    from number_compiler.sequences.collatz.compilation import (
-        compile_collatz_physical_power,
-    )
-    from number_compiler.sequences.collatz.physical_kernel import (
-        PhysicalCollatzFourBlockEffect,
-    )
-
-    if type(effect) is not PhysicalCollatzFourBlockEffect:
-        raise TypeError("Collatz compatibility lowering received a foreign effect")
-    effect.validate()
-    lowered = compile_collatz_physical_power(compiler, 4).root
-    if lowered is None or lowered.exponent != effect.exponent:
-        raise AssertionError("fixed physical action lost its four-step span")
-    return lowered
-
-
-def _validate_compatibility(effect: BlockEffect) -> None:
-    from number_compiler.sequences.collatz.physical_kernel import (
-        PhysicalCollatzFourBlockEffect,
-    )
-
-    if type(effect) is not PhysicalCollatzFourBlockEffect:
-        raise TypeError("Collatz compatibility validator received a foreign effect")
-    effect.validate()
-
-
-def _compatibility_right_halo(effect: BlockEffect) -> int:
-    del effect
-    return 4
-
-
-def _compatibility_right_reset_radius(effect: BlockEffect) -> int:
-    del effect
-    return 4
-
-
-def _compatibility_tile_admission_error(effect: BlockEffect) -> str:
-    from number_compiler.sequences.collatz.physical_kernel import (
-        PhysicalCollatzFourBlockEffect,
-    )
-
-    if type(effect) is not PhysicalCollatzFourBlockEffect:
-        raise TypeError("Collatz tile rejection received another compatibility type")
-    return "unsupported weighted runtime kernel: no certified odd-event output channel"
-
-
-def _admits_source_profile(runtime: DiamondRuntime, action: ActionProgramID) -> bool:
-    from number_compiler.sequences.collatz.physical_kernel import (
-        PhysicalCollatzFourBlockEffect,
-    )
-
-    node = runtime.actions.resolve(action)
-    if node.kind != "compose":
-        return False
-    for child in (node.first, node.second):
-        reference = runtime.actions.reference(child)
-        if runtime.actions.resolve(reference).kind != "atom":
-            return False
-        effect = runtime.actions.primitive(reference)
-        if type(effect) is not PhysicalCollatzFourBlockEffect:
-            return False
-        effect.validate()
-    return True
-
-
-def _make_source_profile(
-    runtime: DiamondRuntime,
-    action: ActionProgramID,
-) -> object:
-    from number_compiler.sequences.collatz.physical_pair_certificate import (
-        load_verified_c4_pair_left,
-    )
-
-    del runtime, action
-    return load_verified_c4_pair_left()
-
-
 def _certified_program_leaf(effect: BlockEffect) -> tuple[int, int] | None:
     if type(effect) is CollatzPhysicalBlockEffect:
         return (1, 0)
-    return None
-
-
-def _certified_compatibility_program_leaf(
-    effect: BlockEffect,
-) -> tuple[int, int] | None:
-    if type(effect) is CollatzPhysicalBlockEffect:
-        return (1, 0)
-    from number_compiler.sequences.collatz.physical_kernel import (
-        PhysicalCollatzFourBlockEffect,
-    )
-
-    if type(effect) is PhysicalCollatzFourBlockEffect:
-        effect.validate()
-        return (4, 0)
     return None
 
 
@@ -366,21 +256,8 @@ def _compile_leaf_output(
 
 _COLLATZ_TILE_HOOKS = FamilyTileHooks(
     effect_type=CollatzPhysicalBlockEffect,
-    compatibility_type=None,
     clone_effect=_clone_effect,
-    lower_compatibility_effect=None,
-    validate_compatibility_effect=None,
-    compatibility_right_halo=None,
-    compatibility_right_reset_radius=None,
-    source_profile_type=None,
-    validate_source_profile_action=None,
-    make_source_profile=None,
     certified_program_leaf=_certified_program_leaf,
-    cycle_projection_type=PhysicalCycleProjection,
-    make_cycle_projection=physical_cycle,
-    validate_cycle_projection=validate_physical_cycle,
-    project_cycle_point=cycle_point,
-    project_cycle_width=cycle_active_width,
     spatial_events_add=True,
     make_support_arena=_make_support_arena,
     primitive_support=_primitive_support,
@@ -392,8 +269,6 @@ _COLLATZ_TILE_HOOKS = FamilyTileHooks(
     observe_symbol=_observe_symbol,
     compile_leaf_output=_compile_leaf_output,
 )
-_collatz_compatibility_hooks: FamilyTileHooks | None = None
-_collatz_compatibility_hooks_LOCK = Lock()
 
 
 def collatz_runtime_tile_hooks() -> FamilyTileHooks:
@@ -402,79 +277,10 @@ def collatz_runtime_tile_hooks() -> FamilyTileHooks:
 
 
 def is_collatz_tile_hooks(hooks: object) -> bool:
-    """Recognize only the canonical primitive or compatibility hook instance."""
-    return hooks is _COLLATZ_TILE_HOOKS or (
-        _collatz_compatibility_hooks is not None
-        and hooks is _collatz_compatibility_hooks
-    )
-
-
-def _compatibility_tile_hooks() -> FamilyTileHooks:
-    global _collatz_compatibility_hooks
-
-    from number_compiler.sequences.collatz.physical_kernel import (
-        PhysicalCollatzFourBlockEffect,
-    )
-    from number_compiler.sequences.collatz.physical_pair_certificate import (
-        C4PairLeftCertificate,
-    )
-
-    if _collatz_compatibility_hooks is None:
-        with _collatz_compatibility_hooks_LOCK:
-            if _collatz_compatibility_hooks is None:
-                _collatz_compatibility_hooks = replace(
-                    _COLLATZ_TILE_HOOKS,
-                    compatibility_type=PhysicalCollatzFourBlockEffect,
-                    lower_compatibility_effect=_lower_compatibility,
-                    validate_compatibility_effect=_validate_compatibility,
-                    compatibility_right_halo=_compatibility_right_halo,
-                    compatibility_right_reset_radius=(
-                        _compatibility_right_reset_radius
-                    ),
-                    compatibility_tile_admission_error=(
-                        _compatibility_tile_admission_error
-                    ),
-                    source_profile_type=C4PairLeftCertificate,
-                    validate_source_profile_action=_admits_source_profile,
-                    make_source_profile=_make_source_profile,
-                    certified_program_leaf=_certified_compatibility_program_leaf,
-                )
-    return _collatz_compatibility_hooks
-
-
-def collatz_compatibility_tile_hooks(effect: object) -> FamilyTileHooks:
-    """Return C4 compatibility hooks only for an explicitly requested C4 effect."""
-    from number_compiler.sequences.collatz.physical_kernel import (
-        PhysicalCollatzFourBlockEffect,
-    )
-
-    if type(effect) is not PhysicalCollatzFourBlockEffect:
-        raise TypeError("C4 compatibility hooks require the exact fixed effect")
-    return _compatibility_tile_hooks()
-
-
-def collatz_tile_hooks() -> FamilyTileHooks:
-    """Return the legacy full Collatz hook set for explicit compatibility clients."""
-    return _compatibility_tile_hooks()
+    """Recognize the canonical primitive Collatz hook instance."""
+    return hooks is _COLLATZ_TILE_HOOKS
 
 
 def collatz_tile_hooks_for_effect(effect: object) -> FamilyTileHooks | None:
-    """Select the ordinary or compatibility adapter from an exact effect."""
-    if type(effect) is CollatzPhysicalBlockEffect:
-        return collatz_runtime_tile_hooks()
-    from number_compiler.sequences.collatz.physical_kernel import (
-        PhysicalCollatzFourBlockEffect,
-    )
-
-    if type(effect) is PhysicalCollatzFourBlockEffect:
-        return collatz_compatibility_tile_hooks(effect)
-    return None
-
-
-__all__ = [
-    "collatz_compatibility_tile_hooks",
-    "collatz_runtime_tile_hooks",
-    "collatz_tile_hooks",
-    "collatz_tile_hooks_for_effect",
-    "is_collatz_tile_hooks",
-]
+    """Select the primitive Collatz adapter for its exact law."""
+    return _COLLATZ_TILE_HOOKS if type(effect) is CollatzPhysicalBlockEffect else None

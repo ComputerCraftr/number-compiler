@@ -373,10 +373,6 @@ class DiamondKernelArena:
                 # Validate its family law without replacing the object bound
                 # by the chronological composition certificate.
                 self.family_hooks.clone(effect)
-            elif self.family_hooks is not None and self.family_hooks.owns_compatibility(
-                effect
-            ):
-                self.family_hooks.validate_compatibility(effect)
             else:
                 raise TypeError(
                     "only complete immutable primitive kernels are admitted"
@@ -412,13 +408,8 @@ class DiamondKernelArena:
                         "primitive kernel already has another symmetry certificate"
                     )
             return found
-        compatibility_artifact = (
-            self.family_hooks is not None
-            and self.family_hooks.owns_compatibility(effect)
-        )
         has_runtime_behavior = (
             not (type(effect) is FiniteBlockEffect and effect.exponent > 1)
-            and not compatibility_artifact
             and type(effect) is not SymbolicBinaryDivisionEffect
         )
         if (
@@ -679,14 +670,7 @@ class DiamondKernelArena:
         primitive domain and never a temporal power or source occurrence.
         """
         kernel = self.kernel(handle)
-        if (
-            type(kernel.effect) is FiniteBlockEffect
-            and kernel.effect.exponent > 1
-            or (
-                kernel.family_hooks is not None
-                and kernel.family_hooks.owns_compatibility(kernel.effect)
-            )
-        ):
+        if type(kernel.effect) is FiniteBlockEffect and kernel.effect.exponent > 1:
             raise ValueError(
                 "powered proof-machine domains cannot enter runtime behavioral quotients"
             )

@@ -267,7 +267,14 @@ def test_wheel_packages_the_reviewed_comma_name_from_project_metadata(
     (package / "py.typed").write_text("", encoding="utf-8")
     expected = b'{"untrusted":true}\n'
     (kernels / FUTURE_PROVIDER_ASSET).write_bytes(expected)
-    (kernels / RETIRED_FUTURE_PROVIDER_ASSET).write_bytes(b"retired")
+    retired = (
+        RETIRED_FUTURE_PROVIDER_ASSET,
+        "physical_collatz_four.zlib",
+        "physical_collatz_eight_left.zlib",
+        "comma_prefix_v1.jsonl.gz",
+    )
+    for name in retired:
+        (kernels / name).write_bytes(b"retired")
     wheels = tmp_path / "wheels"
     subprocess.run(
         (
@@ -292,7 +299,6 @@ def test_wheel_packages_the_reviewed_comma_name_from_project_metadata(
         assert (
             archive.read(f"number_compiler/kernels/{FUTURE_PROVIDER_ASSET}") == expected
         )
-        assert (
-            f"number_compiler/kernels/{RETIRED_FUTURE_PROVIDER_ASSET}"
-            not in archive.namelist()
+        assert not {f"number_compiler/kernels/{name}" for name in retired}.intersection(
+            archive.namelist()
         )

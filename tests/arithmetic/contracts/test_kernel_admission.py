@@ -31,10 +31,9 @@ from number_compiler.hashlife.observation.diamond_observers import NonblankBlock
 from number_compiler.projection.digit_terminal import DigitNormalizeBlockEffect
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
-from number_compiler.sequences.collatz.physical_kernel import (
-    PhysicalCollatzFourBlockEffect,
+from number_compiler.sequences.collatz.tile_family_hooks import (
+    collatz_runtime_tile_hooks,
 )
-from number_compiler.sequences.collatz.tile_family_hooks import collatz_tile_hooks
 from tests.support.assertions import assert_rejected_atomically
 
 
@@ -44,7 +43,6 @@ from tests.support.assertions import assert_rejected_atomically
         BaseBlockEffect(10),
         DigitNormalizeBlockEffect(10),
         CollatzPhysicalBlockEffect(),
-        PhysicalCollatzFourBlockEffect(),
         NonblankBlockEffect(2, 2),
     ),
 )
@@ -52,10 +50,9 @@ def test_kernel_admission_preserves_complete_immutable_identity(
     effect: BaseBlockEffect
     | CollatzPhysicalBlockEffect
     | DigitNormalizeBlockEffect
-    | NonblankBlockEffect
-    | PhysicalCollatzFourBlockEffect,
+    | NonblankBlockEffect,
 ) -> None:
-    hooks = collatz_tile_hooks()
+    hooks = collatz_runtime_tile_hooks()
     admitted = immutable_atom(effect, family_hooks=hooks)
     assert type(admitted) is type(effect)
     assert _effect_key(admitted) == _effect_key(effect)

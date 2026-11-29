@@ -17,8 +17,10 @@ from number_compiler.arithmetic.functions.finite_port_action import PortVariable
 from number_compiler.arithmetic.functions.semantic_functions import (
     SemanticFunctionArena,
 )
-from number_compiler.hashlife.execution.diamond_payload import DiamondPayloadRegistry
 from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.resources.primitive_kernel_payload import (
+    PrimitiveKernelPayloadAudit,
+)
 from number_compiler.resources.semantic_payload import SemanticPayloadRegistry
 from number_compiler.resources.stores import LedgerDict
 
@@ -77,7 +79,7 @@ def test_forged_or_stale_signature_hash_rejects_before_any_interner_lookup(
     try:
         with pytest.raises(ValueError, match="forged or stale cached hash"):
             arena.atom(signature, 0)
-        diamond = DiamondPayloadRegistry(ledger)
+        diamond = PrimitiveKernelPayloadAudit(ledger)
         audit = SemanticPayloadRegistry(
             ledger, lambda value: False, diamond.valid_handle
         )

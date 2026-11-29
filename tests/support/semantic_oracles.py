@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from array import array
 from collections.abc import Sequence
 
 from number_compiler.arithmetic.contracts.block_effect import BlockEffect, BoundarySide
+from number_compiler.arithmetic.contracts.block_kernel import FiniteBlockEffect
 from number_compiler.arithmetic.fields.ordered_matrix import Matrix2
 from number_compiler.hashlife.interfaces.semantic_structures import (
     COMPONENT_ROLES,
@@ -93,4 +95,32 @@ def macro_oracle(
             ),
             strict=True,
         )
+    )
+
+
+def neighbor_xor() -> FiniteBlockEffect:
+    # The right finite port copies exactly the most recent symbol. This is a
+    # valid bounded reset function, but caching its observed result at every
+    # future position would reconstruct the entire intermediate field.
+    return FiniteBlockEffect(
+        base=2,
+        exponent=1,
+        left_count=1,
+        right_count=4,
+        alphabet_size=4,
+        initial_left=0,
+        initial_right=3,
+        left_transitions=array("I", [0] * 4),
+        right_transitions=array("I", [symbol for _ in range(4) for symbol in range(4)]),
+        outputs=bytes(
+            symbol ^ (right & 1) if symbol < 2 and right < 2 else symbol
+            for symbol in range(4)
+            for right in range(4)
+        ),
+        kernel_name="adversarial-neighbor-xor",
+        storage_bytes=96,
+        uncompressed_bytes=96,
+        blank_left_tail=0,
+        blank_right_tail=1,
+        stable_blank_output=True,
     )

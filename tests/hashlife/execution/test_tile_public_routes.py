@@ -12,7 +12,6 @@ from number_compiler.hashlife.execution.tile_application import TileApplication
 from number_compiler.hashlife.execution.tile_scheduler import (
     TileScheduler,
 )
-from number_compiler.hashlife.observation.diamond_query import DiamondApplication
 from number_compiler.hashlife.observation.hashlife_projection import HashLifeBlockIndex
 from number_compiler.hashlife.observation.tile_projection import LazyProjection
 from number_compiler.hashlife.tiles.tiles import TileArena
@@ -20,7 +19,9 @@ from number_compiler.projection.digit_terminal import DigitNormalizeBlockEffect
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_collection import collect_ledger_metrics
 from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
-from number_compiler.sequences.collatz.tile_family_hooks import collatz_tile_hooks
+from number_compiler.sequences.collatz.tile_family_hooks import (
+    collatz_runtime_tile_hooks,
+)
 from tests.support.assertions import assert_rejected_atomically
 from tests.support.diamond_runtime import oracle
 
@@ -57,7 +58,11 @@ def test_public_primitive_square_fuses_points_and_width_without_midpoint(
         RuntimeValueArena,
     )
 
-    hooks = collatz_tile_hooks() if type(effect) is CollatzPhysicalBlockEffect else None
+    hooks = (
+        collatz_runtime_tile_hooks()
+        if type(effect) is CollatzPhysicalBlockEffect
+        else None
+    )
     compiler = LazyCompiler(ResourceLedger(), family_hooks=hooks)
     primitive = compiler.atom(effect)
     square = compiler.compose(primitive, primitive)
@@ -71,8 +76,6 @@ def test_public_primitive_square_fuses_points_and_width_without_midpoint(
     with monkeypatch.context() as poison:
         poison.setattr(temporal, "complete_temporal", _forbidden)
         poison.setattr(TileArena, "join", _forbidden)
-        poison.setattr(DiamondApplication, "point", _forbidden)
-        poison.setattr(DiamondApplication, "active_width", _forbidden)
         poison.setattr(RuntimeValueArena, "action_function", _forbidden)
         poison.setattr(HigherSummaryArena, "runtime_unary", _forbidden)
         for coordinate in (0, extent // 2, extent - 1, 15):
@@ -145,11 +148,13 @@ def test_public_primitive_point_width_and_endpoint_use_tile_executor(
 ) -> None:
     expected = tuple(oracle(effect, source, 8, 1))
     extent = max(i + 1 for i, value in enumerate(expected) if value != effect.blank)
-    hooks = collatz_tile_hooks() if type(effect) is CollatzPhysicalBlockEffect else None
+    hooks = (
+        collatz_runtime_tile_hooks()
+        if type(effect) is CollatzPhysicalBlockEffect
+        else None
+    )
     index = HashLifeBlockIndex(effect, source, logical_length=8, family_hooks=hooks)
     assert type(index.audit_snapshot().lazy_application) is LazyProjection
-    monkeypatch.setattr(DiamondApplication, "point", _forbidden)
-    monkeypatch.setattr(DiamondApplication, "active_width", _forbidden)
     assert index.direct_powered_point(0) == expected[0]
     assert index.direct_active_width() == extent
     monkeypatch.setattr(HashLifeBlockIndex, "direct_powered_point", _forbidden)

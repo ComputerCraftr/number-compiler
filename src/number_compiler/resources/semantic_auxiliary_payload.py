@@ -8,21 +8,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
 
-from number_compiler.arithmetic.contracts.block_effect import BoundarySide
 from number_compiler.arithmetic.contracts.exact_tree_context import (
     OriginalSourceConstruction,
 )
-from number_compiler.arithmetic.contracts.scoped_handles import (
-    ActionProgramID,
-    ArenaToken,
-)
 from number_compiler.arithmetic.functions.finite_function_types import (
     BOOL,
-    AtomSort,
     FinitePort,
     FunctionSignature,
-    FunctionSort,
-    ProductSort,
     SemanticFunctionID,
 )
 from number_compiler.arithmetic.functions.finite_port_action import PortVariable
@@ -33,11 +25,6 @@ from number_compiler.hashlife.interfaces.semantic_bits import (
     BitSubstitutionKey,
     FactoredFunction,
     FactoredFunctionID,
-)
-from number_compiler.hashlife.interfaces.semantic_state_codec import (
-    CodecRequest,
-    StateCodec,
-    StateCodecArena,
 )
 from number_compiler.hashlife.interfaces.semantic_structures import (
     StructureDeclarationKey,
@@ -64,17 +51,11 @@ from number_compiler.projection.source_audit import (
     checked_projection_audit_source,
 )
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.resources.semantic_admission_payload import (
-    SemanticAdmissionPayloadRegistry,
-)
 from number_compiler.resources.semantic_composition_payload import (
     SemanticCompositionPayloadRegistry,
 )
 from number_compiler.resources.semantic_declaration_payload import (
     SemanticDeclarationPayloadRegistry,
-)
-from number_compiler.resources.semantic_profile_payload import (
-    SemanticProfilePayloadRegistry,
 )
 from number_compiler.resources.stores import LedgerDict
 
@@ -84,8 +65,6 @@ if TYPE_CHECKING:
 
 class SemanticAuxiliaryPayloadRegistry:
     record_types = (
-        CodecRequest,
-        StateCodec,
         FusedDivisionAction,
         FusedRadixBindingKey,
         OriginalRadixKey,
@@ -97,8 +76,6 @@ class SemanticAuxiliaryPayloadRegistry:
         OriginalAffineWorkspaceInventory,
         BitSubstitutionKey,
         StructureDeclarationKey,
-        *SemanticAdmissionPayloadRegistry.record_types,
-        *SemanticProfilePayloadRegistry.record_types,
     )
 
     def __init__(
@@ -108,16 +85,6 @@ class SemanticAuxiliaryPayloadRegistry:
         self.boolean_checks: dict[tuple[SemanticFunctionID, bool], bool] = {}
         actual = dict(ledger.iter_containers())
         roots = tuple(ledger.iter_execution_roots())
-        self.codecs = tuple(
-            root
-            for root in roots
-            if type(root) is StateCodecArena
-            and root.ledger is ledger
-            and root.runtime.ledger is ledger
-            and root.structures in semantic.structures
-            and actual.get(root.records.audit_snapshot().owner)
-            is root.records.audit_snapshot().container
-        )
         self.fused = tuple(
             root
             for root in roots
@@ -126,16 +93,6 @@ class SemanticAuxiliaryPayloadRegistry:
             and root.functions in semantic.functions
             and actual.get(root.owner) is root.actions
         )
-        self.codec_records = {
-            id(record): arena
-            for arena in self.codecs
-            for _, record in _items(arena.records.audit_snapshot().container)
-        }
-        self.codec_requests = {
-            id(key): (arena, record)
-            for arena in self.codecs
-            for key, record in _items(arena.records.audit_snapshot().container)
-        }
         self.fused_records = {
             id(record): arena
             for arena in self.fused
@@ -157,29 +114,6 @@ class SemanticAuxiliaryPayloadRegistry:
         self.invalid_bindings.update(self.compositions.invalid_bindings)
         self.declarations = SemanticDeclarationPayloadRegistry(ledger, semantic)
         self.invalid_bindings.update(self.declarations.invalid_bindings)
-        self.profiles = SemanticProfilePayloadRegistry(ledger, semantic)
-        self.record_types = (
-            CodecRequest,
-            StateCodec,
-            FusedDivisionAction,
-            FusedRadixBindingKey,
-            OriginalRadixKey,
-            OriginalRadixSource,
-            OriginalShiftTransfer,
-            OriginalThreeCarryAction,
-            OriginalAffineSummaryKey,
-            OriginalAffineSummary,
-            OriginalAffineWorkspaceInventory,
-            BitSubstitutionKey,
-            StructureDeclarationKey,
-            *SemanticAdmissionPayloadRegistry.record_types,
-            *self.profiles.record_types,
-        )
-        self.invalid_bindings.update(self.profiles.invalid_bindings)
-        self.admissions = SemanticAdmissionPayloadRegistry(
-            ledger, semantic, self.profiles
-        )
-        self.invalid_bindings.update(self.admissions.invalid_bindings)
         for bit_arena in semantic.bits:
             scalar_snapshot = bit_arena.scalar_source_audit_snapshot()
             owner, scalar_store = scalar_snapshot.owner, scalar_snapshot.container
@@ -415,19 +349,6 @@ class SemanticAuxiliaryPayloadRegistry:
                     )
 
     def valid(self, value: object) -> bool:
-        if type(value) is StateCodec:
-            arena = self.codec_records.get(id(value))
-            return arena is not None and self._codec(arena, value)
-        if type(value) is CodecRequest:
-            if id(value) in self.profiles.valid_objects:
-                return True
-            found = self.codec_requests.get(id(value))
-            return (
-                found is not None
-                and type(found[1]) is StateCodec
-                and found[1].request is value
-                and self._codec(found[0], found[1])
-            )
         if type(value) is FusedDivisionAction:
             fused = self.fused_records.get(id(value))
             return fused is not None and self._fused(fused, value)
@@ -448,142 +369,7 @@ class SemanticAuxiliaryPayloadRegistry:
             return id(value) in self.compositions.keys
         if type(value) is StructureDeclarationKey:
             return id(value) in self.declarations.keys
-        if type(value) in self.profiles.record_types:
-            return self.profiles.valid(value)
-        if type(value) in self.admissions.record_types:
-            return id(value) in self.admissions.valid_objects
         return False
-
-    def _codec(self, arena: StateCodecArena, value: StateCodec) -> bool:
-        request = value.request
-        if (
-            type(value.owner) is not ArenaToken
-            or value.owner is not arena.token
-            or type(request) is not CodecRequest
-            or type(request.action) is not ActionProgramID
-            or type(request.side) is not int
-            or request.side not in (0, 1)
-            or type(request.namespace) is not PortVariable
-            or type(value.anchor_cardinality) is not int
-            or type(value.component_ports) is not tuple
-            or type(value.ports) is not tuple
-        ):
-            return False
-        PortVariable.__post_init__(request.namespace)
-        if request.namespace.bit != 0:
-            return False
-        node = arena.runtime.actions.resolve(request.action)
-        if node.kind == "atom":
-            first, second = request.action, None
-        elif node.kind == "compose":
-            first = arena.runtime.actions.reference(node.first)
-            second = arena.runtime.actions.reference(node.second)
-            if any(
-                arena.runtime.actions.resolve(item).kind != "atom"
-                for item in (first, second)
-            ):
-                return False
-        else:
-            return False
-        if (
-            type(value.anchor_action) is not ActionProgramID
-            or value.anchor_action != first
-            or (second is None and value.continuation_action is not None)
-            or (
-                second is not None
-                and (
-                    type(value.continuation_action) is not ActionProgramID
-                    or value.continuation_action != second
-                )
-            )
-        ):
-            return False
-        expressions = arena.runtime.higher.expressions
-        anchor_kernel = expressions.primitive(first)
-        target_kernel = None if second is None else expressions.primitive(second)
-        if anchor_kernel is None or second is not None and target_kernel is None:
-            return False
-        side = BoundarySide(request.side)
-        count = len(anchor_kernel.domain(side))
-        opposite = len(anchor_kernel.domain(BoundarySide(1 - request.side)))
-        target_count = (
-            None if target_kernel is None else len(target_kernel.domain(side))
-        )
-        if (
-            value.anchor_cardinality != count
-            or value.continuation_cardinality != target_count
-            or target_count is not None
-            and type(value.continuation_cardinality) is not int
-        ):
-            return False
-        namespace = request.namespace
-
-        def port(role: str, cardinality: int) -> FinitePort:
-            return FinitePort(
-                PortVariable(
-                    namespace.time,
-                    namespace.side,
-                    f"state-codec/{namespace.role}/{role}",
-                    0,
-                ),
-                cardinality,
-            )
-
-        anchor = port("anchor", 1 << (count - 1).bit_length())
-        entries = (
-            ()
-            if target_count is None
-            else tuple(
-                port(f"entry-{index:08}", 1 << (target_count - 1).bit_length())
-                for index in range(opposite)
-            )
-        )
-        argument = (
-            None
-            if second is None
-            else FinitePort(PortVariable(0, 0, "semantic-argument", 0), opposite)
-        )
-        ports = tuple(sorted((anchor, *entries), key=lambda item: item.variable))
-        if (
-            not self.semantic.validate_signature(FunctionSignature(value.ports, BOOL))
-            or not self.semantic.validate_signature(
-                FunctionSignature(value.component_ports, BOOL)
-            )
-            or type(value.anchor_port) is not FinitePort
-            or not self.semantic.validate_signature(
-                FunctionSignature((value.anchor_port,), BOOL)
-            )
-            or value.anchor_port != anchor
-            or value.component_ports != entries
-            or value.ports != ports
-        ):
-            return False
-        if argument is None:
-            if value.argument_port is not None:
-                return False
-        elif (
-            type(value.argument_port) is not FinitePort
-            or not self.semantic.validate_signature(
-                FunctionSignature((value.argument_port,), BOOL)
-            )
-            or value.argument_port != argument
-        ):
-            return False
-        name = "primitive-left-state" if request.side == 0 else "primitive-right-state"
-        anchor_sort = AtomSort(name, count)
-        output = (
-            anchor_sort
-            if target_count is None or argument is None
-            else ProductSort(
-                (anchor_sort, FunctionSort((argument,), AtomSort(name, target_count)))
-            )
-        )
-        return (
-            self.semantic.validate_structure_handle(value.structure)
-            and value.structure.owner is arena.structures.token
-            and arena.structures.resolve(value.structure).signature
-            == FunctionSignature(ports, output)
-        )
 
     def _fused(self, arena: FusedRadixArena, value: FusedDivisionAction) -> bool:
         if (

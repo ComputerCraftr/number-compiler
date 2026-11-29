@@ -35,7 +35,7 @@ from number_compiler.arithmetic.functions.semantic_function_transactions import 
     _Transaction,
 )
 from number_compiler.arithmetic.radix_port_functions import RadixPortFunction
-from number_compiler.hashlife.actions.diamond_actions import CellID, PortSignatureID
+from number_compiler.hashlife.actions.diamond_actions import PortSignatureID
 from number_compiler.hashlife.interfaces.semantic_bits import (
     BitFunctionArena,
     BooleanCircuit,
@@ -126,19 +126,6 @@ class MacroComponents:
 class QuotientRecord:
     signature: PortSignatureID
     components: MacroComponents
-
-
-@dataclass(frozen=True, slots=True)
-class DiamondKey:
-    """An occurrence binding to an already canonical complete action."""
-
-    before: DiamondQuotientID
-    after: DiamondQuotientID
-    cell: CellID
-    level: int
-    orientation: int
-    phase: int
-    signature: PortSignatureID
 
 
 @dataclass(frozen=True, slots=True)

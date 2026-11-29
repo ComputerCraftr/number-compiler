@@ -138,7 +138,6 @@ def audit_field_image_payloads(
         DiamondQuotientArena,
     )
     from number_compiler.hashlife.interfaces.semantic_structures import (
-        DiamondKey,
         LocalInterfaceID,
         MacroComponents,
         MacroInterface,
@@ -866,7 +865,6 @@ def audit_field_image_payloads(
                 (diamond_state.node_owner, diamond_state.nodes),
                 (diamond_state.key_owner, diamond_state.keys),
                 (diamond_state.normalization_owner, diamond_state.normalizations),
-                (diamond_state.binding_owner, diamond_state.parents),
             )
             all_valid = (
                 diamond_state.ledger is ledger
@@ -954,19 +952,6 @@ def audit_field_image_payloads(
                     approved.update((id(request), id(request.components), id(result)))
                 else:
                     invalid.add((diamond_state.normalization_owner, id(request)))
-                    all_valid = False
-            for parent_request, result in diamond_state.parents.items():
-                valid = type(parent_request) is DiamondKey
-                try:
-                    root.validate_parent_key(parent_request)
-                    result_record = root.resolve(result)
-                    valid &= result_record.signature == parent_request.signature
-                except (TypeError, ValueError, IndexError, AttributeError):
-                    valid = False
-                if valid:
-                    approved.update((id(parent_request), id(result)))
-                else:
-                    invalid.add((diamond_state.binding_owner, id(parent_request)))
                     all_valid = False
             if all_valid:
                 approved.update(id(store) for _, store in quotient_stores)

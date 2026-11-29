@@ -7,7 +7,6 @@ from collections.abc import Mapping
 from number_compiler.hashlife.actions.diamond_actions import PortSignatureID
 from number_compiler.hashlife.interfaces.diamond_quotient import DiamondQuotientArena
 from number_compiler.hashlife.interfaces.semantic_structures import (
-    DiamondKey,
     LocalInterfaceID,
     MacroComponents,
     MacroInterface,
@@ -30,7 +29,6 @@ def audit_quotient_arena(
         (snapshot.node_owner, snapshot.nodes),
         (snapshot.key_owner, snapshot.keys),
         (snapshot.normalization_owner, snapshot.normalizations),
-        (snapshot.binding_owner, snapshot.parents),
     )
     all_valid = (
         snapshot.ledger is ledger
@@ -105,18 +103,6 @@ def audit_quotient_arena(
             )
         else:
             invalid.add((snapshot.normalization_owner, id(normalization_request)))
-            all_valid = False
-    for parent_request, result in snapshot.parents.items():
-        valid = type(parent_request) is DiamondKey
-        try:
-            root.validate_parent_key(parent_request)
-            valid &= root.resolve(result).signature == parent_request.signature
-        except (TypeError, ValueError, IndexError, AttributeError):
-            valid = False
-        if valid:
-            approved.update((id(parent_request), id(result)))
-        else:
-            invalid.add((snapshot.binding_owner, id(parent_request)))
             all_valid = False
     if all_valid:
         approved.update(id(store) for _, store in stores)

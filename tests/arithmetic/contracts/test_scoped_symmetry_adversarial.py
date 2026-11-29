@@ -29,9 +29,6 @@ from number_compiler.arithmetic.contracts.scoped_handles import (
     TransferSummaryID,
     WordLimb,
 )
-from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
-from tests.support.collatz_diamond_fixtures import build_collatz_diamond_runtime
-from tests.support.diamond_actions import arenas
 
 HandleT = TypeVar("HandleT", bound=ArenaHandle)
 
@@ -43,80 +40,6 @@ def forged(reference: HandleT, **changes: object) -> HandleT:
             result, field.name, changes.get(field.name, getattr(reference, field.name))
         )
     return result
-
-
-@pytest.mark.parametrize("warm", (False, True))
-@pytest.mark.parametrize(
-    "change",
-    (
-        {"local_id": True},
-        {"local_id": -1},
-        {"local_id": 0.0},
-        {"local_id": 10**9},
-        {"kind": "other"},
-        {"owner": ArenaToken("other")},
-    ),
-)
-def test_scoped_action_source_formal_and_boundary_handles_reject_forgery(
-    warm: bool, change: dict[str, object]
-) -> None:
-    runtime, action = build_collatz_diamond_runtime(
-        CollatzPhysicalBlockEffect(), (0, 1, 0, 1), 4, 1
-    )
-    source = runtime.cells.source(0, 1)
-    formal = runtime.cells.formal_symbol(1)
-    state = runtime.boundaries.literal(action, 1, 0)
-    function = runtime.boundaries.constant(state, action, 0)
-
-    def sample(
-        handle: HandleT, resolve: Callable[[HandleT], object]
-    ) -> Callable[[bool], object]:
-        return lambda corrupt: resolve(forged(handle, **change) if corrupt else handle)
-
-    samples = (
-        sample(action, runtime.actions.resolve),
-        sample(source, runtime.cells.resolve),
-        sample(formal, runtime.cells.validate_input),
-        sample(state, runtime.boundaries.state),
-        sample(function, runtime.boundaries.action),
-    )
-    if warm:
-        for resolve in samples:
-            resolve(False)
-    before = runtime.ledger.snapshot()
-    for resolve in samples:
-        with pytest.raises(ValueError):
-            resolve(True)
-        assert runtime.ledger.snapshot() == before
-    with pytest.raises(ValueError):
-        runtime.actions.power(forged(action, **change), 0)
-    assert runtime.ledger.snapshot() == before
-
-
-def test_mirror_slice_is_a_geometric_alias_without_commuting_evolution() -> None:
-    _, _, _, cells, action, _ = arenas()
-    source = cells.source(0, 4)
-    reflected = cells.mirror(source)
-    assert cells.join(*cells.split(reflected)) == reflected
-    for position in range(16):
-        leaf = cells.slice(reflected, position, 0)
-        assert leaf == cells.source(15 - position, 0)
-        assert cells.source_symbol(leaf) == cells.source_geometry.read(15 - position)
-    for level in range(4):
-        width = 1 << level
-        for start in range(0, 16, width):
-            assert cells.slice(reflected, start, level) == cells.mirror(
-                cells.slice(source, 16 - start - width, level)
-            )
-    image = cells.image(action, source)
-    assert cells.slice(cells.mirror(image), 0, 2) == cells.mirror(
-        cells.slice(image, 12, 2)
-    )
-    assert cells.mirror(cells.mirror(image)) == image
-    assert cells.join(*cells.split(cells.mirror(image))) == cells.mirror(image)
-    # M(A(C)) keeps A and its original port wiring inside the image. This is
-    # geometry, not a claim that reverse-add's evolution commutes with mirror.
-    assert cells.node(cells.mirror(image)).left == image.local_id
 
 
 @pytest.mark.parametrize(

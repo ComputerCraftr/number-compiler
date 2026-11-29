@@ -1,11 +1,7 @@
-"""Offline proof builder for the immutable physical C^4 primitive artifact."""
+"""Finite C^4 arithmetic oracle from an independent composition of port equations."""
 
 from __future__ import annotations
 
-import hashlib
-import zlib
-
-from devtools.paths import repository_root
 from devtools.verification.block_composed import ComposedBlockEffect
 from devtools.verification.block_power import compose_block_effects
 from number_compiler.arithmetic.contracts.block_effect import (
@@ -55,19 +51,3 @@ def build() -> bytes:
         for side in BoundarySide
     )
     return header + transitions[0] + transitions[1] + outputs
-
-
-def _command() -> None:
-    raw = build()
-    packed = zlib.compress(raw, level=9)
-    path = repository_root() / "src/number_compiler/kernels/physical_collatz_four.zlib"
-    path.write_bytes(packed)
-    print("raw_sha256", hashlib.sha256(raw).hexdigest())
-    print("packed_sha256", hashlib.sha256(packed).hexdigest())
-    print("raw_bytes", len(raw), "packed_bytes", len(packed))
-
-
-if __name__ == "__main__":
-    from devtools.runs import run_reported
-
-    raise SystemExit(run_reported(_command))

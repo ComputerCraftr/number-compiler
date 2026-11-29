@@ -39,10 +39,9 @@ from number_compiler.hashlife.observation.diamond_observers import NonblankBlock
 from number_compiler.projection.digit_terminal import DigitNormalizeBlockEffect
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
-from number_compiler.sequences.collatz.physical_kernel import (
-    PhysicalCollatzFourBlockEffect,
+from number_compiler.sequences.collatz.tile_family_hooks import (
+    collatz_runtime_tile_hooks,
 )
-from number_compiler.sequences.collatz.tile_family_hooks import collatz_tile_hooks
 from tests.support.assertions import assert_rejected_atomically
 
 if TYPE_CHECKING:
@@ -57,7 +56,7 @@ def adapter() -> PrimitiveSemanticsAdapter:
     ledger = ResourceLedger()
     functions = SemanticFunctionArena(ledger)
     kernels = DiamondKernelArena(ledger)
-    kernels.bind_family_hooks(collatz_tile_hooks())
+    kernels.bind_family_hooks(collatz_runtime_tile_hooks())
     return PrimitiveSemanticsAdapter(kernels, functions)
 
 
@@ -92,7 +91,6 @@ def identity(
         CollatzPhysicalBlockEffect(),
         pytest.param(DigitNormalizeBlockEffect(2), marks=pytest.mark.validation),
         pytest.param(NonblankBlockEffect(2, 2), marks=pytest.mark.validation),
-        pytest.param(PhysicalCollatzFourBlockEffect(), marks=pytest.mark.validation),
     ),
 )
 def test_primitive_functions_exhaust_every_admitted_state_and_symbol(
@@ -223,15 +221,9 @@ def test_adapter_rejects_cross_ledger_arena_pair() -> None:
         )
 
 
-@pytest.mark.parametrize(
-    "effect,ticks",
-    ((CollatzPhysicalBlockEffect(), 1), (PhysicalCollatzFourBlockEffect(), 4)),
-)
-def test_physical_functions_preserve_even_odd_and_cycle_phases(
-    effect: CollatzPhysicalBlockEffect | PhysicalCollatzFourBlockEffect, ticks: int
-) -> None:
+def test_physical_functions_preserve_even_odd_and_cycle_phases() -> None:
     compiled = adapter()
-    record = compiled.compile(effect)
+    record = compiled.compile(CollatzPhysicalBlockEffect())
     left_port, symbol_port, right_port = (port.variable for port in record.ports)
     for original in range(1, 65):
         symbols = (
@@ -261,9 +253,7 @@ def test_physical_functions_preserve_even_odd_and_cycle_phases(
             if emitted != record.blank:
                 assert emitted in (0, 1)
                 observed |= emitted << position
-        expected = original
-        for _ in range(ticks):
-            expected = 3 * expected + 1 if expected & 1 else expected // 2
+        expected = 3 * original + 1 if original & 1 else original // 2
         assert observed == expected
 
 

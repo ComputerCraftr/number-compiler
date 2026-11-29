@@ -212,21 +212,8 @@ def test_public_collatz_does_not_reach_retired_executors(
         forbidden,
     )
     monkeypatch.setattr(
-        "number_compiler.hashlife.execution.continuations.diamond_runtime.DiamondRuntime.execute",
-        forbidden,
-    )
-    monkeypatch.setattr(
         "number_compiler.hashlife.execution.recursive_outputs."
         "RecursiveCoordinateMorphismArena._observe",
-        forbidden,
-    )
-    monkeypatch.setattr(
-        "devtools.verification.collatz_c4_reference."
-        "CollatzC4ReferenceApplication._apply_machine",
-        forbidden,
-    )
-    monkeypatch.setattr(
-        "number_compiler.hashlife.interfaces.semantic_state_codec.StateCodecArena.compile",
         forbidden,
     )
     _assert_noncycle_output()

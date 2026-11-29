@@ -231,7 +231,6 @@ def publish_spatial_quotient(
     )
     from number_compiler.hashlife.interfaces.quotient_publication import (
         SpatialQuotientBinding,
-        publish_quotient,
     )
 
     self.validate_spatial_key(key)
@@ -246,10 +245,8 @@ def publish_spatial_quotient(
             "spatial quotient requires a closed or already-normalized product"
         )
     self.ledger.bump(_tiles_keys.SPATIAL_INTERFACE_COMPOSITION_PUBLICATION_REQUESTS)
-    result = publish_quotient(
-        self.interfaces,
+    result = self.interfaces.publish_quotient(
         QuotientRecord(key.wiring.signature, components),
-        None,
         spatial=SpatialQuotientBinding(self, key),
     )
     if closed:

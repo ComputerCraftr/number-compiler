@@ -349,8 +349,9 @@ and new node IDs. Shared publication/replay assertions live in
 The cross-family source-image benchmark is
 `python -m devtools.benchmarks.source_image_runtime_audit`. It checks exact
 outputs, replay and accounting; its name does not claim a bisimulation proof.
-The Collatz C4 reference executor is developer-only and remains forbidden on
-production import paths.
+Collatz compiles powers from the checked one-step primitive and uses the shared
+tile executor for observations. The four-step port equations serve as a
+developer-side arithmetic oracle.
 
 Scaffold a Sunday-start topic with `python -m devtools.checks.sprint_scaffold --week-start YYYY-MM-DD --topic TOPIC --title TITLE`. The tool registers the topic and regenerates weekly topic links/counts without replacing authored topic content. Run it again with `--check` to verify generated navigation.
 

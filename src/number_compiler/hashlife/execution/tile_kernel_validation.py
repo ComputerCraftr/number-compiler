@@ -129,17 +129,13 @@ def admit_family_effect(
     effect: BlockEffect,
     hooks: FamilyTileHooks | None,
 ) -> BlockEffect:
-    """Admit a family primitive or reject its compatibility form precisely."""
+    """Admit an exact family primitive."""
     if hooks is None:
         raise ValueError(
             "unsupported weighted runtime kernel: no certified family hook"
         )
     if hooks.owns_effect(effect):
         return hooks.clone(effect)
-    if hooks.owns_compatibility(effect):
-        message = hooks.compatibility_tile_error(effect)
-        if message is not None:
-            raise ValueError(message)
     raise ValueError("unsupported weighted runtime kernel: no certified family hook")
 
 

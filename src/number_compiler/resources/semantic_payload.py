@@ -61,7 +61,6 @@ from number_compiler.hashlife.interfaces.semantic_bits import (
     FactoredFunctionID,
 )
 from number_compiler.hashlife.interfaces.semantic_structures import (
-    DiamondKey,
     DiamondQuotientID,
     MacroComponents,
     MacroInterface,
@@ -74,9 +73,6 @@ from number_compiler.hashlife.interfaces.semantic_structures import (
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.semantic_auxiliary_payload import (
     SemanticAuxiliaryPayloadRegistry,
-)
-from number_compiler.resources.semantic_primitive_payload import (
-    PrimitiveMacroPayloadRegistry,
 )
 
 
@@ -103,7 +99,6 @@ class SemanticPayloadRegistry:
         FactoredFunction,
         BinaryDivision,
         DiamondQuotientID,
-        DiamondKey,
         MacroInterface,
         MacroComponents,
         QuotientRecord,
@@ -117,10 +112,8 @@ class SemanticPayloadRegistry:
         ledger: ResourceLedger,
         kernel_key: Callable[[object], bool],
         kernel_handle: Callable[[object], bool],
-        expression_valid: Callable[[object], bool] | None = None,
     ) -> None:
         self.kernel_key, self.kernel_handle = kernel_key, kernel_handle
-        self.expression_valid = expression_valid
         actual = dict(ledger.iter_containers())
         roots = tuple(ledger.iter_execution_roots())
         self.functions = tuple(
@@ -196,8 +189,6 @@ class SemanticPayloadRegistry:
                 checks.append(accepted)
                 self.structure_records[id(structured)] = accepted
             self.valid_structures[scope.token] = tuple(checks)
-        self.primitive_macros = PrimitiveMacroPayloadRegistry(ledger, self)
-        self.primitive_macros.audit()
         self.auxiliary = SemanticAuxiliaryPayloadRegistry(ledger, self)
 
     def recognizes(self, value: object) -> bool:
@@ -206,7 +197,6 @@ class SemanticPayloadRegistry:
             in (
                 *self.record_types,
                 *self.auxiliary.record_types,
-                *self.primitive_macros.record_types,
             )
             or type(value) is PortSignatureID
             and value.kind == "diamond-semantic-signature"
@@ -450,9 +440,7 @@ class SemanticPayloadRegistry:
         return False
 
     def _interface(self, value: MacroInterface) -> bool:
-        if not self.kernel_key(value.kernel) and not self.primitive_macros.contract(
-            value.kernel
-        ):
+        if not self.kernel_key(value.kernel):
             return False
         for arena in self.quotients:
             if (
@@ -627,8 +615,6 @@ class SemanticPayloadRegistry:
             if type(value) is RadixRemainderTransfer:
                 value.__post_init__()
                 return True
-        if type(value) in self.primitive_macros.record_types:
-            return id(value) in self.primitive_macros.valid_objects
         if type(value) in self.auxiliary.record_types:
             return self.auxiliary.valid(value)
         if type(value) is StructuredNode:
@@ -683,19 +669,6 @@ class SemanticPayloadRegistry:
             )
         if type(value) is QuotientRecord:
             return self.quotient_record(value)
-        if type(value) is DiamondKey:
-            for arena in self.quotients:
-                if (
-                    type(value.before) is DiamondQuotientID
-                    and value.before.owner is arena.owner
-                ):
-                    arena.validate_parent_key(value)
-                    return (
-                        self.quotient_record(arena.resolve(value.before))
-                        and self.quotient_record(arena.resolve(value.after))
-                        and self._interface(arena.interface(value.signature))
-                    )
-            return False
         if type(value) is PrimitiveSemantics:
             if not self.kernel_handle(value.kernel):
                 return False

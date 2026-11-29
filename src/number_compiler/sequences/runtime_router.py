@@ -53,18 +53,15 @@ def build_certified_field_application(
         if family_hooks is not None and family_hooks is not canonical_hooks:
             raise ValueError("certified Collatz compiler has another family adapter")
         family_hooks = canonical_hooks
-        if family_hooks.owns_compatibility(effect):
-            effect = family_hooks.lower_compatibility(effect, compiler)
-        else:
-            from number_compiler.arithmetic.contracts.kernel_admission import (
-                admit_effect,
-            )
+        from number_compiler.arithmetic.contracts.kernel_admission import (
+            admit_effect,
+        )
 
-            # Pure admission precedes binding so an unsupported certificate
-            # cannot leave family state attached to a reusable compiler.
-            admit_effect(effect, family_hooks=family_hooks)
-            if compiler.family_hooks is None:
-                compiler.bind_family_hooks(family_hooks)
+        # Pure admission precedes binding so an unsupported certificate
+        # cannot leave family state attached to a reusable compiler.
+        admit_effect(effect, family_hooks=family_hooks)
+        if compiler.family_hooks is None:
+            compiler.bind_family_hooks(family_hooks)
     else:
         if family_hooks is not None:
             raise ValueError("reverse/add compiler has another family adapter")

@@ -31,7 +31,9 @@ from number_compiler.projection.digit_terminal import DigitNormalizeBlockEffect
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.stores import LedgerDict
 from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
-from number_compiler.sequences.collatz.tile_family_hooks import collatz_tile_hooks
+from number_compiler.sequences.collatz.tile_family_hooks import (
+    collatz_runtime_tile_hooks,
+)
 from tests.support.tile_kernel import literal_tile_output as _step
 from tests.support.tile_kernel import make_tile_from_symbols as _canonical_tile
 
@@ -44,7 +46,7 @@ def _runtime(
     kernels = DiamondKernelArena(ledger)
     quotients = DiamondQuotientArena(SemanticFunctionArena(ledger))
     adapter = PrimitiveTileKernelAdapter(
-        tiles, kernels, quotients, family_hooks=collatz_tile_hooks()
+        tiles, kernels, quotients, family_hooks=collatz_runtime_tile_hooks()
     )
     results = CompletedResultArena(
         tiles,

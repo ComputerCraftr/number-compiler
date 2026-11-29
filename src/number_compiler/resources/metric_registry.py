@@ -6,8 +6,7 @@ dimension, including when several slots refer to the same canonical node.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
-from typing import cast
+from collections.abc import Iterable, Mapping
 
 from number_compiler.resources import semantic_metric_registry
 from number_compiler.resources.ledger import ResourceInventory
@@ -902,7 +901,6 @@ def normalized_role(role: str) -> str:
 
 def observed_node_partition(
     inventory: Iterable[ResourceInventory],
-    containers: Mapping[int, object] | None = None,
 ) -> dict[str, int]:
     """Count every category from container observations, never ledger claims."""
     categories = {
@@ -913,18 +911,5 @@ def observed_node_partition(
     for item in inventory:
         category = categories.get(normalized_role(item.role), "other_retained_nodes")
         nodes = item.observed_nodes or 0
-        if category == "diamond_cell_nodes" and containers is not None:
-            from number_compiler.hashlife.actions.diamond_actions import CellNode
-
-            container = containers.get(item.owner)
-            if isinstance(container, Sequence):
-                values = cast(Sequence[object], container)
-                if len(values) == nodes:
-                    images = sum(
-                        type(value) is CellNode and value.kind == "image"
-                        for value in values
-                    )
-                    counts["image_action_nodes"] += images
-                    nodes -= images
         counts[category] += nodes
     return counts

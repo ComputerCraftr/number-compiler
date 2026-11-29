@@ -306,17 +306,11 @@ def test_unknown_operation_strings_are_not_semantic_programs(record: object) -> 
 def test_metric_snapshot_resolves_each_record_type_annotation_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from number_compiler.hashlife.execution.continuations.diamond_tasks import (
-        SpatialSummary,
-    )
+    from number_compiler import PoweredCollatzTerm
     from number_compiler.resources import payload_schema
-    from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
-    from tests.support.collatz_diamond_fixtures import build_collatz_diamond_runtime
 
-    runtime, action = build_collatz_diamond_runtime(
-        CollatzPhysicalBlockEffect(), (1, 1, 0, 1), 4, 1
-    )
-    runtime.execute(SpatialSummary(action, runtime.cells.source(0, 2), 0))
+    term = PoweredCollatzTerm(27, 16)
+    assert term.digit(0) == 1
     calls: list[type[object]] = []
     original = get_type_hints
 
@@ -325,5 +319,5 @@ def test_metric_snapshot_resolves_each_record_type_annotation_once(
         return original(record_type)
 
     monkeypatch.setattr(payload_schema, "get_type_hints", measured)
-    assert collect_ledger_metrics(runtime.ledger).resource_audit_complete == 1
+    assert collect_ledger_metrics(term.resource_ledger).resource_audit_complete == 1
     assert len(calls) == len(set(calls))

@@ -18,14 +18,10 @@ from number_compiler.resources.metric_keys import (
 from number_compiler.resources.metric_keys import shared as _shared_keys
 
 if TYPE_CHECKING:
-    from number_compiler.hashlife.interfaces.diamond_quotient import (
-        DiamondQuotientArena,
-    )
     from number_compiler.hashlife.interfaces.semantic_structure_publication import (
         PreparedStructures,
     )
     from number_compiler.hashlife.interfaces.semantic_structures import (
-        DiamondKey,
         DiamondQuotientID,
         QuotientRecord,
     )
@@ -68,13 +64,11 @@ class QuotientPublication(Protocol):
     ledger: ResourceLedger
     owner: ArenaToken
     _keys: MutableMapping[QuotientRecord, DiamondQuotientID]
-    _parents: MutableMapping[DiamondKey, DiamondQuotientID]
     _nodes: MutableMapping[int, QuotientRecord]
     _normalizations: MutableMapping[QuotientRecord, DiamondQuotientID]
     _node_owner: int
     _key_owner: int
     _normalization_owner: int
-    _binding_owner: int
     _next_node: int
 
     def resolve(self, reference: DiamondQuotientID) -> QuotientRecord: ...
@@ -82,7 +76,6 @@ class QuotientPublication(Protocol):
     def publish_quotient(
         self,
         record: QuotientRecord,
-        key: DiamondKey | None,
         prepared: PreparedStructures | None = None,
         *,
         alias: QuotientRecord | None = None,
@@ -124,17 +117,6 @@ class QuotientPublication(Protocol):
                     _shared_keys.SPATIAL_INTERFACE_COMPOSITION_LATE_ALIASES
                 )
                 return spatial_found
-        if key is not None and key in self._parents:
-            existing = self._parents[key]
-            if existing != found:
-                if prepared is not None:
-                    prepared.cancel()
-                raise ValueError(
-                    "diamond request already has a different semantic result"
-                )
-            if prepared is not None:
-                prepared.cancel()
-            return existing
         reservations: list[tuple[int, int, int]] = []
         new_node = found is None
         if new_node:
@@ -149,8 +131,6 @@ class QuotientPublication(Protocol):
         )
         if publish_alias:
             reservations.append((self._normalization_owner, 1, 0))
-        if key is not None:
-            reservations.append((self._binding_owner, 1, 0))
         if spatial is not None:
             reservations.append((spatial.results.memo_owner, 1, 0))
         local_id: int | None = None
@@ -171,8 +151,6 @@ class QuotientPublication(Protocol):
             if publish_alias:
                 assert alias is not None
                 self._normalizations[alias] = found
-            if key is not None:
-                self._parents[key] = found
             if spatial is not None:
                 spatial.results.validate_spatial_result(spatial.key, found)
                 spatial.results.write_memo_reserved(spatial.key, found)
@@ -181,8 +159,6 @@ class QuotientPublication(Protocol):
         except BaseException:
             if spatial is not None:
                 spatial.results.discard_memo(spatial.key)
-            if key is not None:
-                self._parents.pop(key, None)
             if publish_alias:
                 assert alias is not None
                 self._normalizations.pop(alias, None)
@@ -204,23 +180,8 @@ class QuotientPublication(Protocol):
         elif prepared is not None:
             self.ledger.bump(_interfaces_keys.QUOTIENT_SEMANTIC_INTERNER_HITS)
             self.ledger.bump(_interfaces_keys.QUOTIENT_LATE_DUPLICATE_REDUCTIONS)
-        if key is not None:
-            self.ledger.bump(_interfaces_keys.QUOTIENT_PARENT_PUBLICATIONS)
         if spatial is not None:
             spatial.results.ledger.bump(
                 _shared_keys.SPATIAL_INTERFACE_COMPOSITION_PUBLICATIONS
             )
         return found
-
-
-def publish_quotient(
-    self: DiamondQuotientArena,
-    record: QuotientRecord,
-    key: DiamondKey | None,
-    prepared: PreparedStructures | None = None,
-    *,
-    alias: QuotientRecord | None = None,
-    spatial: SpatialQuotientBinding | None = None,
-) -> DiamondQuotientID:
-    """Publish through the arena's joint canonical-record transaction."""
-    return self.publish_quotient(record, key, prepared, alias=alias, spatial=spatial)

@@ -64,7 +64,6 @@ if TYPE_CHECKING:
     )
     from number_compiler.hashlife.execution.source_image_seals import TypedPayloadKey
     from number_compiler.hashlife.interfaces.semantic_structures import (
-        DiamondKey,
         DiamondQuotientID,
         MacroInterface,
         QuotientRecord,
@@ -157,8 +156,6 @@ class DiamondQuotientAuditSnapshot:
     keys: Mapping[QuotientRecord, DiamondQuotientID]
     normalization_owner: int
     normalizations: Mapping[QuotientRecord, DiamondQuotientID]
-    binding_owner: int
-    parents: Mapping[DiamondKey, DiamondQuotientID]
 
 
 @dataclass(frozen=True, slots=True)

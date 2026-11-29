@@ -657,14 +657,6 @@ def test_collatz_transfer_path_never_calls_proof_generic_or_whole_word_routes(
         "devtools.verification.collatz_spacetime.CollatzCausalSpacetimeEngine.advance_event_power",
         forbidden,
     )
-    monkeypatch.setattr(
-        "number_compiler.hashlife.execution.continuations.diamond_runtime.DiamondRuntime.execute",
-        forbidden,
-    )
-    monkeypatch.setattr(
-        "devtools.verification.collatz_c4_reference.CollatzC4ReferenceApplication._apply_machine",
-        forbidden,
-    )
     assert application.point(1) == 1
     assert application.active_width() == 4
     counters = application.ledger.counters

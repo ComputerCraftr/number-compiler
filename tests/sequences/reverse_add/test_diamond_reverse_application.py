@@ -1,13 +1,10 @@
 """Certified reverse/add uses the shared field-transfer executor."""
 
-from typing import Never, cast
+from typing import cast
 
 import pytest
 
 from number_compiler.arithmetic.fields.radix import digits_lsd
-from number_compiler.hashlife.execution.continuations.diamond_runtime import (
-    DiamondRuntime,
-)
 from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
 
 
@@ -28,7 +25,6 @@ def test_certified_route_matches_exact_reverse_oracle(
     base: int,
     steps: int,
     seed_kind: str,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     seed = {
         "zero": 0,
@@ -38,11 +34,6 @@ def test_certified_route_matches_exact_reverse_oracle(
     }[seed_kind]
     term = ReverseAddPoweredTerm(seed, steps, base=base)
 
-    def forbidden(*args: object, **kwargs: object) -> Never:
-        raise AssertionError("certified route entered the generic diamond scheduler")
-
-    monkeypatch.setattr(DiamondRuntime, "_transfer", forbidden)
-    monkeypatch.setattr(DiamondRuntime, "_output", forbidden)
     expected = oracle(seed, base, steps)
     assert tuple(term.digit(index) for index in range(len(expected))) == expected
     assert term.width() == len(expected)

@@ -41,7 +41,6 @@ if TYPE_CHECKING:
     from number_compiler.arithmetic.polynomials.twisted_observer import (
         TwistedCylinderProjection,
     )
-    from number_compiler.hashlife.actions.lazy_compiler import LazyCompiler
     from number_compiler.hashlife.observation.tile_cylinder import TileCylinderWorkspace
     from number_compiler.hashlife.tiles.ordered_boolean_support import (
         OrderedBooleanSupport,
@@ -421,37 +420,6 @@ def build_primitive_projection(
     )
 
 
-def lower_fixed_tile_compatibility(
-    effect: BlockEffect,
-    compiler: LazyCompiler,
-    family_hooks: FamilyTileHooks | None = None,
-) -> BlockEffect:
-    """Lower a family's checked compatibility artifact at its runtime boundary."""
-    if family_hooks is None or not family_hooks.owns_compatibility(effect):
-        return effect
-    from number_compiler.hashlife.actions.lazy_compiler import LazyCompiler
-
-    if type(compiler) is not LazyCompiler:
-        raise TypeError("compatibility lowering requires the canonical compiler")
-    family_hooks.validate_compatibility(effect)
-    return family_hooks.lower_compatibility(effect, compiler)
-
-
-def validate_fixed_tile_compatibility(
-    effect: BlockEffect,
-    family_hooks: FamilyTileHooks | None = None,
-) -> None:
-    """Validate a recognized compatibility artifact before runtime allocation."""
-    if family_hooks is None or not family_hooks.owns_compatibility(effect):
-        return
-    try:
-        family_hooks.validate_compatibility(effect)
-    except (TypeError, ValueError) as error:
-        raise ValueError(
-            "compatibility lowering requires its immutable certificate"
-        ) from error
-
-
 def build_tile_projection(
     effect: BlockEffect,
     geometry: SourceGeometry,
@@ -637,7 +605,5 @@ __all__ = [
     "build_primitive_projection",
     "build_tile_projection",
     "import_exact_source",
-    "lower_fixed_tile_compatibility",
     "primitive_tile_power",
-    "validate_fixed_tile_compatibility",
 ]

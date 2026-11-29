@@ -25,21 +25,16 @@ from number_compiler.arithmetic.functions.finite_port_action import PortVariable
 from number_compiler.arithmetic.functions.semantic_functions import (
     SemanticFunctionArena,
 )
-from number_compiler.hashlife.actions.diamond_actions import (
-    ImageCellArena,
-)
 from number_compiler.hashlife.interfaces.diamond_quotient import (
     DiamondQuotientArena,
 )
 from number_compiler.hashlife.interfaces.semantic_structures import (
     COMPONENT_ROLES,
-    DiamondKey,
     MacroComponents,
     MacroInterface,
 )
 from number_compiler.resources.ledger import ResourceLedger
 from tests.support.assertions import assert_rejected_atomically
-from tests.support.diamond_quotient import parent_request, source_cells
 
 if TYPE_CHECKING:
     from number_compiler.arithmetic.functions.finite_function_types import (
@@ -60,7 +55,6 @@ def _fixture() -> tuple[
     ResourceLedger,
     SemanticFunctionArena,
     DiamondQuotientArena,
-    ImageCellArena,
     PortSignatureID,
     MacroComponents,
     SemanticFunctionID,
@@ -72,8 +66,7 @@ def _fixture() -> tuple[
     zero = functions.atom(FunctionSignature(inputs, BOOL), 0)
     one = functions.atom(FunctionSignature(inputs, BOOL), 1)
     admissible = functions.variable(inputs, port, BOOL)
-    cells = source_cells(ledger)
-    quotient = DiamondQuotientArena(functions, cells)
+    quotient = DiamondQuotientArena(functions)
     interface = MacroInterface(
         SemanticIdentity("audit-kernel", ("fixed",)),
         inputs,
@@ -82,7 +75,7 @@ def _fixture() -> tuple[
     )
     signature = quotient.intern_interface(interface)
     components = MacroComponents(*(zero for _ in COMPONENT_ROLES))
-    return ledger, functions, quotient, cells, signature, components, one
+    return ledger, functions, quotient, signature, components, one
 
 
 def _retention(
@@ -102,7 +95,6 @@ def _retention(
     tuple[tuple[MacroInterface, PortSignatureID], ...],
     tuple[QuotientRecord, ...],
     tuple[tuple[QuotientRecord, LocalInterfaceID], ...],
-    tuple[tuple[DiamondKey, LocalInterfaceID], ...],
 ]:
     snapshot = ledger.snapshot()
     return (
@@ -118,7 +110,6 @@ def _retention(
         tuple(quotient.audit_snapshot().signature_keys.items()),
         tuple(quotient.audit_snapshot().nodes.values()),
         tuple(quotient.audit_snapshot().keys.items()),
-        tuple(quotient.parents.items()),
     )
 
 
@@ -126,7 +117,7 @@ def _retention(
 def test_failed_complete_normalization_cannot_publish_partial_function_state(
     extra_entries: int,
 ) -> None:
-    ledger, functions, quotient, _, signature, components, _ = _fixture()
+    ledger, functions, quotient, signature, components, _ = _fixture()
     ledger.tighten_limits(None, ledger.entries + extra_entries)
     _assert_refused_normalization(
         ledger, functions, quotient, lambda: quotient.intern(signature, components)
@@ -134,23 +125,11 @@ def test_failed_complete_normalization_cannot_publish_partial_function_state(
 
 
 def test_failed_complete_normalization_is_atomic_for_node_budget_too() -> None:
-    ledger, functions, quotient, _, signature, components, _ = _fixture()
+    ledger, functions, quotient, signature, components, _ = _fixture()
     ledger.tighten_limits(ledger.nodes + 1, None)
     _assert_refused_normalization(
         ledger, functions, quotient, lambda: quotient.intern(signature, components)
     )
-
-
-def test_parent_normalization_failure_does_not_leave_a_successful_child_memo() -> None:
-    ledger, functions, quotient, cells, signature, components, one = _fixture()
-    _unused_child_binding, _unused_cell_binding, key = parent_request(
-        quotient, cells, signature, components
-    )
-    ledger.tighten_limits(None, ledger.entries + 1)
-    before = _retention(ledger, functions, quotient)
-    with pytest.raises(BlockContextBudgetExceeded):
-        quotient.normalize_and_publish(key, replace(components, output=one))
-    assert _retention(ledger, functions, quotient) == before
 
 
 @pytest.mark.parametrize("kind", ("product", "function"))
@@ -174,7 +153,7 @@ def test_cyclic_semantic_sort_rejects_without_recursive_hashing_or_retention(
 
 
 def test_macro_admissibility_rejects_non_boolean_named_sort_before_retention() -> None:
-    ledger, functions, quotient, _, signature, _, _ = _fixture()
+    ledger, functions, quotient, signature, _, _ = _fixture()
     impostor = functions.atom(
         FunctionSignature(
             quotient.interface(signature).inputs, AtomSort("unrelated-two-state", 2)
@@ -186,7 +165,7 @@ def test_macro_admissibility_rejects_non_boolean_named_sort_before_retention() -
 
 
 def test_nested_kernel_identity_cannot_hide_mutable_payload() -> None:
-    ledger, functions, quotient, _, signature, _, _ = _fixture()
+    ledger, functions, quotient, signature, _, _ = _fixture()
     nested = SemanticIdentity("nested", ("valid",))
     kernel = SemanticIdentity("outer", (nested,))
     object.__setattr__(nested, "behavior", ([0, 1, 0, 1],))
@@ -257,7 +236,7 @@ def test_deep_acyclic_finite_sort_uses_iterative_identity_not_recursive_hashing(
 def test_complete_quotient_rejects_undefined_channel_on_admissible_ports(
     role: str,
 ) -> None:
-    ledger, functions, quotient, _, signature, components, _ = _fixture()
+    ledger, functions, quotient, signature, components, _ = _fixture()
     assert isinstance(components.output, SemanticFunctionID)
     invalid = functions.invalid(functions.signature(components.output))
     before = _retention(ledger, functions, quotient)
@@ -279,7 +258,7 @@ def test_complete_quotient_rejects_undefined_channel_on_admissible_ports(
 def test_complete_function_channel_requires_total_body_not_only_a_function_terminal() -> (
     None
 ):
-    ledger, functions, quotient, _, signature, components, _ = _fixture()
+    ledger, functions, quotient, signature, components, _ = _fixture()
     interface = quotient.interface(signature)
     bound = FinitePort(PortVariable(0, 0, "inner", 0), 2)
     undefined = functions.invalid(FunctionSignature(interface.inputs + (bound,), BOOL))

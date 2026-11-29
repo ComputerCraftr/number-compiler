@@ -17,17 +17,19 @@ from number_compiler.arithmetic.functions.finite_function_types import (
 from number_compiler.arithmetic.functions.semantic_functions import (
     SemanticFunctionArena,
 )
-from number_compiler.hashlife.execution.diamond_payload import DiamondPayloadRegistry
 from number_compiler.hashlife.interfaces.diamond_kernel import DiamondKernelArena
 from number_compiler.hashlife.observation.diamond_observers import NonblankBlockEffect
 from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.resources.primitive_kernel_payload import (
+    PrimitiveKernelPayloadAudit,
+)
 from number_compiler.resources.semantic_payload import SemanticPayloadRegistry
 
 
 def _registry(
     ledger: ResourceLedger,
 ) -> SemanticPayloadRegistry:
-    diamond = DiamondPayloadRegistry(ledger)
+    diamond = PrimitiveKernelPayloadAudit(ledger)
     return SemanticPayloadRegistry(ledger, lambda value: False, diamond.valid_handle)
 
 

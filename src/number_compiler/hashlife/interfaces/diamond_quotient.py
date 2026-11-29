@@ -8,9 +8,8 @@ the compiler must supply all components in the finite semantic algebra first.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, MutableMapping, MutableSequence
+from collections.abc import MutableMapping, MutableSequence
 from dataclasses import fields
-from types import MappingProxyType
 
 from number_compiler.arithmetic.carry.reverse_port_functions import ReversePortFunction
 from number_compiler.arithmetic.contracts.scoped_handles import ArenaHandle, ArenaToken
@@ -25,10 +24,7 @@ from number_compiler.arithmetic.functions.semantic_functions import (
     SemanticFunctionArena,
 )
 from number_compiler.arithmetic.radix_port_functions import RadixPortFunction
-from number_compiler.hashlife.actions.diamond_actions import (
-    ImageCellArena,
-    PortSignatureID,
-)
+from number_compiler.hashlife.actions.diamond_actions import PortSignatureID
 from number_compiler.hashlife.behavior.future_behavior import (
     FutureBehaviorClass,
     FutureBehaviorClassID,
@@ -60,7 +56,6 @@ from number_compiler.hashlife.interfaces.semantic_structure_validation import (
 )
 from number_compiler.hashlife.interfaces.semantic_structures import (
     COMPONENT_ROLES,
-    DiamondKey,
     DiamondQuotientID,
     MacroComponents,
     MacroInterface,
@@ -86,11 +81,10 @@ from number_compiler.resources.stores import LedgerList
 
 
 class DiamondQuotientArena(FutureBehaviorAdmission, QuotientPublication):
-    """Intern complete effects and atomically bind them to parent requests.
+    """Intern complete local effects in the shared tile executor.
 
-    The semantic function arena is index-owned. A parent hit consults only
-    allocated handle metadata and signatures; it does not admit, minimize, or
-    evaluate its functions. Canonical records survive binding eviction.
+    The semantic function arena is index-owned. The tile result arena owns
+    occurrence bindings separately from canonical quotient records.
     """
 
     @property
@@ -106,14 +100,11 @@ class DiamondQuotientArena(FutureBehaviorAdmission, QuotientPublication):
     def __init__(
         self,
         functions: SemanticFunctionArena,
-        cells: ImageCellArena | None = None,
         *,
         structures: StructureArena | None = None,
     ) -> None:
         self.functions = functions
         self.ledger: ResourceLedger = functions.ledger
-        if cells is not None and cells.ledger is not self.ledger:
-            raise ValueError("quotient cells belong to another index")
         if structures is not None and structures.functions is not functions:
             raise ValueError("quotient structures belong to another semantic arena")
         self.structures = (
@@ -121,7 +112,6 @@ class DiamondQuotientArena(FutureBehaviorAdmission, QuotientPublication):
             if structures is not None
             else StructureArena(BitFunctionArena(self.ledger, functions))
         )
-        self.cells = cells
         self.owner = ArenaToken("diamond-quotients")
         self.ledger.register_execution_root(self)
         prefix = f"diamond-quotient-{len(self.ledger.inventory())}"
@@ -139,7 +129,6 @@ class DiamondQuotientArena(FutureBehaviorAdmission, QuotientPublication):
             prefix + "-normalizations",
             "query_memo",
         )
-        self._binding_owner = self.ledger.register(prefix + "-parents", "diamond_memo")
         self._future_profile_owner = self.ledger.register(
             prefix + "-future-profiles",
             "future_behavior_profile",
@@ -197,9 +186,6 @@ class DiamondQuotientArena(FutureBehaviorAdmission, QuotientPublication):
         self._normalizations: MutableMapping[QuotientRecord, DiamondQuotientID] = (
             self.ledger.make_dict(self._normalization_owner)
         )
-        self._parents: MutableMapping[DiamondKey, DiamondQuotientID] = (
-            self.ledger.make_dict(self._binding_owner)
-        )
         self._future_profiles: MutableMapping[int, FutureBehaviorProfile] = (
             self.ledger.make_dict(self._future_profile_owner)
         )
@@ -230,13 +216,6 @@ class DiamondQuotientArena(FutureBehaviorAdmission, QuotientPublication):
             node_count=lambda: 0,
             payloads=self._normalizations.items,
             evict=self.clear_normalizations,
-        )
-        self.ledger.register_container(
-            self._binding_owner,
-            self._parents,
-            node_count=lambda: 0,
-            payloads=self._parents.items,
-            evict=self.clear_bindings,
         )
         self.ledger.register_container(
             self._future_profile_owner,
@@ -289,11 +268,6 @@ class DiamondQuotientArena(FutureBehaviorAdmission, QuotientPublication):
             node_count=lambda: 0,
             payloads=lambda: (),
         )
-
-    @property
-    def parents(self) -> Mapping[DiamondKey, DiamondQuotientID]:
-        """Parent bindings are published only through the checked boundary."""
-        return MappingProxyType(self._parents)
 
     @property
     def closed_workspace(self) -> ClosedInterfaceWorkspace:
@@ -396,8 +370,6 @@ class DiamondQuotientArena(FutureBehaviorAdmission, QuotientPublication):
             self._keys,
             self._normalization_owner,
             self._normalizations,
-            self._binding_owner,
-            self._parents,
         )
 
     def future_behavior_store_counts(self) -> tuple[int, int, int, int]:
@@ -418,10 +390,6 @@ class DiamondQuotientArena(FutureBehaviorAdmission, QuotientPublication):
         if type(record) is not QuotientRecord:
             raise TypeError("expected a canonical quotient record")
         self.validate_components(record.signature, record.components)
-
-    def validate_parent_key(self, key: DiamondKey) -> None:
-        """Validate a source-bound parent request through its issuing arena."""
-        self._validate_key(key)
 
     def resolve(self, reference: DiamondQuotientID) -> QuotientRecord:
         if type(reference) is not DiamondQuotientID:
@@ -542,11 +510,11 @@ class DiamondQuotientArena(FutureBehaviorAdmission, QuotientPublication):
 
         if atomic_product_is_masked(self, interface, components):
             self.ledger.bump(_interfaces_keys.QUOTIENT_ATOMIC_MASK_ELISIONS)
-            return self._publish(request, None)
+            return self.publish_quotient(request)
         if has_closed_components(components):
             arithmetic = self.normalize(signature, components)
             self.ledger.bump(_shared_keys.QUOTIENT_ARITHMETIC_NORMALIZATIONS)
-            return self._publish(QuotientRecord(signature, arithmetic), None)
+            return self.publish_quotient(QuotientRecord(signature, arithmetic))
         found = self._normalizations.get(request)
         if found is not None:
             self.resolve(found)
@@ -560,98 +528,9 @@ class DiamondQuotientArena(FutureBehaviorAdmission, QuotientPublication):
                 reverse_sectors=components.reverse_sectors,
             ),
         )
-        result = self._publish(normalized, None, prepared, alias=request)
+        result = self.publish_quotient(normalized, prepared, alias=request)
         self.ledger.bump(_interfaces_keys.QUOTIENT_COMPLETE_NORMALIZATIONS)
         return result
-
-    def _validate_key(self, key: DiamondKey) -> MacroInterface:
-        if type(key) is not DiamondKey:
-            raise TypeError("expected a canonical diamond request")
-        before, after = self.resolve(key.before), self.resolve(key.after)
-        interface = self.interface(key.signature)
-        if before.signature != key.signature or after.signature != key.signature:
-            raise ValueError("diamond operands have incompatible semantic signatures")
-        if self.cells is None:
-            raise ValueError("parent binding requires the owning source/image arena")
-        cell = self.cells.resolve(key.cell)
-        if (
-            type(key.level) is not int
-            or key.level != cell.level
-            or type(key.orientation) is not int
-            or key.orientation not in interface.orientations
-            or type(key.phase) is not int
-            or not 0 <= key.phase < interface.phase_count
-        ):
-            raise ValueError("diamond geometry or bounded phase is invalid")
-        return interface
-
-    def probe(self, key: DiamondKey) -> DiamondQuotientID | None:
-        self._validate_key(key)
-        self.ledger.bump(_interfaces_keys.QUOTIENT_PARENT_REQUESTS)
-        found = self._parents.get(key)
-        if found is not None:
-            self.resolve(found)
-            self.ledger.bump(_interfaces_keys.QUOTIENT_PARENT_EARLY_HITS)
-        return found
-
-    def publish(self, key: DiamondKey, result: DiamondQuotientID) -> DiamondQuotientID:
-        """Bind only an allocated, minimized complete result, never a recipe."""
-        self._validate_key(key)
-        record = self.resolve(result)
-        if record.signature != key.signature:
-            raise ValueError("diamond result belongs to another semantic interface")
-        return self._publish(record, key)
-
-    def normalize_and_publish(
-        self, key: DiamondKey, components: MacroComponents
-    ) -> DiamondQuotientID:
-        self._validate_key(key)
-        # Check every component before a hit, including forged numeric IDs.
-        self.validate_components(key.signature, components)
-        found = self._parents.get(key)
-        if found is not None:
-            raise ValueError("compile only after probing an unresolved diamond")
-        request = QuotientRecord(key.signature, components)
-        if request in self._keys:
-            self.ledger.bump(_interfaces_keys.QUOTIENT_NORMAL_FORM_EARLY_HITS)
-            return self._publish(request, key)
-        found = self._normalizations.get(request)
-        if found is not None:
-            self.resolve(found)
-            self.ledger.bump(_interfaces_keys.QUOTIENT_NORMALIZATION_MEMO_HITS)
-            return self._publish(self.resolve(found), key)
-        if has_closed_components(components):
-            return self._publish(request, key)
-        prepared = self._prepare_normalization(key.signature, components)
-        normalized = QuotientRecord(
-            key.signature,
-            MacroComponents(
-                *prepared.roots,
-                reverse_sectors=components.reverse_sectors,
-            ),
-        )
-        result = self._publish(normalized, key, prepared, alias=request)
-        self.ledger.bump(_interfaces_keys.QUOTIENT_COMPLETE_NORMALIZATIONS)
-        return result
-
-    def _publish(
-        self,
-        record: QuotientRecord,
-        key: DiamondKey | None,
-        prepared: PreparedStructures | None = None,
-        *,
-        alias: QuotientRecord | None = None,
-    ) -> DiamondQuotientID:
-        from number_compiler.hashlife.interfaces.quotient_publication import (
-            publish_quotient,
-        )
-
-        return publish_quotient(self, record, key, prepared, alias=alias)
-
-    def clear_bindings(self) -> None:
-        count = len(self._parents)
-        self._parents.clear()
-        self.ledger.release(self._binding_owner, entries=count)
 
     def clear_normalizations(self) -> None:
         count = len(self._normalizations)

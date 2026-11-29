@@ -26,10 +26,12 @@ from number_compiler.hashlife.interfaces.diamond_kernel import (
     DiamondKernelArena,
     FiniteExpression,
 )
+from number_compiler.hashlife.observation.diamond_observers import NonblankBlockEffect
 from number_compiler.projection.digit_terminal import DigitNormalizeBlockEffect
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
 from number_compiler.sequences.collatz.tile_family_hooks import (
+    collatz_runtime_tile_hooks,
     collatz_tile_hooks_for_effect,
 )
 from tests.support.assertions import assert_rejected_atomically
@@ -72,9 +74,7 @@ def assignment(
 def _arena_for(effect: BlockEffect) -> DiamondKernelArena:
     arena = DiamondKernelArena()
     hooks = collatz_tile_hooks_for_effect(effect)
-    if hooks is not None and (
-        hooks.owns_effect(effect) or hooks.owns_compatibility(effect)
-    ):
+    if hooks is not None:
         arena.bind_family_hooks(hooks)
     return arena
 
@@ -406,3 +406,27 @@ def test_fixed_primitive_symbol_specializes_before_truth_construction() -> None:
             right_port, rstate, kernel.right_count
         )
         assert arena.evaluate(result, inputs) == kernel.emit(lstate, 7, rstate)
+
+
+@pytest.mark.parametrize(
+    "effect", [NonblankBlockEffect(2, 1 << 1000), DigitNormalizeBlockEffect(1 << 1000)]
+)
+def test_oversized_primitive_alphabets_reject_before_admission_work(
+    effect: NonblankBlockEffect | DigitNormalizeBlockEffect,
+) -> None:
+    arena = DiamondKernelArena()
+    arena.bind_family_hooks(collatz_runtime_tile_hooks())
+    arena.intern(CollatzPhysicalBlockEffect())
+    assert_rejected_atomically(
+        arena.ledger, lambda: arena.intern(effect), ValueError, match="64-bit"
+    )
+
+
+def test_same_ledger_distinct_kernel_arenas_have_distinct_domain_owners() -> None:
+    ledger = ResourceLedger()
+    first, second = DiamondKernelArena(ledger), DiamondKernelArena(ledger)
+    a, b = first.intern(BaseBlockEffect(10)), second.intern(BaseBlockEffect(10))
+    assert a != b
+    assert first.kernel(a).left == second.kernel(b).left
+    assert first.kernel(a).left is not second.kernel(b).left
+    assert all(row.accounting_delta == 0 for row in ledger.inventory())
