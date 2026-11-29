@@ -1,11 +1,13 @@
 theory Comma_Source_Round_Writer
   imports Comma_Source_Action_Writer_Bridge
     Comma_Symbolic_Writer_Algebra.Comma_Symbolic_Weighted_Power
+    Comma_Decisive_Endpoint_Quotient.Comma_Source_Continuation_DAG
 begin
 
 text \<open>A round that crosses the decade leaves an active chart position.
-A terminal round records its actual typed outcome and makes subsequent
-applications zero-duration. That lets dyadic writer composition retain the
+A crossing rebases its actual chart shift into the exponent; a terminal
+round records its actual typed outcome and makes subsequent applications
+zero-duration. That lets dyadic writer composition retain the
 first terminal and its chronological physical prefix.\<close>
 
 type_synonym comma_source_writer_state =
@@ -24,7 +26,10 @@ definition comma_source_round_writer :: "comma_source_writer_state comma_symboli
     \<lparr>comma_writer_advance = (\<lambda>(p,source,status). case status of
       Some _ \<Rightarrow> (p,source,status)
     | None \<Rightarrow> (case comma_symbolic_round_receipt p source of (_,terminal,outcome) \<Rightarrow>
-        (p,terminal,case outcome of Comma_Round_Cross _ \<Rightarrow> None | _ \<Rightarrow> Some outcome))),
+        (case outcome of
+          Comma_Round_Cross _ \<Rightarrow>
+            (p+comma_round_delta terminal,comma_source_continuation_base terminal,None)
+        | _ \<Rightarrow> (p,terminal,Some outcome)))),
      comma_writer_duration = (\<lambda>(p,source,status). case status of
       Some _ \<Rightarrow> 0
     | None \<Rightarrow> fst (comma_symbolic_round_receipt p source)),
@@ -79,9 +84,14 @@ proof (intro allI impI)
       comma_literal_path (elapsed-i) (comma_symbolic_round_point p source i)
         (comma_chart_value p terminal))"
       using cut by blast
-    show ?thesis using all_cuts p terminal first last None receipt
-      by (simp add: state comma_source_round_writer_def comma_source_writer_admitted_def
-        comma_source_writer_value_def)
+    have base_admitted: "comma_round_admitted (comma_source_continuation_base terminal)"
+      using terminal by (cases terminal) simp_all
+    have base_value: "comma_chart_value (p+comma_round_delta terminal)
+        (comma_source_continuation_base terminal) = comma_chart_value p terminal"
+      by (cases terminal) (simp_all add: comma_chart_value_def)
+    show ?thesis using all_cuts p terminal first last None receipt base_admitted base_value
+      by (cases outcome) (simp_all add: state comma_source_round_writer_def
+        comma_source_writer_admitted_def comma_source_writer_value_def)
   qed
 qed
 
