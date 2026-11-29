@@ -717,6 +717,11 @@ ML \<open>
     @{thms comma_source20_to_fork comma_source20_to_fork_unique
       comma_source20_fork_endpoint_unique comma_source20_north_literal_path
       comma_source20_first_choice_from_losing};
+  val _ = Comma_Proof_Dependency_Audit.require_paths @{context}
+    "Source-20 prelude and first choice"
+    (Comma_Proof_Dependency_Audit.native_paths @
+     Comma_Proof_Dependency_Audit.symbolic_release_paths)
+    @{thms comma_source20_north_literal_path comma_source20_first_choice_from_losing};
   val _ = if null (Thm_Deps.all_oracles
     @{thms comma_unique_literal_path_append comma_unique_literal_path_literal
       comma_unique_literal_path_endpoint comma_unique_literal_path_from_points
