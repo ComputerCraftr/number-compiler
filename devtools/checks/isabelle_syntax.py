@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 
@@ -30,8 +31,13 @@ class RootOption:
     value: str
 
 
+@lru_cache(maxsize=1)
 def mask_comments(text: str) -> str:
-    """Erase nested Isabelle comments, preserving character and line offsets."""
+    """Erase nested Isabelle comments, preserving character and line offsets.
+
+    Cache only the last immutable text: an index repeatedly scans the same
+    source, while changed input always gets a fresh lexical pass.
+    """
     output: list[str] = []
     depth = 0
     quoted = False

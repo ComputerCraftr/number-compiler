@@ -52,6 +52,22 @@ def _record_sequence(value: object) -> TypeGuard[Sequence[dict[str, object]]]:
     return False
 
 
+def test_comment_mask_cache_retains_exact_text_and_rejects_invalid_input() -> None:
+    syntax.mask_comments.cache_clear()
+    text = 'lemma x: "(* quoted *)" (* outer (* nested *) end *)\n'
+    masked = syntax.mask_comments(text)
+    assert syntax.mask_comments(text) == masked
+    assert syntax.mask_comments.cache_info().hits == 1
+    assert '"(* quoted *)"' in masked
+    assert "nested" not in masked
+    changed = text.replace("lemma x", "lemma y")
+    assert syntax.mask_comments(changed).startswith("lemma y")
+    for _ in range(2):
+        with pytest.raises(ValueError, match="unterminated Isabelle comment"):
+            syntax.mask_comments("(* unfinished")
+    assert syntax.mask_comments.cache_info().currsize == 1
+
+
 def test_index_uses_canonical_isabelle_root() -> None:
     assert index.ISABELLE == isabelle_root(index.ROOT)
 
