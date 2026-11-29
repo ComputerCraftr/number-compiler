@@ -747,3 +747,7 @@ session Comma_Global_Future_Safety in comma_future_global = Comma_Native_Future_
   theories
     Comma_Global_Future_Safety
     Comma_Global_Root_Safety
+session Comma_Symbolic_B32_Contract in comma_symbolic_b32 = Comma_Source_Guarded_Join +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Contract
