@@ -268,13 +268,13 @@ number-compiler antihydra --nth 0 --no-value --format json \
 ```
 
 For an opt-in retained reciprocal prefix, set
-`NUMBER_COMPILER_ENABLE_CF_PREFIX_CURSOR=1`. With an ARM64 wheel built using
-`NUMBER_COMPILER_BUILD_CF_CONTINUANT=1`, set
-`NUMBER_COMPILER_ENABLE_CF_DYADIC=1` and `NUMBER_COMPILER_ENABLE_CF_BATCH=1`
-to try a bounded native fractional guard at horizons of at least 1,024 and
-coefficient budgets of at least 128. The exact interval and coefficient
-budget apply on both routes. The existing exact guard handles a missing
-extension or optional capacity refusal.
+`NUMBER_COMPILER_ENABLE_CF_PREFIX_CURSOR=1`. On macOS ARM64, the native
+fractional guard is selected when the extension is available for horizons of
+at least 1,024 and coefficient budgets of at least 128. Set either
+`NUMBER_COMPILER_ENABLE_CF_DYADIC=0` or `NUMBER_COMPILER_ENABLE_CF_BATCH=0`
+to select the portable guard. Setting both to `1` explicitly requests the
+native guard. Both routes use the exact interval and coefficient budget, and
+the portable guard handles a missing extension or optional capacity refusal.
 
 Reverse/add and `2rev10` support `--info arithmetic.modular --arithmetic-modular-kind residue`
 without rendering an endpoint. Reverse/add predicts modulo 99. The certified 2rev10

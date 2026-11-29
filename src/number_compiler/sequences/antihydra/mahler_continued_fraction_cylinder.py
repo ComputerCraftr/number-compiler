@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import os
+import platform
 from collections.abc import Callable
 from contextlib import ExitStack
 from dataclasses import dataclass
 from fractions import Fraction
 from sys import byteorder
+from sys import platform as system_platform
 from typing import TYPE_CHECKING, Protocol, cast
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
@@ -230,16 +232,20 @@ def continued_fraction_cylinder(
     chart_refused = False
     wide_refused = False
     native_terminal: Terminal | None = None
-    if (
-        horizon >= 1024
-        and max_coefficients >= 128
-        and byteorder == "little"
-        and os.environ.get("NUMBER_COMPILER_ENABLE_CF_DYADIC") == "1"
-        and os.environ.get("NUMBER_COMPILER_ENABLE_CF_BATCH") == "1"
-    ):
-        candidate = getattr(native_continuant_module(), "fractional_batch", None)
-        if callable(candidate):
-            native_terminal = cast("Terminal", candidate)
+    if horizon >= 1024 and max_coefficients >= 128 and byteorder == "little":
+        dyadic = os.environ.get("NUMBER_COMPILER_ENABLE_CF_DYADIC")
+        batch = os.environ.get("NUMBER_COMPILER_ENABLE_CF_BATCH")
+        if (
+            dyadic == "1"
+            and batch == "1"
+            or dyadic is None
+            and batch is None
+            and system_platform == "darwin"
+            and platform.machine().lower() in {"arm64", "aarch64"}
+        ):
+            candidate = getattr(native_continuant_module(), "fractional_batch", None)
+            if callable(candidate):
+                native_terminal = cast("Terminal", candidate)
     prefix_cursor = (
         horizon >= 256
         and max_coefficients >= 128
