@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
-from typing import Final, cast
+from typing import Final
 
 from number_compiler.arithmetic.contracts.input_validation import (
     is_mapping_instance,
@@ -26,6 +25,7 @@ from number_compiler.sequences.comma.future_codec_common import (
     canonical_json_bytes,
     charge_work_amount,
     decode_control_and_children,
+    decode_future_candidate_json,
     decode_source_mdd,
     future_candidate_sha256,
     preflight_future_candidate,
@@ -114,20 +114,7 @@ def parse_future_candidate_file(
     actual_work = max(1, (len(payload) + 65_535) // 65_536)
     if actual_work > estimated_work:
         charge_work_amount(charge_work, actual_work - estimated_work)
-    if len(payload) > MAX_CANDIDATE_BYTES:
-        raise ValueError("future candidate exceeds the bounded input size")
-    try:
-        text = payload.decode("utf-8")
-        raw: object = json.loads(text, object_pairs_hook=reject_duplicate_keys)
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise ValueError("future candidate is not valid UTF-8 JSON") from exc
-    except RecursionError as exc:
-        raise ValueError(
-            "future candidate JSON exceeds the parser nesting bound"
-        ) from exc
-    if type(raw) is not dict:
-        raise ValueError("future candidate JSON root must be an object")
-    raw_record = cast(dict[str, object], raw)
+    raw_record = decode_future_candidate_json(payload)
     snapshot = preflight_future_candidate(
         raw_record,
         charge_work=charge_work,

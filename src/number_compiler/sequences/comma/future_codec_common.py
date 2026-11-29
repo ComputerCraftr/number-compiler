@@ -95,6 +95,27 @@ def reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return result
 
 
+def decode_future_candidate_json(payload: bytes) -> dict[str, object]:
+    """Read a bounded JSON object while rejecting ambiguous input."""
+    if type(payload) is not bytes:
+        raise TypeError("future candidate must use immutable bytes")
+    if len(payload) > MAX_CANDIDATE_BYTES:
+        raise ValueError("future candidate exceeds the bounded input size")
+    try:
+        raw: object = json.loads(
+            payload.decode("utf-8"), object_pairs_hook=reject_duplicate_keys
+        )
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("future candidate is not valid UTF-8 JSON") from exc
+    except RecursionError as exc:
+        raise ValueError(
+            "future candidate JSON exceeds the parser nesting bound"
+        ) from exc
+    if type(raw) is not dict:
+        raise ValueError("future candidate JSON root must be an object")
+    return cast(dict[str, object], raw)
+
+
 def preflight_future_candidate(
     record: Mapping[str, object],
     *,

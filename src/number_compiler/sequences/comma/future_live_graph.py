@@ -25,10 +25,12 @@ from number_compiler.sequences.comma.future_authority import (
 )
 from number_compiler.sequences.comma.future_codec_common import (
     FUTURE_SOURCE_UNIVERSE,
+    MAX_CANDIDATE_BYTES,
     SOURCE_COUNT,
     canonical_json_bytes,
     charge_work_amount,
     decode_control_and_children,
+    decode_future_candidate_json,
     decode_source_mdd,
     preflight_future_candidate,
 )
@@ -237,4 +239,22 @@ def parse_live_graph_candidate(
     graph, _payload = parse_live_graph_candidate_with_bytes(
         record, charge_work=charge_work
     )
+    return graph
+
+
+def parse_live_graph_payload(
+    payload: bytes, *, charge_work: Callable[[int], None]
+) -> ParsedLiveGraph:
+    """Read the exact native graph bytes as an untrusted candidate."""
+    if type(payload) is not bytes:
+        raise TypeError("future candidate must use immutable bytes")
+    if len(payload) > MAX_CANDIDATE_BYTES:
+        raise ValueError("future candidate exceeds the bounded input size")
+    charge_work_amount(charge_work, max(1, (len(payload) + 65_535) // 65_536))
+    record = decode_future_candidate_json(payload)
+    graph, canonical = parse_live_graph_candidate_with_bytes(
+        record, charge_work=charge_work
+    )
+    if canonical != payload:
+        raise ValueError("future candidate JSON is not in canonical form")
     return graph

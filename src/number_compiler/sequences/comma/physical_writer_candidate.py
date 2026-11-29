@@ -12,7 +12,11 @@ from typing import Literal, TypeAlias
 
 from number_compiler.sequences.comma.arithmetic import (
     classify_near_port,
+    comma_children,
+    cycle_transfer,
+    decimal_sector,
     phase_prefix_displacement,
+    safe_complete_cycles_from_sector,
 )
 from number_compiler.sequences.comma.boundary_chart import (
     BoundaryChart,
@@ -312,6 +316,65 @@ def physical_first_stop(
         crossed += more
     if not result.stopped:
         raise ArithmeticError("symbolic receiver remained open after 32 decades")
+    return PhysicalStop(
+        tree, tree.source, tree.target, result.exponent, result.fork_digit, crossed
+    )
+
+
+def source20_first_stop(
+    *, charge_work: Charge = None, charge_bits: Charge = None
+) -> PhysicalStop:
+    """Construct the rank-free source-20 candidate through its first fork.
+
+    Before exponent five, complete fixed-digit cycles are skipped by exact
+    displacement and strict Near prefixes are grouped before a sector seam. The rest uses the balanced source writer.
+    """
+    value = 20
+    fragments: list[PhysicalFragment] = []
+    duration = 0
+    while value < 100_000:
+        _charge(charge_work, 1)
+        _charge(charge_bits, value.bit_length() + 32)
+        sector = decimal_sector(value)
+        steps = 0
+        if sector.exponent >= 2:
+            transfer = cycle_transfer(sector.leading, sector.digit)
+            cycles = safe_complete_cycles_from_sector(
+                sector.leading, sector.digit, sector.headroom, transfer, sector.headroom
+            )
+            steps = cycles * transfer.period
+            strict_guard = 10 * sector.digit + sector.leading + int(sector.leading < 9)
+            if steps == 0 and sector.headroom > strict_guard:
+                steps = classify_near_port(
+                    sector.leading,
+                    sector.headroom,
+                    charge_work=charge_work,
+                    charge_bits=charge_bits,
+                ).physical_steps
+        if steps:
+            fragment = PhysicalFragment(value, sector.leading, steps)
+            fragments.append(fragment)
+            value = fragment.at(steps, charge_work=charge_work, charge_bits=charge_bits)
+            duration += steps
+            continue
+        children = comma_children(value)
+        if len(children) != 1:
+            raise ArithmeticError("source-20 small prefix is not uniquely determined")
+        successor = children[0]
+        fragments.append(PhysicalFragment(value, 1, 1, successor - value))
+        value = successor
+        duration += 1
+    if value != 100_003 or duration != 1_939:
+        raise ArithmeticError("source-20 prefix does not reach the checked p5 entry")
+    prelude = _Leaf(tuple(fragments), duration, 20, value)
+    later, result, crossed = _dyadic(
+        5, BoundaryChart("entry", 1, 0, 3), 5, charge_work, charge_bits
+    )
+    if not result.stopped:
+        raise ArithmeticError("source-20 receiver remained open after 32 decades")
+    tree = _join(prelude, later, charge_work, charge_bits)
+    if tree.duration != 412_987_858 or tree.target != 19_999_999_918:
+        raise ArithmeticError("source-20 first stop does not match the checked receipt")
     return PhysicalStop(
         tree, tree.source, tree.target, result.exponent, result.fork_digit, crossed
     )

@@ -1,11 +1,14 @@
 """Independent literal spot checks for the untrusted physical writer."""
 
+from hashlib import sha256
+from pathlib import Path
 from typing import Literal
 
 import pytest
 
 from number_compiler.sequences.comma.physical_writer_candidate import (
     physical_first_stop,
+    source20_first_stop,
 )
 
 
@@ -98,3 +101,22 @@ def test_boolean_offsets_are_not_admitted() -> None:
     result = physical_first_stop("N", 2, 5)
     with pytest.raises(ValueError, match="outside"):
         result.at(False)
+
+
+def test_source20_candidate_matches_oeis_and_first_fork() -> None:
+    path = Path(__file__).parents[2] / "support" / "oeis" / "b367620.txt"
+    raw = path.read_bytes()
+    assert sha256(raw).hexdigest() == (
+        "6b905a1bd72888bfef1bbea65d75c286a0a07e5652f3365a6bddd4a1f1011a5b"
+    )
+    result = source20_first_stop()
+    for row in raw.decode("ascii").splitlines():
+        index, value = map(int, row.split())
+        assert result.at(index - 1) == value
+    assert result.at(0) == 20
+    assert result.at(1939) == 100_003
+    assert result.duration == 412_987_858
+    assert result.at(result.duration) == 19_999_999_918
+    assert result.fork_digit == 2
+    with pytest.raises(ValueError, match="outside"):
+        result.at(result.duration + 1)

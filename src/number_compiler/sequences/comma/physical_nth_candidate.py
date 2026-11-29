@@ -1,0 +1,132 @@
+"""Untrusted rank-free continuation candidate using a physical writer.
+
+The graph must still be admitted by a native source-to-slot theorem before
+this routine can serve as a production authority.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Literal, cast
+
+from number_compiler.sequences.comma.boundary_quotient import (
+    BoundaryState,
+    boundary_state_signature,
+)
+from number_compiler.sequences.comma.future_live_graph import (
+    ParsedLiveGraph,
+    parse_live_graph_payload,
+)
+from number_compiler.sequences.comma.physical_writer_candidate import (
+    physical_first_stop,
+    source20_first_stop,
+)
+
+
+def physical_nth_candidate(
+    payload: bytes,
+    source: BoundaryState,
+    exponent: int,
+    index: int,
+    *,
+    charge_work: Callable[[int], None],
+    charge_bits: Callable[[int], None],
+) -> int:
+    """Return one zero-based path value using an untrusted graph snapshot.
+
+    Every queried boundary verifies the writer's physical terminal and both
+    ordered child classes before returning a cut or taking the selected edge.
+    """
+    if not callable(charge_work) or not callable(charge_bits):
+        raise TypeError("physical continuation needs work and bit chargers")
+    signature = boundary_state_signature(source)
+    kind, digit, residue = signature
+    if type(exponent) is not int or exponent < 5 or exponent % 924 != residue:
+        raise ValueError("physical continuation exponent does not match the source")
+    if type(index) is not int or index < 0:
+        raise ValueError("physical continuation index must be a nonnegative integer")
+    checked_graph = parse_live_graph_payload(payload, charge_work=charge_work)
+    if boundary_state_signature(source) != signature:
+        raise PermissionError("physical continuation source changed during snapshot")
+    current = BoundaryState(cast(Literal["N", "Z"], kind), digit, residue)
+    value = _nth_from_boundary(
+        checked_graph, current, exponent, index, charge_work, charge_bits
+    )
+    if boundary_state_signature(source) != signature:
+        raise PermissionError("physical continuation source changed during query")
+    return value
+
+
+def _nth_from_boundary(
+    graph: ParsedLiveGraph,
+    current: BoundaryState,
+    exponent: int,
+    index: int,
+    charge_work: Callable[[int], None],
+    charge_bits: Callable[[int], None],
+) -> int:
+    while True:
+        charge_work(1)
+        charge_bits(index.bit_length() + exponent.bit_length() + 1)
+        current_signature = boundary_state_signature(current)
+        writer = physical_first_stop(
+            current.kind,
+            current.a,
+            exponent,
+            charge_work=charge_work,
+            charge_bits=charge_bits,
+        )
+        if writer.fork_digit is None:
+            raise ValueError("physical terminal is a landmine, not a live fork")
+        children = (
+            BoundaryState("N", writer.fork_digit, writer.exponent % 924),
+            BoundaryState("Z", writer.fork_digit, writer.exponent % 924),
+        )
+        _, selected = graph.select_ordered_source_child(
+            current, children, charge_work=charge_work
+        )
+        if boundary_state_signature(current) != current_signature:
+            raise PermissionError(
+                "physical continuation source changed during selection"
+            )
+        if index <= writer.duration:
+            return writer.at(index, charge_work=charge_work, charge_bits=charge_bits)
+        index -= writer.duration + 1
+        exponent = writer.exponent
+        current = selected
+
+
+def source20_nth_candidate(
+    payload: bytes,
+    index: int,
+    *,
+    charge_work: Callable[[int], None],
+    charge_bits: Callable[[int], None],
+) -> int:
+    """Read an untrusted zero-based candidate from the initial value 20."""
+    if not callable(charge_work) or not callable(charge_bits):
+        raise TypeError("physical continuation needs work and bit chargers")
+    if type(index) is not int or index < 0:
+        raise ValueError("physical continuation index must be a nonnegative integer")
+    graph = parse_live_graph_payload(payload, charge_work=charge_work)
+    prelude = source20_first_stop(charge_work=charge_work, charge_bits=charge_bits)
+    digit = prelude.fork_digit
+    if digit != 2 or prelude.exponent != 10:
+        raise ArithmeticError("source-20 writer lost its first Fork control")
+    north = BoundaryState("N", digit, 10)
+    zero = BoundaryState("Z", digit, 10)
+    north_class = graph.source_classes.lookup(north, charge_work=charge_work)
+    zero_class = graph.source_classes.lookup(zero, charge_work=charge_work)
+    if not graph.rows[north_class].live or graph.rows[zero_class].live:
+        raise ValueError("source-20 first Fork has a different live slot")
+    charge_bits(index.bit_length() + 1)
+    if index <= prelude.duration:
+        return prelude.at(index, charge_work=charge_work, charge_bits=charge_bits)
+    return _nth_from_boundary(
+        graph,
+        north,
+        prelude.exponent,
+        index - prelude.duration - 1,
+        charge_work,
+        charge_bits,
+    )
