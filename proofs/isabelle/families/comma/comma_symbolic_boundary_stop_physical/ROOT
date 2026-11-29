@@ -1,0 +1,4 @@
+session Comma_Symbolic_Boundary_Stop_Physical = Comma_Symbolic_Boundary_Round_Guards +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Boundary_Terminal_Physical
+  theories Comma_Symbolic_Boundary_Stop_Physical
