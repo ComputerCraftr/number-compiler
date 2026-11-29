@@ -1,0 +1,3 @@
+session Comma_Symbolic_Future_Class_Indexed_Wellformed = Comma_Symbolic_Future_Class_Branch_Receipts +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_M204_Candidate_Indexed_Wellformed

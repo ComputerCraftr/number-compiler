@@ -21,7 +21,7 @@ struct
       val children =
         (case Vector.sub (seeds, i) of
           Comma_CRT_MDD_Arena.Seed_Branch (_, cs) => cs
-        | _ => error "Candidate branch receipt requested for a leaf")
+        | Comma_CRT_MDD_Arena.Seed_Leaf _ => [])
       val indices = distinct (op =) (i :: children)
       val indexed = map (fn n => (n, lookup n RS @{thm meta_eq_to_obj_eq})) indices
       val one_context = put_simpset HOL_basic_ss ctxt |> Simplifier.add_simps @{thms One_nat_def}
@@ -48,11 +48,13 @@ local_setup \<open>fn lthy =>
   let
     val ctxt = Local_Theory.target_of lthy
     val receipts = map (Comma_M204_Branch_Receipts.issue ctxt) (4716 upto 4731)
-    val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
-      "M204 candidate branch batch" receipts
     val (_, lthy') = Local_Theory.note
       ((Binding.name "comma_m204_candidate_first_branch_batch", []), receipts) lthy
   in lthy' end\<close>
-ML \<open>tracing "M204 candidate branch batch: 16 ordered nodes complete"\<close>
+ML \<open>
+  val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
+    "M204 candidate branch batch" @{thms comma_m204_candidate_first_branch_batch};
+  val _ = tracing "M204 candidate branch batch: 16 ordered nodes complete";
+\<close>
 
 end
