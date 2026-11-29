@@ -1324,3 +1324,8 @@ session Comma_Symbolic_B32_Base_Row_Smoke in comma_symbolic_b32_base_row_smoke =
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Base_Row_Smoke
+
+session Comma_Symbolic_Full_Source_Complement in comma_symbolic_full_source_complement = Comma_Symbolic_Full_Source_Bucket +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Full_Source_Complement
