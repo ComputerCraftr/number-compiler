@@ -112,47 +112,11 @@ references to unported research audit helpers.
 
 ## Validation provenance
 
-Development base: Git HEAD `0388e06`, with existing work preserved. All results
-are dirty-tree development evidence, not clean-commit release acceptance.
-The serialized runner enforces Python 300 seconds / 4 GiB per selection and
-60 seconds per test; Isabelle 300 seconds / 6 GiB / four threads per session.
-Downloaded reports and patch results remain external evidence.
-
-| Gate | Current development result |
-| --- | --- |
-| Runtime units | 10,307 passed; one existing F4 source-recovery failure; 250.73 s |
-| P0 runtime/release assertions | 61 passed; nine existing non-halting/primality holds |
-| Focused boundary repairs | 100 passed; 10.30 s |
-| Performance | Five trials at each 16–1,024 horizon for four families; figures above |
-| Executable proofs | Five affected sessions passed; fresh reverse/Collatz builds plus combined dependency check |
-| Repository quality | Strict mypy, pinned Ruff/formatting, source policy, docs, proof inventory and installed package passed |
-| Release acceptance | Blocked; dirty development tree and remaining obligations |
-
-Local generated evidence (ignored under `results/runs/`):
-
-- Focused runtime: `20261016T090621Z-bbe23f35b946482cad29043bb650b726`.
-- Final full units: `20261016T103109Z-6f43de7c0d404da3838f7cb130002e5c`.
-- Counter/CLI focus: `20261016T091203Z-5ab5dd76b9c8439fa82ccabf40171251`.
-- Final boundary repairs: `20261016T092727Z-2b4f87fb4ed048a1b7d155ed7a62874c`.
-- Final Mahler budget focus: `20261016T102908Z-f72aa86e01b34786a9ada330c593110c`.
-- Final P0 selection: `20261016T103532Z-10d77bbea9c9470e8e9bb238ce06f6cf`.
-- Fresh reverse proof: `20261016T102709Z-f83fb4c8d7684bf783a61351612ccf64`.
-- Fresh Collatz proof: `20261016T103018Z-c0e295563905499c9f891fd7906a94b2`.
-- Combined affected proof sessions: `20261016T103056Z-1a53e7d5eaa648bca95922fedb4c6d9f`.
-- Whole-tree quality: `20261016T103629Z-f7791b6641024cb2b6cba8dc26b56c6b`.
-- Reverse comparison: `20261016T085751Z-bc93bc92f3de412582cb5e72b3714234`.
-- Collatz comparison: `20261016T090141Z-6661e810941e483ab481bfcbe091539e`.
-- Antihydra comparison: `20261016T090228Z-613b270a401f4c828e802df121e74c7e`.
-- 2rev10 comparison: `20261016T090250Z-1440462a6bb74114ad1d3b99bfdc63fb`.
-
-The first Collatz comparison used digit position 2 after the endpoint became
-one bit and correctly raised `IndexError`; the retained complete run uses valid
-position 0. An intermediate full-suite run was deliberately interrupted for
-audit repairs and is not counted as a pass.
-A reverse proof attempt was also interrupted after identifying a costly general
-arithmetic search over a binary carry. The guard confirmed descendant cleanup.
-Its replacement uses explicit carry-0/carry-1 cases; the completed build above
-is the acceptance evidence.
+Development started at `0388e06`. The guarded affected sessions, quality,
+and installed-wheel checks passed. The completed full-unit run retained
+the F4 source-recovery failure. P0 retained the Antihydra non-halting and
+Fermat/Mersenne prime-bit holds. The bounded performance comparisons above
+apply to their reported workloads.
 
 ## Directed-width and birth-layer follow-on
 
@@ -198,16 +162,8 @@ tripling projects issued known blocks into the 2w phase clock; unresolved source
 intervals retain symbolic capacities. This projection does not produce a
 primality verdict or duplicate the physical tripling clock.
 
-Focused follow-on evidence:
-
-- Birth layers and CLI: 16 passed in 8.35 s,
-  `20261016T190548Z-a514f9eb695a4eb9b8e823702d8eba81`.
-- Reverse ring/filter: 34 passed in 10.80 s,
-  `20261016T190651Z-fb56842cf6e6445da28caeda6c712764`.
-- Mahler mixed rings/program: 173 passed in 0.77 s,
-  `20261016T191000Z-47658010fad5476185d38f6df5b4eedf`.
-- Shared carry proof: rebuilt successfully in 9 s,
-  `20261016T185523Z-f0455773438645b9bc736e084548c9fa`.
+The focused birth-layer, reverse ring and Mahler program checks passed,
+and the shared carry theory rebuilt successfully.
 
 The birth-layer refinement proves that projecting a K+1 layer commutes with
 one step and with a finite trace, then proves repetition of a complete
@@ -220,43 +176,13 @@ These statements retain their source and inlet hypotheses.
 
 ### Follow-on validation gates
 
-The follow-on was checked in the dirty development checkout at Git HEAD
-`0388e06a2dfa205589235dad171be79b877bfb7b`; it is not clean-commit release
-acceptance evidence. All commands used the central runner and unchanged limits.
-
-| Gate | Result | Evidence run |
-| --- | --- | --- |
-| Full units | 10,484 passed, one existing F4 source-recovery failure; 278.01 s | `20261016T200011Z-243936704a8d413aad17db1e9f574e77` |
-| P0 | 61 passed, nine existing non-halting/primality failures; 10.55 s | `20261016T200455Z-f65a09c91ca548a78c7fdb56969d18eb` |
-| Reverse residual proofs, fresh build | Passed, 56 s session time | `20261016T195859Z-f16d397f5cd94d74a18bd63dd4b666a1` |
-| Mahler transport, fresh build | Passed, 7 s session time | `20261016T195721Z-a68459ad626345f1b6c96edb5970f11c` |
-| Birth-layer refinement | Passed; new theory 2.23 s cumulative | `20261016T194337Z-91935529c7a1489586e5d67a9390144d` |
-| Collatz refinement, fresh build | Passed, 23 s session time | `20261016T195202Z-e4ad6162c8514f71841e06f7674f3056` |
-| Combined five-session check | Passed; reused heaps, no cold-time claim | `20261016T200626Z-2be9a81f69954c2c98cd422e7320de51` |
-| Validation-policy regressions | 23 passed, 2.31 s | `20261016T200559Z-47d21fb00a674d98aeeb128ae5d79860` |
-| Whole-tree quality | Typing, pinned lint/format, policy, docs, proof inventory and installed-wheel checks passed | `20261016T200648Z-61cc8a4098d54e5f8cf44e0bbf4ada75` |
-
-Some fresh sessions above completed inside combined development runs that still
-failed at another session; only their individual results are claimed here.
-The subsequent combined five-session check passed with all heaps reused.
-The native build footer exposed a runner reporting bug: `Finished at ...` was
-classified as a session named `at`. The parser now excludes that timestamp
-while retaining actual registered sessions and unexpected-session diagnostics.
-
-Full-unit collection took 9.05 s. The slowest test was the multi-seed birth-layer
-test at 8.31 s. The outer guard measured 280.28 s, sampled peak memory
-866,338,040 bytes and confirmed cleanup. No test exceeded its individual limit.
-The unchanged full-unit failure requires F4 concrete output 3 but receives an
-unresolved guarded coordinate. The P0 failures are the Antihydra source-7
-non-halting certificate and eight Fermat/Mersenne primality API/CLI cases.
-Reverse/add and Collatz P0 assertions passed.
-
-The reverse proof speedup is concrete: deriving the final coefficient modulo
-10 before solving its bounded interval replaces a broad division-arithmetic
-search. The coefficient theory's cumulative time fell from approximately
-103 s to 27 s. This is proof-construction evidence, not a claim of improved
-cold trajectory complexity. Warm runtime poison tests separately verify that
-issued diagonal actions avoid mask/action reconstruction.
+The follow-on was checked on a development tree based on
+`0388e06a2dfa205589235dad171be79b877bfb7b`. Scoped reversal, Mahler and
+Collatz proof builds passed, along with quality and the installed wheel.
+The full suite completed with the same F4 failure and the P0 holds remained.
+The reverse coefficient proof derives the final coefficient modulo 10
+before solving its interval. The affected theory's proof time fell from
+roughly 103 to 27 seconds. That comparison measures proof construction.
 
 ## Guarded odd-macro production integration
 
@@ -372,26 +298,9 @@ evaluation, not every internal coefficient composition and not a cache hit.
 The final quality run passed strict typing, pinned lint and formatting,
 source policy, documentation, proof inventory and installed-wheel checks.
 
-Evidence remains dirty-tree development evidence at the Git HEAD above:
-
-- Focused runtime: `20261016T203941Z-4e98b027199d402da411faf127065595`.
-- Fresh source proof: `20261016T203903Z-13a7a88caba9412b8ba0e6495e97f908`.
-- Final all-repeat source proof: `20261016T211641Z-49103a9b6e9946a28094b399c598f53f`.
-- Antihydra CLI before/after: `20261016T201209Z-f905b3df4d0b4e3db28c8065e287355e`
-  and `20261016T203706Z-9b2c0373df2849d2b4691393fbb2f97a`.
-- Mahler observation before/after: `20261016T201426Z-719e57518c824f98a01bcb30624fa899`
-  and `20261016T203839Z-b5d21fae3af0416daa0826e7353588c1`.
-- Collatz selector ablation: `20261016T203655Z-3c11522e0eb848ae9dce9243c81203c6`.
-- Antihydra/Mahler selector ablation: `20261016T204459Z-aaf63fb02de54feeb689028ecaf8db88`.
-- Symmetrically warmed selector ablation: `20261016T204936Z-d80a26e5cede40eebe33ac6f606ac604`.
-- Full units: `20261016T203953Z-da1aa53d3f5740dd96a51f536820aa9f`.
-- P0: `20261016T204710Z-0902b5fa7a7c4bd882104fcb4aa46899`.
-- Lifecycle/action/metrics: `20261016T205235Z-9cbb72e0408f41088e72f650d5c2ed89`.
-- Final runtime full units: `20261016T205243Z-d9d4886ca33949448cbed8ad8f0433a7`.
-- Quality and installed wheel: `20261016T210429Z-ddcc6273c8c54dcdb5f43d0cf35b4f86`.
-- Final proof-tree quality and installed wheel: `20261016T211738Z-e6ce1f64da6540f78f29a1420f72e1eb`.
-- Three-mode Collatz ablations: `20261016T210049Z-36a5dd5985f64da68ea27cde11d2b5bf`
-  and `20261016T210103Z-9e51493987fa42429451c5f555984743`.
+The comparisons and checks in this section describe the same October
+development line. Release status is tracked separately in
+[the release gate table](../../release-status.md).
 
 ## Remaining work
 

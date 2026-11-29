@@ -91,14 +91,10 @@ The Collatz lane multiplier `3/2^q` cannot replace Mahler's `(3/2)^q`.
 The report's recursive scalar/midpoint constructor was not imported into the
 production path.
 
-Reproduction: `python -m number_compiler collatz --events 20 --seed 27
---info safety --format json`. Local integration evidence is recorded under
-`results/current/saturated-transformer-integration/`. Full source-application
-complexity, Python worklist refinement and all-time claims remain separate
-obligations.
+Full source-application complexity, Python worklist refinement and all-time
+claims remain separate obligations.
 
 </details>
-
 
 ## Shared branch observers and joint experiment
 
@@ -142,7 +138,6 @@ count and event count rather than identifying them.
 
 </details>
 
-
 ## Carry/F5 directional integration (2026-09-21)
 
 Record period: 2026-09-21.
@@ -183,7 +178,6 @@ Record period: 2026-09-21.
   executable finite evidence, not a new checked Isabelle constructor theorem.
 
 </details>
-
 
 ## Cross-family work and cache measurements
 
@@ -233,20 +227,9 @@ the unsupported same-carry exit at D16. Their work samples are unavailable,
 not zero, and refusal latency is not a speedup. Source-derived forcing and
 complete output-carrier publication remain required before that cutover.
 
-Raw evidence and reproduction scripts are local under
-`results/current/f5-cross-family-2026-09-21/`. The Collatz process group took
-18.03 seconds with 104,416,312 bytes sampled peak; the reverse/add group took
-3.34 seconds with 34,915,312 bytes. Both used the unchanged 35-second/1-GiB
-guard. These are source-fingerprinted finite probes, not full release approval.
-
-Reproduce the finite consumer and reuse checks with:
-
-```console
-python -m pytest -q -o addopts='' tests/sequences/collatz/test_f5_directional_quotient.py tests/arithmetic/fields/test_f5_innovation.py tests/sequences/reverse_add/test_powered_cocycle_regions.py
-```
+These source-fingerprinted finite probes did not establish full release approval.
 
 </details>
-
 
 ## Downloaded spatial-grammar patch
 
@@ -298,16 +281,8 @@ five-cell occurrence was reused (at D8); all 25- and 125-cell occurrences
 were new. Thus the fixed 17-state macro alphabet does not itself establish
 useful reuse of complete future regions.
 
-The combined patch, directional, harmonic and F5 integration selection passed
-51 tests in 6.73 seconds. The guarded probe took 2.46 seconds and sampled
-25,346,576 bytes peak. Evidence is local in
-`results/current/f5-cross-family-2026-09-21/`, including the supplied report
-and patch. No Isabelle temporal-constructor or production source-publication
-obligation was closed by this spatial observer integration.
-
-```console
-python -m pytest -q -o addopts='' tests/validation/research/collatz/test_radix5_future_grammar.py tests/sequences/collatz/test_f5_directional_quotient.py
-```
+The focused integration selection passed. This spatial observer did not close
+the temporal-constructor or production source-publication obligation.
 
 The installed implementation shares directional carry actions, source Hensel
 anchors, physical/event clocks, and demanded output buffers. Terminal output
@@ -321,7 +296,6 @@ pipeline. The three-cycle identities for source one describe that admitted
 cycle; low-residue equality alone is explicitly not cycle admission.
 
 </details>
-
 
 ## Shared temporal effect reuse
 
@@ -372,16 +346,9 @@ are recorded separately or explicitly outside the timed constructor. Reuse
 bookkeeping has a measured cost when no clauses match.
 
 Fresh CLI traces additionally check the Collatz digit path and Antihydra's
-Mahler consumer. Raw measurements, commands and source fingerprints remain
-local in `results/current/dyadic-effect-reuse-2026-09-21/`; they are focused
-evidence, not the full release growth manifest. Reproduce the semantic checks:
-
-```console
-python -m pytest -q -o addopts='' tests/hashlife/execution/test_dyadic_effect_reuse.py tests/api/test_antihydra_mahler_action.py
-```
+Mahler consumer. These were focused observations of the finite observer.
 
 </details>
-
 
 ## Updated saturated publication patch
 
@@ -414,12 +381,7 @@ The finite tropical-envelope algebra is described below. Its all-prefix
 constructor remains to be connected with the actual source owner and charged
 work; the entire downloaded patch is not integrated.
 
-```console
-python -m pytest -q -o addopts='' tests/api/test_shared_dyadic_digits.py tests/validation/proofs/test_mahler_source_observers.py
-```
-
 </details>
-
 
 ## Source-only macro construction measurements
 
@@ -432,17 +394,9 @@ Relocated evidence from the collatz synthesis; original scope and dates below.
 still creates a number of residuals proportional to unmatched source extent.
 The first five-trial comparison retained the same number of support nodes and
 regressed median latency at extent 1024: Collatz 16.245 → 19.625 ms;
-Antihydra 15.405 → 20.005 ms. These samples are local diagnostic evidence under
-`results/current/source-macros-2026-09-22/`, not a speedup claim or a replacement
-for the unchanged release workloads.
-
-```console
-python -m pytest -q -o addopts='' tests/hashlife/execution/test_dyadic_effect_reuse.py tests/api/test_antihydra_mahler_action.py
-isabelle build -d devtools/proofs/isabelle Shared_S_Arithmetic
-```
+Antihydra 15.405 → 20.005 ms. These samples did not establish a speedup or replace release workloads.
 
 </details>
-
 
 ## Exact cycle acceleration measurements
 
@@ -457,8 +411,6 @@ and physical horizons `1000`, `10^6`, `10^12`. Fresh CLI median latency was
 All three constructed 128 primitive steps before reusing exact cycle effects.
 Retained entries were 169, 502 and 1,180: temporal extent still has logarithmic
 scheduler overhead. Warm medians were 13–16 microseconds and are reported
-separately. Local raw evidence is `results/current/cycle-safety/measurements.json`;
-these are cycle-specific measurements, not the full growth manifest or a
-paired before/after speedup claim.
+separately. These cycle-specific measurements were not a paired before/after speedup claim.
 
 </details>

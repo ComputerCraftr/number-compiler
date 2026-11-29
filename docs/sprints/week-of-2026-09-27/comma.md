@@ -20,7 +20,7 @@ Rejected proposals and withdrawn findings remain in their original records.
 
 ## Validation provenance
 
-Original dates, fingerprints, commands, outcomes and raw evidence paths are preserved below. An exact day is not inferred when only the weekly context was recorded.
+Historical milestones retain their source fingerprints, scoped outcomes and dates where known.
 
 ## Remaining work
 
@@ -164,17 +164,11 @@ balanced aggregation is checked. The new cache does not equate occurrences
 merely because their arithmetic representatives agree. There is no unconditional
 constructor-totality or infinite-branch theorem in this increment.
 
-**Performance provenance.** Local evidence lives under
-`results/current/comma-total-cutover-2026-09-26/`; these are local evidence names,
-not portable downloads. All Isabelle runs retain the 60-second/4-GiB guard,
-50-second internal timeout, one ML thread and the five-second local diagnostic.
+Source fingerprint for the following scoped results: `a8cf618a84a53929fc7cef687bee86bb662a40c2ff648cd65d525781857bd23b`.
 
-| Revision / evidence | Result and scope |
-| --- | --- |
-| `balanced-rank-smoke-2` | All 91 phase-zero rows PASS; observation 13,186 ms, lookup 174 ms, comparison 8 ms, aggregation 12 ms. |
-| `full-rank-2`, `e80999674c0c` | Full-instance TIMEOUT at 60.10 s; fingerprint and revision unchanged. Buffered progress is unavailable, not zero. |
-| `sector-cache-rank-smoke`, `e796af4bbd27` | All 91 rows PASS; observation 11,212 ms, lookup 159 ms, comparison 10 ms, aggregation 12 ms. This is one trial, not a general speed bound. |
-| Final source | `a8cf618a84a53929fc7cef687bee86bb662a40c2ff648cd65d525781857bd23b`; final validation recorded below. |
+**Validation scope.** The phase-zero rank smoke checked all admitted rows.
+The full all-state construction timed out, so no complete rank theorem was
+exported. The focused checks established only their stated local coverage.
 
 **Remaining obligations.** Complete the 84,084-state constructor rank, then
 check the distinct 14,784-state boundary classification (14,470 losing, 314
@@ -185,34 +179,9 @@ Executable weighted selection and public CLI refinement must agree with those
 results. Production forest admission and its budget boundary remain in place;
 no positive acceptance assertion was removed or converted into a refusal test.
 
-The final full-instance attempt (`final-full-rank`) timed out at **60.112 s**
-with **1,150,389,464 sampled bytes**; content and revision were unchanged. Its
-append-only diagnostic records four completed phases (364 rows) at 39,926 ms:
-38,911 ms observation, 805 ms lookup, 40 ms comparison and 58 ms aggregation.
-It had constructed 1,349 Entry and 2,357 Near conversions by that checkpoint.
-The remaining interval before termination is unclassified work, not zero work.
-No complete rank theorem was exported. This demonstrates the next bottleneck
-in the actual all-state run; the small regression improvement does not close it.
-
-Final validation on the fingerprint above:
-
-| Evidence | Result | Guard elapsed / sampled peak |
-| --- | --- | --- |
-| `final-witness` | Weighted/projection agreement, exact cache binding, repeat/phase/source changes and invalidation PASS | 28.66 s / 1,167,363,288 bytes |
-| `final-rank-smoke` | Canonical alias and all 91 phase-zero rank rows PASS; generic total-macro session current | 40.07 s / 1,176,767,704 bytes |
-| `final-observation-slice` | All 91 unchanged phase-five count/chart/event fixtures and forbidden-eager-work assertions PASS | 28.93 s / 1,170,181,264 bytes |
-| `final-focused` | 409 arithmetic, CLI, cache, candidate-generation, history, evidence and proof-inventory tests PASS | 50.07 s / 89,408,112 bytes |
-| `final-full-rank` | TIMEOUT; no complete rank theorem | 60.11 s / 1,150,389,464 bytes |
-| `final-quality` | Strict mypy, Ruff, formatting (1,524 files), policy, documentation, proof inventory (47 sessions/160 theories) and diff checks PASS | 11.07 s / 636,224,880 bytes |
-
-The final phase-zero rank profile records 10,999 ms observation, 167 ms lookup,
-8 ms comparison and 15 ms aggregation. These are scoped measurements, not an
-arbitrary-size verification bound. The 91-row regression and the failed full
-instance remain separate acceptance results. No public CLI behavior changed.
-Full units, P0, installed-wheel, growth and all-session acceptance were not
-rerun for this proof-only increment; their existing holds remain active.
-
-
+The final full-instance attempt timed out after partial phase coverage.
+The focused rank and source-binding checks passed, while the complete rank,
+future instance and aggregate release gates remained open.
 
 ## September 27: symbolic Near proof and demand-only totality evaluation
 
@@ -252,38 +221,12 @@ production forest cutover.
 
 ### Validation and provenance
 
-Final authored-source fingerprint: `ad218d3fc84fc32dd647c5bbd88360d6a920a004781861d8cc58dfc1f48ff33e`.
-The focused builds below are incremental, serialized runs, with a 60-second/
-4-GiB external guard and a 50-second Isabelle session timeout. Raw logs and
-profiles remain ignored local evidence under
-`results/current/comma-fast-control-2026-09-27/`; these are not portable downloads.
-Earlier run names identify intermediate source and must not certify later edits.
+Source fingerprint for the following scoped results: `ad218d3fc84fc32dd647c5bbd88360d6a920a004781861d8cc58dfc1f48ff33e`.
 
-| Local evidence prefix | Result and measured scope |
-| --- | --- |
-| `near-period-v7` | PASS: 9.624 s theory / 22.966 s guarded wall; universal phase/displacement lemmas. |
-| `closed-near-analytic-v4` | PASS: 6.523 s theory / 19.928 s guarded wall; symbolic closed-germ correctness. |
-| `fast-control-v3` | PASS: 1.982 s theory / 16.360 s guarded wall; admitted control refinement. |
-| `totality-smoke-profile-v3` | Earlier no-memo probe timed out after offset 58; not a phase theorem. |
-| `totality-smoke-memo-v3` | Intermediate memo probe proved rows then replayed them; timed out. This prompted the once-only entry fix. |
-| `totality-smoke-memo-v4` | PASS: all 91 rows once, 22.748 s session execution / 37.165 s guarded wall. |
-| `totality-smoke-memo-v5` | PASS after lower arithmetic reuse: 12.262 s session execution / 34.869 s guarded wall, sampled peak 1,176,030,328 bytes. Wall includes rebuilding the changed checker heap. |
-| `totality-full-v1` | TIMEOUT inside range `[0,28)`: 59.911 s guarded wall, sampled peak 1,168,133,336 bytes. No full rectangle theorem. |
-| `future-check-v15` | PASS: 11.175 s session execution / 26.160 s guarded wall, sampled peak 1,179,503,976 bytes; generic conditional future lemmas only. |
-
-The final smoke profile records 2,180 period hits, 1,215 power-residue hits,
-1,836 Near hits, 326 sector hits and 122 decade hits, with no failed cache
-publication. All 91 offsets are visited exactly once. Inclusive timings overlap
-across dependency levels and must not be added together.
-
-The full-range timeout reports 2,329 decade hits, 1,179 published decade
-results and one interrupted decade miss. This is measured partial progress,
-not zero-cost missing instrumentation or a completed range. Headroom arithmetic
-and new decade proof construction remain material costs.
-
-Independent scope review found no weakened admitted Near domain, missing decisive
-endpoint premise, hidden enumeration or oracle publication. It also checked
-full-range coverage, own-procedure exclusion and closed cache authority.
+The symbolic Near, admitted control and phase-zero totality smoke proofs passed.
+The full totality check timed out before completing its range. Generic future
+lemmas were checked conditionally; they did not provide the concrete future
+classification or production authority.
 
 ### Remaining work and release status
 
@@ -365,28 +308,11 @@ The missing concrete summary, future partition, winning cycle and production
 refinement remain explicit. A convenience terminal-delta lemma is not a
 substitute for checking the table or its future consumers.
 
-**Validation and provenance.** The constructor/full-gate source fingerprint is
-`c3692ae800b79e7bcf54c07ddaf69576bcd1eaf3c3bdc29e9b2817771861ba10`.
-The final source is `4c837efb14c41d69b9031533af61808c63083756b757260ddfcffd51d24080bf`;
-the only subsequent source change strengthened the smoke's numeral-alias check
-to exercise actual lookup-cache hits and retained-block reuse. It changes no
-constructor, arithmetic theorem or full-rank dependency. `rank-smoke-alias`
-passes in 25.06 s / 947,866,720 bytes.
-The local ignored evidence directory is
-`results/current/comma-rank-cutover-2026-09-27/`.
-`rank-smoke-final` passes (28.53 s / 922,831,536 bytes, including a dependency
-build); `summary-5` passes (15.78 s / 917,785,240 bytes); `rank-full-final`
-is a timeout, not a pass. `regression-final` preserves the independent bounded
-termination-search regression (31.67 s / 943,672,944 bytes); it is absent from
-the release rank path. Strict mypy (1,531 files), Ruff, formatting, repository
-policy, proof inventory (60 sessions / 181 theories), documentation and 47
-proof-index tests pass in `quality-final` and again after the alias regression
-in `quality-alias`. The independent Python candidate checks reproduce
-all 84,084 heights; 11 candidate tests pass. The comma/API/firewall selection
-passes 339 tests in 46.70 s under the 300-second/1-GiB unit limit. Its first
-attempt incorrectly used the shorter 35-second probe limit and timed out;
-that attempt remains recorded. Initial proof-script and diagnostic-path errors
-also remain in the raw logs and are not presented as successful builds.
+Source fingerprint for the following scoped results: `4c837efb14c41d69b9031533af61808c63083756b757260ddfcffd51d24080bf`.
+
+**Validation.** Focused rank-smoke, summary and candidate checks passed.
+The full rank proof timed out, leaving the concrete theorem unexported. These
+local checks did not establish the future partition or release acceptance.
 
 **Remaining release gate.** Finish the all-state kernel proof within 60 s;
 instantiate and check terminal summaries; check the complete 14,784-state
@@ -438,14 +364,8 @@ unresolved cell without printing its entire retained layer. Small regressions
 check wraparound, repeated-request reuse, invalid phases, live-layer rejection
 and capacity failure before additional arithmetic.
 
-**Evidence scope.** Raw logs stay ignored at
-`results/current/comma-powered-decades-2026-09-27/`; these are machine-local
-paths, not portable downloads. The intermediate `boundary-4` build passed
-(21.28 s / 887,393,352 sampled bytes). The focused comma/API/proof-index/docs
-selection passed 333 tests, with four deselected, in 46.03 s / 89,555,568 bytes;
-this ran while the later proof-only cache optimization was being edited and
-is not frozen-source release evidence. Source entry/prefix uniqueness already
-have separate checked proofs; they are not being relabeled as new results here.
+**Evidence scope.** Focused boundary and local layer checks passed; they did
+not establish complete base coverage or aggregate release acceptance.
 
 **Release scope.** Complete base coverage is still necessary even when higher
 layers use squaring. Finite constructor termination does not establish the
@@ -453,60 +373,14 @@ layers use squaring. Finite constructor termination does not establish the
 314-fork/+924 return, or exact weighted selection. No production forest path,
 certificate admission or runtime fuel was removed by these generic lemmas.
 
-**Checked local construction.** On source
-`1321d814ebcf76dcf6177f908f2c4609eda494416f6c171212006bd04f12849b`,
-`layer-check-power` passes (17.01 s / 927,959,680 bytes), and
-`layer-smoke-power` passes (46.71 s / 929,008,328 bytes). These are focused
-builds with saved parent heaps, not aggregate acceptance. D4 is checked in
-addition to D2 and wrapped-phase D2. The main smoke engine checks 455 base
-states, four squares and nine retained layers; a separate capacity-one engine
-charges another 91 base states before refusing and rolling back publication.
-Main-engine construction is 25,805 ms: 22,719 ms in bases and 3,085 ms in
-squares. Its canonical seam cache records 3,320 hits and 446 misses. These are
-single-run diagnostics, not paired benchmark acceptance or all-state coverage.
+Source fingerprint for the following scoped results: `9b45f62fd0a4952e41d8d3e697d5775f03a2311e9bba35af405193e9759ad2ec`.
 
-The alphabet-only build `alphabet-event-1` passed earlier in 41.89 s /
-837,127,648 bytes. Its unchanged theory sources are retained in the final
-layer dependency graph; the later unit-exponent repair affects only the layer
-checker. Intermediate failures and the smoke run that completed its theory
-but timed out while finishing the session remain recorded as failures.
-
-**Final full gate.** Source
-`9b45f62fd0a4952e41d8d3e697d5775f03a2311e9bba35af405193e9759ad2ec`
-replaces the restricted evaluator's numeral-power rewrite with the standard
-recursive even/odd power equations, avoiding an unresolved internal `Num.pow`
-term at D8. `layer-check-numeral` passes (15.30 s / 923,602,064 bytes).
-`layer-full-numeral` **times out** at 60.089 s / 929,401,472 bytes. Its last
-progress reports 14 completed base phases (1,274/84,084 states) and ten
-completed squares. No complete B5 phase or all-state theorem was published.
-Unreported interrupted work is not zero. Earlier `layer-full-final` failed
-on numeric normalization and is not a timeout or successful proof.
-
-The next acceptance dependency is successful complete base/layer construction
-within the existing bound, followed by an authenticated concrete layer owner,
-the complete future graph and weighted return refinement. The new conditional
-boundary theorem stays proof-internal. Runtime forest admission remains intact;
-there is no source-global safety claim or production performance claim.
-
-**Frozen validation.** On the final `9b45f62fd0a49` source,
-`boundary-final` passes in 22.82 s / 925,174,472 bytes, checking the conditional
-fuel-free lookup refinement. `quality-final` passes in 24.24 s /
-640,124,320 bytes: strict mypy (1,531 files), Ruff, formatting, repository
-policy, proof inventory (66 sessions / 188 theories), documentation and 53
-repository tests. No skipped proof, new axiom or theorem oracle was introduced.
-The full B5 timeout is unchanged; focused parent builds do not replace it.
-
-`focused-final` passes 280 comma/API units (four validation cases explicitly
-excluded by the existing unit marker) in 33.83 s / 85,361,240 bytes. The separate
-`cli-release-final` selection passes all four positive existing prefix assertions
-in 6.23 s / 48,759,384 bytes, including the first selected fork child. Both JUnit
-files validate against their independently collected selections and the final
-source fingerprint. These tests exercise the retained forest-backed production
-route; they do not certify its deletion. A first evidence-validation attempt
-used an unfiltered required manifest against the unit-only result and correctly
-rejected it; validating the two recorded scopes separately succeeds. No whole
-unit, installed-wheel or aggregate release completion is claimed.
-
+**Checked local construction.** Focused layer construction checked adjacent
+powers and wrapped phases. The complete B5 attempt timed out with partial base
+coverage, so no all-state theorem was published. Its remaining dependencies
+included complete base and layer construction, the concrete future graph and
+weighted-return refinement. The contemporaneous positive CLI checks used the
+then-admitted forest-backed route and did not establish its replacement.
 
 ## Comma packed temporal control
 
@@ -557,9 +431,6 @@ losing/winning classification, repeating literal branch safety and the exact
 weighted scheduler consumer. Generic composition or representative raw
 evaluation cannot substitute for the concrete packed constructor. Production
 still requires the forest; no CLI cutover is claimed.
-
-Raw logs under `results/current/comma-temporal-masks-2026-09-27/` are ignored
-local evidence, not portable download links.
 
 **Earlier proof-producer refinement (September 27).** The sparse-row assembler
 uses balanced joins, a shared checked period cache and one evaluated crossing
@@ -713,24 +584,21 @@ sharing for global branch safety.
   extra diagonal arithmetic measured about 11% slower. The original direct
   formula remains; coordinate experiments did not become another runtime path.
 
-The raw build attempts and measurements are ignored local evidence under
-`results/current/comma-frobenius-entry-2026-09-27/`. Failed proof attempts include
-an invalid method, an expanding simplifier rule and a missing signed exact-modulus
-normalization rule; none is passing evidence. The final verification and the
-remaining construction gate are recorded below.
+The focused Entry proof passed; complete sector-mask classification remained
+an independent construction gate.
 
 Frozen source fingerprint:
 `1e4bf6ffe8dc07bd9a9df242ad2f1d69ea62d378e453fbfc49b06094a36ad8a7`.
 These results apply to this fingerprint only, not to subsequent edits.
 
-| Check | Result | Time / sampled peak | Scope |
-| --- | --- | --- | --- |
-| `Comma_Decade_Masks` with retained Entry theorem and smoke regressions | PASS | 60.082 s / 983,124,800 bytes | Kernel-checked local refinement; configured 60 s guard completed with a small sampling overshoot |
-| `Comma_Sector_Mask_Instance` | FAIL: internal timeout | 56.117 s / 930,777,704 bytes | 65 published rows, 327 discoveries; internal request took 40.621 s; complete classification not checked |
-| Focused comma arithmetic, images, weighted selection and Frobenius tests | 234 PASS | 7.511 s / 83,296,856 bytes | Bounded correctness and authority regressions |
-| Public comma CLI and certificate cache/reporting | 36 PASS | 28.934 s / 51,069,504 bytes | Existing admission, output and lazy-reporting contracts preserved |
-| Strict mypy, Ruff, formatting, policy, docs and proof index | PASS | 20.683 s / 649,217,416 bytes | 1,544 Python files; 202 theories indexed, not all rebuilt |
-| Isolated phase-prefix benchmark | PASS | 0.442 s / 14,991,864 bytes | Five alternating paired trials, 10,000 calls each; not a CLI or temporal-construction bound |
+| Check | Result | Scope |
+| --- | --- | --- |
+| `Comma_Decade_Masks` with retained Entry theorem and smoke regressions | PASS | Kernel-checked local refinement; configured 60 s guard completed with a small sampling overshoot |
+| `Comma_Sector_Mask_Instance` | FAIL: internal timeout | 65 published rows, 327 discoveries; internal request took 40.621 s; complete classification not checked |
+| Focused comma arithmetic, images, weighted selection and Frobenius tests | 234 PASS | Bounded correctness and authority regressions |
+| Public comma CLI and certificate cache/reporting | 36 PASS | Existing admission, output and lazy-reporting contracts preserved |
+| Strict mypy, Ruff, formatting, policy, docs and proof index | PASS | 1,544 Python files; 202 theories indexed, not all rebuilt |
+| Isolated phase-prefix benchmark | PASS | Five alternating paired trials, 10,000 calls each; not a CLI or temporal-construction bound |
 
 The closed phase sum took 0.426, 0.561 and 0.501 times the preceding local
 implementation's median time on the three measured cases. This removes one
@@ -787,19 +655,16 @@ that constructor. These changes therefore claim neither CLI cutover nor a
 public-query speedup. Full successor/rank coverage, weighted lifting and the
 concrete repeating winning branch remain necessary before forest/fuel deletion.
 
-Raw attempts are ignored local evidence under
-`results/current/comma-frobenius-recurrence-2026-09-27/`; final validation follows.
-
 Frozen source fingerprint:
 `575aef31e6007c0b8f5e9c9516cc6433004a1be3440bf65691e35cf0ae5de736`.
 
-| Check | Outcome | Time / sampled peak | Scope |
-| --- | --- | --- | --- |
-| `Comma_Frobenius_Recurrence` and `Comma_Fast_Arithmetic` | PASS | 28.343 s / 961,023,888 bytes | New recurrence and compiled arithmetic consumer, with oracle audits; Entry construction checked in its parent session |
-| Focused comma arithmetic, macro, scheduler and recurrence tests | 273 PASS | 6.663 s / 88,654,424 bytes | Exact outputs, local recurrence and bounded differential evidence |
-| Public CLI and certificate cache/reporting tests | 36 PASS | 28.373 s / 53,969,472 bytes | Existing public contracts; forest admission remains required |
-| Strict mypy, Ruff, formatting, policy, docs and proof index | PASS | 17.652 s / 648,480,160 bytes | 1,545 Python files; 203 theories indexed, not all rebuilt |
-| Isolated residue benchmark | PASS | 0.592 s / 16,515,576 bytes | Five alternating paired samples, 157,080 queries each; exact result agreement |
+| Check | Outcome | Scope |
+| --- | --- | --- |
+| `Comma_Frobenius_Recurrence` and `Comma_Fast_Arithmetic` | PASS | New recurrence and compiled arithmetic consumer, with oracle audits; Entry construction checked in its parent session |
+| Focused comma arithmetic, macro, scheduler and recurrence tests | 273 PASS | Exact outputs, local recurrence and bounded differential evidence |
+| Public CLI and certificate cache/reporting tests | 36 PASS | Existing public contracts; forest admission remains required |
+| Strict mypy, Ruff, formatting, policy, docs and proof index | PASS | 1,545 Python files; 203 theories indexed, not all rebuilt |
+| Isolated residue benchmark | PASS | Five alternating paired samples, 157,080 queries each; exact result agreement |
 
 The residue benchmark's paired median new/old ratio was 0.939. This is a local
 arithmetic measurement, not an end-to-end CLI or temporal-complexity claim.
@@ -847,11 +712,7 @@ claims; no checked classifier or ordered boundary-graph artifact was found.
   compact classifier, its successor equation, ordered future congruence and
   weighted repeating winning path remain required before forest/fuel removal.
 
-Evidence is local under `results/current/temporal-residual-cutover-2026-09-27/`:
-`blocks-*`, `proofs-final.*`, `totality-*` and `totality-progress.txt`.
-Earlier failing and timed-out runs remain visible. Focused checked residual
-algebra does not certify the unfinished full rank or the production cutover.
-The forest and finite admission guard therefore remain in production.
+Focused checked residual algebra did not certify the unfinished full rank or production cutover. The forest and finite admission guard therefore remained in production.
 
 ### Classifier-first correction
 
@@ -911,14 +772,10 @@ For sector one at headroom 460, one physical step leaves 459, whereas one
 diagonal translation changes the chart by ten. Runtime and proofs keep these
 units separate.
 
-**Validation and provenance.** Local evidence is stored in the ignored directory
-`results/current/comma-punctured-port-2026-09-27/`. The initial test run caught
-a missing payload-audit action case (451 passed, one failed); it was repaired.
-The next run passed 463 tests, but concurrent theory edits invalidate its
-frozen-source attribution. Proof generation `proof-3` passed at source
-`f013eaec1741f79493705f7c443487d52cfe74b6ce384af1ee2c4e097b7cde81`
-in 17.992 seconds / 2,936,443,416 sampled peak bytes. Later changes require
-fresh evidence.
+Source fingerprint for the following scoped results: `f013eaec1741f79493705f7c443487d52cfe74b6ce384af1ee2c4e097b7cde81`.
+
+**Validation.** A focused port proof passed on its recorded source. Its
+local result did not establish the all-state constructor or release gate.
 
 **Remaining work.** The all-state inter-sector constructor, source anchoring,
 losing/winning instance and repeating branch theorem remain release gates.
@@ -933,41 +790,14 @@ from 253 to 728 (operand-bit charges 23,044 to 23,541), so this is structural
 replay removal, not a demonstrated construction speedup. The independent
 review confirmed strict prefix guards and unchanged ordered alternatives.
 
-The first weighted-cycle proof expansion timed out twice at 60 seconds. The
-repair certifies each next trace from the prior checked trace, rather than
-normalizing from the root. The repaired theory checks all 81 weighted cycles
-and row coverage within nine ports, in addition to the physical validator.
-Temporary progress writes were removed. A subsequent locator proof needed
-restricted simplification to preserve its explicit witness. No proof oracle,
-new axiom or imported cycle/rank table was introduced.
+The input review SHA-256 is
+`0d501ab1b5ca62cae9e32896a73910a8ae3e25877ac3d49c02ef961e73377fe3`.
+Source fingerprint for the following scoped results: `34c0aed92ea8a622ea58eb5d1a8edfa576e1fcb37cfed6ac6bd0e171c0438c7c`.
 
-Input review SHA-256: `0d501ab1b5ca62cae9e32896a73910a8ae3e25877ac3d49c02ef961e73377fe3`.
-The old modular-power tests now distinguish bounded phase inverses from
-decimal powers; they still forbid absolute endpoint construction and constrain
-all decimal exponents to 5–32.
-
-**Frozen validation.** Source
-`34c0aed92ea8a622ea58eb5d1a8edfa576e1fcb37cfed6ac6bd0e171c0438c7c`
-was checked with unchanged inputs throughout each final run:
-
-| Check | Result | Time / sampled peak | Scope |
-| --- | --- | --- | --- |
-| Focused comma and reporting tests | 480 PASS | 22.397 s / 89,064,024 bytes | Full local comma suite, including source authority and grouped-prefix poison tests |
-| Strict mypy, Ruff, format, policy, docs, proof index | PASS | 12.497 s / 657,409,464 bytes | 1,548 Python files; 205 theories indexed, not aggregate-built |
-| Isabelle `Comma_Vieta_Root`, `Comma_Fast_Rank_Smoke` | PASS | 9.869 s / 1,595,903,216 bytes | Final input check reuses previously kernel-checked heaps; fresh pair-port proof previously took 19.622 s |
-| Clean installed-wheel validation | PASS | 26.287 s / 116,983,920 bytes | Built from a clean source copy, isolated environment and package/source inventory equality |
-| Arithmetic growth probes | 135 samples | 4.573 s / 57,181,168 bytes | Five trials at 16–1024, 20,000 and 412,987,859; cold, repeated and cache-bypassed; forest admission excluded |
-
-At index 20,000 the cold arithmetic construction median is 49.053 ms, with
-6,332 charged operations, 39 explicit startup/seam transitions and 84 grouped
-physical-prefix transitions. At index 412,987,859 it is 109.976 ms, with
-17,654 operations, 75 explicit transitions and 197 grouped transitions. These
-are measured absolute costs, not comparisons proving a speedup. Repeated
-resolved endpoints perform no new construction; they do not establish a cold
-construction bound. Probe and wheel commands/results are recorded locally as
-`probes-final`, `arithmetic-{cold,repeat,bypass}`, and `wheel-2`. An initial
-wheel wrapper lacked the build backend; the successful retry used standard
-isolated build dependencies.
+The weighted-cycle proof checks the admitted port cycles and row coverage;
+its locator retains the explicit witness. Focused proof, package and arithmetic
+checks passed. The contemporaneous full unit run still had failures, so it did
+not establish release acceptance.
 
 **Independent sign-off scope.** A reviewer other than the implementation/proof
 authors checked source authority, retained physical weights, strict fork/seam
@@ -1013,20 +843,8 @@ ordered future-child classifier and repeating branch are still obligations.
 No forest admission, prefix limit or proof assumption was removed on the basis
 of these dependency and performance changes.
 
-**Evidence.** Raw logs are ignored local artifacts in
-`results/current/comma-residual-core-2026-09-27/`, not portable download links.
-
-| Date | Source fingerprint | Command / evidence | Limit | Outcome / scope |
-| --- | --- | --- | --- | --- |
-| 2026-09-27 | `a3c6455c6c478408cfb06c10ced5a7a683918d987513d61de438bb4baa7bec8f` | `core-proof-1`: build Core, Blocks, Rank, TotalMacro, SummaryTransport | 60 s / 4 GiB | PASS, 43.781 s / 2,497,089,832 bytes; initial extraction only |
-| 2026-09-27 | `23de0ecc19e85b7633bb0e80ce53b3640131db0cd5c9b0bad21b0be12e415e3f` | `core-proof-2`: build SummaryTransport, PoweredBoundary, Rank | 60 s / 4 GiB | PASS, 34.373 s / 3,432,846,976 bytes; second dependency leak removed |
-
-These historical snapshots do not certify later edits. The independent reviewer
-confirmed single ownership, unchanged mathematical assumptions and retained
-oracle audits. It explicitly did not approve a concrete classifier or forest
-cutover. Focused development tests passed 160 cases; frozen final evidence is
-recorded separately after the Entry proof checks.
-
+**Evidence.** Focused core and summary-transport builds passed. These
+historical results do not establish a concrete classifier or forest cutover.
 
 **Entry proof and new review.** The new `Comma_Entry_Port` child session reuses
 the checked `Comma_Vieta_Root` heap. This avoids rebuilding its 81-port laws
@@ -1127,8 +945,6 @@ admission. The new local key/locator equality does not supply those theorems.
 
 **Frozen validation.** Source fingerprint:
 `ba93033afe9b939fab1d2152686fb0bfa8ec74b99edd9d9d7ce392c12eb0a464`.
-Raw evidence is ignored local data in
-`results/current/comma-residual-core-2026-09-27/`.
 
 | Evidence | Command / scope | Limit | Result |
 | --- | --- | --- | --- |
@@ -1208,9 +1024,6 @@ source/root admission. Production certificate admission, finite prefix refusal,
 and chart bound remain in place. This change does not delete the forest or
 claim a fuel-free release.
 
-Raw logs and reports: local ignored directory
-`results/current/comma-tree-locator-2026-09-28/` (not portable download links).
-
 **Python validation and measurements.** All 518 comma tests pass in 21.955
 seconds / 87,196,248 bytes; strict mypy (1,550 files), Ruff, formatting,
 repository policy, documentation and proof-index checks pass in 15.634 seconds
@@ -1251,23 +1064,20 @@ closed source, bounded natural RHS, and oracle audit. The rebuild passed in
 versus the intermediate rewrite's 24.510 seconds, with unchanged 230 misses and
 225 hits. These are single scoped proof timings, not a latency guarantee.
 
-The final full-instance attempt (`full-b5-constants`) still timed out at
-60.128 seconds / 1,591,562,608 bytes. The explicit progress log records 20 base
-phases, 1,820 certified base positions and 16 squares. It published no complete
-B5 phase or all-state theorem. The preceding uncompiled-representative attempt
-reached ten base phases in the same limit. Partial progress is not totality:
-forest/fuel deletion remains red on the final source as well.
+The final full-instance attempt timed out after partial base coverage and
+published no complete B5 or all-state theorem. Forest/fuel removal remained
+an open gate.
 
 Final serialized validation on `afa77a39e758a5be3cdc2467507350b659c7578952494279432002e003ae2953`:
 
-| Evidence | Result | Seconds | Sampled bytes |
-|---|---|---:|---:|
-| `quality-frozen` | strict typing, lint, formatting, policy, docs and proof index PASS | 11.600 | 660112824 |
-| `tests-frozen` | 518 comma tests PASS | 21.443 | 87114328 |
-| `probes-frozen` | 135 same-process arithmetic rows PASS | 4.300 | 57197552 |
-| `wheel-frozen` | clean installed-wheel checks PASS | 22.608 | 115443752 |
-| `proof-frozen` | focused Entry/core/layer smoke PASS, cached dependencies | 10.708 | 1464650872 |
-| `full-b5-constants` | all-state completion TIMEOUT; gate remains red | 60.128 | 1591562608 |
+| Evidence | Result |
+| --- | --- |
+| `quality-frozen` | strict typing, lint, formatting, policy, docs and proof index PASS |
+| `tests-frozen` | 518 comma tests PASS |
+| `probes-frozen` | 135 same-process arithmetic rows PASS |
+| `wheel-frozen` | clean installed-wheel checks PASS |
+| `proof-frozen` | focused Entry/core/layer smoke PASS, cached dependencies |
+| `full-b5-constants` | all-state completion TIMEOUT; gate remains red |
 
 All source-fingerprint checks remained unchanged. The focused proof cache pass
 is supported by the actual rebuilds recorded above; it is not an aggregate
@@ -1311,10 +1121,6 @@ all suffix equations displaced checked mask bounds from the bounded FIFO.
 Those regressions are failed evidence, not accepted performance improvements.
 The existing bound-reuse assertions were preserved.
 
-Raw logs are ignored local evidence under
-`results/current/comma-orbit-b5-2026-09-28/`; they are not portable download
-links.
-
 **Retained optimization and audit.** Direct kernel conversions now normalize
 packed numeral children without reentering the simplifier at every suffix.
 Only roots enter the existing bounded FIFO; full typed equation validation and
@@ -1345,20 +1151,18 @@ Final serialized validation below uses source
 `1aff485dd1e1b1411c9aa17c401f2c3b088fd2e4d778744f9bda02180b8982a7`.
 
 
-| Evidence | Result | Seconds | Sampled bytes |
-|---|---|---:|---:|
-| `root-check` | mask algebra and arithmetic smokes PASS | 40.034 | 3774321344 |
-| `orbit-final` | generic 46-cell layer PASS; cached checked dependencies | 10.142 | 1595821272 |
-| `base-final` | concrete base FAIL: 40-second constructor timeout | 53.562 | 1766855192 |
-| `full-final` | all-state B5 TIMEOUT; no complete phase | 60.174 | 1727517136 |
-| `quality-final` | strict typing, lint, formatting, policy and documentation PASS | 12.129 | 659588512 |
-| `tests-final` | 518 comma tests PASS | 24.041 | 86131288 |
-| `wheel-final` | installed-wheel CLI PASS | 22.603 | 115509336 |
+| Evidence | Result |
+| --- | --- |
+| `root-check` | mask algebra and arithmetic smokes PASS |
+| `orbit-final` | generic 46-cell layer PASS; cached checked dependencies |
+| `base-final` | concrete base FAIL: 40-second constructor timeout |
+| `full-final` | all-state B5 TIMEOUT; no complete phase |
+| `quality-final` | strict typing, lint, formatting, policy and documentation PASS |
+| `tests-final` | 518 comma tests PASS |
+| `wheel-final` | installed-wheel CLI PASS |
 
-The frozen full B5 attempt reached 23 base phases and 19 squares; it exported
-no complete B5 phase. All fingerprint checks were unchanged. Fuel and forest
-admission remain present. These scoped checks do not certify unrelated release
-gates or an aggregate Isabelle build.
+The full B5 attempt timed out without exporting a complete phase. The scoped
+checks did not certify aggregate Isabelle or unrelated release gates.
 
 ## Canonical Near proofs and temporal-cylinder review
 
@@ -1417,18 +1221,16 @@ bounded-stop coverage, followed by losing/winning and occurrence-weighted
 consumer refinements. Binary elapsed coordinates alone do not discharge it.
 Fuel and forest admission are retained; no runtime cutoff is silently removed.
 
-Raw evidence is ignored local data under
-`results/current/comma-temporal-cylinder-2026-09-29/`.
 Source fingerprint:
 `748666a2de9ebf37aa154478d30ba76d1ae608788f726336d6a9221a2907d718`.
 
-| Evidence | Result | Seconds | Sampled bytes |
-|---|---|---:|---:|
-| `masks-repair` | generic mask proofs and cache/forwarding smokes PASS | 33.802 | 3436925512 |
-| `base` | concrete base FAIL at diagnostic constructor cap | 52.062 | 1780190664 |
-| `quality` | strict typing, lint, formatting, policy and docs PASS | 12.166 | 661030328 |
-| `tests` | 518 comma tests PASS | 23.432 | 87147096 |
-| `wheel` | installed-wheel CLI PASS | 24.269 | 114559064 |
+| Evidence | Result |
+| --- | --- |
+| `masks-repair` | generic mask proofs and cache/forwarding smokes PASS |
+| `base` | concrete base FAIL at diagnostic constructor cap |
+| `quality` | strict typing, lint, formatting, policy and docs PASS |
+| `tests` | 518 comma tests PASS |
+| `wheel` | installed-wheel CLI PASS |
 
 All measured source fingerprints remained unchanged. The current runtime path
 was preserved; installed-wheel success does not mean forest removal. Aggregate
@@ -1498,18 +1300,9 @@ construct zero cycle coefficient summaries. These finite timings do not imply
 logarithmic cold discovery through arbitrary future forks. The first-fork
 speed improvement is modest despite the clear construction-work reduction.
 
-**Validation provenance.** Raw paths below are local ignored evidence.
-
-| Scope | Evidence | Result / limits |
-| --- | --- | --- |
-| Initial normalized-cycle proof | `results/runs/20260930T095031Z-bd7f3a775f244029b232bccaa9595cea` | PASS, focused session; 60 s / 4 GiB limit |
-| Memo proof and comma tests | `results/runs/20260930T095123Z-f3e9f42d8fa1463a88bdb67ce298a406` | 634 tests PASS; focused proof including rebuilt dependencies PASS in about 57 s; 35 s / 1 GiB tests and 60 s / 4 GiB proof limits |
-| Duplicate-policy repair | `results/runs/20260930T095553Z-39114f0b71ce42739e695fd561d29984` | Policy PASS; 664 focused tests PASS; duplicate test logic consolidated into parameterized source-image coverage |
-| Five-trial comparison and fresh CLI | `results/runs/20260930T095730Z-bf89201f8b214ca5b29206fe9eda70cc` | Both probes and both public CLI checks PASS under individual 35 s / 1 GiB limits |
-
-Fresh CLI `--nth 412987859` emits `19999999918`; `--nth-power10 8` emits
-`4627626552`. Later changes separate explicit bypass from capacity-refusal
-reporting; the timing run retains its own source fingerprint in its manifest.
+**Validation.** Focused normalized-cycle and memo proofs and the selected
+comma and package checks passed on their recorded source. These focused results
+did not establish global branch authority.
 
 **Rejected shortcut and remaining obligations.** The Q15/Q19, T50/M204/M111,
 future 3279/4175 and R29 counts in the input are not executable semantic
@@ -1521,18 +1314,10 @@ the unresolved proof owner remain in place. This change does not complete the
 requested forest/fuel cutover and does not reclassify those gates as green.
 
 
-**Final source freeze.** Fingerprint v5
-`3b002884b825e36eef76b71fc9cd67e180bdbb34ffae133307b94f16cf555e67`.
-Local evidence: `results/runs/20260930T095846Z-a74519f50a3b4f0ca254e63f84e673cf`.
-Strict mypy, Ruff, formatting, source policy, documentation, proof inventory and
-installed-wheel checks pass. The final focused run has 664 passes and four
-existing validation deselections (33.470 s / 99,009,136 sampled bytes), under
-35 s / 1 GiB. Both selected Isabelle sessions pass on the same fingerprint
-(9.312 s / 1,493,388,456 sampled bytes), under 60 s / 4 GiB; this final run
-reuses the previously checked theory builds. No skipped proofs, axioms,
-new theorem oracles or weakened test assertions were added. Whole-unit,
-aggregate Isabelle and unrelated P0 results remain those of the preceding
-release freeze; they were not rerun or reattributed to this comma change.
+Source fingerprint for the following scoped results: `3b002884b825e36eef76b71fc9cd67e180bdbb34ffae133307b94f16cf555e67`.
+
+The final focused checks passed with checked prerequisites. Full units,
+aggregate Isabelle and unrelated P0 checks were not rerun for that increment.
 
 ## September 30 — executable future quotients and phase reuse
 
@@ -1591,21 +1376,11 @@ or earlier-root exclusion obligations.
 | `A367620_NC5_executable_quotients.patch` | `69cd133f53d085a1e15b078244e00b9053f96ad263932fd7a62405daf14fc7eb` | Selective arithmetic/audit port; no production future authority |
 | `A367620_NC5_GLOBAL_FUTURE_SAFETY.patch` | `f5890eb73cfa1581e85738ad1f662c9d53d402d6a44492abbb88280223a11e69` | Theorem layer registered; concrete prerequisite remains a release gate |
 
-**Validation provenance.** Raw paths below are ignored local evidence, not
-portable downloads. All commands and tool versions are retained in manifests.
+Source fingerprint for the following scoped results: `c581c215be2da8bfcbedfaa12d2823e3c38dc33ee65397f3f52d65cef0b43480`.
 
-| Scope | Local evidence | Result |
-| --- | --- | --- |
-| Phase-coset theorem | `results/runs/20260930T110508Z-487ff5835a6743fb8402b6d8276682ce` | Focused build PASS; subsequent duplicate log-name invocation was rejected without overwriting evidence |
-| Initial global build | `results/runs/20260930T110542Z-686ac1b9144c4e129dacf19eaf1263f7` | 4-GiB memory limit in the prerequisite; no global theorem established |
-| Reparented prerequisite, quotients, runtime and quality | `results/runs/20260930T111007Z-f79fa972f85b437b8d7680260b8de169` | 99 quotient tests PASS; 779 runtime tests PASS, eight validation deselections; all quality/package checks PASS; `Comma_Total_Macro` PASS in 24.395 s; global build times out in `Comma_Future_Checked_Instance` at 60.206 s |
-
-The four new full-graph validation tests ran explicitly in the 99-test job;
-the runtime job's deselections are not counted as proof or construction passes.
-That run's source fingerprint is
-`34838789bd2feee430acded1deda9120a3e4a439e858af0bb28ad23260a95160`.
-Later independent-oracle, API-naming and named-clause changes require their own
-final evidence; historical results above are not attributed to those edits.
+**Validation.** The phase-coset theorem and focused quotient checks passed.
+The global build timed out in its concrete prerequisite; no global theorem was
+established by that run.
 
 **Remaining obligations.** The full concrete rank/cycle instance must check
 within the proof budget, then the global literal layer must check. The current
@@ -1615,46 +1390,10 @@ exclusion and occurrence-weighted scheduler integration remain required before
 removing the forest, certified-prefix refusal or fuel owner. The requested
 cutover is incomplete.
 
-**Isolated checker result.** After splitting the exact conjunction into named
-clauses, `Comma_Future_Checked_Instance` still times out at 60.203 s /
-2,725,746,016 sampled bytes. The verbose log identifies the first clause,
-`comma_future_instance_rank_check_computed`, as the running command; the other
-clauses and new global theory were not reached. Local evidence:
-`results/runs/20260930T111759Z-ea89934c0b4345d6bd7eadbd2ef11d64`, fingerprint
-`03e0da740125142018be7dff38dcab0ae0ab825239644153e8769b02e80273a5`.
-This diagnosis supplies no successful aggregate cost claim.
-
-
-**Final focused freeze.** Fingerprint v5
-`c581c215be2da8bfcbedfaa12d2823e3c38dc33ee65397f3f52d65cef0b43480`.
-Local evidence `results/runs/20260930T112047Z-f810a9f60bce433591127b43f755e9b2`
-records 99 quotient checks and 779 runtime passes (eight validation deselections),
-strict mypy, Ruff, formatting, policy, documentation, proof inventory and clean
-installed-wheel checks. The focused cycle proof passes with cached prerequisites
-in 5.664 s / 1,432,145,016 sampled bytes. No global theorem passed. The initial
-measurement command used an obsolete `arena.work` attribute and failed; it was
-corrected to read the canonical `comma_work` counter, with no production edit.
-
-**Reuse measurements.** The corrected probe is
-`results/runs/20260930T112257Z-768e9612f99c45018c2f1251dcb23b54` on the same
-fingerprint. All 120 cold/warm/bypassed samples agree with independent bounded
-child enumeration: horizons 16–1024 plus 20,000, five trials per mode. This is
-arithmetic construction plus demanded integer timing; certificate verification
-and CLI startup are excluded. Construction and observation are not separately
-timed, so this is not full release-performance acceptance.
-
-| Index | Cold / warm / bypassed median ms | Cold / warm coefficient constructions | Warm applied parent hits |
-| --- | --- | --- | --- |
-| 16 | 5.336 / 5.520 / 5.312 | 0 / 0 | 0 |
-| 1,024 | 25.796 / 25.390 / 25.072 | 13 / 0 | 11 |
-| 20,000 | 46.594 / 46.506 / 45.480 | 28 / 0 | 26 |
-
-A separate fixed-count sweep across all 90 sector/digit pairs constructs only
-17 complete-cycle summaries and retrieves 73 compatible rotations. It does
-not exercise 90 distinct full source trajectories. Warm reuse removes the
-measured coefficient work, but these timings show no substantial end-to-end
-latency gain; bypass remains slightly faster on these cases. No speedup claim
-is inferred from cache-hit counts. The forest/fuel cutover remains red.
+The isolated concrete instance also timed out in its rank-check clause.
+The focused cycle proof passed conditionally. Warm arithmetic reuse avoided
+coefficient reconstruction in the measured cases without demonstrating an
+end-to-end speedup. The future authority and release cutover remained open.
 
 ## September 30 — global-root entry reduction and forest cutover audit
 
@@ -1693,9 +1432,7 @@ that assignment is not evidence. The patch still emits only through index
 412987860 and changes the certificate schema to a nullable digest. Those changes
 cannot silently be described as a fuel-free all-index production cutover.
 
-**Initial proof gate.** Local run
-`results/runs/20260930T135954Z-96b342aa0e4d41f7b2eba85bc858b0ff`
-passes the finite tests, then times out after 60.193 seconds /
+**Initial proof gate.** The focused check passes the finite tests, then times out after 60.193 seconds /
 1,809,257,176 sampled bytes while building `Comma_Future_Checked_Instance`.
 The new root theory is not reached. This is local provenance, not a portable
 evidence download. The unchanged limit is 60 seconds / 4 GiB; no successful
@@ -1712,26 +1449,11 @@ incomplete, never proved. The exact first row `(N,2,0)` was kernel checked in
 Independent review found no oracle, foreign-context cache or unchecked Boolean
 publication. The existing full theorem and final oracle audit remain intact.
 
-**Final proof attempt.** Run
-`results/runs/20260930T142233Z-e2983813cbdd4a069f8e0d85a5f97f90`
-on fingerprint
-`f9b6f0bf4de1c4df3d1eccb1ad06657dd722dd4f81c7fb438af0e4bd82508650`
-still times out in `Comma_Future_Checked_Instance`: 60.187 seconds /
-2,473,088,136 sampled bytes. Its captured output does not expose the last
-completed row, so no row count or aggregate speedup is inferred. The root
-session remains unbuilt; neither forest deletion nor fuel deletion is enabled.
-The intermediate compilation and simplification failures are local diagnostic
-runs, not successful proof evidence.
+Source fingerprint for the following scoped results: `f9b6f0bf4de1c4df3d1eccb1ad06657dd722dd4f81c7fb438af0e4bd82508650`.
 
-**Final quality validation.** Run
-`results/runs/20260930T142405Z-e0ef1aacd01d4d8590732499e99c849e`
-uses the same `f9b6f0bf` source. Strict mypy (1,618 source files), pinned Ruff
-0.16.9, formatting, repository policy, documentation, proof inventory and clean
-installed-wheel checks all pass. The finite root/quotient selection passes
-again: **102 tests**, 17.75 seconds pytest time (18.080 guarded seconds /
-49,431,080 sampled bytes). Runtime production files were not changed by this
-root-proof port. The previous full-suite/P0 results retain their original
-`f33da115` fingerprint; they were not rerun or relabeled as current evidence.
+**Validation.** The concrete future instance timed out and its dependent
+root session remained unbuilt. Focused quality, quotient and package checks
+passed; they did not establish aggregate acceptance.
 
 **Remaining obligations.** Complete the unchanged rank-instance computation,
 then build the new root theorem and its production refinement before replacing
@@ -1772,13 +1494,8 @@ Isabelle with `quick_and_dirty=false`. No premise was added to hide the missing
 concrete check, and no exact-rank assertion was relabeled as strict descent.
 The initial focused inventory/rank-data selection passed 71 tests.
 
-**Validation provenance.** All paths below are local evidence, not portable
-artifact links. Limits remain 60 seconds / 4 GiB for proofs.
-
-| Run | Source fingerprint | Outcome |
-| --- | --- | --- |
-| `results/runs/20260930T175605Z-3e1bd6d42ee14514ac854a8db34e5604` | `77d421e62e1253f4d6c22be7fd55c15e6bac9a62bb51f38af8c3dde11462da21` | Structural laws PASS, 20.938 guarded seconds, 2,756,612,680 sampled bytes; prerequisites already built. |
-| `results/runs/20260930T175848Z-c7ced54f354b47bf8b374b685b2c647e` | `9ab5c8d028eab5fb8903ea2ffef9dd039e06bb09b8d6781c7032e7668ab8b142` | Summary TIMEOUT, 60.213 seconds, 2,547,750,096 sampled bytes; 11/924 phase slices completed (1,001/84,084 states). |
+**Validation.** The generic structural laws passed their focused build.
+The concrete summary timed out before reaching future-row certification.
 
 **Rejected approaches.** Registration is not a kernel build. The supplied patch
 was not build-ready: duplicate directories, duplicate data ownership, a missing
@@ -1795,28 +1512,12 @@ weighted production selection before deleting forest/fuel authority. Infinite
 path existence can use unique-survivor continuation; the particular 314-cycle
 remains a separate weighted-return obligation. Production admission is unchanged.
 
-**Final validation.** Run
-`results/runs/20260930T180252Z-b836bf616ee543d1a6573992ec9055b6`
-at `b54496f386399526bc4395c5d057bac1ec773567bd7a45b3873a0920dd02fc0a`
-passes all 838 comma/API/inventory/candidate tests in 75.653 guarded seconds.
-The requested structural-instance target still times out at 60.139 seconds /
-1,628,475,952 sampled bytes while evaluating its summary parent; only 8/924
-summary phase slices finish in this run. The future rows are not reached.
-The wheel probe timed out at 35.019 seconds after wheel construction, and strict
-mypy found eight inventory-variable type collisions; neither is recorded green.
+Source fingerprint for the following scoped results: `9ac65c1943bacd426ac9a86aa55d51c22a7c6050cdcf0fc993479ca6fa3aa324`.
 
-After replacing those colliding local names, the final authored-source freeze is
-`9ac65c1943bacd426ac9a86aa55d51c22a7c6050cdcf0fc993479ca6fa3aa324`.
-Run `results/runs/20260930T182917Z-79054a6dfeb94f6db6b2e3447e4f1bbd`
-passes strict mypy (1,627 files), Ruff 0.16.9, formatting, source policy,
-documentation, proof inventory (85 sessions / 223 theories), and installed-wheel
-checks (33.173 seconds / 127,043,624 sampled bytes). All 71 focused inventory and
-rank-data tests pass again. The generic structural session passes its cached
-build in 9.483 guarded seconds / 1,608,600,816 sampled bytes. The full comma
-selection and concrete timeout retain their preceding fingerprint; the only
-subsequent source change is the inventory tool's local-variable repair.
-No full-unit/P0 rerun or successful concrete certificate is claimed.
-
+The final focused checks passed. The requested structural-instance target
+still timed out in its summary parent; future rows were not reached. Later
+quality and installed-wheel checks passed after a local typing repair. Full
+unit, P0 and concrete-certificate acceptance remained separate.
 
 ## September 30 — survivor induction and quotient proof reuse
 
@@ -1855,15 +1556,11 @@ decimal-tree traversal are not premises of the new survivor induction. Equal
 control outcomes do not certify arbitrary supplied height or terminal labels.
 The 314/924 return remains a separate weighted-powering claim.
 
-**Validation/provenance.** Final authored-source fingerprint:
-`d08360c7db4ce080c0f36dee26a9786d6e85a079ddbee3c6415905c8c9465a6f`.
-The frozen run is local evidence at
-`results/runs/20260930T190101Z-9bfeeb007bc14455b6ef346f3c024709`.
-Limits are 60 seconds / 4 GiB per proof build and 300 seconds / 1 GiB for units.
-The focused proof targets pass in 9.318 guarded seconds with their dependencies
-already built; fresh development builds also checked the changed proofs.
-Aggregate results are recorded in the run manifest; partial phase coverage
-never certifies the full structural instance.
+Source fingerprint for the following scoped results: `d08360c7db4ce080c0f36dee26a9786d6e85a079ddbee3c6415905c8c9465a6f`.
+
+**Validation.** The focused survivor-induction and cache checks passed with
+their registered prerequisites. Partial phase coverage did not certify the
+structural instance.
 
 **Remaining obligations.** Complete phase coverage and future structural
 checking under the release limit, discharge the existing 91-entry root
@@ -1871,15 +1568,9 @@ classification and weighted selection, then switch global proof and production
 admission. Runtime forest/fuel admission is unchanged. The symbolic phase
 partition is still not the concrete summary evaluator's execution owner.
 
-**Frozen outcomes.** Strict mypy, pinned Ruff, formatting, source policy,
-documentation, the 86-session/224-theory inventory and installed-wheel checks
-pass. All 79 focused inventory/candidate tests pass (19.55 pytest seconds).
-The structural-instance build times out after 60.149 seconds / 1,706,201,672
-sampled bytes in its summary parent: 20/924 phase slices complete, covering
-1,820/84,084 states with 920 control constructions and 900 transported hits.
-The future rows are not reached. This improves measured reuse but does not
-close the release gate; full-unit/P0/aggregate-proof acceptance was not rerun
-for this proof-only change.
+The concrete structural instance timed out in its summary parent. Focused
+quality and installed-wheel checks passed; full-unit, P0 and aggregate-proof
+acceptance were not rerun for this proof-only change.
 
 ## September 30 — complete jump identities and proof-cache audit
 
@@ -1921,32 +1612,12 @@ that intermediate source exceeded 4 GiB. The final focused builds below are
 separate evidence, not an aggregate cold-build pass. Real local reuse does not
 establish an end-to-end latency improvement: the full checker still times out.
 
-**Validation provenance.** Final authored-source fingerprint v5:
-`cf2377d19b7243346bae05405e5894a08eb4b0333279862c51424a6856cd020c`.
-Raw evidence is local at
-`results/runs/20260930T193342Z-8b04c5b23429430eaa3799ae9b919c33/`.
-The intermediate source was `e8141418`, with separate local evidence at
-`results/runs/20260930T192743Z-3ef68de058554fb8aa2cc8c7a10e736e/`;
-its results do not certify the final source.
+Source fingerprint for the following scoped results: `cf2377d19b7243346bae05405e5894a08eb4b0333279862c51424a6856cd020c`.
 
-| Final command / scope | Limit | Outcome |
-| --- | --- | --- |
-| `isabelle build -b -d proofs/isabelle Comma_Fast_Control` | 60 s / 4 GiB | PASS, 8.037 s / 1,484,868,776 sampled bytes; cached after the fresh local refinement/poison build. |
-| `isabelle build -b -d proofs/isabelle Comma_Decade_Summary_Kernel` | 60 s / 4 GiB | PASS, 57.379 s / 3,026,916,056 bytes, including changed dependencies. |
-| `isabelle build -b -d proofs/isabelle Comma_Decade_Masks` | 60 s / 4 GiB | PASS, 38.082 s / 2,841,661,568 bytes; template, guard, rejection and retry checks. |
-| `isabelle build -b -d proofs/isabelle Comma_Future_Structural_Instance` | 60 s / 4 GiB | TIMEOUT, 60.179 s / 1,798,886,104 bytes; 19/924 summary slices (1,729/84,084 states); future rows not reached. |
-| `isabelle build -b -d proofs/isabelle Comma_Future_Source` | 60 s / 4 GiB | TIMEOUT, 60.175 s / 3,358,545,680 bytes; changed prerequisite sessions completed, source session started. |
-| Strict mypy, Ruff 0.16.9, formatting, source/documentation policy | Existing quality limits | PASS, no new suppressions or exclusions. |
-| Proof inventory | 35 s / 1 GiB | PASS, 86 sessions / 225 theories; registration is not global proof closure. |
-| Clean wheel / installed CLI | 35 s / 1 GiB | PASS, 34.155 s / 126,044,248 bytes. |
-| Candidate and proof-inventory regressions | 300 s / 1 GiB | 79 PASS, 19.48 pytest seconds / 19.824 guarded seconds. |
-
-The source-only follow-up on the same fingerprint passes in
-47.723 s / 2,574,749,656 sampled bytes, after its
-prerequisites were built. Its local evidence is
-`results/runs/20260930T193931Z-afe26a881cf84c2db7fb698ede30cfa7/`.
-This validates the conditional source bridge; it does not supply the missing
-concrete structural witness or turn the earlier timed-out command into a pass.
+**Validation.** Focused jump, summary-kernel and mask builds passed. The
+structural instance timed out before full phase coverage. A separate focused
+source bridge passed conditionally after its prerequisites were built. Neither
+result supplied the missing concrete structural witness or aggregate acceptance.
 
 **Remaining work.** Bulk phase-guard and candidate-label certification still
 needs to replace the slow 84,084-instance evaluation. Full structural admission,
@@ -2008,14 +1679,12 @@ this is not a claim that their aggregate clean rebuild fits 60 seconds.
 
 ### Validation and provenance
 
-| Source / scope | Command or local evidence | Outcome |
-| --- | --- | --- |
-| Initial concrete return; before shared-kernel migration | `results/runs/20260930T201758Z-7ae262f1dcc64da4a8fc4b291f585f47/`; `isabelle build -b -d proofs/isabelle Comma_Return_Instance` | PASS, 55.851 s; guard sampled 1,561,267,440 bytes; 5,939 local jump hits / 2,377 constructions |
-| Final source `df2cd1bb1f5bbf07f116f9a62500013fa90545c2838ae1e5316d4b9b9a634b18` | `results/runs/20260930T202927Z-9a2411b487b04061a876573b1c9b54c5/`; focused sessions built serially with `isabelle build -b -d proofs/isabelle SESSION` | All ten scoped builds PASS under 60 seconds / 4 GiB per invocation |
-| Concrete return, same final source | `Comma_Return_Instance` | PASS, 56.749 s; guard sampled 1,801,096,960 bytes; 5,939 jump hits / 2,377 constructions; 924 offset transports; 2,724 guard hits / 48 guard entries |
-| Root connection, same final source | `Comma_Return_Source` | PASS, 58.457 s; guard sampled 3,495,137,936 bytes; unconditional `comma_source20_return_infinite` |
-| Local transport, same final source | `Comma_Fast_Control` | PASS, 31.791 s; guard sampled 2,338,640,024 bytes |
-| Quality and regression checks, same final source | Pinned mypy/Ruff/formatting, repository policy, docs, proof inventory, installed wheel; existing focused candidate/inventory pytest selection | All PASS; 80 tests in 19.99 pytest seconds; 89 sessions / 228 theories inventoried |
+Source fingerprint for the following scoped results: `df2cd1bb1f5bbf07f116f9a62500013fa90545c2838ae1e5316d4b9b9a634b18`.
+
+The focused `Comma_Return_Instance`, `Comma_Return_Source` and
+`Comma_Fast_Control` sessions passed on the recorded source. The root
+connection establishes `comma_source20_return_infinite` under its stated
+premises. Focused quality and installed-wheel checks also passed.
 
 ### Remaining obligations
 
@@ -2076,25 +1745,12 @@ rejected sibling through the complete 314-choice period.
 
 ### Validation and provenance
 
-Development evidence is distinguished below from the final authored-source freeze
-`07a14712a50de184fd31212939175f8885be5634b2b89fdbb0a889055cd7f136`. The frozen run is
-`results/runs/20260930T221850Z-2862930fd9b54e05a2c77f9e50eea89b/`.
+Source fingerprint for the following scoped results: `07a14712a50de184fd31212939175f8885be5634b2b89fdbb0a889055cd7f136`.
 
-| Scope | Local evidence | Result |
-| --- | --- | --- |
-| First rejected subtree and literal corollary | `results/runs/20260930T211516Z-b5ac757cabd5458ea1ebdd9d598e4644/` | Session PASS, 11 s; other authored files changed during the run |
-| Shared binary fork rule | `results/runs/20260930T212149Z-d19244c724fd4949a09fb359a398d17b/` | Session PASS, 4 s; other authored files changed during the run |
-| Completed-tail phase transport | `results/runs/20260930T212730Z-a2d2f9d85c9a4ce6a955317009286e49/` | PASS, 27 s including `Comma_Future_Check`; source unchanged during the command |
-| Combined cache/runtime regression slice | `results/runs/20260930T211956Z-bd878930374345b589fe2121151b6f49/` | 471 tests PASS, 18.13 s; subsequent edits require revalidation |
-| Combined dependency rebuild | `results/runs/20260930T212625Z-3fe0e80fede14516a961ed58bcf69067/` | Stopped above 4 GiB before return induction; concurrent edits also invalidate the source fingerprint |
-| Safe append/repeat | `results/runs/20260930T215914Z-4a7e1eb6554f4758bc8afb3355e60803/` | PASS; 5 s session / 12 s build |
-| Return with completed-tail memo | `results/runs/20260930T220124Z-e18bf3fbd9ba4df293cd0db6668fb5e1/` | Session compiled in 45 s; 54.63 s guard; source changed elsewhere. 1,238 tail misses, zero tail hits, 5,939 local jump hits |
-| Concrete safe-period profile | `results/runs/20260930T220755Z-7c7415249ec142fd90fa9adf80cda5cd/` | TIMEOUT at 60.13 s; 312 selected edges checked, 170 rejected N roots collected for later termination checking; no 128-node DFS checkpoint. This is not 170 termination proofs |
-| Source-20 first-choice and periodic zero-sibling corollaries | `results/runs/20260930T220928Z-6c4d7e26a79b4e2981de6da64ebbda31/` | Session compiled in 50 s; complete guarded process still timed out at 60 s; timing gate remains red |
-| Final frozen runtime/ledger selection | Same frozen run; canonical pytest paths and JUnit XML recorded in its manifest | 658 PASS, 22.24 pytest seconds; includes before/after authority-publication failures and coherent forged cache records |
-| Final focused proof validation | Same frozen run; `Collatz_Cylinder_Refinement`, `Comma_Branch_Induction`, `Comma_Return_Induction`, `Comma_Branch_Instance`, `Comma_Branch_Period`, `Comma_Return_Instance`, `Comma_Return_Source` | All seven selected sessions PASS with cached dependencies; concrete `Comma_Branch_Period_Instance` remains blocked and is not included |
-| Final quality checks | Same frozen run; pinned strict mypy, Ruff 0.16.9, formatting, source policy, documentation and proof inventory | PASS; 93 sessions / 232 theories inventoried. No policy threshold or suppression changed |
-| Final installed wheel | Same frozen run; clean build/install and CLI smoke checks | PASS, 33.284 s / 126,224,448 sampled bytes; seven focused proof sessions use 11.865 s / 1,837,780,424 sampled bytes with cached dependencies |
+Focused branch, return and source sessions passed with checked dependencies.
+The concrete branch-period instance remained blocked, and a partial
+safe-period profile did not prove termination of the rejected siblings.
+Focused runtime, authority and installed-wheel checks passed.
 
 ### Remaining obligations
 
@@ -2153,15 +1809,14 @@ No production forest admission changed.
 
 Final authored-source fingerprint v5:
 `e9878ad51f8c4892a6fbac620d30fcc6bab741d97da1e8115745c732d1f11a08`.
-Raw evidence paths below are local provenance, not portable download links.
 
-| Scope | Local evidence | Result |
-| --- | --- | --- |
-| Final focused runtime/inventory regression selection | `results/runs/20260930T231212Z-3fe82b7e26044eee9d278f3d72aa2c57/` | 465 PASS, 17.85 pytest seconds; canonical selections and JUnit recorded |
-| Engine, selected blocks/smoke and first rejected subtree | Same final run | PASS, 37.492 guarded seconds / 2,746,159,616 sampled bytes; all under the 60-second/4-GiB limit with existing dependencies |
-| Whole-tree quality and clean installed wheel | Same final run | Strict mypy, Ruff 0.16.9, formatting, source policy, documentation and proof inventory PASS; 95 sessions / 235 theories. Clean wheel/install/CLI checks PASS in 34.383 s |
-| Actual block reuse smoke | Same final run | Two applied imported-boundary hits, zero cold rounds; adjacent join and nonadjacent rejection checked |
-| Cold return producer profile before final validator hardening | `results/runs/20260930T230802Z-ab032e9bc9ef4467b63ccb54362d1d3c/`; source `851f4d6662842526c684374e87f88e2da608ade03f1f54c1c336d787afe0a0fa` | TIMEOUT, 60.223 s / 1,719,046,776 bytes; 314 boundaries and final oracle audit reached, but no passing guarded build |
+| Scope | Result |
+| --- | --- |
+| Final focused runtime/inventory regression selection | 465 PASS, 17.85 pytest seconds; canonical selections and JUnit recorded |
+| Engine, selected blocks/smoke and first rejected subtree | PASS, 37.492 guarded seconds / 2,746,159,616 sampled bytes; all under the 60-second/4-GiB limit with existing dependencies |
+| Whole-tree quality and clean installed wheel | Strict mypy, Ruff 0.16.9, formatting, source policy, documentation and proof inventory PASS; 95 sessions / 235 theories. Clean wheel/install/CLI checks PASS in 34.383 s |
+| Actual block reuse smoke | Two applied imported-boundary hits, zero cold rounds; adjacent join and nonadjacent rejection checked |
+| Cold return producer profile before final validator hardening | TIMEOUT, 60.223 s / 1,719,046,776 bytes; 314 boundaries and final oracle audit reached, but no passing guarded build |
 
 The cold producer recorded 8,459 round expansions, 314 boundary misses, 1,238
 completed-tail misses and zero tail hits, plus 5,939 local entry-jump hits.
@@ -2219,17 +1874,16 @@ not by itself prove that the selected infinite sequence is the earliest one.
 
 Authored-source fingerprint v5:
 `34f1998ae36230e6ebbe4e127664d3ab37acd3ebb97eac118d6cc44805250c65`.
-Raw evidence paths are local provenance, not portable downloads.
 
-| Scope | Local evidence | Result |
-| --- | --- | --- |
-| Memo removal alone | `results/runs/20260930T232229Z-b4ddadfa02674a299338d47dde8344d1/`; earlier intermediate source | TIMEOUT, 60.131 s; all edges and final oracle audit reached |
-| Generic edge lemma and actual block smoke | `results/runs/20260930T232459Z-8daa7e1a1dc149e19b7b8bdb8435d6fa/` | PASS; warm boundaries=2, cold rounds=0 |
-| Full return construction and catalog publication | `results/runs/20260930T232528Z-3965a04864384ba9bd733a59734ce81d/` | PASS, 56.163 s / 1,744,506,336 sampled bytes; Return_Instance rebuilt with dependencies already available |
-| Source-20 bridge including first rejected zero subtree | `results/runs/20260930T232633Z-d59a3cf3779742cea8d4f9c931765a46/` | PASS, 59.526 s / 3,593,327,656 sampled bytes; Return_Source rebuilt, with the checked return heap available |
-| Stronger selected-period/sibling profile | `results/runs/20260930T232750Z-ef2399a7726c416d858610fada4ed348/` | TIMEOUT, 60.121 s / 1,846,350,552 bytes; selected 314-hit/zero-round gate passed, then reached the 128-completed-losing-state checkpoint |
-| Final focused regression and proof selection | `results/runs/20260930T232906Z-008cf1d8d73f4a078edf19eafd542b0c/` | 465 tests PASS, 17.54 pytest seconds; five focused proof targets PASS, 21.670 guarded seconds with cached dependencies |
-| Final repository quality and installed wheel | Same final run | Strict mypy, Ruff 0.16.9, formatting, policy, docs and proof inventory PASS; clean installed-wheel checks PASS, 34.203 s |
+| Scope | Result |
+| --- | --- |
+| Memo removal alone | TIMEOUT, 60.131 s; all edges and final oracle audit reached |
+| Generic edge lemma and actual block smoke | PASS; warm boundaries=2, cold rounds=0 |
+| Full return construction and catalog publication | PASS, 56.163 s / 1,744,506,336 sampled bytes; Return_Instance rebuilt with dependencies already available |
+| Source-20 bridge including first rejected zero subtree | PASS, 59.526 s / 3,593,327,656 sampled bytes; Return_Source rebuilt, with the checked return heap available |
+| Stronger selected-period/sibling profile | TIMEOUT, 60.121 s / 1,846,350,552 bytes; selected 314-hit/zero-round gate passed, then reached the 128-completed-losing-state checkpoint |
+| Final focused regression and proof selection | 465 tests PASS, 17.54 pytest seconds; five focused proof targets PASS, 21.670 guarded seconds with cached dependencies |
+| Final repository quality and installed wheel | Strict mypy, Ruff 0.16.9, formatting, policy, docs and proof inventory PASS; clean installed-wheel checks PASS, 34.203 s |
 
 The stronger period checker now reaches its selected-boundary gate with **314
 applied hits, zero boundary misses and zero round expansions**. This is direct
@@ -2291,26 +1945,10 @@ archive. Kernel builds exposed invalid `code_simp` syntax, incomplete bounded
 witness proofs, and incorrect induction bindings/chained facts in the download;
 these were repaired rather than treated as passed static checks.
 
-The first two requested 60-second / 4-GiB builds both timed out in the existing
-`Comma_Decade_Summary_Checked` prerequisite, before executing the new run
-checker. Their unchanged-source evidence is local at
-`results/runs/20261001T224337Z-b68e90e36ed64b7284952b021228ade2`.
-The direct semantic refinement passed its kernel build at
-`results/runs/20261001T225125Z-ebd77087af834911a0e3fb84a000d165`;
-final scoped confirmation is at
-`results/runs/20261001T231758Z-49d92a412f074e0fae2b58ea420fc58d`.
-The generic run-word session also passes. Whole-tree mypy, Ruff, formatting,
-source policy, proof inventory and proof-boundary audits pass; 90 focused
-repository tests pass (one existing validation-marked test deselected).
-Quality evidence is local at
-`results/runs/20261001T231642Z-137a4a6a94b046bf967f59242d5a3640`, source v5
-`3f8c80a1ffbe7595a4fe1915228f94baf7a0415f95cc31e2be685b8564b3ce85`.
-Both concrete/global sessions again timed out in their summary prerequisite at
-`results/runs/20261001T231206Z-de5a3d07275d463dbbf61e4ba3411ab0`, source
-`3e68bf359d1c4657480777946b3065bc3b96288b8d2cb0c81a3358f6824c3a93`.
-The only later proof-source change annotates the ML fold's complete record type
-to avoid an unresolved flexible record. The concrete checker is still not
-kernel-validated. Old temporary profiling checkpoints were removed.
+The direct semantic refinement and generic run-word session passed focused
+kernel builds. Concrete and global sessions timed out in the summary
+prerequisite. Focused quality and repository checks passed; the concrete checker
+remained unvalidated.
 
 **Remaining obligations.** Finish the 924-phase summary certificate, concrete
 structural/run instances and global/root proof within the unchanged limit.
@@ -2369,8 +2007,7 @@ Final source v5: `a470fde18c65f24670683307031be374e702d03612858f7c741ef092848a86
 All four scoped sessions pass: `Comma_Schur_Carry`, `Comma_Vieta_Root`,
 `Comma_Decade_Summary_Semantic` and `Comma_Run_Moore`. The Vieta build takes
 22.947 guarded seconds with 2,731,216,952 sampled bytes, within 60 seconds /
-4 GiB. Evidence is local at
-`results/runs/20261002T022815Z-bc4380260a2743a38f686eeaf32bb0b7`.
+4 GiB.
 The initial orientation timeout was eliminated by reusing the predecessor
 split instead of repeating arithmetic rewrites; the center timeout was
 eliminated by explicit parity/wrap normalization. Temporary profiling writes
@@ -2380,8 +2017,7 @@ Whole-tree strict mypy (1,657 sources), pinned Ruff, formatting, source policy,
 documentation, proof inventory (100 sessions / 241 theories) and boundary audit
 pass. The focused repository/comma selection passes 238 tests in 17.35 seconds;
 five existing validation-marked tests are deselected, with no new marks or
-weakened assertions. Evidence is local at
-`results/runs/20261002T022908Z-0bb8e49597d944eaae8848f3d2447135`.
+weakened assertions.
 The independent review caught an auxiliary-port witness labeled as a production
 N-cylinder port; the test now obtains `(a-1,9)` from the canonical boundary
 helper. The reviewer confirmed that the primary summary theorem has no table
@@ -2451,8 +2087,7 @@ All ten scoped Isabelle sessions pass: `Reverse_Residuals`,
 `Comma_Compact_Decade_Classifier`, `Comma_Decade_Occurrence_Semantic`,
 `Comma_Decade_Summary_Semantic` and `Comma_Run_Moore`.
 Final cached confirmation takes 14.856 guarded seconds and 1,711,394,152
-sampled bytes, within 60 seconds / 4 GiB. Evidence is local at
-`results/runs/20261002T034302Z-f3358246e050416b87730e86c6c49481`.
+sampled bytes, within 60 seconds / 4 GiB.
 Developmental checks repaired invalid proof steps from the patch and replaced
 broad modular automation that hit 60 seconds with explicit congruence laws.
 The resulting Native19 build took 13.153 seconds on its developmental source;
@@ -2462,8 +2097,7 @@ Whole-tree strict mypy (1,657 sources), Ruff 0.16.9, formatting, source policy,
 documentation, proof inventory (105 sessions / 246 theories) and proof boundary
 audit pass. Focused tests pass 249 cases in 16.84 seconds; five existing
 validation-marked cases are deselected. This includes the shared decimal-codec
-checks, all 90 ports and proof dependency assertions. Evidence is local at
-`results/runs/20261002T034149Z-170dd97de61048948a002ef2b8fdf5a1`.
+checks, all 90 ports and proof dependency assertions.
 No runtime behavior, assertion thresholds or release selections changed.
 Full units, P0, wheel and aggregate/global proof builds were not repeated for
 this proof-only refinement; their prior open gates remain separately recorded.
@@ -2528,17 +2162,14 @@ Final source v5:
 `074238afdf7b5943b69b7f971fa009dc880bd1264d46aa6060d75235f677de03`.
 The new session builds in 27.774 guarded seconds with 3,065,811,240 sampled
 bytes, below 60 seconds / 4 GiB, without skipped proofs, axioms or oracles.
-Evidence is local at
-`results/runs/20261002T044125Z-8c020ed02d42462b944d29704ca044d8`.
 Whole-tree strict mypy (1,659 sources), Ruff 0.16.9, formatting, source policy,
 documentation, proof inventory (106 sessions / 248 theories) and boundary audit
 pass. The focused selection passes 269 tests in 17.99 seconds with five
 pre-existing validation-marked cases deselected. It includes all three-leaf
 pair words, all 90 ports through B1024, alternate parenthesizations, exact
-midpoints, invalid leaves and incompatible child seams. Evidence is local at
-`results/runs/20261002T044207Z-4329e2d507464051848c5974e494e5b8`.
+midpoints, invalid leaves and incompatible child seams.
 The standalone quotient audit uses the common guarded evidence runner and is
-recorded at `results/runs/20261002T044331Z-d870a85737d54a75a62daf3be7e0d9e5`.
+recorded separately.
 
 **Remaining obligations.** Compose the recursive observation with exact
 occurrence potentials, nine-core response, reset action and live phase to
@@ -2616,11 +2247,11 @@ Final v5 source fingerprint:
 Provisional failures, including proof-script repairs and the policy timeout,
 retain their original logs; source-changed runs do not certify the final tree.
 
-| Validation | Command/scope | Outcome and limits | Local evidence |
-| --- | --- | --- | --- |
-| Kernel build | `isabelle build -b -j 1 -o threads=1 -o parallel_proofs=0 -d proofs/isabelle Comma_Recursive_Pair_Language` | PASS, 33.116 s / 3,445,215,792 sampled bytes; 60 s / 4 GiB; Entry heap reused, local theories rebuilt, `quick_and_dirty=false` | `results/runs/20261002T054814Z-82a4bb2a8e3b41a68b295afaad75eef0` |
-| Whole-tree quality | Strict mypy, Ruff 0.16.9, formatting, source/documentation policy, proof inventory and boundary audit | PASS; 1,663 typed sources, 106 sessions / 251 theories; source policy 30.000 s / 826,852,432 bytes under 35 s / 1 GiB | `results/runs/20261002T054858Z-c649b349139e40ecbd794f8eb1e88aa7` |
-| Focused tests | Repository proof/policy checks, comma CLI, temporal cover/observer, pair language, punctured/semantic ports and decimal cocycle; `-m 'not validation'` | 403 passed / 9 deselected; 70.33 pytest s, 70.869 guarded s / 857,277,592 bytes under 300 s / 1 GiB | Same run, `focused.xml`; manifest retains exact selection |
+| Validation | Command/scope | Outcome and limits |
+| --- | --- | --- |
+| Kernel build | `isabelle build -b -j 1 -o threads=1 -o parallel_proofs=0 -d proofs/isabelle Comma_Recursive_Pair_Language` | PASS, 33.116 s / 3,445,215,792 sampled bytes; 60 s / 4 GiB; Entry heap reused, local theories rebuilt, `quick_and_dirty=false` |
+| Whole-tree quality | Strict mypy, Ruff 0.16.9, formatting, source/documentation policy, proof inventory and boundary audit | PASS; 1,663 typed sources, 106 sessions / 251 theories; source policy 30.000 s / 826,852,432 bytes under 35 s / 1 GiB |
+| Focused tests | Repository proof/policy checks, comma CLI, temporal cover/observer, pair language, punctured/semantic ports and decimal cocycle; `-m 'not validation'` | 403 passed / 9 deselected; 70.33 pytest s, 70.869 guarded s / 857,277,592 bytes under 300 s / 1 GiB |
 
 Full units, P0, installed wheel and aggregate/global Isabelle were not rerun.
 The two final runs have identical before/after fingerprints. These local
@@ -2689,8 +2320,7 @@ separate carry itineraries
 `283f3d5ad8269144e2191a6d1699ac6b8906b25cdfa53acb1ee13bf203a83809`;
 C1 generator plan
 `b7b85a8c7cc7db3cfe97f05eb237de9c0b960f663d7fb6f917c348c38b378b50`.
-Validation is recorded below. Provisional runs and proof failures remain in
-local `results/runs/`; source-changed runs do not certify the final tree.
+The review proposals are not release evidence.
 
 **Survivor refinement and audit.** The later reviews add a signed sibling
 borrow innovation and selector completeness. Implemented local adjacent-sector
@@ -2727,10 +2357,8 @@ Downloaded inputs: `comma_borrow_vieta_audit.py`
 `a488dfe3275a201717120a59a189fad5098f902be99b44f6f56193cb2c094a29`;
 `A367620_vieta.md`
 `5abd1045adda1b01a090bb21c9057170938b9685057664806710a7a75a6e0796`.
-Original-script reproduction took 5.315 seconds and 30,523,920 sampled bytes
-under 35 seconds / 1 GiB, at local evidence
-`results/runs/20261002T123500Z-a324a481208843d294d194ee0f5a39f9`.
-That run predates the later audit repairs and final source freeze.
+The original-script reproduction predates the later audit repairs and final
+source freeze.
 
 **Constructive audit revision.** The newer download accumulates C1 from sector
 fragments and prunes the finite child graph without numeric ranks. Its macro
@@ -2753,11 +2381,9 @@ constructive patch
 `0bf3db32001ec1b358472924158a572fb0a04c16e489a9cbb009e96aabe7a923`.
 
 The first corrected full constructive audit hit its 35-second limit; it is not
-a passing reproduction (`results/runs/20261002T130538Z-a279e8f214dc4f33a064cf75e54451b1`).
-A separate 25-second diagnostic profile reached 4,413 macro constructions and
-reported 9,744,374 rational initializations; weighted prefix indexing dominated
-that sample. This is diagnostic evidence, not a full workload measurement:
-`results/runs/20261002T130754Z-e79a26203a5f4d279e5efc18b76636f4`.
+a passing reproduction.
+A diagnostic profile identified weighted prefix indexing as a dominant cost
+in that sample; it was not a complete workload measurement.
 The arithmetic owner now reuses exact zero/identity affine objects, scales
 rational components without a temporary scalar rational, and skips genuinely
 zero cycle contributions. Fragment charging, total-weight equality and endpoint
@@ -2769,11 +2395,8 @@ affine owners, with current chart arithmetic shared and imports excluded.
 Every complete template, prefix and fragment was equal. Rational initializations
 fell from 229,894 to 99,868 per trial (56.56%); median time fell from 0.247917 to
 0.162860 seconds (34.31%). This is a post-import arithmetic microbenchmark,
-not a full CLI or global-construction bound. Local evidence:
-`results/runs/20261002T132428Z-0cc890439c6b4c24a73e225f6924a44b`.
-The full constructive audit still timed out at 35.150 seconds after this change
-(604,144,576 sampled bytes):
-`results/runs/20261002T131613Z-c96c4530cc3046be9369052f46b4f1a3`.
+not a full CLI or global-construction bound.
+The full constructive audit still timed out after this change.
 No corrected full-graph reproduction is claimed.
 
 Independent reviewers checked exact affine identities, actual-exponent child
@@ -2791,19 +2414,18 @@ The following three runs retain identical before/after fingerprints. Provisional
 lint, typing and clone-policy failures were fixed without changing assertions or
 thresholds; their earlier evidence remains local.
 
-| Validation | Command/scope | Outcome and limits | Local evidence |
-| --- | --- | --- | --- |
-| Whole-tree quality | Strict mypy, Ruff 0.16.9, formatting, source/docs policy, proof index/boundary audit | PASS; 1,669 typed sources; 111 sessions / 259 theories; policy 31.239 s / 832,308,304 sampled bytes under 35 s / 1 GiB | `results/runs/20261002T133533Z-9f85df87595847f0b82a1c171abd1f48` |
-| Focused tests | Repository, comma CLI, finite observer, carry/borrow, constructive audit and existing arithmetic/temporal tests; exact selection in manifest | 574 passed / 9 deselected; 65.64 pytest s, 66.164 guarded s / 865,453,208 bytes under 300 s / 1 GiB | Same run, `focused.xml` |
-| Scoped Isabelle | `Comma_C1_Carry_Generator`, `Comma_C1_Phase_Power`, `Comma_C1_Borrow_Cocycle`, `Comma_Future_Selector`, `Comma_Prefix_Selection` | All PASS; 5.530–8.806 guarded seconds per session under 60 s / 4 GiB; checked heaps reused, `quick_and_dirty=false` | `results/runs/20261002T133744Z-56852c85566d4079b46d96014d7bfbef` |
-| Pointed audit | `python -m devtools.verification.comma_borrow_vieta_audit --pointed-only --output-dir <fresh-run>` | PASS, 6.329 s under 35 s / 1 GiB; 14,784 total, 14,470 losing, 314 live; one complete 314-cycle, +924 gain, 143 N / 171 Z; 315 pointed classes | `results/runs/20261002T133844Z-c664830eee8d4923b3e464e9e30678cc` |
-| Final affine confirmation | Same 96 macros and five trials; exact full-template equality; reproduction saved with evidence | PASS, 2.657 guarded s; allocations unchanged at 229,894→99,868; medians 0.239769→0.159398 s (33.52% reduction) | Same run, `affine-reproduction.py` and `affine-comparison.log` |
+| Validation | Command/scope | Outcome and limits |
+| --- | --- | --- |
+| Whole-tree quality | Strict mypy, Ruff 0.16.9, formatting, source/docs policy, proof index/boundary audit | PASS; 1,669 typed sources; 111 sessions / 259 theories; policy 31.239 s / 832,308,304 sampled bytes under 35 s / 1 GiB |
+| Focused tests | Repository, comma CLI, finite observer, carry/borrow, constructive audit and existing arithmetic/temporal tests; exact selection in manifest | 574 passed / 9 deselected; 65.64 pytest s, 66.164 guarded s / 865,453,208 bytes under 300 s / 1 GiB |
+| Scoped Isabelle | `Comma_C1_Carry_Generator`, `Comma_C1_Phase_Power`, `Comma_C1_Borrow_Cocycle`, `Comma_Future_Selector`, `Comma_Prefix_Selection` | All PASS; 5.530–8.806 guarded seconds per session under 60 s / 4 GiB; checked heaps reused, `quick_and_dirty=false` |
+| Pointed audit | `python -m devtools.verification.comma_borrow_vieta_audit --pointed-only --output-dir <fresh-run>` | PASS, 6.329 s under 35 s / 1 GiB; 14,784 total, 14,470 losing, 314 live; one complete 314-cycle, +924 gain, 143 N / 171 Z; 315 pointed classes |
+| Final affine confirmation | Same 96 macros and five trials; exact full-template equality; reproduction saved with evidence | PASS, 2.657 guarded s; allocations unchanged at 229,894→99,868; medians 0.239769→0.159398 s (33.52% reduction) |
 
 The pointed audit does not evaluate C1 returns or numeric losing ranks. It still
 uses the chart-derived finite graph and representative exponents; its report
 explicitly marks all-exponent transport and native selector proof false. The
-new borrow theory had a fresh kernel build before the final heap confirmations:
-`results/runs/20261002T131416Z-f21468304af34fa0abc999765c5b6272`.
+new borrow theory had a fresh kernel build before the final heap confirmations.
 Full units, P0, installed wheel and aggregate/global Isabelle were not rerun.
 No full constructive carry audit pass or production forest removal is claimed.
 
@@ -2852,8 +2474,7 @@ watchdog: 60 seconds and 4 GiB, with `quick_and_dirty=false`. Java's 1-GiB heap
 cap is a component cap, leaving room for Poly/ML; it is not the process-tree
 limit. A fresh full ordered-child lifting build passed in 46.318 guarded seconds
 with 2,371,260,232 sampled bytes. Its source changed during unrelated worker
-edits, so that diagnostic run is not frozen release evidence:
-`results/runs/20261002T140846Z-08653346b48444eeb04b935efabeb5b4`.
+edits, so that diagnostic run is not frozen release evidence.
 
 
 `Comma_C1_Occurrence` additionally proves admitted fixed-sector literal paths,
@@ -2863,8 +2484,7 @@ Both new sessions pass on frozen authored-source fingerprint v5
 `4a0dd969829155debcffbd2bded3257aaf3d3f86e3a7acab165d512e87521f62`:
 `Comma_C1_Occurrence` 13.468 s / 1,771,310,848 sampled bytes;
 `Comma_Decade_Occurrence_Lift` 8.209 s / 1,491,668,088 bytes, reusing its checked
-heap. Evidence:
-`results/runs/20261002T142300Z-f0b811c4d7bd49e7bfbd2c89797e99ab`.
+heap.
 No new axioms, skipped proofs or theorem oracles were introduced.
 
 The remaining deletion obligation is constructive: produce
@@ -2875,8 +2495,6 @@ proves that existence. Production forest admission, fuel-dependent owners and
 their required data therefore remain; this follow-up does not claim cutover.
 
 
-Frozen follow-up quality evidence:
-`results/runs/20261002T142400Z-33c225c9a22a4530ba96b172d00b9b15`.
 Before/after fingerprints both equal `4a0dd969829155debcffbd2bded3257aaf3d3f86e3a7acab165d512e87521f62`.
 Strict mypy passes on 1,671 sources; pinned Ruff 0.16.9, formatting, source
 policy, docs, proof inventory (113 sessions / 261 theories) and boundary audit
@@ -2903,9 +2521,7 @@ Input provenance: `test_sparse_b32_gate.py` SHA-256
 `4a0e94805fcee830481bbacc880d59fc3f14477ff77cd3012b46a41a8d0131fa`;
 review SHA-256
 `c0b5e0013062b65431ea505267bebc84a7927045706ebf5f01819502450bcd06`.
-Local audit evidence is ignored at
-`results/runs/20261002T152116Z-90838b410b6a45dba979178353801f62`.
-The supplied script's standalone hard-coded `/mnt/data` paths are not used by
+The supplied script's standalone machine-local paths are not used by
 the local wrapper; the input script is hash-pinned and imported without running
 its standalone entry point.
 
@@ -2931,13 +2547,8 @@ The nested cutoff has now been removed; one outer 60-second/4-GiB process-tree
 watchdog controls every Isabelle invocation. No arithmetic/fuel assertion was
 removed by that limit correction.
 
-The first single-limit base probe still timed out at 60.109 seconds, using
-2,111,214,560 sampled bytes. It published 55 of 430 reachable sector rows before
-interruption, preceding any temporal square. Profile data localizes the cost
-to 924-bit intersection/union proof construction in sector joins. Its outer
-manifest is source-changed because an unrelated publisher edit overlapped;
-it is diagnostic timeout evidence only:
-`results/runs/20261002T152512Z-f9d829237d3844d9b3b7f33b881d2047`.
+The base probe timed out during sector-row proof construction, before any
+temporal square. This partial result did not establish B32 coverage.
 
 No runtime branch selector, redundant rank/forest table or fueled authority
 has been deleted. Concrete base/B32 certification, the future selector and
@@ -2967,26 +2578,11 @@ structural classification; it has not been rebased onto the unverified native
 instance. Legacy mask safety is explicitly outside the clean chain.
 
 
-Frozen scoped proof evidence:
-`results/runs/20261002T154614Z-cb1e7e50ca1546d48886533d4395c403`.
-Before/after authored-source fingerprint v5:
-`ab36c835193e50567f4814c9e0fa2b6dde97b9dc4b0a43231348a69aa8ff6c6a`.
-Under the uniform 60-second/4-GiB guard, `Comma_Sparse_Audit` passes in
-27.465 seconds / 2,103,267,312 sampled bytes; `Comma_Native_Summary` in
-14.813 seconds / 2,013,122,496 bytes; `Comma_Native_Summary_Occurrence` in
-48.292 seconds / 2,516,783,016 bytes. Their prerequisite algebra compiled;
-no oracle, skipped proof or new axiom was introduced. The concrete B32
-instance remains a separate positive gate.
+Source fingerprint for the following scoped results: `ab36c835193e50567f4814c9e0fa2b6dde97b9dc4b0a43231348a69aa8ff6c6a`.
 
-
-The final frozen base retry remains red:
-`results/runs/20261002T154811Z-071a3372754041b797b684012c70e73e`,
-same `ab36c835` fingerprint, timeout at 60.115 seconds / 1,543,606,784 sampled
-bytes. It published 69 of 430 sector rows, with 772 child transports and 398
-mask merges before interruption. Those are work counters; differing diagnostic
-progress is not treated as a performance acceptance result. No B32 square was
-reached and no forest/fuel admission was removed.
-
+The sparse audit, native summary and occurrence sessions passed focused
+checks. The full base retry timed out before a B32 square and did not establish
+the concrete certificate.
 
 The final stale-record audit added a strict host-value binding check: each mask
 used for pruning must be a closed natural numeral equal to its cached integer.
@@ -2995,36 +2591,12 @@ poisons arithmetic; it must reject before pruning or proof construction. The
 full-scope theorem already prevented incorrect publication, so this is a
 malformed-record validation repair rather than a claim of kernel unsoundness.
 
-Pre-repair quality evidence on `ab36c835` is retained at
-`results/runs/20261002T154941Z-861f7569eaf5433ea540df80342f272b`:
-strict mypy, Ruff, formatting, source/documentation policy, proof inventory
-(120 sessions / 267 theories), boundary audit, and 607 focused tests pass.
-Nine existing validation-marked tests remain outside the unchanged focused
-selection. This run does not certify the subsequent stale-record repair.
+Source fingerprint for the following scoped results: `5d8e0bca42ccce52b3f9b8e0d95891b247481c19bd6952999297d0eb420b6408`.
 
-
-Final scoped proof confirmation after the stale-record repair:
-`results/runs/20261002T155228Z-dbe83f05f8b3438aab7f24725eacfcb4`.
-Before/after fingerprint v5 is
-`5d8e0bca42ccce52b3f9b8e0d95891b247481c19bd6952999297d0eb420b6408`.
-Sparse audit passes in 27.326 seconds / 2,333,954,224 sampled bytes, and the
-occurrence confirmation in 9.594 seconds / 1,649,429,768 bytes. The latter
-reuses its checked heap; fresh occurrence evidence retains its earlier source
-fingerprint. The base producer's unchanged dependency closure was not rerun
-merely for the downstream record check; its last full attempt remains red.
-
-
-Final quality/focused evidence:
-`results/runs/20261002T155347Z-12a6b44077fe40c38e2f0107465bc8ad`,
-before/after fingerprint `5d8e0bca42ccce52b3f9b8e0d95891b247481c19bd6952999297d0eb420b6408`.
-Strict mypy passes on 1,671 sources; Ruff 0.16.9, formatting, source policy,
-documentation, proof inventory (120 sessions / 267 theories) and boundary audit
-pass. Policy used 28.336 seconds / 833,520,720 sampled bytes. The focused slice
-passes 607 tests in 61.39 pytest seconds (61.862 guarded seconds /
-867,288,216 sampled bytes), with the same nine validation-marked cases
-excluded by `not validation`. No full-unit, P0, wheel, global or aggregate
-Isabelle pass is claimed. Forest/fuel cutover remains incomplete.
-
+The subsequent stale-record repair passed focused proof and quality checks.
+The base producer's last full attempt remained incomplete. Full-unit, P0,
+installed-wheel and aggregate Isabelle acceptance were not established by
+these focused checks.
 
 ### October 2 continuation: duplicate proof and instrumentation audit
 
@@ -3072,11 +2644,8 @@ Supplied review inputs (not tracked here):
 | Review attachment 2 | `c6d1d6d850ede74a5dfc693b4c5e7fbc622d9241517156c96361d49f32383dcb` |
 
 Rejected approach: whole-parent-row transport still rebuilt accumulated data
-proofs. The diagnostic run
-`results/runs/20261003T015730Z-dee35a4531ac49879209aedeb62ac8b8`
-completed the `(8,1)` parent after 27.688 seconds, then timed out during root
-projection. It was never production evidence. Its removed source is retained
-inside that ignored run directory; no obsolete source owner remains registered.
+proofs. The diagnostic run completed the `(8,1)` parent after 27.688 seconds, then timed out during root
+projection. It was never production evidence. No obsolete source owner remains registered.
 
 Remaining obligations: a checked shared response-DAG mask producer must publish
 only the root rows, connect to sparse B32 and native recurrence refinement, then
@@ -3088,11 +2657,11 @@ be deleted on the strength of these generic proofs or cleanup alone.
 Frozen audit validation (v5
 `5e8e6d359a8da8f5edb7893577f23b796645cf5bdd57ee261d007cdfa0b91fe1`):
 
-| Scope | Evidence path (local/CI) | Result |
-| --- | --- | --- |
-| Response rows and summary kernel | `results/runs/20261003T022018Z-24ebf82ac8e8463fa8e19a5030142eb8` | PASS: 30.023 s / 3,416,545,112 bytes and 25.601 s / 2,655,244,632 bytes. Includes final-cell, chunk-seam and invalid lookup assertions. |
-| Sparse audit and carry consumers | `results/runs/20261003T022140Z-aaa21d7a8e0541a8ab1c2110b147e6c3` | PASS: sparse 26.772 s / 2,384,416,536 bytes; width 10.323 s; terminal 9.137 s; Schur 4.216 s. |
-| Quality and focused tests | `results/runs/20261003T022302Z-c0b2cf2dcdd44c3e833029b6f4cc22cd` | Mypy 1,671 sources, Ruff 0.16.9, formatting, policy, inventory 121/269 and boundary audit PASS. 608 focused tests PASS, same nine validation cases deselected. Documentation initially found two links to the removed loaders; they were replaced with the shared owner. |
+| Scope | Result |
+| --- | --- |
+| Response rows and summary kernel | PASS: 30.023 s / 3,416,545,112 bytes and 25.601 s / 2,655,244,632 bytes. Includes final-cell, chunk-seam and invalid lookup assertions. |
+| Sparse audit and carry consumers | PASS: sparse 26.772 s / 2,384,416,536 bytes; width 10.323 s; terminal 9.137 s; Schur 4.216 s. |
+| Quality and focused tests | Mypy 1,671 sources, Ruff 0.16.9, formatting, policy, inventory 121/269 and boundary audit PASS. 608 focused tests PASS, same nine validation cases deselected. Documentation initially found two links to the removed loaders; they were replaced with the shared owner. |
 
 Every proof invocation used 60 seconds / 4 GiB. Initial dependent builds exceeded
 60 seconds while rebuilding prerequisite sessions after the dead control helper
@@ -3107,11 +2676,7 @@ The summary smoke reports cold `evaluation_ms=5100`, `audit_ms=28`,
 No full-unit, P0, installed-wheel or aggregate Isabelle result is claimed here.
 
 
-Documentation repair confirmation:
-`results/runs/20261003T022606Z-803b4b5a405d476192b7727a45503502` passes
-on the same authored-source fingerprint. Both stale loader links now reference
-the one shared candidate-data owner. The earlier failed documentation step is
-retained in its original manifest rather than overwritten.
+Documentation links were updated to the shared candidate-data owner.
 
 ### October 2 — fail-closed proof interfaces and native global connections
 
@@ -3163,17 +2728,15 @@ source-changed runs are not evidence for the final frozen source.
 
 Frozen proof validation (v5
 `002b9821af160272255817ec59bcca5337b83b8e8f25f7d9d3bc4f72ce10e046`)
-is retained at
-`results/runs/20261003T035259Z-c214d44769624071a2a1a22a48079205`
-(local/CI evidence, not a portable download):
+gave the following scoped outcomes:
 
-| Scope | Outcome | Guarded time / sampled process bytes |
-| --- | --- | --- |
-| Native unique occurrence / complete ordered children | PASS | 23.162 s / 3,029,864,768 |
-| Tagged future-rank lookup | PASS, prerequisite heap reused | 7.225 s / 1,579,830,512 |
-| Decade lookup kernel | PASS, prerequisite heap reused | 8.239 s / 1,544,490,128 |
-| Sparse and transitive dependency smoke | PASS, prerequisite heap reused | 9.535 s / 1,995,623,976 |
-| Concrete native instance | TIMEOUT at sparse-base prerequisite | 60.192 s / 1,493,389,704 |
+| Scope | Outcome |
+| --- | --- |
+| Native unique occurrence / complete ordered children | PASS |
+| Tagged future-rank lookup | PASS, prerequisite heap reused |
+| Decade lookup kernel | PASS, prerequisite heap reused |
+| Sparse and transitive dependency smoke | PASS, prerequisite heap reused |
+| Concrete native instance | TIMEOUT at sparse-base prerequisite |
 
 The concrete run published 67 of 430 sector rows and stopped while publishing
 `(8,45)`. It did not produce B32, global future safety or a runtime admission
@@ -3183,8 +2746,6 @@ Every invocation used the 60-second/4-GiB aggregate process guard, one job,
 one proof thread and `parallel_proofs=0`. Final diagnostic runs additionally
 set Java to `-Xms128m -Xmx512m` and Poly/ML to `--maxheap 1500`; these are internal
 heap caps, not a reduction or increase of the aggregate acceptance limit.
-The exact ML wrapper is retained as `isabelle-ml-budget.sh` in the run directory.
-Earlier source-changed, memory-limit, timeout and proof-error runs remain intact.
 The final scoped checks reuse checked prerequisite heaps and do not establish a
 fresh aggregate build bound.
 
@@ -3196,9 +2757,8 @@ Summary, so the combined consumer does not recheck both sibling proof branches.
 No new phase shard, axiom, oracle or skipped proof was introduced.
 
 The subsequent frozen quality run used v5
-`3c3c81d22dae06b53c4e3d836571d834996611d4a0f185fd0df7fff8dbf13188`
-at `results/runs/20261003T035754Z-f5e9da2bfd4a416c9e2de6917c779d7f`
-(local/CI evidence). Strict typing, pinned Ruff, formatting, repository policy,
+`3c3c81d22dae06b53c4e3d836571d834996611d4a0f185fd0df7fff8dbf13188`.
+Strict typing, pinned Ruff, formatting, repository policy,
 documentation, proof inventory and proof-boundary checks passed. The focused
 suite passed 608 tests with nine existing validation selections deselected;
 the explicit generator validation passed three tests. This is scoped quality
@@ -3280,9 +2840,7 @@ fiber-24/phase-42 Fork-5 witness at height 26.
 
 The new generic table-power refinement passed the kernel in 16.068 guarded
 seconds, with 2,697,973,792 sampled bytes. This scoped run had unchanged v5
-fingerprint `63b8d1c2fa23e1de5bf109d5c3ea8718d91ce428d008e538bea9067001ba02c0`;
-evidence is local/CI text path
-`results/runs/20261003T063551Z-a3bb7f85b18f459db86f4d8f9848f4bb`.
+fingerprint `63b8d1c2fa23e1de5bf109d5c3ea8718d91ce428d008e538bea9067001ba02c0`.
 It certifies the generic algebra only, not the concrete B1 or B32 values.
 Subsequent edits require new evidence. All invocations retain the 60-second,
 4-GiB guard. Rebuilt prerequisite sessions are reported separately; a timeout
@@ -3304,9 +2862,7 @@ Unused response-result/live projection definitions and proofs were then deleted.
 The new B1 publisher compiled but its first root timed out: setup took 331 ms,
 and the full guarded run took 60.126 seconds at 1,749,652,112 sampled bytes.
 That unchanged source was
-`29d1961b18a3caa9ced5defc8fb366f96b9684195993cf8b02979630fc53a4a5`;
-evidence is local/CI text path
-`results/runs/20261003T070213Z-b176774f49bc4c7386e9ac4e906314f5`.
+`29d1961b18a3caa9ced5defc8fb366f96b9684195993cf8b02979630fc53a4a5`.
 Independent audit located repeated 924-phase predicate construction bypassing
 the existing checked short-period mask producer; a wrapper alias alone cannot
 fix that work. The next integration connects the packed guard proof and proves
@@ -3315,9 +2871,7 @@ the full-arity missing-child mask empty.
 Native core occurrence transport and arbitrary-path descent now pass the kernel.
 The final scoped boundary build took 20.778 seconds at 1,829,850,928 sampled bytes,
 with unchanged v5
-`bf9b3190c47d5672c0965812223f0ceb34e8ab921154b4f11e322568555bf88a`;
-evidence is local/CI text path
-`results/runs/20261003T071157Z-a184941ca5334bfe935e813b61417eaf`.
+`bf9b3190c47d5672c0965812223f0ceb34e8ab921154b4f11e322568555bf88a`.
 Its strict transitive dependency audit rejects old fuel/forest authorities.
 The descent theorem is conditional on the actual complete native child
 certificate; it does not certify a supplied rank table or the global survivor
@@ -3331,9 +2885,7 @@ merging, invalid propagation and valid/invalid admission, plus new short-table
 rejection. The dependency-audit smoke still rejects a retired dependency hidden
 behind a harmless wrapper. The repaired sparse audit passed in 25.475 seconds
 at 2,510,164,240 sampled bytes on unchanged v5
-`29a60f8e98d003a9f4f6295a583d959a8979eb1f2368103ae6140131b77df5e6`,
-local/CI evidence path
-`results/runs/20261003T072230Z-df1d117792ef4432a1f6a5eee4183327`.
+`29a60f8e98d003a9f4f6295a583d959a8979eb1f2368103ae6140131b77df5e6`.
 
 The proof inventory now recognizes executed strict native-audit calls and
 resolves their closed theorem bindings. Captured failures, strings, comments
@@ -3364,8 +2916,6 @@ made from this host-side change.
 The relocated finite-branching/literal-path owner passed `Comma_Arithmetic` in
 49.641 seconds at 3,115,913,992 sampled bytes after repairing a malformed
 Isabelle symbol and specializing the path variable in a theorem application.
-Evidence is local/CI text path
-`results/runs/20261003T075034Z-40ff3c9f9d9242868411aa75fc9c1c07`.
 A proposed second memo recurrence was removed before publication: its refinement
 was incomplete and its association-list cache would introduce linear logical
 lookups. The next B1 gate tests directed short-mask/AND conversion against the
@@ -3475,22 +3025,22 @@ inside the initialized Isabelle environment, beneath the unchanged aggregate
 (22 tests).
 These source-specific results do not certify subsequent edits.
 
-| Check | Source v5 | Outcome | Guarded time / sampled bytes | Local/CI evidence directory |
-| --- | --- | --- | --- | --- |
-| `Comma_Sparse_Audit` | `72e75859` | PASS; actual publisher, synthetic input | 30.845 s / 3,338,560,560 | `results/runs/20261003T093033Z-0b75365710874c6d8ecd854d54381e78` |
-| `Comma_Sparse_Audit`, checked normalization reuse | `e9420def` | PASS; 272 hits / 4 misses; synthetic input | 32.211 s / 1,271,136,368 | `results/runs/20261003T104137Z-56c17b8c45b64f8c83af4517a7347816` |
-| Release runner and certificate cache | `a722e5e7` | 22 PASS | 17.791 s / 93,329,424 | `results/runs/20261003T104632Z-97edaaeaf3ab4393839e6b2fc4234f7f` |
-| Native all-index path agreement | `9a0b6525` | Kernel exit 0; guard retired descendants | 25.178 s / 1,327,038,696 | `results/runs/20261003T113429Z-5c298bbaaa6f47f49079dd91d1f8e8b7` |
-| Fused restriction/filter and zero-guard audit | `f46eec10` | Kernel exit 0; guard retired descendants | 35.044 s / 1,398,308,832 | `results/runs/20261003T115521Z-8bf1de0ba218428b8deff1ff06fd6a17` |
-| Concrete B1 after fused restriction/filter | `f46eec10` | TIMEOUT; first root unfinished | 60.221 s / 1,272,746,072 | Same run as the fused audit above |
-| Decade occurrence lift, tuple-only decomposition | `e5e82bf4` | Kernel exit 0; guard retired descendants | 47.408 s / 1,328,373,800; theorem stages 623 ms | `results/runs/20261003T121226Z-b7da337715904e758c6cce5bc68bc411` |
-| Concrete B1 after targeted guard conversion | `a7ceef27` | TIMEOUT; first root unfinished | 60.222 s / 1,257,930,672 | `results/runs/20261003T121833Z-106a4af4b3ec440088324821a4ddca22` |
-| Native summary / occurrence / all-index boundary confirmation | `a7ceef27` | All kernel exit 0; summary guard retired descendants; other two completed | 34.995 / 43.926 / 26.205 s; peak 1,426,522,224 bytes | `results/runs/20261003T121954Z-b467758f0a704b138a9004c12cf077f5` |
-| Focused tests and independent rank-data regression | `e58f0faf` | 674 PASS / 9 existing validation deselections; 3 rank tests PASS | 81.669 s / 874,038,448 bytes; rank 0.676 s / 46,236,200 bytes | `results/runs/20261003T122502Z-13a99775f63a4e27a751a4f6c93976f4` |
-| Final whole-tree quality and installed wheel | `e58f0faf` | All checks PASS on unchanged source | Canonical 35-second / 1-GiB guard per check | `results/runs/20261003T122722Z-0570a73c99744e54a8ee1b4fd49c7ba9` |
-| `Comma_C1_Occurrence` | `3eb58c8c` | PASS | 11.805 s / 2,473,972,040 | `results/runs/20261003T093335Z-7445f03dc5c9438cac51d1a97aa88d58` |
-| `Comma_Native_Boundary` | `1858c164` | Kernel exit 0; guard retired descendants | 25.157 s / 3,629,794,520 | `results/runs/20261003T100053Z-d465c1b7d5504c91a225ee80f4624f45` |
-| `Comma_Sparse_Base_Instance` before the spine conversion | `e29b5e27` | TIMEOUT; first root unfinished | 60.232 s / 2,645,586,368 | `results/runs/20261003T095245Z-859a4107b74048f786c521e06e83338b` |
+| Check | Source v5 | Outcome |
+| --- | --- | --- |
+| `Comma_Sparse_Audit` | `72e75859` | PASS; actual publisher, synthetic input |
+| `Comma_Sparse_Audit`, checked normalization reuse | `e9420def` | PASS; 272 hits / 4 misses; synthetic input |
+| Release runner and certificate cache | `a722e5e7` | 22 PASS |
+| Native all-index path agreement | `9a0b6525` | Kernel exit 0; guard retired descendants |
+| Fused restriction/filter and zero-guard audit | `f46eec10` | Kernel exit 0; guard retired descendants |
+| Concrete B1 after fused restriction/filter | `f46eec10` | TIMEOUT; first root unfinished |
+| Decade occurrence lift, tuple-only decomposition | `e5e82bf4` | Kernel exit 0; guard retired descendants |
+| Concrete B1 after targeted guard conversion | `a7ceef27` | TIMEOUT; first root unfinished |
+| Native summary / occurrence / all-index boundary confirmation | `a7ceef27` | All kernel exit 0; summary guard retired descendants; other two completed |
+| Focused tests and independent rank-data regression | `e58f0faf` | 674 PASS / 9 existing validation deselections; 3 rank tests PASS |
+| Final whole-tree quality and installed wheel | `e58f0faf` | All checks PASS on unchanged source |
+| `Comma_C1_Occurrence` | `3eb58c8c` | PASS |
+| `Comma_Native_Boundary` | `1858c164` | Kernel exit 0; guard retired descendants |
+| `Comma_Sparse_Base_Instance` before the spine conversion | `e29b5e27` | TIMEOUT; first root unfinished |
 
 **Remaining obligations.** Complete the concrete B1 and B32 publishers under
 the unchanged limits, check the native finite classification and iterated global
@@ -3554,27 +3104,12 @@ identifying decimal exponent phase with port-move time; adding a teacher's
 endpoint to a purported source-only key; treating post-construction minimization
 as a compact constructor; deleting forest admission after an Entry-only proof.
 
-**Validation/provenance.** Source v5
-`60422c82c1848d3940352d899c6b8317d5e012253153ea8f8eb25047ec6f9b36`.
-Ignored local proof evidence:
-`results/runs/20261003T213118Z-85fc77879fe04be28b664c7be1c0a769`.
-Dependency smoke, Entry bridge and native summary occurrence completed in 5.577,
-47.742 and 41.217 seconds, respectively, each under 60 seconds/4 GiB. Their
-sampled peaks were 655,068,136, 1,305,419,744 and 1,347,039,176 bytes. Checked
-prerequisite heaps were reused. The first bridge invocation exceeded 60 seconds
-while rebuilding three prerequisite sessions and is retained as a failed run at
-`results/runs/20261003T212043Z-330c881967584965af88c3cbcc32924c`.
+Source fingerprint for the following scoped results: `60422c82c1848d3940352d899c6b8317d5e012253153ea8f8eb25047ec6f9b36`.
 
-Final quality, complete-domain audit and focused-test evidence is local at
-`results/runs/20261003T213315Z-1026752eb28948408d342e02c7ebc6ad`.
-All 260 focused tests passed in 28.89 seconds. Strict typing, pinned Ruff,
-formatting, source policy, documentation and proof inventory checks passed.
-Installed-wheel validation exceeded 35 seconds after building the wheel; a
-package-only retry also timed out under the unchanged limit, recorded at
-`results/runs/20261003T213917Z-8e7ee2eb087c4a03a4e92e1dcad41f43`.
-Neither attempt establishes installed-package acceptance.
-The external graph audit is not an Isabelle certificate. No full-unit, P0 or
-aggregate-proof acceptance is claimed by these focused results.
+**Validation.** Focused dependency, Entry bridge and native summary
+occurrence proofs passed with checked prerequisites. Quality and focused
+checks passed. Installed-wheel attempts timed out, and neither those attempts
+nor the external graph audit established release acceptance.
 
 **Remaining obligations.** Define a complete B1 observation/continuation from
 the source-selected carry/core action, prove its successor closure, and replace
@@ -3630,27 +3165,12 @@ powering already covers the countdown algebra; it was not duplicated.
 | Reconstruction script | `d5d278eb4919cb3b0e4c158e2c169ed9c4e06e448bfacf6380cc3f093cb8f914` |
 | Executable-quotients patch | `69cd133f53d085a1e15b078244e00b9053f96ad263932fd7a62405daf14fc7eb` |
 
-**Checked proof freeze.** Source v5
-`0a0592c8886de99afdeee01055be9ca0ff4800de5f5d29d1404848d067caef07`.
-`Comma_Cycle_Spatial_Moore` passed in 28.347 seconds with a sampled peak of
-1,274,871,776 bytes, under 60 seconds/4 GiB. Existing prerequisite heaps were
-reused. Local evidence:
-`results/runs/20261003T220741Z-746898ec6b194ea08e810c5bc80f4fdf`.
-The proof checks all 90 port cases and inductively refines repeated source
-steps; Python's closed modular power formula additionally has differential and
-composition tests, but no separate kernel theorem for that formula is claimed.
-The final ancestry audit requires the step-refinement theorem and rejects
-retired native proof authorities. Initial draft type, syntax and simplifier
-failures were fixed; their run logs remain in ignored evidence storage.
+Source fingerprint for the following scoped results: `0a0592c8886de99afdeee01055be9ca0ff4800de5f5d29d1404848d067caef07`.
 
-**Final focused validation.** On the same `0a0592c8` source, all 357 focused
-tests passed in 48.33 pytest seconds (48.877 guarded seconds, 300-second/1-GiB
-limit). Whole-tree strict mypy, pinned Ruff, formatting, source policy,
-documentation and proof inventory passed. Source policy took 30.469 seconds;
-all individual quality checks remained below 35 seconds/1 GiB. Local evidence:
-`results/runs/20261003T220823Z-79d8f752eb9a4fffa9ba58918358d3f7`.
-No full-unit, installed-wheel, P0, B1/B32 or aggregate Isabelle acceptance is
-claimed by this focused repair.
+**Validation.** `Comma_Cycle_Spatial_Moore` passed its focused build,
+checking all admitted port cases and repeated source steps. The Python modular
+power formula has separate differential coverage. Focused quality passed;
+B1/B32 and aggregate release acceptance remained separate.
 
 **Remaining obligations.** Construct the native source-selected decade class
 and radial occurrence transport before exposing an M111 B1 observer. The
@@ -3693,24 +3213,12 @@ certificate. The reported Boolean elapsed-time polynomial and 36-to-19 future
 observer have not been recovered as executable owners here and are not claimed
 by the clock projection theorem.
 
-**Validation/provenance.** The input archive
-`b1_source_classifier_reconstruction.zip` has SHA-256
-`430d151a669954e18a520fd84ad34eb407bb4a711c6e478705481162d706d6e5`.
-Initial focused runtime checks passed 225 tests in 20.51 seconds, but concurrent
-proof edits invalidate their whole-source attribution; local evidence is
-`results/runs/20261003T225541Z-f60c8e1edd0b4cd3a923bb895afd78b7`.
-The endpoint theory passed on source v5
-`92bb79fd67531092968f39a07d824443c7fa33b4d8f208f5f85caf69a39deeeb`
-in 25.442 seconds with a sampled peak of 1,284,530,288 bytes. Existing prerequisite
-heaps were reused under 60 seconds/4 GiB. Local evidence:
-`results/runs/20261003T225715Z-5d863c70313d46fbaa141887e39f8962`.
-A broader run passed 364 focused tests, Ruff, formatting, policy, documentation
-and proof inventory, but found five strict-mypy narrowing errors. Those were
-fixed without relaxing exact-type input checks. The manifest's global-Ruff
-version override was also removed; the canonical release runner now executes
-Ruff through the same interpreter whose package version it records. That
-initial quality run is retained at
-`results/runs/20261003T225755Z-192f2fc6ca3048648e511fa3ade92ca1`.
+**Validation provenance.** The source-classifier reconstruction archive had
+SHA-256 `430d151a669954e18a520fd84ad34eb407bb4a711c6e478705481162d706d6e5`.
+The endpoint theory passed a focused build with checked prerequisites. Earlier
+runtime checks overlapped proof edits and did not establish a frozen release
+result.
+
 **Connected proof freeze.** Source v5
 `82e434f43fffd61efd2e6287d9e42236e41470e2e89f08a54dd81929ac759b8b`.
 The explicit core/clock bridge covers all canonical Entry sectors with
@@ -3721,24 +3229,10 @@ C1/core proof work and exceeded 60 seconds before reaching the new theory.
 Changing the session parent to the checked AddSub Entry bridge and narrowing
 the clock simplification resolved that import cost without increasing limits.
 
-The final endpoint kernel rebuild exited zero in 55.985 seconds, sampled peak
-1,432,141,792 bytes. The guard classified it `descendants_retired`, not a clean
-process pass; local evidence retains that outcome at
-`results/runs/20261003T231541Z-4929464aa1e64bc38ba874ce3b0edcb1`.
-The same-source recheck completed cleanly for both sessions, reusing the checked
-heaps: clock 6.477 seconds and endpoint 8.858 seconds, each under 60 seconds/4 GiB.
-Local evidence:
-`results/runs/20261003T231729Z-61cb8588296246bf92a92bc790cf114f`.
-The cold cleanup qualification is not erased by this cached recheck.
-
-**Final quality freeze.** On source v5
-`3e13bb4bc87acc5175657b8ecece0864e78e202d863d6680ade464c6c51bd6a8`,
-615 focused tests passed in 72.17 pytest seconds. Whole-tree strict mypy, pinned
-Ruff, formatting, source policy, documentation and the 130-session/280-theory
-proof inventory passed. Local evidence:
-`results/runs/20261003T233012Z-221d3e47c6db4899a108022969a64136`.
-The [watchdog repair](repository.md#october-3--exit-snapshot-race-and-pinned-tool-evidence)
-fixes the confirmed stale exit-snapshot race without accepting live descendants.
+The initial endpoint kernel exit required descendant cleanup and was not a
+clean process pass. A same-source recheck completed for both sessions with
+checked heaps reused. Focused typing, policy, documentation and test checks
+passed; aggregate release acceptance remained open.
 
 **Remaining obligations.** Replace the concrete sparse B1 response publisher
 with a proof-producing core/endpoint constructor, then validate B32 and the
@@ -3757,23 +3251,16 @@ an import of the response-row proof layer. The clock shift proof now splits
 the six supported projection periods explicitly instead of using broad proof
 search.
 
-On source v5
-`e8fc29293e109251f15448add606a3211dfaf3128f275388fddb4d8853e327ab`,
-the selected endpoint session rebuilt cleanly in 49.828 seconds with sampled
-peak 1,363,218,448 bytes under 60 seconds/4 GiB. Prerequisite heaps were reused;
-this is not an aggregate clean build. Local evidence:
-`results/runs/20261004T001845Z-55f2e3026774440cb2af7f426cc2084b`.
-Earlier syntax and packet-rewrite failures remain in their separate run
-directories. No source changes occurred during the passing invocation.
+The selected endpoint session rebuilt successfully with checked prerequisites.
+This was a focused result, not an aggregate clean build.
 
 **Observer boundary audit.** The opt-in structural audit independently recovers
 36 period words, a 58-node trie and 19 minimized Boolean-language states.
 These states recognize the period-word language; they do not select the exact
 B1 output. Offset 10 at phases 40 and 44 has the same period word but different
 live fibers, 13 and 22. All 46 source representatives remain distinguishable
-as exact B1 actions using phases 0 and 1. The full language experiment completed
-under the 35-second/1-GiB probe guard; local evidence:
-`results/runs/20261003T235553Z-f19b85b92d594dcca6c73cec8902e935`.
+as exact B1 actions using phases 0 and 1. The experiment did not supply the missing sparse publisher.
+
 The prior 52-state trial retained terminal-output sets and therefore minimized
 a different observer. Neither experiment supplies the missing sparse publisher.
 
@@ -3817,14 +3304,9 @@ smaller exact-output row population or literal-term weights. Broad proof search
 over unbound occurrence arguments caused a 60-second corollary timeout;
 explicit theorem instantiation removes that search.
 
-**Validation/provenance.** The complete terminal audit passed in 14.674 seconds
-with a sampled peak of 24,986,104 bytes on source v5
-`ad5ae04951fef6fb0e18361fbc7316338beed548f061023f99dae87720d17b88`,
-under the 35-second/1-GiB probe guard. Local evidence:
-`results/runs/20261004T013106Z-572fd1b6a56f4b3f99c9b2c709574528`.
-The weighted/C1 theory and the shortened decade-control session subsequently
-passed kernel builds; those development runs had concurrent source edits and
-do not certify the final tree. Final frozen checks are recorded below.
+**Validation.** The terminal audit passed. Subsequent focused weighted/C1
+and decade-control kernel builds ran with concurrent source edits and did not
+certify the final tree.
 
 **Concrete publisher follow-up.** Production B1 now imports `Comma_Compact_B1`
 and directly projects/prunes packet rows. The old response constructor and its
@@ -3840,7 +3322,6 @@ requested only for the published output. The phase-scope theorem and generic
 compact refinement passed together in 24.558 seconds (sampled peak
 1,325,686,824 bytes) under 60 seconds/4 GiB on source v5
 `e0bc7e629eb0a56a309616a3960ce6a0286924be1d641727132740619fcfccc2`.
-Local evidence: `results/runs/20261004T030301Z-a172aad6b6aa49c5909c6f93eeba5ab2`.
 That result does not certify the later ML publisher changes. The first concrete
 symbolic-scope run still timed out: root 0 requested 7,040 intersections (2,494
 distinct) before the limit. Eliminating intermediate masks alone was therefore
@@ -3848,7 +3329,6 @@ insufficient. Filtering incompatible clock residues before packet construction
 now has a checked generic refinement: `Comma_Compact_B1` passed in 26.315
 seconds with a sampled peak of 1,377,849,456 bytes on source v5
 `418117a5b4893ff398285f84a516e86a6e6756e20de6751b1e1f2c12fc07c2ce`.
-Local evidence: `results/runs/20261004T031750Z-e112bbd0933e453faa457996af3b19f1`.
 The concrete publisher still timed out under 60 seconds/4 GiB: root 0 took
 45.753 seconds to normalize its symbolic rows before final mask publication.
 This is a concrete failure despite the passing generic refinement.
@@ -3865,18 +3345,9 @@ object must retain its dependence on the external clock; caching one selected
 outcome under the source alone would be wrong. These graph counts do not prove
 a runtime speedup or the size of an unrestricted source-transducer closure.
 
-Reproduction: `python -m devtools.verification.comma_b1_scope_audit --all-roots`.
-The corrected complete run took 0.878 seconds, sampled peak 29,540,856 bytes, under
-35 seconds/1 GiB, on source v5
-`285b551483adf9b232b50aa47c8aa58ac5b5fa6e67442dd6fe96147ac1581560`.
-Local evidence: `results/runs/20261004T033358Z-43b593f7662b4ec1af9af2a5cc26ba78`.
-The audit itself has one traversal per root; source sets and full cache keys
-are collected together, avoiding a duplicate counting pass. Raw evidence remains
-ignored. This is an independent reconstruction of the supplied review, not a
-kernel certificate or production evaluator. Independent review corrected Live
-output labels to use the same orbit projection as Isabelle and reject malformed
-decade crossings through the shared canonical-domain predicate. Eight focused
-audit tests pass; the corrected projection leaves these counts unchanged.
+The scope audit used an independent reconstruction and did not supply a
+kernel certificate or production evaluator. Live output labels require the
+same orbit projection as Isabelle, and malformed decade crossings are rejected.
 
 **Remaining obligations.** Concrete compact B1 publication, B32 and the global
 future-safety connection still gate forest/fuel removal. The weighted native
@@ -3912,29 +3383,16 @@ successors. Its IDs retain exact normalized successor addresses. This theorem
 does not yet refine the Python interner or replace the live scope-expanding ML
 publisher. No production forest or fuel admission was removed.
 
-**Frozen validation/provenance.** All following results use source v5
-`cb80e00ef22e5704079106e78c7667807712dbecb5471228ccf81fb7d8c86da4`.
-The selected clean `Comma_Compact_B1` build passed in 28.324 guarded seconds,
-sampled peak 1,402,036,264 bytes, under 60 seconds/4 GiB. Local evidence:
-`results/runs/20261004T042502Z-a513d14edd55426f918e4b47b9e7b712`.
-The source-continuation audit took 5.190 seconds and 20,791,800 sampled bytes
-under 35 seconds/1 GiB; local evidence:
-`results/runs/20261004T042545Z-314f77c8b82b476cb5f91b610fdc625f`.
-Reproduce with
-`python -m devtools.verification.comma_b1_source_continuation --differential`.
-Whole-tree typing, Ruff, formatting, source policy, documentation and proof
-inventory pass; 693 focused tests pass in 80.834 guarded seconds under
-300 seconds/1 GiB. Local evidence:
-`results/runs/20261004T042212Z-793dc0cf644148358423bcf8a9265e2f`.
-Earlier source-changed runs are development evidence only. The live B1 publisher,
-B32 and global future-safety cutover remain separate red gates.
+Source fingerprint for the following scoped results: `cb80e00ef22e5704079106e78c7667807712dbecb5471228ccf81fb7d8c86da4`.
+
+**Validation.** The focused `Comma_Compact_B1` build, source-continuation
+comparison and quality checks passed. The live B1 publisher, B32 and global
+future-safety cutover remained open.
 
 ## October 3 — Common-clock return rebasing and standard proof limits
 
 **Objective.** Recover the labeled `430 → 327 → 294` return quotient while
-keeping physical clock progression distinct from template translation. Use the
-canonical release runner for every Isabelle build: one 60-second / aggregate
-4-GiB limit for the complete selected invocation, with standard runtime settings.
+keeping physical clock progression distinct from template translation.
 
 **Changes.** Symbolic CRT return functions share primitive clock substitutions
 and validity masks. Lazy least-rotation selection compares labeled outputs and
@@ -3952,9 +3410,8 @@ its explicit occurrence and structural-check assumptions.
 
 **Established results.** The symbolic audit constructs 327 complete labeled
 functions and 294 translated representatives from 430 structural continuations.
-It performs 327 translated-function constructions, 336,880 phase reads and
-168,440 comparisons; those reads are measured work, not free normalization.
-The generic B1/graph/rebase and future theories pass the canonical selected build.
+It charges the phase reads and comparisons used by lazy rotation. The generic
+B1, graph, rebase and Future theories passed the selected build.
 
 **Rejected approaches.** Arena-handle ordering is not a canonical labeled
 rotation. A template shift cannot replace the physical successor clock. Neither
@@ -3962,20 +3419,14 @@ the finite census nor these generic theorems establishes the concrete B1/B32
 publisher, global quotient minimality or production admission. Temporary proof
 wrappers and source-changed runs are not current release evidence.
 
-**Validation provenance.** All times below are guarded wall times. Evidence is
-local under ignored `results/runs/`; paths are provenance text, not download links.
-Source v5 A is `7507920c819c63c949a649c529d23e2a7a1f98cc8117210341812c69040d1f28`.
-Source v5 B is `e05314bacead21bd9fe9795f08527608b658a17840130490051c929e9682a179`;
-the only intervening source change migrates the delta-binding test to the public
-`source_address` API while preserving equal-CID and shifted-evaluation assertions.
-
-| Scope | Source | Command / limits | Outcome | Local run |
-| --- | --- | --- | --- | --- |
-| Selected kernel build | A | `python -m devtools.checks.release --suite proofs --session Comma_Semantic_B1 --session Comma_Semantic_Future`; 60 s / 4 GiB | PASS, 31.609 s, 1,348,874,232 sampled bytes; prerequisite heaps reused | `20261004T065322Z-1b523ec1389a42e8a9a5edd383aaf145` |
-| Symbolic common-shift audit | A | `python -m devtools.verification.comma_b1_source_continuation --symbolic-clock-quotient`; 35 s / 1 GiB | PASS, 15.553 s, 48,267,816 sampled bytes; 294 representatives | `20261004T065420Z-51c92da5f5b0477ea8d2dd60878e068f` |
-| Whole-tree quality and package | A | `python -m devtools.checks.release --suite quality`; 35 s / 1 GiB per command | Typing, Ruff, formatting, policy, docs and inventory PASS; package TIMEOUT after wheel creation, installed validation incomplete | `20261004T065458Z-830d52347bbe4d13af5e2b1643cabd99` |
-| Selected kernel recheck | B | Same canonical selected command; 60 s / 4 GiB | PASS, 10.252 s; checked session heaps reused, no cold-build claim | `20261004T065835Z-7eb1a272ea76405b8277ff6383b18ec4` |
-| Focused regression selection | B | Canonical pytest selections recorded in manifest; 300 s / 1 GiB | 46 PASS, 35.424 s; runner limits, generic future contracts, symbolic returns, source continuations and bindings | `20261004T065910Z-37cf2dd5f301495384c49a60e293e48d` |
+**Validation provenance.** The kernel, symbolic audit and static checks
+passed on source fingerprint
+`7507920c819c63c949a649c529d23e2a7a1f98cc8117210341812c69040d1f28`.
+Installed-wheel validation remained incomplete at its deadline.
+The delta-binding test moved to the public source-address API in fingerprint
+`e05314bacead21bd9fe9795f08527608b658a17840130490051c929e9682a179`.
+Its focused tests passed, and the selected kernel check reused previously
+checked session heaps.
 
 **Remaining work.** Connect the normalized concrete publisher and its certificate
 to B1/B32 and global future safety, then validate production consumers before

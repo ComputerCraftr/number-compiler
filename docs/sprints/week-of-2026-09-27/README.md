@@ -18,8 +18,7 @@ Period: 2026-09-27 through 2026-10-03 (Sunday–Saturday).
 
 ## Provenance and reading guide
 
-Records are grouped by topic. Dates, fingerprints, commands, limits and outcomes
-apply only to the original run. An undated entry is labeled rather than assigned
-an invented day. Cross-week work is filed once in its completion week. Raw
-evidence remains at its original local/CI paths. This reorganization changes no
+Records are grouped by topic. Dates, source fingerprints and scoped outcomes apply only to the original
+source. An undated entry is labeled rather than assigned
+an invented day. Cross-week work is filed once in its completion week. Raw run evidence is not part of these tracked records. This reorganization changes no
 production implementation, proof status or release gate.

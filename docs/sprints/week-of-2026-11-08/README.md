@@ -14,4 +14,4 @@ Period: 2026-11-08 through 2026-11-14 (Sunday–Saturday).
 
 ## Provenance
 
-Topic records preserve original dates, source provenance, commands and outcomes. Raw evidence remains local or in CI.
+Topic records preserve dates, source provenance and scoped outcomes.

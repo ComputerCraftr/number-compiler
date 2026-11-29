@@ -15,32 +15,20 @@ carry and scheduler improvements into the existing query owners.
 
 ### Bounded CF and reversal delivery on local main
 
-The eight-row CF terminal (`36d3226c`) passed all 57,600 lift and clip
-comparisons. The two installed band controls used lifts 370 and 1099.
-The five-inlet trial stays outside dispatch on `15,4,1,14`. It increased
-median owner time from 12.16 to 22.33 µs and peak ledger nodes from 168
-to 944. Reciprocal CF source authentication landed in `500cba34`.
+The eight-row CF terminal (`36d3226c`) passed bounded lift and clip
+comparisons. The five-inlet trial remained outside dispatch where it
+increased construction work and time. Reciprocal CF source
+authentication landed in `500cba34`. The exact cylinder used 540
+coefficients at horizon 4,096, and the registered
+`Mahler_Source_Transport` build passed.
 
-The optional C++ wheel builds one bounded reflected ×2 kernel with
-`NUMBER_COMPILER_BUILD_REFLECTED_MULTIPLY=1`. On that wheel,
-`NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY=1` opts into eligible C0
-actions. Python remains the default. With seed 73 at 1,024 ticks the
-installed CLI entered the kernel three times and matched the literal
-endpoint. The same wheel made zero native calls with the opt-in disabled
-and zero on the enabled 16-tick request. Five alternating cold pairs at
-1,024 ticks measured medians of 250.15 ms for Python and 253.93 ms with
-the kernel enabled. On the combined wheel from `5d964b18`, five fresh
-pairs measured 186.70 ms and 181.63 ms respectively. The 16-tick
-control, which takes the Python route in both modes, measured 161.02 ms
-and 161.37 ms. Automatic dispatch remains disabled.
-
-Both the pure and opt-in wheels built from `5d964b18` passed fresh
-installed console-script checks on macOS and Linux ARM64. The cylinder
-used 540 coefficients at horizon 4,096. The multiplier and reverse/add
-checks compared physical endpoints against literal decimal arithmetic.
-The combined changed Python test selection passed 219 tests. The
-registered `Mahler_Source_Transport` build passed in 148.58 seconds on
-the combined CF proof tree.
+At `5d964b18`, the bounded reflected ×2 kernel was opt-in. Admitted C0
+requests entered the kernel and matched independent literal endpoints.
+Short and disabled requests used the exact fallback. Matched cold
+measurements were close to the portable route. Both wheels passed
+installed checks on macOS and Linux ARM64. The later
+[ARM64 source-root change](#arm64-2rev10-source-root-dispatch)
+records the subsequent default on eligible workloads.
 
 ### Conditional downstream periods on 636cb438
 
@@ -271,7 +259,6 @@ against 958 ns in place on the final 210-pair input. The CF width-12
 memo had 30 cold builds and zero cross-row hits. Its cache-free split
 decoded the same 339 digits and raised joins from 62 to 77 at cap 540.
 Both CF trials preserved the installed packets and stayed outside dispatch.
-
 
 A bounded reflected fringe cache keyed each ordered transfer by phase,
 relative final cut and both inlet ranks. On the actual `2rev10` seed-73
@@ -680,34 +667,16 @@ comparisons use the same baseline source and exact receiving queries.
 
 ### NC41 validation and measured work
 
-These are development runs against Git `02fefff9` with the integration
-changes in the working tree. The guarded default suite
-`results/nc41-final-units` completed in 230.05 seconds under the 300-second
-limit. Collection took 13.94 seconds. Peak aggregate memory was 465.8 MiB
-and descendant cleanup was confirmed. The suite
-recorded 13,049 passes and six failures from missing global comma admission.
-The affected-family selection
-`20261121T034922Z-8054e1e0f74341bc86a747d32261dee1` passed all 3,575 tests.
-The guarded P0 run `20261121T034027Z-4bd8d3cb89774cf39626e5f85d9a3d56`
-recorded 75 passes and 15 failures across comma admission, Antihydra
-non-halting, and the Fermat and Mersenne prime-bit obligations. The same
-15 cases failed in the fresh detached baseline at `02fefff9`.
+These development runs used Git `02fefff9` with integration changes in the
+working tree. The default suite retained six missing-Comma-admission failures.
+The P0 selection retained 15 baseline failures across Comma admission,
+Antihydra non-halting, and Fermat/Mersenne prime-bit obligations. Affected
+family, installed CLI and quality checks passed. The package gate and Comma
+proof-index release-owner check remained open.
 
-Strict Pyright covered all 2,572 maintained Python files in 103 serial
-batches with zero diagnostics. Strict mypy, Ruff, formatting,
-dependency consistency, source policy, and documentation checks passed.
-The built wheel passed independent installed CLI checks for prime,
-2rev10, Collatz, and Antihydra. The official package gate still requires
-the admitted global comma future. The proof index still reports an
-unsupported comma dependency-audit invocation.
-
-The combined native run `20261121T033725Z-26d18c69ed454452bdeed65358e7c8ef`
-rebuilt `Temporal_Clock_Jumps` in 39 seconds. The Fermat affine row and
-Mersenne two-child lift passed with the theorem-oracle audit active. The
-combined run reused the other requested heaps. Earlier focused builds rebuilt
-`Double_Reverse_Temporal_Refinement` in 199 seconds,
-`Collatz_Cylinder_Refinement` in 41 seconds, `Antihydra` in 25 seconds, and
-`Prime_Selection_Initialization` in 8 seconds.
+Registered family sessions checked the scoped Fermat affine row, Mersenne
+lift, reflected arithmetic, Collatz, Antihydra and prime selection claims.
+The combined run reused other requested parent heaps.
 
 Five interleaved matched trials compared identical successful results with
 the baseline. The performance claims apply to these receiving workloads.
@@ -741,10 +710,9 @@ At width 1,024, 300 signed joins took 0.321 ms with the generic fold and
 The bounded Fermat fixed-multiplier halo now publishes through
 `temporal.matrix` with kind `negacyclic`. It authenticates the selected
 exact exponent root, then computes the endpoint residue and wrap quotient
-bits together. `results/nc41-phase3-fermat-proof-8` rebuilt
+bits together. The registered session rebuilt
 `Temporal_Clock_Jumps` in 63 seconds with the packed quotient, signed inlet
-and source endpoint theorems. The guarded `results/nc41-phase3-cli-focused`
-development run passed 159 tests, including the public 4,096-tick endpoint
+and source endpoint theorems. The guarded development run passed 159 tests, including the public 4,096-tick endpoint
 and the lazy ordinary-matrix and metrics routes. The wrap is relative to the
 canonical source residue. Raw unreduced carry, cyclic motif discovery and
 primality remain separate obligations.
@@ -752,8 +720,7 @@ primality remain separate obligations.
 The reflected SLP publisher now searches the demanded zero edges without
 walking a nonzero grammar interior. The even `2rev10` emission uses both
 edge counts for a single slice before the final multiply. The registered
-`Double_Reverse_Temporal_Refinement` session passed in 169 seconds in
-`results/nc41-reflected-native-endpoints-2`. It checked decimal inlet packing,
+`Double_Reverse_Temporal_Refinement` session passed in 169 seconds. It checked decimal inlet packing,
 ordered carry seams, padding normalization, and the exact odd and even
 physical endpoints for both multipliers. Five interleaved fresh-process
 trials per workload matched all endpoint hashes and widths. The SLP
@@ -764,12 +731,10 @@ The `5rev10` adapter uses packed pairs from the authenticated receiving value
 for spans of at least 1,024 ticks on uncapped ledgers, after the padded-cone
 selection. It checks the original state-bit bound at each physical tick and
 reports executed pairs separately from logical digit counts. The registered
-`Five_Reverse` build in `results/nc41-packed-five-native-budget-final`
-finished in 126 seconds. It checked the whole-word masks, normalization,
+`Five_Reverse` build finished in 126 seconds. It checked the whole-word masks, normalization,
 pair result, first refusal, BCD preservation, bit-width bounds and physical
 odd reflection. Differential tests cover the runtime's lexicographic prefix
-check using the proved interval bounds. The guarded
-`results/nc41-packed-live-adversarial.log` matched 6,012 exact values, first
+check using the proved interval bounds. The guarded checks matched 6,012 exact values, first
 refusals and work-counter cases against literal stepping.
 
 Five-trial public query comparisons matched all 150 CLI values at 16, 64,
@@ -779,20 +744,16 @@ bypass medians fell by about 84%. At 1,024 ticks, warm and bypass medians
 fell by about 60% and cold medians were within 0.4% of baseline. The short
 requests still use the scalar route.
 
-The broader `results/nc41-reversal-fermat-guarded` selection passed 1,286
+The guarded selection passed 1,286
 tests in 23.43 seconds under the guard. This covered the shared carry
 arithmetic, both reversal families, local reflected transitions and the
 Fermat CLI.
 
-After the packed CLI cutover, the guarded default suite
-`results/nc41-packed-live-full-units` finished in 236.77 seconds, including
-14.24 seconds of collection, with 457.0 MiB peak aggregate memory and
-confirmed descendant cleanup. It recorded 13,198 passes. The six failed
-test nodes matched the prior missing-global-comma failures exactly.
+After the packed CLI cutover, the guarded default suite completed with
+the same missing-global-Comma failures as the baseline.
 Strict mypy, the affected Pyright batch, Ruff, formatting, source policy,
 documentation and dependency checks passed. An isolated wheel installation
-matched the packed `5rev10` value and counters and the Fermat halo output in
-`results/nc41-packed-live-installed-final.log`. The full wheel gate still
+matched the packed `5rev10` value and counters and the Fermat halo output. The full wheel gate still
 requires the global comma future asset.
 
 `temporal.carry-bellman` now reports the corrected Collatz ×3 lane alongside
@@ -810,8 +771,7 @@ two-step interval collapse removes the need to replay a longer source.
 prerequisite rebuilt. The arithmetic first-failure calculation still
 describes the physical ledger.
 
-The guarded affected-family selection in `results/nc41-phase2-affected`
-passed all 2,272 tests. It includes the corrected carry event at the
+The guarded affected-family selection passed all 2,272 tests. It includes the corrected carry event at the
 function and CLI boundaries, the complete longer fractional guard, and
 the checkpoint and signed-phase regression suites.
 The earlier P0 run reproduced the baseline's 75 passes and 15 failures.
@@ -930,77 +890,21 @@ prime selection, and the explicit XOR arithmetic retains its own checks.
 
 ## Validation provenance
 
-The integrated Python selection
-`20261120T230213Z-777d54017ac04d32b8cf2d7607979935` passed all 302 tests, including
-the 20,000 independently checked reflected local transitions, the 8,256-tick
-Q19 producer, the bounded prime selector, Antihydra repeat and budget cases,
-and the public Collatz observer.
+The integrated and affected-family selections checked reflected transitions,
+bounded Q19 production, prime selection, Antihydra repeat guards and the
+public Collatz observer. Installed-wheel comparisons matched the admitted
+family CLI values. Strict typing, source policy and documentation checks
+passed for the recorded development source.
 
-The native run `20261120T231310Z-2ff7eaff20a14dd2a019cec68962405d` passed the
-combined session selection. It rebuilt Antihydra in 30 seconds,
-Collatz_Cylinder_Refinement in 33 seconds, and Reverse_Growth_Admission in
-18 seconds. The shared, double-reverse, five-reverse and prime heaps were
-reused. In the preceding run the shared carry session rebuilt in 46 seconds,
-double reverse in 126 seconds, and five reverse in 122 seconds. The prime
-wheel bridge rebuilt in 8 seconds during the earlier focused proof wave.
-Run `20261120T231929Z-a333f3f9a2b744efa4fd29b8b6428667` then rebuilt
-Reverse_Growth_Admission in 17 seconds with the exact packed expression
-used by the production radix-64 carry sweep.
+Registered family builds checked the physical carry and endpoint laws,
+including Antihydra's conditional repeat transport and ordered prefix minima,
+prime wheel selection and reverse/add growth admission. The 2rev10 residue
+corollary projects mod 18 from the checked mod-90 word theorem. Reused parent
+heaps and focused sessions do not establish a fresh aggregate release proof.
 
-The follow-up Antihydra run
-`20261121T000936Z-57da5014e6cb45589f02ea724e1eebb0` rebuilt in 22 seconds.
-It checked repeat endpoint transport, ordered rotated corrections and prefix
-minima, and the original-source guard pullback with the rotated seam and an
-explicit modular inverse. The prime run
-`20261121T000815Z-50c57c1291744092bcf4b81c0313b01c` rebuilt
-Prime_Wheel_Bridge in 10 seconds, Prime_Deterministic_Refinement in 13 seconds,
-and Prime_Selection_Initialization in 7 seconds. The prime proof equates the
-covered wheel filter with the ordered prime subsequence. The executable tests
-exercise candidate enumeration, batch boundaries and source authentication.
-
-The guarded Antihydra, prime and CLI selection
-`20261121T001011Z-2fc96403630b4cf8b8fd634bc62ecbb0` passed all 767 tests.
-It covered all four-step parity phases, source guard and prefix safety,
-prime square boundaries, retained source authority and refusal budgets.
-
-The guarded P0 selection `20261120T232003Z-8ee16b79b26340f8866605b044c71d0e`
-passed 48 tests. A clean installation of the built wheel matched five exact
-CLI checks for reverse/add, five reverse, Antihydra, prime and the Collatz
-carry observation. Whole-tree mypy, Ruff, formatting, source policy and the
-documentation index passed. The affected strict Pyright batches produced
-zero diagnostics.
-
-The focused parser and Collatz observer run
-`20261120T232431Z-1dde640b22814977acbc8f75af2e0498` passed all 47 tests.
-
-Both selected Antihydra P0 runtime tests passed in
-`20261121T001704Z-18f09a460f994f0fbcedf0e267018160`. A fresh installation of
-the rebuilt wheel matched the exact prime and Antihydra CLI values. The
-repository proof-index check still rejects the comma dependency-audit
-invocation in `Comma_Continue_Frontier24_Source_Bridge`. The full packaging
-gate requires the absent global comma future asset.
-
-The residue follow-up rebuilt Double_Reverse_Temporal_Refinement in 125
-seconds under the four-thread guard in
-`20261121T002124Z-88a54c5630cf4606a1f52b960b93f546`. The new consumer
-corollary projects mod 18 from the existing mod-90 word theorem using the
-shared divisibility law.
-
-The guarded audit selection
-`20261121T002702Z-163a583a5e5c4577ab5fb1e4a56b6d1e` passed all 1,712 tests
-in 32.47 seconds. The regressions count one orientation construction per
-field, one mod-198 fold per Mahler exterior segment, and one Antihydra tape
-projection and field assembly per combined request.
-
-The earlier default unit run
-`20261121T002919Z-7628ca3afc754936a14668cef46d59dd` completed in 235.60 seconds
-under the guard and peaked at 439.7 MiB. It recorded 12,913 passes and the six
-existing global comma admission failures. Strict mypy, the affected Pyright
-batch, Ruff, formatting, source policy and documentation checks passed.
-
-The guarded 2rev10 work-counter regression now exercises both the certified
-low-band digit and an interior stencil digit. Its previous coordinate was
-served by the low-band projection and could not measure stencil publication.
+The historical full unit selection retained six Comma admission failures.
+The proof-index release-owner check and packaging gate remained blocked by
+the missing global Comma future authority.
 
 ## Remaining work
 
@@ -1076,8 +980,6 @@ The weighted prime boundary at start 16,777,215 and index 200 produced
 a value where the baseline exhausted its default work budget. That case
 was excluded from the successful timing comparison.
 
-Development evidence is in the `results/nc41-source-macros-*` run
-directories. The proof logs identify rebuilt sessions and reused heaps.
 
 ### Guarded verification
 
@@ -1158,7 +1060,7 @@ The paired outputs agreed exactly. Times are medians in milliseconds.
 
 The largest cold increase among the three out-of-cohort controls was
 1.1%. In the warm 9,948,560 request, 13 issued interval hits eliminated
-weighted refolding. Raw evidence is in `results/nc41-rank-pivot-*`.
+weighted refolding.
 
 At the combined upper boundary, start 16,777,215 and index 4,096
 returned 16,844,827 under the default work limit. An independent
@@ -1167,13 +1069,10 @@ so this pair is excluded from the timing comparison. Increasing either
 coordinate by one kept the existing refusal under that budget.
 
 The final runtime verification used tree
-`381ba8a78fc13349838bb2140e329681f66c6c48` on `f55418a7`. The guarded
-focused selection passed 468 tests, including affected validation cases.
-The default suite recorded 13,275 passes in 225.82 seconds, with
-14.02 seconds of collection and 454.4 MiB peak memory. The six failing
-comma test identities matched the baseline. P0 recorded 75 passes and
-the same 15 failures in comma admission, Antihydra non-halting, and
-Fermat and Mersenne prime-bit release checks.
+`381ba8a78fc13349838bb2140e329681f66c6c48` on `f55418a7`.
+The guarded focused and affected validation cases passed. Default
+units and P0 retained the baseline Comma, Antihydra and special-number
+holds in their respective selections.
 
 The final Isabelle selection rebuilt `Prime_Deterministic_Refinement`
 in 14 seconds and `Prime_Selection_Initialization` in seven seconds.
@@ -1221,9 +1120,7 @@ repaired build reached Entry 10 before the 300-second watchdog stopped it.
 That run spent about 134 seconds building the first program relation before
 checking the projected selector and bind. The follow-up shares proved
 dependency visits within the program owner and retains the aggregate native
-dependency audit at publication. The evidence directories are
-`results/nc-comma-cutover-native-rollout`, `results/nc-comma-final-smoke`,
-and `results/nc-comma-cutover-reuse-audit`.
+dependency audit at publication.
 
 The follow-up reduced first-program certification from about 134 seconds to
 55.5 seconds. It checked 33,350 dependency nodes in 179 ms of local audit
@@ -1264,8 +1161,6 @@ its profile log. Pass that trace to the guarded module
 direct pointwise interpretation and compare the two traversal counts.
 The trace carries no runtime or release authority.
 
-The raw baseline evidence is in `results/nc-comma-nov21-profiled-baseline`.
-
 The Entry lookup confirmed 3,455 proposals and 1,529 action constructions
 in native replay. The proposal pass took about 20 milliseconds. Exact
 source-key rewrites remained the larger part of first-program work.
@@ -1293,8 +1188,7 @@ for 192 application proofs, up from 128 in the baseline. At the last
 bind checkpoint it had checked 2,412 selected rows, skipped 344 identity
 restrictions, and introduced 453 direct branch shapes. B32, global
 Future, native export, and positive installed-wheel admission therefore
-remain open. The native profile and exact first-bind trace are in
-`results/nc-comma-nov21-entry-bind`.
+remain open.
 
 The separate native certificate smoke build on the same snapshot passed
 in 100 seconds, reusing the generic B1 and Future heaps. It exercised
@@ -1320,15 +1214,13 @@ node-period construction visited 121,807, 118,745, and 23,082 cold
 nodes, with medians of 312, 345, and 239 milliseconds. The guarded run
 sampled a 2.11 GiB aggregate peak. This timed the arena and verified
 its proposed outputs. The joined Future release proof was outside the
-benchmark. Raw results are in
-`results/nc-comma-nov21-native-future-proposal.log`.
+benchmark.
 
 Five additional interleaved kernel bind trials used the frozen first
 Entry trace and a fresh replay owner for each measurement. They shared
 the frozen store and checked the same closed proposition. The
 selected-cofactor memo reduced median certification time from 17.92
-to 14.84 seconds, with a 2.18 GiB sampled aggregate peak. Raw results
-are in `results/nc-comma-nov21-native-bind-pairs.log`.
+to 14.84 seconds, with a 2.18 GiB sampled aggregate peak.
 
 The transport trial `3bb32c3106755662e83b2a309e972d9dac49f7db`
 passed certificate smoke. Its first concrete bind took 15.03 seconds.
@@ -1338,8 +1230,7 @@ versus 30.39 seconds in the frozen baseline. This trial established
 quotient reuse and preserved the exact source keys, with no measured
 improvement in key certification. Concrete B1 reached 320 completed
 application proofs and the 1,024-bind checkpoint before the 300-second
-timeout. It sampled a 2.60 GiB aggregate peak. Evidence is in
-`results/nc-comma-nov21-transport-release`.
+timeout.
 
 The returning class-0 program proof was sampled with Isabelle2026's
 `ML_Profiling.profile_time_thread`. The proof closed and its native
@@ -1350,7 +1241,6 @@ placed about 35 seconds in Entry-key certification during this replay.
 The matching uninstrumented program proof took 61.58 seconds.
 Hoisting static Entry contexts reduced duplicate-rule warnings from
 1,780 to 150 and took 60.74 seconds in one uninstrumented comparison.
-The sample report is in `results/nc-comma-nov21-entry-cpu-samples.log`.
 
 A second matched uninstrumented comparison used the established key
 evaluator in both arms. `semantic_direct_entry_bindings.ML` moved the
@@ -1365,21 +1255,13 @@ seconds. The lift memo was left out of the retained path after its
 matched workload failed to show a key-certification improvement.
 
 The retained source snapshot `58568405e24a5799cd39b59603992b27d5c1c34d`
-rebuilt certificate smoke in 89 seconds with generic B1 and Future
-reused. In the guarded concrete run, the first selector chart took
-27.62 seconds and the first bind took 15.40 seconds. Concrete B1 timed
-out at 300 seconds with a 2.61 GiB sampled peak after the 320-application
-and 1,024-bind checkpoints. At those checkpoints, mapping-root family
-construction in `crt_mdd_bind_replay.ML` accounted for 44.7 seconds
-across 242 builds, indexed-slot assembly for 21.1 seconds, and the
-class-0 scalar key evaluator for 30.8 seconds. The proof-operation
-timers are inclusive.
+passed certificate smoke with checked generic B1 and Future dependencies.
+Concrete B1 exceeded the session limit. Mapping-root certification,
+indexed-slot assembly and scalar key evaluation dominated the partial profile.
 
 No completed concrete B1 theorem was available to B32, the global
 Future producer, or the native writer. The public CLI admission gate
-therefore still lacks its kernel artifact. Final logs are in
-`results/nc-comma-nov21-retained-smoke` and
-`results/nc-comma-nov21-retained-release`.
+therefore still lacks its kernel artifact.
 
 ### Mixed mapping families and ordered Entry charts
 
@@ -1414,13 +1296,11 @@ cofactor certificates and 48 mapping certificates. The median
 certification fell from 11.688 to 0.578 seconds. The mapping-root
 assembly timer fell from 11.314 to 0.227 seconds. The mixed regression
 exercises repeated target roots and rejects agreement with the
-original result after a target changes. Raw evidence is in
-`results/nc-comma-nov21-b1-workload-analysis.log` and
-`results/nc-comma-nov21-mapping-family-pairs.log`.
+original result after a target changes.
 Two further alternating pairs without phase instrumentation took
 11.742 and 11.741 seconds for the former proof and 0.620 and 0.622
 seconds for the replacement. Those runs also checked exact proposition
-equality. See `results/nc-comma-nov21-mapping-uninstrumented.log`.
+equality.
 
 The ordered-mapping proof snapshot
 `0d5cad12617b93725c433c797a33aad60fc9f331` passed the registered smoke
@@ -1439,18 +1319,14 @@ class-0 theorem and passed its native dependency audit. The chart time
 includes the trial's up-front preparation for all 430 sources. In the
 production design, preparation retains only the reusable lift vectors
 across programs. Each receiving program owns its checked source chart.
-See `results/nc-comma-nov21-entry-chart-baseline.log` and
-`results/nc-comma-nov21-entry-chart-unary.log`.
 The program-local trial used 327 source charts for the matched class,
 covering the same 2,167 transports. It took 43.880 seconds including
 preparation and passed the same theorem and dependency checks. The
-lift-vector count stayed at 17. See
-`results/nc-comma-nov21-entry-chart-program-local.log`.
+lift-vector count stayed at 17.
 Prewarming just the 17 source-independent vectors before program
 certification took 43.920 seconds including preparation. The chart
 accounted for 13.940 seconds while the same 1,051 distinct
-representative actions were certified through the existing rule. See
-`results/nc-comma-nov21-entry-chart-prewarm.log`.
+representative actions were certified through the existing rule.
 
 The integrated code was tested at
 `a7e84be49a24f1e6a6c27a0afa96c6b6a97aeb43`. Generic B1 and Future were
@@ -1460,22 +1336,14 @@ seconds and reused its 23 dependency heaps. It checked foreign source
 offsets, swapped wanted rows, changed actions, and shared-vector reuse.
 All 57 focused source and documentation tests passed.
 
-The concrete release build reproduced the 46 Bellman proposal roots
-and reduced class-0 program certification from 55.481 to 35.801
-seconds at the same checkpoint. It reached 384 logged application
-proofs and 1,536 checked bind states before the 300-second watchdog
-stopped the session, with a sampled peak of 2.59 GiB. At the last bind
-checkpoint, mapping-root family assembly took 1.142 seconds for 335
-builds. Indexed slot assembly took 34.906 seconds, including 31.413
-seconds of slot normalization. Selected cofactor rows took 27.530
-seconds. The counters are inclusive.
+The concrete build reproduced the 46 Bellman proposal roots and
+reduced class-0 program certification from 55.5 to 35.8 seconds at
+the matched checkpoint. The remaining slot and cofactor construction
+left concrete B1 over its deadline.
 
 The incomplete concrete B1 session left B32, global Future and
 release export without an accepted concrete theorem. CLI admission
-remains blocked. The final records are in
-`results/nc-comma-nov21-ordered-entry-smoke-final`,
-`results/nc-comma-nov21-ordered-entry-release-final`, and
-`results/nc-comma-nov21-ordered-entry-source-tests`.
+remains blocked.
 
 ### Small-period CRT selector
 
@@ -1494,9 +1362,7 @@ from 68 to 5. Boolean guard proofs fell from 75 to zero. Store freezing
 took 28.314 seconds versus 29.462 seconds. The candidate rejected a
 substituted core and swapped slots, and preserved default output for
 incomplete support. Shifts 0 and 924 reused the selector while the
-Fork and Landmine application proofs remained distinct. See
-`results/nc-comma-nov21-phase-selector-baseline.log` and
-`results/nc-comma-nov21-phase-selector-candidate-14.log`.
+Fork and Landmine application proofs remained distinct.
 
 ### Period-one Entry forwarding
 
@@ -1514,11 +1380,7 @@ The isolated receiver fixture rejected wrong children, foreign
 roots, and a changed absolute shift even when the chart period would
 admit reuse. The guarded continuation selection passed 21 tests,
 including both construction orders for the 3,334-versus-2-tick
-Entry/Near pair. See
-`results/nc-comma-nov21-alias-selector-baseline.log`,
-`results/nc-comma-nov21-alias-selector-candidate.log`,
-`results/nc-comma-nov21-period-one-receiver-2.log`, and
-`results/nc-comma-nov21-near-entry-regressions`.
+Entry/Near pair.
 
 The receiving law combines the existing physical period-one Goto
 theorem with the authenticated source-to-program binding and the
@@ -1527,9 +1389,7 @@ elapsed weight under the source owner. The projected Entry reuses the
 child theorem at the unchanged application shift. The combined
 diagnostic exercised both period-one cores, ineligible Fork and
 nonzero-Goto rows, missing and duplicate support, and the phase
-selector's corruption cases. See
-`results/nc-comma-nov21-period-one-source-refinement-2.log` and
-`results/nc-comma-nov21-combined-selector-diagnostic.log`.
+selector's corruption cases.
 
 The combined snapshot `ba2aa31eb566fde84aa32b3d74c8ce8076bd10ec`
 rebuilt generic B1 in 118 seconds, generic Future in 26 seconds, and
@@ -1539,17 +1399,10 @@ Entry selector took 7.690 seconds, versus 26.887 seconds on the
 preceding snapshot. Its subsequent Entry bind took 13.635 seconds,
 compared with 13.412 seconds.
 
-The proposal retained all 46 Bellman roots with 766 applications,
-eight selectors and six period bases. Concrete B1 hit the unchanged
-300-second watchdog after logging 384 application proofs and 1,792
-checked bind states, with a sampled peak of 2.70 GiB. At that checkpoint
-indexed slot assembly accounted for 48.280 seconds, including 43.803
-seconds of slot normalization, and selected cofactor rows took
-40.703 seconds. The concrete B32, global Future, export and installed
-CLI gates continue to require the complete B1 theorem. See
-`results/nc-comma-nov21-phase-alias-smoke`,
-`results/nc-comma-nov21-phase-alias-release`, and
-`results/nc-comma-nov21-phase-alias-source-tests`.
+The proposal retained all 46 Bellman roots. Concrete B1 still hit
+its deadline. The partial profile identified indexed-slot
+normalization and selected cofactor proofs as the next construction
+costs. B32, global Future and installed admission remained blocked.
 
 ### Behavior-first construction census
 
@@ -1561,8 +1414,7 @@ descriptor. The 869 raw application keys produced 384 collision
 groups, all involving zero-shift Goto wrappers. There were zero
 Entry-to-Entry collisions and zero pairs of distinct program terms
 with the same expression. These counts establish the observed work
-distribution in this graph. See
-`results/nc-comma-nov21-behavior-census-refined.log`.
+distribution in this graph.
 
 The matched census restricted to the retained proposal's reachable
 requests found 485 descriptors among 766 applications. All 281
@@ -1575,10 +1427,7 @@ authenticated source bindings in each arrival order. The class-0
 production-shaped comparison certified the identical theorem in
 39.120 seconds with the current issuer and 39.851 seconds with the
 candidate. The candidate built 326 conditional Goto certificates with
-zero hits on that workload. Its cache remains isolated. See
-`results/nc-comma-nov21-goto-behavior-native-2.log`,
-`results/nc-comma-nov21-goto-class0-baseline.log`, and
-`results/nc-comma-nov21-goto-class0-candidate.log`.
+zero hits on that workload. Its cache remains isolated.
 
 Five guarded Python trials in each arrival order measured 253 cold
 raw-action evaluations and zero additional evaluations for the
@@ -1587,8 +1436,7 @@ the receiving medians were 0.021–0.028 ms. The fixed-sector trial
 reached 600020 in 3,334, 3,332 and 2 ticks from the two Entry offsets
 and the Near source respectively. The checked physical crossing adds
 one to the trial value and publishes 600021. These are separate physical
-occurrence measurements. See
-`results/nc-comma-nov21-behavior-python-pair-final.log`.
+occurrence measurements.
 
 ### Isolated proof-debt review
 
@@ -1617,12 +1465,7 @@ constructor, before the changed all-powers theorem. The candidate
 passed 166 focused tests. The one proof-inventory failure reported
 the same 27 missing oracle audits as the baseline. The source-policy
 reports also matched byte for byte. The sparse-base cleanup remains
-isolated pending a build that reaches its changed theorem. See
-`results/nc-comma-nov21-debt-proof-gates`,
-`results/nc-comma-nov21-debt-baseline-native`,
-`results/nc-comma-nov21-debt-source-tests`,
-`results/nc-comma-nov21-debt-baseline-inventory`, and
-`results/nc-comma-nov21-debt-baseline-policy.log`.
+isolated pending a build that reaches its changed theorem.
 
 ### Fused Entry-to-Near trial
 
@@ -1647,9 +1490,7 @@ requests, 720 endpoint results, and semantic continuation results for
 356.4 ms. Decisive endpoints went from 58.8 to 33.8 ms and semantic
 construction from 51.6 to 34.5 ms. Charged template work rose from
 253,406 to 256,001 while charged operand bits fell from 61,618,554 to
-60,594,536. These timings measure Python construction. See
-`results/nc-comma-nov21-fused-final-matched.log` and
-`results/nc-comma-nov21-fused-final-units`.
+60,594,536. These timings measure Python construction.
 
 The isolated Isabelle check accepted the bounded prefix threshold,
 the Entry and Near physical clocks, and the successful and terminal
@@ -1657,16 +1498,12 @@ high-wire quotient differences. In particular the successful quotient
 formula covers sector-nine rollover. The check preserves absolute
 source and clock data, including the distinct cost of a terminal fork
 versus a successful crossing. The whole physical C1 composition and
-concrete B1 publication remain separate consumers. See
-`results/nc-comma-nov21-fused-native-lean-7.log`.
+concrete B1 publication remain separate consumers.
 
 The registered `Comma_C1_Occurrence` session completed in 78 seconds,
 including the fused refinement. Registered certificate smoke completed
 in 88 seconds. Concrete B1 reached 1,792 completed bind states before
-the 300-second watchdog fired. See
-`results/nc-comma-nov21-fused-registered`,
-`results/nc-comma-nov21-fused-registered-smoke`, and
-`results/nc-comma-nov21-fused-concrete-b1`.
+the 300-second watchdog fired.
 
 ### Bounded Entry response reuse
 
@@ -1691,8 +1528,6 @@ control was 1.059 versus 1.063 ms. The guarded selection passed 165
 tests, including malformed owners, width shifts, saved child seams,
 eviction, tight publication budgets, and cleanup on exceptions. Ruff,
 formatting, strict mypy, and the ten-file strict Pyright batch passed.
-See `results/nc-comma-nov21-entry-cache-deferred-units` and
-`results/nc-comma-nov21-entry-cache-deferred-matched.log`.
 
 ### Direct indexed bind slots
 
@@ -1713,20 +1548,15 @@ normalization took 3.174 seconds, within 3.456 seconds for assembly.
 The candidate spent 337 ms preparing 23 vectors, 46 ms adapting
 slots, and 118 ms assembling rows. Selected cofactor row certification
 took 3.476 versus 3.510 seconds. Median admission and publication
-were below one millisecond and one millisecond respectively. See
-`results/nc-comma-nov21-direct-slot-pairs.log` and
-`results/nc-comma-nov21-direct-slot-pairs-profile.log`.
+were below one millisecond and one millisecond respectively.
 
-The registered certificate smoke session passed in 88 seconds on
+The registered certificate smoke session passed on
 the direct-slot revision. It exercised the same implementation and
-the exact proposition checks in the new corruption fixture. See
-`results/nc-comma-nov21-direct-slot-native-smoke`.
+the exact proposition checks in the new corruption fixture.
 
-The uninstrumented concrete B1 session reached the 300-second watchdog
-in the Frontier24 source bridge's `local_setup`, with a sampled peak
-of 2.61 GiB and confirmed process cleanup. B32, global Future, and CLI
-admission still require the concrete theorem. See
-`results/nc-comma-nov21-direct-slot-concrete-b1`.
+The uninstrumented concrete B1 session exceeded its limit in the
+Frontier24 source bridge. B32, global Future and CLI admission still
+required the concrete theorem.
 
 ### Selected-row kernel composition
 
@@ -1747,451 +1577,57 @@ action type at both the row issuer and the publisher.
 
 ### Independently validated comma ports
 
-Local main includes the Store-owned width proof reuse from
-`f9e848a`, the ordered Future rank derivation from `fe98c3bd`,
-and the fused Entry and first-sector proofs from `e3fd49` and
-`da81efa`. The width change reduced median frozen 46-root replay
-from 21.233 to 4.174 seconds in five matched pairs. The registered
-source-entry build checked the 4,113-step seed-20 fixture.
+Store-owned width-proof reuse, ordered Future rank derivation, and fused
+Entry and first-sector proofs were checked on their recorded revisions.
+For a frozen 46-root replay, Store-owned width reuse reduced the matched
+median from 21.233 to 4.174 seconds. The uninstrumented concrete B1 build
+still reached its 300-second limit. The direct reachable-payload bound
+checked the frozen roots and retained ordered Store equations, with reachable
+out-of-range values rejected. That issuer replacement remained branch-only.
 
-The profiling flag is `ISABELLE_PROOF_PROFILE_LOG`. Records carry
-their family label. The uninstrumented B1 gate at `f9e848a` timed out
-at 300 seconds. A matched diagnostic completed nine of 46 roots
-and stopped during class 9 payload set inclusion. See
-`results/nc-comma-mapped-action/b1-merged-profile.log`.
+The generic typed B32 bridge and Continue-only well-foundedness were checked
+under their source assumptions. The phase-five port checked its finite
+lookup, while source-wide typed Stop, exact elapsed time, and the independent
+all-phase B32 bound remained open. A bounded source example checked a typed
+Fork with ordered physical children. It did not establish global coverage.
 
-On the same frozen Store, the native payload-bound fixture took
-47.714 seconds for full covers on the first nine roots,
-44.659 seconds with unordered child evidence deduplicated, and
-0.580 seconds for the direct bound. The direct bound checked all
-46 roots in 3.380 seconds, rejected a reachable 243, and preserved
-the exact ordered Store equations. The issuer replacement at
-`9a192b2` remains branch-only. Its uninstrumented concrete B1
-build timed out at 300.022 seconds during certificate checking.
-The registered certificate smoke passed at `28ed9ab`, including
-foreign, post-freeze, and tighter-cap rejection. Live B32, Future,
-and CLI admission remain gated. See
-`results/nc-comma-mapped-action/cover-pair-profile.log` and
-`results/nc-comma-cutover-removal-queue.md`.
+Generic rank-free Future laws checked finite-order derivation and unique
+ordered live successors. The proposed 4,402 finite and 314 live classes still
+needed a kernel-accepted source-to-edge certificate. Bounded Z7, Z8 and Z9
+fixtures checked source joins, ordered arms and terminal cases. The Z8
+fixture preserved physical arm identity even when both arms projected to
+the same class. Bitmap fixtures reached 128 authored finite classes. Full
+graph coverage, source joins, weighted export and installed admission remained
+open. The loader and release still depended on rank publication.
 
-The typed B32 bridge at `333fdc5` passed generic B1. Two isolated
-phase barriers checked Continue-only well-foundedness on the admitted
-quotient and exact typed B32 Stop at phase five. The phase-five
-provider probe checked all 46 typed lookup rules. The all-phase
-height check and ordered Future liveness remain open. The matched
-uninstrumented concrete B1 run timed out at 300.044 seconds.
-See `results/nc-comma-first-sector/phase-five-typed-provider-v3.log`
-and `results/nc-comma-first-sector/b1-typed-stop-concrete-gate`.
+A source-owned receipt path checked ordered N/Z children and source extent.
+Scoped rollback tests covered failed publication and exact retry. The compact
+producer still needed a bound covering simultaneously live selection and
+carry-power records. An exact weighted repeat locator reduced matched bounded
+arithmetic work, while source-authenticated 314-edge cycle publication
+remained open.
 
-`comma_first_hit` checked qualitative Continue-only well-foundedness
-from the phase-134 barrier by infinite-chain contradiction. Direct
-well-founded induction also checked the typed physical Stop from
-admission and well-foundedness. The dependency audits exclude the
-old LEAST measure and bounded typed-stop authorities. The exact
-B32 projection requires height below 32. The legacy encoder's
-height-26 bound is stronger. Isabelle checked this separation in
-registered generic B1 at `18844e7` in 126.961 seconds. The proof
-is unstaged on local main. The all-phase projection still needs
-a checked bound in the registered dependency chain. See
-`results/nc-comma-first-sector/generic-qualitative-stop-v1.log`
-and `results/nc-comma-first-sector/b1-b32-bound-native-v1`.
+The direct indexed-slot conversion checked the same closed bind conclusions
+as the generic per-slot normalization on a frozen Store. In five matched
+pairs, median cold bind time fell from 13.994 to 6.401 seconds, with shared
+Store preparation accounted separately. Wrong slot, child, label and foreign
+Store evidence was rejected. Certificate smoke passed. A subsequent direct
+selected-child fixture also preserved equal-output slot identity. The
+concrete B1 gate remained blocked.
 
-The shared class-step conversion from `357feee` passed registered
-generic B1 and Future and is unstaged on local main. The typed
-phase-five port at `6cbf62e` compiled the root consumer and checked
-all 91 lookup results from 46 typed class proofs. Ordered Future
-liveness still requires the registered concrete chain. See
-`results/nc-comma-first-sector/phase-five-source-smoke-v4.log`.
+The reachable-payload cap checked its source-bound range and foreign-root
+controls. A matched frozen-root comparison reduced bound production from
+4.306 to 0.073 seconds. A later uninstrumented concrete run still hit the
+unchanged B1 limit. A support-first mixed-branch candidate preserved exact
+propositions but was slower on its matched cold replay, so it remained
+isolated. The checked progress reporter retained the last completed and
+active scopes through a forced timeout.
 
-Registered generic Future at `2326e91` checked the shared class-step
-owner and phase-134 barrier over all 46 roots. It checked 132 action
-proposals and rejected a forged terminal. The generic ordered-liveness
-theorem also passed. The follow-on at `13c3768` checked the qualitative
-typed physical Stop using the barrier and an infinite-chain contradiction.
-It leaves the independent all-phase B32 height bound open. The registered
-follow-on at `0ca5193` checked the generic rank-free finite-order and
-unique ordered live successor rules. The authored graph proposal covers
-4,402 finite rows and 314 uniquely continuing rows. Its finite witness
-and exact source-to-ordered-edge equality still need kernel acceptance.
-The v3 export still authenticates numeric ranks. The combined proof port
-remains isolated because its Class_Rank hunk overlaps local main. See
-`results/nc-comma-first-sector/future-shared-native-v4` and
-`results/nc-comma-first-sector/future-rankfree-native-v1`.
-
-The isolated `6279018` registered Future and certificate smoke
-checked the provider-parametric typed source-to-ordered-row bridge
-and bitmap rules. The two-file source and class bridge is unstaged on
-local main. The witness passed proposal preflight. The physical class
-joins and the full finite/live kernel certificate remain open.
-See `results/nc-comma-first-sector/combined-certificate-smoke-v4`.
-The next bounded smoke stopped at the concrete Z7 fixture before
-checking the finite-order table chunks. The isolated `bf373b4` fix
-composes three sector summaries and projects the physical exact result
-from the existing typed phase-five owner. The registered Future parent
-and bounded Z7 theory passed, with the fixture taking 78.51 seconds.
-Isabelle checked Fork 4 and the physical N/Z children in order. The
-class-row proof still requires the table row and both class joins.
-Local main lacks the phase-five provider files needed to port the fix
-independently. See
-`results/nc-comma-first-sector/z7-bf373b4-fixture-v1.log`.
-The bounded rank-free class bridge passed against the same Future
-parent. It uses row geometry for the typed join, with numeric ranks
-confined to the legacy caller. See
-`results/nc-comma-first-sector/rank-free-class-bf373b4-fixture-v1.log`.
-The isolated concrete Z7 join passed in 89.075 seconds. It checked
-the authored selector paths and the Fork 4 row with ordered child
-classes `[777, 1]`. Exact proposition validation rejected a swapped-arm
-theorem. This authenticates one source in that fixture. See
-`results/nc-comma-first-sector/z7-ordered-bf373b4-v8.log`.
-The bounded Z7 and Z8 fixture passed in 92.804 seconds. For `(Z,8,4)`
-it checked Fork 7 and distinct physical N and Z arms at phase 11.
-Both map to class 1 from source class 31. Isabelle checked the
-rank-free graph join and rejected reversed physical arms and swapped
-slot evidence even when the projected classes coincide. See
-`results/nc-comma-first-sector/z7-z8-equal-arms-bf373b4-v1.log`.
-`comma_first_hit` extended the isolated source join to `(Z,9,4)`.
-The 96.110-second guarded fixture checked rollover to phase five at
-offset 57, the typed Landmine after two further decade crossings, and the
-class-1 terminal with empty children. It rejected a forged Fork and
-retained the Z7/Z8 order checks. See
-`results/nc-comma-first-sector/z7-z8-z9-landmine-bf373b4-v1.log`.
-The source-bound B32 fixture passed in 72.572 seconds. A checked dyadic
-Stop at phase five and offset 27 determines the typed Fork, terminal
-width and ordered literal children. The physical lift keeps elapsed
-time as a witness and has no Bellman-code premise. See
-`results/nc-comma-first-sector/b32-source-bound-bf373b4-v1.log`.
-The 73.344-second elapsed check used one checked 217-cycle Entry packet
-and one Near step. Isabelle certified source 100027, terminal 199918
-at 2,171 physical ticks, and ordered children `[199999, 200000]`. It
-rejected the off-by-one outcome and reversed children. The general
-source-wide Stop and elapsed certificates remain open. See
-`results/nc-comma-first-sector/b32-source-elapsed-bf373b4-v3.log`.
-The receiving Future session checked the generic bitmap-coverage
-theorem for exactly one ordered live child. The isolated three-row
-fixture passed registered certificate smoke. It checked exact table
-selection, ordered chunks and bitmap coverage and rejected reversed
-children, a foreign row, a terminal claimed live and equal live
-children. The full graph check and physical source-to-table joins
-remain open. See
-`results/nc-comma-first-sector/bitmap-receiving-smoke-typed-union`.
-The separate 33-row two-chunk fixture timed out at 300.150 seconds
-against the prebuilt Future heap. The file-backed diagnostic completed
-selector and readiness checks for the first 32 rows and timed out in
-the closed mask fold. Replacing aggregate code simplification with
-checked binary OR rewrites and a checked index-one bit rule let the
-same fixture finish in 20.997 seconds. It checked both chunks, their
-join, and the rejection cases. The isolated Future checker now uses
-the same rules and passed the bounded fixture in 21.468 seconds.
-The full graph remains unverified. See
-`results/nc-comma-first-sector/bitmap-33-bf373b4-durable-v1.progress`
-and `results/nc-comma-first-sector/bitmap-33-bf373b4-ported-v1.json`.
-The sparse fixture uses 65 selected classes in a 1,025-row toy table.
-It checked three chunks through bit 1,024, two balanced joins, and
-the finite/live and rejection cases. The second join previously
-expanded a checked inner append. Direct theorem composition closed
-the same propositions in the 37.299-second guarded fixture. The isolated
-Future checker passed the same fixture in 36.820 seconds after the port.
-See `results/nc-comma-first-sector/bitmap-sparse65-bf373b4-ported-v1.json`.
-`comma_future_reach` extended the isolated check to the first 128
-proposed finite IDs in the authored 4,716-row table. The registered
-`bf373b4` Future parent passed. The baseline fixture published the
-ordered table and checked two complete chunks plus the third chunk's
-readiness. It timed out at 300.181 seconds during the third bitmap fold.
-See `results/nc-comma-first-sector/bitmap-real128-bf373b4-v1.progress`.
-The same 128-class fixture passed in 167.050 seconds after keeping
-`set_bit` updates symbolic during readiness and reusing checked incoming
-bit facts. The second chunk's readiness fell from 93.462 to 5.213 seconds
-against the checked-bit trial that still expanded updates. The revised
-bit-proof setup took 31 ms for that chunk. All four folds, three joins,
-and swapped-child, foreign-row and early-Fork rejection checks passed.
-The checked classes include ID 4,255. Full graph coverage and the
-remaining physical source joins are open. See
-`results/nc-comma-first-sector/bitmap-real128-ordinal-bf373b4-v1.progress`.
-The 84.105-second source-live fixture applies the new selection theorem
-to the checked Z7 crossing under a synthetic three-row live graph. It
-rejects a forged phase and reversed arms and preserves the authored Z8
-finite equal-class arms. The authored global source joins and release
-export remain open. See
-`results/nc-comma-first-sector/source-live-consumer-bf373b4-v2.log`.
-The isolated v4 candidate writer, parser and provider select ordered
-live children from explicit finite/live dispositions. The 72-test
-selection passed, including finite cycles, both-live forks and live
-Landmines. The isolated native writer draft requires the exact checked
-live bitmap, ordered source joins and global release theorem. The current
-loader and release still depend on rank publication. See
-`results/nc-comma-first-sector/future-v4-unit-v2`.
-
-`comma_future_reach` validated the complete-receipt receiver on an
-authored admitted provider. The compact proof uses the existing
-transaction-owned receipt and checks ordered N/Z, source and elapsed
-extent. Its 65 focused tests also passed against the exact receiving
-tree. The receiver and the tested release of checked seam objects
-before generator suspension are unstaged on local main. The
-compact producer remains isolated because its scratch reservation
-omits simultaneously live carry-power records. The public comma P0
-selection passed 14 checks and failed the six positive admission
-checks after the CID and C1 seam changes. See
-`results/nc-comma-future-source-reach/current-main-comma-p0`.
-
-The streamed seam checker now takes displacement, carry count and
-headroom from the same guarded C1 arithmetic without issuing a retained
-power or recalculating displacement. The 45-test receiving selection
-passed, including a test that forbids power issuance. The seam change
-is unstaged on local main. The complete-return producer still has a
-separate scratch gate. See
-`results/nc-comma-future-source-reach/value-only-c1-receiving-unit-v2`.
-
-The value-only C1 caller now shares the return arithmetic before
-publication and avoids the temporary `C1Return` and its witness.
-The 79-test receiving selection forbids either power record and
-passed. This change is unstaged on local main. The isolated complete
-producer adds a tracked reservation for the nested Near C1 check.
-It passed 92 tests, including refusal before and after reservation
-charges. The outer producer scratch bound is still open. See
-`results/nc-comma-future-source-reach/c1-scratch-projection-unit` and
-`results/nc-comma-future-source-reach/c1-scratch-held-unit`.
-The isolated producer now reserves the ordered children, selected
-action and prepublication receipt records before constructing the action.
-It holds the reservation through publication. The 94-test guarded run
-passed, including refusals before and after each scratch charge and
-checks that the scratch owner releases its charges and issues no receipt
-after refusal. Full producer accounting and production admission remain
-open. See
-`results/nc-comma-future-source-reach/c1-selection-scratch-held-unit`.
-The weighted repeat locator now bounds its scratch ladder by copies
-that can fit the requested elapsed weight, including signed affine
-offsets. Over five interleaved arithmetic trials, 182 exact offsets
-matched. Charged work fell from 12,742 to 1,032 per trial and the median
-fell from 394.970 to 36.947 ms. The two verified files are unstaged on
-local main. The weighted 314-edge CLI application still needs a checked
-export binding the physical weights and ordered cycle to its source.
-See `results/nc-comma-future-source-reach/repeat-ladder-matched.log` and
-`results/nc-comma-future-source-reach/cycle-scratch-bound-exact-unit`.
-Under synthetic test admission, both existing arithmetic routes agreed
-on all 314 ordered arcs and the +924 exponent gain. Compiling normalized
-equations took a median 0.505 seconds versus 1.745 seconds for indexed
-literal occurrences over five trials. See
-`results/nc-comma-future-source-reach/weighted-cycle-existing-producer.log`.
-Cancellation after writing the occurrence seal exposed an uncharged
-entry in each store. The publisher now restores the journaled sizes
-before releasing the charges. The receiving tree passed 281 tests,
-including cancellation after either write and exact retry. See
-`results/nc-comma-future-source-reach/cycle-publication-receiving`.
-The isolated lifetime follow-on drops spent chart and affine records
-before the next move and closes the verifier even if priming fails.
-All 92 focused tests passed. The selection stage still needs its own
-live-record bound, including the provider selection retained by the
-receipt. See
-`results/nc-comma-future-source-reach/held-return-lifetimes-unit`.
-The receipt store now charges the retained provider selection alongside
-the receipt and releases that charge on rollback. This separable change
-is unstaged on local main. The capacity and rollback fixture and the
-83-test receiving selection passed, as did scoped Pyright and Ruff.
-An injected failure immediately before receipt insertion also released
-the full receipt and seal charges.
-The isolated compact path also reuses its admitted source occurrence
-and passed 92 focused tests. Its transient selection bound remains open.
-See `results/nc-comma-future-source-reach/main-selection-accounting-unit`
-and `results/nc-comma-future-source-reach/held-selection-accounting-unit`.
-
-The receipt path now consumes the provider's sealed source CID and
-checks both ordered N/Z children. The classifier snapshots its phase
-before charging work, and the issuer rejects a changed source. The
-receiving-tree fixture observed one source walk and two ordered child
-walks per return. All 86 selected tests and scoped typing, lint and
-format passed. The change is unstaged on local main. See
-`results/nc-comma-future-source-reach/source-cid-reuse-unit-v2`.
-
-`comma_mdd_action` checked the same 46 theorem conclusions with
-off, coarse and detailed modes on a prebuilt parent. Coarse and
-detailed each emitted 186 complete structured records. Detailed
-mode also emitted its optional profile log. The registered concrete
-B1 run at `ce15010` timed out at 300.020 seconds after completing 22
-of 46 roots. Its durable checkpoint identified projected evaluation
-at zero-based root 22. At the 20-root checkpoint, cofactor and family
-proofs accounted for 82.523 seconds, including 72.722 seconds for
-35,184 cold selected cofactors. The remaining direct MDD work took
-82.291 seconds and ordered slots took 43.443 seconds. The same-source
-uninstrumented run timed out in the Frontier24 source bridge at 300.029
-seconds. That version of the structured progress port stayed isolated
-because the runner and B1 issuer edits overlapped local main. See
-`results/nc-comma-mapped-action/progress-b1-detailed-ce15010` and
-`results/nc-comma-mapped-action/progress-b1-off-ce15010`.
-
-On `8be533f`, the operand proof keeps the original ordered bind
-conclusion and combines a checked numeric ceiling with one Store
-bound. Registered generic B1 passed. Across five alternating pairs
-on the same 2,266-node bind, median operand time fell from 374 to
-185 ms, cold bind from 4.125 to 3.979 seconds, and total including
-Store preparation from 8.677 to 8.498 seconds. Checked Store-bound
-queries fell from 4,993 to 3,749. The fixture checked exact
-propositions and rejected malformed operands and a foreign Store.
-Registered certificate smoke passed. The uninstrumented concrete B1
-gate timed out in Frontier24 at 300.054 seconds. The candidate remains
-isolated and its certificate-theory hunk conflicts with local main.
-See `results/nc-comma-mapped-action/operand-bound-five.log` and
-`results/nc-comma-mapped-action/operand-bound-b1-8be533f`.
-
-The receiving-tree port passed registered generic B1 and a native
-compile of the 24 adapted producer ML files. In one first-bind pair
-over the same frozen Store, operand time fell from 369 to 183 ms,
-cold bind from 13.085 to 12.830 seconds, and checked Store-bound
-queries from 4,993 to 3,749. The exact theorem and malformed and
-foreign operand checks passed. Receiving certificate smoke passed,
-and the two-file ceiling change is unstaged on local main. See
-`results/nc-comma-mapped-action/receiving-operand-first.log`.
-
-The full receiving-tree detailed run hit the concrete B1 limit at
-300.020 seconds. The structured watchdog recovered zero-based root 0
-in projected evaluation after its program action completed. It reported
-no rejected or partial progress records. The completion checkpoint
-for bind start ordinal 2,048 recorded 50.749 seconds of indexed-slot
-normalization. That ordinal counts starts, and recursive bind proofs
-can finish out of order.
-The same-source uninstrumented run timed out at 300.038 seconds. Its
-reporter was off. The tested receiving reporter is unstaged on local
-main and preserves fail-closed admission. The typed JSON boundary and
-watchdog follow-on passed 45 guarded runner tests and scoped Pyright,
-mypy and Ruff. See
-`results/nc-comma-mapped-action/receiving-progress-operand-b1-detailed`
-and `results/nc-comma-mapped-action/receiving-progress-operand-b1-off`.
-
-On the working tree at `f55418a7`, guarded proofs now enable coarse
-checkpoints by default. A fresh unflagged Isabelle probe emitted all four
-expected records with detailed profiling off. A separate native timeout
-probe retained `verify-input` as the last completed scope and `await-timeout`
-as active. The SIGTERM regression confirmed that late failure records leave
-that snapshot intact. The receiving runner selection and first-arc arithmetic
-fixture passed 49 tests, and the five changed Python files passed strict
-Pyright. See
-`results/nc-comma-progress-default/` for the probe and runner evidence.
-
-On the `bf373b4` proof parent, a 19.402-second guarded fixture checked a
-source-wide typed Stop with fewer than 930 crossings, its ordered physical
-transport and the conditional B32 rule for empty Continue32 support. The
-32-step catalogue support certificate remains open. See
-`results/nc-comma-first-sector/typed-stop-support-bf373b4-v3.log`.
-On the same parent, an 84.613-second fixture checked the ordered Z7,
-Z8 and Z9 source joins and rank-free finite derivations for six authored
-classes. It rejected a forged phase and swapped physical arms. These
-bounded proof changes remain isolated. See
-`results/nc-comma-first-sector/real-finite-source-bf373b4-v3.log`.
-
-The isolated v4 receiving candidate now checks the finite partition with
-an iterative traversal before decoding the immutable source MDD. The two
-scratch allocations have disjoint lifetimes. The authored candidate fits
-the existing 131,072-node budget, and the guarded 113-test selection covers
-codec parity, a deep cycle, provider reuse, corruption and empty-registry
-refusals. See `results/nc-comma-next-replacements/v4-receiving-final/`.
-
-On the same `bf373b4` parent, the checked bitmap walk supplied exact
-geometry for 32 authored classes in 24.909 seconds. A 19.886-second
-synthetic fixture checked the combined finite and live geometry issuer,
-including wrong-mask and ordered-child refusals. The B32 prerequisites
-checked exact class bindings for 0, 1 and 19 and, separately, ordered MDD
-composition with distinct Continue, terminal and unresolved results.
-A bounded sparse-live fixture also checked the exact mask support before
-selecting rows and rejected a missing support ID. Four authored live rows
-passed their ordered checks. The all-314 authored trial hit the 300-second
-guard during numeric support normalization, before selecting rows.
-Local main carries the
-independently checked class-binding correction. It normalizes closed
-decoded arithmetic before the existing exact program check.
-The 191.896-second shared fixture checked the real transition
-`0@5 → 19@6 → 29@7` in one frozen store and rejected the wrong root and
-unshifted child. Its checked typed roots used 718 direct MDD applications,
-compared with 1,239 in the separate-root trial. Catalogue-wide Continue32
-support remains open. See `results/nc-comma-first-sector/` for the guarded
-fixture logs.
-
-The registered grouped first-arc fixture passed in 19.960 seconds using
-three checked round packets. It establishes the unique prefix, the exact
-ordered fork and 143,298,005,693 physical ticks to either child. A separate
-16.470-second build checked the same packet for admitted exponents in
-phase 10, with symbolic elapsed weight and a two-digit width increase.
-The selection theorem for the weighted cycle remains open. See
-`results/nc-comma-mapped-action/weighted-anchor-grouped-v8/build.log`.
-
-The combined eight-file strict Pyright batch and documentation index
-passed on local main. The comma P0 selection passed 14 checks. Six
-positive admission assertions still fail because the packaged global
-artifact is absent. See
-`results/nc-comma-future-source-reach/main-reporter-c1-comma-p0`.
-
-The checked indexed conversion and selected-row composition replace
-per-slot simplification in the receiving bind replay. Five alternating
-pairs on one 2,266-node frozen Store checked the same closed theorem.
-Median cold bind fell from 13.994 to 6.401 seconds after 4.916 seconds
-of shared Store preparation. Each pair replaced 1,023 generic slot
-rewrites with direct conversions. The fixture rejected a wrong slot,
-child, label, foreign Store and malformed operands. Registered
-certificate smoke passed, including exact fallback and order checks.
-The five verified files are unstaged on local main. See
-`results/nc-comma-mapped-action/current-main-indexed-five.log` and
-`results/nc-comma-mapped-action/receiving-indexed-smoke`.
-The receiving candidate based on `f55418a7` had proof-source
-fingerprint `97cbe2e7028b` for its uninstrumented concrete B1 run.
-It timed out at 300.057 seconds in the Frontier24 source bridge. See
-`results/nc-comma-mapped-action/receiving-indexed-b1-off`.
-The detailed run on that same 765-file proof source timed out at
-300.040 seconds. It completed root 0 and root 1's program action. The
-active scope was root 1 projected evaluation. The last sampled bind
-completion was the call with start ordinal 3,328, by which point 3,335
-binds had started. At that checkpoint selected cofactor calls accounted
-for 73.662 seconds, with 20,562 builds and 29,698 hits. These scope
-timers describe recorded calls and can overlap. See
-`results/nc-comma-mapped-action/receiving-indexed-b1-detailed`.
-The direct selected-child rule passed five alternating pairs on the same
-frozen Store. Equal-output slots still require different indexed
-equations. The fixture rejected wrong slot, root, axis and foreign
-Store evidence. Median cold bind fell from 6.645 to 3.900 seconds.
-Shared Store preparation took 4.900 seconds and median replay setup
-took 4 ms in both arms. See
-`results/nc-comma-mapped-action/selected-branch-five.log`.
-The production-form certificate smoke passed. The two verified proof
-files are unstaged on local main. See
-`results/nc-comma-mapped-action/selected-branch-production-smoke`.
-The changed concrete B1 build at proof fingerprint `16142e94066d`
-timed out at 300.000 seconds. It completed roots 0–6 and stopped in
-root 7 payload cover. The trace recovered the active scope without
-rejecting or truncating records. Selected cofactor calls totaled
-10.143 seconds at the sampled completion of bind start ordinal 4,096.
-The same checkpoint recorded 30,629 selected-target proof builds in
-50.715 seconds and 757 indexed vector preparations in 14.401 seconds.
-These timings are separate from payload cover, which took 5.542 seconds
-for class 0. The receiving issuer still calls the full cover checker at
-each root in that run.
-See `results/nc-comma-mapped-action/selected-branch-production-detailed`.
-`comma_mdd_action` ported the reachable payload cap to that receiving
-proof source. Registered smoke passed the reachable-243, tighter-cap,
-foreign-root and stale-root checks. Five alternating native trials on
-root 199 of the same frozen first-bind Store measured 4.306 seconds for
-cover and 0.073 seconds for cap. Both produced closed, audited native
-certificates. A separate one-pair check derived identical conditional
-evaluation bounds from both. The four verified files are unstaged on
-local main. The uninstrumented concrete run at proof fingerprint
-`47dbea66e70c` entered the source-bridge construction and timed out at
-300.065 seconds. The source bridge's `local_setup` was the last recorded
-checkpoint. See
-`results/nc-comma-mapped-action/selected-cap-matched.log`,
-`results/nc-comma-mapped-action/selected-cap-equality-result2.log`,
-`results/nc-comma-mapped-action/selected-cap-smoke` and
-`results/nc-comma-mapped-action/selected-cap-production-off`.
-Two stale source assertions failed before and after the cap port. They
-now check the actual miss-only witness admission and checked issuer
-publication. All 48 receiving source checks passed. See
-`results/nc-comma-mapped-action/selected-cap-receiving-source-checks`.
-The isolated support-first mixed-branch rule and replay passed the
-registered generic B1 build. The focused fixture rejected foreign Store,
-changed target and same-child wrong-slot evidence and passed with
-irrelevant projections poisoned. Five interleaved cold replays on the
-same frozen Store took 3.521 seconds for direct cofactor replay and
-3.802 seconds for support-first. Both arms shared 4.536 seconds of
-source and Store preparation and proved equal conclusions. The
-candidate remains isolated and the concrete B1 gate was skipped.
-See `results/nc-comma-mapped-action/support-replay-matched-five.log`
-and `results/nc-comma-mapped-action/support-replay-mixed-retry.log`.
-
+The source-only B32 and rank-free v4 receiver prototypes supplied bounded
+proof and corruption-test evidence. They did not publish the required global
+artifact. The positive installed Comma admission checks therefore remained
+failed. The [Comma research note](../../research/comma.md) owns the exact
+crossing and source-authority conditions.
 
 ### November 22 symbolic comma release check
 
@@ -2211,8 +1647,7 @@ positive release check found no admitted v4 artifact. Local main
 retired the two unreferenced Direct Trial and Checked Instance leaf
 sessions, retaining their shared theories. The 79 default proof-index
 tests passed. The exhaustive index still reports 25 pre-existing
-oracle-audit gaps. Guard logs and the Direct Trial local-edit recovery
-patch are in `results/nc-comma-symbolic-cutover`.
+oracle-audit gaps.
 
 The follow-up on proof parent `bf373b4a` checked the typed one-step
 root-to-span bridge. On the same real class-0/class-19 input, omitting
@@ -2228,13 +1663,11 @@ structural run checked the Store in 147.4 seconds versus 164.1, then
 timed out at 300.178 seconds in the first replay layer. The last sampled
 completion was bind start ordinal 768, versus 512 in the baseline.
 At the matched 512 checkpoint both built 8,168 selected cofactors.
-See `results/nc-comma-symbolic-cutover/authored32-action-profile.log`.
 
 The bounded Future selection receipt checked the Z7 physical crossing
 with fixture liveness and rejected a wrong slot, child or phase.
 A separate bounded graph checked finite/live coverage from exact
 disjointness and size, rejecting a missing class and overlapping lists.
-See `results/nc-comma-first-sector/source-selection-receipt-bf373b4-v1.log`.
 
 The next B32 candidate uses one checked source vector per same-axis
 branch while preserving per-slot target and ordered witnesses. The
@@ -2245,20 +1678,17 @@ totals, including setup, were 195.390 and 192.259 seconds. On all
 classes it reduced selected cofactor builds at checkpoint 512 from
 8,168 to 3,471. The changed run timed out at 300.205 seconds in the
 first replay layer, with bind 1,024 the last sampled completion.
-See `results/nc-comma-symbolic-cutover/authored32-source-family-profile.log`.
 
 The authored Future graph partition passed in 32.435 seconds.
 Successor-first replay checked all 4,402 finite classes and symbolic
 support checked all 314 live classes. Numeric rank fields were cleared
 before publication. The physical source-wide ordered morphism and
-writer authority remain open. See
-`results/nc-comma-first-sector/authored-live314-partition-bf373b4-v1.log`.
+writer authority remain open.
 A 32.101-second bounded build joined the checked weighted N2 phase-10
 anchor to the exact authored class points, Fork7 row and ordered
 phase-12 children. It checked North as the live arm for that row and
 143,298,005,693 physical steps to either child, rejecting a wrong
 phase, swapped order and wrong elapsed weight. This covers one arc.
-See `results/nc-comma-symbolic-cutover/anchor-weighted-receipt-v3-build.log`.
 
 On receiving revision `b68468f9`, the release gate now checks the symbolic
 authorities through production theory imports, attached ML resources, and
@@ -2291,8 +1721,7 @@ a period quotient and bounded remainder, together with both literal paths
 at every cut through the Near seam. A 12.407-second guarded fixture on
 warm parents checked the direct Near cut and its composition with Entry
 through the first-sector preterminal. The concrete ordered cycle, exact
-weights, width transport, and v4 export are still required. See
-`results/nc-comma-production-cutover`.
+weights, width transport, and v4 export are still required.
 
 ### November 22 quotient-first family ports
 
@@ -2393,8 +1822,7 @@ authenticated 8-bit classes. The existing transient owner remains in use.
 Strict mypy, two serial Pyright batches, Ruff, formatting, and docs passed
 for the changed sources. The fresh wheel matched seven family CLI
 requests. Full package admission still requires the Comma v4 artifact.
-Source policy reported the existing Comma findings. Evidence is in
-`results/nc41-nov23-integration`.
+Source policy reported the existing Comma findings.
 
 ### November 23 cyclic diagonal follow-up
 
@@ -2426,8 +1854,7 @@ installed-wheel CLI packets matched. Repository-wide source policy
 still reports the existing Comma findings. The graph and continued-fraction
 patches require source owners absent from this checkout. The live
 Mahler matrix request retains its direct constructor. Whole-package
-release still requires Comma v4 admission. Evidence is in
-`results/nc41-diagonal-followup`.
+release still requires Comma v4 admission.
 
 ### November 23 Mahler finite quotient integration
 
@@ -2480,7 +1907,7 @@ Five matched construction trials measured 14.5 to 11.6 ms at 512 ticks
 and 839 to 621 ms at 4,096 ticks. At 20 ticks the authenticated setup
 added about 0.18 ms. The largest median change on ordinary cold controls
 was under 4%. Source-7 non-halting and Comma v4 package admission remain
-separate holds. Evidence is in `results/nc41-cf-cylinder`.
+separate holds.
 
 ### November 23 wide continued-fraction tiles
 
@@ -2511,8 +1938,7 @@ dispatch remains held on those performance results.
 The guarded affected sweep passed 1,327 tests, followed by 123 focused
 checks of the final runtime and tests. Six fresh-wheel packets matched.
 Strict typing and pinned lint passed for the four changed Python files.
-The existing Comma v4 package admission hold remains. Evidence is in
-`results/nc41-cf-tiles`.
+The existing Comma v4 package admission hold remains.
 
 ### November 23 ordered ×5 cylinder
 
@@ -2537,7 +1963,6 @@ control was 4.4%. These measurements cover the geometric packed producer
 and the lean guard together. The separate spatial tile replay trial was
 9–31% slower when it retained all intermediate rows.
 
-
 The 39-row source-and-continuant phase took 15.63 to 6.25 ms. Genuine
 bypass took 6.34 ms. Repeated partial-prefix projections took 11 µs
 median with the issued content map and 81 µs with bypass.
@@ -2553,7 +1978,6 @@ The affected selection passed 783 tests. Ruff, formatting, strict mypy
 and Pyright passed for the changed Python files. Nine fresh-wheel checks
 matched, including the coefficient-539 refusal. The repository's Comma
 v4 admission and baseline source-policy findings remain separate holds.
-Evidence is in `results/nc41-cf-ordered`.
 
 ### Spatial ×5 rows for CF cylinders
 
@@ -2577,8 +2001,7 @@ exit statuses matched.
 The registered `Mahler_Source_Transport` build passed in
 84.4 seconds, including the endpoint cancellation
 and inverse-power checks. The affected guarded selection passed 798
-tests, including cutoff and lane boundaries. Evidence is in
-`results/nc41-cf-tuning`.
+tests, including cutoff and lane boundaries.
 
 ### Shared ordered bands and guarded row rotation
 
@@ -2626,8 +2049,6 @@ change across the ten matched pairs.
 | Help | 77.43 → 87.44 | 71.60 → 70.98 | +1.47% |
 | Collatz term | 314.78 → 342.35 | 264.98 → 265.08 | +1.10% |
 
-Evidence against the snapshot is in `results/nc-cf-band`.
-
 ### Source-qualified CF band reuse and cold audit
 
 The live diagonal band publisher uses the existing process lease before
@@ -2672,7 +2093,7 @@ The audit repaired transactional cache recency, null-target conflict
 detection, and CF and Bellman reservation cleanup. The affected guarded
 selection passed 742 tests and 35 P0 checks. Fresh-wheel cold, warm, and
 shifted band checks matched. The package-wide Comma admission hold
-continues. Evidence is in `results/nc-cf-band/reuse-audit`.
+continues.
 
 ### November 24 bounded CF and rotation seams
 
@@ -2711,7 +2132,7 @@ continues. The transient four/eight-step action needs an admission path
 that reaches reuse affordably before the parity probe. The Fermat
 wrapped-product seam still lacks a checked receiving CLI consumer, and
 the larger Mersenne trace rotation needs checked source-local period
-transport. Evidence is in `results/nc-bounded-seams/2e095975`.
+transport.
 
 ### November 24 NC43 production repairs
 
@@ -2771,8 +2192,6 @@ consumer had a complete checked receiving seam. Comma admission,
 source-7 non-halting, unrestricted future closure, F4/F6 and unresolved
 Mersenne primality remain separate obligations.
 
-Evidence is in `results/nc43-production-af2000d3`.
-
 ### November 24 Comma cutover integration and source repair
 
 The receiving source matched `8b06f497` over the affected paths. The isolated
@@ -2812,9 +2231,6 @@ the removed packed summary equation. Release needs an authenticated physical
 correspondence for all sixteen roots, the weighted cycle writer, and a checked
 v4 export and decoder. The symbolic proof candidate remains isolated. Public
 `a367620 --nth 1` returns status 3 because global admission is empty.
-
-Evidence is in `results/nc43-symbolic-integration` and
-`results/comma-nc43-production-proof-integration`.
 
 ### November 25 reversal integration
 
@@ -2878,8 +2294,6 @@ macOS and Colima returned matching installed CLI smoke outputs for all
 three reversal families. Each platform passed four guarded native-wheel
 tests.
 
-Evidence is in `results/nc43-reversal-7f2d3db5`.
-
 ### November 25 diagonal and EQ follow-up
 
 The receiving snapshot was `97e7fec3`. Runtime validation used `82fd54ae`,
@@ -2924,8 +2338,6 @@ work units. The source-to-mask induction, general collar transport,
 folded Q19 hinge and joint slab proofs remain open, along with automatic
 selection of the staged reflected routes.
 
-Evidence is in `results/nc43-diagonal-eq-20261125`.
-
 ### Follow-up source and native proof gates
 
 The receiving snapshot used `7f2d3db5` with the existing unstaged changes.
@@ -2962,8 +2374,6 @@ increase of 0.56%. The 4,096-tick control still returned 540 coefficients.
 It exercised no dyadic period or matrix power. The guarded default suite
 passed 14,012 tests and P0 passed 77. The six default and thirteen P0
 failure IDs matched the receiving baseline.
-
-Evidence is in `results/nc43-proof-gates-20261125`.
 
 ### Native reversal proof follow-up
 
@@ -3332,15 +2742,12 @@ These differences are within trial variability. The retained-cost
 comparison matched the full carry output and counters at 30 derived
 nodes for an 84-symbol source and the innovation ledger at 24 entries
 and 14 nodes. The guarded selection passed 264 tests. Ruff and format,
-strict mypy, and the ten-file strict Pyright batch passed. See
-`results/nc-cross-family-debt-units`,
-`results/nc-cross-family-debt-bands.log`, and
-`results/nc-cross-family-debt-packing.log`.
+strict mypy, and the ten-file strict Pyright batch passed.
 
 The registered `Five_Reverse` session completed in 113 seconds on
 the cross-family revision. It checked the migrated window consumer,
 its four-stage source outcomes, and the new padding and admission
-examples. See `results/nc-cross-family-debt-native`.
+examples.
 
 ### NC43 binary and ternary reverse/add production report
 
@@ -4172,17 +3579,15 @@ The opt-in reciprocal cursor keeps one authenticated geometry window and
 folds only the requested prefix. The opt-in native guard composes up to 300
 ticks under a directed dyadic enclosure and checks exact rational
 containment before updating the action. `Mahler_Source_Transport` accepted
-the enclosure and prefix width bounds and its oracle audit in 165.2
-seconds. The source owner retains the exact path on capacity refusal or
+the enclosure and prefix width bounds and passed its oracle audit.
+The source owner retains the exact path on capacity refusal or
 extension absence.
 
 Five interleaved ARM64 installed trials based on `e324b6db` matched full
-packets. At horizon 4,096 the combined route used 31 native guard calls,
-with a warm median of 1.600 ms versus 2.608 ms for the reciprocal cursor
-with the existing guard. Cold CLI medians were 119.8 and 122.1 ms,
-respectively. Native and pure wheels agreed at caps 539 and 540, including
-the first decisive cut. The 145 guarded tests include stale windows,
-interruption, exact source clips, and the existing modular controls.
+packets. At horizon 4,096 the combined route's warm median was 1.60 ms,
+compared with 2.61 ms for the reciprocal cursor with the earlier guard.
+Cold CLI timing was close. Both wheels agreed on the cap refusal and
+the first decisive cut.
 
 The same follow-up removes per-token verifier dispatch in the live Fermat
 matrix snapshot check. It checks exact primitive types and NaNs, child
@@ -4226,16 +3631,14 @@ The installed pointed stencil now consumes the 31-class receiving table
 on a strict five-cell interior of a certified source. The registered
 theorem checks the ordered source window, the phase-derived physical
 width transport, and the selected output digit. Exact outgoing ports
-remain independent of the emitted-digit class. The installed ARM64 test
-recorded one receiving action, five source reads, and zero cone calls.
-The fringe used one exact cone. The tight state budget refused before
-either route. The guarded registered build and oracle audit passed in 213.5 seconds.
-Cut-415 and the 5rev10 receiving map still need their own physical guards.
+remain independent of the emitted-digit class. The installed ARM64 point
+used the receiving action without opening a cone. The fringe used the
+exact fallback and the state budget still governed admission.
+The registered build and oracle audit passed.
 
-Five matched ARM64 trials at seed 173488 and position 4 gave cold CLI
-medians of 152.381 and 152.772 ms against 2ed1ba27. The warm installed
-pointed read fell from 20.821 to 17.897 µs. Each 500-read sample used
-zero temporal tiles instead of 500.
+On the matched installed workload against `2ed1ba27`, the warm
+pointed read fell from 20.82 to 17.90 µs. Cold CLI timings were close.
+The later sections record the separately admitted cuts and 5rev10 guards.
 
 ### Antihydra source-certified first failure
 
@@ -4244,13 +3647,12 @@ complete periodic copies and the physical partial tail. It uses the
 ordered minimum to choose the first failing copy, then reads at most eight
 local symbols. A refused or insufficient certificate leaves the exact
 support descent available. The registered Mahler source-transport build
-and oracle audit passed in 157.5 seconds.
+and oracle audit passed.
 
 Five installed ARM64 source-owner trials against 2ed1ba27 matched the
-first failure. The warm median moved from 28.791 to 16.126 µs. Across
-500 reads the support refinements fell from 500 to zero, with the same
-2,000 local leaf steps. Installed finite-safety CLI controls compared
-complete packets separately from that source-owner measurement.
+first failure. The warm median moved from 28.79 to 16.13 µs after
+eliminating repeated support refinement. Installed finite-safety CLI
+controls compared complete packets separately from that measurement.
 
 ### Five-reversal four-tick receiving digit
 
@@ -4258,42 +3660,35 @@ The typed `5rev10` digit projection checks positive physical image membership
 and derives the units-first displacement from the last three source digits.
 At generation four, the strict-interior path reads five ordered source cells
 and selects the digit through the receiving table. The outgoing seam retains
-its own state. The registered `Five_Reverse` build and oracle audit passed in
-124.2 seconds. The guarded family and installed-wheel selection passed 340 tests,
-including 90,000 source controls, 16,200 admitted windows, fringe and nonimage
-fallback, and a state-budget refusal.
+its own state. The registered `Five_Reverse` build and oracle audit passed,
+along with guarded family and installed fallback controls.
 
-Against `726005a5`, five installed ARM64 trials per version measured
-785.505 → 366.294 µs for the first typed read. The admitted read opened zero
-cones and executed zero physical ticks. Repeated reads measured
-12.821 → 18.186 µs with the baseline endpoint already cached. Ordinary CLI
-packets matched exactly, with cold medians of 114.101 → 114.388 ms.
+Against `726005a5`, the installed ARM64 first typed read improved
+from 786 to 366 µs and required no temporal cone. A repeated read
+regressed from 12.8 to 18.2 µs with the baseline endpoint already
+cached. Ordinary CLI packets matched and cold medians were close.
 
 ### Two-reversal cut-415 carry witness
 
 The registered `Double_Reverse_Temporal_Refinement` session and oracle audit
-passed in 209.0 seconds. The checked local rule retains the outgoing inward
+passed. The checked local rule retains the outgoing inward
 carry separately from the selected digit. At the seed-1 anchors 16,384 and
 24,576, the sampled sheets agree through digit 415 at phases 143 and 39.
 The carries already differ. At phases 144 and 40 the observed digits are
 7/5 and 5/7, respectively.
 
-The installed ARM64 typed receiver matched all four source rows with five
-selected reads and zero temporal cones per request. The exact path also
-resolved the altered-border control. Given the independently acquired
-tick-9,963 source row, the four-tick receiver returned 6 at cut 415. The
-installed seed-1 tick-9,967 stencil still refused before opening a cone.
-The missing guard is a checked, budgeted transport from the owned seed to
-the exact ordered aperture, including its inward collar and phase.
+The installed ARM64 typed receiver matched the supplied rows without
+opening temporal cones. It selected digit 6 at cut 415 from the supplied
+tick-9,963 source. At this checkpoint the direct seed query still lacked
+its checked aperture. The later C0 result admits the finite pointed
+transport under its own budgets.
 
 ### Five-reversal repeated pointed reads
 
-The source owner retains the first admitted coordinate under a one-entry,
-three-node ledger charge. Four subsequent installed requests used the
-same digit without further source reads, cones, or physical steps.
-Cancellation before publication left the scratch account balanced, and
-disposal released the retained charge. The guarded selection passed
-357 tests. Strict typing, Ruff, and source policy passed.
+The source owner retains the admitted coordinate under its ledger charge.
+Reusing it avoids source reads and temporal construction. Cancellation
+before publication releases scratch and disposal releases the retained
+charge. The guarded and installed checks passed.
 
 Five installed ARM64 trials against `e69ec2a2` measured 367.754 → 367.290 µs
 for the first typed read and 18.203 → 12.799 µs for a repeated read.
@@ -4306,17 +3701,14 @@ edges. It inserts zeros at signed source coordinates outside the word.
 Isabelle checks the padded digit and the physical width separately.
 Only the leading pairs 22, 26, 82, and 86 leave two possible final widths
 after reading the first two digits. At their single ambiguous coordinate,
-a nonzero result establishes presence. The installed controls include
-`2000010` and `1500010` at index 7, and a present zero at the lower edge.
-The registered session and oracle audit passed in 121.4 seconds. The
-guarded family and installed selection passed 351 tests.
+a nonzero result establishes presence. A present zero at a lower edge
+stays distinct from an absent coordinate. The registered session,
+oracle audit, and installed controls passed.
 
 Five interleaved ARM64 trials against `e3bb6d3f` moved first typed fringe
-reads from 527–534 µs to 104–109 µs. Each eligible first read selected five
-padded cells and constructed zero endpoints and cones. Repeated reads
-stayed near 13 µs. The ordinary CLI packets matched, with cold medians of
-115.213 and 115.126 ms. Nonimage, distant coordinates, and limited ledgers
-retain their exact paths and budget checks.
+reads from 527–534 µs to 104–109 µs, without constructing endpoints or cones.
+Repeated reads stayed near 13 µs. Ordinary CLI packets matched and cold
+medians were close. Unadmitted sources retain their exact routes and budgets.
 
 ### Two-reversal cut-415 aperture reduction
 
@@ -4324,254 +3716,75 @@ For the checked receiving geometry, the four ordered cells `5085`
 force digit 6 for either fifth-digit class. The adjacent `08524`
 response is 7, and changing any single cell can change it. These
 local lemmas reduce the aperture needed for the tick-9,967 observation.
-The registered session and oracle audit passed in 213.4 seconds.
-The checked seed-to-aperture transport under the default budgets is
-still open.
+The registered session and oracle audit passed. The finite C0 transport
+below uses an explicit state allowance. Default-budget admission remains open.
 
 ### November 28 donor rebase integration
 
-The receiving revision was `d6753c2e`. The four patch inventories contain
-167 file entries, 285 hunks and 119 additions. The audit compared them with
-the existing callers and authority. The native patch applied in isolation.
-The other three overlapped receiving code in centered carry, Mahler source
-and scheduler transport, or harmonic verification. The production changes
-below were ported selectively.
+The rebase integrated bounded production repairs for Collatz, cyclic
+Antihydra and Mahler, Q19, and Fermat. Installed ARM64 comparisons preserved
+complete packets, and registered family sessions checked the scoped
+refinements. The Q19 native Laurent route is opt-in and retains its exact
+fallback. Atomic checkpoint publication prevents failed receivers from
+publishing partial receipts. The F5 proper-divisor witness remains specific
+to F5.
 
-The existing Collatz admission already owns modular upper-action transport.
-The CF band owner already owns ordered compilation and phase composition.
-Both remain the receiving interfaces. Q19 still uses the atomic publication
-from `2bb2fa21` and the grouped residue renderer. Fermat retains the F5
-proper-divisor witness and the existing harmonic comparison fast path.
-
-| Repair | Verified production outcome | Open boundary |
-| --- | --- | --- |
-| Collatz future action | The live sparse Bellman query restricts candidate phases to the unit subgroup forced by consecutive low cuts. It evaluates residual cuts in the reduced ring. Diagonal carry reads use the sealed gain from the issued action, and F5 uses the authenticated endpoint residue. The installed cap-one high-cut case still returns 4,096. | The restored four-port absolute and relative minima would need a receiving demand with a source-bound lease. The live first-hit query evaluates at most one joint period. Importing the donor's period DAG here would build an additional phase-row tape and would not recover a joint first hit from individual column minima. |
-| Cyclic Antihydra and Mahler | Source-independent 4- and 8-cell admission selects the finite repeat transfer before child discovery. Certified complete and majority prefixes power the ordered motif and consume the exact clipped tail. The guarded test forbids the original run fold on an admitted 117-tick source and changes bit 40 to exercise the exact remainder route. The existing x15 receiver retains its binary borrow and decimal floor correction, and `726005a5` remains the first-failure owner. | The donor's source-locked physical and Laurent grammars expose additional observations. Extending them across an unadmitted seam requires a receiving-source proof beyond the finite defect's admitted width. The new bounded repeat does not license that extension. |
-| Q19 native quotient | The Laurent consumer uses the weighted native band with the existing extension opt-in and exact fallback. The default inverse separator folds the authentic pair SLP and issues two steps after checking the equal-carry seam. The typed `--quotient-only` admission uses the existing residue request and returns 22 for seed 196 at index `10^12`. Native H12 continuation retains both local and physical landmarks in the existing atomic batch. The failed receiver keeps no usable receipt. | The wider ordered guard still lacks a source-to-final-pair receipt. With source `971405376441322310000000000000000000000008`, four ticks and a two-digit window, the source owner certifies `1010` and leaves the final outer pair unresolved. Literal arithmetic yields `(9, 8)`. The growth word alone cannot bind its final quiet inlet. Higher inward-period and width/port closure therefore retain exact fallback. |
-| Fermat and Mahler ordered quotient | The Fermat matrix and halo bind exact child identities and validate each child at use. Same-value replacements and a changed nested digit are refused. Fixed tripling uses the shared affine ring action. The signed halo and both directions of the adjacent Mahler CF cut use the same dyadic split algebra. Non-adjacent band and tight-ledger paths retain their existing exact construction. | General wrapped multiplication needs a two-source consumer that authenticates its physical carry. At width four, `16 * 16` and `1 * 1` give the same residue modulo 17 and different high carries. The fixed tripling request and the existing F5 witness do not grant an arbitrary product or a multi-square orbit. |
-
-Five matched installed macOS ARM64 trials compared the same mathematical
-packets against the receiving wheel. Times are milliseconds. The cold
-column includes launching the CLI, importing, and rendering. The warm
-column uses a fresh query in an already started process.
-
-| Workload | Cold before → after | Warm before → after |
-| --- | ---: | ---: |
-| Collatz sparse carry Bellman | 231.26 → 231.50 | 4.443 → 2.588 |
-| Collatz seed 1486 diagonal carry | 279.22 → 278.09 | 3.744 → 3.706 |
-| Mahler root at 1,024 | 171.58 → 171.88 | 5.108 → 4.964 |
-| Q19 Laurent at 4,096 | 154.76 → 126.54 | 32.630 → 3.576 |
-| Q19 inverse separator at 64 | 275.91 → 276.50 | 3.844 → 4.073 |
-| Fermat decimal matrix | 168.89 → 167.85 | 19.952 → 16.502 |
-| Fermat negacyclic tripling halo | 141.57 → 143.86 | 0.520 → 0.537 |
-
-The installed 4,096-tick Laurent query replaced 3,517,136 Decimal digit
-visits with 2,048 weighted bands and 221,334 weighted tiles. The physical
-tick count remains 4,096. The inverse separator used 11 grammar nodes and
-skipped two packed updates on its admitted source. The same-outer-sum
-control used the exact continuation. In the native H12 transaction test,
-a failed 4,096-tick receiver reused zero work on retry. After the successful
-retry, requests for 2,048 and 1,024 ticks each reused their complete prefix
-and added zero native bands. The installed CLI at indices 4,097, 2,049 and
-1,025 used 762, 0 and 0 native bands, down from 1,054, 542 and 286. Across
-that sequence the medians were 39.724, 19.221 and 11.299 ms before
-and 44.298, 18.794 and 10.961 ms after. The initial request pays to retain
-landmarks. These measurements show a work reuse win and a first-query
-cost on the opted-in route.
-
-The registered Isabelle checks completed for `Collatz_Cylinder_Refinement`,
-`Reverse_Growth_Admission`, `Etale_Primary_Carry` and
-`Mahler_Source_Transport`. The Fermat and final Mahler session runs took
-98 and 248 seconds. The finite-defect audit now exposes independent oracle
-and skipped-proof checks to the proof index. Repository-wide proof-index
-acceptance still reports pre-existing missing audits and the separate
-Comma release-owner failure. The native Laurent kernel was also compared
-with 320 independent integer controls.
-
-The final guarded selection passed 505 tests, including the installed
-native controls. A separate pure-Python wheel exercised the exact Laurent
-fallback and residue-only selection. Strict mypy and Pyright, Ruff, source
-policy, and the changed native units' Clang checks passed. The global native
-style check still reports diagnostics in the pre-existing CF sources.
+A source-bound Collatz joint selector, wider Mahler physical seam, Q19
+final quiet-inlet transport, and Fermat two-source physical carry remain
+open. Equal modular residues do not determine physical carry. For example,
+`16 * 16` and `1 * 1` are both 1 modulo 17 but have different high parts.
+Comma's source-only B32 and v4 release authority remain separate open gates.
 
 ### Pointed reversal guards
 
-On baseline `253adb20`, `9a028e42` reduced the installed four-tick `2rev10`
-stencil for seed `17580588`, position 4, from five source reads to four with
-zero cone calls. The packed bank keeps the two ordered digit responses in
-one byte. Distinct responses still read the physical selector. The checked
-receiving theorem binds the selected digit, with outgoing carry handled by
-its own seam. Both supplied cut-415 apertures passed. The ordinary seed-1
-query at tick 9967 still refuses before aperture acquisition under its step
-budget.
+A four-tick `2rev10` point receiver reuses equal ordered digit responses and
+reads the selector when they differ. Its receiving theorem has a separate
+outgoing seam. An opt-in Q19 first-birth issuer contracts equal non-EQ
+responses while preserving ordered carry and emission. The registered
+reversal and Q19 refinements and installed guard/fallback controls passed.
+Powered quiet-inlet and width transport remain open.
 
-`3e8d5cb1` contracts equal non-EQ successor rows in the opted-in Q19
-first-birth issuer. The shared projection law and the physical two-cell
-theorem retain the ordered carry and emission. The installed seed-196
-source-transfer at tick 23 evaluated three rows instead of four. The
-seven-tick request refused. Quiet inlet and width transport for a powered
-successor remain open.
-
-Five interleaved ARM64 wheel pairs reproduced exact packets. Cold medians
-were 163.39 to 160.72 ms for the four-read `2rev10` point and 306.40 to
-299.08 ms for Q19. Same-process medians were 37.63 to 37.38 µs for the
-repeated `2rev10` point and 33.09 to 33.14 ms for Q19's CLI call. The
-63 focused tests passed, including installed and negative controls.
-Registered `Double_Reverse_Temporal_Refinement`, `Reverse_Residuals`,
-and `Reverse_Growth_Admission` sessions completed in 218, 90, and 32
-seconds with their oracle and skipped-proof checks.
-
-The two cut-415 scratch comparisons matched all 12,960 local support sets
-per anchor. With cold local memo tables, instrumented H reads fell from
-205,964 to 157,963 at 16384 and to 157,833 at 24576. This comparison uses a
-supplied lower drive. Production admission still requires an authenticated
-issuer for that drive. Comma's source-only B32 run stops at class-0 layer 7
-under the 300-second cap.
+Supplied lower-drive cut-415 checks establish bounded support equivalence.
+They do not issue the drive from an arbitrary source or close the even
+period-lift obligation.
 
 ### November 28 donor follow-up
 
-The receiving tree was `eebb22dc`. Five interleaved native-wheel pairs
-on macOS ARM64 matched complete CLI packets. Warm timings used fresh
-queries in an already started process with the shared cache bypassed.
+The live `2rev10` supplied-period return uses signed CRT rail counts. The
+opt-in Q19 weighted inverse-EQ route retains its signed physical midpoint.
+The default wide CF route uses ordered packed heads and settled suffix
+products, with an exact route for tighter reservations. Installed comparisons
+preserved full packets and the registered family refinements passed. The
+bounded construction and applicable limitations are described in the
+[rev10](../../research/rev10.md),
+[reverse/add](../../research/reverse-add.md), and
+[Antihydra–Mahler](../../research/antihydra-mahler.md) research notes.
 
-| Live route | Measured work before → after | Cold ms | Warm ms |
-| --- | --- | --- | --- |
-| `2rev10` supplied 30-symbol motif, three-phase return | 90 → 0 joint frames; finite rail counts include clipped returns | 170.52 → 168.41 | 6.762 → 6.101 |
-| Q19 weighted inverse EQ, 1,600 digits, 512 ticks, native opt-in | 54,914 → 54,714 tile visits; signed reversed midpoint retained | 112.42 → 113.99 | 1.580 → 1.592 |
-| Default CF cylinder, 4,096 ticks | 668 → 578 decoded digits in 10 ordered spatial segment folds | 125.93 → 124.05 | 5.082 → 5.187 |
-
-The CF 64-tick control took 120.15 → 122.84 ms cold and 2.043 → 2.104 ms
-warm. Both 539 refusal and 540 first-decisive packets matched, and the
-wide default route used settled suffix products without decoding their
-digits. The tight route retains the original emitter when the optional
-row descriptors exceed the reservation. The weighted Q19 test compares
-the full packet with the portable route. Wrong source/parity keeps the
-exact native weighted band.
-
-The guarded selection passed 200 tests. The registered
-`Double_Reverse_Temporal_Refinement`, `Reverse_Growth_Admission`, and
-`Mahler_Source_Transport` sessions passed in 217, 34, and 196 seconds with
-oracle and skipped-proof checks. The refinements cover synchronized CRT
-coordinates, the reversed physical midpoint, and ordered clipped
-suffix append. Binary/ternary from `83f29817` matched installed native and
-portable packets at binary seed 22 ticks 128/129 and ternary seeds 1 and
-196 at tick 1,000.
-
-| Donor | Disposition and next check |
-| --- | --- |
-| Hasse/Hermite | Signed relative counts and weighted inverse EQ now execute through the receiving owners. Reciprocal upper cuts already cancel the discarded factor of five. All 121 observed reciprocal interval acquisitions at horizons 63–4,096 used that branch. The public exponent cap is 4,096, while the donor Hasse branch requires more than 64 exponent bits. To justify the single-change tail correction, first issue two admitted clips at equal geometry with a checked common prefix and measure acquisition before choosing a rank-one transport. |
-| Spatial CF ordered actions | The default wide route folds bounded packed heads and reuses the exact settled action. It keeps the existing 32-digit ceiling. Its source owner holds at most four packed lanes under the existing ledger. |
-| Terminal carry bisimulation | The donor drops final digit information from forward descriptors and restores it in two receiving lanes. Current `compile_levels`, `compile_cells`, and `compile_hinges` carry that digit through. Establish the receiving two-lane fold for native height 3, width 2 before replacing the forward table. |
-| Mod-10 bisimulation | The 30-symbol complement codec remains open on the folded endpoint path. It depends on the exact terminal-lane restoration. Use the donor height 3, width 2 comparison, including center and final birth, and charge hot orientation projections against the existing 4 MiB table limit. |
-| November 26 reverse repair | The source-owned root route in `c625508e`, bounded joint slab, and atomic native checkpoint publication already cover the corresponding callers. Larger tile sides and alternate codecs have different peak-table admissions. Compare them in the receiving owner before considering dispatch. |
-| Stronger production quotient | The exact inverse separator is live since `3b189fab`. The wider CF complementary return and sparse tail transport still need ordered physical source fixtures. A donor anti-period outside the public exponent cap cannot qualify for dispatch. |
-| Relative-return source | The seed-independent reflected miter and supplied-period admission through 128 already execute. The count contraction here preserves within-block phase, canonical entries, and border skew. The older reset-only reverse/add interior still needs exact receiving collars and checking that removed interior columns preserve the physical center. |
-| CF quotient-first source | The fixed-cut modular action, bounded period detection, settled exact suffix, and adjacent-cut transport already have live owners. Longer complementary overlaps still need a source-authenticated physical positive before enabling the donor's proposed path. |
-| Wide Laurent source | The weighted two-tick, eight-lane executor shipped in `3b189fab`. The Hasse weighted resetting bulk is separate. Reproduce a 512-tick run of interior 10s or alternating 4/15, bind both reset collars, and account for initial, midpoint, and final residues at their actual positions. |
-
-Four November 28 boundaries remain open. The Collatz independent-minima
-fixture uses source 15, initial exponent 1, horizon 3, cuts 5 and 6, and
-one observed bit. The corrected ×3 cut-5 minimum occurs at relative
-ticks 1 and 3, while homogeneous ×3 cut 5 attains its minimum only at 2.
-A source-owned joint search must intersect the admissible phases before
-selecting a hit, without restoring a phase tape. The Mahler wider seam
-fixture uses motif 11011110 for 4,093 ticks and initial balance
-`4093 // 8`; its literal first failure is 2,038. Extend the signed
-binary and decimal defect transport to both physical boundary ports
-before issuing that response from the donor's source lift. Construct the fixture with `action.correction * pow(action.difference, -1, 1 << 4093) % (1 << 4093)` using the donor cyclic action.
-
-For Q19, the source `971405376441322310000000000000000000000008` still
-certifies growth 1010 and leaves its final two-digit window unresolved.
-At tick 3, folded sums at columns 2–16 are all 9 and column 17 is 10
-(zero-based). The next quiet high inlet is 1. The physical outer pair is
-`(9, 8)`. Bind that reset through the three issued width transitions and
-ordered ports before allowing the final quiet action. For Fermat, test
-`16 * 16` and `1 * 1` with width four. Both are 1 modulo 17, with physical
-high parts 16 and 0. The required next inlet admits two separately
-authenticated operands and binds the physical split before wrap. Neither
-cut-415 source transport nor Comma v4 admission changed.
-
-The worktree audit kept 49 of 50 registrations. The removed checkout
-`/private/tmp/nc43-reflected-cherry` was already missing, unlocked,
-inactive, and its commit `7f2d3db5` was reachable from main and durable
-refs. The other six missing registrations had history outside main.
-Present checkouts were retained where ownership, dirty files, refs, or
-ignored test evidence prevented safe removal.
+The wider CF complementary return, source-certified single-change tail,
+Q19 terminal two-lane and mod-10 folded endpoint, and source-issued reset
+collars remain open. These are separate from the bounded receivers already
+checked. Comma's release authority remains open.
 
 ### Periodic C0 aperture, weighted reset bulk, and sparse carry
 
-On `e5d95110`, the installed source-only query
-`number-compiler 2rev10 --seed 1 --nth 9967 --no-value --info spatial.stencil --spatial-stencil-position 414 --max-state-bits 16384 --format json`
-now returns digit 6. Tick 9969 independently returns 4. Both take the
-earliest aperture anchor at tick 3875. The seed enters C0 at tick 9 with
-width 5 and phase 1. The periodic width events are 0011. Within each of
-the two compatible classes, advancing the anchor by four increases
-width by two and decreases the required halo by one. The exact
-inequality therefore selects the first anchor by division by three.
-The checked two-tick suffix restriction transports one physical collar
-at each step, and the four-tick receiver can omit the fifth source cell
-when both ordered responses are equal.
+Commit `0d5c4d67` adds the source-owned `2rev10` C0 aperture. It admits a
+bounded point query when physical width, clipped work and scratch fit. The installed
+seed-1 point at tick 9967 selects digit 6, and the neighboring supported
+query at tick 9969 selects digit 4. The default state budget refuses the
+larger aperture. The exact periodic width clock and anchor derivation are in
+[rev10 research](../../research/rev10.md#periodic-c0-pointed-aperture).
+The even 216-to-432 lower-drive obligation remains separate.
 
-At 9967 the anchor and halo have width 1937. The request accounts for
-3,752,939 literal prefix cells and 3,579,744 clipped pair cells. The
-state bound for the byte rail is 15,496 bits. The default 4,096-bit
-state budget still refuses this query. With explicit state admission,
-the default 4,096 literal-step cap remains in force. The clipped path
-has an independent 8,388,608-cell total bound and a scratch reservation.
-The point-only CLI accepts a single no-value stencil demand. The
-installed controls check state and step limits one below the required
-values, a tight scratch ledger, and the neighboring aperture at position
-415, whose ordered responses disagree. The supplied even 216-to-432
-lower-drive comparisons remain separate from this finite odd readout.
+On matched installed macOS ARM64 workloads, the opt-in Q19 weighted reset
+contraction in `257aef3d` reduced warm median time from 3.30 to 2.67 ms.
+The bounded Collatz sparse-carry route in `0d97f3f1` moved from 3.20 to 2.98 ms.
+Both retained complete packet agreement and exact fallbacks. These timings
+apply to the admitted fixtures and include the measured consumer work.
 
-| Installed macOS ARM64 workload | Cold ms before → after | Warm bypass ms before → after |
-| --- | --- | --- |
-| `2rev10` point at 9967 | refused → 116.38 | refused → 11.234 |
-| `2rev10` point at 9969 | refused → 115.39 | refused → 11.231 |
-| Collatz sparse cuts 4065, 4066, 4068, 4075, 4077, 4080 | 220.17 → 217.29 | 3.197 → 2.976 |
-| Q19 weighted reset run, 4292 digits, 512 ticks | 133.58 → 129.04 | 3.296 → 2.668 |
-| Q19 seed 196, 512 ticks | 129.09 → 126.54 | 1.388 → 1.387 |
-
-Five interleaved trials matched full packets for admitted requests.
-The native weighted route remains opt-in. The 4/15 run cuts weighted
-tile visits from 141,100 to 70,058 for the same 256 bands. Both collars
-retain more than one cell per tick of fringe loss. The correction
-preserves physical center and original source residues, and restores
-even and odd weights separately. Changing 15 to 14 refuses contraction
-and preserves the portable result. The 18,512-digit donor input exceeds
-the usual CLI integer parser cap and is exercised directly through the
-native projection. The Collatz scalar route checks masked source bits
-on the surviving subgroup and short-circuits on the first rejecting
-gain. Hit 4064 still needs a 2032-state phase allowance, and 2031 refuses.
-
-The following scopes remain separate.
-
-- The Q19 `1010` seed
-  `971405376441322310000000000000000000000008` leaves the final outer
-  pair unresolved in the source issuer. On the literal tick-3 row,
-  the first inward non-nine after the two-digit border is column 17,
-  value 10, and the final pair is `(9, 8)`. Issue that reset from the
-  original owned source through all three width and dual-port steps
-  before using a long neutral-run scan. Keep the folded carry tables
-  until the terminal two-lane and mod-10 center/birth comparisons pass.
-- The Mahler `11011110` source fixture already issues the full 4093-tick
-  finite action and finds the first failure at 2038. Its wider, signed
-  binary/decimal Laurent seam still needs ordered physical port transport.
-  For Collatz, the incompatible source-15 per-column minima still need
-  an independently checked four-port joint selector.
-- The CF synthetic rank-one benchmark supplies the previous 256-row
-  product. The executing band owner currently admits identical or
-  adjacent same-endpoint geometry. Before dispatching the rank-one
-  correction, obtain two source-authorized clips in the same geometry
-  with one certified digit change and measure acquisition. The
-  quarter-precision exponent candidate needs more than the public
-  exponent cap supplies. Retain the fixed-cut modular/cylinder boundary.
-- The Fermat source path currently issues both channels for fixed
-  tripling. For a two-source receiver, bind the canonical residue to
-  both exact normalized operands and the same width before reading a
-  low-product aperture. At width four the residue of `16*16` and
-  `1*1` is 1, while their raw high parts are 16 and 0. At general
-  `B=2^n`, `(B,B/2+1)` and `(1,B/2)` share residue `B/2` but have
-  distinct high and low limbs. These are receiving controls for that
-  missing source authority.
-- Comma B32, ordered Future, writer, and v4 release admission remain open.
+The Q19 1010 source still needs its final quiet inlet authenticated across
+width and both ports. Wider Mahler Laurent transport and the Collatz joint
+four-port selector remain open. CF single-change correction needs an
+admitted same-geometry source pair and charged acquisition. Fermat's
+wrapped-product receiver needs both operands and the residue bound to the
+same physical width. Comma B32, ordered Future, writer, and v4 release
+admission remain open.

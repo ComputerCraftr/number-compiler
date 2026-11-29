@@ -75,22 +75,17 @@ Record period: 2026-09-20.
 
 Final authored-source fingerprint:
 `c46c9dc834fe52387f9b5dfb2928f2f1cd00fb38f1a4b2d4a7118f049e3bd2f1`.
-Local evidence lives in `results/current/mahler-safety-integration-2026-09-20/`.
-It is not a portable download or an aggregate release certification.
+The focused evidence did not certify an aggregate release.
 
-| Evidence | Scope and command | Limit | Outcome |
-| --- | --- | --- | --- |
-| `final-build` | `isabelle build -d devtools/proofs/isabelle Mahler_Safety_Cylinders`; theorem oracle audits enabled | 35 s / 4 GiB | PASS, 22.36 s, 2,796,163,152 sampled peak bytes |
-| `final-tests` | Unfiltered pytest selection: new safety certificates, Mahler API, proof index and proof/production boundary; exact selectors retained in JUnit/log | 35 s / 1 GiB | 111 passed, one existing reverse/add N=20 construction failure; 3.71 s |
-| `quality` | Full Ruff, formatting, strict mypy, proof index, documentation and repository policy | 35 s / 1 GiB | PASS, 10.98 s; 17 sessions, 98 theories |
-| `build` | Initial broad `-D` selection also selected unrelated sessions | 35 s / 4 GiB | Memory limit; not acceptance evidence |
+`Mahler_Safety_Cylinders` passed with its oracle audits, as did strict
+quality. The focused selection retained the existing reverse/add constructor
+failure. The initial broader Isabelle selection did not establish acceptance.
 
 Upstream theory hashes were verified against the supplied manifest and retained
 in the imported file headers. Initial local separation-proof errors were fixed
 before the final checked build. The broader suite and all-session release gate
 were not rerun to completion for this addition; their earlier failures remain
 recorded under their original fingerprint.
-
 
 ## September 20: joint Mahler source-cylinder transport
 
@@ -122,16 +117,12 @@ Record period: 2026-09-20.
 
 Final authored-source fingerprint:
 `e499946ef7653f0c9b85c5c6efa451e4bb5c3f5acd1a5557f96aca7228f7e81d`.
-Local evidence is under `results/current/mahler-joint-transport-2026-09-20/`.
-Theory hashes, executable hashes and evidence scope are recorded in
-`validation_scope.json`; these files are local evidence, not portable downloads.
+The evidence scope was limited to the checked transport.
 
-| Evidence | Scope | Limit | Result |
-| --- | --- | --- | --- |
-| `final-proof` | `isabelle build -d devtools/proofs/isabelle Mahler_Source_Transport`; source/event theories and oracle audits | 35 s / 4 GiB | PASS; 7.56 s, 1,472,187,968 sampled peak bytes; checked parent certificate session reused |
-| `validated-tests` | Source transport, independent rational references, source-bound prime/carry observers, existing Mahler API, source-counterexample rejection, proof index and the explicit non-halting P0 | 35 s / 1 GiB | 192 passed; one FAIL: no accepted source-seven certificate; 2.63 s |
-| `validated-refinement` | Four six-step refinements; exact source guards, 100,000-node cap | 35 s / 1 GiB | 18 / 201 / 2,291 / 26,111 nonempty families at 6 / 12 / 18 / 24 steps; 45,259 retained blocks; 1.05 s; 57,639,440 sampled peak bytes |
-| `final-quality` | Full strict mypy, Ruff, formatting, proof/documentation indexes and policy | 35 s / 1 GiB | PASS; 11.53 s; 1,434 typed files, 1,557 formatted files; 18 sessions and 100 theories |
+`Mahler_Source_Transport` and its checked parent passed. The focused
+source transport selection retained the missing source-seven certificate.
+The finite four-round census supported bounded source refinement, not an
+arbitrary-horizon safety theorem. Strict quality passed.
 
 Initial theory edits failed or hit the guard before the final checked proof;
 those raw attempts remain in the evidence directory. The event theory is in a
@@ -140,7 +131,6 @@ edit. This does not change the aggregate acceptance target. Larger refinement
 counts are composed-constructor measurements, not independent exhaustive
 literal checks or an arbitrary-horizon compression theorem. No all-time gate
 was closed, skipped or converted into an expected failure.
-
 
 ## Mahler reachable future grammar (2026-09-20)
 
@@ -172,23 +162,18 @@ Record period: 2026-09-20.
 
 Authored-source fingerprint:
 `18d66988222d91c9b0c12cc06b1d44318a36e6950dc9d0ebdf1554f987f5deb9`.
-Evidence and file/input hashes are local under
-`results/current/mahler-future-grammar-2026-09-20/`; `validation_scope.json`
-records exact scope. The supplied grammar review is not tracked here.
+The supplied grammar review was separate from this focused result.
 
-| Evidence | Scope | Limit | Result |
-| --- | --- | --- | --- |
-| `proof-9`, `validated-proof` | Compile the new repetition theory, then verify the final focused `Mahler_Source_Transport` build and oracle audits | 35 s / 4 GiB | PASS; final checked-heap build 6.60 s, 1,166,576,520 sampled peak bytes |
-| `validated-tests` | 18 new grammar tests, existing Mahler references/API, proof index, production firewall and explicit non-halting P0 | 35 s / 1 GiB | 220 PASS; two existing FAILURES: reverse/add D20 constructor and source-seven certificate; 4.26 s |
-| `validated-grammar` | Four events, exponents 1–4; 100,000-node cap | 35 s / 1 GiB | 4 / 12 / 24 / 48 live source families; 30 fractional-cycle candidates with source obstruction; 167 source nodes, 498 entries; 0.19 s |
-| `validated-quality` | Full strict mypy, Ruff, formatting, policy and proof/documentation indexes | 35 s / 1 GiB | PASS; 1,436 typed files, 1,559 formatted files, 18 sessions / 101 theories |
+The focused repetition theory and its oracle audits passed. The selected
+checks retained the reverse/add constructor and source-seven holds. The
+bounded event census produced source families with fractional-cycle
+candidates, each subject to the stated source obstruction.
 
 Initial proof/serialization/typing failures remain in the raw evidence. No test
 was skipped or changed to expected failure. The full unit suite, production
 performance workloads and aggregate all-session release build were not rerun
 for this bounded research change. General powered production release remains
 blocked.
-
 
 ## Original Mahler safety build evidence
 
@@ -201,12 +186,9 @@ Relocated evidence from the antihydra-mahler synthesis; original scope and dates
 
 **Checked theorem status:** the integrated session passed on 2026-09-20 in
 22.36 seconds under the unchanged 35-second/4-GiB guard, including its oracle
-audits. Local evidence is `results/current/mahler-safety-integration-2026-09-20/`
-(`final-build.log` and `final-build.json`). This is focused proof
-evidence, not an aggregate release result.
+audits. This was focused proof evidence, not an aggregate release result.
 
 </details>
-
 
 ## Source-cylinder transport build evidence
 
@@ -219,13 +201,10 @@ Relocated evidence from the antihydra-mahler synthesis; original scope and dates
 
 **Checked theorem status:** both theories passed Isabelle and their oracle
 audits on 2026-09-20. The focused child-session build took 7.56 seconds under
-the unchanged 35-second/4-GiB limit. Local evidence is
-`results/current/mahler-joint-transport-2026-09-20/final-proof.log` and
-`final-proof.json`; the earlier six-step certificate session is its checked
-parent.
+the unchanged 35-second/4-GiB limit. The earlier six-step certificate
+session was its checked parent.
 
 </details>
-
 
 ## Fractional refinement census
 
@@ -243,12 +222,9 @@ classes were exhaustively compared with an independent rational reference;
 the larger census is composed-constructor evidence. Work counters include
 composition attempts, source worklist visits, memo reuse, operand bits and
 retained integer bits. They are not a complete Python allocator model or a
-proved arbitrary-horizon complexity bound. Evidence is the local
-`results/current/mahler-joint-transport-2026-09-20/validated-refinement.log` and
-`validated-refinement.json`.
+proved arbitrary-horizon complexity bound.
 
 </details>
-
 
 ## Reachable grammar validation evidence
 
@@ -274,14 +250,11 @@ checks have **220 passes and two retained release failures**: the existing
 196 powered-construction failure exposed by the proof-import firewall test,
 and the missing source-seven non-halting certificate. All 18 new grammar
 checks pass. Full strict typing, Ruff, formatting, repository policy and
-proof/documentation indexes pass. Evidence is local under
-`results/current/mahler-future-grammar-2026-09-20/` (`validated-*` and
-`validation_scope.json`), on authored-source fingerprint
+proof/documentation indexes passed on authored-source fingerprint
 `18d66988222d91c9b0c12cc06b1d44318a36e6950dc9d0ebdf1554f987f5deb9`.
 The full suite and aggregate all-session release validation were not rerun.
 
 </details>
-
 
 ## Next-event domain pruning measurements
 
@@ -351,12 +324,10 @@ and conditional negative-cap result pass a scoped Isabelle build with the
 exact proof body. Only its theory name and parent import were remapped.
 The registered integration build still times out in `Temporal_Clock_Jumps`
 under 35 seconds; this scoped check does not replace aggregate acceptance.
-Local measurement evidence: `results/current/joint-future-integration/mahler-measurements.json`.
 The comparison loads the preceding wheel's Mahler consumer over the same
 current arithmetic source owner, with a fresh term for each observation.
 
 </details>
-
 
 ## Joint future-observer experiment
 
@@ -400,19 +371,11 @@ that the current edge can be predicted without source construction. A
 pre-edge ablation is reported separately. No experiment publishes a pump,
 merges production sources, or certifies all-time safety.
 
-```console
-python -m devtools.experiments.antihydra.barrier_search --mode joint --joint-depth 32 --joint-collatz-sources 65535 --joint-primes full --joint-high-fiber-probes --joint-fractional-probes --max-nodes 20000000
-python -m pytest -q -o addopts='' tests/arithmetic/fields/test_branch_quotients.py tests/validation/proofs/test_joint_future_quotient.py
-```
-
-Both probes release their ledger-owned retained storage. Local evidence:
-`results/current/joint-future-integration/joint-final.log` and
-`joint-small-final.log`, with guarded execution reports. The bounds are
-explicit experiments, not arbitrary-depth grammar closure or proof of a
-production construction bound.
+Both probes release their ledger-owned retained storage. These finite bounds
+do not establish arbitrary-depth grammar closure or a production construction
+bound.
 
 </details>
-
 
 ## Bounded projection publication
 
@@ -432,10 +395,6 @@ Mahler associated actions retain their separate predicate from physical ledger
 safety. Neither the Q95 local interface nor the new Collatz prime buckets
 establishes source-7 non-halting or an all-depth Mahler safety invariant.
 
-```console
-python -m pytest -q -o addopts='' tests/api/test_antihydra_support_cache.py tests/api/test_antihydra_fragment_audit.py tests/api/test_antihydra_projection_occurrences.py tests/api/test_antihydra_mahler_action.py
-```
-
 Status: **finite arithmetic and demanded-cylinder laws are checked; the
 source-7 all-time barrier and complete literal/macro refinement remain open**.
 
@@ -446,7 +405,6 @@ source data; they are not alternate evidence that the literal machine never
 halts.
 
 </details>
-
 
 ## Shared Collatz F5 spatial action: checked transfer
 
@@ -517,19 +475,9 @@ Neither the 17 spatial classes nor fast powering of a supplied repeated
 block proves a source-compatible temporal grammar, a CLI speedup, Mahler's
 global exclusion, or the Antihydra source-7 barrier.
 
-Reproduce the bridge with:
-
-```console
-python -m pytest -q -o addopts='' tests/validation/proofs/test_mahler_f5_production_bridge.py tests/validation/proofs/test_mahler_centered_production_bridge.py tests/validation/proofs/test_mahler_spatial_carry.py
-isabelle build -d devtools/proofs/isabelle Mahler_Source_Transport
-```
-
-Local validation evidence and its source fingerprint are retained under
-`results/current/mahler-f5-bridge-2026-09-21/`. Historical measurements do not
-certify subsequent edits or the aggregate release.
+Historical measurements do not certify subsequent edits or the aggregate release.
 
 </details>
-
 
 ## Demanded history and the shared joint-adic chart
 
@@ -571,12 +519,9 @@ segments after digits and after Mahler demand. Explicit segment demand created
 16 entries and validated all 16. Total ledger nodes were 7,266 after digits,
 8,169 after Mahler and 8,185 after segment demand. Underlying authenticated
 source support remains counted; zero copied segments is not zero retained
-source history or zero construction work. The endpoint matched an independent
-bounded recurrence. Evidence is local under
-`results/current/joint-cylinder-2026-09-22/`.
+source history or zero construction work. The endpoint matched an independent bounded recurrence.
 
 </details>
-
 
 ## Recovered bounded tree-choice observer
 
@@ -638,7 +583,6 @@ admission and current release assertions are unchanged.
 
 </details>
 
-
 ## F5 observer and safety transfer
 
 Record date: exact day not recorded; retained in its documented weekly context.
@@ -681,13 +625,3 @@ Record date: exact day not recorded; retained in its documented weekly context.
 
 Authored source fingerprint:
 `d8acff413e7042d79e3a7ddd50d9b51d1130d2b5523039b086f3fd5b7a94abc5`.
-Local evidence: `results/current/f5-safety-transfer/` (`focused`,
-`mahler-consumers`, `proof`, `proof-scope.json`, `registered-proof`,
-`registered-proof-small-heaps`).
-
-Reproduction:
-
-```console
-python -m pytest -q -o addopts='' tests/validation/proofs/test_mahler_source_observers.py tests/validation/proofs/test_mahler_f5_production_bridge.py tests/arithmetic/polynomials/test_primary_jet.py tests/sequences/collatz/test_saturated_future.py tests/api/test_antihydra_mahler_action.py
-isabelle build -d devtools/proofs/isabelle -j 1 -o threads=1 -o parallel_proofs=0 Reverse_Residuals
-```

@@ -53,7 +53,6 @@ Historical previous/current Antihydra leaf, comma phase-prefix, modular-residue 
 
 **Remaining work:** all mathematical, generic construction and runtime release blockers remain active. No theorem assumption, session, positive assertion, threshold or release claim was weakened by this migration.
 
-
 ### Assertion and source-ownership disposition
 
 - The repository metadata test retains its exact version contract, updated from 0.59.9 to 0.60.0. The successor-congruence probe compares its reported version to the canonical metadata helper.
@@ -64,33 +63,36 @@ Historical previous/current Antihydra leaf, comma phase-prefix, modular-residue 
 
 ### Validation inventory
 
-The pre-edit baseline is HEAD `37ee4d3945683ab063f13e552a8909a4c40dc736`, with an initially clean tracked tree. Its version-4 fingerprint is `748666a2de9ebf37aa154478d30ba76d1ae608788f726336d6a9221a2907d718`. Local baseline evidence is `results/runs/20260930T010227Z-cbab1a85c2/`: 7,454 unit passes, 42 failures and 1,989 deselections; 13 P0 passes and 50 failures. The exact node lists and messages are retained in its `unit-failures.json` and `p0-failures.json`.
+The pre-edit baseline was HEAD `37ee4d3945683ab063f13e552a8909a4c40dc736`,
+with source fingerprint
+`748666a2de9ebf37aa154478d30ba76d1ae608788f726336d6a9221a2907d718`.
+The captured unit and P0 selections retained 42 and 50 failures respectively.
 
 Intermediate validation found two packaging-harness defects: an unavailable parent-environment setuptools backend, corrected by isolated builds using declared build requirements, and an observation parser incorrectly applied to value-only Antihydra output, corrected by checking the requested observation. The first migrated full-unit run added one stale 0.59.9 assertion failure; its expectation was updated without removing the test. These intermediate runs do not certify the final source.
 
 Final authored-source fingerprint version 5: `f64b7e72d16ed3fa7c365138ab5978b23002e1587429b00793f09b42dc68c1a9`. It covers project metadata and authored `src`, `tests`, `devtools` and `proofs`; documentation provenance is checked separately. All jobs are serialized. Probe/quality guards remain 35 seconds/1 GiB, proof guards 60 seconds/4 GiB, and units 300 seconds/1 GiB. No skip, expected failure, theorem assumption or threshold was added to make acceptance pass.
 
-Independent review covered byte-preserved proof relocation and namespaces; installed-package contents and smoke assertions; compact index admission/presentation/laziness; source revision/fingerprint authority; and equivalent diagnostic migrations preserving the red cutover gate. The final quality/wheel evidence is `results/runs/20260930T014635Z-c54bb7492b45442fa4242eaa1bb11790/`.
-
+Independent review covered proof relocation, package contents, compact index
+admission, source-fingerprint authority and the retained cutover gates.
 
 ### Frozen validation results
 
-Commands use `.venv/bin/python -m devtools.checks.release --suite SUITE`; proof focus adds `--session Prefix_Effect_Core --session Shared_S_Arithmetic`. Run-directory names below are relative to local ignored `results/runs/`. Each parent manifest records unchanged version-5 source `f64b7e72d16ed3fa7c365138ab5978b23002e1587429b00793f09b42dc68c1a9`, tool versions, commands, per-step limits and outcomes.
+The frozen validation used source fingerprint
+`f64b7e72d16ed3fa7c365138ab5978b23002e1587429b00793f09b42dc68c1a9`.
 
-| Selection | Result | Guarded wall time / sampled peak | Local run directory |
-| --- | --- | --- | --- |
-| `quality` | Strict mypy (1,561 files), Ruff, formatting, policy, docs, proof index and clean wheel pass | Each step <35 s / 1 GiB; wheel 30.640 s / 119.88 MiB | `20260930T014635Z-c54bb7492b45442fa4242eaa1bb11790` |
-| `unit` | 7,582 passed, 42 failed, 1,989 deselected | 268.878 s / 805.92 MiB | `20260930T014738Z-8c952fd010bb4a9b97ea4bd8bc9e3318` |
-| `p0` | 13 passed, 50 failed | 2.106 s / 85.05 MiB | `20260930T015227Z-3600864e23b24b4a89bab5493531b41d` |
-| focused `proofs` | Prefix_Effect_Core and Shared_S_Arithmetic pass; current heaps reused | 5.371 s / 1,121.88 MiB | `20260930T015255Z-ae3b0957f48b443f802f0fc2c5b42a50` |
-| aggregate `proofs` | TIMEOUT at 60-second limit; Comma_Cylinder completed, Comma_Chart_Bridge had started | 60.179 s / 2,538.49 MiB | `20260930T015353Z-0abce566cc804de7be693693bea15b73` |
+| Selection | Result | Guarded wall time / sampled peak |
+| --- | --- | --- |
+| `quality` | Strict mypy (1,561 files), Ruff, formatting, policy, docs, proof index and clean wheel pass | Each step <35 s / 1 GiB; wheel 30.640 s / 119.88 MiB |
+| `unit` | 7,582 passed, 42 failed, 1,989 deselected | 268.878 s / 805.92 MiB |
+| `p0` | 13 passed, 50 failed | 2.106 s / 85.05 MiB |
+| focused `proofs` | Prefix_Effect_Core and Shared_S_Arithmetic pass; current heaps reused | 5.371 s / 1,121.88 MiB |
+| aggregate `proofs` | TIMEOUT at 60-second limit; Comma_Cylinder completed, Comma_Chart_Bridge had started | 60.179 s / 2,538.49 MiB |
 
 The earlier focused run rebuilt Shared_S_Arithmetic and Prefix_Effect_Core successfully in approximately 25 seconds; the final check reused those unchanged heaps. Aggregate acceptance is not inferred from incremental progress. The fast formatting process ended before a memory sample: its peak remains null rather than a fabricated zero. The nested wheel manifest describes itself as unguarded; its parent release record supplies the actual 35-second/1-GiB external guard. Actual validation tools are Python 3.14.7, pytest 9.1.1, mypy 2.3.1, Ruff 0.15.22 and Isabelle2025-2; declared dependency minimums were not rewritten to match this host.
 
 **Individual failure disposition:** the final unit run's `failure-disposition.json` stores every failed node, exact message, baseline identity and reviewed obligation, including the P0 rows. All 42 unit failures match baseline identities: 41 reverse/add temporal publisher/sector-construction failures and one special-number concrete-resolution failure. All 50 P0 obligations remain: 35 reverse/add, six Collatz executable-refinement, eight special-number shadow recovery, and one source-7 non-halting certificate. The reporting test's Collatz parameter label changed from `collatz-tile-hashlife` to `collatz-dyadic-source-image`; its baseline mapping is explicit and its positive cutover assertion still fails. The counter taxonomy repair exposes that same pending-refinement failure at horizon 128. No baseline failure was hidden, removed or reclassified out of the selection.
 
 Hygiene implementation, package preparation and focused migration checks are complete. Release acceptance remains blocked by the listed unit/P0 obligations and aggregate proof timeout. The unfiltered `all` suite and five-trial growth manifest are not certified by these unit/P0 runs. No release tag or publication was created.
-
 
 ## September 29 — Executable source-policy enforcement
 
@@ -102,12 +104,18 @@ The new shared AST clone owner checks complete bodies, nested suites and contigu
 
 **Rejected approaches:** retaining the rules document as an enforcement mechanism; equating same-shaped expressions after erasing constants/free names; accepting a digest match without equality checking; sharing a production algorithm into its independent test oracle just to clear a finding; increasing the guard to accommodate a slow checker.
 
-**Performance and evidence:** an initial combined scan exceeded 35 seconds. Profiling isolated AST normalization; cheap size admission, specialized name/constant tokens, fixed-width statement windows and path-indexed coverage checks removed repeated work. The first complete quality run is local `results/runs/20260930T021521Z-2c6897255b194ab786609396424b6cbd/`, fingerprint v5 `0a3b63817a68766dffd4027c78a79a0449123ac9d10b72262104804e5588b47d`. Its policy scan took 26.307 seconds with 670,516,184 sampled peak bytes under 35 seconds/1 GiB. Strict mypy checks 1,563 source files; typing, Ruff, formatting, documentation, proof index and clean installed wheel pass. The policy command exits nonzero.
+**Performance and evidence:** source fingerprint
+`0a3b63817a68766dffd4027c78a79a0449123ac9d10b72262104804e5588b47d`.
+Size admission and indexed candidate checks reduced repeated AST normalization.
+Quality checks passed except the active duplicate-code gate.
 
 **Established result and remaining obligation:** there are no current line-cap, resolved-recursion or package-boundary violations. The newly enforced clone gate reports **706 groups**, containing reported occurrences in production, developer tools and tests. Its JSON contains the full file/function/line locations. These are structural duplicate findings, not proofs that the algorithms can be substituted without reviewing their contracts. Duplicate cleanup remains required; the findings are neither suppressed nor mislabeled as a clean repository. The earlier 0.60.0 full-unit/P0/proof results belong to fingerprint `f64b7e72…dc68c1a9`, not to this new policy source. No production arithmetic or Isabelle theorem changed in this follow-up.
 
-
-**Final policy validation:** source fingerprint v5 `93dd29a3d6cee220e67cae26fe2ec4e8d00e019a30b04871af2e4882e4a88187`. The current quality run is local `results/runs/20260930T021947Z-c70b7e41f59c4e56aaa025ce59cc9a75/`: all checks except the duplicate-code gate pass; that scan completes in 25.837 seconds and reports the same 706 groups. The focused policy-test run is `results/runs/20260930T022107Z-ae2a4e3995924479ab794edecaf70e8e/`: **55 passed, one failed**. The sole failure is the repository's actual duplicate-logic gate; its 53 behavioral regressions and both live line/recursion gates pass. Both manifests record unchanged source and retain the 35-second/1-GiB limits. A mistaken capture-producing rename in a test fixture was corrected and retained as an explicit negative case. No duplicate finding was allowed away. Full production units, P0 and Isabelle compilation were not rerun for this tooling-only follow-up; their earlier evidence remains tied to its original fingerprint.
+**Final policy validation:** source fingerprint
+`93dd29a3d6cee220e67cae26fe2ec4e8d00e019a30b04871af2e4882e4a88187`.
+Quality checks passed except the duplicate-code gate, which reported 706
+groups. The isolated checker regressions passed. Full production units, P0
+and Isabelle compilation were not rerun for this tooling follow-up.
 
 ## September 29 — Adversarial policy and memo audit
 
@@ -123,15 +131,27 @@ Microblock publication snapshots bounded scalar key/program/payload fields. Retu
 
 **Validation and remaining work:** source-bound validation is recorded below. The pre-existing duplicate-logic gate remains active, as do all mathematical and construction gates.
 
+**Frozen quality evidence:** source fingerprint
+`7cf3196cca1dbffaf03397fabeddf12c6992f08f7cb26aac375cabcaa51d2873`.
+Quality and installed-wheel checks passed except the duplicate-code gate,
+which reported 711 groups. A source-changed probe supplied no acceptance
+evidence.
 
-**Frozen quality evidence:** fingerprint v5 `7cf3196cca1dbffaf03397fabeddf12c6992f08f7cb26aac375cabcaa51d2873`, local run `results/runs/20260930T024531Z-1837fa0405e846da8a848ea154ce52b7/`. Strict mypy (1,563 sources), Ruff, formatting, documentation, proof inventory and the clean installed-wheel contracts pass. The policy scan completes in 27.628 seconds with 803,800,120 sampled peak bytes under the unchanged 35-second/1-GiB guard. It reports zero line-limit, resolved-recursion and package-boundary violations and **711 structural duplicate groups**; that gate fails normally. Expanded scope checking does not create an allowlist. A probe during concurrent edits (`20260930T023727Z-e0c43d7d217a4f139879929d635bd848`) was rejected as `source_changed` and supplies no acceptance evidence.
+**Targeted regression evidence:** checker fixtures and scoped cache
+ownership, replacement, eviction and rollback regressions passed. The active
+duplicate-code gate remained red. The existing `HigherTemporalImage`
+workspace binds its consumer and active source extent.
 
-**Targeted regression evidence:** local `results/runs/20260930T024657Z-ec898babb3ae433790bec988c810568a/` records **208 passed, one failed** on the same frozen source, 28.880 guarded seconds and 832,423,040 sampled peak bytes. The sole failure is the live duplicate-code gate; checker fixtures and scoped cache/port authority, replacement, eviction and rollback regressions pass. The pre-existing HigherTemporalImage workspace now binds its consumer and active source extent; this audit did not find a new stale-consumer defect there. Independent cache review additionally required per-descendant validation during the already-required exact event traversal; no extra full-tree pass was introduced.
+**Final consolidation and freeze:** the checker now shares comprehension
+scope traversal. Source fingerprint
+`da1d32975c9f064269a1ecbbecc2c13da821897b9fc0a16d3a6e84d67e3d888b`
+passed isolated checker fixtures. The duplicate-code gate still reported 710
+groups. Line, resolved-recursion and package-boundary checks passed.
 
-**Final consolidation and freeze:** the new gate identified one copied comprehension-scope block inside the checker itself; list/set/generator and dictionary comprehensions now share that traversal. An in-progress unit run (`20260930T024748Z-14cdf011263c494098d1ee239ee4c15b`) was explicitly interrupted before this source edit, not accepted as a pass. Final fingerprint v5 is `da1d32975c9f064269a1ecbbecc2c13da821897b9fc0a16d3a6e84d67e3d888b`. Quality run `results/runs/20260930T024952Z-fa744bdfb5b94f98ada48f422165aee2/` passes all owners except the active clone gate, now **710 groups**. Its policy scan takes 27.739 seconds and 801,260,624 sampled peak bytes. There are zero line-limit, resolved-recursion and package-boundary findings. All 81 isolated checker fixtures pass; the live clone assertion remains unmodified. No skipped tests, suppressions or increased limits were introduced.
-
-**Final full-unit evidence:** `results/runs/20260930T025105Z-a831a6925cba484da8c837fd427f84ab/`, unchanged final fingerprint `da1d3297…e3d888b`. The suite reports **7,646 passed, 43 failed, 1,989 validation tests deselected** in 281.62 pytest seconds (283.119 guarded seconds), with 1,014,220,072 sampled peak bytes under 300 seconds/1 GiB. The local `failure-disposition.json` maps all 43 failures: all 42 earlier production failure identities remain, and the only additional failed identity is the active structural-duplicate gate. No baseline failure disappeared. This is failed release evidence, not a successful all-tests result. P0 and Isabelle results remain scoped to their earlier fingerprints; no formal source changed and no proof rebuild is claimed by this audit.
-
+**Final full-unit evidence:** on the same source, the unit selection
+retained 43 failures, including the earlier 42 production failures and the
+active duplicate-code gate. Earlier P0 and Isabelle evidence retained its
+own source fingerprint.
 
 ## September 29 — source-policy cleanup and regression review
 
@@ -147,14 +167,16 @@ Microblock publication snapshots bounded scalar key/program/payload fields. Retu
 
 **Rejected implementation:** an intermediate lazy-carry helper collapsed raw monoid code 2 (force one) into code 1 (identity). The first full run exposed five newly failing recurrence cases. The helper now returns the raw code and leaves carry decoding after the identity test; a focused regression protects that distinction. The earlier claim that the `(9,10,10,9)` scan failure predated cleanup was incorrect and is superseded by this finding. The intermediate source is not final acceptance evidence.
 
-**Validation/provenance:** final authored-source fingerprint v5 is `795bca0f2d26d766644b1514c02923c4310e8b06edc7589fef55eed994cbe9c1`. Commands are `.venv/bin/python -m devtools.checks.release --suite quality` and `--suite unit`, serialized on the frozen tree. Quality/probes retain 35 seconds/1 GiB; units retain 300 seconds/1 GiB. No formal source changed in this cleanup and no new Isabelle build is claimed.
+**Validation/provenance:** final source fingerprint
+`795bca0f2d26d766644b1514c02923c4310e8b06edc7589fef55eed994cbe9c1`.
+No formal source changed in the cleanup and no new Isabelle build was claimed.
 
-| Evidence | Source | Result | Local evidence directory |
-| --- | --- | --- | --- |
-| Starting unit baseline | `da1d3297…e3d888b` | 7,646 passed; 43 failed, including 710 clone groups | `results/runs/20260930T025105Z-a831a6925cba484da8c837fd427f84ab/` |
-| Intermediate full run | `168d87f5…22fa66a` | 7,646 passed; 47 failed; five introduced carry-tag failures caught and repaired | `results/runs/20260930T043806Z-1105d22ffdb043758ac6c640e2ab9479/` |
-| Final quality | `795bca0f` | All gates pass; policy 30.296 seconds, 791,528,504 sampled peak bytes | `results/runs/20260930T044540Z-0558aeff074b43b89bd3dbc6cb6a323e/` |
-| Final full units | `795bca0f` | 7,652 passed; 42 existing failures; 294.455 guarded seconds, 991,085,816 sampled peak bytes | `results/runs/20260930T044657Z-e74c99d279b047aaad7b03bb4bd8c293/` |
+| Evidence | Source | Result |
+| --- | --- | --- |
+| Starting unit baseline | `da1d3297…e3d888b` | 7,646 passed; 43 failed, including 710 clone groups |
+| Intermediate full run | `168d87f5…22fa66a` | 7,646 passed; 47 failed; five introduced carry-tag failures caught and repaired |
+| Final quality | `795bca0f` | All gates pass; policy 30.296 seconds, 791,528,504 sampled peak bytes |
+| Final full units | `795bca0f` | 7,652 passed; 42 existing failures; 294.455 guarded seconds, 991,085,816 sampled peak bytes |
 
 The final local `failure-disposition.json` maps every failure to its exact baseline identity, records all newly added cases and confirms no removed unit identities. All 42 original production failures remain; the structural-clone failure is resolved. No skips, expected failures, suppressions or relaxed limits were introduced. Raw evidence remains ignored local storage.
 
@@ -207,10 +229,6 @@ renaming public term APIs; rewriting historical evidence as current evidence.
 
 **Validation/provenance.** Frozen source v5
 `f37500e1f794b43bc7d6ba7f7bb534fe385f1dd17854715dcbf6e80ec063aeca`.
-Evidence is local at
-`results/runs/20261001T205338Z-64257e7f879c4b48b63a40cd6c50e278`,
-with affected-test confirmation at
-`results/runs/20261001T210124Z-424fb43101be44f2a2d2df53afcdbe91`.
 Typing (1,657 sources), Ruff, formatting, source policy, docs, proof inventory and
 installed-wheel checks pass. All 597 adversarial selector nodes resolve. The
 explicit relocation map preserves every one of 8,296 unit and 60 P0 instances;
@@ -277,19 +295,18 @@ The latter caused an intermediate 35-second policy timeout and was removed.
 `80287dcbca2b5f08d2f43050ea32890fadc84b51180dd5ffe10985da5c7d62bf`.
 All paths below are ignored local evidence, not portable artifacts.
 
-| Scope | Evidence | Result |
-| --- | --- | --- |
-| Quality and focused tests | `results/runs/20261003T131208Z-3f094fa6c3f646b08b93422df4548073` | All checks pass; 339 tests; policy 28.334 s, tests 59.009 guarded s |
-| Schur carry, rank data, sparse audit | `results/runs/20261003T130831Z-290610844f8e4cdea524a7acdd0a43c7` | These three sessions complete; Native19 child exited zero but process descendants required retirement, so the combined manifest is not green |
-| Native19 confirmation | `results/runs/20261003T131150Z-8ea3d8007ab04820888de58e9dedad85` | Clean completed rerun; retained build reused |
-| Final source-analysis report | `results/runs/20261003T131554Z-e5843f569aa940f8bf5a4641a5d199f1` | Review-only duplicate/unused/unsupported inventory |
+| Scope | Result |
+| --- | --- |
+| Quality and focused tests | All checks pass; 339 tests; policy 28.334 s, tests 59.009 guarded s |
+| Schur carry, rank data, sparse audit | These three sessions complete; Native19 child exited zero but process descendants required retirement, so the combined manifest is not green |
+| Native19 confirmation | Clean completed rerun; retained build reused |
+| Final source-analysis report | Review-only duplicate/unused/unsupported inventory |
 
 **Remaining obligations.** No aggregate Isabelle, full-unit or P0 pass is claimed
 for this audit. Unused-declaration candidates require theorem export, automation
 and ML review before deletion. The concrete B1 timeout, B32 publication and
 production forest/fuel cutover remain open; these cleanup passes neither remove
 those gates nor justify deleting production admission.
-
 
 ## October 3 — Exit-snapshot race and pinned tool evidence
 
@@ -318,10 +335,6 @@ proof that every historical cleanup report was false.
 
 **Validation/provenance.** Source v5
 `3e13bb4bc87acc5175657b8ecece0864e78e202d863d6680ade464c6c51bd6a8`.
-Isolated tests: local evidence
-`results/runs/20261003T232938Z-25737b01700b48789d7c7c61f1860e1f`.
-Combined quality/tests:
-`results/runs/20261003T233012Z-221d3e47c6db4899a108022969a64136`.
 The combined tests took 72.759 guarded seconds under 300 seconds/1 GiB;
 source policy took 32.523 seconds under 35 seconds/1 GiB. Proof inventory:
 130 sessions and 280 theories. The linked
@@ -331,7 +344,6 @@ records the separate kernel checks and their scope.
 **Remaining work.** Full-unit, installed-wheel, P0 and aggregate-proof release
 acceptance remain separate. This watchdog correction changes evidence
 classification, not mathematical admission or production sequence semantics.
-
 
 **October 3 follow-up: process identity and cleanup races.** A fast direct child
 could be reaped before the first process snapshot bound its identity, losing
@@ -356,7 +368,6 @@ The shared snapshot test helper replaces duplicated setup without losing
 fresh-exit, fast-leader, deadline, PID-reuse or snapshot-failure assertions.
 Frozen quality and the combined 693-test selection pass on source v5
 `cb80e00ef22e5704079106e78c7667807712dbecb5471228ccf81fb7d8c86da4`.
-Local evidence: `results/runs/20261004T042212Z-793dc0cf644148358423bcf8a9265e2f`.
 Source policy took 32.179 seconds under 35 seconds/1 GiB and reports no line,
 recursion or duplicate-body violations. Tests took 80.834 guarded seconds under
 300 seconds/1 GiB. These fixes harden evidence collection; they do not certify

@@ -20,7 +20,7 @@ Rejected proposals and withdrawn findings remain in their original records.
 
 ## Validation provenance
 
-Original dates, fingerprints, commands, outcomes and raw evidence paths are preserved below. An exact day is not inferred when only the weekly context was recorded.
+Historical milestones retain their source fingerprints, scoped outcomes and dates where known.
 
 ## Remaining work
 
@@ -114,28 +114,14 @@ normalization. Initial attempts failed at witness elimination, exceeded the
 4-GiB bound, or failed to normalize the ledger; none count as successful proof
 evidence. No axioms, skipped proofs, oracle or larger limit was introduced.
 
-**Frozen validation.** Source fingerprint
-`3198676a3da1c78725f13da50729ecee7a3f2aa37814cb603f5007afc38ff392`.
-Raw output remains ignored local evidence in
-`results/current/puncture-cutover-2026-09-27/`.
+Source fingerprint for the following scoped results: `3198676a3da1c78725f13da50729ecee7a3f2aa37814cb603f5007afc38ff392`.
 
-| Evidence | Scope and limit | Result |
-| --- | --- | --- |
-| `quality-frozen` | strict mypy, Ruff, formatting, policy, documentation and proof index; 35 s / 1 GiB | PASS, 16.057 s, 659,735,968 sampled bytes; 1,550 Python files |
-| `proof-frozen` | `Balanced_Dyadic_Integration` and `Etale_Primary_Carry`, 60 s / 4 GiB, one thread and disabled parallel proofs | PASS, 8.059 s, 1,437,207,672 sampled bytes; dependency caches enabled. New theorem rebuild previously passed in 24.956 s / 3,808,416,544 bytes on source `0f0cdc9d46a290224b46bc9ff1d2f4562e1f54cddc763e2bfdf2bdebd74fc2b2`, before API-only formatting. |
-| `tests-frozen` | Antihydra, Mahler, CLI context/classification, special families, Collatz run quotient, reverse harmonic and schema tests; pytest defaults cleared; 300 s / 1 GiB | **532 passed, 2 failed**, 3.241 s / 102,728,808 bytes. Both failures are unchanged positive `test_plain_terms_do_not_request_information` assertions for `196 --nth 16`, value and JSON; the temporal constructor still refuses. |
-| `wheel-frozen` | clean installed-wheel contents and isolated CLI/resource checks; 35 s / 1 GiB | PASS, 23.176 s / 115,525,696 bytes; preserves unresolved-result contracts and does not certify missing reverse temporal output. |
-| `probe-frozen` | controlled previous/current leaf comparison, 16–1024, five trials each, 70 rows; 35 s / 1 GiB | PASS, 0.429 s / 23,478,776 bytes; fresh construction and same-term repeat work recorded separately. |
-
-The controlled previous-leaf comparison uses the retained homogeneous-run
-helper in an ignored harness, not a restored production route. Five trials at
-16–1024 preserve exact endpoint, balance, minimum and first-failure output.
-At 16, 32 and 64 returns, run actions change `9→7`, `20→14` and `33→23`;
-retained nodes remain 244. Above 64 these mixed requests use the unchanged
-balanced route and have no punctured-leaf counter. The 64-return construction
-medians were 0.809 ms versus 0.785 ms; other timings were mixed. These are
-fresh requests in a warm interpreter, not installed-process latency evidence
-or a new asymptotic bound. Repeat demand work is recorded separately.
+**Validation.** Focused shared-action and primary-carry proof sessions, quality
+checks and installed-wheel checks passed on the frozen source. The contemporaneous
+focused selection retained two unresolved reverse/add positive-output failures.
+The finite leaf comparison preserved endpoint, balance, minimum and first-failure
+results. It does not establish unrestricted temporal construction or a general
+latency bound.
 
 ## Anchored source suffix and eager-work review
 
@@ -180,65 +166,15 @@ bind original source coordinates across eviction/reset. At most eight runs
 still use bounded canonical leaf normalization. Endpoint-gated Hensel affine
 normalization remains a whole-run operation and is not claimed scan-free.
 
-Cold local first-hole queries with canonical rebuilding poisoned measured:
+Source fingerprint for the following scoped results: `0067e5cee8781a944c91da5eadb13342c6395a9d1da4d91958566e1cd5d685ce`.
 
-| Untouched irregular runs | Source construction, ms | Query, ms | Authority checks | Cover nodes |
-| --- | ---: | ---: | ---: | ---: |
-| 128 | 4.837 | 0.050 | 19 | 8 |
-| 512 | 23.379 | 0.049 | 23 | 10 |
-| 2,048 | 111.749 | 0.074 | 27 | 12 |
-| 8,192 | 509.372 | 0.071 | 31 | 14 |
-
-These are single-run local diagnostics after clearing transient caches, not
-the five-trial CLI growth gate. Source construction is explicitly outside the
-query timing; the result does not establish a cheap arbitrary source input or
-sublinear temporal discovery.
-
-**Final scoped validation.** The frozen authored-source fingerprint is
-`0067e5cee8781a944c91da5eadb13342c6395a9d1da4d91958566e1cd5d685ce`.
-On it, `tests-frozen` passes **548 production/cursor tests** (four validation
-cases excluded by the normal unit marker), then **108 explicitly selected
-Mahler validation tests**, in 15.121 seconds / 135,480,952 sampled bytes under
-35 seconds / 1 GiB. The regression at `D=1` prevents confusing the odd-zero
-observer with live source-event authority.
-
-`proofs-frozen` passes the six selected shared-action, Mahler, integration,
-comma root, mask and rank-smoke sessions in 14.664 seconds / 1,750,011,600
-sampled bytes under 60 seconds / 4 GiB. Unchanged checked session heaps are
-reused. The new root theory takes three seconds internally, after replacing
-broad numeral simplification with the existing checked arithmetic context.
-It proves the corrected local selector and two-crossing law; it does not
-prove the absent global classifier. No skipped proofs, new axioms or theorem
-oracles were added. Independent reviews checked the event distinction and
-ordered-root admission scope.
-
-The earlier full unit run, `unit-final`, reports **7,317 passed / 42 failed**
-in 278.290 seconds / 864,535,704 sampled bytes under 300 seconds / 1 GiB.
-Comparing JUnit node IDs with the preceding audit finds no added or resolved
-failures. Production Python was frozen during that run, but ongoing proof
-edits changed the aggregate fingerprint from `28a3e6f0fc77` to
-`3344f9872fe4`; it is not a frozen release result. The later research observer
-rename and regression are covered by the explicit frozen selection above.
-The full comma totality timeout retains its earlier source and is recorded
-in the [comma record](comma.md#ordered-root-admission-and-demand-only-proof-evaluation).
-
-`wheel-frozen` verifies installed package contents against the frozen source
-and passes isolated CLI/import checks in 23.472 seconds / 117,803,072 sampled
-bytes under 35 seconds / 1 GiB. The existing wheel is byte-checked against
-current package files before installation; no stale package result is accepted.
-The forest asset remains intentionally present until its replacement admission
-proof passes.
-
-`quality-frozen` passes strict mypy, Ruff, formatting, repository policy,
-documentation links and the proof inventory (72 sessions / 204 theories),
-in 14.575 seconds / 655,836,576 sampled bytes under 35 seconds / 1 GiB.
-
-Raw logs and XML files under
-`results/current/temporal-residual-cutover-2026-09-27/` remain ignored local
-evidence. The five-trial growth manifest and global release acceptance were
-not rerun by this scoped repair. Forest/fuel admission remains necessary;
-source-to-residual construction, weighted future classification and the
-314-fork return have not been discharged.
+Cold irregular-word checks confirmed that an issued suffix can answer a
+first-hole query without canonical rebuilding. Source construction remained
+separate, so this does not establish a cheap arbitrary input or sublinear
+temporal discovery. The focused source, Mahler and root/mask proof sessions
+passed. The contemporaneous full unit run remained failing, and complete comma
+classification and release validation remained open. The local selector and
+two-crossing law do not establish the global classifier.
 
 ## Shared finite-cylinder block integration
 
@@ -323,63 +259,20 @@ arithmetic is unchanged. An initial implementation regressed the 1,000-tick
 query to 5.073 ms by clearing the cache between bounded discovery chunks; the
 transaction-wide lifetime fixes that regression. All compared values agree.
 
-Raw evidence is local under `results/current/collatz-block-quotient-2026-09-27/`;
-the downloaded reference is outside the checkout and timing scripts remain local artifacts. The
-canonical growth tool is `devtools.benchmarks.collatz_temporal_power_probe`.
-With `--balanced-scaling --trials 5`, all seven horizons 16–1,024 passed in
-cold/repeat/bypass modes for Collatz, Antihydra and Antihydra `--mahler`: 315
-samples, independent literal references and full accounting audits. Each job
-used 35 seconds/1 GiB. Work, rendering, reporting and full audit are separate.
-At the 1,024-step cold sample, Collatz records 64 cold branch classifications
-and 216 finite-block hits; Antihydra/Mahler records 64 and 209 respectively.
-Transport, larger compositions and observer work are still charged separately:
-these counts do not mean the complete query costs 64 operations.
-These samples use public queries in a warm interpreter; installed-process
-checks are recorded separately.
+Source fingerprint for the following scoped results: `f20f067bc79f4a3aff7480f483fdd7614b594da6d541ebd49782b3e3dcc83c04`.
 
-At `e8736ec57e5e9942257a91f4531c04c2cdb75f4109ba518d861145252c744328`:
-
-- Focused tests: 843 PASS, three existing reverse/add construction failures;
-  47 validation-marked tests deselected by the standard unit selection.
-- Explicit relevant validation: 40 PASS, one missing source-seven non-halting
-  certificate failure, two non-validation tests deselected.
-- `Balanced_Dyadic_Integration` and its dependencies: PASS, 33.214 seconds,
-  sampled peak 1,264,962,992 bytes within 60 seconds/4 GiB. The shared session
-  had separately passed in 29.986 seconds. These are incremental builds.
-- Strict mypy and Ruff passed; formatting found one test-only layout issue,
-  subsequently corrected. Policy, docs and proof inventory passed.
-
-The four focused failures remain active. Their exact cases are
-`test_query_eviction_does_not_replay_bounded_primitive_kernel[<lambda>-3]`,
-`test_public_point_never_creates_lowering_capability[reverse]`,
-`test_certified_powered_observation_poison_generic_state_codec[<lambda>-0-8]`,
-and `test_source7_has_installed_cli_nonhalting_certificate`.
-
-Remaining obligations: general cold source discovery, authenticated parametric
-pumping/right-congruence, complete Python publication/cost refinement, and the
-existing reverse, special-number, comma and source-global safety gates.
-
-Final validation fingerprint (test-formatting repair only):
-`f20f067bc79f4a3aff7480f483fdd7614b594da6d541ebd49782b3e3dcc83c04`.
-The clean staged wheel build and isolated installation passed in 25.627 seconds
-with sampled peak 127,027,792 bytes; this includes separate CLI processes and
-Mahler composed-image verification, not a cold-process speedup comparison.
-The explicit unchanged P0 selection has 13 PASS / 50 FAIL; exact failure IDs
-match the prior balanced-refinement baseline.
-
-The first full-unit attempt hit the 1-GiB guard at 176.012 seconds, without a
-complete JUnit result. Collection-order alignment puts its last output at the
-repository call-graph policy check. The downloaded reference had been extracted
-under `results/`; that checker traverses the directory despite Git ignoring it,
-so it was parsing a second codebase. The reference was moved outside the
-checkout without changing the checker, assertions or resource limit; the full
-suite was rerun. The failed attempt remains local evidence as `full-unit`.
+The bounded growth comparison checked exact Collatz, Antihydra and Mahler
+outputs across cold, repeated and bypassed queries. Focused shared-action
+proofs and executable checks passed. Contemporaneous reverse construction
+and source-seven non-halting gates remained unresolved. General cold source
+discovery, authenticated pumping and complete publication/cost refinement
+remain separate obligations.
 
 ### Local-output tracking repair
 
 The old `.gitignore` re-included every Markdown and Python file anywhere below
 `results/`. Replaced those broad exceptions with the policy README and weekly
-`results/current/YYYY-Www/README.md` summaries only. Git had one tracked local
+weekly summaries only. Git had one tracked local
 benchmark, `point-germ-bench.py`; it was removed from the index while preserving
 its existing working copy and edits. No history rewrite, commit, push or upload
 was performed. `git ls-files results` now contains only four reviewed documents.
@@ -388,23 +281,14 @@ ignored even inside a weekly directory; the policy and next-week summary remain
 eligible. Raw run evidence remains local and no longer appears as candidate
 source changes because of its extension.
 
-After moving the external reference, the complete standard unit command finished
-at the final fingerprint: **6,971 PASS / the same 42 FAIL**, 1,928 validation
-cases deselected by the unchanged default. Guard: 290.528 seconds / sampled
-peak 832,423,064 bytes under 300 seconds/1 GiB. Exact failing node IDs match
-`balanced-proof-refinement/unit-final.xml`; no new unit failure was found.
-This successful completion supersedes the incomplete first attempt, without
-turning those 42 failures green.
-
-Final strict mypy, Ruff, formatting (1,525 files), policy, documentation,
-proof inventory (47 sessions/160 theories) and diff checks all PASS at the
-final fingerprint in 11.793 seconds / 638,240,112 sampled bytes. Ignore-rule
-verification and the preserved local benchmark were checked separately because
-Git tracking policy is outside the authored-source fingerprint.
-
-
+The complete standard unit selection still had the same outstanding failures
+as the prior baseline. Focused quality and documentation checks passed. The
+frozen historical result does not establish release acceptance.
 
 ## Maximal-run contractions and shared saturated support
+
+The selectively ported `collatz_compiler4_production_mahler_root_temporal_quotient.patch`
+has SHA-256 `ed320d26ab6f988a1e57c69abe7de7bf2572267462463f98d899cd6f390b55f8`.
 
 **Objective (September 27).** Integrate the compiler4 run/root patch through
 the existing scheduler, remove retained arithmetic itineraries, and test the
@@ -443,39 +327,13 @@ implementation; they are not counterexamples to every possible pumped grammar.
 The routing decision is made before source discovery, rather than discovering
 both routes and hiding the discarded work.
 
-**Provenance and verification.** Raw logs remain ignored under
-`results/current/dyadic-runs-2026-09-27/`; names below are local evidence,
-not portable download links.
+Source fingerprint for the following scoped results: `8bcab849250596c4b1e3bb6ae0540575531f1a114c91e0c475b29b4111f216f8`.
 
-| Item | Evidence and scope |
-| --- | --- |
-| Imported research | `collatz_compiler4_production_mahler_root_temporal_quotient.patch`, SHA-256 `ed320d26ab6f988a1e57c69abe7de7bf2572267462463f98d899cd6f390b55f8`; selectively ported, no Isabelle development supplied by the patch |
-| Initial full-unit check | `unit.xml`: 7,006 PASS / 51 FAIL, 262.88 seconds / 839 MB; nine new failures identified individually against the preceding 42-failure baseline |
-| Assertion migration | Retired leaf/memo/point-normalization counters now check actual run work, exact output, unchanged poison guards and budgets. Chronology-enabled balanced-memo assertions remain. The 64-step independent audit assertion is unchanged: duplicate audit reconstruction was removed |
-| Focused check | `final-focused`: 350 PASS, 11.28 seconds / 685,048,864 bytes; includes foreign authority, resealed transfer/count/safety forgery, negative-slope demanded support, rollback and scratch lifecycle |
-| Isabelle | `isabelle-run-12`: PASS, 27.74 seconds / 1,001,885,176 bytes, 60-second/4-GiB cap, one thread, no skipped proofs or theorem oracles. Earlier failed proof attempts remain recorded; this is the dependent family session, not aggregate release acceptance |
-| Growth matrix | 315 exact samples: horizons 16–1,024, five trials, cold/repeat/bypass, Collatz/Antihydra/Mahler. Each job stayed below 35 seconds/1 GiB; construction, observations, decimal conversion and explicit audit are separate |
-| Installed wheel | `wheel4`: clean staged wheel and 18 contract cases PASS, 22.57 seconds / 116,754,520 bytes. The earlier verifier expected retired homogeneous leaf-memo counters; its repaired assertion requires exactly one run and zero leaf/primitive work. Empty-wrapper and missing-build-backend attempts are not successful evidence |
-| Independent review | Reviewed source-bound singleton use, cycle phase/safety, approved-support audit reuse and scratch authority. A negative-slope transfer check was tightened and tested before the final review |
-
-The first validation freeze was
-`a7d0f1842048e25d0421bebaafb5b2d5168ed9a6eff32623e90c756bd6550472`.
-The installed-verifier assertion repair alone changed it to
-`8bcab849250596c4b1e3bb6ae0540575531f1a114c91e0c475b29b4111f216f8`.
-Production and theory files are identical between those fingerprints.
-
-Final full units at the latter fingerprint: **7,026 PASS / 42 FAIL**, 270.18
-seconds / sampled peak 822,740,120 bytes, within 300 seconds/1 GiB.
-`unit-final-disposition.json` compares every failing ID with the previous
-`collatz-block-quotient-2026-09-27/full-unit-final.xml`: no added or removed
-failures. All nine integration regressions are fixed; the original reverse/F4
-failures remain active. `final-growth/` repeats all 315 samples on this same
-fingerprint after the installed-verifier repair.
-Final strict mypy (1,531 files), Ruff, formatting, repository policy,
-documentation and proof inventory (58 sessions / 180 theories) all PASS in
-`quality-final`, 14.24 seconds / 641,353,120 bytes under 35 seconds/1 GiB.
-All nine final growth reports name the final fingerprint before and after
-execution. No aggregate Isabelle release pass is claimed.
+**Validation.** Focused source-authority, lifecycle and family proofs passed,
+alongside installed-wheel and quality checks. An initial full-unit run exposed
+integration regressions which were repaired; the final full-unit and P0 runs
+still had the existing reverse and special-number failures. These finite
+results did not establish aggregate proof or release acceptance.
 
 **Remaining work.** No general source-to-cursor pumping theorem, universal
 subquadratic construction bound, complete Python publication/cost refinement,
@@ -493,9 +351,8 @@ constructor measurements from mathematical lower bounds.
 
 **Provenance:** the pre-port source fingerprint was
 `19e84dc4f72f28ee18cdf6205a2f43ebde3a15858b72a0f3518452b42b6983b7`.
-Local input hashes and the independent pre-port `src` snapshot are recorded in
-`results/current/recursive-dyadic-integration-2026-09-27/inputs.json` (local
-raw evidence). These archive claims do not certify the current tree.
+The reviewed inputs are identified below. These archive claims do not certify
+the current tree.
 
 | Input | SHA256 | Reviewed scope |
 | --- | --- | --- |
@@ -551,15 +408,9 @@ module.
 
 **Frozen source:**
 `4e5b7523e63f4b67a89d4306bfa3be8cd0a4807ecb817a3bf1841403e3573b5d`.
-`final-focused` records 589 PASS / 1 FAIL; the failing existing assertion is
-`test_actual_public_graph_is_factory_owned_before_and_after_compilation[reverse]`,
-which requests a still-unconstructed reverse D4 chamber. No assertion changed.
-`quality` passes strict mypy over 1,538 files, Ruff, formatting, structural
-policy, docs and diff checks (17.057 s, 645,776,776 sampled bytes).
-`isabelle-focused` passes `Balanced_Dyadic_Integration`, including the new
-D8 theorem and oracle audit (23.243 s, 977,373,968 bytes). An earlier invocation
-using aggregate `-D` selection was interrupted and retained separately; only
-the subsequent focused `-d` command is passing proof evidence.
+The focused selection retained an unresolved reverse D4 chamber assertion.
+Quality checks and `Balanced_Dyadic_Integration`, including the D8 theorem
+and oracle audit, passed.
 
 **Measurements:** all ten guarded public-query probes completed: 290 samples
 with five trials each, preserving 16–1,024 random Collatz and source-eight
@@ -591,36 +442,9 @@ fingerprint. `inputs.json`, per-run fingerprints and `comparison.json` retain
 this distinction. The archive's eleven-trial hot measurements are reference
 evidence only, not relabeled as measurements of this checkout.
 
-Reproduce with `python -m devtools.benchmarks.collatz_temporal_power_probe
---balanced-scaling --pattern long --indices 1000 2000 4096 --trials 5
---mode cold` (replace mode with `repeat` or `bypass`). Every probe retains the
-35-second/1-GiB limit. The proof limit is 60 seconds/4 GiB and the unit limit
-300 seconds/1 GiB.
-
-**Complete unit and packaging evidence:** `full-unit` finishes under the
-unchanged 300-second/1-GiB limit: 7,054 PASS / 42 FAIL, 1,972 validation cases
-deselected, 264.732 seconds / 838,026,392 sampled bytes. Comparing exact failure
-IDs against the previous `dyadic-runs-2026-09-27/unit-final.xml` gives no added
-or removed failures (`unit-disposition.json`). The unchanged seven-module P0
-selection remains 13 PASS / 50 FAIL with identical selected and failing IDs
-(`p0-disposition.json`); these failures stay active.
-
-`wheel-isolated` builds a clean source copy and passes the installed-distribution
-inventory, public API, CLI, roof-poison and composed-Mahler checks in 25.412
-seconds / 128,387,664 bytes. The initial non-isolated wheel attempt failed
-because the development environment lacked setuptools; it is retained in
-`wheel.log`. The successful retry used the project's isolated build dependency,
-not an application-code workaround.
-
-**Remaining work:** cold reverse complete-interface construction, the unported
-recursive/primitive Collatz representation and its measured construction cost,
-Python publication/cost refinement and the independent all-time mathematical
-gates. Antihydra's production recurrence and global safety status are unchanged.
-The new reports supersede specific measured owner costs where reproduced;
-they do not erase valid observer-minimality or numerical orbit theorems.
-No release hold is closed by renaming a counter or treating a warm hit as
-unmeasured cold work.
-
+The complete unit and P0 selections still had the established failures.
+The isolated installed wheel passed its scoped public API and CLI checks.
+These results did not establish aggregate release acceptance.
 
 ## Target-centered quotient audit and source-bound reuse
 
@@ -665,13 +489,8 @@ D16's exhaustive 17-action/19,275-effect check composes two production D8
 sections; it is not a new recursive D16 runtime constructor. The original
 cross-family release obligations stay open.
 
-**Evidence:** raw local artifacts are under
-`results/current/target-centered-integration-2026-09-27/` (ignored).
-The initial focused run exposed two stale five-node accounting assertions,
-updated to the three-node retained representation. The initial stdin-based
-quality wrapper produced no checks and is excluded from evidence; the explicit
-command wrapper actually runs mypy, Ruff, policy and documentation checks.
-Final validation and measurements are recorded below after source freeze.
+The target-centered integration retained its finite scope and source-binding
+checks. The corresponding focused proof and executable checks were bounded.
 
 **Follow-up eager-value audit:** the supplied review names
 `D8_TEMPORAL_MOORE_QUOTIENT`, absent from the live tree and the supplied
@@ -761,12 +580,8 @@ counterexample to the intended cylinder construction.
   remains unresolved; no primality fallback or supplied-factor shortcut was
   introduced. Comma's unresolved forest/totality gate was not bypassed.
 
-**Validation:** raw evidence is local and ignored under
-`results/current/cross-family-eager-audit-2026-09-27/`.
-The initial quality pass found the prime action module at 1,014 lines against
-the existing 1,000-line policy; prefix validation was moved to the existing
-rank owner rather than adding an exclusion or fragment module. Final frozen
-results are recorded below.
+The eager-work review kept the existing source-policy limit. The prime rank
+owner retained responsibility for prefix validation.
 
 Independent review also exposed a pre-existing prime admission bug: a new arena
 could reuse `_consecutive_depth` after private factor-store corruption, and old
@@ -785,25 +600,22 @@ reverse constructor obligations remain separate from these scoped fixes.
 
 **Frozen source:**
 `208feb525371357a723f94229975a253f67f682a03282291571a28018fa1beed`.
-Full units: **7,110 PASS / 42 FAIL**, 1,973 validation cases deselected,
-263.385 seconds and 845,595,824 sampled bytes under 300 seconds/1 GiB.
-`unit-disposition.json` compares exact failure IDs against the preceding full
-run: no additions and no removals. Strict mypy (1,543 files), Ruff, formatting,
-repository policy, documentation links and proof inventory all pass. Quality
-used 15.738 seconds and 648,496,520 sampled bytes under 35 seconds/1 GiB.
+The full-unit selection retained the earlier failures. Strict typing, lint,
+source policy, documentation and proof inventory checks passed.
+
 The reviewer approved carry direction, reflected traversal, cleanup, and
 mutation-stamp admission; source-derived temporal reverse construction remains
 outside that approval.
 
 Final serialized evidence on that same fingerprint:
 
-| Check | Outcome | Time / sampled peak | Scope |
-| --- | --- | --- | --- |
-| Clean installed wheel | PASS | 24.118 s / 116,721,728 bytes | Public CLI contracts, lazy observations and installed-package connectivity |
-| Explicit unchanged P0 selection | 13 PASS / same 50 FAIL | 4.752 s / 87,605,872 bytes | Exact failure-ID comparison has no additions/removals |
-| Public-query growth probes | 255 checked samples | 4.367 s / 59,589,136 bytes | Five trials, cold/repeated/cache-bypassed 16–1024 Collatz and Antihydra/Mahler; long Collatz 1000/2000/4096 controls |
-| Installed paired prime benchmark | PASS within existing tolerance | 7.118 s / 117,164,144 bytes | Five alternating warm trials; cold and bypass samples retained separately; exact outputs agree |
-| `Reverse_Residuals` and `Balanced_Dyadic_Integration` | PASS | 6.475 s / 922,700,416 bytes | Cached checked session builds under 60 s / 4 GiB; not a new proof of Python traversal or generic temporal closure |
+| Check | Outcome | Scope |
+| --- | --- | --- |
+| Clean installed wheel | PASS | Public CLI contracts, lazy observations and installed-package connectivity |
+| Explicit unchanged P0 selection | 13 PASS / same 50 FAIL | Exact failure-ID comparison has no additions/removals |
+| Public-query growth probes | 255 checked samples | Five trials, cold/repeated/cache-bypassed 16–1024 Collatz and Antihydra/Mahler; long Collatz 1000/2000/4096 controls |
+| Installed paired prime benchmark | PASS within existing tolerance | Five alternating warm trials; cold and bypass samples retained separately; exact outputs agree |
+| `Reverse_Residuals` and `Balanced_Dyadic_Integration` | PASS | Cached checked session builds under 60 s / 4 GiB; not a new proof of Python traversal or generic temporal closure |
 
 Prime paired medians were 4.020/3.922 ms for the ordinary query and
 2.313/2.368 ms for the start-offset query (preceding wheel/current wheel).
@@ -852,8 +664,6 @@ this tree rather than applied to its different baseline.
   Balanced source discovery can still do work linear in the demanded interval.
   This is not a proof of an all-source logarithmic temporal constructor.
 
-Validation and independent review are recorded with the local run evidence at
-`results/current/temporal-residual-cutover-2026-09-27/`. Raw logs are ignored.
 The new tests compare retained and saturated summaries with an independent
 literal reference, poison run replay, exact source assembly and full-support
 expansion, and cover safe summaries, late failure, cycle offsets and cleanup.
@@ -890,20 +700,13 @@ Source fingerprint:
 `d883c55b1328c60ffee1bd531898762c2f750db7a1d095a8127f0bb9f0375a52`.
 All accepted runs below observed this same unchanged source fingerprint.
 
-| Check | Result | Time / sampled peak | Scope |
-| --- | --- | --- | --- |
-| Focused Python runtime/API selection | 316 passed, 4 deselected | 12.58 s / 79,561,832 bytes | Existing default excludes validation-marker workloads; not a P0 run |
-| Strict mypy, Ruff, format, policy, docs, proof index | PASS | 12.25 s / 651,920,776 bytes | 1,547 Python files; 203 theories indexed, not aggregate-built |
-| Blocks and Balanced Dyadic Isabelle sessions | PASS | 31.91 s / 3,856,012,040 bytes | New classifier-interface and centered-physical proofs; checked parent heaps reused |
-| Isolated wheel build | PASS | 3.50 s / 96,961,592 bytes | Declared build dependencies installed in isolation |
-| Clean installed-wheel CLI/API checks | PASS | 21.22 s / 117,491,800 bytes | Includes arithmetic-roof poison and composed Mahler observation |
-
-Local evidence names: `python-classifier-final.*`, `quality-2.*`,
-`classifier-proof-3.*`, `wheel-build-2.*`, `wheel-check.*` under the evidence
-directory above. The initial quality run found an invalid-input test's typing
-error, fixed with an explicit test-only cast. The first wheel attempt lacked
-the build backend in the development environment; the normal isolated build
-succeeded. Failures and retries remain in ignored local evidence.
+| Check | Result | Scope |
+| --- | --- | --- |
+| Focused Python runtime/API selection | 316 passed, 4 deselected | Existing default excludes validation-marker workloads; not a P0 run |
+| Strict mypy, Ruff, format, policy, docs, proof index | PASS | 1,547 Python files; 203 theories indexed, not aggregate-built |
+| Blocks and Balanced Dyadic Isabelle sessions | PASS | New classifier-interface and centered-physical proofs; checked parent heaps reused |
+| Isolated wheel build | PASS | Declared build dependencies installed in isolation |
+| Clean installed-wheel CLI/API checks | PASS | Includes arithmetic-roof poison and composed Mahler observation |
 
 No full-unit, aggregate Isabelle, growth matrix or explicit P0 completion is
 claimed. The remaining concrete classifier, weighted lifting, cold-construction
@@ -983,16 +786,16 @@ to require actual occurrence publication and reduced source discovery.
 
 ### Frozen integration validation
 
-| Check | Result | Time / sampled peak | Scope |
-| --- | --- | --- | --- |
-| Strict mypy / formatting | PASS | 4.083 s / 293,290,704 bytes; 0.106 s | Current Python tree |
-| Source policy | PASS: zero findings | 29.824 s / 793,068,576 bytes | Line, recursion, clone and package boundaries unchanged |
-| Docs / proof index | PASS | 0.516 s / 3.608 s | Index validation, not an Isabelle build |
-| Ruff 0.16.9 | BLOCKED: 776 inherited findings | 0.865 s | Frozen HEAD has 787 under this version; zero new normalized findings; changed files pass |
-| Installed wheel | PASS | 31.869 s / 125,831,232 bytes | 27 cold contracts plus actual public-CLI cross-seed cache reuse |
-| Full units | BLOCKED: 7,692 passed / 42 failed | 295.062 s / 996,246,824 bytes | Zero new failures; 40 added tests; no baseline tests removed |
-| Explicit P0 | BLOCKED: 13 passed / 50 failed | 2.090 s / 90,391,152 bytes | Same seven-module selection |
-| Five-trial query probe | BLOCKED overall: 315 successes / 105 reverse refusals | 1.820 s | All 420 samples retained; horizons 16–1024, cold/warm/bypassed |
+| Check | Result | Scope |
+| --- | --- | --- |
+| Strict mypy / formatting | PASS | Current Python tree |
+| Source policy | PASS: zero findings | Line, recursion, clone and package boundaries unchanged |
+| Docs / proof index | PASS | Index validation, not an Isabelle build |
+| Ruff 0.16.9 | BLOCKED: 776 inherited findings | Frozen HEAD has 787 under this version; zero new normalized findings; changed files pass |
+| Installed wheel | PASS | 27 cold contracts plus actual public-CLI cross-seed cache reuse |
+| Full units | BLOCKED: 7,692 passed / 42 failed | Zero new failures; 40 added tests; no baseline tests removed |
+| Explicit P0 | BLOCKED: 13 passed / 50 failed | Same seven-module selection |
+| Five-trial query probe | BLOCKED overall: 315 successes / 105 reverse refusals | All 420 samples retained; horizons 16–1024, cold/warm/bypassed |
 
 The required newer Ruff exposes existing findings missed by the earlier global
 0.15.22 installation. No exclusions or suppressions were added. The 42 unit
@@ -1012,13 +815,6 @@ are 4.141/4.130/3.951 ms (cold/warm/bypassed). The Mahler observer memo is exact
 but this query probe establishes no end-to-end latency improvement. The archive
 itself reports its all-level source-7 fold slower than its D8 predecessor; that
 fold was not installed in place of the live admitted-image consumer.
-
-Local evidence directories (ignored, not portable links):
-
-- `results/runs/20260930T055207Z-7488dd16a92743218f17b5525d597844`: final quality and wheel.
-- `results/runs/20260930T055426Z-a7c093137e9f41d3949b5b5465b94db3`: final units and per-test `failure-disposition.json`.
-- `results/runs/20260930T055406Z-fc536ebe55574f97be3ef71d752391c5`: unchanged P0 selection.
-- `results/runs/20260930T055948Z-1894526ea5ee40d3aa546102bee4516e`: paired receiver/bypass probe, full commands and samples.
 
 The complete all-family all-level cutover is **not complete**. No new Isabelle
 proof or aggregate build is claimed: formal sources were unchanged. Separate
@@ -1097,19 +893,19 @@ The files were preserved; archived result artifacts were not imported.
 
 ### Frozen validation on `43a7cb4c`
 
-| Check | Result | Time / sampled peak | Scope |
-| --- | --- | --- | --- |
-| Strict mypy | PASS | 3.795 s / 297,468,624 bytes | Whole declared tree |
-| Ruff 0.16.9 / formatting | PASS | 0.105 / 0.115 s | Zero findings; no new exceptions |
-| Source policy | PASS | 28.751 s / 797,738,016 bytes | Zero line, recursion, duplicate or package findings |
-| Docs / proof index | PASS | 0.382 / 3.827 s | Docs rechecked after generated topic-count refresh |
-| Installed wheel | PASS | 30.989 s / 126,240,856 bytes | 27 cold contracts, cross-seed CLI checks |
-| Full units | BLOCKED: 7,711 pass / 42 fail | 281.415 s / 1,012,286,760 bytes | No new or resolved baseline failures; no skips |
-| Explicit P0 | BLOCKED: 13 pass / 50 fail | 2.170 s / 90,079,832 bytes | Positive assertions unchanged |
-| Focused Mahler Isabelle | PASS | 4.871 s / 1,219,595,168 bytes | Checked session reused after its earlier successful compile |
-| Aggregate Isabelle | BLOCKED: timeout | 60.158 s / 2,740,213,064 bytes | Comma chart/round completed; decade started |
-| Five-trial growth probe | BLOCKED overall | 2.096 s / 27,640,312 bytes | 420 samples, 315 successes, 105 reverse refusals |
-| Compact-index equivalence | PASS for equivalence, incomplete construction | 5.474 s / 25,117,176 bytes | K=0..3 values/refusals match; cycle K=6/12 exact |
+| Check | Result | Scope |
+| --- | --- | --- |
+| Strict mypy | PASS | Whole declared tree |
+| Ruff 0.16.9 / formatting | PASS | Zero findings; no new exceptions |
+| Source policy | PASS | Zero line, recursion, duplicate or package findings |
+| Docs / proof index | PASS | Docs rechecked after generated topic-count refresh |
+| Installed wheel | PASS | 27 cold contracts, cross-seed CLI checks |
+| Full units | BLOCKED: 7,711 pass / 42 fail | No new or resolved baseline failures; no skips |
+| Explicit P0 | BLOCKED: 13 pass / 50 fail | Positive assertions unchanged |
+| Focused Mahler Isabelle | PASS | Checked session reused after its earlier successful compile |
+| Aggregate Isabelle | BLOCKED: timeout | Comma chart/round completed; decade started |
+| Five-trial growth probe | BLOCKED overall | 420 samples, 315 successes, 105 reverse refusals |
+| Compact-index equivalence | PASS for equivalence, incomplete construction | K=0..3 values/refusals match; cycle K=6/12 exact |
 
 The only replaced test ID is the outer-Mahler memo's renamed late-observer test;
 its assertions are retained, with a separate new public-CLI parent-hit test.
@@ -1130,34 +926,9 @@ They do not provide separately timed cold discovery, coefficient arithmetic and
 integer conversion, or establish an arbitrary-size bound. Missing counters
 remain null. All reverse samples remain failures, not timing successes.
 
-Local evidence (ignored, not portable links):
-
-- `results/runs/20260930T070152Z-6fda43799bd54a258a346317a8f6c3ab`: quality and wheel; docs initially detected the stale generated count.
-- `results/runs/20260930T070346Z-80bedeb29e984efebf20cf0343b6010f`: corrected docs, P0, focused/aggregate Isabelle, all growth samples, compact equivalence, units and `failure-disposition.json`.
-
-The initial 10,000-return stress request used a 10,000-bit state budget and was
-correctly refused by the existing `4 + returns` admission bound. A separately
-recorded stress run supplies 20,000 state bits; the original refusals remain in
-evidence. Neither this budget correction nor successful compact syntax closes
-the reverse constructor requirement.
-
-Supplemental installed-wheel validation imports from a fresh isolated
-installation, outside the checkout. A cold 1,024-return Mahler CLI process
-finishes in 121.512 ms; a second request inside one process has a checked parent
-hit and identical Mahler information. Its warm CLI time is 2.713 ms. This is a
-single installed-wheel connectivity sample, not the five-trial latency estimate.
-Evidence: `results/runs/20260930T071057Z-89a3ed0352824a4b9a3fd49b228c82e9`.
-
-The 10,000-return Antihydra value and Mahler information requests pass with
-explicit 20,000-bit state **and output** budgets. The value matches an
-independent literal reference. The whole checks take 72.095 and 31.724 ms;
-the value check includes its independent reference calculation. The earlier
-10,000-bit output request was rejected by existing conservative extent
-admission, even though the final value is smaller; no change to that admission
-policy is claimed here. All failed probe attempts remain retained. Successful
-stress evidence: `results/runs/20260930T071239Z-5cc9685ff3794fc3b79f80faf4fffa1f`.
-Reverse at 10,000 still fails its construction gate.
-
+Installed-wheel checks exercised bounded Antihydra and Mahler requests under
+explicit source and output budgets. The reverse construction gate remained
+open; those checks did not establish a general construction bound.
 
 ## September 30 — runtime gates, applied reuse and provider contexts
 
@@ -1231,67 +1002,13 @@ and no scalar fallback, universal machine or passing refusal test was added.
 | Generic reverse D2/D4/D8 and seam output | Retained as positive construction assertions; refusals remain failures. |
 | Exact outputs, source authority, stale handles, budgets and accounting | Retained and extended; no skips or expected failures. |
 
-**Validation/provenance.** Diagnostic runs precede the final source freeze and
-do not certify later edits. Pinned archive inputs and initial dirty inventory:
-`results/runs/20260930T073710Z-951d476775464b4cabafd029db4415ae`.
-Focused cache proof: `results/runs/20260930T075218Z-5983f974df54443696fe0dec059997c6`,
-13.283 seconds and 2,353,238,168 sampled bytes under 60 seconds / 4 GiB.
-The earlier broad-session attempt exceeded 4 GiB before reaching this theory;
-its failed evidence is retained. The first focused Python diagnostic passed
-141 tests and failed 19, including incomplete metric migrations and unchanged
-reverse construction failures; those counts are not final acceptance.
+Source fingerprint for the following scoped results: `622418f8010524e0e2297719e36e32b50d02969886379202dd901fea4eb068f2`.
 
-Pre-repair frozen source v5: `fa3548362a44117c7d56dd07541e507298730e760a107ac1c0863496421f4a74`.
-This snapshot exposed five migration regressions in the full unit run (7,717
-passed, 47 failed). Three concerned actual generic-image certification; two
-expected a metrics snapshot to certify a ledger containing research-only oracle
-records. Its evidence below does not certify the subsequent repairs. Independent
-review also required checking outer Mahler coefficients against the admitted
-transfer and counting refused cache publications.
-Quality evidence: `results/runs/20260930T083217Z-b14dfcb0477545628eba3f9ab1fca342`.
-Strict mypy, Ruff 0.16.9, formatting, source policy, documentation, proof inventory
-and clean installed-wheel checks all pass. Policy took 27.458 seconds and
-800,785,464 sampled bytes; packaging took 29.956 seconds. Both remain within the
-35-second / 1-GiB probe limits. No source changed during these checks.
-
-Serialized acceptance evidence:
-`results/runs/20260930T083345Z-2cdd5dbd589d41a29ff5347d238948ae`.
-The focused selection passes 263 tests. Revised P0 passes 17 and fails 43:
-34 reverse construction/consumer cases, eight shadow-primality recovery cases
-and the Antihydra source-7 non-halting certificate. The five parametrized Collatz
-cases and shared Collatz reporting now pass their behavioral checks. The
-remaining generic point test checks the actual `PointResponseRegister`, not
-completed-tile counters for a path which retains a scalar point response.
-`Source_Cache_Integration` and `Antihydra_Mahler_Integration` pass together.
-
-The complete five-trial 16–1024 manifest retained all 420 samples: 315 successful
-Collatz/Antihydra/Mahler queries and 105 reverse construction refusals. At 1,024,
-the same receiving Collatz seed uses 71 run actions warm versus 86 bypassed,
-and 23,910 versus 30,439 run operand bits, with one transported and applied
-parent hit. Mahler's warm complete-root action has one exact applied parent hit;
-the bypassed query performs 15 balanced effect compositions and 64 transient
-leaf steps. No reduction was measured for ordinary Antihydra digit construction.
-
-| Family at 1,024 | Cold median ms | Warm median ms | Same receiving seed, bypassed median ms |
-| --- | ---: | ---: | ---: |
-| Collatz | 3.036 | 2.228 | 2.389 |
-| Antihydra digits | 3.741 | 3.847 | 3.721 |
-| Mahler information | 4.388 | 2.257 | 4.376 |
-
-These are whole-query timings, including requested rendering/observation.
-Construction, observation and conversion are not separately timed by this
-manifest; unavailable phase measurements remain unavailable. The small Collatz
-timing difference is not a general speedup bound. Cold Collatz uses a different
-high fiber, so only warm versus bypassed is a same-receiving-seed comparison.
-Mahler reuse does not establish a cold-discovery bound or child-action reuse.
-
-Explicit and compact index requests agree through K=3. Reverse requests still
-refuse at K=1..3, and Fermat K=2/3 exceeds the existing output budget; agreement
-of refusals is not construction acceptance. Large Collatz cycle queries pass.
-Aggregate Isabelle exceeded 60 seconds after completing several comma sessions
-and starting `Comma_Chart_Action`; peak sampled memory was 2,445,120,576 bytes.
-The aggregate gate remains open. No timeout limit was changed or repeatedly
-warmed into a claimed cold result.
+**Validation.** The focused source-cache and Mahler proof sessions passed.
+The contemporaneous P0 selection retained reverse construction, special-number
+recovery and source-seven certificate failures. Aggregate Isabelle validation
+remained open. Matched warm reuse reduced work for admitted Collatz and Mahler
+queries; no corresponding general cold-discovery bound was established.
 
 **Remaining obligations.** Complete reverse consumer substitution, demanded
 output and temporal-construction performance; full Python cache/worklist
@@ -1300,8 +1017,7 @@ recovery and global non-halting claims remain separate release holds.
 
 **Final frozen validation.** Source v5
 `622418f8010524e0e2297719e36e32b50d02969886379202dd901fea4eb068f2`
-supersedes the diagnostic snapshots above. Evidence is retained locally at
-`results/runs/20260930T090752Z-edc59e01aa77497fb1241519d00c5ab8`.
+supersedes the diagnostic snapshots above.
 Every guarded step reports an unchanged source fingerprint.
 
 The generic application check now validates the issued registry record and live
@@ -1311,8 +1027,7 @@ the ledger changes. Explicit detailed Python metric APIs retain their deep
 resource audit; CLI schema-eight metrics use the separate read-only collector.
 An intermediate attempt changed the shared detailed API too broadly, causing
 eight audit-expectation failures. That change was narrowed before this freeze.
-The diagnostic source `0a65e365` and its 7,720-pass/50-fail run remain at
-`results/runs/20260930T090011Z-84f5b67059034a5ca84fc47eddd151eb`.
+The diagnostic source `0a65e365` retained a failing full-unit result.
 
 The outer Mahler observer now checks decoded scale, offset and cap against the
 already-admitted transfer by charged integer cross-products. Warm validation
@@ -1320,27 +1035,10 @@ constructs no new `3^R` and does not call the cold action constructor. Source
 and observer cache capacity refusals are counted separately and summed once in
 the common summary. Shared test setup replaces duplicated capacity fixtures.
 
-- Strict mypy, Ruff 0.16.9, formatting, source policy, documentation and proof
-  inventory pass. Policy: 28.124 seconds / 798,114,872 sampled bytes.
-- Clean installed-wheel checks pass, including 27 CLI contracts, Collatz
-  cross-seed reuse and a Mahler warm-parent poison check: 31.746 seconds.
-- Focused acceptance: **292 passed**, with 11 validation-marked cases left to
-  their explicit selections.
-- Full units: **7,728 passed / 42 failed / 1,988 validation cases deselected**;
-  guarded time 287.536 seconds and 1,014,383,888 sampled bytes. The exact failure
-  comparison has no new obligations: 41 reverse cases and one F4 recovery case.
-  One cold reverse diagnostic test was renamed with equivalent positive output
-  coverage. `failure-disposition.json` records every failure, rename and removed
-  test's replacement; `assertion-disposition.json` records individual migrated
-  assertion groups.
-- Explicit P0: **17 passed / 43 failed**. `p0-disposition.json` identifies the
-  34 reverse, eight shadow-recovery and one Antihydra non-halting failures.
-  All former Collatz flag-only failures now pass behavioral checks.
-- Both focused Isabelle sessions pass together: 5.751 seconds /
-  1,262,816,208 sampled bytes. Aggregate validation times out after 60.196 seconds
-  at `Comma_Decade_Residual_Core`, using 3,822,442,616 sampled bytes. These are
-  incremental builds; reuse of checked dependency heaps is not evidence of a
-  cold aggregate construction bound.
+Focused quality, installed-wheel and Isabelle checks passed. The full-unit and
+P0 selections retained reverse, special-number and source-seven failures.
+The aggregate Isabelle check timed out in `Comma_Decade_Residual_Core`; the
+focused builds reused checked dependencies.
 
 The final five-trial growth run contains all **420 samples**, with the same
 315 successes and 105 reverse construction failures. At 1,024 returns/steps:
@@ -1410,37 +1108,13 @@ now close it immediately and preserve the original consumer exception. Native
 stream counts measure the producer consumed by reversal/conversion, while CLI
 render counts measure completed text output; the two are not added together.
 
-**Frozen validation.** Source v5
-`51a9fa45fd212b8121d5988ad5ece12cb724b0b14b411ec5df76265708cb8f31`.
-Evidence: local `results/runs/20260930T164116Z-c0bf2aee31a24209b4954346d850b019`.
-Strict mypy (1,624 sources), Ruff 0.16.9, formatting (1,766 files), source policy,
-documentation, proof inventory and clean installed-wheel checks pass.
-Source policy took 28.852 seconds / 809,059,408 sampled bytes; the wheel check
-passed in 33.990 seconds / 124,700,760 sampled bytes. Focused checks: **688 pass**,
-19.544 guarded seconds / 131,171,480 sampled bytes. Limits remain unchanged.
-The full-unit run timed out at **300.099 seconds**, with 1,016,366,352 sampled
-bytes and progress through approximately 72%; it produced no complete JUnit
-result. P0 finished with **33 pass / 27 fail** in 22.02 pytest seconds. The same
-18 reverse, eight shadow-recovery and one Antihydra non-halting failures remain
-active. No full-unit pass is claimed for this fingerprint.
+Source fingerprint for the following scoped results: `51a9fa45fd212b8121d5988ad5ece12cb724b0b14b411ec5df76265708cb8f31`.
 
-The broader historical `test_spacetime_cache_integrity.py` selection still has
-nine failures, including retired tile ownership/population expectations and
-independently unobserved inventory rows. All nine reproduce when these collectors
-are forced back to their previous eager-audit behavior: **9 pass / 9 fail** in
-5.35 seconds, local evidence
-`results/runs/20260930T163722Z-e553a00782f34d5f8632ef0eb7f50485/old-auditing-behavior-control.log`.
-This control isolates the reporting change; it does not certify those older
-assertions as correct or authorize their deletion. Explicit audit assertions
-remain active.
-
-Earlier diagnostic evidence is retained: the first broad selection had
-695 pass / nine historical validation failures; subsequent quality checks
-caught an unused binding and a newly introduced `digits`/`iter_digits` call
-cycle. Both were repaired before the final freeze. Exploratory unit runs were
-interrupted before completion when those issues and consumer-close cleanup
-were found; no full-unit pass is attributed to them. Early packaging timeouts
-remain recorded and are not converted to passes by the final successful build.
+**Validation.** Focused cache and package checks passed. The full-unit run
+was incomplete and the P0 selection retained reverse construction,
+special-number recovery and source-seven certificate failures. Existing
+historical cache-integrity failures were reviewed against the previous
+collector behavior; the control did not justify deleting their assertions.
 
 **Resource-scope follow-up.** Three read-only explorers audited process leases,
 iterator ownership and temporary workspaces. Scoped changes use the existing
@@ -1469,27 +1143,11 @@ The tests inject setup, append, child-disposal and stream-close failures; they
 also cover retries, nested reservations, partial consumption and budget refusal.
 These are lifecycle fixes, not changes to arithmetic or forest admission.
 
-An intermediate scope-validation freeze (`947a0484`) passed 841 focused tests,
-all quality checks and the installed wheel; its P0 selection remained
-**33 pass / 27 fail** (14.32 pytest seconds). Local provenance:
-`results/runs/20260930T171013Z-0268afab3b074a848299b96f006c2228`.
-The preceding diagnostic run caught missing type narrowing in the new cleanup
-test; the assertion was corrected before that freeze. Final paired-stream
-cleanup validation follows on its own fingerprint.
+Source fingerprint for the following scoped results: `792413ee17f97522d888501c470cfaac73058a64dcee50e6cebeb098e06bbfc7`.
 
-**Final scope validation.** Source v5
-`792413ee17f97522d888501c470cfaac73058a64dcee50e6cebeb098e06bbfc7`;
-local evidence `results/runs/20260930T171256Z-0e099553f7d84dc58ee828f6159809df`.
-**906 focused tests pass** (19.86 pytest seconds), including reverse source ports
-and chambers, prime selection, Mahler actions, comma verification, reporting and
-resource lifecycle tests. Strict mypy (1,627 sources), Ruff 0.16.9, formatting,
-source policy, documentation, proof inventory and installed-wheel checks pass.
-Source policy took 29.343 seconds / 810,026,040 sampled bytes; the wheel check
-passed in 33.070 seconds / 126,158,960 sampled bytes. Every guarded check retained
-its 35-second/1-GiB limit and unchanged source fingerprint. No Isabelle source
-changed; inventory validation is not a new checked proof build. Full units were
-not rerun after the scoped follow-up; their timed-out earlier attempt and the
-preceding P0 failures remain explicit above.
+The resource follow-up passed focused lifecycle, quality and installed-wheel
+checks. It did not add an Isabelle proof of the runtime cleanup paths. Full
+units were not rerun after that follow-up and the earlier P0 failures remained.
 
 ## September 30 — semantic cache, proof demand and stream lifecycle audit
 
@@ -1533,43 +1191,21 @@ poisons the exact constructor. It is not a public cross-seed Mahler claim:
 production projection remains pinned to seed 8. Changed exact transfers still
 miss, and forged records, reduced budgets and reset checks remain active.
 
-**Validation provenance.** The initial run
-`results/runs/20261001T033246Z-02fa57429a12468aa2ea43e192ca031d`
-found a test-only generator typing error, duplicated fixture setup, two mistaken
-fixture assertions and a new ML accessor type mismatch. It is failed evidence,
-not release certification. Final frozen results follow below.
+The cache audit retained source binding, authority checks and publication
+accounting. Earlier diagnostic failures were corrected before the focused
+validation.
 
 **Remaining obligations.** This scope does not establish reverse temporal
 closure, complete comma sibling safety/forest removal, global non-halting or
 a universal cold-construction bound. Local cache improvements do not imply
 public cross-seed construction or unmeasured work savings.
 
-**Frozen validation.** Source v5
-`d411bdd253671073ac8e28bfdeded4b333a10b700354cb4a003aff3ace01d276`.
-Local evidence:
-`results/runs/20261001T033629Z-8941acd35a604749b85b36ec45cc3ca8`.
-All 194 focused tests pass (14.87 pytest seconds), including exact-action
-poisoning, parent hits, reset, forged transfer rejection, stream cancellation
-and source-inventory consistency. Strict mypy (1,632 sources), pinned Ruff
-0.16.9, formatting, source policy, documentation and proof inventory pass.
-The command explicitly used `.venv/bin/ruff`; this run's generic environment
-metadata incorrectly reports the global Ruff 0.15.22. The command record, not
-that metadata field, identifies the tool actually validated. Subsequent audit
-runs prepend the declared virtual environment to PATH.
+Source fingerprint for the following scoped results: `d411bdd253671073ac8e28bfdeded4b333a10b700354cb4a003aff3ace01d276`.
 
-`Comma_Decade_Summary_Kernel` rebuilt successfully with existing dependencies
-in 25.272 seconds / 2,710,655,032 sampled bytes, within 60 seconds / 4 GiB.
-No skipped proofs, new axioms or theorem oracle were introduced. Engine smoke
-assertions prove demand counts and exact theorem transport; this focused build
-does not certify the unfinished global comma period or aggregate session.
-
-A separate 102-test authority selection passes (0.83 pytest seconds) on the
-same fingerprint: `results/runs/20261001T033808Z-33b6db7f116647109f3fe141deb8636c`.
-It covers process-cache validation work, reset/eviction, source-image split
-contexts, foreign sources, changed consumer declarations and publication seals.
-Together the selections contain 296 passing tests. Independent reviewers found
-no further defect in the changed cache/lifecycle boundaries. Full units, P0 and
-the five-trial performance manifest were not rerun for this scoped audit.
+**Focused validation.** The source-cache and lifecycle checks, quality checks
+and `Comma_Decade_Summary_Kernel` passed on the frozen source. The checks cover
+changed transfers, eviction and publication ownership. They do not establish
+the global comma period or aggregate proof acceptance.
 
 ## October 1 — audited homogeneous growth and exact gain reuse
 
@@ -1616,10 +1252,8 @@ not authority to reuse another source's exact action.
 | Collatz Beatty growth | `3754f126c821fbf45c66f0cd462ef2f14df85ccbd62df889aa1b5fe301a0b6bf` | `ad723c906fa7eb1da1479a301a2f382340076530ceb543dfcc8ff7d6e0cf805e` |
 | Reverse G161 | `761ea419a82d0f62c9862b48ab17b7e44e3be419202d1a6e6b698bdee67da1c7` | `4566c7c74eb6af83b8a45cccc07f03e28d3d88783682b187657b883830e9c7f8` |
 
-**Validation provenance.** Isolated archive reproduction at
-`results/runs/20261001T084626Z-431b1019d50942a2ba07bc5906754293`
-reproduced D128/D256 widths 58/113 and zero source-image requests. Raw artifacts
-are local evidence, not portable download links. Final frozen-tree results follow
+**Validation provenance.** Isolated archive reproduction checked D128/D256
+widths 58/113 and zero source-image requests. Final frozen-tree results follow
 below. Limits remain 35 seconds/1 GiB for probes, 60 seconds/4 GiB for Isabelle,
 and 300 seconds/1 GiB for units. Three workers independently reviewed arithmetic,
 cache authority, source provenance and proof scope.
@@ -1650,8 +1284,7 @@ readout is being validated for the small clock cases without increasing budgets.
 The three focused Isabelle sessions confirmed in 5.300 seconds with existing
 heaps. The aggregate build timed out at 60.143 seconds in
 `Comma_Weighted_Run_Germ`, after building two comma dependencies; no aggregate
-PASS is claimed. Diagnostic local evidence:
-`results/runs/20261001T092737Z-0242f634e05748f58ae32ce16cca0fbd`.
+PASS is claimed.
 Nine five-trial 16–1024 probe runs completed on that freeze (Collatz long source,
 Antihydra, and Antihydra with Mahler; cold/process-warm/bypassed). These results
 retain their own fingerprint and are superseded for acceptance by the final run.
@@ -1770,7 +1403,6 @@ Runtime metrics no longer expose the removed completion/blocker declarations. Ap
 
 **Final frozen validation and dispositions.** Source v5
 `cd25708b1bc1115b9948741f76c26c64a21761418e1a329cf32f7f1297afa9b7`.
-Local evidence: `results/runs/20261001T094419Z-da1d882dbaae4d17bc30a8df22e15e22`.
 The manifest is failed because active release obligations remain. Its
 `failure-dispositions.json` maps every focused, P0 and unit failure individually.
 

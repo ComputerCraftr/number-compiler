@@ -84,16 +84,13 @@ All runs use the existing guarded policy: 60 seconds per Python test/command,
 threads and one session at a time. Pyright runs serial batches of at most 25
 files with a 2-GiB Node heap. No threshold or workload was relaxed.
 
-The post-audit focused selection passed 22 tests in 0.45 seconds
-(`20261101T165340Z-43180cd464d847669402f13c585d2f3e`). The final applicable
-P0 selection passed 59 tests in 8.31 seconds
-(`20261101T165620Z-f51830adce8d4533ab614af49490f207`), including source-image,
+The post-audit focused selection passed 22 tests in 0.45 seconds. The final applicable
+P0 selection passed 59 tests in 8.31 seconds, including source-image,
 reporting, symbolic-primitive and Collatz harmonic contracts. Strict mypy is
-clean across 2,427 files in `results/nov1-final-runtime-mypy.json`.
+clean across the checked sources.
 
 The final complete default suite passed 11,706 tests (715 validation-tier cases
-deselected) in 200.74 seconds in
-`20261101T170427Z-65e4865797dd4313a8ee56893c5f6462`. The external guard
+deselected) in 200.74 seconds. The external guard
 measured 202.97 seconds and 457,999,320 bytes peak memory, with cleanup
 confirmed. These results include the final cache-cursor, demand-separation and
 optional-publication repairs; no workload or assertion was weakened.
@@ -102,8 +99,7 @@ Collection took 12.81 seconds; setup/call/teardown totals were
 well below the 60-second individual limit. Collection manifests and all phase
 timings remain in that run's evidence.
 
-The complete final quality run
-`20261101T170755Z-4596a76046d94a14b5a3ae199f98f885` passed strict mypy,
+The complete final quality run passed strict mypy,
 all 98 strict Pyright batches, Ruff, formatting, source policy, documentation,
 proof registration, dependency consistency and the fresh installed-wheel check.
 No suppressions, missing-file exclusions or workload reductions were introduced.
@@ -126,7 +122,7 @@ in milliseconds.
 | 2rev10 value, seed 196, 2,048 | 621.231 → 595.123 (-4.2%) | 464.177 → 437.819 (-5.7%) | 452.374 → 437.079 (-3.4%) |
 | 2rev10 seed-morphism, seed 196, 2,048 | 763.637 → 611.989 (-19.9%) | 576.664 → 430.944 (-25.3%) | 585.883 → 429.400 (-26.7%) |
 
-The matched-row audit in `results/nov1-diagonal-benchmark-audit.json` records
+The matched-row audit records
 all six exact value/status comparisons: there are no mismatches, and each
 final run uses the same configuration and row identities as its baseline.
 Ordinary reverse/add value and 2rev10 value have no changed structural metrics;
@@ -158,21 +154,7 @@ mask period remains uncertified.
 
 The baseline/replacement run pairs are:
 
-- Reverse value: `20261101T141507Z-1f971eed109d4e8da94e9f6791bab055` /
-  `20261101T165421Z-e8b76a5d9b4b4e08885a6b9323580eea`.
-- Reverse mod-7: `20261101T141556Z-07042456830f41c598b11fcaa431f0f8` /
-  `20261101T165445Z-45f5f1e4f4b04bfbaf4c134b5fe1ebab`.
-- Collatz value: `20261101T142150Z-e4ef5a68254347d3a15a2189cd259f59` /
-  `20261101T165349Z-1f545c3fe64f43c6b4265ec8f1ea929a`.
-- Collatz innovation: `20261101T142254Z-303bb029ba0945b2b0074c67e093e716` /
-  `20261101T165408Z-22241b497cbd45fa91027700d4885bf0`.
-- 2rev10 value: `20261101T141725Z-cbdd880ee874414c99d2f60730c7cb04` /
-  `20261101T165504Z-f1db06292f8b4ca994c316120742ad9d`.
-- 2rev10 seed-morphism: `20261101T141833Z-27046af677de4ba68f2201681d5deb83` /
-  `20261101T165534Z-6c55bad586864a2fa452b5ad05a035f0`.
-
-`Collatz_Cylinder_Refinement` passed the final kernel build in
-`20261101T170340Z-0c0b3f4ce35e4d1eac3349ff2b4475fa`: 18.309 seconds of
+`Collatz_Cylinder_Refinement` passed the final kernel build: 18.309 seconds of
 prover elapsed time, 28.20 seconds under the external guard, and 2.02 GB peak
 memory. The new induction starts from the actual bounded low-bit selector,
 proves admission at the original source, connects its same-pass endpoint
@@ -182,16 +164,13 @@ skew-cylinder affine lemma instead of copying that proof. The endpoint-only
 producer theorem does not model optional sum/predecessor updates, saved prefix
 records or parity-mask packing; those have executable regression coverage.
 The existing admitted-word theorem separately proves successor-sum transport.
-Neither result conflates normalized symbols and physical ticks. `Double_Reverse_Temporal_Refinement` passed in
-`20261101T151725Z-554461be38264f51ba3c25961c69ccea`, including the exact
+Neither result conflates normalized symbols and physical ticks. `Double_Reverse_Temporal_Refinement` passed, including the exact
 doubled-digit mod-90 and authenticated mod-198/mod-5 to mod-990 refinement.
-The final combined family check
-`20261101T160939Z-327f00bc6a554fa08dc375147465c7d4` passed: it rebuilt
+The final combined family check passed: it rebuilt
 2rev10 in 70.422 seconds of prover elapsed time and reused the accepted
 Collatz and Antihydra heaps. The external guard measured 83.09 seconds and
 2.31 GB peak memory. This is not a cold rebuild of all dependency sessions.
-The complete `Reverse_Residuals` session passed in
-`20261101T163232Z-4044da9057fd4419bc9ad6fc54acd49f`, rebuilding the family
+The complete `Reverse_Residuals` session passed, rebuilding the family
 theories in 30.946 seconds of prover elapsed time. The external guard measured
 42.48 seconds and 2.00 GB peak memory. The concrete producer theory took
 2.235 seconds and its modular projection consumer 2.662 seconds. The shared
@@ -262,32 +241,20 @@ native decimal transitions still execute and are counted separately.
 
 Benchmark run pairs:
 
-- Reverse standard: `20261102T053359Z-3ae3066e6a6843c9b08413d42b545480` /
-  `20261102T063158Z-35c7eba26d274874b8898a5a814948e2`.
-- Reverse large: `20261102T053508Z-6c863e86e7fc4127a09fd8777b30da9c` /
-  `20261102T063307Z-40be6b14547a4ec8aabc2e72c95b18a4`.
-- 2rev10: `20261102T053417Z-d74836778849433e97b1ea32d9e25f10` /
-  `20261102T063230Z-dd9405ed084c4db89a405b2b8458bd93`.
-
-The focused family runs passed 1,104 reverse/add tests in 40.43 seconds
-(`20261102T055236Z-bbd05c86c0164a828444a1f5d61022ac`) and 545 2rev10 tests
-in 12.89 seconds (`20261102T055635Z-3312295206d24ac893629ced51970f3d`).
+The focused family runs passed 1,104 reverse/add tests in 40.43 seconds and 545 2rev10 tests
+in 12.89 seconds.
 After failure-injection and reporting repairs, the final default suite passed
-11,725 tests with 715 validation tests deselected in 207.44 seconds
-(`20261102T061744Z-c3c41c67adfe42f98cb126a054613fd1`). No test was moved,
+11,725 tests with 715 validation tests deselected in 207.44 seconds. No test was moved,
 skipped, weakened or removed for this follow-up. Shared test setup replaced
 duplicate setup bodies while retaining independent literal comparisons.
-The quality sweep `20261102T061136Z-aab0a3fddab44574b6c7957fe52d224f`
-passed all 98 Pyright batches, Ruff, formatting, repository policy, documentation
+The quality sweep passed all 98 Pyright batches, Ruff, formatting, repository policy, documentation
 and the installed-wheel check. Its mypy variable-type error was repaired;
-the guarded rerun `results/nth-final-mypy.json` checks all 2,427 sources with
+the guarded rerun checks all 2,427 sources with
 zero findings. Kernel-build evidence is recorded separately below.
-The applicable P0 selection passed 59 tests in 8.42 seconds
-(`20261102T062659Z-4da4d24bed584b9683f5d2544e350637`).
+The applicable P0 selection passed 59 tests in 8.42 seconds.
 Schema-eight construction packets now expose detached `reverse_finite_work`
 and `packed_diagonal_work` snapshots; unavailable owners remain null.
-The finite reverse/add refinement passed in
-`20261102T070236Z-e605d1a55fb84588b8f9afededc15b56`. The build rebuilt
+The finite reverse/add refinement passed. The build rebuilt
 `Reverse_Residuals` and `Reverse_Cylinder_Length_Refinement`, reusing their
 accepted dependency heaps, in 49.32 seconds under the external guard with
 2.07 GB peak memory. The native-block theory took 0.501 seconds of prover time.
@@ -296,8 +263,7 @@ pair-field run, then proves final re-pairing, exact width and Q19 publication.
 This is a mathematical arithmetic/ordering refinement, not verification of
 CPython's Decimal library or string formatting; independent runtime fixtures,
 canonical-string checks and rounding traps cover that implementation boundary.
-The packed-nibble refinement passed in
-`20261102T103310Z-5c8cc2edd2cd41c491ecaa77c8a72fcc`. It rebuilt
+The packed-nibble refinement passed. It rebuilt
 `Double_Reverse_Temporal_Refinement` in 95.714 seconds of prover time with four
 threads, reusing dependency heaps. The external guard measured 109.52 seconds
 and 2,322,608,768 bytes peak memory, with cleanup confirmed. The new lane,
@@ -310,12 +276,10 @@ equality or establish unrestricted future closure. The proof reuses weighted
 selector and Boolean-word composition lemmas, with explicit theorem transport
 instead of re-expanding completed vector equalities.
 
-The final proof inventory passed with 139 sessions and 467 theories
-(`20261102T103522Z-e062820d57cf4b2193a34151811f92a1`). Repository policy
+The final proof inventory passed with 139 sessions and 467 theories. Repository policy
 reported no source-size, dependency, registration-option, naming, duplicate-body
-or guarded-launch violations (`20261102T103607Z-dcff5aa740a245ca947c36e16707951c`).
-Documentation and local links passed in
-`20261102T103702Z-f6a708dcdf2849dda073fec648f44b3c`; the final diff has no
+or guarded-launch violations.
+Documentation and local links passed; the final diff has no
 whitespace errors.
 
 ## Remaining work

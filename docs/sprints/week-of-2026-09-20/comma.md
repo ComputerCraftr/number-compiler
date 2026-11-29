@@ -80,12 +80,6 @@ with exact output conditional on independently checked finite-region evidence.
   the concrete artifact instance. Scheduler cost and complete prefix theorems
   remain formal release obligations.
 
-Regenerate the immutable certificate with:
-
-```sh
-python -m devtools.experiments.comma.closed_region_certificate /tmp/comma-prefix.jsonl.gz --verify
-```
-
 SHA256: `f6e864b26ca9c8164ed91594d995aca15b19e027166d469844be37268896e4eb`.
 The only process-cache payload is an authenticated verification marker, bound
 by source, decimal semantics, artifact hash, version and reset generation.
@@ -104,12 +98,8 @@ output, completed in 5.65 seconds / 22,561,296 sampled bytes under 35 seconds /
 1 GiB. This establishes a working bounded prefix query, not global periodic
 quotient closure or a complete asymptotic proof.
 
-Local evidence is under `results/current/a367620-integration/`; raw evidence
-stays ignored. Earlier `proof-v*`, arithmetic-only and blocked-prefix runs retain
-their original scopes. Current-source validation is recorded below after the
-freeze. Mathematical definitions belong in the
+Mathematical definitions belong in the
 [comma synthesis](../../research/comma.md).
-
 
 Frozen integration source:
 `4188758779ab96d115dbe4430a830030cebf85a9e666bc2b5521ab72fe288845`.
@@ -135,17 +125,9 @@ construction complexity. Certificate work is deliberately included; it is not
 reported as free setup. The arithmetic-only benchmark ends at index 412987859,
 whereas runtime-certified queries include its checked child at 412987860.
 
-
-| Frozen validation | Result | Local evidence stem |
-| --- | --- | --- |
-| Comma/API/metrics unfiltered focused selection | 175 PASS | `enabled-focused-final` |
-| Full units | 6,696 PASS / same 42 FAIL; 1,897 validation deselections | `enabled-unit-final`; 220.30 s / 799,081,576 sampled bytes |
-| Existing explicit P0 selection | 13 PASS / same 50 FAIL | `enabled-p0`; exact baseline failure IDs compared |
-| Strict mypy, Ruff, formatting, repository policy | PASS; 1,494 typed/formatted source files | `enabled-mypy-final`, `enabled-ruff`, `enabled-format-final`, `enabled-repository_policy` |
-| Documentation and proof index | PASS | `enabled-docs_index`, `enabled-isabelle_proof_index` |
-| Clean wheel and installed public CLI | PASS | `enabled-wheel-build-final`, `enabled-installed-final`; installed check 11.13 s |
-| All registered Isabelle sessions | PASS | `enabled-isabelle-final`; 11.96 s / 1,708,854,536 sampled bytes |
-| Certified cold/warm/bypassed growth queries | 115 samples PASS | `enabled-growth-*`, `enabled-growth-summary.json` |
+Focused Comma/API, strict quality, installed-wheel and registered Isabelle
+checks passed. The full unit and explicit P0 selections retained existing
+failures. The finite growth samples did not establish unrestricted admission.
 
 No new unit or P0 failure IDs were introduced. Existing reverse/add,
 special-number and other release obligations remain active. Successful
@@ -158,8 +140,6 @@ all authored `src tests devtools`; non-isolated wheel building lacked a local
 setuptools backend, so the final build used standard isolated build dependency
 installation. The benchmark boundary edit was formatted before the final
 fingerprint and full-suite run. Failed/intermediate logs remain local evidence.
-
-
 
 ## Comma boundary quotient
 
@@ -236,8 +216,6 @@ first root-20 fork. Prepend that initial zero when comparing it with A399179.
 4. Validate cold/warm/bypassed production costs before removing the forest asset,
    runtime verifier and finite-prefix boundary. Existing cross-family holds stay.
 
-Raw evidence is local under `results/current/comma-boundary-quotient/`.
-
 The full table contains 1,965,763 fragments (maximum 1,188 per macro). This
 identifies a concrete checking-cost concern; it is not a timed impossibility
 result. The planned finite certificate must tie every child/gain row to the
@@ -248,38 +226,16 @@ the Python edge table as a premise would leave the main theorem unproved.
 
 Final authored-source fingerprint:
 `af813617bfaebf9de84c91ed6782c6cf921844d5a2f3779cea1e051dbfa33d9f`.
-All evidence below is local under `results/current/comma-boundary-quotient/`.
 The full plan remains incomplete; this checkpoint does not enable an unbounded
 comma prefix or remove the runtime forest.
 
-| Check | Result and scope | Evidence stem |
-| --- | --- | --- |
-| Focused comma/API checks | 207 PASS; four explicit validation cases separately PASS | `focused-final`, `cli-validation-final` |
-| Full default unit selection | 6,827 PASS / same 42 FAIL; 51 added passing tests, no removed tests or new failing IDs; 243.29 s / 812,745,856 sampled bytes under 300 s / 1 GiB | `unit-final`, `unit-comparison.json` |
-| Explicit P0 selection | Same 13 PASS / 50 FAIL; identical test and failing-ID sets | `p0-final`, `p0-comparison.json` |
-| Strict quality | Mypy, Ruff, formatting, repository policy, docs and proof inventory PASS; 1,511 Python files | `quality-*` |
-| Isabelle | Five new local theories pass with oracle audits; focused rebuild 31.44 s / 1.21 GB. All 21 sessions / 123 theories pass the incremental aggregate in 10.74 s; existing heaps reused | `proof-v38`, `isabelle-all-final`, `proof-index-final.json` |
-| Clean installed wheel | PASS; 18 fresh CLI cases include comma startup, last admitted index and first unresolved index; 21.10 s under 35 s / 1 GiB | `wheel-build-isolated`, `installed-final` |
-| Entire quotient and weighted return | All 14,784 macros pass the executable whole-ray checker; counts reproduce 14,470 losing / 314 winning / rank 136 / exponent gain 924 | `final-shard-00` through `final-shard-15`, `quotient-weighted-final.json` |
-| Production prefix measurements | 135 samples: five trials for nine indices in each cold/repeat/bypass mode. One initial five-trial bypass-16 probe timed out at 35.03 s; the same workload's retry passed at 26.34 s | `probe-*`, `measurement-summary.json` |
-| Independent review | Literal alternatives, weighted descent, affine guards, source binding, memo generation and rollback reviewed; full quotient theorem/cutover excluded | `independent-review.json` |
+Focused Comma/API, local Isabelle and installed-wheel checks passed. The
+full unit and P0 selections retained their existing failures. The executable
+whole-ray checker covered the finite candidate quotient, while the full
+quotient theorem and production forest cutover remained open.
 
-The initial non-isolated wheel build lacked `setuptools.build_meta` in the
-validation environment. The isolated build succeeded; no dependency or source
-change was needed. Both attempts remain recorded.
-
-The timing inputs are `16,32,64,128,256,512,1024,20000,412987860`. Reproduce each
-five-trial packet with the canonical probe, wrapped in the unchanged guard:
-
-```console
-python -m devtools.checks.process_guard --timeout 35 --memory-mib 1024 --output /tmp/comma-probe.json --report /tmp/comma-guard.json -- python -m devtools.benchmarks.production_p0_probe --family a367620 --mode cold --trials 5 --indices 1024
-```
-
-Use `repeat` and `bypass` for their respective modes. The interpreter is warm;
-cold mode clears shared caches, repeat retains the owner, and bypass disables
-process/API reuse while retaining normal within-request memoization. Installed
-fresh-process CLI measurements are separate.
-
+The measurements distinguish cache-cleared, owner-reuse and bypass modes.
+Fresh-process CLI measurements are separate.
 
 ## Comma executable refinement and runtime audit
 
@@ -338,40 +294,20 @@ The initial N-boundary tick must be included in that bridge.
 
 ### Validation and remaining work
 
-Raw evidence is local under
-`results/current/comma-boundary-quotient/cutover-2026-09-23/`; these paths are not
-portable artifact links. Failed builds and timeouts are retained there.
 Runs 47, 52 and 57 temporarily excluded the finite-transition theory for
 diagnostics; they are not aggregate acceptance. Run 64 includes every
 registered comma theory with the complete session list restored.
 
-| Check | Result and scope | Evidence |
-| --- | --- | --- |
-| Focused runtime checks | 345 PASS, 4 separately selected validation cases excluded; 32.39 s / 99.1 MB under 35 s / 1 GiB | `comma-cutover-focused-verified.*` |
-| Full default units | 6,849 PASS / same 42 FAIL; 22 added passing tests, no removed tests or new failing IDs; 249.55 s / 811.6 MB under 300 s / 1 GiB; identical before/after source fingerprint | `comma-cutover-unit.*`, `unit-comparison.json` |
-| Explicit P0 selection | Same 13 PASS / 50 FAIL, identical selection and failing IDs; 2.49 s / 88.7 MB | `comma-cutover-p0.*`, `p0-comparison.json` |
-| Registered comma Isabelle session | PASS, 21.36 s / 1.21 GB, with oracle audits; checked parent heap reused | `comma-cutover-isabelle-64.*` |
-| Repository aggregate Isabelle | All 22 registered sessions PASS, 11.18 s / 1.17 GB, incremental checked-heap reuse | `comma-cutover-isabelle-repository.*` |
-| Arithmetic parent | PASS including finite-period laws; the combined parent/child invocation hit 60 s before child completion | `comma-cutover-isabelle-54.*` |
-| Installed wheel | 18 CLI cases PASS, 21.38 s / 117.4 MB; runtime files match frozen source; forest module and asset still present | `comma-cutover-installed.*`, `wheel-source-inventory.json` |
-| Strict quality | PASS: mypy, Ruff and format checks on 1,516 Python files; policy, docs and proof inventory; 11.23 s / 631.4 MB | `comma-cutover-quality-final.*`, `comma-cutover-proof-index.json` |
-| Targeted production latency | Five trials each at index 1,024 in cold/repeat/bypass modes; all guarded packets completed | `comma-cutover-probe-*`, `targeted-latency-summary.json` |
-
-An earlier `-a` aggregate command unintentionally selected Isabelle's entire
-distribution, including Codegen, and timed out at 60 seconds. It is retained as
-`comma-cutover-isabelle-all.*`, not counted as repository aggregate evidence.
-The corrected command obtains all 22 names from the shared ROOT parser.
+Focused runtime, registered Isabelle, strict quality and installed-wheel
+checks passed on this frozen source. The full unit and P0 selections retained
+their existing failures. The installed package still contained the forest
+module and asset, so no global cutover was established.
 
 At index 1,024, median cold admission was 5.095 s and arithmetic construction
 41.19 ms. Warm admission was 34.12 microseconds; cache-bypassed admission was
 5.077 s with 40.92 ms construction. These 15 samples isolate the remaining
 forest cost; they do not replace the full growth manifest or prove an
-asymptotic bound. A preliminary quality invocation supplied its script through
-stdin, which the process guard deliberately closes; its empty log is not
-validation evidence. The recorded final quality invocation passes the script
-as an explicit argument and requires output from every check.
-
-Still required: total boundary construction within its bound; equality between
+asymptotic bound. Still required: total boundary construction within its bound; equality between
 the finite and weighted constructors; checked losing classification, winning
 cycle and repeating literal path; source-20/prelude and earlier-root exclusion;
 partial weighted-selection and scheduler refinement; then global CLI admission
@@ -387,7 +323,6 @@ certified boundary, cold construction after admission was 0.184 s. These are
 measured mode differences, not a proved constructor speedup or an asymptotic
 bound. The initial timeout remains a performance hold, and cold forest removal
 still depends on the missing global proof and production cutover.
-
 
 ## Comma chart unification
 
@@ -433,9 +368,7 @@ A five-trial comparison on 32 boundary states produced identical complete
 weighted templates; median constructor batch time fell from 166 ms to 89 ms.
 This is neither an end-to-end CLI measurement nor proof of global admission.
 
-Raw commands, failed proof attempts, test output and measurements remain local
-under `results/current/comma-chart-unification-2026-09-23/`. Individual guard reports record the checked scope and failures. A complete
-frozen-source release validation has not yet passed for this work.
+A complete frozen-source release validation had not yet passed for this work.
 
 **Remaining release boundary.** Prove every admitted macro completes; connect
 all Entry/Near transitions and partial selection to literal paths; kernel-check
@@ -641,11 +574,8 @@ rank is **26**, representing **27 round evaluations including the terminal
 round**. The first maximum chain starts at `(42,68)` and terminates at the fork
 from `(68,10)`. Generation checked every successor/rank equation and emitted a
 193,394-byte phase/rank candidate in 6.65 seconds, with 38.3 MB sampled footprint.
-This compact candidate replaces the proposed 36.6 MB trace bundle as research
-input; neither artifact authorizes production admission. Reproduction:
-`python -m devtools.experiments.comma.generate_rank_candidate --decade-rank-only --decade-rank-output PATH`.
-Ignored local evidence: `comma-chart-unification-2026-09-23/decade-ranks.{log,json}`
-and `decade-rank-candidate.jsonl` (relative to `results/current`).
+This compact candidate was research input. Neither artifact authorized
+production admission.
 
 Builds 137 and 139 exhausted the source-entry budget at the first 37-edge
 trace chunk, using broad simplification and then `code_simp`, respectively.
@@ -724,8 +654,7 @@ terminal trace lemma. Build 183 times out while repairing that lemma; neither
 certifies the full source-entry theorem. The concrete 84,084-state rank,
 14,470/314 future-safety classification, infinite return and CLI forest removal
 remain uncompleted obligations. The Python rank experiment does not replace
-those proofs. All referenced build records are ignored local evidence under
-`results/current/comma-chart-unification-2026-09-23`, not portable artifacts.
+those proofs.
 
 ### Proof-history reliability and short-phase reuse
 
@@ -826,11 +755,7 @@ Both source snapshots equal
 | Incremental / final oracle audit | 115 / 49 ms | Full final built-in audit retained |
 | Audited dependency nodes | 26,815 initially; 26,928 finally | Immutable proof identities; root oracles still checked on every call |
 
-The plain `key=value` export is available from the session database:
-
-```console
-isabelle export -n -d devtools/proofs/isabelle -O OUTPUT -x '*:comma-phase-metrics.txt' Comma_Round_Phase_Slice
-```
+The session database also records the plain `key=value` export.
 
 These are recorded individual runs, not five-trial performance acceptance or
 evidence that all-state evaluation fits the same limit. The optimized slice
@@ -854,7 +779,6 @@ Final frozen validation on `f1e661a69943`:
 No full-unit, P0, installed-wheel, aggregate Isabelle or growth acceptance was
 rerun for this proof-checker increment. Their historical failures and scope
 remain recorded in the release ledger.
-
 
 ## Comma chart germs and proof-generation ownership
 
@@ -961,17 +885,13 @@ so no public CLI speedup or forest removal follows from this change.
 
 **Final validation scope.** Authored-source fingerprint:
 `fd9753f0a088342fda226a643bb771eeabe63dbd13dd2cf04a8f67c1bc7f1438`.
-Local evidence is under `results/current/comma-run-germ-2026-09-26/`.
 Source-bound guards verify both content and revision stability; each run has
 its own generation. Earlier failed and successful exploratory runs retain
 their original scope.
 
-| Evidence | Result | Guard elapsed / sampled peak |
-| --- | --- | --- |
-| `final-observation-witness` | Full symbolic-action and lightweight-observation smoke checks, source/delta transport, failed publication and owner invalidation PASS | 25.77 s / 1,155,583,168 bytes |
-| `final-observation-slice` | All 91 exact control-count/chart/event equations and oracle audit PASS; eager weighted-work assertions remain zero | 48.62 s / 1,157,074,112 bytes |
-| `final-focused` | 343 comma arithmetic, API, cache, source-generation and evidence tests PASS | 37.96 s / 89,883,248 bytes |
-| `final-quality` | Strict mypy (1,524 files), Ruff, formatting, policy, documentation, proof inventory (43 sessions/153 theories) and diff checks PASS | 12.14 s / 636,814,752 bytes |
+The symbolic-action and lightweight observation smoke checks, Comma
+focused selection and strict quality passed. These finite equations did not
+close the source-to-global-writer release obligation.
 
 The final slice measured 8,851 ms in 423 Entry conversions, 15,017 ms in
 1,095 Near conversions, 3,017 ms in short-key reduction, 599 ms in observation

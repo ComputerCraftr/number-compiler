@@ -10,8 +10,7 @@ red**.
 
 This record consolidates all authored implementation notes and reviewed result
 narratives from the original Monday–Sunday reporting interval. The old path map is in
-[documentation provenance](../../../provenance.md). Raw local evidence,
-including the repository-hygiene baseline, remains in its original directories.
+[documentation provenance](../../../provenance.md). The repository-hygiene baseline has a separate historical disposition.
 
 ## Sprint summary
 

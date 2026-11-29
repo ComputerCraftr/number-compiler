@@ -23,31 +23,21 @@ the admitted suffix count; it does not build another sieve or CLI entry point.
 Cached rank application precedes square-root discovery. Source-prefix validation,
 budget refusal, pending-frame cleanup and shared-cache authority remain intact.
 
-`Prime_Deterministic_Refinement` rebuilds successfully in
-`20261107T053149Z-e9536ca8de604221b3aeaa300aafc2ac` (13 seconds reported,
-9.514 seconds native session execution; the new theory takes 3.501 cumulative
-seconds). The concrete guard bridge derives the complete square-root prefix
+`Prime_Deterministic_Refinement` checked the complete square-root prefix
 from the admitted consecutive-prime descriptor and a strict cutoff below the
-admitted depth. It then transports finite suffix subtraction to `numerical_Phi`.
-Completeness is proved from those guards rather than assumed as the consumer's
-result. This is arithmetic refinement, not authentication of a Python handle.
-All 250 prime tests pass in
-`20261107T041614Z-79fc8cc543664b9c9d80e9003f5eeed9`.
+admitted depth. It transports finite suffix subtraction to `numerical_Phi`.
+The arithmetic refinement does not authenticate a Python handle. Focused
+prime tests passed.
 
-The same guarded public-query harness, five trials per mode, compares the
-pre-change run `20261107T040821Z-842eeb5187104dd49f2e2e28c457ab5a` with
-`20261107T041628Z-21864969119a4f79b468f4e545d971af` and confirmation run
-`20261107T041721Z-c7d7e05acd8a465a875415917e9c2e33`. At start 1,000,000,
-cold medians for indices 0 and 20 move from 196.25/264.83 ms to
-129.27/151.69 ms in the confirmation run. Cache-bypassed medians move from
-81.35/146.87 ms to 22.59/43.46 ms. Warm medians are 3.24/5.09 ms before and
-3.00/4.82 ms in that run; the first replacement run had a noisy 8.54 ms
-index-zero warm median, so no warm-speed claim is made. Exact values agree.
+Five matched public-query trials at start 1,000,000 preserved exact values.
+For indices 0 and 20, cold medians moved from 196.25/264.83 ms to
+129.27/151.69 ms and bypassed medians from 81.35/146.87 ms to
+22.59/43.46 ms. Warm measurements did not establish a speedup.
 
 A guarded isolated rank comparison against the unchanged Git-HEAD rank owner
 returns the same rank 78,331 at boundary 1,000,000 and 168 prime factors.
-Memo states fall from 43,486 to 4,396 and charged work from 130,269 to 90,290
-(`results/nov7-prime-structure-v2.json`). This is avoided finite rank work, not
+Memo states fall from 43,486 to 4,396 and charged work from 130,269 to 90,290.
+This is avoided finite rank work, not
 a logarithmic bound for prime enumeration. Schema-eight measurement owners now
 expose innovation collapses and eliminated suffix stages separately.
 
@@ -129,49 +119,12 @@ bounded refusals without upgrading finite evidence to infinite source closure.
 
 ## Validation provenance
 
-Baseline: five-trial public CLI comparisons, normal interpreter and existing
-guarded harness, with cold processes, warm receiving sources and real cache
-bypass:
-
-- Prime indices 16, 64, 256, 1000 and 3000:
-  `20261102T104152Z-5a6fabbe81b445ac9b93e36578b84eff`.
-- Prime start 1,000,000, indices 0 and 20:
-  `20261102T104302Z-fd0be273c606414e92082430851d5d18`.
-
-Replacement comparisons use the same commands and workloads:
-
-- Default start: `20261102T130046Z-c8c06043979c4312be8f7b5ac915089c`.
-- Start 1,000,000: `20261102T130102Z-81e51df3619c4ba9bcaeb17b2be266c4`.
-
-Final kernel builds, both with cleanup confirmed:
-
-| Build | Run | Guarded seconds | Peak memory | Heap status |
-| --- | --- | ---: | ---: | --- |
-| Prime selection chain | `20261102T125250Z-f0ee3fcb14c247068e05537085288ed7` | 25.54 | 1.92 GB | Deterministic refinement and selection rebuilt; earlier dependencies reused |
-| Double reverse temporal refinement | `20261102T125805Z-211ad73da7214739bcaf5bfa1990d942` | 95.68 | 2.37 GB | Target session rebuilt; dependencies reused |
-
-Both retain the standard 300-second/session, 6-GiB, four-thread policy.
-
-- Whole-tree quality: `20261102T130211Z-d6b48785a68148f9b79e261c2c3e9487`.
-  Strict mypy covers 2,435 files; all 98 serial Pyright batches, Ruff, formatting,
-  source policy, documentation, proof inventory, locked dependencies and the
-  installed-wheel check pass. After the final source-replay sharing repair,
-  whole-tree mypy/Ruff/formatting and the affected Pyright batch pass again
-  (`prime-final-*` and `period-final-pyright` guard reports).
-- Focused runtime: `20261102T130855Z-d2c5a778fc7b459c99126fe7a27acd21`,
-  261 passed in 8.89 seconds, covering prime, return diagnostics and lifecycle
-  failure handling.
-- Complete default suite: `20261102T131018Z-de2f1b970acb4d408bced17a94388912`,
-  11,754 passed with the existing 715 validation deselections in 200.60 seconds.
-  Guarded invocation: 202.76 seconds, peak 440,665,600 bytes; collection took
-  12.44 seconds. Phase instrumentation is complete and cleanup is confirmed.
-- Applicable Collatz/reverse P0 selection:
-  `20261102T131639Z-48e716cb9736498d9e643f13092a76a5`, 15 passed in 1.24
-  seconds, with cleanup confirmed.
-
-No validation limits, workloads, test tiers, skips or suppressions were changed
-in this follow-up. Native results do not refresh the earlier Colima or minimum
-Python-version evidence. Pylance extension diagnostics remain separately scoped.
+Matched public-query comparisons covered cold, warm and bypass modes. Prime
+selection and double-reverse refinement sessions rebuilt with reused parent
+heaps. Whole-tree quality, installed-wheel checks, focused runtime checks,
+the default suite and the selected Collatz/reverse P0 checks passed on the
+recorded development source. These native results do not refresh earlier
+Colima or minimum-Python evidence.
 
 ## Remaining work
 

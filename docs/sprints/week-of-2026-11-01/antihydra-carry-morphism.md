@@ -69,28 +69,22 @@ commit. Python limits remain 60 seconds per test/command, 300 seconds per suite
 and 4 GiB. Isabelle uses 300 seconds per session, 6 GiB and four threads.
 Pyright uses serial batches of at most 25 files and a 2-GiB Node heap.
 
-The complete default selection passed **11,617 tests in 209.64 seconds**
-(`20261101T125623Z-5c615ccac2314a2b85f3c38eb7efde10`). The external guard
+The complete default selection passed **11,617 tests in 209.64 seconds**. The external guard
 measured 211.94 seconds and 458 MB peak memory. The 715 validation-only tests
 remain in their explicit tier; no test was moved or skipped by this repair.
-The Antihydra P0 selection
-`20261101T130058Z-3b1ba9f1e55643dd82022fc05907964d` passed its retained-support
+The Antihydra P0 selection passed its retained-support
 and payload-admission assertions. Its source-7 non-halting certificate assertion
 still fails because that separate certificate has not been installed; it is
 neither suppressed nor replaced by the finite carry proofs.
 
 Before editing, the existing public-query harness captured five trials per
 horizon 16, 32, 64, 128, 256, 512, 1,024 and 3,072 in cold, warm and bypass modes.
-The ordinary-value baseline is
-`20261101T120440Z-875f283863a2440a805fdc217cbf48e7`; the Mahler baseline is
-`20261101T120504Z-aae0d6a801d44018bacd4983dc96ea18`. API/CLI packet comparisons
+API/CLI packet comparisons
 are not independent arithmetic oracles; the literal fixtures provide those.
 
 The final focused source-reuse, issuance, failure-accounting and diagonal CLI
-selection passed 41 tests in 0.47 seconds:
-`20261101T125119Z-a57cb389f51540f4b9c64a569652e8d0`.
-The Antihydra kernel build
-`20261101T130650Z-9fa00c1965694c5cb25eec01ecdccd00` passed in 27.97 seconds
+selection passed 41 tests in 0.47 seconds.
+The Antihydra kernel build passed in 27.97 seconds
 with 2.07 GB sampled peak memory. It rebuilds the new family refinement and
 reuses already checked dependency heaps; it is not a cold build of all parents.
 The new theory establishes physical correction and centered innovation,
@@ -108,17 +102,12 @@ The accepted theory is within the unchanged source-size policy.
 
 Whole-tree strict mypy, all 97 strict Pyright batches, Ruff, dependency
 consistency, documentation, proof registration and fresh installed-wheel checks
-passed in `20261101T130115Z-74579657749741d2848a89e6ba10d585`.
-The formatting and source-size cleanup is validated separately by
-`results/nov1-carry-final-format.json` and
-`results/nov1-carry-final-policy.json`; the earlier combined runner is not
-reported as an overall successful run. No diagnostic suppression, timeout
+passed.
+The formatting and source-size cleanup passed its separate validation; the
+earlier combined runner was not an overall successful run. No diagnostic suppression, timeout
 increase or workload reduction was introduced. Pylance extension-specific
 inspection and fresh Colima acceptance were not part of this native run.
 
-The replacement comparisons are
-`20261101T130858Z-12b0ed026b2c446a86d2948fdabc6eba` (ordinary value) and
-`20261101T125139Z-8da89603826a44d6a18f3030e7d5b415` (Mahler).
 All 256 ordinary and 128 Mahler sample packets agree with their baselines after
 excluding metrics. Five-trial medians at 3,072 returns, in milliseconds:
 

@@ -87,15 +87,10 @@ construction can hide quadratic work even without a per-digit loop. The
 missing component remains a source-admitted parameter-changing temporal
 normal form with a successful construction bound.
 
-Reproduce bounded correctness with
-`python -m pytest -o addopts='' tests/validation/proofs/reverse_add/test_centered_future_grammar.py tests/validation/proofs/reverse_add/test_source_growth_admission.py`.
-Diagnostic evidence is local under
-`results/current/future-grammars-agents-2026-09-20/`; the
-[weekly record](README.md) separates it from
-release evidence and preserves the source fingerprint.
+The [weekly record](README.md) preserves the source context for the bounded
+validation.
 
 </details>
-
 
 ## Pair grammar spatial versus temporal cost
 
@@ -117,7 +112,6 @@ latency or the unchanged five-trial release workload. The small final grammar
 does not erase construction or retained-work costs.
 
 </details>
-
 
 ## Historical carry-slab comparison
 
@@ -191,7 +185,6 @@ the stronger temporal quotient remains a separate target.
 
 </details>
 
-
 ## Reverse CLI re-entry measurements
 
 Record period: September 20 evidence collection; individual run dates remain as recorded below.
@@ -229,19 +222,12 @@ it increased ledger retention by about 9.5% at 1024 while barely reducing
 reverse work. That change was removed. Only exact commutative zipper reuse
 remains; its small improvement is not a temporal-compression claim.
 
-Reproduce one bounded trial through the existing measurement tool:
-
-```console
-python -m devtools.benchmarks.field_image_growth_probe --research-pair --seed 196 --horizon 1024
-```
-
 This mode explicitly reports `production_cutover_complete=false`. Returning
 the constructor to the CLI still requires source-bound scheduler publication,
 complete consumer refinement and the unchanged work/retention gates. The
 source-specific temporal grammar remains the missing construction.
 
 </details>
-
 
 ## Archived output quotient audit validation
 
@@ -259,14 +245,9 @@ reported **24 passed, 26 failed** in 20.95 seconds for
 `test_contextual_residual.py`, `test_reverse_generic_range_constructor.py`
 and `test_reverse_temporal_publisher_cutover.py`, with pytest's default
 exclusions disabled. Failures comprise twelve generic-range cases and the
-fourteen existing CLI cutover cases. The 35-second/1-GiB guard measured
-21.65 seconds and 88,719,960 peak bytes. Local evidence is
-`results/current/future-grammars-agents-2026-09-20/output-quotient-audit-tests.{log,json}`;
-these ignored artifacts are not portable downloads. This is failed cutover
-evidence, not release acceptance.
+fourteen existing CLI cutover cases. The cutover remained incomplete.
 
 </details>
-
 
 ## Pullback implementation milestone: 2026-09-21
 
@@ -305,14 +286,10 @@ Validation at source fingerprint
 the eight new substitution tests, existing innovation/local-output tests and
 unchanged range/CLI cutover selections produced **56 passes and 26 failures**.
 All failures are the twelve generic-range and fourteen CLI cutover cases.
-The 35-second/1-GiB guard recorded 18.16 seconds and 92,979,800 sampled peak
-bytes. Local evidence is
-`results/current/reverse-pullback-2026-09-21/final-substitution-and-cutover.{log,json}`.
 The aggregate Isabelle memory refusal is recorded separately in the proof
 index; this milestone is not release closure.
 
 </details>
-
 
 ## F2 forcing elimination in the shared arithmetic
 
@@ -364,13 +341,9 @@ At source fingerprint
 `c3017221c1a44fea3a4137c996767ee6feeb6a835b1ca2a4c3257a166482e4e0`,
 the combined arithmetic, carrier and unchanged cutover selection reports
 **132 passed, 26 failed** in 4.11 seconds. The failures remain the twelve
-generic-range and fourteen CLI cutover cases. Guarded runtime was 4.72 seconds
-and sampled peak memory 82,002,520 bytes. Raw evidence is local under
-`results/current/f2-pullback-2026-09-21/`; this is not a full-suite or release
-performance pass.
+generic-range and fourteen CLI cutover cases. This was not a full-suite or release performance pass.
 
 </details>
-
 
 ## F5 operator reuse versus region-occurrence construction
 
@@ -534,12 +507,6 @@ obligations; no additional independent carry-in coordinate is being requested.
 The focused arithmetic/fragment selection passed **27 tests** in 0.28 seconds
 under the 35-second/1-GiB guard (0.87 seconds including startup;
 41,681,472 bytes sampled peak). Strict mypy passed for the five added files.
-This was a historical run; its raw output is not tracked here. The command
-below reproduces the test selection, not the exact guard or timings.
-
-```console
-python -m pytest -q -o addopts='' tests/arithmetic/fields/test_f5_innovation.py tests/sequences/reverse_add/test_powered_cocycle_regions.py tests/arithmetic/polynomials/test_f5_transport.py tests/arithmetic/polynomials/test_centered_f5.py
-```
 
 **Remaining production gate:** `source_images.py` still cannot construct the
 right forcing and complete output carrier from the admitted earlier image.
@@ -548,7 +515,6 @@ not construct it. The generic D4/CLI assertions remain active and are not
 discharged by these supplied-block tests.
 
 </details>
-
 
 ## Native source-only D4 squares
 
@@ -617,21 +583,9 @@ Removing redundant accumulated-action application reduced work by about
 21.28 seconds including process startup; D1024 timed out at 35 seconds. These
 last two extents do not have five final-source samples and do not satisfy the
 complete release manifest. Earlier five-trial measurements, before that
-removal, completed through D512 and timed out on every D1024 sample. Full
-diagnostic records live locally under
-`results/current/source-macros-2026-09-22/`; they are not portable artifacts.
-
-Reproduce one cold sample in a fresh process; the command reports the warm
-repeat separately and performs literal validation only after construction:
-
-```console
-python -m devtools.proofs.reverse_factored_carrier native-macro --seed 196 --steps 20
-python -m pytest -q -o addopts='' tests/sequences/reverse_add/test_cocycle_carrier.py tests/sequences/reverse_add/test_factored_carrier.py
-isabelle build -d devtools/proofs/isabelle Reverse_Residuals
-```
+removal, completed through D512 and timed out on every D1024 sample.
 
 </details>
-
 
 ## Spatial residual bisimulation and repeated-work fixes
 
@@ -715,23 +669,14 @@ possible complete cylinder quotient. The existing research bimachine
 composer first constructs universal witness contexts and does not supply the
 required source-admitted replacement.
 
-Local evidence resides under
-`results/current/plane-bisimulation-2026-09-22/`: `reverse-trials.json`,
-`reverse-summary.json`, `d4-no-replay.json`, guards and raw logs. The full
+The historical full
 unit selection has 6,229 passes and exactly the same 42 failing node IDs;
 the explicit CLI cutover selection retains 14 failures and six passes.
 The 71 focused checks pass, including complete partial-table enumeration,
 cache reset/eviction and source-authority tests. These results preserve the
 positive construction gates rather than treating refusal as success.
 
-```console
-python -m pytest -q -o addopts='' tests/sequences/reverse_add/test_factored_carrier.py tests/sequences/reverse_add/test_cocycle_carrier.py
-python -m devtools.proofs.reverse_factored_carrier native-macro --seed 196 --steps 128
-isabelle build -d devtools/proofs/isabelle Reverse_Residuals
-```
-
 </details>
-
 
 ## Demand-specific forcing retention
 
@@ -779,13 +724,9 @@ pair recurrence checks. Selected seed-196 medians:
 
 Warm requests added no primitive advances. The 100 demand samples completed
 in a 6.60-second/26,362,360-byte guarded probe. These are research demand
-comparisons, not cold CLI timings or the full 16–1024 release manifest. Local
-evidence is `results/current/joint-cylinder-2026-09-22/demand-measurements.json`;
-its companion `demand-probe-definition.json` records the exact bounded probe.
+comparisons, not cold CLI timings or the full 16–1024 release manifest.
 
 </details>
-
-
 
 ## Temporal patch cutover audit
 
@@ -831,8 +772,6 @@ Record date: exact day not recorded; retained in its documented weekly context.
 
 Frozen authored source:
 `ef94eb6e60425427778a600008a38d0f9831f7a7ba21573a54299f9fff0ddee9`.
-Local evidence: `results/current/temporal-patch-cutover-audit/` (`scope.json`,
-`focused-v3`, `proofs`, `proofs-scoped`, `scoped-proof.json`).
 
 | Downloaded input | SHA-256 |
 | --- | --- |
@@ -846,16 +785,13 @@ with exactly the same failing node IDs as the preceding sprint run; no skips
 were added. The unchanged explicit cutover selection has **14 FAIL / 6 PASS**.
 The unit guard completed in 210.13 seconds with 812,352,640 sampled peak bytes
 under the 300-second/1-GiB limit. Final focused validation has 153 passes in
-3.75 guarded seconds. Raw final stems are `unit-final`, `focused-v3`,
-`cutover-final` and `failure-comparison.json`. No successful recursive source
+3.75 guarded seconds. No successful recursive source
 construction or new asymptotic performance evidence was produced.
 
 Strict mypy (1,475 files), Ruff, formatting, repository policy, documentation
 links and the proof inventory pass on the frozen source. The fresh installed
-wheel check passes in 5.16 seconds / 115,165,224 sampled peak bytes. Evidence:
-`quality.json`, `installed-wheel`; wheel SHA-256
+wheel check passes in 5.16 seconds / 115,165,224 sampled peak bytes. Wheel SHA-256
 `3b42ed1a34644cfaf6dd5354e6a0b96729bafa1b9697b7d52104e904d72ed279`.
-
 
 ## Provider executor and reverse cutover trace
 
@@ -887,11 +823,3 @@ Record date: exact day not recorded; retained in its documented weekly context.
 
 Authored source fingerprint:
 `4a6075b9c4d35885ddcc0292f98955eeddfa40c89bb9f0aadf2940515103869f`.
-Local evidence: `results/current/provider-cutover-audit/` (`focused`, `cutover`,
-`scope.json`). Commands use the unchanged 35-second/1-GiB process guard:
-
-```console
-python -m pytest -q -o addopts='' tests/hashlife/test_provider_bindings.py tests/resources/test_recursive_field_images.py tests/hashlife/test_image_domains.py
-python -m pytest -q -o addopts='' tests/validation/proofs/test_reverse_temporal_publisher_cutover.py tests/validation/proofs/test_family_digit_cylinder_cutover.py
-python -m number_compiler 196 --nth 20
-```

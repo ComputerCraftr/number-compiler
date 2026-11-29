@@ -112,40 +112,15 @@ make their proof obligations disappear or turn a production refusal into a pass.
 
 ## Validation provenance
 
-Development base: Git HEAD `b8dfa29e06f3950453c4cea2b987b42bed33ccae`, with the
-previous NC15 changes preserved. This is dirty-tree development evidence.
-Python suites use 300 seconds / 4 GiB, with 60 seconds per test. Isabelle uses
-300 seconds / 6 GiB / four threads per session through the central runner.
+These development results are based on `b8dfa29e06f3950453c4cea2b987b42bed33ccae`.
+Affected carry, reversal, Étale, Collatz and Mahler proof checks passed.
+The final guarded default suite completed with the existing F4
+concrete-source failure. P0 retained the baseline non-halting and primality
+holds. Quality and installed-wheel checks passed.
 
-| Gate | Result | Run |
-| --- | --- | --- |
-| Initial profiled audit/cache selection | 30 passed; profiler records 245 million calls | `20261016T005715Z-96a6e42a378145a98cebdd346ceb88c6` |
-| Same profiled selection after repairs | 30 passed; 172 million calls; recorded time 82.0 → 51.7 s | `20261016T010459Z-84572929c5a3452ebd974c9d5f92d452` |
-| Audit/cache fixes and independent decimal seam tests | 36 passed, 19.02 s | `20261016T005956Z-df0d37afb6f64afaad23a29b124a49f4` |
-| Relocated research constructors, unchanged assertions | 70 passed, 12.03 s | `20261016T010125Z-0022f02471ed4c7fb258db3b01f52c09` |
-| Reverse/2rev10 output, source safety, CLI and global audit | 53 passed, 4.82 s | `20261016T012418Z-793599d2abbd497d82b4f8a2c2f18218` |
-| Bounded F4 control | Passed, 46.13 s; enclosing selection had an unrelated test-method typo, since fixed | `20261016T012723Z-b6a4c13cb5764606b1586ae83c2f8e69` |
-| Complete default suite after timing repairs | 10,012 passed / 18 failed; 266.27 s; complete evidence | `20261016T040442Z-9973d5dad9e641988c725cd5703cf096` |
-| Shared carry and double-reversal refinement | Both rebuilt successfully; shared carry 9 s | `20261016T040059Z-2850a0286aad4eeebaf848ef75eaaee6` |
-| Etale shared block refinement | Rebuilt in 172 s; enclosing build still failed the double-reversal lemma | `20261016T013645Z-00e03f1bee7d4d3791028c6ce3837e29` |
-| Final selector/cache and relocated research selection | 232 passed, 22.48 s | `20261016T041508Z-a135efd693d64541ad3e026c05c7261b` |
-| Dependency-aware relevant proof builds | Passed; reverse residuals 85 s, Etale 124 s, Collatz 20 s; Double/Mahler heaps reused | `20261016T040942Z-308dec0a69384fccb5d6f768d093fcf1` |
-| P0 release selection | 61 passed / 9 failed, 10.34 s; Antihydra non-halting and Fermat/Mersenne primality holds | `20261016T041743Z-610089afa7e54bebbb14c45adb8363a1` |
-| Mahler, resource diagnostics, multiradix and carry-safety | 84 passed, 2.64 s | `20261016T042013Z-66194458f04848afb1df2b15180d41cc` |
-| Reverse border publication and nested-mutation checks | 22 passed, 1.04 s | `20261016T042227Z-cf7281f9cd514d8eacf932ada2d2cabe` |
-| Mahler contract ownership, warm reuse and publication rollback | 66 passed, 1.88 s | `20261016T042555Z-4978ae823405423286ee048f645430d1` |
-| Final quality | Strict mypy, pinned Ruff/format, source policy, docs, proof inventory and installed wheel passed | `20261016T042911Z-3b2fadabe4da401f86c0c178267806b2` |
-| Final complete default suite | 10,035 passed / 1 existing F4 failure; 263.81 s; cleanup confirmed | `20261016T043055Z-3e6acdf6d4834c55a571fafa3f8006dc` |
-| Final P0 rerun | 61 passed / 9 unchanged mathematical release holds; 10.84 s | `20261016T043531Z-549cc3fb4fbf45a7bbdb41eddd6c8458` |
-
-The profile identifies repeated cofactor interpretation and decimal scale
-reconstruction. Profiled and unprofiled timings are not directly comparable.
-
-Downloaded NC15 reports are integration inputs, not release evidence. Their
-scratch runs bypassed the repository guard. In particular, the complete Boolean
-counter report distinguishes a bounded F4 source computation from a uniformly
-fast primality constructor; the adaptive multiradix report explicitly preserves
-unknown source intervals.
+In the matched profiled audit/cache selection, removing repeated cofactor
+and scale work reduced observed time from 82 to 52 seconds. Both timings
+include profiling. This was a validation-cost improvement.
 
 ## Remaining work
 

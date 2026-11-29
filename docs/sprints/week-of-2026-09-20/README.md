@@ -19,10 +19,9 @@ Period: 2026-09-20 through 2026-09-26 (Sunday–Saturday).
 
 ## Provenance and reading guide
 
-Records are grouped by topic. Dates, fingerprints, commands, limits and outcomes
-apply only to the original run. An undated entry is labeled rather than assigned
-an invented day. Cross-week work is filed once in its completion week. Raw
-evidence remains at its original local/CI paths. This reorganization changes no
+Records are grouped by topic. Dates, source fingerprints and scoped outcomes apply only to the original
+source. An undated entry is labeled rather than assigned
+an invented day. Cross-week work is filed once in its completion week. Raw run evidence is not part of these tracked records. This reorganization changes no
 production implementation, proof status or release gate.
 
 The early September 21–22 records were relocated from the maintained research
@@ -43,7 +42,7 @@ assumptions, counterexample scope and current construction boundaries.
 - **Established results:** scoped arithmetic laws and bounded regressions in the topic records.
 - **Rejected approaches:** observer equality as source authority, future-orbit
   inputs as source construction, and warm/refusal timings as cold performance.
-- **Validation:** each record retains its own fingerprint, commands and limits.
+- **Validation:** each record retains its own source fingerprint and scoped outcomes.
   An earlier result does not certify a later edit; see the
   [release ledger](../../release-status.md) for the current gate table.
 - **Remaining work:** successful generic reverse/add temporal construction,

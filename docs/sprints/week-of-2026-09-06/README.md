@@ -15,10 +15,9 @@ No topic records have been authored for this week.
 No individually dated records were recovered for this week. The retained
 retrospectives span Sunday boundaries and are not weekly verdicts.
 
-Records are grouped by topic. Dates, fingerprints, commands, limits and outcomes
-apply only to the original run. An undated entry is labeled rather than assigned
-an invented day. Cross-week work is filed once in its completion week. Raw
-evidence remains at its original local/CI paths. This reorganization changes no
+Records are grouped by topic. Dates, source fingerprints and scoped outcomes apply only to the original
+source. An undated entry is labeled rather than assigned
+an invented day. Cross-week work is filed once in its completion week. Raw run evidence is not part of these tracked records. This reorganization changes no
 production implementation, proof status or release gate.
 
 ## Earlier cross-week syntheses

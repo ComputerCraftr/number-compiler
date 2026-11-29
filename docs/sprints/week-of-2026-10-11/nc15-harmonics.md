@@ -88,28 +88,11 @@ admitted support or Mahler's exact offsets and safety summaries.
 
 ## Validation provenance
 
-Development base: Git HEAD `b8dfa29e06f3950453c4cea2b987b42bed33ccae`, with all
-previous dirty work retained. Evidence is dirty-tree development evidence,
-not clean-commit acceptance. Python uses 300 seconds / 4 GiB per selection,
-60 seconds per test. Isabelle uses 300 seconds / 6 GiB / four threads per session.
-All builds and test selections use the serialized release runner.
-
-| Gate | Result | Run |
-| --- | --- | --- |
-| Complete default Python suite | 10,091 passed / 1 unchanged F4 failure; 243.04 s | `20261016T052003Z-014cbce049fd47a48453ddb46b12b180` |
-| Final focused authority/minimizer/bank selection | 101 passed, 4.47 s | `20261016T051802Z-ce81d794fafa4f1cbdcf273c722fd669` |
-| Current P0 selection | 61 passed / 9 unchanged release holds, 10.10 s | `20261016T052555Z-b0069a68b17840fb899711cd4a935a05` |
-| Final repository quality | Strict typing (2,089 files), pinned lint/formatting, source policy, documentation, proof inventory and installed wheel passed | `20261016T053322Z-c894cf578d3945ca888fd1bf3ec1b555` |
-| Final focused Isabelle selection | Passed; reverse rebuilt, Collatz/2rev10 heaps reused; 84.74 s guarded | `20261016T053656Z-275b43f8a3e4459f9e40073c1c7e3166` |
-| Collatz successor proof rebuild | Collatz_Cylinder_Refinement passed, 17 s; reverse repair was still pending | `20261016T050520Z-8e6175bd774c47928f52f579dc3f9bca` |
-| 2rev10 ring proof rebuild | Double_Reverse_Temporal_Refinement passed, 8 s; reverse repair was still pending | `20261016T050811Z-9df2b8ff5c684092bdcf203553138307` |
-| Initial combined runtime selection | 120 passed / 1 incorrect new test expectation | `20261016T045542Z-db37a1b2906e479586b63b0fd87aef37` |
-| Intermediate quality | Typing, lint, documentation, inventory and wheel passed; formatting and one duplicate expression subsequently repaired | `20261016T045646Z-78ecd22988f74d919ff84168656fb231` |
-
-The NC15 reports are integration inputs. Their archived timings and proof
-claims are not attributed to this working tree. Earlier failed proof builds
-remain recorded; a slow generic modular arithmetic proof was interrupted and
-replaced with explicit divisibility rewrites rather than a larger deadline.
+Development evidence is based on `b8dfa29e06f3950453c4cea2b987b42bed33ccae`.
+Focused authority and harmonic-bank tests, affected Isabelle sessions,
+repository quality and the installed-wheel check passed. The complete
+default suite retained the F4 admission failure, and P0 retained the
+baseline non-halting and primality holds.
 
 ## Remaining work
 

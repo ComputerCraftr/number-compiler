@@ -96,25 +96,11 @@ rerun above includes this consolidation.
 
 ## Validation provenance
 
-Development validation uses the dirty worktree based on Git commit
-`2e81a8aa75d94827fb34f7783871e712436bcfa5`; it is not clean-commit acceptance evidence.
-The baseline full unit run was 9,473 passed, 14 failed and 2,106 validation cases
-deselected in 279.72 seconds (guard 281.85 seconds; peak 424,919,928 bytes), from
-`results/runs/20261013T070934Z-b1872b3603d44bdbb2b004e4091593ad`.
-
-Quality and installed-wheel evidence:
-`results/runs/20261013T084348Z-8071aa6271604f85906a4e77af3eb314`.
-Final full-unit evidence:
-`results/runs/20261013T083657Z-a27f6a8dc80b4ef2ba8797edc82eb79d`.
-Guarded parser comparison of the saved baseline and candidate wheels:
-`results/runs/20261013T084227Z-75b80d490478493cbf7af11e7d7aea58`.
-Its candidate wheel comes from the preceding quality run
-`results/runs/20261013T082833Z-859b81bd705d40b38980bf9b8d91d695`;
-the parser sources are unchanged between those two quality runs.
-
-Python validation retains 60 seconds per test, 300 seconds per suite and 4 GiB;
-Isabelle policy remains 300 seconds per session, 6 GiB and four prover threads.
-No theorem sources or assumptions were intentionally changed by this migration.
+Development evidence is based on `2e81a8aa75d94827fb34f7783871e712436bcfa5`.
+The final guarded parser comparison, quality checks and installed-wheel
+selection passed. The full suite retained its baseline failures. This
+migration changed the interface and validation ownership; its proof inventory
+check leaves the registered kernel builds as separate evidence.
 
 ## Remaining work
 

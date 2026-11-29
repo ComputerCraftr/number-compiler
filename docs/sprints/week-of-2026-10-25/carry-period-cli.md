@@ -131,26 +131,12 @@ requested arithmetic observer, including startup/parser improvements; it does
 not attribute the entire difference to seam deduplication. Its non-metrics
 packets agree across both revisions for all measured horizons and cache modes.
 
-Raw five-trial receipts and exact-value comparisons are retained in local
-`results/nc30-cli-performance-comparison.json`. These benchmarks precede the
-final observer-only source-seam/accounting corrections.
-The Mahler receipts are
-`20261030T115813Z-29ff65c54a3348bd8d24f651762e2aa7` and
-`20261030T115845Z-8582c9a33a6240dc8602e95aa8d3969f`.
-
-The later bounded reverse Laurent integration was measured separately with
-`temporal.matrix`, innovation kind, modulus 7, and no rendered value. At
-generation 1,024 the five-trial median changes were 1.3338 → 0.3504 seconds
-cold, 0.7986 → 0.2168 warm, and 0.8008 → 0.2169 bypass. All non-metrics
-packets matched across the complete 16–1,024 selection. Receipts:
-`20261030T123513Z-e7739b7b0e0d472c99c28de05e88b8da` and
-`20261030T131536Z-0061dcefd64b4e50b72360d6c3ccc977`. This removes Q19 endpoint
-construction from that bounded observer; the actual finite half-tape ticks
-remain executed work, not a logarithmic physical-time claim. At 1,024 ticks,
-the bypass measurement records 1,024 source ticks, 510 checked paired blocks,
-2,227,556 run-record visits and 30,517,418 operand bits. All 112 samples,
-including warm priming, agree in their non-metrics packets across revisions.
-The comparison is retained in `results/nc30-final-laurent-comparison.json`.
+The bounded reverse Laurent observer at modulus 7 avoided Q19 endpoint
+construction. At generation 1,024, matched cold, warm and bypass medians
+changed from about 1.33, 0.80 and 0.80 s to 0.35, 0.22 and 0.22 s.
+The finite half-tape recurrence remains charged. The comparison preserves
+all non-metrics packets and does not establish a logarithmic physical-time
+bound.
 
 ## Rejected approaches
 
@@ -167,57 +153,17 @@ output claim. No archive test-harness bypass or proof oracle is admitted.
 
 ## Validation provenance
 
-Development evidence is based on Git `b2878647`, with uncommitted integration
-changes. Python uses 60 seconds per test/command, 300 seconds per selection
-and 4 GiB; Isabelle uses 300 seconds per session, 6 GiB and four threads.
-Pyright remains serial in batches of at most 25 files with a 2-GiB Node heap.
-The macOS validation lock was re-resolved and installed in a clean Python
-3.14.10 environment after the host interpreter update. Dependency pins are
-unchanged; the lock's interpreter target is updated. Both installation and
-`pip check` pass (`results/nc30-toolchain-py31410-install.json`). The Linux
-target retains its separately validated interpreter version.
+Development evidence is based on `b2878647`, with a matched clean
+baseline. The guarded complete default suite and applicable reverse/add
+and Collatz P0 checks passed. Whole-tree quality and the installed wheel
+passed on macOS. The macOS lock was validated on Python 3.14.10; Linux
+uses its separately validated target.
 
-Input patch integrity is recorded in local
-`results/nc30-patch-input-integrity.json`; these checksums identify downloaded
-artifacts only. Baseline performance imports an unmodified `git archive` of
-`b2878647` and uses the existing public-query comparison harness.
-
-The final full default suite passed 11,588 tests in 220.65 seconds of pytest
-time, 223.00 seconds including guarded invocation overhead, in
-`20261030T150249Z-9f95dd4b542b4ae08a7d4712f3ce916a`. Peak sampled aggregate
-memory was 457,524,616 bytes and descendant cleanup was confirmed. This includes
-the adversarial authority, cache applicability and exception-cleanup repairs
-below. The separate 715 validation/P0 cases
-remain outside the default selection; no tests were moved or skipped by this
-integration.
-The applicable reverse/add and Collatz P0 selection passes all 43 cases in
-1.99 seconds (`20261030T150643Z-f22195d92ccc40fa9ebc9aa5c901d0b3`). This is
-not acceptance of the separately held non-halting or prime-bit assertions.
-
-The final whole-tree quality invocation passes in
-`20261030T145714Z-59b4bff7d7de4fb5b15ba57d10712569`: strict mypy, all 97
-strict Pyright batches, Ruff, formatting, source policy, docs, proof discovery
-and the fresh installed wheel. There are no diagnostic suppressions or
-policy exceptions added by this integration. Pylance editor-specific evidence
-and a fresh Colima run remain separate from this native development evidence.
-
-Collatz kernel build
-`20261030T103510Z-98ddf3a3ff8344178c1e07088917812f` passed with the new
-physical double-accumulator refinement. The 2rev10 source-word addition passed
-in the 70-second
-`Double_Reverse_Temporal_Refinement` session in
-`20261030T121953Z-5db3ad7e665547349bd3024c99f1ebe9`; its scalar weight theorem
-took 0.369 seconds.
-
-The Laurent `Reverse_Residuals` session rebuilt successfully in 32 seconds
-(37 seconds for the dependency-aware build invocation), receipt
-`20261030T134928Z-65340f8dea82469caf955350d86bb5b6`. The new Laurent source
-refinement took 4.465 seconds and the concrete half-tape producer refinement
-0.684 seconds. Parent heaps were reused; this is a rebuilt family session,
-not a cold rebuild of Isabelle/HOL. The producer reuses the existing compact
-decimal-run and mirror-pair lemmas. Explicit modular congruences and restricted
-length substitutions replace broad simplifier calls that re-expanded the
-same arithmetic or looped against the global length rule.
+The registered Collatz session checked the physical double accumulator,
+Double Reverse checked source-word addition, and `Reverse_Residuals`
+checked the Laurent source and half-tape producer refinements. These are
+scoped executable and kernel results. Non-halting, primality and global
+release remained separate gates.
 
 ## Adversarial authority and lifecycle follow-up
 
@@ -234,9 +180,8 @@ now prove equality of all future scalar outputs, with the converse obtained at
 time zero. Python's ordered pair/difference/phase packet retains its richer
 identity. The removed phase-freeze and phase-merge claims had no external
 consumers; their scalar-observer purpose is covered by the new exact future
-observation equivalence. The registered `Reverse_Residuals` kernel rebuild
-passes in 36 seconds (41 seconds including orchestration), receipt
-`20261030T141101Z-3b66d5a9e85d4032acef6c950243ffc2`. Parent heaps were reused.
+observation equivalence. The registered `Reverse_Residuals` build checked
+the scalar observation equivalence.
 
 Runtime findings and repairs:
 

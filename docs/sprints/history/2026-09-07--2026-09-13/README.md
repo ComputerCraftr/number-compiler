@@ -10,9 +10,8 @@ open**.
 
 This record consolidates the authored implementation notes and reviewed result
 narratives from the original Monday–Sunday reporting interval. Exact mathematical scope is maintained in the
-six [research syntheses](../../../index.md#research-syntheses). Raw logs,
-JSON, profiles, and source fingerprints that survive remain in their original
-evidence directories and are not duplicated here.
+six [research syntheses](../../../index.md#research-syntheses). Source fingerprints and scoped outcomes are retained with their historical
+records.
 
 ## Sprint summary
 
@@ -20,7 +19,7 @@ evidence directories and are not duplicated here.
 - **Changes:** introduced source-bound interfaces, rank/select refinements, carry geometry and guarded observers described by topic below.
 - **Established results:** local and finite refinements under their stated premises; historical validation applies only to its recorded source.
 - **Rejected approaches:** endpoint/phase equality as successor identity, supplied words as evidence of cheap discovery, and finite experiments as global proofs.
-- **Validation:** commands, limits, outcomes and missing provenance fields are recorded in the linked evidence capsules; there is no combined weekly green verdict.
+- **Validation:** scoped outcomes and provenance are recorded in the linked evidence capsules; there is no combined weekly green verdict.
 - **Remaining work:** generic reverse/add publication, special-number terminal extraction, complete production refinement and source-global Goldbach/Antihydra obligations.
 
 ## Provenance

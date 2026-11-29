@@ -73,10 +73,7 @@ introducing a second carry or Hensel arithmetic owner.
 60 seconds / 4 GiB, using one thread and disabled parallel proofs. Its exact
 source fingerprint was
 `5b94df87fc87f85cdb2d435a6093989749db98748a5dfc1a0c831acc385c8937`.
-Earlier attempts exposed numeral/local-definition mistakes or exceeded memory;
-they are not passing evidence. Raw logs in
-`results/current/temporal-residual-cutover-2026-09-27/` are ignored local
-evidence, not portable artifacts. Later validation must identify its own source.
+Later validation must identify its own source.
 
 **Remaining scope.** The nine-port equations do not establish a complete
 source classifier before every future safety composition, Python cursor
@@ -178,8 +175,6 @@ an actual infinite source tail to the enclosure premise and verify the full
 executable publication/worklist. Mahler's global problem and Antihydra
 non-halting remain open; this finite boundary improvement closes neither.
 
-Raw logs are ignored local evidence under
-`results/current/mahler-boundary-2026-09-27/`; they are not portable downloads.
 
 **Checked proof (final source).** `Mahler_Safety_Cylinders` passes with the new
 boundary theory and existing interval/ledger theories: 27.417 s /
@@ -263,9 +258,7 @@ Live source fingerprint:
 | Live independent boundary, predicate and source-transport tests | 87 PASS | 1.726 s / 47,219,264 bytes | Existing live source owner plus new bounded oracle |
 | Strict mypy, Ruff, formatting, policy, docs and proof index | PASS | 13.992 s / 650,118,560 bytes | 1,546 Python files; proof index only, no new Isabelle build claimed |
 
-Ignored raw evidence is under
-`results/current/mahler-recursive-pullback-review-2026-09-27/`. The useful new
-mathematical boundary is recorded in the maintained research paper. Scheduler
+The mathematical boundary is recorded in the maintained research paper. Scheduler
 integration, complete resource/lifecycle accounting, executable Isabelle
 refinement and the all-width crossing theorem remain separate work; this
 review does not close the production or non-halting gates.
@@ -316,12 +309,12 @@ is not claimed to improve; separate CLI processes still start cold.
 `555ecb474050812bd83e8360150e09c445de11f8567481eda1680aa8daa16b88`.
 The following raw evidence is local and ignored, not portable download links.
 
-| Scope | Local evidence | Result / limits |
-| --- | --- | --- |
-| Focused families and whole-tree quality | `results/runs/20260930T100814Z-c249b196f698498ebe60e6749cdf21c8` | 626 pass / two existing reverse D16 failures, 9.978 s / 97,338,472 bytes; mypy, Ruff, format, source policy, docs, proof index and installed wheel PASS; each under 35 s / 1 GiB |
-| Five-trial old/new point comparison | `results/runs/20260930T101007Z-18800a2cf24947aeb40dfa4294cbcde6` | 630 samples per source; baseline/current probes PASS under 35 s / 1 GiB |
-| Applicable unchanged refinements | Same comparison run | `Source_Cache_Integration` and `Antihydra_Mahler_Integration` PASS, cached build 5.522 s / 1,281,248,232 bytes; 60 s / 4 GiB |
-| Public 16–1024 five-trial comparison | `results/runs/20260930T101108Z-b7164aaa073d48098cc53525bae057ed` | 210 measured + 14 priming CLI/point rows PASS, 5.421 s / 59,918,472 bytes; 35 s / 1 GiB |
+| Scope | Result / limits |
+| --- | --- |
+| Focused families and whole-tree quality | 626 pass / two existing reverse D16 failures, 9.978 s / 97,338,472 bytes; mypy, Ruff, format, source policy, docs, proof index and installed wheel PASS; each under 35 s / 1 GiB |
+| Five-trial old/new point comparison | 630 samples per source; baseline/current probes PASS under 35 s / 1 GiB |
+| Applicable unchanged refinements | `Source_Cache_Integration` and `Antihydra_Mahler_Integration` PASS, cached build 5.522 s / 1,281,248,232 bytes; 60 s / 4 GiB |
+| Public 16–1024 five-trial comparison | 210 measured + 14 priming CLI/point rows PASS, 5.421 s / 59,918,472 bytes; 35 s / 1 GiB |
 
 The public probe separates fresh-process CLI, same-process CLI and cleared-cache
 CLI modes; its API bypass uses `shared_cache=False`. Its warm API point samples

@@ -95,58 +95,12 @@ non-numeric successor instead of falling back to recursive reevaluation.
 
 ## Validation provenance
 
-Development baseline: clean Git HEAD `b8dfa29` on 2026-10-15. Validation runs
-after edits are dirty-tree development evidence, not clean-commit acceptance.
-The shared runner retains 300 seconds / 4 GiB for Python selections, 60 seconds
-per test, and 300 seconds / 6 GiB / four threads for each Isabelle session.
-
-Initial reverse/add run: `20261015T223032Z-1e44e6ca9e1d46139056001f91bb4155`,
-22 passed in 1.00 seconds. Initial power-number run before consumer wiring:
-`20261015T223218Z-ef9d385706814b0d8f5f60120d77115e`, 186 passed in 2.92 seconds.
-Expanded 2rev10 run: `20261015T223744Z-ebde45c69e984e1491b1d29333231c89`,
-189 passed / 2 failed in 6.35 seconds. Expanded Fermat/API run:
-`20261015T223941Z-31ef5c3eef794cacab8a83eb996d41f1`, 270 passed / 3 failed in
-10.03 seconds. A preceding mistyped CLI-test selector collected no tests; that
-failed invocation is retained and is not acceptance evidence.
-
-| Gate | Result | Development run |
-| --- | --- | --- |
-| Focused runtime | 494 passed in 25.31 s | `20261015T234545Z-b732fadb9b1843f1966678a52d8596ec` |
-| Final counter-authority regression | 21 passed in 2.17 s | `20261016T000854Z-51037992d1fe412182133be5360b6e13` |
-| 2rev10 Isabelle refinement | Rebuilt and passed; 11 s session elapsed | `20261015T230909Z-d262c16febf74d5bac7278bcb6cac2d7` |
-| Reverse/add residue Isabelle | Rebuilt and passed; 91 s session elapsed | `20261015T233102Z-5bbc65c94e104109898562765631e71e` |
-| Reverse/add growth Isabelle | Rebuilt and passed; 6 s session elapsed (Fermat in the same invocation failed) | `20261016T001332Z-2852d44d9626445eafc8acdf37538a7c` |
-| Fermat executable producer and prime bridge | Rebuilt and passed; 115 s session elapsed, four threads | `20261016T003929Z-223597fdd8724039a0b101d00f7eab64` |
-| P0 | 61 passed, 9 existing failures in 11.03 s | `20261016T000244Z-42df29b573524b2a8614f0ed0576eb64` |
-| Final whole-tree quality | Typing, pinned lint/format, source policy, docs, proof inventory and installed wheel passed | `20261016T004354Z-6dfd06f2e7564cfe8ed6ba475e91aceb` |
-
-The nine P0 failures are Antihydra source-7 non-halting admission and the Python
-and CLI candidate-primality cases for F4, F5, M11 and M13. No reverse/add or
-Collatz P0 case failed. The first full unit run reached the 300-second limit
-with an F4 concrete-source failure and no completed JUnit report; it is failed,
-incomplete evidence. Its run is
-`20261015T230243Z-a6c77df4908a40719cda5333e856a5d6`. Profiling identified
-redundant bank-transition work and repeated literal-oracle prefixes; both were
-removed while retaining the same asserted cases, followed by a full rerun.
-
-Two further full runs, `20261015T231947Z-cf814731fd4f46e080fb2b6ef0c11c02`
-and `20261015T233658Z-26324c7e36a44bad9c28273d511a1014`, also reached the
-300-second limit at approximately 98%. Neither supplies complete-suite
-acceptance. The latter recorded 273.36 seconds in completed test calls and
-6.65 seconds in setup. Independent mutable-cache, mutation-audit and lifecycle
-tests were retained rather than sharing their state to shorten the run.
-
-The fourth full run, `20261015T235214Z-2dcff387f72f45bb98470b4c2b0b7e90`,
-also timed out near 98%, with the same F4 concrete-source failure. It remains
-failed, incomplete evidence; the full-suite deadline is not closed by the
-focused results.
-
-Test-oracle changes preserve the assertions: 2rev10 literal checkpoints reuse
-one trajectory; exhaustive reverse-port tests decode each state and compute
-each independent right-channel advance once; symbolic primitive tests reuse
-pure leaf oracles and check both budget refusals before one successful build.
-An incorrect midpoint in the test-side right-channel hoist was caught by all
-four base cases, corrected, and included in the 494-test passing rerun.
+Development began at `b8dfa29` on October 15. The final focused runtime,
+whole-tree quality and installed-wheel checks passed. The 2rev10 refinement,
+reverse/add residue and growth, and Fermat executable producer and prime
+bridge sessions completed their scoped builds. Full-unit attempts remained
+incomplete under the deadline. P0 retained the source-7 Antihydra claim and
+the F4, F5, M11 and M13 Python/CLI primality assertions.
 
 Downloaded patch integrity (not repository version identifiers):
 
