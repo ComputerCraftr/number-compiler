@@ -31,6 +31,12 @@ class RootOption:
     value: str
 
 
+_QUOTE_OR_ESCAPE = re.compile(r'["\\]')
+_COMMENT_OR_QUOTE = re.compile(r'\(\*|"')
+_COMMENT_BOUNDARY = re.compile(r"\(\*|\*\)")
+_COMMENT_CONTENT = re.compile(r"[^\n]+")
+
+
 @lru_cache(maxsize=1)
 def mask_comments(text: str) -> str:
     """Erase nested Isabelle comments, preserving character and line offsets.
@@ -42,34 +48,40 @@ def mask_comments(text: str) -> str:
     depth = 0
     quoted = False
     offset = 0
-    while offset < len(text):
-        pair = text[offset : offset + 2]
-        if depth == 0 and text[offset] == '"':
-            quoted = not quoted
-            output.append('"')
+    size = len(text)
+    while offset < size:
+        pattern = _COMMENT_BOUNDARY if depth else _COMMENT_OR_QUOTE
+        if quoted:
+            pattern = _QUOTE_OR_ESCAPE
+        token = pattern.search(text, offset)
+        start = size if token is None else token.start()
+        chunk = text[offset:start]
+        if depth:
+            chunk = _COMMENT_CONTENT.sub(lambda run: " " * len(run[0]), chunk)
+        output.append(chunk)
+        if token is None:
+            break
+
+        offset = token.end()
+        symbol = token[0]
+        if depth:
+            depth += 1 if symbol == "(*" else -1
+            output.append("  ")
+        elif symbol == "(*":
+            depth = 1
+            output.append("  ")
+        elif symbol == "\\":
             offset += 1
-        elif depth == 0 and quoted and pair.startswith("\\"):
-            output.append(pair)
-            offset += len(pair)
-        elif not quoted and pair == "(*":
-            depth += 1
-            output.append("  ")
-            offset += 2
-        elif depth and pair == "*)":
-            depth -= 1
-            output.append("  ")
-            offset += 2
+            output.append(text[start:offset])
         else:
-            char = text[offset]
-            output.append(char if depth == 0 or char == "\n" else " ")
-            offset += 1
+            quoted = not quoted
+            output.append(symbol)
     if depth:
         raise ValueError("unterminated Isabelle comment")
     return "".join(output)
 
 
 _DOCUMENT_START = re.compile(r"(?m)^[ \t]*text(?:_raw)?\s+\\<open>")
-_QUOTE_OR_ESCAPE = re.compile(r'["\\]')
 _OPEN = "\\<open>"
 _CLOSE = "\\<close>"
 
