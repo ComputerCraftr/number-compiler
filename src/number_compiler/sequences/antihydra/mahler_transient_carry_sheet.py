@@ -9,9 +9,8 @@ No source occurrence, parity word, or intermediate level is retained.
 from __future__ import annotations
 
 import os
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from functools import lru_cache
-from types import MappingProxyType
 from typing import TYPE_CHECKING, cast
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
@@ -90,28 +89,21 @@ def physical_carry_at(steps: int, residue: int) -> tuple[int, int, int, int]:
     return correction, delta, minimum, odd
 
 
-@lru_cache(maxsize=2)
-def _repeat_guard(
-    atom: int,
-) -> Mapping[int, tuple[int, int, int, int, int]]:
-    modulus = 1 << (3 * atom)
-    inverse = pow(3**atom - (1 << atom), -1, modulus)
-    return MappingProxyType(
-        {
-            correction * inverse % modulus: (atom, correction, delta, minimum, odd)
-            for correction, delta, minimum, odd in physical_carry_sheet(atom)
-        }
-    )
-
-
 def select_repeat_response(h: int, width: int) -> tuple[int, int, int, int, int] | None:
-    """Select a bounded row for immediate use at this source seam."""
+    """Select the exact pointed response on the existing four/eight-step guards."""
     for atom in (8, 4):
         if width < atom * 3:
             continue
-        selected = _repeat_guard(atom).get(h & ((1 << (3 * atom)) - 1))
-        if selected is not None:
-            return selected
+        span = 1 << atom
+        factor = 3**atom - span
+        mask = (1 << (3 * atom)) - 1
+        correction = (factor * (h & mask)) & mask
+        # Each parity contributes at most its full geometric coefficient.
+        # Only a candidate within that exact range can be a physical response.
+        if correction <= factor:
+            actual, delta, minimum, odd = physical_carry_at(atom, h & (span - 1))
+            if actual == correction:
+                return atom, actual, delta, minimum, odd
     return None
 
 

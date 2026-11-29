@@ -51,6 +51,38 @@ def test_pointed_carry_response_matches_complete_alphabet() -> None:
         )
 
 
+def test_pointed_repeat_guard_matches_the_finite_inverse_congruence() -> None:
+    from number_compiler.sequences.antihydra.mahler_transient_carry_sheet import (
+        physical_carry_sheet,
+        select_repeat_response,
+    )
+
+    guards: dict[int, dict[int, tuple[int, int, int, int, int]]] = {}
+    sources: set[int] = set()
+    for atom in (4, 8):
+        modulus = 1 << (3 * atom)
+        inverse = pow(3**atom - (1 << atom), -1, modulus)
+        rows = {
+            correction * inverse % modulus: (atom, correction, delta, minimum, odd)
+            for correction, delta, minimum, odd in physical_carry_sheet(atom)
+        }
+        guards[atom] = rows
+        for source in rows:
+            sources.update((source, source ^ (1 << atom), source + (1 << 96)))
+    for width in (11, 12, 23, 24, 128):
+        for source in sources:
+            expected = next(
+                (
+                    row
+                    for atom in (8, 4)
+                    if width >= 3 * atom
+                    if (row := guards[atom].get(source % (1 << (3 * atom)))) is not None
+                ),
+                None,
+            )
+            assert select_repeat_response(source, width) == expected
+
+
 def test_power_probe_selects_one_response_without_allocating_carry_alphabet(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -302,6 +334,7 @@ def test_cyclic_root_interruption_releases_scratch_and_stack(
     from number_compiler.hashlife.execution.dyadic_return_transport import (
         balanced_residue_effect,
     )
+    from number_compiler.sequences.antihydra import mahler_transient_carry_sheet
     from number_compiler.sequences.antihydra.arithmetic_images import (
         AntihydraArithmeticImageWorkspace,
     )
@@ -310,17 +343,13 @@ def test_cyclic_root_interruption_releases_scratch_and_stack(
     source = _cyclic_source(width)
 
     def interrupted(
-        _workspace: AntihydraArithmeticImageWorkspace,
         _source: int,
         _width: int,
         _selected: tuple[int, int, int, int, int],
-        _scratch: RunArithmeticWorkspace,
-    ) -> tuple[int, int, int, int, int]:
+    ) -> None:
         raise KeyboardInterrupt("injected before publication")
 
-    monkeypatch.setattr(
-        AntihydraArithmeticImageWorkspace, "_evaluate_repeat", interrupted
-    )
+    monkeypatch.setattr(mahler_transient_carry_sheet, "repeat_transfer", interrupted)
     ledger = ResourceLedger()
     workspace = AntihydraArithmeticImageWorkspace(ledger, 0, shared_cache=False)
     try:
