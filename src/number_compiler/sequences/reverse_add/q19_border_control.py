@@ -13,10 +13,9 @@ that the observed word continues periodically or controls arbitrary depths.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Generator
-from contextlib import contextmanager
 from dataclasses import dataclass, field
 from itertools import chain
+from os import getenv
 from typing import TYPE_CHECKING, Literal
 
 from number_compiler.arithmetic.carry.carry_monoid import CarryFn
@@ -38,6 +37,7 @@ from .border_carry_safety import (
     conditional_return_from_trace,
 )
 from .diagonal_growth_bank import BorderWidthWork
+from .q19_border_scratch import _border_width_scratch
 from .q19_border_snapshots import (
     outer_pairs_snapshot,
     tuple_snapshot,
@@ -74,42 +74,6 @@ _BORDER_WIDTH_METRIC_KEYS = {
 }
 
 
-@contextmanager
-def _border_width_scratch(
-    owner: ReversePairQ19OutputOwner,
-) -> Generator[Callable[[int, int], None], None, None]:
-    """Dynamically reserve the live graph frontier on its owner ledger."""
-    entries = nodes = 0
-
-    def adjust(entry_delta: int, node_delta: int) -> None:
-        nonlocal entries, nodes
-        if entry_delta >= 0 and node_delta >= 0:
-            owner.ledger.reserve(
-                owner.scratch_owner, entries=entry_delta, nodes=node_delta
-            )
-            entries += entry_delta
-            nodes += node_delta
-            return
-        if entry_delta > 0 or node_delta > 0:
-            raise ValueError("scratch reservation deltas must share a sign")
-        release_entries, release_nodes = -entry_delta, -node_delta
-        if release_entries > entries or release_nodes > nodes:
-            raise RuntimeError("width scratch release exceeds its reservation")
-        owner.ledger.release(
-            owner.scratch_owner,
-            entries=release_entries,
-            nodes=release_nodes,
-        )
-        entries -= release_entries
-        nodes -= release_nodes
-
-    try:
-        yield adjust
-    finally:
-        if entries or nodes:
-            owner.ledger.release(owner.scratch_owner, entries=entries, nodes=nodes)
-
-
 class BoundaryControlNotAuthorized(ValueError):
     """The finite boundary relation cannot certify every requested event."""
 
@@ -124,6 +88,7 @@ class CertifiedBorderGrowth:
     window_digits: int
     max_visited_states: int
     source_pair_inspections: int = 0
+    aperture_budget: int = 0
     birth_inlet: int | None = None
     outer_pairs: tuple[tuple[int, int] | None, ...] = ()
     window_tiles: tuple[BorderTile | None, ...] = ()
@@ -140,6 +105,7 @@ class CertifiedBorderGrowth:
             typed_scalar_snapshot(self.window_digits),
             typed_scalar_snapshot(self.max_visited_states),
             typed_scalar_snapshot(self.source_pair_inspections),
+            typed_scalar_snapshot(self.aperture_budget),
             typed_scalar_snapshot(self.birth_inlet),
             outer_pairs_snapshot(self.outer_pairs),
             window_tiles_snapshot(self.window_tiles),
@@ -159,6 +125,8 @@ class CertifiedBorderGrowth:
             or self.max_visited_states < 1
             or type(self.source_pair_inspections) is not int
             or self.source_pair_inspections < 0
+            or type(self.aperture_budget) is not int
+            or self.aperture_budget < 0
             or (
                 self.birth_inlet is not None
                 and (
@@ -689,12 +657,28 @@ def certify_border_growth(
     if type(max_states) is not int or not 1 <= max_states <= 1000000:
         raise ValueError("invalid bounded boundary-state budget")
     allow_birth = window_digits == 2 and steps >= 2 and _birth.one_birth_enabled()
+    allow_aperture = (
+        window_digits == 2
+        and steps in (4, 5)
+        and (getenv("NUMBER_COMPILER_ENABLE_Q19_EDGE_CHECKPOINT") == "1")
+    )
     cached = owner.issuance_registry.lookup_border(
-        source, steps, window_digits, allow_birth=allow_birth
+        source,
+        steps,
+        window_digits,
+        allow_birth=allow_birth,
+        allow_aperture=allow_aperture,
     )
     if cached is not None:
         cached.validate(owner, source)
-        if max(cached.max_visited_states, cached.source_pair_inspections) > max_states:
+        if (
+            max(
+                cached.max_visited_states,
+                cached.source_pair_inspections,
+                cached.aperture_budget,
+            )
+            > max_states
+        ):
             raise BoundaryControlNotAuthorized(
                 "retained certificate exceeds the requested state budget"
             )
@@ -732,6 +716,7 @@ def certify_border_growth(
             window_digits=window_digits,
             max_states=max_states,
             allow_birth=allow_birth,
+            allow_aperture=allow_aperture,
         )
 
 
@@ -743,6 +728,7 @@ def _certify_reserved(
     window_digits: int,
     max_states: int,
     allow_birth: bool,
+    allow_aperture: bool,
 ) -> CertifiedBorderGrowth:
     digits = owner.initial_digits if source is owner.initial else None
     # A later issued pair root S_n emits the digits of X_(n+1), not X_n.
@@ -752,8 +738,7 @@ def _certify_reserved(
     first_growth = (
         () if digits is not None else (source.output_width - source.pair_width,)
     )
-    width = len(digits) if digits is not None else source.output_width
-    k = window_digits
+    width, k = len(digits) if digits is not None else source.output_width, window_digits
     if len(first_growth) == steps:
         return _issue_border(owner, source, first_growth, k, 1)
     if width < 2 * k + 1:
@@ -766,8 +751,7 @@ def _certify_reserved(
             return digits[index]
         return owner.digit(source, index)
 
-    prefix = 0
-    base = 10**k
+    prefix, base = 0, 10**k
     for i in range(width - 1, width - k - 1, -1):
         prefix = 10 * prefix + digit_at(i)
     suffix = sum(digit_at(i) * 10**i for i in range(k))
@@ -839,6 +823,20 @@ def _certify_reserved(
         tiles = future
     outer_trace.append(_birth.forced_outer_pair(tiles, k))
     window_trace.append(BorderTile(k, *next(iter(tiles))) if len(tiles) == 1 else None)
+    aperture_budget = 0
+    if outer_trace[-1] is None and allow_aperture:
+        from .q19_final_quiet_aperture import fill_final_quiet
+
+        aperture_inspections, aperture_work = fill_final_quiet(
+            owner,
+            source,
+            bits,
+            max_states - source_pair_inspections,
+            (outer_trace, window_trace),
+        )
+        if aperture_work:
+            aperture_budget = source_pair_inspections + aperture_work
+        source_pair_inspections += aperture_inspections
     return _issue_border(
         owner,
         source,
@@ -846,6 +844,7 @@ def _certify_reserved(
         k,
         visited,
         source_pair_inspections=source_pair_inspections,
+        aperture_budget=aperture_budget,
         birth_inlet=guarded_inlet,
         outer_pairs=tuple(outer_trace),
         window_tiles=tuple(window_trace),
@@ -948,6 +947,7 @@ def _issue_border(
     visited: int,
     *,
     source_pair_inspections: int = 0,
+    aperture_budget: int = 0,
     birth_inlet: int | None = None,
     outer_pairs: tuple[tuple[int, int] | None, ...] = (),
     window_tiles: tuple[BorderTile | None, ...] = (),
@@ -960,6 +960,7 @@ def _issue_border(
         "window_digits": k,
         "max_visited_states": visited,
         "source_pair_inspections": source_pair_inspections,
+        "aperture_budget": aperture_budget,
         "birth_inlet": birth_inlet,
         "outer_pairs": outer_pairs,
         "window_tiles": window_tiles,

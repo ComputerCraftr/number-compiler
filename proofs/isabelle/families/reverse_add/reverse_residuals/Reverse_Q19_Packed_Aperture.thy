@@ -70,6 +70,49 @@ proof -
     using birth by (simp add: digits_def)
 qed
 
+theorem reverse_native_four_source_edges:
+  fixes source :: "nat list"
+    and outer inner center :: "nat \<Rightarrow> nat list"
+    and r :: "nat \<Rightarrow> nat"
+  assumes reset: "\<And>i. i < 4 \<Longrightarrow> r i \<noteq> 9"
+    and shape: "\<And>i. i < 4 \<Longrightarrow>
+      (step ^^ i) source = (outer i @ r i # inner i) @ center i @
+        rev (outer i @ r i # inner i)"
+  shows "\<And>i. i < 4 \<Longrightarrow> carry_out False ((step ^^ i) source) =
+      carry_out (9 < r i) (rev (outer i))"
+    and "\<And>i. i < 4 \<Longrightarrow> take (length (outer i)) (digits ((step ^^ i) source)) =
+      emit False (outer i)"
+    and "\<And>i. i < 4 \<Longrightarrow> take (length (outer i)) (rev (digits ((step ^^ i) source))) =
+      take (length (outer i))
+        ((if carry_out (9 < r i) (rev (outer i)) then [1] else []) @
+          rev (emit (9 < r i) (rev (outer i))))"
+    and "\<And>i. i < 4 \<Longrightarrow> length (digits ((step ^^ i) source)) =
+      length ((step ^^ i) source) +
+        (if carry_out (9 < r i) (rev (outer i)) then 1 else 0)"
+proof -
+  fix i :: nat assume i: "i < 4"
+  show "carry_out False ((step ^^ i) source) = carry_out (9 < r i) (rev (outer i))"
+    using reverse_native_outer_reset_edge_digits(1)
+      [where r="r i" and outer="outer i" and inner="inner i" and center="center i"]
+      reset[OF i] shape[OF i] by simp
+  show "take (length (outer i)) (digits ((step ^^ i) source)) = emit False (outer i)"
+    using reverse_native_outer_reset_edge_digits(2)
+      [where r="r i" and outer="outer i" and inner="inner i" and center="center i"]
+      reset[OF i] shape[OF i] by simp
+  show "take (length (outer i)) (rev (digits ((step ^^ i) source))) =
+      take (length (outer i))
+        ((if carry_out (9 < r i) (rev (outer i)) then [1] else []) @
+          rev (emit (9 < r i) (rev (outer i))))"
+    using reverse_native_outer_reset_edge_digits(3)
+      [where r="r i" and outer="outer i" and inner="inner i" and center="center i"]
+      reset[OF i] shape[OF i] by simp
+  show "length (digits ((step ^^ i) source)) = length ((step ^^ i) source) +
+      (if carry_out (9 < r i) (rev (outer i)) then 1 else 0)"
+    using reverse_native_outer_reset_edge_digits(4)
+      [where r="r i" and outer="outer i" and inner="inner i" and center="center i"]
+      reset[OF i] shape[OF i] by simp
+qed
+
 lemma packed_reset_independent:
   assumes "\<exists>x\<in>set xs. x \<noteq> 9"
   shows "carry_out a xs = carry_out b xs"
@@ -228,6 +271,44 @@ qed
 fun packed_widths :: "nat list \<Rightarrow> nat \<Rightarrow> bool list" where
   "packed_widths src 0=[]"
 | "packed_widths src (Suc n)=carry_out False src # packed_widths (step src) n"
+
+definition q19_quiet_source_digits :: "nat list" where
+  "q19_quiet_source_digits =
+    [8,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,3,2,2,3,1,4,4,6,7,3,5,0,4,1,7,9]"
+
+definition q19_quiet_source_pairs :: "nat list" where
+  "q19_quiet_source_pairs = map (\<lambda>(x,y). x+y)
+    (zip q19_quiet_source_digits (rev q19_quiet_source_digits))"
+
+definition q19_quiet_pair1 :: "nat list" where
+  "q19_quiet_pair1 = [8,15,8,5,4,5,8,10,13,10,8,5,4,5,4,5,4,1,0,0,0,0,0,0,0,1,4,5,4,5,4,5,8,10,13,10,8,5,4,5,8,15,8]"
+
+definition q19_quiet_pair2 :: "nat list" where
+  "q19_quiet_pair2 = [17,10,17,10,8,10,17,1,8,1,17,10,8,10,8,10,8,2,0,0,0,0,0,0,0,2,8,10,8,10,8,10,17,1,8,1,17,10,8,10,17,10,17]"
+
+definition q19_quiet_pair3 :: "nat list" where
+  "q19_quiet_pair3 = [8,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,10,2,0,0,0,0,0,0,2,10,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,8]"
+
+lemma q19_quiet_step_facts:
+  "step q19_quiet_source_pairs = q19_quiet_pair1"
+  "step q19_quiet_pair1 = q19_quiet_pair2"
+  "step q19_quiet_pair2 = q19_quiet_pair3"
+  "carry_out False q19_quiet_source_pairs"
+  "\<not> carry_out False q19_quiet_pair1"
+  "carry_out False q19_quiet_pair2"
+  "\<not> carry_out False q19_quiet_pair3"
+  "hd (rev (digits q19_quiet_pair3)) = 9"
+  "hd (digits q19_quiet_pair3) = 8"
+  by (simp_all add: q19_quiet_source_pairs_def q19_quiet_source_digits_def
+      q19_quiet_pair1_def q19_quiet_pair2_def q19_quiet_pair3_def
+      step_def digits_def carry_out_def domain_def)
+
+theorem q19_quiet_source_four_physical:
+  "packed_widths q19_quiet_source_pairs 4 = [True,False,True,False]"
+  "hd (rev (digits (run step 3 q19_quiet_source_pairs))) = 9"
+  "hd (digits (run step 3 q19_quiet_source_pairs)) = 8"
+  by (simp_all add: q19_quiet_step_facts run.simps eval_nat_numeral)
+
 
 fun packed_tile_run where
   "packed_tile_run off lo hi tile [] = Some (lo,hi,tile)"
@@ -390,7 +471,9 @@ qed
 ML \<open>
   val thms = @{thms q19_plane_machine_source_carry q19_plane_machine_reverse_word
     q19_plane_two_physical_digits reverse_native_outer_reset_step
-    reverse_native_outer_reset_edge_digits packed_reset_aperture
+    reverse_native_outer_reset_edge_digits reverse_native_four_source_edges
+    q19_quiet_source_four_physical
+    packed_reset_aperture
     packed_tile_physical_column q19_outer_clock_physical reverse_native_packed_four_physical reverse_native_four_width_readout};
   val _ = if null (Thm_Deps.all_oracles thms) andalso not (Thm_Deps.has_skip_proof thms)
     then () else error "Untrusted packed reverse/add action";

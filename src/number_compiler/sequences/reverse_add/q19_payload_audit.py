@@ -644,6 +644,7 @@ def audit_reverse_pair_output_roots(
                     len(certificate.growth_word),
                     certificate.window_digits,
                     certificate.birth_inlet is not None,
+                    certificate.aperture_budget > 0,
                 )
                 and certificate.owner is root
                 and certificate.source.owner is state.authority
@@ -661,6 +662,8 @@ def audit_reverse_pair_output_roots(
                 and certificate.max_visited_states >= 1
                 and type(certificate.source_pair_inspections) is int
                 and certificate.source_pair_inspections >= 0
+                and type(certificate.aperture_budget) is int
+                and certificate.aperture_budget >= 0
                 and (
                     certificate.birth_inlet is None
                     or (

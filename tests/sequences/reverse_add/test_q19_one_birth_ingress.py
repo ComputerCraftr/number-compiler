@@ -439,6 +439,203 @@ def test_equal_initial_border_and_inlet_do_not_authorize_the_next_return() -> No
     assert next_inlets == [1, 0]
 
 
+def test_equal_outer_aperture_and_growth_do_not_authorize_final_quiet_inlet(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("NUMBER_COMPILER_ENABLE_Q19_EDGE_CHECKPOINT", raising=False)
+    sources = (
+        "971405376441322318710073900000000000000008",
+        "971405376441322318710273900000000000000008",
+    )
+    assert len(sources[0]) == len(sources[1]) == 42
+    assert sources[0][:20] == sources[1][:20]
+    assert sources[0][-20:] == sources[1][-20:]
+    final_pairs: list[tuple[int, int]] = []
+    for source in sources:
+        ledger = ResourceLedger()
+        owner = ReversePairQ19OutputOwner(
+            ledger, tuple(map(int, source[::-1])), base=10
+        )
+        try:
+            certificate = owner.certify_border_growth(
+                owner.initial, steps=4, window_digits=2
+            )
+            certificate.validate(owner, owner.initial)
+            assert certificate.growth_word == (1, 0, 1, 0)
+            assert certificate.outer_pairs[-1] is None
+            value = int(source)
+            for growth in certificate.growth_word:
+                result = value + int(str(value)[::-1])
+                assert len(str(result)) - len(str(value)) == growth
+                value = result
+            final_pairs.append((int(str(value)[0]), value % 10))
+        finally:
+            owner.dispose()
+            assert ledger.nodes == ledger.entries == 0
+    assert final_pairs == [(9, 8), (8, 8)]
+
+
+@pytest.mark.parametrize(
+    ("source", "steps", "emitted", "reads", "work", "tile"),
+    (
+        (
+            "971405376441322310000000000000000000000008",
+            4,
+            "971405376441322310000000000000000000000008",
+            42,
+            150,
+            BorderTile(2, 90, 98),
+        ),
+        ("742428765391", 5, "935996589638", 12, 30, BorderTile(2, 97, 68)),
+    ),
+)
+def test_four_step_quiet_aperture_is_source_bound_and_transactional(
+    monkeypatch: pytest.MonkeyPatch,
+    source: str,
+    steps: int,
+    emitted: str,
+    reads: int,
+    work: int,
+    tile: BorderTile,
+) -> None:
+    from number_compiler.sequences.reverse_add import q19_final_quiet_aperture as quiet
+
+    value = int(emitted)
+    calls = 0
+
+    def exact_step(
+        high: bytes, low: bytes, width: int, steps: int, multiplier: int, cap: int
+    ) -> tuple[bytes, bytes, int, int]:
+        nonlocal value, calls
+        current = str(value)
+        assert high == bytes(map(int, current[: len(high)]))
+        assert low == bytes(map(int, current[-1 : -len(low) - 1 : -1]))
+        assert width == len(current) and steps == multiplier == 1 and cap == width + 1
+        value += int(current[::-1])
+        following = str(value)
+        depth = len(high) - 1
+        calls += 1
+        return (
+            bytes(map(int, following[:depth])),
+            bytes(map(int, following[-1 : -depth - 1 : -1])),
+            len(following),
+            2 * depth + len(following) - width,
+        )
+
+    monkeypatch.delenv("NUMBER_COMPILER_ENABLE_Q19_EDGE_CHECKPOINT", raising=False)
+    monkeypatch.setattr(quiet, "decimal_edge_platform_supported", lambda: True)
+    monkeypatch.setattr(quiet, "decimal_edge_kernel", lambda: exact_step)
+    ledger = ResourceLedger()
+    owner = ReversePairQ19OutputOwner(ledger, tuple(map(int, source[::-1])), base=10)
+    try:
+        weak = owner.certify_border_growth(owner.initial, steps=steps, window_digits=2)
+        assert weak.outer_pairs[-1] is None
+        monkeypatch.setenv("NUMBER_COMPILER_ENABLE_Q19_EDGE_CHECKPOINT", "1")
+        certificate = owner.certify_border_growth(
+            owner.initial, steps=steps, window_digits=2
+        )
+        certificate.validate(owner, owner.initial)
+        assert certificate.growth_word[-4:] == (1, 0, 1, 0)
+        assert certificate.outer_pairs[-1] == (9, 8)
+        assert certificate.window_tiles[-1] == tile
+        assert calls == 4
+        assert ledger.counters["reverse_quotient_q19_edge_source_reads"] == reads
+        assert ledger.counters["reverse_quotient_q19_edge_cells"] == work
+        assert certificate.aperture_budget > 0
+        assert ledger.audit_payload_contracts().owns_root(
+            "reverse_add", owner, ledger=ledger
+        )
+        monkeypatch.delenv("NUMBER_COMPILER_ENABLE_Q19_EDGE_CHECKPOINT")
+        assert (
+            owner.certify_border_growth(owner.initial, steps=steps, window_digits=2)
+            is weak
+        )
+        monkeypatch.setenv("NUMBER_COMPILER_ENABLE_Q19_EDGE_CHECKPOINT", "1")
+        assert (
+            owner.certify_border_growth(owner.initial, steps=steps, window_digits=2)
+            is certificate
+        )
+        with pytest.raises(ValueError, match="retained certificate exceeds"):
+            owner.certify_border_growth(
+                owner.initial,
+                steps=steps,
+                window_digits=2,
+                max_states=certificate.aperture_budget - 1,
+            )
+        saved_budget = certificate.aperture_budget
+        object.__setattr__(certificate, "aperture_budget", 0)
+        with pytest.raises(ValueError, match="certificate was altered"):
+            owner.certify_border_growth(owner.initial, steps=steps, window_digits=2)
+        object.__setattr__(certificate, "aperture_budget", saved_budget)
+        original = owner.initial_digits
+        monkeypatch.setattr(owner, "_digits", (original[0] ^ 1, *original[1:]))
+        with pytest.raises(ValueError, match="binding changed"):
+            owner.certify_border_growth(owner.initial, steps=steps, window_digits=2)
+        monkeypatch.setattr(owner, "_digits", original)
+    finally:
+        owner.dispose()
+        assert ledger.entries == ledger.nodes == 0
+
+
+def test_quiet_aperture_refusal_and_budget_publish_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.reverse_add import q19_final_quiet_aperture as quiet
+
+    source = "971405376441322310000000000000000000000008"
+    ledger = ResourceLedger()
+    owner = ReversePairQ19OutputOwner(ledger, tuple(map(int, source[::-1])), base=10)
+    monkeypatch.setattr(quiet, "decimal_edge_platform_supported", lambda: True)
+    calls = 0
+
+    def refuse(
+        _high: bytes, _low: bytes, _width: int, _steps: int, _m: int, _cap: int
+    ) -> tuple[None, None, int, int]:
+        nonlocal calls
+        calls += 1
+        return None, None, 0, 5
+
+    monkeypatch.setattr(quiet, "decimal_edge_kernel", lambda: refuse)
+    outer: list[tuple[int, int] | None] = [None] * 5
+    tiles: list[BorderTile | None] = [None] * 5
+    try:
+        assert quiet.fill_final_quiet(
+            owner, owner.initial, [1, 0, 1, 0], 213, (outer, tiles)
+        ) == (0, 0)
+        assert calls == 0
+        assert quiet.fill_final_quiet(
+            owner, owner.initial, [1, 0, 1, 0], 214, (outer, tiles)
+        ) == (21, 0)
+        assert calls == 1
+        assert outer == tiles == [None] * 5
+        assert ledger.counters["reverse_quotient_q19_edge_cells"] == 5
+
+        def wrong_width(
+            high: bytes, low: bytes, width: int, _steps: int, _m: int, _cap: int
+        ) -> tuple[bytes, bytes, int, int]:
+            return high, low, width, 1
+
+        monkeypatch.setattr(quiet, "decimal_edge_kernel", lambda: wrong_width)
+        with pytest.raises(ValueError, match="disagrees with certified width"):
+            quiet.fill_final_quiet(
+                owner, owner.initial, [1, 0, 1, 0], 214, (outer, tiles)
+            )
+        assert outer == tiles == [None] * 5
+        other_ledger = ResourceLedger()
+        other = ReversePairQ19OutputOwner(other_ledger, (1,) * 42, base=10)
+        try:
+            with pytest.raises(ValueError, match="another request"):
+                quiet.fill_final_quiet(
+                    owner, other.initial, [1, 0, 1, 0], 214, (outer, tiles)
+                )
+        finally:
+            other.dispose()
+            assert other_ledger.entries == other_ledger.nodes == 0
+    finally:
+        owner.dispose()
+        assert ledger.entries == ledger.nodes == 0
+
+
 def test_issued_quiet_window_forces_the_next_birth_inlet() -> None:
     value = 9111111111111118
     ledger = ResourceLedger()

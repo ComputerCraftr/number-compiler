@@ -39,9 +39,13 @@ _Record = TypeVar("_Record", bound=_SnapshotRecord)
 
 
 def _border_certificate_key(
-    source: ReversePairOutputOccurrence, steps: int, window_digits: int, guarded: bool
-) -> tuple[int, int, int, int, bool]:
-    return source.root, source.temporal_steps, steps, window_digits, guarded
+    source: ReversePairOutputOccurrence,
+    steps: int,
+    window_digits: int,
+    guarded: bool,
+    aperture: bool,
+) -> tuple[int, int, int, int, bool, bool]:
+    return source.root, source.temporal_steps, steps, window_digits, guarded, aperture
 
 
 def _snapshot_matches(
@@ -73,7 +77,7 @@ class Q19IssuanceRegistry:
             prefix + "-border-certificates", "reverse_pair_q19_border_certificate"
         )
         self.border_certificates: OwnedMemo[
-            tuple[int, int, int, int, bool],
+            tuple[int, int, int, int, bool, bool],
             tuple[CertifiedBorderGrowth, tuple[object, ...]],
         ] = OwnedMemo(ledger, border_owner, node_cost=self._border_record_cost)
         diagonal_owner = ledger.register(
@@ -119,7 +123,7 @@ class Q19IssuanceRegistry:
         self,
         *,
         border_certificates: OwnedMemo[
-            tuple[int, int, int, int, bool],
+            tuple[int, int, int, int, bool, bool],
             tuple[CertifiedBorderGrowth, tuple[object, ...]],
         ],
         controlled_gt_banks: OwnedMemo[
@@ -151,7 +155,7 @@ class Q19IssuanceRegistry:
 
     @staticmethod
     def _border_record_cost(
-        _key: tuple[int, int, int, int, bool],
+        _key: tuple[int, int, int, int, bool, bool],
         issued: tuple[CertifiedBorderGrowth, tuple[object, ...]],
     ) -> int:
         record, binding = issued
@@ -326,13 +330,14 @@ class Q19IssuanceRegistry:
         steps: int,
         window_digits: int,
         guarded: bool,
+        aperture: bool,
     ) -> tuple[
-        tuple[int, int, int, int, bool],
+        tuple[int, int, int, int, bool, bool],
         tuple[CertifiedBorderGrowth, tuple[object, ...]] | None,
     ]:
         self.check_open()
         self.owner.validate_occurrence(source)
-        key = _border_certificate_key(source, steps, window_digits, guarded)
+        key = _border_certificate_key(source, steps, window_digits, guarded, aperture)
         return key, self.border_certificates.get(key)
 
     def lookup_border(
@@ -342,12 +347,32 @@ class Q19IssuanceRegistry:
         window_digits: int,
         *,
         allow_birth: bool = False,
+        allow_aperture: bool = False,
     ) -> CertifiedBorderGrowth | None:
         key, issued = self._lookup_border_issuance(
-            source, steps, window_digits, allow_birth
+            source, steps, window_digits, allow_birth, allow_aperture
         )
         if issued is None and allow_birth:
-            issued = self.border_certificates.get((*key[:4], False))
+            issued = self.border_certificates.get((*key[:4], False, allow_aperture))
+        if issued is None and allow_aperture:
+            ordinary = self.border_certificates.get((*key[:4], allow_birth, False))
+            if ordinary is None and allow_birth:
+                ordinary = self.border_certificates.get((*key[:4], False, False))
+            if ordinary is not None:
+                certificate, binding = ordinary
+                if not _snapshot_matches(
+                    binding,
+                    certificate.publication_snapshot(),
+                    identity_positions=(0, 1),
+                ):
+                    raise ValueError("retained border certificate was altered")
+                if (
+                    certificate.outer_pairs
+                    and certificate.outer_pairs[-1] is not None
+                    and certificate.window_tiles
+                    and certificate.window_tiles[-1] is not None
+                ):
+                    issued = ordinary
         if issued is None:
             return None
         record, binding = issued
@@ -365,6 +390,7 @@ class Q19IssuanceRegistry:
             len(certificate.growth_word),
             certificate.window_digits,
             certificate.birth_inlet is not None,
+            certificate.aperture_budget > 0,
         )
         if existing is not None:
             retained, binding = existing
@@ -389,6 +415,7 @@ class Q19IssuanceRegistry:
             len(certificate.growth_word),
             certificate.window_digits,
             certificate.birth_inlet is not None,
+            certificate.aperture_budget > 0,
         )
         if (
             issued is None
@@ -409,6 +436,7 @@ class Q19IssuanceRegistry:
             len(certificate.growth_word),
             certificate.window_digits,
             certificate.birth_inlet is not None,
+            certificate.aperture_budget > 0,
         )
         issued = self.border_certificates.get(key)
         if issued is not None and issued[0] is certificate:

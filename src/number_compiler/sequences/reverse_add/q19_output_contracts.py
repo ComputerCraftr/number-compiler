@@ -75,11 +75,11 @@ class ReversePairQ19OutputAuditSnapshot:
     ]
     border_certificates_owner: int
     border_certificates: OwnedMemoAuditSnapshot[
-        tuple[int, int, int, int, bool],
+        tuple[int, int, int, int, bool, bool],
         tuple[CertifiedBorderGrowth, tuple[object, ...]],
     ]
     border_certificates_binding: OwnedMemo[
-        tuple[int, int, int, int, bool],
+        tuple[int, int, int, int, bool, bool],
         tuple[CertifiedBorderGrowth, tuple[object, ...]],
     ]
     controlled_gt_banks_owner: int
