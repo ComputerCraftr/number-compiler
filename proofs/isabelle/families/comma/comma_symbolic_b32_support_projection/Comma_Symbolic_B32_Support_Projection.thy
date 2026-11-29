@@ -44,8 +44,27 @@ proof (unfold comma_guarded_phase_equiv_def, intro allI impI)
       bit_mask_iff phase possible_bit_nat simp_thms)
 qed
 
+lemma comma_guarded_group_source_rounds:
+  "comma_guarded_phase_equiv
+    (prefix @ comma_guarded_bad_round_rows program shift a @ middle @
+      comma_guarded_bad_round_rows program shift b @ suffix)
+    (comma_guarded_bad_round_rows program shift (a OR b) @ prefix @ middle @ suffix)"
+proof (unfold comma_guarded_phase_equiv_def, intro allI impI)
+  fix phase :: nat and out :: comma_guarded_decade
+  assume phase: "phase < 924"
+  have append: "(\<exists>g. (g,out) \<in> set (xs @ ys) \<and> bit g phase) =
+    ((\<exists>g. (g,out) \<in> set xs \<and> bit g phase) \<or>
+     (\<exists>g. (g,out) \<in> set ys \<and> bit g phase))" for xs ys by auto
+  show "(\<exists>g. (g,out) \<in> set (prefix @ comma_guarded_bad_round_rows program shift a @
+      middle @ comma_guarded_bad_round_rows program shift b @ suffix) \<and> bit g phase) =
+    (\<exists>g. (g,out) \<in> set (comma_guarded_bad_round_rows program shift (a OR b) @
+      prefix @ middle @ suffix) \<and> bit g phase)"
+    unfolding append comma_guarded_bad_round_rows_point[OF phase] bit_or_iff by blast
+qed
+
 ML \<open>
-  val checked = @{thms comma_guarded_project_support_point comma_guarded_bad_round_full_projection};
+  val checked = @{thms comma_guarded_project_support_point comma_guarded_bad_round_full_projection
+    comma_guarded_group_source_rounds};
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "Source support projection"
     (Comma_Proof_Dependency_Audit.native_paths @
       Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
