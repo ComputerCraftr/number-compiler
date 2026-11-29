@@ -924,3 +924,14 @@ session Comma_Symbolic_Future_Ordered_Slots in comma_symbolic_future_ordered_slo
   sessions Comma_Symbolic_Future_Class_Total Comma_Symbolic_Future_Candidate_Rows Comma_Symbolic_Future_Graph
   theories
     Comma_Symbolic_Future_Ordered_Slots
+
+session Comma_Symbolic_Boundary_Round_Guards in comma_symbolic_boundary_round_guards = Comma_Source_Action_Writer_Bridge +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Boundary_Round_Guards
+
+session Comma_Symbolic_Boundary_Raw_Branches in comma_symbolic_boundary_raw_branches = Comma_Symbolic_Boundary_Round_Guards +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_B32_Clock
+  theories
+    Comma_Symbolic_Boundary_Raw_Branches
