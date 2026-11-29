@@ -873,3 +873,8 @@ session Comma_Symbolic_B32_Grouped_Class_Four in comma_symbolic_b32_grouped_clas
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_Four
+
+session Comma_Symbolic_B32_Grouped_Class_Five in comma_symbolic_b32_grouped_class_five = Comma_Symbolic_B32_Grouped_Class_Four +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Grouped_Class_Five
