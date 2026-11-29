@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import platform
+import sys
 from collections.abc import Callable
 from contextlib import ExitStack
 from dataclasses import dataclass
@@ -124,9 +126,16 @@ def native_laurent_projection(
         return None
     if ledger.max_nodes is not None or ledger.max_cache_entries is not None:
         return None
-    from number_compiler.kernels import native_reverse_enabled
-
-    if not native_reverse_enabled():
+    option = os.environ.get("NUMBER_COMPILER_ENABLE_NATIVE_REVERSE")
+    # Default admission covers the measured checkpoint and source widths.
+    # The explicit native override retains the larger bounded evaluator.
+    if option != "1" and (
+        option is not None
+        or sys.platform != "darwin"
+        or platform.machine().lower() not in {"arm64", "aarch64"}
+        or steps != 512
+        or source.bit_length() > 14_280
+    ):
         return None
     native = _load()
     if native is None or not hasattr(native, "add_laurent"):

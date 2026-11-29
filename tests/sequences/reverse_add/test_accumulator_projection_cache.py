@@ -33,6 +33,61 @@ def _assert_laurent_cache_released(term: ReverseAddPoweredTerm) -> None:
     )
 
 
+def test_weighted_laurent_refuses_before_loading_an_unavailable_kernel(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.arithmetic.carry import native_reverse_actions
+
+    monkeypatch.delenv("NUMBER_COMPILER_ENABLE_NATIVE_REVERSE", raising=False)
+    monkeypatch.setattr("sys.platform", "darwin")
+    monkeypatch.setattr("platform.machine", lambda: "arm64")
+    calls = 0
+
+    def missing() -> None:
+        nonlocal calls
+        calls += 1
+        return None
+
+    monkeypatch.setattr(native_reverse_actions, "_load", missing)
+    assert (
+        native_reverse_actions.native_laurent_projection(ResourceLedger(), 196, 511)
+        is None
+    )
+    assert (
+        native_reverse_actions.native_laurent_projection(ResourceLedger(), 196, 513)
+        is None
+    )
+    assert (
+        native_reverse_actions.native_laurent_projection(
+            ResourceLedger(), 1 << 15000, 512
+        )
+        is None
+    )
+    assert (
+        native_reverse_actions.native_laurent_projection(
+            ResourceLedger(max_nodes=1), 196, 512
+        )
+        is None
+    )
+    assert (
+        native_reverse_actions.native_laurent_projection(
+            ResourceLedger(max_cache_entries=1), 196, 512
+        )
+        is None
+    )
+    assert (
+        native_reverse_actions.native_laurent_projection(ResourceLedger(), 196, 512)
+        is None
+    )
+    assert calls == 1
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_NATIVE_REVERSE", "0")
+    assert (
+        native_reverse_actions.native_laurent_projection(ResourceLedger(), 196, 512)
+        is None
+    )
+    assert calls == 1
+
+
 def test_accumulator_cache_detects_nested_state_mutation() -> None:
     term = ReverseAddPoweredTerm(196, 2048)
     result = term.temporal_accumulator99()

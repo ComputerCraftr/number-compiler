@@ -2,6 +2,7 @@
 
 import json
 import os
+import platform
 import subprocess
 from pathlib import Path
 from typing import cast
@@ -21,12 +22,15 @@ def installed_cli() -> Path:
 
 
 def _run(
-    cli: Path, args: list[str], *, native: bool
+    cli: Path, args: list[str], *, native: bool | None
 ) -> tuple[dict[str, object], dict[str, int | None]]:
     env = os.environ.copy()
     env.pop("PYTHONPATH", None)
     env.pop("PYTHONHOME", None)
-    env["NUMBER_COMPILER_ENABLE_NATIVE_REVERSE"] = "1" if native else "0"
+    if native is None:
+        env.pop("NUMBER_COMPILER_ENABLE_NATIVE_REVERSE", None)
+    else:
+        env["NUMBER_COMPILER_ENABLE_NATIVE_REVERSE"] = "1" if native else "0"
     completed = subprocess.run(
         [str(cli), "reverse-add", *args, "--info", "metrics", "--format", "json"],
         env=env,
@@ -69,16 +73,54 @@ def test_weighted_laurent_installed_dispatch(
     ]
     native, native_work = _run(installed_cli, args, native=True)
     exact, fallback_work = _run(installed_cli, args, native=False)
+    automatic, auto_work = _run(installed_cli, args, native=None)
     assert native == exact
+    assert automatic == exact
     assert not fallback_work.get("laurent_weighted_bands")
     assert native_work["source_ticks"] == generation
+    auto_admitted = platform.system() == "Darwin" and platform.machine().lower() in {
+        "arm64",
+        "aarch64",
+    }
     if generation >= 512:
+        if auto_admitted and generation == 512:
+            assert auto_work["laurent_weighted_bands"] == (generation + 1) // 2
+            assert (auto_work["laurent_weighted_tiles"] or 0) > 0
+        else:
+            assert not auto_work.get("laurent_weighted_bands")
         assert native_work["laurent_weighted_bands"] == (generation + 1) // 2
         assert (native_work["laurent_weighted_tiles"] or 0) > 0
         assert not native_work["native_digit_visits"]
     else:
+        assert not auto_work.get("laurent_weighted_bands")
         assert not native_work.get("laurent_weighted_bands")
         assert (native_work["native_digit_visits"] or 0) > 0
+
+
+@pytest.mark.validation
+def test_weighted_laurent_missing_extension_uses_exact_installed_fallback() -> None:
+    python = os.environ.get("NUMBER_COMPILER_INSTALLED_PURE_PYTHON")
+    if python is None:
+        pytest.skip("requires a fresh pure-Python installed wheel")
+    cli = Path(python).with_name("number-compiler")
+    args = [
+        "--seed",
+        "196",
+        "--nth",
+        "512",
+        "--no-value",
+        "--info",
+        "temporal.matrix",
+        "--temporal-matrix-kind",
+        "innovation",
+        "--temporal-matrix-modulus",
+        "198",
+    ]
+    automatic, auto_work = _run(cli, args, native=None)
+    exact, exact_work = _run(cli, args, native=False)
+    assert automatic == exact
+    assert not auto_work.get("laurent_weighted_bands")
+    assert auto_work == exact_work
 
 
 @pytest.mark.validation
@@ -109,42 +151,7 @@ def test_inverse_birth_installed_source_guard(
     assert result["value"] == str(literal_reverse_add(int(seed), 64))
 
 
-@pytest.mark.validation
-@pytest.mark.parametrize(
-    ("seed", "tile_limit"), ((4999405500, 3906), (4999405510, 3880))
-)
-def test_weighted_inverse_eq_preserves_the_ordered_midpoint(
-    installed_cli: Path, seed: int, tile_limit: int
-) -> None:
-    args = [
-        "--seed",
-        str(seed),
-        "--nth",
-        "512",
-        "--no-value",
-        "--info",
-        "temporal.matrix",
-        "--temporal-matrix-kind",
-        "innovation",
-        "--temporal-matrix-modulus",
-        "198",
-    ]
-    candidate, work = _run(installed_cli, args, native=True)
-    exact, _ = _run(installed_cli, args, native=False)
-    assert candidate == exact
-    assert work["laurent_weighted_bands"] == 256
-    assert 0 < (work["laurent_weighted_tiles"] or 0) <= tile_limit
-
-
-@pytest.mark.validation
-@pytest.mark.parametrize("second", (15, 14))
-def test_weighted_resetting_bulk_uses_live_cli_source(
-    installed_cli: Path, second: int
-) -> None:
-    half = (3, 7) + (4, second) * 1071 + (8, 12)
-    digits = tuple(min(pair, 9) for pair in half)
-    other = tuple(pair - digit for pair, digit in zip(half, digits, strict=True))
-    seed = "".join(map(str, (*digits, *reversed(other))))
+def _weighted_checkpoint_tiles(installed_cli: Path, seed: str) -> int:
     args = [
         "--seed",
         seed,
@@ -159,8 +166,40 @@ def test_weighted_resetting_bulk_uses_live_cli_source(
         "198",
     ]
     candidate, work = _run(installed_cli, args, native=True)
+    automatic, automatic_work = _run(installed_cli, args, native=None)
     exact, _ = _run(installed_cli, args, native=False)
-    assert candidate == exact
+    assert candidate == automatic == exact
+    if platform.system() == "Darwin" and platform.machine().lower() in {
+        "arm64",
+        "aarch64",
+    }:
+        assert automatic_work["laurent_weighted_bands"] == 256
+        assert (
+            automatic_work["laurent_weighted_tiles"] == work["laurent_weighted_tiles"]
+        )
     assert work["laurent_weighted_bands"] == 256
-    tiles = work["laurent_weighted_tiles"] or 0
-    assert tiles > 0 and (tiles < 100_000) == (second == 15)
+    tiles = work["laurent_weighted_tiles"]
+    assert tiles is not None and tiles > 0
+    return tiles
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize(
+    ("seed", "tile_limit"), (("4999405500", 3906), ("4999405510", 3880))
+)
+def test_weighted_inverse_eq_preserves_the_ordered_midpoint(
+    installed_cli: Path, seed: str, tile_limit: int
+) -> None:
+    assert _weighted_checkpoint_tiles(installed_cli, seed) <= tile_limit
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("second", (15, 14))
+def test_weighted_resetting_bulk_uses_live_cli_source(
+    installed_cli: Path, second: int
+) -> None:
+    half = (3, 7) + (4, second) * 1071 + (8, 12)
+    digits = tuple(min(pair, 9) for pair in half)
+    other = tuple(pair - digit for pair, digit in zip(half, digits, strict=True))
+    seed = "".join(map(str, (*digits, *reversed(other))))
+    assert (_weighted_checkpoint_tiles(installed_cli, seed) < 100_000) == (second == 15)
