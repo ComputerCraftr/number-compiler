@@ -55,13 +55,31 @@ def comma_installed_reference_cases(root: Path) -> tuple[tuple[int, int], ...]:
 
 def verify_comma_native_export(export_root: Path, packaged_asset: Path) -> str:
     """Bind the wheel's source asset to the exact guarded native export."""
-    candidates = tuple(export_root.rglob(COMMA_NATIVE_EXPORT))
+    candidates = tuple(sorted(export_root.rglob(COMMA_NATIVE_EXPORT)))
     if len(candidates) != 1 or not candidates[0].is_file():
-        raise ValueError("expected one symbolic comma artifact from the native build")
-    native = candidates[0].read_bytes()
-    if native != packaged_asset.read_bytes():
-        raise ValueError("packaged comma artifact differs from the native export")
-    return sha256(native).hexdigest()
+        found = ", ".join(str(path) for path in candidates) or "none"
+        raise ValueError(
+            f"expected one symbolic comma artifact from the native build: "
+            f"{COMMA_NATIVE_EXPORT} under {export_root}; found {found}"
+        )
+    native_path = candidates[0]
+    native = native_path.read_bytes()
+    try:
+        packaged = packaged_asset.read_bytes()
+    except FileNotFoundError as error:
+        raise ValueError(
+            f"packaged comma artifact missing for native export {native_path}: "
+            f"{packaged_asset}"
+        ) from error
+    native_digest = sha256(native).hexdigest()
+    if native != packaged:
+        packaged_digest = sha256(packaged).hexdigest()
+        raise ValueError(
+            f"packaged comma artifact differs from the native export: "
+            f"{packaged_asset} sha256={packaged_digest}; "
+            f"{native_path} sha256={native_digest}"
+        )
+    return native_digest
 
 
 def _report_stage(stage: str) -> None:

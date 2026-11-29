@@ -244,6 +244,40 @@ def test_comma_release_binds_packaged_bytes_to_the_native_export(
             installed_distribution.verify_comma_native_export(export, asset)
 
 
+def test_comma_native_export_diagnostics_identify_missing_or_changed_files(
+    tmp_path: Path,
+) -> None:
+    export = tmp_path / "export"
+    export.mkdir()
+    asset = tmp_path / "wheel-resource.json"
+    native = export / installed_distribution.COMMA_NATIVE_EXPORT
+
+    with pytest.raises(ValueError, match="native build") as missing:
+        installed_distribution.verify_comma_native_export(export, asset)
+    assert str(export) in str(missing.value)
+    assert installed_distribution.COMMA_NATIVE_EXPORT in str(missing.value)
+
+    native.write_bytes(b"native")
+    with pytest.raises(ValueError, match="missing.*native export") as missing_asset:
+        installed_distribution.verify_comma_native_export(export, asset)
+    assert str(asset) in str(missing_asset.value)
+    assert str(native) in str(missing_asset.value)
+
+    asset.write_bytes(b"stale")
+    with pytest.raises(ValueError, match="differs from the native export") as stale:
+        installed_distribution.verify_comma_native_export(export, asset)
+    assert sha256(b"native").hexdigest() in str(stale.value)
+    assert sha256(b"stale").hexdigest() in str(stale.value)
+
+    duplicate = export / "other" / installed_distribution.COMMA_NATIVE_EXPORT
+    duplicate.parent.mkdir()
+    duplicate.write_bytes(b"native")
+    with pytest.raises(ValueError, match="native build") as multiple:
+        installed_distribution.verify_comma_native_export(export, asset)
+    assert str(native) in str(multiple.value)
+    assert str(duplicate) in str(multiple.value)
+
+
 def test_comma_release_filename_is_shared_by_runtime_and_native_checks() -> None:
     assert future_provider.FUTURE_PROVIDER_ASSET == FUTURE_PROVIDER_ASSET
     assert installed_distribution.COMMA_RELEASE_ASSET == FUTURE_PROVIDER_ASSET
