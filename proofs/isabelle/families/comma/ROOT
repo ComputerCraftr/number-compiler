@@ -770,3 +770,6 @@ session Comma_Symbolic_B32_Branches in comma_symbolic_b32_branches = Comma_Symbo
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_B32_Clock
   theories Comma_Symbolic_B32_Branches
+session Comma_Symbolic_B32_Row in comma_symbolic_b32_row = Comma_Symbolic_B32_Branches +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_B32_Row
