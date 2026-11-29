@@ -6,6 +6,7 @@ import contextlib
 import io
 import json
 import os
+import platform
 import sys
 from importlib import import_module
 from importlib.metadata import distribution
@@ -25,6 +26,11 @@ _NATIVE_MODULE = "number_compiler.kernels._cf_continuant"
 
 
 def main(expect_native: bool) -> None:
+    expect_default = (
+        expect_native
+        and sys.platform == "darwin"
+        and platform.machine().lower() in {"arm64", "aarch64"}
+    )
     for flag in ("RECIPROCAL", "CONTINUANT", "PREFIX_CURSOR", "PREPARED_PREFIX"):
         os.environ.pop("NUMBER_COMPILER_ENABLE_CF_" + flag, None)
     installed = distribution("number-compiler")
@@ -97,7 +103,7 @@ def main(expect_native: bool) -> None:
         actual = invoke(horizon, cap)
         assert actual == expected, (horizon, cap)
         admitted = horizon >= 1024 and cap >= 128
-        assert (calls > before) == (expect_native and admitted), (horizon, cap, calls)
+        assert (calls > before) == (expect_default and admitted), (horizon, cap, calls)
         if horizon == 4096:
             assert actual[0] == (3 if cap == 539 else 0)
 
@@ -124,6 +130,7 @@ def main(expect_native: bool) -> None:
         assert calls == before
         os.environ.pop(_BATCH)
 
+        os.environ[_DYADIC] = os.environ[_BATCH] = "1"
         with patch.object(
             FractionalPath,
             "extend",
@@ -135,8 +142,7 @@ def main(expect_native: bool) -> None:
             results: list[object] = []
             for enabled in (False, True):
                 if enabled:
-                    os.environ.pop(_DYADIC, None)
-                    os.environ.pop(_BATCH, None)
+                    os.environ[_DYADIC] = os.environ[_BATCH] = "1"
                 else:
                     os.environ[_DYADIC] = os.environ[_BATCH] = "0"
                 budgeted = ResourceLedger(max_nodes=limit)
@@ -150,8 +156,7 @@ def main(expect_native: bool) -> None:
                 results.append(value)
             assert results[0] == results[1], limit
 
-        os.environ.pop(_DYADIC, None)
-        os.environ.pop(_BATCH, None)
+        os.environ[_DYADIC] = os.environ[_BATCH] = "1"
 
         def interrupted(*_args: object) -> object:
             raise KeyboardInterrupt
