@@ -1069,3 +1069,13 @@ session Comma_Symbolic_B32_Row_Profile in comma_symbolic_b32_row_profile = Comma
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Row_Profile
+
+session Comma_Symbolic_Boundary_Raw_03 in comma_symbolic_boundary_raw_03 = Comma_Symbolic_Boundary_Raw_02 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Boundary_Raw_03
+
+session Comma_Symbolic_Boundary_Raw_04 in comma_symbolic_boundary_raw_04 = Comma_Symbolic_Boundary_Raw_03 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Boundary_Raw_04
