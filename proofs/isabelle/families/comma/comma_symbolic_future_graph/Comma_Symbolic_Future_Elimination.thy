@@ -42,11 +42,12 @@ next
 qed
 
 theorem comma_future_elimination_acyclic:
+  fixes edges :: "('a \<times> 'a) set"
   assumes cert: "comma_future_eliminates edges remaining order"
     and bounded: "edges \<subseteq> remaining \<times> remaining"
   shows "acyclic edges"
 proof (rule wf_acyclic, unfold wf_eq_minimal, intro allI impI)
-  fix Q x
+  fix Q :: "'a set" and x :: 'a
   assume x: "x \<in> Q"
   show "\<exists>z\<in>Q. \<forall>y. (y,z) \<in> edges \<longrightarrow> y \<notin> Q"
   proof (cases "Q \<inter> remaining = {}")
