@@ -94,6 +94,23 @@ def test_inverse_separator_installed_source_guard(
 
 @pytest.mark.validation
 @pytest.mark.parametrize(
+    ("copies", "broken", "squares"),
+    ((2048, False, 1), (2048, True, 0), (384, False, 0)),
+)
+def test_inverse_birth_installed_source_guard(
+    installed_cli: Path, copies: int, broken: bool, squares: int
+) -> None:
+    seed = "90" * copies + "9"
+    if broken:
+        seed = seed[:8] + "09" + seed[10:]
+    args = ["--seed", seed, "--nth", "64"]
+    result, work = _run(installed_cli, args, native=False)
+    assert work.get("inverse_separator_squares", 0) == squares
+    assert result["value"] == str(literal_reverse_add(int(seed), 64))
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize(
     ("seed", "tile_limit"), ((4999405500, 3906), (4999405510, 3880))
 )
 def test_weighted_inverse_eq_preserves_the_ordered_midpoint(

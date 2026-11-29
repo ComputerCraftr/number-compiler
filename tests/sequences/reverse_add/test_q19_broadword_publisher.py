@@ -155,6 +155,37 @@ def test_root_decimal_broadword_publisher_issues_exact_terminal_output(
         assert ledger.entries == ledger.nodes == 0
 
 
+@pytest.mark.parametrize(("edited", "failure"), (("90", None), ("00", None), ("09", 9)))
+def test_inverse_birth_reset_preserves_ordered_source_and_first_failed_edge(
+    edited: str, failure: int | None
+) -> None:
+    from number_compiler.sequences.reverse_add.q19_inverse_birth import (
+        inverse_birth_reset_failure,
+    )
+
+    number = "90" * 2048 + "9"
+    number = number[:8] + edited + number[10:]
+    seed = int(number)
+    ledger = ResourceLedger()
+    owner = ReversePairQ19OutputOwner(ledger, radix_digits_lsd(seed, 10), base=10)
+    try:
+        source = owner.initial
+        assert (
+            inverse_birth_reset_failure(
+                owner.arena, source.root, source.pair_width, ledger, owner.scratch_owner
+            )
+            == failure
+        )
+        output = owner.publish_broadword_source(64)
+        assert tuple(owner.iter_digits(output)) == literal_reverse_add_digits(seed, 64)
+        assert ledger.counters["reverse_q19_broadword_semantic_steps"] == (
+            61 if failure is None else 63
+        )
+    finally:
+        owner.dispose()
+        assert ledger.entries == ledger.nodes == 0
+
+
 def test_broadword_owner_hit_precedes_source_pair_reconstruction(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -383,27 +383,38 @@ class Q19OutputPublicationMixin:
     def _inverse_separator_frame(
         self, source: ReversePairOutputOccurrence
     ) -> PackedQ19 | None:
-        if source.pair_width < 8 or source.pair_width & 1:
+        width = source.pair_width
+        if width < 8:
             return None
-        if self.symbol_at(source.root, 1) != 4:
+        grows = bool(width & 1)
+        if grows and width < 4097:
+            return None
+        outer = self.symbol_at(source.root, 1)
+        if outer != (18 if grows else 4):
             return None
         from .q19_broadword_publisher import PackedQ19
         from .q19_inverse_separator import admits_even_eq_square
 
         self.validate_issued_occurrence(source)
         try:
-            admitted = admits_even_eq_square(
-                self.arena,
-                source.root,
-                source.pair_width,
-                self.ledger,
-                self._scratch_owner,
-            )
+            if grows:
+                from .q19_inverse_birth import inverse_birth_reset_failure
+
+                admitted = (
+                    inverse_birth_reset_failure(
+                        self.arena, source.root, width, self.ledger, self._scratch_owner
+                    )
+                    is None
+                )
+            else:
+                admitted = admits_even_eq_square(
+                    self.arena, source.root, width, self.ledger, self._scratch_owner
+                )
         except BlockContextBudgetExceeded:
             return None
         if not admitted:
             return None
-        count = source.pair_width // 2
+        count = (width + int(grows)) // 2
         frame = PackedQ19(18 * ((1 << (6 * count)) - 1) // 63, count, None)
         self.ledger.bump(_reverse_add_keys.REVERSE_Q19_INVERSE_SEPARATOR_SQUARES)
         return frame

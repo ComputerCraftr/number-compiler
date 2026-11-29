@@ -374,6 +374,139 @@ next
     by (simp only: power_Suc mult.assoc mod_mult_right_eq)
 qed
 
+text \<open>The reset language admits an opposite adjacent reset, or one EQ
+between equal resets. Both directional carries are forced on each join.\<close>
+
+fun inverse_birth_reset_atom :: "nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "inverse_birth_reset_atom s p =
+    (if s = 9 then (if p < 2 then p + 2 else 4)
+     else if s \<in> {0,18} \<and> p < 4 \<and>
+       ((s = 18) = (p \<in> {0,3}))
+     then (if s = 18 then 1 else 0)
+     else 4)"
+
+fun inverse_birth_reset_run :: "nat list \<Rightarrow> nat \<Rightarrow> nat" where
+  "inverse_birth_reset_run [] p = p"
+| "inverse_birth_reset_run (s # xs) p =
+    inverse_birth_reset_run xs (inverse_birth_reset_atom s p)"
+
+lemma inverse_birth_reset_run_append:
+  "inverse_birth_reset_run (xs @ ys) p =
+    inverse_birth_reset_run ys (inverse_birth_reset_run xs p)"
+  by (induction xs arbitrary: p) simp_all
+
+lemma inverse_birth_reset_refused [simp]:
+  "inverse_birth_reset_run xs 4 = 4"
+  by (induction xs) simp_all
+
+inductive inverse_birth_reset_chain :: "nat list \<Rightarrow> bool" where
+  end_reset: "x \<in> {0,18} \<Longrightarrow> inverse_birth_reset_chain [x]"
+| next_reset: "\<lbrakk>x \<in> {0,18}; inverse_birth_reset_chain ((18-x) # xs)\<rbrakk>
+    \<Longrightarrow> inverse_birth_reset_chain (x # (18-x) # xs)"
+| eq_reset: "\<lbrakk>x \<in> {0,18}; inverse_birth_reset_chain (x # xs)\<rbrakk>
+    \<Longrightarrow> inverse_birth_reset_chain (x # 9 # x # xs)"
+
+lemma inverse_birth_reset_chain_accept:
+  assumes "x \<in> {0,18}"
+      and "inverse_birth_reset_run xs (if x = 18 then 1 else 0) < 2"
+  shows "inverse_birth_reset_chain (x # xs)"
+  using assms
+proof (induction "length xs" arbitrary: xs x rule: less_induct)
+  case less
+  show ?case
+  proof (cases xs)
+    case Nil
+    then show ?thesis using less.prems by (auto intro: inverse_birth_reset_chain.end_reset)
+  next
+    case (Cons y ys)
+    have split: "xs = y # ys" by (rule Cons)
+    show ?thesis
+    proof (cases "y = 9")
+      case False
+      have y: "y = 18-x"
+        using less.prems split False by (auto split: if_splits)
+      have tail_run: "inverse_birth_reset_run ys (if y = 18 then 1 else 0) < 2"
+        using less.prems split y by auto
+      have smaller: "length ys < length xs" using split by simp
+      have "inverse_birth_reset_chain (y # ys)"
+        by (rule less.hyps[OF smaller _ tail_run]) (use y less.prems in auto)
+      with y split less.prems show ?thesis
+        by (auto intro: inverse_birth_reset_chain.next_reset)
+    next
+      case True
+      then show ?thesis
+      proof (cases ys)
+        case Nil
+        with less.prems split True show ?thesis by auto
+      next
+        case (Cons z zs)
+        have z: "z = x"
+          using less.prems split True \<open>ys = z # zs\<close>
+          by (auto split: if_splits)
+        have tail_run: "inverse_birth_reset_run zs (if x = 18 then 1 else 0) < 2"
+          using less.prems split True \<open>ys = z # zs\<close> z by auto
+        have smaller: "length zs < length xs" using split \<open>ys = z # zs\<close> by simp
+        have "inverse_birth_reset_chain (x # zs)"
+          by (rule less.hyps[OF smaller less.prems(1) tail_run])
+        with z split True \<open>ys = z # zs\<close> less.prems show ?thesis
+          by (auto intro: inverse_birth_reset_chain.eq_reset)
+      qed
+    qed
+  qed
+qed
+
+lemma inverse_birth_chain_shifted_emit:
+  assumes "inverse_birth_reset_chain source"
+  shows "map (\<lambda>(x,y). x + y)
+      (zip (tl (emit left source)) (rev (emit right (rev source)))) =
+      replicate (length source - 1) 9"
+  using assms
+proof (induction arbitrary: left right rule: inverse_birth_reset_chain.induct)
+  case (end_reset x)
+  then show ?case by simp
+next
+  case (next_reset x xs)
+  then show ?case
+    by (auto simp: emit_append carry_out_reverse_first_reset domain_def
+        replicate_Suc split: bool.splits)
+next
+  case (eq_reset x xs)
+  then show ?case
+    by (auto simp: emit_append carry_out_reverse_first_reset domain_def
+        replicate_Suc split: bool.splits)
+qed
+
+theorem inverse_birth_reset_physical_two_ticks:
+  assumes source: "source = 18 # xs" "rev source = source"
+      and accept: "inverse_birth_reset_run source 0 = 1"
+  shows "step (step source) = replicate (Suc (length source)) 18"
+proof -
+  let ?word = "emit False source"
+  have joined: "inverse_birth_reset_chain source"
+    using accept source inverse_birth_reset_chain_accept[of 18 xs] by auto
+  have shifted: "map (\<lambda>(x,y). x + y)
+    (zip (tl ?word) (rev ?word)) = replicate (length source - 1) 9"
+    using inverse_birth_chain_shifted_emit[OF joined, of False False] source by simp
+  have grow: "carry_out False source"
+    using source carry_out_reverse_first_reset[of False source] by simp
+  have emit: "?word = 8 # tl ?word" using source by simp
+  have extend: "digits source = 8 # (tl ?word @ [1])"
+    using grow emit by (simp add: digits_def)
+  have reverse: "rev ?word = rev (tl ?word) @ [8]"
+    by (subst emit) simp
+  have inner: "map (\<lambda>(x,y). x + y)
+      (zip (tl ?word) (rev (tl ?word))) = replicate (length source - 1) 9"
+    using shifted by (simp add: reverse zip_append2)
+  have nonempty: "0 < length source" using source by simp
+  have extent: "Suc (length source) = Suc (length source - 1) + 1"
+    using nonempty by simp
+  have first: "step source = replicate (Suc (length source)) 9"
+    by (simp add: step_def extend inner extent replicate_add replicate_append_same)
+  have second: "step (replicate n 9) = replicate n 18" for n
+    by (simp add: step_def digits_def)
+  show ?thesis using first second by metis
+qed
+
 ML \<open>
   val checked = @{thms reverse_eq_growth_source_cell reverse_eq_growth_backward_reset
     reverse_eq_physical_clock_observation reverse_eq_physical_clock_observations
@@ -383,7 +516,8 @@ ML \<open>
     inverse_eq_physical_two_ticks inverse_eq_phase_physical_two_ticks
     inverse_eq_weighted_reversed_physical_midpoint
     reverse_q19_two_reset_emissions reverse_q19_homogeneous_reset
-    reverse_q19_shifted_six_weights};
+    reverse_q19_shifted_six_weights inverse_birth_reset_run_append
+    inverse_birth_reset_physical_two_ticks};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Reverse EQ clock transport depends on an oracle";
   val _ = if Thm_Deps.has_skip_proof checked
