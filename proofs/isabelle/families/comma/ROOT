@@ -759,3 +759,6 @@ session Comma_Symbolic_B32_Programs in comma_symbolic_b32_programs = Comma_Symbo
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Programs
+session Comma_Symbolic_B32_Atoms in comma_symbolic_b32_atoms = Comma_Symbolic_B32_Programs +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_B32_Atoms
