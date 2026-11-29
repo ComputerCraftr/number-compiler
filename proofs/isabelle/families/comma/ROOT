@@ -762,3 +762,7 @@ session Comma_Symbolic_B32_Programs in comma_symbolic_b32_programs = Comma_Symbo
 session Comma_Symbolic_B32_Atoms in comma_symbolic_b32_atoms = Comma_Symbolic_B32_Programs +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_B32_Atoms
+session Comma_Symbolic_B32_Clock in comma_symbolic_b32_clock = Comma_Symbolic_B32_Programs +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Decade_Orbit
+  theories Comma_Symbolic_B32_Clock
