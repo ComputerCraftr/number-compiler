@@ -803,3 +803,9 @@ session Comma_Symbolic_B32_Seed_One in comma_symbolic_b32_seed_one = Comma_Symbo
   sessions Comma_Symbolic_Near_Source Comma_Symbolic_B32_Support_Projection
   theories
     Comma_Symbolic_B32_Seed_One
+
+session Comma_Symbolic_Future_Writer_Bridge in comma_symbolic_future_writer_bridge = Comma_Symbolic_N2_First_Round +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Future_Graph
+  theories
+    Comma_Symbolic_Future_Writer_Bridge
