@@ -1,0 +1,3 @@
+session Comma_Symbolic_Future_Candidate_Word_Slice_03 = Comma_Symbolic_Future_Candidate_Word_Slice_02 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_M204_Candidate_Word_Slice_03
