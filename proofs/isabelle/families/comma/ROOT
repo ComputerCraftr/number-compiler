@@ -1579,3 +1579,48 @@ session Comma_Symbolic_Future_N2_Child_4747 in comma_symbolic_future_n2_child_47
   options [document = false, quick_and_dirty = false]
   theories
     Comma_M204_N2_Child_4747
+
+session Comma_Symbolic_B32_Base_Row_06 in comma_symbolic_b32_base_row_06 = Comma_Symbolic_B32_Base_Row_05 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_06
+
+session Comma_Symbolic_B32_Base_Row_07 in comma_symbolic_b32_base_row_07 = Comma_Symbolic_B32_Base_Row_06 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_07
+
+session Comma_Symbolic_B32_Base_Row_08 in comma_symbolic_b32_base_row_08 = Comma_Symbolic_B32_Base_Row_07 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_08
+
+session Comma_Symbolic_B32_Base_Row_09 in comma_symbolic_b32_base_row_09 = Comma_Symbolic_B32_Base_Row_08 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_09
+
+session Comma_Symbolic_B32_Base_Row_10 in comma_symbolic_b32_base_row_10 = Comma_Symbolic_B32_Base_Row_09 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_10
+
+session Comma_Symbolic_B32_Base_Row_11 in comma_symbolic_b32_base_row_11 = Comma_Symbolic_B32_Base_Row_10 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_11
+
+session Comma_Symbolic_B32_Base_Row_12 in comma_symbolic_b32_base_row_12 = Comma_Symbolic_B32_Base_Row_11 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_12
+
+session Comma_Symbolic_B32_Base_Row_13 in comma_symbolic_b32_base_row_13 = Comma_Symbolic_B32_Base_Row_12 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_13
+
+session Comma_Symbolic_B32_Base_Row_14 in comma_symbolic_b32_base_row_14 = Comma_Symbolic_B32_Base_Row_13 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_14
