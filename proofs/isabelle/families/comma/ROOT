@@ -1375,3 +1375,9 @@ session Comma_Symbolic_Sparse_Compact_Real_Candidate in comma_symbolic_sparse_co
   sessions Comma_Symbolic_Sparse_Insert_Prefix
   theories
     Comma_Symbolic_Sparse_Compact_Real_Candidate
+
+session Comma_Symbolic_Boundary_Lift in comma_symbolic_boundary_lift = Comma_Symbolic_Boundary_Actions +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Future_Ordered_Slots
+  theories
+    Comma_Symbolic_Boundary_Lift
