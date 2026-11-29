@@ -997,3 +997,24 @@ session Comma_Symbolic_Boundary_Raw_02 in comma_symbolic_boundary_raw_02 = Comma
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_Boundary_Raw_02
+
+session Comma_Symbolic_Boundary_Actions in comma_symbolic_boundary_actions = Comma_Symbolic_Boundary_Round_Guards +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Boundary_Actions
+
+session Comma_Symbolic_Future_Phase_Masks in comma_symbolic_future_phase_masks = Comma_Symbolic_Future_Ordered_Slots +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Future_Phase_Masks
+
+session Comma_Symbolic_Future_Controls in comma_symbolic_future_controls = Comma_Symbolic_Future_Class_Table +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Future_Controls
+
+session Comma_Symbolic_Future_Export_Binding in comma_symbolic_future_export_binding = Comma_Symbolic_Future_Export_Encoding +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Future_Phase_Masks Comma_Symbolic_Boundary_Actions Comma_Symbolic_Future_Controls
+  theories
+    Comma_Symbolic_Future_Export_Binding
