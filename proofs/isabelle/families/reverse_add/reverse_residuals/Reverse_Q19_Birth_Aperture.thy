@@ -70,9 +70,10 @@ next
 qed
 
 
-theorem q19_bi_physical_aperture_singleton:
+theorem q19_bi_physical_aperture_after_birth:
   assumes valid: "valid_pair source" and growth: "carry_out False source"
-      and prefix: "take 2 source = [17,q]" and bound: "2+n \<le> length source"
+      and prefix: "take 2 source = [p,q]" and outer: "9 < p"
+      and bound: "2+n \<le> length source"
       and left: "bi_zero (foldl q19_bi_step (q19_bi_initial q) (take n (drop 2 source))) = r"
       and right: "bi_one (foldl q19_bi_step (q19_bi_initial q) (take n (drop 2 source))) = r"
       and singleton: "r = BI_Zero \<or> r = BI_One"
@@ -80,8 +81,9 @@ theorem q19_bi_physical_aperture_singleton:
 proof -
   have take_q: "(take 2 source)!1 = q" using prefix by simp
   have q: "source!1 = q" using take_q by simp
+  have outside: "\<not> p < 9" "p \<noteq> 9" using outer by auto
   have c: "carry_out False (take 2 source) = carry_apply (domain q) True"
-    using prefix by (simp add: carry_out_def domain_def)
+    using prefix outside by (simp add: carry_out_def domain_def)
   let ?inside = "carry_out False (rev (drop (2+n) source))"
   let ?born = "carry_out False (rev (drop (2+n) (step source)))"
   have physical: "q19_bi_reference (carry_apply (domain q) True) (q mod 10)
@@ -94,10 +96,20 @@ proof -
   show ?thesis using physical collapsed by simp
 qed
 
+theorem q19_bi_physical_aperture_singleton:
+  assumes valid: "valid_pair source" and growth: "carry_out False source"
+      and prefix: "take 2 source = [17,q]" and bound: "2+n \<le> length source"
+      and left: "bi_zero (foldl q19_bi_step (q19_bi_initial q) (take n (drop 2 source))) = r"
+      and right: "bi_one (foldl q19_bi_step (q19_bi_initial q) (take n (drop 2 source))) = r"
+      and singleton: "r = BI_Zero \<or> r = BI_One"
+  shows "carry_out False (rev (drop 2 (step source))) = (r = BI_One)"
+  by (rule q19_bi_physical_aperture_after_birth[OF valid growth prefix _ bound left right singleton]) simp
+
 
 ML \<open>
   val checked = @{thms q19_bi_reverse_drop_carry q19_bi_left_carry_step
-    q19_bi_aperture_reference q19_bi_physical_aperture_singleton};
+    q19_bi_aperture_reference q19_bi_physical_aperture_after_birth
+    q19_bi_physical_aperture_singleton};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Q19 physical aperture depends on an oracle";
   val _ = if Thm_Deps.has_skip_proof checked then

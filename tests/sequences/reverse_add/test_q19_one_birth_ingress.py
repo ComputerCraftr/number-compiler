@@ -55,8 +55,60 @@ def test_one_birth_singleton_matches_physical_inlet_and_budget() -> None:
                 if visited > 3:
                     assert first_birth_inner_carry(digits, visited - 1)[0] is None
     assert hits > 500
-    assert first_birth_inner_carry((8, 1, 2, 3, 4, 5, 6, 8), 20) == (None, 1)
+    assert first_birth_inner_carry((8, 1, 2, 3, 4, 5, 6, 1), 20) == (None, 1)
     assert first_birth_inner_carry((8, 1, 2, 3, 4, 5, 6, 9), 2) == (None, 1)
+
+
+def test_first_birth_inlet_covers_all_forcing_outer_sums() -> None:
+    random = Random(20261128)
+    for outer_sum in range(10, 19):
+        hits = 0
+        for width in range(8, 32):
+            for _ in range(20):
+                high = random.randint(max(1, outer_sum - 9), 9)
+                digits = (
+                    outer_sum - high,
+                    *(random.randrange(10) for _ in range(width - 2)),
+                    high,
+                )
+                inlet, _ = first_birth_inner_carry(digits, 100)
+                if inlet is not None:
+                    assert inlet == _physical_carry(digits)
+                    hits += 1
+        assert hits > 0
+
+
+def test_live_birth_inlet_uses_a_non17_source(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    digits = tuple(map(int, "900544455995"[::-1]))
+    results: list[tuple[tuple[int, ...], tuple[tuple[int, int] | None, ...]]] = []
+    visits: list[int] = []
+    for enabled in (False, True):
+        with monkeypatch.context() as patch:
+            if enabled:
+                patch.setenv("NUMBER_COMPILER_ENABLE_Q19_ONE_BIRTH_INGRESS", "1")
+            else:
+                patch.delenv(
+                    "NUMBER_COMPILER_ENABLE_Q19_ONE_BIRTH_INGRESS", raising=False
+                )
+            ledger = ResourceLedger()
+            owner = ReversePairQ19OutputOwner(ledger, digits, base=10)
+            try:
+                certificate = owner.certify_border_growth(
+                    owner.initial, steps=4, window_digits=2
+                )
+                certificate.validate(owner, owner.initial)
+                results.append((certificate.growth_word, certificate.outer_pairs))
+                visits.append(
+                    ledger.counters["reverse_q19_border_control_state_visits"]
+                )
+            finally:
+                owner.dispose()
+                assert ledger.entries == ledger.nodes == 0
+    assert results[0] == results[1]
+    assert results[0][0] == (1, 0, 1, 0)
+    assert visits[1] < visits[0]
 
 
 def test_live_border_uses_all_inlet_singleton_before_second_step(

@@ -33,7 +33,7 @@ def first_birth_inner_carry(
     width = len(digits)
     if width < 8 or max_inspections < 1:
         return None, 0
-    if digits[0] + digits[-1] != 17 or max_inspections < 3:
+    if digits[0] + digits[-1] < 10 or max_inspections < 3:
         return None, 1
     q = digits[1] + digits[-2]
     carry, inspected, _ = _first_birth_at(
@@ -92,7 +92,7 @@ def bound_first_birth_inlet(
     """Apply the bounded check to the receiving owner's physical source."""
     if not enabled:
         return None, 0
-    if horizon < 2 or border.k != 2 or border.high // 10 + border.low % 10 != 17:
+    if horizon < 2 or border.k != 2 or border.high // 10 + border.low % 10 < 10:
         return None, 0
     physical_width = len(digits) if digits is not None else source.output_width
     if physical_width < 8 or remaining < 1:
