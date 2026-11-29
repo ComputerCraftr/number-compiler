@@ -1038,3 +1038,8 @@ session Comma_Symbolic_B32_Grouped_Class_20 in comma_symbolic_b32_grouped_class_
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_20
+
+session Comma_Symbolic_B32_Grouped_Class_21 in comma_symbolic_b32_grouped_class_21 = Comma_Symbolic_B32_Grouped_Class_20 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Grouped_Class_21
