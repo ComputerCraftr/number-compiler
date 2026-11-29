@@ -32,7 +32,7 @@ def _charge(callback: Charge, amount: int) -> None:
 def _scale(exponent: int, charge_bits: Charge) -> int:
     # 10**n has fewer than 4*n+1 bits; charge before materializing it.
     _charge(charge_bits, 4 * exponent + 1)
-    return 10**exponent
+    return int(10**exponent)
 
 
 @dataclass(frozen=True, slots=True)
@@ -194,6 +194,7 @@ def _round(
     fragments: list[PhysicalFragment] = []
     source = _chart_value(chart, exponent, charge_bits)
     duration = 0
+    target: BoundaryChart | None
     while True:
         _charge(charge_work, 1)
         if chart.kind == "near" and chart.coordinate > (

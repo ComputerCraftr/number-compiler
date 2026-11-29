@@ -50,6 +50,7 @@ from number_compiler.sequences.comma.future_authority import (
     registered_admission_matches,
     valid_artifact_digest,
 )
+from number_compiler.sequences.comma.future_codec_common import future_candidate_sha256
 from number_compiler.sequences.comma.future_provider_codec import (
     FUTURE_CANDIDATE_AUTHORITY,
     FUTURE_CANDIDATE_FORMAT,
@@ -59,7 +60,6 @@ from number_compiler.sequences.comma.future_provider_codec import (
     MAX_CANDIDATE_JSON_NODES,
     SOURCE_COUNT,
     ParsedFutureCandidate,
-    future_candidate_sha256,
     parse_future_candidate,
     preflight_future_candidate,
     validate_record,
