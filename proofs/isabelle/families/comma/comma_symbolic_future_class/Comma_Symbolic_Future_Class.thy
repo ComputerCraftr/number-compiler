@@ -3,6 +3,11 @@ theory Comma_Symbolic_Future_Class
     Comma_CRT_MDD.Comma_CRT_MDD
 begin
 
+lemma comma_symbolic_future_mdd_wellformed_list:
+  "comma_crt_mdd_table_wellformed radices nodes \<longleftrightarrow>
+    list_all (comma_crt_mdd_node_ordered radices nodes) [0..<length nodes]"
+  by (auto simp: comma_crt_mdd_table_wellformed_def list_all_iff)
+
 text \<open>The class map is an untrusted proposal until its source correspondence
 and graph closure are established. Keep malformed MDDs explicit as None.\<close>
 
