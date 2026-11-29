@@ -1,0 +1,41 @@
+theory Comma_Symbolic_B32_Support_Projection
+  imports Comma_Symbolic_B32_Support_Union.Comma_Symbolic_B32_Support_Union
+begin
+
+unbundle bit_operations_syntax
+
+definition comma_guarded_project_support ::
+  "nat \<Rightarrow> (nat \<times> comma_guarded_decade) list \<Rightarrow> (nat \<times> comma_guarded_decade) list" where
+  "comma_guarded_project_support support rows =
+    filter (\<lambda>(guard,_). guard \<noteq> 0)
+      (map (\<lambda>(guard,out). (guard AND support,out)) rows)"
+
+lemma comma_guarded_project_support_point:
+  "(\<exists>g. (g,out) \<in> set (comma_guarded_project_support support rows) \<and> bit g phase) =
+    (bit support phase \<and> (\<exists>g. (g,out) \<in> set rows \<and> bit g phase))"
+  by (auto simp: comma_guarded_project_support_def bit_and_iff image_iff split: prod.splits)
+
+lemma comma_guarded_bad_round_full_projection:
+  "comma_guarded_phase_equiv (comma_guarded_bad_round_rows program shift support)
+    (comma_guarded_project_support support (comma_guarded_bad_round_rows program shift (mask 924)))"
+proof (unfold comma_guarded_phase_equiv_def, intro allI impI)
+  fix phase :: nat and out :: comma_guarded_decade
+  assume phase: "phase < 924"
+  show "(\<exists>g. (g,out) \<in> set (comma_guarded_bad_round_rows program shift support) \<and> bit g phase) =
+    (\<exists>g. (g,out) \<in> set (comma_guarded_project_support support
+      (comma_guarded_bad_round_rows program shift (mask 924))) \<and> bit g phase)"
+    by (simp only: comma_guarded_project_support_point comma_guarded_bad_round_rows_point[OF phase]
+      bit_mask_iff phase possible_bit_nat simp_thms)
+qed
+
+ML \<open>
+  val checked = @{thms comma_guarded_project_support_point comma_guarded_bad_round_full_projection};
+  val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "Source support projection"
+    (Comma_Proof_Dependency_Audit.native_paths @
+      Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
+  val _ = if null (Thm_Deps.all_oracles checked) then ()
+    else error "source support projection depends on an oracle";
+  val _ = if Thm_Deps.has_skip_proof checked then
+    error "source support projection contains skipped proofs" else ();
+\<close>
+end
