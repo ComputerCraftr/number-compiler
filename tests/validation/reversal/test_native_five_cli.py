@@ -53,6 +53,8 @@ def test_installed_five_reverse_native_and_refused_paths() -> None:
         env.pop("NUMBER_COMPILER_ENABLE_NATIVE_REVERSE", None)
         if enabled:
             env["NUMBER_COMPILER_ENABLE_NATIVE_REVERSE"] = "1"
+        else:
+            env["NUMBER_COMPILER_ENABLE_NATIVE_REVERSE"] = "0"
         command = [
             installed or sys.executable,
             *(["-I"] if installed else []),
@@ -93,3 +95,151 @@ def test_installed_five_reverse_native_and_refused_paths() -> None:
         results["refused_short"].returncode
         == results["refused_short_fallback"].returncode
     )
+
+
+@pytest.fixture
+def installed_arm64() -> str:
+    installed = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
+    if installed is None or sys.platform != "darwin":
+        pytest.skip("requires the installed macOS ARM64 native wheel")
+    import platform
+
+    if platform.machine().lower() not in {"arm64", "aarch64"}:
+        pytest.skip("automatic dispatch is measured on ARM64")
+    return installed
+
+
+@pytest.mark.parametrize(
+    ("seed", "ticks"), ((73, 1024), (196, 1024), (73, 4096), (1 << 511, 1024))
+)
+def test_automatic_small_source_matches_portable_endpoint(
+    installed_arm64: str, seed: int, ticks: int
+) -> None:
+    fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
+    packets: list[dict[str, object]] = []
+    for disabled in (False, True):
+        env = dict(os.environ)
+        for flag in (
+            "NUMBER_COMPILER_ENABLE_NATIVE_REVERSE",
+            "NUMBER_COMPILER_ENABLE_5REV10_NATIVE",
+            "NUMBER_COMPILER_ENABLE_REV10_DENSE",
+            "NUMBER_COMPILER_ENABLE_REV10_FRONT",
+        ):
+            env.pop(flag, None)
+        if disabled:
+            env["NUMBER_COMPILER_ENABLE_5REV10_NATIVE"] = "0"
+        result = subprocess.run(
+            [
+                installed_arm64,
+                "-I",
+                str(fixture),
+                "five",
+                "5rev10",
+                "--seed",
+                str(seed),
+                "--nth",
+                str(ticks),
+                "--max-steps",
+                str(ticks),
+                "--max-state-bits",
+                "32768",
+                "--max-output-bits",
+                "32768",
+                "--format",
+                "json",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=True,
+            env=env,
+        )
+        calls = int(result.stderr.strip().split("NATIVE_C_CALLS ")[-1])
+        assert calls == (0 if disabled else 1)
+        if not disabled:
+            work = json.loads(result.stderr.split("NATIVE_WORK ")[1].splitlines()[0])
+            assert work[0] > 0 and work[2] == work[3] == 0
+        packet: dict[str, object] = json.loads(result.stdout)
+        assert packet["value"] == str(_literal(seed, ticks))
+        packets.append(packet)
+    assert packets[0] == packets[1]
+
+
+def test_automatic_dispatch_keeps_unadmitted_and_missing_native_paths(
+    installed_arm64: str,
+) -> None:
+    pure = os.environ.get("NUMBER_COMPILER_INSTALLED_PURE_PYTHON")
+    if pure is None:
+        pytest.skip("requires both installed wheels")
+    fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
+    env = dict(os.environ)
+    for flag in (
+        "NUMBER_COMPILER_ENABLE_NATIVE_REVERSE",
+        "NUMBER_COMPILER_ENABLE_5REV10_NATIVE",
+        "NUMBER_COMPILER_ENABLE_REV10_DENSE",
+        "NUMBER_COMPILER_ENABLE_REV10_FRONT",
+    ):
+        env.pop(flag, None)
+    for seed, ticks, bits in (
+        (73, 1023, 8192),
+        (0, 1024, 8192),
+        (6, 1024, 4),
+        (1 << 512, 1024, 8192),
+    ):
+        args = [
+            "5rev10",
+            "--seed",
+            str(seed),
+            "--nth",
+            str(ticks),
+            "--max-steps",
+            str(ticks),
+            "--max-state-bits",
+            str(bits),
+            "--max-output-bits",
+            "8192",
+            "--format",
+            "json",
+        ]
+        actual = subprocess.run(
+            [installed_arm64, "-I", str(fixture), "five", *args],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+            env=env,
+        )
+        reference = subprocess.run(
+            [str(Path(pure).with_name("number-compiler")), *args],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+            env=env,
+        )
+        assert actual.returncode == reference.returncode
+        assert actual.stdout == reference.stdout
+        assert int(actual.stderr.strip().split("NATIVE_C_CALLS ")[-1]) == 0
+
+    args = [
+        "5rev10",
+        "--seed",
+        "73",
+        "--nth",
+        "1024",
+        "--max-steps",
+        "1024",
+        "--max-state-bits",
+        "8192",
+        "--format",
+        "json",
+    ]
+    missing = subprocess.run(
+        [str(Path(pure).with_name("number-compiler")), *args],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=True,
+        env=env,
+    )
+    assert json.loads(missing.stdout)["value"] == str(_literal(73, 1024))

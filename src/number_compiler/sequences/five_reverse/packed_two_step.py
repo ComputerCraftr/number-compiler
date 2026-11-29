@@ -15,8 +15,30 @@ from number_compiler.arithmetic.contracts.block_effect import (
     BlockContextBudgetExceeded,
 )
 from number_compiler.arithmetic.fields.two_adic import v2_positive
+from number_compiler.kernels import native_reverse_enabled
 
 _CHUNK = 250  # valid even with Python's smallest permitted decimal limit
+
+
+def admits_native(value: int, steps: int) -> bool:
+    """Select the measured small-source diagonal workload on macOS ARM64."""
+    import os
+
+    if os.environ.get("NUMBER_COMPILER_ENABLE_5REV10_NATIVE") == "0":
+        return False
+    if native_reverse_enabled():
+        return True
+    if os.environ.get("NUMBER_COMPILER_ENABLE_NATIVE_REVERSE") is not None:
+        return False
+    if not 1024 <= steps <= 4096 or not 0 < value.bit_length() <= 512:
+        return False
+    import platform
+    import sys
+
+    return sys.platform == "darwin" and platform.machine().lower() in {
+        "arm64",
+        "aarch64",
+    }
 
 
 def _digits(packed: int) -> int:

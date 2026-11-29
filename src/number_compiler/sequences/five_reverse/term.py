@@ -37,7 +37,6 @@ from number_compiler.hashlife.execution.source_image_inventory import (
     SourceImageView,
 )
 from number_compiler.hashlife.execution.tile_scheduler import TileScheduler
-from number_compiler.kernels import native_reverse_enabled
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.ledger_records import ResourceScope
 from number_compiler.resources.lifecycle import cleanup_all, cleanup_on_error
@@ -259,7 +258,7 @@ class FiveReverseTerm:
 
     def packed_value(self, value: int, steps: int) -> int:
         """Evaluate a bounded value with the packed recurrence candidate."""
-        from .packed_two_step import PackedFiveWork, execute_packed_five
+        from .packed_two_step import PackedFiveWork, admits_native, execute_packed_five
 
         self.check_open()
         value = require_integer(value, "five-reversal input", 0)
@@ -270,7 +269,7 @@ class FiveReverseTerm:
         steps = require_integer(steps, "packed physical steps", 0)
         if steps > self.max_steps:
             raise BlockContextBudgetExceeded("packed action exceeds its step budget")
-        if native_reverse_enabled():
+        if admits_native(value, steps):
             from number_compiler.arithmetic.carry.native_reverse_actions import (
                 diagonal_endpoint,
             )
