@@ -71,7 +71,7 @@ PyObject *multiply_profiled(PyObject * /*unused*/, PyObject *args) {
 PyObject *multiply_front_profiled(PyObject * /*unused*/, PyObject *args) {
     return multiply_impl(args, 2);
 }
-PyObject *cut_aperture(PyObject * /*unused*/, PyObject *args) {
+PyObject *cut_aperture_impl(PyObject *args, bool retain_source) {
     const char *data = nullptr;
     Py_ssize_t size = 0;
     int offset = 0, width = 0, phase = 0, halo = 0, pairs = 0, stop = 0;
@@ -91,7 +91,7 @@ PyObject *cut_aperture(PyObject * /*unused*/, PyObject *args) {
             static_cast<std::size_t>(offset), static_cast<std::size_t>(width),
             phase == 0 || phase == 3, static_cast<std::size_t>(halo),
             static_cast<std::size_t>(pairs), static_cast<std::size_t>(stop),
-            cap);
+            cap, retain_source);
         if (PyErr_CheckSignals() < 0) {
             return nullptr;
         }
@@ -105,6 +105,14 @@ PyObject *cut_aperture(PyObject * /*unused*/, PyObject *args) {
         PyErr_SetString(PyExc_ValueError, error.what());
         return nullptr;
     }
+}
+
+PyObject *cut_aperture(PyObject * /*unused*/, PyObject *args) {
+    return cut_aperture_impl(args, false);
+}
+
+PyObject *cut_aperture_rail(PyObject * /*unused*/, PyObject *args) {
+    return cut_aperture_impl(args, true);
 }
 
 PyObject *advance_decimal_edges(PyObject * /*unused*/, PyObject *args) {
@@ -255,6 +263,12 @@ PyMethodDef methods[] = {
         cut_aperture,
         METH_VARARGS,
         "Acquire one bounded C0 receiving aperture.",
+    },
+    {
+        "cut_aperture_rail",
+        cut_aperture_rail,
+        METH_VARARGS,
+        "Acquire a bounded C0 source rail.",
     },
     {
         "multiply_front_profiled",

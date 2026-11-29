@@ -1,10 +1,12 @@
 """The residue-class chooser agrees with the literal geometry search."""
 
 from itertools import product
+from typing import cast
 
 import pytest
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.resources.metric_collection import collect_ledger_metrics
 from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
     C0PointedAperture,
     C0PointedDemand,
@@ -140,3 +142,104 @@ def test_acquisition_failure_does_not_publish(
         owner.acquire(demand)
     assert owner.ledger.entries == owner.ledger.nodes == 0
     assert "double_reverse_c0_point_publications" not in owner.ledger.counters
+
+
+def test_source_views_are_bound_to_one_issued_width_and_owner(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    demand = C0PointedDemand(1, 8, 4, 32, 1024)
+    point = C0PointedAperture(
+        5, 22, 1, 1, 1, 2, 3, 4, False, 20, 4, bytes((5, 0, 8, 5, 2, 7))
+    )
+    owner = C0PointedOwner(demand, max_nodes=None, max_cache_entries=1)
+    calls = 0
+
+    def acquire(*args: object, **kwargs: object) -> C0PointedAperture:
+        nonlocal calls
+        calls += 1
+        return point
+
+    monkeypatch.setattr(
+        "number_compiler.sequences.double_reverse.c0_pointed_aperture.c0_pointed_aperture",
+        acquire,
+    )
+    views = owner.paired_source_views(demand, 20)
+    assert views is not None
+    suffix, reverse_prefix, fifth, carry = views
+    assert bytes(suffix) == bytes((7, 2, 5, 8, 0, 5))
+    assert bytes(reverse_prefix) == bytes((5, 0, 8, 5, 2, 7))
+    assert suffix.obj is reverse_prefix.obj is point.source_low
+    assert fifth == 7
+    assert carry == 1
+    assert owner.paired_source_views(demand, 20) is not None and calls == 1
+    advanced = owner.advance_source_pair(demand, 20)
+    assert advanced is not None
+    _, next_low = advanced
+    full = 12_345_678_901_234_725_805
+    for _ in range(2):
+        full = 2 * int(str(full)[::-1])
+    assert next_low == bytes(map(int, str(full)[::-1][: len(next_low)]))
+    cells = owner.ledger.counters["double_reverse_c0_rail_pair_cells"]
+    assert cells == 2 * len(next_low)
+    assert owner.advance_source_pair(demand, 20) == advanced
+    assert owner.ledger.counters["double_reverse_c0_rail_pair_cells"] == cells
+    assert owner.ledger.counters["double_reverse_c0_rail_pair_hits"] == 1
+    assert calls == 1
+    point = next(
+        value
+        for _, value in owner.ledger.iter_payloads()
+        if isinstance(value, C0PointedAperture)
+    )
+    audit = collect_ledger_metrics(owner.ledger, audit_payloads=True)
+    assert audit.resource_audit_complete == 1 and audit.forbidden_future_payloads == 0
+    original = point.source_low
+    object.__setattr__(point, "source_low", bytes((5, 0, 8, 5, 2, 8)))
+    try:
+        assert (
+            collect_ledger_metrics(
+                owner.ledger, audit_payloads=True
+            ).forbidden_future_payloads
+            > 0
+        )
+        with pytest.raises(ValueError, match="stale or altered"):
+            owner.paired_source_views(demand, 20)
+    finally:
+        object.__setattr__(point, "source_low", original)
+    with pytest.raises(ValueError, match="physical guard"):
+        owner.paired_source_views(demand, 21)
+    with pytest.raises(ValueError, match="source and guards"):
+        owner.paired_source_views(C0PointedDemand(2, 8, 4, 32, 1024), 20)
+
+    untouched = C0PointedOwner(demand, max_nodes=None, max_cache_entries=1)
+    with pytest.raises(ValueError, match="physical guard"):
+        untouched.paired_source_views(demand, 21)
+    assert untouched.ledger.entries == untouched.ledger.nodes == 0
+    with pytest.raises(ValueError, match="physical guard"):
+        untouched.paired_source_views(demand, cast(int, 20.0))
+    assert calls == 2
+
+
+def test_source_pair_quiet_step_loses_one_halo_cell(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    demand = C0PointedDemand(1, 8, 4, 32, 1024)
+    point = C0PointedAperture(
+        5, 22, 1, 1, 1, 2, 3, 4, False, 20, 4, bytes((4, 0, 8, 5, 2, 7))
+    )
+
+    def acquire(*args: object, **kwargs: object) -> C0PointedAperture:
+        return point
+
+    monkeypatch.setattr(
+        "number_compiler.sequences.double_reverse.c0_pointed_aperture.c0_pointed_aperture",
+        acquire,
+    )
+    owner = C0PointedOwner(demand, max_nodes=None, max_cache_entries=1)
+    result = owner.advance_source_pair(demand, 20)
+    assert result is not None
+    _, next_low = result
+    full = 12_345_678_901_234_725_804
+    for _ in range(2):
+        full = 2 * int(str(full)[::-1])
+    assert len(next_low) == len(point.source_low) - 1
+    assert next_low == bytes(map(int, str(full)[::-1][: len(next_low)]))

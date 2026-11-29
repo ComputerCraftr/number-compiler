@@ -3,20 +3,35 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
-from contextlib import redirect_stderr, redirect_stdout
+from collections.abc import Callable
+from contextlib import ExitStack, redirect_stderr, redirect_stdout
 from dataclasses import asdict
 from importlib.metadata import distribution
 from io import StringIO
+from typing import Protocol, cast
 from unittest.mock import patch
 
 from number_compiler.api.cli_context import QueryContext
 from number_compiler.api.cli_requests import parse_request
 from number_compiler.api.number_api import NumberCompiler
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.kernels import reflected_multiply_module
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.double_reverse import c0_pointed_aperture
 from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
+
+
+class PortableAperture(Protocol):
+    def __call__(
+        self,
+        source: tuple[int, ...],
+        plan: c0_pointed_aperture.C0AperturePlan,
+        stop: int,
+        *,
+        retain_source: bool,
+    ) -> tuple[bytes, int, int]: ...
 
 
 def main(expect_native: bool) -> None:
@@ -66,10 +81,13 @@ def main(expect_native: bool) -> None:
     # clipped gate and the receiving response bank. Avoid process decimal
     # limit changes by reversing and multiplying decimal bytes directly.
     wanted = {}
+    literal_sources: dict[int, bytes] = {}
     row = b"1"
     for tick in range(9970):
         if tick in (9967, 9969):
             wanted[tick] = (row[414] - 48, len(row))
+        if tick in (9963, 9965):
+            literal_sources[tick] = bytes(digit - 48 for digit in row)
         carry = 0
         digits = bytearray()
         for digit in reversed(row):
@@ -113,13 +131,63 @@ def main(expect_native: bool) -> None:
     compiler = NumberCompiler(max_cached_terms=4)
     owners: list[c0_pointed_aperture.C0PointedOwner] = []
     original_acquire = c0_pointed_aperture.C0PointedOwner.acquire
+    portable_original = cast(
+        PortableAperture, getattr(c0_pointed_aperture, "_" + "portable")
+    )
+    rail_calls = 0
+    portable_calls = 0
+
+    def traced_portable(
+        source: tuple[int, ...],
+        plan: c0_pointed_aperture.C0AperturePlan,
+        stop: int,
+        *,
+        retain_source: bool,
+    ) -> tuple[bytes, int, int]:
+        nonlocal portable_calls
+        portable_calls += 1
+        return portable_original(source, plan, stop, retain_source=retain_source)
+
+    native = reflected_multiply_module()
+    original_rail: (
+        Callable[[bytes, int, int, int, int, int, int, int], tuple[bytes, int, int]]
+        | None
+    ) = None
+    if expect_native:
+        assert native is not None
+        original_rail = cast(
+            Callable[
+                [bytes, int, int, int, int, int, int, int], tuple[bytes, int, int]
+            ],
+            native.cut_aperture_rail,
+        )
+
+    def traced_rail(
+        source: bytes,
+        offset: int,
+        width: int,
+        phase: int,
+        halo: int,
+        pairs: int,
+        stop: int,
+        cap: int,
+    ) -> tuple[bytes, int, int]:
+        nonlocal rail_calls
+        rail_calls += 1
+        assert original_rail is not None
+        return original_rail(source, offset, width, phase, halo, pairs, stop, cap)
 
     def trace_owner(
         owner: c0_pointed_aperture.C0PointedOwner,
         demand: c0_pointed_aperture.C0PointedDemand,
+        *,
+        retain_source: bool = False,
+        source_width: int | None = None,
     ) -> c0_pointed_aperture.C0PointedAperture | None:
         owners.append(owner)
-        return original_acquire(owner, demand)
+        return original_acquire(
+            owner, demand, retain_source=retain_source, source_width=source_width
+        )
 
     for source, tick, expected in ((1, 9967, 6), (1, 9969, 4), (4, 9967, 4)):
         request = parse_request(
@@ -141,15 +209,75 @@ def main(expect_native: bool) -> None:
             ]
         )
         assert request is not None
-        with patch.object(c0_pointed_aperture.C0PointedOwner, "acquire", trace_owner):
+        before_native, before_portable = rail_calls, portable_calls
+        with ExitStack() as stack:
+            stack.enter_context(
+                patch.dict(os.environ, {"NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS": "1"})
+            )
+            stack.enter_context(
+                patch.object(c0_pointed_aperture.C0PointedOwner, "acquire", trace_owner)
+            )
+            stack.enter_context(
+                patch.object(c0_pointed_aperture, "_portable", traced_portable)
+            )
+            if expect_native and native is not None:
+                stack.enter_context(
+                    patch.object(native, "cut_aperture_rail", traced_rail)
+                )
             for _ in range(2):
                 with QueryContext(request, compiler) as context:
                     packet = context.information()["spatial.stencil"]
                     assert packet["digit"] == expected
+        assert rail_calls - before_native == int(expect_native)
+        assert portable_calls - before_portable == int(not expect_native)
         assert owners[-1] is owners[-2]
         assert owners[-1].ledger.counters["double_reverse_c0_point_acquisitions"] == 1
         assert owners[-1].ledger.counters["double_reverse_c0_point_publications"] == 1
         assert owners[-1].ledger.counters["double_reverse_c0_point_cache_hits"] == 1
+        if source == 1:
+            owner = owners[-1]
+            demand = c0_pointed_aperture.C0PointedDemand(source, tick, 414, 4096, 16384)
+            exact_source = literal_sources[tick - 4]
+            views = owner.paired_source_views(demand, len(exact_source))
+            assert views is not None
+            suffix, reversed_prefix, fifth, carry = views
+            exact = exact_source[:416]
+            assert bytes(suffix) == exact[::-1]
+            assert bytes(reversed_prefix) == exact
+            assert fifth == exact[415]
+            assert carry == exact[415] // 5
+            if tick == 9967:
+                assert tuple(exact[411:416]) == (5, 0, 8, 5, 2)
+                rail = owner.acquire(demand)
+                assert rail is not None and rail.native == expect_native
+                assert (rail.prefix_steps, rail.literal_cells, rail.clipped_cells) == (
+                    3877,
+                    3756814,
+                    3580850,
+                )
+            assert owner.ledger.counters["double_reverse_c0_point_acquisitions"] == 1
+            repeated = owner.paired_source_views(demand, len(exact_source))
+            assert repeated is not None
+            assert bytes(repeated[1]) == exact
+            assert bytes(repeated[0]) == exact[::-1]
+            assert owner.ledger.counters["double_reverse_c0_point_acquisitions"] == 1
+            if tick == 9967:
+                advanced = owner.advance_source_pair(demand, len(exact_source))
+                assert advanced is not None
+                next_width, next_low = advanced
+                literal_next = literal_sources[9965]
+                assert next_width == len(literal_next)
+                assert next_low == literal_next[: len(next_low)]
+                cells = owner.ledger.counters["double_reverse_c0_rail_pair_cells"]
+                assert cells == 2 * len(next_low)
+                assert owner.advance_source_pair(demand, len(exact_source)) == advanced
+                assert (
+                    owner.ledger.counters["double_reverse_c0_rail_pair_cells"] == cells
+                )
+                assert owner.ledger.counters["double_reverse_c0_rail_pair_hits"] == 1
+                assert (
+                    owner.ledger.counters["double_reverse_c0_point_acquisitions"] == 1
+                )
     assert len({id(owner) for owner in owners}) == 3
     compiler.clear_powered_cache()
     for position, options in (
@@ -183,7 +311,11 @@ def main(expect_native: bool) -> None:
         else:
             raise AssertionError("tight scratch admitted a physical aperture")
     assert ledger.nodes == ledger.entries == 0
-    print(json.dumps([asdict(point) for point in observed]))
+    summaries = [asdict(point) for point in observed]
+    for summary in summaries:
+        summary["source_low"] = summary["source_low"].hex()
+        summary["source_next_low"] = summary["source_next_low"].hex()
+    print(json.dumps(summaries))
 
 
 if __name__ == "__main__":

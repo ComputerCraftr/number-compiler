@@ -71,11 +71,18 @@ def _observe(context: QueryContext, name: ObservationId, view: View | None) -> P
         and context.request.presentation.no_value
         and context.request.observations.info == (ObservationId.SPATIAL_STENCIL,)
     ):
+        import os
+
+        from number_compiler.arithmetic.contracts.block_effect import (
+            BlockContextBudgetExceeded,
+        )
         from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
             C0PointedAperture,
             C0PointedDemand,
             C0PointedOwner,
         )
+
+        retain_source = os.environ.get("NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS") == "1"
 
         demand = C0PointedDemand(
             query.seed,
@@ -87,6 +94,16 @@ def _observe(context: QueryContext, name: ObservationId, view: View | None) -> P
 
         point: C0PointedAperture | None = None
 
+        def read(owner: C0PointedOwner) -> C0PointedAperture | None:
+            if retain_source:
+                try:
+                    issued = owner.acquire(demand, retain_source=True)
+                except BlockContextBudgetExceeded:
+                    issued = None
+                if issued is not None:
+                    return issued
+            return owner.acquire(demand)
+
         def issue() -> C0PointedOwner:
             nonlocal point
             created = C0PointedOwner(
@@ -94,7 +111,7 @@ def _observe(context: QueryContext, name: ObservationId, view: View | None) -> P
                 max_nodes=context.compiler.max_context_nodes,
                 max_cache_entries=context.compiler.max_cache_entries,
             )
-            point = created.acquire(demand)
+            point = read(created)
             return created
 
         owner = context.compiler.powered_term(
@@ -109,7 +126,7 @@ def _observe(context: QueryContext, name: ObservationId, view: View | None) -> P
             retain=lambda value: value.has_result,
         )
         if point is None and owner.has_result:
-            point = owner.acquire(demand)
+            point = read(owner)
         if point is not None:
             return publish_observation(
                 context, name, point.packet(options.stencil_position)

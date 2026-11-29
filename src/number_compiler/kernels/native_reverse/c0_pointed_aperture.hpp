@@ -12,7 +12,7 @@
 
 namespace rev10 {
 struct C0PointedAperture {
-    std::array<char, 4> cells{};
+    std::vector<char> cells;
     std::uint64_t literal = 0;
     std::uint64_t clipped = 0;
 };
@@ -41,7 +41,8 @@ constexpr auto cut_stencil() {
 inline C0PointedAperture
 c0_pointed_aperture(std::string_view source, std::size_t offset,
                     std::size_t width, bool birth, std::size_t halo,
-                    std::size_t pairs, std::size_t stop, std::uint64_t cap) {
+                    std::size_t pairs, std::size_t stop, std::uint64_t cap,
+                    bool retain_source = false) {
     if (source.size() < 5 || source.size() > width || offset > 4096 ||
         width > 4096 || stop < 4 || stop > halo || halo > width ||
         pairs > 16384 || cap > (std::uint64_t{8} * 1024U * 1024U) ||
@@ -107,8 +108,10 @@ c0_pointed_aperture(std::string_view source, std::size_t offset,
     if (row.size() != stop) {
         throw std::invalid_argument("C0 aperture did not end at its demand");
     }
-    for (std::size_t i = 0; i < 4; ++i) {
-        result.cells[i] = static_cast<char>(row[row.size() - 4 + i]);
+    const auto begin = retain_source ? std::size_t{0} : row.size() - 4;
+    result.cells.reserve(row.size() - begin);
+    for (std::size_t i = begin; i < row.size(); ++i) {
+        result.cells.push_back(static_cast<char>(row[i]));
     }
     return result;
 }

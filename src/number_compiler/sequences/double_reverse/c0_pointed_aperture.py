@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Protocol, cast
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
@@ -14,8 +14,13 @@ from number_compiler.resources.ledger import (
     ResourceLedger,
 )
 from number_compiler.resources.metric_keys import double_reverse as _keys
+from number_compiler.resources.payload_contracts import (
+    PayloadAuditContribution,
+    PayloadAuditEntry,
+    PayloadAuditStoreBinding,
+)
 
-from .pointed_four_tick_digit import four_tick_source_responses
+from .pointed_four_tick_digit import four_tick_source_digit, four_tick_source_responses
 from .stencil_moore import DIGIT_STENCIL_MOORE
 from .temporal_alternating_carry import normalized_t_squared_suffix
 from .temporal_hashlife_borders import PHYSICAL_GROWTH_CYCLES, edge_phase
@@ -97,8 +102,15 @@ def _native() -> _NativeC0Aperture | None:
     return cast(_NativeC0Aperture, run) if callable(run) else None
 
 
+def _native_rail() -> _NativeC0Aperture | None:
+    if os.environ.get("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", "1") != "1":
+        return None
+    run = getattr(reflected_multiply_module(), "cut_aperture_rail", None)
+    return cast(_NativeC0Aperture, run) if callable(run) else None
+
+
 def _portable(
-    source: tuple[int, ...], plan: C0AperturePlan, stop: int
+    source: tuple[int, ...], plan: C0AperturePlan, stop: int, *, retain_source: bool
 ) -> tuple[bytes, int, int]:
     row = source
     literal = 0
@@ -124,7 +136,7 @@ def _portable(
         clipped += len(suffix)
     if len(suffix) != stop:
         raise ArithmeticError("physical aperture suffix width changed")
-    return bytes(suffix[:4][::-1]), literal, clipped
+    return bytes(suffix[::-1] if retain_source else suffix[:4][::-1]), literal, clipped
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,6 +150,10 @@ class C0PointedAperture:
     literal_cells: int
     clipped_cells: int
     native: bool
+    source_width: int = 0
+    source_generation: int = 0
+    source_low: bytes = b""
+    source_next_low: bytes = b""
 
     def packet(self, position: int) -> dict[str, int | str]:
         return {
@@ -167,6 +183,45 @@ class C0PointedDemand:
     max_state_bits: int
 
 
+def _point_snapshot(point: C0PointedAperture) -> tuple[object, ...]:
+    return (
+        point.digit,
+        point.width,
+        point.phase_in,
+        point.phase_out,
+        point.prefix_steps,
+        point.paired_steps,
+        point.literal_cells,
+        point.clipped_cells,
+        point.native,
+        point.source_width,
+        point.source_generation,
+        point.source_low,
+        point.source_next_low,
+    )
+
+
+def _valid_source_rail(point: C0PointedAperture, demand: C0PointedDemand) -> bool:
+    shape = (
+        point.source_generation == demand.generation - 4
+        and len(point.source_low) == demand.position + 2
+        and point.source_width > len(point.source_low)
+        and _width(point.source_width, point.phase_out, 4) == point.width
+        and all(digit <= 9 for digit in point.source_low)
+    )
+    if not shape:
+        return False
+    index = demand.position
+    cells = tuple(point.source_low[index - 3 : index + 2])
+    return len(cells) == 5 and four_tick_source_digit(cells) == point.digit
+
+
+def _audit_point(ledger: object, root: object) -> PayloadAuditContribution:
+    if type(root) is not C0PointedOwner or ledger is not root.ledger:
+        raise ValueError("foreign C0 aperture owner")
+    return root.audit_payloads()
+
+
 class C0PointedOwner:
     """Retain a completed source-bound observation in the compiler's LRU."""
 
@@ -178,6 +233,13 @@ class C0PointedOwner:
         max_cache_entries: int | None,
     ) -> None:
         self.demand = demand
+        self._demand_snapshot = (
+            demand.seed,
+            demand.generation,
+            demand.position,
+            demand.max_steps,
+            demand.max_state_bits,
+        )
         self.ledger = ResourceLedger(max_nodes, max_cache_entries)
         owner = self.ledger.register("C0-point-result", "observation-result")
         demand_limbs = sum(
@@ -191,8 +253,81 @@ class C0PointedOwner:
             )
         )
         self._result: OwnedMemo[int, C0PointedAperture] = OwnedMemo(
-            self.ledger, owner, nodes_per_entry=16 + demand_limbs
+            self.ledger,
+            owner,
+            node_cost=lambda _key, value: (
+                15
+                + demand_limbs
+                + (len(value.source_low) + len(value.source_next_low) + 7) // 8
+            ),
         )
+        self._issued: tuple[object, ...] | None = None
+        self._audit_result = self._result.audit_snapshot().container
+        self.ledger.register_execution_root(self)
+        self.ledger.register_payload_audit_contract(
+            self,
+            "double_reverse",
+            (
+                PayloadAuditStoreBinding(
+                    owner, "_audit_result", "observation-result", ("demand",)
+                ),
+            ),
+            _audit_point,
+        )
+
+    def audit_payloads(self) -> PayloadAuditContribution:
+        memo = self._result
+        account = self.ledger.account_status(memo.owner)
+        demand = self.demand
+        if (
+            type(demand) is not C0PointedDemand
+            or self._demand_snapshot
+            != (
+                demand.seed,
+                demand.generation,
+                demand.position,
+                demand.max_steps,
+                demand.max_state_bits,
+            )
+            or memo.ledger is not self.ledger
+            or memo.audit_snapshot().container is not self._audit_result
+            or account.container_identity != id(self._audit_result)
+            or account.disposed
+            or memo.audit_snapshot().dynamic_nodes != account.nodes
+            or account.entries != len(memo)
+        ):
+            raise ValueError("invalid C0 aperture ledger binding")
+        approved: list[PayloadAuditEntry] = []
+        invalid: list[PayloadAuditEntry] = []
+        for key, point in memo.items():
+            valid = (
+                key == 0
+                and type(point) is C0PointedAperture
+                and _point_snapshot(point) == self._issued
+            )
+            entries = (
+                PayloadAuditEntry(memo.owner, key),
+                PayloadAuditEntry(memo.owner, point),
+            )
+            (approved if valid else invalid).extend(entries)
+        return PayloadAuditContribution(tuple(approved), tuple(invalid))
+
+    def _checked_cached(self) -> C0PointedAperture | None:
+        if self._demand_snapshot != (
+            self.demand.seed,
+            self.demand.generation,
+            self.demand.position,
+            self.demand.max_steps,
+            self.demand.max_state_bits,
+        ):
+            raise ValueError("C0 point source binding changed")
+        point = self._result.get(0)
+        if point is not None and (
+            type(point) is not C0PointedAperture
+            or _point_snapshot(point) != self._issued
+        ):
+            raise ValueError("C0 point receipt is stale or altered")
+        return point
 
     @property
     def has_result(self) -> bool:
@@ -212,12 +347,33 @@ class C0PointedOwner:
             and self.ledger.max_cache_entries == max_cache_entries
         )
 
-    def acquire(self, demand: C0PointedDemand) -> C0PointedAperture | None:
+    def acquire(
+        self,
+        demand: C0PointedDemand,
+        *,
+        retain_source: bool = False,
+        source_width: int | None = None,
+    ) -> C0PointedAperture | None:
         """Recheck the receiving demand and publish only a completed point."""
-        if type(demand) is not C0PointedDemand or demand != self.demand:
+        if source_width is not None and type(source_width) is not int:
+            raise ValueError("C0 source aperture does not match its physical guard")
+        if (
+            type(demand) is not C0PointedDemand
+            or any(
+                type(value) is not int
+                for value in (
+                    demand.seed,
+                    demand.generation,
+                    demand.position,
+                    demand.max_steps,
+                    demand.max_state_bits,
+                )
+            )
+            or demand != self.demand
+        ):
             raise ValueError("C0 point requires its original source and guards")
-        point = self._result.get(0)
-        if point is not None:
+        point = self._checked_cached()
+        if point is not None and (not retain_source or point.source_low):
             if (
                 self.ledger.max_nodes is not None
                 and self.ledger.nodes > self.ledger.max_nodes
@@ -228,25 +384,96 @@ class C0PointedOwner:
                 raise BlockContextBudgetExceeded(
                     "C0 point storage exceeds current budget"
                 )
+            if source_width is not None and point.source_width != source_width:
+                raise ValueError("C0 source aperture does not match its physical guard")
             self.ledger.bump(_keys.DOUBLE_REVERSE_C0_POINT_CACHE_HITS)
             return point
         self.ledger.bump(_keys.DOUBLE_REVERSE_C0_POINT_ACQUISITIONS)
-        point = c0_pointed_aperture(
-            demand.seed,
-            demand.generation,
-            demand.position,
-            max_steps=demand.max_steps,
-            max_state_bits=demand.max_state_bits,
-            ledger=self.ledger,
-        )
+        if retain_source:
+            point = c0_pointed_aperture(
+                demand.seed,
+                demand.generation,
+                demand.position,
+                max_steps=demand.max_steps,
+                max_state_bits=demand.max_state_bits,
+                ledger=self.ledger,
+                retain_source=True,
+            )
+        else:
+            point = c0_pointed_aperture(
+                demand.seed,
+                demand.generation,
+                demand.position,
+                max_steps=demand.max_steps,
+                max_state_bits=demand.max_state_bits,
+                ledger=self.ledger,
+            )
         if point is not None:
+            if (retain_source or point.source_low) and not _valid_source_rail(
+                point, demand
+            ):
+                raise ValueError("C0 source aperture does not match its physical guard")
+            if source_width is not None and point.source_width != source_width:
+                raise ValueError("C0 source aperture does not match its physical guard")
             try:
                 self._result[0] = point
             except BlockContextBudgetExceeded:
                 # The exact result still belongs to the current request.
                 return point
+            self._issued = _point_snapshot(point)
             self.ledger.bump(_keys.DOUBLE_REVERSE_C0_POINT_PUBLICATIONS)
         return point
+
+    def paired_source_views(
+        self, demand: C0PointedDemand, source_width: int
+    ) -> tuple[memoryview, memoryview, int, int] | None:
+        """Read one issued physical suffix in its two exact orientations.
+
+        The reverse prefix is padded: it is not a claim about the independent
+        high end of the original source or the normalized product.
+        """
+        point = self.acquire(demand, retain_source=True, source_width=source_width)
+        if point is None or not point.source_low:
+            return None
+        if type(source_width) is not int or source_width != point.source_width:
+            raise ValueError("C0 source aperture does not match its physical guard")
+        digits = memoryview(point.source_low)
+        index = demand.position
+        fifth = point.source_low[index + 1]
+        return digits[::-1], digits, fifth, fifth // 5
+
+    def advance_source_pair(
+        self, demand: C0PointedDemand, source_width: int
+    ) -> tuple[int, bytes] | None:
+        """Advance only the issued low rail through its next two physical ticks."""
+        views = self.paired_source_views(demand, source_width)
+        if views is None:
+            return None
+        point = self._checked_cached()
+        if point is None or not point.source_low:
+            return None
+        if point.source_next_low:
+            self.ledger.bump(_keys.DOUBLE_REVERSE_C0_RAIL_PAIR_HITS)
+            return _width(source_width, point.phase_out, 2), point.source_next_low
+        suffix = views[0]
+        if point.literal_cells + point.clipped_cells + 2 * len(suffix) > _CELL_CAP:
+            return None
+        owner = self.ledger.register("C0-point-pair", "observer-scratch")
+        with LedgerReservation(self.ledger, owner) as scratch:
+            scratch.reserve(nodes=6 * len(suffix) + 128)
+            next_suffix, _ = normalized_t_squared_suffix(tuple(suffix))
+            next_low = bytes(reversed(next_suffix))
+            self.ledger.bump(
+                _keys.DOUBLE_REVERSE_C0_RAIL_PAIR_CELLS, 2 * len(next_suffix)
+            )
+            updated = replace(point, source_next_low=next_low)
+            try:
+                self._result[0] = updated
+            except BlockContextBudgetExceeded:
+                pass
+            else:
+                self._issued = _point_snapshot(updated)
+            return _width(source_width, point.phase_out, 2), next_low
 
 
 def c0_pointed_aperture(
@@ -257,6 +484,7 @@ def c0_pointed_aperture(
     max_steps: int,
     max_state_bits: int,
     ledger: ResourceLedger,
+    retain_source: bool = False,
 ) -> C0PointedAperture | None:
     """Issue the demanded digit if four checked physical cells suffice."""
     if position < 3 or generation < 4 or generation > 2 * _CELL_CAP:
@@ -282,7 +510,7 @@ def c0_pointed_aperture(
             return None
         entry, source, admission = issued
         ticks = generation - 4 - entry.generation
-        stop = position + 1
+        stop = position + 1 + retain_source
         if stop >= _width(len(source), entry.phase, ticks):
             return None
         plan = select_c0_aperture(len(source), entry.phase, ticks, stop)
@@ -299,9 +527,9 @@ def c0_pointed_aperture(
         # Reserve the portable peak as well as the native buffers. Tuple
         # cells and the two directional passes may coexist during clipping.
         scratch.reserve(nodes=128 + 6 * plan.width)
-        native = _native()
+        native = _native_rail() if retain_source else _native()
         result = (
-            _portable(source, plan, stop)
+            _portable(source, plan, stop, retain_source=retain_source)
             if native is None
             else native(
                 bytes(source),
@@ -314,11 +542,17 @@ def c0_pointed_aperture(
                 _CELL_CAP - admission,
             )
         )
-        cells, front, suffix = result
-        if front != literal or suffix != clipped or len(cells) != 4:
+        low, front, suffix = result
+        if (
+            front != literal
+            or suffix != clipped
+            or len(low) != (stop if retain_source else 4)
+            or any(cell > 9 for cell in low)
+        ):
             raise ArithmeticError(
                 "C0 aperture did not satisfy its admitted work and extent"
             )
+        cells = low[position - 3 : position + 1] if retain_source else low
         lower, upper = four_tick_source_responses(
             (cells[0], cells[1], cells[2], cells[3])
         )
@@ -334,4 +568,7 @@ def c0_pointed_aperture(
             admission + front,
             suffix,
             native is not None,
+            _width(len(source), entry.phase, ticks) if retain_source else 0,
+            generation - 4 if retain_source else 0,
+            low if retain_source else b"",
         )
