@@ -1308,3 +1308,8 @@ session Comma_Symbolic_Boundary_Raw_15 in comma_symbolic_boundary_raw_15 = Comma
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_Boundary_Raw_15
+
+session Comma_Symbolic_Boundary_Receiver_Issuer in comma_symbolic_boundary_receiver_issuer = Comma_Symbolic_Boundary_Receiver +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Boundary_Receiver_Issuer
