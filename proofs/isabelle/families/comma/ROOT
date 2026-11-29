@@ -888,3 +888,8 @@ session Comma_Symbolic_B32_Grouped_Class_Seven in comma_symbolic_b32_grouped_cla
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_Seven
+
+session Comma_Symbolic_B32_Grouped_Class_Eight in comma_symbolic_b32_grouped_class_eight = Comma_Symbolic_B32_Grouped_Class_Seven +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Grouped_Class_Eight
