@@ -1,0 +1,175 @@
+"""Rank-free admission is distinct from untrusted graph parsing."""
+
+from hashlib import sha256
+from pathlib import Path
+from types import MappingProxyType
+
+import pytest
+
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.sequences.comma import future_live_store
+from number_compiler.sequences.comma.future_artifact import FUTURE_PROVIDER_ASSET
+from number_compiler.sequences.comma.future_authority import KernelInstanceAdmission
+from number_compiler.sequences.comma.future_codec_common import (
+    FUTURE_SOURCE_UNIVERSE,
+    canonical_json_bytes,
+)
+from number_compiler.sequences.comma.future_live_graph import (
+    LIVE_GRAPH_AUTHORITY,
+    LIVE_GRAPH_FORMAT,
+    parse_live_graph_payload,
+)
+
+
+def _candidate() -> bytes:
+    roots = [2] * 16
+    roots[0], roots[5] = 0, 1
+    return canonical_json_bytes(
+        {
+            "format": LIVE_GRAPH_FORMAT,
+            "authority": LIVE_GRAPH_AUTHORITY,
+            "state_universe": FUTURE_SOURCE_UNIVERSE,
+            "source_radices": [3, 4, 7, 11],
+            "source_roots": roots,
+            "source_nodes": [[0], [1], [2]],
+            "controls": [["fork", 7], ["fork", 2], ["landmine", None]],
+            "ordered_children": [[1, 2], [0, 2], [None, None]],
+            "live_classes": [True, True, False],
+        }
+    )
+
+
+def _register(monkeypatch: pytest.MonkeyPatch, root: Path, payload: bytes) -> None:
+    kernels = root / "kernels"
+    kernels.mkdir()
+    (kernels / FUTURE_PROVIDER_ASSET).write_bytes(payload)
+    digest = sha256(payload).hexdigest()
+    admission = KernelInstanceAdmission(
+        digest,
+        "TEST_ONLY: session",
+        "TEST_ONLY: theorem",
+        "TEST_ONLY: contract",
+        frozenset({"test-only"}),
+        "kernel-release",
+    )
+    monkeypatch.setattr(
+        future_live_store,
+        "_REGISTERED_V4_RELEASES",
+        MappingProxyType({digest: admission}),
+    )
+    monkeypatch.setattr(future_live_store, "files", lambda _name: root)
+
+
+def test_empty_registration_refuses_before_resolving_package(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def forbidden(_name: str) -> Path:
+        raise AssertionError("package data must remain unopened")
+
+    monkeypatch.setattr(future_live_store, "files", forbidden)
+    store = future_live_store._RankFreeFutureStore(ResourceLedger())
+    with pytest.raises(PermissionError, match="no rank-free"):
+        store.load_registered(charge_work=lambda _: None)
+    store.close()
+
+
+def test_registered_bytes_parse_once_and_are_revoked(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _register(monkeypatch, tmp_path, _candidate())
+    original = parse_live_graph_payload
+    calls = 0
+
+    def parse(*args: object, **kwargs: object) -> object:
+        nonlocal calls
+        calls += 1
+        return original(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(future_live_store, "parse_live_graph_payload", parse)
+    store = future_live_store._RankFreeFutureStore(ResourceLedger())
+    lease = store.load_registered(charge_work=lambda _: None)
+    store.load_registered(charge_work=lambda _: None)
+    assert lease.nth(0, charge_work=lambda _: None, charge_bits=lambda _: None) == 20
+    assert lease.nth(1, charge_work=lambda _: None, charge_bits=lambda _: None) == 22
+    assert calls == 1
+    store.close()
+    with pytest.raises(PermissionError, match="no active admission"):
+        lease.nth(0, charge_work=lambda _: None, charge_bits=lambda _: None)
+
+
+def test_changed_bytes_and_registry_are_refused(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _register(monkeypatch, tmp_path, _candidate())
+    (tmp_path / "kernels" / FUTURE_PROVIDER_ASSET).write_bytes(b"changed")
+    store = future_live_store._RankFreeFutureStore(ResourceLedger())
+    with pytest.raises(PermissionError, match="differs from registration"):
+        store.load_registered(charge_work=lambda _: None)
+    store.close()
+
+
+def test_budget_refusal_releases_workspace(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _register(monkeypatch, tmp_path, _candidate())
+    ledger = ResourceLedger(max_nodes=1)
+    store = future_live_store._RankFreeFutureStore(ledger)
+    with pytest.raises(BlockContextBudgetExceeded):
+        store.load_registered(charge_work=lambda _: None)
+    assert ledger.nodes == 0
+    assert ledger.entries == 0
+    store.close()
+
+
+def test_registration_change_revokes_existing_lease(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _register(monkeypatch, tmp_path, _candidate())
+    store = future_live_store._RankFreeFutureStore(ResourceLedger())
+    lease = store.load_registered(charge_work=lambda _: None)
+    monkeypatch.setattr(
+        future_live_store, "_REGISTERED_V4_RELEASES", MappingProxyType({})
+    )
+    with pytest.raises(PermissionError, match="registration changed"):
+        lease.nth(0, charge_work=lambda _: None, charge_bits=lambda _: None)
+    store.close()
+
+
+def test_reentrant_load_is_refused_without_leaking_reservations(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _register(monkeypatch, tmp_path, _candidate())
+    ledger = ResourceLedger()
+    store = future_live_store._RankFreeFutureStore(ledger)
+    attempted = False
+
+    def charge(_amount: int) -> None:
+        nonlocal attempted
+        if not attempted:
+            attempted = True
+            with pytest.raises(PermissionError, match="load is already active"):
+                store.load_registered(charge_work=lambda _: None)
+
+    lease = store.load_registered(charge_work=charge)
+    assert attempted
+    assert lease.nth(0, charge_work=lambda _: None, charge_bits=lambda _: None) == 20
+    store.close()
+    assert ledger.nodes == 0
+    assert ledger.entries == 0
+
+
+def test_close_during_load_rolls_back_reservation(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _register(monkeypatch, tmp_path, _candidate())
+    ledger = ResourceLedger()
+    store = future_live_store._RankFreeFutureStore(ledger)
+
+    def charge(_amount: int) -> None:
+        store.close()
+
+    with pytest.raises(PermissionError, match="registration changed during load"):
+        store.load_registered(charge_work=charge)
+    assert ledger.nodes == 0
+    assert ledger.entries == 0

@@ -15,6 +15,7 @@ from typing import Final
 from number_compiler.arithmetic.contracts.input_validation import (
     is_object_list_instance,
 )
+from number_compiler.resources.bounded_json import NodeReserver
 from number_compiler.sequences.comma.boundary_quotient import (
     BoundaryState,
     boundary_state_signature,
@@ -196,10 +197,15 @@ def _validate_liveness(rows: tuple[LiveGraphRow, ...]) -> None:
 
 
 def parse_live_graph_candidate_with_bytes(
-    record: Mapping[str, object], *, charge_work: Callable[[int], None]
+    record: Mapping[str, object],
+    *,
+    charge_work: Callable[[int], None],
+    reserve_nodes: NodeReserver | None = None,
 ) -> tuple[ParsedLiveGraph, bytes]:
     """Validate an untrusted graph and return its canonical snapshot bytes."""
-    snapshot = preflight_future_candidate(record, charge_work=charge_work)
+    snapshot = preflight_future_candidate(
+        record, charge_work=charge_work, reserve_nodes=reserve_nodes
+    )
     if frozenset(snapshot) != _GRAPH_FIELDS:
         raise ValueError("future graph fields differ from the supported schema")
     if snapshot.get("format") != LIVE_GRAPH_FORMAT:
@@ -243,7 +249,10 @@ def parse_live_graph_candidate(
 
 
 def parse_live_graph_payload(
-    payload: bytes, *, charge_work: Callable[[int], None]
+    payload: bytes,
+    *,
+    charge_work: Callable[[int], None],
+    reserve_nodes: NodeReserver | None = None,
 ) -> ParsedLiveGraph:
     """Read the exact native graph bytes as an untrusted candidate."""
     if type(payload) is not bytes:
@@ -253,7 +262,7 @@ def parse_live_graph_payload(
     charge_work_amount(charge_work, max(1, (len(payload) + 65_535) // 65_536))
     record = decode_future_candidate_json(payload)
     graph, canonical = parse_live_graph_candidate_with_bytes(
-        record, charge_work=charge_work
+        record, charge_work=charge_work, reserve_nodes=reserve_nodes
     )
     if canonical != payload:
         raise ValueError("future candidate JSON is not in canonical form")

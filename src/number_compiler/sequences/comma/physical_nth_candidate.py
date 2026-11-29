@@ -109,6 +109,16 @@ def source20_nth_candidate(
     if type(index) is not int or index < 0:
         raise ValueError("physical continuation index must be a nonnegative integer")
     graph = parse_live_graph_payload(payload, charge_work=charge_work)
+    return _source20_from_graph(graph, index, charge_work, charge_bits)
+
+
+def _source20_from_graph(
+    graph: ParsedLiveGraph,
+    index: int,
+    charge_work: Callable[[int], None],
+    charge_bits: Callable[[int], None],
+) -> int:
+    """Evaluate a source-20 query against an already checked graph snapshot."""
     prelude = source20_first_stop(charge_work=charge_work, charge_bits=charge_bits)
     digit = prelude.fork_digit
     if digit != 2 or prelude.exponent != 10:
