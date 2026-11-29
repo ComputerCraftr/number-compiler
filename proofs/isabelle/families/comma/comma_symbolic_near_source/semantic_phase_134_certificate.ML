@@ -26,7 +26,8 @@ struct
               nat a $ nat 0
         | action (_, Candidate.Landmine j) =
             Const (@{const_name Comma_Phase_Class_Landmine}, @{typ nat} --> action_type) $ nat j
-      fun certificate (key as (p,_),result) = certify_step key (action (p,result))
+      fun certificate (key as (p,_),result) parent =
+        certify_step parent key (action (p,result))
       val arithmetic = Comma_Entry_Arithmetic.natural_context ctxt
       val basis = put_simpset HOL_basic_ss ctxt
       val power = @{term "comma_phase_class_continue_power
@@ -51,8 +52,9 @@ struct
             let
               val fact = Comma_Proof_Profile.progress_scope
                 "Comma_Symbolic_Near_Source" "phase-134" (SOME cid) parent
-                ("source-class-step-p" ^ Int.toString source_phase) (fn _ =>
-                  Comma_Proof_Profile.time_stage totals "class-step" (fn () => certificate row))
+                ("source-class-step-p" ^ Int.toString source_phase) (fn invocation =>
+                  Comma_Proof_Profile.time_stage totals "class-step"
+                    (fn () => certificate row invocation))
               val _ = if (index+1) mod 16 = 0 then
                 (report phase ("verified=" ^ Int.toString (index+1)) first_visit;
                  report_totals phase) else ()
@@ -92,7 +94,7 @@ struct
           val result = @{thm comma_phase_134_intro} OF [ranged]
           val _ = report phase "assembled all 46 roots" compose
           val _ = report_totals phase
-          val _ = (case Exn.capture certificate ((phase,0),Candidate.Fork 0) of
+          val _ = (case Exn.capture (fn () => certificate ((phase,0),Candidate.Fork 0) NONE) () of
               Exn.Exn (ERROR _) => ()
             | Exn.Exn exn => Exn.reraise exn
             | Exn.Res _ => error "Continue phase probe admitted a false terminal")

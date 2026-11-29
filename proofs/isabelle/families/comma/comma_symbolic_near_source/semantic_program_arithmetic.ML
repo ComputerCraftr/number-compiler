@@ -39,7 +39,7 @@ struct
 
   (* A caller retains one normalized program context for its checked points.
      Formatting trace terms belongs to the explicitly requested profile. *)
-  fun class_step_tactic ctxt =
+  fun class_step_tactic_scoped ctxt =
     let
       val profiling = Comma_Proof_Profile.enabled ()
       fun report message =
@@ -73,14 +73,32 @@ struct
       val layer = ALLGOALS
         (CONVERSION (Conv.try_conv (unfold_round then_conv evaluate_step))
           THEN' simp_tac finish)
-      fun traced label tactic =
-        if profiling then fn state =>
-          (report (fn () => label ^ "-start");
-           Seq.map (fn result =>
-             (report (fn () => label ^ "-done"); result)) (tactic state))
-        else tactic
-    in traced "expose" (ALLGOALS (simp_tac expose)) THEN
-      REPEAT_DETERM (CHANGED_PROP (traced "layer" layer)) end
+      fun traced session lane root parent label tactic =
+        let
+          fun original state =
+            if profiling then
+              (report (fn () => label ^ "-start");
+               Seq.map (fn result =>
+                 (report (fn () => label ^ "-done"); result)) (tactic state))
+            else tactic state
+          fun pull sequence = Seq.make (fn () =>
+            Comma_Proof_Profile.detail_scope session lane root parent label (fn _ =>
+              Option.map (fn (result, rest) => (result, pull rest)) (Seq.pull sequence)))
+        in
+          if Comma_Proof_Profile.progress_mode () = "detailed" then
+            fn state => Seq.make (fn () =>
+              Comma_Proof_Profile.detail_scope session lane root parent label (fn _ =>
+                Option.map (fn (result, rest) => (result, pull rest))
+                  (Seq.pull (original state))))
+          else original
+        end
+    in fn session => fn lane => fn root => fn parent =>
+      traced session lane root parent "expose" (ALLGOALS (simp_tac expose)) THEN
+      REPEAT_DETERM (CHANGED_PROP (traced session lane root parent "layer" layer))
+    end
+
+  fun class_step_tactic ctxt =
+    class_step_tactic_scoped ctxt "Comma_Symbolic_Near_Source" "phase-134-tactic" NONE NONE
 
   (* One context-owned store for kernel-checked class-step equations. A cache
      hit must match the complete proposed action, including terminal delta and
@@ -89,10 +107,10 @@ struct
 
   fun class_step_store ctxt =
     let
-      val tactic = class_step_tactic ctxt
+      val tactic = class_step_tactic_scoped ctxt
       val cache = Unsynchronized.ref Class_Key.empty
       fun natural n = HOLogic.mk_number @{typ nat} n
-      fun certify (key as (phase,cid)) action =
+      fun certify parent (key as (phase,cid)) action =
         let
           val _ = if 0 <= phase andalso phase < 924 andalso 0 <= cid andalso cid < 46
             then () else error "Class-step source outside admitted quotient"
@@ -106,7 +124,8 @@ struct
             SOME fact => exact fact
           | NONE =>
               let
-                val fact = exact (Goal.prove ctxt [] [] proposition (fn _ => tactic))
+                val fact = exact (Goal.prove ctxt [] [] proposition (fn _ =>
+                  tactic "Comma_Symbolic_Near_Source" "phase-134" (SOME cid) parent))
                 val _ = cache := Class_Key.update (key,fact) (!cache)
               in fact end)
         end
