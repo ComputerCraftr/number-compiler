@@ -1347,3 +1347,14 @@ session Comma_Symbolic_Full_Source_Selective_Zero in comma_symbolic_full_source_
   sessions Comma_Symbolic_Full_Source_Selective_Compiler
   theories
     Comma_Symbolic_Full_Source_Selective_Zero
+
+session Comma_Symbolic_Full_Source_Selective_Shard in comma_symbolic_full_source_selective_shard = Comma_Symbolic_Full_Source_Selective_Compiler +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Full_Source_Selective_Shard
+
+session Comma_Symbolic_Full_Source_Selective_One in comma_symbolic_full_source_selective_one = Comma_Symbolic_Full_Source_Selective_Two +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Full_Source_Selective_Shard
+  theories
+    Comma_Symbolic_Full_Source_Selective_One
