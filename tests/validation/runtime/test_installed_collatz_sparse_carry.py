@@ -13,16 +13,16 @@ from tests.support.report_values import pop_observation_counters
 
 @pytest.mark.validation
 @pytest.mark.parametrize(
-    ("horizon", "beyond_word"), ((4064, False), (64, False), (4064, True))
+    ("horizon", "last_cut"), ((4064, 16), (64, 16), (4032, 32), (4032, 63), (4031, 64))
 )
-def test_installed_sparse_carry_routes(horizon: int, beyond_word: bool) -> None:
+def test_installed_sparse_carry_routes(horizon: int, last_cut: int) -> None:
     native = os.environ.get("NUMBER_COMPILER_INSTALLED_COLLATZ_PYTHON")
     pure = os.environ.get("NUMBER_COMPILER_INSTALLED_PURE_PYTHON")
     if native is None or pure is None:
         pytest.skip("requires fresh native Collatz and pure wheels")
-    valuation = 4032 if beyond_word else 4064
+    valuation = horizon if last_cut > 16 else 4064
     source = (2064683 << valuation) - 1
-    offsets = (1, 2, 4, 11, 13, 16, 32) if beyond_word else (1, 2, 4, 11, 13, 16)
+    offsets = sorted({1, 2, 4, 11, 13, 16, last_cut})
     cuts = ",".join(str(valuation + offset) for offset in offsets)
     environment = os.environ.copy()
     environment.pop("PYTHONPATH", None)
@@ -46,7 +46,7 @@ def test_installed_sparse_carry_routes(horizon: int, beyond_word: bool) -> None:
                 "--temporal-bellman-cuts",
                 cuts,
                 "--temporal-bellman-horizon",
-                str(min(horizon, valuation)),
+                str(horizon),
                 "--format",
                 "json",
             ],
@@ -69,8 +69,7 @@ def test_installed_sparse_carry_routes(horizon: int, beyond_word: bool) -> None:
         )
         packets.append(packet)
     assert packets[0] == packets[1]
-    admitted = horizon == 4064 and not beyond_word
-    if admitted:
+    if horizon == 4064:
         assert work == [
             {"native_calls": 1, "native_phases": 2032},
             {"python_phases": 2032},
@@ -83,5 +82,9 @@ def test_installed_sparse_carry_routes(horizon: int, beyond_word: bool) -> None:
             cast(dict[str, object], observation["corrected"])["first_normalized_offset"]
             is None
         )
+    elif horizon >= 128 and last_cut < 64:
+        assert work[0] == work[1]
+        assert 1 <= work[0]["python_phases"] <= horizon // 2
+        assert set(work[0]) == {"python_phases"}
     else:
         assert work == [{}, {}]

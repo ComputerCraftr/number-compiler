@@ -17,6 +17,8 @@ from number_compiler.resources.metric_keys import collatz as _keys
 
 _SparseKernel = Callable[[int, int, int, int, int], int | None]
 _WorkCounter = Callable[[str, int], None]
+_NATIVE_CARRY_WORD_BITS = 32
+_PACKED_CARRY_WORD_BITS = 64
 
 
 @dataclass(frozen=True, slots=True)
@@ -206,9 +208,11 @@ def _first_subgroup_even(
     step5 = pow(5, stride, modulus)
     extent = min(horizon, period) // stride
     limit = min(extent, budget)
-    if width <= 32 and len(boundaries) >= 2 and limit >= 128:
+    if width <= _PACKED_CARRY_WORD_BITS and len(boundaries) >= 2 and limit >= 128:
         cuts = sum(1 << cut for cut in boundaries)
-        native = _sparse_kernel(limit)
+        # The carry-mask identity has no machine word premise. The ABI for
+        # the native scalar still accepts only unsigned 32-bit operands.
+        native = _sparse_kernel(limit) if width <= _NATIVE_CARRY_WORD_BITS else None
         if native is None:
             found = _first_packed_phase(source, cuts, mask, step3, step5, limit)
             if bump_work is not None:

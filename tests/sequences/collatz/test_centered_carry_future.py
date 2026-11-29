@@ -168,3 +168,29 @@ def test_packed_sparse_phases_preserve_joint_first_hit_and_budget(
             source, cuts, horizon=4064, ledger=ledger, max_phase_states=2031
         )
     assert ledger.entries == ledger.nodes == 0
+
+
+@pytest.mark.parametrize("last_cut", (32, 47, 63))
+def test_wide_sparse_subgroup_matches_exact_carry_oracle(
+    monkeypatch: pytest.MonkeyPatch, last_cut: int
+) -> None:
+    from number_compiler.sequences.collatz import centered_carry_future as future
+
+    valuation = 4032
+    source = (2064683 << valuation) - 1
+    cuts = tuple(valuation + cut for cut in (1, 2, 4, 11, 13, 16, last_cut))
+
+    def forbidden(*_args: object) -> None:
+        raise AssertionError("wide admitted subgroup left the portable packed route")
+
+    monkeypatch.setattr(future, "_sparse_kernel", forbidden)
+    monkeypatch.setattr(future, "_first_segmented_phase", forbidden)
+    ledger = ResourceLedger()
+    signal = centered_carry_signal(source, cuts, horizon=valuation, ledger=ledger)
+    assert signal.hits.homogeneous == _literal(source, cuts, valuation)
+    assert signal.hits.corrected == _literal(source, cuts, valuation, corrected=True)
+    with pytest.raises(ValueError, match="phase budget"):
+        centered_carry_signal(
+            source, cuts, horizon=valuation, ledger=ledger, max_phase_states=128
+        )
+    assert ledger.entries == ledger.nodes == 0
