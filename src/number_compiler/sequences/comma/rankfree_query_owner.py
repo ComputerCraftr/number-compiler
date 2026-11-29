@@ -26,14 +26,16 @@ from number_compiler.sequences.comma.arithmetic import (
     sector_tropical,
 )
 from number_compiler.sequences.comma.future_live_store import (
-    _RankFreeFutureLease,
-    _RankFreeFutureStore,
-    _registered_v4_release,
+    RankFreeFutureLease,
+    RankFreeFutureStore,
+    registered_v4_release,
 )
 from number_compiler.sequences.comma.physical_writer_candidate import PhysicalFragment
 
+__all__ = ["RankFreeCommaTerm"]
 
-class _RankFreeCommaTerm:
+
+class RankFreeCommaTerm:
     """One one-based source-20 query, with a revocable ledger-owned lease."""
 
     def __init__(
@@ -62,8 +64,8 @@ class _RankFreeCommaTerm:
         )
         initialize_output_stream_metrics(self.ledger, "comma_stream")
         self._lock = RLock()
-        self._store: _RankFreeFutureStore | None = None
-        self._lease: _RankFreeFutureLease | None = None
+        self._store: RankFreeFutureStore | None = None
+        self._lease: RankFreeFutureLease | None = None
         self._value: int | None = None
         self._clock_stats: tuple[int, int, int] | None = None
         self._value_reservation: LedgerReservation | None = None
@@ -92,7 +94,7 @@ class _RankFreeCommaTerm:
         """Report registration without opening the package or admitting a query."""
         with self._lock:
             self._require_open()
-            admission = _registered_v4_release()
+            admission = registered_v4_release()
             if self._lease is not None:
                 self._lease.require_active()
             return {
@@ -129,14 +131,14 @@ class _RankFreeCommaTerm:
                 self._lease.require_active()
                 self._charge_certificate()
                 return
-            if _registered_v4_release() is None:
+            if registered_v4_release() is None:
                 raise UnresolvedSequenceTerm(
                     self.index,
                     0,
                     "rank-free-release-unregistered",
                     "no kernel-admitted global comma future is registered",
                 )
-            store = _RankFreeFutureStore(self.ledger)
+            store = RankFreeFutureStore(self.ledger)
             try:
                 lease = store.load_registered(charge_work=self._charge)
                 self._charge_certificate()

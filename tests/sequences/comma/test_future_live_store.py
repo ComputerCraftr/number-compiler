@@ -1,5 +1,6 @@
 """Rank-free admission is distinct from untrusted graph parsing."""
 
+from collections.abc import Mapping
 from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
@@ -23,7 +24,7 @@ from number_compiler.sequences.comma.future_live_graph import (
 )
 
 
-def _candidate() -> bytes:
+def candidate_payload() -> bytes:
     roots = [2] * 16
     roots[0], roots[5] = 0, 1
     return canonical_json_bytes(
@@ -41,7 +42,9 @@ def _candidate() -> bytes:
     )
 
 
-def _register(monkeypatch: pytest.MonkeyPatch, root: Path, payload: bytes) -> None:
+def register_candidate(
+    monkeypatch: pytest.MonkeyPatch, root: Path, payload: bytes
+) -> None:
     kernels = root / "kernels"
     kernels.mkdir()
     (kernels / FUTURE_PROVIDER_ASSET).write_bytes(payload)
@@ -59,7 +62,16 @@ def _register(monkeypatch: pytest.MonkeyPatch, root: Path, payload: bytes) -> No
         "_REGISTERED_V4_RELEASES",
         MappingProxyType({digest: admission}),
     )
-    monkeypatch.setattr(future_live_store, "files", lambda _name: root)
+
+    def resolve_package(_name: str) -> Path:
+        return root
+
+    monkeypatch.setattr(future_live_store, "files", resolve_package)
+
+
+def empty_release_registry() -> Mapping[str, KernelInstanceAdmission]:
+    registry: dict[str, KernelInstanceAdmission] = {}
+    return MappingProxyType(registry)
 
 
 def test_empty_registration_refuses_before_resolving_package(
@@ -69,7 +81,7 @@ def test_empty_registration_refuses_before_resolving_package(
         raise AssertionError("package data must remain unopened")
 
     monkeypatch.setattr(future_live_store, "files", forbidden)
-    store = future_live_store._RankFreeFutureStore(ResourceLedger())
+    store = future_live_store.RankFreeFutureStore(ResourceLedger())
     with pytest.raises(PermissionError, match="no rank-free"):
         store.load_registered(charge_work=lambda _: None)
     store.close()
@@ -78,8 +90,8 @@ def test_empty_registration_refuses_before_resolving_package(
 def test_same_digest_with_wrong_theorem_is_rejected_before_opening_asset(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _register(monkeypatch, tmp_path, _candidate())
-    admission = future_live_store._registered_v4_release()
+    register_candidate(monkeypatch, tmp_path, candidate_payload())
+    admission = future_live_store.registered_v4_release()
     assert admission is not None
     wrong = replace(admission, theorem_id="Other.release")
     monkeypatch.setattr(
@@ -92,7 +104,7 @@ def test_same_digest_with_wrong_theorem_is_rejected_before_opening_asset(
         raise AssertionError("wrong theorem must be refused before package access")
 
     monkeypatch.setattr(future_live_store, "files", forbidden)
-    store = future_live_store._RankFreeFutureStore(ResourceLedger())
+    store = future_live_store.RankFreeFutureStore(ResourceLedger())
     with pytest.raises(PermissionError, match="registration is invalid"):
         store.load_registered(charge_work=lambda _: None)
     store.close()
@@ -101,7 +113,7 @@ def test_same_digest_with_wrong_theorem_is_rejected_before_opening_asset(
 def test_registered_bytes_parse_once_and_are_revoked(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _register(monkeypatch, tmp_path, _candidate())
+    register_candidate(monkeypatch, tmp_path, candidate_payload())
     original = parse_live_graph_payload
     calls = 0
 
@@ -111,7 +123,7 @@ def test_registered_bytes_parse_once_and_are_revoked(
         return original(*args, **kwargs)  # type: ignore[arg-type]
 
     monkeypatch.setattr(future_live_store, "parse_live_graph_payload", parse)
-    store = future_live_store._RankFreeFutureStore(ResourceLedger())
+    store = future_live_store.RankFreeFutureStore(ResourceLedger())
     lease = store.load_registered(charge_work=lambda _: None)
     store.load_registered(charge_work=lambda _: None)
     assert lease.nth(0, charge_work=lambda _: None, charge_bits=lambda _: None) == 20
@@ -125,9 +137,9 @@ def test_registered_bytes_parse_once_and_are_revoked(
 def test_changed_bytes_and_registry_are_refused(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _register(monkeypatch, tmp_path, _candidate())
+    register_candidate(monkeypatch, tmp_path, candidate_payload())
     (tmp_path / "kernels" / FUTURE_PROVIDER_ASSET).write_bytes(b"changed")
-    store = future_live_store._RankFreeFutureStore(ResourceLedger())
+    store = future_live_store.RankFreeFutureStore(ResourceLedger())
     with pytest.raises(PermissionError, match="differs from registration"):
         store.load_registered(charge_work=lambda _: None)
     store.close()
@@ -136,9 +148,9 @@ def test_changed_bytes_and_registry_are_refused(
 def test_budget_refusal_releases_workspace(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _register(monkeypatch, tmp_path, _candidate())
+    register_candidate(monkeypatch, tmp_path, candidate_payload())
     ledger = ResourceLedger(max_nodes=1)
-    store = future_live_store._RankFreeFutureStore(ledger)
+    store = future_live_store.RankFreeFutureStore(ledger)
     with pytest.raises(BlockContextBudgetExceeded):
         store.load_registered(charge_work=lambda _: None)
     assert ledger.nodes == 0
@@ -149,11 +161,11 @@ def test_budget_refusal_releases_workspace(
 def test_registration_change_revokes_existing_lease(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _register(monkeypatch, tmp_path, _candidate())
-    store = future_live_store._RankFreeFutureStore(ResourceLedger())
+    register_candidate(monkeypatch, tmp_path, candidate_payload())
+    store = future_live_store.RankFreeFutureStore(ResourceLedger())
     lease = store.load_registered(charge_work=lambda _: None)
     monkeypatch.setattr(
-        future_live_store, "_REGISTERED_V4_RELEASES", MappingProxyType({})
+        future_live_store, "_REGISTERED_V4_RELEASES", empty_release_registry()
     )
     with pytest.raises(PermissionError, match="registration changed"):
         lease.nth(0, charge_work=lambda _: None, charge_bits=lambda _: None)
@@ -163,9 +175,9 @@ def test_registration_change_revokes_existing_lease(
 def test_reentrant_load_is_refused_without_leaking_reservations(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _register(monkeypatch, tmp_path, _candidate())
+    register_candidate(monkeypatch, tmp_path, candidate_payload())
     ledger = ResourceLedger()
-    store = future_live_store._RankFreeFutureStore(ledger)
+    store = future_live_store.RankFreeFutureStore(ledger)
     attempted = False
 
     def charge(_amount: int) -> None:
@@ -186,9 +198,9 @@ def test_reentrant_load_is_refused_without_leaking_reservations(
 def test_close_during_load_rolls_back_reservation(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _register(monkeypatch, tmp_path, _candidate())
+    register_candidate(monkeypatch, tmp_path, candidate_payload())
     ledger = ResourceLedger()
-    store = future_live_store._RankFreeFutureStore(ledger)
+    store = future_live_store.RankFreeFutureStore(ledger)
 
     def charge(_amount: int) -> None:
         store.close()

@@ -26,7 +26,7 @@ from number_compiler.sequences.comma.future_live_graph import (
     parse_live_graph_payload,
 )
 from number_compiler.sequences.comma.future_source_mdd import SourceBranch
-from number_compiler.sequences.comma.physical_nth_candidate import _source20_from_graph
+from number_compiler.sequences.comma.physical_nth_candidate import source20_from_graph
 from number_compiler.sequences.comma.physical_writer_candidate import PhysicalFragment
 
 V4_RELEASE_SESSION_ID: Final = "Comma_Symbolic_Release_Instance"
@@ -56,7 +56,7 @@ _REGISTERED_V4_RELEASES: Final[Mapping[str, KernelInstanceAdmission]] = (
 )
 
 
-def _registered_v4_release() -> KernelInstanceAdmission | None:
+def registered_v4_release() -> KernelInstanceAdmission | None:
     """Read one exact immutable registration without opening package data."""
     registry = _REGISTERED_V4_RELEASES
     if type(registry) is not MappingProxyType:
@@ -103,7 +103,7 @@ def _admission_signature(admission: KernelInstanceAdmission) -> tuple[object, ..
     )
 
 
-class _RankFreeFutureStore:
+class RankFreeFutureStore:
     """Own one admitted graph and its ledger reservation for a query owner."""
 
     def __init__(self, ledger: ResourceLedger) -> None:
@@ -118,9 +118,14 @@ class _RankFreeFutureStore:
         self._closed = False
         self._loading = False
 
+    @property
+    def resource_ledger(self) -> ResourceLedger:
+        """Expose the ledger that scopes leases issued by this store."""
+        return self._ledger
+
     def load_registered(
         self, *, charge_work: Callable[[int], None]
-    ) -> _RankFreeFutureLease:
+    ) -> RankFreeFutureLease:
         """Load once only after registry, digest and canonical schema all agree."""
         if not callable(charge_work):
             raise TypeError("rank-free Future admission needs a work charger")
@@ -131,14 +136,14 @@ class _RankFreeFutureStore:
                 raise PermissionError("rank-free Future load is already active")
             self._loading = True
             try:
-                admission = _registered_v4_release()
+                admission = registered_v4_release()
                 if admission is None:
                     raise PermissionError("no rank-free Future release is registered")
                 signature = _admission_signature(admission)
                 if self._graph is not None:
                     if self._admission != signature:
                         raise PermissionError("rank-free Future registration changed")
-                    return _RankFreeFutureLease(self, _LEASE_SEAL)
+                    return RankFreeFutureLease(self, _LEASE_SEAL)
                 resource = files("number_compiler").joinpath(
                     "kernels", FUTURE_PROVIDER_ASSET
                 )
@@ -168,7 +173,7 @@ class _RankFreeFutureStore:
                         raise PermissionError(
                             "rank-free Future canonical digest changed"
                         )
-                    refreshed = _registered_v4_release()
+                    refreshed = registered_v4_release()
                     if (
                         self._closed
                         or refreshed is None
@@ -195,19 +200,19 @@ class _RankFreeFutureStore:
                 self._graph = graph
                 self._admission = signature
                 self._reservation = reservation
-                return _RankFreeFutureLease(self, _LEASE_SEAL)
+                return RankFreeFutureLease(self, _LEASE_SEAL)
             finally:
                 self._loading = False
 
-    def _require_active(self) -> None:
+    def require_active(self) -> None:
         with self._lock:
             if self._closed or self._graph is None or self._admission is None:
                 raise PermissionError("rank-free Future store has no active admission")
-            current = _registered_v4_release()
+            current = registered_v4_release()
             if current is None or _admission_signature(current) != self._admission:
                 raise PermissionError("rank-free Future registration changed")
 
-    def _nth(
+    def nth(
         self,
         index: int,
         *,
@@ -224,11 +229,11 @@ class _RankFreeFutureStore:
             graph, admission = self._graph, self._admission
             if self._closed or graph is None or admission is None:
                 raise PermissionError("rank-free Future store has no active admission")
-            current = _registered_v4_release()
+            current = registered_v4_release()
             if current is None or _admission_signature(current) != admission:
                 raise PermissionError("rank-free Future registration changed")
-            value = _source20_from_graph(graph, index, charge_work, charge_bits, visit)
-            current = _registered_v4_release()
+            value = source20_from_graph(graph, index, charge_work, charge_bits, visit)
+            current = registered_v4_release()
             if (
                 self._closed
                 or self._graph is not graph
@@ -254,21 +259,21 @@ class _RankFreeFutureStore:
 _LEASE_SEAL = object()
 
 
-class _RankFreeFutureLease:
+class RankFreeFutureLease:
     """Revocable query capability tied to the store's resource ledger."""
 
-    def __init__(self, store: _RankFreeFutureStore, seal: object) -> None:
-        if seal is not _LEASE_SEAL or type(store) is not _RankFreeFutureStore:
+    def __init__(self, store: RankFreeFutureStore, seal: object) -> None:
+        if seal is not _LEASE_SEAL or type(store) is not RankFreeFutureStore:
             raise PermissionError("rank-free Future leases are issued by the store")
         self._store = store
 
     @property
     def resource_ledger(self) -> ResourceLedger:
-        return self._store._ledger
+        return self._store.resource_ledger
 
     def require_active(self) -> None:
         """Check registration and lifetime before using retained results."""
-        self._store._require_active()
+        self._store.require_active()
 
     def nth(
         self,
@@ -278,6 +283,6 @@ class _RankFreeFutureLease:
         charge_bits: Callable[[int], None],
         visit: Callable[[PhysicalFragment | None, int], None] | None = None,
     ) -> int:
-        return self._store._nth(
+        return self._store.nth(
             index, charge_work=charge_work, charge_bits=charge_bits, visit=visit
         )
