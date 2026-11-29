@@ -8,6 +8,7 @@ successor pair word or integer endpoint.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from functools import partial
@@ -784,7 +785,20 @@ class ReverseBoundaryWindowObserver:
             if exact_source.base != 10:
                 raise ValueError("boundary source workspace is not decimal")
             source_digits = exact_source.digits
-        width = len(source_digits)
+        width, edge_work = len(source_digits), 0
+        if exact_source is not None and os.getenv(
+            "NUMBER_COMPILER_ENABLE_Q19_EDGE_CHECKPOINT"
+        ):
+            from .q19_edge_checkpoint import publish_source_edges
+
+            result, edge_work = publish_source_edges(
+                self,
+                source_digits,
+                self._cache_observation,
+                lambda: self._observation_memo.__delitem__(self.binding),
+            )
+            if result is not None:
+                return result
         candidates = tuple(digits for digits in (2, 4, 8) if 2 * digits + 1 <= width)
         if not candidates:
             result = self._unavailable(
@@ -824,7 +838,8 @@ class ReverseBoundaryWindowObserver:
                     source_carry = source_ports.carry(width - window_digits)
                 used_before = sum(self._engine_work(item) for item in engines)
                 remaining = max(
-                    0, self.max_compositions - (used_before - work_before[2])
+                    0,
+                    self.max_compositions - edge_work - (used_before - work_before[2]),
                 )
                 outcomes = engine.advance(
                     frozenset({initial}),

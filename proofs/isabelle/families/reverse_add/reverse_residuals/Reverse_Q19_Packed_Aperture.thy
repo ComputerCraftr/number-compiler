@@ -36,6 +36,40 @@ proof -
     by (simp only: step_def take_map take_zip low high z)
 qed
 
+theorem reverse_native_outer_reset_edge_digits:
+  fixes outer inner center :: "nat list"
+  assumes reset: "r \<noteq> 9"
+  defines "b \<equiv> carry_out (9 < r) (rev outer)"
+    and "src \<equiv> (outer @ r # inner) @ center @ rev (outer @ r # inner)"
+  shows "carry_out False src = b"
+    and "take (length outer) (digits src) = emit False outer"
+    and "take (length outer) (rev (digits src)) =
+      take (length outer) ((if b then [1] else []) @
+        rev (emit (9 < r) (rev outer)))"
+    and "length (digits src) = length src + (if b then 1 else 0)"
+proof -
+  let ?half = "outer @ r # inner"
+  have d: "\<And>c. carry_apply (domain r) c = (9 < r)"
+    using reset by (auto simp: domain_def)
+  have k: "\<And>c. carry_out c (rev ?half) = b"
+    by (simp add: b_def carry_out_append reverse_native_carry_out_cons d)
+  have birth: "carry_out False src = b"
+    by (simp only: src_def carry_out_append k)
+  show "carry_out False src = b" by (rule birth)
+  show "take (length outer) (digits src) = emit False outer"
+    by (simp add: src_def digits_def emit_append take_append)
+  have high: "take (length outer + (if b then 1 else 0)) (rev (digits src)) =
+      (if b then [1] else []) @ rev (emit (9 < r) (rev outer))"
+    using birth by (cases b; simp add: src_def digits_def emit_append d rev_append
+        take_append carry_out_append k)
+  show "take (length outer) (rev (digits src)) =
+      take (length outer) ((if b then [1] else []) @
+        rev (emit (9 < r) (rev outer)))"
+    using arg_cong[OF high, where f="take (length outer)"] by simp
+  show "length (digits src) = length src + (if b then 1 else 0)"
+    using birth by (simp add: digits_def)
+qed
+
 lemma packed_reset_independent:
   assumes "\<exists>x\<in>set xs. x \<noteq> 9"
   shows "carry_out a xs = carry_out b xs"
@@ -355,7 +389,8 @@ qed
 
 ML \<open>
   val thms = @{thms q19_plane_machine_source_carry q19_plane_machine_reverse_word
-    q19_plane_two_physical_digits reverse_native_outer_reset_step packed_reset_aperture
+    q19_plane_two_physical_digits reverse_native_outer_reset_step
+    reverse_native_outer_reset_edge_digits packed_reset_aperture
     packed_tile_physical_column q19_outer_clock_physical reverse_native_packed_four_physical reverse_native_four_width_readout};
   val _ = if null (Thm_Deps.all_oracles thms) andalso not (Thm_Deps.has_skip_proof thms)
     then () else error "Untrusted packed reverse/add action";
