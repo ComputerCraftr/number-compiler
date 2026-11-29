@@ -791,6 +791,11 @@ def _certify_reserved(
         enabled=allow_birth,
     )
     source_pair_inspections += inspected
+    quiet_return = False
+    if guarded_inlet is not None and digits is not None and horizon >= 4:
+        quiet_return = _birth.retained_quiet_return(
+            owner, source, max_states=source_pair_inspections
+        )
     for tick in range(horizon):
         owner.ledger.bump(_reverse_add_keys.REVERSE_Q19_BORDER_CONTROL_STEPS)
         outer_trace.append(_birth.forced_outer_pair(tiles, k))
@@ -799,9 +804,14 @@ def _certify_reserved(
         )
         future: set[tuple[int, int]] = set()
         possibilities: set[int] = set()
+        quiet_inlet = (
+            quiet_return and tick == 3 and _birth.quiet_return_ready(bits, outer_trace)
+        )
         for high_tile, low_tile in tiles:
             owner.ledger.bump(_reverse_add_keys.REVERSE_Q19_BORDER_CONTROL_STATE_VISITS)
-            admitted = _birth.border_inlets(tick, incoming, guarded_inlet)
+            admitted = _birth.border_inlets(
+                tick, incoming, guarded_inlet, quiet_return=quiet_inlet
+            )
             port = border_carry_port(BorderTile(k, high_tile, low_tile), admitted)
             for edge in port.edges:
                 owner.ledger.bump(

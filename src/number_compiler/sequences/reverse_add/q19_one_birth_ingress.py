@@ -18,6 +18,7 @@ from number_compiler.resources.metric_keys import reverse_add as _reverse_add_ke
 
 if TYPE_CHECKING:
     from .border_carry_safety import BorderTile
+    from .q19_border_control import CertifiedBorderGrowth
     from .q19_occurrence import ReversePairOutputOccurrence
     from .q19_output import ReversePairQ19OutputOwner
 
@@ -120,11 +121,61 @@ def bound_first_birth_inlet(
     return carry, visited
 
 
-def border_inlets(tick: int, initial: int, guarded: int | None) -> tuple[int, ...]:
+def border_inlets(
+    tick: int, initial: int, guarded: int | None, *, quiet_return: bool = False
+) -> tuple[int, ...]:
     """Select only source-authorized carries at this physical boundary."""
     if tick == 0:
         return (initial,)
-    return (guarded,) if tick == 1 and guarded is not None else (0, 1)
+    if tick == 1 and guarded is not None:
+        return (guarded,)
+    return (1,) if tick == 3 and quiet_return else (0, 1)
+
+
+def issued_quiet_return(candidate: CertifiedBorderGrowth | None) -> bool:
+    """Recognize the checked quiet-window premise on an issued six-cell tile.
+
+    The caller must authenticate the candidate against the same owner and
+    source and check the subsequent physical birth before using the result.
+    """
+    if candidate is None or candidate.growth_word != (1, 0):
+        return False
+    if len(candidate.window_tiles) != 3:
+        return False
+    tile = candidate.window_tiles[1]
+    if tile is None or tile.k != 6:
+        return False
+    high, low = tile.high, tile.low
+    sums = []
+    for power in (100000, 10000, 1000, 100, 10, 1):
+        sums.append(high // power % 10 + low % 10)
+        low //= 10
+    return sums == [8, 10, 4, 4, 4, 4]
+
+
+def retained_quiet_return(
+    owner: ReversePairQ19OutputOwner,
+    source: ReversePairOutputOccurrence,
+    *,
+    max_states: int,
+) -> bool:
+    """Reuse a complete six-cell receipt only under the current budget."""
+    prior = owner.issuance_registry.lookup_border(source, 2, 6)
+    if prior is None:
+        return False
+    prior.validate(owner, source)
+    budget = max(
+        prior.max_visited_states, prior.source_pair_inspections, prior.aperture_budget
+    )
+    return budget <= max_states and issued_quiet_return(prior)
+
+
+def quiet_return_ready(bits: list[int], outer: list[tuple[int, int] | None]) -> bool:
+    """Require the physical quiet/birth and the theorem's outer pair."""
+    if bits != [1, 0, 1]:
+        return False
+    pair = outer[2]
+    return pair is not None and sum(pair) == 17
 
 
 def forced_outer_pair(

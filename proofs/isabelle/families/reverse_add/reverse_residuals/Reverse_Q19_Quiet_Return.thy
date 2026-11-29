@@ -94,8 +94,22 @@ proof -
     target_width by simp
 qed
 
+text \<open>The retained six-cell window belongs to the first successor of
+the same issued source.  Its conclusion is the two-cell inlet after the
+next quiet and birth, not an inlet at the six-cell cut.\<close>
+
+corollary q19_issued_source_quiet_return:
+  assumes valid: "valid_pair source"
+      and prefix: "take 6 (step source) = [8,10,4,4,4,4]"
+      and quiet: "\<not> carry_out False (step source)"
+      and outer: "step (step source) ! 0 = 17"
+      and birth: "carry_out False (step (step source))"
+  shows "carry_out False (rev (drop 2 (step (step (step source)))))"
+  using q19_issued_quiet_window_return[OF valid_pair_successor[OF valid]
+      prefix quiet outer birth] .
+
 ML \<open>
-  val checked = @{thms q19_issued_quiet_window_return};
+  val checked = @{thms q19_issued_quiet_window_return q19_issued_source_quiet_return};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Q19 quiet return depends on an oracle";
   val _ = if Thm_Deps.has_skip_proof checked then
