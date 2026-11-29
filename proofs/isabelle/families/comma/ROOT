@@ -1319,3 +1319,8 @@ session Comma_Decisive_C1_Entry_Audit in comma_decisive_c1_entry_audit = Comma_D
   sessions Comma_AddSub_Entry_Core_Bridge
   theories
     Comma_Decisive_C1_Entry_Audit
+
+session Comma_Symbolic_B32_Base_Row_Smoke in comma_symbolic_b32_base_row_smoke = Comma_Symbolic_B32_Dyadic +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_Smoke
