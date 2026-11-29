@@ -91,35 +91,40 @@ struct
             then () else error "Sparse dyadic replay lost the exact level request"
           val _ = checked_rows (Thm.term_of (Thm.rhs_of eq))
         in eq end
+      fun level_request seeds k = levels $ nat k $ seeds
+
+      fun base seeds =
+        Comma_Proof_Profile.semantic_scope session "sparse-dyadic" (SOME 0) NONE
+          "dyadic-level" (fn _ => let
+            val _ = checked_rows seeds
+            val request = level_request seeds 0
+            val context = replay |> Simplifier.add_simps @{thms comma_sparse_levels.simps(1)}
+          in output request (Simplifier.rewrite context (Thm.cterm_of ctxt request)) end)
+
+      fun square seeds level previous =
+        Comma_Proof_Profile.semantic_scope session "sparse-dyadic" (SOME (level+1)) NONE
+          "dyadic-level" (fn parent => let
+            val _ = if level >= 0 andalso level < 5 then () else error "Invalid B32 dyadic level"
+            val _ = output (level_request seeds level) previous
+            val step = Drule.infer_instantiate ctxt
+              [(("k",0),Thm.cterm_of ctxt (nat level)),(("rows",0),Thm.cterm_of ctxt seeds)]
+              @{thm comma_sparse_levels.simps(2)}
+            val rules = replay |> Simplifier.add_simps
+              @{thms power_numeral_even power_numeral_odd power_one_right power_0}
+            val explicit = rules |> Simplifier.add_simps [previous]
+            val expanded = mk_meta_eq step
+            val index = Conv.fun_conv (Conv.arg_conv (Simplifier.rewrite arithmetic))
+              (Thm.lhs_of expanded)
+            val prefix = Thm.transitive (Thm.symmetric index) expanded
+            val next = Comma_Proof_Profile.detail_scope session "sparse-dyadic" (SOME (level+1))
+              parent "square-replay" (fn _ =>
+                Simplifier.rewrite explicit (Thm.rhs_of expanded))
+          in output (level_request seeds (level+1)) (Thm.transitive prefix next) end)
+
       fun compile seeds =
-        let
-          val _ = checked_rows seeds
-          fun request k = levels $ nat k $ seeds
-          fun lhs k = Thm.cterm_of ctxt (request k)
-          val base = Comma_Proof_Profile.semantic_scope session "sparse-dyadic" (SOME 0) NONE
-            "dyadic-level" (fn _ =>
-              output (request 0)
-                (Simplifier.rewrite (replay |> Simplifier.add_simps @{thms comma_sparse_levels.simps(1)})
-                  (lhs 0)))
-          fun successor (level, previous) =
-            Comma_Proof_Profile.semantic_scope session "sparse-dyadic" (SOME (level+1)) NONE
-              "dyadic-level" (fn parent => let
-                val step = Drule.infer_instantiate ctxt
-                  [(("k",0),Thm.cterm_of ctxt (nat level)),(("rows",0),Thm.cterm_of ctxt seeds)]
-                  @{thm comma_sparse_levels.simps(2)}
-                val rules = replay |> Simplifier.add_simps
-                  @{thms power_numeral_even power_numeral_odd power_one_right power_0}
-                val explicit = rules |> Simplifier.add_simps [previous]
-                val expanded = mk_meta_eq step
-                val index = Conv.fun_conv (Conv.arg_conv (Simplifier.rewrite arithmetic))
-                  (Thm.lhs_of expanded)
-                val prefix = Thm.transitive (Thm.symmetric index) expanded
-                val next = Comma_Proof_Profile.detail_scope session "sparse-dyadic" (SOME (level+1))
-                  parent "square-replay" (fn _ =>
-                    Simplifier.rewrite explicit (Thm.rhs_of expanded))
-              in output (request (level+1)) (Thm.transitive prefix next) end)
-          fun extend k acc = successor (k,hd acc) :: acc
-        in rev (fold extend (0 upto 4) [base]) end
+        let fun extend k acc = square seeds k (hd acc) :: acc
+        in rev (fold extend (0 upto 4) [base seeds]) end
+
       fun compact_join span left right =
         Comma_Proof_Profile.semantic_scope session "sparse-dyadic" NONE NONE
           "single-receiver-join" (fn _ =>
@@ -149,7 +154,7 @@ struct
                   ALLGOALS (asm_full_simp_tac (Comma_Entry_Arithmetic.natural_context context
                     |> Simplifier.add_simps @{thms list.size list.set insert_iff empty_iff})))
             in Thm.transitive last (mk_meta_eq certified) RS @{thm meta_eq_to_obj_eq} end)
-      fun certify source_facts =
+      fun seed_equivalence source_facts =
         let
           val _ = if length source_facts = 46 then ()
             else error "Sparse B32 source publication requires 46 class receipts"
@@ -181,6 +186,11 @@ struct
             (Thm.cterm_of ctxt (@{term "comma_guarded_bad_levels 0"}))
           val seed = Conv.fconv_rule
             (Conv.arg_conv (Conv.arg_conv (Conv.rewr_conv (Thm.symmetric actuals)))) literal
+        in {seeds=seeds,seed=seed} end
+
+      fun certify source_facts =
+        let
+          val {seeds,seed} = seed_equivalence source_facts
           val levels = compile seeds
           val closed = close (List.last levels)
           val provider = @{thm comma_sparse_level_closes} OF [seed,closed]
@@ -190,8 +200,9 @@ struct
               Comma_Proof_Dependency_Audit.symbolic_release_paths) checked
           val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
             then () else error "Concrete sparse B32 source used an oracle or skipped proof"
-        in {provider=provider,levels=levels,closure=closed} end
-    in {compile=compile,compact_join=compact_join,close=close,certify=certify} end
+        in {provider=provider,seed=seed,levels=levels,closure=closed} end
+    in {base=base,square=square,compile=compile,compact_join=compact_join,close=close,
+      seed_equivalence=seed_equivalence,certify=certify} end
   fun make ctxt session = make_mode ctxt session false
   fun make_full ctxt session = make_mode ctxt session true
 end
