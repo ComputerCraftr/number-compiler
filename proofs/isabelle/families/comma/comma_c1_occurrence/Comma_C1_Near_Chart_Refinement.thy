@@ -1,6 +1,6 @@
 theory Comma_C1_Near_Chart_Refinement
   imports Comma_C1_Entry_Chart_Refinement
-    Comma_Near_Period.Comma_Near_Period
+    Comma_Source_First_Sector.Comma_Source_First_Sector
 begin
 
 text \<open>A strict Near prefix is a fixed-sector C1 source segment.  The
@@ -9,57 +9,6 @@ reserved boundary margin; source admission therefore certifies every
 physical step, while the 924-phase selector remains an independent input
 to the finite chart state.  A prefix ending at a fork, landmine, or sector
 crossing is deliberately outside this theorem.\<close>
-
-lemma comma_near_prefix_endpoint_reserve:
-  fixes n f h t :: nat
-  assumes sector: "1 \<le> f" "f \<le> 9"
-    and initial: "1 \<le> h" "h \<le> 540"
-    and positive: "0 < n"
-    and path: "comma_near_prefix n f h t"
-  shows "(if f < 9 then 2 else 1) \<le> t"
-  using path sector initial positive
-proof (induction n arbitrary: h)
-  case 0
-  then show ?case by simp
-next
-  case (Suc n)
-  have h_bounds: "1 \<le> h" "h \<le> 540" using Suc.prems by auto
-  obtain j where step:
-      "comma_finite_step 0 (Comma_Near f 0 h) =
-        Comma_Next (Comma_Near f 0 j)"
-    and tail: "comma_near_prefix n f j t"
-    using Suc.prems by auto
-  let ?d = "(10 - h mod 10) mod 10"
-  have step_formula:
-      "10 * ?d + f + (if f < 9 then 1 else 0) < h"
-      "j = h - (10 * ?d + f)"
-    using step sector h_bounds
-    by (auto simp: comma_near_internal_iff
-      [OF sector(1) sector(2) h_bounds(1) h_bounds(2)])
-  have margin: "(if f < 9 then 1 else 0) < j"
-    using step_formula by (simp only: less_diff_conv add.commute)
-  have j_reserve: "(if f < 9 then 2 else 1) \<le> j"
-    using margin by (cases "f < 9") simp_all
-  have j_bounds: "1 \<le> j" "j \<le> 540"
-  proof -
-    show "1 \<le> j" using j_reserve by (cases "f < 9") simp_all
-    have "j \<le> h" using step_formula(2) by simp
-    then show "j \<le> 540" by (rule order_trans[OF _ h_bounds(2)])
-  qed
-  show ?case
-  proof (cases "n = 0")
-    case True
-    then have "t = j" using tail by simp
-    then show ?thesis using j_reserve by simp
-  next
-    case False
-    have tail_positive: "0 < n" using False by simp
-    have tail_reserve:
-      "(if f < 9 then 2 else 1) \<le> t"
-      by (rule Suc.IH[OF tail sector j_bounds tail_positive])
-    show ?thesis by (rule tail_reserve)
-  qed
-qed
 
 theorem comma_c1_near_chart_prefix_refinement:
   fixes f p delta h t n q prefix k low :: nat
