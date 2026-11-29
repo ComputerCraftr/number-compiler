@@ -1329,3 +1329,15 @@ session Comma_Symbolic_Full_Source_Complement in comma_symbolic_full_source_comp
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_Full_Source_Complement
+
+session Comma_Symbolic_Full_Source_Selective_Compiler in comma_symbolic_full_source_selective_compiler = Comma_Symbolic_Full_Source_Complement +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Boundary_Raw_Compiler Comma_Symbolic_B32_Atoms
+  theories
+    Comma_Symbolic_Full_Source_Selective_Compiler
+
+session Comma_Symbolic_Full_Source_Selective_Two in comma_symbolic_full_source_selective_two = Comma_Symbolic_B32_Grouped_Class_Two +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Full_Source_Selective_Compiler
+  theories
+    Comma_Symbolic_Full_Source_Selective_Two
