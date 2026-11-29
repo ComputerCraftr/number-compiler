@@ -2,6 +2,10 @@
 
 from typing import Final
 
+DOUBLE_REVERSE_C0_POINT_ACQUISITIONS: Final = "double_reverse_c0_point_acquisitions"
+DOUBLE_REVERSE_C0_POINT_CACHE_HITS: Final = "double_reverse_c0_point_cache_hits"
+DOUBLE_REVERSE_C0_POINT_PUBLICATIONS: Final = "double_reverse_c0_point_publications"
+
 DOUBLE_REVERSE_BOUNDARY_CANDIDATE_CLASSIFICATIONS: Final = (
     "double_reverse_boundary_candidate_classifications"
 )

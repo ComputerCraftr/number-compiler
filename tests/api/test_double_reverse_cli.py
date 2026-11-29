@@ -3,19 +3,85 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 
 import pytest
 
 from number_compiler.api import cli, cli_render
+from number_compiler.api.cli_context import QueryContext
 from number_compiler.api.cli_requests import parse_request
 from number_compiler.api.cli_types import NoObservations
 from number_compiler.api.number_api import DoubleReverseTermPayload, NumberCompiler
 from number_compiler.api.query_types import DoubleReverseTermQuery
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
 
 
 def _forbidden(*args: object, **kwargs: object) -> None:
     raise AssertionError("a value renderer ran for an information-only query")
+
+
+def test_same_compiler_reuses_only_the_matching_c0_point(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
+        C0PointedAperture,
+    )
+
+    count = 0
+
+    def acquire(*args: object, **kwargs: object) -> C0PointedAperture | None:
+        nonlocal count
+        count += 1
+        if args[0] == 3:
+            return None
+        return C0PointedAperture(6, 5000, 1, 1, 3875, 3044, 1, 1, False)
+
+    monkeypatch.setattr(
+        "number_compiler.sequences.double_reverse.c0_pointed_aperture.c0_pointed_aperture",
+        acquire,
+    )
+    compiler = NumberCompiler(max_cached_terms=2)
+
+    def query(index: int, seed: int = 1, position: int = 414) -> Mapping[str, object]:
+        request = parse_request(
+            [
+                "2rev10",
+                "--seed",
+                str(seed),
+                "--nth",
+                str(index),
+                "--no-value",
+                "--max-state-bits",
+                "16384",
+                "--info",
+                "spatial.stencil",
+                "--spatial-stencil-position",
+                str(position),
+                "--format",
+                "json",
+            ]
+        )
+        assert request is not None
+        with QueryContext(request, compiler) as context:
+            return context.information()["spatial.stencil"]
+
+    first = query(9967)
+    assert query(9967) == first
+    assert count == 1 and compiler.powered_cache_info()["hits"] == 1
+    with pytest.raises(BlockContextBudgetExceeded, match="step budget"):
+        query(9967, seed=3)
+    assert compiler.powered_cache_info()["retained_terms"] == 1
+    assert compiler.powered_cache_info()["evictions"] == 0
+    assert query(9967) == first and count == 2
+    query(9969)
+    query(9967, seed=2)
+    assert count == 4 and compiler.powered_cache_info()["evictions"] == 1
+    query(9967)
+    assert count == 5
+    assert compiler.powered_cache_info()["retained_terms"] == 2
+    compiler.clear_powered_cache()
+    assert compiler.powered_cache_info()["retained_terms"] == 0
 
 
 @pytest.mark.parametrize(

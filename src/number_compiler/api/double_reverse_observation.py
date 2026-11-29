@@ -71,21 +71,45 @@ def _observe(context: QueryContext, name: ObservationId, view: View | None) -> P
         and context.request.presentation.no_value
         and context.request.observations.info == (ObservationId.SPATIAL_STENCIL,)
     ):
-        from number_compiler.resources.ledger import ResourceLedger
         from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
-            c0_pointed_aperture,
+            C0PointedAperture,
+            C0PointedDemand,
+            C0PointedOwner,
         )
 
-        point = c0_pointed_aperture(
+        demand = C0PointedDemand(
             query.seed,
             query.index,
             options.stencil_position,
-            max_steps=query.max_steps,
-            max_state_bits=query.max_state_bits,
-            ledger=ResourceLedger(
-                context.compiler.max_context_nodes, context.compiler.max_cache_entries
-            ),
+            query.max_steps,
+            query.max_state_bits,
         )
+
+        point: C0PointedAperture | None = None
+
+        def issue() -> C0PointedOwner:
+            nonlocal point
+            created = C0PointedOwner(
+                demand,
+                max_nodes=context.compiler.max_context_nodes,
+                max_cache_entries=context.compiler.max_cache_entries,
+            )
+            point = created.acquire(demand)
+            return created
+
+        owner = context.compiler.powered_term(
+            (C0PointedOwner, demand),
+            C0PointedOwner,
+            issue,
+            lambda value: value.matches(
+                demand,
+                context.compiler.max_context_nodes,
+                context.compiler.max_cache_entries,
+            ),
+            retain=lambda value: value.has_result,
+        )
+        if point is None and owner.has_result:
+            point = owner.acquire(demand)
         if point is not None:
             return publish_observation(
                 context, name, point.packet(options.stencil_position)

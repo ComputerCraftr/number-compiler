@@ -471,12 +471,16 @@ class NumberCompiler:
         expected_type: type[_PoweredOwner],
         create: Callable[[], _PoweredOwner],
         is_valid: Callable[[_PoweredOwner], bool],
+        *,
+        retain: Callable[[_PoweredOwner], bool] | None = None,
     ) -> _PoweredOwner:
         """Reuse one family-admitted owner without knowing family semantics.
 
         Projection adapters own keys, construction, and source/budget checks.
         This shared boundary only enforces exact owner type, validity, and LRU
         retention; it never reconstructs or interprets a family action.
+        A retention predicate may reject an incomplete or unretained result
+        without evicting an existing owner.
         """
         found = self._powered_terms.get(key)
         if found is not None:
@@ -491,7 +495,7 @@ class NumberCompiler:
         term = create()
         if type(term) is not expected_type:
             raise TypeError("powered owner factory returned a foreign owner")
-        if self._max_cached_terms:
+        if self._max_cached_terms and (retain is None or retain(term)):
             if len(self._powered_terms) == self._max_cached_terms:
                 self._powered_terms.popitem(last=False)
                 self._powered_evictions += 1

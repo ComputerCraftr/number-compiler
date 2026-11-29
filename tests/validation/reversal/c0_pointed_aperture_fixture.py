@@ -10,6 +10,9 @@ from importlib.metadata import distribution
 from io import StringIO
 from unittest.mock import patch
 
+from number_compiler.api.cli_context import QueryContext
+from number_compiler.api.cli_requests import parse_request
+from number_compiler.api.number_api import NumberCompiler
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.double_reverse import c0_pointed_aperture
@@ -106,6 +109,49 @@ def main(expect_native: bool) -> None:
         3579744,
     )
     assert second.prefix_steps == 3875 and second.clipped_cells > first.clipped_cells
+
+    compiler = NumberCompiler(max_cached_terms=4)
+    owners: list[c0_pointed_aperture.C0PointedOwner] = []
+    original_acquire = c0_pointed_aperture.C0PointedOwner.acquire
+
+    def trace_owner(
+        owner: c0_pointed_aperture.C0PointedOwner,
+        demand: c0_pointed_aperture.C0PointedDemand,
+    ) -> c0_pointed_aperture.C0PointedAperture | None:
+        owners.append(owner)
+        return original_acquire(owner, demand)
+
+    for source, tick, expected in ((1, 9967, 6), (1, 9969, 4), (4, 9967, 4)):
+        request = parse_request(
+            [
+                "2rev10",
+                "--seed",
+                str(source),
+                "--nth",
+                str(tick),
+                "--no-value",
+                "--info",
+                "spatial.stencil",
+                "--spatial-stencil-position",
+                "414",
+                "--max-state-bits",
+                "16384",
+                "--format",
+                "json",
+            ]
+        )
+        assert request is not None
+        with patch.object(c0_pointed_aperture.C0PointedOwner, "acquire", trace_owner):
+            for _ in range(2):
+                with QueryContext(request, compiler) as context:
+                    packet = context.information()["spatial.stencil"]
+                    assert packet["digit"] == expected
+        assert owners[-1] is owners[-2]
+        assert owners[-1].ledger.counters["double_reverse_c0_point_acquisitions"] == 1
+        assert owners[-1].ledger.counters["double_reverse_c0_point_publications"] == 1
+        assert owners[-1].ledger.counters["double_reverse_c0_point_cache_hits"] == 1
+    assert len({id(owner) for owner in owners}) == 3
+    compiler.clear_powered_cache()
     for position, options in (
         ("414", ()),
         ("414", ("--max-state-bits", "15495")),

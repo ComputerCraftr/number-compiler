@@ -6,8 +6,14 @@ import os
 from dataclasses import dataclass
 from typing import Protocol, cast
 
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.kernels import reflected_multiply_module
-from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
+from number_compiler.resources.ledger import (
+    LedgerReservation,
+    OwnedMemo,
+    ResourceLedger,
+)
+from number_compiler.resources.metric_keys import double_reverse as _keys
 
 from .pointed_four_tick_digit import four_tick_source_responses
 from .stencil_moore import DIGIT_STENCIL_MOORE
@@ -148,6 +154,99 @@ class C0PointedAperture:
             "paired_steps": self.paired_steps,
             "scope": "source-certified pointed cylinder",
         }
+
+
+@dataclass(frozen=True, slots=True)
+class C0PointedDemand:
+    """A physical point and its receiving policy, distinct from action IDs."""
+
+    seed: int
+    generation: int
+    position: int
+    max_steps: int
+    max_state_bits: int
+
+
+class C0PointedOwner:
+    """Retain a completed source-bound observation in the compiler's LRU."""
+
+    def __init__(
+        self,
+        demand: C0PointedDemand,
+        *,
+        max_nodes: int | None,
+        max_cache_entries: int | None,
+    ) -> None:
+        self.demand = demand
+        self.ledger = ResourceLedger(max_nodes, max_cache_entries)
+        owner = self.ledger.register("C0-point-result", "observation-result")
+        demand_limbs = sum(
+            max(1, (value.bit_length() + 63) // 64)
+            for value in (
+                demand.seed,
+                demand.generation,
+                demand.position,
+                demand.max_steps,
+                demand.max_state_bits,
+            )
+        )
+        self._result: OwnedMemo[int, C0PointedAperture] = OwnedMemo(
+            self.ledger, owner, nodes_per_entry=16 + demand_limbs
+        )
+
+    @property
+    def has_result(self) -> bool:
+        """Permit LRU retention only after the result was published."""
+        return bool(self._result)
+
+    def matches(
+        self,
+        demand: C0PointedDemand,
+        max_nodes: int | None,
+        max_cache_entries: int | None,
+    ) -> bool:
+        """Bind the current receiving source and both storage limits."""
+        return (
+            self.demand == demand
+            and self.ledger.max_nodes == max_nodes
+            and self.ledger.max_cache_entries == max_cache_entries
+        )
+
+    def acquire(self, demand: C0PointedDemand) -> C0PointedAperture | None:
+        """Recheck the receiving demand and publish only a completed point."""
+        if type(demand) is not C0PointedDemand or demand != self.demand:
+            raise ValueError("C0 point requires its original source and guards")
+        point = self._result.get(0)
+        if point is not None:
+            if (
+                self.ledger.max_nodes is not None
+                and self.ledger.nodes > self.ledger.max_nodes
+            ) or (
+                self.ledger.max_cache_entries is not None
+                and self.ledger.entries > self.ledger.max_cache_entries
+            ):
+                raise BlockContextBudgetExceeded(
+                    "C0 point storage exceeds current budget"
+                )
+            self.ledger.bump(_keys.DOUBLE_REVERSE_C0_POINT_CACHE_HITS)
+            return point
+        self.ledger.bump(_keys.DOUBLE_REVERSE_C0_POINT_ACQUISITIONS)
+        point = c0_pointed_aperture(
+            demand.seed,
+            demand.generation,
+            demand.position,
+            max_steps=demand.max_steps,
+            max_state_bits=demand.max_state_bits,
+            ledger=self.ledger,
+        )
+        if point is not None:
+            try:
+                self._result[0] = point
+            except BlockContextBudgetExceeded:
+                # The exact result still belongs to the current request.
+                return point
+            self.ledger.bump(_keys.DOUBLE_REVERSE_C0_POINT_PUBLICATIONS)
+        return point
 
 
 def c0_pointed_aperture(
