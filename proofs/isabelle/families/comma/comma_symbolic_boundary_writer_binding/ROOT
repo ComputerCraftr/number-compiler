@@ -1,0 +1,4 @@
+session Comma_Symbolic_Boundary_Writer_Binding = Comma_Symbolic_Source_Writer_Prefix +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Boundary_Stop_Physical Comma_Symbolic_Boundary_Actions
+  theories Comma_Symbolic_Boundary_Writer_Binding

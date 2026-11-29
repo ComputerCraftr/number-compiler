@@ -36,3 +36,4 @@ comma_symbolic_source_writer_atom
 comma_symbolic_source_writer_prefix
 comma_symbolic_boundary_stop_physical
 comma_symbolic_entry_filter_sound
+comma_symbolic_boundary_writer_binding
