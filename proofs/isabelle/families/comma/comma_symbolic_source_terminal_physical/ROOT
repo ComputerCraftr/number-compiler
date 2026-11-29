@@ -1,0 +1,4 @@
+session Comma_Symbolic_Source_Terminal_Physical = Comma_Symbolic_Source_Prefix_Physical +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Source_Terminal_Class
+  theories Comma_Symbolic_Source_Terminal_Physical

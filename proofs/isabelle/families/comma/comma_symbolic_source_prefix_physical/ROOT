@@ -1,0 +1,3 @@
+session Comma_Symbolic_Source_Prefix_Physical = Comma_Symbolic_Source_Fork_Class +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_Source_Prefix_Physical
