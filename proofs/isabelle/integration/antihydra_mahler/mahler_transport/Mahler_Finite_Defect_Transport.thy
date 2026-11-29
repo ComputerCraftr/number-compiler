@@ -3,6 +3,12 @@ theory Mahler_Finite_Defect_Transport
     "Antihydra.Antihydra_Arithmetic_Cylinder_Lift"
 begin
 
+lemma mahler_checked_centered_root_residue:
+  fixes gain innovation modulus :: nat
+  assumes "(gain * (7 mod modulus) + innovation) mod modulus = 0"
+  shows "(gain * 7 + innovation) mod modulus = 0"
+  using assms mod_add_left_eq mod_mult_right_eq by metis
+
 lemma physical_word_from_matching_source_residue:
   assumes "h mod 2 ^ m = r mod 2 ^ m"
   shows "antihydra_family_bits h m = antihydra_family_bits r m"
@@ -429,7 +435,8 @@ ML \<open>
   val checked = @{thms physical_defect_certifies_ordered_prefix
     physical_word_prefix physical_ordered_blocks_with_tail
     physical_source_block_equation physical_ordered_blocks_compose
-    physical_word_from_matching_source_residue mahler_guarded_block_defect_transport
+    physical_word_from_matching_source_residue mahler_checked_centered_root_residue
+    mahler_guarded_block_defect_transport
     mahler_finite_defect_certifies_block_inlets mahler_finite_defect_retains_tail_inlet
     mahler_ordered_first_exclusion_from_minimum mahler_first_negative_copy_threshold};
   val _ = if null (Thm_Deps.all_oracles checked) then ()

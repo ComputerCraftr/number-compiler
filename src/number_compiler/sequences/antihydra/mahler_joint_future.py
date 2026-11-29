@@ -655,8 +655,11 @@ class MahlerJointFutureAction:
             or safety.cap_hat != 6 * p - 12 * innovation
         ):
             raise ValueError("root safety differs from its admitted arithmetic gain")
-        residue = (-innovation * pow(p, -1, q)) % q
-        if residue != 7 % q or innovation < 0:
+        # The workspace has already authenticated centered source seven.
+        # Check that source against the issued action directly instead of
+        # inverting the full gain to rediscover its known residue.
+        residue = 7 % q
+        if not (p & 1) or (p * residue + innovation) % q or innovation < 0:
             raise ValueError("admitted root action contradicts centered source seven")
         from number_compiler.sequences.antihydra.mahler_carry_quotient import (
             root_guard_from_carry,

@@ -482,6 +482,23 @@ def test_production_joint_packet_reads_one_concrete_source_window() -> None:
     assert _boolean(joint, "interior_fiber_exact")
 
 
+def test_root_source_window_uses_known_residue_without_gain_inverse() -> None:
+    import builtins
+
+    result = AntihydraArithmeticTerm(117, shared_cache=False).result()
+    reference = associated_action(result, include_radix_ports=True)
+    fresh = AntihydraArithmeticTerm(117, shared_cache=False).result()
+
+    def bounded_pow(base: int, exponent: int, modulus: int) -> int:
+        if exponent == -1 and modulus.bit_length() > 64:
+            raise AssertionError("root gain inverse rediscovered an admitted source")
+        return builtins.pow(base, exponent, modulus)
+
+    with patch.object(joint_future_module, "pow", bounded_pow, create=True):
+        actual = associated_action(fresh, include_radix_ports=True)
+    assert actual == reference
+
+
 def test_warm_joint_packet_does_not_rebuild_window_semantics() -> None:
     term = AntihydraArithmeticTerm(8, shared_cache=False)
     result = term.result()
@@ -593,6 +610,30 @@ def test_root_transfer_rejects_endpoint_and_public_gain_poison() -> None:
     gain_constructor = cast(Callable[..., object], M.from_root_seven_transfer)
     with pytest.raises(TypeError):
         gain_constructor(8, result.h, action.safety, gain=3**8 + 2)
+
+
+def test_root_transfer_rejects_even_gain_after_source_congruence() -> None:
+    from types import SimpleNamespace
+
+    from number_compiler.arithmetic.fields.skew_transfer import SkewTransfer
+    from number_compiler.sequences.antihydra.arithmetic_images import (
+        AntihydraArithmeticImageWorkspace,
+    )
+
+    term = AntihydraArithmeticTerm(8, shared_cache=False)
+    term.result()
+    workspace = term.arithmetic_workspace
+    assert workspace is not None
+    transfer = SkewTransfer(512, -256, 256)
+    forged = SimpleNamespace(summary=SimpleNamespace(transfer=transfer, width=8))
+    with (
+        patch.object(AntihydraArithmeticImageWorkspace, "validate_payload"),
+        patch.object(
+            AntihydraArithmeticImageWorkspace, "image_node", return_value=forged
+        ),
+        pytest.raises(ValueError, match="contradicts centered source"),
+    ):
+        M.from_admitted_root_workspace(workspace, 15, S(8, 0, 3072), transfer)
 
 
 def test_joint_future_hard_extent_ceiling_cannot_be_raised_by_callers() -> None:
