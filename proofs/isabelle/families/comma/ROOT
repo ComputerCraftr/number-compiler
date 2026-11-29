@@ -937,9 +937,14 @@ session Comma_Symbolic_Boundary_Raw_Branches in comma_symbolic_boundary_raw_bran
   theories
     Comma_Symbolic_Boundary_Raw_Branches
 
-session Comma_Symbolic_Boundary_Raw_Row in comma_symbolic_boundary_raw_row = Comma_Symbolic_Boundary_Raw_Branches +
+session Comma_Symbolic_Boundary_Raw_Compiler in comma_symbolic_boundary_raw_compiler = Comma_Symbolic_Boundary_Raw_Branches +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_Near_Source
+  theories
+    Comma_Symbolic_Boundary_Raw_Compiler
+
+session Comma_Symbolic_Boundary_Raw_Row in comma_symbolic_boundary_raw_row = Comma_Symbolic_Boundary_Raw_Compiler +
+  options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_Boundary_Raw_Row
 

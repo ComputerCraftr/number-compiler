@@ -2,7 +2,11 @@
    at a time; no simplifier is asked to evaluate the recursive source row. *)
 structure Comma_Boundary_Raw_Row =
 struct
-  fun make ctxt root parent =
+  (* Reuse checked closed source steps inherited from earlier boundary sessions.
+     Each lookup revalidates the exact requested equation in source_step. *)
+  val step_cache = Unsynchronized.ref (Termtab.empty : thm Termtab.table)
+
+  fun make ctxt session root parent =
     let
       val clock = Comma_Guarded_Clock_Conversion.make ctxt {max_nodes=8192}
       val guards = #guards clock
@@ -15,7 +19,6 @@ struct
       val assemble_context = arithmetic |> Simplifier.add_simps
         @{thms list.map concat.simps append.simps upt_rec}
       val cache = Unsynchronized.ref (Termtab.empty : thm Termtab.table)
-      val step_cache = Unsynchronized.ref (Termtab.empty : thm Termtab.table)
       val step_hits = Unsynchronized.ref 0
       val active = Unsynchronized.ref Termtab.empty
       val rounds = Unsynchronized.ref 0
@@ -130,7 +133,7 @@ struct
               val _ = if period > 0 andalso 924 mod period = 0 then ()
                 else error "source period is outside the admitted clock"
               fun branch number =
-                Comma_Proof_Profile.detail_scope "Comma_Symbolic_Boundary_Raw_Row"
+                Comma_Proof_Profile.detail_scope session
                   "source-row" (SOME root) parent "local-slot" (fn _ =>
                 let
                   val _ = branches := !branches + 1
