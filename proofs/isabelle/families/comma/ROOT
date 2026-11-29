@@ -1064,3 +1064,8 @@ session Comma_Symbolic_Future_Physical in comma_symbolic_future_physical = Comma
   sessions Comma_Symbolic_Future_Graph
   theories
     Comma_Symbolic_Future_Physical
+
+session Comma_Symbolic_B32_Row_Profile in comma_symbolic_b32_row_profile = Comma_Symbolic_B32_Dyadic +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Row_Profile
