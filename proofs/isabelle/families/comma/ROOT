@@ -1262,3 +1262,8 @@ session Comma_Source20_Symbolic_Unique in comma_source20_symbolic_unique = Comma
   sessions Comma_Symbolic_Round_Unique Comma_Source20_Prelude
   theories
     Comma_Source20_Symbolic_Unique
+
+session Comma_Symbolic_P5_Fork_Classes in comma_symbolic_p5_fork_classes = Comma_Symbolic_Future_Class_Indexed_Wellformed +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_P5_Fork_Classes
