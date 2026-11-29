@@ -167,12 +167,17 @@ proof -
     by (rule comma_guarded_phase_equiv_level_stop[OF comma_sparse_equiv_refl row cid phase])
 qed
 
+lemma comma_sparse_full_join_stop:
+  "comma_guarded_decade_join n ((guard,Comma_Guarded_Stop elapsed terminal) # rest) right =
+    (guard,Comma_Guarded_Stop elapsed terminal) # comma_guarded_decade_join n rest right"
+  by (simp add: comma_guarded_decade_join_def)
+
 ML_file "sparse_levels.ML"
 
 ML \<open>
   val checked = @{thms comma_sparse_equiv_cons comma_sparse_insert_equiv comma_sparse_compact_equiv
     comma_sparse_equiv_refl comma_sparse_equiv_trans comma_sparse_square_equiv
-    comma_sparse_seed_equiv comma_sparse_levels_equiv comma_sparse_level_closes};
+    comma_sparse_seed_equiv comma_sparse_levels_equiv comma_sparse_level_closes comma_sparse_full_join_stop};
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "Sparse dyadic level contract"
     (Comma_Proof_Dependency_Audit.native_paths @ Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
   val _ = if null (Thm_Deps.all_oracles checked) then () else error "Oracle in sparse dyadic contract";

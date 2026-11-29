@@ -2,7 +2,7 @@
    host reads only closed literal rows and never supplies a semantic premise. *)
 structure Comma_Sparse_Levels =
 struct
-  fun make ctxt session =
+  fun make_mode ctxt session allow_stops =
     let
       val guards = Comma_Sector_Guards.make ctxt {max_nodes=8192}
       val arithmetic = Comma_Entry_Arithmetic.natural_context ctxt
@@ -34,8 +34,9 @@ struct
       val replay = arithmetic |> Simplifier.add_proc packed |> Simplifier.add_simps
         @{thms comma_sparse_compact_def comma_sparse_insert.simps comma_sparse_receive_def
           comma_sparse_square_def comma_sparse_receiver_nil comma_sparse_receiver_cons
-          comma_sparse_join_nil comma_sparse_join_live comma_sparse_join_invalid
+          comma_sparse_join_nil comma_sparse_join_live comma_sparse_join_invalid comma_sparse_full_join_stop
           comma_guard_lift_stop.simps comma_guarded_decade.inject comma_guarded_decade.distinct
+          comma_decade_terminal.inject comma_decade_terminal.distinct
           list.map list.size append.simps foldr_Nil foldr_Cons comp_apply id_apply nth_Cons' nth_Cons_0
           comma_guarded_invalid_rows_def}
       val full = Thm.transitive (Thm.symmetric (mk_meta_eq @{thm comma_guard_full_phase}))
@@ -61,6 +62,17 @@ struct
                 (Const (name, _), [target]) =>
                   if name = @{const_name Comma_Guarded_Live} andalso is_some (number target)
                   then () else error "Sparse source row has a foreign continuation"
+              | (Const (name, _), [elapsed,terminal]) =>
+                  if allow_stops andalso name = @{const_name Comma_Guarded_Stop} andalso is_some (number elapsed)
+                  then (case strip_comb terminal of
+                    (Const (kind,_),[digit]) =>
+                      if kind = @{const_name Comma_Terminal_Fork} andalso is_some (number digit) then ()
+                      else error "Sparse source row has a foreign stop terminal"
+                  | (Const (kind,_),[]) =>
+                      if kind = @{const_name Comma_Terminal_Landmine} then ()
+                      else error "Sparse source row has a foreign stop terminal"
+                  | _ => error "Sparse source stop terminal is not fully reduced")
+                  else error "Sparse source row is not fully reduced"
               | (Const (name, _), []) =>
                   if name = @{const_name Comma_Guarded_Invalid}
                   then () else error "Sparse source row has a foreign terminal"
@@ -160,4 +172,6 @@ struct
             then () else error "Concrete sparse B32 source used an oracle or skipped proof"
         in {provider=provider,levels=levels,closure=closed} end
     in {compile=compile,close=close,certify=certify} end
+  fun make ctxt session = make_mode ctxt session false
+  fun make_full ctxt session = make_mode ctxt session true
 end

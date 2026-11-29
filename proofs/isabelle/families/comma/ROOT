@@ -941,3 +941,8 @@ session Comma_Symbolic_Boundary_Raw_Row in comma_symbolic_boundary_raw_row = Com
   sessions Comma_Symbolic_Near_Source
   theories
     Comma_Symbolic_Boundary_Raw_Row
+
+session Comma_Symbolic_Full_Source_Levels in comma_symbolic_full_source_levels = Comma_Symbolic_B32_Dyadic +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Full_Source_Levels
