@@ -85,6 +85,40 @@ def main() -> None:
                     assert work["rows"] == period - rows
                     assert work["digits"] == (period - rows) * width
 
+    # One real public request crosses the half period but not the full period.
+    # Literal folding remains independent of either periodic implementation.
+    a, b, c, d = 1, 0, 0, 1
+    for offset in range(3000):
+        digit = pow(5, 13 + offset, 10**13) // 10**12
+        a, b, c, d = ((a * (digit + 1) + b) % 5, a, (c * (digit + 1) + d) % 5, c)
+    args = [
+        "antihydra",
+        "--nth",
+        "0",
+        "--no-value",
+        "--format",
+        "json",
+        "--info",
+        "arithmetic.continued-fraction",
+        "--continued-fraction-temporal-band",
+        "13,13,1,3000",
+        "--modulus",
+        "5",
+        "--max-observer-terms",
+        "3000",
+    ]
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+        code = run(args, shared_cache=False)
+    assert code == 0
+    response = cast(dict[str, object], json.loads(output.getvalue()))
+    info = cast(dict[str, object], response["info"])
+    packet = cast(dict[str, object], info["arithmetic.continued-fraction"])
+    assert packet["matrix"] == [[a, b], [c, d]]
+    work = cast(dict[str, int], packet["work"])
+    assert work["rows"] == 1024
+    assert work["digits"] == 1024
+
 
 if __name__ == "__main__":
     main()

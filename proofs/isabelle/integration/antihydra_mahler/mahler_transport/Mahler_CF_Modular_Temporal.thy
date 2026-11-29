@@ -572,8 +572,242 @@ lemma mahler_cf_temporal_residue_step:
   "(5::nat) * (5^n mod 10^cut) mod 10^cut = 5^(Suc n) mod 10^cut"
   by (simp add: mod_mult_right_eq)
 
+
+theorem cf_half_row_mod5:
+  assumes bounds: "4 \<le> c" "c \<le> n" "w \<le> c"
+  shows "cf_int_matrix_mod 5 (mahler_cf_integer_word (mahler_cf_temporal_row c w (n + 2^(c-3)))) =
+         cf_int_matrix_mod 5 (mahler_cf_integer_word (mahler_cf_temporal_row c w n))"
+proof (cases w)
+  case 0
+  then show ?thesis by (simp add: mahler_cf_temporal_row_def mahler_cf_integer_word_def ordered_matrix2_identity_def)
+next
+  case (Suc t)
+  let ?s = "c-3"
+  let ?j = "n-c"
+  let ?k = "c-1"
+  let ?x = "(5::nat)^n"
+  let ?y = "(5::nat)^(n+2^(c-3))"
+  let ?X = "?x mod 10^c"
+  let ?Y = "?y mod 10^c"
+  have c: "c = ?s+3" and n: "n = ?s+3+?j" and k: "?k = ?s+2" using bounds by arith+
+  obtain h where low0: "(5::nat)^(?s+3+?j+2^?s) mod 10^(?s+2) = 5^(?s+3+?j) mod 10^(?s+2)"
+    and high0: "((5::nat)^(?s+3+?j+2^?s) div 10^(?s+2)) mod 10 =
+      ((5^(?s+3+?j) div 10^(?s+2))+5) mod 10"
+    and shift0: "(5::nat)^(?s+3+?j+2^?s) = 5^(?s+3+?j) + 5*10^(?s+2)*(2*h+1)"
+    by (rule cf_source_half_fixed_cut)
+  have low_raw: "?y mod 10^?k = ?x mod 10^?k"
+    using low0 by (simp only: n[symmetric] k[symmetric])
+  have high_raw: "(?y div 10^?k) mod 10 = ((?x div 10^?k)+5) mod 10"
+    using high0 by (simp only: n[symmetric] k[symmetric])
+  have divides: "(10::nat)^?k dvd 10^c" using bounds by (simp add: le_imp_power_dvd)
+  have low: "?X mod 10^?k = ?Y mod 10^?k"
+    using low_raw mod_mod_cancel[OF divides, of ?x] mod_mod_cancel[OF divides, of ?y] by simp
+  have tails: "mahler_cf_decimal_digits ?k ?X = mahler_cf_decimal_digits ?k ?Y"
+    by (rule cf_decimal_digits_lower_congruent[OF low])
+  have dx: "(?X div 10^?k) mod 10 = (?x div 10^?k) mod 10"
+    using cf_decimal_digit_cut[of ?x ?k] bounds by (simp add: mod_less_divisor)
+  have dy: "(?Y div 10^?k) mod 10 = (?y div 10^?k) mod 10"
+    using cf_decimal_digit_cut[of ?y ?k] bounds by (simp add: mod_less_divisor)
+  have relation: "(?Y div 10^?k) mod 10 = (((?X div 10^?k) mod 10)+5) mod 10"
+    using high_raw by (simp only: dx dy mod_add_left_eq mod_mod_trivial)
+  have sign: "int ((?Y div 10^?k) mod 10) - int ((?X div 10^?k) mod 10) = 5 \<or>
+      int ((?Y div 10^?k) mod 10) - int ((?X div 10^?k) mod 10) = -5"
+    by (rule cf_half_digit_sign[OF _ relation]) simp
+  have cs: "c = Suc ?k" using bounds by arith
+  have splitX: "mahler_cf_decimal_digits c ?X =
+      ((?X div 10^?k) mod 10) # mahler_cf_decimal_digits ?k ?X"
+    using cf_decimal_digits_split[of ?k ?X] by (simp only: cs[symmetric])
+  have splitY: "mahler_cf_decimal_digits c ?Y =
+      ((?Y div 10^?k) mod 10) # mahler_cf_decimal_digits ?k ?Y"
+    using cf_decimal_digits_split[of ?k ?Y] by (simp only: cs[symmetric])
+  have words: "cf_half_eq 5 u v q z
+      (mahler_cf_word (mahler_cf_temporal_row c w n))
+      (mahler_cf_word (mahler_cf_temporal_row c w (n+2^(c-3))))" for u v q z
+    using cf_half_common_ordered_word[OF sign, of 5 u v q z "take t (mahler_cf_decimal_digits ?k ?X)"]
+    by (simp only: mahler_cf_temporal_row_def Suc splitX splitY take_Suc_Cons tails) simp
+  show ?thesis using words[of 1 0 0 0] words[of 0 1 0 0]
+      words[of 0 0 1 0] words[of 0 0 0 1]
+    by (cases "mahler_cf_word (mahler_cf_temporal_row c w n)";
+        cases "mahler_cf_word (mahler_cf_temporal_row c w (n+2^(c-3)))")
+      (auto simp: cf_half_eq_def cf_observe.simps mahler_cf_natural_word_to_integer[symmetric]
+        mod_eq_dvd_iff dvd_diff_commute)
+qed
+
+lemma cf_half_word_mod5:
+  assumes bounds: "4 \<le> c" "c \<le> n" "w \<le> c"
+  shows "cf_int_matrix_mod 5 (mahler_cf_integer_word (mahler_cf_temporal_word c w (n + 2^(c-3)) h)) =
+    cf_int_matrix_mod 5 (mahler_cf_integer_word (mahler_cf_temporal_word c w n h))"
+  using bounds
+proof (induction h arbitrary: n)
+  case 0
+  then show ?case by (simp add: mahler_cf_temporal_word_def)
+next
+  case (Suc h)
+  have later: "c \<le> n+1" using Suc.prems by simp
+  have tail: "cf_int_matrix_mod 5 (mahler_cf_integer_word
+      (mahler_cf_temporal_word c w ((n+1)+2^(c-3)) h)) =
+      cf_int_matrix_mod 5 (mahler_cf_integer_word
+      (mahler_cf_temporal_word c w (n+1) h))"
+    by (rule Suc.IH[OF Suc.prems(1) later Suc.prems(3)])
+  have row: "cf_int_matrix_mod 5 (mahler_cf_integer_word
+      (mahler_cf_temporal_row c w (n+2^(c-3)))) =
+      cf_int_matrix_mod 5 (mahler_cf_integer_word (mahler_cf_temporal_row c w n))"
+    by (rule cf_half_row_mod5[OF Suc.prems])
+  have one: "mahler_cf_temporal_word c w n 1 = mahler_cf_temporal_row c w n" for n
+    by (simp add: mahler_cf_temporal_word_def)
+  have split: "mahler_cf_temporal_word c w n (Suc h) =
+      mahler_cf_temporal_row c w n @ mahler_cf_temporal_word c w (n+1) h" for n
+    using mahler_cf_temporal_word_append[of c w n 1 h] by (simp only: one) simp
+  have left: "mahler_cf_temporal_word c w (n+2^(c-3)) (Suc h) =
+      mahler_cf_temporal_row c w (n+2^(c-3)) @
+      mahler_cf_temporal_word c w ((n+2^(c-3))+1) h" by (rule split)
+  have right: "mahler_cf_temporal_word c w n (Suc h) =
+      mahler_cf_temporal_row c w n @ mahler_cf_temporal_word c w (n+1) h" by (rule split)
+  have L: "cf_int_matrix_mod 5 (ordered_matrix2_multiply
+      (mahler_cf_integer_word (mahler_cf_temporal_row c w (n+2^(c-3))))
+      (mahler_cf_integer_word (mahler_cf_temporal_word c w ((n+2^(c-3))+1) h))) =
+    cf_int_matrix_mod 5 (ordered_matrix2_multiply
+      (cf_int_matrix_mod 5 (mahler_cf_integer_word (mahler_cf_temporal_row c w (n+2^(c-3)))))
+      (cf_int_matrix_mod 5 (mahler_cf_integer_word (mahler_cf_temporal_word c w ((n+2^(c-3))+1) h))))"
+    by (rule cf_int_matrix_mod_product)
+  have R: "cf_int_matrix_mod 5 (ordered_matrix2_multiply
+      (mahler_cf_integer_word (mahler_cf_temporal_row c w n))
+      (mahler_cf_integer_word (mahler_cf_temporal_word c w (n+1) h))) =
+    cf_int_matrix_mod 5 (ordered_matrix2_multiply
+      (cf_int_matrix_mod 5 (mahler_cf_integer_word (mahler_cf_temporal_row c w n)))
+      (cf_int_matrix_mod 5 (mahler_cf_integer_word (mahler_cf_temporal_word c w (n+1) h))))"
+    by (rule cf_int_matrix_mod_product)
+  have tail': "cf_int_matrix_mod 5 (mahler_cf_integer_word
+      (mahler_cf_temporal_word c w ((n+2^(c-3))+1) h)) =
+      cf_int_matrix_mod 5 (mahler_cf_integer_word
+      (mahler_cf_temporal_word c w (n+1) h))"
+    using tail by (simp only: add_ac)
+  show ?case
+    by (simp only: left right mahler_cf_integer_word_append L R row tail')
+qed
+
+lemma cf_half_word_multiple_mod5:
+  assumes bounds: "4 \<le> c" "c \<le> n" "w \<le> c"
+  shows "cf_int_matrix_mod 5 (mahler_cf_integer_word
+      (mahler_cf_temporal_word c w (n+k*2^(c-3)) h)) =
+    cf_int_matrix_mod 5 (mahler_cf_integer_word
+      (mahler_cf_temporal_word c w n h))"
+  using bounds
+proof (induction k)
+  case 0 then show ?case by simp
+next
+  case (Suc k)
+  have admitted: "c \<le> n+k*2^(c-3)" using Suc.prems by simp
+  have step: "cf_int_matrix_mod 5 (mahler_cf_integer_word
+      (mahler_cf_temporal_word c w ((n+k*2^(c-3))+2^(c-3)) h)) =
+    cf_int_matrix_mod 5 (mahler_cf_integer_word
+      (mahler_cf_temporal_word c w (n+k*2^(c-3)) h))"
+    by (rule cf_half_word_mod5[OF Suc.prems(1) admitted Suc.prems(3)])
+  show ?case using step Suc.IH[OF Suc.prems] by (simp add: algebra_simps)
+qed
+
+lemma cf_mod5_multiply_cong:
+  assumes "cf_int_matrix_mod 5 A = cf_int_matrix_mod 5 C"
+    "cf_int_matrix_mod 5 B = cf_int_matrix_mod 5 D"
+  shows "cf_int_matrix_mod 5 (ordered_matrix2_multiply A B) =
+    cf_int_matrix_mod 5 (ordered_matrix2_multiply C D)"
+proof -
+  have left: "cf_int_matrix_mod 5 (ordered_matrix2_multiply A B) =
+    cf_int_matrix_mod 5 (ordered_matrix2_multiply (cf_int_matrix_mod 5 A) (cf_int_matrix_mod 5 B))"
+    by (rule cf_int_matrix_mod_product)
+  have right: "cf_int_matrix_mod 5 (ordered_matrix2_multiply C D) =
+    cf_int_matrix_mod 5 (ordered_matrix2_multiply (cf_int_matrix_mod 5 C) (cf_int_matrix_mod 5 D))"
+    by (rule cf_int_matrix_mod_product)
+  show ?thesis by (simp only: left right assms)
+qed
+
+lemma cf_half_power_mod5:
+  assumes bounds: "4 \<le> c" "c \<le> n" "w \<le> c"
+  defines "P \<equiv> (2::nat)^(c-3)"
+  shows "cf_int_matrix_mod 5 (mahler_cf_integer_word
+      (mahler_cf_temporal_word c w n (k*P))) =
+    cf_int_matrix_mod 5 (ordered_matrix2_power
+      (mahler_cf_integer_word (mahler_cf_temporal_word c w n P)) k)"
+proof (induction k)
+  case 0
+  then show ?case by (simp add: mahler_cf_temporal_word_def mahler_cf_integer_word_def)
+next
+  case (Suc k)
+  let ?A = "mahler_cf_integer_word (mahler_cf_temporal_word c w n P)"
+  let ?L = "mahler_cf_integer_word (mahler_cf_temporal_word c w n (k*P))"
+  let ?T = "mahler_cf_integer_word (mahler_cf_temporal_word c w (n+k*P) P)"
+  have split: "Suc k*P = k*P+P" by simp
+  have tail: "cf_int_matrix_mod 5 ?T = cf_int_matrix_mod 5 ?A"
+    unfolding P_def by (rule cf_half_word_multiple_mod5[OF bounds])
+  have products: "cf_int_matrix_mod 5 (ordered_matrix2_multiply ?L ?T) =
+      cf_int_matrix_mod 5 (ordered_matrix2_multiply (ordered_matrix2_power ?A k) ?A)"
+    by (rule cf_mod5_multiply_cong[OF Suc.IH tail])
+  show ?case
+    by (simp only: split mahler_cf_temporal_word_append mahler_cf_integer_word_append
+      ordered_matrix2_power.simps products)
+qed
+
+theorem cf_half_period_with_tail_mod5:
+  assumes bounds: "4 \<le> c" "c \<le> n" "w \<le> c"
+  defines "P \<equiv> (2::nat)^(c-3)"
+  shows "cf_int_matrix_mod 5 (mahler_cf_integer_word
+      (mahler_cf_temporal_word c w n (k*P+h))) =
+    cf_int_matrix_mod 5 (ordered_matrix2_multiply
+      (ordered_matrix2_power (mahler_cf_integer_word (mahler_cf_temporal_word c w n P)) k)
+      (mahler_cf_integer_word (mahler_cf_temporal_word c w n h)))"
+proof -
+  have prefix: "cf_int_matrix_mod 5 (mahler_cf_integer_word
+      (mahler_cf_temporal_word c w n (k*P))) =
+    cf_int_matrix_mod 5 (ordered_matrix2_power
+      (mahler_cf_integer_word (mahler_cf_temporal_word c w n P)) k)"
+    unfolding P_def by (rule cf_half_power_mod5[OF bounds])
+  have tail: "cf_int_matrix_mod 5 (mahler_cf_integer_word
+      (mahler_cf_temporal_word c w (n+k*P) h)) =
+    cf_int_matrix_mod 5 (mahler_cf_integer_word (mahler_cf_temporal_word c w n h))"
+    unfolding P_def by (rule cf_half_word_multiple_mod5[OF bounds])
+  have joined: "cf_int_matrix_mod 5 (ordered_matrix2_multiply
+      (mahler_cf_integer_word (mahler_cf_temporal_word c w n (k*P)))
+      (mahler_cf_integer_word (mahler_cf_temporal_word c w (n+k*P) h))) =
+    cf_int_matrix_mod 5 (ordered_matrix2_multiply
+      (ordered_matrix2_power (mahler_cf_integer_word (mahler_cf_temporal_word c w n P)) k)
+      (mahler_cf_integer_word (mahler_cf_temporal_word c w n h)))"
+    by (rule cf_mod5_multiply_cong[OF prefix tail])
+  show ?thesis by (simp only: mahler_cf_temporal_word_append mahler_cf_integer_word_append joined)
+qed
+
+theorem cf_half_period_runtime_mod5:
+  assumes bounds: "4 \<le> c" "c \<le> n" "w \<le> c"
+  defines "P \<equiv> (2::nat)^(c-3)"
+  shows "cf_int_matrix_mod 5 (mahler_cf_integer_word
+      (mahler_cf_temporal_word c w n (k*P+h))) =
+    cf_int_matrix_mod 5 (ordered_matrix2_multiply
+      (ordered_matrix2_power (cf_int_matrix_mod 5
+        (mahler_cf_integer_word (mahler_cf_temporal_word c w n P))) k)
+      (cf_int_matrix_mod 5 (mahler_cf_integer_word (mahler_cf_temporal_word c w n h))))"
+proof -
+  let ?A = "mahler_cf_integer_word (mahler_cf_temporal_word c w n P)"
+  let ?T = "mahler_cf_integer_word (mahler_cf_temporal_word c w n h)"
+  have power: "cf_int_matrix_mod 5 (ordered_matrix2_power ?A k) =
+      cf_int_matrix_mod 5 (ordered_matrix2_power (cf_int_matrix_mod 5 ?A) k)"
+    by (rule cf_int_matrix_mod_power_cong) (rule cf_int_matrix_mod_idem[symmetric])
+  have tail: "cf_int_matrix_mod 5 ?T = cf_int_matrix_mod 5 (cf_int_matrix_mod 5 ?T)"
+    by (rule cf_int_matrix_mod_idem[symmetric])
+  have joined: "cf_int_matrix_mod 5 (ordered_matrix2_multiply
+      (ordered_matrix2_power ?A k) ?T) =
+    cf_int_matrix_mod 5 (ordered_matrix2_multiply
+      (ordered_matrix2_power (cf_int_matrix_mod 5 ?A) k) (cf_int_matrix_mod 5 ?T))"
+    by (rule cf_mod5_multiply_cong[OF power tail])
+  have first: "cf_int_matrix_mod 5 (mahler_cf_integer_word
+      (mahler_cf_temporal_word c w n (k*P+h))) =
+    cf_int_matrix_mod 5 (ordered_matrix2_multiply (ordered_matrix2_power ?A k) ?T)"
+    unfolding P_def by (rule cf_half_period_with_tail_mod5[OF bounds])
+  show ?thesis by (simp only: first joined)
+qed
+
 ML \<open>
   val cf_temporal_checked = @{thms
+    cf_half_row_mod5 cf_half_word_mod5 cf_half_word_multiple_mod5
+    cf_half_power_mod5 cf_half_period_with_tail_mod5 cf_half_period_runtime_mod5
     mahler_cf_temporal_period_with_tail
     mahler_cf_temporal_identity mahler_cf_fixed_cut_modular_remainder
     mahler_cf_fixed_cut_modular_inverse_suffix mahler_cf_temporal_offset_reduction

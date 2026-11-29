@@ -115,8 +115,10 @@ def temporal_band(
     with scratch.scope():
         scratch_bits = 4 * (exponent.bit_length() + rows.bit_length() + 16 * cut + 128)
         scratch.require_bits(scratch_bits)
-        period = 1 << (cut - 2)
-        identity_period = (60 if modulus == 5 else 300) * period
+        full_period = 1 << (cut - 2)
+        period = full_period // 2 if modulus == 5 else full_period
+        # Keep the already certified full-period identity and inverse span.
+        identity_period = (60 if modulus == 5 else 300) * full_period
         remainder = rows % identity_period
         if remainder == 0:
             ledger.bump(_keys.MAHLER_CF_TEMPORAL_IDENTITY_HITS)
@@ -147,7 +149,7 @@ def temporal_band(
                     **packet,
                     "work": {"rows": 0, "digits": 0, "matrix_joins": 0},
                 }
-            start = exponent + (remainder % period if inverse else 0)
+            start = exponent + (remainder % full_period if inverse else 0)
             matrix, tail = _fold_rows(
                 start, cut, width, modulus, opened_rows, tail_rows if use_period else 0
             )

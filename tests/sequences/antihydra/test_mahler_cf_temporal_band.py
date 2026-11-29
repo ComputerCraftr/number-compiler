@@ -115,9 +115,10 @@ def test_period_compiles_once_with_ordered_tail_and_budget_fallback(
     modulus: int, group_exponent: int, inverse: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     cut, width, exponent = 6, 5, 9
-    period = 1 << (cut - 2)
-    residual = 5 * period + 3
-    rows = group_exponent * period - residual if inverse else residual
+    full_period = 1 << (cut - 2)
+    period = full_period // 2 if modulus == 5 else full_period
+    residual = 5 * full_period + 3
+    rows = group_exponent * full_period - residual if inverse else residual
     expected = _literal(exponent, cut, width, rows, modulus)
     ledger = ResourceLedger()
     packet = temporal.temporal_band(
@@ -131,7 +132,11 @@ def test_period_compiles_once_with_ordered_tail_and_budget_fallback(
     )
     assert packet["matrix"] == expected
     assert packet["coefficient_count"] == rows * width
-    assert packet["work"] == {"rows": period, "digits": 80, "matrix_joins": 85}
+    assert packet["work"] == {
+        "rows": period,
+        "digits": period * width,
+        "matrix_joins": 46 if modulus == 5 else 85,
+    }
     assert ledger.nodes == 0
 
     scratch_bits = 4 * (exponent.bit_length() + rows.bit_length() + 16 * cut + 128)
