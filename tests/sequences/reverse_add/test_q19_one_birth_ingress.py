@@ -253,7 +253,7 @@ def test_delayed_quiet_controls_do_not_create_future_authority() -> None:
         2,
         16,
     )
-    for changed, expected in ((False, 279), (True, 261)):
+    for changed, expected_return in ((False, 140), (True, 131)):
         pairs = list(prefix) + [2] * (220 - len(prefix))
         if changed:
             pairs[44] = 5
@@ -264,14 +264,17 @@ def test_delayed_quiet_controls_do_not_create_future_authority() -> None:
         inlet, _ = first_birth_inner_carry(source, 8192)
         assert inlet == _physical_carry(source)
         first = None
-        for tick in range(expected + 1):
+        for tick in range(2 * expected_return):
             successor = value + int(str(value)[::-1])
-            if tick % 2 and int(str(value)[0]) + value % 10 == 8:
-                if int(str(successor)[0]) + successor % 10 == 16:
-                    first = tick
+            if tick % 2:
+                outer_sum = int(str(successor)[0]) + successor % 10
+                if outer_sum == 16:
+                    assert int(str(value)[0]) + value % 10 == 8
+                    first = (tick + 1) // 2
                     break
+                assert outer_sum == 17
             value = successor
-        assert first == expected
+        assert first == expected_return
 
 
 def test_seed196_five_column_failure_precedes_width_divergence() -> None:
