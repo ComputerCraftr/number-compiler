@@ -132,9 +132,80 @@ proof (induction p source rule: comma_symbolic_round_receipt.induct[case_names s
   qed
 qed
 
+lemma comma_symbolic_round_terminal_chart:
+  assumes source: "comma_round_admitted source"
+  shows "case comma_symbolic_round_receipt p source of (_,terminal,outcome) \<Rightarrow>
+    comma_round_admitted terminal \<and>
+    (case outcome of
+      Comma_Round_Fork a delta \<Rightarrow> comma_finite_step (p mod 924) terminal = Comma_Fork a delta
+    | Comma_Round_Landmine delta \<Rightarrow> comma_finite_step (p mod 924) terminal = Comma_Landmine delta
+    | _ \<Rightarrow> True)"
+  using source
+proof (induction p source rule: comma_symbolic_round_receipt.induct[case_names step])
+  case (step p source)
+  obtain target event where packet: "comma_decisive_endpoint_packet (p mod 924) source = (target,event)"
+    by (cases "comma_decisive_endpoint_packet (p mod 924) source") auto
+  have admitted: "comma_round_admitted target"
+    using comma_decisive_packet_target_admitted[OF step.prems, of "p mod 924"] packet by simp
+  have move: "comma_finite_step (p mod 924) target = event"
+    using packet by (auto simp: comma_decisive_endpoint_packet_def Let_def comma_fast_step_correct)
+  show ?case
+  proof (cases event)
+    case (Comma_Next successor)
+    have next: "comma_round_admitted successor"
+      using move Comma_Next comma_round_next_admitted[OF admitted] by simp
+    show ?thesis
+    proof (cases "comma_round_crossing target successor")
+      case True
+      show ?thesis using step.prems packet Comma_Next True next
+        by (subst comma_symbolic_round_receipt.simps) (simp add: Let_def)
+    next
+      case False
+      have tail: "case comma_symbolic_round_receipt p successor of (_,terminal,outcome) \<Rightarrow>
+        comma_round_admitted terminal \<and>
+        (case outcome of
+          Comma_Round_Fork a delta \<Rightarrow> comma_finite_step (p mod 924) terminal = Comma_Fork a delta
+        | Comma_Round_Landmine delta \<Rightarrow> comma_finite_step (p mod 924) terminal = Comma_Landmine delta
+        | _ \<Rightarrow> True)"
+        using step.IH step.prems packet Comma_Next False next by (auto simp: Let_def)
+      show ?thesis using step.prems packet Comma_Next False tail
+        by (subst comma_symbolic_round_receipt.simps) (simp add: Let_def split: prod.splits)
+    qed
+  qed (use step.prems packet admitted move in
+    \<open>subst comma_symbolic_round_receipt.simps; simp add: Let_def\<close>)+
+qed
+
+theorem comma_symbolic_round_fork_order:
+  assumes exponent: "5 \<le> p" and source: "comma_round_admitted source"
+    and receipt: "comma_symbolic_round_receipt p source = (elapsed,terminal,Comma_Round_Fork a delta)"
+  shows "comma_large_children (comma_sector_number terminal) (p + delta) (comma_chart_value p terminal) =
+    [comma_near_boundary a (p + delta), comma_zero_boundary a (p + delta)]"
+proof -
+  have admitted: "comma_round_admitted terminal"
+    and fork: "comma_finite_step (p mod 924) terminal = Comma_Fork a delta"
+    using comma_symbolic_round_terminal_chart[OF source, of p] receipt by simp_all
+  obtain f delta' h where terminal: "terminal = Comma_Near f delta' h"
+    using fork by (cases terminal) (auto simp: comma_entry_control_formula)
+  have extent: "delta' = delta"
+    using fork terminal by (auto simp: comma_near_control_formula Let_def split: if_splits)
+  have bounds: "1 \<le> f" "f \<le> 9" "1 \<le> h" "h \<le> 540"
+    using admitted terminal by simp_all
+  have sector: "comma_sector f (p+delta) (comma_chart_value p terminal)"
+    using comma_near_chart_checked_sector[OF bounds(1,2) exponent bounds(3,4), of delta]
+      terminal extent by simp
+  have exponent_ge_two: "2 \<le> p+delta" using exponent by simp
+  have chart: "comma_chart_value p terminal = comma_chart_value p (Comma_Near f delta h)"
+    using terminal extent by simp
+  have fork_step: "comma_finite_step (p mod 924) (Comma_Near f delta h) = Comma_Fork a delta"
+    using fork terminal extent by simp
+  show ?thesis using comma_near_chart_fork(3)[OF sector exponent_ge_two refl chart fork_step]
+    terminal by simp
+qed
+
 ML \<open>
   val checked = @{thms comma_symbolic_sector_finish comma_symbolic_decisive_next_physical
-    comma_symbolic_round_receipt_physical};
+    comma_symbolic_round_receipt_physical comma_symbolic_round_terminal_chart
+    comma_symbolic_round_fork_order};
   val _ = if null (Thm_Deps.all_oracles checked) then () else error "Round physical source used an oracle";
   val _ = if Thm_Deps.has_skip_proof checked then error "Round physical source contains skipped proofs" else ();
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context}
