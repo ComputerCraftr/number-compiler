@@ -935,3 +935,9 @@ session Comma_Symbolic_Boundary_Raw_Branches in comma_symbolic_boundary_raw_bran
   sessions Comma_Symbolic_B32_Clock
   theories
     Comma_Symbolic_Boundary_Raw_Branches
+
+session Comma_Symbolic_Boundary_Raw_Row in comma_symbolic_boundary_raw_row = Comma_Symbolic_Boundary_Raw_Branches +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Near_Source
+  theories
+    Comma_Symbolic_Boundary_Raw_Row
