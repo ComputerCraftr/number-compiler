@@ -1143,3 +1143,18 @@ session Comma_Source20_Prelude in comma_source20_prelude = Comma_Literal_Unique 
 session Comma_Decimal_Root_Pure in comma_decimal_root_pure = Comma_Source20_Prelude +
   options [document = false, quick_and_dirty = false]
   theories Comma_Decimal_Root_Pure
+
+session Comma_Symbolic_Boundary_Raw_05 in comma_symbolic_boundary_raw_05 = Comma_Symbolic_Boundary_Raw_04 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Boundary_Raw_05
+
+session Comma_Symbolic_Boundary_Raw_06 in comma_symbolic_boundary_raw_06 = Comma_Symbolic_Boundary_Raw_05 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Boundary_Raw_06
+
+session Comma_Symbolic_Boundary_Raw_07 in comma_symbolic_boundary_raw_07 = Comma_Symbolic_Boundary_Raw_06 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Boundary_Raw_07
