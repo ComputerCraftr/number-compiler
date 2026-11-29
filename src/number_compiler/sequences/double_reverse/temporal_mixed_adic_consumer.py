@@ -286,6 +286,8 @@ def certified_mixed_adic_packet(
     *,
     max_steps: int = 64,
     max_state_bits: int = 4096,
+    max_nodes: int | None = None,
+    max_cache_entries: int | None = None,
 ) -> dict[str, object]:
     """Compile the source-authorized closed quotient and 72/576 tests.
 
@@ -296,7 +298,18 @@ def certified_mixed_adic_packet(
     require_integer(max_steps, "mixed-adic step budget", 0)
     require_integer(max_state_bits, "mixed-adic state budget", 1)
     limit = min(64, generation, max_steps)
-    entry = source_entry(seed, limit, max_state_bits=min(4096, max_state_bits))
+    bit_cap = min(4096, max_state_bits)
+    excluded = False
+    if 32 <= limit and type(seed) is int and seed.bit_length() >= 1536:
+        from .c0_terminal import terminal_border
+
+        terminal = terminal_border(seed, limit, bit_cap, max_nodes, max_cache_entries)
+        if terminal is not None:
+            width, high, low, _gates = terminal
+            edge = (*divmod(high, 10), *divmod(low, 10))
+            # Closure of C0 excludes every earlier entry when the terminal misses.
+            excluded = width < 5 or edge not in _EDGE_INDEX
+    entry = None if excluded else source_entry(seed, limit, max_state_bits=bit_cap)
     if entry is None:
         return {
             "status": "unavailable",

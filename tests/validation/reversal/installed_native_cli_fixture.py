@@ -87,6 +87,45 @@ def pointed_receiver_api(args: list[str]) -> int:
     return 0
 
 
+def c0_terminal_work(
+    run: Callable[[list[str]], int], args: list[str], owned: frozenset[Path]
+) -> int:
+    from number_compiler.kernels import reflected_multiply_module
+    from number_compiler.sequences.double_reverse import temporal_mixed_adic_consumer
+
+    module: Any = reflected_multiply_module()
+    calls: list[tuple[int, ...]] = []
+    prefix_scans = 0
+    if module is not None:
+        assert_owned_module(owned, module)
+        original = cast(
+            Callable[[str, int], tuple[int, ...] | None], module.c0_terminal_border
+        )
+
+        def record(source: str, depth: int) -> tuple[int, ...] | None:
+            result = original(source, depth)
+            if result is not None:
+                calls.append(result)
+            return result
+
+        module.c0_terminal_border = record
+
+    def profile(frame: FrameType, event: str, _value: object) -> None:
+        nonlocal prefix_scans
+        if (
+            event == "call"
+            and frame.f_code is temporal_mixed_adic_consumer.source_entry_word.__code__
+        ):
+            prefix_scans += 1
+
+    sys.setprofile(profile)
+    try:
+        return run(args)
+    finally:
+        sys.setprofile(None)
+        print("C0_TERMINAL", json.dumps([calls, prefix_scans]), file=sys.stderr)
+
+
 def main() -> int:
     import number_compiler
 
@@ -95,7 +134,8 @@ def main() -> int:
         Any,
         (
             None
-            if mode.removesuffix("-source") in ("reflected", "pointed", "pointed-api")
+            if mode.removesuffix("-source")
+            in ("reflected", "pointed", "pointed-api", "c0-terminal")
             else import_module("number_compiler.kernels._reverse_quotients")
         ),
     )
@@ -120,6 +160,8 @@ def main() -> int:
         return profile_pointed_receiver(
             pointed_receiver_api if mode == "pointed-api" else run, args
         )
+    if mode == "c0-terminal":
+        return c0_terminal_work(run, args, owned)
     if mode == "reflected":
         reflected_native: Any = import_module(
             "number_compiler.kernels._reflected_multiply"

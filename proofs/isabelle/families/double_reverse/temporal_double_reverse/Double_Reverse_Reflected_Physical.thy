@@ -43,9 +43,100 @@ proof -
     using trans[OF readout clock] by (simp only: reflected_me_word_length length_rev)
 qed
 
+lemma double_reverse_cone_preserves_a_nonzero:
+  assumes "digit \<noteq> 0"
+  shows "reflected_alternating_gate 2 phase left digit \<noteq> 0 \<or>
+    reflected_alternating_gate 2 phase digit right \<noteq> 0"
+proof -
+  have split: "digit mod 5 \<noteq> 0 \<or> digit div 5 \<noteq> 0"
+    using assms div_mult_mod_eq[of digit "5::nat"] by auto
+  show ?thesis using split
+    by (cases "even phase"; auto simp: reflected_alternating_gate_def)
+qed
+
+lemma double_reverse_cone_support:
+  assumes "source j \<noteq> 0"
+  shows "\<exists>i. j \<le> i \<and> i \<le> j + int ticks \<and>
+    reflected_single_run (reflected_alternating_gate 2) ticks source i \<noteq> 0"
+  using assms
+proof (induction ticks)
+  case 0
+  then show ?case by auto
+next
+  case (Suc ticks)
+  let ?run = "\<lambda>t. reflected_single_run (reflected_alternating_gate 2) t source"
+  obtain i where i: "j \<le> i" "i \<le> j + int ticks" "?run ticks i \<noteq> 0"
+    using Suc.IH[OF Suc.prems] by blast
+  have either: "?run (Suc ticks) i \<noteq> 0 \<or> ?run (Suc ticks) (i+1) \<noteq> 0"
+    using double_reverse_cone_preserves_a_nonzero[OF i(3),
+      of ticks "?run ticks (i-1)" "?run ticks (i+1)"] by simp
+  have first: "i \<le> j + int (Suc ticks)" using i(2) by linarith
+  have shifted_bounds: "j \<le> i+1" "i+1 \<le> j + int (Suc ticks)"
+    using i(1,2) by linarith+
+  show ?case using either i(1) first shifted_bounds by blast
+qed
+
+theorem double_reverse_terminal_edge_cones:
+  fixes width :: int
+  assumes zero_low: "\<And>j. j < 0 \<Longrightarrow> source j = 0"
+      and zero_high: "\<And>j. width \<le> j \<Longrightarrow> source j = 0"
+      and first: "source 0 \<noteq> 0" and last: "source (width-1) \<noteq> 0"
+  defines "gate \<equiv> reflected_alternating_gate 2"
+  shows "\<exists>i. 0 \<le> i \<and> i \<le> int ticks \<and>
+      reflected_single_run gate ticks source i \<noteq> 0"
+    and "\<exists>i. width-1 \<le> i \<and> i \<le> width+int ticks-1 \<and>
+      reflected_single_run gate ticks source i \<noteq> 0"
+    and "\<And>i. i < int ticks + 2 \<Longrightarrow> reflected_single_run gate ticks source i =
+      reflected_single_run gate ticks (reflected_clip 0 (int ticks+2) source) i"
+    and "\<And>i. width-2 \<le> i \<Longrightarrow> i < width+int ticks \<Longrightarrow>
+      reflected_single_run gate ticks source i =
+      reflected_single_run gate ticks
+        (reflected_clip (width-int ticks-2) (width+int ticks) source) i"
+    and "\<And>i. i < 0 \<or> width + int ticks \<le> i \<Longrightarrow>
+      reflected_single_run gate ticks source i = 0"
+proof -
+  show "\<exists>i. 0 \<le> i \<and> i \<le> int ticks \<and>
+      reflected_single_run gate ticks source i \<noteq> 0"
+    using double_reverse_cone_support[where source=source and j=0 and ticks=ticks, OF first]
+    by (simp add: gate_def)
+  show "\<exists>i. width-1 \<le> i \<and> i \<le> width+int ticks-1 \<and>
+      reflected_single_run gate ticks source i \<noteq> 0"
+    using double_reverse_cone_support[where source=source and j="width-1" and ticks=ticks, OF last]
+    by (simp add: gate_def algebra_simps)
+  show "\<And>i. i < int ticks + 2 \<Longrightarrow> reflected_single_run gate ticks source i =
+      reflected_single_run gate ticks (reflected_clip 0 (int ticks+2) source) i"
+    by (rule reflected_single_run_locality) (use zero_low in \<open>auto simp: reflected_clip_def\<close>)
+  show "\<And>i. width-2 \<le> i \<Longrightarrow> i < width+int ticks \<Longrightarrow>
+      reflected_single_run gate ticks source i =
+      reflected_single_run gate ticks
+        (reflected_clip (width-int ticks-2) (width+int ticks) source) i"
+    by (rule reflected_single_run_clip; linarith)
+  have zeros: "reflected_single_run gate t (\<lambda>_. 0) i = 0" for t i
+    by (induction t arbitrary: i) (simp_all add: gate_def reflected_alternating_gate_def)
+  fix i assume out: "i < 0 \<or> width + int ticks \<le> i"
+  have "reflected_single_run gate ticks source i =
+      reflected_single_run gate ticks (\<lambda>_. 0) i"
+    by (rule reflected_single_run_locality)
+      (use out zero_low zero_high in \<open>auto; linarith\<close>)
+  then show "reflected_single_run gate ticks source i = 0" using zeros by simp
+qed
+
+theorem double_reverse_readout_edge_pairs:
+  fixes ticks :: nat
+  assumes "reflected_wave_trim raw = [a,b] @ middle @ [c,d]"
+  defines "physical \<equiv> reflected_wave_physical_readout 2 ticks raw"
+  defines "edge \<equiv> if odd ticks then a else d"
+  shows "length physical = 4 + length middle + (if odd edge then 1 else 0)"
+    and "take 2 physical = (if odd ticks then [d,c] else [a,b])"
+    and "take 2 (rev physical) =
+      (if odd edge then [0,edge] else if odd ticks then [a,b] else [d,c])"
+  using assms(1) by (auto simp: physical_def edge_def reflected_wave_physical_readout_def
+    reflected_wave_oriented_def last_append Let_def odd_iff_mod_2_eq_one split: if_splits)
+
 ML \<open>
   val checked = @{thms double_reverse_lsf_value_shared
-    reflected_physical_word_one_step double_reverse_physical_word_one_step double_reverse_prefix_fringe_readout};
+    reflected_physical_word_one_step double_reverse_physical_word_one_step double_reverse_prefix_fringe_readout
+    double_reverse_terminal_edge_cones double_reverse_readout_edge_pairs};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Reflected physical source proof depends on an oracle";
   val _ = if Thm_Deps.has_skip_proof checked

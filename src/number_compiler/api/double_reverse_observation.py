@@ -56,6 +56,8 @@ def _observe(context: QueryContext, name: ObservationId, view: View | None) -> P
                 query.index,
                 max_steps=query.max_steps,
                 max_state_bits=query.max_state_bits,
+                max_nodes=context.compiler.max_context_nodes,
+                max_cache_entries=context.compiler.max_cache_entries,
             ),
         )
     from number_compiler.api.number_api import DoubleReverseTermPayload

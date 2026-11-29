@@ -129,3 +129,87 @@ def test_installed_pure_wheel_keeps_exact_fallback() -> None:
     )
     work = packet["info"]["metrics"]["execution_metrics"]["construction"]
     assert dict(work["packed_diagonal_work"])["row_evaluations"] > 0
+
+
+def test_installed_mixed_adic_can_refuse_from_two_terminal_cones() -> None:
+    native = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
+    pure = os.environ.get("NUMBER_COMPILER_INSTALLED_PURE_PYTHON")
+    if native is None or pure is None or platform.machine() != "arm64":
+        pytest.skip("requires native and pure ARM64 wheels")
+    fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
+    env = os.environ.copy()
+    env.pop("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", None)
+
+    def run(
+        python: str, seed: int, bits: int, depth: int = 64
+    ) -> tuple[tuple[int, str], Any]:
+        answer = subprocess.run(
+            [
+                python,
+                "-I",
+                str(fixture),
+                "c0-terminal",
+                "2rev10",
+                "--seed",
+                str(seed),
+                "--nth",
+                str(depth),
+                "--no-value",
+                "--info",
+                "arithmetic.modular",
+                "--arithmetic-modular-kind",
+                "mixed-adic",
+                "--format",
+                "json",
+                "--max-state-bits",
+                str(bits),
+            ],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=15,
+        )
+        assert answer.returncode in (0, 3), answer.stderr
+        return (answer.returncode, answer.stdout), json.loads(
+            answer.stderr.split("C0_TERMINAL ")[-1]
+        )
+
+    final = int("12" * 350)
+    seed = final
+    for _ in range(64):
+        assert seed % 2 == 0 and seed % 20 != 0
+        seed = int(str(seed // 2)[::-1])
+        seed *= 10 if seed % 2 else 1
+    for depth in (63, 64):
+        literal = seed
+        for _ in range(depth):
+            literal = 2 * int(str(literal)[::-1])
+        if depth == 64:
+            assert literal == final
+        terminal = str(literal)
+        exact, pure_work = run(pure, seed, 4096, depth)
+        result, native_work = run(native, seed, 4096, depth)
+        assert pure_work == [[], 1]
+        assert native_work == [
+            [
+                [
+                    len(terminal),
+                    int(terminal[:2]),
+                    int(terminal[-2:]),
+                    depth * (3 * depth + 4),
+                ]
+            ],
+            0,
+        ]
+        assert result == exact
+
+    for source, bits, expected_calls in (
+        (seed, seed.bit_length(), 0),
+        (final, 4096, 1),
+        (196, 4096, 0),
+    ):
+        result, work = run(native, source, bits)
+        exact, _ = run(pure, source, bits)
+        assert len(work[0]) == expected_calls and work[1] == 1
+        assert result == exact

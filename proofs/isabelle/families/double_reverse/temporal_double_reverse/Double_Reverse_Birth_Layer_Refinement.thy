@@ -523,6 +523,12 @@ next
     using rest by (simp add: double_reverse_border_trace_def)
 qed
 
+lemma double_reverse_terminal_miss_excludes_entry:
+  assumes "list_all (\<lambda>carry. carry < 2) remaining"
+      "double_reverse_border_trace edge remaining \<notin> double_reverse_closed_border"
+  shows "edge \<notin> double_reverse_closed_border"
+  using double_reverse_closed_border_trace assms by blast
+
 lemma double_reverse_closed_border_trace_phase:
   assumes edge: "edge \<in> double_reverse_closed_border"
       and carries: "list_all (\<lambda>carry. carry < 2) inlets"
@@ -705,6 +711,7 @@ ML \<open>
     double_reverse_closed_border_phase_bounded
     double_reverse_closed_border_trace
     double_reverse_closed_border_trace_phase
+    double_reverse_terminal_miss_excludes_entry
     double_reverse_outer_pair_four_step_return
     double_reverse_birth_conditional_state_periodic};
   val _ = if null (Thm_Deps.all_oracles checked) then ()

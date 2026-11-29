@@ -1,6 +1,7 @@
 #include "c0_pointed_aperture.hpp"
 #include "rev10.hpp"
 #include <Python.h> // IWYU pragma: keep
+#include <array>
 #include <cstddef>
 #include <exception>
 #include <new>
@@ -103,7 +104,89 @@ PyObject *cut_aperture(PyObject * /*unused*/, PyObject *args) {
         return nullptr;
     }
 }
+
+constexpr std::size_t terminal_depth_limit = 64;
+using Cone = std::array<int, (2 * terminal_depth_limit) + 2>;
+
+void advance_cone(Cone &digits, std::size_t size, std::size_t ticks) {
+    for (std::size_t tick = 0; tick < ticks; ++tick) {
+        const bool even = tick % 2 == 0;
+        for (std::size_t end = size; end > 0; --end) {
+            const std::size_t i = end - 1;
+            const int west = i == 0 ? 0 : digits[i - 1];
+            const int cell = digits[i];
+            digits[i] = even ? (2 * (cell % 5)) + (west / 5)
+                             : (2 * (west % 5)) + (cell / 5);
+        }
+    }
+}
+
+PyObject *c0_terminal_border(PyObject * /*unused*/, PyObject *args) {
+    const char *data = nullptr;
+    Py_ssize_t length = 0;
+    int depth = 0;
+    if (PyArg_ParseTuple(args, "s#i", &data, &length, &depth) == 0) {
+        return nullptr;
+    }
+    if (depth < 1 || static_cast<std::size_t>(depth) > terminal_depth_limit ||
+        length < 1 || length > 1234) {
+        PyErr_SetString(PyExc_ValueError, "invalid terminal C0 geometry");
+        return nullptr;
+    }
+    const auto ticks = static_cast<std::size_t>(depth);
+    const auto word = std::string_view(data, static_cast<std::size_t>(length));
+    if (word.front() == '0' ||
+        word.find_first_not_of("0123456789") != std::string_view::npos) {
+        PyErr_SetString(PyExc_ValueError, "terminal C0 needs a decimal source");
+        return nullptr;
+    }
+    const auto width = word.find_last_not_of('0') + 1;
+    const std::size_t size = ticks + 2;
+    if (width <= 2 * size) {
+        Py_RETURN_NONE;
+    }
+    Cone lead{}, trail{};
+    const std::size_t start = width - size;
+    for (std::size_t i = 0; i < size; ++i) {
+        lead[i] = word[i] - '0';
+        trail[i] = word[start + i] - '0';
+    }
+    advance_cone(lead, size, ticks);
+    advance_cone(trail, size + ticks, ticks);
+    std::size_t left = 0, right = size + ticks - 1;
+    while (left < ticks && lead[left] == 0) {
+        ++left;
+    }
+    while (right > ticks + 1 && trail[right] == 0) {
+        --right;
+    }
+    if (lead[left] == 0 || trail[right] == 0) {
+        PyErr_SetString(PyExc_RuntimeError, "terminal C0 lost a support edge");
+        return nullptr;
+    }
+    if (PyErr_CheckSignals() < 0) {
+        return nullptr;
+    }
+    const bool reflected = ticks % 2 != 0;
+    const int high = reflected ? (10 * trail[right]) + trail[right - 1]
+                               : (10 * lead[left]) + lead[left + 1];
+    const int tail = reflected ? (10 * lead[left + 1]) + lead[left]
+                               : (10 * trail[right - 1]) + trail[right];
+    const bool trailing_zero = tail % 2 != 0;
+    const auto output_width =
+        start + right - left + 1 + std::size_t(trailing_zero);
+    const int low = trailing_zero ? 10 * (tail % 10) : tail;
+    return Py_BuildValue("IiiI", static_cast<unsigned>(output_width), high, low,
+                         static_cast<unsigned>(ticks * ((2 * size) + ticks)));
+}
+
 PyMethodDef methods[] = {
+    {
+        "c0_terminal_border",
+        c0_terminal_border,
+        METH_VARARGS,
+        "Read the terminal two-digit boundaries from two bounded cones.",
+    },
     {"cut_aperture", cut_aperture, METH_VARARGS,
      "Acquire one bounded C0 receiving aperture."},
     {
