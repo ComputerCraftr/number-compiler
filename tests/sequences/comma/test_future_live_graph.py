@@ -1,11 +1,16 @@
 """Rank-free graph candidates retain ordered slots and cannot grant authority."""
 
 from copy import deepcopy
+from hashlib import sha256
 from typing import cast
 
 import pytest
 
 from devtools.verification.comma_borrow_vieta_audit import greatest_live_fixed_point
+from devtools.verification.comma_live_graph_export import (
+    read_staged_live_graph,
+    stage_live_graph_bytes,
+)
 from devtools.verification.comma_semantic_quotients import CommaFutureGraph
 from number_compiler.sequences.comma.boundary_quotient import BoundaryState
 from number_compiler.sequences.comma.future_live_graph import (
@@ -194,3 +199,32 @@ def test_graph_parser_stops_when_work_admission_fails() -> None:
     )
     with pytest.raises(RuntimeError, match="budget refused"):
         graph.select_source(BoundaryState("Z", 2, 0), charge_work=reject)
+
+
+def test_staged_graph_export_roundtrip_is_deterministic_and_untrusted() -> None:
+    record = _graph_record()
+    _, charge = work_log()
+    payload = stage_live_graph_bytes(record, charge_work=charge)
+    reordered = dict(reversed(tuple(record.items())))
+    assert stage_live_graph_bytes(reordered, charge_work=charge) == payload
+    graph = read_staged_live_graph(payload, charge_work=charge)
+    assert graph.artifact_sha256 == sha256(payload).hexdigest()
+    assert graph.selected_live_child(2, charge_work=charge) == (1, 2)
+    assert not isinstance(graph, SemanticFutureProvider)
+    with pytest.raises((ValueError, PermissionError)):
+        SemanticFutureProvider.from_record(record, charge_work=charge)
+
+
+def test_staged_graph_export_rejects_malformed_or_ambiguous_input() -> None:
+    _, charge = work_log()
+    record = _graph_record()
+    record["live_classes"] = [False, False, False]
+    with pytest.raises(ValueError, match="contains a cycle"):
+        stage_live_graph_bytes(record, charge_work=charge)
+    payload = stage_live_graph_bytes(_graph_record(), charge_work=charge)
+    with pytest.raises(ValueError, match="not canonical"):
+        read_staged_live_graph(payload.rstrip(), charge_work=charge)
+    with pytest.raises(ValueError, match="duplicate"):
+        read_staged_live_graph(b'{"format":1,"format":2}\n', charge_work=charge)
+    with pytest.raises(ValueError, match="bounded input size"):
+        read_staged_live_graph(b" " * (2 * 1024 * 1024 + 1), charge_work=charge)
