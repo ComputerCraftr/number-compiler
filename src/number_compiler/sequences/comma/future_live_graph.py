@@ -90,8 +90,11 @@ class ParsedLiveGraph:
         self, source: BoundaryState, *, charge_work: Callable[[int], None]
     ) -> tuple[int, int, int]:
         """Resolve a source class and its selected slot without issuing authority."""
+        source_signature = boundary_state_signature(source)
         class_id = self.source_classes.lookup(source, charge_work=charge_work)
         slot, child = self.selected_live_child(class_id, charge_work=charge_work)
+        if boundary_state_signature(source) != source_signature:
+            raise PermissionError("source changed during future graph selection")
         return class_id, slot, child
 
     def select_ordered_source_child(

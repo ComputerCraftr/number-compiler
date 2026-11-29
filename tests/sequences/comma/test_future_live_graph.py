@@ -101,6 +101,19 @@ def test_ordered_child_selection_refuses_mutation_during_work_charging() -> None
         )
 
 
+def test_source_selection_refuses_mutation_during_work_charging() -> None:
+    graph = parse_live_graph_candidate(
+        _graph_record(), charge_work=lambda _amount: None
+    )
+    source = BoundaryState("Z", 2, 0)
+
+    def mutate(_amount: int) -> None:
+        object.__setattr__(source, "exponent_residue", 2)
+
+    with pytest.raises(PermissionError, match="source changed"):
+        graph.select_source(source, charge_work=mutate)
+
+
 def test_rank_free_graph_accepts_authored_class_proposal_without_rank() -> None:
     record = authored_candidate_record()
     children = cast(list[list[int | None]], record["ordered_children"])
