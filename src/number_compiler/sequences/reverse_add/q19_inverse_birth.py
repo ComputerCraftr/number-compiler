@@ -10,6 +10,7 @@ from number_compiler.arithmetic.automata.slp_walks import symbol_at
 from number_compiler.arithmetic.fields.morphism_core import binary_power
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import reverse_add as keys
+from number_compiler.resources.owned_memo import LedgerReservation
 
 # Negative values mark the first failed transition at position -value-1.
 Run = tuple[int, int, int, int]
@@ -94,12 +95,10 @@ def inverse_birth_reset_failure(
         if phase < 0:
             return index
 
-    # Each DAG node contributes at most two child tasks, a reduction task
-    # and one retained four-state summary. Reserve before opening the DAG.
-    nodes = len(arena.nodes)
-    with ledger.reservation(
-        scratch_owner, entries=5 * nodes + 8, nodes=24 * nodes + 112
-    ):
+    # Charge each selected task and summary before allocation. Unrelated
+    # owner nodes do not belong to this source's reset-language fold.
+    with LedgerReservation(ledger, scratch_owner) as scratch:
+        scratch.reserve(nodes=112)
         actions = fold_slp_dag(
             arena,
             root,
@@ -107,6 +106,9 @@ def inverse_birth_reset_failure(
             terminal_value=_terminal,
             concatenate=_concatenate,
             repeat=_repeat,
+            on_schedule=lambda n: scratch.reserve(entries=n, nodes=2 * n),
+            on_unschedule=lambda n: scratch.release(entries=n, nodes=2 * n),
+            on_evaluate=lambda _node: scratch.reserve(entries=1, nodes=24),
         )
         summary = actions[root]
         if summary.width != half or summary.markers != 2:

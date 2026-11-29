@@ -186,6 +186,30 @@ def test_inverse_birth_reset_preserves_ordered_source_and_first_failed_edge(
         assert ledger.entries == ledger.nodes == 0
 
 
+@pytest.mark.parametrize(("node_cap", "squares"), ((66_213, 0), (66_477, 1)))
+def test_inverse_birth_charges_only_the_selected_source_grammar(
+    node_cap: int, squares: int
+) -> None:
+    source = "90" * 2048 + "9"
+    seed = int(source)
+    ledger = ResourceLedger(max_nodes=node_cap)
+    owner = ReversePairQ19OutputOwner(ledger, radix_digits_lsd(seed, 10), base=10)
+    try:
+        # Other issued grammar nodes are not descendants of this source.
+        for count in range(2, 30):
+            owner.arena.repeat(owner.arena.terminal(0), count)
+        output = owner.publish_broadword_source(3)
+        assert tuple(owner.iter_digits(output)) == literal_reverse_add_digits(seed, 3)
+        assert (
+            ledger.counters.get("reverse_quotient_inverse_separator_squares", 0)
+            == squares
+        )
+        assert ledger.peak_nodes <= node_cap
+    finally:
+        owner.dispose()
+        assert ledger.entries == ledger.nodes == 0
+
+
 def test_dense_reset_language_keeps_the_packed_endpoint() -> None:
     random = Random(19)
     half = [18]
