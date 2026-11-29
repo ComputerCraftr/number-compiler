@@ -29,3 +29,9 @@ def reflected_multiply_module() -> ModuleType | None:
 def native_continuant_module() -> ModuleType | None:
     """Load the optional arithmetic extension only for a demanded action."""
     return _optional_module("number_compiler.kernels._cf_continuant")
+
+
+@cache
+def native_collatz_carry_module() -> ModuleType | None:
+    """Load the optional scalar carry kernel for an admitted subgroup."""
+    return _optional_module("number_compiler.kernels._collatz_carry")

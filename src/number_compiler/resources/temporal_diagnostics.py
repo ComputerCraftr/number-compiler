@@ -144,9 +144,7 @@ def _macrocell_reuse(
 
 
 def _stream_demand(counters: Mapping[str, int]) -> TemporalStreamDemand:
-    # Final digit consumers take precedence over the underlying pair-symbol
-    # traversal. Counting both would double charge emissions and omit the
-    # distinction between a pair cell and a final terminal-carry digit.
+    # Final digit consumers take precedence to avoid counting emissions twice.
     prefixes = [
         prefix
         for prefix in (
@@ -734,6 +732,9 @@ def collect_temporal_diagnostics(
                 counters, _reverse_add_keys.REVERSE_LAURENT_NATIVE_DIGIT_VISITS
             ),
             reverse_quotient_work=_named_work(counters, "reverse_quotient_"),
+            collatz_sparse_carry_work=_named_work(
+                counters, _collatz_keys.SPARSE_CARRY_PREFIX
+            ),
             reverse_center11_work=_named_work(
                 counters, _reverse_add_keys.REVERSE_CENTER11_PREFIX
             ),

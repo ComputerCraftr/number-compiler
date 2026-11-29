@@ -85,4 +85,15 @@ if os.environ.get("NUMBER_COMPILER_BUILD_CF_CONTINUANT") == "1":
         )
     )
 
+if os.environ.get("NUMBER_COMPILER_BUILD_COLLATZ_CARRY") == "1":
+    extensions.append(
+        Extension(
+            "number_compiler.kernels._collatz_carry",
+            sources=["src/number_compiler/kernels/native_collatz/sparse_carry.cpp"],
+            define_macros=[("PY_SSIZE_T_CLEAN", None)],
+            extra_compile_args=["-std=c++20"],
+            language="c++",
+        )
+    )
+
 setup(ext_modules=extensions)

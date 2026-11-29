@@ -2,14 +2,21 @@
 
 from __future__ import annotations
 
+import os
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, cast
 
 from number_compiler.arithmetic.fields.dyadic_unit_phase import (
     MAX_DYADIC_PHASE_PRECISION,
     DyadicUnitPhase,
 )
+from number_compiler.kernels import native_collatz_carry_module
+from number_compiler.resources.metric_keys import collatz as _keys
+
+_SparseKernel = Callable[[int, int, int, int, int], int | None]
+_WorkCounter = Callable[[str, int], None]
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,6 +82,7 @@ class CenteredCarryFuture:
         max_phase_states: int,
         reserve_bits: Callable[[int], None],
         include_correction: bool,
+        bump_work: _WorkCounter | None = None,
     ) -> CarryEventHits:
         if horizon > self.headroom:
             raise ValueError("future carry horizon exceeds certified odd headroom")
@@ -127,6 +135,7 @@ class CenteredCarryFuture:
                     horizon,
                     period,
                     max_phase_states,
+                    bump_work=bump_work,
                 )
             )
         # Keep the small scalar route (including its phase-budget contract)
@@ -187,6 +196,8 @@ def _first_subgroup_even(
     horizon: int,
     period: int,
     budget: int,
+    *,
+    bump_work: _WorkCounter | None = None,
 ) -> int | None:
     """Bounded search over the residual unit quotient, not physical ticks."""
     modulus = 1 << width
@@ -195,12 +206,22 @@ def _first_subgroup_even(
     step5 = pow(5, stride, modulus)
     extent = min(horizon, period) // stride
     limit = min(extent, budget)
-    find = (
-        _first_packed_phase
-        if width <= 32 and len(boundaries) >= 2 and limit >= 128
-        else _first_segmented_phase
-    )
-    found = find(source, boundaries, mask, step3, step5, limit)
+    if width <= 32 and len(boundaries) >= 2 and limit >= 128:
+        cuts = sum(1 << cut for cut in boundaries)
+        native = _sparse_kernel(limit)
+        if native is None:
+            found = _first_packed_phase(source, cuts, mask, step3, step5, limit)
+            if bump_work is not None:
+                bump_work(_keys.SPARSE_CARRY_PYTHON_PHASES, found or limit)
+        else:
+            found = native(source, cuts, step3, step5, limit)
+            if found is not None and not 1 <= found <= limit:
+                raise RuntimeError("native sparse carry returned an out-of-range phase")
+            if bump_work is not None:
+                bump_work(_keys.SPARSE_CARRY_NATIVE_CALLS, 1)
+                bump_work(_keys.SPARSE_CARRY_NATIVE_PHASES, found or limit)
+    else:
+        found = _first_segmented_phase(source, boundaries, mask, step3, step5, limit)
     if found is not None:
         return found * stride
     if extent > budget:
@@ -208,11 +229,22 @@ def _first_subgroup_even(
     return None
 
 
+def _sparse_kernel(limit: int) -> _SparseKernel | None:
+    if (
+        not 512 <= limit <= 4096
+        or sys.platform != "darwin"
+        or os.uname().machine != "arm64"
+        or os.environ.get("NUMBER_COMPILER_ENABLE_COLLATZ_CARRY", "1") != "1"
+    ):
+        return None
+    module = native_collatz_carry_module()
+    return None if module is None else cast(_SparseKernel, module.first_sparse_phase)
+
+
 def _first_packed_phase(
-    source: int, boundaries: list[int], mask: int, step3: int, step5: int, limit: int
+    source: int, cuts: int, mask: int, step3: int, step5: int, limit: int
 ) -> int | None:
     """Use the source bits at the residual cuts for all three odd gains."""
-    cuts = sum(1 << cut for cut in boundaries)
     required = source & cuts
     m3 = m5 = 1
     for phase in range(1, limit + 1):

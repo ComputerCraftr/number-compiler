@@ -354,6 +354,10 @@ null when the owner was not instrumented.
 
 ## Source-bound radix integration
 
+`collatz_sparse_carry_work` counts native calls and tested subgroup
+phases for the packed sparse carry observation. Native and Python phases
+are separate. The counters represent subgroup tests.
+
 `double_reverse_binary_shift_primitives` counts executed bounded binary-shift
 primitives. They do not increment `double_reverse_spatial_transducer_applications`;
 that counter continues to count the actual compressed decimal transducer path.

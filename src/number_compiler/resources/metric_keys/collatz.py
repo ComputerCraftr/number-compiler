@@ -3,6 +3,11 @@
 from enum import Enum
 from typing import Final
 
+SPARSE_CARRY_PREFIX: Final = "collatz_sparse_carry_"
+SPARSE_CARRY_NATIVE_CALLS: Final = SPARSE_CARRY_PREFIX + "native_calls"
+SPARSE_CARRY_NATIVE_PHASES: Final = SPARSE_CARRY_PREFIX + "native_phases"
+SPARSE_CARRY_PYTHON_PHASES: Final = SPARSE_CARRY_PREFIX + "python_phases"
+
 
 class BoundaryMacroMetric(Enum):
     """Stable schema-eight measurements for a typed boundary occurrence."""

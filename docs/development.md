@@ -36,6 +36,10 @@ option can be set independently.
 NUMBER_COMPILER_BUILD_NATIVE_REVERSE=1 NUMBER_COMPILER_BUILD_CF_CONTINUANT=1 python -m pip wheel --no-deps .
 ```
 
+`NUMBER_COMPILER_BUILD_COLLATZ_CARRY=1` adds the bounded scalar carry
+kernel. An installed macOS ARM64 wheel uses it for eligible sparse
+subgroups. Set `NUMBER_COMPILER_ENABLE_COLLATZ_CARRY=0` to select Python.
+
 After installing the wheel, these commands opt into the bounded native
 routes. A refused request uses the existing exact route within its budget.
 

@@ -30,6 +30,7 @@ _EXTENSION_FLAGS = {
     "_reverse_quotients": "NUMBER_COMPILER_BUILD_NATIVE_REVERSE",
     "_reflected_multiply": "NUMBER_COMPILER_BUILD_REFLECTED_MULTIPLY",
     "_cf_continuant": "NUMBER_COMPILER_BUILD_CF_CONTINUANT",
+    "_collatz_carry": "NUMBER_COMPILER_BUILD_COLLATZ_CARRY",
 }
 _NATIVE_ROOT = Path("number_compiler/kernels")
 
@@ -68,7 +69,8 @@ def validate_wheel_contents(
     if extensions and (not isinstance(suffix, str) or not suffix):
         raise ValueError("native wheel requires a known extension ABI")
     native_sources = {
-        source / _NATIVE_ROOT / name for name in ("native_reverse", "native_cf")
+        source / _NATIVE_ROOT / name
+        for name in ("native_reverse", "native_cf", "native_collatz")
     }
     expected = {
         path.relative_to(source).as_posix(): path

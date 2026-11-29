@@ -23,3 +23,12 @@ def text_values(value: object) -> tuple[str, ...]:
         assert isinstance(item, str), "diagnostic label must be text"
         result.append(item)
     return tuple(result)
+
+
+def pop_observation_counters(packet: dict[str, object]) -> dict[str, object]:
+    """Detach metrics when comparing complete public packets across routes."""
+    info = object_record(packet["info"])
+    packet["info"] = info
+    metrics = object_record(info.pop("metrics"))
+    execution = object_record(metrics["execution_metrics"])
+    return object_record(execution["observations"])

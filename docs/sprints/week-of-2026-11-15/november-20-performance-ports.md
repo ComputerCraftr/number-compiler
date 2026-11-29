@@ -3573,6 +3573,16 @@ proof-index check reports the same Comma authority findings as
 `c89420f6`. C1-free ordered Future, v4 export, and Comma installed
 admission remain open.
 
+### Native scalar Collatz sparse carries
+
+Eligible macOS ARM64 wheels evaluate the admitted sparse subgroup with
+wrapped 32-bit products. The kernel preserves the phase budget and exact
+first hit. The wrapped-row and masked-bit refinements passed the registered
+Collatz session. On the matched long installed request, the warm median
+fell from 2.97 to 2.80 ms. Cold timing was close and the exact Python route
+remains available. A source-derived joint selector beyond this bounded
+subgroup scan remains open.
+
 ### November 28 exact cylinder follow-up
 
 The opt-in reciprocal cursor keeps one authenticated geometry window and

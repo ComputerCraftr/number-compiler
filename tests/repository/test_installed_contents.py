@@ -96,6 +96,7 @@ def test_cf_build_flag_requests_its_abi(monkeypatch: pytest.MonkeyPatch) -> None
         "NUMBER_COMPILER_BUILD_CF_CONTINUANT",
         "NUMBER_COMPILER_BUILD_NATIVE_REVERSE",
         "NUMBER_COMPILER_BUILD_REFLECTED_MULTIPLY",
+        "NUMBER_COMPILER_BUILD_COLLATZ_CARRY",
     ):
         monkeypatch.delenv(flag, raising=False)
     assert installed_distribution.requested_extensions() == ()
@@ -106,6 +107,8 @@ def test_cf_build_flag_requests_its_abi(monkeypatch: pytest.MonkeyPatch) -> None
         "_reverse_quotients",
         "_cf_continuant",
     )
+    monkeypatch.setenv("NUMBER_COMPILER_BUILD_COLLATZ_CARRY", "1")
+    assert installed_distribution.requested_extensions()[-1] == "_collatz_carry"
 
 
 @pytest.mark.parametrize("leak", [False, True])
@@ -129,7 +132,12 @@ def test_combined_wheel_requires_each_selected_kernel(tmp_path: Path) -> None:
     source = tmp_path / "src"
     package = source / "number_compiler" / "kernels"
     package.mkdir(parents=True)
-    modules = ("_reverse_quotients", "_reflected_multiply", "_cf_continuant")
+    modules = (
+        "_reverse_quotients",
+        "_reflected_multiply",
+        "_cf_continuant",
+        "_collatz_carry",
+    )
     wheel = tmp_path / "combined.whl"
     with ZipFile(wheel, "w") as output:
         for name in modules:

@@ -280,6 +280,23 @@ proof -
     by (simp add: zero)
 qed
 
+lemma collatz_sparse_wrapped_row:
+  fixes x gain width phase :: nat
+  shows "((\<lambda>row. take_bit width (row * take_bit width gain)) ^^ phase)
+      (take_bit width x) = take_bit width (x * gain^phase)"
+  by (induction phase)
+    (simp_all add: take_bit_mult power_Suc algebra_simps)
+
+lemma collatz_sparse_wrapped_mask:
+  fixes x a b ab cuts width :: nat
+  assumes "\<And>j. bit cuts j \<Longrightarrow> j < width"
+  shows "cuts AND ((take_bit width a XOR take_bit width x) OR
+      (take_bit width b XOR take_bit width x) OR
+      (take_bit width ab XOR take_bit width x)) =
+    cuts AND ((a XOR x) OR (b XOR x) OR (ab XOR x))"
+  using assms
+  by (intro bit_eqI) (auto simp: bit_and_iff bit_or_iff bit_xor_iff bit_take_bit_iff)
+
 theorem collatz_dense_parity_unit_bridge:
   fixes a u r :: nat
   assumes "odd a" "odd u"
@@ -478,6 +495,7 @@ ML \<open>
     collatz_dense_unit_exact_order collatz_dense_unit_first_return
     collatz_exact_headroom_first_cut collatz_carry_parity_is_unit_bit
     collatz_dense_parity_unit_bridge collatz_sparse_joint_carry_mask
+    collatz_sparse_wrapped_row collatz_sparse_wrapped_mask
     collatz_carry_strip_source_valuation collatz_dense_centered_parity_unit_bridge
     collatz_dense_centered_parity_unit_return
     collatz_dense_joint_return collatz_first_active_joint_unit_return

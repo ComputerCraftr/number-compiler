@@ -12,6 +12,7 @@ from devtools.runs import run_reported
 _NATIVE = (
     Path("src/number_compiler/kernels/native_reverse"),
     Path("src/number_compiler/kernels/native_cf"),
+    Path("src/number_compiler/kernels/native_collatz"),
 )
 _COMMON_WARNINGS = (
     "-Wall",

@@ -9,6 +9,7 @@ from typing import cast
 import pytest
 
 from tests.support.reference_arithmetic import literal_reverse_add
+from tests.support.report_values import pop_observation_counters
 
 
 @pytest.fixture
@@ -35,9 +36,7 @@ def _run(
         check=True,
     )
     packet: dict[str, object] = json.loads(completed.stdout)
-    views = cast(dict[str, object], packet["info"])
-    metrics = cast(dict[str, dict[str, dict[str, object]]], views.pop("metrics"))
-    counters = metrics["execution_metrics"]["observations"]
+    counters = pop_observation_counters(packet)
     work = dict(
         cast(list[tuple[str, int]] | None, counters["reverse_quotient_work"]) or ()
     )

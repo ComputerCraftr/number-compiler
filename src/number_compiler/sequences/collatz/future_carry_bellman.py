@@ -120,6 +120,7 @@ def _evaluate_carry_signal(
                 max_phase_states=max_phase_states,
                 reserve_bits=reserve_bits,
                 include_correction=include_correction,
+                bump_work=ledger.bump,
             )
             numerator = None
             if include_correction:
