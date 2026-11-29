@@ -265,6 +265,7 @@ session Comma_Source_Clock_Partition in comma_source_clock_partition = Comma_Sym
   theories
     Comma_Source_Clock_Partition
     Comma_Source_Round_Guards
+    Comma_Source_Class_Guards
 session Comma_Compact_B1 in comma_compact_b1 = Comma_Decisive_Endpoint_Quotient +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Sparse_Core Shared_S_Arithmetic
