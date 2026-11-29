@@ -16,6 +16,13 @@ lemma comma_sparse_insert_first_match:
     prefix @ (bits OR guard,out)#suffix"
   using assms by (induction prefix) (auto simp: list_all_Nil_iff list_all_Cons_iff split: prod.splits)
 
+lemma comma_sparse_insert_first_match_value:
+  assumes clean: "list_all (\<lambda>(_,result). result \<noteq> out) prefix"
+    and union: "bits OR guard = merged"
+  shows "comma_sparse_insert (bits,out) (prefix @ (guard,out)#suffix) =
+    prefix @ (merged,out)#suffix"
+  using comma_sparse_insert_first_match[OF clean] union by simp
+
 lemma comma_sparse_foldr_applied_nil:
   "foldr comma_sparse_insert [] acc = acc"
   by simp
@@ -40,7 +47,7 @@ ML \<open>
   val _ = if Thm.term_of (Thm.rhs_of absent) aconv expected_absent then ()
     else error "prefix insert changed absent-label semantics";
   val checked = @{thms comma_sparse_insert_absent_prefix comma_sparse_insert_first_match
-    comma_sparse_foldr_applied_nil comma_sparse_foldr_applied_cons};
+    comma_sparse_foldr_applied_nil comma_sparse_foldr_applied_cons comma_sparse_insert_first_match_value};
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "Sparse exact insert prefix"
     (Comma_Proof_Dependency_Audit.native_paths @ Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
   val _ = if null (Thm_Deps.all_oracles (first::absent::checked)) andalso
