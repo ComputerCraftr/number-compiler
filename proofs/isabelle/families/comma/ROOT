@@ -1392,3 +1392,9 @@ session Comma_Symbolic_P5_Entry_Filter in comma_symbolic_p5_entry_filter = Comma
   sessions Comma_Symbolic_P5_Fork_Classes Comma_Symbolic_Future_Candidate_Rows
   theories
     Comma_Symbolic_P5_Entry_Filter
+
+session Comma_Symbolic_Future_MDD_Mask_Product in comma_symbolic_future_mdd_mask_product = Comma_Symbolic_Future_Mask_Leaf_Slice +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Decade_Orbit
+  theories
+    Comma_M204_MDD_Mask_Product
