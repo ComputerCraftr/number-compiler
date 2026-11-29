@@ -1,0 +1,7 @@
+session Comma_Symbolic_N2_First_Round = Comma_Source_Action_Writer_Bridge +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_Entry_Receipt_Chain
+    Comma_Symbolic_N2_First_Sector
+    Comma_Symbolic_N2_First_Round
+    Comma_Symbolic_N2_First_Crossing
