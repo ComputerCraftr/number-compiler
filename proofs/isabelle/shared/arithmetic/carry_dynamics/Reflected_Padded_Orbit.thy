@@ -138,4 +138,18 @@ proof -
   qed
 qed
 
+ML \<open>
+  val checked = @{thms reflected_digit_pass_decimal
+    reflected_padded_multiply_decimal
+    reflected_E_low_normalization
+    reflected_H_low_normalization
+    reflected_padded_E_decimal
+    reflected_padded_H_decimal
+    reflected_padded_H_iter_decimal
+    reflected_padded_H_iter_low_normalization};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+    not (Thm_Deps.has_skip_proof checked) then ()
+    else error "Oracle or skipped proof in Reflected_Padded_Orbit";
+\<close>
+
 end

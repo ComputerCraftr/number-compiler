@@ -175,4 +175,19 @@ next
   qed
 qed
 
+ML \<open>
+  val checked = @{thms overlap_run_shift
+    overlap_run_add
+    overlap_run_local
+    overlap_join_shift
+    overlap_quarter_left
+    overlap_quarter_right
+    overlap_quarter_output
+    overlap_quarter_halos
+    overlap_recursive_exact};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+    not (Thm_Deps.has_skip_proof checked) then ()
+    else error "Oracle or skipped proof in Overlap_Quarter";
+\<close>
+
 end

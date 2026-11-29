@@ -78,4 +78,14 @@ proof -
     by (simp only: tile_run Let_def fst_conv snd_conv append_assoc)
 qed
 
+ML \<open>
+  val checked = @{thms reflected_nonempty_tile_exit_independent
+    decimal_steady_tile_repeats
+    reflected_first_steady_tile
+    reflected_head_first_steady_tail};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+    not (Thm_Deps.has_skip_proof checked) then ()
+    else error "Oracle or skipped proof in Reflected_Block_Repeat";
+\<close>
+
 end

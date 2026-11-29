@@ -38,4 +38,14 @@ lemma decimal_head_tile_tail:
      in (fst left @ fst middle @ fst right, snd right))"
   by (simp add: decimal_block_run_append Let_def split: prod.splits)
 
+ML \<open>
+  val checked = @{thms decimal_block_run_simps
+    decimal_block_run_append
+    decimal_block_repeat_step
+    decimal_head_tile_tail};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+    not (Thm_Deps.has_skip_proof checked) then ()
+    else error "Oracle or skipped proof in Decimal_Block_Action";
+\<close>
+
 end

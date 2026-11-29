@@ -202,4 +202,16 @@ next
   qed
 qed
 
+ML \<open>
+  val checked = @{thms decimal_lsd_value_append_digit
+    decimal_lsd_value_positive
+    decimal_word_split
+    decimal_word_digits_shift
+    decimal_word_digits_lsd_value
+    decimal_reverse_lsd_value};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+    not (Thm_Deps.has_skip_proof checked) then ()
+    else error "Oracle or skipped proof in Decimal_Word_Reversal";
+\<close>
+
 end

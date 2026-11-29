@@ -34,4 +34,12 @@ proof -
   show ?thesis using d_cases b_cases unfolding h_def by auto
 qed
 
+ML \<open>
+  val checked = @{thms five_repeat_sheets
+    two_repeat_sheets};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+    not (Thm_Deps.has_skip_proof checked) then ()
+    else error "Oracle or skipped proof in Reflected_Repeat_Sheets";
+\<close>
+
 end

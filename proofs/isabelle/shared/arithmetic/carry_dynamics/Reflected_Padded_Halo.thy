@@ -99,4 +99,16 @@ proof -
     by (simp add: reflected_H_iter_shift reflected_shift_def algebra_simps)
 qed
 
+ML \<open>
+  val checked = @{thms reflected_previous_shift
+    reflected_M_shift
+    reflected_E_shift
+    reflected_H_shift
+    reflected_H_iter_shift
+    reflected_padded_dyadic_all_cells};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+    not (Thm_Deps.has_skip_proof checked) then ()
+    else error "Oracle or skipped proof in Reflected_Padded_Halo";
+\<close>
+
 end
