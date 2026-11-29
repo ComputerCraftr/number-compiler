@@ -1,0 +1,4 @@
+session Comma_Symbolic_Source_Fork_Class = Comma_Symbolic_Future_Class_Table +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Future_Candidate Comma_Symbolic_B32_Dyadic
+  theories Comma_Symbolic_Source_Fork_Class
