@@ -6,6 +6,12 @@ begin
 ML_file "source_frontier.ML"
 
 ML \<open>
+  val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
+    "Source frontier certificate rules"
+    @{thms comma_source_insert_phase_equiv comma_source_group_phase_equiv};
+\<close>
+
+ML \<open>
   val builder = Comma_Source_Frontier_Issuance.make @{context};
   val item = @{term "Comma_Source_Goto (Comma_Entry_Core_Program 1 0 0 Comma_Core_23) 0 1"};
   val prior = @{term "[Comma_Source_Goto (Comma_Entry_Core_Program 1 0 0 Comma_Core_23) 0 2]"};
