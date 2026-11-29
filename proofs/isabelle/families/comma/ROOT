@@ -1386,3 +1386,9 @@ session Comma_Symbolic_Future_Mask_Leaf_Slice in comma_symbolic_future_mask_leaf
   options [document = false, quick_and_dirty = false]
   theories
     Comma_M204_Mask_Leaf_Slice
+
+session Comma_Symbolic_P5_Entry_Filter in comma_symbolic_p5_entry_filter = Comma_Symbolic_B32_Dyadic +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_P5_Fork_Classes Comma_Symbolic_Future_Candidate_Rows
+  theories
+    Comma_Symbolic_P5_Entry_Filter
