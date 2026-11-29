@@ -1483,3 +1483,8 @@ session Comma_Symbolic_Conditional_Release in comma_symbolic_conditional_release
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_Future_Export_Binding Comma_Symbolic_Source20_Writer
   theories Comma_Symbolic_Conditional_Release
+
+session Comma_Symbolic_Future_MDD_Mask_Sparse_Issuer in comma_symbolic_future_mdd_mask_sparse_issuer = Comma_Symbolic_Future_MDD_Mask_Sparse_Parent +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_M204_MDD_Mask_Sparse_Issuer
