@@ -14,7 +14,7 @@ contracts. Source occurrences select authenticated roots; they are not proof
 identities. No per-phase provider-cell certificate or predecessor graph is
 constructed here.\<close>
 
-ML_file "semantic_future_m204_candidate_data.ML"
+ML_file "../comma_symbolic_future_class/m204_candidate_data.ML"
 ML_file "semantic_future_m204_graph_data.ML"
 ML_file "semantic_future_m204_graph_reachability.ML"
 ML_file "semantic_future_m204_class_rank.ML"

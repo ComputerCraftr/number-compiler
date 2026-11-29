@@ -2,6 +2,49 @@ theory Comma_CRT_MDD
   imports Main
 begin
 
+lemma comma_crt_mdd_segment_root:
+  fixes nodes rows :: "'a list"
+  assumes "nodes = rows"
+  shows "\<forall>i<length rows. nodes ! (0+i) = rows ! i"
+  using assms by simp
+
+lemma comma_crt_mdd_segment_left_sized:
+  fixes nodes left right :: "'a list" and offset :: nat
+  assumes segment:
+      "\<forall>i<length (left @ right).
+        nodes ! (offset+i) = (left @ right) ! i"
+  shows "\<forall>i<length left. nodes ! (offset+i) = left ! i"
+proof (intro allI impI)
+  fix i assume bound: "i < length left"
+  have parent_bound: "i < length (left @ right)"
+    using bound by (simp only: length_append; arith)
+  have row: "nodes ! (offset+i) = (left @ right) ! i"
+    using segment parent_bound by blast
+  show "nodes ! (offset+i) = left ! i"
+    using row bound by (simp add: nth_append)
+qed
+
+lemma comma_crt_mdd_segment_right_sized:
+  fixes nodes left right :: "'a list" and offset right_offset :: nat
+  assumes segment:
+      "\<forall>i<length (left @ right).
+        nodes ! (offset+i) = (left @ right) ! i"
+    and rebase: "offset + length left = right_offset"
+  shows "\<forall>i<length right.
+    nodes ! (right_offset+i) = right ! i"
+proof (intro allI impI)
+  fix i assume bound: "i < length right"
+  have parent_bound: "length left+i < length (left @ right)"
+    using bound by simp
+  have row:
+      "nodes ! (offset+(length left+i)) = (left @ right) ! (length left+i)"
+    using segment parent_bound by blast
+  have indexed: "nodes ! ((offset+length left)+i) = right ! i"
+    using row by (simp add: nth_append add.assoc)
+  show "nodes ! (right_offset+i) = right ! i"
+    using indexed rebase by simp
+qed
+
 lemma comma_frontier_radices_divide:
   assumes "axis < length ([3,4,7,11] :: nat list)"
   shows "[3,4,7,11] ! axis dvd (924 :: nat)"

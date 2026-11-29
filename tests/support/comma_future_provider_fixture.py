@@ -108,7 +108,7 @@ def workspace_owner(ledger: ResourceLedger) -> int:
 
 def authored_candidate_record() -> dict[str, object]:
     directory = isabelle_root() / "families/comma/comma_semantic_future_instance"
-    source = directory / "semantic_future_m204_candidate_data.ML"
+    source = directory.parent / "comma_symbolic_future_class/m204_candidate_data.ML"
     graph = directory / "semantic_future_m204_graph_data.ML"
     return runtime_candidate_record_from_m204_data(
         source.read_text(encoding="utf-8"), graph.read_text(encoding="utf-8")

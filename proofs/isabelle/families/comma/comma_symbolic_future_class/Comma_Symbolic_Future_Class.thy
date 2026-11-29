@@ -15,27 +15,23 @@ definition comma_symbolic_future_class ::
           (roots ! (case kind of Comma_N \<Rightarrow> a-2 | Comma_Z \<Rightarrow> 8+(a-2)))
       else None)"
 
-definition comma_symbolic_m204_candidate_roots :: "nat list" where
-  "comma_symbolic_m204_candidate_roots =
-    [4815,4915,5012,5102,5197,5273,5357,5457,
-     5554,5646,5738,5825,5925,6001,6101,6201]"
-
 text \<open>These are conditional lookup bindings, not a certification that
 the proposed classes model physical source transitions. The three MDD
 evaluation premises must themselves be kernel proved against the candidate
 table, and global source-to-class correspondence remains separate.\<close>
 
 theorem comma_symbolic_n2_candidate_class_bindings:
-  assumes north2: "comma_crt_mdd_eval_phase [3,4,7,11] nodes 10 4815 = Some 6"
+  assumes roots: "length roots = 16" "roots ! 0 = 4815" "roots ! 5 = 5273" "roots ! 13 = 6001"
+    and north2: "comma_crt_mdd_eval_phase [3,4,7,11] nodes 10 4815 = Some 6"
     and north7: "comma_crt_mdd_eval_phase [3,4,7,11] nodes 12 5273 = Some 1653"
     and zero7: "comma_crt_mdd_eval_phase [3,4,7,11] nodes 12 6001 = Some 1"
-  shows "comma_symbolic_future_class nodes comma_symbolic_m204_candidate_roots (Comma_N,2,10) = Some 6"
-    and "comma_symbolic_future_class nodes comma_symbolic_m204_candidate_roots (Comma_N,7,12) = Some 1653"
-    and "comma_symbolic_future_class nodes comma_symbolic_m204_candidate_roots (Comma_Z,7,12) = Some 1"
+  shows "comma_symbolic_future_class nodes roots (Comma_N,2,10) = Some 6"
+    and "comma_symbolic_future_class nodes roots (Comma_N,7,12) = Some 1653"
+    and "comma_symbolic_future_class nodes roots (Comma_Z,7,12) = Some 1"
     and "comma_literal_path 143298005692 19999999999 6999999999963 \<and>
       comma_large_children 6 12 6999999999963 = [6999999999999,7000000000000]"
-  using north2 north7 zero7 comma_symbolic_n2_to_first_fork
-  by (simp_all add: comma_symbolic_future_class_def comma_symbolic_m204_candidate_roots_def)
+  using roots north2 north7 zero7 comma_symbolic_n2_to_first_fork
+  by (simp_all add: comma_symbolic_future_class_def)
 
 text \<open>The individual node premises are exact selected-path bindings into the
 candidate table. They and wellformedness remain explicit until the complete

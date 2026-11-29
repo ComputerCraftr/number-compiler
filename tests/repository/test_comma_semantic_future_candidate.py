@@ -209,9 +209,9 @@ def test_full_candidate_m204_graph_matches_independent_source_rebuild(
         / "families/comma/comma_semantic_future_instance"
     )
     proposal = runtime_candidate_record_from_m204_data(
-        (directory / "semantic_future_m204_candidate_data.ML").read_text(
-            encoding="utf-8"
-        ),
+        (
+            directory.parent / "comma_symbolic_future_class/m204_candidate_data.ML"
+        ).read_text(encoding="utf-8"),
         (directory / "semantic_future_m204_graph_data.ML").read_text(encoding="utf-8"),
     )
     parsed = future_provider.parse_future_candidate(
@@ -280,7 +280,7 @@ def test_runtime_candidate_exports_compact_m204_literals_without_rebuilding(
         isabelle_root(repository_root())
         / "families/comma/comma_semantic_future_instance"
     )
-    source = directory / "semantic_future_m204_candidate_data.ML"
+    source = directory.parent / "comma_symbolic_future_class/m204_candidate_data.ML"
     graph = directory / "semantic_future_m204_graph_data.ML"
     source_text = source.read_text(encoding="utf-8")
     graph_text = graph.read_text(encoding="utf-8")

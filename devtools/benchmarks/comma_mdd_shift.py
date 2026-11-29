@@ -154,9 +154,9 @@ def requests_for(diagram: FutureSourceMDD) -> tuple[Request, ...]:
 
 def candidate() -> FutureSourceMDD:
     directory = isabelle_root() / "families/comma/comma_semantic_future_instance"
-    source = (directory / "semantic_future_m204_candidate_data.ML").read_text(
-        encoding="utf-8"
-    )
+    source = (
+        directory.parent / "comma_symbolic_future_class/m204_candidate_data.ML"
+    ).read_text(encoding="utf-8")
     graph = (directory / "semantic_future_m204_graph_data.ML").read_text(
         encoding="utf-8"
     )

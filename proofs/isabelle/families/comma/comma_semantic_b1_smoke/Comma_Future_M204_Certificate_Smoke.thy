@@ -12,7 +12,7 @@ text \<open>The same production replay modules are compiled against the generic
 refinement laws here. Loading them does not issue a concrete source morphism or
 grant release authority.\<close>
 
-ML_file "../comma_semantic_future_instance/semantic_future_m204_candidate_data.ML"
+ML_file "../comma_symbolic_future_class/m204_candidate_data.ML"
 ML_file "../comma_semantic_future_instance/semantic_future_m204_graph_data.ML"
 ML_file "../comma_semantic_future_instance/semantic_future_m204_graph_reachability.ML"
 ML_file "../comma_semantic_future_instance/semantic_future_m204_class_rank.ML"
