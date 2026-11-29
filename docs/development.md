@@ -104,6 +104,17 @@ can supply an eligible whole-source diagonal when the C0 route declines.
 `NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY=0` opts out of those root
 paths. Setting it to `1` also allows the existing bounded dyadic C0 calls.
 
+On macOS ARM64, `NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS=1` allows guarded
+two-ended evaluation for the 2rev10 bank window and 5rev10 terminal source
+transfer. The retained fringe carries exact physical width and both digit
+orders. Advancement requires disjoint source coverage and a complete carry
+halo.
+`NUMBER_COMPILER_ENABLE_Q19_EDGE_CHECKPOINT=1` allows bounded reverse/add
+boundary macros to reuse a source-qualified fringe when an inward non-EQ
+reset fixes the high carry. Missing coverage or native support selects the
+existing exact route. The certificates cover the selected edges, width, and
+the halo required by each admitted advance.
+
 Use four-space indentation for C++. On macOS, use Homebrew LLVM to check
 formatting, C++20 compiler warnings, and clang-tidy under the command guard.
 
