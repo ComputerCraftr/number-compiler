@@ -55,7 +55,8 @@ struct
       val _ = if length receipts = 16 then () else error "root table publisher requires exactly 16 receipts"
       val checked = map validate (root_ids ~~ receipts)
       val predicate = @{term comma_m204_root_row_checked}
-      val context = Comma_Entry_Arithmetic.natural_context ctxt
+      val context = Comma_Entry_Arithmetic.natural_context ctxt |>
+        Simplifier.add_simps @{thms sorted_wrt.simps list.map list.set ball_simps list.size}
       fun prove_row (node_id,rows,exact) =
         let
           val sorted_prop = HOLogic.mk_Trueprop (@{term "sorted_wrt ((<) :: nat \<Rightarrow> nat \<Rightarrow> bool)"} $
