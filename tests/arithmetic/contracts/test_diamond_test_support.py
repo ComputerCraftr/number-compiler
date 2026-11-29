@@ -9,22 +9,34 @@ from tests.support.diamond_runtime import build as build_runtime
 
 
 def test_diamond_test_helpers_do_not_depend_on_collected_test_modules() -> None:
-    tests = Path(__file__).resolve().parent
+    contracts = Path(__file__).resolve().parent
+    tests = contracts.parent.parent
+
+    def is_test_module(name: str) -> bool:
+        parts = name.split(".")
+        return parts[0] == "tests" and any(
+            part.startswith("test_") for part in parts[1:]
+        )
+
     for path in (
-        *tests.glob("test_diamond*.py"),
+        *contracts.glob("test_diamond*.py"),
         *tests.joinpath("support").glob("*.py"),
     ):
         tree = ast.parse(path.read_text())
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom):
-                assert not (node.module or "").startswith("tests.test_"), (
+                module = node.module or ""
+                assert not is_test_module(module) and all(
+                    not is_test_module(f"{module}.{alias.name}") for alias in node.names
+                ), (
                     path,
                     node.lineno,
                 )
             elif isinstance(node, ast.Import):
-                assert all(
-                    not alias.name.startswith("tests.test_") for alias in node.names
-                ), (path, node.lineno)
+                assert all(not is_test_module(alias.name) for alias in node.names), (
+                    path,
+                    node.lineno,
+                )
 
 
 def test_shared_runtime_factory_always_creates_a_fresh_execution_scope() -> None:
