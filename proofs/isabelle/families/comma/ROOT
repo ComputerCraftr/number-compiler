@@ -1478,3 +1478,8 @@ session Comma_Symbolic_Full_Zero_Compact_Reuse_Compare in comma_symbolic_full_ze
   sessions Comma_Symbolic_Full_Source_Zero_Compact_Pilot
   theories
     Comma_Symbolic_Full_Zero_Compact_Reuse_Compare
+
+session Comma_Symbolic_Conditional_Release in comma_symbolic_conditional_release = Comma_Symbolic_Boundary_Future_Writer +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Future_Export_Binding Comma_Symbolic_Source20_Writer
+  theories Comma_Symbolic_Conditional_Release
