@@ -1018,3 +1018,8 @@ session Comma_Symbolic_Future_Export_Binding in comma_symbolic_future_export_bin
   sessions Comma_Symbolic_Future_Phase_Masks Comma_Symbolic_Boundary_Actions Comma_Symbolic_Future_Controls
   theories
     Comma_Symbolic_Future_Export_Binding
+
+session Comma_Symbolic_B32_Grouped_Class_17 in comma_symbolic_b32_grouped_class_17 = Comma_Symbolic_B32_Grouped_Class_16 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Grouped_Class_17
