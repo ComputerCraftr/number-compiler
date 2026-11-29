@@ -1398,3 +1398,8 @@ session Comma_Symbolic_Future_MDD_Mask_Product in comma_symbolic_future_mdd_mask
   sessions Comma_Decade_Orbit
   theories
     Comma_M204_MDD_Mask_Product
+
+session Comma_Symbolic_B32_Prefix_Base in comma_symbolic_b32_prefix_base = Comma_Symbolic_Sparse_Insert_Prefix +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Prefix_Base

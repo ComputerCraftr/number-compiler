@@ -93,7 +93,7 @@ struct
         in eq end
       fun level_request seeds k = levels $ nat k $ seeds
 
-      fun base seeds =
+      fun base_with compact_row seeds =
         Comma_Proof_Profile.semantic_scope session "sparse-dyadic" (SOME 0) NONE
           "dyadic-level" (fn parent => let
             val rows = checked_rows seeds
@@ -114,7 +114,7 @@ struct
                     val row_request = compact $ row
                     val row_eq = Comma_Proof_Profile.detail_scope session "sparse-dyadic" (SOME cid)
                       parent "base-row-compact" (fn _ =>
-                        Simplifier.rewrite replay (Thm.cterm_of ctxt row_request))
+                        compact_row row)
                     val _ = if Thm.term_of (Thm.lhs_of row_eq) aconv row_request andalso
                       null (Thm.hyps_of row_eq) andalso Thm.nprems_of row_eq = 0 andalso
                       null (Thm.tpairs_of row_eq) then () else error "base row compact changed request"
@@ -128,6 +128,9 @@ struct
             val result = Comma_Proof_Profile.detail_scope session "sparse-dyadic" (SOME 0)
               parent "base-map-assembly" (fn _ => Thm.transitive step (loop 0 rows))
           in output request result end)
+
+      fun base seeds = base_with
+        (fn row => Simplifier.rewrite replay (Thm.cterm_of ctxt (@{term comma_sparse_compact} $ row))) seeds
 
       fun square seeds level previous =
         Comma_Proof_Profile.semantic_scope session "sparse-dyadic" (SOME (level+1)) NONE
@@ -229,7 +232,7 @@ struct
           val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
             then () else error "Concrete sparse B32 source used an oracle or skipped proof"
         in {provider=provider,seed=seed,levels=levels,closure=closed} end
-    in {base=base,square=square,compile=compile,compact_join=compact_join,close=close,
+    in {base=base,base_with=base_with,square=square,compile=compile,compact_join=compact_join,close=close,
       seed_equivalence=seed_equivalence,certify=certify} end
   fun make ctxt session = make_mode ctxt session false
   fun make_full ctxt session = make_mode ctxt session true
