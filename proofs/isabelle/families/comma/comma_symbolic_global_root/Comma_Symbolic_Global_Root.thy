@@ -1,6 +1,6 @@
 theory Comma_Symbolic_Global_Root
-  imports Comma_Source_Uniqueness.Comma_Source_Unique
-    Comma_Source_Entry.Comma_Global_Root_Arithmetic
+  imports Comma_Source20_Symbolic_Unique.Comma_Source20_Symbolic_Unique
+    Comma_Decimal_Root_Pure.Comma_Decimal_Root_Pure
 begin
 
 text \<open>The root argument needs only the finite source-entry filter and
@@ -8,6 +8,7 @@ the live North child of the source-20 fork. Root identity is preserved by the
 literal path, independently of any future class measure.\<close>
 
 theorem comma_symbolic_global_root_from_first_entries:
+  fixes root :: nat
   assumes root: "root \<in> comma_decimal_roots"
     and entries: "\<And>x. x \<le> 90 \<Longrightarrow> comma_literal_unbounded (100000+x) \<Longrightarrow>
       x = 3 \<or> x = 34 \<or> x = 75"
@@ -38,7 +39,7 @@ proof
 next
   assume "root = 20"
   then show "comma_literal_unbounded root"
-    using comma_literal_unbounded_prefix[OF comma_source20_north_literal_path north] by simp
+    using comma_literal_unbounded_prefix[OF comma_source20_symbolic_north_literal_path north] by simp
 qed
 
 ML \<open>
