@@ -755,3 +755,7 @@ session Comma_Symbolic_B32_Filter in comma_symbolic_b32_filter = Comma_Symbolic_
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Filter
+session Comma_Symbolic_B32_Programs in comma_symbolic_b32_programs = Comma_Symbolic_B32_Filter +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Programs
