@@ -1341,3 +1341,9 @@ session Comma_Symbolic_Full_Source_Selective_Two in comma_symbolic_full_source_s
   sessions Comma_Symbolic_Full_Source_Selective_Compiler
   theories
     Comma_Symbolic_Full_Source_Selective_Two
+
+session Comma_Symbolic_Full_Source_Selective_Zero in comma_symbolic_full_source_selective_zero = Comma_Symbolic_B32_Row +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Full_Source_Selective_Compiler
+  theories
+    Comma_Symbolic_Full_Source_Selective_Zero
