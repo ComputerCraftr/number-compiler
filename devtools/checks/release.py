@@ -922,7 +922,7 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--suite", choices=("quality", "unit", "proofs", "p0", "all"))
     mode.add_argument(
-        "--comma-stage", choices=("source", "kernel", "export", "installed")
+        "--comma-stage", choices=("source", "kernel", "export", "installed", "release")
     )
     parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--select", action="append", default=[])
@@ -975,7 +975,7 @@ def main() -> int:
     repository = repository_root().resolve()
     acceptance_run: EvidenceRun | None = None
     try:
-        if options.acceptance or options.comma_stage in ("kernel", "export"):
+        if options.acceptance or options.comma_stage in ("kernel", "export", "release"):
             with acceptance_checkout(repository) as checkout:
                 status, acceptance_run = _run(checkout, repository, options, True)
             assert acceptance_run is not None

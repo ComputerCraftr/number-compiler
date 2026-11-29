@@ -12,60 +12,75 @@ from devtools.runs import EvidenceRun
 
 
 @pytest.mark.parametrize(
-    ("stage", "audit_passes", "proof_passes", "actions"),
+    ("stage", "audit_passes", "proof_passes", "export_matches", "actions"),
     (
-        ("source", True, True, ("proofs",)),
-        ("installed", True, True, ("execute",)),
-        ("kernel", False, True, ("execute",)),
-        ("export", False, True, ("execute",)),
-        ("export", True, False, ("execute", "proofs")),
-        ("kernel", True, True, ("execute", "proofs")),
-        ("export", True, True, ("execute", "proofs", "comma_release_export")),
+        ("source", True, True, True, ("proofs",)),
+        ("installed", True, True, True, ("installed",)),
+        ("kernel", False, True, True, ("audit",)),
+        ("export", False, True, True, ("audit",)),
+        ("export", True, False, True, ("audit", "proofs")),
+        ("kernel", True, True, True, ("audit", "proofs")),
+        ("export", True, True, True, ("audit", "proofs", "export")),
+        ("release", False, True, True, ("audit",)),
+        ("release", True, False, True, ("audit", "proofs")),
+        ("release", True, True, False, ("audit", "proofs", "export")),
+        ("release", True, True, True, ("audit", "proofs", "export", "installed")),
     ),
 )
 def test_stage_routes(
     stage: comma_stages.Stage,
     audit_passes: bool,
     proof_passes: bool,
+    export_matches: bool,
     actions: tuple[str, ...],
     tmp_path: Path,
 ) -> None:
     calls: list[str] = []
 
-    def execute(*_args: object, **_kwargs: object) -> bool:
-        calls.append("execute")
-        return audit_passes
+    def execute(
+        _run: EvidenceRun,
+        name: str,
+        command: tuple[str, ...],
+        *,
+        acceptance: bool,
+    ) -> bool:
+        if name == "comma-release-source-audit":
+            calls.append("audit")
+            assert "--require-comma-release-owner" in command
+            assert acceptance
+            return audit_passes
+        calls.append("installed")
+        assert name == "comma-installed"
+        assert acceptance is (stage == "release")
+        return True
 
     def proofs(*_args: object, **_kwargs: object) -> bool:
         calls.append("proofs")
         return proof_passes
 
     def export(*_args: object, **_kwargs: object) -> bool:
-        calls.append("comma_release_export")
-        return True
+        calls.append("export")
+        return export_matches
 
     with (
         EvidenceRun(output_dir=tmp_path / stage) as run,
-        patch.object(comma_stages, "execute", side_effect=execute) as commands,
+        patch.object(comma_stages, "execute", side_effect=execute),
         patch.object(comma_stages, "proofs", side_effect=proofs) as builds,
         patch.object(comma_stages, "comma_release_export", side_effect=export),
     ):
         assert comma_stages.check_stage(run, stage, "isabelle") is (
-            audit_passes and proof_passes
+            audit_passes and proof_passes and export_matches
         )
     assert tuple(calls) == actions
     if stage == "source":
         builds.assert_called_once_with(run, "isabelle", ("Comma_Source_Guarded_Join",))
-    if stage in ("kernel", "export"):
-        command_call = commands.call_args
-        assert command_call is not None
-        assert "--require-comma-release-owner" in command_call.args[2]
 
 
-def test_successful_kernel_stage_is_not_release_acceptance(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+@pytest.mark.parametrize("stage", ("kernel", "release"))
+def test_successful_comma_stage_records_scoped_evidence(
+    stage: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setattr(sys, "argv", ["release", "--comma-stage", "kernel"])
+    monkeypatch.setattr(sys, "argv", ["release", "--comma-stage", stage])
     root = Path.cwd()
     with (
         patch.object(release, "repository_root", return_value=root),

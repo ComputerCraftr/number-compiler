@@ -9,41 +9,44 @@ from devtools.checks.release import comma_release_export, execute, proofs
 from devtools.runs import EvidenceRun
 from number_compiler.sequences.comma.future_authority import GLOBAL_RELEASE_SESSION_ID
 
-Stage = Literal["source", "kernel", "export", "installed"]
+Stage = Literal["source", "kernel", "export", "installed", "release"]
 _SOURCE_SESSION = "Comma_Source_Guarded_Join"
 
 
 def check_stage(run: EvidenceRun, stage: Stage, isabelle: str) -> bool:
-    """Keep scoped source proof, release proof, and installed checks distinct."""
+    """Run a diagnostic stage or the Comma cutover gates in dependency order."""
     if stage == "source":
         return proofs(run, isabelle, (_SOURCE_SESSION,))
-    if stage == "installed":
-        return execute(
+    if stage != "installed":
+        if not execute(
             run,
-            "comma-installed",
+            "comma-release-source-audit",
             (
                 sys.executable,
                 "-m",
-                "devtools.checks.package_release",
-                "--output-dir",
-                str(run.path / "wheel"),
+                "devtools.checks.isabelle_proof_index",
+                "--require-comma-release-owner",
             ),
-        )
-
-    # A production-scoped check may not rebuild the retired proof chain.
-    # Recheck the current source and native session before extracting any bytes.
-    if not execute(
+            acceptance=True,
+        ):
+            return False
+        if not proofs(run, isabelle, (GLOBAL_RELEASE_SESSION_ID,), acceptance=True):
+            return False
+        if stage == "kernel":
+            return True
+        if not comma_release_export(run, isabelle):
+            return False
+        if stage == "export":
+            return True
+    return execute(
         run,
-        "comma-release-source-audit",
+        "comma-installed",
         (
             sys.executable,
             "-m",
-            "devtools.checks.isabelle_proof_index",
-            "--require-comma-release-owner",
+            "devtools.checks.package_release",
+            "--output-dir",
+            str(run.path / "wheel"),
         ),
-        acceptance=True,
-    ):
-        return False
-    if not proofs(run, isabelle, (GLOBAL_RELEASE_SESSION_ID,), acceptance=True):
-        return False
-    return stage == "kernel" or comma_release_export(run, isabelle)
+        acceptance=stage == "release",
+    )

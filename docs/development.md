@@ -544,7 +544,9 @@ or substitute `kernel`, `export`, or `installed` to check the corresponding
 release boundary. The kernel and export stages require a clean checkout and
 check the symbolic release ownership before building. The export stage compares
 the guarded native export with the packaged source asset. The installed stage
-builds a fresh wheel through the normal package check. Each run records
+builds a fresh wheel through the normal package check. Use `--comma-stage release`
+to run the ownership audit, kernel build, export comparison, and fresh wheel
+checks against one clean commit. Each run records
 wall time and peak memory with the standard limits. Add `--profile` to collect
 the available detailed native work counters. Full release acceptance still uses
 `--suite all --acceptance`.
