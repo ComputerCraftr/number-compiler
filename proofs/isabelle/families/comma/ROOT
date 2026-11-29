@@ -1226,3 +1226,8 @@ session Comma_Symbolic_B32_Grouped_Class_39 in comma_symbolic_b32_grouped_class_
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_39
+
+session Comma_Symbolic_B32_Grouped_Class_40 in comma_symbolic_b32_grouped_class_40 = Comma_Symbolic_B32_Grouped_Class_39 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Grouped_Class_40
