@@ -13,7 +13,7 @@ from collections.abc import Callable
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 
-from .word_period import least_rotation_index, primitive_period
+from .word_period import primitive_rotation
 
 Ring = tuple[int, ...]
 RingAction = tuple[Ring, int]
@@ -23,9 +23,8 @@ RingKey = tuple[Ring, int]
 def canonical_ring(word: Ring, phase: int = 0) -> RingAction:
     if not word:
         raise ValueError("periodic ring is empty")
-    period, _ = primitive_period(word)
+    period, offset, _ = primitive_rotation(word)
     primitive = word[:period]
-    offset = least_rotation_index(primitive)
     return primitive[offset:] + primitive[:offset], (phase - offset) % period
 
 

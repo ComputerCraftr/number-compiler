@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -134,3 +135,77 @@ def test_nonclosing_source_uses_exact_native_fallback(
         assert actual == str(expected)
     finally:
         sys.set_int_max_str_digits(previous)
+
+
+def test_native_and_python_periodic_identity_share_phase_contract(
+    tmp_path: Path,
+) -> None:
+    """Check the executing native chart and Python owner on the same words."""
+    import os
+    import random
+    import shutil
+    import subprocess
+
+    from number_compiler.arithmetic.automata.cyclic_word_power import canonical_ring
+
+    compiler = shutil.which(os.environ.get("CXX", "c++"))
+    if compiler is None:
+        pytest.skip("requires a C++20 compiler")
+    header = (
+        Path(__file__).resolve().parents[3]
+        / "src/number_compiler/kernels/native_reverse"
+    )
+    source = tmp_path / "periodic_identity.cpp"
+    executable = tmp_path / "periodic_identity"
+    source.write_text(
+        '#include "cartier_lie_ring.hpp"\n'
+        "#include <iostream>\n"
+        "#include <string>\n"
+        "int main() {\n"
+        "  std::string word;\n"
+        "  while (std::cin >> word) {\n"
+        "    auto result = rev10::cartier::canonical(word);\n"
+        "    std::cout << result.word << ' ' << result.phase << '\\n';\n"
+        "  }\n"
+        "}\n"
+    )
+    subprocess.run(
+        [compiler, "-std=c++20", "-I", str(header), str(source), "-o", str(executable)],
+        check=True,
+        capture_output=True,
+        timeout=60,
+    )
+    rng = random.Random(421)
+    words = ["7", "222", "41584158", "31313", "808080", "121121"]
+    words.extend(
+        "".join(str(rng.randrange(10)) for _ in range(rng.randrange(1, 33)))
+        for _ in range(256)
+    )
+    process = subprocess.run(
+        [str(executable)],
+        input="\n".join(words) + "\n",
+        text=True,
+        check=True,
+        capture_output=True,
+        timeout=60,
+    )
+    output = process.stdout.splitlines()
+    assert len(output) == len(words)
+    for word, row in zip(words, output, strict=True):
+        native_word, native_phase = row.split()
+        original = tuple(map(int, word))
+        period = next(
+            width
+            for width in range(1, len(word) + 1)
+            if len(word) % width == 0
+            and all(word[index] == word[index % width] for index in range(len(word)))
+        )
+        primitive = word[:period]
+        expected = min(primitive[i:] + primitive[:i] for i in range(period))
+        assert native_word == expected
+        canonical, entry = canonical_ring(original)
+        assert native_word == "".join(map(str, canonical))
+        assert int(native_phase) == entry
+        for phase in range(period):
+            _, pointed = canonical_ring(original, phase)
+            assert pointed == (entry + phase) % period

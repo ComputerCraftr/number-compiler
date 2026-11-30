@@ -246,3 +246,28 @@ def test_periodic_tile_lookup_is_bound_to_its_tile_interner() -> None:
         assert ledger.account_usage(owner) == (0, 0)
     finally:
         ledger.mark_disposed(owner)
+
+
+@pytest.mark.parametrize(
+    "word,phase",
+    (
+        ((4, 1, 5, 8), 0),
+        ((4, 1, 5, 8, 4, 1, 5, 8), 7),
+        ((2, 2, 2), -5),
+        ((3, 1, 3, 1, 3), 4),
+    ),
+)
+def test_ring_and_text_share_primitive_rotation_identity(
+    word: tuple[int, ...], phase: int
+) -> None:
+    from number_compiler.arithmetic.automata.word_period import (
+        canonical_primitive_text_rotation,
+    )
+
+    text, entry, _ = canonical_primitive_text_rotation("".join(map(str, word)))
+    canonical, pointed = canonical_ring(word, phase)
+    assert text == "".join(map(str, canonical))
+    assert pointed == (entry + phase) % len(canonical)
+    assert rotate_ring(canonical, pointed) * (len(word) // len(canonical)) == rotate_ring(
+        word, phase
+    )

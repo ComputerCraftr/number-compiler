@@ -51,13 +51,22 @@ def _rotation_entry_phase(offset: int, period: int) -> int:
     return (-offset) % period
 
 
+def primitive_rotation(
+    values: Sequence[_OrderedItem],
+) -> tuple[int, int, int]:
+    """Return exact tiling period, least rotation, and period comparisons."""
+    if not values:
+        raise ValueError("cannot rotate an empty word")
+    period, comparisons = primitive_period(values)
+    return period, least_rotation_index(values[:period]), comparisons
+
+
 def canonical_primitive_text_rotation(word: str) -> tuple[str, int, int]:
     """Canonicalize a primitive text word whose symbols are complete ports."""
     if type(word) is not str or not word:
         raise ValueError("cannot rotate an empty text word")
-    period, comparisons = primitive_period(word)
+    period, offset, comparisons = primitive_rotation(word)
     primitive = word[:period]
-    offset = least_rotation_index(primitive)
     return (
         primitive[offset:] + primitive[:offset],
         _rotation_entry_phase(offset, period),
