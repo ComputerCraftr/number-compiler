@@ -200,8 +200,6 @@ class DiagonalCarryTower:
             raise TypeError("diagonal phase requires scratch reservation")
         action = self.action
         ticks = action.ticks
-        source = action.source + 1
-        correction = action.floor_correction
         cut = ticks + signed_offset
         if cut <= 0:
             return Fraction(0)
@@ -219,15 +217,20 @@ class DiagonalCarryTower:
                 ),
             )
         )
-        denominator: int = 10**cut
-        raw_multiplier: int = pow(15, ticks, denominator)
-        raw: int = raw_multiplier * (source % denominator)
-        raw %= denominator
         if physical:
-            correction_multiplier: int = pow(5, ticks, denominator)
-            raw -= correction_multiplier * (correction % denominator) % denominator
-            raw %= denominator
-        return Fraction(raw, denominator)
+            # The issued action identifies the signed field with
+            # 10**ticks times its authenticated physical endpoint.
+            if signed_offset <= 0:
+                return Fraction(0)
+            denominator = 10**signed_offset
+            return Fraction((action.endpoint + 1) % denominator, denominator)
+
+        denominator = 10**cut
+        raw_multiplier: int = pow(15, ticks, denominator)
+        return Fraction(
+            raw_multiplier * ((action.source + 1) % denominator) % denominator,
+            denominator,
+        )
 
     def packed_field(
         self,

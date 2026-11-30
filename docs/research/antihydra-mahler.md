@@ -361,6 +361,16 @@ while a fold over every represented step still takes linear work. See the
 [dated carry integration](../sprints/week-of-2026-11-01/antihydra-carry-morphism.md)
 for the implementation and measured scope.
 
+The issued x15 morphism gives the physical diagonal phase from an exact
+decimal shift of its admitted endpoint. A cut at or below the shift has zero
+residue. A cut above it uses only the requested endpoint suffix.
+[Registered diagonal carry refinement](../../proofs/isabelle/families/antihydra/antihydra/Antihydra_Diagonal_Carry_Refinement.thy)
+
+A weighted Hermite section over a full physical 5-primary fibre needs an
+admitted cyclic action, an aligned stride, and a fixed two-primary response
+through the requested section. Extending source admission to this section on
+the live Antihydra path is open.
+
 Finite bounded barrier searches and observed nonhalting prefixes are evidence
 only. They neither prove all-time nonhalting nor refute a future source-global
 certificate.

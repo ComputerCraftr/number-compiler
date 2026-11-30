@@ -104,6 +104,27 @@ proof -
     by (simp add: power10 power15 algebra_simps)
 qed
 
+lemma antihydra_physical_decimal_x15_shifted_residue:
+  "((15::int)^n * int h - (5::int)^n *
+      antihydra_physical_floor_correction h n) mod (10::int)^(n+d) =
+    (10::int)^n * (int (antihydra_family_orbit h n) mod (10::int)^d)"
+  unfolding antihydra_physical_decimal_x15_identity[symmetric]
+  by (simp add: power_add mod_mult_mult1)
+
+lemma antihydra_physical_decimal_x15_below_shift:
+  assumes "cut \<le> n"
+  shows "((15::int)^n * int h - (5::int)^n *
+      antihydra_physical_floor_correction h n) mod (10::int)^cut = 0"
+proof -
+  have split: "n = cut + (n-cut)" using assms by simp
+  have scale: "(10::int)^n = (10::int)^cut * (10::int)^(n-cut)"
+    using arg_cong[OF split, of "\<lambda>k. (10::int)^k"]
+    by (simp only: power_add)
+  show ?thesis
+    unfolding antihydra_physical_decimal_x15_identity[symmetric]
+    using scale by (simp add: algebra_simps)
+qed
+
 theorem antihydra_coupled_raw_cut_exact:
   "antihydra_physical_floor_correction h n =
     int (antihydra_raw_three_halves_remainder h n) +
@@ -942,7 +963,9 @@ theorem antihydra_multiplier_carry_vector_refines_decimal_digits:
 
 ML \<open>
   val checked = @{thms antihydra_physical_carry_tower_exact
-    antihydra_physical_decimal_x15_identity antihydra_coupled_raw_cut_exact
+    antihydra_physical_decimal_x15_identity
+    antihydra_physical_decimal_x15_shifted_residue
+    antihydra_physical_decimal_x15_below_shift antihydra_coupled_raw_cut_exact
     antihydra_decimal_prefix_floor_split
     antihydra_decimal_prefix_carry_bound
     antihydra_decimal_prefix_floor_split_carry_bound

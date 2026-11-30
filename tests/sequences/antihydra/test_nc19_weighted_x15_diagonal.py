@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
+from fractions import Fraction
 from typing import NoReturn
 
 import pytest
@@ -20,6 +21,9 @@ from number_compiler.hashlife.execution.dyadic_return_runs import (
     RunArithmeticWorkspace,
 )
 from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.sequences.antihydra import (
+    mahler_diagonal_carry,
+)
 from number_compiler.sequences.antihydra import (
     mahler_x15_source_morphism as x15_module,
 )
@@ -620,6 +624,52 @@ def test_nonroot_h7_four_tick_cut_keeps_raw35_physical33_and_k39() -> None:
             assert morphism.floor_correction == 39
     finally:
         workspace.dispose()
+
+
+@pytest.mark.parametrize("ticks", (0, 1, 64))
+def test_physical_diagonal_phase_cancels_issued_decimal_shift(
+    ticks: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with _issued(ticks) as (_workspace, carry, scratch):
+        tower = carry.x15_morphism(reserve_bits=scratch.require_bits).diagonal_tower()
+        published = 10**ticks * (_literal(ticks)[0] + 1)
+        cases = {
+            offset: Fraction(published % 10**cut, 10**cut) if cut > 0 else Fraction(0)
+            for offset, cut in (
+                (offset, ticks + offset) for offset in (-ticks - 1, -1, 0, 2, 17)
+            )
+        }
+        original_pow = pow
+
+        def no_modular_power(*_: int) -> NoReturn:
+            raise AssertionError("physical projection rebuilt a modular power")
+
+        with monkeypatch.context() as trap:
+            trap.setattr(mahler_diagonal_carry, "pow", no_modular_power, raising=False)
+            for offset, expected in cases.items():
+                assert (
+                    tower.phase(
+                        offset,
+                        physical=True,
+                        max_columns=128,
+                        reserve_bits=scratch.require_bits,
+                    )
+                    == expected
+                )
+            with pytest.raises(BlockContextBudgetExceeded, match="output budget"):
+                tower.phase(
+                    129,
+                    physical=True,
+                    max_columns=128,
+                    reserve_bits=scratch.require_bits,
+                )
+
+        modulus = 10 ** (ticks + 2)
+        assert tower.phase(
+            2, max_columns=128, reserve_bits=scratch.require_bits
+        ) == Fraction(
+            original_pow(15, ticks, modulus) * tower.source % modulus, modulus
+        )
 
 
 def test_complete_diagonal_width_refuses_before_field_vectors() -> None:
