@@ -744,6 +744,13 @@ next
   qed
 qed
 
+corollary source_decimal_quiet_supply:
+  assumes "valid_pair ss"
+  shows "k \<le> source_no_growth_count (2*k+2) ss"
+  using source_carry_potential_accounting[OF assms, of "2*k+2"]
+    edge_carry_potential_bound[of "hd ss"] source_growth_accounting[of "2*k+2" ss]
+  by arith
+
 corollary source_decimal_twelve_step_nongrowth:
   assumes "valid_pair ss"
   shows "5\<le>source_no_growth_count 12 ss"
@@ -820,6 +827,7 @@ ML \<open>
       source_growth_rank_decreases source_growth_potential source_radial_growth_bound
       edge_carry_potential_bound edge_carry_potential_growth
       edge_carry_potential_nongrowth source_carry_potential_accounting
+      source_decimal_quiet_supply
       source_decimal_twelve_step_nongrowth
       source_decimal_twelve_step_mod32_erasure
       source_nongrowth_outer_bound source_five_step_growth_positive

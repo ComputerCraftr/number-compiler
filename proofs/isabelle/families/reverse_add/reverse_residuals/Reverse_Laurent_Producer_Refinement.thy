@@ -350,6 +350,41 @@ proof -
   show ?thesis using term_value reverse_cut defect by simp
 qed
 
+theorem reverse_q19_dyadic_affine:
+  assumes valid: "valid_pair symbols"
+  defines "b \<equiv> carry_bit (carry_out False symbols)"
+    and "c \<equiv> reverse_laurent_internal_carry_mask symbols"
+  shows "int (reverse_add_pair_term (step symbols)) =
+    (1 + 10^b) * int (reverse_add_pair_term symbols) -
+      99 * int (if b = 0 then c else 10*c+1)"
+proof -
+  have successor: "reverse_add_pair_term (step symbols) =
+      reverse_add_pair_term symbols + reverse_add_pair_reverse symbols"
+    by (rule reverse_add_completed_pair_successor[OF valid])
+  have aligned: "int (reverse_add_pair_term symbols) -
+      int (reverse_add_pair_reverse symbols div 10^b) =
+      99 * int c + 10 * int b"
+    unfolding b_def c_def by (rule reverse_laurent_aligned_carry_defect[OF valid])
+  show ?thesis
+  proof (cases "carry_out False symbols")
+    case False
+    then have "b = 0" unfolding b_def by (simp add: carry_bit_def)
+    then show ?thesis using aligned successor by (simp; linarith)
+  next
+    case True
+    then have birth: "b = 1" unfolding b_def by (simp add: carry_bit_def)
+    have reverse_eq: "reverse_add_pair_reverse symbols =
+      1 + 10 * decimal_list_value (rev (emit False symbols))"
+      using True by (simp add: reverse_add_pair_reverse_def digits_def
+        carry_bit_def carry_out_def)
+    have reverse_split: "int (reverse_add_pair_reverse symbols) =
+      1 + 10 * int (reverse_add_pair_reverse symbols div 10)"
+      using reverse_eq by (simp add: div_add1_eq mult.commute)
+    show ?thesis using aligned successor reverse_split birth
+      by (simp; linarith)
+  qed
+qed
+
 corollary reverse_laurent_aligned_carry_defect_mod:
   assumes valid: "valid_pair symbols"
   shows "(int (reverse_add_pair_term symbols) -
@@ -973,6 +1008,7 @@ ML \<open>
     reverse_laurent_radix19_carries_last
     reverse_laurent_internal_mask_snoc
     reverse_laurent_emitted_reverse_value_snoc
+    reverse_q19_dyadic_affine
     reverse_laurent_raw_reverse_value_snoc
     reverse_laurent_reflected_carry_defect
     reverse_laurent_aligned_carry_defect
