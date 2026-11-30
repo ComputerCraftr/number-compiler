@@ -1956,3 +1956,8 @@ session Comma_Symbolic_Future_N2_Child_4814 in comma_symbolic_future_n2_child_48
   options [document = false, quick_and_dirty = false]
   theories
     Comma_M204_N2_Child_4814
+
+session Comma_Symbolic_Future_Root_00 in comma_symbolic_future_root_00 = Comma_Symbolic_Future_N2_Child_4814 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_M204_Root_00
