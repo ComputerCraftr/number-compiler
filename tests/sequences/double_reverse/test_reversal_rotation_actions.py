@@ -164,14 +164,14 @@ def test_periodic_tile_cache_preserves_phase_and_hits_before_join_work() -> None
             LedgerReservation(ledger, owner)
         ) as scratch:
             power = CyclicWordPower(lambda word: word, scratch.acquire, scratch.release)
-            tiles = RingTileCoordinates(scratch, power)
+            tiles = RingTileCoordinates(scratch, power, pair)
             tiles.enabled = True
             try:
-                left = tiles.tile((3, 7), 0, 5, pair)
+                left = tiles.tile((3, 7), 0, 5)
                 calls.clear()
-                assert tiles.tile((3, 7), 0, 5, pair) == left
+                assert tiles.tile((3, 7), 0, 5) == left
                 assert calls == []
-                right = tiles.tile((3, 7), 1, 5, pair)
+                right = tiles.tile((3, 7), 1, 5)
                 assert right != left
             finally:
                 tiles.close()
@@ -196,3 +196,53 @@ def test_closed_multistate_ring_uses_bounded_semantic_orbit(multiplier: int) -> 
     target, phase = bank.power((1,), 0, 4096)
     assert rotate_ring(target, phase) == orbit[pow(2, 4096, len(orbit))]
     assert len(orbit) == bank.misses == bank.local_cells == 30
+
+
+def test_periodic_tile_lookup_is_bound_to_its_tile_interner() -> None:
+    from number_compiler.arithmetic.automata.temporal_cone import (
+        TemporalSquareScratchReservation,
+    )
+    from number_compiler.arithmetic.automata.temporal_cone_ring_tiles import (
+        RingTileCoordinates,
+    )
+    from number_compiler.resources.ledger import ResourceLedger
+    from number_compiler.resources.owned_memo import LedgerReservation
+
+    ledger = ResourceLedger()
+    owner = ledger.register("periodic-owner", "scratch")
+    calls = [0, 0]
+
+    def first_pair(left: int, right: int) -> int:
+        calls[0] += 1
+        return 100 + calls[0]
+
+    def second_pair(left: int, right: int) -> int:
+        calls[1] += 1
+        return 200 + calls[1]
+
+    try:
+        with TemporalSquareScratchReservation(
+            LedgerReservation(ledger, owner)
+        ) as scratch:
+            first = RingTileCoordinates(
+                scratch, CyclicWordPower(lambda word: word), first_pair
+            )
+            second = RingTileCoordinates(
+                scratch, CyclicWordPower(lambda word: word), second_pair
+            )
+            try:
+                first_tile = first.tile((3, 7), 0, 2)
+                assert first_tile < 200
+                assert second.tile((3, 7), 0, 2) >= 200
+                assert calls[1] > 0
+                calls[0] = 0
+                assert first.tile((3, 7), 0, 2) == first_tile
+                assert calls[0] == 0
+                with pytest.raises(TypeError):
+                    first.tile((3, 7), 0, 2, second_pair)  # type: ignore[call-arg]
+            finally:
+                first.close()
+                second.close()
+        assert ledger.account_usage(owner) == (0, 0)
+    finally:
+        ledger.mark_disposed(owner)

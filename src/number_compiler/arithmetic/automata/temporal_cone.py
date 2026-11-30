@@ -282,7 +282,7 @@ class CarrySpacetimePower:
         self._ring_tiles = (
             None
             if self._cyclic_power is None
-            else RingTileCoordinates(scratch, self._cyclic_power)
+            else RingTileCoordinates(scratch, self._cyclic_power, self.pair)
         )
 
     @property
@@ -497,7 +497,7 @@ class CarrySpacetimePower:
                     shortcut = (
                         None
                         if self._ring_tiles is None or not self._ring_tiles.enabled
-                        else self._ring_tiles.middle(frame.tile, node.level, pair)
+                        else self._ring_tiles.middle(frame.tile, node.level)
                     )
                     if (
                         shortcut is None

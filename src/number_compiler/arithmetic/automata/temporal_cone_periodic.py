@@ -148,7 +148,7 @@ def advance_periodic_blocks_slp(
             ring_tiles.enabled = cyclic_power.is_rotor(word)
         zero = 0
         if ring_available and ring_tiles is not None:
-            zero = ring_tiles.tile((0,), 0, span.bit_length() - 1, pair)
+            zero = ring_tiles.tile((0,), 0, span.bit_length() - 1)
         else:
             for _ in range(span.bit_length() - 1):
                 zero = pair(zero, zero)
@@ -203,9 +203,7 @@ def advance_periodic_blocks_slp(
             first_tile = (
                 block(first)
                 if ring_tiles is None
-                else ring_tiles.tile(
-                    word, first * span - offset, span.bit_length() - 1, pair
-                )
+                else ring_tiles.tile(word, first * span - offset, span.bit_length() - 1)
             )
             outputs.append(edge(previous, first_tile))
             outputs.append(arena.repeat(arena.word(pointed), turns))
@@ -215,7 +213,7 @@ def advance_periodic_blocks_slp(
                 block(last - 1)
                 if ring_tiles is None
                 else ring_tiles.tile(
-                    word, (last - 1) * span - offset, span.bit_length() - 1, pair
+                    word, (last - 1) * span - offset, span.bit_length() - 1
                 )
             )
         else:

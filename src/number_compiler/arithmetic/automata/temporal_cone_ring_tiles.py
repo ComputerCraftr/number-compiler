@@ -19,9 +19,15 @@ from .temporal_cone_periodic import ScratchReservation
 class RingTileCoordinates:
     """Per-cone-owner, ledgered periodic tile proofs and canonical inlets."""
 
-    def __init__(self, scratch: ScratchReservation, power: CyclicWordPower) -> None:
+    def __init__(
+        self,
+        scratch: ScratchReservation,
+        power: CyclicWordPower,
+        pair: Callable[[int, int], int],
+    ) -> None:
         self.scratch = scratch
         self.power = power
+        self._pair = pair
         self.tags: dict[int, RingAction] = {}
         self.inlets: dict[tuple[Ring, int, int], int] = {}
         self.enabled = False
@@ -50,7 +56,6 @@ class RingTileCoordinates:
         word: Ring,
         phase: int,
         level: int,
-        pair: Callable[[int, int], int],
     ) -> int:
         """Construct a dyadic inlet from its ring coordinate, not its copies."""
         word, phase = canonical_ring(word, phase)
@@ -91,7 +96,7 @@ class RingTileCoordinates:
                     if b is None:
                         pending.append(right)
                         continue
-                    result = pair(a, b)
+                    result = self._pair(a, b)
                 local[key] = result
                 retained = 2 + len(motif)
                 if self.scratch.try_acquire(1, retained):
@@ -114,7 +119,6 @@ class RingTileCoordinates:
         self,
         root: int,
         level: int,
-        pair: Callable[[int, int], int],
     ) -> int | None:
         if not self.enabled or level < 3:
             return None
@@ -126,7 +130,7 @@ class RingTileCoordinates:
         if span < len(word):
             return None
         target, offset = self.power.power(word, phase + span, level - 1)
-        result = self.tile(target, offset, level - 1, pair)
+        result = self.tile(target, offset, level - 1)
         self.shortcuts += 1
         return result
 
