@@ -2646,3 +2646,8 @@ session Comma_Compact_Round_Recipe in comma_compact_round_recipe = Comma_Round_P
 session Comma_Compiled_Round_Contract in comma_compiled_round_contract = Comma_Descriptor_Program_Fold +
   options [document = false, quick_and_dirty = false]
   theories Comma_Compiled_Round_Contract
+
+session Comma_Source20_Prelude_Recipe in comma_source20_prelude_recipe = Comma_Source20_Round_Programs +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Compact_Round_Recipe
+  theories Comma_Source20_Prelude_Recipe
