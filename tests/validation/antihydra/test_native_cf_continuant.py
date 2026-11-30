@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.support.installed_wheel_fixture import installed_environment
+
 pytestmark = pytest.mark.validation
 
 
@@ -18,7 +20,9 @@ def test_installed_irregular_head_crosses_into_settled_suffix() -> None:
     if not installed:
         pytest.skip("requires an installed native continuant wheel")
     fixture = Path(__file__).with_name("native_cf_irregular_fixture.py")
-    subprocess.run((installed, "-I", str(fixture)), check=True)
+    subprocess.run(
+        (installed, "-I", str(fixture)), env=installed_environment(), check=True
+    )
 
 
 def test_installed_native_continuant_cylinder_and_fallback() -> None:
@@ -69,7 +73,7 @@ raise SystemExit(status)
         ("fallback", False, 4096),
         ("short", True, 63),
     ):
-        env = dict(os.environ)
+        env = installed_environment() if installed else dict(os.environ)
         env["NUMBER_COMPILER_ENABLE_CF_RECIPROCAL"] = "1"
         env.pop("NUMBER_COMPILER_ENABLE_CF_CONTINUANT", None)
         if enabled:

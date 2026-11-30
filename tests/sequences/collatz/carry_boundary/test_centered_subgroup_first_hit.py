@@ -20,6 +20,7 @@ from number_compiler.sequences.collatz.carry_boundary.future_carry_bellman impor
 from tests.sequences.collatz.carry_boundary.installed_centered_subgroup_fixture import (
     check_high_cut,
 )
+from tests.support.installed_wheel_fixture import installed_environment
 
 
 def _literal(
@@ -134,9 +135,7 @@ def test_installed_high_cut_and_public_carry_action() -> None:
     python = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
     if python is None:
         pytest.skip("set NUMBER_COMPILER_INSTALLED_PYTHON to the candidate wheel")
-    env = os.environ.copy()
-    env.pop("PYTHONPATH", None)
-    env.pop("PYTHONHOME", None)
+    env = installed_environment()
     completed = subprocess.run(
         [
             python,

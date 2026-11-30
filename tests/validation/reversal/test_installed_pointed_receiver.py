@@ -14,6 +14,7 @@ from number_compiler.sequences.double_reverse.stencil_moore import stencil_cell
 from tests.sequences.reverse_add.support.reverse_add_source_data import (
     iterate_double_reverse,
 )
+from tests.support.installed_wheel_fixture import installed_environment
 
 
 def _installed() -> tuple[str, Path]:
@@ -61,7 +62,9 @@ def test_installed_receiving_route(
         "--format",
         "json",
     ]
-    result = subprocess.run(command, capture_output=True, text=True, timeout=30)
+    result = subprocess.run(
+        command, capture_output=True, text=True, timeout=30, env=installed_environment()
+    )
     assert _work(result) == {
         "receiving_actions": receives,
         "selected_source_reads": reads,
@@ -106,6 +109,7 @@ def test_installed_four_cell_source_guard_skips_the_fifth_read() -> None:
         capture_output=True,
         text=True,
         timeout=30,
+        env=installed_environment(),
     )
     assert result.returncode == 0, result.stderr
     assert _work(result) == {
@@ -162,6 +166,7 @@ def _read_aperture(
         capture_output=True,
         text=True,
         timeout=25,
+        env=installed_environment(),
     )
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == {"digit": digit}
@@ -246,6 +251,7 @@ def test_seed_one_cut415_requires_a_source_owned_aperture(
         capture_output=True,
         text=True,
         timeout=25,
+        env=installed_environment(),
     )
     assert result.returncode == 2
     assert "double-reverse generation exceeds its step budget" in result.stderr

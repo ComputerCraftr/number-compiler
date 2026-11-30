@@ -10,6 +10,8 @@ from typing import Any, cast
 
 import pytest
 
+from tests.support.installed_wheel_fixture import installed_environment
+
 
 def _field(
     seed: int,
@@ -21,9 +23,7 @@ def _field(
     python = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
     if python is None:
         pytest.skip("set NUMBER_COMPILER_INSTALLED_PYTHON to an installed wheel")
-    environment = os.environ.copy()
-    environment.pop("PYTHONPATH", None)
-    environment.pop("PYTHONHOME", None)
+    environment = installed_environment()
     completed = subprocess.run(
         [
             str(Path(python).with_name("number-compiler")),

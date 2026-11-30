@@ -3,9 +3,10 @@
 import json
 import os
 import subprocess
-from pathlib import Path
 
 import pytest
+
+from tests.support.installed_wheel_fixture import console_command, installed_environment
 
 
 @pytest.mark.validation
@@ -18,8 +19,8 @@ def test_installed_fermat_six_primality(variable: str) -> None:
     if python is None:
         pytest.skip("requires a fresh installed wheel")
     result = subprocess.run(
-        [
-            str(Path(python).with_name("number-compiler")),
+        console_command(
+            python,
             "fermat",
             "--nth",
             "6",
@@ -28,7 +29,8 @@ def test_installed_fermat_six_primality(variable: str) -> None:
             "number-theory.primality",
             "--format",
             "json",
-        ],
+        ),
+        env=installed_environment(),
         capture_output=True,
         text=True,
         check=True,

@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.support.installed_wheel_fixture import installed_environment
+
 
 @pytest.mark.validation
 @pytest.mark.parametrize(
@@ -49,6 +51,7 @@ def test_installed_five_point(
         text=True,
         timeout=30,
         check=True,
+        env=installed_environment(),
     )
     packet = json.loads(run.stdout)
     counts = packet.pop("work")

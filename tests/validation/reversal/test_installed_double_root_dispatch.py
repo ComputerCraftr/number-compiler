@@ -12,6 +12,8 @@ from typing import Any, cast
 
 import pytest
 
+from tests.support.installed_wheel_fixture import installed_environment
+
 pytestmark = pytest.mark.validation
 
 
@@ -30,9 +32,7 @@ def _run(
         pytest.skip("set the appropriate installed wheel interpreter")
     if not pure and platform.machine().lower() not in {"arm64", "aarch64"}:
         pytest.skip("automatic extended root dispatch is admitted on ARM64")
-    env = os.environ.copy()
-    env.pop("PYTHONPATH", None)
-    env.pop("PYTHONHOME", None)
+    env = installed_environment()
     if enabled:
         env.pop("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", None)
     else:
@@ -137,7 +137,7 @@ def test_installed_mixed_adic_can_refuse_from_two_terminal_cones() -> None:
     if native is None or pure is None or platform.machine() != "arm64":
         pytest.skip("requires native and pure ARM64 wheels")
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
-    env = os.environ.copy()
+    env = installed_environment()
     env.pop("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", None)
 
     def run(

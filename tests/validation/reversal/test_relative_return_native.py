@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.support.installed_wheel_fixture import installed_environment
+
 pytestmark = pytest.mark.validation
 
 
@@ -166,7 +168,10 @@ def test_installed_supplied_period_checks_each_oriented_word_once() -> None:
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
     task = "installed_supplied_period_checks_each_oriented_word_once"
     subprocess.run(
-        [python, "-I", str(fixture), "relative-task", task], check=True, timeout=60
+        [python, "-I", str(fixture), "relative-task", task],
+        check=True,
+        timeout=60,
+        env=installed_environment(),
     )
 
 
@@ -206,7 +211,7 @@ def test_installed_five_fibre_work_and_short_fallback() -> None:
     task = "installed_five_fibre_work_and_short_fallback"
     subprocess.run(
         [python, "-I", str(fixture), "relative-task", task],
-        env=dict(os.environ, NUMBER_COMPILER_ENABLE_NATIVE_REVERSE="1"),
+        env=dict(installed_environment(), NUMBER_COMPILER_ENABLE_NATIVE_REVERSE="1"),
         check=True,
         timeout=60,
     )

@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.support.installed_wheel_fixture import installed_environment
+
 
 @pytest.mark.validation
 def test_installed_decimal_edges() -> None:
@@ -15,4 +17,5 @@ def test_installed_decimal_edges() -> None:
     subprocess.run(
         [installed, "-I", str(Path(__file__).with_name("decimal_edges_fixture.py"))],
         check=True,
+        env=installed_environment(),
     )

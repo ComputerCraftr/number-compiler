@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.support.installed_wheel_fixture import installed_environment
+
 pytestmark = pytest.mark.validation
 
 _WIDE = "314159265358979323846264338327950288419716939937510" * 3
@@ -31,7 +33,9 @@ def test_installed_wide_diagonal(
     if python is None:
         pytest.skip("requires the installed native-reverse wheel interpreter")
     assert Path(python).is_absolute()
-    env = dict(os.environ, NUMBER_COMPILER_ENABLE_NATIVE_REVERSE=str(int(enabled)))
+    env = dict(
+        installed_environment(), NUMBER_COMPILER_ENABLE_NATIVE_REVERSE=str(int(enabled))
+    )
     proc = subprocess.run(
         [
             python,

@@ -10,6 +10,8 @@ from typing import cast
 
 import pytest
 
+from tests.support.installed_wheel_fixture import installed_environment
+
 pytestmark = pytest.mark.validation
 
 
@@ -30,7 +32,7 @@ def _installed_cli(
     front: bool = False,
 ) -> tuple[dict[str, object], list[tuple[int, int, int, int, int, int]]]:
     env = dict(
-        os.environ,
+        installed_environment(),
         NUMBER_COMPILER_ENABLE_NATIVE_REVERSE="1",
         NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY="1",
         NUMBER_COMPILER_ENABLE_REV10_DENSE=str(int(dense)),

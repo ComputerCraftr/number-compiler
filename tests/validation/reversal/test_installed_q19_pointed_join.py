@@ -8,6 +8,7 @@ from typing import cast
 
 import pytest
 
+from tests.support.installed_wheel_fixture import installed_environment
 from tests.support.reference_arithmetic import literal_reverse_add
 
 
@@ -20,9 +21,7 @@ def test_installed_source_transfer_contracts_the_pointed_first_birth(
     if python is None:
         pytest.skip("requires a fresh installed wheel")
     cli = Path(python).with_name("number-compiler")
-    env = os.environ.copy()
-    env.pop("PYTHONPATH", None)
-    env.pop("PYTHONHOME", None)
+    env = installed_environment()
     env["NUMBER_COMPILER_ENABLE_Q19_ONE_BIRTH_INGRESS"] = "1"
     args = [
         str(cli),

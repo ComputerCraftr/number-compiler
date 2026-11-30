@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.support.installed_wheel_fixture import fixture_command, installed_environment
+
 pytestmark = pytest.mark.validation
 
 
@@ -15,7 +17,10 @@ def test_installed_antihydra_leaf_replaces_only_the_admitted_scalar_fold() -> No
         pytest.skip("requires an installed native CF wheel")
     fixture = Path(__file__).with_name("native_antihydra_leaf_fixture.py")
     run = subprocess.run(
-        (interpreter, "-I", str(fixture)), capture_output=True, text=True
+        fixture_command(interpreter, fixture),
+        env=installed_environment(),
+        capture_output=True,
+        text=True,
     )
     assert run.returncode == 0, run.stderr
     assert "native calls" in run.stdout

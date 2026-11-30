@@ -21,6 +21,7 @@ from number_compiler.api.cli import main
 from tests.sequences.antihydra.support.mahler_harmonic_reference import mapping
 from tests.sequences.antihydra.test_mahler_cf_cylinder import literal_forces
 from tests.sequences.antihydra.test_mahler_continued_fraction import literal_matrix
+from tests.support.installed_wheel_fixture import fixture_command, installed_environment
 from tests.support.oeis import oeis_rows
 
 _REVERSALS = (
@@ -130,7 +131,8 @@ def reference_cli(
 
     def from_wheel(*args: str) -> tuple[int, str]:
         result = subprocess.run(
-            [str(interpreter), "-I", str(entry_point), *args],
+            fixture_command(str(interpreter), entry_point, *args),
+            env=installed_environment(),
             cwd=tmp_path,
             capture_output=True,
             text=True,

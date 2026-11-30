@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.support.installed_wheel_fixture import installed_environment
+
 
 @pytest.mark.validation
 def test_installed_five_two_ended_transfer() -> None:
@@ -16,6 +18,7 @@ def test_installed_five_two_ended_transfer() -> None:
         [python, "-I", str(Path(__file__).with_name("five_two_ended_fixture.py"))],
         check=True,
         timeout=30,
+        env=installed_environment(),
     )
 
 
@@ -45,7 +48,7 @@ def test_pure_wheel_uses_exact_fallback_for_wide_source() -> None:
         "--format",
         "json",
     ]
-    env = dict(os.environ, NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS="1")
+    env = dict(installed_environment(), NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS="1")
     packets: list[str] = []
     for python in (native, pure):
         result = subprocess.run(

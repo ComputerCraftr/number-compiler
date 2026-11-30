@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.support.installed_wheel_fixture import fixture_command, installed_environment
+
 
 @pytest.mark.validation
 @pytest.mark.parametrize(
@@ -17,4 +19,9 @@ def test_installed_collatz_tile_has_no_legacy_runtime(variable: str) -> None:
     if python is None:
         pytest.skip("requires the matching installed wheel")
     fixture = Path(__file__).with_name("collatz_tile_installed_fixture.py")
-    subprocess.run([python, "-I", str(fixture)], check=True, timeout=20)
+    subprocess.run(
+        fixture_command(python, fixture),
+        env=installed_environment(),
+        check=True,
+        timeout=20,
+    )

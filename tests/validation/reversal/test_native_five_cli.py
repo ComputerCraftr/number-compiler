@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.support.installed_wheel_fixture import installed_environment
+
 pytestmark = pytest.mark.validation
 
 
@@ -49,7 +51,7 @@ def test_installed_five_reverse_native_and_refused_paths() -> None:
         ("refused", True, 6, 512, 4),
         ("refused_fallback", False, 6, 512, 4),
     ):
-        env = dict(os.environ)
+        env = installed_environment() if installed else dict(os.environ)
         env.pop("NUMBER_COMPILER_ENABLE_NATIVE_REVERSE", None)
         if enabled:
             env["NUMBER_COMPILER_ENABLE_NATIVE_REVERSE"] = "1"
@@ -110,8 +112,7 @@ def test_linux_auto_small_source_and_portable_fallback() -> None:
     ):
         pytest.skip("requires installed Linux x86-64 native and pure wheels")
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
-    env = dict(os.environ)
-    env.pop("PYTHONPATH", None)
+    env = installed_environment()
     for flag in (
         "NUMBER_COMPILER_ENABLE_NATIVE_REVERSE",
         "NUMBER_COMPILER_ENABLE_5REV10_NATIVE",
@@ -185,7 +186,7 @@ def test_automatic_small_source_matches_portable_endpoint(
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
     packets: list[dict[str, object]] = []
     for disabled in (False, True):
-        env = dict(os.environ)
+        env = installed_environment()
         for flag in (
             "NUMBER_COMPILER_ENABLE_NATIVE_REVERSE",
             "NUMBER_COMPILER_ENABLE_5REV10_NATIVE",
@@ -239,7 +240,7 @@ def test_automatic_dispatch_keeps_unadmitted_and_missing_native_paths(
     if pure is None:
         pytest.skip("requires both installed wheels")
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
-    env = dict(os.environ)
+    env = installed_environment()
     for flag in (
         "NUMBER_COMPILER_ENABLE_NATIVE_REVERSE",
         "NUMBER_COMPILER_ENABLE_5REV10_NATIVE",

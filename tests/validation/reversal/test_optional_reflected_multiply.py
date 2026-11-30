@@ -16,6 +16,7 @@ from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
 from number_compiler.sequences.double_reverse.temporal_carry_spacetime import (
     try_native_reflected_endpoint,
 )
+from tests.support.installed_wheel_fixture import installed_environment
 
 pytestmark = pytest.mark.validation
 
@@ -246,7 +247,7 @@ def test_same_installed_cli_opt_in_and_fallback_have_exact_output() -> None:
         ("missed_border", 11, None, 512, []),
         ("short", 73, None, 16, []),
     ):
-        env = dict(os.environ)
+        env = installed_environment() if installed_python else dict(os.environ)
         if enabled is None:
             env.pop("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", None)
         else:

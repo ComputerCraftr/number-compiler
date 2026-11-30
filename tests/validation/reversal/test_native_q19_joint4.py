@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.support.installed_wheel_fixture import installed_environment
+
 pytestmark = pytest.mark.validation
 
 
@@ -58,7 +60,7 @@ def test_installed_cli_enters_joint_action_and_preserves_fallback() -> None:
         ("short-collar", True, int("809" * 47), 1024),
         ("short", True, seed, 16),
     ):
-        env = dict(os.environ, NUMBER_COMPILER_ENABLE_NATIVE_REVERSE="1")
+        env = dict(installed_environment(), NUMBER_COMPILER_ENABLE_NATIVE_REVERSE="1")
         env.pop("NUMBER_COMPILER_ENABLE_Q19_JOINT4", None)
         if enabled:
             env["NUMBER_COMPILER_ENABLE_Q19_JOINT4"] = "1"
@@ -115,7 +117,11 @@ def test_joint_native_both_clocks_and_rejected_eq_core() -> None:
         pytest.skip("set NUMBER_COMPILER_INSTALLED_PYTHON to the native wheel")
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
     task = "joint_native_both_clocks_and_rejected_eq_core"
-    subprocess.run([interpreter, "-I", str(fixture), "joint-task", task], check=True)
+    subprocess.run(
+        [interpreter, "-I", str(fixture), "joint-task", task],
+        check=True,
+        env=installed_environment(),
+    )
 
 
 def test_joint_refuses_finite_ledger_before_opening_source(
@@ -155,7 +161,11 @@ def test_joint_action_warm_publication_reuses_completed_result() -> None:
         pytest.skip("set NUMBER_COMPILER_INSTALLED_PYTHON to the native wheel")
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
     task = "joint_action_warm_publication_reuses_completed_result"
-    subprocess.run([interpreter, "-I", str(fixture), "joint-task", task], check=True)
+    subprocess.run(
+        [interpreter, "-I", str(fixture), "joint-task", task],
+        check=True,
+        env=installed_environment(),
+    )
 
 
 @pytest.mark.parametrize(
@@ -237,7 +247,11 @@ def test_two_birth_slabs_match_physical_rows_and_mixed_receipts() -> None:
         pytest.skip("set NUMBER_COMPILER_INSTALLED_PYTHON to the native wheel")
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
     task = "two_birth_slabs_match_physical_rows_and_mixed_receipts"
-    subprocess.run([interpreter, "-I", str(fixture), "joint-task", task], check=True)
+    subprocess.run(
+        [interpreter, "-I", str(fixture), "joint-task", task],
+        check=True,
+        env=installed_environment(),
+    )
 
 
 def test_one_birth_slab_uses_physical_collars_and_center() -> None:
@@ -249,6 +263,7 @@ def test_one_birth_slab_uses_physical_collars_and_center() -> None:
     subprocess.run(
         [interpreter, "-I", str(fixture), "joint-task", task, str(_two_birth_seed(18))],
         check=True,
+        env=installed_environment(),
     )
 
 
@@ -268,7 +283,7 @@ def test_installed_seed196_uses_four_tick_action_with_exact_fallback() -> None:
     ):
         packets: list[object] = []
         for enabled in (False, True):
-            env = dict(os.environ)
+            env = installed_environment()
             env.pop("NUMBER_COMPILER_ENABLE_NATIVE_REVERSE", None)
             env.pop("NUMBER_COMPILER_ENABLE_Q19_JOINT4", None)
             if enabled:
@@ -315,7 +330,11 @@ def test_four_tick_carries_match_literal_width_and_center_transitions() -> None:
         pytest.skip("set NUMBER_COMPILER_INSTALLED_PYTHON to the native wheel")
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
     task = "four_tick_carries_match_literal_width_and_center_transitions"
-    subprocess.run([interpreter, "-I", str(fixture), "joint-task", task], check=True)
+    subprocess.run(
+        [interpreter, "-I", str(fixture), "joint-task", task],
+        check=True,
+        env=installed_environment(),
+    )
 
 
 def test_four_tick_failed_publication_releases_native_reservation() -> None:
@@ -324,4 +343,8 @@ def test_four_tick_failed_publication_releases_native_reservation() -> None:
         pytest.skip("set NUMBER_COMPILER_INSTALLED_PYTHON to the native wheel")
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
     task = "four_tick_failed_publication_releases_native_reservation"
-    subprocess.run([interpreter, "-I", str(fixture), "joint-task", task], check=True)
+    subprocess.run(
+        [interpreter, "-I", str(fixture), "joint-task", task],
+        check=True,
+        env=installed_environment(),
+    )

@@ -9,6 +9,7 @@ from typing import cast
 
 import pytest
 
+from tests.support.installed_wheel_fixture import installed_environment
 from tests.support.reference_arithmetic import literal_reverse_add
 from tests.support.report_values import pop_observation_counters
 
@@ -24,9 +25,7 @@ def installed_cli() -> Path:
 def _run(
     cli: Path, args: list[str], *, native: bool | None
 ) -> tuple[dict[str, object], dict[str, int | None]]:
-    env = os.environ.copy()
-    env.pop("PYTHONPATH", None)
-    env.pop("PYTHONHOME", None)
+    env = installed_environment()
     if native is None:
         env.pop("NUMBER_COMPILER_ENABLE_NATIVE_REVERSE", None)
     else:

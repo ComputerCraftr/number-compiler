@@ -17,6 +17,7 @@ from number_compiler.sequences.reverse_add.carry_boundary.q19_carry_window impor
 from number_compiler.sequences.reverse_add.execution.q19_broadword_publisher import (
     PackedQ19,
 )
+from tests.support.installed_wheel_fixture import installed_environment
 
 pytestmark = pytest.mark.validation
 
@@ -96,7 +97,7 @@ def test_installed_cli_native_admission_and_refusals() -> None:
         ("disabled", False, 1024),
         ("short", True, 16),
     ):
-        env = dict(os.environ)
+        env = installed_environment()
         env.pop("NUMBER_COMPILER_ENABLE_NATIVE_REVERSE", None)
         if enabled:
             env["NUMBER_COMPILER_ENABLE_NATIVE_REVERSE"] = "1"
@@ -386,7 +387,7 @@ def test_installed_cli_prefers_source_guarded_four_tick_tiles() -> None:
     if not interpreter:
         pytest.skip("set NUMBER_COMPILER_INSTALLED_PYTHON to a native-wheel venv")
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
-    env = dict(os.environ, NUMBER_COMPILER_ENABLE_NATIVE_REVERSE="1")
+    env = dict(installed_environment(), NUMBER_COMPILER_ENABLE_NATIVE_REVERSE="1")
     env.pop("NUMBER_COMPILER_ENABLE_Q19_JOINT4", None)
     for ticks, joint in ((1024, False), (4096, False), (4096, True)):
         if joint:

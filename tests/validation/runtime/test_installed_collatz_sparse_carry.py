@@ -8,6 +8,7 @@ from typing import cast
 
 import pytest
 
+from tests.support.installed_wheel_fixture import installed_environment
 from tests.support.report_values import pop_observation_counters
 
 
@@ -24,8 +25,7 @@ def test_installed_sparse_carry_routes(horizon: int, last_cut: int) -> None:
     source = (2064683 << valuation) - 1
     offsets = sorted({1, 2, 4, 11, 13, 16, last_cut})
     cuts = ",".join(str(valuation + offset) for offset in offsets)
-    environment = os.environ.copy()
-    environment.pop("PYTHONPATH", None)
+    environment = installed_environment()
     environment.pop("NUMBER_COMPILER_ENABLE_COLLATZ_CARRY", None)
     packets: list[dict[str, object]] = []
     work: list[dict[str, int]] = []
