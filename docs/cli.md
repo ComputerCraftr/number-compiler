@@ -649,6 +649,10 @@ Physical observations use guarded execution after the eleven-step blank-tape
 startup. If a requested target crosses a discovered halt, they report an
 unavailable result with the actual halt boundary. Continued arithmetic does
 not authorize a continued tape or physical clock.
+In the Isabelle machine, the first unsafe arithmetic update leads to F/0.
+Recording that halt preserves the head, tape, and physical clocks.
+The installed CLI checks exercise startup and bounded live clocks through
+both entry points. [Blank-run refinement](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Return_Refinement.thy)
 
 Value and information share a query owner. Bounded arithmetic blocks retain
 their chronological branch words; demanded physical roofs reuse those words.
@@ -692,9 +696,10 @@ promise of inexpensive arbitrary-size jumps.
 
 The Antihydra arithmetic theory proves that a generated parity word gives
 the same finite ledger and minimum balance as direct arithmetic, and that the
-guarded arithmetic agrees through every admitted prefix. The full Python
-powered constructor, literal-machine projections, and the source-seven
-nonhalting barrier have separate release obligations. [Arithmetic iteration and ledger theorems](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Family_Iteration.thy) · [Current release gates](release-status.md)
+guarded arithmetic agrees through every admitted prefix. The Isabelle
+refinements relate the arithmetic source to the literal six-state semantics.
+The full Python powered constructor and the source-seven nonhalting barrier
+have separate release obligations. [Arithmetic iteration and ledger theorems](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Family_Iteration.thy) · [Current release gates](release-status.md)
 
 ## Prime rank/select resource limits
 

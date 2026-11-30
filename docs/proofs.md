@@ -302,6 +302,15 @@ recurrence. [Session registration](../proofs/isabelle/families/antihydra/ROOT) �
 [Startup section](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Macro_Grammar.thy) ·
 [Arithmetic release theorem](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Arithmetic_Release.thy)
 
+The section return theorems follow every read and write on the parameterized
+tape. They give the next section and exact directional clocks for the even
+and live odd branches, with no intervening section. For blank startup,
+`antihydra_blank_safe_returns` realizes each safe arithmetic index, and
+`antihydra_blank_first_physical_failure` places the first failed index at
+the first F/0 without a move, overwrite, or clock tick.
+[Section return theorems](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Section_Returns.thy) ·
+[Blank-run refinement](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Return_Refinement.thy)
+
 `Mahler_Safety_Cylinders` extends `Antihydra` with real fractional safety,
 64 exact six-step interval certificates, and explicit separation from ledger
 safety. Its integer orbit is the existing Antihydra source owner. It proves
@@ -348,7 +357,10 @@ The finite-prefix safety bound and centered orbit equations establish this
 alignment. The negative-ledger theorem then applies to the remaining balance.
 `antihydra_z_safe_later_join_first_failure` states that result from a
 safe startup prefix, using the ledger actually remaining at the join.
-A witness for that join and its entry time remain open. [Safe-prefix bounds](../proofs/isabelle/integration/antihydra_mahler/mahler_safety/Mahler_Safety_Cylinders.thy) · [Centered orbit and ledger](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Family_Iteration.thy)
+`antihydra_z_safe_live_join_literal_halt` takes that first failure to the
+literal F/0 boundary. A witness for the join and its entry time remain open.
+[Safe-prefix bounds](../proofs/isabelle/integration/antihydra_mahler/mahler_safety/Mahler_Safety_Cylinders.thy) ·
+[Conditional literal halt](../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Literal_Halt.thy)
 
 `mahler_bounded_gap_two_control` checks the finite example with `D=9`,
 `t=53/108`, and first negative tick 8 when the initial balance is 1.

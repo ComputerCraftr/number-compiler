@@ -21,6 +21,12 @@ original arithmetic sequence indexed from startup.
 [Integer-part alignment](../../proofs/isabelle/integration/antihydra_mahler/mahler_safety/Mahler_Safety_Cylinders.thy) ·
 [Centered Antihydra orbit](../../proofs/isabelle/families/antihydra/antihydra/Antihydra_Family_Iteration.thy)
 
+At a live return, such a join would make the machine halt. Isabelle's
+`antihydra_z_safe_live_join_literal_halt` connects the first negative
+arithmetic entry to the first literal F/0. The machine records the halt
+with the head, tape, and clocks still at that boundary.
+[Conditional literal halt](../../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Literal_Halt.thy)
+
 Every real starting in `[7, 7.5)` fails Z-safety within two ticks. The
 source-seven ledger is nonnegative through those ticks. That exclusion leaves
 open a later join. At a later Antihydra state, an all-future Z-safe real tail
@@ -354,13 +360,19 @@ safety, ledger safety and all-time non-halting remain separate obligations.
 checks startup and the exact halt boundary.
 [`Antihydra_Macro_Grammar.thy`](../../proofs/isabelle/families/antihydra/antihydra/Antihydra_Macro_Grammar.thy)
 proves the translated two-run startup invariant, including the empty left run,
-and the opening E/0, F/1 and rightward mark run of a sweep. It also proves the
-length, shift, directional clocks and absence of an earlier halt for an
-admitted macro word. On the odd zero-ledger branch,
-`odd_terminal_v_no_step` checks the stop after the final writes from the
-post-suffix-V shape. At F/0, the head, tape and both clocks stay put.
-The spatial proof still needs the complete path from a two-run section to
-its next section or to that stop. [Literal suffix proof](../../proofs/isabelle/families/antihydra/antihydra/Antihydra_Literal_Suffix.thy)
+and checks each read and write through the prescribed sweeps. Each live
+macro ends at the next section, with the separator one cell to the left.
+The parity proofs give the exact new mark runs, displacement and directional
+clocks, and exclude intervening sections. The odd zero-ledger case reaches
+F/0 at the first stop, with no intermediate return.
+[Even and odd section returns](../../proofs/isabelle/families/antihydra/antihydra/Antihydra_Section_Returns.thy) ·
+[Odd terminal branch](../../proofs/isabelle/families/antihydra/antihydra/Antihydra_Literal_Suffix.thy)
+
+`antihydra_blank_safe_returns` relates each safe arithmetic index from
+blank startup to the actual tape section at its exact clock.
+`antihydra_blank_first_physical_failure` places the first failed arithmetic
+update at the first F/0, which adds no physical tick.
+[Blank-run refinement](../../proofs/isabelle/families/antihydra/antihydra/Antihydra_Return_Refinement.thy)
 
 [`Antihydra_Source_Barrier.thy`](../../proofs/isabelle/families/antihydra/antihydra/Antihydra_Source_Barrier.thy)
 proves `source_bound_barrier_soundness` for a supplied valid barrier.
