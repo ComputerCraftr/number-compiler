@@ -14,10 +14,6 @@ import pytest
 from devtools.checks import installed_distribution
 from devtools.checks.installed_distribution import validate_wheel_contents
 from devtools.paths import repository_root
-from number_compiler.sequences.comma.future_artifact import (
-    FUTURE_PROVIDER_ASSET,
-    RETIRED_FUTURE_PROVIDER_ASSET,
-)
 
 
 @pytest.mark.parametrize("fault", ["extra", "missing", "stale", "proofs", "none"])
@@ -52,10 +48,10 @@ def test_comma_wheel_rejects_duplicate_resource_even_if_last_copy_matches(
     tmp_path: Path,
 ) -> None:
     source = tmp_path / "src"
-    resource = source / "number_compiler" / "kernels" / FUTURE_PROVIDER_ASSET
+    resource = source / "number_compiler" / "kernels" / installed_distribution.SOURCE_CYCLE_RELEASE_ASSET
     resource.parent.mkdir(parents=True)
     resource.write_bytes(b"reviewed artifact")
-    name = f"number_compiler/kernels/{FUTURE_PROVIDER_ASSET}"
+    name = f"number_compiler/kernels/{installed_distribution.SOURCE_CYCLE_RELEASE_ASSET}"
     wheel = tmp_path / "package.whl"
     with ZipFile(wheel, "w") as archive:
         archive.writestr(name, b"different artifact")
@@ -308,9 +304,10 @@ def test_wheel_packages_the_reviewed_comma_name_from_project_metadata(
     (package / "__init__.py").write_text("", encoding="utf-8")
     (package / "py.typed").write_text("", encoding="utf-8")
     expected = b'{"untrusted":true}\n'
-    (kernels / FUTURE_PROVIDER_ASSET).write_bytes(expected)
+    (kernels / installed_distribution.SOURCE_CYCLE_RELEASE_ASSET).write_bytes(expected)
     retired = (
-        RETIRED_FUTURE_PROVIDER_ASSET,
+        "comma_semantic_future_v3.json",
+        "comma_semantic_future_v4.json",
         "physical_collatz_four.zlib",
         "physical_collatz_eight_left.zlib",
         "comma_prefix_v1.jsonl.gz",
@@ -339,7 +336,7 @@ def test_wheel_packages_the_reviewed_comma_name_from_project_metadata(
     (built,) = wheels.glob("*.whl")
     with ZipFile(built) as archive:
         assert (
-            archive.read(f"number_compiler/kernels/{FUTURE_PROVIDER_ASSET}") == expected
+            archive.read(f"number_compiler/kernels/{installed_distribution.SOURCE_CYCLE_RELEASE_ASSET}") == expected
         )
         assert not {f"number_compiler/kernels/{name}" for name in retired}.intersection(
             archive.namelist()
