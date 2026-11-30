@@ -398,6 +398,7 @@ def hermite_coefficient(
         initial = _digit(initial, i, (start >> i) & 1, order, sigma)
         if initial is None:
             return CarryHermiteCoefficient(0, 0, 0, 0)
+    assert initial is not None
     if stationary:
         weight = _finish(initial, read, order, sigma)
         gram = _signed_gram(actions, levels)
