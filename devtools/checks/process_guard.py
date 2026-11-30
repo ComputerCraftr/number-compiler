@@ -664,7 +664,7 @@ def run_guarded(
         memory_bytes = min(memory_bytes, parsed_memory)
     if memory_bytes <= 0:
         raise ValueError("parent validation memory budget has expired")
-    nested = guard_context_is_live(inherited) and lock_path is None
+    nested = lock_path is None and guard_context_is_live(inherited)
     child_environment[DEADLINE_ENV] = str(effective_deadline)
     child_environment[MEMORY_BUDGET_ENV] = str(memory_bytes)
     child_environment[GUARDED_COMMAND_ENV] = uuid4().hex
