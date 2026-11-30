@@ -192,7 +192,6 @@ def _leaf(key: BandKey, values: tuple[int, ...] | None = None) -> SpatialBand:
                 width,
                 below,
                 span,
-                False,
             )
             values = tuple(int.from_bytes(row[0], "little") for row in native_rows)
     if values is None:
