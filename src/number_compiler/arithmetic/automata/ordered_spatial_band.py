@@ -10,7 +10,8 @@ leaves retain digit lanes for explicit subinterval demands.
 from __future__ import annotations
 
 import os
-from typing import NamedTuple
+from collections.abc import Callable
+from typing import NamedTuple, cast
 
 from number_compiler.arithmetic.automata import carry_spacetime_trace as packed
 from number_compiler.arithmetic.fields.ordered_matrix import (
@@ -21,6 +22,7 @@ from number_compiler.arithmetic.fields.ordered_matrix import (
 from number_compiler.kernels import native_continuant_module
 
 BandKey = tuple[int, int, int, int]
+_NativeRows = tuple[tuple[bytes, MatrixEntries], ...]
 _IDENTITY = (1, 0, 0, 1)
 _ZERO_DIGIT = (1, 1, 1, 0)
 
@@ -34,7 +36,7 @@ def _fold(digits: bytes) -> MatrixEntries:
 
 
 def _zero_prefixes() -> tuple[MatrixEntries, ...]:
-    values = [_IDENTITY]
+    values: list[MatrixEntries] = [_IDENTITY]
     for _ in range(68):
         values.append(multiply_entries(values[-1], _ZERO_DIGIT))
     return tuple(values)
@@ -183,11 +185,11 @@ def candidate_words(width: int, span: int) -> int:
 
 def _leaf(key: BandKey, values: tuple[int, ...] | None = None) -> SpatialBand:
     inlet, width, below, span = key
-    native_rows = None
+    native_rows: _NativeRows | None = None
     if values is None and os.environ.get("NUMBER_COMPILER_ENABLE_CF_CONTINUANT") == "1":
         native = getattr(native_continuant_module(), "spatial_ordered_tile", None)
         if callable(native):
-            native_rows = native(
+            native_rows = cast(Callable[[bytes, int, int, int], _NativeRows], native)(
                 inlet.to_bytes(3 * (width + below), "little")[::3],
                 width,
                 below,
@@ -196,7 +198,7 @@ def _leaf(key: BandKey, values: tuple[int, ...] | None = None) -> SpatialBand:
             values = tuple(int.from_bytes(row[0], "little") for row in native_rows)
     if values is None:
         values = packed._trace_leaf(inlet, width, below, span)
-    actions = []
+    actions: list[_RowAction] = []
     for index, value in enumerate(values):
         significant = (value.bit_length() + 23) // 24
         if native_rows is not None:
@@ -215,7 +217,7 @@ def _leaf(key: BandKey, values: tuple[int, ...] | None = None) -> SpatialBand:
 
 
 def _join(key: BandKey, low: SpatialBand, high: SpatialBand) -> SpatialBand:
-    rows = []
+    rows: list[_RowAction] = []
     for lower, higher in zip(low.rows, high.rows, strict=True):
         padded = multiply_entries(higher.padded, lower.padded)
         if higher.significant:
