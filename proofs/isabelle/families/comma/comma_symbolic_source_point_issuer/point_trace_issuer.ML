@@ -151,5 +151,15 @@ struct
                 val _ = result_cache := Termtab.update (boundary, answer) (!result_cache)
               in answer end)
         end
-    in {issue=issue} end
+      fun issue_entry root (offset, phase) =
+        let
+          val _ = if 0 <= offset andalso offset <= 90 andalso 0 <= phase andalso phase < 924
+            then () else error "Source entry point outside admitted chart"
+          val phase_term = nat phase
+          val offset_term = nat offset
+        in Comma_Proof_Profile.semantic_scope session "source-point" (SOME root) NONE "entry-first-stop"
+          (fn parent => follow root parent Termtab.empty phase_term (entry_one $ offset_term)
+            (entry_round root parent phase_term offset_term))
+        end
+    in {issue=issue, issue_entry=issue_entry} end
 end
