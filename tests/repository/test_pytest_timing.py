@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import pstats
+import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
@@ -170,16 +172,27 @@ def test_other_diagnostic_limits_are_validated_before_opening_output(
     assert not path.exists()
 
 
-def test_optional_profile_records_executed_calls_without_changing_phase_output(
-    tmp_path: Path,
-) -> None:
-    path = tmp_path / "phases.jsonl"
-    profile = tmp_path / "calls.pstats"
+def _record_profile(path: Path, profile: Path) -> None:
     plugin = pytest_timing.PhaseTiming(path, profile)
     plugin.pytest_runtest_logreport(_failed_report("measured failure"))
     plugin.pytest_sessionfinish(exitstatus=1)
     plugin.pytest_unconfigure()
     plugin.pytest_unconfigure()
+
+
+def test_optional_profile_records_executed_calls_without_changing_phase_output(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "phases.jsonl"
+    profile = tmp_path / "calls.pstats"
+    # An outer --profile run occupies the interpreter's cProfile tool slot.
+    command = (
+        "import sys\n"
+        "from pathlib import Path\n"
+        "from tests.repository.test_pytest_timing import _record_profile\n"
+        "_record_profile(Path(sys.argv[1]), Path(sys.argv[2]))\n"
+    )
+    subprocess.run((sys.executable, "-c", command, str(path), str(profile)), check=True)
     assert pstats.Stats(str(profile)).get_stats_profile().func_profiles
     assert _read_records(path)[0]["failure_longrepr"] == "measured failure"
     assert _read_records(path)[-1]["exitstatus"] == 1
