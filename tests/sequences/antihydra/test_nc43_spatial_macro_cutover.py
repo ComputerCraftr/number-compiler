@@ -441,3 +441,30 @@ def test_live_wide_macro_budget_refusal_falls_back_exactly(
         assert block.product == _literal("".join(str(5**n) for n in range(50, 54)))
         assert not source._spatial_value and source._macro is None
     assert ledger.nodes == ledger.entries == 0
+
+
+def test_cold_settled_source_enters_wide_macro_without_preissued_response(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_SPATIAL_MACRO", "1")
+    ledger = ResourceLedger(max_nodes=1_000_000)
+    with Pow5OrderedBlockSource(ledger, spatial=True) as source:
+        while source._width < 26:
+            source.next_block(1, 200)
+        assert source._macro is None
+        first = source._exponent + 1
+        block = source.next_block(4, 1000)
+        assert block.product == _literal(
+            "".join(str(5**n) for n in range(first, first + 4))
+        )
+        assert source._macro is not None
+        while source._width <= 32:
+            source.next_block(4, 1000)
+        first = source._exponent + 1
+        block = source.next_block(4, 1000)
+        assert block.product == _literal(
+            "".join(str(5**n) for n in range(first, first + 4))
+        )
+        assert source._macro is not None and source._spatial_value
+        assert source._value == _packed(5**source._exponent)
+    assert ledger.nodes == ledger.entries == 0

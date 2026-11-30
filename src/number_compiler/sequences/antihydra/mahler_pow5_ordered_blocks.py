@@ -762,8 +762,12 @@ class Pow5OrderedBlockSource:
                 # raw trace's width limit. The explicit macro opt-in may compile
                 # the next wide band cold, with its full reservation charged.
                 wide_successor = width > _MAX_SPATIAL_WIDTH and self._macro is not None
+                # Cold entry is restricted to a settled packed source and at
+                # least two complete rows; the explicit macro opt-in bears the
+                # candidate reservation and falls back on refusal.
+                cold_entry = 26 <= width <= _MAX_SPATIAL_WIDTH and span >= 2
                 if max_coefficients >= span * (width + span) and (
-                    reusable or wide_successor
+                    reusable or wide_successor or cold_entry
                 ):
                     from number_compiler.arithmetic.automata.ordered_spatial_band import (
                         candidate_words,
