@@ -1,15 +1,20 @@
 """Independent literal spot checks for the untrusted physical writer."""
 
+from collections.abc import Callable
 from hashlib import sha256
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 
 import pytest
 
+from number_compiler.sequences.comma import physical_writer_candidate as writer
+from number_compiler.sequences.comma.boundary_chart import BoundaryChart
 from number_compiler.sequences.comma.physical_writer_candidate import (
+    PhysicalFragment,
     physical_first_stop,
     source20_first_stop,
 )
+from tests.support.private_attributes import private_test_attribute
 
 
 def _children(value: int) -> list[int]:
@@ -120,3 +125,48 @@ def test_source20_candidate_matches_oeis_and_first_fork() -> None:
     assert result.fork_digit == 2
     with pytest.raises(ValueError, match="outside"):
         result.at(result.duration + 1)
+
+
+def test_first_stop_can_cross_more_than_32_decades_with_work_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Exercise composition only; synthetic rounds do not grant authority."""
+    leaf_type = cast(Callable[..., object], private_test_attribute(writer, "_Leaf"))
+    round_type = cast(Callable[..., object], private_test_attribute(writer, "_Round"))
+
+    def synthetic_round(
+        chart: BoundaryChart,
+        exponent: int,
+        charge_work: Callable[[int], None] | None,
+        _charge_bits: Callable[[int], None] | None,
+    ) -> object:
+        if charge_work is not None:
+            charge_work(1)
+        start = chart.coordinate
+        fragment = PhysicalFragment(start, 1, 1, 1)
+        leaf = leaf_type((fragment,), 1, start, start + 1)
+        return round_type(
+            leaf,
+            BoundaryChart("entry", 1, 0, start + 1),
+            exponent + 1,
+            7 if exponent == 45 else None,
+            exponent == 45,
+        )
+
+    monkeypatch.setattr(writer, "_round", synthetic_round)
+    result = physical_first_stop("N", 2, 5)
+    assert result.elapsed_decades == 40
+    assert result.duration == 41
+    assert result.at(0) == 1 and result.at(41) == 42
+    assert result.fork_digit == 7
+
+    remaining = 8
+
+    def bounded_work(amount: int) -> None:
+        nonlocal remaining
+        remaining -= amount
+        if remaining < 0:
+            raise ValueError("test work budget exhausted")
+
+    with pytest.raises(ValueError, match="work budget exhausted"):
+        physical_first_stop("N", 2, 5, charge_work=bounded_work)

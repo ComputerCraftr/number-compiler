@@ -1,7 +1,7 @@
 """Rank-free physical first-stop writer candidate for comma boundaries.
 
-This executable construction is not a production authority. Its bounded
-receiver composition still requires the native source and Future proofs.
+This executable construction is not a production authority. Its first-stop
+composition still requires the native source and Future proofs.
 """
 
 from __future__ import annotations
@@ -312,6 +312,36 @@ def _dyadic(
     return _join(first, later, charge_work, charge_bits), result, crossed + more
 
 
+def _compose_first_stop(
+    chart: BoundaryChart,
+    exponent: int,
+    charge_work: Charge,
+    charge_bits: Charge,
+) -> tuple[_Node, _Round, int]:
+    """Compose expanding dyadic blocks until the first physical terminal."""
+    if charge_work is None:
+        spent = 0
+
+        def bounded_work(amount: int) -> None:
+            nonlocal spent
+            spent += amount
+            if spent > 1_000_000:
+                raise ValueError("physical first-stop work budget exceeded")
+
+        charge_work = bounded_work
+    tree: _Node | None = None
+    crossed = 0
+    level = 0
+    while True:
+        block, result, more = _dyadic(level, chart, exponent, charge_work, charge_bits)
+        tree = block if tree is None else _join(tree, block, charge_work, charge_bits)
+        crossed += more
+        if result.stopped:
+            return tree, result, crossed
+        chart, exponent = result.chart, result.exponent
+        level += 1
+
+
 def physical_first_stop(
     kind: Literal["N", "Z"],
     digit: int,
@@ -324,18 +354,9 @@ def physical_first_stop(
     if type(exponent) is not int or exponent < 5:
         raise ValueError("comma boundary exponent must be at least five")
     chart = initial_chart(kind, digit)
-    first = _round(chart, exponent, charge_work, charge_bits)
-    tree: _Node = first.tree
-    crossed = 0 if first.stopped else 1
-    result = first
-    if not result.stopped:
-        later, result, more = _dyadic(
-            5, result.chart, result.exponent, charge_work, charge_bits
-        )
-        tree = _join(tree, later, charge_work, charge_bits)
-        crossed += more
-    if not result.stopped:
-        raise ArithmeticError("symbolic receiver remained open after 32 decades")
+    tree, result, crossed = _compose_first_stop(
+        chart, exponent, charge_work, charge_bits
+    )
     return PhysicalStop(
         tree, tree.source, tree.target, result.exponent, result.fork_digit, crossed
     )
@@ -387,11 +408,9 @@ def source20_first_stop(
     if value != 100_003 or duration != 1_939:
         raise ArithmeticError("source-20 prefix does not reach the checked p5 entry")
     prelude = _Leaf(tuple(fragments), duration, 20, value)
-    later, result, crossed = _dyadic(
-        5, BoundaryChart("entry", 1, 0, 3), 5, charge_work, charge_bits
+    later, result, crossed = _compose_first_stop(
+        BoundaryChart("entry", 1, 0, 3), 5, charge_work, charge_bits
     )
-    if not result.stopped:
-        raise ArithmeticError("source-20 receiver remained open after 32 decades")
     tree = _join(prelude, later, charge_work, charge_bits)
     if tree.duration != 412_987_858 or tree.target != 19_999_999_918:
         raise ArithmeticError("source-20 first stop does not match the checked receipt")
