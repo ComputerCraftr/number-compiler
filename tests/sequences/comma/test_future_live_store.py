@@ -16,7 +16,6 @@ from number_compiler.sequences.comma.future_authority import (
     GLOBAL_RELEASE_CONTRACT_ID,
     GLOBAL_RELEASE_SESSION_ID,
     GLOBAL_RELEASE_THEOREM_ID,
-    KernelInstanceAdmission,
 )
 from number_compiler.sequences.comma.future_codec_common import (
     FUTURE_SOURCE_UNIVERSE,
@@ -27,6 +26,7 @@ from number_compiler.sequences.comma.future_live_graph import (
     LIVE_GRAPH_FORMAT,
     parse_live_graph_payload,
 )
+from number_compiler.sequences.comma.kernel_admission import KernelInstanceAdmission
 
 
 def candidate_payload() -> bytes:

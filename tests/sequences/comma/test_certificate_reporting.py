@@ -16,6 +16,8 @@ from number_compiler.sequences.comma.future_authority import (
     GLOBAL_RELEASE_CONTRACT_ID,
     GLOBAL_RELEASE_SESSION_ID,
     GLOBAL_RELEASE_THEOREM_ID,
+)
+from number_compiler.sequences.comma.kernel_admission import (
     KERNEL_RELEASE_SCOPE,
     KernelInstanceAdmission,
 )

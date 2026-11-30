@@ -841,7 +841,7 @@ class CommaActionArena:
         if type(source) is not BoundaryState:
             raise TypeError("comma future return needs an exact boundary source")
         boundary_state_signature(source)
-        from number_compiler.sequences.comma.future_authority import (
+        from number_compiler.sequences.comma.kernel_admission import (
             valid_artifact_digest,
         )
 
@@ -863,7 +863,7 @@ class CommaActionArena:
 
     def source20_first_child(self, artifact_sha256: str) -> CommaActionID:
         """Intern the exact root-20 first edge under the global theorem."""
-        from number_compiler.sequences.comma.future_authority import (
+        from number_compiler.sequences.comma.kernel_admission import (
             valid_artifact_digest,
         )
 

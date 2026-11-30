@@ -219,11 +219,11 @@ class BoundarySelectionReceipt:
         )
 
     def validate_shape(self) -> None:
-        from number_compiler.sequences.comma.future_authority import (
-            valid_artifact_digest,
-        )
         from number_compiler.sequences.comma.future_provider import (
             UnrankedChildSelection,
+        )
+        from number_compiler.sequences.comma.kernel_admission import (
+            valid_artifact_digest,
         )
 
         if (

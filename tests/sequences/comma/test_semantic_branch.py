@@ -12,6 +12,7 @@ from number_compiler.sequences.comma import (
     future_authority,
     future_provider,
     future_provider_codec,
+    kernel_admission,
 )
 from number_compiler.sequences.comma.boundary_quotient import (
     BoundaryState,
@@ -92,7 +93,7 @@ def _admitted_provider(
     request: pytest.FixtureRequest,
 ) -> future_provider.SemanticFutureProviderLease:
     parsed = future_provider.parse_future_candidate(record, charge_work=charge_work)
-    admission = future_authority.KernelInstanceAdmission(
+    admission = kernel_admission.KernelInstanceAdmission(
         artifact_sha256=parsed.artifact_sha256,
         instance_id=FINITE_TEST_FIXTURE_SESSION_ID,
         theorem_id=FINITE_TEST_FIXTURE_THEOREM_ID,
@@ -519,13 +520,13 @@ def test_comma_term_rejects_child_cid_mismatch_before_boundary_return(
     record = _candidate_for_prefix(prefix, selected_slot=1)
     parsed = future_provider.parse_future_candidate(record, charge_work=charge_work)
     digest = parsed.artifact_sha256
-    admission = future_authority.KernelInstanceAdmission(
+    admission = kernel_admission.KernelInstanceAdmission(
         artifact_sha256=digest,
         instance_id=future_authority.GLOBAL_RELEASE_SESSION_ID,
         theorem_id=future_authority.GLOBAL_RELEASE_THEOREM_ID,
         contract_id=future_authority.GLOBAL_RELEASE_CONTRACT_ID,
         claims=future_authority.GLOBAL_RELEASE_CLAIMS,
-        scope=future_authority.KERNEL_RELEASE_SCOPE,
+        scope=kernel_admission.KERNEL_RELEASE_SCOPE,
     )
     monkeypatch.setattr(
         future_provider,

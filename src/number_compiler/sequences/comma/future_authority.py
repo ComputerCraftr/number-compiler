@@ -11,6 +11,7 @@ from number_compiler.resources.immutable_signature import (
     ScalarSignature,
     make_scalar_signature,
 )
+from number_compiler.sequences.comma import kernel_admission as _kernel_admission
 
 FutureControlKind = Literal["fork", "landmine"]
 FutureClassRow = tuple[int | None, int | None]
@@ -39,7 +40,6 @@ GLOBAL_RELEASE_CLAIMS = frozenset(
     }
 )
 FINITE_TEST_FIXTURE_SCOPE = "test-fixture"
-KERNEL_RELEASE_SCOPE = "kernel-release"
 FINITE_TEST_FIXTURE_SESSION_ID = "TEST_ONLY: semantic future fixture"
 FINITE_TEST_FIXTURE_THEOREM_ID = "TEST_ONLY: not a kernel theorem"
 FINITE_TEST_FIXTURE_CONTRACT_ID: Final[str] = (
@@ -61,30 +61,12 @@ SOURCE20_SELECTED_CHILD_INDEX = 412_987_860
 SOURCE20_SELECTED_CHILD = 19_999_999_999
 
 
-@dataclass(frozen=True, slots=True)
-class KernelInstanceAdmission:
-    artifact_sha256: str
-    instance_id: str
-    theorem_id: str
-    contract_id: str
-    claims: frozenset[str]
-    scope: str
-
-
-def valid_artifact_digest(digest: str) -> bool:
-    return (
-        type(digest) is str
-        and len(digest) == 64
-        and all(character in "0123456789abcdef" for character in digest)
-    )
-
-
 def registered_admission_matches(
-    admission: KernelInstanceAdmission, digest: str
+    admission: _kernel_admission.KernelInstanceAdmission, digest: str
 ) -> bool:
     if (
-        type(admission) is not KernelInstanceAdmission
-        or not valid_artifact_digest(digest)
+        type(admission) is not _kernel_admission.KernelInstanceAdmission
+        or not _kernel_admission.valid_artifact_digest(digest)
         or type(admission.artifact_sha256) is not str
         or admission.artifact_sha256 != digest
         or type(admission.instance_id) is not str
@@ -95,7 +77,7 @@ def registered_admission_matches(
         or any(type(claim) is not str for claim in admission.claims)
     ):
         return False
-    if admission.scope == KERNEL_RELEASE_SCOPE:
+    if admission.scope == _kernel_admission.KERNEL_RELEASE_SCOPE:
         return global_release_admission_matches(admission, digest)
     return (
         admission.scope == FINITE_TEST_FIXTURE_SCOPE
@@ -107,11 +89,11 @@ def registered_admission_matches(
 
 
 def global_release_admission_matches(
-    admission: KernelInstanceAdmission, digest: str
+    admission: _kernel_admission.KernelInstanceAdmission, digest: str
 ) -> bool:
     return (
-        type(admission) is KernelInstanceAdmission
-        and valid_artifact_digest(digest)
+        type(admission) is _kernel_admission.KernelInstanceAdmission
+        and _kernel_admission.valid_artifact_digest(digest)
         and type(admission.artifact_sha256) is str
         and admission.artifact_sha256 == digest
         and type(admission.instance_id) is str
@@ -121,7 +103,7 @@ def global_release_admission_matches(
         and type(admission.contract_id) is str
         and admission.contract_id == GLOBAL_RELEASE_CONTRACT_ID
         and type(admission.scope) is str
-        and admission.scope == KERNEL_RELEASE_SCOPE
+        and admission.scope == _kernel_admission.KERNEL_RELEASE_SCOPE
         and type(admission.claims) is frozenset
         and all(type(claim) is str for claim in admission.claims)
         and admission.claims == GLOBAL_RELEASE_CLAIMS
@@ -129,17 +111,19 @@ def global_release_admission_matches(
 
 
 def registered_global_release_artifact_sha256(
-    registry: Mapping[str, KernelInstanceAdmission],
+    registry: Mapping[str, _kernel_admission.KernelInstanceAdmission],
 ) -> str | None:
     """Read the unique exact global digest from an immutable admission map."""
     if type(registry) is not MappingProxyType:
         raise PermissionError("semantic future admission registry is not immutable")
     global_digests: list[str] = []
-    admitted_items = cast(Mapping[str, KernelInstanceAdmission], registry).items()
+    admitted_items = cast(
+        Mapping[str, _kernel_admission.KernelInstanceAdmission], registry
+    ).items()
     for digest, admission in admitted_items:
-        if type(admission) is not KernelInstanceAdmission:
+        if type(admission) is not _kernel_admission.KernelInstanceAdmission:
             raise PermissionError("semantic future registry contains a foreign entry")
-        if admission.scope != KERNEL_RELEASE_SCOPE:
+        if admission.scope != _kernel_admission.KERNEL_RELEASE_SCOPE:
             continue
         if not global_release_admission_matches(admission, digest):
             raise PermissionError("semantic future global registry entry is invalid")

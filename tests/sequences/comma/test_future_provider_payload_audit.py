@@ -15,7 +15,11 @@ from number_compiler.resources.ledger import OwnedMemo, ResourceLedger
 from number_compiler.resources.owned_memo import DynamicMemoValue
 from number_compiler.resources.payload_audit import audit_registered_payloads
 from number_compiler.resources.stores import LedgerDict
-from number_compiler.sequences.comma import future_authority, future_provider
+from number_compiler.sequences.comma import (
+    future_authority,
+    future_provider,
+    kernel_admission,
+)
 from number_compiler.sequences.comma.boundary_quotient import BoundaryState
 from number_compiler.sequences.comma.future_authority import class_row_signature
 from number_compiler.sequences.comma.future_provider_memory import (
@@ -200,7 +204,7 @@ def test_payload_admission_copy_cannot_mutate_registry_or_promote_fixture(
         copied, "contract_id", future_authority.GLOBAL_RELEASE_CONTRACT_ID
     )
     object.__setattr__(copied, "claims", future_authority.GLOBAL_RELEASE_CLAIMS)
-    object.__setattr__(copied, "scope", future_authority.KERNEL_RELEASE_SCOPE)
+    object.__setattr__(copied, "scope", kernel_admission.KERNEL_RELEASE_SCOPE)
 
     assert future_authority.global_release_admission_matches(copied, digest)
     assert not future_provider.registered_admission_metadata_matches(copied, digest)

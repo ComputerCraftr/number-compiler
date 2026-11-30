@@ -19,6 +19,7 @@ from number_compiler.sequences.comma import (
     future_authority,
     future_provider,
     future_provider_codec,
+    kernel_admission,
 )
 from number_compiler.sequences.comma.boundary_chart import PERIOD
 from number_compiler.sequences.comma.boundary_quotient import (
@@ -138,7 +139,7 @@ def test_read_only_root_mapping_uses_the_same_bounded_canonical_digest() -> None
 def test_empty_registry_rejects_structurally_valid_candidate(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    empty_registry: Mapping[str, future_authority.KernelInstanceAdmission] = (
+    empty_registry: Mapping[str, kernel_admission.KernelInstanceAdmission] = (
         MappingProxyType({})
     )
     monkeypatch.setattr(future_provider, "_ADMITTED_KERNEL_INSTANCES", empty_registry)
@@ -169,7 +170,7 @@ def test_runtime_schema_rejects_source_discovery_diagnostics(field: str) -> None
 def test_private_term_staging_rejects_unadmitted_artifact_and_closes_store(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    empty_registry: Mapping[str, future_authority.KernelInstanceAdmission] = (
+    empty_registry: Mapping[str, kernel_admission.KernelInstanceAdmission] = (
         MappingProxyType({})
     )
     monkeypatch.setattr(future_provider, "_ADMITTED_KERNEL_INSTANCES", empty_registry)
@@ -568,7 +569,7 @@ def test_release_authority_requires_exact_global_theorem_and_all_claims() -> Non
     assert "producer-writer-point-and-prefix-refinement" in (
         future_authority.GLOBAL_RELEASE_CLAIMS
     )
-    fixture = future_authority.KernelInstanceAdmission(
+    fixture = kernel_admission.KernelInstanceAdmission(
         artifact_sha256=digest,
         instance_id=future_authority.FINITE_TEST_FIXTURE_SESSION_ID,
         theorem_id=future_authority.FINITE_TEST_FIXTURE_THEOREM_ID,
@@ -581,13 +582,13 @@ def test_release_authority_requires_exact_global_theorem_and_all_claims() -> Non
 
     # These release-shaped records are deliberately incomplete contract probes;
     # they must not change production admission.
-    release_shape = future_authority.KernelInstanceAdmission(
+    release_shape = kernel_admission.KernelInstanceAdmission(
         artifact_sha256=digest,
         instance_id=future_authority.GLOBAL_RELEASE_SESSION_ID,
         theorem_id=future_authority.GLOBAL_RELEASE_THEOREM_ID,
         contract_id=future_authority.GLOBAL_RELEASE_CONTRACT_ID,
         claims=future_authority.GLOBAL_RELEASE_CLAIMS,
-        scope=future_authority.KERNEL_RELEASE_SCOPE,
+        scope=kernel_admission.KERNEL_RELEASE_SCOPE,
     )
     missing_claim_probes = tuple(
         replace(release_shape, claims=release_shape.claims - {claim})

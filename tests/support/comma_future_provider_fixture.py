@@ -19,6 +19,7 @@ from number_compiler.sequences.comma import (
     future_authority,
     future_provider,
     future_provider_codec,
+    kernel_admission,
 )
 from number_compiler.sequences.comma.future_source_mdd import FutureSourceMDD
 
@@ -40,9 +41,9 @@ def candidate_record() -> dict[str, object]:
 
 def fixture_admission(
     record: Mapping[str, object], charge_work: Callable[[int], None]
-) -> tuple[str, future_authority.KernelInstanceAdmission]:
+) -> tuple[str, kernel_admission.KernelInstanceAdmission]:
     parsed = future_provider.parse_future_candidate(record, charge_work=charge_work)
-    admission = future_authority.KernelInstanceAdmission(
+    admission = kernel_admission.KernelInstanceAdmission(
         artifact_sha256=parsed.artifact_sha256,
         instance_id=future_authority.FINITE_TEST_FIXTURE_SESSION_ID,
         theorem_id=future_authority.FINITE_TEST_FIXTURE_THEOREM_ID,
@@ -124,13 +125,13 @@ def install_test_only_global_registry(
         return None
 
     parsed = future_provider.parse_future_candidate(record, charge_work=charge_no_work)
-    admission = future_authority.KernelInstanceAdmission(
+    admission = kernel_admission.KernelInstanceAdmission(
         artifact_sha256=parsed.artifact_sha256,
         instance_id=future_authority.GLOBAL_RELEASE_SESSION_ID,
         theorem_id=future_authority.GLOBAL_RELEASE_THEOREM_ID,
         contract_id=future_authority.GLOBAL_RELEASE_CONTRACT_ID,
         claims=future_authority.GLOBAL_RELEASE_CLAIMS,
-        scope=future_authority.KERNEL_RELEASE_SCOPE,
+        scope=kernel_admission.KERNEL_RELEASE_SCOPE,
     )
     monkeypatch.setattr(
         future_provider,

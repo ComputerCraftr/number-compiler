@@ -15,17 +15,17 @@ from typing import Final
 
 from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
 from number_compiler.sequences.comma.future_artifact import FUTURE_PROVIDER_ASSET
-from number_compiler.sequences.comma.future_authority import (
-    KERNEL_RELEASE_SCOPE,
-    KernelInstanceAdmission,
-    valid_artifact_digest,
-)
 from number_compiler.sequences.comma.future_codec_common import MAX_CANDIDATE_BYTES
 from number_compiler.sequences.comma.future_live_graph import (
     ParsedLiveGraph,
     parse_live_graph_payload,
 )
 from number_compiler.sequences.comma.future_source_mdd import SourceBranch
+from number_compiler.sequences.comma.kernel_admission import (
+    KERNEL_RELEASE_SCOPE,
+    KernelInstanceAdmission,
+    valid_artifact_digest,
+)
 from number_compiler.sequences.comma.physical_nth_candidate import source20_from_graph
 from number_compiler.sequences.comma.physical_writer_candidate import (
     PhysicalFragment,

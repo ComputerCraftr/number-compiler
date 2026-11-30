@@ -26,7 +26,6 @@ from number_compiler.sequences.comma.future_authority import (
     SOURCE20_FIRST_FORK_VALUE,
     SOURCE20_SELECTED_CHILD,
     SOURCE20_SELECTED_CHILD_INDEX,
-    valid_artifact_digest,
 )
 from number_compiler.sequences.comma.future_provider import (
     SemanticFutureProvider,
@@ -34,6 +33,7 @@ from number_compiler.sequences.comma.future_provider import (
     UnrankedChildSelection,
     WorkCharger,
 )
+from number_compiler.sequences.comma.kernel_admission import valid_artifact_digest
 from number_compiler.sequences.comma.occurrence import (
     BoundaryOccurrence,
     MacroChildOccurrence,

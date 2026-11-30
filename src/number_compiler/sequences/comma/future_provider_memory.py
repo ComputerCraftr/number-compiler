@@ -33,16 +33,18 @@ from number_compiler.sequences.comma.boundary_quotient import BoundaryState
 from number_compiler.sequences.comma.future_authority import (
     FutureClass,
     FutureControl,
-    KernelInstanceAdmission,
     class_row_signature,
     registered_admission_matches,
-    valid_artifact_digest,
 )
 from number_compiler.sequences.comma.future_provider_codec import SOURCE_COUNT
 from number_compiler.sequences.comma.future_source_mdd import (
     MAX_NODES,
     FutureSourceMDD,
     SourceBranch,
+)
+from number_compiler.sequences.comma.kernel_admission import (
+    KernelInstanceAdmission,
+    valid_artifact_digest,
 )
 
 if TYPE_CHECKING:

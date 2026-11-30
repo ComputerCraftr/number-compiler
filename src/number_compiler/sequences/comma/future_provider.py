@@ -44,11 +44,9 @@ from number_compiler.sequences.comma.future_artifact import (
 from number_compiler.sequences.comma.future_authority import (
     FutureClass,
     FutureControl,
-    KernelInstanceAdmission,
     class_row_signature,
     global_release_admission_matches,
     registered_admission_matches,
-    valid_artifact_digest,
 )
 from number_compiler.sequences.comma.future_codec_common import future_candidate_sha256
 from number_compiler.sequences.comma.future_provider_codec import (
@@ -93,6 +91,10 @@ from number_compiler.sequences.comma.future_provider_memory import (
     retained_provider_entry_matches,
 )
 from number_compiler.sequences.comma.future_source_mdd import FutureSourceMDD
+from number_compiler.sequences.comma.kernel_admission import (
+    KernelInstanceAdmission,
+    valid_artifact_digest,
+)
 
 FUTURE_PROVIDER_CONTRACT: Final[str] = "comma-semantic-future-provider-exact-v1"
 FUTURE_PROVIDER_AUDIT_FAMILY: Final[str] = "comma"

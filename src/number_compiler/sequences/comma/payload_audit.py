@@ -163,7 +163,7 @@ def audit_comma_term(ledger: object, root: object) -> PayloadAuditContribution:
                 )
                 expected_key = ("boundary-prefix-occurrence", state, node.steps)
             elif node.kind == "global-boundary-return":
-                from number_compiler.sequences.comma.future_authority import (
+                from number_compiler.sequences.comma.kernel_admission import (
                     valid_artifact_digest,
                 )
 
@@ -180,7 +180,7 @@ def audit_comma_term(ledger: object, root: object) -> PayloadAuditContribution:
                     node.future_digest,
                 )
             elif node.kind == "source20-first-child":
-                from number_compiler.sequences.comma.future_authority import (
+                from number_compiler.sequences.comma.kernel_admission import (
                     valid_artifact_digest,
                 )
 
