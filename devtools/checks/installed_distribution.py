@@ -795,6 +795,7 @@ print(json.dumps({'python_version': list(sys.version_info[:3]), 'public_exports'
                     )
             if arguments[0] == "2rev10" and "spatial.stencil" in arguments:
                 details = json.loads(observed.stderr)
+                endpoint = details["temporal.closed-form"]["views"]["endpoint"]["value"]
                 rows = {
                     row["observer"]: row
                     for row in details["temporal.bank"]["envelopes"]
@@ -802,9 +803,9 @@ print(json.dumps({'python_version': list(sys.version_info[:3]), 'public_exports'
                 if (
                     details["spatial.stencil"]["digit"] != 8
                     or rows["growth"]["exact_sum"] != 24
-                    or details["temporal.closed-form"]["prefix_steps"] != 16
-                    or details["temporal.closed-form"]["entry_value"] != 173488
-                    or details["temporal.closed-form"]["suffix_steps"] != 48
+                    or endpoint["prefix_steps"] != 16
+                    or endpoint["entry_value"] != 173488
+                    or endpoint["suffix_steps"] != 48
                     or details["spatial.pair-bank"]["position_unit"]
                     != "final_outer_to_inner_pair"
                 ):
