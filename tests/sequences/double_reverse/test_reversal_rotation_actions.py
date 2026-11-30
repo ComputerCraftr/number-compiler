@@ -178,3 +178,21 @@ def test_periodic_tile_cache_preserves_phase_and_hits_before_join_work() -> None
         assert ledger.account_usage(owner) == (0, 0)
     finally:
         ledger.mark_disposed(owner)
+
+
+@pytest.mark.parametrize("multiplier", (2, 5))
+def test_closed_multistate_ring_uses_bounded_semantic_orbit(multiplier: int) -> None:
+    def step(word: tuple[int, ...]) -> tuple[int, ...]:
+        return tuple(
+            padded_h_cell(word[i - 1], digit, multiplier)
+            for i, digit in enumerate(word)
+        )
+
+    orbit = [(1,)]
+    while step(orbit[-1]) != orbit[0]:
+        orbit.append(step(orbit[-1]))
+        assert len(orbit) <= 64
+    bank = CyclicWordPower(step)
+    target, phase = bank.power((1,), 0, 4096)
+    assert rotate_ring(target, phase) == orbit[pow(2, 4096, len(orbit))]
+    assert len(orbit) == bank.misses == bank.local_cells == 30

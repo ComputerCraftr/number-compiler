@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+
 from .word_period import least_rotation_index, primitive_period
 
 Ring = tuple[int, ...]
@@ -91,6 +93,49 @@ class CyclicWordPower:
         motif, _ = canonical_ring(word)
         return self._one(motif)[0] == motif
 
+    def _closed_orbit_power(self, motif: Ring, depth: int) -> RingAction | None:
+        """Solve a finite canonical motif graph and its rotation cocycle.
+
+        The budget bounds distinct semantic motifs, never time or represented
+        cells. No elapsed-time keys are retained. A nonclosing graph leaves
+        the ordinary exact dyadic action available.
+        """
+        limit = 64
+        charge = limit * 5
+        if self._reserve is not None:
+            self._reserve(charge, charge)
+        try:
+            # Only canonical words are graph vertices. A local cumulative
+            # phase is an element of the original finite rotation group.
+            positions: dict[Ring, int] = {}
+            path: list[Ring] = []
+            phases = [0]
+            current = motif
+            mod = len(motif)
+            while current not in positions:
+                if len(path) == limit:
+                    return None
+                positions[current] = len(path)
+                path.append(current)
+                current, shift = self._one(current)
+                phases.append((phases[-1] + shift) % mod)
+            start = positions[current]
+            cycle = len(path) - start
+            # Avoid forming the huge exponent 2**depth. The transient is
+            # bounded by the finite semantic graph and can be crossed exactly.
+            if depth < start.bit_length() and (1 << depth) < start:
+                n = 1 << depth
+                return path[n], phases[n] % len(path[n])
+            period = cycle * mod
+            rest = (pow(2, depth, period) - start) % period
+            turns, tail = divmod(rest, cycle)
+            target = path[start + tail]
+            delta = (phases[-1] - phases[start]) % mod
+            return target, (phases[start + tail] + turns * delta) % len(target)
+        finally:
+            if self._release is not None:
+                self._release(charge, charge)
+
     def power(self, word: Ring, phase: int, depth: int) -> RingAction:
         """Return S**(2**depth)(R_phase(word)) as a pointed primitive ring."""
         if type(depth) is not int or depth < 0:
@@ -111,6 +156,14 @@ class CyclicWordPower:
             return first_target, (
                 entry + first_shift * pow(2, depth, len(first_target))
             ) % len(first_target)
+        if depth >= 7:
+            try:
+                closed = self._closed_orbit_power(canonical, depth)
+            except BlockContextBudgetExceeded:
+                closed = None
+            if closed is not None:
+                target, shift = closed
+                return target, (entry + shift) % len(target)
         # One bounded postorder stack, with two possible lower-action keys
         # per parent. No loop over physical generations or represented cells.
         charge = 4 * (depth + 1)
