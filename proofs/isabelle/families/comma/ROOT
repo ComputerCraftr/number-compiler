@@ -1679,3 +1679,83 @@ session Comma_Symbolic_B32_Base_Row_25 in comma_symbolic_b32_base_row_25 = Comma
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Base_Row_25
+
+session Comma_Symbolic_B32_Base_Row_26 in comma_symbolic_b32_base_row_26 = Comma_Symbolic_B32_Base_Row_25 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_26
+
+session Comma_Symbolic_B32_Base_Row_27 in comma_symbolic_b32_base_row_27 = Comma_Symbolic_B32_Base_Row_26 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_27
+
+session Comma_Symbolic_B32_Base_Row_28 in comma_symbolic_b32_base_row_28 = Comma_Symbolic_B32_Base_Row_27 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_28
+
+session Comma_Symbolic_B32_Base_Row_29 in comma_symbolic_b32_base_row_29 = Comma_Symbolic_B32_Base_Row_28 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_29
+
+session Comma_Symbolic_B32_Base_Row_30 in comma_symbolic_b32_base_row_30 = Comma_Symbolic_B32_Base_Row_29 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_30
+
+session Comma_Symbolic_B32_Base_Row_31 in comma_symbolic_b32_base_row_31 = Comma_Symbolic_B32_Base_Row_30 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_31
+
+session Comma_Symbolic_B32_Base_Row_32 in comma_symbolic_b32_base_row_32 = Comma_Symbolic_B32_Base_Row_31 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_32
+
+session Comma_Symbolic_B32_Base_Row_33 in comma_symbolic_b32_base_row_33 = Comma_Symbolic_B32_Base_Row_32 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_33
+
+session Comma_Symbolic_B32_Base_Row_34 in comma_symbolic_b32_base_row_34 = Comma_Symbolic_B32_Base_Row_33 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_34
+
+session Comma_Symbolic_B32_Base_Row_35 in comma_symbolic_b32_base_row_35 = Comma_Symbolic_B32_Base_Row_34 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_35
+
+session Comma_Symbolic_B32_Base_Row_36 in comma_symbolic_b32_base_row_36 = Comma_Symbolic_B32_Base_Row_35 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_36
+
+session Comma_Symbolic_B32_Base_Row_37 in comma_symbolic_b32_base_row_37 = Comma_Symbolic_B32_Base_Row_36 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_37
+
+session Comma_Symbolic_B32_Base_Row_38 in comma_symbolic_b32_base_row_38 = Comma_Symbolic_B32_Base_Row_37 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_38
+
+session Comma_Symbolic_B32_Base_Row_39 in comma_symbolic_b32_base_row_39 = Comma_Symbolic_B32_Base_Row_38 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_39
+
+session Comma_Symbolic_B32_Base_Row_40 in comma_symbolic_b32_base_row_40 = Comma_Symbolic_B32_Base_Row_39 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_40
+
+session Comma_Symbolic_B32_Base_Row_41 in comma_symbolic_b32_base_row_41 = Comma_Symbolic_B32_Base_Row_40 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Base_Row_41
