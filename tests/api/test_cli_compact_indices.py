@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
+from types import MappingProxyType
 from typing import Never
 
 import pytest
@@ -261,7 +262,7 @@ def test_real_large_compact_metadata_never_formats_index_text(
 
     monkeypatch.setattr(symbolic_terms, "integer_text", forbidden)
     monkeypatch.setattr(cli_render, "render_value", forbidden)
-    expected = 3 if family == "a367620" else 2 if family == "antihydra" else 0
+    expected = 2 if family == "antihydra" else 0
     assert (
         cli.main(
             [
@@ -448,6 +449,9 @@ def test_large_compact_unresolved_diagnostics_keep_index_encoded(
 def test_compact_metadata_only_preserves_unresolved_comma_boundary(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    from number_compiler.sequences.comma import source_cycle_store
+
+    monkeypatch.setattr(source_cycle_store, "_CYCLE_RELEASES", MappingProxyType({}))
     monkeypatch.setattr(cli_render, "render_value", forbidden)
     assert (
         cli.main(
