@@ -2631,7 +2631,7 @@ session Comma_Source20_Finite_Prefix_Query in comma_source20_finite_prefix_query
 
 session Comma_Round_Program_Compiler in comma_round_program_compiler = Comma_Cycle_Writer_Request_Literal +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Finite_Sector_Program
+  sessions Comma_Finite_Sector_Program Comma_Compiled_Round_Contract
   theories Comma_Round_Program_Compiler
 
 session Comma_Source20_Round_Programs in comma_source20_round_programs = Comma_Round_Program_Compiler +

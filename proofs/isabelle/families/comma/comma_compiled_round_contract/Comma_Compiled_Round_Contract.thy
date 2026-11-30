@@ -40,8 +40,37 @@ proof -
     using fold(2)[OF cut] native descriptor same by simp
 qed
 
+
+type_synonym comma_compiled_round =
+  "comma_round_descriptor \<times> (comma_finite_position \<times> comma_finite_sector_program) list"
+
+definition comma_compiled_point_checked ::
+  "(nat \<times> comma_finite_position) list \<Rightarrow> comma_compiled_round list \<Rightarrow> bool" where
+  "comma_compiled_point_checked requests programs \<longleftrightarrow>
+    list_all2 (\<lambda>(phase,source) (descriptor,table).
+      comma_compiled_round_checked phase source descriptor table) requests programs"
+
+lemma comma_compiled_point_nil: "comma_compiled_point_checked [] []"
+  by (simp add: comma_compiled_point_checked_def)
+
+lemma comma_compiled_point_cons:
+  assumes "comma_compiled_round_checked phase source descriptor table"
+    and "comma_compiled_point_checked requests programs"
+  shows "comma_compiled_point_checked ((phase,source)#requests) ((descriptor,table)#programs)"
+  using assms by (simp add: comma_compiled_point_checked_def)
+
+lemma comma_compiled_points_nil: "list_all2 comma_compiled_point_checked [] []"
+  by simp
+
+lemma comma_compiled_points_cons:
+  assumes "comma_compiled_point_checked request programs"
+    and "list_all2 comma_compiled_point_checked requests rest"
+  shows "list_all2 comma_compiled_point_checked (request#requests) (programs#rest)"
+  using assms by simp
+
 ML \<open>
-  val checked = @{thms comma_compiled_round_exact};
+  val checked = @{thms comma_compiled_round_exact comma_compiled_point_nil comma_compiled_point_cons
+    comma_compiled_points_nil comma_compiled_points_cons};
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "Compiled round exact cut contract"
     (Comma_Proof_Dependency_Audit.native_paths @ Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
 \<close>

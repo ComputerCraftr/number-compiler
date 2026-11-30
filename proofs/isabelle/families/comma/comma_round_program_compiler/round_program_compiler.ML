@@ -7,6 +7,7 @@ struct
     let
       val ctxt = Local_Theory.target_of lthy
       val arithmetic = Comma_Entry_Arithmetic.natural_context ctxt
+      val session = Context.theory_name {long=false} (Proof_Context.theory_of ctxt)
       val owner = Comma_Finite_Sector_Auto_Issuer.make ctxt
       val nat = HOLogic.mk_number @{typ nat}
       fun closed th = null (Thm.hyps_of th) andalso Thm.nprems_of th = 0 andalso null (Thm.tpairs_of th)
@@ -31,7 +32,8 @@ struct
         let val message = Syntax.string_of_term ctxt term |> YXML.parse_body |> XML.content_of
         in error (label ^ ": " ^ String.substring (message,0,Int.min (size message,750))) end
       fun round (index,row) =
-        let
+        Comma_Proof_Profile.semantic_scope session "writer" (SOME index) NONE "compiled-round"
+        (fn parent => let
           val (phase_term,initial) = HOLogic.dest_prod row
           val phase = num phase_term
           val _ = if phase < 924 then () else error "Round request phase outside period"
@@ -43,11 +45,12 @@ struct
               val (entry,f,delta,x) = position source
               val _ = if 1 <= f andalso f <= 9 andalso (case previous of NONE => true | SOME prior => prior < f)
                 then () else error "Source sectors do not increase strictly"
-              val (program,ingredients) = if entry then
-                  #entry_details owner {phase=phase,leading=f,delta=delta,offset=x}
-                else let val (program,germ) = #near_details owner
-                    {phase=phase,leading=f,delta=delta,headroom=x}
-                  in (program,[germ]) end
+              val (program,ingredients) = Comma_Proof_Profile.detail_scope session "writer"
+                (SOME f) parent "sector-program" (fn _ =>
+                  if entry then #entry_details owner {phase=phase,leading=f,delta=delta,offset=x}
+                  else let val (program,germ) = #near_details owner
+                      {phase=phase,leading=f,delta=delta,headroom=x}
+                    in (program,[germ]) end)
               val admitted_goal = HOLogic.mk_Trueprop (@{term comma_round_admitted} $ source)
               val admitted = Goal.prove ctxt [] [] admitted_goal
                 (fn _ => simp_tac (arithmetic |> Simplifier.add_simps @{thms comma_round_admitted.simps}) 1)
@@ -93,16 +96,86 @@ struct
             (@{thms comma_source_round_descriptor.simps comma_round_crossing_def comma_round_admitted.simps
               comma_finite_position.case comma_finite_move.case prod.case if_True if_False Let_def} @
               phase_fact :: packets)
-          val descriptor = Simplifier.rewrite descriptor_context (Thm.cterm_of ctxt descriptor_request)
+          val descriptor = Comma_Proof_Profile.detail_scope session "writer" (SOME index) parent "descriptor"
+            (fn _ => Simplifier.rewrite descriptor_context (Thm.cterm_of ctxt descriptor_request))
           val _ = if Thm.term_of (Thm.lhs_of descriptor) aconv descriptor_request andalso closed descriptor then ()
             else error "Compiled round descriptor changed its exact source"
           val proof = descriptor RS @{thm meta_eq_to_obj_eq}
           val _ = if forall closed programs then () else error "Compiled round program is conditional"
-        in (index,proof,programs) end
+          fun sources term =
+            (case strip_comb term of
+              (Const (name,_),[s,_,tail]) =>
+                if name = @{const_name Comma_Descriptor_Next} then s :: sources tail else error "Invalid descriptor continuation"
+            | (Const (name,_),[s,_]) =>
+                if name = @{const_name Comma_Descriptor_Cross} then [s] else error "Invalid descriptor crossing"
+            | (Const (name,_),[s]) =>
+                if name = @{const_name Comma_Descriptor_Stop} then [s] else error "Invalid descriptor stop"
+            | _ => error "Descriptor is not a closed constructor tree")
+          fun program_value (source,fact) =
+            let
+              val (chart,coordinates) = strip_comb source
+              val (kind,fields) = strip_comb (HOLogic.dest_Trueprop (Thm.prop_of fact))
+            in
+              (case (chart,coordinates,fields) of
+                (Const (name,_),[f,d,x],[r,f',d',x',h,p,w,g,entry,near]) =>
+                  if name = @{const_name Comma_Entry} andalso kind aconv @{term comma_entry_program_checked} andalso
+                    r aconv phase_term andalso f aconv f' andalso d aconv d' andalso x aconv x'
+                  then @{term Comma_Entry_Program} $ h $ p $ w $ g $ entry $ near
+                  else error "Entry program theorem differs from descriptor key"
+              | (Const (name,_),[f,_,h],[f',h',g,near]) =>
+                  if name = @{const_name Comma_Near} andalso kind aconv @{term comma_near_program_checked} andalso
+                    f aconv f' andalso h aconv h'
+                  then @{term Comma_Near_Program} $ g $ near
+                  else error "Near program theorem differs from descriptor key"
+              | _ => error "Program theorem has unexpected literal shape")
+            end
+          val keys = sources (Thm.term_of (Thm.rhs_of descriptor))
+          val _ = if length keys = length programs then () else error "Descriptor and program counts differ"
+          val program_values = map program_value (keys ~~ programs)
+          val pair_type = HOLogic.mk_prodT (@{typ comma_finite_position},@{typ comma_finite_sector_program})
+          val table = HOLogic.mk_list pair_type (map HOLogic.mk_prod (keys ~~ program_values))
+          val checked_term = @{term comma_compiled_round_checked} $ phase_term $ initial $
+            Thm.term_of (Thm.rhs_of descriptor) $ table
+          val expected_checked = HOLogic.mk_Trueprop checked_term
+          val checked_context = arithmetic |> Simplifier.add_simps
+            (@{thms comma_compiled_round_checked_def comma_program_descriptor_sources.simps
+              comma_sector_program_checked.simps map_of_Cons_code list_all_Nil_iff list_all_Cons_iff
+              option.case prod.case comma_round_admitted.simps comma_finite_position.distinct
+              comma_finite_position.inject} @ proof :: programs)
+          val checked = Comma_Proof_Profile.detail_scope session "writer" (SOME index) parent
+            "compiled-round-certificate" (fn _ =>
+              Goal.prove ctxt [] [] expected_checked (fn _ => simp_tac checked_context 1))
+          val _ = if Thm.prop_of checked aconv expected_checked andalso closed checked then ()
+            else error "Compiled round certificate changed proposition"
+        in (index,proof,programs,checked,HOLogic.mk_prod (Thm.term_of (Thm.rhs_of descriptor),table)) end)
       val compiled = map_index round rows
       val descriptors = map #2 compiled
       val programs = maps #3 compiled
+      val checked = map #4 compiled
+      val output_rows = map #5 compiled
+      val requestT = fastype_of (hd rows)
+      val programT = fastype_of (hd output_rows)
+      fun prepend ((row,output),fact) (request_tail,program_tail,proof) =
+        let
+          val (phase,source) = HOLogic.dest_prod row
+          val (descriptor,table) = HOLogic.dest_prod output
+          val rule = Drule.infer_instantiate ctxt
+            [(("phase",0),Thm.cterm_of ctxt phase),(("source",0),Thm.cterm_of ctxt source),
+             (("descriptor",0),Thm.cterm_of ctxt descriptor),(("table",0),Thm.cterm_of ctxt table),
+             (("requests",0),Thm.cterm_of ctxt request_tail),(("programs",0),Thm.cterm_of ctxt program_tail)]
+            @{thm comma_compiled_point_cons}
+          val next_request = HOLogic.cons_const requestT $ row $ request_tail
+          val next_program = HOLogic.cons_const programT $ output $ program_tail
+        in (next_request,next_program,Thm.implies_elim (Thm.implies_elim rule fact) proof) end
+      val (requests,outputs,point) = Comma_Proof_Profile.detail_scope session "writer" NONE NONE
+        "point-map-aggregation" (fn _ => fold_rev prepend ((rows ~~ output_rows) ~~ checked)
+          (HOLogic.mk_list requestT [],HOLogic.mk_list programT [],@{thm comma_compiled_point_nil}))
+      val expected_point = HOLogic.mk_Trueprop (@{term comma_compiled_point_checked} $ requests $ outputs)
+      val _ = if requests aconv items andalso Thm.prop_of point aconv expected_point andalso closed point
+        then () else error "Compiled point aggregate changed its exact request or program order"
       val (_,next) = Local_Theory.note ((Binding.name descriptor_name,[]),descriptors) lthy
-      val (_,finished) = Local_Theory.note ((Binding.name program_name,[]),programs) next
+      val (_,middle) = Local_Theory.note ((Binding.name program_name,[]),programs) next
+      val (_,after_checked) = Local_Theory.note ((Binding.name (descriptor_name ^ "_checked"),[]),checked) middle
+      val (_,finished) = Local_Theory.note ((Binding.name (descriptor_name ^ "_point_checked"),[]),[point]) after_checked
     in finished end
 end
