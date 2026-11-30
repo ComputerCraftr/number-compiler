@@ -2141,3 +2141,15 @@ session Comma_Symbolic_B32_Level1_Rows_45 in comma_symbolic_b32_level1_rows_45 =
 session Comma_Symbolic_B32_Level1_Assembly in comma_symbolic_b32_level1_assembly = Comma_Symbolic_B32_Level1_Rows_45 +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_B32_Level1_Assembly
+
+session Comma_Symbolic_B32_Level_Generic in comma_symbolic_b32_level_generic = Comma_Symbolic_B32_Level1_Assembly +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_B32_Level_Generic
+
+session Comma_Symbolic_B32_Level2_Vector in comma_symbolic_b32_level2_vector = Comma_Symbolic_B32_Level_Generic +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_B32_Level2_Vector
+
+session Comma_Symbolic_B32_Level2_Lookups in comma_symbolic_b32_level2_lookups = Comma_Symbolic_B32_Level2_Vector +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_B32_Level2_Lookups
