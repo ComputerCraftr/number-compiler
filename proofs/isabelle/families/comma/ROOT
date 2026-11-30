@@ -1846,3 +1846,9 @@ session Comma_Symbolic_B32_Row2_Rotations_1 in comma_symbolic_b32_row2_rotations
 session Comma_Symbolic_B32_Factored_Row2_Pilot in comma_symbolic_b32_factored_row2_pilot = Comma_Symbolic_B32_Row2_Rotations_1 +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_B32_Factored_Row2_Pilot
+
+session Comma_Symbolic_Future_MDD_Vector_Issuer in comma_symbolic_future_mdd_vector_issuer = Comma_Symbolic_Future_MDD_Lookup_Alignment +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Future_MDD_Vector_Algebra
+  theories
+    Comma_M204_MDD_Vector_Issuer
