@@ -2257,3 +2257,8 @@ session Comma_Symbolic_Source_Live_Cycle_Batch_268 in comma_symbolic_source_live
 session Comma_Symbolic_Source_Live_Cycle_Batch_292 in comma_symbolic_source_live_cycle_batch_292 = Comma_Symbolic_Source_Live_Cycle_Batch_268 +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_Source_Live_Cycle_Batch_292
+
+session Comma_Symbolic_Source_Cycle_Physical in comma_symbolic_source_cycle_physical = Comma_Symbolic_Source_Point_Unique +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Source_Live_Cycle_Candidate
+  theories Comma_Symbolic_Source_Cycle_Physical
