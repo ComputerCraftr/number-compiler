@@ -2354,3 +2354,8 @@ session Comma_Unique_Path_No_Interior_Fork in comma_unique_path_no_interior_fork
 session Comma_Same_Scale_No_Merge in comma_same_scale_no_merge = Comma_Unique_Path_No_Interior_Fork +
   options [document = false, quick_and_dirty = false]
   theories Comma_Same_Scale_No_Merge
+
+session Comma_Marker_Scale_Bridge in comma_marker_scale_bridge = Comma_Normalized_Marker +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Same_Scale_No_Merge
+  theories Comma_Marker_Scale_Bridge
