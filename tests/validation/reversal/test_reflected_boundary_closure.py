@@ -101,7 +101,7 @@ def test_all_exterior_closure_on_actual_source_boundaries(
         shallow_start + period + 1,
     }
     if seed == 1:
-        ticks.update((9729, 9731, 11457, 11459, 9967, 11695))
+        ticks.update((9729, 9730, 9731, 11457, 11459, 9967, 11695))
     rows = literal_snapshots(seed, ticks)
     for start, context, width in (
         (deep_start, deep_context, 415),
@@ -125,6 +125,7 @@ def test_all_exterior_closure_on_actual_source_boundaries(
         )
         assert certificate.checked_edges == len(certificate.states) * 10
         assert sum(certificate.physical_growth) == period // 2
+        assert certificate.physical_growth[0] == len(rows[start + 1]) - len(rows[start])
         for phase in (0, 1):
             assert certificate.ends(phase) == (
                 rows[start + phase][:width],
@@ -162,6 +163,15 @@ def test_all_exterior_closure_on_actual_source_boundaries(
             assert earlier_first[-416] == "1" and earlier_second[-416] == "9"
             assert rows[9731][-415] == "6" and rows[11459][-415] == "8"
             assert (9729 - start) % period == (11457 - start) % period
+            with pytest.raises(ValueError, match="splits at a returning phase"):
+                close_reflected_boundary(
+                    low_digits(rows[9729], context),
+                    low_digits(rows[9730], context),
+                    width=width,
+                    period=period,
+                    max_states=20000,
+                    max_edges=200000,
+                )
             assert (phase, low_digits(early, context)) != (
                 phase,
                 low_digits(late, context),
