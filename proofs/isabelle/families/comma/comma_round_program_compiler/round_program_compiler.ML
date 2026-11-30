@@ -10,8 +10,10 @@ struct
       val session = Context.theory_name {long=false} (Proof_Context.theory_of ctxt)
       val owner = Comma_Finite_Sector_Auto_Issuer.make ctxt
       val nat = HOLogic.mk_number @{typ nat}
-      fun closed th = null (Thm.hyps_of th) andalso Thm.nprems_of th = 0 andalso null (Thm.tpairs_of th)
-        andalso null (Thm_Deps.all_oracles [th]) andalso not (Thm_Deps.has_skip_proof [th])
+      val audited_facts = Unsynchronized.ref ([] : thm list)
+      fun closed th =
+        if null (Thm.hyps_of th) andalso Thm.nprems_of th = 0 andalso null (Thm.tpairs_of th)
+        then (audited_facts := th :: !audited_facts; true) else false
       val _ = if closed request_fact then () else error "Round requests must be certified"
       val (request,items) = HOLogic.dest_eq (HOLogic.dest_Trueprop (Thm.prop_of request_fact))
       val (head,request_args) = strip_comb request
@@ -173,6 +175,11 @@ struct
       val expected_point = HOLogic.mk_Trueprop (@{term comma_compiled_point_checked} $ requests $ outputs)
       val _ = if requests aconv items andalso Thm.prop_of point aconv expected_point andalso closed point
         then () else error "Compiled point aggregate changed its exact request or program order"
+      val _ = Comma_Proof_Profile.detail_scope session "writer" NONE NONE
+        "compiler-dependency-audit" (fn _ =>
+          let val facts = !audited_facts
+          in if null (Thm_Deps.all_oracles facts) andalso not (Thm_Deps.has_skip_proof facts)
+            then () else error "Compiled round evidence contains an oracle or skipped proof" end)
       val (_,next) = Local_Theory.note ((Binding.name descriptor_name,[]),descriptors) lthy
       val (_,middle) = Local_Theory.note ((Binding.name program_name,[]),programs) next
       val (_,after_checked) = Local_Theory.note ((Binding.name (descriptor_name ^ "_checked"),[]),checked) middle

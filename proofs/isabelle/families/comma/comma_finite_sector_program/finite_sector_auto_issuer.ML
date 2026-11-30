@@ -9,11 +9,21 @@ struct
       val cterm = Thm.cterm_of ctxt
       val arithmetic = Comma_Entry_Arithmetic.natural_context ctxt
       val signed = Comma_Entry_Arithmetic.signed_context ctxt
-      fun value fact =
-        (case try HOLogic.dest_number (Thm.term_of (Thm.rhs_of fact)) of
-          SOME (typ,n) => if typ = @{typ nat} andalso n >= 0 then n
-            else error "Sector field is not a natural numeral"
-        | NONE => error "Sector field did not reduce to a literal")
+      fun value field fact =
+        let
+          val rhs = Thm.term_of (Thm.rhs_of fact)
+          val c = Syntax.string_of_term ctxt
+          fun bad () =
+            let
+              val term = c (Thm.term_of (Thm.lhs_of fact)) ^ " = " ^ c rhs
+              val plain = term |> YXML.parse_body |> XML.content_of
+            in error ("Nonliteral " ^ field ^ " field: " ^
+              String.substring (plain,0,Int.min (size plain,750))) end
+        in
+          (case try HOLogic.dest_number rhs of
+            SOME (typ,n) => if typ = @{typ nat} andalso n >= 0 then n else bad ()
+          | NONE => bad ())
+        end
       fun prove context term = Goal.prove ctxt [] [] (HOLogic.mk_Trueprop term)
         (fn _ => simp_tac context 1)
       fun equation left right = HOLogic.mk_eq (left,right)
@@ -29,7 +39,7 @@ struct
         @{thms comma_finite_period_fast_def comma_cycle_length_fast_def nth_Cons'}
       val signed_context = signed |> Simplifier.add_simps
         @{thms comma_finite_headroom_fast_def comma_finite_period_fast_def comma_power_residue_fast_def
-          comma_power_table_def comma_compiled_short_period_facts nth_Cons'}
+          comma_power_table_def comma_compiled_short_period_facts nth_Cons' Num.inc.simps}
       fun residual_step n = Simplifier.simplify arithmetic
         (Drule.infer_instantiate ctxt [(("k",0),cterm (nat n))] @{thm comma_near_residual_count.simps(2)})
       val germ_context = finite_context |> Simplifier.add_simps
@@ -64,15 +74,15 @@ struct
             0 <= delta andalso 0 <= offset andalso offset <= 98 then () else error "Invalid Entry sector key"
           val d = offset mod 10
           val hf = Simplifier.rewrite signed_context (cterm (head_fast $ nat leading $ nat phase $ nat delta $ nat offset))
-          val h = value hf
+          val h = value "Entry headroom" hf
           val head_fact = prove (arithmetic |> Simplifier.add_simps [@{thm sym} OF [@{thm comma_finite_headroom_fast_correct}],hf])
             (equation (head $ nat leading $ nat phase $ nat delta $ nat offset) (nat h))
           val pf = Simplifier.rewrite finite_context (cterm (period_fast $ nat leading $ nat d))
-          val period_value = value pf
+          val period_value = value "Entry period" pf
           val period_fact = prove (arithmetic |> Simplifier.add_simps [@{thm sym} OF [@{thm comma_finite_period_fast_correct}],pf])
             (equation (period $ nat leading $ nat d) (nat period_value))
           val wf = Simplifier.rewrite finite_context (cterm (width_fast $ nat leading))
-          val width_value = value wf
+          val width_value = value "Entry cycle width" wf
           val width_fact = prove (arithmetic |> Simplifier.add_simps [@{thm sym} OF [@{thm comma_cycle_length_fast_correct}],wf])
             (equation (width $ nat leading) (nat width_value))
           val (g,germ_fact) = germ leading h
