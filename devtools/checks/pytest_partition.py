@@ -1,0 +1,82 @@
+"""Pytest collection and worker-side validation for the release test plan."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+COLLECTION_OPTION = "--release-collection"
+SHARD_OPTION = "--release-shard"
+SHARD_MODE_ENV = "NUMBER_COMPILER_PYTEST_SHARD_MODE"
+
+# Repository checks exercise guards, acceptance worktrees and caches shared
+# across tool invocations. Performance checks observe an uncontended host.
+SERIAL_ROOTS = ("tests/repository/", "tests/performance/")
+SERIAL_FILES = frozenset(
+    {
+        "tests/validation/reversal/test_native_dense_reflected.py",
+        "tests/validation/reversal/test_optional_return_miter.py",
+    }
+)
+
+
+def takes_serial_lane(item: pytest.Item) -> bool:
+    file = item.nodeid.partition("::")[0]
+    return (
+        file.startswith(SERIAL_ROOTS)
+        or file in SERIAL_FILES
+        or item.get_closest_marker("serial") is not None
+    )
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(COLLECTION_OPTION, type=Path)
+    parser.addoption(SHARD_OPTION, type=Path)
+
+
+def _file(item: pytest.Item) -> str:
+    return item.nodeid.partition("::")[0]
+
+
+def _serial_files(items: list[pytest.Item]) -> set[str]:
+    return {_file(item) for item in items if takes_serial_lane(item)}
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_finish(session: pytest.Session) -> None:
+    collection = session.config.getoption(COLLECTION_OPTION)
+    shard = session.config.getoption(SHARD_OPTION)
+    if collection is not None:
+        if shard is not None or not session.config.getoption("collectonly"):
+            raise pytest.UsageError(
+                "authoritative collection requires collect-only mode"
+            )
+        serial_files = _serial_files(session.items)
+        with collection.open("x", encoding="utf-8") as stream:
+            json.dump(
+                [[item.nodeid, _file(item) in serial_files] for item in session.items],
+                stream,
+                separators=(",", ":"),
+            )
+    if shard is not None:
+        from devtools.checks.pytest_plan import read_nodes
+
+        expected = read_nodes(shard)
+        by_id = {item.nodeid: item for item in session.items}
+        if len(by_id) != len(session.items) or any(
+            node not in by_id for node, _ in expected
+        ):
+            raise pytest.UsageError("worker collection differs from the release plan")
+        retained = [by_id.pop(node) for node, _ in expected]
+        serial_files = _serial_files(retained)
+        if any(
+            (_file(item) in serial_files) != serial
+            for item, (_, serial) in zip(retained, expected, strict=True)
+        ):
+            raise pytest.UsageError("worker lane differs from the release plan")
+        if by_id:
+            session.config.hook.pytest_deselected(items=list(by_id.values()))
+        session.items[:] = retained
+        session.testscollected = len(retained)

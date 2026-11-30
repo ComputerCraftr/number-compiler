@@ -5,7 +5,7 @@ Individual gates below describe the scope of their own checks.
 
 | Gate | Current disposition | Evidence or next requirement |
 | --- | --- | --- |
-| Python validation | Full release acceptance requires the complete Python selection on the release source. | [Unit and exhaustive validation](development.md#unit-and-exhaustive-validation-suites) |
+| Python validation | The bounded release plan covers the complete Python collection on one release revision, including its ordered serial subset. | [Unit and exhaustive validation](development.md#unit-and-exhaustive-validation-suites) |
 | P0 release assertions | Source-seven non-halting and unresolved candidate prime-bit obligations remain release holds. | [Antihydra scope](research/antihydra-mahler.md) · [Fermat and Mersenne scope](research/fermat-mersenne.md) |
 | Typing, lint, formatting and source policy | Release acceptance requires the pinned quality checks on the release source. | [Development checks](development.md#reproducible-release-commands) |
 | Documentation and dependencies | Release acceptance needs the catalog, local links and package dependencies checked on the release source. | [Development checks](development.md#reproducible-release-commands) |

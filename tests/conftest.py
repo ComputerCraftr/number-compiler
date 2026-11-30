@@ -11,6 +11,7 @@ import pytest
 
 from devtools.checks import isabelle_syntax
 from devtools.checks.isabelle_registry import discover_sessions
+from devtools.checks.pytest_partition import SHARD_MODE_ENV
 from devtools.checks.test_run_evidence import (
     EXECUTION_MODE,
     GIT_COMMIT_AFTER,
@@ -165,13 +166,19 @@ def execution_evidence(
     )
     record_testsuite_property(
         EXECUTION_MODE,
-        classify_execution_mode(
-            parallel=parallel,
-            keyword=str(options.keyword),
-            mark_expression=str(options.markexpr),
-            deselected=bool(getattr(options, "deselect", ())),
-            last_failed=bool(getattr(options, "lf", False)),
-            collection_args=tuple(str(argument) for argument in request.config.args),
+        (
+            os.environ[SHARD_MODE_ENV]
+            if request.config.getoption("release_shard", default=None) is not None
+            else classify_execution_mode(
+                parallel=parallel,
+                keyword=str(options.keyword),
+                mark_expression=str(options.markexpr),
+                deselected=bool(getattr(options, "deselect", ())),
+                last_failed=bool(getattr(options, "lf", False)),
+                collection_args=tuple(
+                    str(argument) for argument in request.config.args
+                ),
+            )
         ),
     )
     yield

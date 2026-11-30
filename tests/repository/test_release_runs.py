@@ -677,7 +677,7 @@ def test_release_quality_retains_failures_and_attempts_later_checks(
     ]
 
 
-def test_all_suite_enforces_validator_time_gate(
+def test_serial_baseline_enforces_validator_time_gate(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from devtools.checks import release
@@ -696,5 +696,31 @@ def test_all_suite_enforces_validator_time_gate(
 
         monkeypatch.setattr(release, "execute", execute)
         monkeypatch.setattr(release, "validate_serial_release", validate)
-        assert not release.pytest_suite(run, "all")
+        assert not release.pytest_suite(run, "serial-baseline")
     assert "300-second" in str(run.manifest["steps"])
+
+
+def test_full_release_uses_one_worker_plan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from devtools.checks import release
+
+    source(tmp_path)
+    calls: list[tuple[object, ...]] = []
+
+    def run_pytest_workers(*args: object) -> bool:
+        calls.append(args)
+        return True
+
+    def unexpected(*args: object, **kwargs: object) -> bool:
+        raise AssertionError(
+            "the full release must not require a second serial invocation"
+        )
+
+    monkeypatch.setattr(release, "run_pytest_workers", run_pytest_workers)
+    monkeypatch.setattr(release, "execute", unexpected)
+    with EvidenceRun(root=tmp_path) as run:
+        assert release.pytest_suite(run, "all", acceptance=True)
+    assert calls == [
+        (run, "all", ("tests",), "", release.MAX_WORKERS, release.PYTHON_SUITE, True)
+    ]

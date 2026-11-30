@@ -298,15 +298,17 @@ thresholds. Existing violations keep the command and repository test red.
 
 Repository pytest execution must use the shared runner. Direct invocations fail
 before collection with the equivalent guarded command. The unit selection excludes
-`validation`; `all` includes the complete serial Python suite and other release gates.
-Repeated `--select` arguments execute the exact requested paths or node IDs,
-including their validation-marked cases; they report `serial-selected`, not a
-complete unit or full-suite result:
+`validation`. `all` collects the complete Python suite and runs a bounded
+worker plan alongside the other release gates. Each node runs exactly once.
+Repeated `--select` arguments run the requested paths or node IDs, including
+validation-marked cases.
 
 ```bash
 python -m devtools.checks.release --suite unit
-python -m devtools.checks.release --suite all
+python -m devtools.checks.release --suite all --acceptance
+python -m devtools.checks.release --suite unit --workers 2 --select tests/arithmetic
 python -m devtools.checks.release --suite unit --select tests/repository/test_process_guard.py
+python -m devtools.checks.release --suite serial-baseline
 ```
 
 Run standalone research probes through the same process guard from the locked
@@ -337,10 +339,35 @@ in the unit suite. Classification changes selection, not test assertions,
 fixtures, parameter values, watchdogs or runtime budgets. New long workloads must
 declare their validation role; a failing unit test is not moved merely to hide it.
 
-JUnit evidence records `serial-unit`, `serial-validation`, `serial-selected` or
-`serial-unfiltered` and the selected test manifest. A unit or validation pass cannot
-satisfy the complete release-evidence validator. The full HashLife release remains
-subject to its separate correctness, scaling and five-minute full-suite gates.
+The default release plan runs up to four independent pytest processes. The
+launcher caps the request by available CPU and uses one GiB of the inherited
+memory budget as a planning allowance per worker. The outer guard measures the
+complete process tree against the existing 4 GiB cap, including collection,
+workers, their descendants and the ordered serial subset. Each test keeps its
+60-second watchdog. Workers have private temp, cache, log, active-test, timing
+and JUnit paths. Test files stay together. Repository checks, host timing and
+resource probes, and explicitly marked `serial` files run without overlapping
+workers. Mark a test `serial` when it needs an uncontended host or shared ordering.
+The work within a single test can still exercise its own cache.
+
+Read-only dependency, Ruff, documentation and proof-index checks also overlap
+during the release under one existing 60-second command envelope. Toolchain
+installation, typing, repository-policy publication, packaging and proof builds
+keep their ordered stages. Use `--workers N` with `unit`, `p0`, or `quality` for
+the same developer scheduling, and with `all` to bound release concurrency.
+Omit `--workers` to reproduce a selected test in one pytest process. Use
+`--suite serial-baseline` periodically to detect single-worker regressions in a
+complete unfiltered run. It retains the 300-second requirement and is separate
+from release acceptance.
+
+Merged `all.xml` records `parallel-plan-unfiltered` and the authoritative
+collection order. The completion summary binds every worker's exact assignment,
+timing, JUnit and exit outcome to the same revision. Failed, skipped, duplicated,
+missing or timed-out work invalidates the run. Selected worker plans use
+`parallel-plan-selected`. Serial reproduction retains its serial mode labels.
+Validate a completed acceptance run with
+`python -m devtools.checks.test_run_evidence PATH/all.xml`. Add
+`--serial-baseline` when validating that separate baseline's JUnit.
 
 Mypy checks retained authored Python in production, tests and developer tools.
 `src` is the explicit production import base; regular package initializers give
@@ -362,7 +389,7 @@ certify the current commit.
 ## Reproducible release commands
 
 Use `python -m devtools.checks.release --suite SUITE`, choosing `quality`, `unit`,
-`proofs`, `p0` or `all`. Optional `--output-dir PATH` must be a fresh directory.
+`proofs`, `p0`, `all` or `serial-baseline`. Optional `--output-dir PATH` must be a fresh directory.
 The authoritative limits live in
 [`validation_policy.py`](../devtools/checks/validation_policy.py).
 
@@ -375,7 +402,8 @@ The authoritative limits live in
 | Isabelle version or session-inventory probe | 300 seconds | 6 GiB across the build tree |
 
 A single explicit test-node invocation also has a 60-second outer deadline.
-Collection and initialization count toward invocation limits. Python runs serially.
+Collection and initialization count toward invocation limits. A Python worker plan
+shares the suite limits across all of its phases.
 The pinned `pytest-timeout` plugin uses thread termination with debugger suppression
 disabled; an interrupted report is incomplete evidence. Nested commands inherit the
 remaining deadline. Timeout markers, environment overrides and competing settings
@@ -575,7 +603,7 @@ and leave `ISABELLE_PROOF_PROFILE_LOG` unset for an uninstrumented comparison.
 Set `NUMBER_COMPILER_PROOF_PROGRESS=detailed` to include detailed timings.
 These settings leave the per-session proof budget and acceptance checks unchanged.
 
-Run checks serially through the shared release runner. Standalone probes use the
+Run checks through the shared release runner. Standalone probes use the
 same process guard and fixed 60-second / 4-GiB policy; no custom timeout flags are
 needed. Partial selections remain diagnostic and cannot establish a full-suite pass.
 The guard retains at most 8 MiB of command output.
@@ -675,7 +703,7 @@ The file is created exclusively and flushed after each record. Its record allowa
 scales with the selected item count, up to 65,536 records, with an 8 MiB byte cap.
 A missing finish record means the run was interrupted; a truncation record
 invalidates complete coverage claims. Use this trace to locate expensive tests,
-then measure the default serial release command without `--profile`. The timing
+then measure the serial baseline or matching worker plan without `--profile`. The timing
 plugin caches no test runtime or proof result.
 
 ## Artifact retention policy

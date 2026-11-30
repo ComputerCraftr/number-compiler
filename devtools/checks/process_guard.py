@@ -614,6 +614,7 @@ def run_guarded(
     lock_path: Path | None = None,
     environment: Mapping[str, str] | None = None,
     active_test_path: Path | None = None,
+    active_test_paths: tuple[Path, ...] = (),
     active_test_timeout: float | None = None,
     progress_watchdog: ProgressWatchdog | None = None,
 ) -> GuardResult:
@@ -622,7 +623,9 @@ def run_guarded(
         raise ValueError("a command and positive finite time limits are required")
     if any(type(n) is not int or n <= 0 for n in (memory_bytes, output_bytes)):
         raise ValueError("byte limits must be positive integers")
-    if (active_test_path is None) != (active_test_timeout is None):
+    if active_test_path is not None:
+        active_test_paths = (active_test_path, *active_test_paths)
+    if bool(active_test_paths) != (active_test_timeout is not None):
         raise ValueError("active-test marker and timeout must be configured together")
     if active_test_timeout is not None and (
         not math.isfinite(active_test_timeout) or active_test_timeout <= 0
@@ -750,11 +753,11 @@ def run_guarded(
                     if footprint > memory_bytes:
                         outcome = "memory_limit"
                         break
-                    if active_test_path is not None:
+                    for marker in active_test_paths:
                         assert active_test_timeout is not None
                         try:
                             active_test = _active_test_timeout(
-                                active_test_path, active_test_timeout
+                                marker, active_test_timeout
                             )
                         except (OSError, ValueError, TypeError) as error:
                             outcome = "measurement_failed"
@@ -769,6 +772,8 @@ def run_guarded(
                                     f"{active_test_timeout:g} seconds"
                                 )
                                 break
+                    if outcome != "completed":
+                        break
                     # Keep the leader unreaped until a snapshot observes its
                     # exit. It may spawn a worker and exit after a live sample;
                     # polling then would release its PID before that worker

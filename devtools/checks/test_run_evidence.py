@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import xml.etree.ElementTree as ET
@@ -10,6 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from devtools.checks.validation_policy import PYTHON_MEMORY_BYTES, PYTHON_SUITE_SECONDS
 from devtools.git_source import GitSource, git_source
 from devtools.paths import repository_root
 from number_compiler.arithmetic.contracts.input_validation import (
@@ -30,6 +32,13 @@ PROVENANCE_MODE_ENV = "NUMBER_COMPILER_EVIDENCE_MODE"
 MANIFEST = "number_compiler_test_manifest"
 NODE_ID = "number_compiler_nodeid"
 EXECUTION_MODE = "number_compiler_execution_mode"
+PLAN_FULL = "parallel-plan-unfiltered"
+PLAN_SELECTED = "parallel-plan-selected"
+
+
+def file_sha256(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def _string_list(value: object) -> tuple[str, ...] | None:
@@ -231,7 +240,7 @@ def _validate_evidence_snapshot(
     if verify_acceptance:
         if mode != "acceptance":
             raise ValueError("reusable evidence requires acceptance provenance")
-        _validate_acceptance_manifest(path, live)
+        _validate_acceptance_manifest(path, live, properties.get(EXECUTION_MODE))
     assert mode is not None
     return _EvidenceSnapshot(
         durations=tuple(tests.items()),
@@ -242,10 +251,10 @@ def _validate_evidence_snapshot(
     )
 
 
-def _validate_acceptance_manifest(path: Path, source: object) -> None:
+def _validate_acceptance_manifest(
+    path: Path, source: GitSource, execution_mode: str | None
+) -> None:
     """Bind reusable JUnit to its completed, verified run manifest."""
-    if not isinstance(source, GitSource):
-        raise TypeError("source must be a GitSource")
     manifest_path = path.parent / "manifest.json"
     try:
         manifest_value: object = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -279,6 +288,135 @@ def _validate_acceptance_manifest(path: Path, source: object) -> None:
         _step_runs_command(step, f"--junitxml={expected_xml}") for step in steps
     ):
         raise ValueError("run manifest does not bind this JUnit selection")
+    if execution_mode in (PLAN_FULL, PLAN_SELECTED):
+        guards = [
+            step
+            for step in steps
+            if _step_runs_command(step, f"--junitxml={expected_xml}")
+        ]
+        if len(guards) != 1:
+            raise ValueError("run manifest requires one aggregate worker guard")
+        guard = guards[0]
+        if (
+            guard.get("outcome") != "completed"
+            or guard.get("process_outcome") != "completed"
+            or guard.get("child_returncode") != 0
+            or guard.get("cleanup_confirmed") is not True
+            or guard.get("git_source_before") != expected
+            or guard.get("git_source_after") != expected
+            or not _step_runs_command(guard, "--worker-plan")
+        ):
+            raise ValueError("run manifest has an unsuccessful aggregate worker guard")
+        limits = (
+            ("timeout_seconds", PYTHON_SUITE_SECONDS),
+            ("memory_limit_bytes", PYTHON_MEMORY_BYTES),
+        )
+        for field, maximum in limits:
+            value = guard.get(field)
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not 0 < value <= maximum
+            ):
+                raise ValueError("run manifest has an invalid aggregate worker budget")
+        expected_summary = path.parent / f"{path.stem}-workers" / "summary.json"
+        junit_digest, summary_digest = file_sha256(path), file_sha256(expected_summary)
+        verified = [
+            detail
+            for step in steps
+            if step.get("name") == f"{path.stem}-evidence"
+            and step.get("outcome") == "validated"
+            and (detail := string_keyed_mapping(step.get("detail"))) is not None
+            and detail.get("junit_sha256") == junit_digest
+            and detail.get("summary_sha256") == summary_digest
+            and detail.get("execution_mode") == execution_mode
+        ]
+        if len(verified) != 1:
+            raise ValueError("run manifest has no verified merged worker evidence")
+
+
+def validate_parallel_release(
+    path: Path,
+    root: Path,
+    *,
+    full: bool = True,
+    require_acceptance: bool = False,
+    require_acceptance_verified: bool | None = None,
+) -> dict[str, object]:
+    """Bind a successful worker plan to its exact collection and Git source."""
+    from devtools.checks.pytest_plan import partition_nodes, read_nodes, shard_evidence
+    from devtools.checks.release_workers import MAX_WORKERS
+    from devtools.checks.worktree_evidence import dirty_source_digest
+
+    snapshot = _validate_evidence_snapshot(
+        path,
+        root,
+        None,
+        require_clean=require_acceptance,
+        require_acceptance=require_acceptance,
+        require_acceptance_verified=require_acceptance_verified,
+    )
+    mode = PLAN_FULL if full else PLAN_SELECTED
+    if snapshot.execution_mode != mode:
+        raise ValueError("worker plan execution mode does not match the requested gate")
+    directory = path.parent / f"{path.stem}-workers"
+    summary_path = directory / "summary.json"
+    summary = string_keyed_mapping(json.loads(summary_path.read_text(encoding="utf-8")))
+    if summary is None:
+        raise ValueError("worker plan has no completion summary")
+    collection = directory / "collection" / "nodes.json"
+    nodes = read_nodes(collection)
+    if tuple(node for node, _ in nodes) != tuple(
+        node for node, _ in snapshot.durations
+    ):
+        raise ValueError("merged JUnit does not match the authoritative collection")
+    workers = summary.get("workers")
+    if type(workers) is not int or not 1 <= workers <= MAX_WORKERS:
+        raise ValueError("worker plan has an invalid worker count")
+    shards = partition_nodes(nodes, workers)
+    expected_shards = [shard_evidence(directory, path.stem, shard) for shard in shards]
+    outcomes = directory / "outcomes.json"
+    results = _json_object_list(json.loads(outcomes.read_text(encoding="utf-8")))
+    if results is None or tuple(
+        (row.get("name"), row.get("returncode")) for row in results
+    ) != tuple((shard.name, 0) for shard in shards):
+        raise ValueError("worker plan has missing or unsuccessful process outcomes")
+    if (
+        summary.get("execution_mode") != mode
+        or summary.get("source") != snapshot.source.as_dict()
+        or summary.get("dirty_source_sha256")
+        != dirty_source_digest(root, snapshot.source)
+        or summary.get("provenance_mode") != snapshot.provenance_mode
+        or summary.get("tests") != len(nodes)
+        or summary.get("shards") != expected_shards
+        or summary.get("collection_sha256") != file_sha256(collection)
+        or summary.get("outcomes_sha256") != file_sha256(outcomes)
+        or summary.get("junit_sha256") != file_sha256(path)
+        or (
+            full
+            and (
+                path.name != "all.xml"
+                or summary.get("selectors") != ["tests"]
+                or summary.get("mark") != ""
+            )
+        )
+    ):
+        raise ValueError(
+            "worker plan completion summary differs from executed evidence"
+        )
+    for shard in shards:
+        if read_nodes(directory / shard.name / "selection.json") != shard.nodes:
+            raise ValueError("worker plan selection differs from its partition")
+    if snapshot.suite_time is None:
+        raise ValueError("worker plan has no complete execution time")
+    elapsed = float(snapshot.suite_time)
+    if not 0 <= elapsed < PYTHON_SUITE_SECONDS:
+        raise ValueError("worker plan exceeds the existing suite deadline")
+    return {
+        **summary,
+        "wall_seconds": elapsed,
+        "summary_sha256": file_sha256(summary_path),
+    }
 
 
 def validate_serial_release(
@@ -329,8 +467,8 @@ def validate_serial_release(
         "execution_mode": "serial-unfiltered",
         "test_count": len(durations),
         "complete_suite_seconds": suite_seconds,
-        "serial_ceiling_seconds": 300,
-        "serial_time_gate_passed": suite_seconds < 300,
+        "serial_ceiling_seconds": PYTHON_SUITE_SECONDS,
+        "serial_time_gate_passed": suite_seconds < PYTHON_SUITE_SECONDS,
         "slowest_testcase": {"nodeid": slowest[0][0], "seconds": slowest[0][1]},
         "slowest_20_seconds": sum(seconds for _, seconds in slowest),
         "slowest_20": [
@@ -343,11 +481,16 @@ def main() -> int:
     """Validate an existing run; never execute or warm its test runtimes."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("junit", type=Path)
+    parser.add_argument("--serial-baseline", action="store_true")
     options = parser.parse_args()
     root = repository_root()
-    report = validate_serial_release(options.junit, root, require_acceptance=True)
+    if options.serial_baseline:
+        report = validate_serial_release(options.junit, root, require_acceptance=True)
+        print(json.dumps(report, indent=2))
+        return 0 if report["serial_time_gate_passed"] else 1
+    report = validate_parallel_release(options.junit, root, require_acceptance=True)
     print(json.dumps(report, indent=2))
-    return 0 if report["serial_time_gate_passed"] else 1
+    return 0
 
 
 if __name__ == "__main__":

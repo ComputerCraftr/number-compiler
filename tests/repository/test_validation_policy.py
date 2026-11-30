@@ -495,8 +495,10 @@ def test_active_test_never_extends_shorter_suite_deadline(
     assert not marker.exists()
 
 
+@pytest.mark.parametrize("shards", (False, True))
 def test_parent_watchdog_kills_native_gil_stall_before_pytest_thread_timeout(
     tmp_path: Path,
+    shards: bool,
 ) -> None:
     marker = tmp_path / "active-test.json"
     timeout_seconds = 0.5
@@ -521,7 +523,8 @@ def test_parent_watchdog_kills_native_gil_stall_before_pytest_thread_timeout(
         output=output,
         cwd=repository_root(),
         timeout=10,
-        active_test_path=marker,
+        active_test_path=None if shards else marker,
+        active_test_paths=(tmp_path / "empty-worker", marker) if shards else (),
         active_test_timeout=timeout_seconds,
     )
     assert result.outcome == "test_timeout"

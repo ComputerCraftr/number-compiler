@@ -48,6 +48,7 @@ testpaths = ["tests"]
 addopts = "-m 'not validation' --strict-markers"
 markers = [
     "validation: exhaustive proofs, research sweeps, and end-to-end release workloads; run explicitly with -m validation",
+    "serial: release checks that require an uncontended host or shared ordering",
     "algebra: finite semantic functions, quotient identities, and composition laws",
     "representation: source authority, lazy output, and forbidden-payload invariants",
     "accounting: resource ownership, budgets, inventories, and reporting",

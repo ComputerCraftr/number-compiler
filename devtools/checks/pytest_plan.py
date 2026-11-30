@@ -1,0 +1,326 @@
+"""Collect, partition and run one authoritative pytest plan under a shared guard."""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+import xml.etree.ElementTree as ET
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+from devtools.checks.pytest_commands import pytest_command
+from devtools.checks.pytest_partition import (
+    COLLECTION_OPTION,
+    SHARD_MODE_ENV,
+    SHARD_OPTION,
+)
+from devtools.checks.pytest_policy import ACTIVE_TEST_ENV
+from devtools.checks.release_workers import Job, WorkerPool, worker_limit
+from devtools.checks.test_run_evidence import (
+    EXECUTION_MODE,
+    MANIFEST,
+    NODE_ID,
+    PLAN_FULL,
+    PLAN_SELECTED,
+    PROVENANCE_MODE,
+    PROVENANCE_MODE_ENV,
+    file_sha256,
+    validate_evidence,
+)
+from devtools.checks.worktree_evidence import dirty_source_digest
+from devtools.git_source import git_source
+
+PARALLEL_SHARD = "parallel-worker"
+SERIAL_SHARD = "serial-plan-subset"
+PARTITION_PLUGIN = "devtools.checks.pytest_partition"
+
+CollectedNode = tuple[str, bool]
+
+
+def write_json(path: Path, value: object) -> None:
+    with path.open("x", encoding="utf-8") as output:
+        json.dump(value, output, separators=(",", ":"))
+        output.write("\n")
+
+
+def read_nodes(path: Path) -> tuple[CollectedNode, ...]:
+    payload: object = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(payload, list) or not payload:
+        raise ValueError("pytest plan requires a nonempty collection")
+    nodes: list[CollectedNode] = []
+    seen: set[str] = set()
+    for row in payload:
+        if not isinstance(row, list) or len(row) != 2:
+            raise ValueError("invalid collection node")
+        node, serial = row
+        if type(node) is not str or not node.startswith("tests/") or "::" not in node:
+            raise ValueError("invalid collection node ID")
+        if type(serial) is not bool or node in seen:
+            raise ValueError("invalid lane or duplicate collection node ID")
+        seen.add(node)
+        nodes.append((node, serial))
+    return tuple(nodes)
+
+
+@dataclass(frozen=True)
+class Shard:
+    name: str
+    nodes: tuple[CollectedNode, ...]
+    mode: str
+
+
+def partition_nodes(nodes: tuple[CollectedNode, ...], limit: int) -> tuple[Shard, ...]:
+    """Keep files together and retain the authoritative order within each lane."""
+    if limit < 1:
+        raise ValueError("pytest plan requires at least one worker")
+    files: dict[str, int] = {}
+    for node, serial in nodes:
+        if not serial:
+            file = node.partition("::")[0]
+            files[file] = files.get(file, 0) + 1
+    assignment: dict[str, int] = {}
+    loads = [0] * min(limit, len(files))
+    for file, count in sorted(files.items(), key=lambda pair: (-pair[1], pair[0])):
+        worker = min(range(len(loads)), key=loads.__getitem__)
+        loads[worker] += count
+        assignment[file] = worker
+    lanes: list[list[CollectedNode]] = [[] for _ in loads]
+    serial_nodes = []
+    for node, serial in nodes:
+        row = (node, serial)
+        if serial:
+            serial_nodes.append(row)
+        else:
+            lanes[assignment[node.partition("::")[0]]].append(row)
+    parallel = tuple(
+        Shard(f"worker-{index + 1}", tuple(items), PARALLEL_SHARD)
+        for index, items in enumerate(lanes)
+    )
+    if serial_nodes:
+        return (*parallel, Shard("serial", tuple(serial_nodes), SERIAL_SHARD))
+    return parallel
+
+
+def _pytest_job(
+    directory: Path,
+    suite: str,
+    selectors: tuple[str, ...],
+    mark: str,
+    environment: dict[str, str],
+    *extra: str,
+) -> Job:
+    command = (
+        *pytest_command(directory, suite, selectors, mark),
+        "-p",
+        PARTITION_PLUGIN,
+        "-o",
+        f"cache_dir={directory / 'pytest-cache'}",
+        "--basetemp",
+        str(directory / "pytest-tmp"),
+        *extra,
+    )
+    return Job(directory, command, environment)
+
+
+def _check_phases(path: Path, nodes: tuple[str, ...]) -> None:
+    """Require one passing setup, call and teardown per planned node."""
+    with path.open(encoding="utf-8") as stream:
+        initial = json.loads(next(stream, "null"))
+        if (
+            not isinstance(initial, dict)
+            or initial.get("phase") != "collection"
+            or initial.get("selected_items") != len(nodes)
+        ):
+            raise ValueError(f"incomplete worker collection evidence in {path}")
+        for node in nodes:
+            for phase in ("setup", "call", "teardown"):
+                row = json.loads(next(stream, "null"))
+                if not isinstance(row, dict) or (
+                    row.get("nodeid"),
+                    row.get("phase"),
+                    row.get("outcome"),
+                ) != (node, phase, "passed"):
+                    raise ValueError(
+                        f"missing, repeated or unsuccessful {phase} for {node}"
+                    )
+        end = json.loads(next(stream, "null"))
+        if (
+            not isinstance(end, dict)
+            or end.get("status") != "finished"
+            or end.get("exitstatus") != 0
+            or end.get("truncated") is not False
+            or next(stream, "")
+        ):
+            raise ValueError(f"incomplete or extra worker phase evidence in {path}")
+
+
+def _merge(
+    junit: Path,
+    directory: Path,
+    suite: str,
+    nodes: tuple[CollectedNode, ...],
+    shards: tuple[Shard, ...],
+    mode: str,
+    started: float,
+) -> None:
+    cases: dict[str, ET.Element] = {}
+    properties: ET.Element | None = None
+    for shard in shards:
+        child = directory / shard.name
+        shard_xml = child / f"{suite}.xml"
+        expected = tuple(node for node, _ in shard.nodes)
+        results = validate_evidence(
+            shard_xml,
+            Path.cwd(),
+            expected,
+            require_clean=False,
+            require_acceptance=os.environ[PROVENANCE_MODE_ENV] == "acceptance",
+            require_acceptance_verified=False,
+        )
+        if results.keys() != set(expected) or set(cases).intersection(results):
+            raise ValueError(
+                "worker results differ from their exact release partitions"
+            )
+        _check_phases(child / f"{suite}.phases.jsonl", expected)
+        worker_suite = ET.parse(shard_xml).getroot().find("testsuite")
+        assert worker_suite is not None
+        worker_properties = worker_suite.find("properties")
+        if worker_properties is None:
+            raise ValueError("worker evidence has no provenance")
+        recorded = {
+            p.get("name"): p.get("value") for p in worker_properties.findall("property")
+        }
+        if (
+            recorded.get(EXECUTION_MODE) != shard.mode
+            or recorded.get(PROVENANCE_MODE) != os.environ[PROVENANCE_MODE_ENV]
+        ):
+            raise ValueError("worker execution mode differs from the release plan")
+        if properties is None:
+            properties = worker_properties
+        for case in worker_suite.findall("testcase"):
+            (identifier,) = case.findall(f"./properties/property[@name='{NODE_ID}']")
+            node = identifier.attrib["value"]
+            cases[node] = case
+    if properties is None or set(cases) != {node for node, _ in nodes}:
+        raise ValueError("parallel results do not cover the authoritative collection")
+    for property_element in properties.findall("property"):
+        name = property_element.get("name")
+        if name == MANIFEST:
+            property_element.set("value", json.dumps([node for node, _ in nodes]))
+        elif name == EXECUTION_MODE:
+            property_element.set("value", mode)
+    root = ET.Element("testsuites")
+    merged = ET.SubElement(
+        root,
+        "testsuite",
+        name=suite,
+        tests=str(len(nodes)),
+        errors="0",
+        failures="0",
+        skipped="0",
+        time=f"{time.monotonic() - started:.6f}",
+    )
+    merged.append(properties)
+    merged.extend(cases[node] for node, _ in nodes)
+    with junit.open("xb") as output:
+        ET.ElementTree(root).write(output, encoding="utf-8", xml_declaration=True)
+
+
+def shard_evidence(directory: Path, suite: str, shard: Shard) -> dict[str, object]:
+    child = directory / shard.name
+    return {
+        "name": shard.name,
+        "mode": shard.mode,
+        "count": len(shard.nodes),
+        "junit_sha256": file_sha256(child / f"{suite}.xml"),
+        "phases_sha256": file_sha256(child / f"{suite}.phases.jsonl"),
+    }
+
+
+def run_plan(request: Mapping[str, Any], junit: Path) -> int:
+    pool = WorkerPool()
+    started = time.monotonic()
+    source = git_source(Path.cwd())
+    if source.dirty and os.environ[PROVENANCE_MODE_ENV] == "acceptance":
+        raise ValueError("an acceptance worker plan requires a clean source tree")
+    dirty_digest = dirty_source_digest(Path.cwd(), source)
+    suite = str(request["suite"])
+    selectors = tuple(request["selectors"])
+    mark = str(request["mark"])
+    limit = worker_limit(int(request["workers"]))
+    directory = junit.parent / f"{suite}-workers"
+    collector = directory / "collection"
+    authoritative = collector / "nodes.json"
+    collect = _pytest_job(
+        collector,
+        suite,
+        selectors,
+        mark,
+        dict(os.environ),
+        "--collect-only",
+        COLLECTION_OPTION,
+        str(authoritative),
+    )
+    collection_result = pool.run((collect,), 1)
+    if collection_result[0].returncode:
+        return 1
+    nodes = read_nodes(authoritative)
+    shards = partition_nodes(nodes, limit)
+    jobs = []
+    for shard in shards:
+        child = directory / shard.name
+        child.mkdir()
+        selection = child / "selection.json"
+        write_json(selection, shard.nodes)
+        environment = {
+            **os.environ,
+            ACTIVE_TEST_ENV: str(child / "active-test"),
+            SHARD_MODE_ENV: shard.mode,
+        }
+        files = tuple(dict.fromkeys(node.partition("::")[0] for node, _ in shard.nodes))
+        jobs.append(
+            _pytest_job(
+                child, suite, files, mark, environment, SHARD_OPTION, str(selection)
+            )
+        )
+    parallel_jobs = [job for job in jobs if job.directory.name != "serial"]
+    serial_jobs = [job for job in jobs if job.directory.name == "serial"]
+    parallel_results = pool.run(parallel_jobs, limit)
+    serial_results = (
+        ()
+        if any(result.returncode for result in parallel_results)
+        else pool.run(serial_jobs, 1)
+    )
+    results = (*parallel_results, *serial_results)
+    write_json(directory / "outcomes.json", [asdict(result) for result in results])
+    if len(results) != len(shards) or any(result.returncode for result in results):
+        return 1
+    full = suite == "all" and selectors == ("tests",) and not mark
+    mode = PLAN_FULL if full else PLAN_SELECTED
+    _merge(junit, directory, suite, nodes, shards, mode, started)
+    if (
+        git_source(Path.cwd()) != source
+        or dirty_source_digest(Path.cwd(), source) != dirty_digest
+    ):
+        raise ValueError("source revision changed while running the pytest plan")
+    write_json(
+        directory / "summary.json",
+        {
+            "execution_mode": mode,
+            "source": source.as_dict(),
+            "dirty_source_sha256": dirty_digest,
+            "provenance_mode": os.environ[PROVENANCE_MODE_ENV],
+            "selectors": selectors,
+            "mark": mark,
+            "workers": limit,
+            "tests": len(nodes),
+            "collection_sha256": file_sha256(authoritative),
+            "junit_sha256": file_sha256(junit),
+            "outcomes_sha256": file_sha256(directory / "outcomes.json"),
+            "shards": [shard_evidence(directory, suite, shard) for shard in shards],
+        },
+    )
+    return 0

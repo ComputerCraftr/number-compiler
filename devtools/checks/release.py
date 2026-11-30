@@ -16,6 +16,7 @@ from pathlib import Path
 from types import FrameType
 from uuid import uuid4
 
+from devtools.benchmarks.pytest_timing import phase_summary
 from devtools.checks import policy_report_handoff as policy_handoff
 from devtools.checks.isabelle_proof_progress import (
     ProofProgressFile,
@@ -32,6 +33,7 @@ from devtools.checks.process_guard import (
     DEADLINE_ENV,
     MEMORY_BUDGET_ENV,
     PROOF_GENERATION_ENV,
+    guard_context_is_live,
     run_guarded,
 )
 from devtools.checks.pyright_policy import npm_install_command
@@ -39,15 +41,18 @@ from devtools.checks.pyright_runner import (
     acceptance_pyright_environment,
     run_pyright_quality,
 )
+from devtools.checks.pytest_commands import pytest_command as pytest_command
 from devtools.checks.pytest_policy import (
     ACTIVE_TEST_ENV,
     forbidden_environment_overrides,
 )
+from devtools.checks.release_workers import MAX_WORKERS
 from devtools.checks.test_run_evidence import (
     PROVENANCE_MODE_ENV,
     minimal_selectors,
     pytest_environment,
     validate_evidence,
+    validate_parallel_release,
     validate_serial_release,
 )
 from devtools.checks.toolchain_policy import python_toolchain_violations
@@ -115,97 +120,6 @@ def _git_stable_for_mode(
     )
 
 
-def phase_summary(path: Path) -> dict[str, object]:
-    """Summarize timing records, retaining incomplete evidence after a kill."""
-    phases: dict[str, list[float]] = {}
-    per_node: dict[str, float] = {}
-    failure_reports: list[dict[str, object]] = []
-    failure_report_count = 0
-    failure_summary_truncated = False
-    finished = False
-    exitstatus: int | None = None
-    selected_items: int | None = None
-    truncated = False
-    if path.is_file():
-        for line in path.read_text(encoding="utf-8").splitlines():
-            try:
-                row = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            phase = row.get("phase")
-            seconds = row.get("seconds")
-            if row.get("outcome") == "failed":
-                failure_report_count += 1
-                failure_longrepr = row.get("failure_longrepr")
-                excerpt_truncated = row.get("failure_longrepr_truncated") is True
-                if isinstance(failure_longrepr, str):
-                    encoded_excerpt = failure_longrepr.encode("utf-8")
-                    if len(encoded_excerpt) > 2048:
-                        failure_longrepr = encoded_excerpt[:2048].decode(
-                            "utf-8", errors="ignore"
-                        )
-                        excerpt_truncated = True
-                else:
-                    failure_longrepr = None
-                if len(failure_reports) < 20:
-                    failure_reports.append(
-                        {
-                            "nodeid": row.get("nodeid"),
-                            "phase": phase,
-                            "outcome": "failed",
-                            "failure_longrepr_excerpt": failure_longrepr,
-                            "failure_longrepr_truncated": excerpt_truncated,
-                        }
-                    )
-                else:
-                    failure_summary_truncated = True
-                failure_summary_truncated |= excerpt_truncated
-            if isinstance(phase, str) and type(seconds) in (int, float):
-                phases.setdefault(phase, []).append(float(seconds))
-                if phase == "collection":
-                    count = row.get("selected_items")
-                    selected_items = count if type(count) is int else None
-                nodeid = row.get("nodeid")
-                if isinstance(nodeid, str):
-                    per_node[nodeid] = per_node.get(nodeid, 0.0) + float(seconds)
-            if row.get("status") == "finished":
-                finished = True
-                status = row.get("exitstatus")
-                exitstatus = status if type(status) is int else None
-            if row.get("status") == "truncated":
-                truncated = True
-    summary = {
-        name: {
-            "count": len(values),
-            "total_seconds": sum(values),
-            "max_seconds": max(values, default=0.0),
-        }
-        for name, values in phases.items()
-    }
-    test_phases = {
-        name: data
-        for name, data in summary.items()
-        if name in {"setup", "call", "teardown"}
-    }
-    return {
-        "phases": summary,
-        "test_phase_totals": test_phases,
-        "slowest_test_nodes": [
-            {"nodeid": nodeid, "seconds": seconds}
-            for nodeid, seconds in sorted(
-                per_node.items(), key=lambda item: (-item[1], item[0])
-            )[:20]
-        ],
-        "failure_report_count": failure_report_count,
-        "failure_reports": failure_reports,
-        "failure_reports_truncated": failure_summary_truncated,
-        "truncated": truncated,
-        "complete": finished and not truncated and "collection" in phases,
-        "selected_items": selected_items,
-        "pytest_exitstatus": exitstatus,
-    }
-
-
 def _acceptance_environment(root: Path, environment: dict[str, str]) -> None:
     """Make acceptance subprocesses import Python sources from the worktree."""
     source = (root / "src").resolve()
@@ -231,6 +145,7 @@ def execute(
     *,
     acceptance: bool = False,
     pytest_run: bool = False,
+    worker_active_paths: tuple[Path, ...] = (),
     record_fields: Mapping[str, object] | None = None,
     progress_watchdog: IsabelleSessionWatchdog | None = None,
     proof_generation: str | None = None,
@@ -239,7 +154,8 @@ def execute(
     before = git_source(run.root).as_dict()
     generation = proof_generation if proof_generation is not None else uuid4().hex
     environment = pytest_environment()
-    policy_handoff.configure(run, name, pytest_run, before, generation, environment)
+    pytest_context = pytest_run or bool(worker_active_paths)
+    policy_handoff.configure(run, name, pytest_context, before, generation, environment)
     environment[PROOF_GENERATION_ENV] = generation
     deadline = time.monotonic() + policy.timeout_seconds
     parent_deadline = os.environ.get(DEADLINE_ENV)
@@ -255,8 +171,9 @@ def execute(
     environment["PYTHONDONTWRITEBYTECODE"] = "1"
     active_path = run.path / f"{name}.active-test"
     timing_path = run.path / f"{name}.phases.jsonl"
-    if pytest_run:
+    if pytest_context:
         environment[PYTEST_RUNNER_ENV] = generation
+    if pytest_run:
         environment[ACTIVE_TEST_ENV] = str(active_path)
     if acceptance:
         _acceptance_environment(run.root, environment)
@@ -269,7 +186,8 @@ def execute(
         environment=environment,
         output_bytes=output_limit_bytes,
         active_test_path=active_path if pytest_run else None,
-        active_test_timeout=PYTHON_TEST_SECONDS if pytest_run else None,
+        active_test_paths=worker_active_paths,
+        active_test_timeout=PYTHON_TEST_SECONDS if pytest_context else None,
         progress_watchdog=progress_watchdog,
     )
     after = git_source(run.root).as_dict()
@@ -305,6 +223,10 @@ def execute(
         active_path.unlink()
     else:
         record["active_test_at_termination"] = None
+    if worker_active_paths:
+        record["worker_active_paths"] = [
+            str(path) for path in worker_active_paths if path.is_file()
+        ]
     instrumentation_ok = True
     if pytest_run:
         timing = phase_summary(timing_path)
@@ -325,7 +247,9 @@ def execute(
     )
 
 
-def quality(run: EvidenceRun, *, acceptance: bool = False) -> bool:
+def quality(
+    run: EvidenceRun, *, acceptance: bool = False, workers: int | None = None
+) -> bool:
     violations = python_toolchain_violations(run.root)
     run.record(
         {
@@ -374,6 +298,24 @@ def quality(run: EvidenceRun, *, acceptance: bool = False) -> bool:
                 execute(run, "pyright-locked-install", install_command, acceptance=True)
                 and passed
             )
+    if workers is not None:
+        from devtools.checks.quality_workers import (
+            INDEPENDENT_QUALITY,
+            run_quality_workers,
+        )
+
+        independent = tuple(
+            command for command in commands if command[0] in INDEPENDENT_QUALITY
+        )
+        passed = (
+            run_quality_workers(
+                run, independent, workers, execute, acceptance=acceptance
+            )
+            and passed
+        )
+        commands = tuple(
+            command for command in commands if command[0] not in INDEPENDENT_QUALITY
+        )
     for name, command in commands:
         passed = execute(run, name, command, acceptance=acceptance) and passed
         if name == "mypy":
@@ -416,51 +358,6 @@ def pytest_selection(
     return ("tests",), "not validation" if suite == "unit" else ""
 
 
-def pytest_command(
-    output_directory: Path,
-    suite: str,
-    selectors: tuple[str, ...],
-    mark: str,
-    *,
-    profile: bool = False,
-) -> tuple[str, ...]:
-    xml = output_directory / f"{suite}.xml"
-    timing = output_directory / f"{suite}.phases.jsonl"
-    command = [
-        sys.executable,
-        "-m",
-        "pytest",
-        "-p",
-        "pytest_timeout",
-        "-p",
-        "devtools.checks.pytest_policy",
-        "-p",
-        "devtools.benchmarks.pytest_timing",
-        "--timeout",
-        str(PYTHON_TEST_SECONDS),
-        "--timeout-method",
-        "thread",
-        "--timeout-disable-debugger-detection",
-        "--timing-output",
-        str(timing),
-        "-q",
-        "--tb=short",
-        "--strict-markers",
-        "-o",
-        "addopts=",
-    ]
-    if mark:
-        command.extend(("-m", mark))
-    if profile:
-        command.extend(("--profile-output", str(output_directory / f"{suite}.pstats")))
-    if suite == "unit" and selectors == ("tests",) and mark == "not validation":
-        # Keep the same selected manifest as ``-m 'not validation'`` while
-        # avoiding imports/collection of the explicit validation tree.
-        command.extend(("--ignore", "tests/validation"))
-    command.extend((*selectors, f"--junitxml={xml}"))
-    return tuple(command)
-
-
 def pytest_suite(
     run: EvidenceRun,
     suite: str,
@@ -469,6 +366,7 @@ def pytest_suite(
     acceptance: bool = False,
     profile: bool = False,
     unit_only: bool = False,
+    workers: int | None = None,
 ) -> bool:
     try:
         selected, mark = pytest_selection(suite, selectors, unit_only=unit_only)
@@ -478,6 +376,10 @@ def pytest_suite(
         )
         return False
     policy = PYTHON_TEST if len(selected) == 1 and "::" in selected[0] else PYTHON_SUITE
+    if workers is not None or suite == "all":
+        return run_pytest_workers(
+            run, suite, selected, mark, workers or MAX_WORKERS, policy, acceptance
+        )
     command = pytest_command(run.path, suite, selected, mark, profile=profile)
     if not execute(
         run,
@@ -491,7 +393,7 @@ def pytest_suite(
     xml = run.path / f"{suite}.xml"
     evidence_detail: object = "JUnit manifest and outcomes match"
     try:
-        if suite == "all":
+        if suite == "serial-baseline":
             report = validate_serial_release(
                 xml,
                 run.root,
@@ -522,6 +424,63 @@ def pytest_suite(
             {"name": f"{suite}-evidence", "outcome": "rejected", "detail": str(error)}
         )
         return False
+    return True
+
+
+def run_pytest_workers(
+    run: EvidenceRun,
+    suite: str,
+    selectors: tuple[str, ...],
+    mark: str,
+    workers: int,
+    policy: ExecutionPolicy,
+    acceptance: bool,
+) -> bool:
+    from devtools.checks.pytest_plan import write_json
+
+    junit = run.path / f"{suite}.xml"
+    request = run.path / f"{suite}-request.json"
+    write_json(
+        request,
+        {
+            "suite": suite,
+            "selectors": selectors,
+            "mark": mark,
+            "workers": workers,
+        },
+    )
+    root = run.path / f"{suite}-workers"
+    names = tuple(f"worker-{index + 1}" for index in range(MAX_WORKERS)) + ("serial",)
+    if not execute(
+        run,
+        suite,
+        (
+            sys.executable,
+            "-m",
+            "devtools.checks.release",
+            "--worker-plan",
+            str(request),
+            f"--junitxml={junit}",
+        ),
+        policy,
+        acceptance=acceptance,
+        worker_active_paths=tuple(root / name / "active-test" for name in names),
+    ):
+        return False
+    try:
+        report = validate_parallel_release(
+            junit,
+            run.root,
+            full=suite == "all",
+            require_acceptance=acceptance,
+            require_acceptance_verified=False,
+        )
+    except (ValueError, OSError) as error:
+        run.record(
+            {"name": f"{suite}-evidence", "outcome": "rejected", "detail": str(error)}
+        )
+        return False
+    run.record({"name": f"{suite}-evidence", "outcome": "validated", "detail": report})
     return True
 
 
@@ -838,8 +797,11 @@ def _run(
             )
             passed = check_stage(run, comma_stage, options.isabelle)
         if options.suite in ("quality", "all"):
-            passed = quality(run, acceptance=acceptance) and passed
-        if options.suite in ("unit", "p0", "all"):
+            workers = getattr(options, "workers", None)
+            if options.suite == "all" and workers is None:
+                workers = MAX_WORKERS
+            passed = quality(run, acceptance=acceptance, workers=workers) and passed
+        if options.suite in ("unit", "p0", "all", "serial-baseline"):
             passed = (
                 pytest_suite(
                     run,
@@ -848,6 +810,7 @@ def _run(
                     acceptance=acceptance,
                     profile=getattr(options, "profile", False),
                     unit_only=getattr(options, "unit_only", False),
+                    workers=getattr(options, "workers", None),
                 )
                 and passed
             )
@@ -908,7 +871,17 @@ def interrupted(number: int, frame: FrameType | None) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--suite", choices=("quality", "unit", "proofs", "p0", "all"))
+    mode.add_argument(
+        "--suite", choices=("quality", "unit", "proofs", "p0", "all", "serial-baseline")
+    )
+    mode.add_argument("--worker-plan", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--junitxml", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument(
+        "--workers",
+        type=int,
+        choices=range(1, MAX_WORKERS + 1),
+        help="maximum workers for guarded independent checks",
+    )
     mode.add_argument(
         "--comma-stage", choices=("source", "kernel", "export", "installed", "release")
     )
@@ -934,6 +907,34 @@ def main() -> int:
     )
     parser.add_argument("--session", action="append", default=[])
     options = parser.parse_args()
+    if options.worker_plan is not None:
+        from devtools.checks.pytest_plan import run_plan
+
+        if not guard_context_is_live(os.environ):
+            parser.error("worker plans require the release runner's live guard")
+        try:
+            request = json.loads(options.worker_plan.read_text(encoding="utf-8"))
+            if options.junitxml is not None:
+                return run_plan(request, options.junitxml)
+            from devtools.checks.quality_workers import run_quality_plan
+
+            return run_quality_plan(
+                request, options.worker_plan.parent / "quality-workers"
+            )
+        except (OSError, RuntimeError, ValueError) as error:
+            print(f"pytest worker plan failed: {error}", file=sys.stderr)
+            return 1
+    if options.junitxml is not None:
+        parser.error("--junitxml is reserved for the worker plan")
+    if options.workers is not None and options.suite not in (
+        "all",
+        "unit",
+        "p0",
+        "quality",
+    ):
+        parser.error("--workers requires --suite all, unit, p0, or quality")
+    if options.profile and options.workers is not None:
+        parser.error("--profile requires a serial selection")
     if options.comma_stage is not None:
         if options.select or options.session or options.unit_only:
             parser.error("Comma stages have fixed selections")
@@ -947,7 +948,7 @@ def main() -> int:
         and (options.acceptance or options.suite not in ("unit", "p0"))
     ):
         parser.error("--profile is for development Python selections only")
-    if options.suite in ("unit", "p0", "all"):
+    if options.suite in ("unit", "p0", "all", "serial-baseline"):
         forbidden = forbidden_environment_overrides(os.environ)
         if forbidden:
             parser.error(
@@ -955,7 +956,12 @@ def main() -> int:
             )
     if options.session and options.suite not in ("proofs", "all"):
         parser.error("--session is only valid with --suite proofs or all")
-    if options.select and options.suite in ("proofs", "quality", "all"):
+    if options.select and options.suite in (
+        "proofs",
+        "quality",
+        "all",
+        "serial-baseline",
+    ):
         parser.error("--select applies only to unit or P0 pytest suites")
     if options.session and options.suite == "all":
         parser.error("--session cannot narrow the aggregate --suite all proof build")

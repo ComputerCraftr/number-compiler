@@ -1,0 +1,188 @@
+"""Check the guarded worker plan and its exact evidence contract."""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+from devtools.checks import pytest_plan, release_workers
+from devtools.checks.process_guard import MEMORY_BUDGET_ENV
+from devtools.checks.test_run_evidence import (
+    EXECUTION_MODE,
+    PLAN_FULL,
+    file_sha256,
+    validate_parallel_release,
+    validate_serial_release,
+)
+from devtools.checks.validation_policy import PYTHON_MEMORY_BYTES
+from devtools.git_source import git_source
+from tests.repository.test_test_run_evidence import report, save
+
+
+def test_partition_keeps_files_and_serial_order() -> None:
+    nodes = (
+        ("tests/test_a.py::test_one", False),
+        ("tests/repository/test_x.py::test_first", True),
+        ("tests/test_b.py::test_repeated", False),
+        ("tests/test_a.py::test_two[0]", False),
+        ("tests/repository/test_x.py::test_second", True),
+    )
+    first, second, serial = pytest_plan.partition_nodes(nodes, 2)
+    assert first.nodes == (nodes[0], nodes[3])
+    assert second.nodes == (nodes[2],)
+    assert serial.nodes == (nodes[1], nodes[4])
+    assert [first.mode, second.mode, serial.mode] == [
+        pytest_plan.PARALLEL_SHARD,
+        pytest_plan.PARALLEL_SHARD,
+        pytest_plan.SERIAL_SHARD,
+    ]
+
+
+@pytest.mark.parametrize("mutation", (None, "lost", "duplicate", "skip", "truncated"))
+def test_worker_requires_every_successful_phase_once(
+    tmp_path: Path, mutation: str | None
+) -> None:
+    path = tmp_path / "test.phases.jsonl"
+    node = "tests/test_a.py::test_a"
+    rows: list[dict[str, object]] = [{"phase": "collection", "selected_items": 1}]
+    rows.extend(
+        {"nodeid": node, "phase": phase, "outcome": "passed"}
+        for phase in ("setup", "call", "teardown")
+    )
+    rows.append({"status": "finished", "exitstatus": 0, "truncated": False})
+    if mutation == "lost":
+        del rows[2]
+    elif mutation == "duplicate":
+        rows.insert(3, rows[2].copy())
+    elif mutation == "skip":
+        rows[2]["outcome"] = "skipped"
+    elif mutation == "truncated":
+        rows[-1]["truncated"] = True
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    if mutation is None:
+        pytest_plan._check_phases(path, (node,))
+    else:
+        with pytest.raises(ValueError, match="worker phase|unsuccessful"):
+            pytest_plan._check_phases(path, (node,))
+
+
+def test_worker_cap_uses_cpu_and_shared_memory(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(MEMORY_BUDGET_ENV, str(PYTHON_MEMORY_BYTES))
+    monkeypatch.setattr(os, "cpu_count", lambda: 32)
+    monkeypatch.setattr(release_workers, "_linux_limits", lambda: (3, 2 * 1024**3))
+    assert release_workers.worker_limit(4) <= 2
+    assert release_workers.worker_limit(1) == 1
+    with pytest.raises(ValueError, match="worker count"):
+        release_workers.worker_limit(5)
+
+
+def test_worker_outputs_and_temporary_directories_are_private(tmp_path: Path) -> None:
+    command = (
+        sys.executable,
+        "-c",
+        "import os,sys; print(os.environ['TMPDIR']); sys.exit(int(sys.argv[1]))",
+    )
+    pool = release_workers.WorkerPool()
+    jobs = tuple(
+        release_workers.Job(
+            tmp_path / f"test-{index}", (*command, str(index)), dict(os.environ)
+        )
+        for index in range(2)
+    )
+    result = pool.run(jobs, 2)
+    assert [row.returncode for row in result] == [0, 1]
+    for job in jobs:
+        assert (job.directory / "stdout.log").read_text().strip() == str(
+            job.directory / "tmp"
+        )
+
+
+def test_merged_release_is_bound_to_partition_results_and_guard(tmp_path: Path) -> None:
+    root, _, suite, nodes = report(tmp_path)
+    junit = tmp_path / "all.xml"
+    suite.set("time", "10.0")
+    properties = suite.find("properties")
+    assert properties is not None
+    import xml.etree.ElementTree as ET
+
+    ET.SubElement(properties, "property", name=EXECUTION_MODE, value=PLAN_FULL)
+    save(junit, suite)
+    directory = tmp_path / "all-workers"
+    collector = directory / "collection"
+    collector.mkdir(parents=True)
+    shard_directory = directory / "worker-1"
+    shard_directory.mkdir()
+    collected = tuple((node, False) for node in nodes)
+    pytest_plan.write_json(collector / "nodes.json", collected)
+    pytest_plan.write_json(shard_directory / "selection.json", collected)
+    # The controller has already validated these artifacts before merging.
+    pytest_plan.write_json(
+        directory / "outcomes.json", [{"name": "worker-1", "returncode": 0}]
+    )
+    (shard_directory / "all.xml").write_text("validated shard")
+    (shard_directory / "all.phases.jsonl").write_text("validated phases")
+    source = git_source(root).as_dict()
+    shard = pytest_plan.partition_nodes(collected, 1)[0]
+    summary = {
+        "execution_mode": PLAN_FULL,
+        "provenance_mode": "acceptance",
+        "source": source,
+        "selectors": ["tests"],
+        "mark": "",
+        "workers": 1,
+        "tests": len(nodes),
+        "collection_sha256": file_sha256(collector / "nodes.json"),
+        "outcomes_sha256": file_sha256(directory / "outcomes.json"),
+        "junit_sha256": file_sha256(junit),
+        "shards": [pytest_plan.shard_evidence(directory, "all", shard)],
+    }
+    summary_path = directory / "summary.json"
+    pytest_plan.write_json(summary_path, summary)
+    guard = {
+        "name": "all",
+        "command": [
+            "python",
+            "-m",
+            "devtools.checks.release",
+            "--worker-plan",
+            "request.json",
+            f"--junitxml={junit}",
+        ],
+        "outcome": "completed",
+        "process_outcome": "completed",
+        "child_returncode": 0,
+        "cleanup_confirmed": True,
+        "timeout_seconds": 300,
+        "memory_limit_bytes": PYTHON_MEMORY_BYTES,
+        "git_source_before": source,
+        "git_source_after": source,
+    }
+    sealed = {
+        "name": "all-evidence",
+        "outcome": "validated",
+        "detail": {**summary, "summary_sha256": file_sha256(summary_path)},
+    }
+    manifest = tmp_path / "manifest.json"
+    content = json.loads(manifest.read_text())
+    content["steps"] = [guard, sealed]
+    manifest.write_text(json.dumps(content))
+    assert validate_parallel_release(junit, root, require_acceptance=True)["tests"] == 2
+    with pytest.raises(ValueError, match="unfiltered serial"):
+        validate_serial_release(junit, root, require_acceptance=True)
+    content["steps"] = [guard, guard, sealed]
+    manifest.write_text(json.dumps(content))
+    with pytest.raises(ValueError, match="one aggregate"):
+        validate_parallel_release(junit, root, require_acceptance=True)
+    content["steps"] = [guard, sealed]
+    manifest.write_text(json.dumps(content))
+    (shard_directory / "selection.json").write_text(json.dumps([collected[0]]))
+    with pytest.raises(ValueError, match="selection differs"):
+        validate_parallel_release(junit, root, require_acceptance=True)
+    (shard_directory / "selection.json").write_text(json.dumps(collected))
+    (directory / "outcomes.json").write_text('[{"name":"worker-1","returncode":1}]')
+    with pytest.raises(ValueError, match="unsuccessful process"):
+        validate_parallel_release(junit, root, require_acceptance=True)

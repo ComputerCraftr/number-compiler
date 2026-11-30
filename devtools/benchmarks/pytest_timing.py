@@ -148,6 +148,97 @@ class PhaseTiming:
             self.closed = True
 
 
+def phase_summary(path: Path) -> dict[str, object]:
+    """Summarize timing records, retaining incomplete evidence after a kill."""
+    phases: dict[str, list[float]] = {}
+    per_node: dict[str, float] = {}
+    failure_reports: list[dict[str, object]] = []
+    failure_report_count = 0
+    failure_summary_truncated = False
+    finished = False
+    exitstatus: int | None = None
+    selected_items: int | None = None
+    truncated = False
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            phase = row.get("phase")
+            seconds = row.get("seconds")
+            if row.get("outcome") == "failed":
+                failure_report_count += 1
+                failure_longrepr = row.get("failure_longrepr")
+                excerpt_truncated = row.get("failure_longrepr_truncated") is True
+                if isinstance(failure_longrepr, str):
+                    encoded_excerpt = failure_longrepr.encode("utf-8")
+                    if len(encoded_excerpt) > 2048:
+                        failure_longrepr = encoded_excerpt[:2048].decode(
+                            "utf-8", errors="ignore"
+                        )
+                        excerpt_truncated = True
+                else:
+                    failure_longrepr = None
+                if len(failure_reports) < 20:
+                    failure_reports.append(
+                        {
+                            "nodeid": row.get("nodeid"),
+                            "phase": phase,
+                            "outcome": "failed",
+                            "failure_longrepr_excerpt": failure_longrepr,
+                            "failure_longrepr_truncated": excerpt_truncated,
+                        }
+                    )
+                else:
+                    failure_summary_truncated = True
+                failure_summary_truncated |= excerpt_truncated
+            if isinstance(phase, str) and type(seconds) in (int, float):
+                phases.setdefault(phase, []).append(float(seconds))
+                if phase == "collection":
+                    count = row.get("selected_items")
+                    selected_items = count if type(count) is int else None
+                nodeid = row.get("nodeid")
+                if isinstance(nodeid, str):
+                    per_node[nodeid] = per_node.get(nodeid, 0.0) + float(seconds)
+            if row.get("status") == "finished":
+                finished = True
+                status = row.get("exitstatus")
+                exitstatus = status if type(status) is int else None
+            if row.get("status") == "truncated":
+                truncated = True
+    summary = {
+        name: {
+            "count": len(values),
+            "total_seconds": sum(values),
+            "max_seconds": max(values, default=0.0),
+        }
+        for name, values in phases.items()
+    }
+    test_phases = {
+        name: data
+        for name, data in summary.items()
+        if name in {"setup", "call", "teardown"}
+    }
+    return {
+        "phases": summary,
+        "test_phase_totals": test_phases,
+        "slowest_test_nodes": [
+            {"nodeid": nodeid, "seconds": seconds}
+            for nodeid, seconds in sorted(
+                per_node.items(), key=lambda item: (-item[1], item[0])
+            )[:20]
+        ],
+        "failure_report_count": failure_report_count,
+        "failure_reports": failure_reports,
+        "failure_reports_truncated": failure_summary_truncated,
+        "truncated": truncated,
+        "complete": finished and not truncated and "collection" in phases,
+        "selected_items": selected_items,
+        "pytest_exitstatus": exitstatus,
+    }
+
+
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption("--timing-output", help="New bounded diagnostic JSONL file")
     parser.addoption("--profile-output", help="Optional cProfile diagnostic output")
