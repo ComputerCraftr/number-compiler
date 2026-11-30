@@ -192,6 +192,7 @@ for q in (10002345, 123456789012):
 """
     subprocess.run(
         [installed or sys.executable, *(["-I"] if installed else []), "-c", program],
+        env=installed_environment() if installed else None,
         check=True,
     )
 
@@ -250,6 +251,7 @@ for phase in range(16):
 """
     result = subprocess.run(
         [installed or sys.executable, *(["-I"] if installed else []), "-c", program],
+        env=installed_environment() if installed else None,
         check=False,
     )
     if result.returncode == 77:
@@ -282,7 +284,10 @@ def test_installed_paired_cylinder_cap(cap: int, status: str) -> None:
         "--continued-fraction-max-coefficients",
         str(cap),
     ]
-    env = dict(os.environ, NUMBER_COMPILER_ENABLE_CF_RECIPROCAL="1")
+    env = dict(
+        installed_environment() if installed else os.environ,
+        NUMBER_COMPILER_ENABLE_CF_RECIPROCAL="1",
+    )
     results = [
         subprocess.run(
             args,

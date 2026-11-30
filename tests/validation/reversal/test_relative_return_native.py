@@ -70,7 +70,7 @@ def test_installed_cli_enters_the_checked_relative_endpoint(
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
     source = "17" + core + "88"
     env = dict(
-        os.environ,
+        installed_environment(),
         NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY="1",
         NUMBER_COMPILER_ENABLE_NATIVE_REVERSE="1",
     )
