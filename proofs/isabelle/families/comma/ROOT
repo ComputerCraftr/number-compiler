@@ -2276,3 +2276,7 @@ session Comma_Symbolic_Source_Cycle_Witness in comma_symbolic_source_cycle_witne
 session Comma_Normalized_Source_Round in comma_normalized_source_round = Comma_Symbolic_Source_Point_Trace +
   options [document = false, quick_and_dirty = false]
   theories Comma_Normalized_Source_Round
+
+session Comma_Finite_Injective_Rejection in comma_finite_injective_rejection = HOL +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Finite_Injective_Rejection
