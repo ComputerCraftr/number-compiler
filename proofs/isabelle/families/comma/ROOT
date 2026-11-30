@@ -2606,3 +2606,7 @@ session Comma_Cycle_Writer_Request_308 in comma_cycle_writer_request_308 = Comma
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_Source_Live_Cycle_Batch_308
   theories Comma_Cycle_Writer_Request_308
+
+session Comma_Cycle_Writer_Request_Assembly in comma_cycle_writer_request_assembly = Comma_Cycle_Writer_Request_308 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Cycle_Writer_Request_Assembly
