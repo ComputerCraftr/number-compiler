@@ -93,8 +93,8 @@ def test_installed_cli_native_admission_and_refusals() -> None:
     assert os.path.isabs(interpreter)
     outputs = {}
     for label, enabled, ticks in (
-        ("enabled", True, 1024),
-        ("disabled", False, 1024),
+        ("enabled", True, 2048),
+        ("disabled", False, 2048),
         ("short", True, 16),
     ):
         env = installed_environment()
@@ -389,7 +389,9 @@ def test_installed_cli_prefers_source_guarded_four_tick_tiles() -> None:
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
     env = dict(installed_environment(), NUMBER_COMPILER_ENABLE_NATIVE_REVERSE="1")
     env.pop("NUMBER_COMPILER_ENABLE_Q19_JOINT4", None)
-    for ticks, joint in ((1024, False), (4096, False), (4096, True)):
+    # The issued physical and local checkpoints can split a CLI request
+    # into several admitted native spans. Inspect each receiving receipt.
+    for ticks, joint in ((2048, False), (4096, False), (4096, True)):
         if joint:
             env["NUMBER_COMPILER_ENABLE_Q19_JOINT4"] = "1"
         result = subprocess.run(
@@ -413,12 +415,13 @@ def test_installed_cli_prefers_source_guarded_four_tick_tiles() -> None:
         )
         assert json.loads(result.stdout)["value"] == str(_literal(196, ticks))
         receipt = ast.literal_eval(result.stderr.removeprefix("BANK "))
-        assert len(receipt) == 1
-        probes, builds, comparisons, slots, attempts, actions, cores, *_ = receipt[0]
-        assert probes == builds == comparisons == slots == 0
-        assert 0 < actions <= attempts
-        assert cores >= actions
-        assert 0 < receipt[0][-1] <= attempts
+        assert receipt
+        for span in receipt:
+            probes, builds, comparisons, slots, attempts, actions, cores, *_ = span
+            assert probes == builds == comparisons == slots == 0
+            assert 0 < actions <= attempts
+            assert cores >= actions
+            assert 0 < span[-1] <= attempts
 
 
 @pytest.mark.parametrize(
