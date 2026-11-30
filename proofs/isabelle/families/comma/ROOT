@@ -2088,3 +2088,8 @@ session Comma_Symbolic_Future_Root_01 in comma_symbolic_future_root_01 = Comma_S
   options [document = false, quick_and_dirty = false]
   theories
     Comma_M204_Root_01
+
+session Comma_Symbolic_Future_Child4864_Comparison in comma_symbolic_future_child4864_comparison = Comma_Symbolic_Future_N2_Child_4864 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_M204_Child4864_Comparison
