@@ -118,6 +118,98 @@ qed
 
 
 
+theorem odd_live_tail_admitted:
+  assumes exit: "suffix_v_exit s a k 1 c" and positive: "0 < a" "0 < k"
+  shows "\<exists>d. literal_replay (expand_word ([(PB1,1)] @ suffix_w True k)) c = Some d \<and>
+    ah_section (s-1) (a-1) (3*k+3) d"
+proof -
+  define u where "u = ah_step (ah_step (ah_step c))"
+  have turn:
+    "literal_replay [PB1,PE0,PF1] c = Some u"
+    "\<not> ah_halted u" "ah_control u = StateA" "ah_head u = s"
+    "ah_ones u = {i. s-int a \<le> i \<and> i < s-1} \<union>
+       {s,s+1} \<union> {i. s+3 \<le> i \<and> i \<le> s+3*int k+2}"
+    using odd_v_live_turn[OF exit positive(1)] by (simp_all add: u_def)
+  have cells: "\<And>i. i<2 \<Longrightarrow> ah_head u + int i \<in> ah_ones u"
+    using turn by (auto; presburger)
+  obtain v where vr:
+    "literal_replay (replicate 2 PA1) u = Some v"
+    "ah_control v = StateA" "ah_ones v = ah_ones u"
+    "ah_head v = ah_head u+2" "\<not> ah_halted v"
+    using right_mark_run_admitted[of StateA PA1 u 2] turn cells by auto
+  have seam: "ah_head v \<notin> ah_ones v" "ah_head v+1 \<in> ah_ones v"
+    using vr turn positive by (auto; presburger)+
+  define w where "w = ah_step (ah_step v)"
+  have ab:
+    "literal_replay [PA0,PB1] v = Some w" "\<not> ah_halted w"
+    "ah_control w = StateE" "ah_head w = s+2"
+    "ah_ones w = insert (s+2) (ah_ones u)"
+    using literal_A0_B1_to_E[OF vr(2) vr(5) seam] vr turn
+    by (simp_all add: w_def)
+  have high: "s+3 \<le> s+3*int k+2"
+    using positive(2) by linarith
+  have joint:
+    "insert (s+2) ({s,s+1} \<union>
+        {i. s+3 \<le> i \<and> i \<le> s+3*int k+2}) =
+       {i. s \<le> i \<and> i \<le> s+3*int k+2}"
+  proof (rule set_eqI)
+    fix x
+    show "x \<in> insert (s+2) ({s,s+1} \<union>
+      {i. s+3 \<le> i \<and> i \<le> s+3*int k+2}) \<longleftrightarrow>
+      x \<in> {i. s \<le> i \<and> i \<le> s+3*int k+2}"
+      using high by (auto; linarith)
+  qed
+  have wtape:
+    "ah_ones w = {i. s-int a \<le> i \<and> i < s-1} \<union>
+       {i. s \<le> i \<and> i \<le> s+3*int k+2}"
+    unfolding ab(5) turn(5)
+    using joint by blast
+  have endcells: "\<And>i. i<3*k+1 \<Longrightarrow>
+       ah_head w + int i \<in> ah_ones w"
+  proof -
+    fix i assume small: "i<3*k+1"
+    have nat_bound: "i \<le> 3*k" using small by simp
+    have bound: "int i \<le> 3*int k" using nat_bound by simp
+    show "ah_head w + int i \<in> ah_ones w"
+      using wtape ab(4) bound by auto
+  qed
+  obtain d where dr:
+    "literal_replay (replicate (3*k+1) PE1) w = Some d"
+    "ah_control d = StateE" "ah_ones d = ah_ones w"
+    "ah_head d = ah_head w+int (3*k+1)" "\<not> ah_halted d"
+    using right_mark_run_admitted[of StateE PE1 w "3*k+1"] ab endcells by auto
+  have cast: "int (a-1) = int a-1"
+  proof -
+    have "1 \<le> a" using positive(1) by simp
+    then show ?thesis using of_nat_diff by simp
+  qed
+  have low:
+    "{i. (s-1)-int (a-1) \<le> i \<and> i < s-1} =
+     {i. s-int a \<le> i \<and> i < s-1}"
+    using cast by (simp add: algebra_simps)
+  have high_run:
+    "{i::int. s-1 < i \<and> i \<le> s-1+int (3*k+3)} =
+     {i. s \<le> i \<and> i \<le> s+3*int k+2}"
+    by (rule set_eqI; auto; linarith)
+  have target_head: "ah_head d = (s-1)+int (3*k+3)+1"
+    using dr(4) ab(4) by simp
+  have target_tape:
+    "ah_ones d = {i. (s-1)-int (a-1) \<le> i \<and> i < s-1} \<union>
+      {i. s-1 < i \<and> i \<le> (s-1)+int (3*k+3)}"
+    using dr(3) wtape low high_run by simp
+  have target_section: "ah_section (s-1) (a-1) (3*k+3) d"
+    unfolding ah_section_def
+    using dr(2,5) target_head target_tape by blast
+  have word: "expand_word ([(PB1,1)] @ suffix_w True k) =
+    [PB1,PE0,PF1] @ replicate 2 PA1 @ [PA0,PB1] @ replicate (3*k+1) PE1"
+    by (simp add: suffix_w_def expand_word_def)
+  have replay: "literal_replay (expand_word ([(PB1,1)] @ suffix_w True k)) c = Some d"
+    using turn(1) vr(1) ab(1) dr(1)
+    by (simp only: word literal_replay_append option.simps)
+  show ?thesis using replay target_section by blast
+qed
+
+
 lemma section_marks_left_of_head:
   assumes "ah_section s a b c" "x \<in> ah_ones c"
   shows "x < ah_head c"
@@ -163,6 +255,44 @@ proof -
       by (rule section_marks_left_of_head[OF section_assm right])
     then show False using next_state by linarith
   qed
+qed
+
+
+lemma odd_live_tail_no_internal_section:
+  assumes exit: "suffix_v_exit s a k 1 c" and positive: "0 < a" "0 < k"
+    and after: "0<t"
+    and before: "t < length (expand_word ([(PB1,1)] @ suffix_w True k))"
+  shows "\<not> ah_section separator left right ((ah_step ^^ t) c)"
+proof -
+  let ?xs = "[PB1]"
+  let ?ys = "[PE0,PF1] @ replicate 2 PA1 @ [PA0,PB1] @ replicate (3*k+1) PE1"
+  have word: "expand_word ([(PB1,1)] @ suffix_w True k) = ?xs @ ?ys"
+    by (simp add: suffix_w_def expand_word_def)
+  obtain d where total:
+      "literal_replay (?xs @ ?ys) c = Some d"
+    using odd_live_tail_admitted[OF exit positive] by (simp only: word; blast)
+  have first: "literal_replay ?xs c = Some (ah_step c)"
+    using odd_v_intermediate_no_section[OF exit] by simp
+  have second: "literal_replay ?ys (ah_step c) = Some d"
+    using total by (subst (asm) literal_replay_append, subst (asm) first, simp)
+  have first_internal: "\<And>n x y z. 0<n \<Longrightarrow> n<length ?xs \<Longrightarrow>
+      \<not> ah_section x y z ((ah_step ^^ n) c)"
+    by simp
+  have second_internal: "\<And>n x y z. 0<n \<Longrightarrow> n<length ?ys \<Longrightarrow>
+      \<not> ah_section x y z ((ah_step ^^ n) (ah_step c))"
+  proof -
+    fix n x y z assume nonzero: "0<n" and bound: "n<length ?ys"
+    show "\<not> ah_section x y z ((ah_step ^^ n) (ah_step c))"
+      by (rule literal_replay_no_internal_section[OF second nonzero bound])
+        simp
+  qed
+  have boundary: "\<And>x y z. 0 < length ?xs \<Longrightarrow>
+      \<not> ah_section x y z (ah_step c)"
+    using odd_v_intermediate_no_section[OF exit] by blast
+  have bound: "t < length (?xs @ ?ys)" using before word by simp
+  show ?thesis
+    by (rule literal_replay_append_no_internal_section[OF first second
+      first_internal second_internal boundary after bound])
 qed
 
 definition odd_terminal_v_shape ::
@@ -270,8 +400,52 @@ proof -
     by (auto simp: literal_terminal_admitted_def)
 qed
 
+
+theorem literal_odd_terminal_no_internal_section:
+  assumes sec: "ah_section s 0 (2*k+1) c" and positive: "1 \<le> k"
+    and after: "0<t" and before: "t < word_ticks (odd_terminal_word k)"
+  shows "\<not> ah_section separator left right ((ah_step ^^ t) c)"
+proof -
+  let ?xs = "expand_word (sweep_prefix (k-1)) @ expand_word (suffix_v k)"
+  let ?ys = "[PB1,PE0]"
+  obtain v where first:
+      "literal_replay ?xs c = Some v"
+      "ah_sweep_west_shape s 0 (s+3) (k-1) v"
+    using literal_sweep_prefix_and_V[of s 0 k 1 c] sec positive
+    by (auto simp: add.commute)
+  have exit: "suffix_v_exit s 0 k 1 v"
+    using suffix_v_exit_of_west[of k s 0 1 v] positive first(2)
+    by (simp add: add.commute)
+  have word: "expand_word (odd_terminal_word k) = ?xs @ ?ys"
+    by (simp add: odd_terminal_word_def odd_terminal_suffix_def expand_word_def)
+  obtain d where total: "literal_replay (?xs @ ?ys) c = Some d"
+    using literal_odd_terminal_macro[OF sec positive]
+    by (auto simp only: literal_terminal_admitted_def word)
+  have second: "literal_replay ?ys v = Some d"
+    using total by (subst (asm) literal_replay_append, subst (asm) first(1), simp)
+  have first_internal: "\<And>n x y z. 0<n \<Longrightarrow> n<length ?xs \<Longrightarrow>
+      \<not> ah_section x y z ((ah_step ^^ n) c)"
+    by (rule literal_sweep_prefix_and_V_no_internal_section[OF sec positive]) simp_all
+  have second_internal: "\<And>n x y z. 0<n \<Longrightarrow> n<length ?ys \<Longrightarrow>
+      \<not> ah_section x y z ((ah_step ^^ n) v)"
+  proof -
+    fix n x y z assume "0<n" "n<length ?ys"
+    then have "n=1" by simp
+    then show "\<not> ah_section x y z ((ah_step ^^ n) v)"
+      using odd_v_intermediate_no_section[OF exit] by simp
+  qed
+  have boundary: "\<And>x y z. 0 < length ?xs \<Longrightarrow>
+      \<not> ah_section x y z v"
+    using first(2) by (auto simp: ah_sweep_west_shape_def ah_section_def)
+  have bound: "t < length (?xs @ ?ys)"
+    using before word expand_word_length[of "odd_terminal_word k"] by simp
+  show ?thesis
+    by (rule literal_replay_append_no_internal_section[OF first(1) second
+      first_internal second_internal boundary after bound])
+qed
+
 ML \<open>
-  val checked = @{thms section_marks_left_of_head odd_v_intermediate_no_section suffix_v_exit_of_west odd_v_live_turn literal_A0_B1_to_E odd_zero_west_terminal_shape literal_odd_terminal_macro odd_terminal_v_literal odd_terminal_v_no_step};
+  val checked = @{thms odd_live_tail_admitted odd_live_tail_no_internal_section section_marks_left_of_head odd_v_intermediate_no_section suffix_v_exit_of_west odd_v_live_turn literal_A0_B1_to_E odd_zero_west_terminal_shape literal_odd_terminal_macro literal_odd_terminal_no_internal_section odd_terminal_v_literal odd_terminal_v_no_step};
   val _ = if null (Thm_Deps.all_oracles checked) andalso
     not (Thm_Deps.has_skip_proof checked) then ()
     else error "Antihydra literal suffix proof depends on an oracle";
