@@ -2398,3 +2398,8 @@ session Comma_Source20_Marker_Rejection in comma_source20_marker_rejection = Com
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_Marker_Cycle_Wrap Comma_Marker_Rejected_Exit
   theories Comma_Source20_Marker_Rejection
+
+session Comma_Cycle_Writer_Requests in comma_cycle_writer_requests = Comma_Symbolic_Source_Live_Cycle_Assembly +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Source_Round_Descriptor
+  theories Comma_Cycle_Writer_Requests
