@@ -152,8 +152,8 @@ def test_worker_requires_every_successful_phase_once(
 def test_worker_cap_uses_cpu_and_shared_memory(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(MEMORY_BUDGET_ENV, str(PYTHON_MEMORY_BYTES))
     monkeypatch.setattr(os, "cpu_count", lambda: 32)
-    monkeypatch.setattr(release_workers, "_linux_limits", lambda: (3, 3 * 1024**3 // 2))
-    assert release_workers.worker_limit(4) <= 2
+    monkeypatch.setattr(release_workers, "_linux_limits", lambda: (3, 1024**3))
+    assert release_workers.worker_limit(4) == 1
     assert release_workers.worker_limit(1) == 1
     with pytest.raises(ValueError, match="worker count"):
         release_workers.worker_limit(release_workers.MAX_WORKERS + 1)

@@ -27,9 +27,6 @@ SERIAL_FILES = frozenset(
         "tests/repository/test_parallel_release.py",
         "tests/repository/test_isabelle_proof_progress.py",
         "tests/repository/test_isabelle_session_watchdog.py",
-        "tests/repository/test_repository_policy.py",
-        "tests/validation/reversal/test_native_dense_reflected.py",
-        "tests/validation/reversal/test_optional_return_miter.py",
     }
 )
 

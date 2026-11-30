@@ -339,9 +339,9 @@ in the unit suite. Classification changes selection, not test assertions,
 fixtures, parameter values, watchdogs or runtime budgets. New long workloads must
 declare their validation role; a failing unit test is not moved merely to hide it.
 
-The default release plan runs up to eight independent pytest processes. The
+The default release plan runs up to twelve independent pytest processes. The
 launcher caps that number by available CPU and memory, with 512 MiB of planning
-headroom for the controller and 448 MiB per worker. The outer guard measures the
+headroom for the controller and 288 MiB per worker. The outer guard measures the
 complete process tree against the existing 4 GiB cap, including collection,
 workers, their descendants and the ordered serial subset. Each test keeps its
 60-second watchdog. Workers use private scratch directories outside the checkout.
@@ -351,8 +351,8 @@ whose parameter cases construct independent contexts. The scheduler balances
 estimated setup, call, and teardown time using phase records from recent guarded
 runs. Use `--timings PATH` to supply a specific run directory. A prior run can
 contribute complete timings even if it was interrupted. The current collection
-determines which tests run. Timing and resource probes, repository-policy
-publication, and explicitly marked `serial` files run without overlapping workers.
+determines which tests run. Timing and resource probes and explicitly marked
+`serial` files run without overlapping workers.
 Mark a test `serial` when it needs an uncontended host or shared ordering.
 
 Read-only dependency, Ruff, documentation and proof-index checks also overlap

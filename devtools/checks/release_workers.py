@@ -16,9 +16,9 @@ from typing import BinaryIO
 from devtools.checks.process_guard import MEMORY_BUDGET_ENV, guard_context_is_live
 from devtools.checks.validation_policy import GIB
 
-MAX_WORKERS = 8
+MAX_WORKERS = 12
 _CONTROLLER_HEADROOM = GIB // 2
-_WORKER_ALLOWANCE = 7 * GIB // 16
+_WORKER_ALLOWANCE = 9 * GIB // 32
 OUTPUT_LIMIT = 8 * 1024**2
 
 
