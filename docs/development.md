@@ -95,6 +95,15 @@ NUMBER_COMPILER_ENABLE_NATIVE_REVERSE=1 NUMBER_COMPILER_ENABLE_REV10_DENSE=1 \
   number-compiler 5rev10 --seed 73 --nth 1024 --format json
 ```
 
+For explicit native spatial-action trials, set
+`NUMBER_COMPILER_REV10_MACRO=1` alongside the dense and family-native
+overrides. The action bank keys each complete packed inlet and band before
+opening child nodes. Set `NUMBER_COMPILER_REV10_CARTIER=1` as well to
+try a source-checked closed Cartier action on periodic interiors. Unresolved
+seams use the packed bank and refused graphs use the exact dense path.
+The native ledger records action hits, leaf work, covered digits and port
+construction. These flags remain opt-in.
+
 The reciprocal CF producer also works in pure Python.
 `NUMBER_COMPILER_ENABLE_CF_PREPARED_PREFIX=1` enables exact rational
 boundary pullback in the final CF block search after at least 256
