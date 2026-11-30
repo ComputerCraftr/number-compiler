@@ -10,12 +10,86 @@ from importlib import import_module
 from importlib.metadata import distribution
 from pathlib import Path
 from random import Random
+from types import ModuleType
 from typing import cast
+from unittest.mock import patch
 
+from number_compiler.hashlife.execution.dyadic_return_transport import (
+    balanced_residue_effect,
+)
+from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.sequences.antihydra import mahler_transient_carry_sheet
+from number_compiler.sequences.antihydra.arithmetic_images import (
+    AntihydraArithmeticImageWorkspace,
+)
 from number_compiler.sequences.antihydra.mahler_transient_carry_sheet import (
     TransientFold,
     fold_transient_returns,
 )
+
+
+def check_balanced_native_leaf_lookup(
+    module: ModuleType, run_leaf: Callable[[int, int], TransientFold]
+) -> None:
+    width = 256
+    # The affine fixed point for (1, 0, 1, 0, 1, 0, 0, 1) repeats the
+    # same low cylinder in the two 128-return children.
+    correction = sum(3 ** (7 - i) << i for i in (0, 2, 4, 7))
+    source = correction * pow(3**8 - 2**8, -1, 2**width) % 2**width
+    native_calls: list[tuple[int, int]] = []
+
+    def observe(value: int, ticks: int) -> TransientFold:
+        native_calls.append((value, ticks))
+        return run_leaf(value, ticks)
+
+    with (
+        patch.object(module, "antihydra_leaf", observe),
+        patch.object(
+            AntihydraArithmeticImageWorkspace,
+            "transient_powered_effect",
+            return_value=None,
+        ),
+        patch.object(
+            mahler_transient_carry_sheet, "select_repeat_response", return_value=None
+        ),
+    ):
+        for cylinder, expected_calls, hits in (
+            (source, 1, 1),
+            (source ^ (1 << 128), 2, 0),
+        ):
+            ledger = ResourceLedger()
+            workspace = AntihydraArithmeticImageWorkspace(ledger, 0, shared_cache=False)
+            native_calls.clear()
+            try:
+                effect = balanced_residue_effect(workspace, width, cylinder)
+                current = cylinder
+                delta = minimum = odd = 0
+                for _ in range(width):
+                    parity = current & 1
+                    current = 3 * current // 2
+                    delta += 2 - 3 * parity
+                    minimum = min(minimum, delta)
+                    odd += parity
+                transfer = effect.transfer
+                assert (
+                    transfer.upper * cylinder + transfer.offset
+                    == transfer.lower * current
+                )
+                assert (effect.delta, effect.minimum, effect.odd_steps) == (
+                    delta,
+                    minimum,
+                    odd,
+                )
+                assert len(native_calls) == expected_calls
+                assert (
+                    ledger.counters.get(
+                        "antihydra_arithmetic_balanced_effect_memo_hits", 0
+                    )
+                    == hits
+                )
+            finally:
+                workspace.dispose()
+            assert ledger.nodes == ledger.entries == 0
 
 
 def main() -> None:
@@ -89,6 +163,7 @@ def main() -> None:
     ):
         assert run(["antihydra", "--nth", "4092", "--max-steps", "2"]) == 2
     assert calls == issued
+    check_balanced_native_leaf_lookup(native, run_leaf)
     print(f"7 installed CLI packets and 256 leaf receipts exact, {calls} native calls")
 
 
