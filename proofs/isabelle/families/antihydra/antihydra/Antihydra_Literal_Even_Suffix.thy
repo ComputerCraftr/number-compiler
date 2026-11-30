@@ -353,14 +353,11 @@ proof -
 qed
 
 ML \<open>
-  val _ = if null (Thm_Deps.all_oracles
-    @{thms even_v_left_run even_left_turn_and_return
-      even_expanded_is_not_section even_suffix_W_literal even_post_V_literal
-      even_post_V_no_early_section}) andalso
-    not (Thm_Deps.has_skip_proof
-      @{thms even_v_left_run even_left_turn_and_return
-        even_expanded_is_not_section even_suffix_W_literal even_post_V_literal
-      even_post_V_no_early_section}) then ()
+  val checked = @{thms even_v_left_run even_left_turn_and_return
+    even_expanded_is_not_section even_suffix_W_literal even_post_V_literal
+    even_post_V_no_early_section};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+    not (Thm_Deps.has_skip_proof checked) then ()
     else error "Antihydra even suffix depends on an oracle";
 \<close>
 end
