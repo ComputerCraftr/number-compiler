@@ -1,0 +1,116 @@
+"""Bounded offline closure for demanded 2rev10 decimal boundary observations.
+
+The supplied roots must come from the same two consecutive source occurrences.
+The closure checks every exterior decimal digit. It proves a finite transition
+property of those supplied words, without authenticating their provenance or
+issuing a production cache entry.
+"""
+
+from __future__ import annotations
+
+from collections import deque
+from dataclasses import dataclass
+
+from number_compiler.arithmetic.fields.radix import value_from_lsd_digits
+from number_compiler.sequences.double_reverse.dyadic_residue import _two_ticks
+
+
+@dataclass(frozen=True, slots=True)
+class ReflectedBoundaryClosure:
+    width: int
+    period: int
+    context: int
+    states: frozenset[tuple[int, bytes]]
+    suffixes: tuple[bytes, ...]
+    physical_growth: tuple[int, ...]
+    checked_edges: int
+
+    def ends(self, phase: int) -> tuple[str, str]:
+        phase %= self.period
+        here = self.suffixes[phase]
+        following = self.suffixes[(phase + 1) % self.period]
+        next_value = value_from_lsd_digits(following, 10)
+        if next_value % 2:
+            raise ValueError("next source projection does not divide by two")
+        prefix_value = next_value // 2 % 10**self.width
+        prefix = f"{prefix_value:0{self.width}d}"[::-1]
+        suffix = "".join(str(digit) for digit in reversed(here[: self.width]))
+        return prefix, suffix
+
+
+def close_reflected_boundary(
+    first: bytes,
+    second: bytes,
+    *,
+    width: int,
+    period: int,
+    max_states: int,
+    max_edges: int,
+) -> ReflectedBoundaryClosure:
+    """Enumerate a source-rooted miter over every ten-digit exterior choice."""
+    if (
+        type(width) is not int
+        or width < 1
+        or type(period) is not int
+        or period < 4
+        or period % 4
+        or type(max_states) is not int
+        or max_states < 2
+        or type(max_edges) is not int
+        or max_edges < 1
+        or type(first) is not bytes
+        or type(second) is not bytes
+        or len(first) != len(second)
+        or len(first) < width + 1
+        or any(digit > 9 for digit in first + second)
+    ):
+        raise ValueError("invalid reflected boundary closure request")
+    context = len(first)
+    output: list[bytes | None] = [None] * period
+    growth: list[int | None] = [None] * period
+    states: set[tuple[int, bytes]] = set()
+    edges = 0
+
+    def record(phase: int, digits: bytes, quiet: int) -> None:
+        if not digits or digits[0] == 0 or int(digits[0] < 5) != quiet:
+            raise ValueError("reflected source violates the phase guard")
+        projected = digits[: width + 1]
+        if len(projected) != width + 1:
+            raise ValueError("reflected source does not cover the observation")
+        if output[phase] is not None and output[phase] != projected:
+            raise ValueError("reflected observation splits at a returning phase")
+        if growth[phase] is not None and growth[phase] != 1 - quiet:
+            raise ValueError("reflected phase has inconsistent width growth")
+        output[phase] = projected
+        growth[phase] = 1 - quiet
+
+    queue = deque(enumerate((first, second)))
+    states.update(queue)
+    while queue:
+        phase, source = queue.popleft()
+        quiet = int(source[0] < 5)
+        record(phase, source, quiet)
+        for exterior in range(10):
+            if edges >= max_edges:
+                raise ValueError("reflected closure edge budget exceeded")
+            successor = _two_ticks(source + bytes((exterior,)), quiet, context)
+            successor_phase = (phase + 2) % period
+            record(successor_phase, successor, 1 - quiet)
+            edges += 1
+            state = (successor_phase, successor)
+            if state not in states:
+                if len(states) >= max_states:
+                    raise ValueError("reflected closure state budget exceeded")
+                states.add(state)
+                queue.append(state)
+    if any(word is None for word in output) or any(bit is None for bit in growth):
+        raise ValueError("reflected closure omits a phase")
+    return ReflectedBoundaryClosure(
+        width,
+        period,
+        context,
+        frozenset(states),
+        tuple(word for word in output if word is not None),
+        tuple(bit for bit in growth if bit is not None),
+        edges,
+    )
