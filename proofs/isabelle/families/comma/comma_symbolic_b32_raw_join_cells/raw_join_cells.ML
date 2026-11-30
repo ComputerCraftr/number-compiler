@@ -40,13 +40,57 @@ struct
         if Thm.term_of (Thm.lhs_of theorem) aconv request andalso
           null (Thm.hyps_of theorem) andalso Thm.nprems_of theorem = 0 andalso
           null (Thm.tpairs_of theorem) then theorem else error (label ^ " changed exact request")
-      fun lookup receiver child =
+      (* Keep receiver row heads opaque while proving the length and each
+         selected nth; only the selected literal spine is traversed. *)
+      val length_facts = Unsynchronized.ref (Termtab.empty : thm Termtab.table)
+      fun length_fact rows =
+        (case Termtab.lookup (!length_facts) rows of SOME fact => fact
+        | NONE => let
+            val length_term = Const (@{const_name size}, fastype_of rows --> natT) $ rows
+            val spine = Comma_Selected_List_Conversion.literal_length_conversion (fn () => ())
+              (Thm.cterm_of ctxt length_term)
+            val fact = Thm.transitive spine (Simplifier.rewrite arithmetic (Thm.rhs_of spine))
+            val _ = length_facts := Termtab.update (rows, fact) (!length_facts)
+          in fact end)
+      fun selected_nth ct =
+        let
+          val normalized = Conv.arg_conv (Simplifier.rewrite arithmetic) ct
+          val step = Conv.rewr_conv (@{thm nth_Cons'} RS @{thm eq_reflection}) (Thm.rhs_of normalized)
+          val test = Conv.fun_conv (Conv.fun_conv (Conv.arg_conv (Simplifier.rewrite arithmetic)))
+            (Thm.rhs_of step)
+          val branch = (Conv.rewr_conv (@{thm if_True} RS @{thm eq_reflection}) else_conv
+            Conv.rewr_conv (@{thm if_False} RS @{thm eq_reflection})) (Thm.rhs_of test)
+          val prefix = Thm.transitive normalized (Thm.transitive step (Thm.transitive test branch))
+        in if Term.head_of (Thm.term_of (Thm.rhs_of prefix)) = @{term "nth :: comma_guarded_row list \<Rightarrow> nat \<Rightarrow> comma_guarded_row"}
+          then Thm.transitive prefix (selected_nth (Thm.rhs_of prefix)) else prefix end
+      fun selected_lookup receiver child =
+        let
+          val rows = (case receiver of Const (name,_) $ xs =>
+            if name = @{const_name comma_sparse_receive} then xs else error "foreign receiver"
+            | _ => error "foreign receiver")
+          val request = receiver $ child
+          val definition = Conv.rewr_conv (@{thm comma_sparse_receive_def} RS @{thm eq_reflection})
+            (Thm.cterm_of ctxt request)
+          val condition = Conv.fun_conv (Conv.fun_conv (Conv.arg_conv
+            (fn ct => let
+              val length_rewrite = Conv.arg_conv (Conv.rewr_conv (length_fact rows)) ct
+              in Thm.transitive length_rewrite (Simplifier.rewrite arithmetic (Thm.rhs_of length_rewrite)) end)))
+            (Thm.rhs_of definition)
+          val branch = (Conv.rewr_conv (@{thm if_True} RS @{thm eq_reflection}) else_conv
+            Conv.rewr_conv (@{thm if_False} RS @{thm eq_reflection})) (Thm.rhs_of condition)
+          val prefix = Thm.transitive definition (Thm.transitive condition branch)
+          val rhs = Thm.term_of (Thm.rhs_of prefix)
+        in if Term.head_of rhs = @{term "nth :: comma_guarded_row list \<Rightarrow> nat \<Rightarrow> comma_guarded_row"}
+          then Thm.transitive prefix (selected_nth (Thm.rhs_of prefix))
+          else Simplifier.rewrite lookup_context (Thm.cterm_of ctxt request) end
+      fun lookup parent receiver child =
         let val request = receiver $ child
         in case Termtab.lookup (!lookups) request of
           SOME fact => (lookup_hits := !lookup_hits + 1; exact "receiver lookup" request fact)
         | NONE => let
-            val fact = timed "lookup" (fn () =>
-              Simplifier.rewrite lookup_context (Thm.cterm_of ctxt request)) |> exact "receiver lookup" request
+            val fact = Comma_Proof_Profile.detail_scope session "sparse-cell-join" (SOME cid) parent
+              "receiver-lookup" (fn _ => timed "lookup" (fn () =>
+                selected_lookup receiver child)) |> exact "receiver lookup" request
             val _ = ignore (HOLogic.dest_list (Thm.term_of (Thm.rhs_of fact)))
             val _ = lookups := Termtab.update (request,fact) (!lookups)
             val _ = lookup_misses := !lookup_misses + 1
@@ -56,18 +100,18 @@ struct
           "raw-cell-join" (fn parent => let
             val inputs = HOLogic.dest_list left
             val _ = if length (HOLogic.dest_list receivers) = 46 then () else error "raw join needs 46 receivers"
-            val _ = Output.physical_stderr ("raw cell join class=" ^ Int.toString cid ^
-              " input_cells=" ^ Int.toString (length inputs) ^ "\n")
+            val _ = Comma_Proof_Profile.report ("raw cell join class=" ^ Int.toString cid ^
+              " input_cells=" ^ Int.toString (length inputs))
             val receiver = @{term comma_sparse_receive} $ receivers
             val join = @{term comma_guarded_decade_join} $ nat span
             val append = Term.head_of @{term "(xs::comma_guarded_row) @ ys"}
             fun one index cell =
               Comma_Proof_Profile.detail_scope session "sparse-cell-join" (SOME cid) parent
-                "singleton-receiver" (fn _ => let
+                "singleton-receiver" (fn invocation => let
                   val (_,out) = HOLogic.dest_prod cell
                   val lookup_rules = (case strip_comb out of
                       (Const (name,_),[child]) => if name = @{const_name Comma_Guarded_Live}
-                        then [lookup receiver child] else error "foreign unary join action"
+                        then [lookup invocation receiver child] else error "foreign unary join action"
                     | (Const (name,_),[]) => if name = @{const_name Comma_Guarded_Invalid}
                         then [] else error "foreign nullary join action"
                     | (Const (name,_),[_,_]) => if name = @{const_name Comma_Guarded_Stop}
@@ -75,8 +119,24 @@ struct
                     | _ => error "nonliteral join action")
                   val singleton = HOLogic.mk_list @{typ "nat \<times> comma_guarded_decade"} [cell]
                   val request = join $ singleton $ receiver
-                  val fact = timed "singleton" (fn () => Simplifier.rewrite
-                    (raw_context |> Simplifier.add_simps lookup_rules) (Thm.cterm_of ctxt request))
+                  fun target_live lookup_fact =
+                    let
+                      val source = Conv.rewr_conv (@{thm comma_sparse_join_live} RS @{thm eq_reflection})
+                        (Thm.cterm_of ctxt request)
+                      val selected = Conv.fun_conv (Conv.arg_conv (Conv.arg_conv
+                        (Conv.rewr_conv lookup_fact))) (Thm.rhs_of source)
+                      val masked = Conv.fun_conv (Conv.arg_conv (Simplifier.rewrite raw_context))
+                        (Thm.rhs_of selected)
+                      val empty = Conv.arg_conv (Conv.rewr_conv (@{thm comma_sparse_join_nil} RS @{thm eq_reflection}))
+                        (Thm.rhs_of masked)
+                      val append_eq = Comma_Sparse_Insert_Prefix.literal_append (Thm.rhs_of empty)
+                    in Thm.transitive source (Thm.transitive selected (Thm.transitive masked
+                      (Thm.transitive empty append_eq))) end
+                  val fact = Comma_Proof_Profile.detail_scope session "sparse-cell-join" (SOME cid) invocation
+                    "receiver-masked-join" (fn _ => timed "singleton" (fn () =>
+                      case lookup_rules of [lookup_fact] => target_live lookup_fact
+                      | [] => Simplifier.rewrite raw_context (Thm.cterm_of ctxt request)
+                      | _ => error "unexpected receiver lookup count"))
                     |> exact "singleton join" request
                   val _ = ignore (HOLogic.dest_list (Thm.term_of (Thm.rhs_of fact)))
                   val _ = if index mod 8 = 0 then Comma_Proof_Profile.report

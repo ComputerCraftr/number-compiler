@@ -1805,3 +1805,9 @@ session Comma_Symbolic_Future_MDD_Lookup_Alignment in comma_symbolic_future_mdd_
   options [document = false, quick_and_dirty = false]
   theories
     Comma_M204_MDD_Lookup_Alignment
+
+session Comma_Symbolic_B32_Raw_Join_Row0_Pilot in comma_symbolic_b32_raw_join_row0_pilot = Comma_Symbolic_B32_Level_0 +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_B32_Raw_Join_Cells
+  theories
+    Comma_Symbolic_B32_Raw_Join_Row0_Pilot
