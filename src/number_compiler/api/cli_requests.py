@@ -4,9 +4,17 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from functools import lru_cache
 from typing import TYPE_CHECKING
 
+from number_compiler.api.cli_oeis import (
+    OEIS_COMMANDS,
+    OEISCommand,
+    OEISProjection,
+    OEISRequest,
+    oeis_command,
+)
 from number_compiler.api.cli_types import (
     IndexPresentation,
     ObservationOptions,
@@ -39,7 +47,7 @@ from number_compiler.api.query_types import (
     QueryOptionError,
     ReverseAddTermQuery,
 )
-from number_compiler.api.registry_cli import family_option_groups
+from number_compiler.api.registry_cli import family_option_groups, presentation_options
 from number_compiler.arithmetic.contracts.family_identity import (
     FamilyId,
     family_id,
@@ -171,6 +179,7 @@ def parser(
     *,
     demanded_family: FamilyId | None = None,
     registry: Mapping[FamilyId, FamilySpec] | None = None,
+    demanded_oeis: str | None = None,
 ) -> argparse.ArgumentParser:
     """Register all names while constructing only the demanded family's actions."""
     capabilities = _CAPABILITIES if registry is None else registry
@@ -182,15 +191,22 @@ def parser(
     if demanded_family is not None and demanded_family not in capabilities:
         unknown_family = demanded_family.value
         raise ValueError(f"unknown demanded CLI family: {unknown_family}")
-    selected_family = None if demanded_family is None else demanded_family.value
+    routes = OEIS_COMMANDS if registry is None else {}
+    if demanded_oeis is not None and demanded_oeis not in routes:
+        raise ValueError(f"unknown demanded OEIS command: {demanded_oeis}")
+    selected_family = demanded_oeis or (
+        None if demanded_family is None else demanded_family.value
+    )
     command = argparse.ArgumentParser(
         prog="number-compiler",
-        description="Exact family terms: number-compiler FAMILY --nth N [--info NAME].",
+        description="Exact terms: number-compiler FAMILY or OEIS-ID --nth N.",
     )
     command.add_argument("--list-families", action="store_true")
     families = command.add_subparsers(dest="family")
     for family, spec in capabilities.items():
         family_name = family.value
+        if family_name in routes:
+            continue
         family_parser = families.add_parser(
             family_name,
             help=f"index unit: {spec.unit}",
@@ -207,15 +223,26 @@ def parser(
         if selected_family is not None and family_name != selected_family:
             continue
         _add_family_options(family_parser, spec)
+    for route in routes.values():
+        spec = capabilities[route.family]
+        oeis_parser = families.add_parser(
+            route.identifier,
+            help=f"{route.identifier.upper()}: {route.description}",
+            description=(
+                f"{route.identifier.upper()}: {route.description} "
+                f"OEIS offset {route.offset}."
+            ),
+        )
+        if selected_family is not None and route.identifier != selected_family:
+            continue
+        if route.legacy_family_options:
+            _add_family_options(oeis_parser, spec)
+        else:
+            _add_oeis_options(oeis_parser, route)
     return command
 
 
-def _add_family_options(command: argparse.ArgumentParser, spec: FamilySpec) -> None:
-    options = family_option_groups(spec)
-    groups = {heading: command.add_argument_group(heading) for heading in options}
-    selectors = groups[OptionGroup.SELECTION].add_mutually_exclusive_group(
-        required=True
-    )
+def _add_nth_selectors(selectors: argparse._MutuallyExclusiveGroup) -> None:
     selectors.add_argument("--nth", type=cli_index_token, action=UniqueValue)
     selectors.add_argument(
         "--nth-power10",
@@ -224,6 +251,32 @@ def _add_family_options(command: argparse.ArgumentParser, spec: FamilySpec) -> N
         metavar="K",
         help="exact term index 10^K, with K >= 0",
     )
+
+
+def _add_oeis_options(command: argparse.ArgumentParser, route: OEISCommand) -> None:
+    _add_nth_selectors(command.add_mutually_exclusive_group(required=True))
+    for name, option in presentation_options().items():
+        if name == "no_value":
+            continue
+        if name == "format":
+            option = replace(
+                option, choices=(OutputFormatId.VALUE.value, OutputFormatId.JSON.value)
+            )
+        _add_option(command.add_argument, option)
+    for name, value in route.fixed_options:
+        _add_option(
+            command.add_argument,
+            OptionSpec(value, (), name=name, help=f"fixed source value {value}"),
+        )
+
+
+def _add_family_options(command: argparse.ArgumentParser, spec: FamilySpec) -> None:
+    options = family_option_groups(spec)
+    groups = {heading: command.add_argument_group(heading) for heading in options}
+    selectors = groups[OptionGroup.SELECTION].add_mutually_exclusive_group(
+        required=True
+    )
+    _add_nth_selectors(selectors)
     if spec.palindrome_search:
         selectors.add_argument(
             f"--{SelectorId.FIRST_PALINDROME.value}",
@@ -320,16 +373,23 @@ _CANONICAL_PARSER = parser
 
 
 @lru_cache(maxsize=32)
-def _stock_parser(demanded_family: FamilyId | None) -> argparse.ArgumentParser:
-    return _CANONICAL_PARSER(demanded_family=demanded_family)
+def _stock_parser(
+    demanded_family: FamilyId | None, demanded_oeis: str | None
+) -> argparse.ArgumentParser:
+    return _CANONICAL_PARSER(
+        demanded_family=demanded_family, demanded_oeis=demanded_oeis
+    )
 
 
 def parse_request(
     argv: list[str],
     *,
     registry: Mapping[FamilyId, FamilySpec] | None = None,
-) -> QueryRequest | None:
+) -> QueryRequest | OEISRequest | None:
     capabilities = _CAPABILITIES if registry is None else registry
+    route = oeis_command(argv[0]) if argv and registry is None else None
+    if route is not None and route.identifier != argv[0]:
+        argv = [route.identifier, *argv[1:]]
     demanded_family: FamilyId | None = None
     if argv:
         try:
@@ -338,11 +398,16 @@ def parse_request(
             candidate = None
         if candidate in capabilities:
             demanded_family = candidate
-    command = (
-        _stock_parser(demanded_family)
-        if registry is None and parser is _CANONICAL_PARSER
-        else parser(demanded_family=demanded_family, registry=capabilities)
-    )
+    if registry is None and parser is _CANONICAL_PARSER:
+        command = _stock_parser(
+            demanded_family, None if route is None else route.identifier
+        )
+    elif route is not None:
+        command = parser(
+            demanded_family=demanded_family, demanded_oeis=route.identifier
+        )
+    else:
+        command = parser(demanded_family=demanded_family, registry=capabilities)
     args = command.parse_args(argv)
     if args.list_families:
         if args.family is not None:
@@ -352,7 +417,55 @@ def parse_request(
         command.error(
             "choose a family and --nth N; use --list-families for available families"
         )
+    if route is not None and not route.legacy_family_options:
+        return _oeis_request_from_args(args, route, capabilities[route.family])
     return _request_from_args(args, capabilities)
+
+
+def _oeis_request_from_args(
+    args: argparse.Namespace, route: OEISCommand, spec: FamilySpec
+) -> OEISRequest:
+    limit = require_integer(args.max_index_bits, "--max-index-bits", 1)
+    index, index_presentation = _nth_index(args, limit)
+    if index < route.offset:
+        raise ValueError(
+            f"{route.identifier.upper()} index must be at least {route.offset}"
+        )
+    fixed = dict(route.fixed_options)
+    for name, value in fixed.items():
+        if getattr(args, name) != value:
+            flag = "--" + name.replace("_", "-")
+            raise ValueError(
+                f"{flag} is fixed to {value} for {route.identifier.upper()}"
+            )
+    presentation = PresentationOptions(
+        index=index_presentation,
+        format=OutputFormatId(args.format),
+        output_base=args.output_base,
+        max_output_bits=args.max_output_bits,
+    )
+    native = None
+    if route.projection is OEISProjection.TERM and (
+        index != 0 or route.value_at_zero is None
+    ):
+        execution = spec.build_term_query(index + route.index_shift, fixed)
+        native = QueryRequest(
+            execution,
+            replace(presentation, index=IndexPresentation()),
+            max_index_bits=limit + max(0, route.index_shift).bit_length(),
+        )
+        _validate_request(native, frozenset(), spec)
+    return OEISRequest(route, index, presentation, native)
+
+
+def _nth_index(args: argparse.Namespace, limit: int) -> tuple[int, IndexPresentation]:
+    if args.nth_power10 is None:
+        return bounded_index(args.nth, limit), IndexPresentation()
+    exponent = bounded_index(args.nth_power10, limit.bit_length())
+    return (
+        power10_index(exponent, limit),
+        IndexPresentation(IndexEncoding.POWER10, exponent),
+    )
 
 
 def _request_from_args(
@@ -373,12 +486,6 @@ def _request_from_args(
     event_count = (
         None if event_token is None else bounded_index(event_token, max_index_bits)
     )
-    power10_token = getattr(args, "nth_power10", None)
-    exponent = (
-        None
-        if power10_token is None
-        else bounded_index(power10_token, max_index_bits.bit_length())
-    )
     palindrome_token = getattr(args, "palindrome_horizon", None)
     selector = (
         SelectorId.FIRST_PALINDROME
@@ -389,6 +496,7 @@ def _request_from_args(
         if event_count is not None
         else SelectorId.NTH
     )
+    index_presentation = IndexPresentation()
     if palindrome_token is not None:
         index = bounded_index(palindrome_token, max_index_bits)
     elif selector is SelectorId.VERIFY:
@@ -397,16 +505,12 @@ def _request_from_args(
         if event_count is None:
             raise AssertionError("events selector lost its event count")
         index = event_count
-    elif exponent is not None:
-        index = power10_index(exponent, max_index_bits)
     else:
-        index = bounded_index(args.nth, max_index_bits)
+        index, index_presentation = _nth_index(args, max_index_bits)
     execution = _execution_query(args, selector, index, certificate, spec)
     observations = _observation_query(args, selector, spec)
     presentation = PresentationOptions(
-        index=IndexPresentation(IndexEncoding.POWER10, exponent)
-        if exponent is not None
-        else IndexPresentation(),
+        index=index_presentation,
         format=OutputFormatId(args.format),
         output_base=args.output_base,
         max_output_bits=args.max_output_bits,

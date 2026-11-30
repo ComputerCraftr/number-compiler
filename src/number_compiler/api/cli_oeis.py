@@ -5,8 +5,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 from types import MappingProxyType
+from typing import TYPE_CHECKING
 
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
+
+if TYPE_CHECKING:
+    from number_compiler.api.cli_types import PresentationOptions, QueryRequest
+    from number_compiler.api.output_schema import IndexValue
 
 
 class OEISProjection(StrEnum):
@@ -25,10 +30,23 @@ class OEISCommand:
     divisor: int
     fixed_options: tuple[tuple[str, int], ...]
     description: str
-    max_index: int | None = None
     value_at_zero: int | None = None
     projection: OEISProjection = OEISProjection.TERM
     legacy_family_options: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class OEISRequest:
+    """An OEIS coordinate and its admitted native request, when applicable."""
+
+    command: OEISCommand
+    index: int
+    presentation: PresentationOptions
+    native: QueryRequest | None
+
+    @property
+    def presentation_index(self) -> IndexValue:
+        return self.presentation.index.value(self.index)
 
 
 _COMMANDS = (

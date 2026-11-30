@@ -6,15 +6,21 @@ import json
 import sys
 
 from number_compiler.api import cli_render as _rendering
+from number_compiler.api.cli_oeis import OEISProjection, OEISRequest
 from number_compiler.api.cli_requests import parse_request
 from number_compiler.api.cli_types import QueryRequest
-from number_compiler.api.observation_types import OutputFormat, SelectorId
+from number_compiler.api.observation_types import IndexUnit, OutputFormat, SelectorId
 from number_compiler.api.output_schema import (
     JsonValue,
+    QueryResult,
     UnresolvedErrorPacket,
     query_result,
 )
-from number_compiler.api.query_types import FirstPalindromeQuery, is_term_query
+from number_compiler.api.query_types import (
+    FirstPalindromeQuery,
+    PrimeTermQuery,
+    is_term_query,
+)
 from number_compiler.api.registry_adapters import (
     resolve_scalar_value_adapter,
     resolve_verification_adapter,
@@ -42,7 +48,7 @@ def _verify(request: QueryRequest) -> int:
 
 
 def _unresolved_packet(
-    request: QueryRequest, error: UnresolvedSequenceTerm
+    request: QueryRequest | OEISRequest, error: UnresolvedSequenceTerm
 ) -> UnresolvedErrorPacket:
     return {
         "code": "unresolved_sequence_boundary",
@@ -51,6 +57,27 @@ def _unresolved_packet(
         "certificate_id": error.certificate_id,
         "reason": error.reason,
     }
+
+
+def _response_packet(
+    request: QueryRequest | OEISRequest,
+    value: str | None,
+    info: dict[str, dict[str, JsonValue]],
+    boundary: UnresolvedSequenceTerm | None,
+) -> QueryResult:
+    if isinstance(request, OEISRequest):
+        name, unit = request.command.identifier, IndexUnit.OEIS_INDEX
+    else:
+        name, unit = request.family.value, request.index_unit
+    return query_result(
+        family=name,
+        index=request.presentation_index,
+        index_unit=unit.value,
+        output_base=request.presentation.output_base,
+        value=value,
+        info=info,
+        error=None if boundary is None else _unresolved_packet(request, boundary),
+    )
 
 
 def _execute(
@@ -135,6 +162,58 @@ def _execute(
         return value, info, context.unresolved_boundary, information_unresolved(info)
 
 
+def _prime_count(index: int, shared_cache: bool) -> int:
+    from number_compiler.sequences.prime.select import PrimePrefixRank
+
+    budgets = PrimeTermQuery(0)
+    owner = PrimePrefixRank(
+        max_states=budgets.max_prime_states,
+        max_work=budgets.max_prime_work,
+        max_stages=budgets.max_prime_stages,
+        shared_cache=shared_cache,
+    )
+    try:
+        return owner.count_leq(index)
+    finally:
+        owner.close()
+
+
+def _execute_oeis(
+    request: OEISRequest, shared_cache: bool
+) -> tuple[
+    str | None, dict[str, dict[str, JsonValue]], UnresolvedSequenceTerm | None, bool
+]:
+    command, native = request.command, request.native
+    if native is not None and command.divisor == 1:
+        return _execute(native, shared_cache)
+    ceiling = request.presentation.max_output_bits
+    if command.projection is OEISProjection.PRIME_COUNT:
+        value = _prime_count(request.index, shared_cache)
+    elif request.index == 0 and command.value_at_zero is not None:
+        value = command.value_at_zero
+    else:
+        if native is None or not is_term_query(native.execution):
+            raise AssertionError("OEIS term route requires an admitted native query")
+        from number_compiler.api.number_api import NumberCompiler
+
+        compiler = NumberCompiler(shared_cache=shared_cache)
+        cap = ceiling + (command.divisor - 1).bit_length()
+        endpoint = compiler.nth(native.execution, max_bits=cap)
+        value, remainder = divmod(endpoint, command.divisor)
+        if remainder:
+            raise ValueError(
+                "native term is not divisible by the OEIS route multiplier"
+            )
+    if value.bit_length() > ceiling:
+        raise ValueError(f"output exceeds --max-output-bits ({ceiling})")
+    return (
+        _rendering.radix_string(value, request.presentation.output_base),
+        {},
+        None,
+        False,
+    )
+
+
 def main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
     """Execute the CLI; embedded validation may disable process-cache reuse."""
     if argv is not None and (
@@ -142,33 +221,24 @@ def main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
     ):
         print("number-compiler: argv must be a list of strings", file=sys.stderr)
         return 2
-    request: QueryRequest | None = None
+    request: QueryRequest | OEISRequest | None = None
     try:
         request = parse_request(list(sys.argv[1:]) if argv is None else argv)
         if request is None:
             print("\n".join(family_listing()))
             return 0
-        if request.selector is SelectorId.VERIFY:
+        if isinstance(request, QueryRequest) and request.selector is SelectorId.VERIFY:
             return _verify(request)
         from number_compiler.api.json_output import json_integers
 
-        value, info, boundary, info_refusal = _execute(request, shared_cache)
+        if isinstance(request, OEISRequest):
+            value, info, boundary, info_refusal = _execute_oeis(request, shared_cache)
+        else:
+            value, info, boundary, info_refusal = _execute(request, shared_cache)
         if request.presentation.format is OutputFormat.JSON:
             print(
                 json.dumps(
-                    json_integers(
-                        query_result(
-                            family=request.family.value,
-                            index=request.presentation_index,
-                            index_unit=request.index_unit.value,
-                            output_base=request.presentation.output_base,
-                            value=value,
-                            info=info,
-                            error=None
-                            if boundary is None
-                            else _unresolved_packet(request, boundary),
-                        )
-                    ),
+                    json_integers(_response_packet(request, value, info, boundary)),
                     sort_keys=True,
                 )
             )
@@ -189,17 +259,7 @@ def main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
 
             print(
                 json.dumps(
-                    json_integers(
-                        query_result(
-                            family=request.family.value,
-                            index=request.presentation_index,
-                            index_unit=request.index_unit.value,
-                            output_base=request.presentation.output_base,
-                            value=None,
-                            info={},
-                            error=_unresolved_packet(request, exc),
-                        )
-                    ),
+                    json_integers(_response_packet(request, None, {}, exc)),
                     sort_keys=True,
                 )
             )
