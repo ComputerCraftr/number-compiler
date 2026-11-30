@@ -1789,3 +1789,14 @@ session Comma_Symbolic_B32_Row_Checkpoint in comma_symbolic_b32_row_checkpoint =
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Row_Checkpoint
+
+session Comma_Symbolic_B32_Raw_Join_Cells in comma_symbolic_b32_raw_join_cells = Comma_Symbolic_B32_Row_Profile +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Sparse_Insert_Prefix
+  theories
+    Comma_Symbolic_B32_Raw_Join_Cells
+
+session Comma_Symbolic_B32_Raw_Join_Cells_Smoke in comma_symbolic_b32_raw_join_cells_smoke = Comma_Symbolic_B32_Raw_Join_Cells +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Raw_Join_Cells_Smoke
