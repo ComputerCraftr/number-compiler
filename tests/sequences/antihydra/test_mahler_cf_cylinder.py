@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Iterator
 from fractions import Fraction
-from itertools import product
+from itertools import count, islice, product
 from typing import cast
 
 import pytest
@@ -81,6 +81,11 @@ def test_literal_forces_matches_fraction_reference() -> None:
                 assert not literal_forces(matrix, horizon)
 
 
+def _literal_power5_digits() -> Iterator[int]:
+    for exponent in count(1):
+        yield from map(int, str(int.__pow__(5, exponent)))
+
+
 def literal_cylinder(
     horizon: int, budget: int
 ) -> tuple[int, tuple[tuple[int, int], tuple[int, int]]]:
@@ -91,18 +96,11 @@ def literal_cylinder(
     Exponential search bounds the first success; binary search finds it exactly.
     """
     digits: list[int] = []
-    exponent = 1
-    row: Iterator[str] = iter(())
+    source = _literal_power5_digits()
 
     def matrix_at(length: int) -> tuple[tuple[int, int], tuple[int, int]]:
-        nonlocal exponent, row
-        while len(digits) < length:
-            char = next(row, None)
-            if char is None:
-                row = iter(str(int.__pow__(5, exponent)))
-                exponent += 1
-                char = next(row)
-            digits.append(int(char))
+        if length > len(digits):
+            digits.extend(islice(source, length - len(digits)))
         return literal_matrix(digits[:length])
 
     if budget <= 0:
@@ -227,15 +225,11 @@ def test_full_horizon_cylinder_is_decisive_at_exactly_its_last_coefficient(
     assert {count % 2 for count in compared_counts} == {0, 1}
     count = result["coefficient_count"]
     assert isinstance(count, int) and count == 540
-    digits: list[int] = []
-    exponent = 1
-    while len(digits) < count:
-        digits.extend(int(char) for char in str(int.__pow__(5, exponent)))
-        exponent += 1
-    expected = literal_matrix(digits[:count])
+    digits = list(islice(_literal_power5_digits(), count))
+    expected = literal_matrix(digits)
     assert result["matrix"] == expected
     assert literal_forces(expected, 4096)
-    assert not literal_forces(literal_matrix(digits[: count - 1]), 4096)
+    assert not literal_forces(literal_matrix(digits[:-1]), 4096)
     assert ledger.nodes == ledger.entries == 0
 
 
@@ -328,12 +322,7 @@ def test_literal_cylinder_finds_first_decisive_ordered_prefix(
     monkeypatch.setitem(globals(), "literal_forces", counted)
     count, matrix = literal_cylinder(horizon, 20000)
     assert checks <= 2 * count.bit_length()
-    digits: list[int] = []
-    exponent = 1
-    while len(digits) < count:
-        digits.extend(int(char) for char in str(int.__pow__(5, exponent)))
-        exponent += 1
-    digits = digits[:count]
+    digits = list(islice(_literal_power5_digits(), count))
     assert matrix == literal_matrix(digits)
     assert literal_forces(matrix, horizon)
     if count > 1:

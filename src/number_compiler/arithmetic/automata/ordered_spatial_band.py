@@ -128,6 +128,13 @@ def _split(length: int) -> int:
     return length // 2 if length > 16 else 0
 
 
+def _band_key(source24: int, start: int, length: int, span: int) -> BandKey:
+    """Include exactly the lower causal halo of this spatial cut."""
+    below = min(start, span)
+    inlet = (source24 >> (24 * (start - below))) & packed._LOW_MASKS[length + below]
+    return inlet, length, below, span
+
+
 def _candidate_words(width: int, span: int) -> int:
     """Conservative 64-bit units for one tree, its maps and build scratch."""
     total = width + span
@@ -225,9 +232,7 @@ def compile_ordered_spatial_band(
     values: list[SpatialBand] = []
     while pending:
         lo, length, joining = pending.pop()
-        below = min(lo, span)
-        inlet = (source24 >> (24 * (lo - below))) & packed._LOW_MASKS[length + below]
-        key = (inlet, length, below, span)
+        key = _band_key(source24, lo, length, span)
         if joining:
             high = values.pop()
             low = values.pop()
@@ -283,9 +288,7 @@ def has_reusable_band(
     pending = [(0, total)]
     while pending:
         lo, length = pending.pop()
-        below = min(lo, span)
-        inlet = (source24 >> (24 * (lo - below))) & packed._LOW_MASKS[length + below]
-        key = (inlet, length, below, span)
+        key = _band_key(source24, lo, length, span)
         if key in old or (length > 16 and key in raw):
             return True
         mid = _split(length)
