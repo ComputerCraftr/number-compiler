@@ -2166,3 +2166,16 @@ session Comma_Symbolic_Source_Point_Unique in comma_symbolic_source_point_unique
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_Round_Unique
   theories Comma_Symbolic_Source_Point_Unique
+
+session Comma_Symbolic_Source_Point_Compiler in comma_symbolic_source_point_compiler = Comma_Symbolic_Source_Point_Trace +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Boundary_Round_Guards Comma_Symbolic_Near_Source
+  theories Comma_Symbolic_Source_Point_Compiler
+
+session Comma_Symbolic_Source_Live_N7_Control in comma_symbolic_source_live_n7_control = Comma_Symbolic_Source_Point_Compiler +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_Source_Live_N7_Control
+
+session Comma_Symbolic_Source_Live_N7_Follow in comma_symbolic_source_live_n7_follow = Comma_Symbolic_Source_Live_N7_Control +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_Source_Live_N7_Follow
