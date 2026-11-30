@@ -484,6 +484,235 @@ lemma section_entry_ports:
       presburger)+
 
 
+definition ah_sweep_shape ::
+  "int \<Rightarrow> nat \<Rightarrow> int \<Rightarrow> nat \<Rightarrow> ah_configuration \<Rightarrow> bool" where
+  "ah_sweep_shape s a m j c \<longleftrightarrow>
+    ah_control c = StateE \<and> \<not> ah_halted c \<and>
+    ah_head c = m + 1 \<and> s + 1 \<le> m \<and>
+    ah_ones c = {i. s - int a \<le> i \<and> i < s} \<union>
+      {i. s < i \<and> i \<le> m} \<union>
+      {i. m + 2 \<le> i \<and> i \<le> m + int (3*j) + 1}"
+
+lemma section_initial_sweep:
+  assumes sec: "ah_section s a b c" and positive: "0 < b"
+  shows "ah_sweep_shape s a (s + int b) 0 c"
+proof -
+  have bound: "s + 1 \<le> s + int b" using positive by simp
+  have empty: "{i::int. s + int b + 2 \<le> i \<and> i \<le> s + int b + 1} = {}"
+    by auto
+  show ?thesis
+    using sec bound by (simp add: ah_sweep_shape_def ah_section_def empty)
+qed
+
+
+lemma section_marks_left_of_head:
+  assumes sec: "ah_section s a b c" and mark: "i \<in> ah_ones c"
+  shows "i < ah_head c"
+proof -
+  have head: "ah_head c = s + int b + 1" using sec by (simp add: ah_section_def)
+  have bounds: "i < s \<or> i \<le> s + int b"
+    using sec mark by (auto simp: ah_section_def)
+  have nonnegative: "0 \<le> int b" by simp
+  show ?thesis using head bounds nonnegative by linarith
+qed
+
+
+lemma section_observes_E0:
+  assumes sec: "ah_section s a b c"
+  shows "observed_port c = PE0"
+proof -
+  have control: "ah_control c = StateE" using sec by (simp add: ah_section_def)
+  have blank: "ah_head c \<notin> ah_ones c"
+    using section_marks_left_of_head[OF sec] by auto
+  show ?thesis using control blank by (simp add: ah_read_def)
+qed
+
+lemma non_E0_port_is_not_section:
+  assumes "observed_port c \<noteq> PE0"
+  shows "\<not> ah_section s a b c"
+  using assms section_observes_E0 by blast
+
+lemma intermediate_sweep_is_not_section:
+  assumes shape: "ah_sweep_shape s a m j c" and progressed: "0 < j"
+  shows "\<not> ah_section s' a' b' c"
+proof
+  assume sec: "ah_section s' a' b' c"
+  have positive: "1 \<le> int (3*j)" using progressed by simp
+  have mark: "m+2 \<in> ah_ones c"
+    using shape positive by (auto simp: ah_sweep_shape_def)
+  have head: "ah_head c = m+1" using shape by (simp add: ah_sweep_shape_def)
+  have "m+2 < ah_head c" using section_marks_left_of_head[OF sec mark] .
+  then show False using head by simp
+qed
+
+lemma literal_east_turn:
+  assumes live: "\<not> ah_halted c"
+    and control: "ah_control c = StateE"
+    and blank: "ah_head c \<notin> ah_ones c"
+    and left: "ah_head c - 1 \<in> ah_ones c"
+  defines "d \<equiv> ah_step (ah_step c)"
+  shows "literal_replay [PE0,PF1] c = Some d"
+    "ah_control d = StateA"
+    "\<not> ah_halted d"
+    "ah_head d = ah_head c"
+    "ah_ones d = insert (ah_head c) (ah_ones c - {ah_head c-1})"
+  using live control blank left
+  by (simp add: d_def ah_step_def ah_read_def ah_write_def algebra_simps; auto)+
+
+
+
+lemma literal_north_turn:
+  assumes live: "\<not> ah_halted c"
+    and control: "ah_control c = StateA"
+    and blank: "ah_head c \<notin> ah_ones c"
+    and next_blank: "ah_head c + 1 \<notin> ah_ones c"
+  defines "d \<equiv> ah_step (ah_step c)"
+  shows "literal_replay [PA0,PB0] c = Some d"
+    "ah_control d = StateC"
+    "\<not> ah_halted d"
+    "ah_head d = ah_head c"
+    "ah_ones d = insert (ah_head c) (ah_ones c)"
+  using live control blank next_blank
+  by (simp add: d_def ah_step_def ah_read_def ah_write_def algebra_simps; auto)+
+
+lemma literal_west_turn:
+  assumes live: "\<not> ah_halted c" and control: "ah_control c = StateC"
+    and blank: "ah_head c \<notin> ah_ones c"
+    and m1: "ah_head c - 1 \<in> ah_ones c"
+  defines "d \<equiv> ah_step (ah_step c)"
+  shows "literal_replay [PC0,PD1] c = Some d"
+    "ah_control d = StateB"
+    "\<not> ah_halted d"
+    "ah_head d = ah_head c - 2"
+    "ah_ones d = insert (ah_head c) (ah_ones c) - {ah_head c-1}"
+  using live control blank m1
+  by (simp add: d_def ah_step_def ah_read_def ah_write_def algebra_simps;
+      auto)+
+
+definition ah_sweep_west_shape ::
+  "int \<Rightarrow> nat \<Rightarrow> int \<Rightarrow> nat \<Rightarrow> ah_configuration \<Rightarrow> bool" where
+  "ah_sweep_west_shape s a m j c \<longleftrightarrow>
+    ah_control c = StateB \<and> \<not> ah_halted c \<and>
+    ah_head c = m - 2 \<and> s + 2 \<le> m \<and>
+    ah_ones c = {i. s - int a \<le> i \<and> i < s} \<union>
+      {i. s < i \<and> i \<le> m - 2} \<union>
+      {i. m \<le> i \<and> i \<le> m + int (3*j) + 2}"
+
+lemma literal_replay_append:
+  "literal_replay (ps @ qs) c =
+    (case literal_replay ps c of None \<Rightarrow> None
+       | Some d \<Rightarrow> literal_replay qs d)"
+  by (induct ps arbitrary: c) (auto split: if_splits option.splits)
+
+lemma sweep_east_mark_run:
+  assumes shape: "ah_sweep_shape s a m j c"
+  shows "\<exists>d. literal_replay
+      ([PE0,PF1] @ replicate (3*j+1) PA1) c = Some d \<and>
+    ah_control d = StateA \<and> \<not> ah_halted d \<and>
+    ah_head d = m + int (3*j) + 2 \<and>
+    ah_ones d = insert (m+1) (ah_ones c - {m})"
+proof -
+  have live: "\<not> ah_halted c" and control: "ah_control c = StateE"
+    and head: "ah_head c = m+1" and bound: "s+1 \<le> m"
+    using shape by (auto simp: ah_sweep_shape_def)
+  have tape: "ah_ones c = {i. s - int a \<le> i \<and> i < s} \<union>
+      {i. s < i \<and> i \<le> m} \<union>
+      {i. m + 2 \<le> i \<and> i \<le> m + int (3*j) + 1}"
+    using shape by (simp add: ah_sweep_shape_def)
+  have blank: "ah_head c \<notin> ah_ones c"
+    using tape head bound by auto
+  have marked: "ah_head c - 1 \<in> ah_ones c"
+    using tape head bound by auto
+  let ?d = "ah_step (ah_step c)"
+  have turn:
+      "literal_replay [PE0,PF1] c = Some ?d"
+      "ah_control ?d = StateA" "\<not> ah_halted ?d"
+      "ah_head ?d = m+1"
+      "ah_ones ?d = insert (m+1) (ah_ones c - {m})"
+    using literal_east_turn[OF live control blank marked] head
+    by simp_all
+  have marks: "ah_head ?d + int i \<in> ah_ones ?d" if "i < 3*j+1" for i
+  proof (cases i)
+    case 0
+    then show ?thesis using turn(4,5) by simp
+  next
+    case (Suc k)
+    have lower: "m+2 \<le> m+1+int i" using Suc by simp
+    have upper: "m+1+int i \<le> m + int (3*j) + 1"
+      using that by simp
+    have member: "m+1+int i \<in> ah_ones c"
+      using tape lower upper by simp
+    have distinct: "m+1+int i \<noteq> m" using Suc by simp
+    show ?thesis using turn(4,5) member distinct by simp
+  qed
+  have qp: "(StateA, PA1) = (StateA, PA1) \<or>
+      (StateA, PA1) = (StateE, PE1)" by simp
+  obtain d where result:
+      "literal_replay (replicate (3*j+1) PA1) ?d = Some d"
+      "ah_control d = StateA" "\<not> ah_halted d"
+      "ah_head d = ah_head ?d + int (3*j+1)"
+      "ah_ones d = ah_ones ?d"
+    using right_mark_run_admitted[OF qp turn(2) turn(3) marks] by blast
+  have replay: "literal_replay ([PE0,PF1] @ replicate (3*j+1) PA1) c = Some d"
+    by (simp only: literal_replay_append turn(1) option.simps result(1))
+  show ?thesis using replay result turn by (intro exI[of _ d]) (simp add: algebra_simps)
+qed
+
+lemma literal_replay_is_physical_run:
+  assumes "literal_replay ps c = Some c'"
+  shows "(ah_step ^^ length ps) c = c'"
+  using assms
+  by (induct ps arbitrary: c)
+    (auto simp del: funpow.simps(2) simp add: funpow_Suc_right
+      split: if_splits)
+
+lemma literal_replay_has_no_early_halt:
+  assumes replay: "literal_replay ps c = Some c'"
+    and bound: "n < length ps"
+  shows "\<not> ah_halted ((ah_step ^^ n) c) \<and>
+    observed_port ((ah_step ^^ n) c) = ps ! n"
+  using replay bound
+proof (induct ps arbitrary: c n)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons p ps)
+  then have live: "\<not> ah_halted c" and port: "observed_port c = p"
+    and tail: "literal_replay ps (ah_step c) = Some c'"
+    by (auto split: if_splits)
+  show ?case
+  proof (cases n)
+    case 0
+    then show ?thesis using live port by simp
+  next
+    case (Suc k)
+    then have "k < length ps" using Cons.prems(2) by simp
+    then have "\<not> ah_halted ((ah_step ^^ k) (ah_step c)) \<and>
+      observed_port ((ah_step ^^ k) (ah_step c)) = ps ! k"
+      using Cons.hyps[OF tail] by simp
+    then show ?thesis using Suc
+      by (simp del: funpow.simps(2) add: funpow_Suc_right)
+  qed
+qed
+
+corollary admitted_word_has_no_early_halt_port:
+  assumes replay: "literal_replay (expand_word w) c = Some c'"
+    and bound: "n < word_ticks w"
+  shows "\<not> ah_halted ((ah_step ^^ n) c) \<and>
+    observed_port ((ah_step ^^ n) c) \<noteq> PF0"
+  using literal_replay_has_no_early_halt[OF replay, of n]
+    expand_word_has_no_halt_port[of w] bound expand_word_length[of w]
+  by (metis nth_mem)
+
+lemma terminal_admission_preserves_exact_boundary:
+  assumes "literal_terminal_admitted w c c'"
+  shows "ah_ones (ah_step c') = ah_ones c'"
+    "ah_left (ah_step c') = ah_left c'"
+    "ah_right (ah_step c') = ah_right c'"
+    "ah_control (ah_step c') = ah_control c'"
+  using assms observed_port_components[of c']
+  by (simp_all add: literal_terminal_admitted_def ah_step_def ah_read_def)
+
 
 text \<open>The clock and displacement formulas are now consequences of the
 literal port grammar, including the corrected even suffix PA1 run of length
@@ -504,7 +733,13 @@ ML \<open>
       literal_replay_directional_clock admitted_literal_macro_has_length_and_shift
       admitted_literal_macro_has_physical_clock
       terminal_admission_reaches_exact_halt right_mark_run_admitted
-      left_C1_mark_run_admitted}) then ()
+      left_C1_mark_run_admitted startup_section_invariant section_entry_ports
+      section_initial_sweep section_marks_left_of_head section_observes_E0
+      non_E0_port_is_not_section intermediate_sweep_is_not_section
+      literal_east_turn literal_north_turn literal_west_turn literal_replay_append
+      sweep_east_mark_run literal_replay_is_physical_run
+      literal_replay_has_no_early_halt admitted_word_has_no_early_halt_port
+      terminal_admission_preserves_exact_boundary}) then ()
     else error "Antihydra macro grammar proof depends on an oracle";
 \<close>
 
