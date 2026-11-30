@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from devtools.verification.decimal_jet_cylinder import (
+from devtools.experiments.reverse_add.decimal_jet_cylinder import (
     DecimalCarryJetBlock,
 )
 from number_compiler.arithmetic.carry.carry_monoid import scan_carry_automaton

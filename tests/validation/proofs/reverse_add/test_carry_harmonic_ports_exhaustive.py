@@ -4,7 +4,7 @@ from itertools import product
 
 import pytest
 
-from devtools.verification.carry_harmonic_ports import (
+from devtools.experiments.reverse_add.carry_harmonic_ports import (
     CarryHarmonicPortAction,
     harmonic_sum,
 )

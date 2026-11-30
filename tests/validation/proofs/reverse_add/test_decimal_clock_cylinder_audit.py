@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from devtools.verification.decimal_clock_cylinder_audit import (
+from tests.validation.proofs.reverse_add.support.decimal_clock_cylinder_audit import (
     audit_decimal_clock_cylinder,
     audit_seed_196_births,
 )

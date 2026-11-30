@@ -6,19 +6,24 @@ from collections import deque
 from collections.abc import Callable, Iterable, Sequence
 from typing import TYPE_CHECKING
 
-from devtools.experiments.reverse_add.cascade import DependencyCascadeArena
-from devtools.paths import report_output, repository_root
-from devtools.verification.builders.bimachine_lazy_power import compose, lazy_from_eager
-from devtools.verification.builders.bimachine_power import (
+from devtools.experiments.reverse_add.builders.bimachine_lazy_power import (
+    compose,
+    lazy_from_eager,
+)
+from devtools.experiments.reverse_add.builders.bimachine_power import (
     build_step,
     determinize,
     predecessor_index,
 )
+from devtools.experiments.reverse_add.cascade import DependencyCascadeArena
+from devtools.paths import report_output, repository_root
 
 if TYPE_CHECKING:
-    import devtools.verification.builders.bimachine_lazy_power
-    from devtools.verification.builders.bimachine_lazy_power import LazyBimachine
-    from devtools.verification.builders.bimachine_power import DFA
+    import devtools.experiments.reverse_add.builders.bimachine_lazy_power
+    from devtools.experiments.reverse_add.builders.bimachine_lazy_power import (
+        LazyBimachine,
+    )
+    from devtools.experiments.reverse_add.builders.bimachine_power import DFA
 
 
 Triple = tuple[int, int, int]
@@ -74,7 +79,7 @@ ROOT = repository_root()
 
 def left_nfa(
     B1: LazyBimachine,
-    B2: devtools.verification.builders.bimachine_lazy_power.LazyBimachine,
+    B2: devtools.experiments.reverse_add.builders.bimachine_lazy_power.LazyBimachine,
     *,
     triple_cap: int | None = None,
     process_cap: int | None = None,
@@ -119,7 +124,7 @@ def left_nfa(
 
 def right_nfa(
     B1: LazyBimachine,
-    B2: devtools.verification.builders.bimachine_lazy_power.LazyBimachine,
+    B2: devtools.experiments.reverse_add.builders.bimachine_lazy_power.LazyBimachine,
     *,
     triple_cap: int | None = None,
     process_cap: int | None = None,

@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol, cast
 
 # Reuse exact one-step construction/helpers from the verified experiment.
-from devtools.verification.builders.bimachine_power import (
+from devtools.experiments.reverse_add.builders.bimachine_power import (
     FragmentMachine,
     build_step,
     compose_contexts,
@@ -25,7 +25,7 @@ from devtools.verification.builders.bimachine_power import (
 )
 
 if TYPE_CHECKING:
-    from devtools.verification.builders.bimachine_power import Bimachine
+    from devtools.experiments.reverse_add.builders.bimachine_power import Bimachine
 
 
 class ScanAutomaton(Protocol):

@@ -16,12 +16,12 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Generic, Literal, Protocol, TypeVar, cast
 
+from devtools.experiments.reverse_add.reverse_pair_reference import reference_pair_half
 from devtools.verification.partition_refinement import (
     partition_representatives,
     stable_partition,
 )
 from devtools.verification.random_inputs import random_half
-from devtools.verification.reverse_pair_reference import reference_pair_half
 from devtools.verification.transducer_graph import DenseInterner, determinize_subsets
 from number_compiler.arithmetic.automata.transducer import (
     enqueue_pair_parity_transitions,

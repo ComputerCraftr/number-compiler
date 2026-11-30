@@ -5,7 +5,9 @@ from itertools import product
 
 import pytest
 
-from devtools.verification.carry_harmonic_ports import CarryHarmonicPortAction
+from devtools.experiments.reverse_add.carry_harmonic_ports import (
+    CarryHarmonicPortAction,
+)
 from devtools.verification.reverse_threshold_geometry import ThresholdGeometry
 from devtools.verification.threshold_expressions import ThresholdExpressions
 from number_compiler.arithmetic.automata import program_word as words

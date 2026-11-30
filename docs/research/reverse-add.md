@@ -428,7 +428,7 @@ identity and twenty active classes `(o,p,f)` in F2 × F2 × F5. At even width,
 composition is `(o,p,f)·(O,P,F)=(O,p,f+F-o(1+P))`, with arithmetic modulo five
 in the last coordinate. Centering at `u=f-o(1+p)` gives repeated-block
 harmonic `o(1+p)+n*u`. The
-[existing research owner](../../devtools/verification/carry_harmonic_ports.py)
+[existing research owner](../../devtools/experiments/reverse_add/carry_harmonic_ports.py)
 checks this projection independently of carry occupancy. Odd-width joins
 still require phase transport; the active zero harmonic is not the identity.
 These output functions do not recover the source word or authorize temporal

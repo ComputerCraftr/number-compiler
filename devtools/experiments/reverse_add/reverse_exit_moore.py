@@ -14,8 +14,10 @@ from collections.abc import Hashable, Sequence
 from dataclasses import asdict, dataclass, replace
 from itertools import product
 
+from devtools.experiments.reverse_add.carry_harmonic_ports import (
+    CarryHarmonicPortAction,
+)
 from devtools.verification import exact_oracle, require_exact_oracle
-from devtools.verification.carry_harmonic_ports import CarryHarmonicPortAction
 from devtools.verification.oracles.sequence_arithmetic import reference_successor
 from number_compiler.arithmetic.carry.carry_monoid import value_carry_fn
 from number_compiler.arithmetic.fields.radial_innovation import (

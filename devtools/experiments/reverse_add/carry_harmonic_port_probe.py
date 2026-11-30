@@ -7,11 +7,10 @@ import json
 from collections import defaultdict
 from itertools import pairwise, product
 
-from devtools.verification import exact_oracle
-from devtools.verification.carry_harmonic_ports import (
+from devtools.experiments.reverse_add.carry_harmonic_ports import (
     CarryHarmonicPortAction as Action,
 )
-from devtools.verification.carry_harmonic_ports import (
+from devtools.experiments.reverse_add.carry_harmonic_ports import (
     PortRow,
     PortRows,
     PuncturedCarryHarmonic,
@@ -19,6 +18,7 @@ from devtools.verification.carry_harmonic_ports import (
     harmonic_sum,
     prefix_harmonics,
 )
+from devtools.verification import exact_oracle
 from number_compiler.arithmetic.carry.carry_monoid import (
     CarryFn,
     scan_carry_automaton,

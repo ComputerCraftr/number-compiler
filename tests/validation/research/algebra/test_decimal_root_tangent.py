@@ -4,7 +4,9 @@ from itertools import product
 
 import pytest
 
-from devtools.verification.decimal_root_tangent_audit import audit_decimal_root_tangent
+from devtools.experiments.reverse_add.decimal_root_tangent_audit import (
+    audit_decimal_root_tangent,
+)
 
 pytestmark = pytest.mark.validation
 

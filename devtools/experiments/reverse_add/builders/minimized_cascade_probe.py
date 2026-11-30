@@ -3,13 +3,12 @@ import random
 from pathlib import Path
 from typing import TypeGuard
 
-from devtools.paths import report_output
-from devtools.verification.builders.bimachine_lazy_power import (
+from devtools.experiments.reverse_add.builders.bimachine_lazy_power import (
     ScanAutomaton,
     compose,
     lazy_from_eager,
 )
-from devtools.verification.builders.bimachine_power import (
+from devtools.experiments.reverse_add.builders.bimachine_power import (
     DFA,
     Bimachine,
     build_step,
@@ -17,12 +16,13 @@ from devtools.verification.builders.bimachine_power import (
     encode,
     ref,
 )
-from devtools.verification.builders.grouped_cascade_power import (
+from devtools.experiments.reverse_add.builders.grouped_cascade_power import (
     build_left,
     build_right,
     metrics,
 )
-from devtools.verification.builders.minimize_bimachine import minimize_eager
+from devtools.experiments.reverse_add.builders.minimize_bimachine import minimize_eager
+from devtools.paths import report_output
 from devtools.verification.random_inputs import random_half
 
 HERE = Path(__file__).resolve().parent
@@ -75,7 +75,7 @@ def main() -> None:
     }
     (
         report_output(
-            "devtools.verification.builders.minimized_cascade_probe",
+            "devtools.experiments.reverse_add.builders.minimized_cascade_probe",
             "minimized_cascade_metrics.json",
         )
     ).write_text(json.dumps(data, indent=2))

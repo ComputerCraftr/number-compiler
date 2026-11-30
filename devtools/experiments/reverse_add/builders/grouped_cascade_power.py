@@ -8,18 +8,21 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
+from devtools.experiments.reverse_add.builders.bimachine_lazy_power import (
+    LazyBimachine,
+    compose,
+    lazy_from_eager,
+)
+from devtools.experiments.reverse_add.builders.bimachine_power import (
+    build_step,
+    scan_word,
+)
 from devtools.experiments.reverse_add.cascade import (
     CascadeRelation,
     GroupedDependencyCascadeArena,
     group_left_behavior,
 )
 from devtools.paths import report_output
-from devtools.verification.builders.bimachine_lazy_power import (
-    LazyBimachine,
-    compose,
-    lazy_from_eager,
-)
-from devtools.verification.builders.bimachine_power import build_step, scan_word
 
 
 class CascadeReport(TypedDict):
@@ -362,14 +365,14 @@ def main() -> None:
     }
     (
         report_output(
-            "devtools.verification.builders.grouped_cascade_power",
+            "devtools.experiments.reverse_add.builders.grouped_cascade_power",
             "grouped_cascade_metrics.json",
         )
     ).write_text(json.dumps(out, indent=2))
     print(json.dumps(out, indent=2))
     (
         report_output(
-            "devtools.verification.builders.grouped_cascade_power",
+            "devtools.experiments.reverse_add.builders.grouped_cascade_power",
             "GROUPED_CASCADE_RESULTS.md",
         )
     ).write_text(

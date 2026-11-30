@@ -9,17 +9,17 @@ from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
 
-from devtools.paths import report_output
-from devtools.verification.builders.bimachine_lazy_power import (
+from devtools.experiments.reverse_add.builders.bimachine_lazy_power import (
     LazyBimachine,
     lazy_from_eager,
 )
-from devtools.verification.builders.bimachine_power import (
+from devtools.experiments.reverse_add.builders.bimachine_power import (
     build_step,
     decode,
     encode,
     ref,
 )
+from devtools.paths import report_output
 from devtools.verification.sequence_reduction import balanced_reduce
 from number_compiler.arithmetic.automata.transducer import transduction_midpoints
 
@@ -282,7 +282,8 @@ def main() -> None:
             print(m, flush=True)
     (
         report_output(
-            "devtools.verification.builders.slp_cascade", "slp_cascade_metrics.json"
+            "devtools.experiments.reverse_add.builders.slp_cascade",
+            "slp_cascade_metrics.json",
         )
     ).write_text(json.dumps(rows, indent=2))
     lines = [
@@ -303,7 +304,8 @@ def main() -> None:
     ]
     (
         report_output(
-            "devtools.verification.builders.slp_cascade", "SLP_CASCADE_RESULTS.md"
+            "devtools.experiments.reverse_add.builders.slp_cascade",
+            "SLP_CASCADE_RESULTS.md",
         )
     ).write_text("\n".join(lines) + "\n")
 

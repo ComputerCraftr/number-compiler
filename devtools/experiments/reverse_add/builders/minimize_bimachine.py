@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 
-from devtools.verification.builders.bimachine_power import DFA, Bimachine
+from devtools.experiments.reverse_add.builders.bimachine_power import DFA, Bimachine
 
 
 def _refine(

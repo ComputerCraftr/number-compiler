@@ -21,18 +21,18 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeVar
 
-from devtools.paths import report_output
-from devtools.verification.builders.bimachine_lazy_power import (
+from devtools.experiments.reverse_add.builders.bimachine_lazy_power import (
     LazyBimachine,
     compose,
     lazy_from_eager,
 )
-from devtools.verification.builders.bimachine_power import (
+from devtools.experiments.reverse_add.builders.bimachine_power import (
     build_step,
     encode,
     predecessor_index,
     scan_word,
 )
+from devtools.paths import report_output
 from devtools.verification.random_inputs import random_half
 
 Relation = tuple[tuple[int, tuple[tuple[int, int], ...]], ...]
@@ -389,13 +389,13 @@ def main() -> None:
     }
     (
         report_output(
-            "devtools.verification.builders.cascade_bimachine_power",
+            "devtools.experiments.reverse_add.builders.cascade_bimachine_power",
             "cascade_bimachine_metrics.json",
         )
     ).write_text(json.dumps(metrics, indent=2))
     (
         report_output(
-            "devtools.verification.builders.cascade_bimachine_power",
+            "devtools.experiments.reverse_add.builders.cascade_bimachine_power",
             "CASCADE_BIMACHINE_RESULTS.md",
         )
     ).write_text(

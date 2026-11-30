@@ -5,7 +5,7 @@ from itertools import pairwise, product
 
 import pytest
 
-from devtools.verification.decimal_jet_cylinder import (
+from devtools.experiments.reverse_add.decimal_jet_cylinder import (
     DecimalCarryJetBlock as Block,
 )
 from number_compiler.arithmetic.carry.carry_monoid import (

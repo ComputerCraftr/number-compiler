@@ -17,12 +17,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from devtools.experiments.reverse_add.reverse_pair_reference import reference_pair_half
 from devtools.verification.partition_refinement import (
     partition_representatives,
     stable_partition,
 )
 from devtools.verification.random_inputs import random_half
-from devtools.verification.reverse_pair_reference import reference_pair_half
 from devtools.verification.transducer_graph import (
     DenseInterner,
     append_reachable_edge,

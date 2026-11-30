@@ -5,11 +5,14 @@ from typing import cast
 
 import pytest
 
-from devtools.verification.carry_harmonic_port_probe import direct_rows, finite
-from devtools.verification.carry_harmonic_ports import (
+from devtools.experiments.reverse_add.carry_harmonic_port_probe import (
+    direct_rows,
+    finite,
+)
+from devtools.experiments.reverse_add.carry_harmonic_ports import (
     CarryHarmonicPortAction as Action,
 )
-from devtools.verification.carry_harmonic_ports import (
+from devtools.experiments.reverse_add.carry_harmonic_ports import (
     population_harmonics,
     populations,
     prefix_harmonics,
@@ -78,7 +81,7 @@ def test_harmonic_kernel_is_separated_but_pointwise_carries_are_not_retained() -
 def test_spatial_powering_does_not_reconstruct_carry_words(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import devtools.verification.carry_harmonic_ports as ports
+    import devtools.experiments.reverse_add.carry_harmonic_ports as ports
 
     action = Action.leaf(CarryFn.ID)
 
