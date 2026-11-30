@@ -2364,3 +2364,8 @@ session Comma_Marker_Incoming in comma_marker_incoming = Comma_Marker_Scale_Brid
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_Source_Point_Unique
   theories Comma_Marker_Incoming
+
+session Comma_Normalized_Marker_Liveness in comma_normalized_marker_liveness = Comma_Normalized_Marker +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Future_Physical Comma_Symbolic_Source_Point_Unique
+  theories Comma_Normalized_Marker_Liveness
