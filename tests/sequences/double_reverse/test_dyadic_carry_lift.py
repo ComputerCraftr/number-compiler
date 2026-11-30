@@ -111,6 +111,7 @@ def test_closed_joint_outer_and_carry_lift(
             high.append(row[-_DEPTH:][::-1])
         row = _literal_step(row)
 
+    assert high[ticks] == high[0]
     shifts = [int(digits[0] < 5) for digits in low]
     corrections = [
         _carry_digits(low[t][:_LOWER], low[t + 2], shifts[t + 2]) for t in range(ticks)
@@ -125,7 +126,7 @@ def test_closed_joint_outer_and_carry_lift(
             tick, suffix = queue.popleft()
             assert suffix[0] and (suffix[0] < 5) == shift
             assert suffix[:_LOWER] == low[tick][:_LOWER]
-            assert _high_after_reverse(suffix[:_LOWER]) == high[tick + 1]
+            assert _high_after_reverse(suffix[:_LOWER]) == high[(tick + 1) % ticks]
             for exterior in range(10):
                 middle = _two_ticks(
                     suffix + bytes([exterior]), shift, width + second_shift
