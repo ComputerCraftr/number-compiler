@@ -251,7 +251,7 @@ def main() -> int:
             print(
                 "NATIVE_ADD_CALLS" if mode == "q19" else "", len(calls), file=sys.stderr
             )
-    if mode == "q19-receipts":
+    if mode == "q19-cold-receipts":
         original = native.add_folded
         receipts: list[Any] = []
 
@@ -262,7 +262,7 @@ def main() -> int:
 
         native.add_folded = checked
         try:
-            return int(run(args))
+            return int(run(args, shared_cache=False))
         finally:
             print("Q19_RECEIPTS", json.dumps(receipts), file=sys.stderr)
     if mode == "relative":
@@ -322,7 +322,7 @@ def main() -> int:
             return int(run(args))
         finally:
             print("BANK", repr(bank_calls), file=sys.stderr)
-    if mode == "joint":
+    if mode == "joint-cold":
         original = native.add_folded_joint4
         joint_calls: list[Any] = []
 
@@ -333,7 +333,7 @@ def main() -> int:
 
         native.add_folded_joint4 = joint
         try:
-            return int(run(args))
+            return int(run(args, shared_cache=False))
         finally:
             print(
                 "JOINT_CALLS",

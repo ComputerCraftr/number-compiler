@@ -11,7 +11,10 @@ from pathlib import Path
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
-from tests.support.installed_wheel_fixture import fixture_command
+from tests.support.installed_wheel_fixture import (
+    find_installed_interpreter,
+    fixture_command,
+)
 
 pytestmark = pytest.mark.validation
 
@@ -42,7 +45,7 @@ def _literal(seed: int, ticks: int) -> int:
 
 
 def test_installed_cli_enters_joint_action_and_preserves_fallback() -> None:
-    interpreter = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
+    interpreter = find_installed_interpreter("native")
     if not interpreter:
         pytest.skip("set NUMBER_COMPILER_INSTALLED_PYTHON to the native wheel")
     assert os.path.isabs(interpreter)
@@ -66,11 +69,10 @@ def test_installed_cli_enters_joint_action_and_preserves_fallback() -> None:
         if enabled:
             env["NUMBER_COMPILER_ENABLE_Q19_JOINT4"] = "1"
         result = subprocess.run(
-            [
+            fixture_command(
                 interpreter,
-                "-I",
-                str(Path(__file__).with_name("installed_native_cli_fixture.py")),
-                "joint",
+                Path(__file__).with_name("installed_native_cli_fixture.py"),
+                "joint-cold",
                 "reverse-add",
                 "--seed",
                 str(value),
@@ -78,7 +80,7 @@ def test_installed_cli_enters_joint_action_and_preserves_fallback() -> None:
                 str(ticks),
                 "--format",
                 "json",
-            ],
+            ),
             capture_output=True,
             text=True,
             env=env,
@@ -113,7 +115,7 @@ def test_installed_cli_enters_joint_action_and_preserves_fallback() -> None:
 
 
 def test_joint_native_both_clocks_and_rejected_eq_core() -> None:
-    interpreter = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
+    interpreter = find_installed_interpreter("native")
     if not interpreter:
         pytest.skip("set NUMBER_COMPILER_INSTALLED_PYTHON to the native wheel")
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
@@ -157,7 +159,7 @@ def test_joint_refuses_finite_ledger_before_opening_source(
 
 
 def test_joint_action_warm_publication_reuses_completed_result() -> None:
-    interpreter = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
+    interpreter = find_installed_interpreter("native")
     if not interpreter:
         pytest.skip("set NUMBER_COMPILER_INSTALLED_PYTHON to the native wheel")
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
@@ -243,7 +245,7 @@ def test_joint_rejects_forged_work_receipt_before_publication(
 
 
 def test_two_birth_slabs_match_physical_rows_and_mixed_receipts() -> None:
-    interpreter = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
+    interpreter = find_installed_interpreter("native")
     if not interpreter:
         pytest.skip("set NUMBER_COMPILER_INSTALLED_PYTHON to the native wheel")
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
@@ -256,7 +258,7 @@ def test_two_birth_slabs_match_physical_rows_and_mixed_receipts() -> None:
 
 
 def test_one_birth_slab_uses_physical_collars_and_center() -> None:
-    interpreter = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
+    interpreter = find_installed_interpreter("native")
     if not interpreter:
         pytest.skip("set NUMBER_COMPILER_INSTALLED_PYTHON to the native wheel")
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
@@ -271,11 +273,12 @@ def test_one_birth_slab_uses_physical_collars_and_center() -> None:
 
 
 def test_installed_seed196_uses_four_tick_action_with_exact_fallback() -> None:
-    interpreter = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
+    interpreter = find_installed_interpreter("native")
     if not interpreter:
         pytest.skip("set NUMBER_COMPILER_INSTALLED_PYTHON to the native wheel")
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
-    task = "q19-receipts"
+    # Request one cold span so the receipt describes the entire admitted source.
+    task = "q19-cold-receipts"
     for seed, ticks in (
         (196, 511),
         (196, 1024),
@@ -292,10 +295,9 @@ def test_installed_seed196_uses_four_tick_action_with_exact_fallback() -> None:
             if enabled:
                 env["NUMBER_COMPILER_ENABLE_NATIVE_REVERSE"] = "1"
             proc = subprocess.run(
-                [
+                fixture_command(
                     interpreter,
-                    "-I",
-                    str(fixture),
+                    fixture,
                     task,
                     "reverse-add",
                     "--seed",
@@ -306,7 +308,7 @@ def test_installed_seed196_uses_four_tick_action_with_exact_fallback() -> None:
                     "json",
                     "--max-output-bits",
                     "10000",
-                ],
+                ),
                 env=env,
                 capture_output=True,
                 text=True,
@@ -328,7 +330,7 @@ def test_installed_seed196_uses_four_tick_action_with_exact_fallback() -> None:
 
 
 def test_four_tick_carries_match_literal_width_and_center_transitions() -> None:
-    interpreter = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
+    interpreter = find_installed_interpreter("native")
     if not interpreter:
         pytest.skip("set NUMBER_COMPILER_INSTALLED_PYTHON to the native wheel")
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
@@ -341,7 +343,7 @@ def test_four_tick_carries_match_literal_width_and_center_transitions() -> None:
 
 
 def test_four_tick_failed_publication_releases_native_reservation() -> None:
-    interpreter = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
+    interpreter = find_installed_interpreter("native")
     if not interpreter:
         pytest.skip("set NUMBER_COMPILER_INSTALLED_PYTHON to the native wheel")
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
