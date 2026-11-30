@@ -314,8 +314,20 @@ def test_full_horizon_uses_reciprocal_source_without_spatial_rows(
 
 
 @pytest.mark.parametrize("horizon", (0, 1, 3, 10, 20, 32, 64, 96, 128, 256, 512, 4096))
-def test_literal_cylinder_finds_first_decisive_ordered_prefix(horizon: int) -> None:
+def test_literal_cylinder_finds_first_decisive_ordered_prefix(
+    horizon: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = literal_forces
+    checks = 0
+
+    def counted(matrix: tuple[tuple[int, int], tuple[int, int]], horizon: int) -> bool:
+        nonlocal checks
+        checks += 1
+        return original(matrix, horizon)
+
+    monkeypatch.setitem(globals(), "literal_forces", counted)
     count, matrix = literal_cylinder(horizon, 20000)
+    assert checks <= 2 * count.bit_length()
     digits: list[int] = []
     exponent = 1
     while len(digits) < count:
@@ -339,20 +351,3 @@ def test_literal_cylinder_exhausts_when_no_prefix_is_decisive(
     monkeypatch.setitem(globals(), "literal_forces", lambda _matrix, _horizon: False)
     with pytest.raises(AssertionError, match="literal fixture exhausted"):
         literal_cylinder(10, 64)
-
-
-def test_literal_cylinder_limits_independent_decisive_checks(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    original = literal_forces
-    checks = 0
-
-    def counted(matrix: tuple[tuple[int, int], tuple[int, int]], horizon: int) -> bool:
-        nonlocal checks
-        checks += 1
-        return original(matrix, horizon)
-
-    monkeypatch.setitem(globals(), "literal_forces", counted)
-    count, _ = literal_cylinder(4096, 20000)
-    assert count == 540
-    assert checks <= 21
