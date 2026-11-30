@@ -261,6 +261,87 @@ proof -
   ultimately show ?thesis by blast
 qed
 
+theorem antihydra_z_safe_join_arithmetic_failure:
+  fixes y :: real and initial :: int
+  assumes source: "0 < D" and live: "0 \<le> initial"
+    and join: "floor y = int D" and safe: "z_candidate y"
+  shows "\<And>k. floor (y*(3/2)^k) = int (antihydra_family_orbit (D+1) k - 1)"
+    and "\<exists>n. 0 < n \<and> antihydra_family_balance (D+1) initial n < 0 \<and>
+      (\<forall>j<n. 0 \<le> antihydra_family_balance (D+1) initial j)"
+proof -
+  have y: "y = of_nat D + frac y"
+    using candidate_integer_part(1)[OF safe] join by simp
+  have tail: "0 \<le> frac y" "frac y < 1/2"
+    using candidate_integer_part[OF safe] by blast+
+  have lo: "of_nat D \<le> y" and hi: "y < of_nat D + 1/2"
+    using y tail by linarith+
+  show "floor (y*(3/2)^k) = int (antihydra_family_orbit (D+1) k - 1)" for k
+  proof -
+    have bounds: "of_nat (mahler_orbit D k) \<le> y*(3/2)^k"
+      "y*(3/2)^k < of_nat (mahler_orbit D k)+1/2"
+      using safe_prefix_exact[OF lo hi, of k] candidate_prefix[OF safe, of k] by auto
+    have upper: "y*(3/2)^k < of_nat (mahler_orbit D k)+1" using bounds(2) by linarith
+    have "floor (y*(3/2)^k) = int (mahler_orbit D k)"
+      by (rule floor_unique) (use bounds(1) upper in simp_all)
+    then show ?thesis using antihydra_family_centered_orbit[of D k] by simp
+  qed
+  have z: "z_candidate (of_nat D + frac y)" using y safe by simp
+  obtain n where negative: "initial + ledger_at D n < 0"
+    and before: "\<forall>j<n. 0 \<le> initial + ledger_at D j"
+    using mahler_z_safe_first_negative_ledger[OF source tail z, of initial] by blast
+  have "0 < n" using live negative by (cases n) auto
+  with negative before show "\<exists>n. 0 < n \<and> antihydra_family_balance (D+1) initial n < 0 \<and>
+      (\<forall>j<n. 0 \<le> antihydra_family_balance (D+1) initial j)"
+    unfolding antihydra_family_centered_balance by blast
+qed
+
+corollary antihydra_z_safe_later_join_first_failure:
+  fixes y :: real
+  assumes live: "antihydra_block_safe 8 0 m"
+    and join: "floor y = int (antihydra_family_orbit 8 m - 1)"
+    and safe: "z_candidate y"
+  shows "\<exists>n>0. antihydra_family_balance 8 0 (m+n) < 0 \<and>
+    (\<forall>j<m+n. 0 \<le> antihydra_family_balance 8 0 j)"
+proof -
+  let ?D = "mahler_orbit 7 m"
+  let ?balance = "antihydra_family_balance 8 0"
+  have positive: "0 < mahler_orbit 7 k" for k
+  proof (induction k)
+    case 0
+    then show ?case by simp
+  next
+    case (Suc k)
+    show ?case unfolding mahler_orbit.simps(2) mahler_D_step_def
+      using Suc.IH by presburger
+  qed
+  have at_join: "0 \<le> ?balance m" and past: "\<And>j. j \<le> m \<Longrightarrow> 0 \<le> ?balance j"
+    using live unfolding antihydra_block_safe_iff_balances by auto
+  have floor_join: "floor y = int ?D"
+    using join by (simp add: antihydra_source_eight_centered_orbit)
+  have suffix: "antihydra_family_balance (?D+1) (?balance m) j = ?balance (m+j)" for j
+  proof -
+    have source_balance: "?balance k = ledger_at 7 k" for k
+      using antihydra_family_centered_balance[where D=7 and initial=0 and n=k] by simp
+    show ?thesis
+      by (simp only: antihydra_family_centered_balance source_balance ledger_at_append)
+  qed
+  obtain n where positive_n: "0 < n" and loss: "?balance (m+n) < 0"
+    and prefix: "\<And>j. j<n \<Longrightarrow> 0 \<le> ?balance (m+j)"
+    using antihydra_z_safe_join_arithmetic_failure(2)[OF positive[of m] at_join floor_join safe]
+    unfolding suffix by blast
+  have "0 \<le> ?balance j" if "j < m+n" for j
+  proof (cases "j \<le> m")
+    case True
+    then show ?thesis by (rule past)
+  next
+    case False
+    then have "j-m < n" using that by arith
+    moreover have "m+(j-m) = j" using False by arith
+    ultimately show ?thesis using prefix[of "j-m"] by simp
+  qed
+  with positive_n loss show ?thesis by blast
+qed
+
 theorem mahler_bounded_gap_two_control:
   "cylinder_guard 9 8 (53/108)"
   "collatz_source_valuation 9 = 2"
@@ -299,7 +380,9 @@ proof -
 qed
 
 ML \<open>
-  val checked = @{thms mahler_z_safe_first_negative_ledger mahler_bounded_gap_two_control};
+  val checked = @{thms mahler_z_safe_first_negative_ledger
+    antihydra_z_safe_join_arithmetic_failure antihydra_z_safe_later_join_first_failure
+    mahler_bounded_gap_two_control};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Mahler conditional halt theorem uses an untrusted proof";
 \<close>
