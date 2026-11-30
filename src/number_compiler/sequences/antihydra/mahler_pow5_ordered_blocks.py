@@ -755,20 +755,14 @@ class Pow5OrderedBlockSource:
                 span = min(max_rows, 4, _MAX_EXPONENT - self._exponent)
                 if max_coefficients < span * (width + span):
                     span = max(1, min(span, max_coefficients // (width + span)))
-                reusable = self._spatial_trace.has_ordered_hit(
+                complete_rows = max_coefficients >= span * (width + span)
+                reusable = complete_rows and self._spatial_trace.has_ordered_hit(
                     self._value, width, span, self._macro
                 )
-                # An issued macro carries the exact packed source beyond the
-                # raw trace's width limit. The explicit macro opt-in may compile
-                # the next wide band cold, with its full reservation charged.
+                # Only a previous macro owns a complete packed wide inlet.
                 wide_successor = width > _MAX_SPATIAL_WIDTH and self._macro is not None
-                # Cold entry is restricted to a settled packed source and at
-                # least two complete rows; the explicit macro opt-in bears the
-                # candidate reservation and falls back on refusal.
                 cold_entry = 26 <= width <= _MAX_SPATIAL_WIDTH and span >= 2
-                if max_coefficients >= span * (width + span) and (
-                    reusable or wide_successor or cold_entry
-                ):
+                if complete_rows and (reusable or wide_successor or cold_entry):
                     from number_compiler.arithmetic.automata.ordered_spatial_band import (
                         candidate_words,
                     )
