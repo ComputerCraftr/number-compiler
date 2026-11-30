@@ -189,18 +189,19 @@ class CyclicWordPower:
                     self.closed_rotations += 1
                     pending.pop()
                     continue
-                first = motif, level - 1
-                if first not in memo:
-                    pending.append(first)
-                    continue
-                middle, shift1 = memo[first]
-                second = middle, level - 1
-                if second not in memo:
-                    pending.append(second)
-                    continue
-                target, shift2 = memo[second]
-                self._store(key, (target, (shift1 + shift2) % len(target)))
-                pending.pop()
+                lower = level - 1
+                dependency = motif, lower
+                first = memo.get(dependency)
+                if first is not None:
+                    middle, shift1 = first
+                    dependency = middle, lower
+                    second = memo.get(dependency)
+                    if second is not None:
+                        target, shift2 = second
+                        self._store(key, (target, (shift1 + shift2) % len(target)))
+                        pending.pop()
+                        continue
+                pending.append(dependency)
             target, shift = memo[root]
             return target, (entry + shift) % len(target)
         finally:
