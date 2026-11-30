@@ -2393,3 +2393,8 @@ session Comma_Symbolic_Marker_Cycle_Wrap in comma_symbolic_marker_cycle_wrap = C
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_Source_Live_Cycle_Batch_308
   theories Comma_Symbolic_Marker_Cycle_Wrap
+
+session Comma_Source20_Marker_Rejection in comma_source20_marker_rejection = Comma_Symbolic_Source_Live_Cycle_Assembly +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Marker_Cycle_Wrap Comma_Marker_Rejected_Exit
+  theories Comma_Source20_Marker_Rejection
