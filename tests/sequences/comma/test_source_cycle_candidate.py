@@ -10,6 +10,7 @@ from number_compiler.sequences.comma.source_cycle_candidate import (
 )
 from number_compiler.sequences.comma.source_descriptor_candidate import (
     SourceStopObservation,
+    Visit,
     source20_cycle_nth_program_candidate,
 )
 
@@ -110,8 +111,31 @@ def test_source20_early_prefix_and_weighted_visits() -> None:
         assert sum(visits) == index
 
 
-def test_program_candidate_fails_closed_on_missing_rounds() -> None:
+def test_program_candidate_requires_checked_prefix_callback() -> None:
     candidate = parse_source_cycle_candidate(_bytes(_payload()))
+    with pytest.raises(TypeError, match="prefix evaluator must be callable"):
+        source20_cycle_nth_program_candidate(
+            candidate,
+            {},
+            {},
+            (),
+            0,
+            charge_work=lambda _: None,
+            charge_bits=lambda _: None,
+            prefix_cut=None,  # type: ignore[arg-type]
+        )
+
+
+def test_program_candidate_fails_closed_on_missing_rounds() -> None:
+    from number_compiler.sequences.comma.source_cycle_store import _parse_prefix
+    from tests.sequences.comma.test_source_cycle_store import _prefix_record
+
+    candidate = parse_source_cycle_candidate(_bytes(_payload()))
+    prefix = _parse_prefix(_prefix_record())
+
+    def prefix_cut(index: int, visitor: Visit | None) -> int:
+        return prefix.cut(index, lambda _: None, lambda _: None, visitor)
+
     visits: list[int] = []
     stops: list[SourceStopObservation] = []
     assert (
@@ -123,6 +147,7 @@ def test_program_candidate_fails_closed_on_missing_rounds() -> None:
             1939,
             charge_work=lambda _: None,
             charge_bits=lambda _: None,
+            prefix_cut=prefix_cut,
             visit=lambda _fragment, amount: visits.append(amount),
             observe_stop=stops.append,
         )
@@ -139,6 +164,7 @@ def test_program_candidate_fails_closed_on_missing_rounds() -> None:
             0,
             charge_work=lambda _: None,
             charge_bits=lambda _: None,
+            prefix_cut=prefix_cut,
         )
         == 20
     )
@@ -151,6 +177,7 @@ def test_program_candidate_fails_closed_on_missing_rounds() -> None:
             1939,
             charge_work=lambda _: None,
             charge_bits=lambda _: None,
+            prefix_cut=prefix_cut,
         )
         == 100003
     )
@@ -163,4 +190,5 @@ def test_program_candidate_fails_closed_on_missing_rounds() -> None:
             412_987_859,
             charge_work=lambda _: None,
             charge_bits=lambda _: None,
+            prefix_cut=prefix_cut,
         )

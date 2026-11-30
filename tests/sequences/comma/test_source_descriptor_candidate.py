@@ -8,7 +8,6 @@ import pytest
 from number_compiler.sequences.comma.source_descriptor_candidate import (
     DescriptorStep,
     SectorKey,
-    _source20_prefix_cut,
     descriptor_duration_and_cut,
     parse_compact_round_recipes,
     parse_round_recipes_candidate,
@@ -23,10 +22,13 @@ from number_compiler.sequences.comma.source_sector_candidate import (
 
 def test_source20_fixed_sector_prefix_matches_literal_steps() -> None:
     from number_compiler.sequences.comma.arithmetic import comma_children
+    from number_compiler.sequences.comma.source_cycle_store import _parse_prefix
+    from tests.sequences.comma.test_source_cycle_store import _prefix_record
 
+    prefix = _parse_prefix(_prefix_record())
     current = 20
     for index in range(1940):
-        assert _source20_prefix_cut(index, lambda _: None, lambda _: None) == current
+        assert prefix.cut(index, lambda _: None, lambda _: None) == current
         if index < 1939:
             children = comma_children(current)
             assert len(children) == 1

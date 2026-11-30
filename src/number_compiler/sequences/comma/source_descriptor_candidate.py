@@ -442,70 +442,6 @@ def descriptor_duration_and_cut(
     raise AssertionError("descriptor cut did not terminate")
 
 
-_SOURCE20_SMALL_SECTORS: tuple[tuple[int, int, int], ...] = (
-    (107, 2, 260),
-    (260, 3, 327),
-    (327, 1, 401),
-    (401, 3, 564),
-    (564, 1, 610),
-    (610, 3, 709),
-    (709, 1, 807),
-    (807, 2, 944),
-    (944, 2, 1024),
-    (1024, 22, 2037),
-    (2037, 19, 3026),
-    (3026, 21, 4050),
-    (4050, 23, 5063),
-    (5063, 16, 6024),
-    (6024, 23, 7063),
-    (7063, 19, 8037),
-    (8037, 17, 9044),
-    (9044, 19, 10057),
-    (10057, 217, 20025),
-    (20025, 192, 30030),
-    (30030, 209, 40038),
-    (40038, 226, 50023),
-    (50023, 167, 60019),
-    (60019, 179, 70064),
-    (70064, 192, 80009),
-    (80009, 172, 90046),
-    (90046, 185, 100003),
-)
-
-
-def _source20_prefix_cut(
-    index: int,
-    charge_work: Callable[[int], None],
-    charge_bits: Callable[[int], None],
-    visit: Visit | None = None,
-) -> int:
-    """Evaluate the checked startup and 27 bounded fixed-sector segments."""
-    from number_compiler.sequences.comma.arithmetic import phase_prefix_displacement
-
-    if visit is not None:
-        for _ in range(min(index, 3)):
-            visit(None, 1)
-    if index <= 3:
-        return (20, 22, 46, 107)[index]
-    remaining = index - 3
-    for source, duration, endpoint in _SOURCE20_SMALL_SECTORS:
-        charge_work(1)
-        charge_bits(source.bit_length() + remaining.bit_length() + 16)
-        if visit is not None:
-            taken = min(remaining, duration - 1)
-            if taken:
-                visit(PhysicalFragment(source, int(str(source)[0]), taken), taken)
-            if remaining >= duration:
-                visit(None, 1)
-        if remaining == duration:
-            return endpoint
-        if remaining < duration:
-            leading = int(str(source)[0])
-            return source + phase_prefix_displacement(leading, source % 10, remaining)
-        remaining -= duration
-    raise ValueError("source20 prefix index exceeds its checked endpoint")
-
-
 def _cycle_stop_observation(
     rounds: tuple[tuple[DescriptorStep, ...], ...],
     programs: Mapping[SectorKey, Sector],
@@ -584,7 +520,7 @@ def source20_cycle_nth_program_candidate(
     charge_bits: Callable[[int], None],
     visit: Visit | None = None,
     observe_stop: Callable[[SourceStopObservation], None] | None = None,
-    prefix_cut: Callable[[int, Visit | None], int] | None = None,
+    prefix_cut: Callable[[int, Visit | None], int],
 ) -> int:
     """Read an untrusted cycle through proposed sector programs and round recipes."""
     from number_compiler.sequences.comma.arithmetic import comma_children
@@ -600,24 +536,19 @@ def source20_cycle_nth_program_candidate(
         observe_stop is not None and not callable(observe_stop)
     ):
         raise TypeError("source-cycle observers must be callable")
-    if prefix_cut is not None and not callable(prefix_cut):
+    if not callable(prefix_cut):
         raise TypeError("source-cycle prefix evaluator must be callable")
-
-    def evaluate_prefix(offset: int, visitor: Visit | None) -> int:
-        if prefix_cut is not None:
-            return prefix_cut(offset, visitor)
-        return _source20_prefix_cut(offset, charge_work, charge_bits, visitor)
 
     initial_index = index
     if index <= 1939:
-        result = evaluate_prefix(index, visit)
+        result = prefix_cut(index, visit)
         if observe_stop is not None:
             observe_stop(
                 SourceStopObservation(20, 19999999918, 412987858, index, 5, 10, 2)
             )
         return result
     if visit is not None:
-        if evaluate_prefix(1939, visit) != 100003:
+        if prefix_cut(1939, visit) != 100003:
             raise ValueError("source20 compiled prefix has the wrong endpoint")
     if type(prelude_rounds) is not tuple or len(prelude_rounds) != 6:
         raise ValueError("source20 has missing prelude round recipes")

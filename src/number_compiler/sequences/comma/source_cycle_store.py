@@ -153,20 +153,6 @@ class SourceCycleRelease:
         index = require_integer(index, "source20 literal index", 0)
         if not callable(charge_work) or not callable(charge_bits):
             raise TypeError("source-cycle query requires resource chargers")
-        if index <= _SMALL_PREFIX_EDGES:
-            if observe_stop is not None:
-                observe_stop(
-                    SourceStopObservation(
-                        source=20,
-                        terminal=19_999_999_918,
-                        duration=412_987_858,
-                        cut_offset=index,
-                        elapsed_decades=5,
-                        stop_exponent=10,
-                        fork_digit=2,
-                    )
-                )
-            return self.prefix.cut(index, charge_work, charge_bits, visit)
         return source20_cycle_nth_program_candidate(
             self.cycle,
             self.descriptors,
