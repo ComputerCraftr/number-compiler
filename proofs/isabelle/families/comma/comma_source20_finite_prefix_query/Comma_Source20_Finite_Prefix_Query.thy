@@ -94,4 +94,10 @@ proof (rule comma_source20_query_prefix_path)
   qed
 qed
 
+ML \<open>
+  val checked = @{thms comma_source20_fold_program_cut_path comma_source20_finite_prefix_query_exact};
+  val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "Exact source20 finite prefix query"
+    (Comma_Proof_Dependency_Audit.native_paths @ Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
+\<close>
+
 end
