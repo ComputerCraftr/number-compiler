@@ -852,13 +852,16 @@ def _nth_prime_at_or_after(
         if native is not None:
             scheduler_work += native.work
             scheduler_allocations = max(scheduler_allocations, native.peak_rows)
-            dag.ledger.bump("prime_balanced_peak_rows", native.peak_rows)
+            dag.ledger.bump(_prime_keys.PRIME_BALANCED_PEAK_ROWS, native.peak_rows)
             dag.ledger.bump(
-                "prime_balanced_retained_profile_rows", native.rows - native.cache_rows
+                _prime_keys.PRIME_BALANCED_RETAINED_PROFILE_ROWS,
+                native.rows - native.cache_rows,
             )
-            dag.ledger.bump("prime_balanced_retained_terminal_rows", native.cache_rows)
             dag.ledger.bump(
-                "prime_balanced_peak_basis_primes", native.peak_basis_primes
+                _prime_keys.PRIME_BALANCED_RETAINED_TERMINAL_ROWS, native.cache_rows
+            )
+            dag.ledger.bump(
+                _prime_keys.PRIME_BALANCED_PEAK_BASIS_PRIMES, native.peak_basis_primes
             )
         context.publish()
         (

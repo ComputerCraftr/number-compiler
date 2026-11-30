@@ -46,3 +46,28 @@ PRIME_SPATIAL_BAND_APPLICATIONS: Final = "prime_spatial_band_applications"
 PRIME_SPATIAL_CYCLE_FOLDS: Final = "prime_spatial_cycle_folds"
 PRIME_SPATIAL_FIXED_WHEEL_PROJECTIONS: Final = "prime_spatial_fixed_wheel_projections"
 PRIME_SPATIAL_RESIDUAL_PROJECTIONS: Final = "prime_spatial_residual_projections"
+
+PRIME_BALANCED_FIXED_WHEEL_FACTORS: Final = "prime_balanced_fixed_wheel_factors"
+PRIME_BALANCED_NATIVE_WORK: Final = "prime_balanced_native_work"
+PRIME_BALANCED_PEAK_BASIS_PRIMES: Final = "prime_balanced_peak_basis_primes"
+PRIME_BALANCED_PEAK_ROWS: Final = "prime_balanced_peak_rows"
+PRIME_BALANCED_REFUSALS: Final = "prime_balanced_refusals"
+PRIME_BALANCED_RETAINED_PROFILE_ROWS: Final = "prime_balanced_retained_profile_rows"
+PRIME_BALANCED_RETAINED_TERMINAL_ROWS: Final = "prime_balanced_retained_terminal_rows"
+PRIME_SPATIAL_HERMITE_DIGIT_LAYERS: Final = "prime_spatial_hermite_digit_layers"
+PRIME_SPATIAL_HERMITE_DIGIT_TRANSITIONS: Final = (
+    "prime_spatial_hermite_digit_transitions"
+)
+PRIME_SPATIAL_HERMITE_FRONTIER_PEAK_SUM: Final = (
+    "prime_spatial_hermite_frontier_peak_sum"
+)
+PRIME_SPATIAL_HERMITE_LOCAL_BLOCKS: Final = "prime_spatial_hermite_local_blocks"
+PRIME_SPATIAL_HERMITE_NATIVE_BANDS: Final = "prime_spatial_hermite_native_bands"
+PRIME_SPATIAL_HERMITE_PORTABLE_BANDS: Final = "prime_spatial_hermite_portable_bands"
+PRIME_SPATIAL_HERMITE_POWERED_WORDS: Final = "prime_spatial_hermite_powered_words"
+PRIME_SPATIAL_HERMITE_SIMD_GROUPS: Final = "prime_spatial_hermite_simd_groups"
+PRIME_SPATIAL_RECIPROCAL_BAND_PROJECTIONS: Final = (
+    "prime_spatial_reciprocal_band_projections"
+)
+PRIME_SPATIAL_SYMBOLIC_PACKETS: Final = "prime_spatial_symbolic_packets"
+PRIME_SPATIAL_WORDRAM_BANDS: Final = "prime_spatial_wordram_bands"

@@ -10,6 +10,7 @@ from __future__ import annotations
 from importlib import import_module
 from typing import TYPE_CHECKING, Protocol, cast
 
+from number_compiler.resources.metric_keys import prime as _prime_keys
 from number_compiler.resources.owned_memo import LedgerReservation
 
 if TYPE_CHECKING:
@@ -186,13 +187,13 @@ class BalancedCountOwner:
             for name, amount in zip(_COUNTERS, stats, strict=True):
                 if amount:
                     dag.ledger.bump("prime_balanced_" + name, amount)
-            dag.ledger.bump("prime_balanced_native_work", spent)
+            dag.ledger.bump(_prime_keys.PRIME_BALANCED_NATIVE_WORK, spent)
             dag.ledger.bump(
                 "prime_balanced_"
                 + ("segmented_queries" if segmented else "log_queries")
             )
             if status:
-                dag.ledger.bump("prime_balanced_refusals")
+                dag.ledger.bump(_prime_keys.PRIME_BALANCED_REFUSALS)
                 messages = {
                     1: "prime work budget exceeded (--max-prime-work)",
                     2: "prime state budget exceeded (--max-prime-states)",
@@ -203,7 +204,7 @@ class BalancedCountOwner:
                 raise RuntimeError("balanced prime arithmetic invariant failed")
             if not segmented and not self.fixed_stages:
                 self.fixed_stages = 4
-                dag.ledger.bump("prime_balanced_fixed_wheel_factors", 4)
+                dag.ledger.bump(_prime_keys.PRIME_BALANCED_FIXED_WHEEL_FACTORS, 4)
             if not 0 <= result <= upper - lower:
                 raise RuntimeError("invalid computed balanced prime interval count")
             return result

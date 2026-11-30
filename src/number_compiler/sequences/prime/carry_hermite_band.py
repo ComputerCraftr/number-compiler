@@ -13,6 +13,7 @@ from math import gcd
 from typing import TYPE_CHECKING, cast
 
 from number_compiler.arithmetic.fields.morphism_core import binary_power
+from number_compiler.resources.metric_keys import prime as _prime_keys
 from number_compiler.resources.owned_memo import LedgerReservation
 from number_compiler.sequences.prime import balanced_count
 
@@ -410,17 +411,21 @@ def weighted_prefix(
                             "prime state budget exceeded (--max-prime-states)"
                         )
                     raise RuntimeError("native Hermite invariant failed")
-                rank.ledger.bump("prime_spatial_hermite_native_bands")
+                rank.ledger.bump(_prime_keys.PRIME_SPATIAL_HERMITE_NATIVE_BANDS)
                 if isa:
-                    rank.ledger.bump("prime_spatial_hermite_simd_groups", groups)
+                    rank.ledger.bump(
+                        _prime_keys.PRIME_SPATIAL_HERMITE_SIMD_GROUPS, groups
+                    )
             else:
                 ans, peak, transitions, layers, groups = _portable_prefix(
                     rank, m, d, upper, jets, mask, sigma, signed, limit, reservation
                 )
-                rank.ledger.bump("prime_spatial_hermite_portable_bands")
-            rank.ledger.bump("prime_spatial_hermite_digit_layers", layers)
-            rank.ledger.bump("prime_spatial_hermite_digit_transitions", transitions)
-            rank.ledger.bump("prime_spatial_hermite_frontier_peak_sum", peak)
+                rank.ledger.bump(_prime_keys.PRIME_SPATIAL_HERMITE_PORTABLE_BANDS)
+            rank.ledger.bump(_prime_keys.PRIME_SPATIAL_HERMITE_DIGIT_LAYERS, layers)
+            rank.ledger.bump(
+                _prime_keys.PRIME_SPATIAL_HERMITE_DIGIT_TRANSITIONS, transitions
+            )
+            rank.ledger.bump(_prime_keys.PRIME_SPATIAL_HERMITE_FRONTIER_PEAK_SUM, peak)
             return ans
     finally:
         rank.ledger.mark_disposed(owner)
@@ -660,6 +665,6 @@ def spatial_word_hermite(
         rank.charge_many(1 + max(1, (width + t).bit_length() // 4))
         ans += m.raw[end][0][d] * _weight(width + t, j, sigma)
         end = m.transitions[end][0]
-    rank.ledger.bump("prime_spatial_hermite_powered_words")
-    rank.ledger.bump("prime_spatial_hermite_local_blocks", len(blocks))
+    rank.ledger.bump(_prime_keys.PRIME_SPATIAL_HERMITE_POWERED_WORDS)
+    rank.ledger.bump(_prime_keys.PRIME_SPATIAL_HERMITE_LOCAL_BLOCKS, len(blocks))
     return ans % 8

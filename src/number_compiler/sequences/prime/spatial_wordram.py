@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from number_compiler.resources.metric_keys import prime as _prime_keys
 from number_compiler.resources.owned_memo import LedgerReservation
 from number_compiler.sequences.prime import balanced_count
 from number_compiler.sequences.prime.ordered_rank import fixed_wheel_rank
@@ -68,7 +69,7 @@ def rank_packet(
                     for v, (a, b) in zip(values, cuts, strict=True)
                 ):
                     raise RuntimeError("invalid native wheel rank")
-                rank.ledger.bump("prime_spatial_wordram_bands")
+                rank.ledger.bump(_prime_keys.PRIME_SPATIAL_WORDRAM_BANDS)
                 rank.ledger.bump(
                     "prime_spatial_wordram_simd_packets"
                     if isa
@@ -78,7 +79,7 @@ def rank_packet(
             packet = [(1, 1)]
             for f in suffix:
                 packet += [(d * f, -s) for d, s in packet]
-            rank.ledger.bump("prime_spatial_symbolic_packets")
+            rank.ledger.bump(_prime_keys.PRIME_SPATIAL_SYMBOLIC_PACKETS)
             return tuple(
                 sum(
                     s * (fixed_wheel_rank(b // d, 5) - fixed_wheel_rank(a // d, 5))

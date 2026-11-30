@@ -519,7 +519,7 @@ class PrimeSuccessorActionArena:
             len(cuts) + 1, len(cuts) * (W.bit_length() + q.bit_length())
         )
         parent, *deleted = rank_packet(self.rank, self.descriptor.parent_factors, cuts)
-        self.rank.ledger.bump("prime_spatial_reciprocal_band_projections")
+        self.rank.ledger.bump(_prime_keys.PRIME_SPATIAL_RECIPROCAL_BAND_PROJECTIONS)
         return parent, sum(deleted)
 
     def _interval_effect(
