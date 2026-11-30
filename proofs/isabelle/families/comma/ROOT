@@ -1560,6 +1560,12 @@ session Comma_Symbolic_B32_Base_Row_05 in comma_symbolic_b32_base_row_05 = Comma
   theories
     Comma_Symbolic_B32_Base_Row_05
 
+session Comma_Symbolic_Future_Root_Shard_Core in comma_symbolic_future_root_shard_core = Comma_Symbolic_Future_MDD_Root_Issuer_Core +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Future_Root_Table_Publisher
+  theories
+    Comma_M204_Root_Shard_Core
+
 session Comma_Symbolic_Future_N2_Child_4723 in comma_symbolic_future_n2_child_4723 = Comma_Symbolic_Future_Root_Shard_Core +
   options [document = false, quick_and_dirty = false]
   theories
