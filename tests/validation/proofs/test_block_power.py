@@ -17,6 +17,7 @@ from number_compiler.arithmetic.contracts.block_effect import (
 from number_compiler.arithmetic.contracts.block_kernel import (
     BaseBlockEffect,
 )
+from number_compiler.resources.metric_keys import reverse_add as reverse_metrics
 from tests.sequences.reverse_add.support.reverse_pair_oracle import reference_successor
 from tests.support.reference_arithmetic import symmetric_word
 
@@ -87,6 +88,9 @@ def test_block_power_application_separates_compact_operator_from_projection_work
     for _ in range(exponent):
         expected = reference_successor(expected, 10)
     assert application.values == expected
+    physical = apply_block_power(power, source, source_digits=(6, 9, 1))
+    assert physical.values == application.values
+    assert physical.represented_positions == application.represented_positions
     assert application.represented_positions == len(source) + exponent
     assert power.operator_nodes < application.represented_positions
 
@@ -209,8 +213,19 @@ def test_parallel_blank_tail_theorem_preserves_long_power_semantics() -> None:
     power = power_block_effect(
         base=10, exponent=256, max_context_nodes=2_000_000, max_cache_entries=2_000_000
     )
-    got = apply_block_power(power, source)
+    with pytest.raises(ValueError, match="do not admit this physical pair source"):
+        apply_block_power(power, source, source_digits=(7, 9, 1))
+    got = apply_block_power(power, source, source_digits=(6, 9, 1))
     assert got.values == expected
+    assert got.intermediate_pair_words == got.elementary_generations == 0
+    stats = got.runtime_stats
+    assert stats["provenance_path_left_states"] == 0
+    assert stats["provenance_path_right_states"] == 0
+    assert 0 < stats[reverse_metrics.REVERSE_RECURSIVE_SOURCE_RELATIVE_SQUARES]
+    assert (
+        stats[reverse_metrics.REVERSE_RECURSIVE_PROVIDER_APPLICATIONS]
+        <= 2 * power.exponent.bit_length()
+    )
     assert power.root is not None
     assert power.root.blank_left_tail == 256
     assert power.root.blank_right_tail == 255

@@ -25,7 +25,7 @@ from number_compiler.arithmetic.contracts.block_power_types import (
     BlockPower,
 )
 from number_compiler.arithmetic.fields.morphism_core import binary_power
-from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.resources.ledger import LedgerSnapshot, ResourceLedger
 
 if TYPE_CHECKING:
     from devtools.verification.block_composed import ComposedBlockEffect
@@ -148,13 +148,18 @@ def power_block_effect(
 
 
 def apply_block_power(
-    power: BlockPower, source: tuple[int, ...] | list[int]
+    power: BlockPower,
+    source: tuple[int, ...] | list[int],
+    *,
+    source_digits: tuple[int, ...] | None = None,
 ) -> BlockApplication:
     """Lower one final endpoint through the index-owned shared runtime.
 
     Verified reverse programs use the primitive family compiler in every base.
-    Other finite-interface programs keep their actual generic semantics. The
-    compatibility proof operator owns no projection cache or intermediate word.
+    Supplying the original LSD-first digits admits the source-bound reverse
+    executor for a matching pair field. Other finite-interface programs keep
+    their generic semantics. The proof operator owns no projection cache
+    or intermediate word.
     """
     if type(power) is not BlockPower:
         raise TypeError("block projection requires a BlockPower")
@@ -175,6 +180,22 @@ def apply_block_power(
     from number_compiler.arithmetic.automata.guard import forbid_in_powered_jump
 
     forbid_in_powered_jump("block_power_projection")
+    if source_digits is not None:
+        from number_compiler.sequences.reverse_add.carry_boundary.pair_field import (
+            pair_field_from_digits,
+        )
+
+        if (
+            type(source_digits) is not tuple
+            or len(source_digits) != len(values)
+            or any(
+                type(digit) is not int or not 0 <= digit < power.base
+                for digit in source_digits
+            )
+            or (len(source_digits) > 1 and source_digits[-1] == 0)
+            or pair_field_from_digits(source_digits) != values
+        ):
+            raise ValueError("original digits do not admit this physical pair source")
     if power.exponent == 0:
         if power.root is not None:
             raise ValueError("zero block power cannot contain a nonidentity operator")
@@ -194,7 +215,16 @@ def apply_block_power(
     if effect.base != power.base or effect.exponent != power.exponent:
         raise ValueError("block power metadata disagrees with its operator")
     represented_positions = len(values) + power.exponent
-    if _is_reverse_pair_program(effect):
+    reverse_pair = _is_reverse_pair_program(effect)
+    if source_digits is not None:
+        if not reverse_pair:
+            raise ValueError(
+                "original digits require an authenticated reverse pair power"
+            )
+        return _apply_physical_pair_power(
+            power, effect, source_digits, represented_positions
+        )
+    if reverse_pair:
         return _apply_recursive_pair_power(power, values, represented_positions)
 
     # Uncertified programs preserve their actual operator semantics through
@@ -211,15 +241,7 @@ def apply_block_power(
         ledger=ledger,
     )
     output = tuple(index.iter_direct_active())
-    snapshot = ledger.snapshot()
-    stats = effect.runtime_stats()
-    stats.update(snapshot.counters)
-    stats.update(
-        retained_cache_entries=snapshot.entries,
-        retained_nodes=snapshot.nodes,
-        peak_cache_entries=snapshot.peak_entries,
-        peak_nodes=snapshot.peak_nodes,
-    )
+    stats = _application_stats(effect, ledger.snapshot())
     return BlockApplication(output, represented_positions, 0, 0, stats)
 
 
@@ -290,6 +312,56 @@ def _projection_ledger(power: BlockPower) -> ResourceLedger:
     return ResourceLedger(remaining_nodes, remaining_entries)
 
 
+def _application_stats(
+    effect: BlockEffect | None, snapshot: LedgerSnapshot
+) -> dict[str, int]:
+    stats = {} if effect is None else effect.runtime_stats()
+    stats.update(snapshot.counters)
+    stats.update(
+        retained_cache_entries=snapshot.entries,
+        retained_nodes=snapshot.nodes,
+        peak_cache_entries=snapshot.peak_entries,
+        peak_nodes=snapshot.peak_nodes,
+    )
+    return stats
+
+
+def _apply_physical_pair_power(
+    power: BlockPower,
+    effect: BlockEffect,
+    digits: tuple[int, ...],
+    represented_positions: int,
+) -> BlockApplication:
+    from number_compiler.sequences.reverse_add.execution.recursive_cutover import (
+        ReverseRecursiveTemporalCutover,
+    )
+
+    ledger = _projection_ledger(power)
+    # Pair image 1 represents the original symmetric field. Each additional
+    # occurrence step represents one application of the pair recurrence.
+    occurrence_index = power.exponent + 1
+    executor = ReverseRecursiveTemporalCutover(
+        ledger, digits, base=power.base, maximum_steps=occurrence_index
+    )
+    try:
+        occurrence = executor.pair_image(occurrence_index)
+        width = executor.pair_width(occurrence)
+        if width > represented_positions:
+            raise ValueError("physical pair result exceeds the block extent")
+        output = tuple(executor.iter_pair_values(occurrence, width))
+        if len(output) != width:
+            raise ValueError("physical pair result is missing output symbols")
+        return BlockApplication(
+            output,
+            represented_positions,
+            0,
+            0,
+            _application_stats(effect, ledger.snapshot()),
+        )
+    finally:
+        executor.dispose()
+
+
 def _apply_recursive_pair_power(
     power: BlockPower,
     values: tuple[int, ...],
@@ -336,8 +408,7 @@ def _apply_recursive_pair_power(
     # endpoint buffer, never from an intermediate generation.
     output = tuple(index.iter_direct_points(reflect_output=values == values[::-1]))
     snapshot = ledger.snapshot()
-    stats = {} if power.root is None else power.root.runtime_stats()
-    stats.update(snapshot.counters)
+    stats = _application_stats(power.root, snapshot)
     query_entries = sum(
         item.entries for item in snapshot.inventory if item.role == "query_memo"
     )
@@ -362,9 +433,6 @@ def _apply_recursive_pair_power(
             "right_context_slots": 0,
             "run_action_cache_entries": 0,
             "positional_context_vectors": 0,
-            "retained_cache_entries": snapshot.entries,
-            "peak_cache_entries": snapshot.peak_entries,
-            "peak_nodes": snapshot.peak_nodes,
             "residual_cache_dropped_entries": 0,
             "output_cache_slots": query_entries,
             "output_cache_occupied": query_entries,
