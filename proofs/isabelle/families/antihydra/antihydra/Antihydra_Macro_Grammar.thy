@@ -1169,15 +1169,12 @@ lemma terminal_admission_preserves_exact_boundary:
   by (simp_all add: literal_terminal_admitted_def ah_step_def ah_read_def)
 
 
-text \<open>The clock and displacement formulas are now consequences of the
-literal port grammar, including the corrected even suffix PA1 run of length
-one.  The executable literal-replay predicate checks every advertised port
-against the actual six-state table; an admitted word therefore has the proved
-physical left/right clock and head displacement, and terminal admission reaches the exact F/0
-boundary.  The remaining refinement obligation is spatial: prove by induction on
-the tape intervals of A(a,b) that each advertised run reads its port symbol,
-and that a sweep maps the corresponding interval shape to the next shape.
-This theory does not assume that admission fact.\<close>
+text \<open>The tape-interval induction admits the prescribed sweeps and suffix V
+from every source section in their domain. Each admitted port reads and writes
+through the literal six-state table. The literal suffix theories complete the
+parity-specific path from the checked west-turn shape. The clock and
+displacement equations apply to those admitted words, including the
+single PA1 in the even suffix and the zero-move F/0 observation.\<close>
 
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles

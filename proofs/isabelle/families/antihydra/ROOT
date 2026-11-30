@@ -13,4 +13,6 @@ session Antihydra in antihydra = HOL +
     Antihydra_Macro_Grammar
     Antihydra_Literal_Suffix
     Antihydra_Literal_Even_Suffix
+    Antihydra_Section_Returns
+    Antihydra_Return_Refinement
     Antihydra_Arithmetic_Release

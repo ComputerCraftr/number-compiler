@@ -841,13 +841,11 @@ theorem one_return_kernel_coefficients:
   "one_return_ledger 1 a = a-1"
   by (simp_all add: one_return_physical_roof4_def one_return_ledger_def)
 
-text \<open>The roof equations above match the production width-one kernel on
-its safe nonhalting domain.  In particular, the odd branch requires incoming
-ledger at least one; ledger zero follows the separate terminal F/0 roof and is
-not described by the odd polynomial above.  These equations do not prove that
-the compressed section grammar realizes the counts from every literal tape
-A(a,b).  That parametric literal-to-macro simulation lemma remains required
-before a nonhalting result may cross the TM boundary.\<close>
+text \<open>The roof equations above match the production width-one kernel on a
+safe return. The live odd branch requires incoming ledger at least one.
+The odd zero-ledger branch follows the separate terminal F/0 roof. The
+literal section and return theories connect the compressed grammar to the
+six-state table and compose it with this arithmetic source.\<close>
 
 lemma source_seven_is_blank_return_center:
   "7 + 1 = (8::nat)"
