@@ -696,6 +696,109 @@ proof -
   show ?thesis using replay result turn by (intro exI[of _ d]) (simp add: algebra_simps)
 qed
 
+lemma sweep_to_west_turn:
+  assumes shape: "ah_sweep_shape s a m j c" and room: "s+2 \<le> m"
+  shows "\<exists>c'. literal_replay
+    ([PE0,PF1] @ replicate (3*j+1) PA1 @ [PA0,PB0] @
+      replicate (3*j+2) PC1 @ [PC0,PD1]) c = Some c' \<and>
+    ah_sweep_west_shape s a m j c'"
+proof -
+  let ?q = "m + int (3*j) + 2"
+  obtain d where east:
+      "literal_replay ([PE0,PF1] @ replicate (3*j+1) PA1) c = Some d"
+      "ah_control d = StateA" "\<not> ah_halted d"
+      "ah_head d = ?q"
+      "ah_ones d = insert (m+1) (ah_ones c - {m})"
+    using sweep_east_mark_run[OF shape] by blast
+  have tape: "ah_ones c = {i. s - int a \<le> i \<and> i < s} \<union>
+      {i. s < i \<and> i \<le> m} \<union>
+      {i. m + 2 \<le> i \<and> i \<le> m + int (3*j) + 1}"
+    using shape by (simp add: ah_sweep_shape_def)
+  have nonnegative: "0 \<le> int (3*j)" by simp
+  have blank: "ah_head d \<notin> ah_ones d"
+    using east(4,5) tape room nonnegative by (auto; linarith)
+  have next_blank: "ah_head d+1 \<notin> ah_ones d"
+    using east(4,5) tape room nonnegative by (auto; linarith)
+  let ?e = "ah_step (ah_step d)"
+  have north:
+      "literal_replay [PA0,PB0] d = Some ?e"
+      "ah_control ?e = StateC" "\<not> ah_halted ?e"
+      "ah_head ?e = ?q"
+      "ah_ones ?e = insert ?q (ah_ones d)"
+    using literal_north_turn[OF east(3) east(2) blank next_blank] east(4)
+    by simp_all
+  have marks: "ah_head ?e - int i \<in> ah_ones ?e" if "i < 3*j+2" for i
+  proof (cases i)
+    case 0
+    then show ?thesis using north(4,5) by simp
+  next
+    case (Suc k)
+    have lower: "m+1 \<le> ?q - int i" using that by simp
+    have upper: "?q - int i \<le> m+int(3*j)+1" using Suc by simp
+    have "?q - int i \<in> ah_ones d"
+      using east(5) tape lower upper by auto
+    then show ?thesis using north(4,5) by simp
+  qed
+  obtain f where west:
+      "literal_replay (replicate (3*j+2) PC1) ?e = Some f"
+      "ah_control f = StateC" "\<not> ah_halted f"
+      "ah_head f = ah_head ?e - int (3*j+2)"
+      "ah_ones f = ah_ones ?e"
+    using left_C1_mark_run_admitted[OF north(2) north(3) marks] by blast
+  have head: "ah_head f = m" using west(4) north(4) by simp
+  have ftape: "ah_ones f = insert ?q (insert (m+1) (ah_ones c - {m}))"
+    using west(5) north(5) east(5) by simp
+  have fblank: "ah_head f \<notin> ah_ones f"
+    using ftape head nonnegative by simp
+  have fm1: "ah_head f - 1 \<in> ah_ones f"
+    using ftape head tape room by simp
+  let ?g = "ah_step (ah_step f)"
+  have ending:
+      "literal_replay [PC0,PD1] f = Some ?g"
+      "ah_control ?g = StateB" "\<not> ah_halted ?g"
+      "ah_head ?g = m-2"
+      "ah_ones ?g = insert m (ah_ones f) - {m-1}"
+    using literal_west_turn[OF west(3) west(2) fblank fm1] head
+    by simp_all
+  have merged:
+      "insert m (insert ?q (insert (m+1) (ah_ones c - {m}))) - {m-1} =
+        {i. s - int a \<le> i \<and> i < s} \<union>
+        {i. s < i \<and> i \<le> m-2} \<union>
+        {i. m \<le> i \<and> i \<le> m + int (3*j) + 2}"
+    unfolding tape
+  proof (rule set_eqI)
+    fix x
+    consider (below) "x < m-1" | (removed) "x = m-1" | (center) "x = m" |
+      (first) "x = m+1" | (above) "m+2 \<le> x" by linarith
+    then show "x \<in> insert m (insert ?q (insert (m+1)
+        (({i. s - int a \<le> i \<and> i < s} \<union>
+          {i. s < i \<and> i \<le> m} \<union>
+          {i. m + 2 \<le> i \<and> i \<le> m + int (3*j) + 1}) - {m}))) - {m-1} \<longleftrightarrow>
+        x \<in> {i. s - int a \<le> i \<and> i < s} \<union>
+          {i. s < i \<and> i \<le> m-2} \<union>
+          {i. m \<le> i \<and> i \<le> m + int (3*j) + 2}"
+      using room nonnegative
+      by cases (auto simp only: insert_iff Diff_iff Un_iff singleton_iff mem_Collect_eq;
+          linarith)+
+  qed
+  have new_shape: "ah_sweep_west_shape s a m j ?g"
+    using ending(2,3,4,5) ftape room merged
+    by (simp add: ah_sweep_west_shape_def)
+  let ?p = "[PE0,PF1] @ replicate (3*j+1) PA1"
+  have p1: "literal_replay (?p @ [PA0,PB0]) c = Some ?e"
+    by (subst literal_replay_append, subst east(1), simp only: option.simps north(1))
+  have p2: "literal_replay ((?p @ [PA0,PB0]) @ replicate (3*j+2) PC1) c = Some f"
+    by (subst literal_replay_append, subst p1, simp only: option.simps west(1))
+  have p3: "literal_replay (((?p @ [PA0,PB0]) @ replicate (3*j+2) PC1) @
+      [PC0,PD1]) c = Some ?g"
+    by (subst literal_replay_append, subst p2, simp only: option.simps ending(1))
+  have replay: "literal_replay
+    ([PE0,PF1] @ replicate (3*j+1) PA1 @ [PA0,PB0] @
+      replicate (3*j+2) PC1 @ [PC0,PD1]) c = Some ?g"
+    using p3 by (simp only: append.assoc)
+  show ?thesis using replay new_shape by blast
+qed
+
 lemma literal_replay_is_physical_run:
   assumes "literal_replay ps c = Some c'"
   shows "(ah_step ^^ length ps) c = c'"
