@@ -271,3 +271,33 @@ def test_different_lower_carry_seams_do_not_alias() -> None:
     assert first.product != second.product
     _check(first, left, 4)
     _check(second, right, 4)
+
+
+def test_macro_binding_rejects_recycled_ids_and_changed_children(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.antihydra import (
+        mahler_pow5_ordered_blocks as ordered_blocks,
+    )
+
+    # Simulate recycled object addresses throughout publication and lookup.
+    monkeypatch.setattr(ordered_blocks, "id", lambda _value: 1, raising=False)
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_SPATIAL_MACRO", "1")
+    ledger = ResourceLedger(max_nodes=100000)
+    with Pow5OrderedBlockSource(ledger, spatial=True) as source:
+        while source._exponent < 20:
+            source.next_block(1, 100)
+        assert source._spatial_trace is not None
+        inlet, width = source._value, source._width
+        source._spatial_trace.issue(inlet, width, 4)
+        block = source.next_block(4, 100)
+        macro = source._macro
+        assert macro is not None
+        root = macro.root
+        independent = bands.compile_ordered_spatial_band(inlet, width, 4, None)
+        assert independent.root.children is not None
+        changed = root._replace(children=tuple(reversed(independent.root.children)))
+        source._macro = macro._replace(root=changed)
+        with pytest.raises(ValueError, match="macro source binding changed"):
+            block.segment(1, 2)
+    assert ledger.nodes == ledger.entries == 0

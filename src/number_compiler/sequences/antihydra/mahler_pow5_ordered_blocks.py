@@ -313,7 +313,14 @@ class Pow5OrderedBlockSource:
                 raise ValueError("ordered CF block source arena is stale")
         if self._macro is not None or self._macro_binding is not None:
             macro = self._macro
-            if macro is None or self._macro_binding != self._macro_snapshot(macro):
+            if (
+                macro is None
+                or self._macro_binding is None
+                or macro is not self._macro_binding[0]
+                or macro.root is not self._macro_binding[1]
+                or macro.cache is not self._macro_binding[-1]
+                or self._macro_binding != self._macro_snapshot(macro)
+            ):
                 raise ValueError("ordered spatial macro source binding changed")
         if self._tile is not None or self._tile_binding is not None or self._reciprocal:
             tile = self._tile
@@ -671,14 +678,14 @@ class Pow5OrderedBlockSource:
     @staticmethod
     def _macro_snapshot(macro: OrderedSpatialBand) -> tuple[object, ...]:
         return (
-            id(macro),
-            id(macro.root),
+            macro,
+            macro.root,
             macro.root.key,
             macro.root.rows,
             macro.widths,
             macro.entries,
             macro.endpoint,
-            id(macro.cache),
+            macro.cache,
         )
 
     def _next_spatial_macro(self, width: int, span: int) -> Pow5OrderedBlock:
