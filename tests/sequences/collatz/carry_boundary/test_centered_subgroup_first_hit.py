@@ -10,6 +10,7 @@ from random import Random
 
 import pytest
 
+from devtools.checks.installed_environment import installed_environment
 from number_compiler.api.cli import main
 from number_compiler.arithmetic.fields.dyadic_unit_phase import DyadicUnitPhase
 from number_compiler.resources.ledger import ResourceLedger
@@ -20,7 +21,6 @@ from number_compiler.sequences.collatz.carry_boundary.future_carry_bellman impor
 from tests.sequences.collatz.carry_boundary.installed_centered_subgroup_fixture import (
     check_high_cut,
 )
-from tests.support.installed_wheel_fixture import installed_environment
 
 
 def _literal(

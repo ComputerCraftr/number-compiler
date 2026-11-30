@@ -10,7 +10,7 @@ from typing import Any, cast
 
 import pytest
 
-from tests.support.installed_wheel_fixture import installed_environment
+from devtools.checks.installed_environment import installed_environment
 
 
 def _field(

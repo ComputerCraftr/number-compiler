@@ -6,10 +6,10 @@ from typing import Literal
 
 import pytest
 
+from devtools.checks.installed_environment import installed_environment
 from tests.support.installed_wheel_fixture import (
     console_command,
     fixture_command,
-    installed_environment,
     installed_interpreter,
     module_command,
 )

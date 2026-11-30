@@ -6,7 +6,8 @@ import subprocess
 
 import pytest
 
-from tests.support.installed_wheel_fixture import console_command, installed_environment
+from devtools.checks.installed_environment import installed_environment
+from tests.support.installed_wheel_fixture import console_command
 
 
 @pytest.mark.validation

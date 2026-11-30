@@ -8,7 +8,7 @@ from typing import cast
 
 import pytest
 
-from tests.support.installed_wheel_fixture import installed_environment
+from devtools.checks.installed_environment import installed_environment
 from tests.support.report_values import pop_observation_counters
 
 

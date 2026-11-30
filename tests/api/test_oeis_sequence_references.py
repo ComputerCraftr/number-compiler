@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from devtools.checks.installed_environment import installed_environment
 from number_compiler.api import (
     DoubleReverseTermQuery,
     FirstPalindromeQuery,
@@ -21,7 +22,7 @@ from number_compiler.api.cli import main
 from tests.sequences.antihydra.support.mahler_harmonic_reference import mapping
 from tests.sequences.antihydra.test_mahler_cf_cylinder import literal_forces
 from tests.sequences.antihydra.test_mahler_continued_fraction import literal_matrix
-from tests.support.installed_wheel_fixture import fixture_command, installed_environment
+from tests.support.installed_wheel_fixture import fixture_command
 from tests.support.oeis import oeis_rows
 
 _REVERSALS = (

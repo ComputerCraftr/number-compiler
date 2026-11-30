@@ -9,12 +9,12 @@ from pathlib import Path
 
 import pytest
 
+from devtools.checks.installed_environment import installed_environment
 from number_compiler.api.json_output import is_string_object_mapping
 from number_compiler.sequences.double_reverse.stencil_moore import stencil_cell
 from tests.sequences.reverse_add.support.reverse_add_source_data import (
     iterate_double_reverse,
 )
-from tests.support.installed_wheel_fixture import installed_environment
 
 
 def _installed() -> tuple[str, Path]:

@@ -10,13 +10,13 @@ from types import FrameType
 import pytest
 
 import number_compiler.kernels as kernels
+from devtools.checks.installed_environment import installed_environment
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
 from number_compiler.sequences.double_reverse.temporal_carry_spacetime import (
     try_native_reflected_endpoint,
 )
-from tests.support.installed_wheel_fixture import installed_environment
 
 pytestmark = pytest.mark.validation
 

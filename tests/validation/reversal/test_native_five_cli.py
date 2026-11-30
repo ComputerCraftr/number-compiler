@@ -10,7 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.support.installed_wheel_fixture import installed_environment
+from devtools.checks.installed_environment import installed_environment
+from tests.support.installed_wheel_fixture import find_installed_interpreter
 
 pytestmark = pytest.mark.validation
 
@@ -22,7 +23,7 @@ def _literal(seed: int, steps: int) -> int:
 
 
 def test_installed_five_reverse_native_and_refused_paths() -> None:
-    installed = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
+    installed = find_installed_interpreter("native")
     if installed is None:
         pytest.importorskip("number_compiler.kernels._reverse_quotients")
     else:
@@ -102,8 +103,8 @@ def test_installed_five_reverse_native_and_refused_paths() -> None:
 def test_linux_auto_small_source_and_portable_fallback() -> None:
     import platform
 
-    installed = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
-    pure = os.environ.get("NUMBER_COMPILER_INSTALLED_PURE_PYTHON")
+    installed = find_installed_interpreter("native")
+    pure = find_installed_interpreter("pure")
     if (
         not installed
         or not pure
@@ -167,7 +168,7 @@ def test_linux_auto_small_source_and_portable_fallback() -> None:
 
 @pytest.fixture
 def installed_arm64() -> str:
-    installed = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
+    installed = find_installed_interpreter("native")
     if installed is None or sys.platform != "darwin":
         pytest.skip("requires the installed macOS ARM64 native wheel")
     import platform
@@ -236,7 +237,7 @@ def test_automatic_small_source_matches_portable_endpoint(
 def test_automatic_dispatch_keeps_unadmitted_and_missing_native_paths(
     installed_arm64: str,
 ) -> None:
-    pure = os.environ.get("NUMBER_COMPILER_INSTALLED_PURE_PYTHON")
+    pure = find_installed_interpreter("pure")
     if pure is None:
         pytest.skip("requires both installed wheels")
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")

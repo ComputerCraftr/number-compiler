@@ -1,7 +1,6 @@
 """Installed CLI evidence for the source-bound November 28 Q19 paths."""
 
 import json
-import os
 import platform
 import subprocess
 from pathlib import Path
@@ -9,14 +8,15 @@ from typing import cast
 
 import pytest
 
-from tests.support.installed_wheel_fixture import installed_environment
+from devtools.checks.installed_environment import installed_environment
+from tests.support.installed_wheel_fixture import find_installed_interpreter
 from tests.support.reference_arithmetic import literal_reverse_add
 from tests.support.report_values import pop_observation_counters
 
 
 @pytest.fixture
 def installed_cli() -> Path:
-    python = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
+    python = find_installed_interpreter("native")
     if python is None:
         pytest.skip("requires a fresh native installed wheel")
     return Path(python).with_name("number-compiler")
@@ -98,7 +98,7 @@ def test_weighted_laurent_installed_dispatch(
 
 @pytest.mark.validation
 def test_weighted_laurent_missing_extension_uses_exact_installed_fallback() -> None:
-    python = os.environ.get("NUMBER_COMPILER_INSTALLED_PURE_PYTHON")
+    python = find_installed_interpreter("pure")
     if python is None:
         pytest.skip("requires a fresh pure-Python installed wheel")
     cli = Path(python).with_name("number-compiler")

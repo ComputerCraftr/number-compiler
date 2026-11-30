@@ -12,7 +12,8 @@ from typing import Any, cast
 
 import pytest
 
-from tests.support.installed_wheel_fixture import installed_environment
+from devtools.checks.installed_environment import installed_environment
+from tests.support.installed_wheel_fixture import find_installed_interpreter
 
 pytestmark = pytest.mark.validation
 
@@ -20,12 +21,7 @@ pytestmark = pytest.mark.validation
 def _run(
     seed: int, ticks: int, bits: int, enabled: bool, *, pure: bool = False
 ) -> tuple[int, dict[str, Any] | str]:
-    key = (
-        "NUMBER_COMPILER_INSTALLED_PURE_PYTHON"
-        if pure
-        else "NUMBER_COMPILER_INSTALLED_PYTHON"
-    )
-    python = os.environ.get(key)
+    python = find_installed_interpreter("pure" if pure else "native")
     if python is None or (
         not pure and os.environ.get("NUMBER_COMPILER_TEST_NATIVE_ROOT") != "1"
     ):
@@ -132,8 +128,8 @@ def test_installed_pure_wheel_keeps_exact_fallback() -> None:
 
 
 def test_installed_mixed_adic_can_refuse_from_two_terminal_cones() -> None:
-    native = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
-    pure = os.environ.get("NUMBER_COMPILER_INSTALLED_PURE_PYTHON")
+    native = find_installed_interpreter("native")
+    pure = find_installed_interpreter("pure")
     if native is None or pure is None or platform.machine() != "arm64":
         pytest.skip("requires native and pure ARM64 wheels")
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")

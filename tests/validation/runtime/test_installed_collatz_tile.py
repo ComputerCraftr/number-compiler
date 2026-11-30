@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.support.installed_wheel_fixture import fixture_command, installed_environment
+from devtools.checks.installed_environment import installed_environment
+from tests.support.installed_wheel_fixture import fixture_command
 
 
 @pytest.mark.validation

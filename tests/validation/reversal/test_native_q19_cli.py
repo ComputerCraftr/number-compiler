@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from devtools.checks.installed_environment import installed_environment
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.reverse_add.carry_boundary.q19_carry_window import (
     completed_continuation,
@@ -17,7 +18,6 @@ from number_compiler.sequences.reverse_add.carry_boundary.q19_carry_window impor
 from number_compiler.sequences.reverse_add.execution.q19_broadword_publisher import (
     PackedQ19,
 )
-from tests.support.installed_wheel_fixture import installed_environment
 
 pytestmark = pytest.mark.validation
 

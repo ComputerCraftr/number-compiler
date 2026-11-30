@@ -9,19 +9,22 @@ from typing import Literal
 
 import pytest
 
-from devtools.checks.installed_environment import (
-    installed_environment as installed_environment,
-)
+from devtools.checks.installed_environment import installed_environment
 
 
-def installed_interpreter(mode: Literal["native", "pure"]) -> str:
-    """Return the guarded runner's selected wheel or preserve its skip."""
+def find_installed_interpreter(mode: Literal["native", "pure"]) -> str | None:
+    """Return the configured wheel, leaving each caller's skip policy intact."""
     setting = (
         "NUMBER_COMPILER_INSTALLED_PYTHON"
         if mode == "native"
         else "NUMBER_COMPILER_INSTALLED_PURE_PYTHON"
     )
-    installed = os.environ.get(setting)
+    return os.environ.get(setting)
+
+
+def installed_interpreter(mode: Literal["native", "pure"]) -> str:
+    """Return the guarded runner's selected wheel or preserve its skip."""
+    installed = find_installed_interpreter(mode)
     if not installed:
         pytest.skip(f"requires {mode} wheel")
     assert installed is not None
