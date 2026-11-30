@@ -1,6 +1,6 @@
 """Independent rational checks for the finite powers-of-five CF cylinder."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from fractions import Fraction
 from itertools import product
 from typing import cast
@@ -84,19 +84,45 @@ def test_literal_forces_matches_fraction_reference() -> None:
 def literal_cylinder(
     horizon: int, budget: int
 ) -> tuple[int, tuple[tuple[int, int], tuple[int, int]]]:
-    """Read one physical coefficient at a time and restart the literal test."""
+    """Find the earliest decisive literal prefix using nested cylinders.
+
+    Appending positive CF coefficients narrows the cylinder. Once its entire
+    interval follows the requested path, every nested cylinder does too.
+    Exponential search bounds the first success; binary search finds it exactly.
+    """
     digits: list[int] = []
     exponent = 1
-    while len(digits) < budget:
-        for char in str(int.__pow__(5, exponent)):
-            if len(digits) == budget:
-                break
+    row: Iterator[str] = iter(())
+
+    def matrix_at(length: int) -> tuple[tuple[int, int], tuple[int, int]]:
+        nonlocal exponent, row
+        while len(digits) < length:
+            char = next(row, None)
+            if char is None:
+                row = iter(str(int.__pow__(5, exponent)))
+                exponent += 1
+                char = next(row)
             digits.append(int(char))
-            matrix = literal_matrix(digits)
-            if literal_forces(matrix, horizon):
-                return len(digits), matrix
-        exponent += 1
-    raise AssertionError("literal fixture exhausted")
+        return literal_matrix(digits[:length])
+
+    if budget <= 0:
+        raise AssertionError("literal fixture exhausted")
+    lower, upper = 0, 1
+    while True:
+        matrix = matrix_at(upper)
+        if literal_forces(matrix, horizon):
+            break
+        if upper == budget:
+            raise AssertionError("literal fixture exhausted")
+        lower, upper = upper, min(budget, upper * 2)
+    while upper > lower + 1:
+        middle = (lower + upper) // 2
+        candidate = matrix_at(middle)
+        if literal_forces(candidate, horizon):
+            upper, matrix = middle, candidate
+        else:
+            lower = middle
+    return upper, matrix
 
 
 @pytest.mark.parametrize("horizon", (0, 1, 3, 10, 20, 32, 64, 96, 128, 256, 512))
@@ -285,3 +311,48 @@ def test_full_horizon_uses_reciprocal_source_without_spatial_rows(
     digits = "".join(str(5**n) for n in range(1, 50))[:540]
     assert result["matrix"] == literal_matrix([int(d) for d in digits])
     assert ledger.nodes == ledger.entries == 0
+
+
+@pytest.mark.parametrize("horizon", (0, 1, 3, 10, 20, 32, 64, 96, 128, 256, 512, 4096))
+def test_literal_cylinder_finds_first_decisive_ordered_prefix(horizon: int) -> None:
+    count, matrix = literal_cylinder(horizon, 20000)
+    digits: list[int] = []
+    exponent = 1
+    while len(digits) < count:
+        digits.extend(int(char) for char in str(int.__pow__(5, exponent)))
+        exponent += 1
+    digits = digits[:count]
+    assert matrix == literal_matrix(digits)
+    assert literal_forces(matrix, horizon)
+    if count > 1:
+        assert not literal_forces(literal_matrix(digits[:-1]), horizon)
+    if horizon == 4096:
+        assert count == 540
+        assert 0 in digits
+    with pytest.raises(AssertionError, match="literal fixture exhausted"):
+        literal_cylinder(horizon, count - 1)
+
+
+def test_literal_cylinder_exhausts_when_no_prefix_is_decisive(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(globals(), "literal_forces", lambda _matrix, _horizon: False)
+    with pytest.raises(AssertionError, match="literal fixture exhausted"):
+        literal_cylinder(10, 64)
+
+
+def test_literal_cylinder_limits_independent_decisive_checks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    original = literal_forces
+    checks = 0
+
+    def counted(matrix: tuple[tuple[int, int], tuple[int, int]], horizon: int) -> bool:
+        nonlocal checks
+        checks += 1
+        return original(matrix, horizon)
+
+    monkeypatch.setitem(globals(), "literal_forces", counted)
+    count, _ = literal_cylinder(4096, 20000)
+    assert count == 540
+    assert checks <= 21
