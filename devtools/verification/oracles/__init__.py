@@ -21,6 +21,7 @@ from devtools.experiments.power_numbers.special_digit_power import (
 )
 from devtools.experiments.power_numbers.special_power_reference import (
     SpecialPowerApplication,
+    apply_special_power_fold,
     apply_special_power_reference,
     bounded_binary_target_jump,
 )
@@ -41,6 +42,7 @@ __all__ = [
     "SpecialBinaryJumpApplication",
     "SpecialBinaryJumpProgram",
     "SpecialPowerApplication",
+    "apply_special_power_fold",
     "apply_special_power_reference",
     "bounded_binary_target_jump",
     "bounded_candidate_image_filtration",

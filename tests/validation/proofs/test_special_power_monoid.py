@@ -1,7 +1,10 @@
+from random import Random
+
 from devtools.experiments.power_numbers.special_power_monoid import (
     build_special_power_program,
 )
 from devtools.experiments.power_numbers.special_power_reference import (
+    apply_special_power_fold,
     apply_special_power_reference,
 )
 from devtools.experiments.power_numbers.special_primality import (
@@ -68,6 +71,50 @@ def test_raw_specialization_regenerates_intermediate_state_but_charges_every_squ
                 assert application.nonlinear_squarings == steps
                 assert program.raw_specialization_lower_bound == steps
                 assert program.fast_raw_exact is False
+
+
+def test_fold_replay_matches_plain_modular_reference_at_boundaries() -> None:
+    for family, parameters in (("fermat", range(1, 5)), ("mersenne", range(2, 10))):
+        for parameter in parameters:
+            width = 1 << parameter if family == "fermat" else parameter
+            modulus = (1 << width) + (1 if family == "fermat" else -1)
+            sources = (
+                range(modulus)
+                if modulus <= 512
+                else (0, 1, 2, 3, modulus // 2, modulus - 2, modulus - 1)
+            )
+            for steps in (0, 1, 2, 5):
+                program = build_special_power_program(family, parameter, steps)
+                for source in sources:
+                    folded = apply_special_power_fold(program, source)
+                    assert folded == apply_special_power_reference(program, source)
+                    assert folded.nonlinear_squarings == steps
+
+
+def test_fold_replay_normalizes_external_sources() -> None:
+    for family, parameter in (("fermat", 4), ("mersenne", 13)):
+        width = 1 << parameter if family == "fermat" else parameter
+        modulus = (1 << width) + (1 if family == "fermat" else -1)
+        for steps in (0, 1, 4):
+            program = build_special_power_program(family, parameter, steps)
+            for source in (-2 * modulus - 1, -modulus, -2, -1, modulus, modulus + 1):
+                assert apply_special_power_fold(program, source) == (
+                    apply_special_power_reference(program, source)
+                )
+
+
+def test_fold_replay_matches_wide_random_residues() -> None:
+    rng = Random(52)
+    for family, parameter in (("fermat", 10), ("fermat", 14), ("mersenne", 9689)):
+        width = 1 << parameter if family == "fermat" else parameter
+        modulus = (1 << width) + (1 if family == "fermat" else -1)
+        for steps in (1, 3):
+            program = build_special_power_program(family, parameter, steps)
+            for _ in range(16):
+                source = rng.randrange(modulus)
+                assert apply_special_power_fold(program, source) == (
+                    apply_special_power_reference(program, source)
+                )
 
 
 def test_fermat_prime_domain_powered_image_rank_matches_exhaustive_map() -> None:

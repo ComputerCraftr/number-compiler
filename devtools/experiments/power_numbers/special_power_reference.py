@@ -59,6 +59,43 @@ def apply_special_power_reference(
     )
 
 
+def apply_special_power_fold(
+    program: SpecialPowerProgram,
+    source: int | None = None,
+) -> SpecialPowerApplication:
+    """Replay every step using exact end-around reduction for this modulus."""
+    width = 1 << program.parameter if program.family == "fermat" else program.parameter
+    radix = 1 << width
+    mask = radix - 1
+    modulus = radix + 1 if program.family == "fermat" else mask
+    value = (3 if program.family == "fermat" else 4) if source is None else int(source)
+    value %= modulus
+    original = value
+    if program.family == "fermat":
+        for _ in range(program.steps):
+            square = value * value
+            value = (square & mask) - (square >> width)
+            if value < 0:
+                value += modulus
+        target = value == modulus - 1
+    else:
+        for _ in range(program.steps):
+            square = value * value - 2
+            value = (square & mask) + (square >> width)
+            if value >= modulus:
+                value -= modulus
+        target = value == 0
+    return SpecialPowerApplication(
+        program.family,
+        program.parameter,
+        program.steps,
+        original,
+        value,
+        target,
+        program.steps,
+    )
+
+
 def bounded_binary_target_jump(
     program: SpecialPowerProgram,
 ) -> SpecialBinaryJumpApplication:
@@ -72,6 +109,7 @@ def bounded_binary_target_jump(
 
 __all__ = [
     "SpecialPowerApplication",
+    "apply_special_power_fold",
     "apply_special_power_reference",
     "bounded_binary_target_jump",
 ]
