@@ -346,10 +346,13 @@ complete process tree against the existing 4 GiB cap, including collection,
 workers, their descendants and the ordered serial subset. Each test keeps its
 60-second watchdog. Workers have private temp, cache, log, active-test, timing
 and JUnit paths. Test files stay together except for audited exhaustive modules
-whose parameter cases construct independent contexts. Repository checks, host timing and
-resource probes, and explicitly marked `serial` files run without overlapping
-workers. Mark a test `serial` when it needs an uncontended host or shared ordering.
-The work within a single test can still exercise its own cache.
+whose parameter cases construct independent contexts. The scheduler balances
+estimated setup, call, and teardown time using phase records from recent guarded
+runs. Use `--timings PATH` to supply a specific run directory. A prior run can
+contribute complete timings even if it was interrupted. The current collection
+determines which tests run. Timing and resource probes, repository-policy
+publication, and explicitly marked `serial` files run without overlapping workers.
+Mark a test `serial` when it needs an uncontended host or shared ordering.
 
 Read-only dependency, Ruff, documentation and proof-index checks also overlap
 during the release under one existing 60-second command envelope. Toolchain

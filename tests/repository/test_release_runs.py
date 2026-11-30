@@ -14,10 +14,12 @@ from typing import cast
 import pytest
 
 from devtools.checks.isabelle_session_watchdog import IsabelleSessionWatchdog
+from devtools.checks.release_workers import MAX_WORKERS
 from devtools.checks.validation_policy import (
     ISABELLE_MEMORY_BYTES,
     ISABELLE_SESSION_SECONDS,
     PYTHON_COMMAND,
+    PYTHON_SUITE,
     ExecutionPolicy,
     isabelle_policy,
 )
@@ -708,7 +710,8 @@ def test_full_release_uses_one_worker_plan(
     source(tmp_path)
     calls: list[tuple[object, ...]] = []
 
-    def run_pytest_workers(*args: object) -> bool:
+    def run_pytest_workers(*args: object, **kwargs: object) -> bool:
+        assert tuple(kwargs) == ("execute", "timings")
         calls.append(args)
         return True
 
@@ -721,6 +724,4 @@ def test_full_release_uses_one_worker_plan(
     monkeypatch.setattr(release, "execute", unexpected)
     with EvidenceRun(root=tmp_path) as run:
         assert release.pytest_suite(run, "all", acceptance=True)
-    assert calls == [
-        (run, "all", ("tests",), "", release.MAX_WORKERS, release.PYTHON_SUITE, True)
-    ]
+    assert calls == [(run, "all", ("tests",), "", MAX_WORKERS, PYTHON_SUITE, True)]

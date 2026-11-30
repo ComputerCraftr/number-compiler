@@ -11,6 +11,7 @@ import pytest
 
 from devtools.checks import process_guard, pytest_plan, release_workers
 from devtools.checks.process_guard import MEMORY_BUDGET_ENV
+from devtools.checks.pytest_weights import load_weights
 from devtools.checks.test_run_evidence import (
     EXECUTION_MODE,
     PLAN_FULL,
@@ -48,6 +49,75 @@ def test_audited_exhaustive_cases_are_distributed_without_changing_ids() -> None
     right = (f"{path}::test_case[5-4-True]", False)
     workers = pytest_plan.partition_nodes((left, right), 2)
     assert tuple(worker.nodes for worker in workers) == ((left,), (right,))
+
+
+def test_phase_costs_balance_whole_files_and_preserve_lane_order() -> None:
+    nodes = tuple((f"tests/test_{letter}.py::test_case", False) for letter in "abcdef")
+    serial = ("tests/test_serial.py::test_case", True)
+    nodes = (*(nodes[:3]), serial, *(nodes[3:]))
+    costs = dict(
+        zip(
+            (node for node, row_serial in nodes if not row_serial),
+            (50, 40, 2, 5, 2, 1),
+            strict=True,
+        )
+    )
+    unweighted = pytest_plan.partition_nodes(nodes, 2)
+    first, second, ordered_serial = pytest_plan.partition_nodes(nodes, 2, costs)
+    assert first.nodes == (nodes[0],)
+    assert second.nodes == tuple(row for row in nodes[1:] if not row[1])
+    assert ordered_serial.nodes == (serial,)
+    assert (
+        sum(costs[node] for node, _ in first.nodes)
+        == sum(costs[node] for node, _ in second.nodes)
+        == 50
+    )
+    assert (
+        max(sum(costs[node] for node, _ in shard.nodes) for shard in unweighted[:2])
+        == 54
+    )
+
+
+def test_reads_complete_guarded_phase_costs_and_an_interrupted_test(
+    tmp_path: Path,
+) -> None:
+    prior = tmp_path / "prior"
+    prior.mkdir()
+    completed, interrupted = (
+        "tests/test_a.py::test_completed",
+        "tests/test_a.py::test_interrupted",
+    )
+    pytest_plan.write_json(
+        prior / "manifest.json",
+        {
+            "git_identity_unchanged": True,
+            "git_source_before": {"git_commit": "abc"},
+        },
+    )
+    (prior / "unit.phases.jsonl").write_text(
+        "".join(
+            json.dumps({"nodeid": completed, "phase": phase, "seconds": seconds}) + "\n"
+            for phase, seconds in (("setup", 0.5), ("call", 1.25), ("teardown", 0.25))
+        )
+        + json.dumps({"nodeid": interrupted, "phase": "setup", "seconds": 0.1})
+        + "\n{"
+    )
+    selected = {completed, interrupted}
+    weights, receipts = load_weights(tmp_path / "current", selected, ())
+    assert weights == {completed: 2_000_000}
+    assert receipts == [{"commit": "abc", "path": str(prior), "nodes": 1}]
+
+    pytest_plan.write_json(
+        prior / "unit.json",
+        {
+            "process_outcome": "test_timeout",
+            "timeout_seconds": 60,
+            "active_test_at_termination": {"nodeid": interrupted},
+        },
+    )
+    weights, receipts = load_weights(tmp_path / "current", selected, (prior,))
+    assert weights == {completed: 2_000_000, interrupted: 60_000_000}
+    assert receipts[0]["nodes"] == 2
 
 
 @pytest.mark.parametrize("mutation", (None, "lost", "duplicate", "skip", "truncated"))
@@ -126,6 +196,7 @@ def test_merged_release_is_bound_to_partition_results_and_guard(tmp_path: Path) 
     shard_directory.mkdir()
     collected = tuple((node, False) for node in nodes)
     pytest_plan.write_json(collector / "nodes.json", collected)
+    pytest_plan.write_json(directory / "weights.json", {})
     pytest_plan.write_json(shard_directory / "selection.json", collected)
     # The controller has already validated these artifacts before merging.
     pytest_plan.write_json(
@@ -145,6 +216,7 @@ def test_merged_release_is_bound_to_partition_results_and_guard(tmp_path: Path) 
         "tests": len(nodes),
         "collection_sha256": file_sha256(collector / "nodes.json"),
         "outcomes_sha256": file_sha256(directory / "outcomes.json"),
+        "weights_sha256": file_sha256(directory / "weights.json"),
         "junit_sha256": file_sha256(junit),
         "shards": [pytest_plan.shard_evidence(directory, "all", shard)],
     }

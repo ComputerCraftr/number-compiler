@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 import xml.etree.ElementTree as ET
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -19,7 +20,8 @@ from devtools.checks.pytest_partition import (
     assignment_key,
 )
 from devtools.checks.pytest_policy import ACTIVE_TEST_ENV
-from devtools.checks.release_workers import Job, WorkerPool, worker_limit
+from devtools.checks.pytest_weights import estimates, load_weights
+from devtools.checks.release_workers import MAX_WORKERS, Job, WorkerPool, worker_limit
 from devtools.checks.test_run_evidence import (
     EXECUTION_MODE,
     MANIFEST,
@@ -30,9 +32,12 @@ from devtools.checks.test_run_evidence import (
     PROVENANCE_MODE_ENV,
     file_sha256,
     validate_evidence,
+    validate_parallel_release,
 )
+from devtools.checks.validation_policy import ExecutionPolicy
 from devtools.checks.worktree_evidence import dirty_source_digest
 from devtools.git_source import git_source
+from devtools.runs import EvidenceRun
 from number_compiler.arithmetic.contracts.input_validation import (
     is_object_list,
     string_keyed_mapping,
@@ -77,15 +82,20 @@ class Shard:
     mode: str
 
 
-def partition_nodes(nodes: tuple[CollectedNode, ...], limit: int) -> tuple[Shard, ...]:
+def partition_nodes(
+    nodes: tuple[CollectedNode, ...],
+    limit: int,
+    weights: Mapping[str, int] | None = None,
+) -> tuple[Shard, ...]:
     """Keep files together and retain the authoritative order within each lane."""
     if limit < 1:
         raise ValueError("pytest plan requires at least one worker")
+    expected = estimates(tuple(node for node, _ in nodes), weights or {})
     files: dict[str, int] = {}
     for node, serial in nodes:
         if not serial:
             key = assignment_key(node)
-            files[key] = files.get(key, 0) + 1
+            files[key] = files.get(key, 0) + expected[node]
     assignment: dict[str, int] = {}
     loads = [0] * min(limit, len(files))
     for file, count in sorted(files.items(), key=lambda pair: (-pair[1], pair[0])):
@@ -270,10 +280,37 @@ def run_plan(request: Mapping[str, Any], junit: Path) -> int:
         str(authoritative),
     )
     collection_result = pool.run((collect,), 1)
+    write_json(directory / "collection-outcome.json", asdict(collection_result[0]))
     if collection_result[0].returncode:
         return 1
     nodes = read_nodes(authoritative)
-    shards = partition_nodes(nodes, limit)
+    hints = tuple(Path(path) for path in request["timings"])
+    weights, timing_sources = load_weights(
+        junit.parent, {node for node, _ in nodes}, hints
+    )
+    weight_file = directory / "weights.json"
+    write_json(weight_file, dict(sorted(weights.items())))
+    shards = partition_nodes(nodes, limit, weights)
+    expected = estimates(tuple(node for node, _ in nodes), weights)
+    write_json(
+        directory / "schedule.json",
+        {
+            "workers": limit,
+            "timing_sources": timing_sources,
+            "shards": [
+                {
+                    "name": shard.name,
+                    "count": len(shard.nodes),
+                    "estimated_microseconds": sum(
+                        expected[node] for node, _ in shard.nodes
+                    )
+                    if weights
+                    else None,
+                }
+                for shard in shards
+            ],
+        },
+    )
     jobs: list[Job] = []
     for shard in shards:
         child = directory / shard.name
@@ -293,8 +330,23 @@ def run_plan(request: Mapping[str, Any], junit: Path) -> int:
         )
     parallel_jobs = [job for job in jobs if job.directory.name != "serial"]
     serial_jobs = [job for job in jobs if job.directory.name == "serial"]
+    parallel_started = time.monotonic()
     parallel_results = pool.run(parallel_jobs, limit)
+    parallel_seconds = time.monotonic() - parallel_started
+    write_json(
+        directory / "parallel-outcome.json",
+        {
+            "wall_seconds": parallel_seconds,
+            "workers": list(map(asdict, parallel_results)),
+        },
+    )
+    serial_started = time.monotonic()
     serial_results = pool.run(serial_jobs, 1)
+    serial_seconds = time.monotonic() - serial_started
+    write_json(
+        directory / "serial-outcome.json",
+        {"wall_seconds": serial_seconds, "workers": list(map(asdict, serial_results))},
+    )
     results = (*parallel_results, *serial_results)
     write_json(directory / "outcomes.json", [asdict(result) for result in results])
     if len(results) != len(shards) or any(result.returncode for result in results):
@@ -321,7 +373,71 @@ def run_plan(request: Mapping[str, Any], junit: Path) -> int:
             "collection_sha256": file_sha256(authoritative),
             "junit_sha256": file_sha256(junit),
             "outcomes_sha256": file_sha256(directory / "outcomes.json"),
+            "weights_sha256": file_sha256(weight_file),
+            "timing_sources": timing_sources,
+            "collection_seconds": collection_result[0].wall_seconds,
+            "parallel_seconds": parallel_seconds,
+            "serial_seconds": serial_seconds,
             "shards": [shard_evidence(directory, suite, shard) for shard in shards],
         },
     )
     return 0
+
+
+def run_pytest_workers(
+    run: EvidenceRun,
+    suite: str,
+    selectors: tuple[str, ...],
+    mark: str,
+    workers: int,
+    policy: ExecutionPolicy,
+    acceptance: bool,
+    *,
+    execute: Callable[..., bool],
+    timings: tuple[Path, ...] = (),
+) -> bool:
+    junit = run.path / f"{suite}.xml"
+    request = run.path / f"{suite}-request.json"
+    write_json(
+        request,
+        {
+            "suite": suite,
+            "selectors": selectors,
+            "mark": mark,
+            "workers": workers,
+            "timings": [str(path.resolve()) for path in timings],
+        },
+    )
+    root = run.path / f"{suite}-workers"
+    names = tuple(f"worker-{index + 1}" for index in range(MAX_WORKERS)) + ("serial",)
+    if not execute(
+        run,
+        suite,
+        (
+            sys.executable,
+            "-m",
+            "devtools.checks.release",
+            "--worker-plan",
+            str(request),
+            f"--junitxml={junit}",
+        ),
+        policy,
+        acceptance=acceptance,
+        worker_active_paths=tuple(root / name / "active-test" for name in names),
+    ):
+        return False
+    try:
+        report = validate_parallel_release(
+            junit,
+            run.root,
+            full=suite == "all",
+            require_acceptance=acceptance,
+            require_acceptance_verified=False,
+        )
+    except (ValueError, OSError) as error:
+        run.record(
+            {"name": f"{suite}-evidence", "outcome": "rejected", "detail": str(error)}
+        )
+        return False
+    run.record({"name": f"{suite}-evidence", "outcome": "validated", "detail": report})
+    return True

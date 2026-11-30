@@ -42,6 +42,7 @@ from devtools.checks.pyright_runner import (
     run_pyright_quality,
 )
 from devtools.checks.pytest_commands import pytest_command as pytest_command
+from devtools.checks.pytest_plan import run_pytest_workers
 from devtools.checks.pytest_policy import (
     ACTIVE_TEST_ENV,
     forbidden_environment_overrides,
@@ -52,7 +53,6 @@ from devtools.checks.test_run_evidence import (
     minimal_selectors,
     pytest_environment,
     validate_evidence,
-    validate_parallel_release,
     validate_serial_release,
 )
 from devtools.checks.toolchain_policy import python_toolchain_violations
@@ -367,6 +367,7 @@ def pytest_suite(
     profile: bool = False,
     unit_only: bool = False,
     workers: int | None = None,
+    timings: tuple[Path, ...] = (),
 ) -> bool:
     try:
         selected, mark = pytest_selection(suite, selectors, unit_only=unit_only)
@@ -378,7 +379,15 @@ def pytest_suite(
     policy = PYTHON_TEST if len(selected) == 1 and "::" in selected[0] else PYTHON_SUITE
     if workers is not None or suite == "all":
         return run_pytest_workers(
-            run, suite, selected, mark, workers or MAX_WORKERS, policy, acceptance
+            run,
+            suite,
+            selected,
+            mark,
+            workers or MAX_WORKERS,
+            policy,
+            acceptance,
+            execute=execute,
+            timings=timings,
         )
     command = pytest_command(run.path, suite, selected, mark, profile=profile)
     if not execute(
@@ -424,63 +433,6 @@ def pytest_suite(
             {"name": f"{suite}-evidence", "outcome": "rejected", "detail": str(error)}
         )
         return False
-    return True
-
-
-def run_pytest_workers(
-    run: EvidenceRun,
-    suite: str,
-    selectors: tuple[str, ...],
-    mark: str,
-    workers: int,
-    policy: ExecutionPolicy,
-    acceptance: bool,
-) -> bool:
-    from devtools.checks.pytest_plan import write_json
-
-    junit = run.path / f"{suite}.xml"
-    request = run.path / f"{suite}-request.json"
-    write_json(
-        request,
-        {
-            "suite": suite,
-            "selectors": selectors,
-            "mark": mark,
-            "workers": workers,
-        },
-    )
-    root = run.path / f"{suite}-workers"
-    names = tuple(f"worker-{index + 1}" for index in range(MAX_WORKERS)) + ("serial",)
-    if not execute(
-        run,
-        suite,
-        (
-            sys.executable,
-            "-m",
-            "devtools.checks.release",
-            "--worker-plan",
-            str(request),
-            f"--junitxml={junit}",
-        ),
-        policy,
-        acceptance=acceptance,
-        worker_active_paths=tuple(root / name / "active-test" for name in names),
-    ):
-        return False
-    try:
-        report = validate_parallel_release(
-            junit,
-            run.root,
-            full=suite == "all",
-            require_acceptance=acceptance,
-            require_acceptance_verified=False,
-        )
-    except (ValueError, OSError) as error:
-        run.record(
-            {"name": f"{suite}-evidence", "outcome": "rejected", "detail": str(error)}
-        )
-        return False
-    run.record({"name": f"{suite}-evidence", "outcome": "validated", "detail": report})
     return True
 
 
@@ -811,6 +763,7 @@ def _run(
                     profile=getattr(options, "profile", False),
                     unit_only=getattr(options, "unit_only", False),
                     workers=getattr(options, "workers", None),
+                    timings=tuple(getattr(options, "timings", ())),
                 )
                 and passed
             )
@@ -885,6 +838,13 @@ def main() -> int:
     mode.add_argument(
         "--comma-stage", choices=("source", "kernel", "export", "installed", "release")
     )
+    parser.add_argument(
+        "--timings",
+        type=Path,
+        action="append",
+        default=[],
+        help="prior guarded run directory for worker scheduling hints",
+    )
     parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--select", action="append", default=[])
     parser.add_argument(
@@ -933,6 +893,11 @@ def main() -> int:
         "quality",
     ):
         parser.error("--workers requires --suite all, unit, p0, or quality")
+    if options.timings and (
+        options.suite not in ("all", "unit", "p0")
+        or (options.suite != "all" and options.workers is None)
+    ):
+        parser.error("--timings requires a pytest worker plan")
     if options.profile and options.workers is not None:
         parser.error("--profile requires a serial selection")
     if options.comma_stage is not None:

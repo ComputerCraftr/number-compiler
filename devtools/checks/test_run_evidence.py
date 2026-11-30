@@ -345,6 +345,7 @@ def validate_parallel_release(
 ) -> dict[str, object]:
     """Bind a successful worker plan to its exact collection and Git source."""
     from devtools.checks.pytest_plan import partition_nodes, read_nodes, shard_evidence
+    from devtools.checks.pytest_weights import read_weights
     from devtools.checks.release_workers import MAX_WORKERS
     from devtools.checks.worktree_evidence import dirty_source_digest
 
@@ -373,7 +374,11 @@ def validate_parallel_release(
     workers = summary.get("workers")
     if type(workers) is not int or not 1 <= workers <= MAX_WORKERS:
         raise ValueError("worker plan has an invalid worker count")
-    shards = partition_nodes(nodes, workers)
+    weights_path = directory / "weights.json"
+    weights = read_weights(weights_path)
+    if not weights.keys() <= {node for node, _ in nodes}:
+        raise ValueError("scheduling weights include nodes outside the collection")
+    shards = partition_nodes(nodes, workers, weights)
     expected_shards = [shard_evidence(directory, path.stem, shard) for shard in shards]
     outcomes = directory / "outcomes.json"
     results = _json_object_list(json.loads(outcomes.read_text(encoding="utf-8")))
@@ -391,6 +396,7 @@ def validate_parallel_release(
         or summary.get("shards") != expected_shards
         or summary.get("collection_sha256") != file_sha256(collection)
         or summary.get("outcomes_sha256") != file_sha256(outcomes)
+        or summary.get("weights_sha256") != file_sha256(weights_path)
         or summary.get("junit_sha256") != file_sha256(path)
         or (
             full

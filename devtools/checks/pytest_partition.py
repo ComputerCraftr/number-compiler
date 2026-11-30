@@ -11,11 +11,16 @@ COLLECTION_OPTION = "--release-collection"
 SHARD_OPTION = "--release-shard"
 SHARD_MODE_ENV = "NUMBER_COMPILER_PYTEST_SHARD_MODE"
 
-# Repository checks exercise guards, acceptance worktrees and caches shared
-# across tool invocations. Performance checks observe an uncontended host.
-SERIAL_ROOTS = ("tests/repository/", "tests/performance/")
+# Preserve isolation for real watchdog probes, process cleanup and benchmark
+# measurements. Repository checks using private fixture roots can overlap.
+SERIAL_PREFIXES = ("tests/performance/", "tests/repository/test_process_guard")
 SERIAL_FILES = frozenset(
     {
+        "tests/repository/test_validation_policy.py",
+        "tests/repository/test_parallel_release.py",
+        "tests/repository/test_isabelle_proof_progress.py",
+        "tests/repository/test_isabelle_session_watchdog.py",
+        "tests/repository/test_repository_policy.py",
         "tests/validation/reversal/test_native_dense_reflected.py",
         "tests/validation/reversal/test_optional_return_miter.py",
     }
@@ -41,7 +46,7 @@ def assignment_key(node: str) -> str:
 def takes_serial_lane(item: pytest.Item) -> bool:
     file = item.nodeid.partition("::")[0]
     return (
-        file.startswith(SERIAL_ROOTS)
+        file.startswith(SERIAL_PREFIXES)
         or file in SERIAL_FILES
         or item.get_closest_marker("serial") is not None
     )
