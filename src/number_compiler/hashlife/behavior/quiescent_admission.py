@@ -122,12 +122,12 @@ class FutureBehaviorAdmission(Protocol):
     @staticmethod
     def _profile_snapshot(profile: FutureBehaviorProfile) -> tuple[object, ...]:
         return (
-            id(profile.kernel),
+            profile.kernel,
             profile.kernel.digest,
-            id(profile.kernel.behavior),
-            id(profile.continuation),
+            profile.kernel.behavior,
+            profile.continuation,
             profile.continuation.digest,
-            id(profile.continuation.behavior),
+            profile.continuation.behavior,
             "int",
             profile.alphabet_size,
             "int",
@@ -154,12 +154,12 @@ class FutureBehaviorAdmission(Protocol):
             and type(profile.continuation) is SemanticIdentity
             and type(profile.continuation.digest) is str
             and type(profile.continuation.behavior) is tuple
-            and id(profile.kernel) == snapshot[0]
+            and profile.kernel is snapshot[0]
             and profile.kernel.digest == snapshot[1]
-            and id(profile.kernel.behavior) == snapshot[2]
-            and id(profile.continuation) == snapshot[3]
+            and profile.kernel.behavior is snapshot[2]
+            and profile.continuation is snapshot[3]
             and profile.continuation.digest == snapshot[4]
-            and id(profile.continuation.behavior) == snapshot[5]
+            and profile.continuation.behavior is snapshot[5]
             and type(profile.alphabet_size) is int
             and snapshot[6] == "int"
             and profile.alphabet_size == snapshot[7]
@@ -212,12 +212,12 @@ class FutureBehaviorAdmission(Protocol):
         certificate: QuiescentBlankCertificate,
     ) -> tuple[object, ...]:
         return (
-            id(certificate.kernel),
+            certificate.kernel,
             certificate.kernel.digest,
-            id(certificate.kernel.behavior),
-            id(certificate.continuation),
+            certificate.kernel.behavior,
+            certificate.continuation,
             certificate.continuation.digest,
-            id(certificate.continuation.behavior),
+            certificate.continuation.behavior,
             "int",
             certificate.alphabet_size,
             "int",
@@ -244,12 +244,12 @@ class FutureBehaviorAdmission(Protocol):
             and type(certificate.continuation) is SemanticIdentity
             and type(certificate.continuation.digest) is str
             and type(certificate.continuation.behavior) is tuple
-            and id(certificate.kernel) == snapshot[0]
+            and certificate.kernel is snapshot[0]
             and certificate.kernel.digest == snapshot[1]
-            and id(certificate.kernel.behavior) == snapshot[2]
-            and id(certificate.continuation) == snapshot[3]
+            and certificate.kernel.behavior is snapshot[2]
+            and certificate.continuation is snapshot[3]
             and certificate.continuation.digest == snapshot[4]
-            and id(certificate.continuation.behavior) == snapshot[5]
+            and certificate.continuation.behavior is snapshot[5]
             and type(certificate.alphabet_size) is int
             and snapshot[6] == "int"
             and certificate.alphabet_size == snapshot[7]
@@ -269,12 +269,12 @@ class FutureBehaviorAdmission(Protocol):
     @staticmethod
     def _quotient_snapshot(quotient: PrimitiveBehaviorQuotient) -> tuple[object, ...]:
         return (
-            id(quotient.source_identity),
+            quotient.source_identity,
             quotient.source_identity.digest,
-            id(quotient.source_identity.behavior),
-            id(quotient.semantic_identity),
+            quotient.source_identity.behavior,
+            quotient.semantic_identity,
             quotient.semantic_identity.digest,
-            id(quotient.semantic_identity.behavior),
+            quotient.semantic_identity.behavior,
             "int",
             quotient.alphabet_size,
             "int",
@@ -312,7 +312,7 @@ class FutureBehaviorAdmission(Protocol):
         current = FutureBehaviorAdmission._quotient_snapshot(quotient)
         if len(current) != len(snapshot):
             return False
-        reference_slots = frozenset((10, 11, 12, 13, 14, 15, 16, 17, 18))
+        reference_slots = frozenset((0, 2, 3, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18))
         return all(
             left is right if index in reference_slots else left == right
             for index, (left, right) in enumerate(zip(current, snapshot, strict=True))

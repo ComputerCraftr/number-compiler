@@ -235,3 +235,25 @@ def test_new_behavior_admission_fails_before_semantic_publication_at_zero_budget
             application.point(0)
         assert not adapter.quotients.future_behavior_store_counts()[0]
         assert not adapter.quotients.future_behavior_store_counts()[2]
+
+
+def test_behavior_profile_rejects_recycled_identity_after_mutation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import number_compiler.hashlife.behavior.quiescent_admission as admission
+
+    # Simulate the old behavior tuple's address being recycled after mutation.
+    monkeypatch.setattr(admission, "id", lambda _value: 1, raising=False)
+    _ledger, adapter, _results, source, key, _behavior = behavior_binding_fixture()
+    try:
+        profile = adapter.quotients.resolve_future_profile(key.profile)
+        identity = profile.kernel
+        original = identity.behavior
+        try:
+            object.__setattr__(identity, "behavior", ("altered",))
+            with pytest.raises(ValueError, match="profile changed"):
+                adapter.quotients.resolve_future_profile(key.profile)
+        finally:
+            object.__setattr__(identity, "behavior", original)
+    finally:
+        source.close()
