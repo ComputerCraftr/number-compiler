@@ -2741,3 +2741,8 @@ session Comma_Source_Cycle_Compiled_Writer in comma_source_cycle_compiled_writer
   options [document = false, quick_and_dirty = false]
   sessions Comma_Cycle_Writer_Request_Assembly Comma_Source20_Round_Programs Comma_Compact_Round_Recipe
   theories Comma_Source_Cycle_Compiled_Writer
+
+session Comma_Source_Cycle_Global_Safety in comma_source_cycle_global_safety = Comma_Source_Cycle_Compiled_Writer +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_P5_Global_Root Comma_Source20_Query_Contract
+  theories Comma_Source_Cycle_Global_Safety
