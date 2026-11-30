@@ -8,6 +8,8 @@ The optional narrow sieve is a different, explicitly metered terminal.
 from __future__ import annotations
 
 from importlib import import_module
+from platform import machine
+from sys import platform
 from typing import TYPE_CHECKING, Protocol, cast
 
 from number_compiler.resources.metric_keys import prime as _prime_keys
@@ -49,6 +51,11 @@ def _load() -> _Kernel | None:
 def available() -> bool:
     """A normal package build may install the optional C++ extension."""
     return _load() is not None
+
+
+def default_on_host() -> bool:
+    """Limit automatic selection to the host class measured with the CLI."""
+    return platform == "linux" and machine().lower() in {"x86_64", "amd64"}
 
 
 _COUNTERS = (

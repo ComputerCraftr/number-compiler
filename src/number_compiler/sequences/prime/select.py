@@ -960,12 +960,12 @@ def nth_prime_at_or_after(
     ):
         raise ValueError("invalid prime count mode")
     explicit = count_mode in ("balanced", "hybrid")
-    # Preserve the small authenticated wheel and short-relative paths. The
-    # native request owns its profile even when the caller enables shared cache.
     auto_native = (
         count_mode == "auto" and standard_request and 4097 <= index <= 1_000_000
     )
-    native = (explicit or auto_native) and balanced_count.available()
+    native = (
+        explicit or (auto_native and balanced_count.default_on_host())
+    ) and balanced_count.available()
     if explicit and not native:
         raise ValueError(
             "balanced prime kernel not installed; build the optional extension"

@@ -11,6 +11,7 @@ import pytest
 
 from number_compiler.api import cli
 from number_compiler.api.cli_requests import parse_request
+from number_compiler.api.cli_types import QueryRequest
 from number_compiler.api.query_types import PrimeTermQuery
 from number_compiler.sequences.prime import balanced_count
 from number_compiler.sequences.prime import select as select_module
@@ -205,7 +206,7 @@ def test_public_balanced_millionth_and_cli_modes(
 
 def test_mode_parser_and_unavailable_kernel(monkeypatch: pytest.MonkeyPatch) -> None:
     req = parse_request(["prime", "--nth", "3", "--prime-count-mode", "balanced"])
-    assert req is not None and isinstance(req.execution, PrimeTermQuery)
+    assert isinstance(req, QueryRequest) and isinstance(req.execution, PrimeTermQuery)
     assert req.execution.prime_count_mode == "balanced"
     monkeypatch.setattr(balanced_count, "_load", lambda: None)
     with pytest.raises(ValueError, match="kernel not installed"):
@@ -216,26 +217,28 @@ def test_mode_parser_and_unavailable_kernel(monkeypatch: pytest.MonkeyPatch) -> 
 def test_auto_admission_preserves_short_and_custom_paths(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    calls: list[dict[str, object]] = []
-    original = select_module._nth_prime_at_or_after
+    calls: list[bool] = []
 
-    def capture(*args: object, **kwargs: object) -> object:
-        calls.append(kwargs)
-        return original(*args, **kwargs)
+    def capture(*args: object, **kwargs: object) -> None:
+        calls.append(bool(kwargs["_balanced"]))
 
-    monkeypatch.setattr(select_module, "_nth_prime_at_or_after", capture)
+    monkeypatch.setattr(balanced_count, "default_on_host", lambda: True)
     monkeypatch.setattr(balanced_count, "available", lambda: False)
     assert nth_prime_at_or_after(2, 4097)[0] == 38903
-    assert calls[-1]["_balanced"] is False
+    monkeypatch.setattr(select_module, "_nth_prime_at_or_after", capture)
+    nth_prime_at_or_after(2, 4097)
+    assert calls[-1] is False
     monkeypatch.setattr(balanced_count, "available", lambda: True)
-    # These paths do not invoke the optional kernel, even if it is available.
-    for start, index, options in (
-        (2, 99, {}),
-        (10_000, 3, {}),
-        (2, 4097, {"max_work": 1_000_001}),
+    for start, index, max_work in (
+        (2, 99, 1_000_000),
+        (10_000, 3, 1_000_000),
+        (2, 4097, 1_000_001),
     ):
-        nth_prime_at_or_after(start, index, **options)
-        assert calls[-1]["_balanced"] is False
+        nth_prime_at_or_after(start, index, max_work=max_work)
+        assert calls[-1] is False
+    monkeypatch.setattr(balanced_count, "default_on_host", lambda: False)
+    nth_prime_at_or_after(2, 4097)
+    assert calls[-1] is False
 
 
 def test_auto_domain_boundary_keeps_legacy_dispatch(
@@ -243,11 +246,11 @@ def test_auto_domain_boundary_keeps_legacy_dispatch(
 ) -> None:
     calls: list[bool] = []
 
-    def capture(*args: object, **kwargs: object) -> object:
+    def capture(*args: object, **kwargs: object) -> None:
         calls.append(bool(kwargs["_balanced"]))
-        return None
 
     monkeypatch.setattr(select_module, "_nth_prime_at_or_after", capture)
+    monkeypatch.setattr(balanced_count, "default_on_host", lambda: True)
     monkeypatch.setattr(balanced_count, "available", lambda: True)
     for start, index in ((2**24, 4097), (10**12 - 1, 4097), (2, 1_000_001)):
         nth_prime_at_or_after(start, index)
@@ -265,8 +268,9 @@ def test_auto_domain_boundary_keeps_legacy_dispatch(
     ],
 )
 def test_auto_uses_budgeted_balanced_owner(
-    start: int, index: int, expected: int
+    monkeypatch: pytest.MonkeyPatch, start: int, index: int, expected: int
 ) -> None:
+    monkeypatch.setattr(balanced_count, "default_on_host", lambda: True)
     value, metrics = nth_prime_at_or_after(start, index)
     assert value == expected
     counters = dict(metrics.scheduler_counters)
