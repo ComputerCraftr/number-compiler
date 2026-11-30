@@ -28,6 +28,11 @@ class _PackedWorkspace(NamedTuple):
     scratch_owner: int
 
 
+_DOUBLE_DIGIT = tuple(
+    tuple(divmod(2 * digit + carry, 10) for digit in range(10)) for carry in (0, 1)
+)
+
+
 @pytest.fixture
 def packed_workspace() -> Iterator[_PackedWorkspace]:
     ledger = ResourceLedger()
@@ -53,8 +58,7 @@ def _literal(seed: int, steps: int) -> int:
         carry = 0
         doubled_reversal: list[int] = []
         for digit in reversed(digits):
-            doubled = 2 * digit + carry
-            carry, output_digit = divmod(doubled, 10)
+            carry, output_digit = _DOUBLE_DIGIT[carry][digit]
             doubled_reversal.append(output_digit)
         if carry:
             doubled_reversal.append(carry)
