@@ -15,6 +15,7 @@ from tests.support.installed_wheel_fixture import (
     find_installed_interpreter,
     fixture_command,
 )
+from tests.validation.reversal.native_joint4_fixture import literal_source
 
 pytestmark = pytest.mark.validation
 
@@ -50,16 +51,33 @@ def test_installed_cli_enters_joint_action_and_preserves_fallback() -> None:
         pytest.skip("set NUMBER_COMPILER_INSTALLED_PYTHON to the native wheel")
     assert os.path.isabs(interpreter)
     seed = _seed()
+    two_birth = literal_source(
+        bytes([13, 17, 18, 3, 6, 12, 6, 4, 4] + [18] * 100),
+        -1,
+        high_first=True,
+    )
+    two_birth_eq = literal_source(
+        bytes([9, 14, 2, 4, 11, 0, 17, 8, 17, 18, 17, 17, 17, 8] + [18] * 100),
+        -1,
+        high_first=True,
+    )
+    one_birth = _literal(_two_birth_seed(18), 12)
+    expected_birth_counts = {
+        "joint": (1, 0),
+        "two-birth": (2, 0),
+        "two-birth-eq": (1, 0),
+        "one-birth": (1, 1),
+    }
     outputs: dict[str, subprocess.CompletedProcess[str]] = {}
     for label, enabled, value, ticks in (
         ("joint", True, seed, 1024),
         ("fallback", False, seed, 1024),
-        ("two-birth", True, _two_birth_seed(), 1024),
-        ("two-birth-fallback", False, _two_birth_seed(), 1024),
-        ("two-birth-eq", True, _two_birth_seed(65), 1024),
-        ("two-birth-eq-fallback", False, _two_birth_seed(65), 1024),
-        ("one-birth", True, _two_birth_seed(18), 1024),
-        ("one-birth-fallback", False, _two_birth_seed(18), 1024),
+        ("two-birth", True, two_birth, 1024),
+        ("two-birth-fallback", False, two_birth, 1024),
+        ("two-birth-eq", True, two_birth_eq, 1024),
+        ("two-birth-eq-fallback", False, two_birth_eq, 1024),
+        ("one-birth", True, one_birth, 1024),
+        ("one-birth-fallback", False, one_birth, 1024),
         ("unprotected", True, 196, 1024),
         ("short-collar", True, int("809" * 47), 1024),
         ("short", True, seed, 16),
@@ -94,7 +112,7 @@ def test_installed_cli_enters_joint_action_and_preserves_fallback() -> None:
         one_birth_count = int(one_birth_value)
         parts = counts.split()
         calls, bands, columns = map(int, parts)
-        if label in {"joint", "two-birth", "two-birth-eq", "one-birth"}:
+        if label in expected_birth_counts:
             assert calls > 0 and bands > 0 and columns >= 48
         else:
             assert bands == columns == 0
@@ -102,10 +120,9 @@ def test_installed_cli_enters_joint_action_and_preserves_fallback() -> None:
             assert calls == 0
         if label == "short-collar":
             assert calls == 1 and 0 < probe_count <= 10
-        assert two_birth_count == (
-            1 if label in {"two-birth", "two-birth-eq", "one-birth"} else 0
+        assert (two_birth_count, one_birth_count) == expected_birth_counts.get(
+            label, (0, 0)
         )
-        assert one_birth_count == (1 if label == "one-birth" else 0)
         assert json.loads(result.stdout)["value"] == str(_literal(value, ticks))
         outputs[label] = result
     assert outputs["joint"].stdout == outputs["fallback"].stdout

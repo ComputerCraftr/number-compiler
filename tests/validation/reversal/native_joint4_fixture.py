@@ -6,7 +6,7 @@ from importlib import import_module
 from typing import Any, Never
 
 
-def _literal_source(half: bytes, center: int, *, high_first: bool) -> int:
+def literal_source(half: bytes, center: int, *, high_first: bool) -> int:
     selected = [min(pair, 9) for pair in half]
     remainder = [pair - digit for pair, digit in zip(half, selected, strict=False)]
     high, low = (selected, remainder) if high_first else (remainder, selected)
@@ -55,7 +55,7 @@ def joint_native_both_clocks_and_rejected_eq_core() -> None:
             + [random_source.randrange(19) for _ in range(i % 20)]
         )
         center = -1 if i % 2 == 0 else i % 10
-        source = _literal_source(half, center, high_first=False)
+        source = literal_source(half, center, high_first=False)
         for ticks in (4, 5, 17):
             base = native.add_folded(half, center, ticks, 4 << 20)
             result = native.add_folded_joint4(half, center, ticks, 4 << 20)
@@ -132,7 +132,7 @@ def two_birth_slabs_match_physical_rows_and_mixed_receipts() -> None:
             + [r.randrange(19) for _ in range(j % 13)]
         )
         center = -1 if j % 2 == 0 else j % 10
-        value = _literal_source(half, center, high_first=True)
+        value = literal_source(half, center, high_first=True)
         for ticks in (4, 5, 17):
             got = native.add_folded_joint4(half, center, ticks, 4 << 20)
             assert got[:2] == native.add_folded(half, center, ticks, 4 << 20)[:2]
@@ -159,7 +159,7 @@ def two_birth_slabs_match_physical_rows_and_mixed_receipts() -> None:
         got = native.add_folded_joint4(half, center, 4, 4 << 20)
         assert got[:2] == native.add_folded(half, center, 4, 4 << 20)[:2]
         assert got[2][7] == got[2][13] == 1
-        value = _literal_source(half, center, high_first=True)
+        value = literal_source(half, center, high_first=True)
         value, clock, _ = _literal_steps(value, 4)
         assert clock == 3
         _assert_physical_fold(got, value)
@@ -179,7 +179,7 @@ def one_birth_slab_uses_physical_collars_and_center() -> None:
         for a, b in zip(digits[: len(digits) // 2], reversed(digits), strict=False)
     )
     for center in (-1, 4):
-        value = _literal_source(half, center, high_first=True)
+        value = literal_source(half, center, high_first=True)
         got = native.add_folded_joint4(half, center, 4, 4 << 20)
         assert got[:2] == native.add_folded(half, center, 4, 4 << 20)[:2]
         assert got[2][7] == got[2][14] == 1 and got[2][8] >= 48
@@ -207,7 +207,7 @@ def four_tick_carries_match_literal_width_and_center_transitions() -> None:
                 [r.randrange(1, 19)] + [r.randrange(19) for _ in range(width // 2 - 1)]
             )
             center = r.randrange(10) if width % 2 else -1
-            source = _literal_source(values, center, high_first=True)
+            source = literal_source(values, center, high_first=True)
             for ticks in (4, 5, 9, 16):
                 result = native.add_folded(values, center, ticks, 4 << 20)
                 number, _, _ = _literal_steps(source, ticks)
