@@ -104,7 +104,6 @@ class CenteredCarryFuture:
         contained in the valuation guard. No exact affine field is required.
         """
         from number_compiler.sequences.collatz.carry_boundary.coupled_carry_cartier import (
-            CarryHermiteCoefficient,
             coupled_bits,
             hermite_coefficient,
         )
