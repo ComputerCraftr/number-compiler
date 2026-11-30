@@ -103,10 +103,10 @@ class RingTileCoordinates:
                 if self.enabled and (1 << depth) >= len(motif):
                     self._tag(result, motif, offset)
                 pending.pop()
-            result = lookup(root)
-            if result is None:
+            root_result = lookup(root)
+            if root_result is None:
                 raise AssertionError("missing periodic tile")
-            return result
+            return root_result
         finally:
             self.scratch.release(charge, charge)
 
