@@ -54,8 +54,11 @@ theorem comma_source20_writer_global_root:
 proof -
   have north_live: "comma_literal_unbounded 19999999999"
     using iffD1[OF writer_physical_liveness[OF admitted] live] north by simp
+  have genuine_entries: "x = 3 \<or> x = 34 \<or> x = 75"
+    if "x \<le> 90" "x < 10*((x+9) mod 10)+1" "comma_literal_unbounded (100000+x)" for x
+    by (rule entries[OF that(1,3)])
   show ?thesis
-    by (rule comma_symbolic_global_root_from_first_entries[where root=root, OF root entries north_live])
+    by (rule comma_symbolic_global_root_from_first_entries[where root=root, OF root genuine_entries north_live])
 qed
 
 end

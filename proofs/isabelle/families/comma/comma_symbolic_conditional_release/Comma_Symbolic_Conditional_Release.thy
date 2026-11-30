@@ -56,8 +56,11 @@ proof -
     by (rule comma_source20_children_symbolic_liveness(2)[OF graph checked])
   show "comma_literal_unbounded 19999999999" by (rule north)
   show "\<not> comma_literal_unbounded 20000000000" by (rule zero)
+  have genuine_entries: "x = 3 \<or> x = 34 \<or> x = 75"
+    if "x \<le> 90" "x < 10*((x+9) mod 10)+1" "comma_literal_unbounded (100000+x)" for x
+    by (rule entries[OF that(1,3)])
   show "comma_literal_unbounded root \<longleftrightarrow> root = 20" if "root \<in> comma_decimal_roots"
-    by (rule comma_symbolic_global_root_from_first_entries[OF that entries north])
+    by (rule comma_symbolic_global_root_from_first_entries[OF that genuine_entries north])
   show "left i = right i" if left_initial: "left 0 = 20" and right_initial: "right 0 = 20"
     and left_edges: "\<And>j. comma_child (left j) (left (Suc j))"
     and right_edges: "\<And>j. comma_child (right j) (right (Suc j))" and bound: "i \<le> 412987858"

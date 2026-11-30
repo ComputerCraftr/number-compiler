@@ -10,7 +10,8 @@ literal path, independently of any future class measure.\<close>
 theorem comma_symbolic_global_root_from_first_entries:
   fixes root :: nat
   assumes root: "root \<in> comma_decimal_roots"
-    and entries: "\<And>x. x \<le> 90 \<Longrightarrow> comma_literal_unbounded (100000+x) \<Longrightarrow>
+    and entries: "\<And>x. x \<le> 90 \<Longrightarrow> x < 10*((x+9) mod 10)+1 \<Longrightarrow>
+      comma_literal_unbounded (100000+x) \<Longrightarrow>
       x = 3 \<or> x = 34 \<or> x = 75"
     and north: "comma_literal_unbounded 19999999999"
   shows "comma_literal_unbounded root \<longleftrightarrow> root = 20"
@@ -19,7 +20,8 @@ proof
   then obtain path :: "nat \<Rightarrow> nat" where initial: "path 0 = root"
     and edges: "\<And>j. comma_child (path j) (path (Suc j))"
     using comma_literal_unbounded_infinite_path by blast
-  obtain m x where x: "x \<le> 90" and entry: "path m = 100000+x"
+  obtain m x where x: "x \<le> 90" and genuine: "x < 10*((x+9) mod 10)+1"
+    and entry: "path m = 100000+x"
     and prefix: "comma_literal_path m root (path m)"
     using comma_infinite_root_first_p5_entry[OF root initial edges] by blast
   have tail_edges: "comma_child (path (m+j)) (path (m+Suc j))" for j
@@ -28,7 +30,7 @@ proof
   have tail: "comma_literal_unbounded (100000+x)"
     by (rule comma_literal_infinite_path_unbounded[OF start tail_edges])
   have target_root: "comma_decimal_root_of (path m) = 20"
-    using comma_p5_open_entries_have_root20[OF entries[OF x tail]] entry by simp
+    using comma_p5_open_entries_have_root20[OF entries[OF x genuine tail]] entry by simp
   have same: "comma_decimal_root_of (path m) = comma_decimal_root_of root"
     by (rule comma_decimal_root_of_literal_path[OF prefix])
       (use comma_decimal_root_properties[OF root] in auto)

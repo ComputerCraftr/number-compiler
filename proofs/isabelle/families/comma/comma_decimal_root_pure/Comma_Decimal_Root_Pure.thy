@@ -136,8 +136,8 @@ lemma comma_infinite_root_first_p5_entry:
   assumes root: "root \<in> comma_decimal_roots"
     and initial: "path 0 = root"
     and edges: "\<And>j. comma_child (path j) (path (Suc j))"
-  shows "\<exists>m x. x \<le> 90 \<and> path m = 100000 + x \<and>
-    comma_literal_path m root (path m)"
+  shows "\<exists>m x. x \<le> 90 \<and> x < 10*((x+9) mod 10)+1 \<and>
+    path m = 100000 + x \<and> comma_literal_path m root (path m)"
 proof -
   have root_lt: "root < 100" and root_pos: "0 < root"
     using comma_decimal_root_properties[OF root] by auto
@@ -186,9 +186,21 @@ proof -
   let ?x = "path ?m - 100000"
   have x: "?x \<le> 90" using at_m tight_upper by arith
   have endpoint: "path ?m = 100000 + ?x" using at_m by arith
+  have balance: "(?x+9)+100000 = path j+10*(path j mod 10+1)"
+    using endpoint entry_value leading by (simp add: distrib_left; arith)
+  have left_mod: "((?x+9)+10*10000) mod 10 = (?x+9) mod 10"
+    by (rule mod_mult_self2)
+  have reduced_left: "((?x+9)+100000) mod 10 = (?x+9) mod 10"
+    using left_mod by simp
+  have right_mod: "(path j+10*(path j mod 10+1)) mod 10 = path j mod 10"
+    by (rule mod_mult_self2)
+  have digit_eq: "(?x+9) mod 10 = path j mod 10"
+    using arg_cong[OF balance, where f="\<lambda>k. k mod 10"] reduced_left right_mod by simp
+  have genuine: "?x < 10*((?x+9) mod 10)+1"
+    using before endpoint entry_value leading digit_eq by linarith
   have prefix: "comma_literal_path ?m root (path ?m)"
     using comma_infinite_literal_prefix[where path=path and n="?m", OF edges] initial by simp
-  show ?thesis using x endpoint prefix by blast
+  show ?thesis using x genuine endpoint prefix by blast
 qed
 
 lemma comma_source20_entry_children:
