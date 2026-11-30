@@ -310,6 +310,11 @@ def test_source_suffix_reuses_issued_hashlife_action_before_native(
         )
         assert int("".join(str(digit) for digit in digits)) == _literal(73, 256)
         assert len(calls) == 1
+
+        def forbidden_lookup() -> None:
+            raise AssertionError("cached source action reached native dispatch")
+
+        monkeypatch.setattr(carry, "_reflected_kernel", forbidden_lookup)
         assert carry.try_native_source_suffix(adapter, 256) == first
         assert len(calls) == 1
         # A cached endpoint that exceeds the consumer's width guard is not used.

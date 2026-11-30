@@ -438,18 +438,38 @@ def try_native_source_suffix(
     ledger = adapter.ledger
     if ledger.max_nodes is not None or ledger.max_cache_entries is not None:
         return None
-    native = _reflected_kernel()
-    if native is None:
-        return None
-    try:
-        entry = adapter.certified_prefix_entry(
-            ticks, max_prefix=16, require_even_remainder=True
-        )
-    except UncertifiedPointedStencilError:
-        return None
     engine = adapter.temporal_hashlife
+    entry = engine.source_prefix()
+    already_admitted = (
+        type(ticks) is int
+        and 0 <= ticks <= adapter.max_steps
+        and entry is not None
+        and entry.physical_steps <= 16
+        and entry.certified_phase is not None
+        and ticks > entry.physical_steps
+        and (ticks - entry.physical_steps) % 2 == 0
+    )
+    native = None
+    if already_admitted:
+        ledger.bump(
+            double_reverse_keys.DOUBLE_REVERSE_POINTED_BORDER_ENTRY_CACHE_HITS
+        )
+    else:
+        native = _reflected_kernel()
+        if native is None:
+            return None
+        try:
+            entry = adapter.certified_prefix_entry(
+                ticks, max_prefix=16, require_even_remainder=True
+            )
+        except UncertifiedPointedStencilError:
+            return None
+    if entry is None:
+        raise AssertionError("admitted reflected suffix lost its prefix")
     phase = entry.certified_phase
-    if phase is None or engine.validate_source_prefix(entry) is not entry:
+    if phase is None or (
+        not already_admitted and engine.validate_source_prefix(entry) is not entry
+    ):
         raise ValueError("native reflected suffix requires its issued border")
     root = engine.root_of(entry.target)
     remaining = ticks - entry.physical_steps
@@ -459,10 +479,14 @@ def try_native_source_suffix(
     if steps <= engine.max_steps:
         action = _lookup_action(engine, root, steps, phase)
         if action is not None:
-            result = engine.root_of(action.target)
-            width = adapter.arena.nodes[result].length
+            cached_root = engine.root_of(action.target)
+            width = adapter.arena.nodes[cached_root].length
             if adapter.width_bits(width) <= adapter.max_state_bits:
-                return result
+                return cached_root
+            return None
+    if native is None:
+        native = _reflected_kernel()
+        if native is None:
             return None
     checkpoint = len(adapter.arena.nodes)
     result = _native_reflected_endpoint(
