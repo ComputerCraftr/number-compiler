@@ -2507,3 +2507,8 @@ session Comma_Cycle_Writer_Request_Literal in comma_cycle_writer_request_literal
 session Comma_P5_Competing_Walk_Packet in comma_p5_competing_walk_packet = Comma_P5_Competing_Evidence +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Competing_Walk_Packet
+
+session Comma_Cycle_Writer_Request_Batch in comma_cycle_writer_request_batch = Comma_Cycle_Writer_Request_Literal +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Source_Live_Cycle_Batch_000
+  theories Comma_Cycle_Writer_Request_Batch
