@@ -460,6 +460,31 @@ next
     by (intro exI[of _ c']) (simp add: algebra_simps)
 qed
 
+definition ah_section :: "int \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> ah_configuration \<Rightarrow> bool" where
+  "ah_section s a b c \<longleftrightarrow>
+    ah_control c = StateE \<and> \<not> ah_halted c \<and>
+    ah_head c = s + int b + 1 \<and>
+    ah_ones c = {i. s - int a \<le> i \<and> i < s} \<union>
+      {i. s < i \<and> i \<le> s + int b}"
+
+lemma startup_section_invariant:
+  "ah_section (-4) 0 4 ah_startup_section"
+  by (auto simp: ah_section_def ah_startup_section_def; presburger)
+
+lemma section_entry_ports:
+  assumes "ah_section s a b c" "0 < b"
+  shows "observed_port c = PE0"
+    "observed_port (ah_step c) = PF1"
+    "\<not> ah_halted (ah_step c)"
+    "ah_head (ah_step (ah_step c)) = s + int b + 1"
+    "ah_control (ah_step (ah_step c)) = StateA"
+    "\<not> ah_halted (ah_step (ah_step c))"
+  using assms
+  by (auto simp: ah_section_def ah_read_def ah_step_def ah_write_def;
+      presburger)+
+
+
+
 text \<open>The clock and displacement formulas are now consequences of the
 literal port grammar, including the corrected even suffix PA1 run of length
 one.  The executable literal-replay predicate checks every advertised port
