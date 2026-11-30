@@ -2183,3 +2183,7 @@ session Comma_Symbolic_Source_Live_N7_Follow in comma_symbolic_source_live_n7_fo
 session Comma_Symbolic_Source_Point_Issuer in comma_symbolic_source_point_issuer = Comma_Symbolic_Source_Point_Compiler +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_Source_Point_Issuer
+
+session Comma_Symbolic_Source_Live_Cycle_Candidate in comma_symbolic_source_live_cycle_candidate = Comma_Symbolic_Source_Point_Trace +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_Source_Live_Cycle_Candidate
