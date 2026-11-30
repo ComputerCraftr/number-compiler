@@ -2483,3 +2483,8 @@ session Comma_P5_Competing_Trace_16 in comma_p5_competing_trace_16 = Comma_P5_Co
 session Comma_P5_Competing_Trace_17 in comma_p5_competing_trace_17 = Comma_P5_Competing_Trace_Protocol +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Competing_Trace_17
+
+session Comma_Marker_Stream_Unique in comma_marker_stream_unique = Comma_Source20_Marker_Rejection +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Source20_Symbolic_Unique
+  theories Comma_Marker_Stream_Unique
