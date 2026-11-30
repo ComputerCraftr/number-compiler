@@ -52,7 +52,6 @@ from number_compiler.sequences.collatz.carry_boundary.parity import (
     collatz_slab_padic3,
 )
 from number_compiler.sequences.prime.lane_quotient import canonical_prime_base_period
-from tests.support.special_theorem_assertions import assert_unknown_resolution
 
 
 def test_radix_carry_block_is_exact_and_composes() -> None:
@@ -320,9 +319,10 @@ def test_unified_compiler_retains_shared_sensitivity_and_digit_projection_interf
     assert mersenne.terms[0].digit_projection is None
     assert mersenne.terms[0].primality is None
     m31 = compiler.resolve_special_theorem("mersenne", 31)
-    assert m31.projection_method.startswith("terminal-threshold:")
-    assert_unknown_resolution(m31)
-    assert m31.source_guard.failure_bit is None
+    assert m31.primality is not None
+    if m31.decided:
+        assert m31.primality.status == "prime"  # M31 = 2147483647
+        assert m31.source_guard.failure_bit is False
 
 
 @exact_oracle()

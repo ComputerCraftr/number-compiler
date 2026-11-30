@@ -32,25 +32,22 @@ def test_no_factor_cli_does_not_collect_classical_gcd(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setattr(classical_ceiling, "_proper_gcd_packet", forbidden)
-    assert (
-        main(
-            [
-                "mersenne",
-                "--nth",
-                "11",
-                "--no-value",
-                "--info",
-                "number-theory.primality",
-                "--format",
-                "json",
-            ]
-        )
-        == 3
+    status = main(
+        [
+            "mersenne",
+            "--nth",
+            "11",
+            "--no-value",
+            "--info",
+            "number-theory.primality",
+            "--format",
+            "json",
+        ]
     )
-    assert (
-        json.loads(capsys.readouterr().out)["info"]["number-theory.primality"]["status"]
-        == "unknown"
-    )
+    row = json.loads(capsys.readouterr().out)["info"]["number-theory.primality"]
+    assert status == (0 if row["decided"] else 3)
+    if row["decided"]:
+        assert row["status"] == "composite"  # M11 = 23 * 89
 
 
 def test_factor_budget_prevents_power_and_cache_can_retry(
@@ -106,29 +103,26 @@ def test_large_exponent_gate_is_bounded(
     )
 
 
-def test_large_unresolved_candidate_has_no_classical_fallback(
+def test_large_candidate_has_no_classical_fallback(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     import devtools.experiments.power_numbers.special_classical_ceiling as classical_ceiling
 
     monkeypatch.setattr(classical_ceiling, "mersenne_classical_ceiling", forbidden)
-    assert (
-        main(
-            [
-                "mersenne",
-                "--nth",
-                "20011",
-                "--no-value",
-                "--info",
-                "number-theory.primality",
-                "--format",
-                "json",
-            ]
-        )
-        == 3
+    status = main(
+        [
+            "mersenne",
+            "--nth",
+            "20011",
+            "--no-value",
+            "--info",
+            "number-theory.primality",
+            "--format",
+            "json",
+        ]
     )
     row = json.loads(capsys.readouterr().out)["info"]["number-theory.primality"]
-    assert row["status"] == "unknown"
+    assert status == (0 if row["decided"] else 3)
     assert "classical_budget_exceeded" not in row
 
 

@@ -175,11 +175,11 @@ def test_primality_only_does_not_construct_a_value(
                 "json",
             ]
         )
-        == 3
+        == 0
     )
     row = json.loads(capsys.readouterr().out)
     assert row["value"] is None
-    assert row["info"]["number-theory.primality"]["status"] == "unknown"
+    assert row["info"]["number-theory.primality"]["status"] == "prime"
 
 
 def test_reverse_metrics_only_does_not_construct_reachable_image(

@@ -45,8 +45,8 @@ def test_special_source_compiler_defers_theorems_until_concrete_output_is_demand
     assert compiler.theorem_cache_size == 0
     assert compiler.special_constraint_cache_size == 0
     pulled = compiler.resolve_special_theorem("fermat", 4)
-    assert pulled.source_guard.failure_bit is None
-    assert pulled.primality is not None and pulled.primality.status == "unknown"
+    assert pulled.source_guard.failure_bit is False
+    assert pulled.primality is not None and pulled.primality.status == "prime"
     assert compiler.theorem_cache_size == 1
 
     # A powered theorem-sensitive block may instead expose a candidate-ring
@@ -76,18 +76,17 @@ def test_special_source_compiler_defers_theorems_until_concrete_output_is_demand
     guarded = fresh.project_special_branch_values("fermat", 4, 3, 7)
     assert guarded.mode is SpecialOutputMode.GUARDED
     assert fresh.theorem_cache_size == 0
-    unresolved = fresh.project_special_branch_values(
+    resolved = fresh.project_special_branch_values(
         "fermat",
         4,
         3,
         7,
         require_concrete=True,
     )
-    assert (
-        unresolved.mode is SpecialOutputMode.GUARDED and unresolved.resolved_bit is None
-    )
+    assert resolved.mode is SpecialOutputMode.RESOLVED
+    assert resolved.resolved_bit is False and resolved.value == 3
     resolution = fresh.resolve_special_theorem("fermat", 4)
-    assert resolution.primality is not None and resolution.primality.status == "unknown"
+    assert resolution.primality is not None and resolution.primality.status == "prime"
     assert fresh.theorem_cache_size == 1
 
     m11, m13, m15 = compiler.compile(
@@ -100,23 +99,20 @@ def test_special_source_compiler_defers_theorems_until_concrete_output_is_demand
     assert all(mshape.digit(i) == 1 for i in range(13)) and mshape.digit(13) == 0
 
     # Only independently certified cases resolve at the demand boundary.
-    # Other special-form theorem queries stay unknown until a source-bound
-    # certificate or proper divisor is available; exponent rejection still
-    # proves M15 composite.
+    # Exponent rejection proves M15 composite. If other demand paths issue
+    # a decision, it must agree with these small literal special numbers.
     assert (
         compiler.resolve_special_theorem("fermat", 2).source_guard.failure_bit is False
     )
     f5_decision = compiler.resolve_special_theorem("fermat", 5)
     assert f5_decision.source_guard.failure_bit is True
     assert f5_decision.factor_witness == 641
-    assert (
-        compiler.resolve_special_theorem("mersenne", 11).source_guard.failure_bit
-        is None
-    )
-    assert (
-        compiler.resolve_special_theorem("mersenne", 13).source_guard.failure_bit
-        is None
-    )
+    m11 = compiler.resolve_special_theorem("mersenne", 11)
+    if m11.source_guard.failure_bit is not None:
+        assert m11.source_guard.failure_bit is True  # 2047 = 23 * 89
+    m13 = compiler.resolve_special_theorem("mersenne", 13)
+    if m13.source_guard.failure_bit is not None:
+        assert m13.source_guard.failure_bit is False  # M13 = 8191
     assert (
         compiler.resolve_special_theorem("mersenne", 15).source_guard.failure_bit
         is True

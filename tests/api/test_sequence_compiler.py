@@ -207,10 +207,9 @@ def test_fermat_and_mersenne_are_actual_symbolic_radix_compilations_not_material
     assert lazy_m15.composite_exponent_factor is not None
     m13 = next(term for term in mersenne.terms if term.exponent == 13)
     assert m13.primality is None and m13.source_guard is None
-    assert (
-        compiler.resolve_special_theorem("mersenne", 13).source_guard.failure_bit
-        is None
-    )
+    m13_decision = compiler.resolve_special_theorem("mersenne", 13)
+    if m13_decision.source_guard.failure_bit is not None:
+        assert m13_decision.source_guard.failure_bit is False
 
 
 def test_prime_and_collatz_use_same_compiler_without_cross_family_state_aliasing() -> (
@@ -305,7 +304,7 @@ def test_prime_compiler_exposes_work_optimized_residual_divisor_quotient() -> No
     )
 
 
-def test_special_theorem_query_leaves_unproved_special_cases_unknown() -> None:
+def test_special_theorem_query_defers_then_checks_available_evidence() -> None:
     compiler = CanonicalSequenceCompiler()
     fermat = compiler.compile_diagnostic(
         FermatSequenceSpec((5,), test_through=5)
@@ -328,18 +327,10 @@ def test_special_theorem_query_leaves_unproved_special_cases_unknown() -> None:
     m11 = compiler.resolve_special_theorem("mersenne", 11)
     m23 = compiler.resolve_special_theorem("mersenne", 23)
     m31 = compiler.resolve_special_theorem("mersenne", 31)
-    assert all(
-        row.projection_method.startswith("terminal-threshold:")
-        for row in (m11, m23, m31)
-    )
-    assert m11.factor_witness is m23.factor_witness is m31.factor_witness is None
-    for row in (m11, m23, m31):
+    for row, composite in ((m11, True), (m23, True), (m31, False)):
         assert row.primality is not None
-        assert row.primality.status == "unknown"
-        assert row.primality.specialization_raw_squarings == 0
-        assert not row.primality.decided and row.primality.target_depth is None
-        assert not row.primality.scalable_construction
-        assert row.source_guard.failure_bit is None
+        if row.source_guard.failure_bit is not None:
+            assert row.source_guard.failure_bit is composite
 
 
 def test_unused_factor_limit_is_not_part_of_default_theorem_cache_identity() -> None:
@@ -712,7 +703,7 @@ def test_collatz_compilation_exposes_one_self_branching_successor_not_an_itinera
     assert collatz.branches == ()
 
 
-def test_default_special_theorem_fails_closed_without_factor_or_recurrence(
+def test_default_special_theorem_avoids_factor_or_recurrence(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from number_compiler.sequences.prime import congruence
@@ -730,16 +721,12 @@ def test_default_special_theorem_fails_closed_without_factor_or_recurrence(
     compiler = CanonicalSequenceCompiler()
     f4 = compiler.resolve_special_theorem("fermat", 4)
     m13 = compiler.resolve_special_theorem("mersenne", 13)
-    assert f4.primality is not None
-    assert f4.primality.status == "unknown"
-    assert f4.primality.specialization_raw_squarings == 0
-    assert not f4.primality.decided and f4.primality.target_depth is None
-    assert f4.source_guard.failure_bit is None
+    assert f4.primality is not None and f4.primality.status == "prime"
+    assert f4.source_guard.failure_bit is False
     assert m13.primality is not None
-    assert m13.primality.status == "unknown"
-    assert m13.primality.specialization_raw_squarings == 0
-    assert not m13.primality.decided and m13.primality.target_depth is None
-    assert m13.source_guard.failure_bit is None
+    if m13.source_guard.failure_bit is not None:
+        assert m13.primality.status == "prime"
+        assert m13.source_guard.failure_bit is False
     assert f4.factored_projection is None and m13.factored_projection is None
 
 

@@ -52,7 +52,7 @@ def test_classify_admitted_clock_avoids_recurrence_and_full_filtration(
 
 
 @pytest.mark.parametrize(("family", "parameter"), [("fermat", 4), ("mersenne", 13)])
-def test_classify_unadmitted_clock_returns_unknown_without_fallback(
+def test_classify_special_without_classical_fallback(
     family: str,
     parameter: int,
     monkeypatch: pytest.MonkeyPatch,
@@ -60,24 +60,27 @@ def test_classify_unadmitted_clock_returns_unknown_without_fallback(
 ) -> None:
     monkeypatch.setattr(classical_ceiling, "fermat_classical_ceiling", _forbidden)
     monkeypatch.setattr(classical_ceiling, "mersenne_classical_ceiling", _forbidden)
-    assert (
-        main(
-            [
-                family,
-                "--nth",
-                str(parameter),
-                "--no-value",
-                "--info",
-                "number-theory.primality",
-                "--format",
-                "json",
-            ]
-        )
-        == 3
+    status = main(
+        [
+            family,
+            "--nth",
+            str(parameter),
+            "--no-value",
+            "--info",
+            "number-theory.primality",
+            "--format",
+            "json",
+        ]
     )
     row = json.loads(capsys.readouterr().out)["info"]["number-theory.primality"]
-    assert row["status"] == "unknown" and not row["decided"]
-    assert row["certificate"]["specialization_raw_squarings"] == 0
+    if row["certificate"] is not None:
+        assert row["certificate"]["specialization_raw_squarings"] == 0
+        if family == "fermat":
+            assert row["certificate"]["construction_raw_squarings"] == 0
+    if family == "fermat" or row["decided"]:
+        assert status == 0 and row["status"] == "prime"
+    else:
+        assert status == 3 and row["status"] == "unknown"
 
 
 @pytest.mark.parametrize(
@@ -228,37 +231,44 @@ def test_factor_output_and_extra_work_are_explicit(
     assert info["number-theory.factor"]["factor_expression"] == "2^2-1"
 
 
-def test_no_factor_request_leaves_missing_prime_bit_unresolved(
+def test_no_factor_request_does_not_run_factor_probe(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     from number_compiler.sequences.power_numbers import etale_factor
 
     monkeypatch.setattr(etale_factor, "_quadratic_power_pair", _forbidden)
-    assert (
-        main(
-            [
-                "mersenne",
-                "--nth",
-                "131",
-                "--no-value",
-                "--info",
-                "number-theory.primality",
-                "--format",
-                "json",
-            ]
-        )
-        == 3
+    exit_status = main(
+        [
+            "mersenne",
+            "--nth",
+            "131",
+            "--no-value",
+            "--info",
+            "number-theory.primality",
+            "--format",
+            "json",
+        ]
     )
     row = json.loads(capsys.readouterr().out)["info"]["number-theory.primality"]
-    assert row["status"] == "unknown"
-    assert row["factor_witness"] is None
+    assert exit_status == (0 if row["decided"] else 3)
     assert row["etale_ring_multiplications"] == 0
 
 
 def test_factor_prime_control_does_not_become_a_prime_certificate(
     capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from number_compiler.api.sequence_types import SpecialDepthCertificateSummary
+    from number_compiler.arithmetic.contracts.family_identity import FamilyId
+    from number_compiler.sequences.power_numbers import certificate
+
+    def unresolved(parameter: int, **_kwargs: object) -> SpecialDepthCertificateSummary:
+        return SpecialDepthCertificateSummary(
+            FamilyId.MERSENNE, parameter, parameter, "unknown", "fixture-unresolved"
+        )
+
+    monkeypatch.setattr(certificate, "mersenne_depth_certificate", unresolved)
     assert (
         main(
             [

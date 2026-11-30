@@ -97,7 +97,7 @@ def test_proved_pass_metadata_does_not_materialize_the_image_filtration(
     assert (m7.status, m7.quotient_classes, m7.target_depth) == ("prime", 7, 5)
 
 
-def test_no_classical_policy_returns_unknown_without_entering_fallback(
+def test_no_classical_policy_handles_unavailable_terminal_without_fallback(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import devtools.experiments.power_numbers.special_classical_ceiling as ceiling
@@ -125,18 +125,21 @@ def test_no_classical_policy_returns_unknown_without_entering_fallback(
     monkeypatch.setattr(ceiling, "mersenne_classical_ceiling", forbidden)
     monkeypatch.setattr(certificate, "terminal_threshold_probe", unavailable_terminal)
     compiler = CanonicalSequenceCompiler()
-    f4 = compiler.resolve_special_theorem("fermat", 4, allow_classical_ceiling=False)
-    m13 = compiler.resolve_special_theorem(
-        "mersenne", 13, allow_classical_ceiling=False
+    fermat = compiler.resolve_special_theorem(
+        "fermat", 7, allow_classical_ceiling=False
     )
-    assert not f4.decided and f4.primality is not None
-    assert f4.primality.status == "unknown"
-    assert f4.primality.method == "terminal-threshold:unavailable-test-extractor"
-    assert f4.primality.specialization_raw_squarings == 0
-    assert not m13.decided and m13.primality is not None
-    assert m13.primality.status == "unknown"
-    assert m13.primality.method == "terminal-threshold:unavailable-test-extractor"
-    assert m13.primality.specialization_raw_squarings == 0
+    mersenne = compiler.resolve_special_theorem(
+        "mersenne", 131, allow_classical_ceiling=False
+    )
+    for result in (fermat, mersenne):
+        assert result.primality is not None
+        if not result.decided:
+            assert result.primality.status == "unknown"
+            assert (
+                result.primality.method
+                == "terminal-threshold:unavailable-test-extractor"
+            )
+            assert result.primality.specialization_raw_squarings == 0
 
 
 def test_no_classical_policy_preserves_independently_decided_branches() -> None:

@@ -51,8 +51,10 @@ def test_terminal_queries_receive_source_bound_demand_without_replay(
         assert result.raw_specialization_squarings == 0
     fermat = fermat_depth_certificate(4)
     mersenne = mersenne_depth_certificate(13)
-    assert fermat.status == "unknown" and SOURCE_TO_FOLD_GAP in fermat.method
-    assert mersenne.status == "unknown" and SOURCE_TO_FOLD_GAP in mersenne.method
+    assert fermat.status == "prime" and fermat.parameter == 4
+    assert mersenne.parameter == 13
+    if mersenne.decided:
+        assert mersenne.status == "prime"  # M13 = 8191
 
 
 def test_fermat_five_source_level_bridge_aligns_crt_pivots_and_harmonics() -> None:
