@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from random import Random
 
 import pytest
@@ -295,8 +296,9 @@ def test_macro_binding_rejects_recycled_ids_and_changed_children(
         assert macro is not None
         root = macro.root
         independent = bands.compile_ordered_spatial_band(inlet, width, 4, None)
-        assert independent.root.children is not None
-        changed = root._replace(children=tuple(reversed(independent.root.children)))
+        children = independent.root.children
+        assert children is not None
+        changed = root._replace(children=(children[1], children[0]))
         source._macro = macro._replace(root=changed)
         with pytest.raises(ValueError, match="macro source binding changed"):
             block.segment(1, 2)
@@ -338,13 +340,14 @@ def test_fused_spatial_leaf_matches_literal_and_whole_hit(
             4,
         )
         return
+    run_native: Callable[..., object] = native
     calls = []
 
     class Module:
         @staticmethod
         def spatial_ordered_tile(*args: object) -> object:
             calls.append(args)
-            return native(*args)
+            return run_native(*args)
 
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_CONTINUANT", "1")
     monkeypatch.setattr(bands, "native_continuant_module", Module)

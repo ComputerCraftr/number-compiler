@@ -267,6 +267,7 @@ def compile_ordered_spatial_band(
     # actions do not repeat leaf work.
     pending = [(0, total, False)]
     values: list[SpatialBand] = []
+    found: SpatialBand | None
     while pending:
         lo, length, joining = pending.pop()
         key = _band_key(source24, lo, length, span)
