@@ -4,23 +4,27 @@
 
 The ledger goes negative eventually for every finite starting balance if its
 positive centered arithmetic orbit has an all-future Z-safe real tail. Write
-that centered state as `D = a - 1` and the real number at the same point as
-`x = D + t`, where `0 ≤ t < 1/2`. Z-safe means that the fractional part of
-`x(3/2)^n` stays below `1/2` at every nonnegative tick. The checked centered
-recurrence keeps the integer parts of this real orbit aligned with the
+that centered state as `D = H - 1`, where `H` is the ordinary CLI value.
+The real number at the same point is `y = D + t`, where `0 ≤ t < 1/2`.
+Z-safe means that the fractional part of `y(3/2)^n` stays below `1/2` at
+every nonnegative tick. The checked centered recurrence keeps the integer
+parts of this real orbit aligned with the
 arithmetic orbit. Isabelle's `safe_prefix_source_bounds` proves the
 integer-part alignment for each safe prefix, and
-`antihydra_family_centered_orbit` connects that centered orbit to `a - 1`.
+`antihydra_family_centered_orbit` connects that centered orbit to `H - 1`.
 Isabelle proves the first negative ledger entry in
-`mahler_z_safe_first_negative_ledger`, in the registered `Mahler_Source_Transport`
-session. [Conditional theorem](../../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Conditional_Halt.thy) ·
+`mahler_z_safe_first_negative_ledger`. The same theory's
+`antihydra_z_safe_later_join_first_failure` uses the actual balance remaining
+at a safe arithmetic prefix and identifies the first negative entry on the
+original arithmetic sequence indexed from startup.
+[Conditional theorems](../../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Conditional_Halt.thy) ·
 [Integer-part alignment](../../proofs/isabelle/integration/antihydra_mahler/mahler_safety/Mahler_Safety_Cylinders.thy) ·
 [Centered Antihydra orbit](../../proofs/isabelle/families/antihydra/antihydra/Antihydra_Family_Iteration.thy)
 
 Every real starting in `[7, 7.5)` fails Z-safety within two ticks. The
 source-seven ledger is nonnegative through those ticks. That exclusion leaves
 open a later join. At a later Antihydra state, an all-future Z-safe real tail
-whose integer part equals the then-current `D = a - 1` would align with the
+whose integer part equals the then-current `D = H - 1` would align with the
 subsequent centered orbit and force the ledger below zero from any finite
 remaining balance. A witness for the join and its entry time remain open,
 along with unconditional halting for the standard source-seven machine and
@@ -45,11 +49,11 @@ and literal-machine behavior are separate statements. [Separation theorem](../..
 
 ## Arithmetic and ledger example
 
-Start with `a = 8`. At each return, add half of `a`, rounding down.
-Starting from zero, the ledger gains two when the old `a` is even and
-loses one when it is odd. The table follows the first four returns.
+Start with `H = 8`. Each arithmetic update adds half of `H`, rounding
+down. Starting from zero, the ledger gains two when the old `H` is even
+and loses one when it is odd.
 
-| Return | Arithmetic state `a` | Ledger |
+| Arithmetic index | CLI value `H` | Ledger |
 | --- | ---: | ---: |
 | 0 | 8 | 0 |
 | 1 | 12 | 2 |
@@ -57,10 +61,16 @@ loses one when it is odd. The table follows the first four returns.
 | 3 | 27 | 6 |
 | 4 | 40 | 5 |
 
-The centered coordinate used in the Mahler proofs is `D = a - 1`, so
-this initial state corresponds to `D = 7`. The arithmetic recurrence
-continues as a total sequence. The literal machine has a separate first-failure
-boundary, described in [literal and barrier boundary](#literal-and-barrier-boundary).
+The right mark run on a two-run tape section has length `b = H - 4`.
+The blank machine takes eleven steps to reach the startup section with
+`b = 4` and an empty left run. Measuring growth relative to startup gives
+`x = H - 8`. It starts at zero and updates to `floor(3x/2) + 4`.
+The centered Mahler value `D = H - 1` starts at seven.
+[CLI contract](../cli.md#antihydra-arithmetic-and-physical-observations) ·
+[Startup proof](../../proofs/isabelle/families/antihydra/antihydra/Antihydra_Macro_Grammar.thy)
+
+The arithmetic recurrence continues as a total sequence. The literal
+machine has a first-failure boundary at the undefined F/0 instruction.
 Finite arithmetic composition and minimum-prefix ledger guards have checked
 source-bound laws.
 
@@ -343,9 +353,14 @@ safety, ledger safety and all-time non-halting remain separate obligations.
 [`Antihydra_Literal_TM.thy`](../../proofs/isabelle/families/antihydra/antihydra/Antihydra_Literal_TM.thy)
 checks startup and the exact halt boundary.
 [`Antihydra_Macro_Grammar.thy`](../../proofs/isabelle/families/antihydra/antihydra/Antihydra_Macro_Grammar.thy)
-proves length, shift, directional clock, and admitted terminal cases for supplied
-macro words. The missing bridge is a source-generated macro word with reads,
-overwrites, startup invariant, powered image, and first-failure refinement.
+proves the translated two-run startup invariant, including the empty left run,
+and the opening E/0, F/1 and rightward mark run of a sweep. It also proves the
+length, shift, directional clocks and absence of an earlier halt for an
+admitted macro word. On the odd zero-ledger branch,
+`odd_terminal_v_no_step` checks the stop after the final writes from the
+post-suffix-V shape. At F/0, the head, tape and both clocks stay put.
+The spatial proof still needs the complete path from a two-run section to
+its next section or to that stop. [Literal suffix proof](../../proofs/isabelle/families/antihydra/antihydra/Antihydra_Literal_Suffix.thy)
 
 [`Antihydra_Source_Barrier.thy`](../../proofs/isabelle/families/antihydra/antihydra/Antihydra_Source_Barrier.thy)
 proves `source_bound_barrier_soundness` for a supplied valid barrier.

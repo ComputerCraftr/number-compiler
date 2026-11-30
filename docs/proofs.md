@@ -293,6 +293,15 @@ session dispositions are recorded in the [release gates](release-status.md).
 
 ## Mahler safety and the Antihydra ledger
 
+`Antihydra` checks the six-state blank startup, the translated two-run
+section at tick 11, and the arithmetic source beginning at `H = 8` with
+ledger zero. The arithmetic release theorem owns the matching wheel
+contract. The release gate compares the export bytes. The installed gate
+checks the wheel resource and tests the Python entry points against the
+recurrence. [Session registration](../proofs/isabelle/families/antihydra/ROOT) ·
+[Startup section](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Macro_Grammar.thy) ·
+[Arithmetic release theorem](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Arithmetic_Release.thy)
+
 `Mahler_Safety_Cylinders` extends `Antihydra` with real fractional safety,
 64 exact six-step interval certificates, and explicit separation from ledger
 safety. Its integer orbit is the existing Antihydra source owner. It proves
@@ -333,11 +342,13 @@ research-worklist/scheduler refinement remains open.
 proves `mahler_z_safe_first_negative_ledger`. For a positive centered integer
 source `D` and a tail `0 ≤ t < 1/2`, all-time Z-safety of `D+t` implies a
 first negative ledger tick on that orbit from any finite initial balance. At a
-later Antihydra state with centered value `D = a−1`, an all-future Z-safe
+later Antihydra state with centered value `D = H−1`, an all-future Z-safe
 tail with integer part `D` has the same subsequent centered integer orbit.
 The finite-prefix safety bound and centered orbit equations establish this
 alignment. The negative-ledger theorem then applies to the remaining balance.
-A witness for that join and its entry time remain open. [Safe-prefix bounds](../proofs/isabelle/integration/antihydra_mahler/mahler_safety/Mahler_Safety_Cylinders.thy) · [Centered orbit theorem](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Family_Iteration.thy)
+`antihydra_z_safe_later_join_first_failure` states that result from a
+safe startup prefix, using the ledger actually remaining at the join.
+A witness for that join and its entry time remain open. [Safe-prefix bounds](../proofs/isabelle/integration/antihydra_mahler/mahler_safety/Mahler_Safety_Cylinders.thy) · [Centered orbit and ledger](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Family_Iteration.thy)
 
 `mahler_bounded_gap_two_control` checks the finite example with `D=9`,
 `t=53/108`, and first negative tick 8 when the initial balance is 1.

@@ -86,7 +86,8 @@ before sequence construction: one million requires 20 bits.
 
 
 Reverse/add, double-reversal, five-reversal and Collatz count iterations from the supplied
-source at index zero. Antihydra counts macro returns after startup, starting at 8.
+source at index zero. Antihydra's arithmetic return index starts at 0 with
+value 8. [Antihydra arithmetic and physical observations](#antihydra-arithmetic-and-physical-observations)
 Named prime queries use zero-based positions at or above `--start`. Fermat uses
 its zero-based sequence index, and `mersenne` uses a positive exponent. The
 [OEIS commands](#oeis-commands) use their own published coordinates.
@@ -607,12 +608,29 @@ number-compiler collatz --seed 7 --nth 2 --no-value --info temporal.carry-bellma
 
 ## Antihydra arithmetic and physical observations
 
-The arithmetic endpoint is the total sequence
-`a(0) = 8`, `a(n+1) = a(n) + floor(a(n)/2)`. Its ledger adds 2 on even values of
-`a`, and subtracts 1 on odd values. Arithmetic continues if this ledger becomes
-negative. `safety.ledger` and `arithmetic.modular` use the arithmetic owner without a physical
-clock roof. Labels distinguish odd centered states `D = a - 1` from odd values
-of `a`.
+The ordinary value is the total arithmetic state `H`. For example,
+`number-compiler antihydra --nth 0` prints `8`, and `--nth 1`, `--nth 2`
+and `--nth 3` print `12`, `18` and `27`. Each update is `floor(3H/2)`.
+The JSON index unit `macro_returns_after_startup` names the arithmetic index.
+A physical return at that index requires a live machine and a safe ledger
+through the requested prefix. [Arithmetic and ledger theorems](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Family_Iteration.thy)
+
+At the end of the eleven-step blank-tape startup, the left mark run is
+empty and the right run has length four. At a live two-run section with
+right-run length `b`, the arithmetic coordinate is `H = b + 4`.
+The excess over startup `x = H - 8` starts at zero and updates by
+`floor(3x/2) + 4`. The Mahler coordinate `D = H - 1` starts at seven and
+updates by `floor((3D + 1)/2)`. [Startup and section encoding](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Macro_Grammar.thy)
+
+The ledger starts at zero, adds 2 on even `H`, and subtracts 1 on odd
+`H`. The arithmetic sequence continues through a negative ledger.
+`safety.ledger` and `arithmetic.modular` use the arithmetic owner without a
+physical clock roof.
+
+The release gate checks that the wheel's arithmetic contract matches the
+registered Isabelle export byte for byte. It then checks the ordinary values
+and index label through both installed entry points. The CLI computes those
+values through its existing arithmetic owner. [Arithmetic release theory](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Arithmetic_Release.thy)
 
 `--info temporal.diagonal-carry` projects the raw multiplication and corrected
 physical carry fields from that same authenticated arithmetic endpoint.
