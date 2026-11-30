@@ -281,7 +281,8 @@ def isabelle_ownership_violations(
 
     Every registered local session must have the
     ``shared/<domain>/<session>``, ``families/<family>/<session>``, or
-    ``integration/<contract>/<session>`` shape.
+    ``integration/<contract>/<session>`` shape. Comma also groups its
+    production, bounded-regression, and shared sessions by purpose.
     """
     root = Path(root).resolve()
     proof_root = root / "proofs" / "isabelle"
@@ -308,6 +309,13 @@ def isabelle_ownership_violations(
         owner = _isabelle_owner(session.directory.parts)
         parts = session.directory.parts
         canonical_depth = len(parts) == 3 or (len(parts) == 4 and parts[2] == "audit")
+        comma_groups = {
+            "source_cycle": {"source", "live_cycle", "writer", "release"},
+            "bounded_decade": {"rows", "joins", "receipts"},
+            "shared": {"arithmetic", "path_laws", "proof_checks"},
+        }
+        if len(parts) == 5 and parts[:2] == ("families", "comma"):
+            canonical_depth = parts[3] in comma_groups.get(parts[2], set())
         if owner is None or not canonical_depth:
             violations.append(
                 "proofs/isabelle: session "

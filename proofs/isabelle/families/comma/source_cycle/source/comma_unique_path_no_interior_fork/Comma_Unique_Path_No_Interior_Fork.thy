@@ -3,7 +3,7 @@ theory Comma_Unique_Path_No_Interior_Fork
     Comma_Decimal_Root_Pure.Comma_Decimal_Root_Pure
 begin
 
-ML_file "../comma_entry_arithmetic/Proof_Dependency_Audit.ML"
+ML_file "../../../shared/arithmetic/comma_entry_arithmetic/Proof_Dependency_Audit.ML"
 
 text \<open>Two literal edges into the same value have the same predecessor.
 An interior point of a unique path cannot offer two different following values.

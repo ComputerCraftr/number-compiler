@@ -9,7 +9,10 @@ from devtools.paths import isabelle_root, repository_root
 
 def test_shared_selected_list_checks_nested_extent_before_memo_lookup() -> None:
     root = isabelle_root(repository_root())
-    path = root / "families/comma/comma_entry_arithmetic/selected_list_conversion.ML"
+    path = (
+        root
+        / "families/comma/shared/arithmetic/comma_entry_arithmetic/selected_list_conversion.ML"
+    )
     source = executable_text(path.read_text(encoding="utf-8"))
     lookup = source.split("fun lookup index_context cterm =", 1)[1].split(
         "and nth index_context cterm index_conversion =", 1
@@ -32,7 +35,7 @@ def test_shared_selected_list_checks_nested_extent_before_memo_lookup() -> None:
 def test_residual_summary_recurrence_uses_canonical_control() -> None:
     core_path = (
         isabelle_root(repository_root())
-        / "families/comma/comma_decade_residual_core"
+        / "families/comma/shared/path_laws/comma_decade_residual_core"
         / "Comma_Decade_Residual_Core.thy"
     )
     core = {

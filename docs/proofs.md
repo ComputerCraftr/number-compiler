@@ -416,7 +416,7 @@ controls. [CLI dispatch](cli.md#dyadic-residue-queries)
 
 ## Comma arithmetic and source-cycle release
 
-[`Comma_Source_Cycle_Release`](../proofs/isabelle/families/comma/comma_source_cycle_release/Comma_Source_Cycle_Release.thy)
+[`Comma_Source_Cycle_Release`](../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy)
 checks the global root, the unique source-20 stream, the ordered live cycle,
 the compiled writer, and the exact weighted cut and elapsed-step equations.
 The registry binds the native export to its packaged source-cycle v4 artifact.
@@ -425,10 +425,10 @@ proof dependency, native export, and installed-wheel checks.
 
 | Proof area | What it checks |
 | --- | --- |
-| [Child cylinders](../proofs/isabelle/families/comma/comma/Comma_Child_Cylinder.thy) and [decimal parents](../proofs/isabelle/families/comma/comma/Comma_Decimal_Parent.thy) | Decimal carry and child equations, guarded phase steps, and predecessor descent to the finite root classification. |
-| [Compiled writer](../proofs/isabelle/families/comma/comma_source_cycle_compiled_writer/Comma_Source_Cycle_Compiled_Writer.thy) and [global safety](../proofs/isabelle/families/comma/comma_source_cycle_global_safety/Comma_Source_Cycle_Global_Safety.thy) | Ordered source-bound programs at all 314 cycle points and the global source-cycle safety obligations used by the release theorem. |
-| [Export contract](../proofs/isabelle/families/comma/comma_source_cycle_export_contract/Comma_Source_Cycle_Export_Contract.thy) | The checked representation carried by the release asset. |
-| [Bounded decade regression](../proofs/isabelle/families/comma/comma_bounded_decade_regression/Comma_Bounded_Decade_Regression.thy) and [level 2 lookups](../proofs/isabelle/families/comma/comma_bounded_decade_regression_level2/Comma_Bounded_Decade_Regression_Level2.thy) | Retained finite decade-occurrence checks with their stated premises. These sessions sit outside the release dependency graph. |
+| [Child cylinders](../proofs/isabelle/families/comma/shared/arithmetic/comma/Comma_Child_Cylinder.thy) and [decimal parents](../proofs/isabelle/families/comma/shared/arithmetic/comma/Comma_Decimal_Parent.thy) | Decimal carry and child equations, guarded phase steps, and predecessor descent to the finite root classification. |
+| [Compiled writer](../proofs/isabelle/families/comma/source_cycle/writer/comma_source_cycle_compiled_writer/Comma_Source_Cycle_Compiled_Writer.thy) and [global safety](../proofs/isabelle/families/comma/source_cycle/source/comma_source_cycle_global_safety/Comma_Source_Cycle_Global_Safety.thy) | Ordered source-bound programs at all 314 cycle points and the global source-cycle safety obligations used by the release theorem. |
+| [Export contract](../proofs/isabelle/families/comma/source_cycle/source/comma_source_cycle_export_contract/Comma_Source_Cycle_Export_Contract.thy) | The checked representation carried by the release asset. |
+| [Bounded decade regression](../proofs/isabelle/families/comma/bounded_decade/receipts/comma_bounded_decade_regression/Comma_Bounded_Decade_Regression.thy) and [level 2 lookups](../proofs/isabelle/families/comma/bounded_decade/joins/comma_bounded_decade_regression_level2/Comma_Bounded_Decade_Regression_Level2.thy) | Retained finite decade-occurrence checks with their stated premises. These sessions sit outside the release dependency graph. |
 
 The [research guide](research/comma.md) explains the decimal rule and weighted
 queries. The [generated proof inventory](../devtools/checks/isabelle_proof_index.py)

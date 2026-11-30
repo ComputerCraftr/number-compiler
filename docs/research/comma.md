@@ -15,7 +15,7 @@ packaged data to the registered Isabelle theorem. [Source-cycle release](../../d
   source-cycle result, ordered forks, and weighted prefix queries.
 - See [the sector arithmetic](#carry-normalization-and-source-action-authority),
   [bounded decade regression](#bounded-decade-regression), and
-  [proof statement](../../proofs/isabelle/families/comma/comma_source_cycle_release/Comma_Source_Cycle_Release.thy)
+  [proof statement](../../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy)
   for the mathematical ingredients and their exact scope.
 - The [first-fork index discrepancy](#first-fork-index-discrepancy) records a
   difference from the published anchor.
@@ -50,7 +50,7 @@ preserves the decimal candidate rule at small values and at sector boundaries.
 ## Certificates and proof scope
 
 The registered
-[`Comma_Source_Cycle_Release` theorem](../../proofs/isabelle/families/comma/comma_source_cycle_release/Comma_Source_Cycle_Release.thy)
+[`Comma_Source_Cycle_Release` theorem](../../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy)
 combines global root safety, the source-20 stream, ordered source-cycle
 programs, exact elapsed-step equations, and the export contract. Among the
 listed decimal roots, 20 is the only root with an unbounded literal path.
@@ -61,8 +61,8 @@ The export contains the checked cycle and source-20 prelude needed to answer
 queries. The compiled writer covers 314 cycle points with 1,238 checked round
 programs. Each admitted program keeps ordered children and exact elapsed steps.
 The packaged artifact is tied to the theorem through the release registry.
-See the [writer theorem](../../proofs/isabelle/families/comma/comma_source_cycle_compiled_writer/Comma_Source_Cycle_Compiled_Writer.thy),
-[export contract](../../proofs/isabelle/families/comma/comma_source_cycle_export_contract/Comma_Source_Cycle_Export_Contract.thy),
+See the [writer theorem](../../proofs/isabelle/families/comma/source_cycle/writer/comma_source_cycle_compiled_writer/Comma_Source_Cycle_Compiled_Writer.thy),
+[export contract](../../proofs/isabelle/families/comma/source_cycle/source/comma_source_cycle_export_contract/Comma_Source_Cycle_Export_Contract.thy),
 and [production admission](../../src/number_compiler/sequences/comma/source_cycle_store.py).
 
 The weighted prefix consumer locates a requested sequence index by combining
@@ -103,7 +103,7 @@ query result.
 
 For `f,d` in `1..9`, a decimal border can be represented by the ordered
 pair `(f,d)`. The checked
-[root-pair theorem](../../proofs/isabelle/families/comma/comma_vieta_root/Comma_Root_Pair_Port.thy)
+[root-pair theorem](../../proofs/isabelle/families/comma/shared/arithmetic/comma_vieta_root/Comma_Root_Pair_Port.thy)
 connects its crossing calculations to ordered roots under the stated source and
 guard premises. These local calculations are ingredients for an admitted
 physical path. The global stream and writer obtain their authority from the
@@ -122,11 +122,11 @@ source-cycle release.
 ## Bounded decade regression
 
 The separate
-[`Comma_Bounded_Decade_Regression` fixture](../../proofs/isabelle/families/comma/comma_bounded_decade_regression/Comma_Bounded_Decade_Regression.thy)
+[`Comma_Bounded_Decade_Regression` fixture](../../proofs/isabelle/families/comma/bounded_decade/receipts/comma_bounded_decade_regression/Comma_Bounded_Decade_Regression.thy)
 retains the checked seed and level 0/1 rows across 46 phase-equivalent
 representatives. Its first-stop lemma checks the reported stop position and
 terminal against the corresponding source prefix. The
-[level 2 lookup fixture](../../proofs/isabelle/families/comma/comma_bounded_decade_regression_level2/Comma_Bounded_Decade_Regression_Level2.thy)
+[level 2 lookup fixture](../../proofs/isabelle/families/comma/bounded_decade/joins/comma_bounded_decade_regression_level2/Comma_Bounded_Decade_Regression_Level2.thy)
 checks 46 previously issued receiver lookups. These are bounded regression
 receipts with their stated premises. The global release is established by the
 source-cycle theorem above.
@@ -147,8 +147,8 @@ starting at `k=20, n=1` place it at index **412987859**, after 412,987,858
 transitions. The checked release places the surviving child `19999999999` at
 index **412987860**.
 
-The [source-20 proof](../../proofs/isabelle/families/comma/comma_source20_symbolic_unique/Comma_Source20_Symbolic_Unique.thy)
-and the [release theorem](../../proofs/isabelle/families/comma/comma_source_cycle_release/Comma_Source_Cycle_Release.thy)
+The [source-20 proof](../../proofs/isabelle/families/comma/source_cycle/source/comma_source20_symbolic_unique/Comma_Source20_Symbolic_Unique.thy)
+and the [release theorem](../../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy)
 state the finite prefix and query equations. The independent
 [installed controls](../../tests/validation/runtime/comma_source_cycle_installed_fixture.py)
 exercise the fork and its neighbors. The earlier

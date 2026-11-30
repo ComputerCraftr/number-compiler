@@ -2,7 +2,7 @@ theory Comma_Decade_Control
   imports Comma_Round_Totality.Comma_Round_Closure
 begin
 
-ML_file "../comma_entry_arithmetic/proof_profile.ML"
+ML_file "../../arithmetic/comma_entry_arithmetic/proof_profile.ML"
 
 ML \<open>val comma_decade_checkpoint = Comma_Proof_Profile.timer "Decade control"\<close>
 

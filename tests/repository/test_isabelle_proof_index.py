@@ -811,11 +811,11 @@ def test_native_release_inherits_completed_provider_without_legacy_replay(
 def test_comma_global_release_endpoints_use_strict_native_dependency_audit() -> None:
     audit = (
         index.ISABELLE
-        / "families/comma/comma_entry_arithmetic/Proof_Dependency_Audit.ML"
+        / "families/comma/shared/arithmetic/comma_entry_arithmetic/Proof_Dependency_Audit.ML"
     ).read_text()
     release = (
         index.ISABELLE
-        / "families/comma/comma_source_cycle_release/Comma_Source_Cycle_Release.thy"
+        / "families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy"
     ).read_text()
     for retired_authority in (
         "Comma_Root_Forest",

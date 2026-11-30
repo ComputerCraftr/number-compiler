@@ -9,7 +9,7 @@ from devtools.checks.isabelle_syntax import unquoted_numeric_case_facts
 
 AUDIT_ML = (
     Path(__file__).parents[2]
-    / "proofs/isabelle/families/comma/comma_entry_arithmetic/Proof_Dependency_Audit.ML"
+    / "proofs/isabelle/families/comma/shared/arithmetic/comma_entry_arithmetic/Proof_Dependency_Audit.ML"
 )
 AUDIT_SMOKE = (
     Path(__file__).parents[2]

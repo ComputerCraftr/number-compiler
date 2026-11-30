@@ -223,7 +223,7 @@ under scale at least one and nonnegative cap. Comma's translation guard uses
 the existing `repeated_prefix_minimum_closed` in that same theory. The
 different family guards and source classifiers are not interchangeable.
 
-The focused [comma ordered-root model](../../proofs/isabelle/families/comma/comma_vieta_root/Comma_Vieta_Root_Frame.thy)
+The focused [comma ordered-root model](../../proofs/isabelle/families/comma/shared/arithmetic/comma_vieta_root/Comma_Vieta_Root_Frame.thy)
 uses the actual phase/displacement definitions. Its bounded selector refines
 one local Near prefix, under explicit frame, alignment and headroom guards;
 its row port permits two root crossings. Neither this local constructor nor

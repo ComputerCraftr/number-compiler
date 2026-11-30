@@ -3,7 +3,7 @@ theory Comma_Cycle_Spatial_Moore
     "HOL-Number_Theory.Modular_Inverse"
 begin
 
-ML_file "../comma_entry_arithmetic/Proof_Dependency_Audit.ML"
+ML_file "../shared/arithmetic/comma_entry_arithmetic/Proof_Dependency_Audit.ML"
 
 text \<open>
 The zero-inclusive port quotient is the orbit position under subtraction by

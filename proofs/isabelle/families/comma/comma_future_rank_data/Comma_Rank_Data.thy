@@ -2,7 +2,7 @@ theory Comma_Rank_Data
   imports Comma_Rank_Data_N Comma_Rank_Data_Z
 begin
 
-ML_file "../comma_entry_arithmetic/proof_profile.ML"
+ML_file "../shared/arithmetic/comma_entry_arithmetic/proof_profile.ML"
 
 text \<open>Both side tables are untrusted candidate definitions. The checked
   instance compares every rank with complete children computed from the

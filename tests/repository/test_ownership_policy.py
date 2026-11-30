@@ -90,6 +90,28 @@ def test_release_session_and_theory_cannot_import_audit_owner(
     )
 
 
+@pytest.mark.parametrize(
+    ("directory", "accepted"),
+    [
+        ("families/comma/source_cycle/source/item", True),
+        ("families/comma/bounded_decade/rows/item", True),
+        ("families/comma/shared/arithmetic/item", True),
+        ("families/comma/source_cycle/other/item", False),
+        ("families/collatz/source_cycle/source/item", False),
+    ],
+)
+def test_comma_role_paths_are_narrowly_scoped(
+    tmp_path: Path, directory: str, accepted: bool
+) -> None:
+    proof_root = tmp_path / "proofs/isabelle"
+    proof_root.mkdir(parents=True)
+    sessions = (Session("Example", Path(directory), "HOL", (), ()),)
+
+    violations = isabelle_ownership_violations(tmp_path, sessions=sessions)
+
+    assert (not violations) is accepted
+
+
 def test_python_policy_includes_type_only_and_local_relative_imports(
     tmp_path: Path,
 ) -> None:

@@ -2,7 +2,7 @@ theory Comma_Sparse_Power_Smoke
   imports Comma_Sparse_Power_Algebra.Comma_Sparse_Power_Algebra
 begin
 
-ML_file "../comma_entry_arithmetic/Proof_Dependency_Audit.ML"
+ML_file "../shared/arithmetic/comma_entry_arithmetic/Proof_Dependency_Audit.ML"
 
 ML_file "../comma_sparse_power_algebra/sparse_power_constructor.ML"
 

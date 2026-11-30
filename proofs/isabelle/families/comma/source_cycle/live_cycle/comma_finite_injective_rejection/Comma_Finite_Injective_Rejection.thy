@@ -2,7 +2,7 @@ theory Comma_Finite_Injective_Rejection
   imports Main
 begin
 
-ML_file "../comma_entry_arithmetic/Proof_Dependency_Audit.ML"
+ML_file "../../../shared/arithmetic/comma_entry_arithmetic/Proof_Dependency_Audit.ML"
 
 text \<open>A finite successor-closed carrier with unique incoming edges
 rejects any path that leaves a predecessor-closed cycle carrier. This is a

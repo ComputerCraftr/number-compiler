@@ -2,7 +2,7 @@ theory Comma_Proof_Dependency_Audit_Smoke
   imports Main
 begin
 
-ML_file "../../comma_entry_arithmetic/Proof_Dependency_Audit.ML"
+ML_file "../../shared/arithmetic/comma_entry_arithmetic/Proof_Dependency_Audit.ML"
 
 lemma comma_dependency_smoke_atom:
   "(0::nat) = 0"

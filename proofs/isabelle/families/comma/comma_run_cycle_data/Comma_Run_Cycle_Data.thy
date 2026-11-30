@@ -2,7 +2,7 @@ theory Comma_Run_Cycle_Data
   imports Main
 begin
 
-ML_file "../comma_entry_arithmetic/Proof_Dependency_Audit.ML"
+ML_file "../shared/arithmetic/comma_entry_arithmetic/Proof_Dependency_Audit.ML"
 
 text \<open>Canonical source data for the powered comma run selector. This
 lightweight owner is shared by the native checker and the separate Moore

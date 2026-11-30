@@ -2,7 +2,7 @@ theory Comma_Source20_Finite_Prefix_Cut
   imports Comma_Source20_Prelude.Comma_Source20_Prelude
 begin
 
-ML_file "../comma_entry_arithmetic/Proof_Dependency_Audit.ML"
+ML_file "../../../shared/arithmetic/comma_entry_arithmetic/Proof_Dependency_Audit.ML"
 
 text \<open>An interior source20 fixed-sector cut is a closed period displacement.
 The final crossing is separately supplied by the checked small-sector path.

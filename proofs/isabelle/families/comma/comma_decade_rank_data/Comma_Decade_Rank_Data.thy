@@ -2,7 +2,7 @@ theory Comma_Decade_Rank_Data
   imports Comma_Decade_Totality.Comma_Decade_Control
 begin
 
-ML_file "../comma_entry_arithmetic/proof_profile.ML"
+ML_file "../shared/arithmetic/comma_entry_arithmetic/proof_profile.ML"
 
 text \<open>Untrusted rank candidates from the 2026-09-23 arithmetic audit.
 Only the 924 by 91 ranks were copied; successor rows, metadata and claimed

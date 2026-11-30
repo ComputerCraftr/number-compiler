@@ -1,0 +1,163 @@
+session Comma_Arithmetic in "arithmetic/comma" = "HOL-Number_Theory" +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Child_Cylinder
+    Comma_Decimal_Parent
+    Comma_Boundary_Quotient
+    Comma_Affine_Ray
+    Comma_Child_Classification
+    Comma_Exact_Phase_Guard
+    Comma_Period_Guard
+    Comma_Power_Residue
+    Comma_Finite_Period
+    Comma_Boundary_Primitives
+    Comma_Literal_Path
+session Comma_Frobenius_Recurrence in "arithmetic/comma_frobenius_recurrence" = Comma_Arithmetic +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Frobenius_Recurrence
+    Comma_Carry_Core_Quotient
+session Comma_Cyclotomic_Clock in "path_laws/comma_cyclotomic_clock" = Comma_Frobenius_Recurrence +
+  options [document = false, quick_and_dirty = false]
+  sessions Shared_Carry_Dynamics
+  theories
+    Comma_Cyclotomic_Clock
+session Comma_Chart_Arithmetic in "arithmetic/comma_chart_arithmetic" = Comma_Arithmetic +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Chart_Arithmetic
+session Comma_Chart_Bridge in "arithmetic/comma_chart" = Comma_Chart_Arithmetic +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Chart_Refinement
+session Comma_Round_Totality in "path_laws/comma_round" = Comma_Chart_Bridge +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Round_Closure
+session Comma_Decade_Totality in "path_laws/comma_decade" = Comma_Round_Totality +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Decade_Control
+    Comma_Canonical_Domain
+session Comma_Short_Phase in "path_laws/comma_short_phase" = Comma_Round_Totality +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Short_Phase
+session Comma_Entry_Arithmetic in "arithmetic/comma_entry_arithmetic" = Comma_Short_Phase +
+  options [document = false, quick_and_dirty = false]
+  sessions Shared_Carry_Dynamics
+  theories
+    Comma_Entry_Arithmetic
+session Comma_Round_Weights in "path_laws/comma_round_weights" = Comma_Decade_Totality +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Round_Weights
+session Comma_Chart_Action in "arithmetic/comma_chart_action" = Comma_Round_Weights +
+  options [document = false, quick_and_dirty = false]
+  sessions Shared_S_Arithmetic
+  theories
+    Comma_Chart_Action
+session Comma_Terminal_Event in "path_laws/comma_terminal_event" = Comma_Chart_Action +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Terminal_Event
+session Comma_Run_Germ in "arithmetic/comma_run_germ" = Comma_Fast_Arithmetic +
+  options [document = false, quick_and_dirty = false]
+  sessions Prefix_Effect_Core
+  theories
+    Comma_Run_Germ
+session Comma_Fast_Arithmetic in "arithmetic/comma_fast_arithmetic" = Comma_Round_Weights +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Entry_Arithmetic
+  theories
+    Comma_Fast_Arithmetic
+session Comma_Closed_Near in "arithmetic/comma_closed_near" = Comma_Near_Period +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Closed_Near
+session Comma_Near_Period in "arithmetic/comma_near_period" = Comma_Run_Germ +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Near_Period
+session Comma_Fast_Control in "arithmetic/comma_fast_control" = Comma_Closed_Near +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Fast_Control
+    Comma_Sector_Alphabet
+    Comma_Fast_Kernel
+    Comma_Fast_Kernel_Smoke
+session Comma_Decade_Helix in "path_laws/comma_decade_helix" = Comma_Fast_Control +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Decade_Helix
+session Comma_Decade_Orbit in "path_laws/comma_decade_orbit" = Comma_Decade_Blocks +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Decade_Orbit_Arithmetic
+    Comma_Decade_Orbit_Quotient
+    Comma_Decade_Orbit_Summary
+    Comma_Decade_Masks
+    Comma_Phase_Mask_Arithmetic
+    Comma_Endpoint_Orbit_Interface
+session Comma_Decade_Residual_Core in "path_laws/comma_decade_residual_core" = Comma_Fast_Control +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Decade_Helix
+  theories
+    Comma_Decade_Residual_Core
+session Comma_Decade_Blocks in "path_laws/comma_decade_blocks" = Comma_Decade_Residual_Core +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Decade_Helix
+  theories
+    Comma_Decade_Blocks
+session Comma_Frobenius_Entry in "arithmetic/comma_frobenius_entry" = Comma_Fast_Control +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Frobenius_Entry
+session Comma_Decisive_Endpoint_Quotient in "arithmetic/comma_decisive_endpoint_quotient" = Comma_Entry_Port +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Decade_Orbit Comma_Cyclotomic_Clock
+  theories
+    Comma_Decisive_Endpoint_Quotient
+    Comma_Decisive_Crossing_Shape
+    Comma_Source_Continuation_DAG
+session Comma_Phase_Action_Source in "proof_checks/comma_phase_action_source" = Comma_Decade_Residual_Core +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Phase_Action_Source
+session Comma_Symbolic_Near_Source in "proof_checks/comma_symbolic_near_source" = Comma_Decisive_Endpoint_Quotient +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Terminal_Event Comma_Phase_Action_Source
+  theories
+    Comma_Source_Guarded_Port
+    Comma_Symbolic_Near_Source
+    Comma_Entry_Core_Source
+    Comma_Entry_Source
+    Comma_Semantic_Phase_Action_Program
+    Comma_Semantic_Phase_Program_Source_Specialization
+    Comma_Semantic_Phase_Program_Round
+    Comma_Source_Class_Step
+    Comma_Source_Class_Iteration
+    Comma_Phase_134_Continue_Barrier
+    Comma_Source_Phase134_Termination
+session Comma_Source_Clock_Partition in "proof_checks/comma_source_clock_partition" = Comma_Symbolic_Near_Source +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Source_Clock_Partition
+    Comma_Source_Round_Guards
+    Comma_Source_Class_Guards
+session Comma_Source_Guarded_Join in "proof_checks/comma_source_guarded_join" = Comma_Source_Clock_Partition +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Source_Guarded_Join
+    Comma_Source_Dyadic_Levels
+    Comma_Source_Bad_Guard
+session Comma_Vieta_Root in "arithmetic/comma_vieta_root" = Comma_Frobenius_Entry +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Vieta_Root_Frame
+    Comma_Root_Pair_Port
+    Comma_Pair_Field
+session Comma_Entry_Port in "proof_checks/comma_entry_port" = Comma_Vieta_Root +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Entry_Port_Anchor
+    Comma_Entry_Port_Refinement

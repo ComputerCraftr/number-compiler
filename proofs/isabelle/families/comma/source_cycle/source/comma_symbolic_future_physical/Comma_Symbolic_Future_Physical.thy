@@ -3,7 +3,7 @@ theory Comma_Symbolic_Future_Physical
     Comma_Literal_Unique.Comma_Literal_Unique
 begin
 
-ML_file "../comma_entry_arithmetic/Proof_Dependency_Audit.ML"
+ML_file "../../../shared/arithmetic/comma_entry_arithmetic/Proof_Dependency_Audit.ML"
 
 lemma comma_unique_literal_path_unbounded:
   fixes n source terminal_value :: nat
