@@ -3,7 +3,7 @@
 from hashlib import sha256
 from pathlib import Path
 
-from number_compiler.sequences.comma.power import CommaTerm
+from number_compiler.sequences.comma import CommaTerm
 
 
 def test_complete_published_table_matches_independent_literal_children() -> None:
