@@ -2388,3 +2388,8 @@ session Comma_Source_Round_Descriptor in comma_source_round_descriptor = Comma_S
 session Comma_Source_Sector_Formula in comma_source_sector_formula = Comma_Source_Round_Descriptor +
   options [document = false, quick_and_dirty = false]
   theories Comma_Source_Sector_Formula
+
+session Comma_Symbolic_Marker_Cycle_Wrap in comma_symbolic_marker_cycle_wrap = Comma_Symbolic_Marker_Trace_Walk +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Source_Live_Cycle_Batch_308
+  theories Comma_Symbolic_Marker_Cycle_Wrap
