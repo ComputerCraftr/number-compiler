@@ -2527,3 +2527,13 @@ session Comma_P5_Global_Root in comma_p5_global_root = Comma_P5_Competing_Walk_P
   sessions Comma_Symbolic_Source_Point_Unique Comma_Symbolic_Global_Root
     Comma_Symbolic_Source_Cycle_Witness Comma_Marker_Stream_Unique
   theories Comma_P5_Global_Root
+
+session Comma_Cycle_Writer_Request_028 in comma_cycle_writer_request_028 = Comma_Cycle_Writer_Request_004 +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Source_Live_Cycle_Batch_028
+  theories Comma_Cycle_Writer_Request_028
+
+session Comma_Cycle_Writer_Request_052 in comma_cycle_writer_request_052 = Comma_Cycle_Writer_Request_028 +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Source_Live_Cycle_Batch_052
+  theories Comma_Cycle_Writer_Request_052
