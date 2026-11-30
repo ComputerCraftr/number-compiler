@@ -632,6 +632,21 @@ an output; it does not select successors. Shared payload auditing independently
 checks its source trajectory. Retention metrics count nodes and bounded records;
 operand-bit counters are separate and are not presented as allocated bytes.
 
+## Dyadic residue queries
+
+For reverse/add, `2rev10`, and `5rev10`, the `dyadic` modular view returns
+the remainder after division by `2^bits`. Set the precision with
+`--arithmetic-dyadic-bits` from 1 through 128. The default is 18 bits.
+
+```sh
+number-compiler 2rev10 --seed 1 --nth 300 --no-value --info arithmetic.modular --arithmetic-modular-kind dyadic --arithmetic-dyadic-bits 18 --format json
+```
+
+Admitted seed-one `2rev10` requests can use the correction certificate for
+up to 18 bits. Source and resource guards govern admission. Other `2rev10`
+requests use the exact term projection. Reverse/add uses its exact modular
+projection, and `5rev10` reads the exact endpoint. [Proof and executable scope](proofs.md#dyadic-reversal-readouts)
+
 ## Budgets and proof scope
 
 `--max-output-bits` controls value output and defaults to 1,000,000.

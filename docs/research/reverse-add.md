@@ -5,10 +5,12 @@ number. In decimal, `196 + 691 = 887`, and the next step gives
 `887 + 788 = 1675`. The initial seed is tick zero.
 
 The Q19 pair field records the sum of each mirrored pair of source digits.
-Its issued directional carry and width information can answer a requested
-residue modulo a power of two from a bounded suffix of corrections. Each
-correction is tied to an authenticated source row. Missing width or future
-reset witnesses leave the consumer on its exact fallback.
+The checked correction law can recover a remainder modulo a power of two
+from a bounded suffix of authenticated rows. At 18 bits, tests recover
+the residue from at most 38 issued corrections for admitted examples.
+The readout requires the width and directional reset witnesses for those
+rows. The CLI's dyadic observation uses the ordinary exact modular
+projection.
 [Affine proof](../../proofs/isabelle/families/reverse_add/reverse_residuals/Reverse_Laurent_Producer_Refinement.thy),
 [implementation](../../src/number_compiler/sequences/reverse_add/q19_dyadic_residue.py),
 [literal and guard controls](../../tests/sequences/reverse_add/test_q19_dyadic_residue.py).

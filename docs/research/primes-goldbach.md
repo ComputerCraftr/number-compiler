@@ -1,8 +1,8 @@
 # Prime ranks, wheel actions, and Goldbach obligations
 
 A prime has exactly two positive divisors. Starting at 10, the first three
-primes are `11, 13, 17`. Rank counts how many admitted primes fall before a
-cut; selection finds the prime at a requested position.
+primes are `11, 13, 17`. Rank counts admitted primes at or below a cut.
+Selection finds the prime at a requested position.
 
 The finite prime source and rank/select steps have checked refinements. An
 exact, complete source prefix lets the selector count and narrow a search

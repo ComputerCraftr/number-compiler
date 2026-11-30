@@ -8,10 +8,10 @@
 - The checked Comma source cycle establishes the unique infinite stream from
   the first surviving root and supports exact queries of its terms and
   forks. [Comma and A367620](research/comma.md)
-- Reverse/add, `2rev10`, and `5rev10` can return remainders modulo powers of
-  two through their source-admitted correction paths. The seed-one
-  `2rev10` certificate supports up to 18 bits beyond its checked entry
-  prefix. [Reverse/add](research/reverse-add.md) · [Decimal reversal products](research/rev10.md)
+- The seed-one `2rev10` CLI can read up to 18 residue bits beyond its
+  checked entry prefix from source-issued corrections. Reverse/add and
+  `5rev10` also have checked correction laws and bounded executable controls.
+  [Reverse/add](research/reverse-add.md) · [Decimal reversal products](research/rev10.md)
 
 ## Usage
 

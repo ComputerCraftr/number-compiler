@@ -400,9 +400,11 @@ the [validation guide](development.md#reproducible-release-commands).
 
 ## Dyadic reversal readouts
 
-These proofs concern exact observations modulo powers of two. The executable
-consumers apply the corresponding source and resource guards. The CLI
-exposes the observation as `arithmetic.modular` with kind `dyadic`.
+These proofs concern exact observations modulo powers of two. The CLI exposes
+the observation as `arithmetic.modular` with kind `dyadic`. The seed-one
+`2rev10` route uses source-issued corrections when admitted. The `5rev10`
+opt-in term method and the Q19 issued-row readout have their own executable
+controls. [CLI dispatch](cli.md#dyadic-residue-queries)
 
 | Registered proof | Scope |
 | --- | --- |

@@ -7,7 +7,7 @@ checkpoints. [Current research](../../index.md#research-syntheses)
 
 ## Antihydra and Mahler
 
-**Original heading:** “Next executable refinement target.”
+The earlier Antihydra synthesis called this “Next executable refinement target.”
 
 The September 20 review proposed a mixed-coordinate macrotile containing a
 source occurrence, a `(2,3)` chart, two boundary descriptors, a strict
@@ -18,11 +18,11 @@ integer source selected the proposed next event. A repetition certificate
 would have to transport the positive source parameter and strict guard for
 each repeat count. A periodic fractional trace alone does not supply those
 witnesses. The source-transport and event-domain results cover components of
-the proposal. [September 20 review](../../sprints/week-of-2026-09-20/antihydra-mahler.md#september-20--joint-mahler-source-cylinder-transport)
+the proposal. [September 20 review](../../sprints/week-of-2026-09-20/antihydra-mahler.md#september-20-joint-mahler-source-cylinder-transport)
 
 ## Comma boundary quotients
 
-**Original headings:** “Carry normalization and source-action authority,”
+This material came from “Carry normalization and source-action authority,”
 “Punctured decimal ports,” “Packed temporal control (candidate),”
 “Executable future-observer audit,” and “First-crossing global-root
 reduction.”
@@ -53,7 +53,7 @@ reduction.”
 
 ### Comma proof-cache identity layers
 
-**Original heading:** “Comma proof-cache identity layers” in the proof index.
+The proof index carried this audit under the same heading.
 
 The September 30 audit distinguished an arithmetic key, its authenticated
 receiving occurrence, and the proof generation. A proved short phase can share
@@ -64,7 +64,7 @@ specific cache owners and poison cases. [September proof-cache audit](../../spri
 
 ### Comma return induction without rank tables
 
-**Original heading:** “Comma return induction without rank tables” in the proof index.
+The proof index carried this result under the same heading.
 
 The early return induction composed a 314-edge nine-tail loop with a positive
 literal length and accumulated exponent displacement. Local rejected-branch
@@ -78,7 +78,8 @@ checks the concrete infinite stream and its exact weights.
 
 ## Other research
 
-**Original headings:** “Native source-only D4 squares” and “Spatial residual
+The reverse/add synthesis covered these experiments under “Native source-only
+D4 squares” and “Spatial residual
 bisimulation and repeated-work fixes.”
 
 In the early reverse/add grammar, source-only D4, D8, and D16 blocks avoided
@@ -89,7 +90,10 @@ also needs a source-derived returned interface and legal successor transport.
 [September D4 experiment](../../sprints/week-of-2026-09-20/reverse-add.md#native-source-only-d4-squares) ·
 [September bisimulation audit](../../sprints/week-of-2026-09-20/reverse-add.md#spatial-residual-bisimulation-and-repeated-work-fixes)
 
-**Original heading:** “Beatty conjecture for strict lift multipliers.”
+### Beatty fixed-slope proposal
+
+The November 28 reversal synthesis recorded this under “Beatty conjecture
+for strict lift multipliers” in commit `62939e08`.
 
 The observed joint lift words for seeds 1 and 168 contradict the proposed
 fixed slope `log10(8/5)`. Seed 196's multiplier word `322232222` agrees over

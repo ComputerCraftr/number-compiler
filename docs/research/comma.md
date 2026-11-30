@@ -1,5 +1,7 @@
 # Decimal comma sequence and A367620
 
+<a id="decimal-comma-cylinders-and-a367620"></a>
+
 The checked **source-cycle v4** release proves the existence and uniqueness of
 the infinite decimal comma stream beginning at 20 and supplies the ordered
 writer used by the public A367620 query. The first OEIS index is one, so

@@ -3,8 +3,7 @@
 A `2rev10` step writes a number's decimal digits backwards, removes any
 leading zeros, and multiplies by two. For example, `120 → 21 → 42`.
 `5rev10` uses the same reversal followed by multiplication by five, so
-`120 → 21 → 105`. Each arrow from one starting value to the final product
-is one physical tick.
+`120 → 21 → 105`. One physical tick performs both operations.
 
 For seed 1, a source-checked `2rev10` correction cycle answers admitted
 residue queries up to 18 binary digits without constructing the requested
@@ -15,10 +14,13 @@ path. [Four-correction proof](../../proofs/isabelle/families/double_reverse/temp
 [readout implementation](../../src/number_compiler/sequences/double_reverse/dyadic_residue.py),
 [CLI and literal controls](../../tests/sequences/double_reverse/test_dyadic_residue.py).
 
-The `5rev10` residue consumer can work backwards through sourced
-two-tick corrections. It accounts for a reversal that removes trailing zeros
-and for the resulting width change. A correction window needs enough precision
-and an admitted source; otherwise the exact fallback applies.
+The experimental `5rev10` correction readout works backwards through
+sourced two-tick updates. It tracks width changes when reversal removes
+trailing zeros and asks for enough bits to perform the exact division.
+Literal controls cover 18-bit residues for seeds 1, 168, and 196. The
+opt-in term method tests source and work admission, then falls back to the
+exact endpoint if the correction window is insufficient. The CLI reads
+the exact endpoint by default.
 [Two-tick arithmetic proof](../../proofs/isabelle/families/five_reverse/five_reverse/Five_Reverse_Dyadic_Readout.thy),
 [implementation](../../src/number_compiler/sequences/five_reverse/dyadic_residue.py),
 [literal controls](../../tests/sequences/five_reverse/test_dyadic_residue.py).
@@ -141,8 +143,8 @@ are recorded in the [integration sprint](../sprints/week-of-2026-11-15/november-
 
 ## Beatty conjecture for strict lift multipliers
 
-The earlier fixed-slope proposal and its observed counterexamples are
-described in the [research history](../history.md).
+The [archived fixed-slope proposal](../archive/research/superseded-approaches.md#beatty-fixed-slope-proposal)
+records the observed counterexamples.
 
 ## 2rev10 four-port successor and the mod-32 cut
 
