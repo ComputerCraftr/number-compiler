@@ -784,34 +784,27 @@ def test_native_release_inherits_completed_provider_without_legacy_replay(
     repository_proof_graph: _RepositoryProofGraph,
 ) -> None:
     sessions = repository_proof_graph.sessions
-    assert sessions["Comma_Run_Moore"].parent == "Comma_Future_Structural_Check"
-    assert (
-        sessions["Comma_Run_Moore_Instance"].parent
-        == "Comma_Future_Structural_Instance"
-    )
-    assert (
-        sessions["Comma_Global_Future_Safety"].parent == "Comma_Native_Future_Instance"
-    )
-    ancestors = _session_ancestors(sessions, "Comma_Global_Future_Safety")
+    ancestors = _session_ancestors(sessions, "Comma_Source_Cycle_Release")
     assert {
-        "Comma_Native_Future_Instance",
-        "Comma_Native_Summary_Instance",
-        "Comma_Run_Cycle_Data",
+        "Comma_Source_Cycle_Compiled_Writer",
+        "Comma_P5_Global_Root",
+        "Comma_Source20_Query_Contract",
+        "Comma_Source20_Finite_Prefix_Query",
+        "Comma_Cycle_Writer_Request_Assembly",
     } <= ancestors
     assert ancestors.isdisjoint(
         {
-            "Comma_Decade_Summary_Transport",
-            "Comma_Total_Macro",
-            "Comma_Future_Structural_Instance",
-            "Comma_Run_Moore_Instance",
-            "Comma_Future_Checked_Instance",
-            "Comma_Return_Instance",
-            "Comma_Branch_Period_Instance",
-            "Comma_Selected_Return_Blocks",
-            "Comma_Branch_Instance",
-            "Comma_Return_Source",
+            "Comma_Semantic_B1",
+            "Comma_Semantic_Future",
+            "Comma_Semantic_B1_Instance",
+            "Comma_Semantic_Future_Instance",
+            "Comma_C1_Occurrence",
+            "Comma_Decade_Occurrence_Lift",
+            "Comma_Bounded_Decade_Regression",
+            "Comma_Bounded_Decade_Regression_Level2",
         }
     )
+    assert not any(name.startswith("Comma_Symbolic_B32_") for name in ancestors)
     generic = _session_ancestors(sessions, "Comma_Run_Moore")
     assert generic.isdisjoint(
         {
@@ -827,65 +820,39 @@ def test_comma_global_release_endpoints_use_strict_native_dependency_audit() -> 
         index.ISABELLE
         / "families/comma/comma_entry_arithmetic/Proof_Dependency_Audit.ML"
     ).read_text()
-    future = (
+    release = (
         index.ISABELLE
-        / "families/comma/comma_future_global"
-        / "Comma_Global_Future_Safety.thy"
+        / "families/comma/comma_source_cycle_release/Comma_Source_Cycle_Release.thy"
     ).read_text()
-    root = (
-        index.ISABELLE
-        / "families/comma/comma_future_global"
-        / "Comma_Global_Root_Safety.thy"
-    ).read_text()
-
     for retired_authority in (
         "Comma_Root_Forest",
         "comma_finite_run",
-        "comma_decisive_endpoint_round_refines_fast",
-        "comma_fast_round_aux",
         "comma_fast_boundary_run",
-        "comma_total_macro",
         "comma_rank_candidate",
         "Comma_Future_Structural_Instance",
-        "comma_future_structural_candidate",
-        "comma_future_structural_witness",
         "comma_future_descent_check",
-        "comma_structural_loser_no_infinite_literal_path",
-        "comma_structural_survivor_infinite_literal_path",
+        "comma_frontier_m204_bellman",
+        "comma_future_m204_checked_rank",
     ):
         assert f'"{retired_authority}"' in audit
-    assert "fun audit_fuel_free_global" in audit
     assert "fun require_native_clean" in audit
-    assert "fun require_fuel_free_global" not in audit
-
-    future_compact = " ".join(future.split())
+    assert "val require_symbolic_closed_expected_paths" in audit
+    assert "require_symbolic_closed_expected_paths @{context}" in release
     assert (
-        "require_native_closed_expected_paths @{context} "
-        '"Global comma future-safety release endpoints" '
-    ) in future_compact
-    assert {
-        "comma_source20_global_future_safety",
-        "comma_source20_global_infinite_paths_agree",
-        "comma_source20_global_unique_infinite_literal_path",
-    } <= set(isabelle_oracle_audit.audited_theorems(future))
-    assert (
-        "require_native_closed_expected_paths @{context} "
-        '"Global comma root-safety release endpoint" '
-    ) in " ".join(root.split())
-    assert "comma_global_release_safety" in isabelle_oracle_audit.audited_theorems(root)
-    for source in (future, root):
-        release_ml = source.rsplit("ML \\<open>", maxsplit=1)[-1]
-        assert release_ml.count("require_native_closed_expected_paths") == 1
-        assert "Thm_Deps.all_oracles" not in release_ml
-        assert "require_native_clean" not in release_ml
-    assert "require_fuel_free_global" not in future
-    assert "require_fuel_free_global" not in root
-    assert "audit_fuel_free_global" not in future
-    assert "audit_fuel_free_global" not in root
-    future_release_ml = future.rsplit("ML \\<open>", maxsplit=1)[-1]
-    assert "val checked" not in future_release_ml
-    assert "comma_future_concrete_zero_child_rank" not in future_release_ml
-    assert "comma_future_concrete_near_child_unranked" not in future_release_ml
+        "comma_source_cycle_release_checked"
+        in isabelle_oracle_audit.audited_theorems(release)
+    )
+    for authority in (
+        "comma_source_cycle_export_contract_checked",
+        "comma_source_cycle_compiled_writer_checked",
+        "comma_source20_global_decimal_root",
+        "comma_source20_least_positive_unbounded",
+        "comma_source20_actual_stream_exists_unique",
+        "comma_source20_finite_prefix_query_exact",
+        "comma_compiled_point_elapsed_exact",
+        "comma_compiled_point_first_stop_path",
+    ):
+        assert f'"{authority}"' in release
 
 
 @pytest.mark.validation
@@ -924,11 +891,6 @@ def test_direct_summary_semantics_does_not_depend_on_fuel_or_concrete_tables(
         ("Comma_Response_Rows", "Comma_Sparse_Core", "Comma_Decade_Orbit"),
         ("Comma_Sparse_Power_Algebra", "Comma_Sparse_Core", "Comma_Decade_Orbit"),
         (
-            "Comma_Sparse_Power_Instance",
-            "Comma_Sparse_Base_Instance",
-            "Comma_Decade_Orbit",
-        ),
-        (
             "Comma_Native_Summary",
             "Comma_Decade_Occurrence_Lift",
             "Comma_Decade_Orbit",
@@ -943,12 +905,6 @@ def test_direct_summary_semantics_does_not_depend_on_fuel_or_concrete_tables(
             "Comma_Native_Summary_Occurrence",
             "Comma_Decade_Orbit",
         ),
-        (
-            "Comma_Native_Summary_Instance",
-            "Comma_Sparse_Power_Instance",
-            "Comma_Decade_Orbit",
-        ),
-        ("Comma_Sparse_Base_Instance", "Comma_Compact_B1", "Comma_Decade_Orbit"),
         ("Comma_C1_Carry_Generator", "Comma_Arithmetic", "Comma_Arithmetic"),
         ("Comma_C1_Borrow_Cocycle", "Comma_C1_Phase_Power", "Comma_Arithmetic"),
         ("Comma_C1_Phase_Power", "Comma_C1_Carry_Generator", "Comma_Arithmetic"),

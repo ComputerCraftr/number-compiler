@@ -987,13 +987,11 @@ The concrete base-mask/power instance remains an open performance and kernel gat
 Independent finite reconstruction agrees on all 84,084 admitted states, but
 cannot discharge that gate or authorize runtime branch selection.
 
-**Unchecked global theorem layer.**
-[Comma_Global_Future_Safety](../../proofs/isabelle/families/comma/comma_future_global/Comma_Global_Future_Safety.thy)
-specializes the rank and cycle checker to source-20 infinite existence and
-first-fork uniqueness. Its concrete checked-instance prerequisite still times
-out; registration does not establish those statements. Earlier-root exclusion,
-the replacement executable macro owner and weighted production admission remain
-separate obligations. See the
+**Historical unchecked global theorem layer.**
+The retired `Comma_Global_Future_Safety` theory specialized the rank and cycle
+checker to source-20 infinite existence and first-fork uniqueness. At the time,
+its concrete checked-instance prerequisite timed out, leaving earlier-root
+exclusion and weighted production admission open. See the
 [integration evidence](../sprints/week-of-2026-09-27/comma.md#september-30--executable-future-quotients-and-phase-reuse).
 
 ### First-crossing global-root reduction
@@ -1006,13 +1004,10 @@ separate obligations. See the
   exactly offsets `{3,34,75}` open. Both children are retained in the check; their
   ranks are `(None,7)` after exponent gain 5 at `a=2`. Literal source-20 controls
   contain all three entries consecutively.
-- **Pending kernel proof:**
-  [Comma_Global_Root_Safety](../../proofs/isabelle/families/comma/comma_future_global/Comma_Global_Root_Safety.thy)
-  combines the 91-entry B32 check, deterministic parent descent and imported
-  rank/literal-path theorems. Its `comma_global_release_safety` statement is about
-  listed decimal roots and source 20's first choice. Its imported global rank
-  checker and current source-bound action certificate must finish before this
-  result can authorize global production admission.
+- **Historical pending kernel proof:** The retired `Comma_Global_Root_Safety`
+  theory combined the 91-entry B32 check, deterministic parent descent, and
+  imported rank/literal-path theorems. At the time, its global rank checker and
+  source-bound action certificate had not completed.
 - **Scope:** the reduction removes the need for 49 separate root-tree arguments.
   It does not itself remove finite-run fuel, extend emitted indices, establish
   all-exponent runtime refinement, or make the 14,784-state rank check redundant.

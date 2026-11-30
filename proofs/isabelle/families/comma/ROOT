@@ -300,167 +300,10 @@ session Comma_Terminal_Weight in comma_terminal_weight = Comma_Decisive_Endpoint
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Terminal_Weight
-session Comma_Semantic_Future in comma_semantic_future = Comma_Semantic_B1 +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_Cylinder Comma_Decade_Occurrence_Lift Comma_Literal_Bridge
-  theories
-    Comma_Semantic_Future
-    Comma_Semantic_Path
-    Comma_Semantic_B1_Future_Bridge
-    Comma_Semantic_Boundary
-    Comma_Semantic_Initial_Prefix
-    Comma_Semantic_Future_Class_Boundary
-    Comma_Future_M204_Source_Bridge
-    Comma_Future_M204_Direct_Source
-    Comma_Future_M204_Source_Code
-    Comma_Future_M204_Source_Join
-    Comma_Future_M204_Select_Fold
-    Comma_Future_M204_Select_Step
-    Comma_Future_M204_Select_Map
-    Comma_Future_M204_Select_Chain
-    Comma_Future_M204_Periodic
-    Comma_Future_M204_Class_Rank
-    Comma_Future_M204_Class_Bridge
-    Comma_Future_M204_Class_Rank_Lift
-    Comma_Future_M204_Class_Decoder
 session Comma_CRT_MDD in comma_crt_mdd = HOL +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_MDD
 
-session Comma_Semantic_B1 in comma_semantic_b1 = Comma_Terminal_Weight +
-  options [document = false, quick_and_dirty = false]
-  sessions Shared_S_Arithmetic Comma_C1_Occurrence Comma_Decade_Orbit Comma_Entry_Port
-    Comma_Terminal_Event Comma_Symbolic_Near_Source Comma_Phase_Action_Source Comma_CRT_MDD "HOL-Library"
-  theories
-    Comma_Semantic_B1
-    Comma_Semantic_Weighted_Action
-    Comma_Semantic_Graph_Core
-    Comma_Semantic_Graph
-    Comma_Semantic_Graph_Congruence
-    Comma_Semantic_Graph_Phase_Fold
-    Comma_Indexed_Mask_Quotient
-    Comma_Symbolic_Phase_Masks
-    Comma_Phase_Class_Rank
-    Comma_Semantic_Phase_Class_Action
-    Comma_Phase_Class_Rank_Masks
-    Comma_CRT_Phase_Clock
-    Comma_Semantic_Graph_Weighted_CRT_DAG
-    Comma_Weighted_CRT_Cofactor
-    Comma_Semantic_Weighted_CRT_Selector_Laws
-    Comma_Weighted_CRT_Data
-    Comma_Semantic_Graph_Pointwise_Binding_Row
-    Comma_Semantic_B1_Rebase
-    Comma_Semantic_B1_Columns
-    Comma_Semantic_B1_Power
-    Comma_Semantic_Action_Power
-    Comma_CRT_Columns
-    Comma_CRT_MDD_Extension
-    Comma_CRT_MDD_Preimage
-    Comma_CRT_MDD_Bind
-    Comma_CRT_MDD_Shift
-    Comma_CRT_MDD_Transport
-    Comma_Continue_Frontier_Induction
-    Comma_CRT_MDD_Frontier
-    Comma_Continue_Frontier24_Core_Guard
-    Comma_CRT_MDD_Certificates
-    Comma_CRT_Apply
-    Comma_CRT_Apply_Right_Quotient
-    Comma_CRT_Support
-    Comma_CRT_Power
-    Comma_CRT_Equivalence
-    Comma_Semantic_B1_Publication
-    Comma_Semantic_B1_Table_Transform
-    Comma_C1_B1_Source_Action
-    Comma_Near_Symbolic_Operator
-    Comma_Semantic_Phase_Class
-    Comma_Semantic_B1_Entry_Near_Ports
-    Comma_Semantic_Phase_Class_Endpoint
-    Comma_Symbolic_Class_Step
-    Comma_Frontier_M204_Generic
-    Comma_Frontier_M204_Checker
-    Comma_Frontier_M204_Direct_Source_Morphism
-    Comma_Continue_Image_Bridge
-    Comma_Qualitative_Stop
-    Comma_Phase134_Qualitative_Stop
-    Comma_Symbolic_Decade_Provider
-    Comma_Program_Continue_Guard
-    Comma_Program_Continue_Guard_Exact
-    Comma_Parametric_Continue_Action
-    Comma_Parametric_Continue_Closure
-    Comma_Parametric_Typed_Output
-    Comma_Parametric_Continue_Constructors
-    Comma_Parametric_Entry_Closure
-    Comma_Parametric_Typed_Entry
-    Comma_Parametric_Typed_Soundness
-    Comma_Continue_Core_Fold
-    Comma_Class_Continue_Columns
-    Comma_Targeted_Continue_Power
-    Comma_Targeted_Continue_Observer
-    Comma_Targeted_Continue_Observer_Refinement
-    Comma_Targeted_Continue_Certificate
-    Comma_Continue_Frontier_Certificate
-    Comma_CRT_MDD_Zip
-    Comma_CRT_MDD_Multiway
-    Comma_Direct_Action_Constructors
-    Comma_Direct_Action_Simulation
-    Comma_Direct_Action_MDD
-    Comma_Direct_Bellman_Projection
-    Comma_Core_Value_Guards
-    Comma_Semantic_Phase_Program_Legacy_Output
-    Comma_Semantic_Port_Program_Congruence
-    Comma_Semantic_Phase_Class_Rank_Check
-    Comma_Semantic_Phase_Class_Compiler
-    Comma_Semantic_Phase_Action_Program_Certificate
-    Comma_Guarded_Source_Right_Transport
-    Comma_Guarded_Source_Row_Transport
-    Comma_Guarded_Source_Mask_Evaluator
-    Comma_Semantic_B1_CRT_Source_Binding
-session Comma_Semantic_Certificate_Smoke in comma_semantic_b1_smoke = Comma_Semantic_Future +
-  options [document = false, quick_and_dirty = false]
-  theories
-    Comma_CRT_Cofactor_Selection
-    Comma_CRT_Selector_Projection
-    Comma_Weighted_CRT_Guard
-    Comma_Symbolic_Class_Guards
-    Comma_Targeted_Continue_Job_Observer
-    Comma_Targeted_Continue_Observer_Transport
-    Comma_Targeted_Continue_Guarded_Observer
-    Comma_Frontier24_Exit_Shift_Regression
-    Comma_Frontier24_Certificate_Smoke
-    Comma_Future_M204_Certificate_Smoke
-    Comma_CRT_MDD_Certificate_Smoke
-    Comma_Semantic_Certificate_Smoke
-session Comma_Semantic_B1_Instance in comma_semantic_b1_instance = Comma_Semantic_Future +
-  options [document = false, quick_and_dirty = false]
-  theories
-    Comma_Continue_Frontier24_Source_Bridge
-    Comma_Continue_Image_Instance
-    Comma_Semantic_B1_Instance
-    Comma_Semantic_Summary_Instance
-session Comma_Semantic_Future_Instance in comma_semantic_future_instance = Comma_Semantic_B1_Instance +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_Source_Entry Comma_Source_Uniqueness Comma_C1_Occurrence
-  theories
-    Comma_Semantic_Future_Instance
-    Comma_Semantic_Future_Path_Results
-    Comma_Semantic_Entry_Open
-    Comma_Semantic_Global_Root_Bridge
-    Comma_Semantic_Global_Safety
-    Comma_Semantic_Weighted_Selection
-    Comma_Semantic_Fragment_Refinement
-    Comma_Semantic_Producer_Record_Refinement
-    Comma_Semantic_Producer_Refinement
-    Comma_Semantic_Producer_Coefficients
-    Comma_Python_Chart_Refinement
-    Comma_Semantic_Producer_Affine_Algebra
-    Comma_Semantic_Producer_Trace_Bridge
-    Comma_Semantic_Producer_Prefix_Refinement
-    Comma_Semantic_Producer_Cut_Refinement
-    Comma_Python_Grouped_Near_Refinement
-    Comma_Python_Grouped_Chart_Refinement
-    Comma_Semantic_Producer_Weight_Cuts
-    Comma_Semantic_Producer_Partial_Selection
-    Comma_Semantic_Release
 session Comma_Compact_Decade_Classifier in comma_compact_classifier = Comma_Decade_Residual_Core +
   options [document = false, quick_and_dirty = false]
   theories
@@ -677,11 +520,6 @@ session Comma_Decade_Orbit_Layer_Instance in comma_decade_orbit_layer_full = Com
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Decade_Orbit_Layer_Instance
-session Comma_Sparse_Base_Instance in comma_sparse_instance = Comma_Compact_B1 +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_Decade_Helix Comma_Semantic_B1
-  theories
-    Comma_Sparse_Base_Instance
 session Comma_Decade_Occurrence_Lift in comma_decade_occurrence_lift = Comma_Decade_Residual_Core +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Decade_Occurrence_Semantic Comma_Literal_Bridge
@@ -726,31 +564,10 @@ session Comma_Sparse_Power_Algebra in comma_sparse_power_algebra = Comma_Sparse_
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Sparse_Power_Algebra
-session Comma_Sparse_Power_Instance in comma_sparse_power = Comma_Sparse_Base_Instance +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_Sparse_Power_Algebra
-  theories
-    Comma_Sparse_Power_Instance
-session Comma_Native_Summary_Instance in comma_native_summary_instance = Comma_Sparse_Power_Instance +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_Native_Boundary
-  theories
-    Comma_Native_Summary_Instance
-session Comma_Native_Future_Instance in comma_native_future_instance = Comma_Native_Summary_Instance +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_Future_Rank_Data Comma_Run_Cycle_Data
-    Comma_Native_Boundary Comma_Source_Entry Comma_Source_Uniqueness
-  theories
-    Comma_Native_Future_Instance
 session Comma_Response_Rows in comma_response_base = Comma_Sparse_Core +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Response_Rows
-session Comma_Global_Future_Safety in comma_future_global = Comma_Native_Future_Instance +
-  options [document = false, quick_and_dirty = false]
-  theories
-    Comma_Global_Future_Safety
-    Comma_Global_Root_Safety
 session Comma_Symbolic_B32_Contract in comma_symbolic_b32 = Comma_Source_Guarded_Join +
   options [document = false, quick_and_dirty = false]
   theories
