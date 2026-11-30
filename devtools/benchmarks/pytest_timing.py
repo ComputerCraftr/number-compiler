@@ -10,7 +10,7 @@ import cProfile
 import json
 from pathlib import Path
 from time import perf_counter
-from typing import TextIO
+from typing import BinaryIO
 
 import pytest
 
@@ -19,6 +19,11 @@ import pytest
 _RECORD_SAFETY_LIMIT = 65536
 _BYTE_LIMIT = 8 * 1024 * 1024
 _FAILURE_TEXT_LIMIT = 8192
+_JSON_LINE_ENCODER = json.JSONEncoder(separators=(",", ":"))
+
+
+def _encode_record(record: dict[str, object]) -> bytes:
+    return (_JSON_LINE_ENCODER.encode(record) + "\n").encode("utf-8")
 
 
 def _bounded_longrepr(value: object, limit: int) -> tuple[str, bool]:
@@ -51,7 +56,7 @@ class PhaseTiming:
         ):
             if type(value) is not int or value < 1:
                 raise ValueError(f"{name} must be a positive exact integer")
-        self.stream: TextIO = path.open("x", encoding="utf-8")
+        self.stream: BinaryIO = path.open("xb")
         self.records = 0
         self.bytes = 0
         self.truncated = False
@@ -66,11 +71,10 @@ class PhaseTiming:
         if self.profiler is not None:
             self.profiler.enable()
 
-    def _write(self, record: dict[str, object]) -> None:
-        encoded = json.dumps(record, separators=(",", ":")) + "\n"
+    def _write(self, encoded: bytes) -> None:
         self.stream.write(encoded)
         self.stream.flush()
-        self.bytes += len(encoded.encode("utf-8"))
+        self.bytes += len(encoded)
 
     def pytest_collection(self) -> None:
         self.collection_started = perf_counter()
@@ -83,11 +87,13 @@ class PhaseTiming:
         selection_allowance = 3 * len(session.items) + 3
         self.record_limit = min(self.record_safety_limit, selection_allowance)
         self._write(
-            {
-                "phase": "collection",
-                "seconds": perf_counter() - self.collection_started,
-                "selected_items": len(session.items),
-            }
+            _encode_record(
+                {
+                    "phase": "collection",
+                    "seconds": round(perf_counter() - self.collection_started, 9),
+                    "selected_items": len(session.items),
+                }
+            )
         )
         self.records += 1
 
@@ -98,7 +104,8 @@ class PhaseTiming:
             "nodeid": report.nodeid,
             "phase": report.when,
             "outcome": report.outcome,
-            "seconds": report.duration,
+            # Retain nanosecond resolution without float artifact digits.
+            "seconds": round(report.duration, 9),
         }
         if report.outcome == "failed":
             longrepr, truncated = _bounded_longrepr(
@@ -106,25 +113,29 @@ class PhaseTiming:
             )
             record["failure_longrepr"] = longrepr
             record["failure_longrepr_truncated"] = truncated
-        size = len(json.dumps(record, separators=(",", ":")).encode("utf-8")) + 1
+        encoded = _encode_record(record)
         if (
             self.records >= self.record_limit - 2
-            or self.bytes + size + 256 > self.byte_limit
+            or self.bytes + len(encoded) + 256 > self.byte_limit
         ):
             self.truncated = True
-            self._write({"status": "truncated", "records": self.records})
+            self._write(
+                _encode_record({"status": "truncated", "records": self.records})
+            )
             return
-        self._write(record)
+        self._write(encoded)
         self.records += 1
 
     def pytest_sessionfinish(self, exitstatus: int) -> None:
         self._write(
-            {
-                "status": "finished",
-                "exitstatus": int(exitstatus),
-                "records": self.records,
-                "truncated": self.truncated,
-            }
+            _encode_record(
+                {
+                    "status": "finished",
+                    "exitstatus": int(exitstatus),
+                    "records": self.records,
+                    "truncated": self.truncated,
+                }
+            )
         )
 
     def pytest_unconfigure(self) -> None:

@@ -72,6 +72,35 @@ def test_phase_log_byte_cap_writes_truncation_marker(
     assert path.stat().st_size <= 650
 
 
+def test_phase_durations_fit_bounded_log_at_nanosecond_resolution(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "phase-precision.jsonl"
+    plugin = pytest_timing.PhaseTiming(path, byte_limit=720)
+    nodeid = (
+        "tests/example.py::test_phase[unusually-long-parameter-name-with-separators-42]"
+    )
+    duration = 0.000123456789012345
+    phases = ("setup", "call", "teardown")
+    for phase in phases:
+        plugin.pytest_runtest_logreport(
+            cast(
+                pytest.TestReport,
+                SimpleNamespace(
+                    nodeid=nodeid, when=phase, outcome="passed", duration=duration
+                ),
+            )
+        )
+    plugin.pytest_sessionfinish(exitstatus=0)
+    plugin.pytest_unconfigure()
+
+    rows = _read_records(path)
+    assert [row["phase"] for row in rows[:-1]] == list(phases)
+    assert all(row["seconds"] == round(duration, 9) for row in rows[:-1])
+    assert rows[-1]["truncated"] is False
+    assert path.stat().st_size <= 720
+
+
 def test_record_allowance_scales_from_selection_past_previous_ceiling(
     tmp_path: Path,
 ) -> None:
