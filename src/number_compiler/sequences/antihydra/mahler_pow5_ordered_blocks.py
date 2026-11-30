@@ -162,6 +162,9 @@ class Pow5OrderedBlockSource:
             )
         self.ledger = ledger
         self.shared_cache = shared_cache
+        self._ordered_macro_enabled = (
+            os.environ.get("NUMBER_COMPILER_ENABLE_CF_SPATIAL_MACRO") == "1"
+        )
         self._reciprocal = reciprocal
         self._tile: ReciprocalTile | None = None
         self._macro: OrderedSpatialBand | None = None
@@ -790,7 +793,7 @@ class Pow5OrderedBlockSource:
             raise ValueError("packed CF source cursor binding changed")
 
         if (
-            os.environ.get("NUMBER_COMPILER_ENABLE_CF_SPATIAL_MACRO") == "1"
+            self._ordered_macro_enabled
             and self._spatial_trace is not None
             and self._spatial_value
             and not self._offset

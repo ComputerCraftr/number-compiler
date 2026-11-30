@@ -260,3 +260,14 @@ def test_macro_publication_replaces_the_prior_word_binding(
             "".join(str(5**t) for t in range(exponent + 1, exponent + 5))
         )
     assert ledger.nodes == ledger.entries == 0
+
+
+def test_different_lower_carry_seams_do_not_alias() -> None:
+    left = 12345678901234567890123456789012
+    right = left + 1
+    first = bands.compile_ordered_spatial_band(_packed(left), 32, 4, None)
+    second = bands.compile_ordered_spatial_band(_packed(right), 32, 4, first)
+    assert first.root.key != second.root.key
+    assert first.product != second.product
+    _check(first, left, 4)
+    _check(second, right, 4)
