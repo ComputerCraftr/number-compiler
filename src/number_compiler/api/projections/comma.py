@@ -15,8 +15,8 @@ if TYPE_CHECKING:
 
 
 def project(compiler: NumberCompiler, query: CommaTermQuery) -> ProjectedNumberTerm:
-    from number_compiler.sequences.comma.certificates import CERTIFICATE_ID
-    from number_compiler.sequences.comma.power import CommaTerm
+    from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
+    from number_compiler.sequences.comma.source_cycle_store import SOURCE_CYCLE_CONTRACT
 
     context_nodes = (
         query.max_comma_states
@@ -29,25 +29,23 @@ def project(compiler: NumberCompiler, query: CommaTermQuery) -> ProjectedNumberT
         else min(query.max_comma_states, compiler.max_cache_entries)
     )
 
-    def valid(owner: CommaTerm) -> bool:
+    def valid(owner: RankFreeCommaTerm) -> bool:
         return (
             owner.index == query.index
             and owner.max_states == query.max_comma_states
             and owner.max_work == query.max_comma_work
-            and owner.certificate_version == CERTIFICATE_ID
             and owner.shared_cache is compiler.shared_cache
             and owner.ledger.max_nodes == context_nodes
             and owner.ledger.max_cache_entries == cache_entries
         )
 
     term = compiler.powered_term(
-        (query, CERTIFICATE_ID),
-        CommaTerm,
-        lambda: CommaTerm(
+        (query, SOURCE_CYCLE_CONTRACT),
+        RankFreeCommaTerm,
+        lambda: RankFreeCommaTerm(
             query.index,
             max_states=query.max_comma_states,
             max_work=query.max_comma_work,
-            certificate_version=CERTIFICATE_ID,
             shared_cache=compiler.shared_cache,
             max_context_nodes=compiler.max_context_nodes,
             max_cache_entries=compiler.max_cache_entries,

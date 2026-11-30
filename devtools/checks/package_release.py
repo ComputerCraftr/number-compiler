@@ -24,7 +24,9 @@ def _report_stage(stage: str) -> None:
 
 
 def main() -> int:
-    argparse.ArgumentParser(description=__doc__).parse_args()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-cycle-native-export", type=Path)
+    options = parser.parse_args()
     root = repository_root()
     output = report_directory("devtools.checks.package_release")
     with tempfile.TemporaryDirectory(prefix="number-compiler-package-") as directory:
@@ -65,7 +67,11 @@ def main() -> int:
     if len(wheels) != 1:
         raise ValueError("clean staging must produce exactly one wheel")
     _report_stage("wheel-verification:start")
-    result = verify_wheel(wheels[0], extensions=requested_extensions())
+    result = verify_wheel(
+        wheels[0],
+        extensions=requested_extensions(),
+        source_cycle_native_export=options.source_cycle_native_export,
+    )
     _report_stage("wheel-verification:complete")
     _report_stage("report-write:start")
     (output / "verification.json").write_text(json.dumps(result, indent=2) + "\n")

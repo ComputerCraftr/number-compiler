@@ -52,6 +52,11 @@ def test_stage_routes(
         calls.append("installed")
         assert name == "comma-installed"
         assert acceptance is (stage == "release")
+        if stage == "release":
+            pos = command.index("--source-cycle-native-export")
+            assert Path(command[pos + 1]) == _run.path / "comma-native-export"
+        else:
+            assert "--source-cycle-native-export" not in command
         return True
 
     def proofs(*_args: object, **_kwargs: object) -> bool:
@@ -73,7 +78,13 @@ def test_stage_routes(
         )
     assert tuple(calls) == actions
     if stage == "source":
-        builds.assert_called_once_with(run, "isabelle", ("Comma_Source_Guarded_Join",))
+        builds.assert_called_once_with(
+            run, "isabelle", ("Comma_Symbolic_Source_Live_Cycle_Assembly",)
+        )
+    elif "proofs" in actions:
+        builds.assert_called_once_with(
+            run, "isabelle", ("Comma_Source_Cycle_Release",), acceptance=True
+        )
 
 
 @pytest.mark.parametrize("stage", ("kernel", "release"))

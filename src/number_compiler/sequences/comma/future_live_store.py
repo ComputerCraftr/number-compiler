@@ -14,8 +14,10 @@ from types import MappingProxyType
 from typing import Final
 
 from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
+from number_compiler.sequences.comma.artifact_json import (
+    MAX_CANDIDATE_BYTES,
+)
 from number_compiler.sequences.comma.future_artifact import FUTURE_PROVIDER_ASSET
-from number_compiler.sequences.comma.future_codec_common import MAX_CANDIDATE_BYTES
 from number_compiler.sequences.comma.future_live_graph import (
     ParsedLiveGraph,
     parse_live_graph_payload,
@@ -27,9 +29,7 @@ from number_compiler.sequences.comma.kernel_admission import (
     valid_artifact_digest,
 )
 from number_compiler.sequences.comma.physical_nth_candidate import source20_from_graph
-from number_compiler.sequences.comma.physical_writer_candidate import (
-    PhysicalFragment,
-)
+from number_compiler.sequences.comma.source_sector_candidate import PhysicalFragment
 
 V4_RELEASE_SESSION_ID: Final = "Comma_Symbolic_Release_Instance"
 V4_RELEASE_THEOREM_ID: Final = (

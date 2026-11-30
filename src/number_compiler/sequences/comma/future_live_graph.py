@@ -16,6 +16,12 @@ from number_compiler.arithmetic.contracts.input_validation import (
     is_object_list_instance,
 )
 from number_compiler.resources.bounded_json import NodeReserver
+from number_compiler.sequences.comma.artifact_json import (
+    MAX_CANDIDATE_BYTES,
+    canonical_json_bytes,
+    decode_future_candidate_json,
+    preflight_future_candidate,
+)
 from number_compiler.sequences.comma.boundary_quotient import (
     BoundaryState,
     boundary_state_signature,
@@ -26,14 +32,10 @@ from number_compiler.sequences.comma.future_authority import (
 )
 from number_compiler.sequences.comma.future_codec_common import (
     FUTURE_SOURCE_UNIVERSE,
-    MAX_CANDIDATE_BYTES,
     SOURCE_COUNT,
-    canonical_json_bytes,
     charge_work_amount,
     decode_control_and_children,
-    decode_future_candidate_json,
     decode_source_mdd,
-    preflight_future_candidate,
 )
 from number_compiler.sequences.comma.future_source_mdd import FutureSourceMDD
 

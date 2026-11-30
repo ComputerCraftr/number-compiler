@@ -18,10 +18,10 @@ from number_compiler.sequences.comma.future_live_graph import (
     parse_live_graph_payload,
 )
 from number_compiler.sequences.comma.physical_writer_candidate import (
-    PhysicalFragment,
     physical_first_stop,
     source20_first_stop,
 )
+from number_compiler.sequences.comma.source_sector_candidate import PhysicalFragment
 
 
 def physical_nth_candidate(

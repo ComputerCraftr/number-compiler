@@ -1,4 +1,4 @@
-"""Dormant source-20 query owner backed by an admitted rank-free graph.
+"""Dormant source-20 query owner backed by an admitted source-cycle program.
 
 This owner is not wired to public projections. The registry remains empty
 until the exact native release has been checked and reviewed.
@@ -25,12 +25,15 @@ from number_compiler.sequences.comma.arithmetic import (
     decimal_sector,
     sector_tropical,
 )
-from number_compiler.sequences.comma.future_live_store import (
-    RankFreeFutureLease,
-    RankFreeFutureStore,
-    registered_v4_release,
+from number_compiler.sequences.comma.source_cycle_store import (
+    SourceCycleLease,
+    SourceCycleStore,
+    registered_source_cycle_release,
 )
-from number_compiler.sequences.comma.physical_writer_candidate import PhysicalFragment
+from number_compiler.sequences.comma.source_descriptor_candidate import (
+    SourceStopObservation,
+)
+from number_compiler.sequences.comma.source_sector_candidate import PhysicalFragment
 
 __all__ = ["RankFreeCommaTerm"]
 
@@ -64,8 +67,8 @@ class RankFreeCommaTerm:
         )
         initialize_output_stream_metrics(self.ledger, "comma_stream")
         self._lock = RLock()
-        self._store: RankFreeFutureStore | None = None
-        self._lease: RankFreeFutureLease | None = None
+        self._store: SourceCycleStore | None = None
+        self._lease: SourceCycleLease | None = None
         self._value: int | None = None
         self._clock_stats: tuple[int, int, int] | None = None
         self._clock_stop: tuple[int, int, int, int, int, int, int] | None = None
@@ -95,7 +98,7 @@ class RankFreeCommaTerm:
         """Report registration without opening the package or admitting a query."""
         with self._lock:
             self._require_open()
-            admission = registered_v4_release()
+            admission = registered_source_cycle_release()
             if self._lease is not None:
                 self._lease.require_active()
             return {
@@ -132,14 +135,14 @@ class RankFreeCommaTerm:
                 self._lease.require_active()
                 self._charge_certificate()
                 return
-            if registered_v4_release() is None:
+            if registered_source_cycle_release() is None:
                 raise UnresolvedSequenceTerm(
                     self.index,
                     0,
                     "rank-free-release-unregistered",
                     "no kernel-admitted global comma future is registered",
                 )
-            store = RankFreeFutureStore(self.ledger)
+            store = SourceCycleStore(self.ledger)
             try:
                 lease = store.load_registered(charge_work=self._charge)
                 self._charge_certificate()
@@ -192,40 +195,21 @@ class RankFreeCommaTerm:
 
             stop_details: tuple[int, int, int, int, int, int, int] | None = None
 
-            def observe_stop(
-                source: int,
-                terminal: int,
-                duration: int,
-                offset: int,
-                decades: int,
-                exponent: int,
-                fork_digit: int,
-            ) -> None:
+            def observe_stop(observation: SourceStopObservation) -> None:
                 nonlocal stop_details
+                if type(observation) is not SourceStopObservation:
+                    raise PermissionError("source-cycle clock returned a foreign stop")
                 self._charge(1)
-                self._charge_bits(
-                    sum(
-                        value.bit_length()
-                        for value in (
-                            source,
-                            terminal,
-                            duration,
-                            offset,
-                            decades,
-                            exponent,
-                            fork_digit,
-                        )
-                    )
-                )
                 stop_details = (
-                    source,
-                    terminal,
-                    duration,
-                    offset,
-                    decades,
-                    exponent,
-                    fork_digit,
+                    observation.source,
+                    observation.terminal,
+                    observation.duration,
+                    observation.cut_offset,
+                    observation.elapsed_decades,
+                    observation.stop_exponent,
+                    observation.fork_digit,
                 )
+                self._charge_bits(sum(part.bit_length() for part in stop_details))
 
             value = lease.nth(
                 self.index - 1,

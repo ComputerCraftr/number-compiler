@@ -2746,3 +2746,12 @@ session Comma_Source_Cycle_Global_Safety in comma_source_cycle_global_safety = C
   options [document = false, quick_and_dirty = false]
   sessions Comma_P5_Global_Root Comma_Source20_Query_Contract
   theories Comma_Source_Cycle_Global_Safety
+
+session Comma_Source_Cycle_Release in comma_source_cycle_release = Comma_Source_Cycle_Global_Safety +
+  options [document = false, quick_and_dirty = false]
+  sessions
+    Comma_Source_Cycle_Export_Contract
+    Comma_Source20_Finite_Prefix_Query
+    Comma_Compiled_Point_Elapsed
+    Comma_Source20_Prelude_Recipe
+  theories Comma_Source_Cycle_Release

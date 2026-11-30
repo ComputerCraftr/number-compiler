@@ -50,9 +50,9 @@ def _release_owner_fixture(
         directory.mkdir(parents=True)
     (proof_root / "ROOTS").write_text("families/comma\n")
     (comma / "ROOT").write_text(
-        "session Comma_Semantic_B1_Instance in b1 = HOL +\n"
-        "  theories\n    B1\n"
-        "session Comma_Semantic_Future_Instance in future = Comma_Semantic_B1_Instance +\n"
+        "session Comma_Fixture_Parent in b1 = HOL +\n"
+        "  theories\n    Bridge B1\n"
+        "session Comma_Source_Cycle_Release in future = Comma_Fixture_Parent +\n"
         "  theories\n    Future\n"
         "session Comma_Audit_Only in audit = HOL +\n"
         "  theories\n    Audit\n"
@@ -77,7 +77,7 @@ def _release_owner_fixture(
     future_body = (
         "".join(
             f'lemma {name}: "True" by simp\n'
-            for name in index.COMMA_SYMBOLIC_RELEASE_AUTHORITIES
+            for name in index._COMMA_RELEASE_AUTHORITIES
         )
         if symbolic_authority
         else ""
@@ -115,6 +115,14 @@ fun compile_program frame memo active env key program source =
         action_source if audit_compiler else safe_source
     )
 
+    monkeypatch.setattr(
+        index,
+        "_COMMA_RELEASE_AUTHORITIES",
+        {
+            name: ("Future", "Comma_Source_Cycle_Release")
+            for name in index._COMMA_RELEASE_AUTHORITIES
+        },
+    )
     monkeypatch.setattr(index, "ROOT", root)
     monkeypatch.setattr(index, "ISABELLE", proof_root)
 
@@ -162,7 +170,7 @@ def test_future_release_audit_includes_resources_from_parent_session(
     future = next(
         report
         for report in typed_reports
-        if report["root"] == "Comma_Semantic_Future_Instance"
+        if report["root"] == "Comma_Source_Cycle_Release"
     )
     assert future["status"] == "FAIL"
     resources = future["ml_resources"]
@@ -376,7 +384,7 @@ def test_release_audit_requires_priority_replay_to_stay_outside_production(
     violations = gate["violations"]
     assert _strings(violations)
     if reachable:
-        assert len(violations) == 2
+        assert len(violations) == 1
         assert all("recursive CRT priority proof replay" in item for item in violations)
     else:
         assert not violations
@@ -454,7 +462,7 @@ def test_symbolic_release_requires_concrete_authorities_in_production(
         production_compiler=False,
         audit_compiler=False,
         symbolic_authority=False,
-        audit_theory_body='lemma comma_symbolic_writer_exact: "True" by simp\n',
+        audit_theory_body='lemma comma_source_cycle_compiled_writer_checked: "True" by simp\n',
     )
     gate = string_keyed_mapping(index.build_index()["comma_release_owner"])
     assert gate is not None
@@ -462,7 +470,8 @@ def test_symbolic_release_requires_concrete_authorities_in_production(
     violations = gate["violations"]
     assert _strings(violations)
     assert any(
-        "comma_symbolic_writer_exact: missing symbolic authority" in item
+        "comma_source_cycle_compiled_writer_checked: missing concrete authority in Future"
+        in item
         for item in violations
     )
 
@@ -472,7 +481,7 @@ def test_symbolic_release_recognizes_checked_ml_publication_bindings(
 ) -> None:
     notes = "".join(
         f'val (_,lthy) = Local_Theory.note ((Binding.name "{name}",[]),[fact]) lthy\n'
-        for name in index.COMMA_SYMBOLIC_RELEASE_AUTHORITIES
+        for name in index._COMMA_RELEASE_AUTHORITIES
     )
     _release_owner_fixture(
         tmp_path,
@@ -484,6 +493,14 @@ def test_symbolic_release_recognizes_checked_ml_publication_bindings(
         bridge_body=(
             'ML \\<open>val retired = ["comma_frontier_m204_bellman_native"]\\<close>\n'
         ),
+    )
+    monkeypatch.setattr(
+        index,
+        "_COMMA_RELEASE_AUTHORITIES",
+        {
+            name: ("Bridge", "Comma_Fixture_Parent")
+            for name in index._COMMA_RELEASE_AUTHORITIES
+        },
     )
     gate = string_keyed_mapping(index.build_index()["comma_release_owner"])
     assert gate is not None

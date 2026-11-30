@@ -4,10 +4,12 @@ from typing import cast
 
 import pytest
 
+from number_compiler.sequences.comma.artifact_json import (
+    canonical_json_bytes,
+)
 from number_compiler.sequences.comma.boundary_quotient import BoundaryState
 from number_compiler.sequences.comma.future_codec_common import (
     FUTURE_SOURCE_UNIVERSE,
-    canonical_json_bytes,
 )
 from number_compiler.sequences.comma.future_live_graph import (
     LIVE_GRAPH_AUTHORITY,

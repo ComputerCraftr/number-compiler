@@ -1,0 +1,192 @@
+"""Decode and exercise an untrusted source-cycle proposal.
+
+Parsing and local writer comparisons do not grant runtime admission. The
+production registry must bind exact native-export bytes and the complete
+source, ordering, rejection and writer correspondence theorems first.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from dataclasses import dataclass
+from hashlib import sha256
+from typing import Final, Literal, cast
+
+from number_compiler.sequences.comma.artifact_json import (
+    decode_future_candidate_json,
+)
+from number_compiler.sequences.comma.source_sector_candidate import PhysicalFragment
+
+CYCLE_SCHEMA: Final = "comma-source-cycle-v4"
+CYCLE_SIZE: Final = 314
+_PERIOD: Final = 924
+_ROW_FIELDS: Final = frozenset(
+    {"kind", "digit", "phase", "crossings", "fork", "selected"}
+)
+
+
+@dataclass(frozen=True, slots=True)
+class SourceCycleRow:
+    kind: Literal["N", "Z"]
+    digit: int
+    phase: int
+    crossings: int
+    fork: int
+    selected: Literal["N", "Z"]
+
+    @property
+    def key(self) -> tuple[str, int, int]:
+        return self.kind, self.digit, self.phase
+
+
+@dataclass(frozen=True, slots=True)
+class SourceCycleCandidate:
+    """Structurally validated candidate; never an authority or admission."""
+
+    rows: tuple[SourceCycleRow, ...]
+    artifact_sha256: str
+
+
+def _integer(value: object, name: str, lower: int, upper: int) -> int:
+    if type(value) is not int or not lower <= value <= upper:
+        raise ValueError(f"cycle {name} is outside its exact range")
+    return value
+
+
+def parse_source_cycle_candidate(payload: bytes) -> SourceCycleCandidate:
+    """Check the exact immutable cycle shape and every ordered adjacency."""
+    record = decode_future_candidate_json(payload)
+    if set(record) != {"schema", "origin", "rows"} or record["schema"] != CYCLE_SCHEMA:
+        raise ValueError("unsupported source-cycle schema")
+    origin = record["origin"]
+    if (
+        type(origin) is not list
+        or len(origin) != 3
+        or type(origin[0]) is not str
+        or type(origin[1]) is not int
+        or type(origin[2]) is not int
+        or origin != ["N", 2, 10]
+    ):
+        raise ValueError("source-cycle origin changed")
+    raw_rows = record["rows"]
+    if type(raw_rows) is not list or len(raw_rows) != CYCLE_SIZE:
+        raise ValueError("source-cycle must contain exactly 314 rows")
+    rows: list[SourceCycleRow] = []
+    keys: set[tuple[str, int, int]] = set()
+    for raw in raw_rows:
+        if type(raw) is not dict or set(raw) != _ROW_FIELDS:
+            raise ValueError("source-cycle row shape changed")
+        kind, selected = raw["kind"], raw["selected"]
+        if type(kind) is not str or kind not in ("N", "Z"):
+            raise ValueError("source-cycle boundary kind is invalid")
+        if type(selected) is not str or selected not in ("N", "Z"):
+            raise ValueError("source-cycle selected slot is invalid")
+        row = SourceCycleRow(
+            cast(Literal["N", "Z"], kind),
+            _integer(raw["digit"], "digit", 2, 9),
+            _integer(raw["phase"], "phase", 0, _PERIOD - 1),
+            _integer(raw["crossings"], "crossings", 0, _PERIOD),
+            _integer(raw["fork"], "fork", 2, 9),
+            cast(Literal["N", "Z"], selected),
+        )
+        if row.key in keys:
+            raise ValueError("source-cycle repeats a boundary state")
+        keys.add(row.key)
+        rows.append(row)
+    if rows[0].key != ("N", 2, 10):
+        raise ValueError("source-cycle does not begin at its origin")
+    for index, row in enumerate(rows):
+        following = rows[(index + 1) % len(rows)]
+        expected = (row.selected, row.fork, (row.phase + row.crossings) % _PERIOD)
+        if following.key != expected:
+            raise ValueError("source-cycle ordered child or phase does not match")
+    if sum(row.crossings for row in rows) != _PERIOD:
+        raise ValueError("source-cycle does not wrap exactly once")
+    encoded = {
+        "schema": CYCLE_SCHEMA,
+        "origin": ["N", 2, 10],
+        "rows": [
+            {
+                "kind": row.kind,
+                "digit": row.digit,
+                "phase": row.phase,
+                "crossings": row.crossings,
+                "fork": row.fork,
+                "selected": row.selected,
+            }
+            for row in rows
+        ],
+    }
+    canonical = (
+        json.dumps(encoded, separators=(",", ":"), ensure_ascii=True) + "\n"
+    ).encode("ascii")
+    if canonical != payload:
+        raise ValueError("source-cycle payload is not canonical")
+    return SourceCycleCandidate(tuple(rows), sha256(payload).hexdigest())
+
+
+def source20_cycle_nth_candidate(
+    cycle: SourceCycleCandidate,
+    index: int,
+    *,
+    charge_work: Callable[[int], None],
+    charge_bits: Callable[[int], None],
+    visit: Callable[[PhysicalFragment | None, int], None] | None = None,
+) -> int:
+    """Evaluate a zero-based candidate; this does not authorize public output."""
+    from number_compiler.sequences.comma.physical_writer_candidate import (
+        physical_first_stop,
+        source20_first_stop,
+    )
+
+    if type(cycle) is not SourceCycleCandidate:
+        raise TypeError("source-cycle query requires its exact candidate type")
+    if type(index) is not int or index < 0:
+        raise ValueError("source-cycle index must be a nonnegative integer")
+    if not callable(charge_work) or not callable(charge_bits):
+        raise TypeError("source-cycle query needs work and bit chargers")
+    if visit is not None and not callable(visit):
+        raise TypeError("source-cycle query needs a callable visitor")
+    first = source20_first_stop(charge_work=charge_work, charge_bits=charge_bits)
+    if first.fork_digit != 2 or first.exponent != 10:
+        raise ValueError("source20 first Fork does not match its candidate")
+    if index <= first.duration:
+        if visit is not None:
+            first.visit_prefix(index, visit)
+        return first.at(index, charge_work=charge_work, charge_bits=charge_bits)
+    if visit is not None:
+        first.visit_prefix(first.duration, visit)
+        visit(None, 1)
+    index -= first.duration + 1
+    position = 0
+    exponent = 10
+    while True:
+        charge_work(1)
+        charge_bits(index.bit_length() + exponent.bit_length() + 1)
+        row = cycle.rows[position]
+        if exponent % _PERIOD != row.phase:
+            raise ValueError("source-cycle physical phase changed")
+        writer = physical_first_stop(
+            row.kind,
+            row.digit,
+            exponent,
+            charge_work=charge_work,
+            charge_bits=charge_bits,
+        )
+        if (
+            writer.fork_digit != row.fork
+            or writer.elapsed_decades != row.crossings
+            or writer.exponent != exponent + row.crossings
+        ):
+            raise ValueError("source-cycle candidate differs from physical first stop")
+        if index <= writer.duration:
+            if visit is not None:
+                writer.visit_prefix(index, visit)
+            return writer.at(index, charge_work=charge_work, charge_bits=charge_bits)
+        if visit is not None:
+            writer.visit_prefix(writer.duration, visit)
+            visit(None, 1)
+        index -= writer.duration + 1
+        exponent = writer.exponent
+        position = (position + 1) % len(cycle.rows)

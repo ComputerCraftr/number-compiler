@@ -11,6 +11,9 @@ import pytest
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.comma import future_live_store
+from number_compiler.sequences.comma.artifact_json import (
+    canonical_json_bytes,
+)
 from number_compiler.sequences.comma.future_artifact import FUTURE_PROVIDER_ASSET
 from number_compiler.sequences.comma.future_authority import (
     GLOBAL_RELEASE_CONTRACT_ID,
@@ -19,7 +22,6 @@ from number_compiler.sequences.comma.future_authority import (
 )
 from number_compiler.sequences.comma.future_codec_common import (
     FUTURE_SOURCE_UNIVERSE,
-    canonical_json_bytes,
 )
 from number_compiler.sequences.comma.future_live_graph import (
     LIVE_GRAPH_AUTHORITY,

@@ -642,10 +642,6 @@ def admit_comma(context: QueryContext) -> None:
     from number_compiler.arithmetic.contracts.unresolved_term import (
         UnresolvedSequenceTerm,
     )
-    from number_compiler.sequences.comma.certificates import (
-        certificate_status,
-        unresolved_boundary,
-    )
 
     request = context.request
     payload = context.raw_projected_term().payload
@@ -659,14 +655,14 @@ def admit_comma(context: QueryContext) -> None:
         ObservationId.METRICS,
         ObservationId.SAFETY_CERTIFICATE,
     }:
-        status = certificate_status(
-            request.index,
-            payload.term.ledger,
-            payload.term.max_work,
-            global_provider=payload.certificate_provider,
-        )
+        status = payload.term.certificate_status()
         if status["status"] == "unknown":
-            context.unresolved_boundary = unresolved_boundary(request.index)
+            context.unresolved_boundary = UnresolvedSequenceTerm(
+                request.index,
+                0,
+                "rank-free-release-unregistered",
+                str(status["reason"]),
+            )
         return
     try:
         payload.require_certified()
@@ -686,16 +682,11 @@ def observe_comma(context: QueryContext, name: ObservationId) -> Packet:
     if not isinstance(payload, CommaTermPayload):
         raise TypeError("comma query published a foreign term payload")
     if name is ObservationId.SAFETY_CERTIFICATE:
-        from number_compiler.sequences.comma.certificates import certificate_status
-
-        packet = certificate_status(
-            context.request.index,
-            payload.term.ledger,
-            payload.term.max_work,
-            global_provider=payload.certificate_provider,
-        )
         return publish_observation(
-            context, name, packet, coordinates=(("requested_index",),)
+            context,
+            name,
+            payload.term.certificate_status(),
+            coordinates=(("requested_index",),),
         )
     payload.require_certified()
     value = (

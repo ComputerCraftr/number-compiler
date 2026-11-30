@@ -14,22 +14,24 @@ from number_compiler.arithmetic.contracts.input_validation import (
     is_runtime_instance,
 )
 from number_compiler.resources.bounded_json import NodeReserver
-from number_compiler.sequences.comma.future_authority import FutureClass
-from number_compiler.sequences.comma.future_codec_common import (
-    FUTURE_SOURCE_UNIVERSE,
+from number_compiler.sequences.comma.artifact_json import (
     MAX_CANDIDATE_BYTES,
     MAX_CANDIDATE_JSON_DEPTH,
     MAX_CANDIDATE_JSON_NODES,
-    SOURCE_COUNT,
-    WorkCharger,
     canonical_json_bytes,
-    charge_work_amount,
-    decode_control_and_children,
     decode_future_candidate_json,
-    decode_source_mdd,
-    future_candidate_sha256,
     preflight_future_candidate,
     reject_duplicate_keys,
+)
+from number_compiler.sequences.comma.future_authority import FutureClass
+from number_compiler.sequences.comma.future_codec_common import (
+    FUTURE_SOURCE_UNIVERSE,
+    SOURCE_COUNT,
+    WorkCharger,
+    charge_work_amount,
+    decode_control_and_children,
+    decode_source_mdd,
+    future_candidate_sha256,
 )
 from number_compiler.sequences.comma.future_source_mdd import FutureSourceMDD
 

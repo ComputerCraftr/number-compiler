@@ -7,10 +7,10 @@ from typing import Literal
 
 from devtools.checks.release import comma_release_export, execute, proofs
 from devtools.runs import EvidenceRun
-from number_compiler.sequences.comma.future_authority import GLOBAL_RELEASE_SESSION_ID
+from number_compiler.sequences.comma.source_cycle_store import SOURCE_CYCLE_SESSION
 
 Stage = Literal["source", "kernel", "export", "installed", "release"]
-_SOURCE_SESSION = "Comma_Source_Guarded_Join"
+_SOURCE_SESSION = "Comma_Symbolic_Source_Live_Cycle_Assembly"
 
 
 def check_stage(run: EvidenceRun, stage: Stage, isabelle: str) -> bool:
@@ -30,7 +30,7 @@ def check_stage(run: EvidenceRun, stage: Stage, isabelle: str) -> bool:
             acceptance=True,
         ):
             return False
-        if not proofs(run, isabelle, (GLOBAL_RELEASE_SESSION_ID,), acceptance=True):
+        if not proofs(run, isabelle, (SOURCE_CYCLE_SESSION,), acceptance=True):
             return False
         if stage == "kernel":
             return True
@@ -47,6 +47,11 @@ def check_stage(run: EvidenceRun, stage: Stage, isabelle: str) -> bool:
             "devtools.checks.package_release",
             "--output-dir",
             str(run.path / "wheel"),
+            *(
+                ("--source-cycle-native-export", str(run.path / "comma-native-export"))
+                if stage == "release"
+                else ()
+            ),
         ),
         acceptance=stage == "release",
     )

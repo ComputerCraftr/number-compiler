@@ -23,14 +23,7 @@ from number_compiler.kernels._native_build import EXTENSION_FLAGS
 from number_compiler.kernels._native_build import (
     requested_extensions as requested_extensions,
 )
-from number_compiler.sequences.comma.future_artifact import (
-    FUTURE_NATIVE_EXPORT,
-    FUTURE_PROVIDER_ASSET,
-    RETIRED_FUTURE_PROVIDER_ASSET,
-)
 
-COMMA_NATIVE_EXPORT = FUTURE_NATIVE_EXPORT
-COMMA_RELEASE_ASSET = FUTURE_PROVIDER_ASSET
 _NATIVE_ROOT = Path("number_compiler/kernels")
 _COMMA_REFERENCE_SHA256 = (
     "6b905a1bd72888bfef1bbea65d75c286a0a07e5652f3365a6bddd4a1f1011a5b"
@@ -54,14 +47,16 @@ def comma_installed_reference_cases(root: Path) -> tuple[tuple[int, int], ...]:
     return cases
 
 
-def verify_comma_native_export(export_root: Path, packaged_asset: Path) -> str:
-    """Bind the wheel's source asset to the exact guarded native export."""
-    candidates = tuple(sorted(export_root.rglob(COMMA_NATIVE_EXPORT)))
+def _comma_native_payload(
+    export_root: Path, packaged_asset: Path, export_name: str
+) -> tuple[bytes, str]:
+    """Read exactly one native export and require byte-identical package data."""
+    candidates = tuple(sorted(export_root.rglob(export_name)))
     if len(candidates) != 1 or not candidates[0].is_file():
         found = ", ".join(str(path) for path in candidates) or "none"
         raise ValueError(
             f"expected one symbolic comma artifact from the native build: "
-            f"{COMMA_NATIVE_EXPORT} under {export_root}; found {found}"
+            f"{export_name} under {export_root}; found {found}"
         )
     native_path = candidates[0]
     native = native_path.read_bytes()
@@ -80,18 +75,46 @@ def verify_comma_native_export(export_root: Path, packaged_asset: Path) -> str:
             f"{packaged_asset} sha256={packaged_digest}; "
             f"{native_path} sha256={native_digest}"
         )
-    # Byte identity alone cannot establish that the producer emitted the v4
-    # rank-free contract. Parsing remains structural, not kernel admission.
-    from number_compiler.sequences.comma.future_live_graph import (
-        parse_live_graph_payload,
+    return native, native_digest
+
+
+SOURCE_CYCLE_NATIVE_EXPORT = "comma/source-cycle-v4.json"
+SOURCE_CYCLE_RELEASE_ASSET = "comma_source_cycle_v4.json"
+
+
+def verify_source_cycle_native_export(export_root: Path, packaged_asset: Path) -> str:
+    """Require native bytes, package bytes, registration, and schema to agree.
+
+    The source-cycle registry remains empty until the full checked release is
+    available. This candidate gate never creates a registration or digest.
+    """
+    native, native_digest = _comma_native_payload(
+        export_root, packaged_asset, SOURCE_CYCLE_NATIVE_EXPORT
+    )
+    from number_compiler.sequences.comma.source_cycle_store import (
+        decode_source_cycle_release,
+        registered_source_cycle_release,
     )
 
+    admission = registered_source_cycle_release()
+    if admission is None or admission.artifact_sha256 != native_digest:
+        raise PermissionError(
+            "source-cycle native export lacks its exact registered approval"
+        )
     try:
-        parse_live_graph_payload(native, charge_work=lambda _amount: None)
+        decoded = decode_source_cycle_release(
+            native, native_digest, charge_work=lambda _amount: None
+        )
     except (TypeError, ValueError) as error:
         raise ValueError(
-            f"native comma export violates the rank-free graph schema: {error}"
+            f"native source-cycle export violates its schema: {error}"
         ) from error
+    if decoded.artifact_sha256 != native_digest:
+        raise PermissionError("source-cycle decoded artifact identity changed")
+    if registered_source_cycle_release() != admission:
+        raise PermissionError(
+            "source-cycle approval changed during export verification"
+        )
     return native_digest
 
 
@@ -162,8 +185,12 @@ def verify_wheel(
     *,
     python_executable: Path | None = None,
     extensions: tuple[str, ...] = (),
+    source_cycle_native_export: Path | None = None,
 ) -> dict[str, object]:
-    """Check package contents, resource admission, public imports, and the CLI."""
+    """Check package contents, resource admission, public imports, and the CLI.
+
+    When a native export directory is provided, also bind its exact bytes.
+    """
     wheel = wheel.resolve(strict=True)
     from devtools.paths import repository_root
 
@@ -176,11 +203,11 @@ def verify_wheel(
         raise ValueError("installed distribution has no typing marker")
     if any(name.startswith("number_compiler/kernels/base10_t2_") for name in members):
         raise ValueError("retired reverse/add proof-machine resource was packaged")
-    required_future_asset = f"number_compiler/kernels/{COMMA_RELEASE_ASSET}"
-    if f"number_compiler/kernels/{RETIRED_FUTURE_PROVIDER_ASSET}" in members:
-        raise ValueError("retired comma future artifact was packaged")
-    if required_future_asset not in members:
-        raise ValueError("installed distribution lacks the admitted comma future")
+    required_cycle_asset = f"number_compiler/kernels/{SOURCE_CYCLE_RELEASE_ASSET}"
+    if required_cycle_asset not in members:
+        raise ValueError(
+            "installed distribution lacks the admitted source-cycle artifact"
+        )
     environment = dict(os.environ)
     environment.pop("PYTHONPATH", None)
     environment.pop("MYPYPATH", None)
@@ -254,7 +281,6 @@ def verify_wheel(
                 "-c",
                 """
 import json
-from hashlib import sha256
 import sys
 from contextlib import redirect_stdout
 from io import StringIO
@@ -302,22 +328,7 @@ for removed in (
 ):
     assert find_spec('number_compiler.' + removed) is None
 assert not any(name == 'devtools' or name.startswith('devtools.') for name in sys.modules)
-from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.comma import future_provider
-global_digest = future_provider.registered_global_release_artifact_sha256()
-assert global_digest is not None
-assert future_provider.FUTURE_PROVIDER_ASSET == sys.argv[1]
-future_asset = files('number_compiler').joinpath('kernels', future_provider.FUTURE_PROVIDER_ASSET)
-future_record = json.loads(future_asset.read_text())
-provider_store = future_provider.SemanticFutureProviderStore(ResourceLedger())
-future_instance = provider_store.load_record(
-    future_record, charge_work=lambda _amount: None
-)
-assert future_instance.global_release_admitted
-assert future_instance.artifact_sha256 == global_digest
-assert sha256(future_asset.read_bytes()).hexdigest() == global_digest
 from number_compiler.api.cli import main
-from number_compiler.sequences.comma.power import CommaTerm
 from unittest.mock import patch
 from number_compiler.sequences.reverse_add.recursive_cutover import (
     ReverseRecursiveTemporalCutover,
@@ -331,91 +342,6 @@ with patch.object(ReverseRecursiveFieldAdapter, 'compile_completed', require_com
     with patch.object(ReverseRecursiveTemporalCutover, 'digit_image', side_effect=AssertionError('terminal image rebuilt')):
         reverse = api.ReverseAddPoweredTerm(196, 20)
         assert ''.join(map(str, reversed(reverse.digits()))) == '70446464506'
-assert not any(name == 'devtools' or name.startswith('devtools.') for name in sys.modules)
-captured = StringIO()
-with patch.object(CommaTerm, '_stage_global_future_provider_artifact_locked', side_effect=AssertionError('metadata request loaded the artifact')):
-    with redirect_stdout(captured):
-        assert main(['a367620', '--nth', '20000', '--no-value', '--info', 'safety.certificate', '--format', 'json']) == 0
-comma_status = json.loads(captured.getvalue())
-captured_compact = StringIO()
-with redirect_stdout(captured_compact):
-    assert main(['a367620', '--nth-power10', '0', '--no-value', '--info', 'safety.certificate', '--format', 'json']) == 0
-compact_status = json.loads(captured_compact.getvalue())
-assert compact_status['index'] == {'encoding': 'power10', 'exponent': 0}
-assert compact_status['value'] is None
-
-assert comma_status['index_unit'] == 'oeis_index'
-assert comma_status['value'] is None
-assert comma_status['info']['safety.certificate']['runtime_verified'] is False
-assert comma_status['info']['safety.certificate']['isabelle_instance_checked'] is True
-assert comma_status['info']['safety.certificate']['certificate_sha256'] == global_digest
-assert comma_status['info']['safety.certificate']['coverage'] == 'all_positive_indices'
-for index, expected in ((1, '20'), (20000, '1039404'), (412987859, '19999999918'), (412987860, '19999999999')):
-    output = StringIO()
-    with redirect_stdout(output):
-        assert main(['a367620', '--nth', str(index)]) == 0
-    assert output.getvalue().strip() == expected
-from number_compiler.sequences.comma.arithmetic import comma_children
-assert comma_children(19999999918) == (19999999999, 20000000000)
-from importlib.resources import as_file
-from number_compiler.sequences.comma.boundary_quotient import BoundaryState, construct_macro
-from number_compiler.sequences.comma.occurrence import BoundaryOccurrence, OccurrencePrefixReturn
-from number_compiler.sequences.comma.semantic_branch import select_global_semantic_macro_child
-with as_file(future_asset) as provider_path:
-    provider = provider_store.load_file(
-        provider_path, charge_work=lambda _amount: None
-    )
-source = BoundaryOccurrence(BoundaryState('N', 2, 10), 10)
-expected_fork_sources = (BoundaryState('N', 2, 10), BoundaryState('N', 7, 12))
-expected_fork_children = (
-    (6999999999999, 7000000000000),
-    (19999999999999, 20000000000000),
-)
-# The ordered source actions select slot 0 at N(2,10) and slot 1 at N(7,12).
-expected_fork_slots = (0, 1)
-expected_selected_literals = (6999999999999, 20000000000000)
-transition_counts = []
-for expected_state, expected_children, expected_slot, expected_literal in zip(
-    expected_fork_sources, expected_fork_children, expected_fork_slots,
-    expected_selected_literals, strict=True
-):
-    assert source.state == expected_state
-    prefix = OccurrencePrefixReturn(source, construct_macro(source.state))
-    assert prefix.outcome == 'fork'
-    assert comma_children(prefix.terminal_value) == expected_children
-    ordered = prefix.ordered_literal_children()
-    _, literals = ordered.validated_parts()
-    selected = select_global_semantic_macro_child(
-        source,
-        prefix,
-        fork_value=prefix.terminal_value,
-        ordered_literal_children=(literals[0], literals[1]),
-        provider=provider,
-        charge_work=lambda _amount: None,
-    )
-    assert selected.selection.selected_slot == expected_slot
-    assert expected_children[expected_slot] == expected_literal
-    assert selected.literal_value == expected_literal
-    transition_counts.append(selected.total_transition_count)
-    source = selected.target
-later_index = 412987860 + sum(transition_counts)
-expected_later_output = 20000000000000
-assert source.value() == expected_later_output
-observed_fork_sources = []
-original_select = future_provider.SemanticFutureProvider.select_unique_unranked_child
-def traced_select(self, state, *, charge_work):
-    observed_fork_sources.append(state)
-    return original_select(self, state, charge_work=charge_work)
-later_output = StringIO()
-with patch.object(future_provider.SemanticFutureProvider, 'select_unique_unranked_child', traced_select):
-    with redirect_stdout(later_output):
-        assert main(['a367620', '--nth', str(later_index), '--format', 'json']) == 0
-later_packet = json.loads(later_output.getvalue())
-assert later_packet['index'] == later_index
-assert later_packet['value'] == str(expected_later_output)
-assert expected_fork_sources[0] in observed_fork_sources
-assert expected_fork_sources[1] in observed_fork_sources
-provider_store.close()
 assert not any(name == 'devtools' or name.startswith('devtools.') for name in sys.modules)
 from number_compiler.sequences.antihydra import runtime
 def forbidden_roof(*args, **kwargs):
@@ -560,7 +486,6 @@ finally:
 api.NumberCompiler.clear_shared_cache()
 print(json.dumps({'python_version': list(sys.version_info[:3]), 'public_exports': len(api.__all__), 'collatz_endpoint': 'passed', 'installed_path': api.__file__, 'arithmetic_cli_roof_poison': 'passed', 'homogeneous_run_cli_actions': reuse['collatz_physical_temporal_run_actions'], 'mahler_composed_image': 'passed', 'cross_seed_macrocells': 'passed', 'antihydra_digit_parent_reuse': 'passed'}))
 """,
-                COMMA_RELEASE_ASSET,
             ],
             cwd=work,
             env=environment,
@@ -573,6 +498,25 @@ print(json.dumps({'python_version': list(sys.version_info[:3]), 'public_exports'
             print(smoke.stderr, end="", file=sys.stderr)
             smoke.check_returncode()
         _report_stage("installed-smoke:complete")
+        _report_stage("installed-source-cycle:start")
+        fixture = (
+            repository_root()
+            / "tests/validation/runtime/comma_source_cycle_installed_fixture.py"
+        )
+        fixture_arguments = [str(python), "-I", str(fixture)]
+        if source_cycle_native_export is not None:
+            fixture_arguments.append(
+                str(source_cycle_native_export.resolve(strict=True))
+            )
+        subprocess.run(
+            fixture_arguments,
+            cwd=work,
+            env=environment,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        _report_stage("installed-source-cycle:complete")
         _report_stage("installed-cli-contracts:start prime")
         cli = subprocess.run(
             [
@@ -921,7 +865,7 @@ print(json.dumps({'python_version': list(sys.version_info[:3]), 'public_exports'
         _report_stage("cold-cli:complete")
         return {
             "wheel": wheel.name,
-            "kernel_resources": [required_future_asset],
+            "kernel_resources": [required_cycle_asset],
             "smoke": json.loads(smoke.stdout),
             "cli_value": "2",
             "cli_m11_factor": 23,

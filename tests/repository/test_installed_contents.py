@@ -14,9 +14,7 @@ import pytest
 from devtools.checks import installed_distribution
 from devtools.checks.installed_distribution import validate_wheel_contents
 from devtools.paths import repository_root
-from number_compiler.sequences.comma import future_provider
 from number_compiler.sequences.comma.future_artifact import (
-    FUTURE_NATIVE_EXPORT,
     FUTURE_PROVIDER_ASSET,
     RETIRED_FUTURE_PROVIDER_ASSET,
 )
@@ -238,101 +236,48 @@ def test_wheel_verification_keeps_flushed_last_stage_on_failure(
 
 
 @pytest.mark.parametrize("fault", ("missing", "duplicate", "stale", "identical"))
-def test_comma_release_binds_packaged_bytes_to_the_native_export(
+def test_source_cycle_binds_packaged_bytes_to_native_export(
     tmp_path: Path, fault: str
 ) -> None:
     export = tmp_path / "export"
     export.mkdir()
-    asset = tmp_path / installed_distribution.COMMA_RELEASE_ASSET
-    from number_compiler.sequences.comma.future_codec_common import (
-        FUTURE_SOURCE_UNIVERSE,
-        canonical_json_bytes,
-    )
-    from number_compiler.sequences.comma.future_live_graph import (
-        LIVE_GRAPH_AUTHORITY,
-        LIVE_GRAPH_FORMAT,
-    )
-
-    payload = canonical_json_bytes(
-        {
-            "format": LIVE_GRAPH_FORMAT,
-            "authority": LIVE_GRAPH_AUTHORITY,
-            "state_universe": FUTURE_SOURCE_UNIVERSE,
-            "source_radices": [3, 4, 7, 11],
-            "source_roots": [0] * 16,
-            "source_nodes": [[0]],
-            "controls": [["landmine", None]],
-            "ordered_children": [[None, None]],
-            "live_classes": [False],
-        }
-    )
+    asset = tmp_path / installed_distribution.SOURCE_CYCLE_RELEASE_ASSET
+    payload = b"checked native bytes"
     asset.write_bytes(b"stale wheel data" if fault == "stale" else payload)
     if fault != "missing":
-        (export / installed_distribution.COMMA_NATIVE_EXPORT).write_bytes(payload)
+        native = export / installed_distribution.SOURCE_CYCLE_NATIVE_EXPORT
+        native.parent.mkdir(parents=True)
+        native.write_bytes(payload)
     if fault == "duplicate":
-        other = export / "second-theory"
-        other.mkdir()
-        (other / installed_distribution.COMMA_NATIVE_EXPORT).write_bytes(payload)
-    if fault == "identical":
-        assert (
-            installed_distribution.verify_comma_native_export(export, asset)
-            == sha256(payload).hexdigest()
+        other = (
+            export / "second-theory" / installed_distribution.SOURCE_CYCLE_NATIVE_EXPORT
         )
+        other.parent.mkdir(parents=True)
+        other.write_bytes(payload)
+    if fault == "identical":
+        data, digest = installed_distribution._comma_native_payload(
+            export, asset, installed_distribution.SOURCE_CYCLE_NATIVE_EXPORT
+        )
+        assert data == payload
+        assert digest == sha256(payload).hexdigest()
     else:
         with pytest.raises(ValueError, match="native (build|export)"):
-            installed_distribution.verify_comma_native_export(export, asset)
+            installed_distribution._comma_native_payload(
+                export, asset, installed_distribution.SOURCE_CYCLE_NATIVE_EXPORT
+            )
 
 
-def test_comma_native_export_diagnostics_identify_missing_or_changed_files(
-    tmp_path: Path,
-) -> None:
-    export = tmp_path / "export"
-    export.mkdir()
-    asset = tmp_path / "wheel-resource.json"
-    native = export / installed_distribution.COMMA_NATIVE_EXPORT
+def test_source_cycle_filename_is_shared_by_runtime_and_native_checks() -> None:
+    from number_compiler.sequences.comma.source_cycle_store import SOURCE_CYCLE_ASSET
 
-    with pytest.raises(ValueError, match="native build") as missing:
-        installed_distribution.verify_comma_native_export(export, asset)
-    assert str(export) in str(missing.value)
-    assert installed_distribution.COMMA_NATIVE_EXPORT in str(missing.value)
-
-    native.write_bytes(b"native")
-    with pytest.raises(ValueError, match="missing.*native export") as missing_asset:
-        installed_distribution.verify_comma_native_export(export, asset)
-    assert str(asset) in str(missing_asset.value)
-    assert str(native) in str(missing_asset.value)
-
-    asset.write_bytes(b"stale")
-    with pytest.raises(ValueError, match="differs from the native export") as stale:
-        installed_distribution.verify_comma_native_export(export, asset)
-    assert sha256(b"native").hexdigest() in str(stale.value)
-    assert sha256(b"stale").hexdigest() in str(stale.value)
-
-    duplicate = export / "other" / installed_distribution.COMMA_NATIVE_EXPORT
-    duplicate.parent.mkdir()
-    duplicate.write_bytes(b"native")
-    with pytest.raises(ValueError, match="native build") as multiple:
-        installed_distribution.verify_comma_native_export(export, asset)
-    assert str(native) in str(multiple.value)
-    assert str(duplicate) in str(multiple.value)
-
-
-def test_comma_native_export_rejects_identical_non_v4_bytes(tmp_path: Path) -> None:
-    export = tmp_path / "export"
-    export.mkdir()
-    payload = b'{"artifact":"native fixture"}\n'
-    (export / installed_distribution.COMMA_NATIVE_EXPORT).write_bytes(payload)
-    asset = tmp_path / installed_distribution.COMMA_RELEASE_ASSET
-    asset.write_bytes(payload)
-    with pytest.raises(ValueError, match="rank-free graph schema"):
-        installed_distribution.verify_comma_native_export(export, asset)
-
-
-def test_comma_release_filename_is_shared_by_runtime_and_native_checks() -> None:
-    assert future_provider.FUTURE_PROVIDER_ASSET == FUTURE_PROVIDER_ASSET
-    assert installed_distribution.COMMA_RELEASE_ASSET == FUTURE_PROVIDER_ASSET
-    assert installed_distribution.COMMA_NATIVE_EXPORT == FUTURE_NATIVE_EXPORT
-    assert FUTURE_PROVIDER_ASSET != RETIRED_FUTURE_PROVIDER_ASSET
+    assert (
+        SOURCE_CYCLE_ASSET
+        == "kernels/" + installed_distribution.SOURCE_CYCLE_RELEASE_ASSET
+    )
+    assert (
+        installed_distribution.SOURCE_CYCLE_NATIVE_EXPORT
+        == "comma/source-cycle-v4.json"
+    )
 
 
 def test_comma_installed_reference_cases_use_pinned_oeis_data(tmp_path: Path) -> None:

@@ -56,18 +56,85 @@ _ML_FILE_ARGUMENT = re.compile(
 # These are active release contracts, not a repository-wide list of retired
 # theories. Audit-only sessions may keep the old compiler as a differential
 # oracle; only resources reachable from these production roots are gated.
-_COMMA_RELEASE_SESSION_ROOTS = (
-    "Comma_Semantic_B1_Instance",
-    "Comma_Semantic_Future_Instance",
+# The production owner is the complete checked source-cycle release closure.
+_COMMA_RELEASE_SESSION_ROOT = "Comma_Source_Cycle_Release"
+# The pair is the exact declaring theory and its registered session. Generic
+# writer laws are required in addition to concrete all-request coverage.
+_COMMA_RELEASE_AUTHORITIES = {
+    "comma_source_cycle_release_checked": (
+        "Comma_Source_Cycle_Release",
+        "Comma_Source_Cycle_Release",
+    ),
+    "comma_source_cycle_compiled_writer_checked": (
+        "Comma_Source_Cycle_Compiled_Writer",
+        "Comma_Source_Cycle_Compiled_Writer",
+    ),
+    "comma_source20_exact_query_contract": (
+        "Comma_Source20_Query_Contract",
+        "Comma_Source20_Query_Contract",
+    ),
+    "comma_source20_global_decimal_root": (
+        "Comma_P5_Global_Root",
+        "Comma_P5_Global_Root",
+    ),
+    "comma_source20_least_positive_unbounded": (
+        "Comma_P5_Global_Root",
+        "Comma_P5_Global_Root",
+    ),
+    "comma_source20_actual_stream_exists_unique": (
+        "Comma_P5_Global_Root",
+        "Comma_P5_Global_Root",
+    ),
+    "comma_source_live_cycle_checked": (
+        "Comma_Symbolic_Source_Live_Cycle_Assembly",
+        "Comma_Symbolic_Source_Live_Cycle_Assembly",
+    ),
+    "comma_actual_cycle_writer_lists_checked": (
+        "Comma_Cycle_Writer_Request_Assembly",
+        "Comma_Cycle_Writer_Request_Assembly",
+    ),
+    "comma_source20_finite_programs_checked": (
+        "Comma_Source20_Finite_Prefix_Program",
+        "Comma_Source20_Finite_Prefix_Program",
+    ),
+    "comma_source20_program_cut_exact": (
+        "Comma_Source20_Finite_Prefix_Program",
+        "Comma_Source20_Finite_Prefix_Program",
+    ),
+    "comma_source20_finite_prefix_query_exact": (
+        "Comma_Source20_Finite_Prefix_Query",
+        "Comma_Source20_Finite_Prefix_Query",
+    ),
+    "comma_descriptor_program_fold_exact": (
+        "Comma_Descriptor_Program_Fold",
+        "Comma_Descriptor_Program_Fold",
+    ),
+    "comma_source_trace_elapsed_exact": (
+        "Comma_Source_Trace_Elapsed",
+        "Comma_Source_Trace_Elapsed",
+    ),
+    "comma_compiled_point_elapsed_exact": (
+        "Comma_Compiled_Point_Elapsed",
+        "Comma_Compiled_Point_Elapsed",
+    ),
+    "comma_compiled_point_first_stop_path": (
+        "Comma_Compiled_Point_Elapsed",
+        "Comma_Compiled_Point_Elapsed",
+    ),
+    "comma_source_round_writer_sound": (
+        "Comma_Source_Round_Writer",
+        "Comma_Source_Action_Writer_Bridge",
+    ),
+}
+_COMMA_RELEASE_EXCLUDED_SESSION_PREFIXES = (
+    "Comma_Bounded_Decade_Regression",
+    "Comma_Symbolic_B32_",
+    "Comma_Semantic_B1",
+    "Comma_Compact_B1",
+    "Comma_Decade_Occurrence",
+    "Comma_C1_Occurrence",
 )
-COMMA_SYMBOLIC_RELEASE_AUTHORITIES = (
-    "comma_symbolic_b32_provider_exact",
-    "comma_future_symbolic_crossing_ordered_children",
-    "comma_future_m204_live_native",
-    "comma_future_m204_ordered_source_native",
-    "comma_symbolic_writer_exact",
-    "comma_semantic_producer_global_live_release_contract",
-)
+
 _COMMA_RETIRED_RELEASE_THEORIES = frozenset(
     {
         "Comma_Continue_Frontier24_Source_Bridge",
@@ -256,16 +323,15 @@ def comma_release_owner_audit(
     violations: list[str] = []
     violations.extend(_retired_runtime_findings(repository))
     root_reports: list[dict[str, object]] = []
-    missing_roots = [
-        name for name in _COMMA_RELEASE_SESSION_ROOTS if name not in by_name
-    ]
+    roots = (_COMMA_RELEASE_SESSION_ROOT,)
+    missing_roots = [name for name in roots if name not in by_name]
     if missing_roots:
         violations.extend(
             f"required production session is not registered: {name}"
             for name in missing_roots
         )
 
-    for root_name in _COMMA_RELEASE_SESSION_ROOTS:
+    for root_name in roots:
         if root_name not in by_name:
             continue
         reached_sessions = session_dependency_closure(sessions, (root_name,))
@@ -283,14 +349,22 @@ def comma_release_owner_audit(
             }
         )
         root_findings: list[dict[str, str]] = []
-        notes: set[str] = set()
+        for session_name in reached_sessions:
+            if session_name.startswith(_COMMA_RELEASE_EXCLUDED_SESSION_PREFIXES):
+                root_findings.append(
+                    {
+                        "resource": session_name,
+                        "finding": "retired or bounded proof session in release ancestry",
+                    }
+                )
+        notes_by_owner: dict[str, set[str]] = {}
         for name in sorted(reached_theories):
             if name in _COMMA_RETIRED_RELEASE_THEORIES:
                 root_findings.append(
                     {"resource": name, "finding": "retired concrete release theory"}
                 )
             references, published, dynamic = theory_artifacts.get(name, ((), set(), ()))
-            notes.update(published)
+            notes_by_owner.setdefault(name, set()).update(published)
             root_findings.extend(
                 {"resource": name, "finding": finding} for finding in dynamic
             )
@@ -310,7 +384,8 @@ def comma_release_owner_audit(
                 )
             else:
                 references, published = ml_artifact(mask_comments(source))
-                notes.update(published)
+                for owner in reached_theories.intersection(ml_references[resource]):
+                    notes_by_owner.setdefault(owner, set()).update(published)
                 findings = _release_proof_replay_findings(source) + tuple(
                     f"retired release authority: {reference}"
                     for reference in references
@@ -322,14 +397,21 @@ def comma_release_owner_audit(
                 root_findings.append(
                     {"resource": relative_resource, "finding": finding}
                 )
-        if root_name == _COMMA_RELEASE_SESSION_ROOTS[1]:
-            for name in COMMA_SYMBOLIC_RELEASE_AUTHORITIES:
-                if name not in notes and reached_theories.isdisjoint(
-                    theorem_owners.get(name, ())
-                ):
-                    root_findings.append(
-                        {"resource": name, "finding": "missing symbolic authority"}
-                    )
+        for name, (owner, session) in _COMMA_RELEASE_AUTHORITIES.items():
+            owned = owner in theorem_owners.get(name, ()) or name in notes_by_owner.get(
+                owner, ()
+            )
+            if (
+                owner not in reached_theories
+                or registered.get(owner) != session
+                or not owned
+            ):
+                root_findings.append(
+                    {
+                        "resource": name,
+                        "finding": f"missing concrete authority in {owner}",
+                    }
+                )
         violations.extend(
             f"{root_name}: {item['resource']}: {item['finding']}"
             for item in root_findings

@@ -15,7 +15,6 @@ from number_compiler.sequences.comma.arithmetic import (
     comma_children,
     cycle_transfer,
     decimal_sector,
-    phase_prefix_displacement,
     safe_complete_cycles_from_sector,
 )
 from number_compiler.sequences.comma.boundary_chart import (
@@ -24,6 +23,7 @@ from number_compiler.sequences.comma.boundary_chart import (
     chart_step,
     initial_chart,
 )
+from number_compiler.sequences.comma.source_sector_candidate import PhysicalFragment
 
 Charge = Callable[[int], None] | None
 
@@ -37,29 +37,6 @@ def _scale(exponent: int, charge_bits: Charge) -> int:
     # 10**n has fewer than 4*n+1 bits; charge before materializing it.
     _charge(charge_bits, 4 * exponent + 1)
     return int(10**exponent)
-
-
-@dataclass(frozen=True, slots=True)
-class PhysicalFragment:
-    """A fixed-sector physical prefix with exact source and edge count."""
-
-    source: int
-    leading: int
-    steps: int
-    strict_increment: int | None = None
-
-    def at(
-        self, offset: int, *, charge_work: Charge = None, charge_bits: Charge = None
-    ) -> int:
-        if type(offset) is not int or not 0 <= offset <= self.steps:
-            raise ValueError("offset is outside the physical fragment")
-        _charge(charge_work, 1)
-        _charge(charge_bits, self.source.bit_length() + offset.bit_length() + 16)
-        if self.strict_increment is not None:
-            return self.source + offset * self.strict_increment
-        return self.source + phase_prefix_displacement(
-            self.leading, self.source % 10, offset
-        )
 
 
 @dataclass(frozen=True, slots=True)

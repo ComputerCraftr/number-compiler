@@ -784,20 +784,24 @@ def proofs(
 
 
 def comma_release_export(run: EvidenceRun, executable: str) -> bool:
-    """Compare the current guarded build's export with the wheel source asset."""
+    """Compare guarded source-cycle native bytes with the admitted package asset."""
     from devtools.checks.installed_distribution import (
-        COMMA_NATIVE_EXPORT,
-        COMMA_RELEASE_ASSET,
-        verify_comma_native_export,
+        SOURCE_CYCLE_NATIVE_EXPORT,
+        SOURCE_CYCLE_RELEASE_ASSET,
+        verify_source_cycle_native_export,
     )
-    from number_compiler.sequences.comma.future_authority import (
-        GLOBAL_RELEASE_SESSION_ID,
-        GLOBAL_RELEASE_THEOREM_ID,
+    from number_compiler.sequences.comma.source_cycle_store import (
+        SOURCE_CYCLE_SESSION,
+        SOURCE_CYCLE_THEOREM,
     )
+
+    session, theorem = SOURCE_CYCLE_SESSION, SOURCE_CYCLE_THEOREM
+    export_name, asset_name = SOURCE_CYCLE_NATIVE_EXPORT, SOURCE_CYCLE_RELEASE_ASSET
+    verifier = verify_source_cycle_native_export
 
     export_root = run.path / "comma-native-export"
     export_root.mkdir()
-    release_theory = GLOBAL_RELEASE_THEOREM_ID.rpartition(".")[0]
+    release_theory = theorem.rpartition(".")[0]
     if not execute(
         run,
         "comma-native-export",
@@ -812,8 +816,8 @@ def comma_release_export(run: EvidenceRun, executable: str) -> bool:
                 "-O",
                 str(export_root),
                 "-x",
-                f"{GLOBAL_RELEASE_SESSION_ID}.{release_theory}:{COMMA_NATIVE_EXPORT}",
-                GLOBAL_RELEASE_SESSION_ID,
+                f"{session}.{release_theory}:{export_name}",
+                session,
             ),
         ),
         PYTHON_COMMAND,
@@ -821,11 +825,11 @@ def comma_release_export(run: EvidenceRun, executable: str) -> bool:
     ):
         return False
     try:
-        digest = verify_comma_native_export(
+        digest = verifier(
             export_root,
-            run.root / "src" / "number_compiler" / "kernels" / COMMA_RELEASE_ASSET,
+            run.root / "src" / "number_compiler" / "kernels" / asset_name,
         )
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, PermissionError) as error:
         run.record(
             {
                 "name": "comma-native-package-identity",

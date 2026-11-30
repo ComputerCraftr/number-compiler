@@ -1,8 +1,7 @@
-"""Bounded JSON, source classifier and ordered-row decoding shared by Future formats."""
+"""Source classifier and ordered-row decoding shared by Future formats."""
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable, Mapping
 from hashlib import sha256
 from types import MappingProxyType
@@ -11,7 +10,7 @@ from typing import Final, cast
 from number_compiler.arithmetic.contracts.input_validation import (
     is_object_list_instance,
 )
-from number_compiler.resources.bounded_json import NodeReserver, snapshot_canonical_json
+from number_compiler.sequences.comma.artifact_json import canonical_json_bytes
 from number_compiler.sequences.comma.boundary_chart import PERIOD
 from number_compiler.sequences.comma.future_authority import (
     FutureClassRow,
@@ -28,9 +27,6 @@ from number_compiler.sequences.comma.future_source_mdd import (
 
 SOURCE_COUNT: Final[int] = 2 * 8 * PERIOD
 FUTURE_SOURCE_UNIVERSE: Final[str] = "kind=N,Z; a=2..9; residue=0..923; nested-order"
-MAX_CANDIDATE_BYTES: Final[int] = 2 * 1024 * 1024
-MAX_CANDIDATE_JSON_DEPTH: Final[int] = 16
-MAX_CANDIDATE_JSON_NODES: Final[int] = 1_048_576
 WorkCharger = Callable[[int], None]
 
 
@@ -68,69 +64,6 @@ def decode_control_and_children(
     if control.kind == "fork" and any(child is None for child in children):
         raise ValueError("future Fork row lost an ordered child")
     return control, (children[0], children[1])
-
-
-def canonical_json_bytes(record: Mapping[str, object]) -> bytes:
-    """Encode an artifact deterministically while rejecting non-JSON values."""
-    try:
-        text = json.dumps(
-            record,
-            sort_keys=True,
-            separators=(",", ":"),
-            ensure_ascii=True,
-            allow_nan=False,
-        )
-    except (TypeError, ValueError) as exc:
-        raise ValueError("future candidate contains non-JSON data") from exc
-    return (text + "\n").encode("ascii")
-
-
-def reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
-    """Reject ambiguous JSON objects before artifact admission."""
-    result: dict[str, object] = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError("duplicate future candidate JSON key")
-        result[key] = value
-    return result
-
-
-def decode_future_candidate_json(payload: bytes) -> dict[str, object]:
-    """Read a bounded JSON object while rejecting ambiguous input."""
-    if type(payload) is not bytes:
-        raise TypeError("future candidate must use immutable bytes")
-    if len(payload) > MAX_CANDIDATE_BYTES:
-        raise ValueError("future candidate exceeds the bounded input size")
-    try:
-        raw: object = json.loads(
-            payload.decode("utf-8"), object_pairs_hook=reject_duplicate_keys
-        )
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise ValueError("future candidate is not valid UTF-8 JSON") from exc
-    except RecursionError as exc:
-        raise ValueError(
-            "future candidate JSON exceeds the parser nesting bound"
-        ) from exc
-    if type(raw) is not dict:
-        raise ValueError("future candidate JSON root must be an object")
-    return cast(dict[str, object], raw)
-
-
-def preflight_future_candidate(
-    record: Mapping[str, object],
-    *,
-    charge_work: WorkCharger,
-    reserve_nodes: NodeReserver | None = None,
-) -> dict[str, object]:
-    """Snapshot input under the FutureCID JSON and resource limits."""
-    return snapshot_canonical_json(
-        record,
-        max_bytes=MAX_CANDIDATE_BYTES,
-        max_depth=MAX_CANDIDATE_JSON_DEPTH,
-        max_nodes=MAX_CANDIDATE_JSON_NODES,
-        charge_work=charge_work,
-        reserve_nodes=reserve_nodes,
-    )
 
 
 def future_candidate_sha256(record: Mapping[str, object]) -> str:

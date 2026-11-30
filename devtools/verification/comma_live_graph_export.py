@@ -10,11 +10,13 @@ import json
 from collections.abc import Mapping
 from typing import cast
 
-from number_compiler.sequences.comma.future_codec_common import (
+from number_compiler.sequences.comma.artifact_json import (
     MAX_CANDIDATE_BYTES,
+    reject_duplicate_keys,
+)
+from number_compiler.sequences.comma.future_codec_common import (
     WorkCharger,
     charge_work_amount,
-    reject_duplicate_keys,
 )
 from number_compiler.sequences.comma.future_live_graph import (
     ParsedLiveGraph,

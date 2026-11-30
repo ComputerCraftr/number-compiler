@@ -10,10 +10,10 @@ import pytest
 from number_compiler.sequences.comma import physical_writer_candidate as writer
 from number_compiler.sequences.comma.boundary_chart import BoundaryChart
 from number_compiler.sequences.comma.physical_writer_candidate import (
-    PhysicalFragment,
     physical_first_stop,
     source20_first_stop,
 )
+from number_compiler.sequences.comma.source_sector_candidate import PhysicalFragment
 from tests.support.private_attributes import private_test_attribute
 
 

@@ -30,7 +30,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 number_compiler = [
-    "kernels/comma_semantic_future_v4.json",
+    "kernels/comma_source_cycle_v4.json",
     "py.typed",
 ]
 
