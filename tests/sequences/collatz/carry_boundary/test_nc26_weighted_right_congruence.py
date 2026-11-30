@@ -10,6 +10,7 @@ from io import StringIO
 
 import pytest
 
+from devtools.experiments.collatz.collatz_finite_trace import normalized_trace
 from number_compiler.api.cli import main
 from number_compiler.sequences.collatz.carry_boundary.dyadic_terminal_cocycle import (
     DyadicTerminalFieldAction,
@@ -25,7 +26,6 @@ from number_compiler.sequences.collatz.carry_boundary.weighted_right_congruence 
     exact_double_weight,
     transport_weighted_right_binding,
 )
-from tests.sequences.collatz.support.collatz_finite_trace import normalized_trace
 from tests.support.observation_views import view_value
 
 

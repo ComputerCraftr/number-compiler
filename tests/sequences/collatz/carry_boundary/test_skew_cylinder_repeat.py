@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import pytest
 
+from devtools.experiments.collatz.collatz_finite_trace import physical_values
 from number_compiler.arithmetic.fields.blank_ledger import BlankLedger
 from number_compiler.arithmetic.fields.homogeneous_growth import (
     GrowthArithmeticEvaluator,
@@ -53,7 +54,6 @@ from number_compiler.sequences.collatz.carry_boundary.unified_skew_clock import 
     SkewQuadraticClock,
 )
 from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
-from tests.sequences.collatz.support.collatz_finite_trace import physical_values
 
 
 class _IssuedPowerFactory(Protocol):

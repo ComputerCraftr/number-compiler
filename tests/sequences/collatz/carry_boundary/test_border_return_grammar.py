@@ -2,6 +2,7 @@
 
 import pytest
 
+from devtools.experiments.collatz.collatz_finite_trace import physical_values
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import collatz as collatz_metric_keys
 from number_compiler.sequences.collatz.carry_boundary.border_harmonic_ring import (
@@ -30,7 +31,6 @@ from number_compiler.sequences.collatz.carry_boundary.innovation_port_moore impo
 from number_compiler.sequences.collatz.carry_boundary.temporal_run_quotient import (
     compile_collatz_temporal_run_quotient,
 )
-from tests.sequences.collatz.support.collatz_finite_trace import physical_values
 
 
 def _physical(source: int, ticks: int) -> tuple[int, list[int]]:

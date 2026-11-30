@@ -8,6 +8,10 @@ from contextlib import contextmanager
 from typing import Protocol, cast
 from unittest.mock import patch
 
+from devtools.experiments.collatz.collatz_finite_trace import (
+    normalized_trace,
+    physical_values,
+)
 from number_compiler.arithmetic.fields.blank_ledger import BlankLedger
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.collatz.carry_boundary.border_identity import (
@@ -47,10 +51,6 @@ from number_compiler.sequences.collatz.carry_boundary.unified_skew_chain import 
 )
 from number_compiler.sequences.collatz.carry_boundary.unified_skew_clock import (
     SkewQuadraticClock,
-)
-from tests.sequences.collatz.support.collatz_finite_trace import (
-    normalized_trace,
-    physical_values,
 )
 
 

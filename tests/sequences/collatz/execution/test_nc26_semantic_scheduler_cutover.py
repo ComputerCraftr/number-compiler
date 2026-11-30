@@ -9,6 +9,7 @@ from io import StringIO
 
 import pytest
 
+from devtools.experiments.collatz.collatz_finite_trace import normalized_trace
 from number_compiler.api.cli import main
 from number_compiler.api.cli_requests import parse_request
 from number_compiler.resources.ledger import ResourceLedger
@@ -39,7 +40,6 @@ from number_compiler.sequences.collatz.carry_boundary.skew_cylinder_repeat impor
 from number_compiler.sequences.collatz.execution.temporal_unified_skew_execution import (
     has_unified_source_parent,
 )
-from tests.sequences.collatz.support.collatz_finite_trace import normalized_trace
 
 
 def test_necessary_parent_gate_never_refuses_an_issued_named_parent() -> None:

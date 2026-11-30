@@ -6,6 +6,10 @@ import random
 
 import pytest
 
+from devtools.experiments.power_numbers.power_number_source_oracle import (
+    literal_power_number_radix_port,
+    literal_power_number_sparse_digits,
+)
 from number_compiler.arithmetic.polynomials.primary_jet import PrimaryJetAffineMorphism
 from number_compiler.sequences.power_numbers.numbers import (
     FermatNumberSpec,
@@ -23,10 +27,6 @@ from number_compiler.sequences.power_numbers.source_matrix import (
     demand_unwrapped_inner_digit_stencil,
     demand_unwrapped_inner_radix_port,
     source_no_wrap_guard,
-)
-from tests.sequences.power_numbers.support.power_number_source_oracle import (
-    literal_power_number_radix_port,
-    literal_power_number_sparse_digits,
 )
 
 
