@@ -298,7 +298,12 @@ def read_member_footprint(
         try:
             return read_memory(member.pid)
         except OSError as error:
-            if error.errno not in {errno.EPERM, errno.EACCES, errno.EAGAIN, errno.ESRCH}:
+            if error.errno not in {
+                errno.EPERM,
+                errno.EACCES,
+                errno.EAGAIN,
+                errno.ESRCH,
+            }:
                 raise
             current = process_snapshot().get(member.pid)
             if (

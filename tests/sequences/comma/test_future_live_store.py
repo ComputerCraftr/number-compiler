@@ -94,7 +94,15 @@ def test_empty_registration_refuses_before_resolving_package(
 
 @pytest.mark.parametrize(
     "identity_fault",
-    ("session", "theorem", "contract", "claims_missing", "claims_extra", "scope", "digest"),
+    (
+        "session",
+        "theorem",
+        "contract",
+        "claims_missing",
+        "claims_extra",
+        "scope",
+        "digest",
+    ),
 )
 def test_wrong_release_identity_is_rejected_before_opening_asset(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, identity_fault: str
