@@ -1816,3 +1816,8 @@ session Comma_Symbolic_B32_Raw_Join_Row1_Pilot in comma_symbolic_b32_raw_join_ro
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Raw_Join_Row1_Pilot
+
+session Comma_Symbolic_Future_MDD_Vector_Algebra in comma_symbolic_future_mdd_vector_algebra = Comma_Symbolic_Future_MDD_Mask_Sparse_Parent +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_M204_MDD_Vector_Algebra
