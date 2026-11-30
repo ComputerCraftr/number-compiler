@@ -3,6 +3,8 @@ theory Comma_M204_MDD_Vector_Issuer
     Comma_Symbolic_Future_MDD_Vector_Algebra.Comma_M204_MDD_Vector_Algebra
 begin
 
+unbundle bit_operations_syntax
+
 lemma comma_mdd_vector_fold_nil:
   "foldr f [] z = z"
   by (simp add: comp_def)
@@ -10,6 +12,15 @@ lemma comma_mdd_vector_fold_nil:
 lemma comma_mdd_vector_fold_cons:
   "foldr f (x#xs) z = f x (foldr f xs z)"
   by (simp add: comp_def)
+
+lemma comma_mdd_vector_or_nil:
+  "map2 (\<lambda>a b. (a::nat) OR b) [] [] = []"
+  by simp
+
+lemma comma_mdd_vector_or_cons:
+  "map2 (\<lambda>a b. (a::nat) OR b) (a#xs) (b#ys) =
+    (a OR b) # map2 (\<lambda>a b. a OR b) xs ys"
+  by simp
 
 ML_file "vector_parent.ML"
 

@@ -66,6 +66,55 @@ struct
         @{thms list.map list.size list.case zip.simps zip_Cons_Cons prod.case replicate.simps}
       val zero_spine = put_simpset HOL_basic_ss ctxt |> Simplifier.add_simps
         @{thms list.map}
+      fun cons_parts rhs =
+        let
+          val (with_head,tail) = Thm.dest_comb rhs
+          val (cons,head) = Thm.dest_comb with_head
+          val _ = (case Thm.term_of cons of Const (name,_) =>
+              if name = @{const_name Cons} then () else error "Vector conversion expected Cons"
+            | _ => error "Vector conversion expected Cons")
+        in (cons,head,tail) end
+      fun zip_literal input =
+        let
+          val (with_left,right) = Thm.dest_comb input
+          val (_,left) = Thm.dest_comb with_left
+          val left_size = length (HOLogic.dest_list (Thm.term_of left))
+          val right_size = length (HOLogic.dest_list (Thm.term_of right))
+          val _ = if left_size = right_size then () else error "Vector zip length mismatch"
+          fun loop 0 ct = Conv.rewr_conv (@{thm zip_Nil} RS @{thm eq_reflection}) ct
+            | loop n ct =
+                let
+                  val step = Conv.rewr_conv (@{thm zip_Cons_Cons} RS @{thm eq_reflection}) ct
+                  val (cons,head,tail) = cons_parts (Thm.rhs_of step)
+                  val rest = loop (n-1) tail
+                  val result = Thm.combination
+                    (Thm.combination (Thm.reflexive cons) (Thm.reflexive head)) rest
+                in Thm.transitive step result end
+        in loop left_size input end
+      fun or_literal input =
+        let
+          val (_,zip_ct) = Thm.dest_comb input
+          val (zip_left,right) = Thm.dest_comb zip_ct
+          val (_,left) = Thm.dest_comb zip_left
+          val left_size = length (HOLogic.dest_list (Thm.term_of left))
+          val right_size = length (HOLogic.dest_list (Thm.term_of right))
+          val _ = if left_size = right_size then () else error "Vector OR length mismatch"
+          fun loop 0 ct = Conv.rewr_conv (@{thm comma_mdd_vector_or_nil} RS @{thm eq_reflection}) ct
+            | loop n ct =
+                let
+                  val step = Conv.rewr_conv (@{thm comma_mdd_vector_or_cons} RS @{thm eq_reflection}) ct
+                  val (cons,head,tail) = cons_parts (Thm.rhs_of step)
+                  val (operator,args) = strip_comb (Thm.term_of head)
+                  val (a,b) = (case args of [a,b] => (a,b) | _ => error "Vector OR head shape")
+                  val _ = if operator = or_head andalso literal a andalso literal b then ()
+                    else error "Vector OR head is not a closed literal operation"
+                  val head_eq = #theorem (#mask_or guards a b)
+                  val _ = if Thm.term_of (Thm.lhs_of head_eq) aconv Thm.term_of head then ()
+                    else error "Vector OR certificate changed its exact head"
+                  val rest = loop (n-1) tail
+                  val result = Thm.combination (Thm.combination (Thm.reflexive cons) head_eq) rest
+                in Thm.transitive step result end
+        in loop left_size input end
       fun operands slot id = detail ("vector-slot-" ^ Int.toString slot ^ "-and") (fn () =>
         let
           val (selection,vector) = (case AList.lookup (op =) vectors id of
@@ -100,16 +149,33 @@ struct
               val step = Thm.transitive raw_step pair_step
               val operand = operands slot id
               val tail = fold rest tail_input
-              val substituted = Simplifier.rewrite (put_simpset HOL_basic_ss ctxt |>
-                Simplifier.add_simps [operand,tail]) (Thm.rhs_of step)
+              val substituted = detail ("vector-slot-" ^ Int.toString slot ^ "-substitution") (fn () =>
+                let
+                  val (map_head,zip_input) = Thm.dest_comb (Thm.rhs_of step)
+                  val (zip_left,tail_input') = Thm.dest_comb zip_input
+                  val (zip_head,operand_input) = Thm.dest_comb zip_left
+                  val operand_match = Thm.term_of operand_input aconv Thm.term_of (Thm.lhs_of operand)
+                  val tail_match = Thm.term_of tail_input' aconv Thm.term_of (Thm.lhs_of tail)
+                in
+                  if operand_match andalso tail_match then
+                    let val zipped = Thm.combination (Thm.combination (Thm.reflexive zip_head) operand) tail
+                    in Thm.combination (Thm.reflexive map_head) zipped end
+                  else
+                    let
+                      val _ = Comma_Proof_Profile.report ("Vector slot " ^ Int.toString slot ^
+                        " positioned substitution fallback operand=" ^ Bool.toString operand_match ^
+                        " tail=" ^ Bool.toString tail_match)
+                    in Simplifier.rewrite (put_simpset HOL_basic_ss ctxt |>
+                      Simplifier.add_simps [operand,tail]) (Thm.rhs_of step) end
+                end)
               val final = detail ("vector-slot-" ^ Int.toString slot ^ "-or") (fn () =>
-                Simplifier.rewrite evaluate (Thm.rhs_of substituted))
+                or_literal (Thm.rhs_of substituted))
             in Thm.transitive step (Thm.transitive substituted final) end
       val (zip_head,fold_input) = Thm.dest_comb (Thm.rhs_of parent)
       val folded = fold (map_index I children) fold_input
       val lifted = Thm.combination (Thm.reflexive zip_head) folded
       val zipped = detail "vector-zip-assembly" (fn () =>
-        Simplifier.rewrite evaluate (Thm.rhs_of lifted))
+        zip_literal (Thm.rhs_of lifted))
       val result = Thm.transitive parent (Thm.transitive lifted zipped)
       val expected = @{term comma_mdd_sparse_parent} $ nat period $ child_term $ labels_term $ child_function
       val _ = if Thm.term_of (Thm.lhs_of result) aconv expected andalso
