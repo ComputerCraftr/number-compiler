@@ -108,15 +108,14 @@ with no retained session, theory, executable, test, or documentation caller.
 from the row-14 chain and checked its proof dependencies. The
 `Comma_M204_Root00_Coverage_Benchmark` checked that root 4815's ordered
 children 4748, 4781, and 4814 had the same class-label union as its stored
-root receipt. Its source explicitly described a benchmark without source
-correspondence or release authority. The complete original theories and
-registration remain available in commit `0c94b80f`.
+root receipt. The benchmark checked the stored candidate receipt. The
+original theories and registration remain available in commit `0c94b80f`.
 
 ### Conditional M204 graph and boundary writer
 
 The registered standalone graph experiments at source commit `0c94b80f`
-checked candidate rows and selected N2 receipts without proving their global
-correspondence to the physical source. Sparse MDD mask products formed unions
+checked candidate rows and selected N2 receipts. Exact correspondence with
+the physical source remained an open obligation. Sparse MDD mask products formed unions
 of child supports and gave zero for an absent class. Sorted lookup alignment
 proved equality as the lookup advanced. The source fork and terminal bridges
 preserved North then Zero ordering and first-terminal semantics under their
@@ -128,8 +127,8 @@ M204 table. Its words represented proof-certificate state. Matching the vertex
 set to the live list and authenticating physical source edges were separate
 obligations. The conditional release additionally assumed checked graph/source
 closure and a finite exponent-five entry filter. Under those premises it
-assembled source-20 uniqueness and weighted writer cuts. It did not export a
-production artifact. The complete derivations and generated rows are retained
+assembled source-20 uniqueness and weighted writer cuts. The complete
+derivations and generated rows are retained
 in the original theories under `proofs/isabelle/families/comma/` at commit
 `0c94b80f`.
 
@@ -158,11 +157,11 @@ session directories at commit `0c94b80f`.
 Five standalone checks from the September 2026 Comma record had no remaining
 registered proof, test, or tool consumers after the source-cycle cutover.
 Their full statements and proofs are available in their named session
-directories at commit `b929fa4b`.
+directories at commit `0c94b80f`.
 
 `Comma_AddSub_Entry_Core_Bridge` refined the admitted C1 entry key to the
-existing diagonal key and derived its port locator when the decoded offset is
-at most 98. The result did not establish a successor-closed decade atom.
+existing diagonal key and derived its port locator for decoded offsets at
+most 98. The proof scope ends at entry admission and port lookup.
 `Comma_Cycle_Spatial_Moore` classified the 90 zero-inclusive sector ports into
 19 observation classes. Its orbit-position key cancels the sector's gcd with
 10 and applies a modular inverse, with a separate off-orbit value. The finite
@@ -170,7 +169,7 @@ check established the observation and transition formulas for all legal ports.
 
 `Comma_Decade_Masks` developed simultaneous safety updates whose two fork
 children are evaluated against the old masks. `Comma_Sector_Mask_Instance`
-constructed the first decade row from the short-sector DAG without establishing
-all 46 source fibers or all-stop coverage. `Comma_Fast_Rank_Smoke` was a
+constructed the first decade row from the short-sector DAG. Closure over
+all 46 source fibers and stop positions remained open for that construction. `Comma_Fast_Rank_Smoke` was a
 first-phase performance probe. Their dated outcomes remain in the
 [September Comma sprint record](../../sprints/week-of-2026-09-27/comma.md).
