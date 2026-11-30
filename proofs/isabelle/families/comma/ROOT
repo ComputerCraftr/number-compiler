@@ -2196,3 +2196,7 @@ session Comma_Symbolic_Source_Live_Cycle_Issuer in comma_symbolic_source_live_cy
 session Comma_Symbolic_Source_Live_Cycle_Batch_000 in comma_symbolic_source_live_cycle_batch_000 = Comma_Symbolic_Source_Live_Cycle_Issuer +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_Source_Live_Cycle_Batch_000
+
+session Comma_Symbolic_Source_Live_Cycle_Batch_308 in comma_symbolic_source_live_cycle_batch_308 = Comma_Symbolic_Source_Live_Cycle_Issuer +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_Source_Live_Cycle_Batch_308
