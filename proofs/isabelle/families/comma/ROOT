@@ -1082,11 +1082,6 @@ session Comma_Decisive_C1_Entry_Audit in comma_decisive_c1_entry_audit = Comma_D
   theories
     Comma_Decisive_C1_Entry_Audit
 
-session Comma_Symbolic_B32_Base_Row_Smoke in comma_symbolic_b32_base_row_smoke = Comma_Symbolic_B32_Dyadic +
-  options [document = false, quick_and_dirty = false]
-  theories
-    Comma_Symbolic_B32_Base_Row_Smoke
-
 session Comma_Symbolic_Full_Source_Complement in comma_symbolic_full_source_complement = Comma_Symbolic_Full_Source_Bucket +
   options [document = false, quick_and_dirty = false]
   theories
@@ -1161,11 +1156,6 @@ session Comma_Symbolic_Future_MDD_Mask_Product in comma_symbolic_future_mdd_mask
   theories
     Comma_M204_MDD_Mask_Product
 
-session Comma_Symbolic_B32_Prefix_Base in comma_symbolic_b32_prefix_base = Comma_Symbolic_Sparse_Insert_Prefix +
-  options [document = false, quick_and_dirty = false]
-  theories
-    Comma_Symbolic_B32_Prefix_Base
-
 session Comma_Symbolic_B32_Base_Row_Issuer in comma_symbolic_b32_base_row_issuer = Comma_Symbolic_Sparse_Insert_Prefix +
   options [document = false, quick_and_dirty = false]
   theories
@@ -1199,12 +1189,6 @@ session Comma_Symbolic_Future_MDD_Mask_Literal in comma_symbolic_future_mdd_mask
   options [document = false, quick_and_dirty = false]
   theories
     Comma_M204_MDD_Mask_Literal
-
-session Comma_Symbolic_B32_Edge_0_1_Probe in comma_symbolic_b32_edge_0_1_probe = Comma_Symbolic_B32_Base_Row_One_Pilot +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_Symbolic_Sparse_Compact_Real_Candidate
-  theories
-    Comma_Symbolic_B32_Edge_0_1_Probe
 
 session Comma_Symbolic_Source20_Writer in comma_symbolic_source20_writer = Comma_Symbolic_Global_Root +
   options [document = false, quick_and_dirty = false]
@@ -1563,26 +1547,10 @@ session Comma_Symbolic_B32_Raw_Join_Cells in comma_symbolic_b32_raw_join_cells =
   theories
     Comma_Symbolic_B32_Raw_Join_Cells
 
-session Comma_Symbolic_B32_Raw_Join_Cells_Smoke in comma_symbolic_b32_raw_join_cells_smoke = Comma_Symbolic_B32_Raw_Join_Cells +
-  options [document = false, quick_and_dirty = false]
-  theories
-    Comma_Symbolic_B32_Raw_Join_Cells_Smoke
-
 session Comma_Symbolic_Future_MDD_Lookup_Alignment in comma_symbolic_future_mdd_lookup_alignment = Comma_Symbolic_Future_MDD_Mask_Sparse_Issuer +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_M204_MDD_Lookup_Alignment
-
-session Comma_Symbolic_B32_Raw_Join_Row0_Pilot in comma_symbolic_b32_raw_join_row0_pilot = Comma_Symbolic_B32_Level_0 +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_Symbolic_B32_Raw_Join_Cells
-  theories
-    Comma_Symbolic_B32_Raw_Join_Row0_Pilot
-
-session Comma_Symbolic_B32_Raw_Join_Row1_Pilot in comma_symbolic_b32_raw_join_row1_pilot = Comma_Symbolic_B32_Raw_Join_Row0_Pilot +
-  options [document = false, quick_and_dirty = false]
-  theories
-    Comma_Symbolic_B32_Raw_Join_Row1_Pilot
 
 session Comma_Symbolic_Future_MDD_Vector_Algebra in comma_symbolic_future_mdd_vector_algebra = Comma_Symbolic_Future_MDD_Mask_Sparse_Parent +
   options [document = false, quick_and_dirty = false]
