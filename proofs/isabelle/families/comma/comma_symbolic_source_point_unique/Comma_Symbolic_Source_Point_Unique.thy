@@ -123,9 +123,54 @@ proof -
   show ?thesis by (rule comma_near_chart_landmine(2)[OF sector exp refl chart landmine])
 qed
 
+theorem comma_source_point_boundary_terminal:
+  assumes boundary: "comma_boundary_valid q"
+    and exponent: "5 \<le> p" and phase: "snd (snd q) = p mod 924"
+    and trace: "comma_source_point_trace (snd (snd q)) (comma_finite_initial q) n terminal"
+  obtains duration endpoint where
+    "comma_unique_literal_path duration (comma_boundary_value q p) endpoint"
+    "\<And>v. comma_child endpoint v \<longleftrightarrow>
+      (case terminal of Comma_Terminal_Fork a \<Rightarrow>
+        v = comma_near_boundary a (p+n) \<or> v = comma_zero_boundary a (p+n)
+      | Comma_Terminal_Landmine \<Rightarrow> False)"
+proof -
+  obtain kind digit r where q: "q = (kind,digit,r)" by (cases q; auto)
+  have admitted: "comma_round_admitted (comma_finite_initial q)"
+    using boundary by (cases kind; auto simp: q comma_boundary_valid_def comma_finite_initial_def)
+  have initial: "comma_chart_value p (comma_finite_initial q) = comma_boundary_value q p"
+    by (rule comma_chart_initial_refines_boundary[OF boundary])
+  obtain duration last chart steps where chart: "comma_round_admitted chart"
+    and receipt: "comma_symbolic_round_receipt (p+n) chart =
+      (steps,last,comma_source_trace_terminal_result terminal)"
+    and path: "comma_unique_literal_path duration (comma_boundary_value q p) (comma_chart_value (p+n) last)"
+    using comma_source_point_trace_unique[OF trace exponent admitted phase] initial by metis
+  have final_exp: "5 \<le> p+n" using exponent by simp
+  note facts = comma_symbolic_round_terminal_chart[OF chart, of "p+n"] receipt
+  have terminal_chart: "comma_round_admitted last"
+    using facts by (cases terminal; simp add: comma_source_trace_terminal_result_def)
+  have children: "comma_child (comma_chart_value (p+n) last) v \<longleftrightarrow>
+      (case terminal of Comma_Terminal_Fork a \<Rightarrow>
+        v = comma_near_boundary a (p+n) \<or> v = comma_zero_boundary a (p+n)
+      | Comma_Terminal_Landmine \<Rightarrow> False)" for v
+  proof (cases terminal)
+    case Comma_Terminal_Landmine
+    have law: "comma_finite_step ((p+n) mod 924) last = Comma_Landmine 0"
+      using facts Comma_Terminal_Landmine by (simp add: comma_source_trace_terminal_result_def)
+    show ?thesis using comma_terminal_chart_landmine_no_child[OF terminal_chart final_exp law]
+      Comma_Terminal_Landmine by auto
+  next
+    case (Comma_Terminal_Fork a)
+    have law: "comma_finite_step ((p+n) mod 924) last = Comma_Fork a 0"
+      using facts Comma_Terminal_Fork by (simp add: comma_source_trace_terminal_result_def)
+    show ?thesis using comma_terminal_chart_ordered_children[OF terminal_chart final_exp law, of v]
+      Comma_Terminal_Fork by simp
+  qed
+  show thesis by (rule that[OF path children])
+qed
+
 ML \<open>
   val checked = @{thms comma_source_point_round_unique comma_source_point_trace_unique
-    comma_terminal_chart_ordered_children comma_terminal_chart_landmine_no_child};
+    comma_terminal_chart_ordered_children comma_terminal_chart_landmine_no_child comma_source_point_boundary_terminal};
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "Unique source point trace"
     (Comma_Proof_Dependency_Audit.native_paths @ Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
 \<close>
