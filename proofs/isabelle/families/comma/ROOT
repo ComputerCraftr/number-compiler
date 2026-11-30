@@ -2623,3 +2623,8 @@ session Comma_Source20_Prelude_Round_Requests in comma_source20_prelude_round_re
 session Comma_Descriptor_Program_Fold in comma_descriptor_program_fold = Comma_Finite_Sector_Program +
   options [document = false, quick_and_dirty = false]
   theories Comma_Descriptor_Program_Fold
+
+session Comma_Source20_Finite_Prefix_Query in comma_source20_finite_prefix_query = Comma_Source20_Query_Contract +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Source20_Finite_Prefix_Program
+  theories Comma_Source20_Finite_Prefix_Query
