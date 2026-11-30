@@ -11,6 +11,7 @@ from number_compiler.arithmetic.fields.digit_formula import (
     multiply_add_formula,
     root_to_int,
 )
+from number_compiler.arithmetic.fields.radix import reverse_radix_integer
 from number_compiler.arithmetic.formula.formula import FormulaArena
 from number_compiler.arithmetic.formula.types import RadixSpec
 from number_compiler.projection.collatz_orbits.binary import collatz_values
@@ -44,6 +45,22 @@ def test_generic_multiply_divide_monoid_formulas() -> None:
             r = digit_root_from_int(6 * n, arena, spec)
             out, _ = divide_formula(arena, r, spec, 6)
             assert root_to_int(arena, out, spec) == n
+
+
+@pytest.mark.parametrize("seed", (0, 1, 6, 22, 196))
+def test_binary_five_reversal_composition_matches_literal_orbit(seed: int) -> None:
+    expected = value = seed
+    spec = DigitSpec(2)
+    for _ in range(16):
+        assert value == expected
+        expected = 5 * int(format(expected, "b")[::-1], 2)
+
+        arena = FormulaArena()
+        reflected = reverse_radix_integer(value, spec.base)
+        source = digit_root_from_int(reflected, arena, spec)
+        result, _ = multiply_add_formula(arena, source, spec, 5)
+        value = root_to_int(arena, result, spec)
+    assert value == expected
 
 
 def test_reverse_add_exact_digits_all_bases() -> None:

@@ -8,26 +8,52 @@ data or proof authority and are excluded from the wheel.
 
 ## Finite extracts
 
-Retrieved on 2026-11-29. Each extract retains only the listed data rows from
-the linked b-file. Original indices and values are preserved, with whitespace
-normalized as needed and source comments omitted. The local loader verifies
-the extracted bytes against [SHA256SUMS](SHA256SUMS).
+Retrieved on 2026-11-29 except for the four rows identified below. Each
+extract retains only the listed data rows from the linked b-file. Original
+indices and values are preserved, with whitespace normalized as needed and
+source comments omitted. The local loader verifies the extracted bytes
+against [SHA256SUMS](SHA256SUMS).
 
 | OEIS entry | Source b-file | Original first index | Retained indices | Test interpretation |
 | --- | --- | ---: | --- | --- |
 | [A000040](https://oeis.org/A000040) | [b000040.txt](https://oeis.org/A000040/b000040.txt) | 1 | 1–100 | One-based prime rank. Selection starting at 2 uses rank minus one. |
 | [A000720](https://oeis.org/A000720) | [b000720.txt](https://oeis.org/A000720/b000720.txt) | 1 | 1–100, 1,000, 10,000, 100,000 | Prime count through the inclusive cut. |
 | [A000225](https://oeis.org/A000225) | [b000225.txt](https://oeis.org/A000225/b000225.txt) | 0 | 0–31 | Mersenne values by exponent. The production source starts at exponent 1. |
+| [A000351](https://oeis.org/A000351) | [b000351.txt](https://oeis.org/A000351/b000351.txt) | 0 | 0–40 | Source powers `5^n`. Exact decimal windows feed the independent continuant and cylinder oracles. |
 | [A000043](https://oeis.org/A000043) | [b000043.txt](https://oeis.org/A000043/b000043.txt) | 1 | 1–8 | Positive Mersenne-prime exponents by rank. |
 | [A000668](https://oeis.org/A000668) | [b000668.txt](https://oeis.org/A000668/b000668.txt) | 1 | 1–8 | Positive Mersenne-prime values at the corresponding ranks. |
 | [A000215](https://oeis.org/A000215) | [b000215.txt](https://oeis.org/A000215/b000215.txt) | 0 | 0–8 | Fermat values by index. |
 | [A006577](https://oeis.org/A006577) | [b006577.txt](https://oeis.org/A006577/b006577.txt) | 1 | 1–64 | Ordinary Collatz ticks from the seed through its first 1. An accelerated odd step takes one tick plus the number of ensuing halvings. |
 | [A008884](https://oeis.org/A008884) | [b008884.txt](https://oeis.org/A008884/b008884.txt) | 0 | 0–111 | Ordinary seed-27 Collatz orbit through its first 1. |
 | [A006960](https://oeis.org/A006960) | [b006960.txt](https://oeis.org/A006960/b006960.txt) | 0 | 0–20 | Ordinary decimal reverse/add from seed 196, including the seed at tick zero. |
+| [A036447](https://oeis.org/A036447) | [b036447.txt](https://oeis.org/A036447/b036447.txt) | 0 | 0–16 | Seed 1, double then reverse decimal digits. Live `2rev10` tick `n + 1` equals `2 * a(n)`. |
+| [A045539](https://oeis.org/A045539) | [b045539.txt](https://oeis.org/A045539/b045539.txt) | 0 | 0–16 | Seed 1, multiply by five then reverse decimal digits. Live `5rev10` tick `n + 1` equals `5 * a(n)`. |
+| [A065318](https://oeis.org/A065318) | [b065318.txt](https://oeis.org/A065318/b065318.txt) | 1 | 1–8 | Decimal seeds whose first palindrome occurs after exactly 24 reverse/add ticks. The row index orders the seeds. |
 | [A386792](https://oeis.org/A386792) | [b386792.txt](https://oeis.org/A386792/b386792.txt) | 0 | 0–32 | Antihydra arithmetic state `a` from 8, indexed by arithmetic returns. |
+
+The extracts retrieved on 2026-11-30 are A000351 (b-file by T. D. Noe),
+A036447 (Harvey P. Dale), A045539 (Alois P. Heinz), and A065318
+(Vincenzo Librandi). The A006960 b-file credits T. D. Noe and Michael Lee.
 
 The Mersenne-prime extracts give positive controls only. The Fermat values give
 arithmetic controls only. The Antihydra extract supplies no tape or ledger data.
+
+## Sequence and projection coverage
+
+The [CLI capability inventory](../../../docs/cli.md#output-and-observations)
+lists the registered families and observation views. These are the independent
+reference paths for their mathematical outputs.
+
+| Family or projection | Published reference | Literal and specialized coverage |
+| --- | --- | --- |
+| `reverse-add` endpoint, digits, palindrome search | A006960 decimal orbit, A065318 decimal first-hit seeds | Seeded digit formulas in bases 2, 3, 5, 10 and 16, binary and ternary powered owners and residues, decimal residue, carry and source-clock checks. A006960 supplies a finite orbit prefix. |
+| `2rev10` endpoint and digits, `5rev10` endpoint and digits | A036447 and A045539, shifted and scaled after a separate seed tick | Other seeds, including zero and sources with trailing zeros, use literal decimal recurrence. Existing tests cover `2rev10` palindrome search and the residue, carry, digit-field, ordered-matrix and closed endpoints. |
+| Binary ×5 reversal arithmetic | Literal comparison | The generic radix reversal and multiply formula compose against a binary string oracle. The CLI registry exposes `5rev10`. |
+| Collatz physical ticks, accelerated events and radix projections | A008884 orbit and A006577 first-1 ticks | Literal parity and halving oracles check event words, arithmetic and transport. Radix 2, 3 and multiples of 6 are views of the same ordinary trajectory. |
+| Antihydra arithmetic, tape, safety and Mahler CF | A386792 arithmetic returns, A000351 CF source powers | Tape, clock and guarded arithmetic retain literal checks. CF tests cut significant `5^n` digits for the cylinder, equivalent moving windows of `5^n` and `2^(-n)`, and zero-filled fixed-cut residues. The digit-to-coefficient map adds one at every position. The 539/540 boundary and specialized consumer tests remain. |
+| Comma `a367620`, gap and first-stop projections | A367620 for one-based terms | Literal fork, gap and stop oracles exercise the other projections and certificate checks. |
+| Prime selection and inclusive rank | A000040 and A000720 | Existing source and wheel tests cover shifted starts, coordinates, rank and prefix consumers. |
+| Fermat and Mersenne endpoint, primality, factor and root views | A000215, A000225, A000043 and A000668 | Existing exact formula and certificate tests cover the other number-theory outputs. |
 
 ## A367620
 
