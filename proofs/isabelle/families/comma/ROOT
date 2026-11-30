@@ -2033,3 +2033,28 @@ session Comma_Symbolic_Future_N2_Child_4848 in comma_symbolic_future_n2_child_48
   options [document = false, quick_and_dirty = false]
   theories
     Comma_M204_N2_Child_4848
+
+session Comma_Symbolic_Future_N2_Child_4856 in comma_symbolic_future_n2_child_4856 = Comma_Symbolic_Future_N2_Child_4848 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_M204_N2_Child_4856
+
+session Comma_Symbolic_Future_N2_Child_4864 in comma_symbolic_future_n2_child_4864 = Comma_Symbolic_Future_N2_Child_4856 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_M204_N2_Child_4864
+
+session Comma_Symbolic_Future_N2_Child_4872 in comma_symbolic_future_n2_child_4872 = Comma_Symbolic_Future_N2_Child_4864 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_M204_N2_Child_4872
+
+session Comma_Symbolic_Future_N2_Child_4880 in comma_symbolic_future_n2_child_4880 = Comma_Symbolic_Future_N2_Child_4872 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_M204_N2_Child_4880
+
+session Comma_Symbolic_Future_N2_Child_4881 in comma_symbolic_future_n2_child_4881 = Comma_Symbolic_Future_N2_Child_4880 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_M204_N2_Child_4881
