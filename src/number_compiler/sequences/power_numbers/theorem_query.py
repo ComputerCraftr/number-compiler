@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from number_compiler.arithmetic.automata.program_word import from_runs
-from number_compiler.arithmetic.contracts.family_identity import family_id
+from number_compiler.arithmetic.contracts.family_identity import FamilyId, family_id
 from number_compiler.projection.output_quotient import SpecialSourceGuard
 from number_compiler.sequences.power_numbers.admission import (
     require_special_candidate_budget,
@@ -28,6 +28,7 @@ if TYPE_CHECKING:
         FactoredRadixProjection,
         SpecialDepthCertificateSummary,
     )
+    from number_compiler.sequences.power_numbers.germ import SpecialGermConstraintState
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,17 +51,88 @@ class SpecialTheoremResolution:
         return self.source_guard.resolved
 
 
-def fermat_binomial_resolution(
+def fermat_terminal(
     result: SpecialTheoremResolution,
-    family: str,
-    parameter: int,
-    *,
+    source: tuple[str, int],
+    constraint: SpecialGermConstraintState | None,
     include_factor: bool,
 ) -> SpecialTheoremResolution | None:
-    """Transport the complete F5 terminal witness through the query cache."""
+    """Transport an admitted F4 or F5 terminal proof through the query cache."""
+    family, parameter = source
     certificate = result.primality
-    if family != "fermat" or parameter != 5 or certificate is None:
+    if family != "fermat" or parameter not in (4, 5):
         return None
+    if certificate is None:
+        if parameter == 4 and (
+            result.source_guard.method == "fermat-source-signed-rotation"
+            or result.projection_method == "fermat-source-signed-rotation"
+        ):
+            raise ValueError("invalid cached Fermat signed-rotation certificate")
+        return None
+    if parameter == 4:
+        from number_compiler.api.sequence_types import SpecialDepthCertificateSummary
+        from number_compiler.sequences.power_numbers.certificate import (
+            FERMAT_FOUR_SIGNED_ROTATION_METHOD,
+        )
+
+        guard = result.source_guard
+        if (
+            type(certificate) is SpecialDepthCertificateSummary
+            and certificate.method != FERMAT_FOUR_SIGNED_ROTATION_METHOD
+            and guard.method != FERMAT_FOUR_SIGNED_ROTATION_METHOD
+            and result.projection_method != FERMAT_FOUR_SIGNED_ROTATION_METHOD
+        ):
+            return None
+        expected_failure = (
+            None if constraint is None else constraint.constraint_failure_bit
+        )
+        if expected_failure is not None and guard.failure_bit is not expected_failure:
+            raise ValueError("cached Fermat terminal contradicts refined source mask")
+        if (
+            type(certificate) is not SpecialDepthCertificateSummary
+            or result.family != family
+            or result.parameter != parameter
+            or certificate.family is not FamilyId.FERMAT
+            or certificate.parameter != parameter
+            or certificate.modulus_bits != 17
+            or certificate.status != "prime"
+            or certificate.method != FERMAT_FOUR_SIGNED_ROTATION_METHOD
+            or type(certificate.construction_raw_squarings) is not int
+            or certificate.construction_raw_squarings not in (0, 11)
+            or type(certificate.specialization_raw_squarings) is not int
+            or certificate.specialization_raw_squarings != 0
+            or type(certificate.scalable_construction) is not bool
+            or certificate.scalable_construction
+            != (certificate.construction_raw_squarings == 0)
+            or certificate
+            != SpecialDepthCertificateSummary(
+                FamilyId.FERMAT,
+                4,
+                17,
+                "prime",
+                FERMAT_FOUR_SIGNED_ROTATION_METHOD,
+                construction_raw_squarings=certificate.construction_raw_squarings,
+                scalable_construction=certificate.scalable_construction,
+            )
+            or type(certificate.carrier_states_enumerated) is not int
+            or certificate.carrier_states_enumerated != 0
+            or certificate.factor_witness is not None
+            or result.factor_witness is not None
+            or result.etale_ring_multiplications != 0
+            or result.factor_query_status not in ("not-requested", "not-applicable")
+            or guard.family != family
+            or guard.parameter != parameter
+            or guard.failure_bit is not False
+            or guard.method != certificate.method
+            or result.projection_method != certificate.method
+        ):
+            raise ValueError("invalid cached Fermat signed-rotation certificate")
+        status = "not-applicable" if include_factor else "not-requested"
+        return (
+            result
+            if result.factor_query_status == status
+            else replace(result, factor_query_status=status)
+        )
     from number_compiler.sequences.power_numbers.certificate import (
         FERMAT_FIVE_BINOMIAL_FACTOR,
         FERMAT_FIVE_BINOMIAL_METHOD,

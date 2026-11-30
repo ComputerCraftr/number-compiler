@@ -1,0 +1,117 @@
+"""Bind generated Isabelle proof receipts to the exact packaged inputs."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from hashlib import sha256
+from pathlib import Path
+from typing import Protocol
+
+from devtools.checks.validation_policy import (
+    ISABELLE_JAVA_OPTIONS,
+    PYTHON_COMMAND,
+    ExecutionPolicy,
+)
+from devtools.paths import isabelle_root
+from devtools.runs import EvidenceRun
+
+
+class _GuardedExport(Protocol):
+    def __call__(
+        self,
+        run: EvidenceRun,
+        name: str,
+        command: tuple[str, ...],
+        policy: ExecutionPolicy,
+        *,
+        acceptance: bool,
+    ) -> bool: ...
+
+
+@dataclass(frozen=True, slots=True)
+class NativeProofExport:
+    name: str
+    session: str
+    theorem: str
+    export_name: str
+    package_path: str
+    verify: Callable[[Path, Path], str]
+
+    def check(
+        self,
+        run: EvidenceRun,
+        executable: str,
+        execute: _GuardedExport,
+        *,
+        acceptance: bool,
+    ) -> bool:
+        step = f"{self.name}-native-export"
+        directory = run.path / step
+        directory.mkdir()
+        theory = self.theorem.rpartition(".")[0]
+        command = (
+            executable,
+            "env",
+            f"ISABELLE_TOOL_JAVA_OPTIONS={ISABELLE_JAVA_OPTIONS}",
+            executable,
+            "export",
+            "-n",
+            "-d",
+            str(isabelle_root(run.root)),
+            "-O",
+            str(directory),
+            "-x",
+            f"{self.session}.{theory}:{self.export_name}",
+            self.session,
+        )
+        if not execute(run, step, command, PYTHON_COMMAND, acceptance=acceptance):
+            return False
+        package_identity = f"{self.name}-native-package-identity"
+        try:
+            digest = self.verify(
+                directory, run.root / "src" / "number_compiler" / self.package_path
+            )
+        except (OSError, ValueError) as error:
+            run.record(
+                {"name": package_identity, "outcome": "rejected", "detail": str(error)}
+            )
+            return False
+        run.record(
+            {
+                "name": package_identity,
+                "outcome": "verified",
+                "artifact_sha256": digest,
+            }
+        )
+        return True
+
+
+def exact_native_payload(
+    export_root: Path, packaged_asset: Path, export_name: str, label: str
+) -> tuple[bytes, str]:
+    """Read exactly one native export and require byte-identical package data."""
+    candidates = tuple(sorted(export_root.rglob(export_name)))
+    if len(candidates) != 1 or not candidates[0].is_file():
+        found = ", ".join(str(path) for path in candidates) or "none"
+        raise ValueError(
+            f"expected one {label} from the native build: "
+            f"{export_name} under {export_root}; found {found}"
+        )
+    native_path = candidates[0]
+    native = native_path.read_bytes()
+    try:
+        packaged = packaged_asset.read_bytes()
+    except FileNotFoundError as error:
+        raise ValueError(
+            f"packaged {label} missing for native export {native_path}: {packaged_asset}"
+        ) from error
+    native_digest = sha256(native).hexdigest()
+    if native != packaged:
+        packaged_digest = sha256(packaged).hexdigest()
+        raise ValueError(
+            f"packaged {label} differs from the native export: "
+            f"{packaged_asset} sha256={packaged_digest}; "
+            f"{native_path} sha256={native_digest}"
+        )
+    return native, native_digest

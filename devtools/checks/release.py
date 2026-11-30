@@ -27,6 +27,7 @@ from devtools.checks.isabelle_session_watchdog import (
     parse_session_inventory,
     session_build_summary,
 )
+from devtools.checks.native_proof_exports import NativeProofExport
 from devtools.checks.process_guard import (
     DEADLINE_ENV,
     MEMORY_BUDGET_ENV,
@@ -795,57 +796,14 @@ def comma_release_export(run: EvidenceRun, executable: str) -> bool:
         SOURCE_CYCLE_THEOREM,
     )
 
-    session, theorem = SOURCE_CYCLE_SESSION, SOURCE_CYCLE_THEOREM
-    export_name, asset_name = SOURCE_CYCLE_NATIVE_EXPORT, SOURCE_CYCLE_RELEASE_ASSET
-    verifier = verify_source_cycle_native_export
-
-    export_root = run.path / "comma-native-export"
-    export_root.mkdir()
-    release_theory = theorem.rpartition(".")[0]
-    if not execute(
-        run,
-        "comma-native-export",
-        _isabelle_environment_command(
-            executable,
-            (f"ISABELLE_TOOL_JAVA_OPTIONS={ISABELLE_JAVA_OPTIONS}",),
-            (
-                "export",
-                "-n",
-                "-d",
-                str(isabelle_root(run.root)),
-                "-O",
-                str(export_root),
-                "-x",
-                f"{session}.{release_theory}:{export_name}",
-                session,
-            ),
-        ),
-        PYTHON_COMMAND,
-        acceptance=True,
-    ):
-        return False
-    try:
-        digest = verifier(
-            export_root,
-            run.root / "src" / "number_compiler" / "kernels" / asset_name,
-        )
-    except (OSError, ValueError, PermissionError) as error:
-        run.record(
-            {
-                "name": "comma-native-package-identity",
-                "outcome": "rejected",
-                "detail": str(error),
-            }
-        )
-        return False
-    run.record(
-        {
-            "name": "comma-native-package-identity",
-            "outcome": "verified",
-            "artifact_sha256": digest,
-        }
-    )
-    return True
+    return NativeProofExport(
+        "comma",
+        SOURCE_CYCLE_SESSION,
+        SOURCE_CYCLE_THEOREM,
+        SOURCE_CYCLE_NATIVE_EXPORT,
+        "kernels/" + SOURCE_CYCLE_RELEASE_ASSET,
+        verify_source_cycle_native_export,
+    ).check(run, executable, execute, acceptance=True)
 
 
 def _run(
@@ -909,6 +867,19 @@ def _run(
                 acceptance=acceptance,
             )
             passed = proof_passed and passed
+            if proof_passed:
+                from devtools.checks.installed_distribution import (
+                    fermat_four_native_export,
+                )
+
+                anchor = fermat_four_native_export()
+                if not options.session or anchor.session in options.session:
+                    passed = (
+                        anchor.check(
+                            run, options.isabelle, execute, acceptance=acceptance
+                        )
+                        and passed
+                    )
             if proof_passed and acceptance and options.suite == "all":
                 passed = comma_release_export(run, options.isabelle) and passed
         run.finish("completed" if passed else "failed")

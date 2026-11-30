@@ -15,6 +15,7 @@ from hashlib import sha256
 from pathlib import Path
 from time import perf_counter
 
+from devtools.checks.native_proof_exports import NativeProofExport, exact_native_payload
 from devtools.checks.package_contracts import DEVELOPER_ROOTS
 from number_compiler.api.family_registry import family_spec
 from number_compiler.arithmetic.contracts.family_identity import family_id
@@ -47,39 +48,9 @@ def comma_installed_reference_cases(root: Path) -> tuple[tuple[int, int], ...]:
     return cases
 
 
-def _comma_native_payload(
-    export_root: Path, packaged_asset: Path, export_name: str
-) -> tuple[bytes, str]:
-    """Read exactly one native export and require byte-identical package data."""
-    candidates = tuple(sorted(export_root.rglob(export_name)))
-    if len(candidates) != 1 or not candidates[0].is_file():
-        found = ", ".join(str(path) for path in candidates) or "none"
-        raise ValueError(
-            f"expected one symbolic comma artifact from the native build: "
-            f"{export_name} under {export_root}; found {found}"
-        )
-    native_path = candidates[0]
-    native = native_path.read_bytes()
-    try:
-        packaged = packaged_asset.read_bytes()
-    except FileNotFoundError as error:
-        raise ValueError(
-            f"packaged comma artifact missing for native export {native_path}: "
-            f"{packaged_asset}"
-        ) from error
-    native_digest = sha256(native).hexdigest()
-    if native != packaged:
-        packaged_digest = sha256(packaged).hexdigest()
-        raise ValueError(
-            f"packaged comma artifact differs from the native export: "
-            f"{packaged_asset} sha256={packaged_digest}; "
-            f"{native_path} sha256={native_digest}"
-        )
-    return native, native_digest
-
-
 SOURCE_CYCLE_NATIVE_EXPORT = "comma/source-cycle-v4.json"
 SOURCE_CYCLE_RELEASE_ASSET = "comma_source_cycle_v4.json"
+_FERMAT_FOUR_NATIVE_EXPORT = "fermat-four-source-anchor-v1.json"
 
 
 def verify_source_cycle_native_export(export_root: Path, packaged_asset: Path) -> str:
@@ -88,8 +59,8 @@ def verify_source_cycle_native_export(export_root: Path, packaged_asset: Path) -
     The source-cycle registry remains empty until the full checked release is
     available. This candidate gate never creates a registration or digest.
     """
-    native, native_digest = _comma_native_payload(
-        export_root, packaged_asset, SOURCE_CYCLE_NATIVE_EXPORT
+    native, native_digest = exact_native_payload(
+        export_root, packaged_asset, SOURCE_CYCLE_NATIVE_EXPORT, "comma artifact"
     )
     from number_compiler.sequences.comma.source_cycle_store import (
         decode_source_cycle_release,
@@ -116,6 +87,66 @@ def verify_source_cycle_native_export(export_root: Path, packaged_asset: Path) -
             "source-cycle approval changed during export verification"
         )
     return native_digest
+
+
+def _verify_fermat_four_native_export(export_root: Path, packaged_asset: Path) -> str:
+    from number_compiler.sequences.power_numbers.fermat_order_witness import (
+        decode_fermat_four_anchor,
+    )
+
+    native, digest = exact_native_payload(
+        export_root, packaged_asset, _FERMAT_FOUR_NATIVE_EXPORT, "Fermat anchor"
+    )
+    decode_fermat_four_anchor(native)
+    return digest
+
+
+def fermat_four_native_export() -> NativeProofExport:
+    from number_compiler.sequences.power_numbers.fermat_order_witness import (
+        FERMAT_FOUR_ANCHOR_ASSET,
+        FERMAT_FOUR_ANCHOR_SESSION,
+        FERMAT_FOUR_ANCHOR_THEOREM,
+    )
+
+    return NativeProofExport(
+        "fermat-four",
+        FERMAT_FOUR_ANCHOR_SESSION,
+        FERMAT_FOUR_ANCHOR_THEOREM,
+        _FERMAT_FOUR_NATIVE_EXPORT,
+        FERMAT_FOUR_ANCHOR_ASSET,
+        _verify_fermat_four_native_export,
+    )
+
+
+def _verify_fermat_four_cli(stdout: str) -> None:
+    from number_compiler.sequences.power_numbers.certificate import (
+        FERMAT_FOUR_SIGNED_ROTATION_METHOD,
+    )
+
+    packet = string_keyed_mapping(json.loads(stdout)) or {}
+    info = string_keyed_mapping(packet.get("info")) or {}
+    primality = string_keyed_mapping(info.get("number-theory.primality")) or {}
+    certificate = string_keyed_mapping(primality.get("certificate")) or {}
+    if (
+        packet.get("family") != "fermat"
+        or packet.get("index") != 4
+        or "value" not in packet
+        or packet["value"] is not None
+        or primality.get("status") != "prime"
+        or primality.get("decided") is not True
+        or primality.get("etale_ring_multiplications") != 0
+        or certificate.get("family") != "fermat"
+        or certificate.get("parameter") != 4
+        or certificate.get("modulus_bits") != 17
+        or certificate.get("method") != FERMAT_FOUR_SIGNED_ROTATION_METHOD
+        or certificate.get("construction_raw_squarings") != 0
+        or certificate.get("specialization_raw_squarings") != 0
+        or certificate.get("carrier_states_enumerated") != 0
+        or certificate.get("scalable_construction") is not True
+    ):
+        raise ValueError(
+            "installed F4 primality did not use the checked signed rotation"
+        )
 
 
 def _report_stage(stage: str) -> None:
@@ -210,10 +241,15 @@ def verify_wheel(
     if any(name.startswith("number_compiler/kernels/base10_t2_") for name in members):
         raise ValueError("retired reverse/add proof-machine resource was packaged")
     required_cycle_asset = f"number_compiler/kernels/{SOURCE_CYCLE_RELEASE_ASSET}"
+    required_fermat_anchor = (
+        f"number_compiler/{fermat_four_native_export().package_path}"
+    )
     if required_cycle_asset not in members:
         raise ValueError(
             "installed distribution lacks the admitted source-cycle artifact"
         )
+    if required_fermat_anchor not in members:
+        raise ValueError("installed distribution lacks the F4 source anchor")
     environment = dict(os.environ)
     environment.pop("PYTHONPATH", None)
     environment.pop("MYPYPATH", None)
@@ -589,7 +625,7 @@ print(json.dumps({'python_version': list(sys.version_info[:3]), 'public_exports'
         ):
             raise ValueError("installed CLI did not print the checked M11 factor")
         _report_stage("installed-cli-contracts:complete")
-        commands = [
+        commands: list[tuple[list[str], int, str | None]] = [
             (
                 ["reverse-add", "--seed", "89", "--first-palindrome-within", "24"],
                 0,
@@ -721,8 +757,24 @@ print(json.dumps({'python_version': list(sys.version_info[:3]), 'public_exports'
                     "--no-value",
                     "--info",
                     "number-theory.primality",
+                    "--format",
+                    "json",
                 ],
-                3,
+                0,
+                None,
+            ),
+            (
+                [
+                    "fermat",
+                    "--nth",
+                    "4",
+                    "--no-value",
+                    "--info",
+                    "number-theory.primality",
+                    "--max-candidate-bits",
+                    "16",
+                ],
+                2,
                 "",
             ),
             (["not-a-family", "--nth", "0"], 2, ""),
@@ -780,10 +832,14 @@ print(json.dumps({'python_version': list(sys.version_info[:3]), 'public_exports'
                     "stderr_bytes": len(observed.stderr.encode()),
                 }
             )
-            if observed.returncode != status or observed.stdout.strip() != value:
+            if observed.returncode != status or (
+                value is not None and observed.stdout.strip() != value
+            ):
                 raise ValueError(
                     f"installed CLI contract failed: {arguments}: {observed}"
                 )
+            if value is None:
+                _verify_fermat_four_cli(observed.stdout)
             if "temporal.matrix" in arguments:
                 matrix = json.loads(observed.stderr)["temporal.matrix"]
                 ticks = int(arguments[arguments.index("--temporal-matrix-steps") + 1])
@@ -872,7 +928,7 @@ print(json.dumps({'python_version': list(sys.version_info[:3]), 'public_exports'
         _report_stage("cold-cli:complete")
         return {
             "wheel": wheel.name,
-            "kernel_resources": [required_cycle_asset],
+            "kernel_resources": [required_cycle_asset, required_fermat_anchor],
             "smoke": json.loads(smoke.stdout),
             "cli_value": "2",
             "cli_m11_factor": 23,

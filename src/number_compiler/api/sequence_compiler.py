@@ -525,7 +525,7 @@ class CanonicalSequenceCompiler:
         require_special_candidate_budget(family, parameter, max_candidate_bits)
         from number_compiler.sequences.power_numbers.theorem_query import (
             SpecialTheoremResolution,
-            fermat_binomial_resolution,
+            fermat_terminal,
             with_etale_factor,
         )
         from number_compiler.sequences.power_numbers.theorem_query import (
@@ -549,8 +549,8 @@ class CanonicalSequenceCompiler:
         base = self._theorem_cache.get(base_result_key)
         state = self._special_constraint_state(family, parameter)
         if base is not None and state.support_gcd is None and use_terminal_certificate:
-            terminal = fermat_binomial_resolution(
-                base, family, parameter, include_factor=collect_etale_factor
+            terminal = fermat_terminal(
+                base, (family, parameter), state, collect_etale_factor
             )
             if terminal is not None:
                 return terminal
@@ -635,7 +635,7 @@ class CanonicalSequenceCompiler:
             self._refine_special_constraint_mask(family, parameter, theorem_mask)
         if collect_etale_factor:
             terminal = (
-                fermat_binomial_resolution(out, family, parameter, include_factor=False)
+                fermat_terminal(out, (family, parameter), None, False)
                 if use_terminal_certificate
                 else None
             )

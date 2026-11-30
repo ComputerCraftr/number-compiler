@@ -1,7 +1,8 @@
 """Fermat/Mersenne theorem certificates with explicit finite proof boundaries.
 
 Production uses a fully source-covered Boolean counter and Pépin's sufficient
-criterion for Fermat indices 1–3, a signed binomial factor for F5, and a
+criterion for Fermat indices 1–3, checked source-signed rotation for F4,
+a signed binomial factor for F5, and a
 checked preissued modular annihilator for F6. An explicit factor demand can
 search a finite dyadic-shape family before constructing a wide modulus.
 Other indices use the constrained terminal étale threshold. Incomplete
@@ -33,6 +34,7 @@ from number_compiler.sequences.power_numbers.terminal_threshold import (
 _BOUNDED_BOOLEAN_FULL_COVERAGE_PEPIN_METHOD: Final[str] = (
     "bounded-boolean-counter-full-coverage-pepin"
 )
+FERMAT_FOUR_SIGNED_ROTATION_METHOD: Final = "fermat-source-signed-rotation"
 FERMAT_FIVE_BINOMIAL_FACTOR: Final = (5 << 7) + 1
 FERMAT_FIVE_BINOMIAL_METHOD: Final = "fermat-binomial-signed-factor"
 FERMAT_SIX_ANNIHILATOR_METHOD: Final = "fermat-preissued-annihilator-contradiction"
@@ -190,13 +192,13 @@ def fermat_depth_certificate(
 ) -> SpecialDepthCertificateSummary:
     """Classify ``F_index`` from bounded full-source coverage or the threshold.
 
-    Indices 1–3 may use the bounded Boolean-counter proof only after every
-    signed transition through the terminal unit is source-authenticated.  The
-    A bounded dyadic-shape factor demand can issue a checked proper factor. The
-    terminal threshold handles the remaining indices and can return
-    ``UNKNOWN`` when its finite source demand is incomplete. ``max_exact_width`` is kept
-    as a compatibility keyword but ignored. Production never re-enters the
-    old exhaustive bounded carrier or factor-slot tropical scan.
+    Indices 1–3 use authenticated bounded Boolean-counter coverage. F4
+    authenticates a signed-rotation source anchor, using a checked proof export
+    or explicitly counted acquisition work. A bounded dyadic-shape factor
+    demand can issue a checked proper factor. The terminal threshold returns
+    ``UNKNOWN`` when its finite source demand is incomplete. ``max_exact_width``
+    is retained as an ignored compatibility keyword. Production never re-enters
+    the old exhaustive bounded carrier or factor-slot tropical scan.
 
     ``allow_classical_ceiling`` remains only as a compatibility keyword.  True
     is rejected because special-form recurrence completion is not a production
@@ -256,6 +258,24 @@ def fermat_depth_certificate(
                 stable_image_states=shape.stable_image_states,
                 image_depth_classes=shape.image_depth_classes,
                 moore_equals_image_depth=True,
+            )
+
+    if n == 4:
+        from number_compiler.sequences.power_numbers.fermat_order_witness import (
+            F4_BASE_THREE_SIGNED_ROTATION,
+            check_fermat_signed_rotation,
+        )
+
+        checked, squares = check_fermat_signed_rotation(F4_BASE_THREE_SIGNED_ROTATION)
+        if checked:
+            return SpecialDepthCertificateSummary(
+                FamilyId.FERMAT,
+                n,
+                modulus_bits,
+                "prime",
+                FERMAT_FOUR_SIGNED_ROTATION_METHOD,
+                scalable_construction=squares == 0,
+                construction_raw_squarings=squares,
             )
 
     if n == 5:

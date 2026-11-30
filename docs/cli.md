@@ -513,6 +513,12 @@ An undecided special-number factor query reports `unknown` and exits 3.
 Printed witnesses retain their
 checked integer target and discovery accounting.
 
+`number-compiler fermat --nth 4 --no-value --info number-theory.primality --format json`
+reports `prime` with method `fermat-source-signed-rotation`. The installed
+proof receipt supplies the source anchor and both raw-squaring counters
+are zero. An arithmetic check of the anchor records 11 construction
+squarings before the same signed specialization.
+
 Fermat index 6 resolves as composite by verifying a supplied modular
 annihilator and its gcd with the Fermat exponent. The primality packet
 carries no factor from this certificate.

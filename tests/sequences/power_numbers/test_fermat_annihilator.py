@@ -78,3 +78,109 @@ def test_live_theorem_consumer_uses_only_admitted_source() -> None:
         resolve_special_theorem("fermat", 6, use_terminal_certificate=False).primality
         is None
     )
+
+
+def test_f4_source_rotation_uses_only_issued_export_or_counted_fallback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.power_numbers import fermat_order_witness as owner
+    from number_compiler.sequences.power_numbers.certificate import (
+        FERMAT_FOUR_SIGNED_ROTATION_METHOD,
+    )
+
+    evidence = owner.F4_BASE_THREE_SIGNED_ROTATION
+    payload = owner._read_fermat_four_anchor()
+    assert payload is not None
+    assert owner.decode_fermat_four_anchor(payload) == evidence
+    assert pow(3, 1 << 11, 65537) == 65529 == pow(2, 19, 65537)
+    phase = evidence.phase
+    for expected in (6, 12, 24, 16):
+        phase = 2 * phase % 32
+        assert phase == expected
+    with monkeypatch.context() as patch:
+
+        def forbid_replay(*_args: object) -> None:
+            raise AssertionError("issued source export was replayed")
+
+        patch.setattr(owner, "_pow_mod", forbid_replay)
+        assert owner.check_fermat_signed_rotation(evidence) == (True, 0)
+        result = fermat_depth_certificate(4)
+        assert result.status == "prime"
+        assert result.method == FERMAT_FOUR_SIGNED_ROTATION_METHOD
+        assert result.scalable_construction
+        assert result.specialization_raw_squarings == 0
+    for corrupt in (b"", payload + b" ", payload.replace(b"65529", b"65528")):
+        with pytest.raises(ValueError, match="proof export"):
+            owner.decode_fermat_four_anchor(corrupt)
+        with monkeypatch.context() as patch:
+            patch.setattr(owner, "_read_fermat_four_anchor", lambda data=corrupt: data)
+            assert owner.check_fermat_signed_rotation(evidence) == (True, 11)
+            fallback = fermat_depth_certificate(4)
+            assert fallback.status == "prime"
+            assert not fallback.scalable_construction
+            assert fallback.construction_raw_squarings == 11
+            assert fallback.specialization_raw_squarings == 0
+    with monkeypatch.context() as patch:
+        patch.setattr(owner, "_read_fermat_four_anchor", lambda: None)
+        assert owner.check_fermat_signed_rotation(evidence) == (True, 11)
+    for changed in (
+        replace(evidence, index=5),
+        replace(evidence, base=5),
+        replace(evidence, anchor_level=10),
+        replace(evidence, phase=18),
+        replace(evidence, phase=32),
+    ):
+        assert not owner.check_fermat_signed_rotation(changed)[0]
+    for field, value in (("index", True), ("base", 3.0), ("phase", False)):
+        changed = replace(evidence)
+        object.__setattr__(changed, field, value)
+        assert not owner.check_fermat_signed_rotation(changed)[0]
+    with pytest.raises(ValueError, match="max_candidate_bits"):
+        fermat_depth_certificate(4, max_candidate_bits=16)
+
+
+def test_f4_warm_theorem_retains_issued_certificate_and_rejects_mutation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.api.sequence_compiler import CanonicalSequenceCompiler
+    from number_compiler.projection.output_quotient import SpecialBranchMask
+    from number_compiler.sequences.power_numbers import fermat_order_witness as owner
+
+    compiler = CanonicalSequenceCompiler()
+    first = compiler.resolve_special_theorem("fermat", 4)
+    assert first.primality is not None and first.primality.status == "prime"
+
+    def forbidden() -> None:
+        raise AssertionError("warm certificate reread the source anchor")
+
+    monkeypatch.setattr(owner, "_read_fermat_four_anchor", forbidden)
+    again = compiler.resolve_special_theorem("fermat", 4)
+    assert again == first
+    enriched = compiler.resolve_special_theorem("fermat", 4, collect_etale_factor=True)
+    assert enriched.primality == first.primality
+    assert enriched.factor_query_status == "not-applicable"
+    assert enriched.etale_ring_multiplications == 0
+    with pytest.raises(ValueError):
+        compiler._refine_special_constraint_mask("fermat", 4, SpecialBranchMask(0b10))
+    key = ("fermat", 4, 0, False, True, False, 0)
+    compiler._theorem_cache[key] = replace(
+        first,
+        primality=replace(first.primality, construction_raw_squarings=1),
+    )
+    with pytest.raises(ValueError, match="invalid cached Fermat"):
+        compiler.resolve_special_theorem("fermat", 4)
+
+
+def test_f4_unavailable_rotation_retains_unknown_cache(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.api.sequence_compiler import CanonicalSequenceCompiler
+    from number_compiler.sequences.power_numbers import fermat_order_witness as owner
+
+    monkeypatch.setattr(
+        owner, "check_fermat_signed_rotation", lambda _evidence: (False, 0)
+    )
+    compiler = CanonicalSequenceCompiler()
+    first = compiler.resolve_special_theorem("fermat", 4)
+    assert first.primality is not None and first.primality.status == "unknown"
+    assert compiler.resolve_special_theorem("fermat", 4) == first

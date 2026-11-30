@@ -51,6 +51,12 @@ proves finite semantic observer equations and bounded counterexamples.
 `event_clock_s_arithmetic_exponents` concern its event-word model; they do not
 bind the production source or supply terminal primality evidence.
 
+[`Fermat_Four_Signed_Rotation`](../proofs/isabelle/integration/etale/etale/Fermat_Four_Signed_Rotation.thy)
+in `Etale_Primary_Carry` checks the F4 source anchor, signed phase and Pépin
+terminal. The session exports the checked source and phase values. The
+release runner compares the native export with the packaged receipt, and
+the installed gate checks the signed specialization and its work counters.
+
 The common forward-carry append law is owned by
 [`Reverse_Residuals`](../proofs/isabelle/families/reverse_add/reverse_residuals/Reverse_Residuals.thy), beside `carry_out`.
 Publisher and two-port proofs reuse it; the harmonic port folds reuse HOL's

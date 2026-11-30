@@ -13,6 +13,7 @@ import pytest
 
 from devtools.checks import installed_distribution
 from devtools.checks.installed_distribution import validate_wheel_contents
+from devtools.checks.native_proof_exports import exact_native_payload
 from devtools.paths import repository_root
 
 
@@ -264,16 +265,44 @@ def test_source_cycle_binds_packaged_bytes_to_native_export(
         other.parent.mkdir(parents=True)
         other.write_bytes(payload)
     if fault == "identical":
-        data, digest = installed_distribution._comma_native_payload(
-            export, asset, installed_distribution.SOURCE_CYCLE_NATIVE_EXPORT
+        data, digest = exact_native_payload(
+            export,
+            asset,
+            installed_distribution.SOURCE_CYCLE_NATIVE_EXPORT,
+            "comma artifact",
         )
         assert data == payload
         assert digest == sha256(payload).hexdigest()
     else:
         with pytest.raises(ValueError, match="native (build|export)"):
-            installed_distribution._comma_native_payload(
-                export, asset, installed_distribution.SOURCE_CYCLE_NATIVE_EXPORT
+            exact_native_payload(
+                export,
+                asset,
+                installed_distribution.SOURCE_CYCLE_NATIVE_EXPORT,
+                "comma artifact",
             )
+
+
+def test_fermat_anchor_export_rejects_equal_but_unregistered_bytes(
+    tmp_path: Path,
+) -> None:
+    anchor = installed_distribution.fermat_four_native_export()
+    source = repository_root() / "src" / "number_compiler" / anchor.package_path
+    payload = source.read_bytes()
+    export = tmp_path / "native"
+    export.mkdir()
+    native = export / anchor.export_name
+    packaged = tmp_path / "packaged.json"
+    native.write_bytes(payload)
+    packaged.write_bytes(payload)
+    assert anchor.verify(export, packaged) == sha256(payload).hexdigest()
+
+    changed = payload.replace(b"65529", b"65528")
+    assert changed != payload
+    native.write_bytes(changed)
+    packaged.write_bytes(changed)
+    with pytest.raises(ValueError, match="not the registered proof export"):
+        anchor.verify(export, packaged)
 
 
 def test_source_cycle_filename_is_shared_by_runtime_and_native_checks() -> None:

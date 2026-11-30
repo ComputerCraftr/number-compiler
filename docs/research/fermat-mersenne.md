@@ -5,6 +5,14 @@ Mersenne numbers have the form `M_p = 2^p-1`, so `M_5 = 31`.
 Number Compiler can request a term, a primality result, or a separately
 budgeted factor observation.
 
+The checked signed rotation proves `F_4 = 65,537` prime. A source anchor
+from Isabelle identifies `3^(2^11)` with `2^19` modulo `F_4`. The powers of
+2 repeat every 32 positions with a sign change after 16. Four squarings
+double the position four times and land at position 16, which represents
+`-1` and satisfies the Pépin criterion. The installed proof receipt supplies
+the source anchor without runtime replay.
+[`Fermat_Four_Signed_Rotation.thy`](../../proofs/isabelle/integration/etale/etale/Fermat_Four_Signed_Rotation.thy).
+
 A checked preissued annihilator proves `F_6` composite. Its primality
 result carries no factor, and a factor request is a separate operation.
 The candidate-derived compact terminal construction remains open for the
@@ -80,6 +88,9 @@ primality authority. Its admitted bounds and measurements are in the
 
 ## Production gate
 
+`F_4` uses the exact source anchor and signed position from its registered
+proof receipt. A separately checked arithmetic fallback records its 11
+source squarings as construction work before applying the signed rotation.
 The live `F_6` consumer verifies a supplied modular annihilator and
 concludes compositeness. `F_5` has a checked proper factor, 641. These
 sources are independently admitted for their stated indices.
@@ -89,7 +100,7 @@ transverse information, equality to the indexed criterion, and a construction
 bound that avoids enumerating the whole progression window. When an applicable
 certificate is unavailable, primality remains `unknown`. A separately
 checked proper divisor can prove compositeness. A factor search that finds no
-split leaves the primality result as it was. Classical modular Pépin and
+split leaves the primality result as it was. Full modular Pépin and
 Lucas–Lehmer loops remain research oracles.
 
 The reconstructive [integral witness reference](../../devtools/experiments/power_numbers/fermat_integral_ideal_reference.py)
