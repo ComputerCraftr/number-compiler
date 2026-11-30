@@ -373,3 +373,11 @@ def test_synthetic_registry_entry_builds_a_typed_request() -> None:
     assert type(request.execution) is PrimeTermQuery
     assert request.index == 3
     assert request.index_unit is IndexUnit.PRIME_INDEX
+    assert request.execution.prime_count_mode == "auto"
+    explicit = cli_requests.parse_request(
+        [FamilyId.PRIME.value, "--nth", "3", "--prime-count-mode", "balanced"],
+        registry=registry,
+    )
+    assert explicit is not None
+    assert type(explicit.execution) is PrimeTermQuery
+    assert explicit.execution.prime_count_mode == "balanced"

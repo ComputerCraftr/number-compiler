@@ -5,7 +5,15 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import MISSING, dataclass, fields, is_dataclass, replace
 from enum import StrEnum
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import (
+    TYPE_CHECKING,
+    Literal,
+    Protocol,
+    get_args,
+    get_origin,
+    get_type_hints,
+    runtime_checkable,
+)
 
 from number_compiler.api.cli_types import (
     AntihydraObservationOptions,
@@ -338,6 +346,7 @@ class FamilySpec:
 
     def query_options(self) -> dict[str, OptionSpec]:
         result: dict[str, OptionSpec] = {}
+        declarations = dict(self.observer_options)
         for query_type in (self.query_type, self.event_query_type):
             if query_type is None:
                 continue
@@ -351,7 +360,7 @@ class FamilySpec:
                 default = (
                     None if field.default is MISSING else option_default(field.default)
                 )
-                declaration = dict(self.observer_options).get(field.name)
+                declaration = declarations.get(field.name)
                 if (
                     type(default) is str
                     and declaration is not None
@@ -359,12 +368,27 @@ class FamilySpec:
                 ):
                     result[field.name] = replace(declaration, name=field.name)
                     continue
+                choices: tuple[str, ...] = ()
+                if type(default) is str:
+                    annotation = get_type_hints(query_type).get(field.name)
+                    values = get_args(annotation)
+                    if get_origin(annotation) is not Literal or not all(
+                        type(value) is str for value in values
+                    ):
+                        raise TypeError(
+                            f"query option {field.name} requires string choices"
+                        )
+                    choices = values
                 result[field.name] = OptionSpec(
                     default,
                     (),
                     field.default is MISSING,
                     field.name,
+                    value_kind=OptionValueKind.CHOICE
+                    if choices
+                    else OptionValueKind.INTEGER,
                     help=f"{field.name.replace('_', ' ')} for {self.capability.unit}",
+                    choices=choices,
                     group=OptionGroup.for_field(field.name, OptionGroup.SELECTION),
                 )
         return result
