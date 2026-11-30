@@ -37,9 +37,6 @@ if TYPE_CHECKING:
     from number_compiler.arithmetic.functions.state_reduction import (
         ReverseAddGrowthState,
     )
-    from number_compiler.resources.collatz_power_metrics import (
-        CollatzPhysicalBlockMetrics,
-    )
     from number_compiler.sequences.antihydra.runtime import AntihydraArithmeticTerm, Run
     from number_compiler.sequences.collatz.execution.block_power import (
         PoweredCollatzTerm,
@@ -47,6 +44,9 @@ if TYPE_CHECKING:
     from number_compiler.sequences.collatz.execution.character import (
         CollatzGrowthCharacter,
         CollatzRadialCharacter,
+    )
+    from number_compiler.sequences.collatz.execution.power_metrics import (
+        CollatzPhysicalBlockMetrics,
     )
 
 

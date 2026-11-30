@@ -72,9 +72,6 @@ from number_compiler.sequences.collatz.execution.radix_source_api import (
 
 if TYPE_CHECKING:
     from number_compiler.projection.lazy_radix import RadixProjection
-    from number_compiler.resources.collatz_power_metrics import (
-        CollatzPhysicalBlockMetrics,
-    )
     from number_compiler.resources.hashlife_behavior_metrics import (
         HashLifeBehaviorMetrics,
     )
@@ -99,6 +96,9 @@ if TYPE_CHECKING:
     )
     from number_compiler.sequences.collatz.execution.clock_observers import (
         SArithmeticClock,
+    )
+    from number_compiler.sequences.collatz.execution.power_metrics import (
+        CollatzPhysicalBlockMetrics,
     )
 
 

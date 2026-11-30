@@ -13,11 +13,13 @@ from number_compiler.sequences.collatz.execution.block_power import PoweredColla
 from tests.support.assertions import collect_counter_quantities
 
 if TYPE_CHECKING:
-    from number_compiler.resources.collatz_power_metrics import (
+    from number_compiler.resources.metric_records import LedgerMetrics
+    from number_compiler.sequences.collatz.execution.power_metrics import (
         CollatzPhysicalBlockMetrics,
     )
-    from number_compiler.resources.metric_records import LedgerMetrics
-    from number_compiler.resources.reverse_power_metrics import ReverseAddPowerMetrics
+    from number_compiler.sequences.reverse_add.execution.power_metrics import (
+        ReverseAddPowerMetrics,
+    )
 
 
 def assert_node_partition(

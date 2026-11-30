@@ -33,9 +33,11 @@ from number_compiler.api.number_api import (
     PoweredCollatzTermPayload,
 )
 from number_compiler.api.query_types import CollatzTermQuery
-from number_compiler.resources.collatz_power_metrics import CollatzPhysicalBlockMetrics
 from number_compiler.resources.metric_collection import collect_ledger_metrics
 from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.power_metrics import (
+    CollatzPhysicalBlockMetrics,
+)
 
 ROOT = repository_root()
 

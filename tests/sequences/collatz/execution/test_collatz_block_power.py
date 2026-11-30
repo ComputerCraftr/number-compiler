@@ -311,7 +311,7 @@ def test_collatz_probe_rejects_missing_source_image_work(
     from dataclasses import replace
 
     import devtools.benchmarks.collatz_temporal_power_probe as probe
-    from number_compiler.resources.collatz_power_metrics import (
+    from number_compiler.sequences.collatz.execution.power_metrics import (
         CollatzPhysicalBlockMetrics,
     )
 

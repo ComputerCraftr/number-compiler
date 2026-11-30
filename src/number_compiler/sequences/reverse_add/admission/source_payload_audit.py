@@ -11,12 +11,12 @@ from number_compiler.resources.payload_contracts import (
     PayloadAuditEntry,
     PayloadAuditStoreBinding,
 )
-from number_compiler.resources.reverse_source_payload_audit import (
-    ReverseSourcePayloadAudit,
-)
 from number_compiler.sequences.reverse_add.admission.source_audit_bindings import (
     nested_source_store_bindings,
     source_audit_owners,
+)
+from number_compiler.sequences.reverse_add.admission.source_audit_report import (
+    ReverseSourcePayloadAudit,
 )
 from number_compiler.sequences.reverse_add.admission.source_store_audit import (
     store_valid_for_audit,

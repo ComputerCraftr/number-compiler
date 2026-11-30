@@ -12,13 +12,13 @@ from number_compiler.arithmetic.fields.symbolic_extent import Extent
 from number_compiler.sequences.reverse_add.execution.extent import ReverseAddBitExtent
 
 if TYPE_CHECKING:
-    from number_compiler.resources.reverse_power_metrics import (
-        ReverseAddPowerMetrics,
-    )
     from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
     from number_compiler.sequences.five_reverse.term import FiveReverseTerm
     from number_compiler.sequences.reverse_add.execution.power import (
         ReverseAddPoweredTerm,
+    )
+    from number_compiler.sequences.reverse_add.execution.power_metrics import (
+        ReverseAddPowerMetrics,
     )
 
 

@@ -57,7 +57,6 @@ if TYPE_CHECKING:
     from number_compiler.resources.hashlife_behavior_metrics import (
         HashLifeBehaviorMetrics,
     )
-    from number_compiler.resources.reverse_power_metrics import ReverseAddPowerMetrics
     from number_compiler.sequences.reverse_add.admission.source_images import (
         ReverseSourceImageWorkspace,
     )
@@ -86,6 +85,9 @@ if TYPE_CHECKING:
     )
     from number_compiler.sequences.reverse_add.carry_boundary.temporal_ring_harmonics import (
         ReverseAddTemporalRingBank,
+    )
+    from number_compiler.sequences.reverse_add.execution.power_metrics import (
+        ReverseAddPowerMetrics,
     )
     from number_compiler.sequences.reverse_add.execution.q19_output import (
         ReversePairOutputOccurrence,
@@ -958,7 +960,7 @@ class ReverseAddPoweredTerm:
             collect_unindexed_metrics,
         )
         from number_compiler.resources.powered_metrics import project_powered_metrics
-        from number_compiler.resources.reverse_power_metrics import (
+        from number_compiler.sequences.reverse_add.execution.power_metrics import (
             ReverseAddPowerMetrics,
         )
 

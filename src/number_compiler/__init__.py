@@ -72,18 +72,18 @@ if TYPE_CHECKING:
         BlockContextBudgetExceeded,
     )
     from number_compiler.arithmetic.contracts.family_identity import FamilyId
-    from number_compiler.resources.collatz_power_metrics import (
-        CollatzPhysicalBlockMetrics,
-    )
     from number_compiler.resources.ledger import ResourceLedger
-    from number_compiler.resources.reverse_power_metrics import (
-        ReverseAddPowerMetrics,
-    )
     from number_compiler.sequences.collatz.execution.block_power import (
         PoweredCollatzTerm,
     )
+    from number_compiler.sequences.collatz.execution.power_metrics import (
+        CollatzPhysicalBlockMetrics,
+    )
     from number_compiler.sequences.reverse_add.execution.power import (
         ReverseAddPoweredTerm,
+    )
+    from number_compiler.sequences.reverse_add.execution.power_metrics import (
+        ReverseAddPowerMetrics,
     )
 
 __all__ = [
@@ -210,10 +210,10 @@ _EXPORT_MODULES = {
     "BlockContextBudget": "number_compiler.arithmetic.contracts.block_effect",
     "BlockContextBudgetExceeded": "number_compiler.arithmetic.contracts.block_effect",
     "ResourceLedger": "number_compiler.resources.ledger",
-    "CollatzPhysicalBlockMetrics": "number_compiler.resources.collatz_power_metrics",
+    "CollatzPhysicalBlockMetrics": "number_compiler.sequences.collatz.execution.power_metrics",
     "PoweredCollatzTerm": "number_compiler.sequences.collatz.execution.block_power",
     "ReverseAddPoweredTerm": "number_compiler.sequences.reverse_add.execution.power",
-    "ReverseAddPowerMetrics": "number_compiler.resources.reverse_power_metrics",
+    "ReverseAddPowerMetrics": "number_compiler.sequences.reverse_add.execution.power_metrics",
 }
 
 

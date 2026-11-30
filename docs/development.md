@@ -452,6 +452,20 @@ type-only imports. Family adapters supply recurrence parameters, source admissio
 and family observations to the shared contracts. There is one `TileScheduler`;
 moving a family adapter does not introduce an executor or alter semantic IDs.
 
+Collatz and reverse/add group their implementation and family tests under
+`admission`, `carry_boundary`, and `execution`. Admission checks the source
+and its certificates. Carry and boundary modules define the actions on that
+source. Execution schedules the actions and publishes results. Their test
+fixtures live under each family's `support` directory.
+
+Family research commands and their reference data live under
+`devtools/experiments/<family>`. Shared verification code covers controls used
+across families. Family metric views live beside the code that reports them.
+The ledger, metric schema, and inventory aggregation remain shared. For
+example, the runtime and result inventory validators both check retained
+reverse-bound output summaries, while the reverse/add family registers its
+source-payload checks with the ledger.
+
 Isabelle sources are grouped under `shared/<domain>/<session>`,
 `families/<family>/<session>` and `integration/<contract>/<session>`. Each session
 has one directory and keeps its declared name and native timeout. Shared theories

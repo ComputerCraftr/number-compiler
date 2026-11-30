@@ -31,7 +31,7 @@ precision with valuation-dependent Collatz division.
 The canonical digit carrier is bounded to callers that request a digit
 projection. Research-only recurrence runners use `SquareTileAction` through
 native modular arithmetic or the diagnostic digit tile. They live under
-`devtools/verification/oracles`; production cannot import them or select them as a
+`devtools/experiments/power_numbers`; production cannot import them or select them as a
 fallback classifier.
 
 One tile step is one primitive square or trace-square. It does not establish

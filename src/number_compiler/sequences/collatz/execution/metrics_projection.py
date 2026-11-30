@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from number_compiler.resources.collatz_power_metrics import (
-    CollatzPhysicalBlockMetrics,
-)
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_collection import collect_unindexed_metrics
 from number_compiler.resources.metric_keys import collatz as _collatz_keys
 from number_compiler.resources.powered_metrics import project_powered_metrics
+from number_compiler.sequences.collatz.execution.power_metrics import (
+    CollatzPhysicalBlockMetrics,
+)
 
 
 def project_collatz_term_metrics(

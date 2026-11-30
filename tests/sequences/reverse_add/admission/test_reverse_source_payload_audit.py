@@ -9,12 +9,12 @@ from number_compiler.hashlife.actions.field_actions import FieldCellActionID
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_collection import collect_ledger_metrics
 from number_compiler.resources.owned_memo import OwnedMemo
-from number_compiler.resources.reverse_source_payload_audit import (
-    ReverseSourcePayloadAudit,
-    audit_reverse_source_payloads,
-)
 from number_compiler.sequences.reverse_add.admission.q19_occurrence import (
     ReversePairOutputOccurrence,
+)
+from number_compiler.sequences.reverse_add.admission.source_audit_report import (
+    ReverseSourcePayloadAudit,
+    audit_reverse_source_payloads,
 )
 from number_compiler.sequences.reverse_add.admission.source_images import (
     MAX_COMPLETED_CHILD_FALLBACK_STEPS,

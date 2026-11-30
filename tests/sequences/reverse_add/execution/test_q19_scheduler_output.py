@@ -12,7 +12,7 @@ from number_compiler.hashlife.execution.source_image_inventory import (
     SourceImageDemand,
 )
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.resources.reverse_source_payload_audit import (
+from number_compiler.sequences.reverse_add.admission.source_audit_report import (
     audit_reverse_source_payloads,
 )
 from number_compiler.sequences.reverse_add.admission.source_images import (
