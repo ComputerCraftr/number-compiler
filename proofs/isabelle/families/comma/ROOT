@@ -2656,3 +2656,8 @@ session Comma_Source_Trace_Elapsed in comma_source_trace_elapsed = Comma_Cycle_W
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_Source_Point_Unique
   theories Comma_Source_Trace_Elapsed
+
+session Comma_Compiled_Point_Elapsed in comma_compiled_point_elapsed = Comma_Source_Trace_Elapsed +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Compiled_Round_Contract
+  theories Comma_Compiled_Point_Elapsed
