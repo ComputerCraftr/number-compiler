@@ -107,8 +107,13 @@ struct
                     (instantiate @{thm comma_source_point_trace.cross} "prior_crossings" (nat count))
                     "terminal" terminal
                   val crossing = rule OF [bounded, offset_bound offset, equate control]
+                  fun set_phase expression =
+                    let
+                      val equation = prove ctxt (HOLogic.mk_eq (Thm.term_of expression, next_phase))
+                        |> mk_meta_eq
+                    in Conv.rewr_conv equation expression end
                   val wrap_phase = Conv.arg_conv (Conv.fun_conv (Conv.fun_conv
-                    (Conv.fun_conv (Conv.arg_conv (Simplifier.rewrite ctxt)))))
+                    (Conv.fun_conv (Conv.arg_conv set_phase))))
                   val wrapped_tail = Thm.equal_elim
                     (Thm.symmetric (wrap_phase (Thm.cprem_of crossing 1))) tail
                   val joined = crossing OF [wrapped_tail]
