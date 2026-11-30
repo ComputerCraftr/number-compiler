@@ -1,17 +1,75 @@
 # Antihydra arithmetic, literal machine, and Mahler action
 
-[Current release gates](../release-status.md) own validation status; this page
-records mathematical scope and source connections.
+## A conditional result for Z-safe orbits
 
-**Finite arithmetic and safety laws are checked.** Complete literal/macro
-refinement and the source-7 all-time barrier remain open.
+Suppose `D` is a positive integer and `x = D + t`, where
+`0 ≤ t < 1/2`. If the fractional part of `x(3/2)^n` stays below
+`1/2` for every nonnegative integer `n`, then the ledger associated with
+that same centered integer orbit has a first negative entry for **every**
+finite initial ledger balance. Isabelle checks this result as
+`mahler_z_safe_first_negative_ledger` in the registered
+`Mahler_Source_Transport` session. The [theory](../../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Conditional_Halt.thy)
+contains the assumptions and proof.
+
+The all-time Z-safety condition is a premise. Whether any positive Z-number
+exists remains open. The standard source-seven Antihydra machine question
+also remains open. In fact, every real number in `[7, 7.5)` fails the
+Z-safety condition within two steps, while the corresponding source-seven
+ledger remains nonnegative through those steps. The
+[separation theorem](../../proofs/isabelle/integration/antihydra_mahler/mahler_safety/Mahler_Safety_Ledger_Separation.thy)
+checks those two observations.
 
 ## Reading guide
 
-- **Definitions:** total arithmetic starts at `a=8` and applies `a <- a + floor(a/2)`. The ledger starts at zero and changes by `+2` for even `a`, `-1` for odd `a`; centered state is `D=a-1`.
-- **Checked theorem:** finite arithmetic composition and minimum-prefix guards preserve their stated semantics.
-- **Implemented construction:** arithmetic images and demanded support fragments retain source authority; guarded physical execution remains a separate consumer.
-- **Open obligation:** source-7 non-halting, complete literal/macro refinement and arbitrary-horizon retention bounds remain unresolved.
+- Start with the [arithmetic and ledger example](#arithmetic-and-ledger-example)
+  and the [prime-bucket example](#how-prime-buckets-group-residues).
+- For the conditional theorem's premises and the relation to finite
+  cylinders, read [all-shift fractional intervals](#all-shift-fractional-intervals).
+- For derivations and checked source transport, follow
+  [checked arithmetic and cylinders](#checked-arithmetic-and-cylinders) and
+  [source transport](#source-transport). The
+  [proof index](../proofs.md#mahler-safety-and-the-antihydra-ledger) lists
+  the registered theories.
+- For the current machine and implementation questions, read
+  [literal and barrier boundary](#literal-and-barrier-boundary) and
+  [production boundary](#production-boundary). The
+  [release gates](../release-status.md) track validation.
+
+## Arithmetic and ledger example
+
+Start with `a = 8`. At each return, add half of `a`, rounding down.
+Starting from zero, the ledger gains two when the old `a` is even and
+loses one when it is odd. The table follows the first four returns.
+
+| Return | Arithmetic state `a` | Ledger |
+| --- | ---: | ---: |
+| 0 | 8 | 0 |
+| 1 | 12 | 2 |
+| 2 | 18 | 4 |
+| 3 | 27 | 6 |
+| 4 | 40 | 5 |
+
+The centered coordinate used in the Mahler proofs is `D = a - 1`, so
+this initial state corresponds to `D = 7`. The arithmetic recurrence
+continues as a total sequence. The literal machine has a separate first-failure
+boundary, described in [literal and barrier boundary](#literal-and-barrier-boundary).
+Finite arithmetic composition and minimum-prefix ledger guards have checked
+source-bound laws.
+
+## How prime buckets group residues
+
+An observer can sort numbers by the remainder of a numerator when divided by
+a prime. For example, if the dyadic denominator is fixed, numerators `3`
+and `8` both have remainder `3` modulo `5`, so they start in the same
+remainder bin. This makes a small part of a large arithmetic state easier to
+compare.
+
+The Mahler observer further groups prime residues by their possible responses
+to admitted events. The event exponent is selected once by the source and
+is shared by every prime lane. The individual buckets cannot choose different
+exponents. These are finite observations of dyadic inputs; the
+[prime and carry section](#conditional-prime-and-carry-observations) gives
+the exact update and scope.
 
 ## One scheduler for arithmetic and finite Mahler safety
 
@@ -403,11 +461,6 @@ The [conditional theorem](../../proofs/isabelle/integration/antihydra_mahler/mah
 requires an all-time Z-safe tail as a premise. The bounded cylinder controls
 and the standard source-seven halting question retain their separate scope.
 
-The supplied September 20, 2026 Mahler safety review left the
-source-to-branch bridge, global Mahler theorem and Antihydra non-halting open.
-Its carry-transfer and tree-address experiments also left legal-continuation
-closure open. These finite results do not establish a global barrier.
-
 ## Joint source, prime and carry transport
 
 The [source-safety prototype](../../devtools/experiments/antihydra/source_safety.py)
@@ -584,8 +637,7 @@ future-language quotient, or decide original Mahler safety. The public CLI and
 Antihydra ledger/non-halting gates are unchanged.
 
 Finite grammar validation includes supplied-word powering and exact source
-obstructions. Larger event exponents remain unexplored; the source-seven
-certificate and reverse/add construction failures were retained.
+obstructions.
 
 [Dated evidence](../sprints/week-of-2026-09-20/antihydra-mahler.md#reachable-grammar-validation-evidence).
 
@@ -705,8 +757,9 @@ closure remain open.
 
 ## Primary literature and a mixed-coordinate grammar
 
-Research review: 2026-09-20. These external results guide the next construction;
-they have not been imported as Isabelle axioms or promoted to source-7 safety.
+The following external results were reviewed on 2026-09-20. They inform
+potential constructions and remain separate from the registered Isabelle
+theorems and source-seven machine question.
 
 | Primary paper | Applicable result | Integration boundary |
 | --- | --- | --- |
@@ -724,35 +777,16 @@ does **not** forbid exact conversion of finite source integers or a proved
 restricted-source encoding. It does require an explicit bridge before a
 radix-64 packet is used as authority for the mixed-coordinate dynamics.
 
-### Next executable refinement target
+<a id="next-executable-refinement-target"></a>
 
-The proposed research object is a source-bound mixed-coordinate macrotile,
-not an observer-class identifier. It must retain:
+### Earlier mixed-coordinate proposal
 
-- the exact source occurrence and rectangle/chart in the `(2,3)` lattice;
-- compatible boundary labels and an admitted multiplication-tile derivation;
-- the strict safe/fail guard, high-fiber affine transport and event extent;
-- a shared interior derivation or equivalent complete consumer action that
-  preserves first-failure descent; boundary integrals alone are insufficient.
-
-Spatial composition must prove boundary agreement and tessellation validity.
-Temporal composition must also prove that the transported source and guard
-select the actual next event. The existing `FiberTransport` and exact
-`event_domain` are components of this bridge; they do not yet construct these
-macrotiles. A paper's macrotile factor map does not bound the work needed to
-discover a source's demanded tile.
-
-Only after this refinement should radix-64 Hensel/carry views be obtained as
-demanded projections of the admitted object. A repetition certificate must
-transport the positive source parameter and strict guard for every admitted
-repeat count. A periodic fractional trace alone is insufficient. Mahler
-positivity, Antihydra ledger safety and all-time non-halting remain separate
-predicates and obligations.
-
-- **Implemented owner:** [sequences/antihydra/arithmetic_images.py](../../src/number_compiler/sequences/antihydra/arithmetic_images.py).
-- **Checked theorem:** the repository Isabelle results named earlier apply with their explicit premises; use the [proof index](../proofs.md) for source statements, sessions and oracle audits. They do not yet refine the proposed mixed-coordinate tile or formalize the external papers.
-- **Finite experiment:** bounded test comparisons establish only the tested sources and horizons.
-- **Construction-cost status:** Composed arithmetic and retained projection fragments do not prove cheap all-time source discovery or non-halting.
+The earlier mixed-coordinate macrotile proposal is described in the
+[research archive](../archive/research/superseded-approaches.md#antihydra-and-mahler).
+Its source-bound occurrence, strict guard and boundary agreement conditions
+remain useful when assessing any proposed transport. The implemented arithmetic
+owner and the scope of its proofs are described in
+[one scheduler](#one-scheduler-for-arithmetic-and-finite-mahler-safety).
 
 ## Demanded history and the shared joint-adic chart
 
