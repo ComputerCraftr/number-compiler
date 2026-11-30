@@ -2537,3 +2537,13 @@ session Comma_Cycle_Writer_Request_052 in comma_cycle_writer_request_052 = Comma
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_Source_Live_Cycle_Batch_052
   theories Comma_Cycle_Writer_Request_052
+
+session Comma_Cycle_Writer_Request_076 in comma_cycle_writer_request_076 = Comma_Cycle_Writer_Request_052 +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Source_Live_Cycle_Batch_076
+  theories Comma_Cycle_Writer_Request_076
+
+session Comma_Cycle_Writer_Request_100 in comma_cycle_writer_request_100 = Comma_Cycle_Writer_Request_076 +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Source_Live_Cycle_Batch_100
+  theories Comma_Cycle_Writer_Request_100
