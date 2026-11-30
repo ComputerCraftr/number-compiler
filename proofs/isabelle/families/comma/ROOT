@@ -2619,3 +2619,7 @@ session Comma_Source20_Prelude_Round_Requests in comma_source20_prelude_round_re
   options [document = false, quick_and_dirty = false]
   sessions Comma_Source20_Symbolic_Packets
   theories Comma_Source20_Prelude_Round_Requests
+
+session Comma_Descriptor_Program_Fold in comma_descriptor_program_fold = Comma_Finite_Sector_Program +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Descriptor_Program_Fold
