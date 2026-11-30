@@ -9,6 +9,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from devtools.experiments.power_numbers.fermat_square_band import (
+    MAX_FERMAT_SQUARE_LIMB_PRODUCTS,
+    FermatSquareBand,
+    project_fermat_square_low,
+)
 from devtools.experiments.power_numbers.special_power_monoid import (
     build_special_power_program,
 )
@@ -17,6 +22,9 @@ from devtools.experiments.power_numbers.special_power_reference import (
 )
 from number_compiler.arithmetic.contracts.input_validation import (
     require_integer,
+)
+from number_compiler.sequences.power_numbers.fermat_signed_reducer import (
+    validate as validate_fermat_fold,
 )
 from number_compiler.sequences.power_numbers.numbers import (
     FermatNumberSpec,
@@ -67,6 +75,13 @@ class PepinHalfAngleResult:
     passes: bool
 
 
+def _bounded_pepin_width(index: int, max_squarings: int, tail_squarings: int) -> int:
+    limit = require_integer(max_squarings, "Pépin acquisition squarings", 0)
+    if index >= (limit + tail_squarings + 1).bit_length():
+        raise ValueError("Pépin source exceeds acquisition squaring budget")
+    return 1 << index
+
+
 def _odd_half_angle(value: int, width: int) -> bool:
     """Recognize the signed shifts of the two half-width patterns."""
     half_width = width // 2
@@ -97,18 +112,73 @@ def pepin_half_angle_reference(
     rules out primality. A match supplies the exact terminal congruence.
     """
     index = require_integer(index, "Fermat index", 2)
-    max_squarings = require_integer(max_squarings, "Pépin acquisition squarings", 0)
-    if index >= (max_squarings + index + 2).bit_length():
-        raise ValueError("Pépin source exceeds acquisition squaring budget")
-    width = 1 << index
-    source_level = width - index - 2
+    tail_squarings = index + 1
+    width = _bounded_pepin_width(index, max_squarings, tail_squarings)
+    source_level = width - 1 - tail_squarings
     program = build_special_power_program("fermat", index, source_level)
     source = apply_special_power_fold(program)
     return PepinHalfAngleResult(
         index,
         source.nonlinear_squarings,
-        index + 1,
+        tail_squarings,
         _odd_half_angle(source.value, width),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class PepinBandResult:
+    index: int
+    acquisition_squarings: int
+    terminal_squarings: int
+    passes: bool
+    band: FermatSquareBand
+
+
+def pepin_band_reference(
+    index: int,
+    *,
+    max_squarings: int,
+    max_limb_products: int,
+    band_bits: int | None = None,
+) -> PepinBandResult:
+    """Try the signed terminal mismatch on the actual base-three orbit.
+
+    The signed fold is in [-2**W, 2**W-1]. Only -1 in that range can
+    represent the Pépin target. A matching band requires one exact square
+    of the retained penultimate state, subject to the same squaring budget.
+    """
+    index = require_integer(index, "Fermat index", 2)
+    width = _bounded_pepin_width(index, max_squarings, 1)
+    validate_fermat_fold(width)
+    max_limb_products = require_integer(
+        max_limb_products,
+        "Pépin band limb products",
+        0,
+        MAX_FERMAT_SQUARE_LIMB_PRODUCTS,
+    )
+    bits = (
+        min(16, width)
+        if band_bits is None
+        else require_integer(band_bits, "Pépin band precision", 1, width)
+    )
+    program = build_special_power_program("fermat", index, width - 2)
+    source = apply_special_power_fold(program)
+    band = project_fermat_square_low(
+        source.value, width, bits, canonical=False, max_limb_products=max_limb_products
+    )
+    if band.signed != (1 << bits) - 1:
+        return PepinBandResult(index, source.nonlinear_squarings, 0, False, band)
+    if source.nonlinear_squarings >= max_squarings:
+        raise ValueError("matching Pépin band requires an exact terminal square")
+    terminal = apply_special_power_fold(
+        build_special_power_program("fermat", index, 1), source.value
+    )
+    return PepinBandResult(
+        index,
+        source.nonlinear_squarings,
+        terminal.nonlinear_squarings,
+        terminal.target,
+        band,
     )
 
 
@@ -148,9 +218,11 @@ def lucas_lehmer_test(exponent: int) -> LucasLehmerResult:
 
 __all__ = [
     "LucasLehmerResult",
+    "PepinBandResult",
     "PepinHalfAngleResult",
     "PepinResult",
     "lucas_lehmer_test",
+    "pepin_band_reference",
     "pepin_half_angle_reference",
     "pepin_test",
 ]

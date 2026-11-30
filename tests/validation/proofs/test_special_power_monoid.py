@@ -14,6 +14,7 @@ from devtools.experiments.power_numbers.special_power_reference import (
 )
 from devtools.experiments.power_numbers.special_primality import (
     lucas_lehmer_test,
+    pepin_band_reference,
     pepin_half_angle_reference,
     pepin_test,
 )
@@ -199,7 +200,7 @@ def test_half_angle_signed_patterns_match_independent_odd_powers() -> None:
 def test_half_angle_acquires_one_prefix_and_refuses_before_over_budget_work(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    calls = []
+    calls: list[int] = []
     apply = special_primality.apply_special_power_fold
 
     def counted(program: SpecialPowerProgram) -> SpecialPowerApplication:
@@ -214,3 +215,55 @@ def test_half_angle_acquires_one_prefix_and_refuses_before_over_budget_work(
     assert calls == []
     assert pepin_half_angle_reference(4, max_squarings=10).passes
     assert calls == [10]
+
+
+def test_pepin_band_rejects_exact_sources_without_a_terminal_square() -> None:
+    for index in range(5, 13):
+        width = 1 << index
+        modulus = (1 << width) + 1
+        result = pepin_band_reference(
+            index, max_squarings=width - 2, max_limb_products=2048
+        )
+        assert not result.passes
+        assert pow(3, 1 << (width - 1), modulus) != modulus - 1
+        assert result.acquisition_squarings == width - 2
+        assert result.terminal_squarings == 0
+        assert result.band.signed != 65535
+        assert result.band.normalization_bits == 0
+        assert result.band.canonical is None
+
+
+@pytest.mark.parametrize(
+    ("index", "band_bits", "passes"), [(4, 16, True), (5, 4, False)]
+)
+def test_matching_pepin_band_requires_exact_no_restart_fallback(
+    index: int, band_bits: int, passes: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[tuple[int, int | None]] = []
+    apply = special_primality.apply_special_power_fold
+
+    def counted(
+        program: SpecialPowerProgram, source: int | None = None
+    ) -> SpecialPowerApplication:
+        calls.append((program.steps, source))
+        return apply(program, source)
+
+    monkeypatch.setattr(special_primality, "apply_special_power_fold", counted)
+    width = 1 << index
+    level = width - 2
+    modulus = (1 << width) + 1
+    penultimate = pow(3, 1 << level, modulus)
+    result = pepin_band_reference(
+        index, max_squarings=level + 1, max_limb_products=100, band_bits=band_bits
+    )
+    assert result.band.signed == (1 << band_bits) - 1
+    assert result.terminal_squarings == 1
+    assert result.passes is passes
+    assert result.passes == (penultimate * penultimate % modulus == modulus - 1)
+    assert calls == [(level, None), (1, penultimate)]
+    calls.clear()
+    with pytest.raises(ValueError, match="requires an exact terminal square"):
+        pepin_band_reference(
+            index, max_squarings=level, max_limb_products=100, band_bits=band_bits
+        )
+    assert calls == [(level, None)]
