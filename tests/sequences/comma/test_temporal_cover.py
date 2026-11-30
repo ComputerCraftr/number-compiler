@@ -7,7 +7,7 @@ from typing import Never
 
 import pytest
 
-from devtools.verification.comma_pair_language import pair_block_levels
+from devtools.experiments.comma.comma_pair_language import pair_block_levels
 from number_compiler.sequences.comma import temporal_cover
 from number_compiler.sequences.comma.temporal_cover import (
     PortDyadicTime,

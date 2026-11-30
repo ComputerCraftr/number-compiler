@@ -146,7 +146,7 @@ def test_f6_requires_valid_annihilator_when_terminal_extractor_is_unavailable(
 def test_classical_ceiling_uses_shared_native_square_action(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from devtools.verification.oracles.special_classical_ceiling import (
+    from devtools.experiments.power_numbers.special_classical_ceiling import (
         fermat_classical_ceiling,
         mersenne_classical_ceiling,
     )

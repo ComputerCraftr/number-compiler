@@ -1,12 +1,12 @@
-from devtools.verification.oracles.special_power_reference import (
+from devtools.experiments.power_numbers.special_power_monoid import (
+    build_special_power_program,
+)
+from devtools.experiments.power_numbers.special_power_reference import (
     apply_special_power_reference,
 )
-from devtools.verification.oracles.special_primality import (
+from devtools.experiments.power_numbers.special_primality import (
     lucas_lehmer_test,
     pepin_test,
-)
-from devtools.verification.special_power_monoid import (
-    build_special_power_program,
 )
 from number_compiler.arithmetic.fields.morphism_core import QuadraticPower
 from number_compiler.sequences.power_numbers.two_primary_clock import (

@@ -6,12 +6,14 @@ from typing import cast
 
 import pytest
 
-from devtools.verification.comma_borrow_vieta_audit import greatest_live_fixed_point
-from devtools.verification.comma_live_graph_export import (
+from devtools.experiments.comma.comma_borrow_vieta_audit import (
+    greatest_live_fixed_point,
+)
+from devtools.experiments.comma.comma_live_graph_export import (
     read_staged_live_graph,
     stage_live_graph_bytes,
 )
-from devtools.verification.comma_semantic_quotients import CommaFutureGraph
+from devtools.experiments.comma.comma_semantic_quotients import CommaFutureGraph
 from number_compiler.sequences.comma.boundary_quotient import BoundaryState
 from number_compiler.sequences.comma.future_live_graph import (
     LIVE_GRAPH_FORMAT,

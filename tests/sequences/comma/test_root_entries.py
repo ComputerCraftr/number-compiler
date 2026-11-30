@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from devtools.verification.comma_root_entries import audit_root_entries
-from devtools.verification.comma_semantic_quotients import build_future_graph
+from devtools.experiments.comma.comma_root_entries import audit_root_entries
+from devtools.experiments.comma.comma_semantic_quotients import build_future_graph
 from tests.support.comma_oracles import literal_children
 
 

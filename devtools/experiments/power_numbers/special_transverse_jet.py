@@ -58,7 +58,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from math import comb, factorial, gcd, isqrt
 
-from devtools.verification.special_factor_reference import (
+from devtools.experiments.power_numbers.special_factor_reference import (
     batched_special_factor_witness,
 )
 from number_compiler.arithmetic.fields.radix import bit_width

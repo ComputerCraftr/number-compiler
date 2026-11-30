@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from devtools.verification.special_source_program import (
+from devtools.experiments.power_numbers.special_source_program import (
     FoldedSupportInstruction,
     FoldedSupportProgram,
     SpecialSourceCertificateCandidate,

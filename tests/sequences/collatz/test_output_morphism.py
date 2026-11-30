@@ -72,7 +72,7 @@ def test_symbolic_raw_output_and_correction_all_primitive_ports() -> None:
 def test_raw_value_path_does_not_decode_the_seventeen_way_joint_observer(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from devtools.verification import collatz_harmonic_ports
+    from devtools.experiments.collatz import collatz_harmonic_ports
 
     bits = BitFunctionArena(ResourceLedger())
     morphism, ports, digit, carry = _raw_variables(bits)
@@ -148,7 +148,7 @@ def test_symbolic_temporal_composition_keeps_value_register_in_guards() -> None:
 def test_directional_domain_consumer_avoids_exact_joint_leaf(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from devtools.verification import collatz_harmonic_ports
+    from devtools.experiments.collatz import collatz_harmonic_ports
 
     bits = BitFunctionArena(ResourceLedger(max_nodes=200000))
     morphism, ports, raw, adjacent = _adjacent_raw_variables(bits)

@@ -19,6 +19,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from devtools.experiments.algebra.math_support import ceil_sqrt
+from devtools.experiments.power_numbers.special_binary_jump import (
+    fermat_carrier_proof,
+    mersenne_carrier_proof,
+)
 from devtools.experiments.power_numbers.special_successor_models import (
     AlgebraicBlockObserverAudit,
     BehavioralPurityBlockAudit,
@@ -30,10 +34,6 @@ from devtools.experiments.power_numbers.special_successor_models import (
 )
 from devtools.experiments.power_numbers.special_successor_purity import (
     crt_purity_audits,
-)
-from devtools.verification.oracles.special_binary_jump import (
-    fermat_carrier_proof,
-    mersenne_carrier_proof,
 )
 from devtools.verification.quotient_synthesis import (
     ObserverFeature,
@@ -52,7 +52,9 @@ from number_compiler.arithmetic.polynomials.primary_jet import primary_jet_from_
 from number_compiler.sequences.prime.set import jacobi_symbol
 
 if TYPE_CHECKING:
-    from devtools.verification.oracles.special_binary_jump import SpecialCarrierProof
+    from devtools.experiments.power_numbers.special_binary_jump import (
+        SpecialCarrierProof,
+    )
 
 
 def _two_primary_shape(

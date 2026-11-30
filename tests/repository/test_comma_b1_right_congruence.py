@@ -5,12 +5,12 @@ from typing import TypeGuard
 
 import pytest
 
-from devtools.verification.comma_b1_right_congruence import (
+from devtools.experiments.comma.comma_b1_right_congruence import (
     ActionCell,
     PartitionResult,
     refine_periodic_action_graph,
 )
-from devtools.verification.comma_b1_right_congruence_values import (
+from devtools.experiments.comma.comma_b1_right_congruence_values import (
     is_object_tuple,
     json_report_value,
     stable_value,

@@ -7,7 +7,7 @@ from random import Random
 
 import pytest
 
-from devtools.verification.lazy_reverse import (
+from devtools.experiments.reverse_add.lazy_reverse import (
     CarryRangeSummary,
     LazyReverseApplication,
     OffsetProgram,

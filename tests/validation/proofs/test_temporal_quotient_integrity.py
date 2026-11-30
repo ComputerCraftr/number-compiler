@@ -1,14 +1,16 @@
 import inspect
 
-import devtools.verification.collatz_semantic_action as semantic_action
+import devtools.experiments.collatz.collatz_semantic_action as semantic_action
+from devtools.experiments.collatz.collatz_forcing_morphism import (
+    CollatzForcingOccurrence,
+)
+from devtools.experiments.collatz.collatz_spacetime import (
+    CollatzPhysicalField,
+    CollatzRadixField,
+)
 from devtools.verification.block_recursive import (
     _RecursiveBoundaryState,
     _RecursiveResidualAction,
-)
-from devtools.verification.collatz_forcing_morphism import CollatzForcingOccurrence
-from devtools.verification.collatz_spacetime import (
-    CollatzPhysicalField,
-    CollatzRadixField,
 )
 from number_compiler.arithmetic.fields import causal_domain
 

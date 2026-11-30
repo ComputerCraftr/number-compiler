@@ -2,8 +2,8 @@
 
 import pytest
 
-from devtools.verification.comma_b1_quotient import B1State, observe_b1
-from devtools.verification.comma_frontier_candidate import (
+from devtools.experiments.comma.comma_b1_quotient import B1State, observe_b1
+from devtools.experiments.comma.comma_frontier_candidate import (
     CLASS_COUNT,
     ENDPOINTS,
     RADICES,

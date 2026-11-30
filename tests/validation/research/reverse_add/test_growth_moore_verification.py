@@ -7,9 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from devtools.verification import exact_oracle
-from devtools.verification._reverse_growth_moore_tables import load_growth_tables
-from devtools.verification.reverse_growth_moore import (
+from devtools.experiments.reverse_add._reverse_growth_moore_tables import (
+    load_growth_tables,
+)
+from devtools.experiments.reverse_add.reverse_growth_moore import (
     ABSENT_RESULT,
     EXIT_RESULT,
     G161_CLASS_COUNT,
@@ -24,6 +25,7 @@ from devtools.verification.reverse_growth_moore import (
     audit_growth_moore,
     growth_action_for_p7_word,
 )
+from devtools.verification import exact_oracle
 
 
 def test_growth_refinement_is_the_g161_p7_fixed_point() -> None:

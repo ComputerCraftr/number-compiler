@@ -4,7 +4,7 @@ from typing import Never, cast
 
 import pytest
 
-from devtools.verification.collatz_semantic_action import (
+from devtools.experiments.collatz.collatz_semantic_action import (
     CollatzBlockAction,
     CollatzBlockActionArena,
 )

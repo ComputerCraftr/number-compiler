@@ -6,7 +6,9 @@ from itertools import product
 
 import pytest
 
-from devtools.verification.comma_semantic_quotients import build_q19_production_ports
+from devtools.experiments.comma.comma_semantic_quotients import (
+    build_q19_production_ports,
+)
 from number_compiler.sequences.comma.arithmetic import cycle_transfer
 from number_compiler.sequences.comma.cycle_spatial import CycleSpatialState
 
@@ -43,7 +45,7 @@ def test_q19_does_not_call_graph_minimization(monkeypatch: pytest.MonkeyPatch) -
         raise AssertionError("classification expanded a graph")
 
     monkeypatch.setattr(
-        "devtools.verification.comma_semantic_quotients.minimize_finite_observer",
+        "devtools.experiments.comma.comma_semantic_quotients.minimize_finite_observer",
         forbidden,
     )
     steps = 10**1000

@@ -7,8 +7,8 @@ from typing import Protocol, cast
 
 import pytest
 
-import devtools.verification.comma_b1_terminal_audit as terminal_audit
-from devtools.verification.comma_b1_terminal_audit import (
+import devtools.experiments.comma.comma_b1_terminal_audit as terminal_audit
+from devtools.experiments.comma.comma_b1_terminal_audit import (
     EXPECTED_FORK_COUNTS,
     EXPECTED_LANDMINE_COUNT,
     EXPECTED_LANDMINE_HEADROOMS,

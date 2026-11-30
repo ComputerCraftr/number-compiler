@@ -6,7 +6,7 @@ from itertools import product
 
 import pytest
 
-from devtools.verification.comma_pair_language import (
+from devtools.experiments.comma.comma_pair_language import (
     PAIR_IDENTITY,
     PairLanguage,
     audit_pair_quotients,

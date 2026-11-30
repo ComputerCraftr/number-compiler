@@ -3,10 +3,10 @@ from __future__ import annotations
 import json
 
 from devtools.experiments.algebra.residue_refined_bend import fast_multipoint_bend_audit
-from devtools.paths import report_output
-from devtools.verification.collatz_frame_projection import (
+from devtools.experiments.collatz.collatz_frame_projection import (
     collatz_affine_suffix_event_power_word,
 )
+from devtools.paths import report_output
 from number_compiler.arithmetic.automata.program_word import from_runs
 from number_compiler.sequences.collatz.germ_cache import CollatzGermTransitionCache
 from number_compiler.sequences.collatz.power import CollatzEventArena

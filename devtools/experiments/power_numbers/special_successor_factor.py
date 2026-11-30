@@ -5,18 +5,18 @@ from __future__ import annotations
 from math import isqrt
 from typing import TYPE_CHECKING
 
-from devtools.experiments.power_numbers.special_successor_models import (
-    SpecialFactorShortCircuitAudit,
-)
-from devtools.verification.special_factor_reference import (
+from devtools.experiments.power_numbers.special_factor_reference import (
     batched_special_factor_witness,
     fermat_factor_witness,
     mersenne_factor_witness,
 )
+from devtools.experiments.power_numbers.special_successor_models import (
+    SpecialFactorShortCircuitAudit,
+)
 from number_compiler.arithmetic.fields.radix import bit_width
 
 if TYPE_CHECKING:
-    from devtools.verification.special_factor_reference import (
+    from devtools.experiments.power_numbers.special_factor_reference import (
         ModularPowerWitness,
     )
 

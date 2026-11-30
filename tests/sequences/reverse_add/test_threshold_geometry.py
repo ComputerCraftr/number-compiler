@@ -5,7 +5,9 @@ from itertools import product
 import pytest
 
 from devtools.experiments.reverse_add.cocycle_carrier import CocycleReverseCarrier
-from devtools.verification.reverse_geometry_context import ReverseGeometryContext
+from devtools.experiments.reverse_add.reverse_geometry_context import (
+    ReverseGeometryContext,
+)
 from devtools.verification.reverse_threshold_geometry import ThresholdGeometry
 from devtools.verification.threshold_expressions import ThresholdExpressions
 from number_compiler.arithmetic.carry.event_memory import pair_step

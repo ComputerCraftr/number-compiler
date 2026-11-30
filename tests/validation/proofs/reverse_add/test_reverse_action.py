@@ -2,12 +2,12 @@ from typing import Never
 
 import pytest
 
-from devtools.verification.carry_action_quotient import CarryActionQuotientArena
-from devtools.verification.reverse_action import ReverseAddMacroActionArena
-from devtools.verification.reverse_spacetime import (
+from devtools.experiments.reverse_add.reverse_action import ReverseAddMacroActionArena
+from devtools.experiments.reverse_add.reverse_spacetime import (
     ReverseAddCausalSpacetimeEngine,
     ReverseAddPairField,
 )
+from devtools.verification.carry_action_quotient import CarryActionQuotientArena
 from number_compiler.arithmetic.contracts.scoped_handles import ActionProgramID
 from number_compiler.arithmetic.fields.dyadic_tile import iter_symbols, source_span
 
@@ -107,9 +107,9 @@ def test_macro_actions_match_exhaustive_small_symmetric_fields() -> None:
 def test_slab_bootstrap_and_forcing_never_expand_digit_or_carry_vectors(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import devtools.verification.forcing_morphism as forcing_module
-    import devtools.verification.reverse_spacetime as reverse_module
-    import devtools.verification.temporal_quotient as temporal_module
+    import devtools.experiments.reverse_add.forcing_morphism as forcing_module
+    import devtools.experiments.reverse_add.reverse_spacetime as reverse_module
+    import devtools.experiments.reverse_add.temporal_quotient as temporal_module
 
     engine = ReverseAddCausalSpacetimeEngine(base=10)
     source = ReverseAddPairField.from_value(196)

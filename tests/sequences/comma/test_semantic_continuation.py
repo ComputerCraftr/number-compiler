@@ -8,7 +8,7 @@ from dataclasses import replace
 
 import pytest
 
-from devtools.verification.comma_b1_quotient import (
+from devtools.experiments.comma.comma_b1_quotient import (
     B1State,
     observe_b1,
     offset_orbit,

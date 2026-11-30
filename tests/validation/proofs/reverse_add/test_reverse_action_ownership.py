@@ -2,12 +2,12 @@
 
 import pytest
 
-from devtools.verification.carry_action_quotient import CarryActionQuotientArena
-from devtools.verification.reverse_action import ReverseAddMacroActionArena
-from devtools.verification.reverse_spacetime import (
+from devtools.experiments.reverse_add.reverse_action import ReverseAddMacroActionArena
+from devtools.experiments.reverse_add.reverse_spacetime import (
     ReverseAddCausalSpacetimeEngine,
     ReverseAddPairField,
 )
+from devtools.verification.carry_action_quotient import CarryActionQuotientArena
 from number_compiler.arithmetic.contracts.scoped_handles import ActionProgramID
 
 

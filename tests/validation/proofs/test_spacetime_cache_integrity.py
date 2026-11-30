@@ -415,10 +415,10 @@ def test_hashlife_tile_budget_counts_generated_quadtree_not_only_source_roots() 
 
 def test_core_hashlife_semantics_do_not_trust_construction_order_tile_ids() -> None:
     from devtools.verification.block_power import power_block_effect
-    from devtools.verification.finite_tile_action import (
+    from devtools.verification.spacetime_boundary import tile_uniform_symbol
+    from tests.validation.proofs.support.finite_tile_action import (
         FiniteTileActionArena,
     )
-    from devtools.verification.spacetime_boundary import tile_uniform_symbol
 
     # Deliberately manufacture non-interned tiles with colliding diagnostic IDs.
     # Core semantic caches/traversals must use canonical objects/structure rather
@@ -471,7 +471,7 @@ def test_core_hashlife_semantics_do_not_trust_construction_order_tile_ids() -> N
 
 def test_standalone_finite_tile_action_reuse_counts_real_hits() -> None:
     from devtools.verification.block_power import power_block_effect
-    from devtools.verification.finite_tile_action import (
+    from tests.validation.proofs.support.finite_tile_action import (
         FiniteTileActionArena,
     )
 

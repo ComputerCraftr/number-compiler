@@ -7,7 +7,9 @@ from typing import Protocol, cast
 
 import pytest
 
-from devtools.verification.comma_b1_source_continuation import production_semantic_owner
+from devtools.experiments.comma.comma_b1_source_continuation import (
+    production_semantic_owner,
+)
 from number_compiler.arithmetic.functions.semantic_functions import (
     SemanticFunctionArena,
 )

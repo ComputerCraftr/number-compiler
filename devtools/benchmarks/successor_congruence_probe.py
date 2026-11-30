@@ -5,17 +5,17 @@ from __future__ import annotations
 from typing import TypedDict
 
 from devtools.benchmarks.reporting import write_json_report
-from devtools.paths import project_version, report_output, repository_root
-from devtools.runs import run_reported
-from devtools.verification import exact_oracle
-from devtools.verification.collatz_spacetime import (
+from devtools.experiments.collatz.collatz_spacetime import (
     CollatzCausalSpacetimeEngine,
     CollatzRadixField,
 )
-from devtools.verification.reverse_spacetime import (
+from devtools.experiments.reverse_add.reverse_spacetime import (
     ReverseAddCausalSpacetimeEngine,
     ReverseAddPairField,
 )
+from devtools.paths import project_version, report_output, repository_root
+from devtools.runs import run_reported
+from devtools.verification import exact_oracle
 from devtools.verification.successor_congruence import (
     SuccessorCongruenceAudit,
     SuccessorObservation,

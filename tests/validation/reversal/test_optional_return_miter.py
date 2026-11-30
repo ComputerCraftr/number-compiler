@@ -10,8 +10,10 @@ from typing import Never
 
 import pytest
 
-from devtools.verification import double_reverse_return_miter as miter
-from devtools.verification.double_reverse_collar_record import admit_collar
+from devtools.experiments.double_reverse import double_reverse_return_miter as miter
+from devtools.experiments.double_reverse.double_reverse_collar_record import (
+    admit_collar,
+)
 from number_compiler.api.cli import main as number_compiler
 from number_compiler.arithmetic.contracts.input_validation import (
     is_object_list,

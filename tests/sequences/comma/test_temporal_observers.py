@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from devtools.verification.comma_temporal_observers import (
+from devtools.experiments.comma.comma_temporal_observers import (
     ABSTRACT_PERIOD,
     ABSTRACT_TRANSIENT,
     DYADIC_PERIOD,

@@ -4,15 +4,15 @@ from __future__ import annotations
 
 import pytest
 
-from devtools.verification import ExactOracleAccessForbidden, exact_oracle
-from devtools.verification.oracles.sequence_arithmetic import reference_successor
-from devtools.verification.reverse_exit_moore import (
+from devtools.experiments.reverse_add.reverse_exit_moore import (
     ChamberReturnGraph,
     audit_exit_refinement,
     audit_width_phases,
     build_d5_return_graph,
     carry_observation,
 )
+from devtools.verification import ExactOracleAccessForbidden, exact_oracle
+from devtools.verification.oracles.sequence_arithmetic import reference_successor
 from number_compiler.arithmetic.functions.finite_observer import partition_equivalent
 
 

@@ -5,8 +5,8 @@ from typing import cast
 
 import pytest
 
-from devtools.verification import comma_borrow_vieta_audit as audit
-from devtools.verification.comma_semantic_quotients import CommaFutureGraph
+from devtools.experiments.comma import comma_borrow_vieta_audit as audit
+from devtools.experiments.comma.comma_semantic_quotients import CommaFutureGraph
 from number_compiler.sequences.comma import (
     boundary_occurrence_chart as chart_occurrence_module,
 )

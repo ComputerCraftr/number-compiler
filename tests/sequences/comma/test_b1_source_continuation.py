@@ -8,8 +8,11 @@ from typing import Protocol, cast
 import pytest
 
 import number_compiler.sequences.comma.semantic_continuation as semantic
-from devtools.verification.comma_b1_quotient import offset_orbit, offset_representatives
-from devtools.verification.comma_b1_source_continuation import (
+from devtools.experiments.comma.comma_b1_quotient import (
+    offset_orbit,
+    offset_representatives,
+)
+from devtools.experiments.comma.comma_b1_source_continuation import (
     DifferentialResult,
     audit_complete_return_clock_quotient,
     differential_against_observe,

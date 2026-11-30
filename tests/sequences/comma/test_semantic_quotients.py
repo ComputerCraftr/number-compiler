@@ -4,7 +4,7 @@ from typing import Literal
 
 import pytest
 
-from devtools.verification.comma_semantic_quotients import (
+from devtools.experiments.comma.comma_semantic_quotients import (
     CommaFutureGraph,
     CommaFutureMooreQuotient,
     CommaPortMooreQuotient,

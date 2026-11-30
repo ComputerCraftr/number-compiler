@@ -1,6 +1,6 @@
 import pytest
 
-from devtools.verification.collatz_spacetime import (
+from devtools.experiments.collatz.collatz_spacetime import (
     CollatzCausalSpacetimeEngine,
     CollatzRadixField,
 )

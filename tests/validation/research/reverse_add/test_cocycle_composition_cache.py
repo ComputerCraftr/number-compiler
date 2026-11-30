@@ -15,7 +15,9 @@ from devtools.experiments.reverse_add.cocycle_temporal import (
 from devtools.experiments.reverse_add.cocycle_temporal_payload_audit import (
     audit_cocycle_temporal_payloads,
 )
-from devtools.verification.reverse_cocycle_context import BoundedReverseCocycle
+from devtools.experiments.reverse_add.reverse_cocycle_context import (
+    BoundedReverseCocycle,
+)
 from number_compiler.arithmetic.contracts.block_effect import (
     BlockContextBudgetExceeded,
 )

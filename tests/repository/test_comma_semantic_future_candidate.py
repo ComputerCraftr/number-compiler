@@ -10,11 +10,10 @@ from typing import Literal
 
 import pytest
 
-from devtools.paths import isabelle_root, repository_root
-from devtools.verification import comma_future_candidate_codec as future_provider
-from devtools.verification.comma_c1_audit import candidate_c1_return
-from devtools.verification.comma_future_candidate_codec import SOURCE_COUNT
-from devtools.verification.comma_semantic_future_artifact import (
+from devtools.experiments.comma import comma_future_candidate_codec as future_provider
+from devtools.experiments.comma.comma_c1_audit import candidate_c1_return
+from devtools.experiments.comma.comma_future_candidate_codec import SOURCE_COUNT
+from devtools.experiments.comma.comma_semantic_future_artifact import (
     canonical_candidate_bytes,
     decode_unsigned_varints,
     encode_unsigned_varints,
@@ -23,7 +22,7 @@ from devtools.verification.comma_semantic_future_artifact import (
     runtime_candidate_sha256,
     write_runtime_candidate_from_native_export,
 )
-from devtools.verification.comma_semantic_future_candidate import (
+from devtools.experiments.comma.comma_semantic_future_candidate import (
     Control,
     build_semantic_future_candidate,
     class_rank_candidate,
@@ -32,9 +31,10 @@ from devtools.verification.comma_semantic_future_candidate import (
     validate_class_rows,
     write_new,
 )
-from devtools.verification.comma_semantic_future_candidate import (
+from devtools.experiments.comma.comma_semantic_future_candidate import (
     main as candidate_main,
 )
+from devtools.paths import isabelle_root, repository_root
 from number_compiler.sequences.comma.boundary_quotient import (
     BoundaryState,
     construct_completed_return,
@@ -285,7 +285,7 @@ def test_runtime_candidate_exports_compact_m204_literals_without_rebuilding(
     source_text = source.read_text(encoding="utf-8")
     graph_text = graph.read_text(encoding="utf-8")
     monkeypatch.setattr(
-        "devtools.verification.comma_semantic_future_candidate.build_semantic_future_candidate",
+        "devtools.experiments.comma.comma_semantic_future_candidate.build_semantic_future_candidate",
         _reject_candidate_rebuild,
     )
     record = runtime_candidate_record_from_m204_data(source_text, graph_text)

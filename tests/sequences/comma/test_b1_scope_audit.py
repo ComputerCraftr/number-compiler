@@ -5,9 +5,9 @@ from typing import Literal, cast
 
 import pytest
 
-import devtools.verification.comma_b1_scope_audit as scope_audit
-from devtools.verification.comma_b1_quotient import offset_representatives
-from devtools.verification.comma_b1_scope_audit import (
+import devtools.experiments.comma.comma_b1_scope_audit as scope_audit
+from devtools.experiments.comma.comma_b1_quotient import offset_representatives
+from devtools.experiments.comma.comma_b1_scope_audit import (
     audit_root,
     audit_scope_graph,
 )

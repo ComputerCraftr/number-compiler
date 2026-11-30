@@ -5,11 +5,11 @@ from typing import Never
 
 import pytest
 
-from devtools.verification.carry_interval_effects import CarryActionQuotientArena
-from devtools.verification.lazy_reverse import (
+from devtools.experiments.reverse_add.lazy_reverse import (
     LazyReverseApplication,
     ReverseRangeRequest,
 )
+from devtools.verification.carry_interval_effects import CarryActionQuotientArena
 from number_compiler.arithmetic.contracts.scoped_handles import ExactSource
 from number_compiler.arithmetic.contracts.source_geometry import SourceGeometry
 from number_compiler.arithmetic.functions.finite_port_action import PortVariable

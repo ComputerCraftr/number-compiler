@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from devtools.verification.fermat_integral_ideal_reference import (
+from devtools.experiments.power_numbers.fermat_integral_ideal_reference import (
     FermatIntegralIdealWitness,
 )
 

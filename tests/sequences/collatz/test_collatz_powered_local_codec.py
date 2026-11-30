@@ -646,15 +646,15 @@ def test_collatz_transfer_path_never_calls_proof_generic_or_whole_word_routes(
         raise AssertionError("retired Collatz execution route was called")
 
     monkeypatch.setattr(
-        "devtools.verification.collatz_spacetime.CollatzCausalSpacetimeEngine.advance",
+        "devtools.experiments.collatz.collatz_spacetime.CollatzCausalSpacetimeEngine.advance",
         forbidden,
     )
     monkeypatch.setattr(
-        "devtools.verification.collatz_spacetime.CollatzCausalSpacetimeEngine.advance_power",
+        "devtools.experiments.collatz.collatz_spacetime.CollatzCausalSpacetimeEngine.advance_power",
         forbidden,
     )
     monkeypatch.setattr(
-        "devtools.verification.collatz_spacetime.CollatzCausalSpacetimeEngine.advance_event_power",
+        "devtools.experiments.collatz.collatz_spacetime.CollatzCausalSpacetimeEngine.advance_event_power",
         forbidden,
     )
     assert application.point(1) == 1

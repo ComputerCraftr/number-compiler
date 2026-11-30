@@ -9,11 +9,11 @@ from typing import cast
 
 import pytest
 
-from devtools.verification.collatz_carry_ranges import (
+from devtools.experiments.collatz.collatz_carry_ranges import (
     CarryRangeSummary,
     CarryRangeTransfer,
 )
-from devtools.verification.lazy_collatz import (
+from devtools.experiments.collatz.lazy_collatz import (
     Mul3Carry,
     Mul3Port,
     ShiftPort,
@@ -163,7 +163,7 @@ def test_a_suspended_generator_cannot_hold_an_untyped_four_limb_tail() -> None:
 
 
 def test_transient_collatz_cut_contains_valid_machine_ports_not_numeric_words() -> None:
-    from devtools.verification.lazy_collatz import (
+    from devtools.experiments.collatz.lazy_collatz import (
         CollatzLazyView,
         LazyCollatzApplication,
     )

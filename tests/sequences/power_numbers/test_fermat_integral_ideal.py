@@ -8,12 +8,12 @@ from typing import cast
 
 import pytest
 
-from devtools.verification.emit_fermat_ideal_certificate import emit
-from devtools.verification.fermat_integral_ideal_reference import (
+from devtools.experiments.power_numbers.emit_fermat_ideal_certificate import emit
+from devtools.experiments.power_numbers.fermat_integral_ideal_reference import (
     FermatIntegralIdealWitness,
     SourceCoefficientBudgetExceeded,
 )
-from devtools.verification.verify_fermat_ideal_certificate import verify
+from devtools.experiments.power_numbers.verify_fermat_ideal_certificate import verify
 from number_compiler.arithmetic.automata.slp import SLPArena
 from number_compiler.arithmetic.carry.signed_weighted_carry import (
     SignedCarryBudgetExceeded,

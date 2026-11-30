@@ -3,11 +3,13 @@ from typing import Never
 
 import pytest
 
-from devtools.verification.collatz_spacetime import (
+from devtools.experiments.collatz.collatz_spacetime import (
     CollatzCausalSpacetimeEngine,
     CollatzRadixField,
 )
-from devtools.verification.collatz_symbolic_action import CollatzSymbolicActionArena
+from devtools.experiments.collatz.collatz_symbolic_action import (
+    CollatzSymbolicActionArena,
+)
 from number_compiler.arithmetic.automata.action_power import ActionPowerArena
 from tests.support.reference_arithmetic import literal_events
 

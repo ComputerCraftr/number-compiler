@@ -7,16 +7,16 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from devtools.verification.collatz_carry_ranges import (
+from devtools.experiments.collatz.collatz_carry_ranges import (
     CarryRangeSummary,
     CarryRangeTransfer,
 )
-from devtools.verification.lazy_collatz import (
+from devtools.experiments.collatz.lazy_collatz import (
     CollatzLazyView,
     LazyCollatzApplication,
     SummaryKey,
 )
-from devtools.verification.lazy_collatz_range import RangeKey
+from devtools.experiments.collatz.lazy_collatz_range import RangeKey
 from number_compiler.arithmetic.contracts.scoped_handles import (
     ActionProgramID,
     ArenaToken,

@@ -12,13 +12,13 @@ normalized forcing classes are still charged on nonrepeating first-use paths.
 from __future__ import annotations
 
 from devtools.benchmarks.reporting import write_json_report
-from devtools.paths import project_version, report_output, repository_root
-from devtools.runs import run_reported
-from devtools.verification.collatz_spacetime import (
+from devtools.experiments.collatz.collatz_spacetime import (
     CollatzCausalSpacetimeEngine,
     CollatzPhysicalField,
     CollatzRadixField,
 )
+from devtools.paths import project_version, report_output, repository_root
+from devtools.runs import run_reported
 from number_compiler.arithmetic.carry.carry_symmetry import (
     collatz_mul3_carry_kernel,
     reverse_add_carry_kernel,

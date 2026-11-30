@@ -7,7 +7,7 @@ from typing import Never
 
 import pytest
 
-import devtools.verification.oracles.special_classical_ceiling as classical_ceiling
+import devtools.experiments.power_numbers.special_classical_ceiling as classical_ceiling
 from number_compiler.api.cli import main
 from number_compiler.api.sequence_compiler import CanonicalSequenceCompiler
 from number_compiler.arithmetic.polynomials import two_primary_filtration

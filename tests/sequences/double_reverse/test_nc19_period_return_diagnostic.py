@@ -6,14 +6,16 @@ from random import Random
 
 import pytest
 
-from devtools.verification.double_reverse_period_action import (
+from devtools.experiments.double_reverse.double_reverse_period_action import (
     ConditionalActionRefused,
     SourceActionObservation,
     check_source_action_block,
     close_effective_program,
 )
-from devtools.verification.double_reverse_period_return import analyze_source_returns
-from devtools.verification.double_reverse_period_source import (
+from devtools.experiments.double_reverse.double_reverse_period_return import (
+    analyze_source_returns,
+)
+from devtools.experiments.double_reverse.double_reverse_period_source import (
     SourceEvidenceRefused,
     effective_gate,
     return_capacity,
@@ -158,7 +160,7 @@ def test_sampled_rows_consume_the_already_computed_successor(
         return reverse_double_word(word)
 
     monkeypatch.setattr(
-        "devtools.verification.double_reverse_period_source.reverse_double_word",
+        "devtools.experiments.double_reverse.double_reverse_period_source.reverse_double_word",
         counted,
     )
     report = analyze_source_returns(

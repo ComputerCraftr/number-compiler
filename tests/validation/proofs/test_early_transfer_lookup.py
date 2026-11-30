@@ -10,16 +10,16 @@ from typing import TYPE_CHECKING, Literal, Never
 
 import pytest
 
+from devtools.experiments.collatz.lazy_collatz import LazyCollatzApplication
+from devtools.experiments.reverse_add.lazy_reverse import LazyReverseApplication
 from devtools.verification.carry_interval_effects import CarryActionQuotientArena
-from devtools.verification.lazy_collatz import LazyCollatzApplication
-from devtools.verification.lazy_reverse import LazyReverseApplication
 from number_compiler.arithmetic.contracts.scoped_handles import TransferSummaryID
 from number_compiler.arithmetic.functions.finite_port_action import PortVariable
 from number_compiler.resources.metric_collection import collect_ledger_metrics
 from tests.support.assertions import assert_rejected_atomically
 
 if TYPE_CHECKING:
-    from devtools.verification.lazy_reverse import ReverseRangeRequest
+    from devtools.experiments.reverse_add.lazy_reverse import ReverseRangeRequest
     from number_compiler.arithmetic.contracts.scoped_handles import TransferSummaryID
 
 

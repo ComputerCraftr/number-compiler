@@ -13,7 +13,7 @@ from typing import cast
 
 import pytest
 
-from devtools.verification.fermat_integral_ideal_reference import (
+from devtools.experiments.power_numbers.fermat_integral_ideal_reference import (
     FermatIntegralIdealWitness,
 )
 from number_compiler.arithmetic.automata.slp import SLPArena

@@ -111,8 +111,8 @@ package to run the developer audit. The ordinary CLI uses the existing exact
 algebra and certificate paths.
 
 ```bash
-PYTHONPATH=src python3 -m devtools.verification.double_reverse_return_miter cut415 --seed 1 --anchor 16384
-PYTHONPATH=src python3 -m devtools.verification.double_reverse_return_miter projected --seed 168
+PYTHONPATH=src python3 -m devtools.experiments.double_reverse.double_reverse_return_miter cut415 --seed 1 --anchor 16384
+PYTHONPATH=src python3 -m devtools.experiments.double_reverse.double_reverse_return_miter projected --seed 168
 ```
 
 `cut415` accepts the two reviewed seed-1 records at ticks 16,384 and 24,576.

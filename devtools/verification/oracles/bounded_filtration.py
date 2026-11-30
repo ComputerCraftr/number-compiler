@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections import Counter
 
-from devtools.verification.oracles.special_binary_jump import (
+from devtools.experiments.power_numbers.special_binary_jump import (
     SpecialCarrierProof,
     fermat_carrier_proof,
     mersenne_carrier_proof,

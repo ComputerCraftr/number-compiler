@@ -1,9 +1,9 @@
 import pytest
 
-from devtools.verification import exact_oracle
-from devtools.verification.reverse_consumer_residual_audit import (
+from devtools.experiments.reverse_add.reverse_consumer_residual_audit import (
     audit_reverse_consumer_residuals,
 )
+from devtools.verification import exact_oracle
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 
 

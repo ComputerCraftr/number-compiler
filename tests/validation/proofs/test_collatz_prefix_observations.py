@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from devtools.verification.lazy_collatz import CollatzLazyView, LazyCollatzApplication
+from devtools.experiments.collatz.lazy_collatz import (
+    CollatzLazyView,
+    LazyCollatzApplication,
+)
 
 
 def application() -> tuple[LazyCollatzApplication, CollatzLazyView, int]:

@@ -20,6 +20,16 @@ from collections import deque
 from math import prod
 from typing import cast
 
+from devtools.experiments.power_numbers.factorization_truth import (
+    factor_multiplicities_truth,
+)
+from devtools.experiments.power_numbers.special_binary_jump import (
+    fermat_carrier_proof,
+    fermat_radix_orbit_representative,
+    mersenne_carrier_proof,
+    mersenne_sign_representative,
+    minimized_carrier,
+)
 from devtools.experiments.power_numbers.special_successor_models import (
     BooleanSetAudit,
     CRTPurityAudit,
@@ -29,14 +39,6 @@ from devtools.experiments.power_numbers.special_successor_models import (
     ResidueConstraintAudit,
     StaticInjectionAudit,
     StructuredAutomatonAudit,
-)
-from devtools.verification.factorization_truth import factor_multiplicities_truth
-from devtools.verification.oracles.special_binary_jump import (
-    fermat_carrier_proof,
-    fermat_radix_orbit_representative,
-    mersenne_carrier_proof,
-    mersenne_sign_representative,
-    minimized_carrier,
 )
 from devtools.verification.quotient_synthesis import (
     ObserverFeature,

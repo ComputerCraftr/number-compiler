@@ -328,7 +328,7 @@ def test_independent_observations_release_their_workspaces() -> None:
 def test_checkpoint_preserves_separate_planes_without_reencoding() -> None:
     import json
 
-    from devtools.verification.reverse_plane_checkpoint import (
+    from devtools.experiments.reverse_add.reverse_plane_checkpoint import (
         export_planes,
         import_planes,
     )

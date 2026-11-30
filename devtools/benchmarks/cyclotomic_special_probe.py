@@ -7,11 +7,11 @@ from math import isqrt, sqrt
 
 from devtools.benchmarks.pair_encoding import pair_from_int
 from devtools.benchmarks.report_schema import record, records
-from devtools.paths import report_directory, report_output, repository_root
-from devtools.verification.oracles.special_primality import (
+from devtools.experiments.power_numbers.special_primality import (
     lucas_lehmer_test,
     pepin_test,
 )
+from devtools.paths import report_directory, report_output, repository_root
 from number_compiler.arithmetic.carry.carry_itinerary import (
     adaptive_negacyclic_memory_horizon,
 )

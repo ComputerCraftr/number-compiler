@@ -10,16 +10,16 @@ from typing import Literal, Protocol, cast
 
 import pytest
 
+from devtools.experiments.comma import comma_root_entries, comma_semantic_quotients
 from devtools.experiments.comma import generate_rank_candidate as generator
-from devtools.experiments.comma.generate_rank_candidate import (
-    ControlWitness,
-    control_witness_from_chart,
-)
-from devtools.verification import comma_root_entries, comma_semantic_quotients
-from devtools.verification.comma_semantic_quotients import (
+from devtools.experiments.comma.comma_semantic_quotients import (
     AUDIT_CHART_WALK_LIMIT,
     CommaFutureGraph,
     bounded_chart_walk,
+)
+from devtools.experiments.comma.generate_rank_candidate import (
+    ControlWitness,
+    control_witness_from_chart,
 )
 from number_compiler.sequences.comma.boundary_chart import (
     PERIOD,

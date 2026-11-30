@@ -8,8 +8,8 @@ from typing import cast
 
 import pytest
 
-from devtools.verification.collatz_carry_ranges import CarryRangeTransfer
-from devtools.verification.lazy_collatz import (
+from devtools.experiments.collatz.collatz_carry_ranges import CarryRangeTransfer
+from devtools.experiments.collatz.lazy_collatz import (
     CollatzLazyView,
     LazyCollatzApplication,
     Program,

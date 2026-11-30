@@ -8,7 +8,9 @@ from typing import cast
 
 import pytest
 
-from devtools.verification.reverse_geometry_context import ReverseGeometryContext
+from devtools.experiments.reverse_add.reverse_geometry_context import (
+    ReverseGeometryContext,
+)
 from devtools.verification.threshold_expressions import (
     MIRROR_DOMAIN_CLASSES,
     MIRROR_DOMAIN_ROWS,

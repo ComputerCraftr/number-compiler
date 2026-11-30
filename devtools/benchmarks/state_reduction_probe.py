@@ -73,7 +73,7 @@ def main() -> int:
         "their compact growth/valuation projections have successor conflicts, so replacing their real state with a saturated depth counter would be unsound.",
         "For primes, the transferable idea is earlier quotienting of impossible divisor branches and residual-set actions; the odd-candidate parity branch is now removed before gcd work.",
         "",
-        "The bounded special-number carrier proof remains single-sourced in `devtools/verification/oracles/special_binary_jump.py`; the obsolete over-refined special character state was deleted rather than propagated.",
+        "The bounded special-number carrier proof remains single-sourced in `devtools/experiments/power_numbers/special_binary_jump.py`; the obsolete over-refined special character state was deleted rather than propagated.",
     ]
     (
         report_output(

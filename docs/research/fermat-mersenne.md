@@ -92,14 +92,14 @@ checked proper divisor can prove compositeness. A factor search that finds no
 split leaves the primality result as it was. Classical modular Pépin and
 Lucas–Lehmer loops remain research oracles.
 
-The reconstructive [integral witness reference](../../devtools/verification/fermat_integral_ideal_reference.py)
+The reconstructive [integral witness reference](../../devtools/experiments/power_numbers/fermat_integral_ideal_reference.py)
 lives in development tooling. Its bounded binomial fold and signed carry
 cochain are useful independent research checks, but are no longer a production
 `FermatNumberSpec` method. The reference's 65,536-term budget admits F4's 32,769
 coefficients and rejects F5 before constructing its source. It does not establish
 a compact arbitrary-index constructor or close the production gate above.
 
-The explicit [factor-search reference](../../devtools/verification/special_factor_reference.py)
+The explicit [factor-search reference](../../devtools/experiments/power_numbers/special_factor_reference.py)
 also lives in development tooling. Its modular divisibility witnesses and finite
 factor-slot searches are not production primality fallbacks. Bounded radix
 observations remain available as explicitly demanded source information.

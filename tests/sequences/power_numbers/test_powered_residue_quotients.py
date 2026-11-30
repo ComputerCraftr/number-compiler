@@ -2,21 +2,21 @@ from random import Random
 
 import pytest
 
-from devtools.verification import exact_oracle
-from devtools.verification.carry_action_quotient import CarryThresholdSignature
-from devtools.verification.oracles.special_digit_power import (
+from devtools.experiments.power_numbers.special_digit_power import (
     lucas_lehmer_digit_field,
     pepin_digit_field,
 )
-from devtools.verification.oracles.special_primality import (
-    lucas_lehmer_test,
-    pepin_test,
-)
-from devtools.verification.special_factor_reference import (
+from devtools.experiments.power_numbers.special_factor_reference import (
     batched_special_factor_witness,
     fermat_factor_witness,
     mersenne_factor_witness,
 )
+from devtools.experiments.power_numbers.special_primality import (
+    lucas_lehmer_test,
+    pepin_test,
+)
+from devtools.verification import exact_oracle
+from devtools.verification.carry_action_quotient import CarryThresholdSignature
 from number_compiler.api.sequence_compiler import CanonicalSequenceCompiler
 from number_compiler.api.sequence_types import (
     CollatzSequenceSpec,
@@ -187,7 +187,7 @@ def test_special_digit_power_is_independent_exact_projection_path() -> None:
 def test_special_digit_power_uses_shared_arithmetic_tile_without_legacy_convolution(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import devtools.verification.oracles.special_digit_power as digit_power
+    import devtools.experiments.power_numbers.special_digit_power as digit_power
     import number_compiler.arithmetic.polynomials.digit_convolution as legacy
 
     def forbidden(*args: object, **kwargs: object) -> None:

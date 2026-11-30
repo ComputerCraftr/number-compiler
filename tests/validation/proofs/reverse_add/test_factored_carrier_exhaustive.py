@@ -6,7 +6,7 @@ diagnostic guard. These are explicit validation tests, outside the unit gate.
 
 import pytest
 
-from devtools.verification.reverse_factored_carrier import exhaustive
+from devtools.experiments.reverse_add.reverse_factored_carrier import exhaustive
 
 
 @pytest.mark.parametrize(

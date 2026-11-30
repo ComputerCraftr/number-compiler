@@ -2,12 +2,14 @@
 
 from collections.abc import Callable
 
-from devtools.paths import isabelle_root
-from devtools.verification import comma_future_candidate_codec as future_provider_codec
-from devtools.verification.comma_semantic_future_artifact import (
+from devtools.experiments.comma import (
+    comma_future_candidate_codec as future_provider_codec,
+)
+from devtools.experiments.comma.comma_semantic_future_artifact import (
     runtime_candidate_record_from_m204_data,
     source_mdd_fields,
 )
+from devtools.paths import isabelle_root
 
 
 def candidate_record() -> dict[str, object]:

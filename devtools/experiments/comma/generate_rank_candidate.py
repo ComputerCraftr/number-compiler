@@ -16,8 +16,8 @@ from itertools import zip_longest
 from pathlib import Path
 from typing import Literal, TypedDict
 
+from devtools.experiments.comma.comma_semantic_quotients import bounded_chart_walk
 from devtools.paths import isabelle_root
-from devtools.verification.comma_semantic_quotients import bounded_chart_walk
 from number_compiler.sequences.comma.arithmetic import (
     cycle_power_residue,
     cycle_transfer,

@@ -2,7 +2,7 @@
 
 import pytest
 
-from devtools.verification.reverse_successor_image_audit import audit_width
+from devtools.experiments.reverse_add.reverse_successor_image_audit import audit_width
 
 
 @pytest.mark.parametrize(

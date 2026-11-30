@@ -22,7 +22,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from math import comb
 
-from devtools.verification.factorization_truth import factor_multiplicities_truth
+from devtools.experiments.power_numbers.factorization_truth import (
+    factor_multiplicities_truth,
+)
 from number_compiler.arithmetic.fields.two_adic import v2_positive
 from number_compiler.sequences.power_numbers.numbers import (
     fermat_number,

@@ -1,8 +1,8 @@
-from devtools.verification.oracles.special_classical_ceiling import (
+from devtools.experiments.power_numbers.special_classical_ceiling import (
     fermat_classical_ceiling,
     mersenne_classical_ceiling,
 )
-from devtools.verification.oracles.special_primality import (
+from devtools.experiments.power_numbers.special_primality import (
     lucas_lehmer_test,
     pepin_test,
 )

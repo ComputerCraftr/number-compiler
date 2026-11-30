@@ -204,11 +204,11 @@ def test_public_collatz_does_not_reach_retired_executors(
         raise AssertionError("retired Collatz executor was reached")
 
     monkeypatch.setattr(
-        "devtools.verification.collatz_spacetime.CollatzCausalSpacetimeEngine.advance",
+        "devtools.experiments.collatz.collatz_spacetime.CollatzCausalSpacetimeEngine.advance",
         forbidden,
     )
     monkeypatch.setattr(
-        "devtools.verification.collatz_spacetime.CollatzCausalSpacetimeEngine.advance_power",
+        "devtools.experiments.collatz.collatz_spacetime.CollatzCausalSpacetimeEngine.advance_power",
         forbidden,
     )
     monkeypatch.setattr(

@@ -34,7 +34,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from devtools.verification.fraction_linear_algebra import fraction_matrix_rank
+from devtools.experiments.power_numbers.fraction_linear_algebra import (
+    fraction_matrix_rank,
+)
 from devtools.verification.partition_refinement import parent_split_count
 
 

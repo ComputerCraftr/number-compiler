@@ -5,7 +5,7 @@ from typing import cast
 
 import pytest
 
-from devtools.verification.oracles.reverse_publisher import (
+from devtools.experiments.reverse_add.reverse_publisher import (
     ReversePublisherProjection,
     build_reverse_publisher_projection,
 )

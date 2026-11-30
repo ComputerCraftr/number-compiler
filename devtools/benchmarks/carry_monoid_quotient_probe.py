@@ -5,17 +5,17 @@ from __future__ import annotations
 import json
 from typing import TypedDict
 
-from devtools.paths import report_directory, report_output, repository_root
-from devtools.verification import exact_oracle
-from devtools.verification.carry_action_quotient import analyze_carry_action_quotient
-from devtools.verification.oracles.special_digit_power import (
+from devtools.experiments.power_numbers.special_digit_power import (
     lucas_lehmer_digit_field,
     pepin_digit_field,
 )
-from devtools.verification.special_factor_reference import (
+from devtools.experiments.power_numbers.special_factor_reference import (
     fermat_factor_witness,
     mersenne_factor_witness,
 )
+from devtools.paths import report_directory, report_output, repository_root
+from devtools.verification import exact_oracle
+from devtools.verification.carry_action_quotient import analyze_carry_action_quotient
 from number_compiler.api.sequence_compiler import CanonicalSequenceCompiler
 from number_compiler.api.sequence_types import (
     CollatzSequenceSpec,

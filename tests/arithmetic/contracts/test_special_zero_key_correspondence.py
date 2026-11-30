@@ -5,8 +5,8 @@ The source-text check is an audit anchor, not extraction of Isabelle code into P
 
 from pathlib import Path
 
+from devtools.experiments.power_numbers.special_primality import pepin_test
 from devtools.paths import isabelle_root
-from devtools.verification.oracles.special_primality import pepin_test
 from number_compiler.arithmetic.polynomials.arithmetic_tile import (
     ArithmeticTile,
     ArithmeticTileSpec,

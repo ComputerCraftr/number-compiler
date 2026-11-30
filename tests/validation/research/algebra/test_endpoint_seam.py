@@ -2,7 +2,10 @@
 
 import pytest
 
-from devtools.verification.decimal_endpoint_seam import decimal_step, reachable_pairs
+from devtools.experiments.reverse_add.decimal_endpoint_seam import (
+    decimal_step,
+    reachable_pairs,
+)
 from devtools.verification.endpoint_seam_audit import (
     BoundedEndpointPowerArena,
     audit_endpoint_frontier,

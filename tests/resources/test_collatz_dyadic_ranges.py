@@ -7,15 +7,15 @@ from typing import Never
 
 import pytest
 
-from devtools.verification.collatz_carry_ranges import (
+from devtools.experiments.collatz.collatz_carry_ranges import (
     CarryRangeSummary,
     CarryRangeTransfer,
 )
-from devtools.verification.lazy_collatz import (
+from devtools.experiments.collatz.lazy_collatz import (
     LazyCollatzApplication,
     Program,
 )
-from devtools.verification.lazy_collatz_range import (
+from devtools.experiments.collatz.lazy_collatz_range import (
     CollatzRangeEffect,
     CollatzRangeEvaluator,
 )

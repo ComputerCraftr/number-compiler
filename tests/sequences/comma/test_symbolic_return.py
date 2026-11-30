@@ -9,12 +9,15 @@ from typing import cast
 
 import pytest
 
-from devtools.verification import comma_symbolic_return as symbolic_return
-from devtools.verification.comma_b1_quotient import offset_orbit, offset_representatives
-from devtools.verification.comma_b1_source_continuation import (
+from devtools.experiments.comma import comma_symbolic_return as symbolic_return
+from devtools.experiments.comma.comma_b1_quotient import (
+    offset_orbit,
+    offset_representatives,
+)
+from devtools.experiments.comma.comma_b1_source_continuation import (
     production_semantic_owner,
 )
-from devtools.verification.comma_symbolic_return import (
+from devtools.experiments.comma.comma_symbolic_return import (
     SymbolicReturnView,
     build_symbolic_returns,
 )

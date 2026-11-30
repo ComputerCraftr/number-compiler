@@ -5,8 +5,10 @@ from typing import Never
 
 import pytest
 
-from devtools.verification.collatz_symbolic_action import CollatzSymbolicActionArena
-from devtools.verification.lazy_collatz import LazyCollatzApplication
+from devtools.experiments.collatz.collatz_symbolic_action import (
+    CollatzSymbolicActionArena,
+)
+from devtools.experiments.collatz.lazy_collatz import LazyCollatzApplication
 from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
 from number_compiler.sequences.collatz.germ_cache import CollatzGermTransitionCache
 from tests.support.reference_arithmetic import (

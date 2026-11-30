@@ -6,10 +6,7 @@ and release audits.  Importing this namespace is an explicit opt-in to bounded
 carrier enumeration or recurrence-equivalent reference arithmetic.
 """
 
-from devtools.verification.oracles.bounded_filtration import (
-    bounded_candidate_image_filtration,
-)
-from devtools.verification.oracles.special_binary_jump import (
+from devtools.experiments.power_numbers.special_binary_jump import (
     SpecialBinaryJumpApplication,
     SpecialBinaryJumpProgram,
     build_fermat_binary_jump,
@@ -17,21 +14,24 @@ from devtools.verification.oracles.special_binary_jump import (
     fermat_radix_orbit_representative,
     mersenne_sign_representative,
 )
-from devtools.verification.oracles.special_digit_power import (
+from devtools.experiments.power_numbers.special_digit_power import (
     DigitPowerProjectionResult,
     lucas_lehmer_digit_field,
     pepin_digit_field,
 )
-from devtools.verification.oracles.special_power_reference import (
+from devtools.experiments.power_numbers.special_power_reference import (
     SpecialPowerApplication,
     apply_special_power_reference,
     bounded_binary_target_jump,
 )
-from devtools.verification.oracles.special_primality import (
+from devtools.experiments.power_numbers.special_primality import (
     LucasLehmerResult,
     PepinResult,
     lucas_lehmer_test,
     pepin_test,
+)
+from devtools.verification.oracles.bounded_filtration import (
+    bounded_candidate_image_filtration,
 )
 
 __all__ = [

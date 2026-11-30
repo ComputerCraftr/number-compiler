@@ -5,11 +5,6 @@ from typing import cast
 
 import pytest
 
-from devtools.verification.radix_stage_images import (
-    RadixDivisionImageArena,
-    RadixDivisionImageID,
-    RadixDivisionInterfaceID,
-)
 from number_compiler.arithmetic.contracts.scoped_handles import ArenaToken
 from number_compiler.hashlife.execution.radix_consumer import (
     RadixDivisionAction,
@@ -21,6 +16,11 @@ from number_compiler.projection.microblock_cache import MicroblockCache
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.payload_audit import audit_registered_payloads
 from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from tests.projection.support.radix_stage_images import (
+    RadixDivisionImageArena,
+    RadixDivisionImageID,
+    RadixDivisionInterfaceID,
+)
 
 
 def test_division_images_are_strong_scoped_constant_size_records() -> None:

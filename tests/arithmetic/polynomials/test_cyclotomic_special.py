@@ -1,6 +1,6 @@
 import itertools
 
-from devtools.verification.oracles.special_primality import (
+from devtools.experiments.power_numbers.special_primality import (
     lucas_lehmer_test,
     pepin_test,
 )

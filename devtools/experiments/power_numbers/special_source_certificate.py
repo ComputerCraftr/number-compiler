@@ -10,7 +10,7 @@ whose output has the *local* support semantics required by production:
 Local-axis testing is intentionally stronger than matching the candidate-global
 gcd: it prevents two bad components from cancelling into an apparently good
 scalar.  Candidate programs are built from the production-safe
-:mod:`devtools.verification.special_source_program` language and contain no factor,
+:mod:`devtools.experiments.power_numbers.special_source_program` language and contain no factor,
 CRT, recurrence, carrier, polynomial-expansion, or deferred-exponent token.
 
 Agreement on bounded controls is not a theorem.  The final report distinguishes
@@ -23,13 +23,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from math import gcd
 
-from devtools.experiments.power_numbers.terminal_frobenius_chunk import (
-    special_local_frobenius_chunk_audit,
-)
-from devtools.verification.special_source_program import (
+from devtools.experiments.power_numbers.special_source_program import (
     FoldedSupportInstruction,
     FoldedSupportProgram,
     SpecialSourceCertificateCandidate,
+)
+from devtools.experiments.power_numbers.terminal_frobenius_chunk import (
+    special_local_frobenius_chunk_audit,
 )
 from number_compiler.sequences.power_numbers.frobenius_chunk import (
     SpecialFrobeniusChunkSpec,

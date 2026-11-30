@@ -322,7 +322,7 @@ def test_partial_plane_gate_rejects_undefined_scalar_input() -> None:
 
 
 def test_cocycle_plane_checkpoint_round_trip() -> None:
-    from devtools.verification.reverse_plane_checkpoint import (
+    from devtools.experiments.reverse_add.reverse_plane_checkpoint import (
         export_plane_roots,
         import_plane_roots,
     )
@@ -346,7 +346,7 @@ def test_cocycle_plane_checkpoint_round_trip() -> None:
 def test_endpoint_resume_preserves_primitive_counts(tmp_path: Path) -> None:
     import json
 
-    from devtools.verification.reverse_cocycle_endpoint_probe import probe
+    from devtools.experiments.reverse_add.reverse_cocycle_endpoint_probe import probe
 
     checkpoint = tmp_path / "checkpoint.json"
     with exact_oracle():

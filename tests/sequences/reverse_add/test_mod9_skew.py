@@ -4,7 +4,9 @@ from itertools import product
 
 import pytest
 
-from devtools.verification.reverse_geometry_context import ReverseGeometryContext
+from devtools.experiments.reverse_add.reverse_geometry_context import (
+    ReverseGeometryContext,
+)
 from devtools.verification.threshold_expressions import ThresholdExpressions
 from number_compiler.arithmetic.carry.event_memory import pair_step
 from number_compiler.arithmetic.fields.radix import reverse_pair_sums

@@ -5,7 +5,7 @@ from typing import cast
 
 import pytest
 
-from devtools.verification.comma_b1_quotient import (
+from devtools.experiments.comma.comma_b1_quotient import (
     B1Observation,
     B1State,
     audit_b1_quotient,
@@ -45,7 +45,8 @@ def test_key_audit_does_not_rediscover_expanded_moore_graph(
         raise AssertionError("unrequested expanded Moore baseline")
 
     monkeypatch.setattr(
-        "devtools.verification.comma_b1_quotient.minimize_finite_observer", forbidden
+        "devtools.experiments.comma.comma_b1_quotient.minimize_finite_observer",
+        forbidden,
     )
     result = audit_b1_quotient()
     assert result["states"] == 42_504

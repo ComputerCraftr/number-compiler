@@ -8,10 +8,10 @@ from typing import TYPE_CHECKING, cast, get_type_hints
 
 import pytest
 
-import devtools.verification.collatz_carry_ranges as carry_ranges
-import devtools.verification.lazy_collatz as collatz
-import devtools.verification.lazy_collatz_range as collatz_range
-import devtools.verification.lazy_reverse as reverse
+import devtools.experiments.collatz.collatz_carry_ranges as carry_ranges
+import devtools.experiments.collatz.lazy_collatz as collatz
+import devtools.experiments.collatz.lazy_collatz_range as collatz_range
+import devtools.experiments.reverse_add.lazy_reverse as reverse
 import number_compiler.arithmetic.contracts.block_kernel as base
 import number_compiler.arithmetic.functions.finite_port_action as finite
 import number_compiler.projection.digit_terminal as digit
@@ -61,11 +61,11 @@ from number_compiler.resources.stores import LedgerList
 from tests.support.dataclass_records import replace_record
 
 if TYPE_CHECKING:
-    from devtools.verification.collatz_carry_ranges import (
+    from devtools.experiments.collatz.collatz_carry_ranges import (
         CarryRangeSummary,
         CarryRangeTransfer,
     )
-    from devtools.verification.lazy_collatz import (
+    from devtools.experiments.collatz.lazy_collatz import (
         CollatzLazyView,
         LazyCollatzResult,
         Mul3Port,
@@ -75,14 +75,14 @@ if TYPE_CHECKING:
         SourceRangeKey,
         SummaryKey,
     )
-    from devtools.verification.lazy_collatz_range import (
+    from devtools.experiments.collatz.lazy_collatz_range import (
         CollatzRangeEffect,
         CompositionKey,
         RangeKey,
         Request,
         SourceTileKey,
     )
-    from devtools.verification.lazy_reverse import (
+    from devtools.experiments.reverse_add.lazy_reverse import (
         OffsetProgram,
         ReverseProgram,
         ReverseRangeKey,

@@ -6,8 +6,8 @@ from collections.abc import Callable
 from itertools import combinations
 from typing import cast
 
-import devtools.verification.comma_b1_moore_audit as moore_audit
-from devtools.verification.comma_b1_moore_audit import (
+import devtools.experiments.comma.comma_b1_moore_audit as moore_audit
+from devtools.experiments.comma.comma_b1_moore_audit import (
     AUDIT_PHASES,
     FULL_AUDIT_COUNT,
     B1Action,
@@ -16,7 +16,7 @@ from devtools.verification.comma_b1_moore_audit import (
     structural_audit_command,
     structural_trace,
 )
-from devtools.verification.comma_b1_quotient import (
+from devtools.experiments.comma.comma_b1_quotient import (
     B1State,
     observe_b1,
     offset_orbit,

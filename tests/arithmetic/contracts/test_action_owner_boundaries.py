@@ -5,7 +5,9 @@ from typing import cast
 
 import pytest
 
-from devtools.verification.collatz_symbolic_action import CollatzSymbolicActionArena
+from devtools.experiments.collatz.collatz_symbolic_action import (
+    CollatzSymbolicActionArena,
+)
 from number_compiler.arithmetic.automata.action_power import ActionPowerArena
 from number_compiler.arithmetic.contracts.block_kernel import BaseBlockEffect
 from number_compiler.arithmetic.contracts.scoped_handles import (

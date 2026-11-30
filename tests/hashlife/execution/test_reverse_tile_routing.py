@@ -6,7 +6,7 @@ from typing import Never
 
 import pytest
 
-from devtools.verification.oracles.reverse_publisher import (
+from devtools.experiments.reverse_add.reverse_publisher import (
     ReversePublisherProjection,
 )
 from number_compiler.arithmetic.contracts.block_kernel import BaseBlockEffect

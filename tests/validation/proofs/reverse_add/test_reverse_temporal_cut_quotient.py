@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
 
-from devtools.verification.reverse_spacetime import ReverseAddCarrySlab
-from devtools.verification.temporal_quotient import ReverseAddCarryCutState
+from devtools.experiments.reverse_add.reverse_spacetime import ReverseAddCarrySlab
+from devtools.experiments.reverse_add.temporal_quotient import ReverseAddCarryCutState
 from number_compiler.arithmetic.carry.event_memory import (
     carry_field,
     event_memory_horizon,

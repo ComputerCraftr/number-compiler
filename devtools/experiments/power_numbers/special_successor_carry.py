@@ -19,6 +19,10 @@ from __future__ import annotations
 from functools import lru_cache, partial
 from hashlib import sha256
 
+from devtools.experiments.power_numbers.special_binary_jump import (
+    fermat_carrier_proof,
+    mersenne_carrier_proof,
+)
 from devtools.experiments.power_numbers.special_successor_models import (
     BoundaryConsumerQuotientAudit,
     CarryCyclotomicTransducerAudit,
@@ -28,10 +32,6 @@ from devtools.experiments.power_numbers.special_successor_models import (
     CarryTransferAutomatonAudit,
 )
 from devtools.verification.immutable_artifacts import REGISTRY, ArtifactKey
-from devtools.verification.oracles.special_binary_jump import (
-    fermat_carrier_proof,
-    mersenne_carrier_proof,
-)
 from devtools.verification.quotient_synthesis import (
     ObserverFeature,
     synthesize_finite_quotient,
