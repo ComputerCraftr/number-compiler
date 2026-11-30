@@ -974,6 +974,191 @@ corollary admitted_word_has_no_early_halt_port:
     expand_word_has_no_halt_port[of w] bound expand_word_length[of w]
   by (metis nth_mem)
 
+
+
+lemma literal_replay_no_internal_section:
+  assumes replay: "literal_replay ps c = Some c'"
+    and after: "0 < n" and before: "n < length ps"
+    and tail: "PE0 \<notin> set (tl ps)"
+  shows "\<not> ah_section s a b ((ah_step ^^ n) c)"
+proof -
+  obtain k where n: "n = Suc k" using after by (cases n) auto
+  have k: "k < length (tl ps)" using before n by simp
+  have member: "tl ps ! k \<in> set (tl ps)" by (rule nth_mem[OF k])
+  have different: "tl ps ! k \<noteq> PE0"
+  proof
+    assume equal: "tl ps ! k = PE0"
+    have "PE0 \<in> set (tl ps)" using member by (simp only: equal)
+    then show False using tail by contradiction
+  qed
+  have nth: "tl ps ! k = ps ! n" using n before by (cases ps) auto
+  have port: "observed_port ((ah_step ^^ n) c) = ps ! n"
+    using literal_replay_has_no_early_halt[OF replay before] by simp
+  have observed: "observed_port ((ah_step ^^ n) c) = tl ps ! k"
+    by (rule trans[OF port nth[symmetric]])
+  have "observed_port ((ah_step ^^ n) c) \<noteq> PE0"
+    by (subst observed, rule different)
+  then show ?thesis by (rule non_E0_port_is_not_section)
+qed
+
+lemma sweep_word_has_no_later_E0:
+  "PE0 \<notin> set (tl (expand_word (sweep_word j)))"
+  by (simp add: expand_word_def sweep_word_def)
+
+lemma suffix_v_has_no_later_E0:
+  "PE0 \<notin> set (tl (expand_word (suffix_v k)))"
+  by (simp add: expand_word_def suffix_v_def)
+
+lemma admitted_sweep_has_no_internal_section:
+  assumes "literal_replay (expand_word (sweep_word j)) c = Some c'"
+    "0 < n" "n < word_ticks (sweep_word j)"
+  shows "\<not> ah_section s a b ((ah_step ^^ n) c)"
+  by (rule literal_replay_no_internal_section[OF assms(1,2)])
+    (use assms(3) expand_word_length sweep_word_has_no_later_E0 in auto)
+
+lemma admitted_suffix_v_has_no_internal_section:
+  assumes "literal_replay (expand_word (suffix_v k)) c = Some c'"
+    "0 < n" "n < word_ticks (suffix_v k)"
+  shows "\<not> ah_section s a b ((ah_step ^^ n) c)"
+  by (rule literal_replay_no_internal_section[OF assms(1,2)])
+    (use assms(3) expand_word_length suffix_v_has_no_later_E0 in auto)
+
+lemma literal_replay_append_no_internal_section:
+  assumes first: "literal_replay xs c = Some d"
+    and second: "literal_replay ys d = Some f"
+    and first_internal: "\<And>t s a b. 0<t \<Longrightarrow> t<length xs \<Longrightarrow>
+      \<not> ah_section s a b ((ah_step ^^ t) c)"
+    and second_internal: "\<And>t s a b. 0<t \<Longrightarrow> t<length ys \<Longrightarrow>
+      \<not> ah_section s a b ((ah_step ^^ t) d)"
+    and boundary: "\<And>s a b. 0 < length xs \<Longrightarrow> \<not> ah_section s a b d"
+    and t: "0 < t" "t < length (xs@ys)"
+  shows "\<not> ah_section s a b ((ah_step ^^ t) c)"
+proof (cases "t < length xs")
+  case True
+  then show ?thesis using first_internal t by blast
+next
+  case False
+  have dle: "length xs \<le> t" using False by simp
+  have physical: "(ah_step ^^ length xs) c = d"
+    by (rule literal_replay_is_physical_run[OF first])
+  show ?thesis
+  proof (cases "t = length xs")
+    case True
+    then show ?thesis using boundary t physical by simp
+  next
+    case False
+    let ?u = "t - length xs"
+    have u0: "0 < ?u" using dle False by simp
+    have ulen: "?u < length ys" using t dle by simp
+    have split: "t = ?u + length xs" using dle by simp
+    have run: "(ah_step ^^ t) c = (ah_step ^^ ?u) d"
+      by (subst split, simp only: funpow_add comp_apply physical)
+    show ?thesis using second_internal[OF u0 ulen] run by simp
+  qed
+qed
+
+theorem literal_sweep_prefix_has_no_internal_section:
+  assumes sec: "ah_section s a b c" and limit: "2*n+2 \<le> b"
+    and after: "0<t" and before: "t < length (expand_word (sweep_prefix n))"
+  shows "\<not> ah_section s' a' b' ((ah_step ^^ t) c)"
+  using limit after before
+proof (induct n arbitrary: t s' a' b')
+  case 0
+  then show ?case by (simp add: expand_word_def)
+next
+  case (Suc n)
+  have previous: "2*n+2 \<le> b" using Suc.prems(1) by simp
+  obtain d where first:
+      "literal_replay (expand_word (sweep_prefix n)) c = Some d"
+      "ah_sweep_shape s a (s+int b-int(2*n)) n d"
+    using literal_sweep_prefix_admitted[OF sec previous] by blast
+  have integer_limit: "int (2*(Suc n)+2) \<le> int b"
+    using Suc.prems(1) by simp
+  have room: "s+4 \<le> s+int b-int (2*n)"
+    using integer_limit by (simp add: algebra_simps; linarith)
+  obtain f where second:
+      "literal_replay (expand_word (sweep_word n)) d = Some f"
+      "ah_sweep_shape s a ((s+int b-int(2*n))-2) (Suc n) f"
+    using literal_sweep_word_admitted[OF first(2) room] by blast
+  have first_internal:
+    "\<And>u x y z. 0<u \<Longrightarrow> u<length (expand_word (sweep_prefix n)) \<Longrightarrow>
+      \<not> ah_section x y z ((ah_step ^^ u) c)"
+  proof -
+    fix u x y z assume u0: "0<u" and ul: "u<length (expand_word (sweep_prefix n))"
+    show "\<not> ah_section x y z ((ah_step ^^ u) c)"
+      by (rule Suc.hyps[OF previous u0 ul])
+  qed
+  have second_internal:
+    "\<And>u x y z. 0<u \<Longrightarrow> u<length (expand_word (sweep_word n)) \<Longrightarrow>
+      \<not> ah_section x y z ((ah_step ^^ u) d)"
+  proof -
+    fix u x y z assume u0: "0<u" and ul: "u<length (expand_word (sweep_word n))"
+    have bound: "u < word_ticks (sweep_word n)" using ul expand_word_length by simp
+    show "\<not> ah_section x y z ((ah_step ^^ u) d)"
+      by (rule admitted_sweep_has_no_internal_section[OF second(1) u0 bound])
+  qed
+  have boundary: "\<And>x y z. 0 < length (expand_word (sweep_prefix n)) \<Longrightarrow>
+    \<not> ah_section x y z d"
+  proof -
+    fix x y z assume nonempty: "0 < length (expand_word (sweep_prefix n))"
+    have positive: "0 < n" using nonempty by (cases n) (auto simp: expand_word_def)
+    show "\<not> ah_section x y z d"
+      by (rule intermediate_sweep_is_not_section[OF first(2) positive])
+  qed
+  have before: "t < length (expand_word (sweep_prefix n) @ expand_word (sweep_word n))"
+    using Suc.prems(3) by simp
+  show ?case
+    by (rule literal_replay_append_no_internal_section[OF first(1) second(1)
+        first_internal second_internal boundary Suc.prems(2) before])
+qed
+
+theorem literal_sweep_prefix_and_V_no_internal_section:
+  assumes sec: "ah_section s a (2*k+e) c" and positive: "1 \<le> k" and parity: "e \<le> 1"
+    and after: "0<t"
+    and before: "t < length (expand_word (sweep_prefix (k-1)) @ expand_word (suffix_v k))"
+  shows "\<not> ah_section s' a' b' ((ah_step ^^ t) c)"
+proof -
+  have limit: "2*(k-1)+2 \<le> 2*k+e" using positive by simp
+  obtain q where prefix:
+      "literal_replay (expand_word (sweep_prefix (k-1))) c = Some q"
+      "ah_sweep_shape s a (s+int (2*k+e)-int (2*(k-1))) (k-1) q"
+    using literal_sweep_prefix_admitted[OF sec limit] by blast
+  obtain f where total:
+      "literal_replay (expand_word (sweep_prefix (k-1)) @ expand_word (suffix_v k)) c = Some f"
+    using literal_sweep_prefix_and_V[OF sec positive parity] by blast
+  have second: "literal_replay (expand_word (suffix_v k)) q = Some f"
+    using total by (subst (asm) literal_replay_append, subst (asm) prefix(1), simp)
+  have first_internal:
+    "\<And>u x y z. 0<u \<Longrightarrow> u<length (expand_word (sweep_prefix (k-1))) \<Longrightarrow>
+      \<not> ah_section x y z ((ah_step ^^ u) c)"
+  proof -
+    fix u x y z assume u0: "0<u" and ul: "u<length (expand_word (sweep_prefix (k-1)))"
+    show "\<not> ah_section x y z ((ah_step ^^ u) c)"
+      by (rule literal_sweep_prefix_has_no_internal_section[OF sec limit u0 ul])
+  qed
+  have second_internal:
+    "\<And>u x y z. 0<u \<Longrightarrow> u<length (expand_word (suffix_v k)) \<Longrightarrow>
+      \<not> ah_section x y z ((ah_step ^^ u) q)"
+  proof -
+    fix u x y z assume u0: "0<u" and ul: "u<length (expand_word (suffix_v k))"
+    have bound: "u < word_ticks (suffix_v k)" using ul expand_word_length by simp
+    show "\<not> ah_section x y z ((ah_step ^^ u) q)"
+      by (rule admitted_suffix_v_has_no_internal_section[OF second u0 bound])
+  qed
+  have boundary: "\<And>x y z. 0 < length (expand_word (sweep_prefix (k-1))) \<Longrightarrow>
+    \<not> ah_section x y z q"
+  proof -
+    fix x y z assume nonempty: "0 < length (expand_word (sweep_prefix (k-1)))"
+    have count: "0 < k-1" using nonempty
+      by (cases "k-1") (auto simp: expand_word_def)
+    show "\<not> ah_section x y z q"
+      by (rule intermediate_sweep_is_not_section[OF prefix(2) count])
+  qed
+  show ?thesis
+    by (rule literal_replay_append_no_internal_section[OF prefix(1) second
+        first_internal second_internal boundary after before])
+qed
+
 lemma terminal_admission_preserves_exact_boundary:
   assumes "literal_terminal_admitted w c c'"
   shows "ah_ones (ah_step c') = ah_ones c'"
