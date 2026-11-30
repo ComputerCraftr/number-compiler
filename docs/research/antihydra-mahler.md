@@ -2,22 +2,30 @@
 
 ## A conditional result for Z-safe orbits
 
-Suppose `D` is a positive integer and `x = D + t`, where
-`0 ≤ t < 1/2`. If the fractional part of `x(3/2)^n` stays below
-`1/2` for every nonnegative integer `n`, then the ledger associated with
-that same centered integer orbit has a first negative entry for **every**
-finite initial ledger balance. Isabelle checks this result as
-`mahler_z_safe_first_negative_ledger` in the registered
-`Mahler_Source_Transport` session. The [theory](../../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Conditional_Halt.thy)
-contains the assumptions and proof.
+The ledger goes negative eventually for every finite starting balance if its
+positive centered arithmetic orbit has an all-future Z-safe real tail. Write
+that centered state as `D = a - 1` and the real number at the same point as
+`x = D + t`, where `0 ≤ t < 1/2`. Z-safe means that the fractional part of
+`x(3/2)^n` stays below `1/2` at every nonnegative tick. The checked centered
+recurrence keeps the integer parts of this real orbit aligned with the
+arithmetic orbit. Isabelle's `safe_prefix_source_bounds` proves the
+integer-part alignment for each safe prefix, and
+`antihydra_family_centered_orbit` connects that centered orbit to `a - 1`.
+Isabelle proves the first negative ledger entry in
+`mahler_z_safe_first_negative_ledger`, in the registered `Mahler_Source_Transport`
+session. [Conditional theorem](../../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Conditional_Halt.thy) ·
+[Integer-part alignment](../../proofs/isabelle/integration/antihydra_mahler/mahler_safety/Mahler_Safety_Cylinders.thy) ·
+[Centered Antihydra orbit](../../proofs/isabelle/families/antihydra/antihydra/Antihydra_Family_Iteration.thy)
 
-The all-time Z-safety condition is a premise. Whether any positive Z-number
-exists remains open. The standard source-seven Antihydra machine question
-also remains open. In fact, every real number in `[7, 7.5)` fails the
-Z-safety condition within two steps, while the corresponding source-seven
-ledger remains nonnegative through those steps. The
-[separation theorem](../../proofs/isabelle/integration/antihydra_mahler/mahler_safety/Mahler_Safety_Ledger_Separation.thy)
-checks those two observations.
+Every real starting in `[7, 7.5)` fails Z-safety within two ticks. The
+source-seven ledger is nonnegative through those ticks. That exclusion leaves
+open a later join. At a later Antihydra state, an all-future Z-safe real tail
+whose integer part equals the then-current `D = a - 1` would align with the
+subsequent centered orbit and force the ledger below zero from any finite
+remaining balance. No such join or entry time has been established. Nor has
+the standard source-seven machine's unconditional halting or the existence of
+a Z-number been established. Finite-prefix safety checks, all-future Z-safety,
+and literal-machine behavior are separate statements. [Separation theorem](../../proofs/isabelle/integration/antihydra_mahler/mahler_safety/Mahler_Safety_Ledger_Separation.thy)
 
 ## Reading guide
 
@@ -458,6 +466,7 @@ steps, while the source-seven Antihydra ledgers at those steps are `0, 2, 4`.
 states this exact witness. Consequently `source_seven_not_Z` is neither a
 halting witness nor a non-halting certificate for Antihydra. Production
 certificate verification and its all-time source obligation remain unchanged.
+It also leaves open an all-future Z-safe tail joining a later centered state.
 
 **Conditional first failure.** For positive centered source `D`, suppose
 `D+t` is Z-safe at every tick with `0 ≤ t < 1/2`. On that same integer orbit

@@ -3,13 +3,15 @@
 A Collatz step halves an even number and changes an odd number to
 three times that number plus one. Starting at 27, the first two physical
 ticks are `27 → 82 → 41`. An accelerated event combines an odd step with
-the following halvings, so an event count and a physical tick count answer
+the following halvings. For example, the first event is `27 → 82 → 41`,
+which takes two physical ticks. An event count and a physical tick count answer
 different questions.
 
 Finite physical steps, event transport, and the balanced numerical worklist
 have checked refinements. Production term and event observations use
 authenticated source images. The finite results leave convergence and a
-general construction-cost bound open.
+general construction-cost bound open. The [physical clock theory](../../proofs/isabelle/integration/etale/etale/Physical_Collatz_Clock.thy)
+states its source-bound physical-step and matrix-transport laws.
 
 ## Reading guide
 

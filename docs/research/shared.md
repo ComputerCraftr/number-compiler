@@ -6,9 +6,10 @@ An action summarizes how a source changes. For example, applying
 reuse work while keeping the source and boundary conditions attached.
 
 The shared algebra checks chronological composition and pullback laws for
-admitted actions. The scheduler and ledger own publication and reuse. Each
-family supplies the source admission and construction bounds for its own
-observation.
+admitted actions. For instance, the two actions in the example give 13 when
+started at 1, as does their combined action. The scheduler and ledger own
+publication and reuse. Each family supplies the source admission and
+construction bounds for its own observation. [Checked composition laws](../../proofs/isabelle/shared/arithmetic/s_arithmetic/S_Arithmetic_Skew.thy)
 
 ## Reading guide
 

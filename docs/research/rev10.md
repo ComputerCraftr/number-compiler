@@ -4,6 +4,9 @@ A `2rev10` step writes a number's decimal digits backwards, removes any
 leading zeros, and multiplies by two. For example, `120 → 21 → 42`.
 `5rev10` uses the same reversal followed by multiplication by five, so
 `120 → 21 → 105`. One physical tick performs both operations.
+The OEIS commands `A036447` and `A045539` use seed 1 and reverse the result
+of multiplication. Their adapters request one additional family tick and
+divide by two or five, respectively, to publish that exact value.
 
 For seed 1, a source-checked `2rev10` correction cycle answers admitted
 residue queries up to 18 binary digits without constructing the requested

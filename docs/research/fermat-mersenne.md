@@ -3,7 +3,9 @@
 Fermat numbers have the form `F_n = 2^(2^n)+1`, so `F_2 = 17`.
 Mersenne numbers have the form `M_p = 2^p-1`, so `M_5 = 31`.
 Number Compiler can request a term, a primality result, or a separately
-budgeted factor observation.
+budgeted factor observation. In `mersenne --nth 5`, the index is the
+exponent `5`, so the value is `31`. The OEIS command `A000225` also accepts
+exponent zero, whose value is `0`.
 
 The checked signed rotation proves `F_4 = 65,537` prime. A source anchor
 from Isabelle identifies `3^(2^11)` with `2^19` modulo `F_4`. The powers of

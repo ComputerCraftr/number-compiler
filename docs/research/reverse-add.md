@@ -2,7 +2,8 @@
 
 A reverse/add step reverses the digits and adds the result to the original
 number. In decimal, `196 + 691 = 887`, and the next step gives
-`887 + 788 = 1675`. The initial seed is tick zero.
+`887 + 788 = 1675`. The initial seed is tick zero. The OEIS command `A006960`
+uses this decimal source, so its index 1 is `887`.
 
 The Q19 pair field records the sum of each mirrored pair of source digits.
 The checked correction law can recover a remainder modulo a power of two

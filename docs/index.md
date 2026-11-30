@@ -2,9 +2,10 @@
 
 ## Current findings
 
-- A positive centered Mahler orbit that stays Z-safe at every tick eventually
-  drives any finite starting ledger balance below zero. The standard
-  source-seven Antihydra halting question remains open. [Antihydra and Mahler](research/antihydra-mahler.md)
+- The ledger goes negative for any finite starting balance when a positive
+  centered Antihydra orbit has an all-future Z-safe Mahler tail aligned with
+  its state. Excluding tails starting in `[7, 7.5)` leaves a later join open.
+  The standard source-seven machine question remains open. [Antihydra and Mahler](research/antihydra-mahler.md)
 - The checked Comma source cycle establishes the unique infinite stream from
   the first surviving root and supports exact queries of its terms and
   forks. [Comma and A367620](research/comma.md)

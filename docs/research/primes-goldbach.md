@@ -2,12 +2,16 @@
 
 A prime has exactly two positive divisors. Starting at 10, the first three
 primes are `11, 13, 17`. Rank counts admitted primes at or below a cut.
-Selection finds the prime at a requested position.
+Selection finds the prime at a requested position. For example, the prime
+count through 10 is 4, because `2, 3, 5, 7` are the primes up to that cut.
+The named `prime` command starts positions at zero, while OEIS `A000040`
+starts its prime ranks at one.
 
 The finite prime source and rank/select steps have checked refinements. An
 exact, complete source prefix lets the selector count and narrow a search
 window. Finite paired-residue checks leave universal Goldbach multiplicity
-open.
+open. The [wheel bridge](../../proofs/isabelle/families/prime/prime_wheel/Prime_Wheel_Bridge.thy)
+states the finite source and rank premises.
 
 ## Reading guide
 
