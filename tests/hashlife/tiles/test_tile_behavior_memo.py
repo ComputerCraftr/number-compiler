@@ -257,3 +257,20 @@ def test_behavior_profile_rejects_recycled_identity_after_mutation(
             object.__setattr__(identity, "behavior", original)
     finally:
         source.close()
+
+
+def test_behavior_snapshot_identity_is_audited_after_mutation() -> None:
+    from number_compiler.resources.payload_audit import audit_registered_payloads
+
+    ledger, adapter, _results, source, key, _behavior = behavior_binding_fixture()
+    try:
+        profile = adapter.quotients.resolve_future_profile(key.profile)
+        identity = profile.kernel
+        original = identity.behavior
+        try:
+            object.__setattr__(identity, "behavior", (object(),))
+            assert audit_registered_payloads(ledger).forbidden_future_payloads > 0
+        finally:
+            object.__setattr__(identity, "behavior", original)
+    finally:
+        source.close()

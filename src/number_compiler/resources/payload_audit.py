@@ -24,6 +24,7 @@ from number_compiler.arithmetic.contracts.scoped_handles import (
     TransferSummaryID,
     WordLimb,
 )
+from number_compiler.arithmetic.contracts.semantic_identity import SemanticIdentity
 from number_compiler.arithmetic.fields.dyadic_tile import DyadicSpan, DyadicTile
 from number_compiler.resources.approved_effect_keys import (
     approved_effect_key_checker,
@@ -675,6 +676,18 @@ def audit_registered_payloads(
             field_name = ""
         identity = (owner, id(value))
         role = roles[owner]
+        if type(value) is SemanticIdentity and role in (
+            "future_behavior_admission",
+            "future_behavior_publication_snapshot",
+        ):
+            # Snapshots retain these identities so a recycled address cannot
+            # impersonate the originally certified behavior. Validate the full
+            # semantic DAG rather than treating the new references as opaque.
+            try:
+                behaviors.validate_identity(value)
+            except (TypeError, ValueError, AttributeError):
+                forbidden.add(identity)
+            continue
         if identity in contract_audit.approved:
             continue
         if type(value) is VirtualInterface:
