@@ -10,8 +10,10 @@ import sys
 from typing import cast
 
 from number_compiler.api.cli import main
+from number_compiler.kernels import decimal_edge_kernel
 
-mode = sys.argv[1]
+mode, edge_host = sys.argv[1:]
+assert (decimal_edge_kernel() is not None) == (mode == "native")
 args = [
     "reverse-add",
     "--seed",
@@ -48,7 +50,7 @@ def run(enabled: bool, arguments: list[str]) -> tuple[int, str, str]:
 status, output, error = run(False, args)
 assert status == 2 and not output and "no certified K-digit carry phase" in error
 status, output, error = run(True, args)
-if mode == "pure":
+if mode == "pure" or edge_host == "unsupported":
     assert status == 2 and not output and "no certified K-digit carry phase" in error
 else:
     assert status == 0, error
