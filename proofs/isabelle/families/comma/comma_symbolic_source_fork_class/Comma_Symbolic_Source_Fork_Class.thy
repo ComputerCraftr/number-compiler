@@ -1,7 +1,6 @@
 theory Comma_Symbolic_Source_Fork_Class
   imports Comma_Symbolic_Future_Class_Table.Comma_M204_Candidate_Table
     Comma_Symbolic_Future_Candidate.Comma_M204_Rankfree_Candidate
-    Comma_Symbolic_B32_Dyadic.Comma_Symbolic_B32_First_Stop
     Comma_Source_Action_Writer_Bridge.Comma_Source_Action_Writer_Bridge
 begin
 
@@ -83,54 +82,9 @@ proof -
   show thesis by (rule that[OF exact physical order])
 qed
 
-text \<open>The next fact authenticates the action's first stop and the
-candidate row selected by the check. A caller must separately bind its input
-class and phase to the physical boundary source.\<close>
-
-theorem comma_m204_checked_action_first_fork:
-  assumes phase: "phase < 924" and source_phase: "snd (snd q) = phase"
-    and checked: "comma_m204_source_fork_class_check q (comma_guarded_source_action 5 cid phase)"
-  obtains elapsed a c source_class north_cid zero_cid where
-    "elapsed < 32"
-    "comma_guarded_source_prefix elapsed cid phase = Some c"
-    "comma_guarded_source_action 0 c ((phase+elapsed) mod 924) =
-      Comma_Guarded_Stop 0 (Comma_Terminal_Fork a)"
-    "comma_symbolic_future_class comma_m204_candidate_nodes comma_m204_candidate_roots q = Some source_class"
-    "comma_symbolic_future_class comma_m204_candidate_nodes comma_m204_candidate_roots
-      (Comma_N,a,(phase+elapsed) mod 924) = Some north_cid"
-    "comma_symbolic_future_class comma_m204_candidate_nodes comma_m204_candidate_roots
-      (Comma_Z,a,(phase+elapsed) mod 924) = Some zero_cid"
-    "comma_m204_graph_children source_class = [north_cid,zero_cid]"
-proof -
-  obtain elapsed a source_class north_cid zero_cid where
-    valid: "comma_boundary_valid q"
-    and stop: "comma_guarded_source_action 5 cid phase = Comma_Guarded_Stop elapsed (Comma_Terminal_Fork a)"
-    and source_class: "comma_symbolic_future_class comma_m204_candidate_nodes comma_m204_candidate_roots q = Some source_class"
-    and north_raw: "comma_symbolic_future_class comma_m204_candidate_nodes comma_m204_candidate_roots
-      (Comma_N,a,(snd (snd q)+elapsed) mod 924) = Some north_cid"
-    and zero_raw: "comma_symbolic_future_class comma_m204_candidate_nodes comma_m204_candidate_roots
-      (Comma_Z,a,(snd (snd q)+elapsed) mod 924) = Some zero_cid"
-    and row: "comma_m204_graph_children source_class = [north_cid,zero_cid]"
-    by (rule comma_m204_source_fork_class_check_exact[OF checked])
-  have north: "comma_symbolic_future_class comma_m204_candidate_nodes comma_m204_candidate_roots
-      (Comma_N,a,(phase+elapsed) mod 924) = Some north_cid"
-    using north_raw by (simp only: source_phase)
-  have zero: "comma_symbolic_future_class comma_m204_candidate_nodes comma_m204_candidate_roots
-      (Comma_Z,a,(phase+elapsed) mod 924) = Some zero_cid"
-    using zero_raw by (simp only: source_phase)
-  have size: "(2::nat)^5 = 32" by simp
-  have first: "elapsed < 32 \<and> (\<exists>c. comma_guarded_source_prefix elapsed cid phase = Some c \<and>
-      comma_guarded_source_action 0 c ((phase+elapsed) mod 924) = Comma_Guarded_Stop 0 (Comma_Terminal_Fork a))"
-    using comma_guarded_source_prefix_exact[OF phase, of 5 cid]
-    by (simp only: stop comma_guarded_decade.case size)
-  then obtain c where "elapsed < 32" "comma_guarded_source_prefix elapsed cid phase = Some c"
-    "comma_guarded_source_action 0 c ((phase+elapsed) mod 924) = Comma_Guarded_Stop 0 (Comma_Terminal_Fork a)" by blast
-  then show thesis by (rule that[OF _ _ _ source_class north zero row])
-qed
-
 ML \<open>
   val checked = @{thms comma_m204_source_fork_class_check_exact comma_guard_round_fork_exact
-    comma_source_atom_fork_order comma_m204_checked_action_first_fork};
+    comma_source_atom_fork_order};
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "Typed source fork classes"
     (Comma_Proof_Dependency_Audit.native_paths @
       Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
