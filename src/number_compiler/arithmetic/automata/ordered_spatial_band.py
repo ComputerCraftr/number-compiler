@@ -218,30 +218,44 @@ def compile_ordered_spatial_band(
     old = {} if previous is None else dict(previous.cache)
     new: dict[BandKey, SpatialBand] = {}
 
-    def build(lo: int, length: int) -> SpatialBand:
+    # Postorder preserves the original low-before-high construction order.
+    # Probe every node before descending so repeated keys and prior whole
+    # actions do not repeat leaf work.
+    pending = [(0, total, False)]
+    values: list[SpatialBand] = []
+    while pending:
+        lo, length, joining = pending.pop()
         below = min(lo, span)
         inlet = (source24 >> (24 * (lo - below))) & packed._LOW_MASKS[length + below]
         key = (inlet, length, below, span)
-        found = new.get(key) or old.get(key)
-        if found is not None:
-            new[key] = found
-            return found
-        # An issued raw tile can be promoted once to an ordered macro
-        # response without re-dispatching its physical terminal.
-        lanes = None if raw is None else raw.get(key)
-        if lanes is not None:
-            found = _leaf(key, lanes)
-            new[key] = found
-            return found
-        mid = _split(length)
-        if mid:
-            found = _join(key, build(lo, mid), build(lo + mid, length - mid))
+        if joining:
+            high = values.pop()
+            low = values.pop()
+            found = _join(key, low, high)
         else:
-            found = _leaf(key)
+            found = new.get(key) or old.get(key)
+            if found is None:
+                # Promote an issued raw tile without dispatching its terminal.
+                lanes = None if raw is None else raw.get(key)
+                if lanes is not None:
+                    found = _leaf(key, lanes)
+                else:
+                    mid = _split(length)
+                    if mid:
+                        pending.extend(
+                            (
+                                (lo, length, True),
+                                (lo + mid, length - mid, False),
+                                (lo, mid, False),
+                            )
+                        )
+                        continue
+                    found = _leaf(key)
         new[key] = found
-        return found
+        values.append(found)
 
-    root = build(0, total)
+    assert len(values) == 1
+    root = values[0]
     widths = tuple(max(1, row.significant) for row in root.rows)
     product = _IDENTITY
     for row in root.rows:

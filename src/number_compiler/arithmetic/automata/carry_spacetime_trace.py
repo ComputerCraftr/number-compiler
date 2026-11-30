@@ -232,42 +232,20 @@ class Pow5SpatialTrace:
             next_memo: dict[tuple[int, int, int, int], tuple[int, ...]] = {}
             if width + span <= _LEAF_WIDTH:
                 packed = _trace_leaf(source24, width + span, 0, span)
-            elif not self._ordered_cache:
-                pending = [(0, width + span)]
-                packed_rows = [0] * span
-                while pending:
-                    lo, hi = pending.pop()
-                    if hi - lo > _LEAF_WIDTH:
-                        mid = (lo + hi) // 2
-                        pending.extend(((mid, hi), (lo, mid)))
-                        continue
-                    below = min(lo, span)
-                    inlet_width = hi - lo + below
-                    inlet = (source24 >> (_LANE_BITS * (lo - below))) & _LOW_MASKS[
-                        inlet_width
-                    ]
-                    leaf_key = (inlet, hi - lo, below, span)
-                    found = next_memo.get(leaf_key)
-                    if found is None and self._shared_cache:
-                        found = self._memo.get(leaf_key)
-                    if found is None:
-                        found = _trace_leaf(*leaf_key)
-                    if self._shared_cache:
-                        next_memo[leaf_key] = found
-                    for tick, lane in enumerate(found):
-                        packed_rows[tick] |= lane << (_LANE_BITS * lo)
-                packed = tuple(packed_rows)
             else:
                 pending = [(0, width + span)]
                 packed_rows = [0] * span
-                # Keep one complete nonterminal child within the existing
-                # five-entry memo bound. Its response is projected from the
-                # explicitly requested rows, not constructed a second time.
+                # Ordered mode may retain one complete child projected from
+                # the requested rows, within the existing five-entry bound.
                 parent: tuple[int, int, tuple[int, int, int, int]] | None = None
-                if self._shared_cache and self._memo:
+                if self._ordered_cache and self._shared_cache and self._memo:
                     self._require_raw_binding()
                 while pending:
                     lo, hi = pending.pop()
+                    if not self._ordered_cache and hi - lo > _LEAF_WIDTH:
+                        mid = (lo + hi) // 2
+                        pending.extend(((mid, hi), (lo, mid)))
+                        continue
                     below = min(lo, span)
                     inlet_width = hi - lo + below
                     inlet = (source24 >> (_LANE_BITS * (lo - below))) & _LOW_MASKS[

@@ -301,3 +301,21 @@ def test_macro_binding_rejects_recycled_ids_and_changed_children(
         with pytest.raises(ValueError, match="macro source binding changed"):
             block.segment(1, 2)
     assert ledger.nodes == ledger.entries == 0
+
+
+def test_ordered_macro_builds_each_complete_leaf_key_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = 11111111111111111111111111111111
+    seen: set[tuple[int, ...]] = set()
+    leaf = traces._trace_leaf
+
+    def checked(*key: int) -> tuple[int, ...]:
+        assert key not in seen
+        seen.add(key)
+        return leaf(*key)
+
+    monkeypatch.setattr(traces, "_trace_leaf", checked)
+    response = bands.compile_ordered_spatial_band(_packed(source), 32, 4, None)
+    assert seen
+    _check(response, source, 4)
