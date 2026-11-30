@@ -539,12 +539,18 @@ class CausalTileEngine(CausalTileAPI):
                         with self.tiles.leaf(
                             self.adapter.alphabet(symbol_action), symbol
                         ) as leaf:
-                            values.append(
-                                self._append_prefix(
-                                    symbol_state,
-                                    BoundaryTileView(leaf.tile, 0, 1),
-                                )
+                            prefix = self._append_prefix(
+                                symbol_state,
+                                BoundaryTileView(leaf.tile, 0, 1),
                             )
+                            if (
+                                prefix.view is not None
+                                and prefix.view.tile == leaf.tile
+                            ):
+                                self.lease_workspace.tiles.append(
+                                    self.tiles.retain(leaf.tile)
+                                )
+                            values.append(prefix)
                     continue
                 if isinstance(frame, AnchorFrame):
                     anchor_action, anchor_side, anchor_state = frame.args
