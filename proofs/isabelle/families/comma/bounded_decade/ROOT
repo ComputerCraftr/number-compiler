@@ -91,118 +91,118 @@ session Comma_Symbolic_B32_Grouped_Compiler in "receipts/comma_symbolic_b32_grou
   theories
     Comma_Symbolic_B32_Grouped_Compiler
 
-session Comma_Symbolic_B32_Grouped_Class_Two in "receipts/comma_symbolic_b32_grouped_class_two" = Comma_Symbolic_B32_Seed_One +
+session Comma_Symbolic_B32_Grouped_Class_Two in "rows/comma_symbolic_b32_grouped_class_two" = Comma_Symbolic_B32_Seed_One +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_B32_Grouped_Compiler
   theories
     Comma_Symbolic_B32_Grouped_Class_Two
 
-session Comma_Symbolic_B32_Grouped_Class_Three in "receipts/comma_symbolic_b32_grouped_class_three" = Comma_Symbolic_B32_Grouped_Class_Two +
+session Comma_Symbolic_B32_Grouped_Class_Three in "rows/comma_symbolic_b32_grouped_class_three" = Comma_Symbolic_B32_Grouped_Class_Two +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_Three
 
-session Comma_Symbolic_B32_Grouped_Class_Four in "receipts/comma_symbolic_b32_grouped_class_four" = Comma_Symbolic_B32_Grouped_Class_Three +
+session Comma_Symbolic_B32_Grouped_Class_Four in "rows/comma_symbolic_b32_grouped_class_four" = Comma_Symbolic_B32_Grouped_Class_Three +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_Four
 
-session Comma_Symbolic_B32_Grouped_Class_Five in "receipts/comma_symbolic_b32_grouped_class_five" = Comma_Symbolic_B32_Grouped_Class_Four +
+session Comma_Symbolic_B32_Grouped_Class_Five in "rows/comma_symbolic_b32_grouped_class_five" = Comma_Symbolic_B32_Grouped_Class_Four +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_Five
 
-session Comma_Symbolic_B32_Grouped_Class_Six in "receipts/comma_symbolic_b32_grouped_class_six" = Comma_Symbolic_B32_Grouped_Class_Five +
+session Comma_Symbolic_B32_Grouped_Class_Six in "rows/comma_symbolic_b32_grouped_class_six" = Comma_Symbolic_B32_Grouped_Class_Five +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_Six
 
-session Comma_Symbolic_B32_Grouped_Class_Seven in "receipts/comma_symbolic_b32_grouped_class_seven" = Comma_Symbolic_B32_Grouped_Class_Six +
+session Comma_Symbolic_B32_Grouped_Class_Seven in "rows/comma_symbolic_b32_grouped_class_seven" = Comma_Symbolic_B32_Grouped_Class_Six +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_Seven
 
-session Comma_Symbolic_B32_Grouped_Class_Eight in "receipts/comma_symbolic_b32_grouped_class_eight" = Comma_Symbolic_B32_Grouped_Class_Seven +
+session Comma_Symbolic_B32_Grouped_Class_Eight in "rows/comma_symbolic_b32_grouped_class_eight" = Comma_Symbolic_B32_Grouped_Class_Seven +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_Eight
 
-session Comma_Symbolic_B32_Grouped_Class_09 in "receipts/comma_symbolic_b32_grouped_class_09" = Comma_Symbolic_B32_Grouped_Class_Eight +
+session Comma_Symbolic_B32_Grouped_Class_09 in "rows/comma_symbolic_b32_grouped_class_09" = Comma_Symbolic_B32_Grouped_Class_Eight +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_09
 
-session Comma_Symbolic_B32_Grouped_Class_10 in "receipts/comma_symbolic_b32_grouped_class_10" = Comma_Symbolic_B32_Grouped_Class_09 +
+session Comma_Symbolic_B32_Grouped_Class_10 in "rows/comma_symbolic_b32_grouped_class_10" = Comma_Symbolic_B32_Grouped_Class_09 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_10
 
-session Comma_Symbolic_B32_Grouped_Class_11 in "receipts/comma_symbolic_b32_grouped_class_11" = Comma_Symbolic_B32_Grouped_Class_10 +
+session Comma_Symbolic_B32_Grouped_Class_11 in "rows/comma_symbolic_b32_grouped_class_11" = Comma_Symbolic_B32_Grouped_Class_10 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_11
 
-session Comma_Symbolic_B32_Grouped_Class_12 in "receipts/comma_symbolic_b32_grouped_class_12" = Comma_Symbolic_B32_Grouped_Class_11 +
+session Comma_Symbolic_B32_Grouped_Class_12 in "rows/comma_symbolic_b32_grouped_class_12" = Comma_Symbolic_B32_Grouped_Class_11 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_12
 
-session Comma_Symbolic_B32_Grouped_Class_13 in "receipts/comma_symbolic_b32_grouped_class_13" = Comma_Symbolic_B32_Grouped_Class_12 +
+session Comma_Symbolic_B32_Grouped_Class_13 in "rows/comma_symbolic_b32_grouped_class_13" = Comma_Symbolic_B32_Grouped_Class_12 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_13
 
-session Comma_Symbolic_B32_Grouped_Class_14 in "receipts/comma_symbolic_b32_grouped_class_14" = Comma_Symbolic_B32_Grouped_Class_13 +
+session Comma_Symbolic_B32_Grouped_Class_14 in "rows/comma_symbolic_b32_grouped_class_14" = Comma_Symbolic_B32_Grouped_Class_13 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_14
 
-session Comma_Symbolic_B32_Grouped_Class_15 in "receipts/comma_symbolic_b32_grouped_class_15" = Comma_Symbolic_B32_Grouped_Class_14 +
+session Comma_Symbolic_B32_Grouped_Class_15 in "rows/comma_symbolic_b32_grouped_class_15" = Comma_Symbolic_B32_Grouped_Class_14 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_15
 
-session Comma_Symbolic_B32_Grouped_Class_16 in "receipts/comma_symbolic_b32_grouped_class_16" = Comma_Symbolic_B32_Grouped_Class_15 +
+session Comma_Symbolic_B32_Grouped_Class_16 in "rows/comma_symbolic_b32_grouped_class_16" = Comma_Symbolic_B32_Grouped_Class_15 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_16
 
-session Comma_Symbolic_B32_Grouped_Class_17 in "receipts/comma_symbolic_b32_grouped_class_17" = Comma_Symbolic_B32_Grouped_Class_16 +
+session Comma_Symbolic_B32_Grouped_Class_17 in "rows/comma_symbolic_b32_grouped_class_17" = Comma_Symbolic_B32_Grouped_Class_16 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_17
 
-session Comma_Symbolic_B32_Grouped_Class_18 in "receipts/comma_symbolic_b32_grouped_class_18" = Comma_Symbolic_B32_Grouped_Class_17 +
+session Comma_Symbolic_B32_Grouped_Class_18 in "rows/comma_symbolic_b32_grouped_class_18" = Comma_Symbolic_B32_Grouped_Class_17 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_18
 
-session Comma_Symbolic_B32_Grouped_Class_19 in "receipts/comma_symbolic_b32_grouped_class_19" = Comma_Symbolic_B32_Grouped_Class_18 +
+session Comma_Symbolic_B32_Grouped_Class_19 in "rows/comma_symbolic_b32_grouped_class_19" = Comma_Symbolic_B32_Grouped_Class_18 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_19
 
-session Comma_Symbolic_B32_Grouped_Class_20 in "receipts/comma_symbolic_b32_grouped_class_20" = Comma_Symbolic_B32_Grouped_Class_19 +
+session Comma_Symbolic_B32_Grouped_Class_20 in "rows/comma_symbolic_b32_grouped_class_20" = Comma_Symbolic_B32_Grouped_Class_19 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_20
 
-session Comma_Symbolic_B32_Grouped_Class_21 in "receipts/comma_symbolic_b32_grouped_class_21" = Comma_Symbolic_B32_Grouped_Class_20 +
+session Comma_Symbolic_B32_Grouped_Class_21 in "rows/comma_symbolic_b32_grouped_class_21" = Comma_Symbolic_B32_Grouped_Class_20 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_21
 
-session Comma_Symbolic_B32_Grouped_Class_22 in "receipts/comma_symbolic_b32_grouped_class_22" = Comma_Symbolic_B32_Grouped_Class_21 +
+session Comma_Symbolic_B32_Grouped_Class_22 in "rows/comma_symbolic_b32_grouped_class_22" = Comma_Symbolic_B32_Grouped_Class_21 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_22
 
-session Comma_Symbolic_B32_Grouped_Class_23 in "receipts/comma_symbolic_b32_grouped_class_23" = Comma_Symbolic_B32_Grouped_Class_22 +
+session Comma_Symbolic_B32_Grouped_Class_23 in "rows/comma_symbolic_b32_grouped_class_23" = Comma_Symbolic_B32_Grouped_Class_22 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_23
 
-session Comma_Symbolic_B32_Grouped_Class_24 in "receipts/comma_symbolic_b32_grouped_class_24" = Comma_Symbolic_B32_Grouped_Class_23 +
+session Comma_Symbolic_B32_Grouped_Class_24 in "rows/comma_symbolic_b32_grouped_class_24" = Comma_Symbolic_B32_Grouped_Class_23 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_24
@@ -212,42 +212,42 @@ session Comma_Symbolic_B32_Row_Profile in "rows/comma_symbolic_b32_row_profile" 
   theories
     Comma_Symbolic_B32_Row_Profile
 
-session Comma_Symbolic_B32_Grouped_Class_25 in "receipts/comma_symbolic_b32_grouped_class_25" = Comma_Symbolic_B32_Grouped_Class_24 +
+session Comma_Symbolic_B32_Grouped_Class_25 in "rows/comma_symbolic_b32_grouped_class_25" = Comma_Symbolic_B32_Grouped_Class_24 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_25
 
-session Comma_Symbolic_B32_Grouped_Class_26 in "receipts/comma_symbolic_b32_grouped_class_26" = Comma_Symbolic_B32_Grouped_Class_25 +
+session Comma_Symbolic_B32_Grouped_Class_26 in "rows/comma_symbolic_b32_grouped_class_26" = Comma_Symbolic_B32_Grouped_Class_25 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_26
 
-session Comma_Symbolic_B32_Grouped_Class_27 in "receipts/comma_symbolic_b32_grouped_class_27" = Comma_Symbolic_B32_Grouped_Class_26 +
+session Comma_Symbolic_B32_Grouped_Class_27 in "rows/comma_symbolic_b32_grouped_class_27" = Comma_Symbolic_B32_Grouped_Class_26 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_27
 
-session Comma_Symbolic_B32_Grouped_Class_28 in "receipts/comma_symbolic_b32_grouped_class_28" = Comma_Symbolic_B32_Grouped_Class_27 +
+session Comma_Symbolic_B32_Grouped_Class_28 in "rows/comma_symbolic_b32_grouped_class_28" = Comma_Symbolic_B32_Grouped_Class_27 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_28
 
-session Comma_Symbolic_B32_Grouped_Class_29 in "receipts/comma_symbolic_b32_grouped_class_29" = Comma_Symbolic_B32_Grouped_Class_28 +
+session Comma_Symbolic_B32_Grouped_Class_29 in "rows/comma_symbolic_b32_grouped_class_29" = Comma_Symbolic_B32_Grouped_Class_28 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_29
 
-session Comma_Symbolic_B32_Grouped_Class_30 in "receipts/comma_symbolic_b32_grouped_class_30" = Comma_Symbolic_B32_Grouped_Class_29 +
+session Comma_Symbolic_B32_Grouped_Class_30 in "rows/comma_symbolic_b32_grouped_class_30" = Comma_Symbolic_B32_Grouped_Class_29 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_30
 
-session Comma_Symbolic_B32_Grouped_Class_31 in "receipts/comma_symbolic_b32_grouped_class_31" = Comma_Symbolic_B32_Grouped_Class_30 +
+session Comma_Symbolic_B32_Grouped_Class_31 in "rows/comma_symbolic_b32_grouped_class_31" = Comma_Symbolic_B32_Grouped_Class_30 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_31
 
-session Comma_Symbolic_B32_Grouped_Class_32 in "receipts/comma_symbolic_b32_grouped_class_32" = Comma_Symbolic_B32_Grouped_Class_31 +
+session Comma_Symbolic_B32_Grouped_Class_32 in "rows/comma_symbolic_b32_grouped_class_32" = Comma_Symbolic_B32_Grouped_Class_31 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_32
@@ -257,67 +257,67 @@ session Comma_Symbolic_B32_Row_Square in "rows/comma_symbolic_b32_row_square" = 
   theories
     Comma_Symbolic_B32_Row_Square
 
-session Comma_Symbolic_B32_Grouped_Class_33 in "receipts/comma_symbolic_b32_grouped_class_33" = Comma_Symbolic_B32_Grouped_Class_32 +
+session Comma_Symbolic_B32_Grouped_Class_33 in "rows/comma_symbolic_b32_grouped_class_33" = Comma_Symbolic_B32_Grouped_Class_32 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_33
 
-session Comma_Symbolic_B32_Grouped_Class_34 in "receipts/comma_symbolic_b32_grouped_class_34" = Comma_Symbolic_B32_Grouped_Class_33 +
+session Comma_Symbolic_B32_Grouped_Class_34 in "rows/comma_symbolic_b32_grouped_class_34" = Comma_Symbolic_B32_Grouped_Class_33 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_34
 
-session Comma_Symbolic_B32_Grouped_Class_35 in "receipts/comma_symbolic_b32_grouped_class_35" = Comma_Symbolic_B32_Grouped_Class_34 +
+session Comma_Symbolic_B32_Grouped_Class_35 in "rows/comma_symbolic_b32_grouped_class_35" = Comma_Symbolic_B32_Grouped_Class_34 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_35
 
-session Comma_Symbolic_B32_Grouped_Class_36 in "receipts/comma_symbolic_b32_grouped_class_36" = Comma_Symbolic_B32_Grouped_Class_35 +
+session Comma_Symbolic_B32_Grouped_Class_36 in "rows/comma_symbolic_b32_grouped_class_36" = Comma_Symbolic_B32_Grouped_Class_35 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_36
 
-session Comma_Symbolic_B32_Grouped_Class_37 in "receipts/comma_symbolic_b32_grouped_class_37" = Comma_Symbolic_B32_Grouped_Class_36 +
+session Comma_Symbolic_B32_Grouped_Class_37 in "rows/comma_symbolic_b32_grouped_class_37" = Comma_Symbolic_B32_Grouped_Class_36 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_37
 
-session Comma_Symbolic_B32_Grouped_Class_38 in "receipts/comma_symbolic_b32_grouped_class_38" = Comma_Symbolic_B32_Grouped_Class_37 +
+session Comma_Symbolic_B32_Grouped_Class_38 in "rows/comma_symbolic_b32_grouped_class_38" = Comma_Symbolic_B32_Grouped_Class_37 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_38
 
-session Comma_Symbolic_B32_Grouped_Class_39 in "receipts/comma_symbolic_b32_grouped_class_39" = Comma_Symbolic_B32_Grouped_Class_38 +
+session Comma_Symbolic_B32_Grouped_Class_39 in "rows/comma_symbolic_b32_grouped_class_39" = Comma_Symbolic_B32_Grouped_Class_38 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_39
 
-session Comma_Symbolic_B32_Grouped_Class_40 in "receipts/comma_symbolic_b32_grouped_class_40" = Comma_Symbolic_B32_Grouped_Class_39 +
+session Comma_Symbolic_B32_Grouped_Class_40 in "rows/comma_symbolic_b32_grouped_class_40" = Comma_Symbolic_B32_Grouped_Class_39 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_40
 
-session Comma_Symbolic_B32_Grouped_Class_41 in "receipts/comma_symbolic_b32_grouped_class_41" = Comma_Symbolic_B32_Grouped_Class_40 +
+session Comma_Symbolic_B32_Grouped_Class_41 in "rows/comma_symbolic_b32_grouped_class_41" = Comma_Symbolic_B32_Grouped_Class_40 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_41
 
-session Comma_Symbolic_B32_Grouped_Class_42 in "receipts/comma_symbolic_b32_grouped_class_42" = Comma_Symbolic_B32_Grouped_Class_41 +
+session Comma_Symbolic_B32_Grouped_Class_42 in "rows/comma_symbolic_b32_grouped_class_42" = Comma_Symbolic_B32_Grouped_Class_41 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_42
 
-session Comma_Symbolic_B32_Grouped_Class_43 in "receipts/comma_symbolic_b32_grouped_class_43" = Comma_Symbolic_B32_Grouped_Class_42 +
+session Comma_Symbolic_B32_Grouped_Class_43 in "rows/comma_symbolic_b32_grouped_class_43" = Comma_Symbolic_B32_Grouped_Class_42 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_43
 
-session Comma_Symbolic_B32_Grouped_Class_44 in "receipts/comma_symbolic_b32_grouped_class_44" = Comma_Symbolic_B32_Grouped_Class_43 +
+session Comma_Symbolic_B32_Grouped_Class_44 in "rows/comma_symbolic_b32_grouped_class_44" = Comma_Symbolic_B32_Grouped_Class_43 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_44
 
-session Comma_Symbolic_B32_Grouped_Class_45 in "receipts/comma_symbolic_b32_grouped_class_45" = Comma_Symbolic_B32_Grouped_Class_44 +
+session Comma_Symbolic_B32_Grouped_Class_45 in "rows/comma_symbolic_b32_grouped_class_45" = Comma_Symbolic_B32_Grouped_Class_44 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Grouped_Class_45

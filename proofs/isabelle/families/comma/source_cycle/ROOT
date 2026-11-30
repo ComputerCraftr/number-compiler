@@ -187,51 +187,51 @@ session Comma_Normalized_Marker in "live_cycle/comma_normalized_marker" = Comma_
   sessions Comma_Decade_Entry_Seam Comma_Symbolic_Crossing_Parent
   theories Comma_Normalized_Marker
 
-session Comma_P5_Genuine_Trace_Protocol in "live_cycle/comma_p5_genuine_trace_protocol" = Comma_Symbolic_Source_Point_Issuer +
+session Comma_P5_Genuine_Trace_Protocol in "source/comma_p5_genuine_trace_protocol" = Comma_Symbolic_Source_Point_Issuer +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Genuine_Trace_Protocol
 
-session Comma_P5_Genuine_Trace_00 in "live_cycle/comma_p5_genuine_trace_00" = Comma_P5_Genuine_Trace_Protocol +
+session Comma_P5_Genuine_Trace_00 in "source/comma_p5_genuine_trace_00" = Comma_P5_Genuine_Trace_Protocol +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Genuine_Trace_00
 
-session Comma_P5_Genuine_Trace_01 in "live_cycle/comma_p5_genuine_trace_01" = Comma_P5_Genuine_Trace_00 +
+session Comma_P5_Genuine_Trace_01 in "source/comma_p5_genuine_trace_01" = Comma_P5_Genuine_Trace_00 +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Genuine_Trace_01
 
-session Comma_P5_Genuine_Trace_02 in "live_cycle/comma_p5_genuine_trace_02" = Comma_P5_Genuine_Trace_01 +
+session Comma_P5_Genuine_Trace_02 in "source/comma_p5_genuine_trace_02" = Comma_P5_Genuine_Trace_01 +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Genuine_Trace_02
 
-session Comma_P5_Genuine_Trace_03 in "live_cycle/comma_p5_genuine_trace_03" = Comma_P5_Genuine_Trace_02 +
+session Comma_P5_Genuine_Trace_03 in "source/comma_p5_genuine_trace_03" = Comma_P5_Genuine_Trace_02 +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Genuine_Trace_03
 
-session Comma_P5_Genuine_Trace_04 in "live_cycle/comma_p5_genuine_trace_04" = Comma_P5_Genuine_Trace_03 +
+session Comma_P5_Genuine_Trace_04 in "source/comma_p5_genuine_trace_04" = Comma_P5_Genuine_Trace_03 +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Genuine_Trace_04
 
-session Comma_P5_Genuine_Trace_05 in "live_cycle/comma_p5_genuine_trace_05" = Comma_P5_Genuine_Trace_04 +
+session Comma_P5_Genuine_Trace_05 in "source/comma_p5_genuine_trace_05" = Comma_P5_Genuine_Trace_04 +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Genuine_Trace_05
 
-session Comma_P5_Genuine_Trace_06 in "live_cycle/comma_p5_genuine_trace_06" = Comma_P5_Genuine_Trace_05 +
+session Comma_P5_Genuine_Trace_06 in "source/comma_p5_genuine_trace_06" = Comma_P5_Genuine_Trace_05 +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Genuine_Trace_06
 
-session Comma_P5_Genuine_Trace_07 in "live_cycle/comma_p5_genuine_trace_07" = Comma_P5_Genuine_Trace_06 +
+session Comma_P5_Genuine_Trace_07 in "source/comma_p5_genuine_trace_07" = Comma_P5_Genuine_Trace_06 +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Genuine_Trace_07
 
-session Comma_P5_Genuine_Trace_08 in "live_cycle/comma_p5_genuine_trace_08" = Comma_P5_Genuine_Trace_07 +
+session Comma_P5_Genuine_Trace_08 in "source/comma_p5_genuine_trace_08" = Comma_P5_Genuine_Trace_07 +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Genuine_Trace_08
 
-session Comma_P5_Genuine_Trace_09 in "live_cycle/comma_p5_genuine_trace_09" = Comma_P5_Genuine_Trace_08 +
+session Comma_P5_Genuine_Trace_09 in "source/comma_p5_genuine_trace_09" = Comma_P5_Genuine_Trace_08 +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Genuine_Trace_09
 
-session Comma_P5_Genuine_Trace_Packet in "live_cycle/comma_p5_genuine_trace_packet" = Comma_P5_Genuine_Trace_09 +
+session Comma_P5_Genuine_Trace_Packet in "source/comma_p5_genuine_trace_packet" = Comma_P5_Genuine_Trace_09 +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Genuine_Trace_Packet
 
@@ -293,83 +293,83 @@ session Comma_Cycle_Writer_Requests in "writer/comma_cycle_writer_requests" = Co
   sessions Comma_Source_Round_Descriptor
   theories Comma_Cycle_Writer_Requests
 
-session Comma_P5_Competing_Transport in "live_cycle/comma_p5_competing_transport" = Comma_Source20_Marker_Rejection +
+session Comma_P5_Competing_Transport in "source/comma_p5_competing_transport" = Comma_Source20_Marker_Rejection +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Competing_Transport
 
-session Comma_P5_Competing_Trace_Protocol in "live_cycle/comma_p5_competing_trace_protocol" = Comma_Symbolic_Source_Point_Issuer +
+session Comma_P5_Competing_Trace_Protocol in "source/comma_p5_competing_trace_protocol" = Comma_Symbolic_Source_Point_Issuer +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Competing_Trace_Protocol
 
-session Comma_P5_Competing_Trace_00 in "live_cycle/comma_p5_competing_trace_00" = Comma_P5_Competing_Trace_Protocol +
+session Comma_P5_Competing_Trace_00 in "source/comma_p5_competing_trace_00" = Comma_P5_Competing_Trace_Protocol +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Competing_Trace_00
 
-session Comma_P5_Competing_Trace_01 in "live_cycle/comma_p5_competing_trace_01" = Comma_P5_Competing_Trace_Protocol +
+session Comma_P5_Competing_Trace_01 in "source/comma_p5_competing_trace_01" = Comma_P5_Competing_Trace_Protocol +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Competing_Trace_01
 
-session Comma_P5_Competing_Trace_02 in "live_cycle/comma_p5_competing_trace_02" = Comma_P5_Competing_Trace_Protocol +
+session Comma_P5_Competing_Trace_02 in "source/comma_p5_competing_trace_02" = Comma_P5_Competing_Trace_Protocol +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Competing_Trace_02
 
-session Comma_P5_Competing_Trace_03 in "live_cycle/comma_p5_competing_trace_03" = Comma_P5_Competing_Trace_Protocol +
+session Comma_P5_Competing_Trace_03 in "source/comma_p5_competing_trace_03" = Comma_P5_Competing_Trace_Protocol +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Competing_Trace_03
 
-session Comma_P5_Competing_Trace_04 in "live_cycle/comma_p5_competing_trace_04" = Comma_P5_Competing_Trace_Protocol +
+session Comma_P5_Competing_Trace_04 in "source/comma_p5_competing_trace_04" = Comma_P5_Competing_Trace_Protocol +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Competing_Trace_04
 
-session Comma_P5_Competing_Trace_05 in "live_cycle/comma_p5_competing_trace_05" = Comma_P5_Competing_Trace_Protocol +
+session Comma_P5_Competing_Trace_05 in "source/comma_p5_competing_trace_05" = Comma_P5_Competing_Trace_Protocol +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Competing_Trace_05
 
-session Comma_P5_Competing_Trace_06 in "live_cycle/comma_p5_competing_trace_06" = Comma_P5_Competing_Trace_Protocol +
+session Comma_P5_Competing_Trace_06 in "source/comma_p5_competing_trace_06" = Comma_P5_Competing_Trace_Protocol +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Competing_Trace_06
 
-session Comma_P5_Competing_Trace_07 in "live_cycle/comma_p5_competing_trace_07" = Comma_P5_Competing_Trace_Protocol +
+session Comma_P5_Competing_Trace_07 in "source/comma_p5_competing_trace_07" = Comma_P5_Competing_Trace_Protocol +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Competing_Trace_07
 
-session Comma_P5_Competing_Trace_08 in "live_cycle/comma_p5_competing_trace_08" = Comma_P5_Competing_Trace_Protocol +
+session Comma_P5_Competing_Trace_08 in "source/comma_p5_competing_trace_08" = Comma_P5_Competing_Trace_Protocol +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Competing_Trace_08
 
-session Comma_P5_Competing_Trace_09 in "live_cycle/comma_p5_competing_trace_09" = Comma_P5_Competing_Trace_Protocol +
+session Comma_P5_Competing_Trace_09 in "source/comma_p5_competing_trace_09" = Comma_P5_Competing_Trace_Protocol +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Competing_Trace_09
 
-session Comma_P5_Competing_Trace_10 in "live_cycle/comma_p5_competing_trace_10" = Comma_P5_Competing_Trace_Protocol +
+session Comma_P5_Competing_Trace_10 in "source/comma_p5_competing_trace_10" = Comma_P5_Competing_Trace_Protocol +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Competing_Trace_10
 
-session Comma_P5_Competing_Trace_11 in "live_cycle/comma_p5_competing_trace_11" = Comma_P5_Competing_Trace_Protocol +
+session Comma_P5_Competing_Trace_11 in "source/comma_p5_competing_trace_11" = Comma_P5_Competing_Trace_Protocol +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Competing_Trace_11
 
-session Comma_P5_Competing_Trace_12 in "live_cycle/comma_p5_competing_trace_12" = Comma_P5_Competing_Trace_Protocol +
+session Comma_P5_Competing_Trace_12 in "source/comma_p5_competing_trace_12" = Comma_P5_Competing_Trace_Protocol +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Competing_Trace_12
 
-session Comma_P5_Competing_Trace_13 in "live_cycle/comma_p5_competing_trace_13" = Comma_P5_Competing_Trace_Protocol +
+session Comma_P5_Competing_Trace_13 in "source/comma_p5_competing_trace_13" = Comma_P5_Competing_Trace_Protocol +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Competing_Trace_13
 
-session Comma_P5_Competing_Trace_14 in "live_cycle/comma_p5_competing_trace_14" = Comma_P5_Competing_Trace_Protocol +
+session Comma_P5_Competing_Trace_14 in "source/comma_p5_competing_trace_14" = Comma_P5_Competing_Trace_Protocol +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Competing_Trace_14
 
-session Comma_P5_Competing_Trace_15 in "live_cycle/comma_p5_competing_trace_15" = Comma_P5_Competing_Trace_Protocol +
+session Comma_P5_Competing_Trace_15 in "source/comma_p5_competing_trace_15" = Comma_P5_Competing_Trace_Protocol +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Competing_Trace_15
 
-session Comma_P5_Competing_Trace_16 in "live_cycle/comma_p5_competing_trace_16" = Comma_P5_Competing_Trace_Protocol +
+session Comma_P5_Competing_Trace_16 in "source/comma_p5_competing_trace_16" = Comma_P5_Competing_Trace_Protocol +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Competing_Trace_16
 
-session Comma_P5_Competing_Trace_17 in "live_cycle/comma_p5_competing_trace_17" = Comma_P5_Competing_Trace_Protocol +
+session Comma_P5_Competing_Trace_17 in "source/comma_p5_competing_trace_17" = Comma_P5_Competing_Trace_Protocol +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Competing_Trace_17
 
@@ -378,7 +378,7 @@ session Comma_Marker_Stream_Unique in "live_cycle/comma_marker_stream_unique" = 
   sessions Comma_Source20_Symbolic_Unique
   theories Comma_Marker_Stream_Unique
 
-session Comma_P5_Competing_Evidence in "live_cycle/comma_p5_competing_evidence" = Comma_P5_Competing_Transport +
+session Comma_P5_Competing_Evidence in "source/comma_p5_competing_evidence" = Comma_P5_Competing_Transport +
   options [document = false, quick_and_dirty = false]
   sessions Comma_P5_Genuine_Trace_Packet Comma_P5_Competing_Trace_00 Comma_P5_Competing_Trace_01 Comma_P5_Competing_Trace_02 Comma_P5_Competing_Trace_03 Comma_P5_Competing_Trace_04 Comma_P5_Competing_Trace_05 Comma_P5_Competing_Trace_06 Comma_P5_Competing_Trace_07 Comma_P5_Competing_Trace_08 Comma_P5_Competing_Trace_09 Comma_P5_Competing_Trace_10 Comma_P5_Competing_Trace_11 Comma_P5_Competing_Trace_12 Comma_P5_Competing_Trace_13 Comma_P5_Competing_Trace_14 Comma_P5_Competing_Trace_15 Comma_P5_Competing_Trace_16 Comma_P5_Competing_Trace_17
   theories Comma_P5_Competing_Evidence
@@ -388,7 +388,7 @@ session Comma_Cycle_Writer_Request_Literal in "writer/comma_cycle_writer_request
   sessions Comma_Symbolic_N2_First_Round
   theories Comma_Cycle_Writer_Request_Literal
 
-session Comma_P5_Competing_Walk_Packet in "live_cycle/comma_p5_competing_walk_packet" = Comma_P5_Competing_Evidence +
+session Comma_P5_Competing_Walk_Packet in "source/comma_p5_competing_walk_packet" = Comma_P5_Competing_Evidence +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Competing_Walk_Packet
 
@@ -406,7 +406,7 @@ session Comma_Cycle_Writer_Request_004 in "writer/comma_cycle_writer_request_004
   sessions Comma_Symbolic_Source_Live_Cycle_Batch_004
   theories Comma_Cycle_Writer_Request_004
 
-session Comma_P5_Global_Root in "live_cycle/comma_p5_global_root" = Comma_P5_Competing_Walk_Packet +
+session Comma_P5_Global_Root in "source/comma_p5_global_root" = Comma_P5_Competing_Walk_Packet +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_Source_Point_Unique Comma_Symbolic_Global_Root
     Comma_Symbolic_Source_Cycle_Witness Comma_Marker_Stream_Unique
@@ -504,7 +504,7 @@ session Comma_Source20_Prelude_Round_Requests in "writer/comma_source20_prelude_
   sessions Comma_Source20_Symbolic_Packets
   theories Comma_Source20_Prelude_Round_Requests
 
-session Comma_Descriptor_Program_Fold in "live_cycle/comma_descriptor_program_fold" = Comma_Finite_Sector_Program +
+session Comma_Descriptor_Program_Fold in "writer/comma_descriptor_program_fold" = Comma_Finite_Sector_Program +
   options [document = false, quick_and_dirty = false]
   theories Comma_Descriptor_Program_Fold
 
@@ -513,7 +513,7 @@ session Comma_Source20_Finite_Prefix_Query in "source/comma_source20_finite_pref
   sessions Comma_Source20_Finite_Prefix_Program
   theories Comma_Source20_Finite_Prefix_Query
 
-session Comma_Round_Program_Compiler in "live_cycle/comma_round_program_compiler" = Comma_Cycle_Writer_Request_Literal +
+session Comma_Round_Program_Compiler in "writer/comma_round_program_compiler" = Comma_Cycle_Writer_Request_Literal +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Finite_Sector_Program Comma_Compiled_Round_Contract
   theories Comma_Round_Program_Compiler
@@ -523,7 +523,7 @@ session Comma_Source20_Round_Programs in "source/comma_source20_round_programs" 
   sessions Comma_Source20_Prelude_Round_Requests
   theories Comma_Source20_Round_Programs
 
-session Comma_Compact_Round_Recipe in "live_cycle/comma_compact_round_recipe" = Comma_Round_Program_Compiler +
+session Comma_Compact_Round_Recipe in "writer/comma_compact_round_recipe" = Comma_Round_Program_Compiler +
   options [document = false, quick_and_dirty = false]
   theories Comma_Compact_Round_Recipe
 
@@ -546,77 +546,77 @@ session Comma_Compiled_Point_Elapsed in "writer/comma_compiled_point_elapsed" = 
   sessions Comma_Compiled_Round_Contract
   theories Comma_Compiled_Point_Elapsed
 
-session Comma_Cycle_Round_Program_000 in "live_cycle/comma_cycle_round_program_000" = Comma_Round_Program_Compiler +
+session Comma_Cycle_Round_Program_000 in "writer/comma_cycle_round_program_000" = Comma_Round_Program_Compiler +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Cycle_Writer_Request_Batch
   theories Comma_Cycle_Round_Program_000
 
-session Comma_Cycle_Round_Program_004 in "live_cycle/comma_cycle_round_program_004" = Comma_Cycle_Round_Program_000 +
+session Comma_Cycle_Round_Program_004 in "writer/comma_cycle_round_program_004" = Comma_Cycle_Round_Program_000 +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Cycle_Writer_Request_004
   theories Comma_Cycle_Round_Program_004
 
-session Comma_Cycle_Round_Program_028 in "live_cycle/comma_cycle_round_program_028" = Comma_Cycle_Round_Program_004 +
+session Comma_Cycle_Round_Program_028 in "writer/comma_cycle_round_program_028" = Comma_Cycle_Round_Program_004 +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Cycle_Writer_Request_028
   theories Comma_Cycle_Round_Program_028
 
-session Comma_Cycle_Round_Program_052 in "live_cycle/comma_cycle_round_program_052" = Comma_Cycle_Round_Program_028 +
+session Comma_Cycle_Round_Program_052 in "writer/comma_cycle_round_program_052" = Comma_Cycle_Round_Program_028 +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Cycle_Writer_Request_052
   theories Comma_Cycle_Round_Program_052
 
-session Comma_Cycle_Round_Program_076 in "live_cycle/comma_cycle_round_program_076" = Comma_Cycle_Round_Program_052 +
+session Comma_Cycle_Round_Program_076 in "writer/comma_cycle_round_program_076" = Comma_Cycle_Round_Program_052 +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Cycle_Writer_Request_076
   theories Comma_Cycle_Round_Program_076
 
-session Comma_Cycle_Round_Program_100 in "live_cycle/comma_cycle_round_program_100" = Comma_Cycle_Round_Program_076 +
+session Comma_Cycle_Round_Program_100 in "writer/comma_cycle_round_program_100" = Comma_Cycle_Round_Program_076 +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Cycle_Writer_Request_100
   theories Comma_Cycle_Round_Program_100
 
-session Comma_Cycle_Round_Program_124 in "live_cycle/comma_cycle_round_program_124" = Comma_Cycle_Round_Program_100 +
+session Comma_Cycle_Round_Program_124 in "writer/comma_cycle_round_program_124" = Comma_Cycle_Round_Program_100 +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Cycle_Writer_Request_124
   theories Comma_Cycle_Round_Program_124
 
-session Comma_Cycle_Round_Program_148 in "live_cycle/comma_cycle_round_program_148" = Comma_Cycle_Round_Program_124 +
+session Comma_Cycle_Round_Program_148 in "writer/comma_cycle_round_program_148" = Comma_Cycle_Round_Program_124 +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Cycle_Writer_Request_148
   theories Comma_Cycle_Round_Program_148
 
-session Comma_Cycle_Round_Program_172 in "live_cycle/comma_cycle_round_program_172" = Comma_Cycle_Round_Program_148 +
+session Comma_Cycle_Round_Program_172 in "writer/comma_cycle_round_program_172" = Comma_Cycle_Round_Program_148 +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Cycle_Writer_Request_172
   theories Comma_Cycle_Round_Program_172
 
-session Comma_Cycle_Round_Program_196 in "live_cycle/comma_cycle_round_program_196" = Comma_Cycle_Round_Program_172 +
+session Comma_Cycle_Round_Program_196 in "writer/comma_cycle_round_program_196" = Comma_Cycle_Round_Program_172 +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Cycle_Writer_Request_196
   theories Comma_Cycle_Round_Program_196
 
-session Comma_Cycle_Round_Program_220 in "live_cycle/comma_cycle_round_program_220" = Comma_Cycle_Round_Program_196 +
+session Comma_Cycle_Round_Program_220 in "writer/comma_cycle_round_program_220" = Comma_Cycle_Round_Program_196 +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Cycle_Writer_Request_220
   theories Comma_Cycle_Round_Program_220
 
-session Comma_Cycle_Round_Program_244 in "live_cycle/comma_cycle_round_program_244" = Comma_Cycle_Round_Program_220 +
+session Comma_Cycle_Round_Program_244 in "writer/comma_cycle_round_program_244" = Comma_Cycle_Round_Program_220 +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Cycle_Writer_Request_244
   theories Comma_Cycle_Round_Program_244
 
-session Comma_Cycle_Round_Program_268 in "live_cycle/comma_cycle_round_program_268" = Comma_Cycle_Round_Program_244 +
+session Comma_Cycle_Round_Program_268 in "writer/comma_cycle_round_program_268" = Comma_Cycle_Round_Program_244 +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Cycle_Writer_Request_268
   theories Comma_Cycle_Round_Program_268
 
-session Comma_Cycle_Round_Program_292 in "live_cycle/comma_cycle_round_program_292" = Comma_Cycle_Round_Program_268 +
+session Comma_Cycle_Round_Program_292 in "writer/comma_cycle_round_program_292" = Comma_Cycle_Round_Program_268 +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Cycle_Writer_Request_292
   theories Comma_Cycle_Round_Program_292
 
-session Comma_Cycle_Round_Program_308 in "live_cycle/comma_cycle_round_program_308" = Comma_Cycle_Round_Program_292 +
+session Comma_Cycle_Round_Program_308 in "writer/comma_cycle_round_program_308" = Comma_Cycle_Round_Program_292 +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Cycle_Writer_Request_308
   theories Comma_Cycle_Round_Program_308
