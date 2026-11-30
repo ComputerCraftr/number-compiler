@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Generator, Iterable, Iterator
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
@@ -31,6 +32,9 @@ from .mahler_cf_packed_segment import PackedPow5Row, packed_pow5_segment
 if TYPE_CHECKING:
     from number_compiler.arithmetic.automata.carry_spacetime_trace import (
         Pow5SpatialTrace,
+    )
+    from number_compiler.arithmetic.automata.ordered_spatial_band import (
+        OrderedSpatialBand,
     )
     from number_compiler.sequences.antihydra.mahler_cf_reciprocal_tile import (
         ReciprocalTile,
@@ -160,6 +164,8 @@ class Pow5OrderedBlockSource:
         self.shared_cache = shared_cache
         self._reciprocal = reciprocal
         self._tile: ReciprocalTile | None = None
+        self._macro: OrderedSpatialBand | None = None
+        self._macro_binding: tuple[object, ...] | None = None
         self._tile_binding: (
             tuple[
                 ReciprocalTile,
@@ -219,7 +225,12 @@ class Pow5OrderedBlockSource:
 
             with cleanup_on_error(self.close):
                 self._spatial_trace = Pow5SpatialTrace(
-                    ledger, shared_cache=shared_cache
+                    ledger,
+                    shared_cache=shared_cache,
+                    ordered_cache=os.environ.get(
+                        "NUMBER_COMPILER_ENABLE_CF_SPATIAL_MACRO"
+                    )
+                    == "1",
                 )
 
     def __enter__(self) -> Self:
@@ -247,6 +258,8 @@ class Pow5OrderedBlockSource:
         self._word_product = None
         self._tile = None
         self._tile_binding = None
+        self._macro = None
+        self._macro_binding = None
         self._source_binding = None
         arenas = self._arenas
         cleanups = [] if arenas is None else [arenas[0].dispose, arenas[1].dispose]
@@ -295,6 +308,10 @@ class Pow5OrderedBlockSource:
                 or arena.nodes[root] is not root_node
             ):
                 raise ValueError("ordered CF block source arena is stale")
+        if self._macro is not None or self._macro_binding is not None:
+            macro = self._macro
+            if macro is None or self._macro_binding != self._macro_snapshot(macro):
+                raise ValueError("ordered spatial macro source binding changed")
         if self._tile is not None or self._tile_binding is not None or self._reciprocal:
             tile = self._tile
             binding = self._tile_binding
@@ -329,6 +346,8 @@ class Pow5OrderedBlockSource:
 
     def checked_count(self, block: Pow5OrderedBlock, epoch: int) -> int:
         self._authenticate(block, epoch)
+        if self._macro is not None:
+            return self._macro.length
         if self._tile is not None:
             return self._tile.length
         if self._word_binding is not None:
@@ -338,6 +357,8 @@ class Pow5OrderedBlockSource:
 
     def checked_product(self, block: Pow5OrderedBlock, epoch: int) -> Matrix2:
         self._authenticate(block, epoch)
+        if self._macro is not None:
+            return self._macro.product
         if self._tile is not None:
             return self._tile.product
         if self._word_product is not None:
@@ -350,6 +371,8 @@ class Pow5OrderedBlockSource:
         count = self.checked_count(block, epoch)
         require_integer(start, "ordered block segment start", 0, count)
         require_integer(length, "ordered block segment length", 0, count - start)
+        if self._macro is not None:
+            return self._macro.segment(start, length)
         if self._tile is not None:
             if (
                 start == 0
@@ -453,7 +476,7 @@ class Pow5OrderedBlockSource:
 
     @contextmanager
     def _reserve_candidate(
-        self, node_bound: int
+        self, node_bound: int, *, entry_bound: int = 0
     ) -> Generator[LedgerReservation, None, None]:
         reservation = LedgerReservation(self.ledger, self._owner)
         self._pending_reservation = reservation
@@ -469,7 +492,7 @@ class Pow5OrderedBlockSource:
 
         with cleanup_on_error(rollback):
             try:
-                reservation.reserve(nodes=node_bound)
+                reservation.reserve(nodes=node_bound, entries=entry_bound)
             except BlockContextBudgetExceeded:
                 if self._clip is None:
                     raise
@@ -479,7 +502,7 @@ class Pow5OrderedBlockSource:
                 with cleanup_on_error(self.close):
                     self._clip = None
                     active.release(nodes=_CLIP_WORDS)
-                reservation.reserve(nodes=node_bound)
+                reservation.reserve(nodes=node_bound, entries=entry_bound)
             yield reservation
 
     def _next_reciprocal(
@@ -642,6 +665,80 @@ class Pow5OrderedBlockSource:
                 self._epoch += 1
         return block
 
+    @staticmethod
+    def _macro_snapshot(macro: OrderedSpatialBand) -> tuple[object, ...]:
+        return (
+            id(macro),
+            id(macro.root),
+            macro.root.key,
+            macro.root.rows,
+            macro.widths,
+            macro.entries,
+            macro.endpoint,
+            id(macro.cache),
+        )
+
+    def _next_spatial_macro(self, width: int, span: int) -> Pow5OrderedBlock:
+        """Issue the whole ordered band before opening physical coefficient rows."""
+        from number_compiler.arithmetic.automata.ordered_spatial_band import (
+            candidate_words,
+        )
+
+        if self._spatial_trace is None or not self._spatial_value or self._offset:
+            raise ValueError("ordered spatial macro requires a complete packed inlet")
+        if (
+            self._value,
+            self._exponent,
+            self._offset,
+            self._width,
+            self._threshold,
+        ) != self._source_binding:
+            raise ValueError("spatial macro source cursor binding changed")
+        with self._reserve_candidate(
+            candidate_words(width, span), entry_bound=16
+        ) as reservation:
+            macro = self._spatial_trace.issue_ordered(
+                self._value, width, span, self._macro
+            )
+            block = Pow5OrderedBlock(self, self._epoch + 1)
+
+            def revoke() -> None:
+                self._closed = True
+                self._block = None
+                self._macro = None
+                self._macro_binding = None
+                self._source_binding = None
+                self._value = 0
+
+            with cleanup_on_error(revoke):
+                self._block = None
+                self._clip = None
+                if self._reservation is not None:
+                    self._reservation.close()
+                self._reservation = reservation
+                self._pending_reservation = None
+                self._tile = None
+                self._tile_binding = None
+                self._word = None
+                self._word_binding = None
+                self._word_product = None
+                self._macro = macro
+                self._macro_binding = self._macro_snapshot(macro)
+                self._value = macro.endpoint
+                self._exponent += span
+                self._width = macro.widths[-1]
+                self._threshold = 10**self._width
+                self._source_binding = (
+                    self._value,
+                    self._exponent,
+                    0,
+                    self._width,
+                    self._threshold,
+                )
+                self._epoch += 1
+                self._block = block
+        return block
+
     def next_block(
         self,
         max_rows: int,
@@ -659,6 +756,8 @@ class Pow5OrderedBlockSource:
             raise RuntimeError("ordered CF source is closed")
         if self._block is not None and (
             self._arena_binding is not None
+            or self._macro is not None
+            or self._macro_binding is not None
             or self._word is not None
             or self._word_binding is not None
             or (self._tile is not None and self._tile.defer_product)
@@ -689,6 +788,37 @@ class Pow5OrderedBlockSource:
             != self._source_binding
         ):
             raise ValueError("packed CF source cursor binding changed")
+
+        if (
+            os.environ.get("NUMBER_COMPILER_ENABLE_CF_SPATIAL_MACRO") == "1"
+            and self._spatial_trace is not None
+            and self._spatial_value
+            and not self._offset
+        ):
+            width = (
+                self._value.bit_length() + _SPATIAL_DIGIT_BITS - 1
+            ) // _SPATIAL_DIGIT_BITS
+            if 1 <= width <= _MAX_SPATIAL_WIDTH:
+                span = min(max_rows, 4, _MAX_EXPONENT - self._exponent)
+                if max_coefficients < span * (width + span):
+                    span = max(1, min(span, max_coefficients // (width + span)))
+                if max_coefficients >= span * (
+                    width + span
+                ) and self._spatial_trace.has_ordered_hit(
+                    self._value, width, span, self._macro
+                ):
+                    from number_compiler.arithmetic.automata.ordered_spatial_band import (
+                        candidate_words,
+                    )
+
+                    try:
+                        self.ledger.check_capacity(
+                            nodes=candidate_words(width, span), entries=16
+                        )
+                    except BlockContextBudgetExceeded:
+                        pass
+                    else:
+                        return self._next_spatial_macro(width, span)
 
         # The same reservation covers the packed lanes, content-action map,
         # and the transient interval traversal for any prefix of this block.
@@ -885,6 +1015,8 @@ class Pow5OrderedBlockSource:
                     )
                     self._tile = None
                     self._tile_binding = None
+                    self._macro = None
+                    self._macro_binding = None
                     self._word = word
                     self._word_binding = word_binding
                     self._word_product = word_product

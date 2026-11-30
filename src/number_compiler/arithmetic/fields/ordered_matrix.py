@@ -316,7 +316,14 @@ def compile_dyadic_ordered_band(
     require_integer(rows, "ordered band rows", 1)
     require_integer(width, "ordered band width", 1)
     require_integer(quotient, "ordered band quotient", 0)
-    if rows == 8 and width == 1:
+    # Even the fixed eight-row native/Word-RAM terminal is subordinate
+    # to a complete periodic guard. The tiny guard uses only the 1280-state
+    # source ring and allocates no occurrence support.
+    if (
+        rows == 8
+        and width == 1
+        and not _short_dyadic_band_period(quotient % 1280, 8, 1, 5)
+    ):
         # Two 640 × 16-byte buffers coexist while freezing the alphabet.
         # Include 4 KiB for the builder frame, operands and result.
         try:
@@ -332,7 +339,9 @@ def compile_dyadic_ordered_band(
 
     # A depth-first binary fold holds disjoint completed children plus one
     # working product. The caller's root bit reservation bounds those limbs.
-    # The extra fixed-size cache can retain only small primitive/leaf actions.
+    # The fixed-size cache may retain completed macro actions as well as
+    # terminal and primitive actions. Its byte budget never grows with a
+    # number of cache hits or the retained occurrence history.
     capacity = min(16, max(1, rows // 16)) if use_memo else 0
     leaf_rows = max(2, min(64, 128 // width))
     cache_bits = capacity * 8 * (256 + min(rows, 64) * (16 * width + 1))
@@ -349,14 +358,35 @@ def compile_dyadic_ordered_band(
     base, odd_base = 10**width, 5**width
     quotient %= base << (rows - 1)
     memo: dict[tuple[int, int], Matrix2] = {}
+    remaining_bytes = cache_bits // 8
+
+    def cost(count: int) -> int:
+        return 256 + count * (16 * width + 1)
+
+    def remember(q: int, count: int, value: Matrix2) -> None:
+        # An exact finite transfer key includes its bounded geometry and
+        # reduced inlet, not a temporal occurrence or survival rank.
+        nonlocal remaining_bytes
+        if not capacity or count * width > 256 or cost(count) > cache_bits // 8:
+            return
+        key = (q, count)
+        if key in memo:
+            return
+        charge = cost(count)
+        while memo and (len(memo) >= capacity or charge > remaining_bytes):
+            oldest = next(iter(memo))
+            remaining_bytes += cost(oldest[1])
+            del memo[oldest]
+        memo[key] = value
+        remaining_bytes -= charge
 
     def small(q: int, count: int) -> Matrix2:
+        q %= base << (count - 1)
         key = (q, count)
         value = memo.get(key)
         if value is None:
             value = fold_dyadic_leaf(q, count, width, base)
-            if len(memo) < capacity:
-                memo[key] = value
+            remember(q, count, value)
         return value
 
     # Pending entries are symbolic split/return actions, not physical rows.
@@ -364,12 +394,18 @@ def compile_dyadic_ordered_band(
     values: list[Matrix2] = []
     while pending:
         q, count, stage = pending.pop()
+        if stage == 3:
+            remember(q, count, values[-1])
+            continue
         if stage == 2:
             values.append(values.pop().power(count))
             continue
         if stage == 1:
             right_product, left_product = values.pop(), values.pop()
-            values.append(left_product.multiply(right_product))
+            product = left_product.multiply(right_product)
+            values.append(product)
+            if count:
+                remember(q, count, product)
             continue
         if capacity:
             cached = memo.get((q, count))
@@ -383,6 +419,7 @@ def compile_dyadic_ordered_band(
             if period > 32:
                 # A long return covers at least two copies. Compile its body
                 # once with the same balanced traversal and bounded leaf cache.
+                pending.append((q, count, 3))
                 if tail:
                     pending.append((0, 0, 1))
                     pending.append((q >> (copies * period), tail, 0))
@@ -396,6 +433,7 @@ def compile_dyadic_ordered_band(
                 product = _conjugate_by_prefix(product, prefix, phase * width & 1)
             if tail:
                 product = product.multiply(small(q >> (copies * period), tail))
+            remember(q, count, product)
             values.append(product)
         elif count <= leaf_rows:
             values.append(small(q, count))

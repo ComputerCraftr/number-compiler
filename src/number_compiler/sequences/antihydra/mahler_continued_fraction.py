@@ -7,6 +7,7 @@ cannot authorize a repeat.
 
 from __future__ import annotations
 
+import os
 from contextlib import AbstractContextManager, nullcontext
 from typing import TYPE_CHECKING, Final
 
@@ -198,7 +199,24 @@ def _band_action(
         # and their ordered products. Charge only additional retained motifs.
         scratch.require_bits(direct_bits + retained_bits)
 
-    memo = shared_cache and width == 1
+    memo = shared_cache and (
+        width == 1
+        or (
+            os.environ.get("NUMBER_COMPILER_ENABLE_CF_SPATIAL_MACRO") == "1"
+            and rows * width >= 128
+        )
+    )
+    # Do not attempt an optional wide-band cache reservation that cannot
+    # fit the existing exact projection budget. Preserve the old direct
+    # admission under bounded ledgers, without an allocation/refusal round.
+    if memo and width != 1 and scratch.ledger.max_nodes is not None:
+        capacity = min(16, max(1, rows // 16))
+        extra = capacity * 8 * (256 + min(rows, 64) * (16 * width + 1))
+        if rows >= 128:
+            extra += 8 * (rows + 4 * width + 64)
+        needed = 16 + (direct_bits + extra + 63) // 64
+        available = scratch.ledger.max_nodes - scratch.ledger.nodes + scratch.nodes
+        memo = needed <= available
     try:
         product = compile_dyadic_ordered_band(
             quotient, rows, width, reserve_action, use_memo=memo
