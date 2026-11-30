@@ -17,7 +17,6 @@ from number_compiler.sequences.comma.future_live_graph import (
     LIVE_GRAPH_FORMAT,
     parse_live_graph_candidate,
 )
-from number_compiler.sequences.comma.future_provider import SemanticFutureProvider
 from tests.support.comma_future_provider_fixture import (
     authored_candidate_record,
     candidate_record,
@@ -47,7 +46,6 @@ def test_rank_free_graph_selects_the_exact_ordered_live_slot() -> None:
         2,
     )
     assert sum(charges) > len(graph.rows)
-    assert not isinstance(graph, SemanticFutureProvider)
     with pytest.raises(ValueError, match="no live"):
         graph.selected_live_child(1, charge_work=charge)
     with pytest.raises(ValueError, match="out of range"):
@@ -241,9 +239,6 @@ def test_staged_graph_export_roundtrip_is_deterministic_and_untrusted() -> None:
     assert encoder_charges == parser_charges
     assert graph.artifact_sha256 == sha256(payload).hexdigest()
     assert graph.selected_live_child(2, charge_work=charge) == (1, 2)
-    assert not isinstance(graph, SemanticFutureProvider)
-    with pytest.raises((ValueError, PermissionError)):
-        SemanticFutureProvider.from_record(record, charge_work=charge)
 
 
 def test_staged_graph_export_rejects_malformed_or_ambiguous_input() -> None:

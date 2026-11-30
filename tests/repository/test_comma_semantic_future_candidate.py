@@ -33,7 +33,7 @@ from devtools.verification.comma_semantic_future_candidate import (
 from devtools.verification.comma_semantic_future_candidate import (
     main as candidate_main,
 )
-from number_compiler.sequences.comma import future_provider
+from number_compiler.sequences.comma import future_provider_codec as future_provider
 from number_compiler.sequences.comma.boundary_quotient import (
     BoundaryState,
     construct_completed_return,

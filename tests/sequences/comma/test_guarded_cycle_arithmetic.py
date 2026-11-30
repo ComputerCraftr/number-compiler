@@ -6,7 +6,10 @@ import pytest
 
 from number_compiler.arithmetic.fields.consumer_pullback import PrefixSafety
 from number_compiler.sequences.comma.arithmetic import (
-    comma_children, cycle_transfer, decimal_sector, safe_complete_cycles,
+    comma_children,
+    cycle_transfer,
+    decimal_sector,
+    safe_complete_cycles,
 )
 from tests.support.comma_oracles import literal_children as _literal_children
 

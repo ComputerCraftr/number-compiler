@@ -104,15 +104,12 @@ def test_disabled_store_is_not_a_capacity_refusal(
         ANTIHYDRA_ARITHMETIC_LAW,
     )
     from number_compiler.sequences.collatz import source_cylinder_cache
-    from number_compiler.sequences.comma import cycle_actions
-    from number_compiler.sequences.comma.power import CommaTerm
 
     cache = ProcessCache(enabled=False)
     for module in (
         mahler_cache,
         mahler_source_actions,
         source_cylinder_cache,
-        cycle_actions,
     ):
         monkeypatch.setattr(module, "get_process_cache", lambda: cache)
     with CollatzDyadicMacros(ResourceLedger(), shared_cache=True) as macros:
@@ -137,9 +134,4 @@ def test_disabled_store_is_not_a_capacity_refusal(
     )
     assert row.outer_observer.disabled_bypasses == 1
     assert row.outer_observer.requests == row.capacity_bypasses == 0
-    comma = CommaTerm(20, shared_cache=True)
-    comma.arena.cycles(1, 4, 73)
-    row = collect_temporal_diagnostics_snapshot(comma.ledger).macrocells[0]
-    assert row.semantic.bypasses == 1
-    assert row.capacity_bypasses == 0
     assert cache.stats().active_leases == cache.stats().entries == 0
