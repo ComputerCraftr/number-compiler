@@ -1880,3 +1880,19 @@ session Comma_Symbolic_B32_Level1_Publisher in comma_symbolic_b32_level1_publish
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_B32_Factored_Row2_Pilot
   theories Comma_Symbolic_B32_Level1_Publisher
+
+session Comma_Symbolic_B32_Level1_Rows_00 in comma_symbolic_b32_level1_rows_00 = Comma_Symbolic_B32_Level1_Publisher +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_B32_Level1_Rows_00
+
+session Comma_Symbolic_B32_Level1_Rows_01 in comma_symbolic_b32_level1_rows_01 = Comma_Symbolic_B32_Level1_Rows_00 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_B32_Level1_Rows_01
+
+session Comma_Symbolic_B32_Level1_Row_03 in comma_symbolic_b32_level1_row_03 = Comma_Symbolic_B32_Level1_Rows_01 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_B32_Level1_Row_03
+
+session Comma_Symbolic_B32_Level1_Row_04 in comma_symbolic_b32_level1_row_04 = Comma_Symbolic_B32_Level1_Row_03 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_B32_Level1_Row_04
