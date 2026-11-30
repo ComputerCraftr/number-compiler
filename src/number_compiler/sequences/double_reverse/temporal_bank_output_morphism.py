@@ -22,6 +22,7 @@ from typing import cast
 
 from number_compiler.arithmetic.automata.slp import SLPArena
 from number_compiler.arithmetic.automata.slp_walks import symbol_at
+from number_compiler.arithmetic.automata.word_period import primitive_period
 from number_compiler.arithmetic.fields.decimal_pair_partition import (
     decimal_pair_partition,
 )
@@ -132,16 +133,6 @@ def frame_from_digits(
         (int(after[1] < before[1]), int(after[1] < before[1] + 1)),
         birth_left,
         birth_right,
-    )
-
-
-def _least_period(frames: tuple[PeriodicBankFrame, ...]) -> int:
-    """Minimize the *complete* spatial emission, not just its GT-high bit."""
-    n = len(frames)
-    return next(
-        d
-        for d in range(1, n + 1)
-        if n % d == 0 and all(frames[i] == frames[i % d] for i in range(n))
     )
 
 
@@ -583,7 +574,8 @@ def certified_spatial_bank_morphism(
                 joint_moore.class_count,
                 ledger=ledger,
             )
-        minimal_period = _least_period(spatial_frames)
+        # Use the complete emission, including the carry and boundary fields.
+        minimal_period, _comparisons = primitive_period(spatial_frames)
         motif = spatial_frames[:minimal_period]
         copies, tail = divmod(pair_count, minimal_period)
         residues = decimal_residues_from_slp(

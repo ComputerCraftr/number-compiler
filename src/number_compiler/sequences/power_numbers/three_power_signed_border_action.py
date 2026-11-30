@@ -29,6 +29,7 @@ if TYPE_CHECKING:
         FermatTwoSidedSourceCylinder,
     )
 
+from number_compiler.arithmetic.automata.word_period import primitive_period
 from number_compiler.arithmetic.carry.tripling_transfer import (
     CarryFn,
     unknown_middle_transfer_set,
@@ -45,23 +46,6 @@ from number_compiler.sequences.power_numbers.three_power_bilateral_border import
     carry_h5,
     demand_three_power_inward_phase_quotient,
 )
-
-
-def _exact_cyclic_period(values: list[int]) -> int:
-    """Primitive period after the complete cyclic source orbit has closed."""
-    length = len(values)
-    if not length:
-        raise ValueError("empty source orbit")
-    prefix = [0] * length
-    for i in range(1, length):
-        j = prefix[i - 1]
-        while j and values[i] != values[j]:
-            j = prefix[j - 1]
-        if values[i] == values[j]:
-            j += 1
-        prefix[i] = j
-    candidate = length - prefix[-1]
-    return candidate if length % candidate == 0 else length
 
 
 def exact_physical_carry_periods(
@@ -91,9 +75,9 @@ def exact_physical_carry_periods(
     return tuple(
         (
             decimal_tripling_order(i + 1),
-            _exact_cyclic_period(word),
-            _exact_cyclic_period([x & 1 for x in word]),
-            _exact_cyclic_period([x >> 1 for x in word]),
+            primitive_period(word)[0],
+            primitive_period([x & 1 for x in word])[0],
+            primitive_period([x >> 1 for x in word])[0],
         )
         for i, word in enumerate(words)
     )
