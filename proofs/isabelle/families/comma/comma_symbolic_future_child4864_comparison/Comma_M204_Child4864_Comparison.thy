@@ -69,17 +69,14 @@ local_setup \<open>fn lthy =>
     val direct_fact = direct RS @{thm meta_eq_to_obj_eq}
     val vector_fact = vector RS @{thm meta_eq_to_obj_eq}
     val checked = direct_fact :: vector_fact :: (node RS @{thm meta_eq_to_obj_eq}) :: actual_exact :: map (#2 o #2) children_exact
-    val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt "Child4864 exact converter comparison" checked
-    val _ = Comma_Proof_Dependency_Audit.require_paths ctxt "Child4864 exact converter comparison"
-      (Comma_Proof_Dependency_Audit.native_paths @ Comma_Proof_Dependency_Audit.symbolic_release_paths) checked
     val (_,lthy1) = Local_Theory.note ((Binding.name "comma_m204_child4864_direct_masks",[]),[direct_fact]) lthy
     val (_,lthy2) = Local_Theory.note ((Binding.name "comma_m204_child4864_vector_masks",[]),[vector_fact]) lthy1
-  in lthy2 end)
+    val (_,lthy3) = Local_Theory.note ((Binding.name "comma_m204_child4864_comparison_inputs",[]),checked) lthy2
+  in lthy3 end)
 \<close>
 
 ML \<open>
-  val checked = @{thms comma_m204_child4864_direct_masks comma_m204_child4864_vector_masks
-    comma_m204_shard_child_4864_exact};
+  val checked = @{thms comma_m204_child4864_comparison_inputs comma_m204_shard_child_4864_exact};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context} "Named Child4864 comparison" checked;
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "Named Child4864 comparison"
     (Comma_Proof_Dependency_Audit.native_paths @ Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;

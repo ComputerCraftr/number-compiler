@@ -47,15 +47,13 @@ local_setup \<open>fn lthy =>
     val child_function = @{term comma_mdd_child_rows_lookup} $ table_rows
     val coverage = Comma_MDD_Coverage_Helper.issue ctxt children results labels child_function
     val checked = coverage :: (node RS @{thm meta_eq_to_obj_eq}) :: root_exact :: map (#2 o #2) results
-    val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt "Actual Root00 child coverage" checked
-    val _ = Comma_Proof_Dependency_Audit.require_paths ctxt "Actual Root00 child coverage"
-      (Comma_Proof_Dependency_Audit.native_paths @ Comma_Proof_Dependency_Audit.symbolic_release_paths) checked
     val (_,lthy1) = Local_Theory.note ((Binding.name "comma_m204_root00_actual_child_coverage",[]),[coverage]) lthy
-  in lthy1 end)
+    val (_,lthy2) = Local_Theory.note ((Binding.name "comma_m204_root00_coverage_inputs",[]),checked) lthy1
+  in lthy2 end)
 \<close>
 
 ML \<open>
-  val checked = @{thms comma_m204_root00_actual_child_coverage comma_m204_root_receipt_00_checked
+  val checked = @{thms comma_m204_root00_coverage_inputs comma_m204_root_receipt_00_checked
     comma_m204_shard_child_4748_exact comma_m204_shard_child_4781_exact
     comma_m204_shard_child_4814_exact};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context} "Named Root00 coverage benchmark" checked;
