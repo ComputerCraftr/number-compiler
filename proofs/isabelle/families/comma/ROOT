@@ -107,11 +107,6 @@ session Comma_Sparse_Core in comma_decade_masks = Comma_Decade_Orbit +
     Comma_Sector_Base_Masks
     Comma_Sparse_Temporal_Composition
     Comma_Sparse_Checked_Algebra
-session Comma_Decade_Masks in comma_mask_safety = Comma_Sparse_Core +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_Total_Macro
-  theories
-    Comma_Mask_Safety
 session Comma_Compact_B1 in comma_compact_b1 = Comma_Decisive_Endpoint_Quotient +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Sparse_Core Shared_S_Arithmetic
@@ -141,23 +136,10 @@ session Comma_Recursive_Pair_Language in comma_pair_language = Comma_Entry_Port 
     Comma_Even_Port_Action
     Comma_Temporal_Port_Cover
     Comma_Temporal_Action
-session Comma_Cycle_Spatial_Moore in comma_cycle_spatial_moore = Comma_Recursive_Pair_Language +
-  options [document = false, quick_and_dirty = false]
-  theories
-    Comma_Cycle_Spatial_Moore
-session Comma_AddSub_Entry_Core_Bridge in comma_addsub_b1 = Comma_Entry_Port +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_C1_Carry_Generator Comma_Frobenius_Recurrence
-  theories
-    Comma_AddSub_Entry_Core_Bridge
 session Comma_Sector_Mask_Audit in comma_sector_mask_audit = Comma_Sparse_Core +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Sector_Mask_Constructor
-session Comma_Sector_Mask_Instance in comma_sector_mask_instance = Comma_Sector_Mask_Audit +
-  options [document = false, quick_and_dirty = false]
-  theories
-    Comma_Sector_Mask_Instance
 session Comma_Powered_Boundary in comma_powered_boundary = Comma_Decade_Blocks +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Decade_Summary_Transport
@@ -274,10 +256,6 @@ session Comma_Fast_Rank_Check in comma_fast_rank_check = Comma_Fast_Decade_Rank 
   sessions Comma_Decade_Rank_Data
   theories
     Comma_Fast_Rank_Check
-session Comma_Fast_Rank_Smoke in comma_fast_rank_smoke = Comma_Fast_Rank_Check +
-  options [document = false, quick_and_dirty = false]
-  theories
-    Comma_Fast_Rank_Smoke
 session Comma_Decade_Summary_Semantic in comma_summary_semantic = Comma_Decade_Residual_Core +
   options [document = false, quick_and_dirty = false]
   theories

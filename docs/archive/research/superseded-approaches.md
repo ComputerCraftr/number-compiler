@@ -152,3 +152,25 @@ cut. Their selective-source pilots issued checked full rows only for supplied
 seed receipts and left general source closure open. The individual checked
 rows, compiler code, and original theory statements remain in their named
 session directories at commit `0c94b80f`.
+
+### Historical standalone Comma checks
+
+Five standalone checks from the September 2026 Comma record had no remaining
+registered proof, test, or tool consumers after the source-cycle cutover.
+Their full statements and proofs are available in their named session
+directories at commit `b929fa4b`.
+
+`Comma_AddSub_Entry_Core_Bridge` refined the admitted C1 entry key to the
+existing diagonal key and derived its port locator when the decoded offset is
+at most 98. The result did not establish a successor-closed decade atom.
+`Comma_Cycle_Spatial_Moore` classified the 90 zero-inclusive sector ports into
+19 observation classes. Its orbit-position key cancels the sector's gcd with
+10 and applies a modular inverse, with a separate off-orbit value. The finite
+check established the observation and transition formulas for all legal ports.
+
+`Comma_Decade_Masks` developed simultaneous safety updates whose two fork
+children are evaluated against the old masks. `Comma_Sector_Mask_Instance`
+constructed the first decade row from the short-sector DAG without establishing
+all 46 source fibers or all-stop coverage. `Comma_Fast_Rank_Smoke` was a
+first-phase performance probe. Their dated outcomes remain in the
+[September Comma sprint record](../../sprints/week-of-2026-09-27/comma.md).
