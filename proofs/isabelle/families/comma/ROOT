@@ -1066,11 +1066,6 @@ session Comma_Symbolic_Boundary_Raw_14 in comma_symbolic_boundary_raw_14 = Comma
   theories
     Comma_Symbolic_Boundary_Raw_14
 
-session Comma_Symbolic_Boundary_Raw_15 in comma_symbolic_boundary_raw_15 = Comma_Symbolic_Boundary_Raw_14 +
-  options [document = false, quick_and_dirty = false]
-  theories
-    Comma_Symbolic_Boundary_Raw_15
-
 session Comma_Symbolic_Boundary_Receiver_Issuer in comma_symbolic_boundary_receiver_issuer = Comma_Symbolic_Boundary_Receiver +
   options [document = false, quick_and_dirty = false]
   theories
@@ -1715,12 +1710,6 @@ session Comma_Symbolic_Future_MDD_Coverage_Helper in comma_symbolic_future_mdd_c
   options [document = false, quick_and_dirty = false]
   theories
     Comma_M204_MDD_Coverage_Helper
-
-session Comma_Symbolic_Future_Root00_Coverage_Benchmark in comma_symbolic_future_root00_coverage_benchmark = Comma_Symbolic_Future_Root_00 +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_Symbolic_Future_MDD_Coverage_Helper
-  theories
-    Comma_M204_Root00_Coverage_Benchmark
 
 session Comma_Symbolic_B32_Level1_Rows_17_18 in comma_symbolic_b32_level1_rows_17_18 = Comma_Symbolic_B32_Level1_Rows_15_16 +
   options [document = false, quick_and_dirty = false]

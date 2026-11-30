@@ -99,3 +99,15 @@ The observed joint lift words for seeds 1 and 168 contradict the proposed
 fixed slope `log10(8/5)`. Seed 196's multiplier word `322232222` agrees over
 the observed prefix. Extrapolating from that prefix would require a theorem
 about all later joint lifts. [Current reversal research](../../research/rev10.md)
+
+### Boundary row and root coverage experiments
+
+The checked source at commit `0c94b80f` registered two standalone experiments
+with no retained session, theory, executable, test, or documentation caller.
+`Comma_Symbolic_Boundary_Raw_15` published the fifteenth raw boundary row
+from the row-14 chain and checked its proof dependencies. The
+`Comma_M204_Root00_Coverage_Benchmark` checked that root 4815's ordered
+children 4748, 4781, and 4814 had the same class-label union as its stored
+root receipt. Its source explicitly described a benchmark without source
+correspondence or release authority. The complete original theories and
+registration remain available in commit `0c94b80f`.
