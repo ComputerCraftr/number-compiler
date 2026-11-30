@@ -1992,3 +1992,7 @@ session Comma_Symbolic_Future_Root00_Coverage_Benchmark in comma_symbolic_future
   sessions Comma_Symbolic_Future_MDD_Coverage_Helper
   theories
     Comma_M204_Root00_Coverage_Benchmark
+
+session Comma_Symbolic_B32_Level1_Rows_17_18 in comma_symbolic_b32_level1_rows_17_18 = Comma_Symbolic_B32_Level1_Rows_15_16 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_B32_Level1_Rows_17_18
