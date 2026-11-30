@@ -1,6 +1,8 @@
 // Exact wheel-210 Dirichlet-log count, with a request-owned arithmetic profile.
 // No prime labels or rank history are retained by the balanced path.
+#ifndef PY_SSIZE_T_CLEAN
 #define PY_SSIZE_T_CLEAN
+#endif
 #include <Python.h>
 #include <algorithm>
 #include <array>
