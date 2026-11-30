@@ -470,11 +470,18 @@ def try_native_root_endpoint(
     import os
     import platform
 
+    from number_compiler.kernels import (
+        REFLECTED_ROOT_MIN_TICKS,
+        REFLECTED_ROOT_X86_MAX_TICKS,
+    )
+
     if type(ticks) is not int or not 0 <= ticks <= adapter.max_steps:
         raise ValueError("native reflected root exceeds its admitted horizon")
     native_arm = platform.machine().lower() in {"arm64", "aarch64"}
     if (
-        512 <= ticks <= (8192 if native_arm else 1024)
+        REFLECTED_ROOT_MIN_TICKS
+        <= ticks
+        <= (8192 if native_arm else REFLECTED_ROOT_X86_MAX_TICKS)
         and 0 < adapter.source.seed.bit_length() <= 16
     ):
         result = try_native_source_suffix(adapter, ticks)

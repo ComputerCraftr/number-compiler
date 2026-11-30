@@ -145,8 +145,35 @@ def _admit_seed_one() -> _SeedOneCorrections:
     return _SeedOneCorrections(tuple(phases), sum(_STATE_COUNTS), edges)
 
 
+def _cold_native_endpoint_is_faster(generation: int) -> bool:
+    import os
+    import platform
+    import sys
+
+    from number_compiler.kernels import (
+        REFLECTED_ROOT_MIN_TICKS,
+        REFLECTED_ROOT_X86_MAX_TICKS,
+        reflected_multiply_module,
+    )
+
+    if (
+        not REFLECTED_ROOT_MIN_TICKS <= generation <= REFLECTED_ROOT_X86_MAX_TICKS
+        or sys.platform != "linux"
+        or platform.machine().lower() not in ("x86_64", "amd64")
+        or os.environ.get("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", "1") != "1"
+    ):
+        return False
+    return reflected_multiply_module() is not None
+
+
 def seed_one_dyadic_residue(
-    seed: int, generation: int, bits: int, *, max_steps: int, max_state_bits: int
+    seed: int,
+    generation: int,
+    bits: int,
+    *,
+    max_steps: int,
+    max_state_bits: int,
+    prefer_native_on_cold_request: bool = False,
 ) -> dict[str, int] | None:
     """Read an admitted correction suffix without evolving the endpoint."""
     if (
@@ -155,6 +182,16 @@ def seed_one_dyadic_residue(
         or max_steps < _SOURCE_END
         or generation <= _SOURCE_END
         or max_state_bits < _ADMISSION_BITS
+    ):
+        return None
+    # On x86 with the reflected kernel, cold source admission costs more
+    # than the bounded native endpoint. A warm admission wins on either path.
+    if (
+        prefer_native_on_cold_request
+        and not _admit_seed_one.cache_info().currsize
+        and generation <= max_steps
+        and max_state_bits >= 4096
+        and _cold_native_endpoint_is_faster(generation)
     ):
         return None
     # The physical state budget bounds the finite admission prefix.

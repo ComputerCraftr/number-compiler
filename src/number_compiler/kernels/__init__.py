@@ -11,6 +11,8 @@ from typing import cast
 
 DecimalEdgeResult = tuple[bytes | None, bytes | None, int, int]
 DecimalEdgeKernel = Callable[[bytes, bytes, int, int, int, int], DecimalEdgeResult]
+REFLECTED_ROOT_MIN_TICKS = 512
+REFLECTED_ROOT_X86_MAX_TICKS = 1024
 
 
 def native_reverse_enabled() -> bool:

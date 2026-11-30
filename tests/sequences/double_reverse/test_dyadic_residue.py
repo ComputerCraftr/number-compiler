@@ -148,3 +148,37 @@ def test_admission_replays_only_the_bounded_source_prefix(
         1, 10**100 + 23, 18, max_steps=4096, max_state_bits=4096
     )
     assert calls == 289
+
+
+def test_native_dispatch_preserves_warm_and_unbounded_correction_reads(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _admit_seed_one.cache_clear()
+    monkeypatch.setattr(
+        dyadic_residue,
+        "_cold_native_endpoint_is_faster",
+        lambda tick: 512 <= tick <= 1024,
+    )
+    options = {"max_steps": 4096, "max_state_bits": 4096}
+    assert (
+        seed_one_dyadic_residue(
+            1, 512, 18, prefer_native_on_cold_request=True, **options
+        )
+        is None
+    )
+    assert _admit_seed_one.cache_info().currsize == 0
+    assert seed_one_dyadic_residue(
+        1, 10**100 + 23, 18, prefer_native_on_cold_request=True, **options
+    )
+    assert seed_one_dyadic_residue(
+        1, 512, 18, prefer_native_on_cold_request=True, **options
+    )
+    _admit_seed_one.cache_clear()
+    assert seed_one_dyadic_residue(
+        1,
+        512,
+        18,
+        prefer_native_on_cold_request=True,
+        max_steps=289,
+        max_state_bits=4096,
+    )

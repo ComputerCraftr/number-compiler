@@ -556,6 +556,10 @@ def _dyadic_residue(context: QueryContext, name: ObservationId) -> Packet:
         bits,
         max_steps=query.max_steps,
         max_state_bits=query.max_state_bits,
+        prefer_native_on_cold_request=(
+            context.compiler.max_context_nodes is None
+            and context.compiler.max_cache_entries is None
+        ),
     )
     if powered is not None:
         return publish_observation(context, name, {"modulus": modulus, **powered})
