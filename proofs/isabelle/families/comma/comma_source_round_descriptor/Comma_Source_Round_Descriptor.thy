@@ -95,6 +95,20 @@ proof (induction p source rule: comma_source_round_descriptor.induct[case_names 
       subst comma_symbolic_round_point.simps; auto simp: Let_def\<close>)+
 qed
 
+
+lemma comma_source_round_descriptor_phase_congruent:
+  assumes "p mod 924 = q mod 924"
+  shows "comma_source_round_descriptor p source = comma_source_round_descriptor q source"
+  using assms
+proof (induction p source arbitrary: q rule: comma_source_round_descriptor.induct[case_names step])
+  case (step p source)
+  show ?case
+    using step
+    by (subst comma_source_round_descriptor.simps;
+        subst comma_source_round_descriptor.simps;
+        auto simp: Let_def split: prod.splits comma_finite_move.splits if_splits)
+qed
+
 corollary comma_source_round_descriptor_cut:
   assumes admitted: "comma_round_admitted source" and exponent: "5 \<le> p"
     and bound: "j \<le> comma_descriptor_duration p (comma_source_round_descriptor p source)"
@@ -106,7 +120,8 @@ corollary comma_source_round_descriptor_cut:
   using comma_symbolic_round_cut_exact[OF admitted exponent] comma_source_round_descriptor_exact[OF admitted] bound by simp
 
 ML \<open>
-  val checked = @{thms comma_source_round_descriptor_exact comma_source_round_descriptor_cut};
+  val checked = @{thms comma_source_round_descriptor_exact comma_source_round_descriptor_cut
+    comma_source_round_descriptor_phase_congruent};
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "Source round descriptor"
     (Comma_Proof_Dependency_Audit.native_paths @ Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
 \<close>
