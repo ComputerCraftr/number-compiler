@@ -113,6 +113,7 @@ def test_same_issued_q19_word_effect_reused_at_distinct_generations(
 
 def test_word_image_rejects_same_width_mod99_cross_owner_swap() -> None:
     from number_compiler.resources.ledger import ResourceLedger
+    from number_compiler.resources.payload_audit import audit_registered_payloads
     from number_compiler.sequences.reverse_add.execution import (
         temporal_seed_morphism as morphism,
     )
@@ -131,6 +132,7 @@ def test_word_image_rejects_same_width_mod99_cross_owner_swap() -> None:
         right_entry = next(iter(right.word_fiber_cache.values()))
         left.word_fiber_cache[left_key] = right_entry
         try:
+            assert audit_registered_payloads(left.ledger).forbidden_future_payloads > 0
             with pytest.raises(ValueError, match="binding"):
                 morphism._fiber(left, 94, left.initial)
         finally:
