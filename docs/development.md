@@ -78,7 +78,9 @@ at the 512-tick checkpoint for admitted source widths. They also use the
 5rev10 diagonal for admitted small-source actions from 1,024 through 4,096
 ticks. `NUMBER_COMPILER_ENABLE_NATIVE_REVERSE=0` selects the portable
 alternatives. `NUMBER_COMPILER_ENABLE_5REV10_NATIVE=0` disables only the
-5rev10 dispatch.
+5rev10 dispatch. On Linux x86-64, installed reversal wheels also use the
+guarded 5rev10 diagonal for nonzero sources up to 512 bits and 512 through
+1,024 ticks.
 
 For an installed native reversal wheel, `NUMBER_COMPILER_ENABLE_REV10_DENSE=1`
 selects the four-tick digitplane kernel on admitted reflected requests.
