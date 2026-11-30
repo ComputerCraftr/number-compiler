@@ -23,9 +23,11 @@ from number_compiler.arithmetic.polynomials.two_primary_filtration import (
     pure_two_primary_clock_shape,
 )
 from number_compiler.sequences.power_numbers.admission import (
+    _admit_prime_exponent,
+    _PrimeExponent,
+    _validate_prime_exponent,
     require_special_candidate_budget,
 )
-from number_compiler.sequences.power_numbers.numbers import mersenne_exponent_is_prime
 from number_compiler.sequences.power_numbers.terminal_threshold import (
     SpecialTerminalThresholdResult,
     terminal_threshold_probe,
@@ -373,7 +375,8 @@ def mersenne_depth_certificate(
             scalable_construction=False,
         )
 
-    if not mersenne_exponent_is_prime(p):
+    admission = _admit_prime_exponent(p)
+    if admission is None:
         return SpecialDepthCertificateSummary(
             FamilyId.MERSENNE,
             p,
@@ -382,11 +385,31 @@ def mersenne_depth_certificate(
             "composite-exponent-factor",
             scalable_construction=True,
         )
-    if not (p & 1):
-        raise AssertionError((p, "even exponent escaped factor rejection"))
+    return _mersenne_depth_for_prime_exponent(admission, p, max_candidate_bits)
 
+
+def _mersenne_depth_for_prime_exponent(
+    admission: _PrimeExponent, exponent: int, max_candidate_bits: int
+) -> SpecialDepthCertificateSummary:
+    """Continue only with an issued admission for this exact source."""
+    _validate_prime_exponent(admission, exponent)
+    require_special_candidate_budget("mersenne", exponent, max_candidate_bits)
+    if exponent == 2:
+        return SpecialDepthCertificateSummary(
+            FamilyId.MERSENNE,
+            exponent,
+            exponent,
+            "prime",
+            "exact-small-special-form",
+            scalable_construction=True,
+        )
+    if not (exponent & 1):
+        raise AssertionError((exponent, "even exponent escaped factor rejection"))
     threshold = terminal_threshold_probe(
-        "mersenne", p, max_candidate_bits=max_candidate_bits
+        "mersenne",
+        exponent,
+        max_candidate_bits=max_candidate_bits,
+        _prime_admission=admission,
     )
     if threshold.all_pass:
         return _summary_from_terminal_pass(threshold)

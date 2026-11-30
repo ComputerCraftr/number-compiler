@@ -28,6 +28,9 @@ if TYPE_CHECKING:
         FactoredRadixProjection,
         SpecialDepthCertificateSummary,
     )
+    from number_compiler.sequences.power_numbers.admission import (
+        _PrimeExponent,
+    )
     from number_compiler.sequences.power_numbers.germ import SpecialGermConstraintState
 
 
@@ -241,16 +244,21 @@ def resolve_special_theorem(
         )
 
     exponent_factor = None
+    prime_admission = None
     if family == "mersenne":
         # The theorem gate needs only the prime/composite bit.  Use the exact
         # deterministic u64 predicate first; produce an actual factor only on
         # the composite branch because that witness is part of this API result.
+        from number_compiler.sequences.power_numbers.admission import (
+            _admit_prime_exponent,
+        )
         from number_compiler.sequences.power_numbers.numbers import (
             mersenne_composite_exponent_factor,
-            mersenne_exponent_is_prime,
         )
 
-        if parameter >= 1 << 64 or not mersenne_exponent_is_prime(parameter):
+        if parameter < 1 << 64:
+            prime_admission = _admit_prime_exponent(parameter)
+        if prime_admission is None:
             exponent_factor = mersenne_composite_exponent_factor(
                 parameter, max_divisor=1000
             )
@@ -320,25 +328,23 @@ def resolve_special_theorem(
         )
 
     from number_compiler.sequences.power_numbers.certificate import (
+        _mersenne_depth_for_prime_exponent,
         fermat_depth_certificate,
-        mersenne_depth_certificate,
     )
 
-    certificate = (
-        fermat_depth_certificate(
+    if family == "fermat":
+        certificate = fermat_depth_certificate(
             parameter,
             max_candidate_bits=max_candidate_bits,
             allow_classical_ceiling=allow_classical_ceiling,
             collect_gcd_packet=collect_etale_factor,
         )
-        if family == "fermat"
-        else mersenne_depth_certificate(
-            parameter,
-            max_candidate_bits=max_candidate_bits,
-            allow_classical_ceiling=allow_classical_ceiling,
-            collect_gcd_packet=collect_etale_factor,
+    else:
+        if prime_admission is None:
+            raise AssertionError("Mersenne prime admission was not issued")
+        certificate = _mersenne_depth_for_prime_exponent(
+            prime_admission, parameter, max_candidate_bits
         )
-    )
     guard = SpecialSourceGuard.from_certificate_status(
         family,
         parameter,
@@ -360,6 +366,7 @@ def resolve_special_theorem(
             result,
             max_products=max_factor_products,
             _shape_checked=family == "fermat" and 9 <= parameter <= 14,
+            _prime_admission=prime_admission,
         )
         if collect_etale_factor
         else result
@@ -371,6 +378,7 @@ def with_etale_factor(
     *,
     max_products: int = 4096,
     _shape_checked: bool = False,
+    _prime_admission: _PrimeExponent | None = None,
 ) -> SpecialTheoremResolution:
     """Demand a separate, budgeted coefficient-gcd witness.
 
@@ -380,6 +388,14 @@ def with_etale_factor(
     """
     if type(max_products) is not int or max_products < 0:
         raise ValueError("max_products must be a nonnegative integer")
+    if _prime_admission is not None:
+        from number_compiler.sequences.power_numbers.admission import (
+            _validate_prime_exponent,
+        )
+
+        if result.family != "mersenne":
+            raise ValueError("Fermat source cannot use a Mersenne exponent admission")
+        _validate_prime_exponent(_prime_admission, result.parameter)
     if result.factor_witness is not None:
         return replace(result, factor_query_status="available")
     if (
@@ -418,7 +434,7 @@ def with_etale_factor(
         return replace(result, factor_query_status="not-applicable")
     if result.composite_exponent_factor is not None:
         return replace(result, factor_query_status="available")
-    if result.family == "mersenne":
+    if result.family == "mersenne" and _prime_admission is None:
         from number_compiler.sequences.power_numbers.numbers import (
             mersenne_composite_exponent_factor,
             mersenne_exponent_is_prime,

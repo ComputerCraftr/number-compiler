@@ -108,8 +108,13 @@ def test_no_classical_policy_handles_unavailable_terminal_without_fallback(
         raise AssertionError("disabled classical ceiling was called")
 
     def unavailable_terminal(
-        family: str, parameter: int, *, max_candidate_bits: int
+        family: str,
+        parameter: int,
+        *,
+        max_candidate_bits: int,
+        _prime_admission: object = None,
     ) -> SpecialTerminalThresholdResult:
+        assert (_prime_admission is not None) == (family == "mersenne")
         spec = terminal_threshold_spec(family, parameter)
         assert spec.modulus_bits <= max_candidate_bits
         return SpecialTerminalThresholdResult(

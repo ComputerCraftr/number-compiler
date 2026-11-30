@@ -15,13 +15,13 @@ pullback.  The canonical enumerative differential remains research-only in
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import InitVar, dataclass, field
 
 from number_compiler.sequences.power_numbers.admission import (
+    _admit_prime_exponent,
+    _PrimeExponent,
+    _validate_prime_exponent,
     require_special_candidate_budget,
-)
-from number_compiler.sequences.power_numbers.numbers import (
-    mersenne_exponent_is_prime,
 )
 
 
@@ -32,8 +32,9 @@ class SpecialTransverseWindow:
     family: str
     parameter: int
     stride: int
+    _prime_admission: InitVar[_PrimeExponent | None] = None
 
-    def __post_init__(self) -> None:
+    def __post_init__(self, _prime_admission: _PrimeExponent | None) -> None:
         if self.family not in ("fermat", "mersenne"):
             raise ValueError(self.family)
         if type(self.parameter) is not int or type(self.stride) is not int:
@@ -41,6 +42,10 @@ class SpecialTransverseWindow:
         if self.parameter < 0 or self.stride < 1:
             raise ValueError((self.parameter, self.stride))
         if self.family == "fermat":
+            if _prime_admission is not None:
+                raise ValueError(
+                    "Fermat window cannot use a Mersenne exponent admission"
+                )
             canonical = (
                 self.parameter >= 2
                 and self.stride & (self.stride - 1) == 0
@@ -51,9 +56,15 @@ class SpecialTransverseWindow:
                 self.parameter >= 3
                 and bool(self.parameter & 1)
                 and self.parameter < 1 << 64
-                and mersenne_exponent_is_prime(self.parameter)
                 and self.stride == 2 * self.parameter
             )
+            if canonical:
+                if _prime_admission is None:
+                    canonical = _admit_prime_exponent(self.parameter) is not None
+                else:
+                    _validate_prime_exponent(_prime_admission, self.parameter)
+            elif _prime_admission is not None:
+                _validate_prime_exponent(_prime_admission, self.parameter)
         if not canonical:
             raise ValueError("transverse window requires its canonical progression")
 
@@ -185,10 +196,13 @@ def build_compact_transverse_pullback(
     parameter: int,
     *,
     max_candidate_bits: int = 1_000_000,
+    _prime_admission: _PrimeExponent | None = None,
 ) -> CompactTransverseHolonomyPullback:
     """Build the correct candidate-derived request without lowering its window."""
     require_special_candidate_budget(family, parameter, max_candidate_bits)
     if family == "fermat":
+        if _prime_admission is not None:
+            raise ValueError("Fermat source cannot use a Mersenne exponent admission")
         if parameter < 2:
             raise ValueError("Fermat transverse progression requires n >= 2")
         stride = 1 << (parameter + 2)
@@ -196,8 +210,14 @@ def build_compact_transverse_pullback(
     elif family == "mersenne":
         if parameter < 3 or not (parameter & 1):
             raise ValueError("Mersenne transverse progression requires odd p >= 3")
-        if parameter >= 1 << 64 or not mersenne_exponent_is_prime(parameter):
+        if parameter >= 1 << 64:
             raise ValueError("Mersenne transverse progression requires prime p")
+        if _prime_admission is None:
+            _prime_admission = _admit_prime_exponent(parameter)
+            if _prime_admission is None:
+                raise ValueError("Mersenne transverse progression requires prime p")
+        else:
+            _validate_prime_exponent(_prime_admission, parameter)
         stride = 2 * parameter
         modulus_bits = parameter
     else:
@@ -206,7 +226,7 @@ def build_compact_transverse_pullback(
         family,
         parameter,
         modulus_bits,
-        SpecialTransverseWindow(family, parameter, stride),
+        SpecialTransverseWindow(family, parameter, stride, _prime_admission),
     )
 
 

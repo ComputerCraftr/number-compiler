@@ -38,6 +38,8 @@ from dataclasses import dataclass
 
 from number_compiler.arithmetic.contracts.input_validation import require_instance
 from number_compiler.sequences.power_numbers.admission import (
+    _PrimeExponent,
+    _validate_prime_exponent,
     require_special_candidate_budget,
 )
 from number_compiler.sequences.power_numbers.frobenius_chunk import (
@@ -386,7 +388,11 @@ def prime_decision_chunk_spec(
 
 
 def terminal_threshold_probe(
-    family: str, parameter: int, *, max_candidate_bits: int = 1_000_000
+    family: str,
+    parameter: int,
+    *,
+    max_candidate_bits: int = 1_000_000,
+    _prime_admission: _PrimeExponent | None = None,
 ) -> SpecialTerminalThresholdResult:
     """Return the exact terminal threshold result currently known scalably.
 
@@ -397,6 +403,10 @@ def terminal_threshold_probe(
     # Admit the symbolic candidate before terminal_threshold_spec computes any
     # family metadata containing ``2^parameter``.
     require_special_candidate_budget(family, parameter, max_candidate_bits)
+    if _prime_admission is not None:
+        if family != "mersenne":
+            raise ValueError("Fermat source cannot use a Mersenne exponent admission")
+        _validate_prime_exponent(_prime_admission, parameter)
     spec = terminal_threshold_spec(family, parameter)
     if spec.family == "fermat" and spec.parameter == 2:
         return _fermat_f2_terminal_witness()
@@ -422,6 +432,7 @@ def terminal_threshold_probe(
         spec.family,
         spec.parameter,
         max_candidate_bits=max_candidate_bits,
+        _prime_admission=_prime_admission,
     )
     return SpecialTerminalThresholdResult(
         spec.family,

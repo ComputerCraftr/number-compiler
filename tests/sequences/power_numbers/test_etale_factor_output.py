@@ -19,9 +19,14 @@ def unavailable_mersenne_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
     from number_compiler.sequences.power_numbers import certificate
 
     def unavailable(
-        family: str, parameter: int, *, max_candidate_bits: int
+        family: str,
+        parameter: int,
+        *,
+        max_candidate_bits: int,
+        _prime_admission: object = None,
     ) -> SpecialTerminalThresholdResult:
         assert family == "mersenne"
+        assert (_prime_admission is not None) == (family == "mersenne")
         spec = mersenne_terminal_threshold_spec(parameter)
         assert spec.modulus_bits <= max_candidate_bits
         return SpecialTerminalThresholdResult(
