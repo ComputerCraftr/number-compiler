@@ -2661,3 +2661,13 @@ session Comma_Compiled_Point_Elapsed in comma_compiled_point_elapsed = Comma_Sou
   options [document = false, quick_and_dirty = false]
   sessions Comma_Compiled_Round_Contract
   theories Comma_Compiled_Point_Elapsed
+
+session Comma_Cycle_Round_Program_000 in comma_cycle_round_program_000 = Comma_Round_Program_Compiler +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Cycle_Writer_Request_Batch
+  theories Comma_Cycle_Round_Program_000
+
+session Comma_Cycle_Round_Program_004 in comma_cycle_round_program_004 = Comma_Cycle_Round_Program_000 +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Cycle_Writer_Request_004
+  theories Comma_Cycle_Round_Program_004
