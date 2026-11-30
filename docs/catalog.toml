@@ -137,6 +137,14 @@ status = "current"
 date = "2026-09-20"
 
 [[document]]
+id = "superseded-research-approaches"
+path = "docs/archive/research/superseded-approaches.md"
+kind = "history"
+topic = "superseded-research-approaches"
+status = "historical"
+date = "2026-11-30"
+
+[[document]]
 id = "provenance"
 path = "docs/provenance.md"
 kind = "provenance"

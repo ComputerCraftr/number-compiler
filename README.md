@@ -1,83 +1,36 @@
 # Number Compiler
 
-Number Compiler provides exact terms and radix projections for reverse-add,
-the decimal reversal products `2rev10` and `5rev10`, Collatz, Antihydra, prime
-blocks, Fermat numbers, and Mersenne numbers. It also provides an interface
-for the A367620 comma sequence.
+Number Compiler computes exact sequence terms, digits, and other requested
+properties. It supports reverse/add, `2rev10`, `5rev10`, Collatz, Antihydra,
+primes, Fermat and Mersenne numbers, and the A367620 Comma sequence.
 
-Comma production output awaits the checked global proof artifact. See the
-[current release gates](docs/release-status.md).
+## Quickstart
 
-**Licensing.** The project code is licensed under GNU GPL version 2. The
-OEIS tables under `tests/support/oeis/`, including `b367620.txt`, are separate
-third-party test data under CC BY-SA 4.0 outside the project's GPL coverage. See the
-[project license](LICENSE) and [fixture attribution](tests/support/oeis/README.md).
+From the repository root, with a Python 3.11 or newer virtual environment
+active, install the package and try a few terms:
 
-```bash
-python -m pip install -e '.[dev]'
+```sh
+python -m pip install -e .
 number-compiler --list-families
-number-compiler reverse-add --seed 196 --nth 8
-number-compiler collatz --nth 8 --seed 27
-number-compiler collatz --nth-power10 6 --seed 27
-number-compiler antihydra --nth 64 --info safety.ledger --info temporal.clock
-number-compiler fermat --nth 3 --no-value --info number-theory.primality --format json
-number-compiler mersenne --nth 131 --no-value --info number-theory.primality --info number-theory.factor --format json
+number-compiler 2rev10 --seed 120 --nth 1
+number-compiler 5rev10 --seed 120 --nth 1
+number-compiler a367620 --nth 1
 ```
 
-The Python API uses immutable family-specific queries. The CLI handles
-presentation.
+The last three commands print `42`, `105`, and `20`. The two reversal
+operations read the decimal digits backwards and multiply by 2 or 5.
+Comma uses a [checked source-cycle certificate](devtools/cutovers/README.md).
 
-```python
-from number_compiler import CollatzTermQuery, NumberCompiler, ReverseAddTermQuery
+## Where to read next
 
-compiler = NumberCompiler()
-assert compiler.nth(CollatzTermQuery(8, seed=27)) == 142
-term = compiler.project(ReverseAddTermQuery(2, seed=196))
-assert term.materialize() == 1675
-assert compiler.project_digit(ReverseAddTermQuery(2, seed=196), 0) == 5
-```
+- [Current research findings and reading guides](docs/index.md#current-findings)
+- [CLI and typed Python API](docs/cli.md)
+- [Architecture and execution](docs/architecture.md)
+- [Development and validation commands](docs/development.md)
+- [Current release gates](docs/release-status.md)
 
-The public Python entry points are exported from `number_compiler`. See the
-[CLI reference](docs/cli.md) and [metrics reference](docs/metrics.md) for current usage and accounting.
+## Licensing
 
-`FAMILY --nth N` requests the indexed term or candidate. For Fermat and
-Mersenne numbers, `--no-value --info number-theory.primality` requests the
-compact primality check. An inconclusive result reports `unknown` and exits
-with status 3. Pépin and Lucas–Lehmer are research oracles. Add
-`--info number-theory.factor` to request a separately budgeted étale
-coefficient witness. A proper divisor certifies compositeness. An unsplit
-witness leaves primality unresolved. `--max-candidate-bits` bounds the candidate
-size before theorem work.
-
-Digits go to stdout. Requested information goes to stderr. `--format json`
-combines them as `value` and `info` in one stdout object. Information is evaluated
-only when requested. Collatz `--nth` counts ordinary iterations, and
-`--events E` requests accelerated-event observations. Antihydra `--nth`
-indexes the total arithmetic sequence starting at 8, which continues even if
-its ledger crosses −1. Physical TM observations retain their halting boundary.
-
-A reused `NumberCompiler` keeps up to eight recent powered execution owners.
-Repeated requests and Collatz radix views reuse their existing HashLife caches.
-Metrics remain cumulative per term. CLI `--info metrics` reports read-only
-schema 8 execution counters, with `null` for unavailable measurements.
-`NumberCompiler(max_cached_terms=0)` disables the per-compiler term cache. The
-capacity counts retained terms. DAG memory is accounted separately, and each
-standalone CLI process has its own cache.
-
-- [Documentation index](docs/index.md)
-- [Architecture and package ownership](docs/architecture.md)
-- [Development and checks](docs/development.md)
-- [Current validation status](docs/release-status.md)
-- [Research and proof history](docs/history.md)
-- [Executable source policy](devtools/checks/repository_policy.py) and [policy tests](tests/repository/test_repository_policy.py)
-
-A367620 uses the admitted source-cycle release, including its packaged
-certificate. The [current release status](docs/release-status.md) records
-the remaining package-wide gates.
-
-For development, `python -m devtools.checks.release --suite unit` runs the unit
-suite. `--suite all` runs quality checks, the complete Python collection, and
-registered Isabelle builds. Use repeated `--select PATH_OR_NODEID` arguments
-with the unit runner or within the registered P0 test files. Use the guarded
-runner for repository tests. The [checking guide](docs/development.md) describes
-resource controls and evidence requirements.
+The project code is licensed under [GNU GPL version 2](LICENSE). The OEIS
+tables in `tests/support/oeis/`, including `b367620.txt`, are separate
+third-party test data under CC BY-SA 4.0. [Fixture attribution and scope](tests/support/oeis/README.md)

@@ -9,6 +9,10 @@ checkpoints are consolidated in the [September 7–13 retrospective](sprints/his
 [September 14–20 retrospective](sprints/history/2026-09-14--2026-09-20/README.md) and
 [2026-W39](sprints/week-of-2026-09-20/README.md) sprint records.
 
+The [curated research archive](archive/research/superseded-approaches.md)
+preserves selected derivations and counterexamples from superseded approaches.
+Each entry names its original section and points to its research record.
+
 The supplied [decimal pair quotient research](archive/reverse-add/DECIMAL_PAIR_QUOTIENT_RESEARCH.md)
 is preserved verbatim (SHA-256 `023599ebc89d1f17601bb84f4fda49c2daaff3308a39e3a7179630cd41683cbe`).
 Its current-path interpretation and theorem boundaries are recorded in the

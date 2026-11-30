@@ -1,8 +1,17 @@
 # Documentation
 
-The release table owns current gate status; sprint topics own dated evidence;
-research papers own mathematical definitions and proof scope. Historical reports
-apply to their recorded checkout, not later source.
+## Current findings
+
+- A positive centered Mahler orbit that stays Z-safe at every tick eventually
+  drives any finite starting ledger balance below zero. The standard
+  source-seven Antihydra halting question remains open. [Antihydra and Mahler](research/antihydra-mahler.md)
+- The checked Comma source cycle establishes the unique infinite stream from
+  the first surviving root and supports exact queries of its terms and
+  forks. [Comma and A367620](research/comma.md)
+- Reverse/add, `2rev10`, and `5rev10` can return remainders modulo powers of
+  two through their source-admitted correction paths. The seed-one
+  `2rev10` certificate supports up to 18 bits beyond its checked entry
+  prefix. [Reverse/add](research/reverse-add.md) · [Decimal reversal products](research/rev10.md)
 
 ## Usage
 
@@ -16,20 +25,17 @@ apply to their recorded checkout, not later source.
 
 ## Research syntheses
 
-Each paper distinguishes definitions, assumptions, checked results, implemented
-construction, finite experiments and open obligations. Weekly records summarize
-dated implementation and validation outcomes. Detailed profiles and run
-diagnostics stay with local evidence. See the
-[placement guide](development.md#documentation-placement).
+Start with a family's reading guide for an example, the current result and
+its scope, and a route to the mathematics. [Documentation placement](development.md#documentation-placement)
 
-- [Shared actions, cylinders, and resource ownership](research/shared.md)
-- [Prime ranks, wheel actions, and Goldbach obligations](research/primes-goldbach.md)
-- [Reverse/add source-bound temporal construction](research/reverse-add.md)
-- [Reflected decimal multiplication for 2rev10 and 5rev10](research/rev10.md)
-- [Collatz physical time, events, and Hensel cylinders](research/collatz.md)
 - [Antihydra arithmetic, literal machine, and Mahler action](research/antihydra-mahler.md)
-- [Fermat and Mersenne square actions and terminal certificates](research/fermat-mersenne.md)
 - [Decimal comma cylinders and A367620 prefix certificates](research/comma.md)
+- [Reflected decimal multiplication for 2rev10 and 5rev10](research/rev10.md)
+- [Reverse/add source-bound temporal construction](research/reverse-add.md)
+- [Collatz physical time, events, and Hensel cylinders](research/collatz.md)
+- [Prime ranks, wheel actions, and Goldbach obligations](research/primes-goldbach.md)
+- [Fermat and Mersenne square actions and terminal certificates](research/fermat-mersenne.md)
+- [Shared actions, cylinders, and resource ownership](research/shared.md)
 
 ## Proofs and development
 
@@ -68,8 +74,6 @@ coverage as retrospectives, not weekly records:
 - [Historical research and preserved external reports](history.md)
 - [Document migration and provenance](provenance.md)
 
-The [`archive/`](archive/) retains selected derivations and historical evidence.
-The externally supplied reports identified in the history index are
-preserved verbatim. Old proposals do not
-authorize restoring retired execution.
-The machine-readable current-document catalog is [`catalog.toml`](catalog.toml).
+The [history index](history.md) includes curated superseded approaches and
+externally supplied reports. The [document catalog](catalog.toml) records each
+maintained page's role.

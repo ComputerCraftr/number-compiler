@@ -26,6 +26,12 @@ the exact source, applicable action, and scope of that reuse. See
 [release status](release-status.md) for the remaining construction and
 performance obligations.
 
+Each `NumberCompiler` instance can retain up to eight recent powered term
+owners by default. Repeated requests and compatible Collatz radix views can
+reuse those owners. Set `max_cached_terms=0` to disable this per-instance
+cache. DAG memory and shared process caches have separate accounting. Each
+standalone CLI invocation starts a new process. [Metrics reference](metrics.md)
+
 Developer checks, independent proof construction, benchmarks and experiments
 live in regular `devtools` packages outside the production distribution.
 Immutable kernel loading and validation remain in arithmetic contracts where
