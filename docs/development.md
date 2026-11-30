@@ -55,11 +55,13 @@ Both routes use the existing source admission and fall back when the
 optional bounded route cannot be admitted. The source-issued weighted
 Hermite query is available through `centered_carry_hermite`.
 
-The registered ordered-matrix algebra checks composition and the centered
-carry theory checks the valuation and multiplier reductions. The affine
-section and weighted Gram contraction still need a registered completeness
-proof. The spatial macro is opt-in because matched admission-inclusive 48-row
-runs on Linux x86-64 showed slower ordinary source workloads in this revision.
+The registered ordered-matrix algebra checks composition. The
+[centered carry theory](../proofs/isabelle/families/collatz/temporal_collatz/Collatz_Centered_Carry_Signal.thy)
+checks the affine multiplier section for 3, 5, and 15 at precision at most
+twice the stride exponent plus four. The first-hit solver and weighted Gram
+contraction still need completeness proofs. The spatial macro remains
+opt-in after matched admission-inclusive runs on Linux x86-64 showed slower
+48-row source workloads.
 
 ```bash
 NUMBER_COMPILER_ENABLE_NATIVE_REVERSE=1 number-compiler 5rev10 --seed 73 --nth 1024
