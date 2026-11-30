@@ -764,8 +764,8 @@ def test_period_inherits_checked_return_instead_of_replaying_imported_setup(
     assert sessions["Comma_Branch_Period_Instance"].parent == "Comma_Return_Instance"
     assert sessions["Comma_Return_Instance"].parent == "Comma_Return_Engine"
     for relative in (
-        "families/comma/comma_return_instance/Comma_Return_Instance.thy",
-        "families/comma/comma_branch_instance/Comma_Branch_Instance.thy",
+        "families/comma/audit/comma_return_instance/Comma_Return_Instance.thy",
+        "families/comma/audit/comma_branch_instance/Comma_Branch_Instance.thy",
     ):
         path = index.ISABELLE / relative
         _, imports = repository_proof_graph.headers[path]

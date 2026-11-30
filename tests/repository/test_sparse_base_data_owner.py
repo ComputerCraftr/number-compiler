@@ -5,11 +5,11 @@ from devtools.paths import repository_root
 ROOT = repository_root()
 POWER_SMOKE = (
     ROOT
-    / "proofs/isabelle/families/comma/comma_sparse_audit/Comma_Sparse_Power_Smoke.thy"
+    / "proofs/isabelle/families/comma/audit/comma_sparse_audit/Comma_Sparse_Power_Smoke.thy"
 )
 POWER_CONSTRUCTOR = (
     ROOT
-    / "proofs/isabelle/families/comma/comma_sparse_power_algebra/sparse_power_constructor.ML"
+    / "proofs/isabelle/families/comma/audit/comma_sparse_power_algebra/sparse_power_constructor.ML"
 )
 
 

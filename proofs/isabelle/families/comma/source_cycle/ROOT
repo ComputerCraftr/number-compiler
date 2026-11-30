@@ -79,86 +79,86 @@ session Comma_Symbolic_Source_Point_Issuer in "source/comma_symbolic_source_poin
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_Source_Point_Issuer
 
-session Comma_Symbolic_Source_Live_Cycle_Candidate in "source/comma_symbolic_source_live_cycle_candidate" = Comma_Symbolic_Source_Point_Trace +
+session Comma_Symbolic_Source_Live_Cycle_Candidate in "live_cycle/comma_symbolic_source_live_cycle_candidate" = Comma_Symbolic_Source_Point_Trace +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_Source_Live_Cycle_Candidate
 
-session Comma_Symbolic_Source_Live_Cycle_Issuer in "source/comma_symbolic_source_live_cycle_issuer" = Comma_Symbolic_Source_Live_Cycle_Candidate +
+session Comma_Symbolic_Source_Live_Cycle_Issuer in "live_cycle/comma_symbolic_source_live_cycle_issuer" = Comma_Symbolic_Source_Live_Cycle_Candidate +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_Source_Point_Issuer
   theories Comma_Symbolic_Source_Live_Cycle_Issuer
 
-session Comma_Symbolic_Source_Live_Cycle_Batch_000 in "source/comma_symbolic_source_live_cycle_batch_000" = Comma_Symbolic_Source_Live_Cycle_Issuer +
+session Comma_Symbolic_Source_Live_Cycle_Batch_000 in "live_cycle/comma_symbolic_source_live_cycle_batch_000" = Comma_Symbolic_Source_Live_Cycle_Issuer +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_Source_Live_Cycle_Batch_000
 
-session Comma_Symbolic_Source_Live_Cycle_Batch_308 in "source/comma_symbolic_source_live_cycle_batch_308" = Comma_Symbolic_Source_Live_Cycle_Issuer +
+session Comma_Symbolic_Source_Live_Cycle_Batch_308 in "live_cycle/comma_symbolic_source_live_cycle_batch_308" = Comma_Symbolic_Source_Live_Cycle_Issuer +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_Source_Live_Cycle_Batch_308
 
-session Comma_Symbolic_Source_Live_Cycle_Batch_004 in "source/comma_symbolic_source_live_cycle_batch_004" = Comma_Symbolic_Source_Live_Cycle_Batch_000 +
+session Comma_Symbolic_Source_Live_Cycle_Batch_004 in "live_cycle/comma_symbolic_source_live_cycle_batch_004" = Comma_Symbolic_Source_Live_Cycle_Batch_000 +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_Source_Live_Cycle_Batch_004
 
-session Comma_Symbolic_Source_Live_Cycle_Batch_028 in "source/comma_symbolic_source_live_cycle_batch_028" = Comma_Symbolic_Source_Live_Cycle_Batch_004 +
+session Comma_Symbolic_Source_Live_Cycle_Batch_028 in "live_cycle/comma_symbolic_source_live_cycle_batch_028" = Comma_Symbolic_Source_Live_Cycle_Batch_004 +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_Source_Live_Cycle_Batch_028
 
-session Comma_Symbolic_Source_Live_Cycle_Batch_052 in "source/comma_symbolic_source_live_cycle_batch_052" = Comma_Symbolic_Source_Live_Cycle_Batch_028 +
+session Comma_Symbolic_Source_Live_Cycle_Batch_052 in "live_cycle/comma_symbolic_source_live_cycle_batch_052" = Comma_Symbolic_Source_Live_Cycle_Batch_028 +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_Source_Live_Cycle_Batch_052
 
-session Comma_Symbolic_Source_Live_Cycle_Batch_076 in "source/comma_symbolic_source_live_cycle_batch_076" = Comma_Symbolic_Source_Live_Cycle_Batch_052 +
+session Comma_Symbolic_Source_Live_Cycle_Batch_076 in "live_cycle/comma_symbolic_source_live_cycle_batch_076" = Comma_Symbolic_Source_Live_Cycle_Batch_052 +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_Source_Live_Cycle_Batch_076
 
-session Comma_Symbolic_Source_Live_Cycle_Batch_100 in "source/comma_symbolic_source_live_cycle_batch_100" = Comma_Symbolic_Source_Live_Cycle_Batch_076 +
+session Comma_Symbolic_Source_Live_Cycle_Batch_100 in "live_cycle/comma_symbolic_source_live_cycle_batch_100" = Comma_Symbolic_Source_Live_Cycle_Batch_076 +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_Source_Live_Cycle_Batch_100
 
-session Comma_Symbolic_Source_Live_Cycle_Batch_124 in "source/comma_symbolic_source_live_cycle_batch_124" = Comma_Symbolic_Source_Live_Cycle_Batch_100 +
+session Comma_Symbolic_Source_Live_Cycle_Batch_124 in "live_cycle/comma_symbolic_source_live_cycle_batch_124" = Comma_Symbolic_Source_Live_Cycle_Batch_100 +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_Source_Live_Cycle_Batch_124
 
-session Comma_Symbolic_Source_Live_Cycle_Batch_148 in "source/comma_symbolic_source_live_cycle_batch_148" = Comma_Symbolic_Source_Live_Cycle_Batch_124 +
+session Comma_Symbolic_Source_Live_Cycle_Batch_148 in "live_cycle/comma_symbolic_source_live_cycle_batch_148" = Comma_Symbolic_Source_Live_Cycle_Batch_124 +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_Source_Live_Cycle_Batch_148
 
-session Comma_Symbolic_Source_Live_Cycle_Batch_172 in "source/comma_symbolic_source_live_cycle_batch_172" = Comma_Symbolic_Source_Live_Cycle_Batch_148 +
+session Comma_Symbolic_Source_Live_Cycle_Batch_172 in "live_cycle/comma_symbolic_source_live_cycle_batch_172" = Comma_Symbolic_Source_Live_Cycle_Batch_148 +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_Source_Live_Cycle_Batch_172
 
-session Comma_Symbolic_Source_Live_Cycle_Batch_196 in "source/comma_symbolic_source_live_cycle_batch_196" = Comma_Symbolic_Source_Live_Cycle_Batch_172 +
+session Comma_Symbolic_Source_Live_Cycle_Batch_196 in "live_cycle/comma_symbolic_source_live_cycle_batch_196" = Comma_Symbolic_Source_Live_Cycle_Batch_172 +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_Source_Live_Cycle_Batch_196
 
-session Comma_Symbolic_Source_Live_Cycle_Batch_220 in "source/comma_symbolic_source_live_cycle_batch_220" = Comma_Symbolic_Source_Live_Cycle_Batch_196 +
+session Comma_Symbolic_Source_Live_Cycle_Batch_220 in "live_cycle/comma_symbolic_source_live_cycle_batch_220" = Comma_Symbolic_Source_Live_Cycle_Batch_196 +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_Source_Live_Cycle_Batch_220
 
-session Comma_Symbolic_Source_Live_Cycle_Batch_244 in "source/comma_symbolic_source_live_cycle_batch_244" = Comma_Symbolic_Source_Live_Cycle_Batch_220 +
+session Comma_Symbolic_Source_Live_Cycle_Batch_244 in "live_cycle/comma_symbolic_source_live_cycle_batch_244" = Comma_Symbolic_Source_Live_Cycle_Batch_220 +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_Source_Live_Cycle_Batch_244
 
-session Comma_Symbolic_Source_Live_Cycle_Batch_268 in "source/comma_symbolic_source_live_cycle_batch_268" = Comma_Symbolic_Source_Live_Cycle_Batch_244 +
+session Comma_Symbolic_Source_Live_Cycle_Batch_268 in "live_cycle/comma_symbolic_source_live_cycle_batch_268" = Comma_Symbolic_Source_Live_Cycle_Batch_244 +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_Source_Live_Cycle_Batch_268
 
-session Comma_Symbolic_Source_Live_Cycle_Batch_292 in "source/comma_symbolic_source_live_cycle_batch_292" = Comma_Symbolic_Source_Live_Cycle_Batch_268 +
+session Comma_Symbolic_Source_Live_Cycle_Batch_292 in "live_cycle/comma_symbolic_source_live_cycle_batch_292" = Comma_Symbolic_Source_Live_Cycle_Batch_268 +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_Source_Live_Cycle_Batch_292
 
-session Comma_Symbolic_Source_Cycle_Physical in "source/comma_symbolic_source_cycle_physical" = Comma_Symbolic_Source_Point_Unique +
+session Comma_Symbolic_Source_Cycle_Physical in "live_cycle/comma_symbolic_source_cycle_physical" = Comma_Symbolic_Source_Point_Unique +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_Source_Live_Cycle_Candidate
   theories Comma_Symbolic_Source_Cycle_Physical
 
-session Comma_Symbolic_Source_Live_Cycle_Assembly in "source/comma_symbolic_source_live_cycle_assembly" = Comma_Symbolic_Source_Live_Cycle_Batch_292 +
+session Comma_Symbolic_Source_Live_Cycle_Assembly in "live_cycle/comma_symbolic_source_live_cycle_assembly" = Comma_Symbolic_Source_Live_Cycle_Batch_292 +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_Source_Live_Cycle_Batch_308
   theories Comma_Symbolic_Source_Live_Cycle_Assembly
 
-session Comma_Symbolic_Source_Cycle_Witness in "source/comma_symbolic_source_cycle_witness" = Comma_Symbolic_Source_Live_Cycle_Assembly +
+session Comma_Symbolic_Source_Cycle_Witness in "live_cycle/comma_symbolic_source_cycle_witness" = Comma_Symbolic_Source_Live_Cycle_Assembly +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_Source_Cycle_Physical
   theories Comma_Symbolic_Source_Cycle_Witness
@@ -437,7 +437,7 @@ session Comma_Source20_Query_Contract in "source/comma_source20_query_contract" 
   sessions Comma_Symbolic_Source_Cycle_Witness Comma_Source_Action_Writer_Bridge
   theories Comma_Source20_Query_Contract
 
-session Comma_Source_Cycle_Export_Contract in "source/comma_source_cycle_export_contract" = Comma_Source20_Query_Contract +
+session Comma_Source_Cycle_Export_Contract in "release/comma_source_cycle_export_contract" = Comma_Source20_Query_Contract +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_Source_Live_Cycle_Assembly
   theories Comma_Source_Cycle_Export_Contract
@@ -626,7 +626,7 @@ session Comma_Source_Cycle_Compiled_Writer in "writer/comma_source_cycle_compile
   sessions Comma_Cycle_Writer_Request_Assembly Comma_Source20_Round_Programs Comma_Compact_Round_Recipe
   theories Comma_Source_Cycle_Compiled_Writer
 
-session Comma_Source_Cycle_Global_Safety in "source/comma_source_cycle_global_safety" = Comma_Source_Cycle_Compiled_Writer +
+session Comma_Source_Cycle_Global_Safety in "release/comma_source_cycle_global_safety" = Comma_Source_Cycle_Compiled_Writer +
   options [document = false, quick_and_dirty = false]
   sessions Comma_P5_Global_Root Comma_Source20_Query_Contract
   theories Comma_Source_Cycle_Global_Safety

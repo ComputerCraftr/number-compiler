@@ -620,7 +620,7 @@ def test_isabelle_profile_readers_use_shared_name_and_family_labels() -> None:
         "comma/shared/arithmetic/comma_entry_arithmetic/proof_profile.ML": "family=comma",
         "comma/shared/path_laws/comma_decade_orbit/Comma_Decade_Orbit_Arithmetic.thy": "family=comma",
         "comma/shared/arithmetic/comma_fast_control/Comma_Fast_Kernel.thy": "family=comma",
-        "comma/comma_fast_totality_smoke/Comma_Fast_Totality_Smoke.thy": "family=comma",
+        "comma/audit/comma_fast_totality_smoke/Comma_Fast_Totality_Smoke.thy": "family=comma",
         "five_reverse/five_reverse/Five_Reverse_Prefix_Bridge.thy": "family=5rev10",
     }
     for name, family in readers.items():

@@ -39,7 +39,7 @@ def work_log() -> tuple[list[int], Callable[[int], None]]:
 
 
 def authored_candidate_record() -> dict[str, object]:
-    directory = isabelle_root() / "families/comma/comma_semantic_future_instance"
+    directory = isabelle_root() / "families/comma/audit/comma_semantic_future_instance"
     source = directory.parent / "comma_symbolic_future_class/m204_candidate_data.ML"
     graph = directory / "semantic_future_m204_graph_data.ML"
     return runtime_candidate_record_from_m204_data(

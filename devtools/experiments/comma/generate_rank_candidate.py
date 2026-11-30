@@ -34,7 +34,7 @@ from number_compiler.sequences.comma.boundary_chart import (
 STATE_COUNT = 16 * PERIOD
 PADDED_COUNT = 16_384
 DEFAULT_OUTPUT = (
-    isabelle_root() / "families/comma/comma_future_rank_data/Comma_Rank_Data.thy"
+    isabelle_root() / "families/comma/audit/comma_future_rank_data/Comma_Rank_Data.thy"
 )
 CONTROL_WITNESS_SCHEMA = 1
 DECADE_RANK_SCHEMA = 1

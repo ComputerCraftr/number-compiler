@@ -2,15 +2,15 @@ session Comma_Proof_Dependency_Audit_Smoke in "audit/comma_dependency_audit_smok
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Proof_Dependency_Audit_Smoke
-session Comma_Native19_Carry in comma_native19_carry = Shared_Carry_Dynamics +
+session Comma_Native19_Carry in "audit/comma_native19_carry" = Shared_Carry_Dynamics +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Native19_Carry
-session Comma_Interior_Cache in comma_interior_cache = Comma_Arithmetic +
+session Comma_Interior_Cache in "audit/comma_interior_cache" = Comma_Arithmetic +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Normalized_Cycle
-session Comma_C1_Carry_Generator in comma_c1_generator = Comma_Arithmetic +
+session Comma_C1_Carry_Generator in "audit/comma_c1_generator" = Comma_Arithmetic +
   options [document = false, quick_and_dirty = false]
   sessions Shared_Carry_Dynamics
   theories
@@ -18,85 +18,85 @@ session Comma_C1_Carry_Generator in comma_c1_generator = Comma_Arithmetic +
     Comma_C1_Return
     Comma_C1_Carry_Cylinder
     Comma_C1_Boundary_Carry
-session Comma_C1_Phase_Power in comma_c1_phase_power = Comma_C1_Carry_Generator +
+session Comma_C1_Phase_Power in "audit/comma_c1_phase_power" = Comma_C1_Carry_Generator +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_C1_Phase_Power
-session Comma_C1_Borrow_Cocycle in comma_c1_borrow = Comma_C1_Phase_Power +
+session Comma_C1_Borrow_Cocycle in "audit/comma_c1_borrow" = Comma_C1_Phase_Power +
   options [document = false, quick_and_dirty = false]
   sessions Prefix_Effect_Core
   theories
     Comma_C1_Borrow_Cocycle
-session Comma_Prefix_Selection in comma_prefix_selection = Comma_Closed_Near +
+session Comma_Prefix_Selection in "audit/comma_prefix_selection" = Comma_Closed_Near +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Prefix_Selection
-session Comma_Scalar_Reference in comma_scalar = Comma_Arithmetic +
+session Comma_Scalar_Reference in "audit/comma_scalar" = Comma_Arithmetic +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Macro_Constructor
     Comma_Weighted_Macro
-session Comma_Cylinder in comma_cutover = Comma_Chart_Arithmetic +
+session Comma_Cylinder in "audit/comma_cutover" = Comma_Chart_Arithmetic +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Finite_Transition
     Comma_Future_Safety
     Comma_Checked_Ranks
-session Comma_Future_Selector in comma_future_selector = Comma_Cylinder +
+session Comma_Future_Selector in "audit/comma_future_selector" = Comma_Cylinder +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Future_Selector
-session Comma_Literal_Bridge in comma_literal = Comma_Chart_Bridge +
+session Comma_Literal_Bridge in "audit/comma_literal" = Comma_Chart_Bridge +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Cylinder Comma_Literal_Unique
   theories
     Comma_Weighted_Selection
     Comma_Macro_Selection
     Comma_Unique_Path
-session Comma_Trace_Regression in comma_regression = Comma_Cylinder +
+session Comma_Trace_Regression in "audit/comma_regression" = Comma_Cylinder +
   options [document = false, quick_and_dirty = false]
   sessions Shared_S_Arithmetic
   theories
     Comma_Trace_Regression
     Comma_Padic_Event_Transport
-session Comma_Quotient_Totality in comma_totality = Comma_Cylinder +
+session Comma_Quotient_Totality in "audit/comma_totality" = Comma_Cylinder +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Quotient_Totality
-session Comma_Source_Entry_Witness in comma_entry_witness = Comma_Literal_Bridge +
+session Comma_Source_Entry_Witness in "audit/comma_entry_witness" = Comma_Literal_Bridge +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Entry_Arithmetic
   theories
     Comma_Source_Entry_Witness
-session Comma_Round_Witness_Check in comma_rank = Comma_Weighted_Round +
+session Comma_Round_Witness_Check in "audit/comma_rank" = Comma_Weighted_Round +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Entry_Arithmetic
   theories
     Comma_Decade_Observation
     Comma_Round_Witness
-session Comma_Round_Phase_Slice in comma_rank_slice = Comma_Round_Witness_Check +
+session Comma_Round_Phase_Slice in "audit/comma_rank_slice" = Comma_Round_Witness_Check +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Round_Phase_Slice
-session Comma_Weighted_Run_Germ in comma_weighted_germ = Comma_Terminal_Event +
+session Comma_Weighted_Run_Germ in "audit/comma_weighted_germ" = Comma_Terminal_Event +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Run_Germ
   theories
     Comma_Weighted_Run_Germ
-session Comma_Weighted_Round in comma_weighted_round = Comma_Weighted_Run_Germ +
+session Comma_Weighted_Round in "audit/comma_weighted_round" = Comma_Weighted_Run_Germ +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Weighted_Round
-session Comma_Total_Macro in comma_total_macro = Comma_Decade_Residual_Core +
+session Comma_Total_Macro in "audit/comma_total_macro" = Comma_Decade_Residual_Core +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Cylinder
   theories
     Comma_Total_Macro
-session Comma_Decade_Rank_Data in comma_decade_rank_data = Comma_Decade_Totality +
+session Comma_Decade_Rank_Data in "audit/comma_decade_rank_data" = Comma_Decade_Totality +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Decade_Rank_Data
-session Comma_Sparse_Core in comma_decade_masks = Comma_Decade_Orbit +
+session Comma_Sparse_Core in "audit/comma_decade_masks" = Comma_Decade_Orbit +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Frobenius_Entry
   theories
@@ -107,27 +107,27 @@ session Comma_Sparse_Core in comma_decade_masks = Comma_Decade_Orbit +
     Comma_Sector_Base_Masks
     Comma_Sparse_Temporal_Composition
     Comma_Sparse_Checked_Algebra
-session Comma_Compact_B1 in comma_compact_b1 = Comma_Decisive_Endpoint_Quotient +
+session Comma_Compact_B1 in "audit/comma_compact_b1" = Comma_Decisive_Endpoint_Quotient +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Sparse_Core Shared_S_Arithmetic
   theories
     Comma_Compact_B1
     Comma_Phase_Scope
-session Comma_CRT_MDD in comma_crt_mdd = HOL +
+session Comma_CRT_MDD in "audit/comma_crt_mdd" = HOL +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_MDD
 
-session Comma_Compact_Decade_Classifier in comma_compact_classifier = Comma_Decade_Residual_Core +
+session Comma_Compact_Decade_Classifier in "audit/comma_compact_classifier" = Comma_Decade_Residual_Core +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Compact_Decade_Classifier
-session Comma_Factored_Port_Carrier in comma_factored_port = Comma_Vieta_Root +
+session Comma_Factored_Port_Carrier in "audit/comma_factored_port" = Comma_Vieta_Root +
   options [document = false, quick_and_dirty = false]
   sessions
     Comma_Native19_Carry
   theories
     Comma_Factored_Port_Carrier
-session Comma_Recursive_Pair_Language in comma_pair_language = Comma_Entry_Port +
+session Comma_Recursive_Pair_Language in "audit/comma_pair_language" = Comma_Entry_Port +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Factored_Port_Carrier
   theories
@@ -136,16 +136,16 @@ session Comma_Recursive_Pair_Language in comma_pair_language = Comma_Entry_Port 
     Comma_Even_Port_Action
     Comma_Temporal_Port_Cover
     Comma_Temporal_Action
-session Comma_Sector_Mask_Audit in comma_sector_mask_audit = Comma_Sparse_Core +
+session Comma_Sector_Mask_Audit in "audit/comma_sector_mask_audit" = Comma_Sparse_Core +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Sector_Mask_Constructor
-session Comma_Powered_Boundary in comma_powered_boundary = Comma_Decade_Blocks +
+session Comma_Powered_Boundary in "audit/comma_powered_boundary" = Comma_Decade_Blocks +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Decade_Summary_Transport
   theories
     Comma_Powered_Boundary
-session Comma_Future_Check in comma_future_instance = Comma_Total_Macro +
+session Comma_Future_Check in "audit/comma_future_instance" = Comma_Total_Macro +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Literal_Bridge
   theories
@@ -154,129 +154,129 @@ session Comma_Future_Check in comma_future_instance = Comma_Total_Macro +
     Comma_Future_Literal_Bridge
     Comma_Future_Losing_Lift
     Comma_Future_Infinite_Lift
-session Comma_Branch_Induction in comma_branch_induction = Comma_Future_Check +
+session Comma_Branch_Induction in "audit/comma_branch_induction" = Comma_Future_Check +
   options [quick_and_dirty = false]
   theories
     Comma_Branch_Induction
-session Comma_Return_Induction in comma_return_induction = Comma_Future_Check +
+session Comma_Return_Induction in "audit/comma_return_induction" = Comma_Future_Check +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Return_Induction
-session Comma_Branch_Period in comma_branch_period = Comma_Branch_Induction +
+session Comma_Branch_Period in "audit/comma_branch_period" = Comma_Branch_Induction +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Return_Induction
   theories
     Comma_Branch_Period
-session Comma_Selected_Return_Blocks in comma_selected_return_blocks = Comma_Return_Engine +
+session Comma_Selected_Return_Blocks in "audit/comma_selected_return_blocks" = Comma_Return_Engine +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Branch_Period
   theories
     Comma_Selected_Return_Blocks
     Comma_Selected_Block_Smoke
-session Comma_Return_Engine in comma_return_engine = Comma_Return_Induction +
+session Comma_Return_Engine in "audit/comma_return_engine" = Comma_Return_Induction +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Fast_Control
   theories
     Comma_Return_Engine
-session Comma_Branch_Instance in comma_branch_instance = Comma_Branch_Induction +
+session Comma_Branch_Instance in "audit/comma_branch_instance" = Comma_Branch_Induction +
   options [quick_and_dirty = false]
   sessions Comma_Return_Engine
   theories
     Comma_Branch_Instance
-session Comma_Branch_Period_Instance in comma_branch_period_instance = Comma_Return_Instance +
+session Comma_Branch_Period_Instance in "audit/comma_branch_period_instance" = Comma_Return_Instance +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Selected_Return_Blocks Comma_Branch_Instance
   theories
     Comma_Branch_Period_Instance
-session Comma_Return_Instance in comma_return_instance = Comma_Return_Engine +
+session Comma_Return_Instance in "audit/comma_return_instance" = Comma_Return_Engine +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Return_Instance
-session Comma_Fast_Totality_Check in comma_fast_totality = Comma_Fast_Control +
+session Comma_Fast_Totality_Check in "audit/comma_fast_totality" = Comma_Fast_Control +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Total_Macro
   theories
     Comma_Fast_Totality_Check
-session Comma_Fast_Totality_Smoke in comma_fast_totality_smoke = Comma_Fast_Totality_Check +
+session Comma_Fast_Totality_Smoke in "audit/comma_fast_totality_smoke" = Comma_Fast_Totality_Check +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Fast_Totality_Smoke
-session Comma_Fast_Totality in comma_fast_totality_full = Comma_Fast_Rank_Check +
+session Comma_Fast_Totality in "audit/comma_fast_totality_full" = Comma_Fast_Rank_Check +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Decade_Summary_Transport
   theories
     Comma_Fast_Totality
-session Comma_Future_Rank_Data in comma_future_rank_data = Comma_Arithmetic +
+session Comma_Future_Rank_Data in "audit/comma_future_rank_data" = Comma_Arithmetic +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Rank_Data_N
     Comma_Rank_Data_Z
     Comma_Rank_Data
-session Comma_Decade_Terminal_Data in comma_decade_terminal_data = Comma_Decade_Residual_Core +
+session Comma_Decade_Terminal_Data in "audit/comma_decade_terminal_data" = Comma_Decade_Residual_Core +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Decade_Rank_Data
   theories
     Comma_Decade_Terminal_Data
-session Comma_Decade_Summary_Kernel in comma_decade_summary_kernel = Comma_Decade_Orbit +
+session Comma_Decade_Summary_Kernel in "audit/comma_decade_summary_kernel" = Comma_Decade_Orbit +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Decade_Summary_Transport Comma_Decade_Terminal_Data
   theories
     Comma_Decade_Summary_Kernel
-session Comma_Decade_Summary_Checked in comma_decade_summary_checked = Comma_Decade_Summary_Kernel +
+session Comma_Decade_Summary_Checked in "audit/comma_decade_summary_checked" = Comma_Decade_Summary_Kernel +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Decade_Summary_Checked
-session Comma_Future_Structural_Check in comma_future_structural = Comma_Future_Check +
+session Comma_Future_Structural_Check in "audit/comma_future_structural" = Comma_Future_Check +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Decade_Summary_Transport
   theories
     Comma_Future_Structural_Check
     Comma_Future_Descent_Lift
-session Comma_Future_Structural_Instance in comma_future_structural_instance = Comma_Decade_Summary_Checked +
+session Comma_Future_Structural_Instance in "audit/comma_future_structural_instance" = Comma_Decade_Summary_Checked +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Future_Structural_Check Comma_Future_Rank_Data
   theories
     Comma_Future_Structural_Instance
-session Comma_Run_Cycle_Data in comma_run_cycle_data = HOL +
+session Comma_Run_Cycle_Data in "audit/comma_run_cycle_data" = HOL +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Run_Cycle_Data
-session Comma_Run_Moore in comma_run_moore = Comma_Future_Structural_Check +
+session Comma_Run_Moore in "audit/comma_run_moore" = Comma_Future_Structural_Check +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Run_Cycle_Data
   theories
     Comma_Run_Moore
-session Comma_Fast_Decade_Rank in comma_fast_rank = Comma_Decade_Residual_Core +
+session Comma_Fast_Decade_Rank in "audit/comma_fast_rank" = Comma_Decade_Residual_Core +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Total_Macro
   theories
     Comma_Fast_Decade_Rank
-session Comma_Fast_Rank_Check in comma_fast_rank_check = Comma_Fast_Decade_Rank +
+session Comma_Fast_Rank_Check in "audit/comma_fast_rank_check" = Comma_Fast_Decade_Rank +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Decade_Rank_Data
   theories
     Comma_Fast_Rank_Check
-session Comma_Decade_Summary_Semantic in comma_summary_semantic = Comma_Decade_Residual_Core +
+session Comma_Decade_Summary_Semantic in "audit/comma_summary_semantic" = Comma_Decade_Residual_Core +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Decade_Summary_Semantic
-session Comma_Decade_Summary_Transport in comma_summary_transport = Comma_Decade_Summary_Semantic +
+session Comma_Decade_Summary_Transport in "audit/comma_summary_transport" = Comma_Decade_Summary_Semantic +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Total_Macro
   theories
     Comma_Decade_Summary_Transport
-session Comma_Sparse_Audit in comma_sparse_audit = Comma_Sparse_Power_Algebra +
+session Comma_Sparse_Audit in "audit/comma_sparse_audit" = Comma_Sparse_Power_Algebra +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Sector_Mask_Audit
   theories
     Comma_Sector_Response_Smoke
     Comma_Sector_Mask_Smoke
     Comma_Sparse_Power_Smoke
-session Comma_Sparse_Power_Algebra in comma_sparse_power_algebra = Comma_Sparse_Core +
+session Comma_Sparse_Power_Algebra in "audit/comma_sparse_power_algebra" = Comma_Sparse_Core +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Sparse_Power_Algebra
-session Comma_Response_Rows in comma_response_base = Comma_Sparse_Core +
+session Comma_Response_Rows in "audit/comma_response_base" = Comma_Sparse_Core +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Response_Rows

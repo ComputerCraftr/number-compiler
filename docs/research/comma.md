@@ -62,7 +62,7 @@ queries. The compiled writer covers 314 cycle points with 1,238 checked round
 programs. Each admitted program keeps ordered children and exact elapsed steps.
 The packaged artifact is tied to the theorem through the release registry.
 See the [writer theorem](../../proofs/isabelle/families/comma/source_cycle/writer/comma_source_cycle_compiled_writer/Comma_Source_Cycle_Compiled_Writer.thy),
-[export contract](../../proofs/isabelle/families/comma/source_cycle/source/comma_source_cycle_export_contract/Comma_Source_Cycle_Export_Contract.thy),
+[export contract](../../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_export_contract/Comma_Source_Cycle_Export_Contract.thy),
 and [production admission](../../src/number_compiler/sequences/comma/source_cycle_store.py).
 
 The weighted prefix consumer locates a requested sequence index by combining
@@ -94,7 +94,7 @@ P=10\bigl(Lr+gL(L-1)/2\bigr)+Lf.
 When every intermediate value stays in the admitted sector, `t` complete
 cycles represent `tL` physical steps and add `tP`. The sector guard checks
 the intermediate prefixes before crossing a power-of-ten boundary. The
-[normalized cycle theorem](../../proofs/isabelle/families/comma/comma_interior_cache/Comma_Normalized_Cycle.thy)
+[normalized cycle theorem](../../proofs/isabelle/families/comma/audit/comma_interior_cache/Comma_Normalized_Cycle.thy)
 gives the exact displacement, duration, and boundary guard for repeated
 cycles. The occurrence's actual width and elapsed count remain part of the
 query result.

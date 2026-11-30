@@ -56,7 +56,7 @@ lemma comma_crt_mdd_indexed_allD:
   shows "P i"
   using checked index by (auto simp: list_all_iff)
 
-ML_file "../shared/arithmetic/comma_entry_arithmetic/Proof_Dependency_Audit.ML"
+ML_file "../../shared/arithmetic/comma_entry_arithmetic/Proof_Dependency_Audit.ML"
 
 text \<open>
 Compact reduced ordered MDDs use a flat, immutable node table.  Branches refer

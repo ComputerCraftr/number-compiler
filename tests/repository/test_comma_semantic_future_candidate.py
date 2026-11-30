@@ -206,7 +206,7 @@ def test_full_candidate_m204_graph_matches_independent_source_rebuild(
     candidate = build_semantic_future_candidate()
     directory = (
         isabelle_root(repository_root())
-        / "families/comma/comma_semantic_future_instance"
+        / "families/comma/audit/comma_semantic_future_instance"
     )
     proposal = runtime_candidate_record_from_m204_data(
         (
@@ -278,7 +278,7 @@ def test_runtime_candidate_exports_compact_m204_literals_without_rebuilding(
 ) -> None:
     directory = (
         isabelle_root(repository_root())
-        / "families/comma/comma_semantic_future_instance"
+        / "families/comma/audit/comma_semantic_future_instance"
     )
     source = directory.parent / "comma_symbolic_future_class/m204_candidate_data.ML"
     graph = directory / "semantic_future_m204_graph_data.ML"

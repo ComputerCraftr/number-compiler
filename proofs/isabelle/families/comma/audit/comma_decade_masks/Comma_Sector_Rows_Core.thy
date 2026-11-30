@@ -3,7 +3,7 @@ theory Comma_Sector_Rows_Core
     "HOL-Library.List_Lexorder"
 begin
 
-ML_file "../shared/arithmetic/comma_entry_arithmetic/proof_profile.ML"
+ML_file "../../shared/arithmetic/comma_entry_arithmetic/proof_profile.ML"
 ML \<open>val comma_sector_rows_core_checkpoint =
   Comma_Proof_Profile.timer "Sector rows core"\<close>
 
