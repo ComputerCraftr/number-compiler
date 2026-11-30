@@ -1,14 +1,20 @@
 from random import Random
 
+import pytest
+
+from devtools.experiments.power_numbers import special_primality
 from devtools.experiments.power_numbers.special_power_monoid import (
+    SpecialPowerProgram,
     build_special_power_program,
 )
 from devtools.experiments.power_numbers.special_power_reference import (
+    SpecialPowerApplication,
     apply_special_power_fold,
     apply_special_power_reference,
 )
 from devtools.experiments.power_numbers.special_primality import (
     lucas_lehmer_test,
+    pepin_half_angle_reference,
     pepin_test,
 )
 from number_compiler.arithmetic.fields.morphism_core import QuadraticPower
@@ -163,3 +169,48 @@ def test_primality_paths_use_monoid_but_do_not_misreport_operator_construction_a
     assert m13.iterations == m13.raw_specialization_squarings == 11
     assert m13.operator_compositions < m13.raw_specialization_squarings
     assert m13.powered_image_classes == 3
+
+
+def test_half_angle_matches_full_pepin_reference() -> None:
+    for index in range(2, 13):
+        width = 1 << index
+        level = width - index - 2
+        modulus = (1 << width) + 1
+        result = pepin_half_angle_reference(index, max_squarings=level)
+        assert result.passes == (pow(3, 1 << (width - 1), modulus) == modulus - 1)
+        assert result.acquisition_squarings == level
+        assert result.avoided_terminal_squarings == index + 1
+
+
+def test_half_angle_signed_patterns_match_independent_odd_powers() -> None:
+    for width in (4, 8, 16):
+        modulus = (1 << width) + 1
+        generator = (1 << (width // 4)) * ((1 << (width // 2)) - 1)
+        roots = {pow(generator, 2 * k + 1, modulus) for k in range(2 * width)}
+        assert len(roots) == 2 * width
+        assert {pow(root, 2 * width, modulus) for root in roots} == {modulus - 1}
+        assert {
+            value
+            for value in range(modulus)
+            if special_primality._odd_half_angle(value, width)
+        } == roots
+
+
+def test_half_angle_acquires_one_prefix_and_refuses_before_over_budget_work(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = []
+    apply = special_primality.apply_special_power_fold
+
+    def counted(program: SpecialPowerProgram) -> SpecialPowerApplication:
+        calls.append(program.steps)
+        return apply(program)
+
+    monkeypatch.setattr(special_primality, "apply_special_power_fold", counted)
+    with pytest.raises(ValueError, match="acquisition squaring budget"):
+        pepin_half_angle_reference(4, max_squarings=9)
+    with pytest.raises(ValueError, match="acquisition squaring budget"):
+        pepin_half_angle_reference(10**100, max_squarings=15)
+    assert calls == []
+    assert pepin_half_angle_reference(4, max_squarings=10).passes
+    assert calls == [10]

@@ -13,7 +13,7 @@ from devtools.experiments.power_numbers.special_power_monoid import (
     build_special_power_program,
 )
 from devtools.experiments.power_numbers.special_power_reference import (
-    apply_special_power_reference,
+    apply_special_power_fold,
 )
 from number_compiler.arithmetic.number_theory import is_prime_u64
 
@@ -56,7 +56,7 @@ def lucas_lehmer_pair_reference(
 
     modulus = (1 << exponent) - 1
     program = build_special_power_program("mersenne", exponent, steps)
-    source = apply_special_power_reference(program, 4)
+    source = apply_special_power_fold(program, 4)
     if (
         source.family != "mersenne"
         or source.parameter != exponent

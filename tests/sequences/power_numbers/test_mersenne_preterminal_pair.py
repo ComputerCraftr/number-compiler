@@ -18,9 +18,7 @@ def literal_lucas_lehmer(exponent: int) -> tuple[int, int]:
 
 def test_pair_matches_literal_prime_exponent_controls() -> None:
     exponents = [
-        n
-        for n in range(3, 1025, 2)
-        if all(n % d for d in range(3, isqrt(n) + 1, 2))
+        n for n in range(3, 1025, 2) if all(n % d for d in range(3, isqrt(n) + 1, 2))
     ]
     assert len(exponents) == 171
     matches = 0
@@ -75,12 +73,12 @@ def test_pair_refuses_invalid_or_insufficient_acquisition(budget: int) -> None:
 def test_pair_checks_acquired_source_metadata(
     monkeypatch: pytest.MonkeyPatch, changes: dict[str, object]
 ) -> None:
-    original = pair.apply_special_power_reference
+    original = pair.apply_special_power_fold
 
     def wrong_source(*args: object, **kwargs: object) -> object:
         result = original(*args, **kwargs)
         return replace(result, **changes)
 
-    monkeypatch.setattr(pair, "apply_special_power_reference", wrong_source)
+    monkeypatch.setattr(pair, "apply_special_power_fold", wrong_source)
     with pytest.raises(ValueError, match="inconsistent"):
         pair.lucas_lehmer_pair_reference(11, max_source_squarings=8)
