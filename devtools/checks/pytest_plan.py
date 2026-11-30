@@ -140,7 +140,7 @@ def _pytest_job(
     return Job(directory, command, environment)
 
 
-def _check_phases(path: Path, nodes: tuple[str, ...]) -> None:
+def validate_phases(path: Path, nodes: tuple[str, ...]) -> None:
     """Require one passing setup, call and teardown per planned node."""
     with path.open(encoding="utf-8") as stream:
         initial = string_keyed_mapping(json.loads(next(stream, "null")))
@@ -199,7 +199,7 @@ def _merge(
             raise ValueError(
                 "worker results differ from their exact release partitions"
             )
-        _check_phases(child / f"{suite}.phases.jsonl", expected)
+        validate_phases(child / f"{suite}.phases.jsonl", expected)
         worker_suite = ET.parse(shard_xml).getroot().find("testsuite")
         assert worker_suite is not None
         worker_properties = worker_suite.find("properties")

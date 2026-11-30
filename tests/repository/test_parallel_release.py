@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -142,10 +143,10 @@ def test_worker_requires_every_successful_phase_once(
         rows[-1]["truncated"] = True
     path.write_text("".join(json.dumps(row) + "\n" for row in rows))
     if mutation is None:
-        pytest_plan._check_phases(path, (node,))
+        pytest_plan.validate_phases(path, (node,))
     else:
         with pytest.raises(ValueError, match="worker phase|unsuccessful"):
-            pytest_plan._check_phases(path, (node,))
+            pytest_plan.validate_phases(path, (node,))
 
 
 def test_worker_cap_uses_cpu_and_shared_memory(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -271,9 +272,13 @@ def test_merged_release_is_bound_to_partition_results_and_guard(tmp_path: Path) 
 def test_one_guard_measures_the_workers_together(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(
-        process_guard, "memory_reader", lambda: ("fixture", lambda _: 10)
-    )
+    def memory(_pid: int) -> int:
+        return 10
+
+    def memory_reader() -> tuple[str, Callable[[int], int]]:
+        return "fixture", memory
+
+    monkeypatch.setattr(process_guard, "memory_reader", memory_reader)
     script = (
         "import subprocess,sys; "
         "children=[subprocess.Popen([sys.executable,'-c','import time; time.sleep(3)']) "

@@ -13,9 +13,16 @@ SHARD_MODE_ENV = "NUMBER_COMPILER_PYTEST_SHARD_MODE"
 
 # Preserve isolation for real watchdog probes, process cleanup and benchmark
 # measurements. Repository checks using private fixture roots can overlap.
-SERIAL_PREFIXES = ("tests/performance/", "tests/repository/test_process_guard")
+SERIAL_PREFIX = "tests/repository/test_process_guard"
 SERIAL_FILES = frozenset(
     {
+        "tests/performance/test_causal_tile_growth_probe.py",
+        "tests/performance/test_cli_startup.py",
+        "tests/performance/test_field_image_growth_probe.py",
+        "tests/performance/test_nth_projection_bench.py",
+        "tests/performance/test_pair_grammar_growth_reporting.py",
+        "tests/performance/test_successor_congruence_probe.py",
+        "tests/performance/test_tile_projection_accounting.py",
         "tests/repository/test_validation_policy.py",
         "tests/repository/test_parallel_release.py",
         "tests/repository/test_isabelle_proof_progress.py",
@@ -46,7 +53,7 @@ def assignment_key(node: str) -> str:
 def takes_serial_lane(item: pytest.Item) -> bool:
     file = item.nodeid.partition("::")[0]
     return (
-        file.startswith(SERIAL_PREFIXES)
+        file.startswith(SERIAL_PREFIX)
         or file in SERIAL_FILES
         or item.get_closest_marker("serial") is not None
     )
