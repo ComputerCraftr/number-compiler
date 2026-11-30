@@ -2614,3 +2614,8 @@ session Comma_Cycle_Writer_Request_Assembly in comma_cycle_writer_request_assemb
 session Comma_Source20_Finite_Prefix_Program in comma_source20_finite_prefix_program = Comma_Source20_Finite_Prefix_Cut +
   options [document = false, quick_and_dirty = false]
   theories Comma_Source20_Finite_Prefix_Program
+
+session Comma_Source20_Prelude_Round_Requests in comma_source20_prelude_round_requests = Comma_Cycle_Writer_Request_Literal +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Source20_Symbolic_Packets
+  theories Comma_Source20_Prelude_Round_Requests
