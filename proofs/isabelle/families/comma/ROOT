@@ -2379,3 +2379,8 @@ session Comma_Marker_Rejected_Exit in comma_marker_rejected_exit = Comma_Marker_
   options [document = false, quick_and_dirty = false]
   sessions Comma_Normalized_Marker_Liveness Comma_Symbolic_Marker_Trace_Walk Comma_Finite_Injective_Rejection
   theories Comma_Marker_Rejected_Exit
+
+session Comma_Source_Round_Descriptor in comma_source_round_descriptor = Comma_Source_Action_Writer_Bridge +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_First_Sector_Writer
+  theories Comma_Source_Round_Descriptor
