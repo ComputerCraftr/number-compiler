@@ -1,7 +1,7 @@
 (* Export only the literal program table already checked by the kernel. *)
 structure Comma_Source20_Prefix_Export =
 struct
-  fun publish ctxt =
+  fun prepare ctxt =
     let
       val table_def = @{thm comma_source20_finite_programs_def}
       val checked = @{thms comma_source20_finite_programs_checked
@@ -40,6 +40,11 @@ struct
       val _ = if length rows = 27 then () else error "Source20 program does not cover 27 sectors"
       val payload = "{\"schema\":\"comma-source20-prefix-v1\",\"startup\":[20,22,46,107],\"rows\":[" ^
         space_implode "," (map row rows) ^ "]}\n"
+    in payload end
+
+  fun publish ctxt =
+    let
+      val payload = prepare ctxt
       val _ = Export.export (Proof_Context.theory_of ctxt)
         (Path.explode_binding0 "comma-source20-prefix-v1.json") [XML.Text payload]
       val _ = writeln ("Source20 prefix bytes=" ^ Int.toString (size payload) ^
