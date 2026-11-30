@@ -119,7 +119,7 @@ proof -
 qed
 
 ML \<open>
-  if null (Thm_Deps.all_oracles
+  val _ = if null (Thm_Deps.all_oracles
     @{thms fermat_four_source_anchor fermat_four_signed_rotation_anchor
       fermat_four_signed_rotation_steps fermat_four_signed_rotation_closure
       fermat_four_pepin_terminal
