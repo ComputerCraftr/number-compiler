@@ -12,7 +12,12 @@ from number_compiler.arithmetic.contracts.block_effect import BlockContextBudget
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.comma import future_live_store
 from number_compiler.sequences.comma.future_artifact import FUTURE_PROVIDER_ASSET
-from number_compiler.sequences.comma.future_authority import KernelInstanceAdmission
+from number_compiler.sequences.comma.future_authority import (
+    GLOBAL_RELEASE_CONTRACT_ID,
+    GLOBAL_RELEASE_SESSION_ID,
+    GLOBAL_RELEASE_THEOREM_ID,
+    KernelInstanceAdmission,
+)
 from number_compiler.sequences.comma.future_codec_common import (
     FUTURE_SOURCE_UNIVERSE,
     canonical_json_bytes,
@@ -87,21 +92,40 @@ def test_empty_registration_refuses_before_resolving_package(
     store.close()
 
 
-def test_same_digest_with_wrong_theorem_is_rejected_before_opening_asset(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+@pytest.mark.parametrize(
+    "identity_fault",
+    ("session", "theorem", "contract", "claims_missing", "claims_extra", "scope", "digest"),
+)
+def test_wrong_release_identity_is_rejected_before_opening_asset(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, identity_fault: str
 ) -> None:
     register_candidate(monkeypatch, tmp_path, candidate_payload())
     admission = future_live_store.registered_v4_release()
     assert admission is not None
-    wrong = replace(admission, theorem_id="Other.release")
+    if identity_fault == "session":
+        wrong = replace(admission, instance_id=GLOBAL_RELEASE_SESSION_ID)
+    elif identity_fault == "theorem":
+        wrong = replace(admission, theorem_id=GLOBAL_RELEASE_THEOREM_ID)
+    elif identity_fault == "contract":
+        wrong = replace(admission, contract_id=GLOBAL_RELEASE_CONTRACT_ID)
+    elif identity_fault == "claims_missing":
+        wrong = replace(admission, claims=frozenset())
+    elif identity_fault == "claims_extra":
+        wrong = replace(admission, claims=admission.claims | {"unproved-extra-claim"})
+    elif identity_fault == "scope":
+        wrong = replace(admission, scope="test-fixture")
+    elif identity_fault == "digest":
+        wrong = replace(admission, artifact_sha256="0" * 64)
+    else:
+        raise AssertionError(f"unexpected identity fault: {identity_fault}")
     monkeypatch.setattr(
         future_live_store,
         "_REGISTERED_V4_RELEASES",
-        MappingProxyType({wrong.artifact_sha256: wrong}),
+        MappingProxyType({admission.artifact_sha256: wrong}),
     )
 
     def forbidden(_name: str) -> Path:
-        raise AssertionError("wrong theorem must be refused before package access")
+        raise AssertionError("invalid identity must be refused before package access")
 
     monkeypatch.setattr(future_live_store, "files", forbidden)
     store = future_live_store.RankFreeFutureStore(ResourceLedger())
