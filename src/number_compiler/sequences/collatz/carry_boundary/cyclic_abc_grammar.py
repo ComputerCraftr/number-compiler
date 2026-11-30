@@ -16,6 +16,7 @@ from functools import lru_cache
 from typing import Final
 
 from number_compiler.arithmetic.automata.affine_port_action import AffinePortAction
+from number_compiler.arithmetic.fields.morphism_core import binary_power
 from number_compiler.sequences.collatz.carry_boundary.cyclic_diagonal import (
     CyclicDefectGuard,
     CyclicDiagonalState,
@@ -77,15 +78,12 @@ class ShortcutAffine:
     def power(self, repetitions: int) -> ShortcutAffine:
         if type(repetitions) is not int or repetitions < 0:
             raise ValueError("shortcut repetitions must be nonnegative")
-        result = ShortcutAffine.identity()
-        factor = self
-        while repetitions:
-            if repetitions & 1:
-                result = result.then(factor)
-            repetitions >>= 1
-            if repetitions:
-                factor = factor.then(factor)
-        return result
+        return binary_power(
+            self,
+            repetitions,
+            identity=ShortcutAffine.identity(),
+            compose=ShortcutAffine.then,
+        ).value
 
     @property
     def source_residue(self) -> int:

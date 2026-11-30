@@ -12,6 +12,7 @@ from functools import lru_cache
 from math import gcd
 from typing import TYPE_CHECKING, cast
 
+from number_compiler.arithmetic.fields.morphism_core import binary_power
 from number_compiler.resources.owned_memo import LedgerReservation
 from number_compiler.sequences.prime import balanced_count
 
@@ -142,15 +143,8 @@ class GuardedSwap:
     def power(self, n: int) -> GuardedSwap:
         if type(n) is not int or n < 0:
             raise ValueError("invalid morphism exponent")
-        out = GuardedSwap(tuple(range(15)), (0,) * 15, (0,) * 15)
-        base = self
-        while n:
-            if n & 1:
-                out = out.then(base)
-            n >>= 1
-            if n:
-                base = base.then(base)
-        return out
+        identity = GuardedSwap(tuple(range(15)), (0,) * 15, (0,) * 15)
+        return binary_power(self, n, identity=identity, compose=GuardedSwap.then).value
 
     def apply(self, h: tuple[int, ...]) -> tuple[int, ...]:
         if len(h) != 15 or any(
@@ -533,15 +527,10 @@ class CarryWordAction:
         if type(n) is not int or n < 0:
             raise ValueError("invalid spatial morphism exponent")
         K = len(self.outlets)
-        out = CarryWordAction(self.residue, 0, tuple(range(K)), ((0,) * 16,) * K)
-        base = self
-        while n:
-            if n & 1:
-                out = out.then(base)
-            n >>= 1
-            if n:
-                base = base.then(base)
-        return out
+        identity = CarryWordAction(self.residue, 0, tuple(range(K)), ((0,) * 16,) * K)
+        return binary_power(
+            self, n, identity=identity, compose=CarryWordAction.then
+        ).value
 
     def defect(self, inlet: int = 0) -> tuple[int, ...]:
         return tuple(
