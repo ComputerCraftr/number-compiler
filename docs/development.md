@@ -357,13 +357,15 @@ using Isabelle’s native graph including installed session dependencies; it nev
 `--session SESSION`, or omit them for the aggregate build. Reused heaps are reported
 separately from rebuilt sessions and do not demonstrate cold-build performance.
 
-For the pending comma semantic cutover, select `Comma_Semantic_B1_Instance`
-first, then `Comma_Semantic_Future_Instance` through this runner. The latter
-owns the semantic global theorem and its dependency closure. The differently
-named `Comma_Global_Future_Safety` selects the legacy native chain. An aggregate
-build includes registered legacy/audit sessions too; their presence in its log
-does not establish that the semantic release theorem depends on them. Neither
-target selection nor a local theorem pass admits the runtime provider artifact.
+The Comma production authority is the registered `Comma_Source_Cycle_Release`
+session and its source-cycle v4 export. Run the proof, export comparison and
+installed-wheel checks with
+`python -m devtools.checks.release --comma-stage release`, as described in the
+[Comma release gate](../devtools/cutovers/README.md). The optional
+`Comma_Bounded_Decade_Regression` and
+`Comma_Bounded_Decade_Regression_Level2` sessions check bounded decade
+occurrences independently of the production release dependency graph. An
+aggregate build also includes registered diagnostic sessions.
 
 Development runs allow dirty work and record Git HEAD, tree object, object format
 and dirty status. They cannot certify a commit or supply reusable release evidence.

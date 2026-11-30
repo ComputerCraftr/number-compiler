@@ -219,11 +219,10 @@ digits and peak logical workspace slots/integer bits; those bits are not a
 Python heap-byte measurement. Reading metrics never constructs a macro or
 verifies a certificate.
 
-For A367620, `--no-value --info safety.certificate` reports evidence availability
-without checking the current forest. `runtime_verified` describes admission
-already performed by that query; a metadata-only request reports false. Value
-admission remains mandatory and separate until the boundary-quotient cutover
-passes its proof and consumer gates.
+For A367620, `--no-value --info safety.certificate` reports the registered
+source-cycle authority without loading the artifact. `runtime_verified`
+describes admission already performed by that query, so a metadata-only request
+reports false. Value requests load and validate the admitted artifact.
 Digit-stream admission runs at first consumption. Resetting the shared cache
 during consumption invalidates that stream before its next digit is emitted.
 

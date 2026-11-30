@@ -1,9 +1,17 @@
 # Decimal comma cylinders and A367620
 
-[Current release gates](../release-status.md) own validation status; this page
-records mathematical scope and source connections.
+[Current release gates](../release-status.md) own validation status. The
+production A367620 authority is the checked source-cycle v4 release documented
+in the [Comma release gate](../../devtools/cutovers/README.md). The bounded
+B32 construction checks decade occurrences as a regression and is independent
+of the production liveness certificate. This page also records earlier proposed
+approaches and their mathematical scope.
 
 ## Carry normalization and source-action authority
+
+This section describes the earlier B1/B32 source-action approach and its
+conditional research obligations. The source-cycle release uses a separate
+rank-free authority.
 
 The nine-core, Add/Sub Entry and Frobenius arithmetic is already transitively
 connected to the B1 session through `Comma_Decisive_Endpoint_Quotient`; session
@@ -94,27 +102,25 @@ are arithmetic reductions, not extra semantic clocks: neither the derived
 `(beta, suffix)` packet nor intermediate time/count residues are semantic IDs.
 Coefficient annihilation keeps the explicit outgoing cut carry and exact guards;
 its generic law alone does not establish preallocation erasure in every consumer.
-Concrete rank publication and the B32/global consumer cutover remain separate
-unaccepted gates, as recorded in the current release gates.
+Concrete rank publication and a B32/global consumer were goals of that earlier
+approach. The current source-cycle release does not depend on those goals.
 
 - **Definition:** A367620 is the lexicographically earliest infinite path in the
   decimal comma-child graph, with OEIS index one at 20. A smallest-child rule
   alone does not define it. [OEIS definition](https://oeis.org/A367620)
 - **Published mathematical result:** the comma-sequence paper identifies the
   infinite component rooted at 20 using finite-root coverage and computation of
-  the other root trees. The outstanding repository gate is its executable
-  formal refinement. [Primary paper](https://arxiv.org/html/2401.14346v2)
+  the other root trees. The source-cycle release supplies the repository's
+  checked global-root and unique-stream authority. [Primary paper](https://arxiv.org/html/2401.14346v2)
 - **Finite implementation:** guarded phase-cycle actions use `TileScheduler`,
   with exact near-boundary alternatives. This is local arithmetic support; it
   does not establish global future closure.
-- **Retired admission route:** the packaged finite-region forest and verifier
-  have been removed. No replacement global artifact is currently admitted, so
-  positive public comma outputs remain blocked.
-- **Open proof target:** establish a quotient-first guarded action algebra, a
-  source-to-action refinement, successor-closed class stopping, and exact
-  label/child/weight reconstruction for B1/B32 and global consumers. The
-  27-layer stop-mask experiment is not an accepted substitute; finite candidate
-  tables remain differential checks, not release authority.
+- **Current admission:** the checked source-cycle v4 artifact supplies the
+  global authority used by public value requests. A missing or invalid artifact
+  fails closed.
+- **Earlier research target:** quotient-first guarded actions and exact
+  label/child/weight reconstruction remain useful for studying B1/B32 bounded
+  behavior. Finite candidate tables serve as differential checks.
 
 ## Arithmetic and admission
 
@@ -162,9 +168,9 @@ tracks its implementation and acceptance.
 crossing threshold. It subtracts the orbit offset, accumulated physical
 displacement, and current phase gap from `10*M`. The strict decrease and
 first-crossing lemmas select an ordered row under the exact frame
-premises. Source anchoring and ordered successor authentication remain
-separate obligations for release. Diagnostic live-set minimization
-provides no source or successor certificate.
+premises. Source anchoring and ordered successor authentication require
+separate theorems. Diagnostic live-set minimization provides no source or
+successor certificate.
 
 - **Implemented local constructor:** the ordered root residual factors into
   a port `(f,d)`, `1 <= f,d <= 9`, and an occurrence row `m`. The port has
@@ -196,10 +202,10 @@ provides no source or successor certificate.
   [nine-action refinement](../../proofs/isabelle/families/comma/comma_entry_port/Comma_Entry_Port_Refinement.thy)
   retains both weighted inequalities and returns terminal headroom directly,
   without calling the old Near consumer in its conclusion.
-- **Open global obligation:** local port closure does not prove complete Entry
+- **Local scope:** local port closure alone does not prove complete Entry
   transport, complete macro termination, the losing classification, or the
-  repeating winning branch. It supplies no authority to remove forest
-  admission or claim the 314-fork return.
+  repeating winning branch. The source-cycle release supplies the separate
+  checked global authority.
 
 **Pair-field scope.** Retain the raw predecessor `v=(d-f) mod 10`, including
 zero. The two fields `(d+v,d-v+9)` reversibly encode the 81 ports, without a
@@ -263,8 +269,8 @@ history belong in the [weekly record](../sprints/week-of-2026-09-27/comma.md#pun
 models child, phase and interior-guard equations.
 [Comma_Decimal_Parent](../../proofs/isabelle/families/comma/comma/Comma_Decimal_Parent.thy)
 checks the 50-root classification and establishes global root coverage by
-predecessor descent. The concrete closed regions remain obligations; the
-conditional finite-set argument is not checker refinement.
+predecessor descent. The source-cycle release supplies the concrete global
+proof beyond that local conditional argument.
 
 The development [forest checker](../../devtools/experiments/comma/forest_certificate.py)
 uses exact integer sectors. Production imports no generator or fixture.
@@ -283,6 +289,11 @@ proved right-congruences. A surviving abstract SCC cannot establish a concrete
 infinite path without a lifting theorem preserving every child alternative.
 
 ## Boundary quotient and weighted returns
+
+The local theorems and proposed classifier below describe the earlier
+boundary-quotient approach. Statements of missing classifiers, ranked
+consumers and cutover obligations apply to that approach. Production uses the
+separate checked source-cycle release.
 
 The replacement candidate uses `Q=(N/Z,a,p mod 924)`, where
 `N(a,p)=a*10^p-1`, `Z(a,p)=a*10^p`, `2<=a<=9` and `p>=5`.
@@ -391,7 +402,7 @@ can evaluate that projection without rebuilding exact weights and guards for
 each source; the generic weighted refinement remains required. Whole-round guard reduction across
 different sources remains a separate obligation.
 
-The cutover order is therefore: exact local run, chart transport and ordered
+The proposed boundary-classifier order was: exact local run, chart transport and ordered
 guards, executable weighted round, decade totality, boundary losing/winning
 classification, then the infinite return and weighted scheduler consumer.
 The 84,084-state constructor rank and the 14,784-state future-safety rank
@@ -449,8 +460,8 @@ block. Sector-five aliases share weight but retain different exact endpoints
 and partial locators. **Finite experiment:** independent Moore refinement
 finds 90 classes at B1 and 86 at B2 through B1024 for the declared weighted
 observer. This does not establish native decade refinement or its structural
-termination measure. Those remain **open obligations** for B1/B32/global
-acceptance after the source deletion.
+termination measure. Those remain **open obligations** for the earlier
+B1/B32 classifier approach.
 
 
 **Temporal observation boundary.** The exact
@@ -476,12 +487,11 @@ witnesses show that the observed components need their stated clock and seam
 conditions. The separate 46-orbit-word observer is outside this experiment.
 The universal F9 temporal-period theorem and native clock bridge remain open.
 
-**Cutover obligations.** Construct the native decade classifier and prove its
-complete ordered child semantics across chart changes. Prove a structural
-termination measure, then derive future live/loser descent and the generated
-source-20 return from that owner. Until these are checked, the old decade,
-future-rank and run-list owners cannot be deleted merely because a local
-observer repeats. An optional observer must not become an eager CLI demand.
+**Boundary-classifier research obligations.** This alternative approach would
+need a native decade classifier with complete ordered child semantics, a
+structural termination measure, and a derived source-20 return. A repeating
+local observer alone cannot supply those results. An optional observer must
+not become an eager CLI demand.
 
 The rank-free losing semantics already has a shared owner:
 [`comma_all_branches_terminate`](../../proofs/isabelle/families/comma/comma_cutover/Comma_Future_Safety.thy)
@@ -496,10 +506,10 @@ states rejected; admitted-only bounded experiments do not establish that.
 Classifier failure must remain distinct from a genuine landmine with no children;
 mapping an unresolved result to `[]` would falsely prove it losing.
 
-The native replacement has the following dependency order. These are required
-interfaces, not definitions already implemented by the local quotient.
+The proposed native classifier has the following dependency order. These
+interfaces describe that research approach.
 
-| Owner | Required result before replacing release authority |
+| Owner | Required result for the proposed classifier |
 | --- | --- |
 | Native one-decade action | Executable compact arithmetic; exact ordered outcome equals the current reference on admitted states, without calling that reference. |
 | Native recursive classifier | Well-founded continuation, explicit invalid-input rejection and admitted totality; derive the height bound of 26 afterward. The old 27-step fold becomes a differential oracle. |
@@ -789,11 +799,11 @@ in the packed recurrence.
   masks can therefore be reused after exact source rebinding. The theorem
   preserves crossing targets and terminal exponent deltas; it does not assert
   equality of literal weights absent from that result type.
-- **Open cutover obligation:** assemble the concrete response-mask DAG and check its coverage
+- **Open response-mask obligation:** assemble the concrete response-mask DAG and check its coverage
   instance, then its losing/winning induction and occurrence-specific weighted
   application. Coverage must include every phase in a bounded stop mask;
   an empty live mask alone could still hide `Invalid`. Generic mask algebra
-  alone does not remove forest admission.
+  alone does not establish a global release authority.
 
 Implementation and bounded reference comparison:
 [temporal control compiler](../../devtools/experiments/comma/temporal_masks.py).
@@ -819,8 +829,8 @@ proved that every preceding transition has exactly one child. These finite
 prefix results do not establish an infinite continuation after the fork.
 The first excluded child is `20000000000`; its complete finite forest forces
 the other child, `19999999999`, at index 412987860. That agrees with the first
-decision in [A399179](https://oeis.org/A399179). The other 29 published decisions
-do not automatically extend the admitted production boundary.
+decision in [A399179](https://oeis.org/A399179). The current source-cycle
+contract independently checks these first-fork query values.
 
 Reproduction and frozen measurements belong in the
 [weekly implementation record](../sprints/week-of-2026-09-20/comma.md#a367620-integration).
@@ -958,11 +968,9 @@ in semantic IDs or a physical-result table indexed by source occurrence.
 The terminal audit constructs the weight from source transitions without
 rank or terminal tables.
 Its finite experiment and the weighted refinement remain distinct from global
-infinite-path admission and sparse-publisher performance. The current Future
-release proof still consumes literal source-to-class and candidate control,
-child and rank tables; replacing them requires a proved source binding and
-class-successor theorem. They are not merely post-hoc differential checks in
-the active proof dependency.
+infinite-path admission and sparse-publisher performance. The former ranked
+Future approach consumed source-to-class and candidate control, child and rank
+tables. The current source-cycle release has its own rank-free proof dependency.
 
 **C1 landmine recognition.** The checked Near theorem uses `B=h-1` and proves
 that sector 9 is terminal Landmine exactly when `18≤B≤81` and `B mod 9=0`,

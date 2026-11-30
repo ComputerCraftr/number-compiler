@@ -383,18 +383,25 @@ The registered `Reverse_Cylinder_Length_Refinement` session owns the focused
 theory. The shared runner enforces the repository session policy described in
 the [validation guide](development.md#reproducible-release-commands).
 
-## Comma arithmetic and boundary cutover
+## Comma arithmetic and source-cycle release
 
-`Comma_Arithmetic` checks the local arithmetic. Its child session
-`Comma_Cylinder` checks the weighted/control model. Its literal bridge and
-the separate source-prelude session are also required; a core pass is not the complete
-boundary-cutover acceptance target. The split provides focused feedback:
+The production authority is `Comma_Source_Cycle_Release`, with theorem
+`comma_source_cycle_release_checked` and the packaged source-cycle v4 artifact.
+The [Comma release gate](../devtools/cutovers/README.md) describes the proof,
+export and installed-wheel checks. `Comma_Bounded_Decade_Regression` and
+`Comma_Bounded_Decade_Regression_Level2` retain bounded decade-occurrence
+checks independently of the release dependency graph.
+
+The table below records local arithmetic, conditional refinements and earlier
+boundary-classifier approaches. Their stated premises and open work describe
+those approaches; the production source-cycle proof has its own authority.
+`Comma_Arithmetic` and `Comma_Cylinder` provide focused local checks:
 
 | Theory | Statement and assumptions | Implementation connection |
 | --- | --- | --- |
 | `Comma_Child_Cylinder` | Decimal carry/phase equations; fixed-leading-digit iteration and displacement; phase closure; a guarded block stays in its sector and refines a literal child path. | Local laws in `sequences/comma/arithmetic.py`; not yet full Python scheduler/worklist refinement. |
 | `Comma_Decimal_Parent` | Decimal leading digit, predecessor descent and the finite root classification. | Arithmetic and root coverage used by the semantic global-root bridge; this theory alone does not classify infinite futures. |
-| `Comma_Semantic_Future_Instance` / `Comma_Semantic_Release` | The producer contract joins exact decade output and prefix selection with the checked future classifier, ordered children, global-root statement, source-20 path agreement, and positive-source lower bound. | The release artifact must identify the exact session, theorem, contract, claims, source universe, and bytes. A checksum authenticates bytes; the kernel theorem is the authority. The finite forest session is not a production dependency. |
+| `Comma_Source_Cycle_Release` | Checks the source-cycle release contract for the global root, unique stream, ordered live cycle, weighted cuts and native export. | The registry binds the exact source-cycle v4 asset to the checked theorem and its claims. The checksum verifies the exported bytes. |
 | `Comma_Boundary_Quotient` | Fork/landmine normal forms under the stated seam hypotheses and definitions of the finite displacement catalog. | Arithmetic ingredients of `boundary_quotient.py`; these local laws do not establish macro or successor refinement. |
 | `Comma_Affine_Ray` | Sign and zero guards for affine expressions on an entire increasing decimal-exponent ray. | Inequality obligations checked by `macro_lifting.py`; does not yet connect its fragment worklist to literal paths or elapsed weights. |
 | `Comma_Child_Classification` | For every `p>=2`, the two adjacent leading-digit candidates are all literal children; exact iff headroom conditions cover interiors, forks, crossings and 9-sector landmines. | Complete alternatives used by production `comma_children`, the boundary constructor and development ray checker, not merely correctness of a selected child. |
@@ -415,12 +422,12 @@ boundary-cutover acceptance target. The split provides focused feedback:
 | `Comma_Entry_Port_Anchor`, `Comma_Entry_Port_Refinement` | Signed Entry transport, weighted selection, exact physical phase and direct terminal headroom. The checked 17-tree catalog retains literal digits and both interval bounds; stored-leaf evaluation refines the existing weighted trace without replaying it. | Focused `Comma_Entry_Port` session. `comma_entry_stored_tree_locator_refines_source` and `comma_entry_reduced_key_locator_refines_source` require equality with the authenticated Entry key and concludes the actual Near target without an old Near evaluation. Python inverse-phase/whole-cycle refinement and global branch safety remain separate. |
 | `Comma_Pair_Field` | Reversible raw-predecessor encoding, successor closure, adjacent root thresholds and carry decomposition. | `Comma_Vieta_Root` session. Preserves the zero root before puncturing; an encoding of 81 ports, not a claim of 81 fewer behaviors. |
 | `Comma_Carry_Core_Quotient` | Orbit-independent normalized carry, occurrence-weight formula and primary/core residue lifting. Recursive halfcycle/rotation evaluation equals `10^t mod c` on all nine admitted cores. | `Comma_Frobenius_Recurrence` session; production counterpart is `recursive_core_residue` and its exact physical lift. This is arithmetic refinement, not a losing/winning classification. |
-| `Comma_Total_Macro` | Successful finite runs are unique and stable under added fuel. `comma_boundary_macro_exists` derives successful boundary construction from termination of every admitted decade state; a checked local residual classifier also suffices directly. Rank corollaries are downstream in `Comma_Fast_Decade_Rank`. Weighted existence follows by erasure. Definite descriptions give fuel-independent semantic macros on that proved domain. | Checked generic implications, not a concrete rank instance. `THE` is not a runtime constructor or evidence of admission outside the proved domain. This generic theory is not the runtime admission authority; that belongs to the semantic-future release contract. |
+| `Comma_Total_Macro` | Successful finite runs are unique and stable under added fuel. `comma_boundary_macro_exists` derives successful boundary construction from termination of every admitted decade state; a checked local residual classifier also suffices directly. Rank corollaries are downstream in `Comma_Fast_Decade_Rank`. Weighted existence follows by erasure. Definite descriptions give fuel-independent semantic macros on that proved domain. | Checked generic implications, not a concrete rank instance. `THE` is not a runtime constructor or evidence of admission outside the proved domain. This generic theory is not the runtime admission authority; that belongs to the source-cycle release contract. |
 | `Comma_Short_Phase` | Entry headroom depends only on the displacement's short cyclotomic phase. Exact move transport restores the original exponent gain after reuse of a delta-zero representative. | Power observations use the rotated index `(r+919) mod T`. The Entry cache phase uses its own coordinate. |
 | `Comma_Entry_Arithmetic` | Kernel-checked compilation of 90 period equations, 17 short periods and 116 modular powers from the arithmetic definitions. | Proof-evaluator data, not a production transition table. Cache facts must have no premises, hypotheses or oracle dependencies. |
 | `Comma_Fast_Arithmetic` | Table-backed cycle lengths, periods, modular powers and Entry headroom equal the canonical arithmetic on admitted inputs. | Kernel-checked in the focused session. Its heap is inherited by Run Germ, avoiding repeated proof-table construction. It does not decide future branches. |
 | `Comma_Near_Period` / `Comma_Closed_Near` | Phase/displacement bounds certify a maximal canonical Near prefix. Cycle division and a bounded natural-number residual loop equal the recursive germ, including its decisive terminal event. | Kernel-checked symbolic proofs replace the exhaustive 4,860-case Near certificate. No headroom enumeration, weighted record or per-row occurrence certificate is required. This is local constructor refinement, not all-decade totality or future-branch safety. |
-| `Comma_Fast_Control` | Control-only sector and decade evaluation equals canonical control on admitted inputs; nine sector calls suffice for one round. | Kernel-checked against the shared semantic owner. The executable checker does not construct weighted occurrence certificates. The full decade rectangle and runtime cutover remain separate gates. |
+| `Comma_Fast_Control` | Control-only sector and decade evaluation equals canonical control on admitted inputs; nine sector calls suffice for one round. | Kernel-checked against the shared semantic owner. The executable checker does not construct weighted occurrence certificates. A concrete full-decade rectangle is a separate obligation for this approach. |
 | `Comma_Sector_Alphabet` (in `Comma_Fast_Control`) | Entry endpoint factoring through the local offset/short phase, and phase-independent Near endpoint reuse. | Checked local arithmetic projection. Absolute occurrence transport remains outside the shared endpoint key; this does not establish future equivalence or equal literal weights. |
 | `Comma_Decade_Helix` / `Comma_Decade_Residual_Core` / `Comma_Decade_Blocks` | Admitted continuations advance phase by one; terminal delta is zero. First-stop composition, dyadic squaring, phase-layer lookup and square correctness refine the exact finite semantics. The paired height/terminal residual has closed block composition and stop/live source refinement; a checked local classifier with height bounded by 26 implies B32 stopping without a rank premise. The core, spatial blocks, summary transport and powered boundary have no rank-checking import. Classifier correctness implies rank validity only in the downstream regression theory; the concrete compact classifier remains missing. | Checked generic refinement. `Stop h terminal` counts decade crossings, not literal comma transitions. Full B5 completeness requires its own concrete check. The layer evaluator now rewrites 91 source offsets through the checked 46-orbit control representatives; exact layer shape and child lookup semantics are preserved. |
 | `Comma_Decade_Orbit_Quotient` / `Comma_Orbit_Words` | Signed offset invariant, checked 46 representatives, all-phase control congruence, all-power congruence and recursive packed-mask refinement. | Research `temporal_masks.py`; control equality does not identify literal weights or source authority. Concrete base masks and B32 coverage are separate obligations. |
@@ -436,10 +443,10 @@ boundary-cutover acceptance target. The split provides focused feedback:
 | `Comma_Sparse_Checked_Algebra` / `Comma_Sparse_Base_Instance` | The historical partial-row algebra remains a generic audit owner. The replacement base uses a row-data recurrence and root-only refinement; the concrete producer and its generic inductive bridge are still under kernel validation. | Generic laws and the concrete 46-row construction are separate gates. The base instance must complete before any sparse B5 theorem can be exported; diagnostic scheduling is not evidence. |
 | `Comma_Native_Summary` | `comma_sparse_lookup_refines_phase` derives exact lookup and coverage from one whole-fiber refinement. `comma_sparse_decade_summary_total_exact` derives admitted summary existence and height bounds from those refinements and Stop≤26 labels. | Kernel-checked conditional refinement in the clean sparse dependency chain. Concrete B32 coverage is not a premise supplied by Python experiments. |
 | `Comma_Native_Summary_Occurrence` | Instantiates sparse lookup with exact exponent gain, a unique literal prefix and complete ordered terminal children. The ordinary prefix theorem is a corollary. | Kernel-checked unique-prefix and complete-child refinement, conditional on full coverage and Stop certificates. Concrete B32 and global safety remain separate gates. |
-| `Comma_Native_Boundary` | Projects an arbitrary infinite literal path through the exact native occurrence to an admitted child and transported tail. `comma_native_infinite_paths_agree` proves agreement at every literal index by strong induction, preserving exact exponent and phase transport. | Requires concrete sparse refinement/Stop coverage and a checked strict-descent/unique-survivor relation. It neither certifies those instances nor proves infinite-path existence. Source-20 specialization, global root exclusion and runtime cutover remain separate obligations. |
+| `Comma_Native_Boundary` | Projects an arbitrary infinite literal path through the exact native occurrence to an admitted child and transported tail. `comma_native_infinite_paths_agree` proves agreement at every literal index by strong induction, preserving exact exponent and phase transport. | Requires concrete sparse refinement/Stop coverage and a checked strict-descent/unique-survivor relation. It neither certifies those instances nor proves infinite-path existence. Source-20 specialization and global root exclusion require additional premises for this approach. |
 | `Comma_Sparse_Power_Algebra` / `Comma_Sparse_Power_Instance` / `Comma_Native_Summary_Instance` | Generic whole-table powering has a checked inductive refinement. The publisher uses one equation per table level, and the native summary consumes exact response coverage separately from the concrete Stop-height check. | The concrete instance requires a checked base-mask constructor. Source registration and external arithmetic evidence cover different obligations. |
 | `Comma_Powered_Boundary` | One initial round followed by a guarded checked-layer lookup agrees with the semantic total macro. | Checked conditional refinement with no executable outer fuel parameter. All-phase layer correctness/completeness, future classification and weighted production integration remain required. |
-| `Comma_Fast_Decade_Rank` / `Comma_Fast_Totality` | One-step rank checks imply canonical rank validity and termination. A bound checked in the same row preserves the 27-inspection assertion. The concrete instance has disjoint phase ranges and balanced joins. | This alternate concrete rank route requires a check of all 84,084 states. The `finishes_within` evaluator is a bounded regression. The active release dependency is tracked in the [comma cutover record](sprints/week-of-2026-11-01/comma-global-cutover.md). |
+| `Comma_Fast_Decade_Rank` / `Comma_Fast_Totality` | One-step rank checks imply canonical rank validity and termination. A bound checked in the same row preserves the 27-inspection assertion. The concrete instance has disjoint phase ranges and balanced joins. | This alternate concrete rank route requires a check of all 84,084 states. The `finishes_within` evaluator is a bounded regression. This alternate rank route is separate from the source-cycle release. |
 | `Comma_Fast_Kernel` | Closed one-round evaluation and memoization are shared by consumers. Endpoint projection refines the original sector constructor and removes unused count arithmetic. | Caches retain closed, exact-term, oracle-free equalities. This is an evaluator optimization, not a checked full quotient. |
 | `Comma_Decade_Summary_Transport` | Exact terminal-summary induction transports actual exponent gain. A boundary constructor uses one initial round and a summary lookup, with equality to the existing semantic total macro. | Conditional on **all** summary rows being checked. There is no concrete terminal-summary instance yet, nor an unconditional future-safety or weighted selection theorem. The separately checked source-20 prelude does not discharge these assumptions. |
 | `Comma_Future_Rank_Data` | One canonical N/Z candidate owner; public lookup distinguishes Invalid, Unranked and Value. Raw index overflow is rejected; valid-only adapters are explicit. | Untrusted candidate data, used by both checker routes; not a safety certificate. The generator writes data only, never the authored guard definitions. |
@@ -459,20 +466,15 @@ boundary-cutover acceptance target. The split provides focused feedback:
 | `Comma_Future_Safety` | Losing-level induction and an infinite selected path in a closed, stable finite complement. | Conditional graph lemmas; no concrete comma classification is assumed or certified by these statements. |
 | `Comma_Checked_Ranks` | A checked rank witness proves all-branch termination of ranked states, unique unranked continuation and the bounded losing fixed point. | Checker soundness only. A concrete instance must check every outcome of the executable transition; a generated rank table alone supplies no theorem. |
 
-Build the comma release owner with `python -m devtools.checks.release --suite proofs --session Comma_Semantic_Future_Instance`.
-The release theorem is `Comma_Semantic_Release.comma_semantic_producer_global_release_contract`.
-The concrete B1/B32/global build and artifact admission are not yet accepted;
-the following describes the required contract, not a completed release gate.
-Its artifact binding covers the producer writer and prefix refinement, complete
-source map, exact control and ordered-child equality, checked rank rows, the
-global decimal-root classification, source-20 first-child/index and path
-agreement, and the positive-source lower bound. The Python registry accepts
-only an artifact with the matching immutable release metadata and digest; the
-digest is an integrity check, not proof authority. Public A367620 requests use
-this semantic provider rather than a finite forest or finite-prefix admission
-route. The older scalar macro remains isolated in `Comma_Scalar_Reference`.
-Boundary and literal-path primitives have one neutral owner; the obsolete
-`Comma_Macro_Refinement` wrapper has been deleted.
+Build and validate the production release with
+`python -m devtools.checks.release --comma-stage release`. Its proof owner is
+`Comma_Source_Cycle_Release.comma_source_cycle_release_checked`. The release
+binds the global-root and unique-stream results, source-cycle writer, exact
+weighted cuts and native export to the packaged artifact. See the
+[release gate](../devtools/cutovers/README.md) for the complete checks.
+
+The following local and legacy results describe individual proof boundaries.
+Their conditional premises are independent of the production release contract.
 Concrete trace fixtures live in the sibling `Comma_Trace_Regression` session;
 moving them does not remove their acceptance assertions.
 `Comma_Chart_Bridge` owns Entry/Near refinement and saves that checked heap for
@@ -482,19 +484,13 @@ selection development. Its child `Comma_Literal_Bridge` checks
 with binary prefix selection, including both endpoints, conditional on a
 successful canonical trace. This remains distinct
 from total construction and the Python fragment encoding refinement.
-`Comma_Source_Entry_Witness` checks the candidate chart positions and
-exact weights. `Comma_Source_Entry` checks the small-exponent handoff,
-the literal path of 412,987,858 transitions from 20 to 19,999,999,918,
-and its complete two-child set. `comma_source20_to_fork_unique` proves
-that every preceding transition has exactly one child. Infinite-child
-selection at the fork requires separate authority.
-The current source proof uses `comma_control_trace_indexed`, an induction on
-the checked control trace, rather than `comma_finite_weighted_run`. The source
-entry, exact transition count and uniqueness theorems pass the native
-proof-dependency audit without a fuel or forest authority. The
-[October 4 validation record](sprints/week-of-2026-10-04/validation-policy-git.md)
-records the rebuilt sessions and their limits. This removes the source-entry
-fuel bridge; it does not establish the concrete B1/B32 global instance.
+`Comma_Source_Entry_Witness` checks candidate chart positions and exact
+weights. The earlier source-entry proof established the 412,987,858-transition
+path from 20 to 19,999,999,918 and its two children. The current
+`Comma_Source20_Symbolic_Unique` proof checks the unique prefix, while
+`Comma_Source_Cycle_Release` checks the first-fork query values and global
+stream authority. Earlier build details appear in the
+[October 4 validation record](sprints/week-of-2026-10-04/validation-policy-git.md).
 `Comma_Quotient_Totality` checks the control projection and uses erasure to
 transfer successful evaluation to weighted execution. Its checked witness
 theorem binds the initial chart, every local edge and the terminal outcome;
@@ -506,8 +502,8 @@ The literal bridge and local witness checker pass their focused checks.
 `Comma_Round_Totality` imports the chart bridge directly. Repeated-round
 totality still needs the concrete internal-rank instance; that rank concerns
 constructor termination, separately from the losing rank for literal branches.
-Source entry and prefix uniqueness are checked; global totality and future
-safety are still pending.
+Source entry and prefix uniqueness are checked for this local approach.
+The source-cycle release separately establishes its global safety claims.
 Unchecked downstream statements must not be read as release results.
 The [weekly review](sprints/week-of-2026-09-20/comma.md#independent-forest-cutover-review)
 separates local arithmetic checks, exact-prefix refinement, totality and
@@ -516,9 +512,8 @@ the aggregate time limit.
 Each theorem-owning theory audits its exported results for oracles. The
 executable boundary constructor, finite classification instance,
 infinite-path/lexicographic-prefix bridge and scheduler cost proof remain
-distinct obligations. The finite forest admission route is retired by the
-semantic-future cutover; production admission is governed by its checked
-release contract and matching artifact. The generated
+distinct obligations. The finite forest admission route is retired. Production admission uses the
+checked source-cycle release contract and matching artifact. The generated
 [proof inventory](../devtools/checks/isabelle_proof_index.py) records imports
 and exact theorem names; registration alone never certifies a successful build.
 See the [research scope](research/comma.md) and the
@@ -552,7 +547,7 @@ phase/depth/source requests. Their session is `Comma_Fast_Control`. The summary
 kernel separately rejects foreign transport theorems. Current build evidence and
 remaining global obligations are recorded in the weekly comma sprint; this
 identity audit is not release authority; production admission is governed by
-the checked semantic-future contract and its matching artifact.
+the checked source-cycle contract and its matching artifact.
 
 ## Comma return induction without rank tables
 

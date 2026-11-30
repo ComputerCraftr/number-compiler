@@ -61,7 +61,7 @@ def _record_chart_sources(monkeypatch: pytest.MonkeyPatch) -> list[BoundaryChart
     return calls
 
 
-def test_terminal_weight_is_the_b32_occurrence_codec() -> None:
+def test_bounded_decade_occurrence_weight_codec() -> None:
     fork = TerminalWeight.local(3).after_complete_decades(4)
     landmine = TerminalWeight.local(8).after_complete_decades(2)
     assert fork.d == 39

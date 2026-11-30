@@ -690,12 +690,11 @@ semantics. It rejects `--seed`, `--base`, `--radix`, `--start` and `--events`.
 Construction budgets are `--max-comma-states` (131,072) and `--max-comma-work`
 (1,000,000); stricter resource limits still apply.
 
-All value requests require a registered global release artifact. The finite
-forest/prefix fallback has been removed. The required artifact and admission
-are currently absent, so public value requests return exit 3 with `value: null`
-and an `unresolved_sequence_boundary` error; text reports the boundary on stderr.
-The following command forms remain valid, but do not yet have successful
-production value admission. See the [release gate](release-status.md).
+Value requests use the registered source-cycle v4 release artifact. Its
+kernel-checked authority and installed-wheel checks are described in the
+[Comma release gate](../devtools/cutovers/README.md). Requests fail closed with
+an `unresolved_sequence_boundary` error if the required admission or artifact
+is unavailable or invalid. The following forms query the admitted sequence.
 
 ```sh
 number-compiler a367620 --nth 1

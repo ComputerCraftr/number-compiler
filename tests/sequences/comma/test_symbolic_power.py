@@ -95,7 +95,7 @@ def test_completed_columns_square_without_point_replay(
         monkeypatch.setattr(semantic_power, "translate_return_columns", forbidden)
         for sample in samples:
             assert powers.evaluate(*sample) == expected[sample]
-        # The sharp B32 stop: fiber 24, phase 42, Fork 5 at height 26.
+        # The bounded B32 decade regression stops at fiber 24, phase 42, Fork 5.
         assert powers.evaluate(5, 24, 42) == ("stop", 9 * 26 + 3)
         powers.construct(5)
         b32_offsets = tuple(

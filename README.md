@@ -71,9 +71,9 @@ standalone CLI process has its own cache.
 - [Research and proof history](docs/history.md)
 - [Executable source policy](devtools/checks/repository_policy.py) and [policy tests](tests/repository/test_repository_policy.py)
 
-The latest default Python suite completed within its five-minute limit. Six
-comma CLI assertions remain blocked by the missing global proof artifact.
-The [current release status](docs/release-status.md) records the remaining gates.
+A367620 uses the admitted source-cycle release, including its packaged
+certificate. The [current release status](docs/release-status.md) records
+the remaining package-wide gates.
 
 For development, `python -m devtools.checks.release --suite unit` runs the unit
 suite. `--suite all` runs quality checks, the complete Python collection, and

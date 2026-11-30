@@ -334,7 +334,7 @@ def test_live_root_binding_is_cached_with_the_application() -> None:
         application.close()
 
 
-def test_sharp_b32_stop_weight_preserves_h26_and_j3() -> None:
+def test_bounded_decade_regression_stop_weight_preserves_h26_and_j3() -> None:
     stop = TerminalWeight.local(3).after_complete_decades(26)
     assert stop.d == 237
     assert stop.height == 26
