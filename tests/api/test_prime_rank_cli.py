@@ -128,7 +128,13 @@ def test_prime_cli_reports_real_descriptor_work_without_parent_gaps(
     metrics = row["info"]["metrics"]
     assert row["value"] == str(dict(oeis_rows("A000040"))[index + 1])
     assert metrics["prime_dag_states"] > 0
-    assert metrics["prime_cache_hits"] > 0
+    assert (
+        metrics["prime_cache_hits"] > 0
+        or dict(metrics["prime_scheduler_counters"]).get(
+            "prime_spatial_fixed_wheel_projections", 0
+        )
+        > 0
+    )
     assert metrics["prime_factor_stages"] > 0
     assert metrics["prime_discovery_queries"] > 0
     assert metrics["prime_peak_pending_frames"] > 0
@@ -180,7 +186,9 @@ def test_prime_api_surfaces_rank_workspace_metrics(
         max_work: int = 1_000_000,
         max_stages: int = 4096,
         shared_cache: bool = False,
+        count_mode: str = "auto",
     ) -> tuple[int, PrimeRankSelectMetrics]:
+        assert count_mode == "auto"
         assert (start, index, leaf_length) == (100, 3, 128)
         assert (max_states, max_work, max_stages) == (987, 876, 765)
         assert shared_cache is True

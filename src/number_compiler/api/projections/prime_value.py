@@ -23,6 +23,7 @@ def select(
         max_work=query.max_prime_work,
         max_stages=query.max_prime_stages,
         shared_cache=shared_cache,
+        count_mode=query.prime_count_mode,
     )
 
 

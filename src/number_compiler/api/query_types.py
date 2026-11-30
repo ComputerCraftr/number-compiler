@@ -8,7 +8,7 @@ mathematical family request.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import ClassVar, TypeAlias, TypeGuard
+from typing import ClassVar, Literal, TypeAlias, TypeGuard
 
 from number_compiler.api.observation_types import SelectorId
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
@@ -169,11 +169,19 @@ class PrimeTermQuery:
     max_prime_states: int = 131_072
     max_prime_work: int = 1_000_000
     max_prime_stages: int = 4096
+    prime_count_mode: Literal["auto", "balanced", "hybrid", "legacy"] = "auto"
 
     family: ClassVar[FamilyId] = FamilyId.PRIME
     selector: ClassVar[SelectorId] = SelectorId.NTH
 
     def __post_init__(self) -> None:
+        if type(self.prime_count_mode) is not str or self.prime_count_mode not in (
+            "auto",
+            "balanced",
+            "hybrid",
+            "legacy",
+        ):
+            raise QueryOptionError("prime_count_mode", "invalid prime count mode")
         require_query_integer(self.index, "index", 0, name="prime index")
         require_query_integer(self.start, "start", 0, name="prime start")
         require_query_integer(

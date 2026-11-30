@@ -187,6 +187,96 @@ class PrimePartialSuccessorQuery:
         self.rank.ledger.bump(_prime_keys.PRIME_PARTIAL_SUCCESSOR_INTERVAL_PROJECTIONS)
         return upper_rank - lower_rank + known
 
+    def carry_hermite_primes(
+        self,
+        lower: int,
+        upper: int,
+        depth: int,
+        residue: int,
+        digit: int,
+        order: int,
+        sigma: int = 1,
+        signed: bool = False,
+    ) -> int:
+        """Prime-weighted response in a *covered* finite wheel cylinder.
+
+        A consecutive prefix ending at p covers composites through p**2.
+        Above that bound the full prime language is not certified by this
+        descriptor alone. Refuse instead of obtaining a rank anchor.
+        """
+        self.check_open()
+        if (
+            any(
+                type(v) is not int
+                for v in (lower, upper, depth, residue, digit, order, sigma)
+            )
+            or type(signed) is not bool
+        ):
+            raise TypeError("invalid prime carry-Hermite demand")
+        if not 2 <= lower <= upper or not 1 <= depth <= self.rank.factor_count:
+            raise ValueError("invalid prime carry-Hermite interval")
+        # Check the coverage bound before constructing any action or profile.
+        self.rank.validate_consecutive_prefix(depth)
+        last = self.rank.primes[depth - 1]
+        if upper - 1 > last * last:
+            raise ValueError(
+                "prime carry-Hermite band lacks a square-bound source certificate"
+            )
+        from math import gcd, prod
+
+        from number_compiler.sequences.prime.carry_hermite_band import (
+            MAX_PHASE,
+            UNITS,
+            selected_point,
+        )
+
+        factors = self.rank.primes[:depth]
+        P = prod(factors)
+        if (
+            P // gcd(P, 15) > MAX_PHASE
+            or residue not in UNITS
+            or not 1 <= digit <= 15
+            or order < 0
+            or sigma not in (-1, 1)
+        ):
+            raise ValueError(
+                "prime carry-Hermite demand exceeds bounded source admission"
+            )
+        if lower == upper:
+            return 0
+        arena, adapter, scheduler = self._stage(depth)
+        stop = upper - 1
+        if self._last_image is None or stop > self._last_width:
+            # Image is an all-future band action; its cheap CRT/reciprocal
+            # admission never expands the physical children for this domain.
+            action = arena.prefix(stop)
+            demand = SourceImageDemand(
+                "carry-hermite", (lower - 1, stop, residue, digit, order, sigma, signed)
+            )
+            self._last_image = scheduler.source_image_demanded(
+                adapter, PrimeSuccessorSource(arena.descriptor_id, 0), action, demand
+            )
+            self._last_width = stop
+        response = scheduler.source_projection(
+            adapter,
+            self._last_image,
+            SourceImageDemand(
+                "carry-hermite", (lower - 1, stop, residue, digit, order, sigma, signed)
+            ),
+        ).value
+        if type(response) is not int:
+            raise RuntimeError("invalid prime Hermite projection")
+        # The removed descriptor factors are bounded source exceptions, not
+        # acquired prime occurrences. The lower endpoint excludes 1.
+        for p in factors:
+            if lower <= p < upper and p % 15 == residue:
+                self.rank.charge_many(1 + p.bit_length())
+                response += selected_point(
+                    residue, digit, (p - residue) // 15, order, sigma, signed
+                )
+        self._update_peak(arena)
+        return response % 8
+
     def close(self) -> None:
         if self._closed:
             return

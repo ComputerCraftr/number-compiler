@@ -2,3 +2,4 @@ include src/number_compiler/kernels/_native_build.py
 recursive-include src/number_compiler/kernels/native_reverse *.cpp *.hpp
 recursive-include src/number_compiler/kernels/native_cf *.cpp *.hpp
 recursive-include src/number_compiler/kernels/native_collatz *.cpp
+recursive-include src/number_compiler/kernels/native_prime *.cpp *.hpp

@@ -25,9 +25,9 @@ from number_compiler.sequences.prime.factor_source import (
 )
 from number_compiler.sequences.prime.ordered_rank import (
     ORDERED_BOUNDARY_NODE_COST,
-    ORDERED_WHEEL_210_TERMS,
     OrderedRankBoundary2310,
     OrderedRankBoundaryStore,
+    fixed_wheel_rank,
     ordered_cyclotomic_suffix_rank,
 )
 
@@ -659,14 +659,11 @@ class CoprimeRankDAG:
                     # sole positive survivor at or below that endpoint.
                     result = 1
                 elif d == 4 and self._consecutive_depth >= 4:
-                    # Exact ordered Phi_210 prefix action. A phase histogram
-                    # would lose endpoint ownership; the signed floor sum
-                    # retains it directly.
-                    self.charge_many(16, 16 * x.bit_length())
-                    result = sum(
-                        sign * (x // divisor)
-                        for divisor, sign in ORDERED_WHEEL_210_TERMS
-                    )
+                    # The fixed packed wheel owns the full translated band.
+                    # One quotient/remainder prefix projection replaces the
+                    # sixteen separate signed arithmetic terminal dispatches.
+                    self.charge_many(2, 2 * x.bit_length())
+                    result = fixed_wheel_rank(x, 4)
                 elif (cut := self._birth_core_depth(x, d)) < d:
                     # At this fixed boundary, the authenticated prefix through
                     # sqrt(x) has removed every composite. Later primes delete
@@ -684,6 +681,12 @@ class CoprimeRankDAG:
                     self.ledger.bump(_prime_keys.PRIME_BIRTH_INNOVATION_COLLAPSES)
                     self.ledger.bump(_prime_keys.PRIME_BIRTH_INNOVATION_STAGES, d - cut)
                     result = core - lost
+                elif d == 5 and self._consecutive_depth >= 5:
+                    # A full 2310 wheel is two fixed 210 prefix responses.
+                    # The separately owned bounded suffix packet can still
+                    # build its packed boundary when its own guard admits it.
+                    self.charge_many(4, 4 * x.bit_length())
+                    result = fixed_wheel_rank(x, 5)
                 elif (
                     d >= 5
                     and (ordered_result := self._ordered_cyclotomic_carry_rank(x, d))

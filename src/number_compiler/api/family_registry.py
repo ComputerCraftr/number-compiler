@@ -788,6 +788,17 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
         AdapterBinding("number_compiler.api.projections.prime", "project"),
         _observation(),
         term_observation=ObservationValueBinding(PrimeObservationOptions),
+        observer_options=(
+            (
+                "prime_count_mode",
+                OptionSpec(
+                    "auto",
+                    (),
+                    value_kind=OptionValueKind.CHOICE,
+                    choices=("auto", "balanced", "hybrid", "legacy"),
+                ),
+            ),
+        ),
         output_bound=SizeBound.PRIME_UPPER,
         scalar_value=AdapterBinding(
             "number_compiler.api.projections.prime_value", "value"

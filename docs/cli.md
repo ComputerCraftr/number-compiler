@@ -678,7 +678,15 @@ descent and retain intermediate count states across ranks.
 number-compiler prime --nth 1000 --info metrics
 number-compiler prime --nth 0 --start 10000 --max-prime-states 131072 \
   --max-prime-work 1000000 --max-prime-stages 4096
+number-compiler prime --nth 10000 --prime-count-mode balanced
 ```
+
+The optional native prime count kernel supports `--prime-count-mode balanced`
+and `hybrid`. Build it with `NUMBER_COMPILER_BUILD_NATIVE_PRIME=1`; requesting
+one of those modes without the kernel reports an error. The default `auto`
+and explicit `legacy` mode use the source-owned rank path. The spatial wheel
+consumer admits a complete band when its fixed-depth or periodic source guard
+holds, and retains exact refinement for remaining intervals.
 
 These positive prime-only limits default to 131,072 completed DAG states,
 1,000,000 charged work steps, and 4,096 factor stages (including seed 2).

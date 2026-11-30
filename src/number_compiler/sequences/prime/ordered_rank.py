@@ -52,6 +52,37 @@ def wheel_210_value(ordinal: int) -> int:
     return blocks * 210 + ORDERED_WHEEL_210_RESIDUES[index]
 
 
+# The bounded wheel action is a mathematical constant, not a table indexed by
+# occurrences.  Depth five uses two existing 210-wheel ranks, so no packed
+# 2310-word tape or larger parent-wheel bitmap is acquired for this projection.
+FIXED_WHEEL_PERIODS = (1, 2, 6, 30, 210, 2310)
+FIXED_WHEEL_POPULATIONS = (1, 1, 2, 8, 48, 480)
+_SMALL_WHEEL_RESIDUES = ((1,), (1,), (1, 5), (1, 7, 11, 13, 17, 19, 23, 29))
+
+
+def fixed_wheel_rank(limit: int, depth: int) -> int:
+    """Exact prefix rank on the fixed consecutive-prime wheel, depth 0..5.
+
+    A caller must authenticate that its own prefix is the indicated wheel.
+    Complete periods are multiplied by their population; only one residual
+    prefix is projected.  No repeated machine-word tile is constructed.
+    """
+    if type(depth) is not int or not 0 <= depth < len(FIXED_WHEEL_PERIODS):
+        raise ValueError("fixed wheel depth is outside its bounded action")
+    if type(limit) is not int:
+        raise TypeError("fixed wheel rank limit must be an exact integer")
+    if limit <= 0:
+        return 0
+    if depth == 5:
+        return wheel_210_count(limit) - wheel_210_count(limit // 11)
+    if depth == 4:
+        return wheel_210_count(limit)
+    blocks, remainder = divmod(limit, FIXED_WHEEL_PERIODS[depth])
+    return blocks * FIXED_WHEEL_POPULATIONS[depth] + bisect_right(
+        _SMALL_WHEEL_RESIDUES[depth], remainder
+    )
+
+
 _BOUNDARY_LENGTH = 2310
 _BOUNDARY_SURVIVORS = 480
 _BOUNDARY_CHUNKS = 37
@@ -201,6 +232,8 @@ def ordered_cyclotomic_suffix_rank(
 
 
 __all__ = (
+    "FIXED_WHEEL_PERIODS",
+    "FIXED_WHEEL_POPULATIONS",
     "MAX_SUFFIX_FACTORS",
     "ORDERED_BOUNDARY_NODE_COST",
     "ORDERED_WHEEL_210_FACTORS",
@@ -208,5 +241,6 @@ __all__ = (
     "ORDERED_WHEEL_210_TERMS",
     "OrderedRankBoundary2310",
     "OrderedRankBoundaryStore",
+    "fixed_wheel_rank",
     "ordered_cyclotomic_suffix_rank",
 )

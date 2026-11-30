@@ -178,16 +178,17 @@ class PrimeSuccessorImageAdapter(SourceBoundImageAdapter):
         source: SourceImageView,
         demand: SourceImageDemand | None,
     ) -> SourceImageCandidate | None:
-        """Admit the exact zero-phase fresh-prime specialization as one image."""
+        """Admit a complete spatial band before either child is evaluated."""
         self.validate_action(action)
         self.validate_payload(source.payload)
         payload = cast(PrimeSuccessorImagePayload, source.payload)
         exact_action = cast(PrimeSuccessorActionID, action)
         node = self.arena.node(exact_action)
-        if (
+        if node.primitive or node.identity:
+            return None
+        spatial = self.arena.admits_spatial_band(node.width)
+        if not spatial and (
             demand is None
-            or node.primitive
-            or node.identity
             or payload.outgoing_phase != 0
             or self.arena.descriptor.forbidden_residues != (0,)
             or demand.name != "rank-before"
@@ -195,9 +196,14 @@ class PrimeSuccessorImageAdapter(SourceBoundImageAdapter):
         ):
             return None
         width = node.width
+        # Do not duplicate the scheduler-owned macro payload in a second
+        # port cache.  The source-bound relative-transfer table already
+        # authenticates the complete inlet (both wheel coordinates).
         effect = self.arena.interval_effect(
             source.binding.extent, width, payload.outgoing_phase
         )
+        if spatial:
+            self.ledger.bump(_prime_keys.PRIME_SPATIAL_BAND_APPLICATIONS)
         cumulative = self.arena.compose(payload.action, exact_action)
         result = PrimeSuccessorImagePayload(
             self.arena.descriptor_id,
@@ -351,6 +357,34 @@ class PrimeSuccessorImageAdapter(SourceBoundImageAdapter):
                 )
             return SourceImageProjection(
                 self.arena.rank_before(payload.action, payload.entering_phase, stop)
+            )
+        if demand.name == "carry-hermite" and len(demand.parameters) == 7:
+            lower, upper, residue, digit, order, sigma, signed = demand.parameters
+            if (
+                type(lower) is not int
+                or type(upper) is not int
+                or type(residue) is not int
+                or type(digit) is not int
+                or type(order) is not int
+                or type(sigma) is not int
+                or type(signed) is not bool
+            ):
+                raise TypeError("invalid prime carry-Hermite demand")
+            if not 0 <= lower <= upper <= image.binding.extent:
+                raise ValueError("Hermite band outside authenticated image")
+            self._check_capacity(2)
+            return SourceImageProjection(
+                self.arena.carry_hermite_band(
+                    lower,
+                    upper - lower,
+                    (payload.entering_phase + lower)
+                    % self.arena.descriptor.fresh_prime,
+                    residue,
+                    digit,
+                    order,
+                    sigma,
+                    signed,
+                )
             )
         if demand.name == "select" and len(demand.parameters) == 1:
             rank = demand.parameters[0]

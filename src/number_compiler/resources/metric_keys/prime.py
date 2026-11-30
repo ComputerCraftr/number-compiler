@@ -40,3 +40,9 @@ PRIME_PIVOT_INITIAL_SMALL: Final = "prime_pivot_initial_small_bisection"
 PRIME_SUCCESSOR_SHORT_WHEEL_PROBES: Final = "prime_successor_short_wheel_probes"
 PRIME_SUCCESSOR_SHORT_WHEEL_DIVISIONS: Final = "prime_successor_short_wheel_divisions"
 PRIME_SUCCESSOR_SHORT_WHEEL_BATCHES: Final = "prime_successor_short_wheel_batches"
+
+# Spatial admission counts are separate from native/primitive dispatch counts.
+PRIME_SPATIAL_BAND_APPLICATIONS: Final = "prime_spatial_band_applications"
+PRIME_SPATIAL_CYCLE_FOLDS: Final = "prime_spatial_cycle_folds"
+PRIME_SPATIAL_FIXED_WHEEL_PROJECTIONS: Final = "prime_spatial_fixed_wheel_projections"
+PRIME_SPATIAL_RESIDUAL_PROJECTIONS: Final = "prime_spatial_residual_projections"

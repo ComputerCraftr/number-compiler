@@ -100,4 +100,16 @@ if "_collatz_carry" in requested:
         )
     )
 
+if "_prime_count" in requested:
+    extensions.append(
+        Extension(
+            "number_compiler.kernels._prime_count",
+            sources=["src/number_compiler/kernels/native_prime/balanced_count.cpp"],
+            depends=["src/number_compiler/kernels/native_prime/wordram_band.hpp"],
+            define_macros=[("PY_SSIZE_T_CLEAN", None)],
+            extra_compile_args=["-std=c++20"],
+            language="c++",
+        )
+    )
+
 setup(ext_modules=extensions)

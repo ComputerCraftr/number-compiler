@@ -10,6 +10,7 @@ EXTENSION_FLAGS: Final = {
     "_reflected_multiply": "NUMBER_COMPILER_BUILD_REFLECTED_MULTIPLY",
     "_cf_continuant": "NUMBER_COMPILER_BUILD_CF_CONTINUANT",
     "_collatz_carry": "NUMBER_COMPILER_BUILD_COLLATZ_CARRY",
+    "_prime_count": "NUMBER_COMPILER_BUILD_NATIVE_PRIME",
 }
 _MAC_ARM64_DEFAULTS = frozenset(
     {"_reverse_quotients", "_reflected_multiply", "_cf_continuant"}

@@ -15,7 +15,14 @@ from typing import cast
 
 from number_compiler.arithmetic.contracts.scoped_handles import ArenaToken
 from number_compiler.resources.ledger import OwnedMemo
+from number_compiler.resources.metric_keys import prime as _prime_keys
 from number_compiler.sequences.prime.coprime_rank import CoprimeRankDAG
+from number_compiler.sequences.prime.ordered_rank import (
+    FIXED_WHEEL_PERIODS,
+    FIXED_WHEEL_POPULATIONS,
+    fixed_wheel_rank,
+)
+from number_compiler.sequences.prime.spatial_wordram import MAX_BAND_DEPTH, rank_packet
 from number_compiler.sequences.prime.successor_action_contracts import (
     PrimeSuccessorActionAuditSnapshot,
     PrimeSuccessorActionDescriptor,
@@ -410,36 +417,164 @@ class PrimeSuccessorActionArena:
             self._normal_forms[1] = unit
         return self._charged_power(unit, width)
 
+    def _fixed_wheel(self) -> bool:
+        # The descriptor was admitted against a consecutive prime prefix.
+        depth = len(self.descriptor.parent_factors)
+        return (
+            depth < len(FIXED_WHEEL_PERIODS)
+            and self.descriptor.parent_period == FIXED_WHEEL_PERIODS[depth]
+        )
+
+    def _bounded_wheel(self) -> bool:
+        # Prefix authenticity is bound by check_open. The suffix is a fixed
+        # signed reciprocal packet, never a growing period table.
+        return len(self.descriptor.parent_factors) <= MAX_BAND_DEPTH
+
+    def admits_spatial_band(self, width: int) -> bool:
+        """Source-owned pre-child admission, independent of the query demand."""
+        self.check_open()
+        if type(width) is not int or width < 0:
+            raise ValueError("invalid prime spatial band width")
+        W, q = self.descriptor.parent_period, self.descriptor.fresh_prime
+        return self._bounded_wheel() or (width >= W and width // W >= q)
+
+    def _cycle_population(self) -> tuple[int, int]:
+        """Parent and removed population on one full CRT period W*q."""
+        W, q = self.descriptor.parent_period, self.descriptor.fresh_prime
+        depth = len(self.descriptor.parent_factors)
+        if self._fixed_wheel():
+            self.rank.charge(W.bit_length() + q.bit_length())
+            population = FIXED_WHEEL_POPULATIONS[depth]
+        else:
+            # A full period has phi(W) parent residues, each with all q
+            # fresh residues.  Charge the descriptor product, not the width
+            # or number of copies of the periodic source.
+            self.rank.charge_many(depth + 1, (depth + 1) * W.bit_length())
+            population = prod(p - 1 for p in self.descriptor.parent_factors)
+        return q * population, len(self.descriptor.forbidden_residues) * population
+
+    def _fixed_residual_effect(
+        self, start: int, width: int, phase: int
+    ) -> tuple[int, int]:
+        """Project a bounded wheel band in its canonical CRT inlet coordinates.
+
+        For x=start+i, a forbidden phase f imposes x=start+f-phase mod q.
+        Translation by a multiple of W preserves parent eligibility and sends
+        that congruence to zero.  Division by q preserves eligibility too.
+        Hence a deleted population is two fixed-wheel prefix projections,
+        not a scan of q ports or packed tile occurrences.
+        """
+        W, q = self.descriptor.parent_period, self.descriptor.fresh_prime
+        depth = len(self.descriptor.parent_factors)
+        forbidden = self.descriptor.forbidden_residues
+        self.rank.charge_many(
+            3 + 2 * len(forbidden),
+            start.bit_length()
+            + width.bit_length()
+            + (3 + 2 * len(forbidden)) * (W.bit_length() + q.bit_length()),
+        )
+        # Retain the ordinary physical zero phase after normalization.
+        # This branch is the common production rank projection.
+        start %= W * q
+        if forbidden == (0,) and phase == start % q:
+            end = start + width
+            parent = fixed_wheel_rank(end, depth) - fixed_wheel_rank(start, depth)
+            deleted = fixed_wheel_rank(end // q, depth) - fixed_wheel_rank(
+                start // q, depth
+            )
+            self.rank.ledger.bump(_prime_keys.PRIME_SPATIAL_FIXED_WHEEL_PROJECTIONS)
+            return parent, deleted
+        start %= W
+        end = start + width
+        parent = fixed_wheel_rank(end, depth) - fixed_wheel_rank(start, depth)
+        inverse = pow(W, -1, q)
+        deleted = 0
+        for f in forbidden:
+            shift = W * (((phase - start - f) * inverse) % q)
+            deleted += fixed_wheel_rank((end + shift) // q, depth)
+            deleted -= fixed_wheel_rank((start + shift) // q, depth)
+        self.rank.ledger.bump(_prime_keys.PRIME_SPATIAL_FIXED_WHEEL_PROJECTIONS)
+        return parent, deleted
+
+    def _wordram_residual_effect(
+        self, start: int, width: int, phase: int
+    ) -> tuple[int, int]:
+        """Contract both CRT inlet coordinates before dispatching the whole packet."""
+        W, q = self.descriptor.parent_period, self.descriptor.fresh_prime
+        start %= W * q
+        cuts: tuple[tuple[int, int], ...]
+        if self.descriptor.forbidden_residues == (0,) and phase == start % q:
+            end = start + width
+            cuts = ((start, end), (start // q, end // q))
+        else:
+            start %= W
+            end = start + width
+            inv = pow(W, -1, q)
+            cuts = ((start, end),) + tuple(
+                ((start + shift) // q, (end + shift) // q)
+                for f in self.descriptor.forbidden_residues
+                for shift in (W * ((phase - start - f) * inv % q),)
+            )
+        self.rank.charge_many(
+            len(cuts) + 1, len(cuts) * (W.bit_length() + q.bit_length())
+        )
+        parent, *deleted = rank_packet(self.rank, self.descriptor.parent_factors, cuts)
+        self.rank.ledger.bump("prime_spatial_reciprocal_band_projections")
+        return parent, sum(deleted)
+
     def _interval_effect(
         self, start: int, width: int, entering_phase: int
     ) -> PrimeSuccessorPortEffect:
-        q = self.descriptor.fresh_prime
+        q, W = self.descriptor.fresh_prime, self.descriptor.parent_period
         phase = entering_phase % q
         depth = len(self.descriptor.parent_factors)
-        parent = self.rank.count(start + width, depth) - self.rank.count(start, depth)
-        if phase == start % q and self.descriptor.forbidden_residues == (0,):
-            deleted = self.rank.count((start + width) // q, depth) - self.rank.count(
-                start // q, depth
+        outgoing = (phase + width) % q
+        parent = deleted = 0
+        # The period and extent are structural coordinates, not packed
+        # occurrences.  Both the parent-wheel and fresh-phase inlet close.
+        if width >= W and width // W >= q:
+            period = W * q
+            full, width = divmod(width, period)
+            self.rank.charge(
+                start.bit_length() + full.bit_length() + period.bit_length()
             )
+            cycle_parent, cycle_deleted = self._cycle_population()
+            parent, deleted = full * cycle_parent, full * cycle_deleted
+            self.rank.ledger.bump(_prime_keys.PRIME_SPATIAL_CYCLE_FOLDS)
+        if not width:
             return PrimeSuccessorPortEffect(
-                phase,
-                (phase + width) % q,
-                parent,
-                deleted,
-                parent - deleted,
+                phase, outgoing, parent, deleted, parent - deleted
             )
-        deleted = 0
-        for forbidden in self.descriptor.forbidden_residues:
-            residue = (start + forbidden - phase) % q
-            deleted += self.rank.count_progression_interval(
-                start + 1, start + width + 1, q, residue, depth
+        if self._fixed_wheel():
+            p, d = self._fixed_residual_effect(start, width, phase)
+            parent += p
+            deleted += d
+        elif self._bounded_wheel():
+            p, d = self._wordram_residual_effect(start, width, phase)
+            parent += p
+            deleted += d
+        else:
+            # Reduce translated sources only by their true joint period.  The
+            # remaining nonperiodic rank effect is still charged by its owner.
+            if start >= W and start // W >= q:
+                self.rank.charge(start.bit_length() + W.bit_length() + q.bit_length())
+                start %= W * q
+            self.rank.ledger.bump(_prime_keys.PRIME_SPATIAL_RESIDUAL_PROJECTIONS)
+            parent += self.rank.count(start + width, depth) - self.rank.count(
+                start, depth
             )
+            if phase == start % q and self.descriptor.forbidden_residues == (0,):
+                deleted += self.rank.count(
+                    (start + width) // q, depth
+                ) - self.rank.count(start // q, depth)
+            else:
+                for forbidden in self.descriptor.forbidden_residues:
+                    residue = (start + forbidden - phase) % q
+                    deleted += self.rank.count_progression_interval(
+                        start + 1, start + width + 1, q, residue, depth
+                    )
         return PrimeSuccessorPortEffect(
-            phase,
-            (phase + width) % q,
-            parent,
-            deleted,
-            parent - deleted,
+            phase, outgoing, parent, deleted, parent - deleted
         )
 
     def interval_effect(
@@ -447,13 +582,57 @@ class PrimeSuccessorActionArena:
     ) -> PrimeSuccessorPortEffect:
         """Public checked interval evaluator for source-image adapters."""
         self.check_open()
+        if (
+            any(type(v) is not int for v in (start, width, phase))
+            or min(start, width) < 0
+        ):
+            raise ValueError("invalid prime spatial interval")
         return self._interval_effect(start, width, phase)
+
+    def carry_hermite_band(
+        self,
+        start: int,
+        width: int,
+        phase: int,
+        s: int,
+        digit: int,
+        order: int,
+        sigma: int = 1,
+        signed: bool = False,
+        *,
+        portable: bool = False,
+    ) -> int:
+        """Selected weighted projection of the very same admitted spatial source.
+
+        The weighted transfer is evaluated directly; no physical wheel slots,
+        rank rows, or intermediate carry polynomials are required.
+        """
+        self.check_open()
+        from number_compiler.sequences.prime.carry_hermite_band import wheel_hermite
+
+        return wheel_hermite(
+            self.rank,
+            self.descriptor.parent_period,
+            self.descriptor.fresh_prime,
+            self.descriptor.forbidden_residues,
+            start,
+            width,
+            phase,
+            s,
+            digit,
+            order,
+            sigma,
+            signed,
+            portable=portable,
+        )
 
     def _base_rank(self, entering_phase: int, stop: int) -> int:
         """Survivors in the first ``stop`` offsets of one parent period."""
         W, q = self.descriptor.parent_period, self.descriptor.fresh_prime
         if not 0 <= stop <= W:
             raise ValueError("prime base rank lies outside its parent period")
+        if self._bounded_wheel():
+            return self._interval_effect(0, stop, entering_phase).surviving_values
         depth = len(self.descriptor.parent_factors)
         parent = self.rank.count(stop, depth)
         if entering_phase % q == 0 and self.descriptor.forbidden_residues == (0,):
@@ -511,7 +690,7 @@ class PrimeSuccessorActionArena:
     def port_effect(
         self, action: PrimeSuccessorActionID, entering_phase: int
     ) -> PrimeSuccessorPortEffect:
-        """Demand exactly one port through an explicit postorder traversal."""
+        """Admit one whole band, refining only an unresolved port."""
         self.check_open()
         if type(entering_phase) is not int:
             raise TypeError("prime entering phase must be an integer")
@@ -523,7 +702,9 @@ class PrimeSuccessorActionArena:
         except KeyError:
             pass
         root_node = self.node(action)
-        if not self._period_aligned_split(root_node):
+        if self.admits_spatial_band(root_node.width) or not self._period_aligned_split(
+            root_node
+        ):
             self._check_budget()
             self._ports[root] = self._interval_effect(0, root_node.width, phase)
             return self._ports[root]
@@ -535,7 +716,9 @@ class PrimeSuccessorActionArena:
             if key in self._ports:
                 continue
             node = self.node(action_id)
-            if not self._period_aligned_split(node):
+            if self.admits_spatial_band(node.width) or not self._period_aligned_split(
+                node
+            ):
                 effect = self._interval_effect(0, node.width, incoming)
             elif node.identity:
                 effect = PrimeSuccessorPortEffect(incoming, incoming, 0, 0, 0)
@@ -575,6 +758,8 @@ class PrimeSuccessorActionArena:
         if type(stop) is not int or not 0 <= stop <= node.width:
             raise ValueError("prime successor rank is outside its action")
         phase = entering_phase % self.descriptor.fresh_prime
+        if self.admits_spatial_band(stop):
+            return self._interval_effect(0, stop, phase).surviving_values
         if phase == 0 and self.descriptor.forbidden_residues == (0,):
             depth = len(self.descriptor.parent_factors)
             q = self.descriptor.fresh_prime
@@ -631,6 +816,27 @@ class PrimeSuccessorActionArena:
             raise IndexError(rank)
         W = self.descriptor.parent_period
         root_node = self.node(action)
+        if self.admits_spatial_band(root_node.width):
+            # Select the receiving period arithmetically, then descend only
+            # within one period.  The full-period population is independent
+            # of its incoming phase, even for several forbidden classes.
+            period = W * self.descriptor.fresh_prime
+            parent, deleted = self._cycle_population()
+            mass = parent - deleted
+            if mass <= 0:
+                raise RuntimeError("nonempty prime selection has zero cycle population")
+            copy, local = divmod(rank, mass)
+            offset = copy * period
+            lo, hi = 1, min(period, root_node.width - offset)
+            phase = entering_phase % self.descriptor.fresh_prime
+            while lo < hi:
+                self.rank.charge()
+                mid = (lo + hi) // 2
+                if self._interval_effect(0, mid, phase).surviving_values > local:
+                    hi = mid
+                else:
+                    lo = mid + 1
+            return offset + lo - 1
         if not self._period_aligned_split(root_node):
             return self._select_interval(action, entering_phase, rank)
         phase = entering_phase % self.descriptor.fresh_prime

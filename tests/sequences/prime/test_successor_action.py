@@ -377,7 +377,9 @@ def test_admitted_composed_prefix_traces_every_mark_rank_select_and_phase() -> N
         dag.close()
 
 
-def test_action_identity_is_associative_and_shared_scheduler_uses_real_image() -> None:
+def test_action_identity_is_associative_and_shared_scheduler_uses_real_image(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from number_compiler.hashlife.execution.source_bound_images import (
         SourceBoundSchedulerCore,
     )
@@ -390,6 +392,10 @@ def test_action_identity_is_associative_and_shared_scheduler_uses_real_image() -
     adapter = PrimeSuccessorImageAdapter(arena)
     core = SourceBoundSchedulerCore(dag.ledger)
     core.register(adapter)
+    # Exercise the exact refinement fallback in this transport regression.
+    # Whole-band admission has its own no-child tests; it no longer produces
+    # the artificial intermediate images that this test deliberately needs.
+    monkeypatch.setattr(adapter, "apply_composite", lambda *_args: None)
     try:
         a, b, c = arena.base, arena.power(2), arena.power(3)
         assert arena.compose(arena.compose(a, b), c) == arena.compose(
@@ -420,7 +426,9 @@ def test_action_identity_is_associative_and_shared_scheduler_uses_real_image() -
     assert dag.ledger.entries == dag.ledger.nodes == 0
 
 
-def test_relative_reuse_keeps_parent_wheel_phase_for_arbitrary_prefixes() -> None:
+def test_relative_reuse_keeps_parent_wheel_phase_for_arbitrary_prefixes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from number_compiler.hashlife.execution.source_bound_images import (
         SourceBoundSchedulerCore,
     )
@@ -435,6 +443,10 @@ def test_relative_reuse_keeps_parent_wheel_phase_for_arbitrary_prefixes() -> Non
     adapter = PrimeSuccessorImageAdapter(arena)
     core = SourceBoundSchedulerCore(dag.ledger)
     core.register(adapter)
+    # Exercise the exact refinement fallback in this transport regression.
+    # Whole-band admission has its own no-child tests; it no longer produces
+    # the artificial intermediate images that this test deliberately needs.
+    monkeypatch.setattr(adapter, "apply_composite", lambda *_args: None)
     try:
         source = PrimeSuccessorSource(arena.descriptor_id, 0)
         for width in (11, 41):

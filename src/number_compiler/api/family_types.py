@@ -351,6 +351,14 @@ class FamilySpec:
                 default = (
                     None if field.default is MISSING else option_default(field.default)
                 )
+                declaration = dict(self.observer_options).get(field.name)
+                if (
+                    type(default) is str
+                    and declaration is not None
+                    and declaration.value_kind is OptionValueKind.CHOICE
+                ):
+                    result[field.name] = replace(declaration, name=field.name)
+                    continue
                 result[field.name] = OptionSpec(
                     default,
                     (),

@@ -135,7 +135,7 @@ def validate_wheel_contents(
         raise ValueError("native wheel requires a known extension ABI")
     native_sources = {
         source / _NATIVE_ROOT / name
-        for name in ("native_reverse", "native_cf", "native_collatz")
+        for name in ("native_reverse", "native_cf", "native_collatz", "native_prime")
     }
     expected = {
         path.relative_to(source).as_posix(): path

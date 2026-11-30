@@ -64,7 +64,16 @@ def test_source_selection_matches_independent_prime_reference(start: int) -> Non
         assert metrics.parent_gap_positions_materialized == 0
         if actual > 2:
             assert metrics.dag_states > 0
-            assert metrics.cache_hits > 0
+            # A direct fixed-wheel response deliberately does not populate or
+            # hit the Legendre rank cache. Require real source work in either
+            # path; the explicit cache-reuse tests below remain unchanged.
+            assert (
+                metrics.cache_hits > 0
+                or dict(metrics.scheduler_counters).get(
+                    "prime_spatial_fixed_wheel_projections", 0
+                )
+                > 0
+            )
             assert metrics.projection_work >= metrics.dag_states
             assert (
                 metrics.retained_entries == metrics.dag_states + metrics.factor_stages

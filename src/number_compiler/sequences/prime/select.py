@@ -14,7 +14,7 @@ from enum import Enum
 from itertools import islice
 from math import isqrt, log
 from os import urandom
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, Literal
 
 from number_compiler.arithmetic.contracts.input_validation import (
     is_object_tuple,
@@ -27,6 +27,7 @@ from number_compiler.resources.process_cache import (
     CacheStats,
     get_process_cache,
 )
+from number_compiler.sequences.prime import balanced_count
 from number_compiler.sequences.prime.coprime_rank import (
     MAX_SHARED_FACTOR_STAGES,
     CoprimeRankDAG,
@@ -162,12 +163,21 @@ class PrimePrefixRank:
         shared_cache: bool = False,
         _weighted: bool = False,
         _fused_masks: bool = False,
+        _balanced: bool = False,
+        _balanced_segmented: bool = True,
+        _balanced_strict: bool = False,
+        _balanced_terminal_cache: tuple[int, int] = (0, 0),
     ) -> None:
         if type(max_stages) is not int or max_stages < 1:
             raise ValueError("prime stage budget must be a positive integer")
         self.max_stages = max_stages
         self._weighted = _weighted
         self._fused_masks = _fused_masks
+        self._balanced = _balanced
+        self._balanced_segmented = _balanced_segmented
+        self._balanced_strict = _balanced_strict
+        self._balanced_terminal_cache = _balanced_terminal_cache
+        self._balanced_owner: balanced_count.BalancedCountOwner | None = None
         if type(shared_cache) is not bool:
             raise TypeError("prime shared-cache flag must be a boolean")
         self._lease: CacheLease | None = None
@@ -186,7 +196,7 @@ class PrimePrefixRank:
         factors: tuple[object, ...] = (2,)
         covered_root, validation_work = 2, 0
         cached_manifest_found = False
-        if shared_cache:
+        if shared_cache and not _balanced:
             lease = get_process_cache().acquire(
                 _PRIME_CACHE_NAMESPACE, _PRIME_CACHE_VERSION, _PRIME_CACHE_SOURCE
             )
@@ -390,6 +400,8 @@ class PrimePrefixRank:
     def count_leq(self, value: int) -> int:
         if value < 2:
             return 0
+        if self._balanced:
+            return self.count_prime_interval(2, value + 1)
         self.cover(value)
         if value <= self.dag.last_factor:
             self.dag.charge(value.bit_length())
@@ -412,6 +424,30 @@ class PrimePrefixRank:
             raise ValueError("invalid production prime interval")
         if lower == upper:
             return 0
+        # Native is a bounded unresolved-interval terminal. If the already
+        # authenticated source covers a bounded wheel, use its macro first.
+        if (
+            self._balanced
+            and not self._balanced_strict
+            and self.covered_root >= isqrt(upper - 1)
+            and self.dag.factor_count <= 10
+        ):
+            self.require_coverage(isqrt(upper - 1))
+        elif self._balanced and upper - 1 <= balanced_count.MAX_ENDPOINT:
+            if self._balanced_owner is None:
+                self._balanced_owner = balanced_count.BalancedCountOwner(
+                    self.dag,
+                    self.max_stages,
+                    hybrid=self._balanced_segmented,
+                    terminal_cache=self._balanced_terminal_cache,
+                )
+            return self._balanced_owner.count(lower, upper)
+        elif self._balanced:
+            if self._balanced_strict:
+                raise ValueError("balanced prime endpoint exceeds native domain")
+            if self._balanced_owner is not None:
+                self._balanced_owner.close()
+            self._balanced = False
         self.cover(upper - 1)
         if self._weighted and self.dag.factor_count >= 4:
             self.require_coverage(isqrt(upper - 1))
@@ -453,6 +489,34 @@ class PrimePrefixRank:
             self._partial_query = query
         return query.count_primes(lower, upper, self.dag.factor_count)
 
+    def carry_hermite_interval(
+        self,
+        lower: int,
+        upper: int,
+        residue: int,
+        digit: int,
+        order: int,
+        sigma: int = 1,
+        signed: bool = False,
+    ) -> int:
+        """Use an already authenticated prefix, never a hidden rank acquisition."""
+        if self._partial_query is None:
+            from number_compiler.sequences.prime.partial_successor_image import (
+                PrimePartialSuccessorQuery,
+            )
+
+            self._partial_query = PrimePartialSuccessorQuery(self.dag)
+        return self._partial_query.carry_hermite_primes(
+            lower,
+            upper,
+            self.dag.factor_count,
+            residue,
+            digit,
+            order,
+            sigma,
+            signed,
+        )
+
     def close(self) -> None:
         # The process pin must be released even if a local owner rejects cleanup.
         # Register in reverse ownership order; ExitStack runs every callback.
@@ -460,6 +524,8 @@ class PrimePrefixRank:
             if self._lease is not None:
                 cleanup.callback(self._lease.close)
             cleanup.callback(self.dag.close)
+            if self._balanced_owner is not None:
+                cleanup.callback(self._balanced_owner.close)
             if self._partial_query is not None:
                 query = self.partial_successor_query
                 if query is None:
@@ -483,6 +549,8 @@ class PrimePrefixRank:
 
     def publish(self) -> None:
         """Publish only admitted source metadata; selected endpoints stay local."""
+        if self._balanced:
+            return
         self.require_coverage(self.covered_root)
         if self._lease is None or self.dag.factor_count > MAX_SHARED_FACTOR_STAGES:
             return
@@ -642,6 +710,10 @@ def _nth_prime_at_or_after(
     shared_cache: bool = False,
     _weighted: bool = False,
     _fused_masks: bool = False,
+    _balanced: bool = False,
+    _balanced_segmented: bool = True,
+    _balanced_strict: bool = False,
+    _balanced_terminal_cache: tuple[int, int] = (0, 0),
     _pivot: RankPivotMode = RankPivotMode.BISECTION,
 ) -> tuple[int, PrimeRankSelectMetrics]:
     """Return zero-based prime index at/above start, with finite work budgets.
@@ -662,7 +734,7 @@ def _nth_prime_at_or_after(
         raise TypeError("prime shared-cache flag must be a boolean")
     if type(_pivot) is not RankPivotMode:
         raise TypeError("prime rank pivot mode must be a RankPivotMode")
-    if _pivot is RankPivotMode.GUARDED and not _weighted:
+    if _pivot is RankPivotMode.GUARDED and not (_weighted or _balanced):
         raise ValueError("guarded rank pivot requires weighted interval admission")
     remaining = index
     if start <= 2:
@@ -686,6 +758,10 @@ def _nth_prime_at_or_after(
         shared_cache=shared_cache,
         _weighted=_weighted,
         _fused_masks=_fused_masks,
+        _balanced=_balanced,
+        _balanced_segmented=_balanced_segmented,
+        _balanced_strict=_balanced_strict,
+        _balanced_terminal_cache=_balanced_terminal_cache,
     )
 
     def compile_count(block_start: int, block_length: int) -> int:
@@ -696,7 +772,8 @@ def _nth_prime_at_or_after(
         return context.count_prime_interval(block_start, high + 1)
 
     short_scan = (
-        start >= _SHORT_SCAN_MIN_START
+        not _balanced
+        and start >= _SHORT_SCAN_MIN_START
         and index <= _SHORT_SCAN_MAX_RELATIVE_INDEX
         and length <= _SHORT_SCAN_MAX_INITIAL_ODD_WINDOW
     )
@@ -762,7 +839,7 @@ def _nth_prime_at_or_after(
         for reason, count in pivot_counts.items():
             dag.ledger.bump(reason.value, count)
         partial = context.partial_successor_query
-        if partial is None and not short_scan and not _weighted:
+        if partial is None and not short_scan and not (_weighted or _balanced):
             raise RuntimeError("prime selection did not publish its partial successor")
         scheduler_work = dag.ledger.counters.get(
             _prime_keys.PRIME_SUCCESSOR_SCHEDULER_WORK, 0
@@ -770,6 +847,19 @@ def _nth_prime_at_or_after(
         scheduler_allocations = (
             partial.peak_scheduler_entries if partial is not None else 0
         )
+        native = context._balanced_owner
+        native_rows = native.rows if native is not None else 0
+        if native is not None:
+            scheduler_work += native.work
+            scheduler_allocations = max(scheduler_allocations, native.peak_rows)
+            dag.ledger.bump("prime_balanced_peak_rows", native.peak_rows)
+            dag.ledger.bump(
+                "prime_balanced_retained_profile_rows", native.rows - native.cache_rows
+            )
+            dag.ledger.bump("prime_balanced_retained_terminal_rows", native.cache_rows)
+            dag.ledger.bump(
+                "prime_balanced_peak_basis_primes", native.peak_basis_primes
+            )
         context.publish()
         (
             shared_hits,
@@ -789,17 +879,22 @@ def _nth_prime_at_or_after(
             descents,
             len(dag.memo),
             dag.cache_hits,
-            dag.factor_count,
+            max(
+                dag.factor_count,
+                max(native.peak_basis_primes, native.fixed_stages)
+                if native is not None
+                else 0,
+            ),
             context.discovery_queries,
             dag.peak_pending_frames,
-            len(dag.memo) + len(dag.progression_memo) + dag.factor_count,
+            len(dag.memo) + len(dag.progression_memo) + dag.factor_count + native_rows,
             dag.arithmetic_bit_work,
             0,
             shared_hits,
             shared_misses,
             shared_entries,
             shared_bytes,
-            len(dag.memo) + len(dag.progression_memo) + dag.factor_count,
+            len(dag.memo) + len(dag.progression_memo) + dag.factor_count + native_rows,
             shared_evictions,
             shared_bypasses,
             shared_publications,
@@ -815,6 +910,8 @@ def _nth_prime_at_or_after(
                             "source_image_",
                             "prime_partial_successor_",
                             "prime_successor_",
+                            "prime_spatial_",
+                            "prime_balanced_",
                             "prime_weighted_",
                             "prime_pivot_",
                         )
@@ -839,6 +936,7 @@ def nth_prime_at_or_after(
     max_work: int = 1_000_000,
     max_stages: int = 4096,
     shared_cache: bool = False,
+    count_mode: Literal["auto", "balanced", "hybrid", "legacy"] = "auto",
 ) -> tuple[int, PrimeRankSelectMetrics]:
     """Return the selected prime and its query-owned work measurements."""
     weighted = (
@@ -851,9 +949,26 @@ def nth_prime_at_or_after(
         and max_work == 1_000_000
         and max_stages == 4096
     )
+    if type(count_mode) is not str or count_mode not in (
+        "auto",
+        "balanced",
+        "hybrid",
+        "legacy",
+    ):
+        raise ValueError("invalid prime count mode")
+    explicit = count_mode in ("balanced", "hybrid")
+    # Preserve the small, authenticated wheel/short-relative and shared-cache
+    # paths. Native admission for unresolved larger intervals is finite-domain.
+    native = explicit and balanced_count.available()
+    if explicit and not native:
+        raise ValueError(
+            "balanced prime kernel not installed; build the optional extension"
+        )
     fused = weighted and 2**17 <= start < 2**21
     pivot = (
-        RankPivotMode.GUARDED if weighted and start < 2**21 else RankPivotMode.BISECTION
+        RankPivotMode.GUARDED
+        if native or (weighted and start < 2**21)
+        else RankPivotMode.BISECTION
     )
     return _nth_prime_at_or_after(
         start,
@@ -865,6 +980,14 @@ def nth_prime_at_or_after(
         shared_cache=shared_cache,
         _weighted=weighted,
         _fused_masks=fused,
+        _balanced=native,
+        _balanced_segmented=(
+            count_mode == "hybrid" or (count_mode == "auto" and max_work > 1_000_000)
+        ),
+        _balanced_strict=explicit,
+        _balanced_terminal_cache=(2, 16384)
+        if native and max_states >= 32768 and (start >= 1_000_000 or index >= 100_000)
+        else (0, 0),
         _pivot=pivot,
     )
 
