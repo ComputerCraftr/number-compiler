@@ -51,10 +51,14 @@ def decimal_edge_platform_supported() -> bool:
 
 
 def reflected_decimal_edge_kernel() -> DecimalEdgeKernel | None:
-    """Admit the opt-in native edge transition on the measured platform."""
+    """Admit the opt-in native edge transition on supported platforms."""
+    linux_x86 = sys.platform == "linux" and platform.machine().lower() in {
+        "x86_64",
+        "amd64",
+    }
     if (
         os.environ.get("NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS") != "1"
-        or not decimal_edge_platform_supported()
+        or not (decimal_edge_platform_supported() or linux_x86)
     ):
         return None
     return decimal_edge_kernel()

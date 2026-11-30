@@ -6,11 +6,28 @@ from dataclasses import asdict
 
 import pytest
 
+import number_compiler.kernels as kernels
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.ledger import OwnedMemo
 from number_compiler.resources.metric_collection import collect_ledger_metrics
 from number_compiler.sequences.five_reverse import two_ended
 from number_compiler.sequences.five_reverse.term import FiveReverseTerm
+
+
+def test_linux_edges_require_opt_in_and_keep_other_platform_guards(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    marker = object()
+    monkeypatch.setattr(kernels.sys, "platform", "linux")
+    monkeypatch.setattr(kernels.platform, "machine", lambda: "x86_64")
+    monkeypatch.setattr(kernels, "decimal_edge_kernel", lambda: marker)
+    monkeypatch.delenv("NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS", raising=False)
+    assert not kernels.decimal_edge_platform_supported()
+    assert kernels.reflected_decimal_edge_kernel() is None
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS", "1")
+    assert kernels.reflected_decimal_edge_kernel() is marker
+    monkeypatch.setattr(kernels, "decimal_edge_kernel", lambda: None)
+    assert kernels.reflected_decimal_edge_kernel() is None
 
 
 def _literal(value: int, steps: int) -> int:

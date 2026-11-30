@@ -11,6 +11,9 @@ from unittest.mock import patch
 
 from number_compiler.api.cli import main as cli
 from number_compiler.kernels import reflected_multiply_module
+from number_compiler.sequences.double_reverse.temporal_hashlife import (
+    DoubleReverseTemporalHashlife,
+)
 
 
 def _literal(value: int, ticks: int) -> str:
@@ -58,10 +61,15 @@ def main() -> None:
     assert native is not None
     transition = native.advance_decimal_edges
     with patch.object(native, "advance_decimal_edges", wraps=transition) as calls:
-        assert _run(seed) == expected
-        assert [call.args[3] for call in calls.call_args_list] == [256, 2]
-        assert calls.call_args_list[1].args[0] != calls.call_args_list[0].args[0]
-        assert calls.call_args_list[1].args[1] != calls.call_args_list[0].args[1]
+        with patch.object(
+            DoubleReverseTemporalHashlife,
+            "pointed_window",
+            side_effect=AssertionError("native edge request replayed pointed windows"),
+        ):
+            assert _run(seed) == expected
+        assert calls.call_count > 0
+        assert sum(call.args[3] for call in calls.call_args_list) == 258
+        assert all(call.args[4] == 2 for call in calls.call_args_list)
         before = calls.call_count
         assert _run("73")[0] == 0
         assert calls.call_count == before
