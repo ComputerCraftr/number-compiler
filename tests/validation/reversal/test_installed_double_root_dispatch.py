@@ -13,6 +13,7 @@ from typing import Any, cast
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
+from tests.support.host_platform import host_platform
 from tests.support.installed_wheel_fixture import find_installed_interpreter
 
 pytestmark = pytest.mark.validation
@@ -26,7 +27,7 @@ def _run(
         not pure and os.environ.get("NUMBER_COMPILER_TEST_NATIVE_ROOT") != "1"
     ):
         pytest.skip("set the appropriate installed wheel interpreter")
-    if not pure and platform.machine().lower() not in {"arm64", "aarch64"}:
+    if not pure and host_platform().machine != "arm64":
         pytest.skip("automatic extended root dispatch is admitted on ARM64")
     env = installed_environment()
     if enabled:

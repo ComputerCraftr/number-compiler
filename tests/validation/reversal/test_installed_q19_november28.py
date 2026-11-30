@@ -1,7 +1,6 @@
 """Installed CLI evidence for the source-bound November 28 Q19 paths."""
 
 import json
-import platform
 import subprocess
 from pathlib import Path
 from typing import cast
@@ -9,6 +8,7 @@ from typing import cast
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
+from tests.support.host_platform import HostPlatform, host_platform
 from tests.support.installed_wheel_fixture import find_installed_interpreter
 from tests.support.reference_arithmetic import literal_reverse_add
 from tests.support.report_values import pop_observation_counters
@@ -77,10 +77,7 @@ def test_weighted_laurent_installed_dispatch(
     assert automatic == exact
     assert not fallback_work.get("laurent_weighted_bands")
     assert native_work["source_ticks"] == generation
-    auto_admitted = platform.system() == "Darwin" and platform.machine().lower() in {
-        "arm64",
-        "aarch64",
-    }
+    auto_admitted = host_platform() == HostPlatform("macos", "arm64")
     if generation >= 512:
         if auto_admitted and generation == 512:
             assert auto_work["laurent_weighted_bands"] == (generation + 1) // 2
@@ -168,10 +165,7 @@ def _weighted_checkpoint_tiles(installed_cli: Path, seed: str) -> int:
     automatic, automatic_work = _run(installed_cli, args, native=None)
     exact, _ = _run(installed_cli, args, native=False)
     assert candidate == automatic == exact
-    if platform.system() == "Darwin" and platform.machine().lower() in {
-        "arm64",
-        "aarch64",
-    }:
+    if host_platform() == HostPlatform("macos", "arm64"):
         assert automatic_work["laurent_weighted_bands"] == 256
         assert (
             automatic_work["laurent_weighted_tiles"] == work["laurent_weighted_tiles"]

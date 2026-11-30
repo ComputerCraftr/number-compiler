@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
+from tests.support.host_platform import HostPlatform, host_platform
 from tests.support.installed_wheel_fixture import find_installed_interpreter
 
 pytestmark = pytest.mark.validation
@@ -101,16 +102,9 @@ def test_installed_five_reverse_native_and_refused_paths() -> None:
 
 
 def test_linux_auto_small_source_and_portable_fallback() -> None:
-    import platform
-
     installed = find_installed_interpreter("native")
     pure = find_installed_interpreter("pure")
-    if (
-        not installed
-        or not pure
-        or sys.platform != "linux"
-        or platform.machine().lower() not in {"x86_64", "amd64"}
-    ):
+    if not installed or not pure or host_platform() != HostPlatform("linux", "x86_64"):
         pytest.skip("requires installed Linux x86-64 native and pure wheels")
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
     env = installed_environment()
@@ -169,11 +163,10 @@ def test_linux_auto_small_source_and_portable_fallback() -> None:
 @pytest.fixture
 def installed_arm64() -> str:
     installed = find_installed_interpreter("native")
-    if installed is None or sys.platform != "darwin":
+    host = host_platform()
+    if installed is None or host.system != "macos":
         pytest.skip("requires the installed macOS ARM64 native wheel")
-    import platform
-
-    if platform.machine().lower() not in {"arm64", "aarch64"}:
+    if host.machine != "arm64":
         pytest.skip("automatic dispatch is measured on ARM64")
     return installed
 
