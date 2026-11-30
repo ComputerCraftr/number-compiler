@@ -2552,3 +2552,8 @@ session Comma_Source20_Query_Contract in comma_source20_query_contract = Comma_M
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_Source_Cycle_Witness Comma_Source_Action_Writer_Bridge
   theories Comma_Source20_Query_Contract
+
+session Comma_Source_Cycle_Export_Contract in comma_source_cycle_export_contract = Comma_Source20_Query_Contract +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Source_Live_Cycle_Assembly
+  theories Comma_Source_Cycle_Export_Contract
