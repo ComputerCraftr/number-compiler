@@ -67,6 +67,12 @@ next
     comma_mdd_lookup_advance_exact[of cid cid rows] by (simp add: Let_def)
 qed
 
+lemma comma_mdd_lookup_align_cursor:
+  assumes "comma_mdd_lookup_advance rows cid = suffix"
+  shows "comma_mdd_lookup_align rows (cid#labels) =
+    comma_mdd_sparse_mask_lookup suffix cid # comma_mdd_lookup_align suffix labels"
+  using assms by (simp only: comma_mdd_lookup_align.simps Let_def)
+
 lemma comma_mdd_lookup_align_fixture:
   "comma_mdd_lookup_align [(2,10),(5,30),(9,50)] [1,2,3,5,8,9,10] =
     [0,10,0,30,0,50,0]"
@@ -108,7 +114,7 @@ ML \<open>
 
 ML \<open>
   val checked = @{thms comma_mdd_lookup_advance_exact comma_mdd_lookup_align_exact
-    comma_mdd_lookup_align_fixture};
+    comma_mdd_lookup_align_cursor comma_mdd_lookup_align_fixture};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context} "MDD sparse lookup alignment" checked;
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "MDD sparse lookup alignment"
     (Comma_Proof_Dependency_Audit.native_paths @ Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;

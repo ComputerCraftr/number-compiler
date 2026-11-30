@@ -15,15 +15,79 @@ struct
         (@{term "sorted_wrt ((<) :: nat \<Rightarrow> nat \<Rightarrow> bool)"} $ labels)
       val sorted = Comma_CRT_MDD_Proof_Utils.exact_prop ctxt "MDD alignment sorted labels"
         expected_sorted sorted
-      val context = Comma_Entry_Arithmetic.natural_context ctxt |> Simplifier.add_simps
-        @{thms list.map list.size Let_def
-          comma_mdd_lookup_advance.simps comma_mdd_lookup_align.simps
-          comma_mdd_sparse_mask_lookup.simps}
+      val scalar = Comma_Entry_Arithmetic.natural_context ctxt
       val law = Drule.infer_instantiate ctxt
         [(("rows",0),Thm.cterm_of ctxt rows),(("labels",0),Thm.cterm_of ctxt labels)]
         @{thm comma_mdd_lookup_align_exact} OF [sorted]
       val alignment = law RS @{thm eq_reflection}
-      val reduced = Simplifier.rewrite context (Thm.lhs_of alignment)
+      val advance_head = @{term comma_mdd_lookup_advance}
+      fun reduce_if ct =
+        let
+          val condition = Conv.fun_conv (Conv.fun_conv (Conv.arg_conv (Simplifier.rewrite scalar))) ct
+          val selected = Conv.first_conv
+            [Conv.rewr_conv (@{thm if_True} RS @{thm eq_reflection}),
+             Conv.rewr_conv (@{thm if_False} RS @{thm eq_reflection})] (Thm.rhs_of condition)
+        in Thm.transitive condition selected end
+      fun advance input =
+        let
+          val (_,args) = strip_comb (Thm.term_of input)
+          val row_term = (case args of [r,_] => r | _ => error "MDD advance request shape")
+          val empty = (case row_term of Const (name,_) => name = @{const_name Nil} | _ => false)
+          val equation = Conv.rewr_conv
+            ((if empty then @{thm comma_mdd_lookup_advance.simps(1)}
+              else @{thm comma_mdd_lookup_advance.simps(2)}) RS @{thm eq_reflection}) input
+        in
+          if empty then equation else
+            let
+              val choice = reduce_if (Thm.rhs_of equation)
+              val step = Thm.transitive equation choice
+              val (head,_) = strip_comb (Thm.term_of (Thm.rhs_of step))
+            in if head aconv advance_head then Thm.transitive step (advance (Thm.rhs_of step))
+               else step end
+        end
+      fun lookup input =
+        let
+          val (_,args) = strip_comb (Thm.term_of input)
+          val row = (case args of [r,_] => r | _ => error "MDD lookup request shape")
+          val empty = (case row of Const (name,_) => name = @{const_name Nil} | _ => false)
+          val equation = Conv.rewr_conv
+            ((if empty then @{thm comma_mdd_sparse_mask_lookup.simps(1)}
+              else @{thm comma_mdd_sparse_mask_lookup.simps(2)}) RS @{thm eq_reflection}) input
+          val first = if empty then equation else Thm.transitive equation (reduce_if (Thm.rhs_of equation))
+          val (head,_) = strip_comb (Thm.term_of (Thm.rhs_of first))
+          val result = if head aconv @{term "If :: bool \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat"}
+            then Thm.transitive first (reduce_if (Thm.rhs_of first)) else first
+          val _ = ignore (HOLogic.dest_number (Thm.term_of (Thm.rhs_of result)))
+        in result end
+      fun cursor input =
+        let
+          val (with_rows,label_ct) = Thm.dest_comb input
+          val (_,rows_ct) = Thm.dest_comb with_rows
+          val empty = (case Thm.term_of label_ct of Const (name,_) => name = @{const_name Nil} | _ => false)
+        in
+          if empty then
+            Conv.rewr_conv (@{thm comma_mdd_lookup_align.simps(1)} RS @{thm eq_reflection}) input
+          else
+            let
+              val (with_head,tail_ct) = Thm.dest_comb label_ct
+              val (_,cid_ct) = Thm.dest_comb with_head
+              val advance_ct = Thm.apply (Thm.apply (Thm.cterm_of ctxt advance_head) rows_ct) cid_ct
+              val advance_eq = advance advance_ct
+              val suffix_ct = Thm.rhs_of advance_eq
+              val rule = Drule.infer_instantiate ctxt
+                [(("rows",0),rows_ct),(("cid",0),cid_ct),(("labels",0),tail_ct),
+                 (("suffix",0),suffix_ct)] @{thm comma_mdd_lookup_align_cursor}
+              val step = (rule OF [advance_eq RS @{thm meta_eq_to_obj_eq}]) RS @{thm eq_reflection}
+              val _ = if Thm.term_of (Thm.lhs_of step) aconv Thm.term_of input then ()
+                else error "MDD cursor changed its exact alignment request"
+              val (cons_head,tail_input) = Thm.dest_comb (Thm.rhs_of step)
+              val (cons_ct,head_input) = Thm.dest_comb cons_head
+              val head_eq = lookup head_input
+              val tail_eq = cursor tail_input
+              val combined = Thm.combination (Thm.combination (Thm.reflexive cons_ct) head_eq) tail_eq
+            in Thm.transitive step combined end
+        end
+      val reduced = cursor (Thm.lhs_of alignment)
       val result = Thm.transitive (Thm.symmetric alignment) reduced
       val expected = @{term "map :: (nat \<Rightarrow> nat) \<Rightarrow> nat list \<Rightarrow> nat list"} $
         (@{term comma_mdd_sparse_mask_lookup} $ rows) $ labels
