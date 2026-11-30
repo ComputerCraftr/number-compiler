@@ -388,15 +388,19 @@ using Isabelle’s native graph including installed session dependencies; it nev
 `--session SESSION`, or omit them for the aggregate build. Reused heaps are reported
 separately from rebuilt sessions and do not demonstrate cold-build performance.
 
-The Comma production authority is the registered `Comma_Source_Cycle_Release`
-session and its source-cycle v4 export. Run the proof, export comparison and
-installed-wheel checks with
+The Comma production authority is `comma_source_cycle_release_checked` in
+the `Comma_Source_Cycle_Release` theory and its source-cycle v4 export.
+The theory proves the source-20 stream, global safety and writer contract.
+[Release theory](../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy) · [Session registration](../proofs/isabelle/families/comma/source_cycle/ROOT)
+
+Run the proof, export comparison and installed-wheel checks with
 `python -m devtools.checks.release --comma-stage release`, as described in the
 [Comma release gate](../devtools/cutovers/README.md). The optional
 `Comma_Bounded_Decade_Regression` and
 `Comma_Bounded_Decade_Regression_Level2` sessions check bounded decade
-occurrences independently of the production release dependency graph. An
-aggregate build also includes registered diagnostic sessions.
+occurrences independently of the production release dependency graph.
+[Bounded session registration](../proofs/isabelle/families/comma/bounded_decade/ROOT)
+An aggregate build also includes registered diagnostic sessions.
 
 Development runs allow dirty work and record Git HEAD, tree object, object format
 and dirty status. They cannot certify a commit or supply reusable release evidence.

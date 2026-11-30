@@ -6,7 +6,8 @@ The checked **source-cycle v4** release proves the existence and uniqueness of
 the infinite decimal comma stream beginning at 20 and supplies the ordered
 writer used by the public A367620 query. The first OEIS index is one, so
 `number-compiler a367620 --nth 1` returns `20`. The release binds its
-packaged data to the registered Isabelle theorem. [Source-cycle release](../../devtools/cutovers/README.md)
+packaged data to `comma_source_cycle_release_checked`.
+[Release theorem](../../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy) · [Source-cycle release](../../devtools/cutovers/README.md)
 
 ## Reading guide
 
@@ -49,9 +50,9 @@ preserves the decimal candidate rule at small values and at sector boundaries.
 
 ## Certificates and proof scope
 
-The registered
-[`Comma_Source_Cycle_Release` theorem](../../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy)
-combines global root safety, the source-20 stream, ordered source-cycle
+The registered `Comma_Source_Cycle_Release` theory contains
+`comma_source_cycle_release_checked`. This theorem combines global root safety,
+the source-20 stream, ordered source-cycle
 programs, exact elapsed-step equations, and the export contract. Among the
 listed decimal roots, 20 is the only root with an unbounded literal path.
 Every positive source with an unbounded path is at least 20. The source-20
@@ -148,8 +149,7 @@ transitions. The checked release places the surviving child `19999999999` at
 index **412987860**.
 
 The [source-20 proof](../../proofs/isabelle/families/comma/source_cycle/source/comma_source20_symbolic_unique/Comma_Source20_Symbolic_Unique.thy)
-and the [release theorem](../../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy)
-state the finite prefix and query equations. The independent
+and the release theorem state the finite prefix and query equations. The independent
 [installed controls](../../tests/validation/runtime/comma_source_cycle_installed_fixture.py)
 exercise the fork and its neighbors. The earlier
 [reproduction record](../sprints/week-of-2026-09-20/comma.md#a367620-integration)

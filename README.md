@@ -19,7 +19,9 @@ number-compiler a367620 --nth 1
 
 The last three commands print `42`, `105`, and `20`. The two reversal
 operations read the decimal digits backwards and multiply by 2 or 5.
-Comma uses a [checked source-cycle certificate](devtools/cutovers/README.md).
+The Comma source-cycle proof establishes the unique infinite stream from 20,
+and the release binds its writer to a checked certificate.
+[Release theorem](proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy) · [Release gate](devtools/cutovers/README.md)
 
 ## Where to read next
 
