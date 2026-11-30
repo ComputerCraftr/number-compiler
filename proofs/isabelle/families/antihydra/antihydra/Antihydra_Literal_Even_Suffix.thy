@@ -287,13 +287,80 @@ proof -
     by (rule right(2))
 qed
 
+
+theorem even_post_V_no_early_section:
+  assumes source: "even_v_shape s a k c" and positive: "0 < k"
+    and bound: "j < word_ticks ([(PB0,1),(PC1,a),(PC0,1),(PD0,1),
+        (PA0,1),(PB1,1),(PE1,a+3)] @ suffix_w False k)"
+  shows "\<not> ah_section t u v ((ah_step ^^ j) c)"
+proof -
+  let ?pre = "([PB0] @ replicate a PC1) @
+    ([PC0,PD0,PA0,PB1] @ replicate (a+3) PE1)"
+  let ?post = "expand_word (suffix_w False k)"
+  obtain c1 where left:
+    "literal_replay ([PB0] @ replicate a PC1) c = Some c1"
+    "ah_control c1 = StateC" "\<not> ah_halted c1"
+    "ah_head c1 = s-int a-1" "ah_ones c1 = ah_ones c"
+    using even_v_left_run[OF source] by auto
+  have shape1: "even_left_end_shape s a k c1"
+    using source left(2,3,4,5)
+    by (auto simp: even_v_shape_def even_left_end_shape_def)
+  obtain c2 where west:
+    "literal_replay ([PC0,PD0,PA0,PB1] @ replicate (a+3) PE1) c1 = Some c2"
+    "even_expanded_shape s a k c2"
+    using even_left_turn_and_return[OF shape1] by auto
+  obtain d where suffix:
+    "literal_replay ?post c2 = Some d"
+    using even_suffix_W_literal[OF west(2) positive] by auto
+  have prefix: "literal_replay ?pre c = Some c2"
+    apply (subst literal_replay_append)
+    by (simp only: left(1) option.simps west(1))
+  have pre_no: "PE0 \<notin> set (tl ?pre)" by simp
+  have post_no: "PE0 \<notin> set (tl ?post)"
+    by (simp add: expand_word_def suffix_w_def)
+  have first_internal: "\<And>n x y z. 0<n \<Longrightarrow> n<length ?pre \<Longrightarrow>
+      \<not> ah_section x y z ((ah_step ^^ n) c)"
+    using literal_replay_no_internal_section[OF prefix _ _ pre_no] by blast
+  have second_internal: "\<And>n x y z. 0<n \<Longrightarrow> n<length ?post \<Longrightarrow>
+      \<not> ah_section x y z ((ah_step ^^ n) c2)"
+    using literal_replay_no_internal_section[OF suffix _ _ post_no] by blast
+  have boundary: "\<And>x y z. 0 < length ?pre \<Longrightarrow> \<not> ah_section x y z c2"
+    by (rule even_expanded_is_not_section[OF west(2) positive])
+  have word: "expand_word ([(PB0,1),(PC1,a),(PC0,1),(PD0,1),
+        (PA0,1),(PB1,1),(PE1,a+3)] @ suffix_w False k) = ?pre @ ?post"
+    by (simp add: expand_word_def)
+  have len: "j < length (?pre @ ?post)"
+    using bound expand_word_length[of "[(PB0,1),(PC1,a),(PC0,1),(PD0,1),
+      (PA0,1),(PB1,1),(PE1,a+3)] @ suffix_w False k"]
+    by (simp only: word)
+  show ?thesis
+  proof (cases "j=0")
+    case True
+    have control: "ah_control c = StateB"
+      using source by (simp add: even_v_shape_def)
+    have not_E0: "observed_port c \<noteq> PE0"
+      using observed_port_components(1)[of c] control by auto
+    have "\<not> ah_section t u v c"
+      by (rule non_E0_port_is_not_section[OF not_E0])
+    then show ?thesis using True by simp
+  next
+    case False
+    have j0: "0<j" using False by simp
+    show ?thesis
+      by (rule literal_replay_append_no_internal_section
+          [OF prefix suffix first_internal second_internal boundary j0 len])
+  qed
+qed
+
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
     @{thms even_v_left_run even_left_turn_and_return
-      even_expanded_is_not_section even_suffix_W_literal even_post_V_literal}) andalso
+      even_expanded_is_not_section even_suffix_W_literal even_post_V_literal
+      even_post_V_no_early_section}) andalso
     not (Thm_Deps.has_skip_proof
       @{thms even_v_left_run even_left_turn_and_return
-        even_expanded_is_not_section even_suffix_W_literal even_post_V_literal}) then ()
+        even_expanded_is_not_section even_suffix_W_literal even_post_V_literal
+      even_post_V_no_early_section}) then ()
     else error "Antihydra even suffix depends on an oracle";
 \<close>
 end
