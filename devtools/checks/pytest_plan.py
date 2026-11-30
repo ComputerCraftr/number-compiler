@@ -33,6 +33,10 @@ from devtools.checks.test_run_evidence import (
 )
 from devtools.checks.worktree_evidence import dirty_source_digest
 from devtools.git_source import git_source
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_object_list,
+    string_keyed_mapping,
+)
 
 PARALLEL_SHARD = "parallel-worker"
 SERIAL_SHARD = "serial-plan-subset"
@@ -49,12 +53,12 @@ def write_json(path: Path, value: object) -> None:
 
 def read_nodes(path: Path) -> tuple[CollectedNode, ...]:
     payload: object = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(payload, list) or not payload:
+    if not is_object_list(payload) or not payload:
         raise ValueError("pytest plan requires a nonempty collection")
     nodes: list[CollectedNode] = []
     seen: set[str] = set()
     for row in payload:
-        if not isinstance(row, list) or len(row) != 2:
+        if not is_object_list(row) or len(row) != 2:
             raise ValueError("invalid collection node")
         node, serial = row
         if type(node) is not str or not node.startswith("tests/") or "::" not in node:
@@ -89,7 +93,7 @@ def partition_nodes(nodes: tuple[CollectedNode, ...], limit: int) -> tuple[Shard
         loads[worker] += count
         assignment[file] = worker
     lanes: list[list[CollectedNode]] = [[] for _ in loads]
-    serial_nodes = []
+    serial_nodes: list[CollectedNode] = []
     for node, serial in nodes:
         row = (node, serial)
         if serial:
@@ -129,17 +133,17 @@ def _pytest_job(
 def _check_phases(path: Path, nodes: tuple[str, ...]) -> None:
     """Require one passing setup, call and teardown per planned node."""
     with path.open(encoding="utf-8") as stream:
-        initial = json.loads(next(stream, "null"))
+        initial = string_keyed_mapping(json.loads(next(stream, "null")))
         if (
-            not isinstance(initial, dict)
+            initial is None
             or initial.get("phase") != "collection"
             or initial.get("selected_items") != len(nodes)
         ):
             raise ValueError(f"incomplete worker collection evidence in {path}")
         for node in nodes:
             for phase in ("setup", "call", "teardown"):
-                row = json.loads(next(stream, "null"))
-                if not isinstance(row, dict) or (
+                row = string_keyed_mapping(json.loads(next(stream, "null")))
+                if row is None or (
                     row.get("nodeid"),
                     row.get("phase"),
                     row.get("outcome"),
@@ -147,9 +151,9 @@ def _check_phases(path: Path, nodes: tuple[str, ...]) -> None:
                     raise ValueError(
                         f"missing, repeated or unsuccessful {phase} for {node}"
                     )
-        end = json.loads(next(stream, "null"))
+        end = string_keyed_mapping(json.loads(next(stream, "null")))
         if (
-            not isinstance(end, dict)
+            end is None
             or end.get("status") != "finished"
             or end.get("exitstatus") != 0
             or end.get("truncated") is not False
@@ -270,7 +274,7 @@ def run_plan(request: Mapping[str, Any], junit: Path) -> int:
         return 1
     nodes = read_nodes(authoritative)
     shards = partition_nodes(nodes, limit)
-    jobs = []
+    jobs: list[Job] = []
     for shard in shards:
         child = directory / shard.name
         child.mkdir()

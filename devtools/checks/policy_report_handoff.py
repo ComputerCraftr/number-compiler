@@ -119,7 +119,7 @@ def configure(
     generation: str,
     environment: dict[str, str],
 ) -> None:
-    """Pass only this run's recognized report to its serial all-suite child."""
+    """Pass only this run's recognized report to its all-suite test processes."""
     environment.pop(POLICY_REPORT_ENV, None)
     if (
         name != "all"

@@ -51,7 +51,7 @@ def run_quality_workers(
 def run_quality_plan(request: Mapping[str, Any], directory: Path) -> int:
     pool = WorkerPool()
     limit = worker_limit(int(request["workers"]))
-    jobs = []
+    jobs: list[Job] = []
     for name, command in request["commands"]:
         if name not in INDEPENDENT_QUALITY:
             raise ValueError("quality worker is outside the read-only selection")

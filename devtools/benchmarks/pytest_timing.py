@@ -1,4 +1,4 @@
-"""Opt-in bounded phase timing for interrupted serial pytest diagnostics.
+"""Opt-in bounded phase timing for serial runs and isolated pytest workers.
 
 The shared release runner loads this plugin and selects a fresh output path.
 No runtime is cached; timings are observations, not alternate timeout settings.

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from devtools.checks import pytest_plan, release_workers
+from devtools.checks import process_guard, pytest_plan, release_workers
 from devtools.checks.process_guard import MEMORY_BUDGET_ENV
 from devtools.checks.test_run_evidence import (
     EXECUTION_MODE,
@@ -194,3 +194,26 @@ def test_merged_release_is_bound_to_partition_results_and_guard(tmp_path: Path) 
     (directory / "outcomes.json").write_text('[{"name":"worker-1","returncode":1}]')
     with pytest.raises(ValueError, match="unsuccessful process"):
         validate_parallel_release(junit, root, require_acceptance=True)
+
+
+def test_one_guard_measures_the_workers_together(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        process_guard, "memory_reader", lambda: ("fixture", lambda _: 10)
+    )
+    script = (
+        "import subprocess,sys; "
+        "children=[subprocess.Popen([sys.executable,'-c','import time; time.sleep(3)']) "
+        "for _ in range(2)]; "
+        "[child.wait() for child in children]"
+    )
+    result = process_guard.run_guarded(
+        (sys.executable, "-c", script),
+        output=tmp_path / "aggregate.log",
+        memory_bytes=25,
+        timeout=5,
+    )
+    assert result.outcome == "memory_limit"
+    assert result.sampled_peak_bytes == 30
+    assert result.cleanup_confirmed
