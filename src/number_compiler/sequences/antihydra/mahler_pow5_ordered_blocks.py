@@ -49,6 +49,7 @@ if TYPE_CHECKING:
 _MAX_EXPONENT = 4096
 _MAX_BLOCK_ROWS = 64
 _MAX_SPATIAL_WIDTH = 32
+_MAX_ORDERED_SPATIAL_WIDTH = 64
 # 5**8 is the last whole row with a six-column settled action.
 _SETTLED_SPATIAL_END = 8
 _SPATIAL_DIGIT_BITS = 24
@@ -750,14 +751,19 @@ class Pow5OrderedBlockSource:
             width = (
                 self._value.bit_length() + _SPATIAL_DIGIT_BITS - 1
             ) // _SPATIAL_DIGIT_BITS
-            if 1 <= width <= _MAX_SPATIAL_WIDTH:
+            if 1 <= width <= _MAX_ORDERED_SPATIAL_WIDTH:
                 span = min(max_rows, 4, _MAX_EXPONENT - self._exponent)
                 if max_coefficients < span * (width + span):
                     span = max(1, min(span, max_coefficients // (width + span)))
-                if max_coefficients >= span * (
-                    width + span
-                ) and self._spatial_trace.has_ordered_hit(
+                reusable = self._spatial_trace.has_ordered_hit(
                     self._value, width, span, self._macro
+                )
+                # An issued macro carries the exact packed source beyond the
+                # raw trace's width limit. The explicit macro opt-in may compile
+                # the next wide band cold, with its full reservation charged.
+                wide_successor = width > _MAX_SPATIAL_WIDTH and self._macro is not None
+                if max_coefficients >= span * (width + span) and (
+                    reusable or wide_successor
                 ):
                     from number_compiler.arithmetic.automata.ordered_spatial_band import (
                         candidate_words,

@@ -132,7 +132,7 @@ def test_raw_trace_retains_whole_nonterminal_for_promotion(
 
         monkeypatch.setattr(traces, "_trace_leaf", checked)
         response = trace.issue_ordered(_packed(following), 32, 4, None)
-        assert protected in dict(response.cache)
+        assert bands._action_key(protected) in dict(response.cache)
         _check(response, following, 4)
     assert ledger.nodes == ledger.entries == 0
 
@@ -306,6 +306,7 @@ def test_macro_binding_rejects_recycled_ids_and_changed_children(
 def test_ordered_macro_builds_each_complete_leaf_key_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.delenv("NUMBER_COMPILER_ENABLE_CF_CONTINUANT", raising=False)
     source = 11111111111111111111111111111111
     seen: set[tuple[int, ...]] = set()
     leaf = traces._trace_leaf
@@ -319,3 +320,124 @@ def test_ordered_macro_builds_each_complete_leaf_key_once(
     response = bands.compile_ordered_spatial_band(_packed(source), 32, 4, None)
     assert seen
     _check(response, source, 4)
+
+
+def test_fused_spatial_leaf_matches_literal_and_whole_hit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The complete action wins before native dispatch; carries affect misses."""
+    from number_compiler.kernels import native_continuant_module
+
+    native = getattr(native_continuant_module(), "spatial_ordered_tile", None)
+    if not callable(native):
+        # Wheels without the optional extension retain the exact Python path.
+        monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_CONTINUANT", "1")
+        _check(
+            bands.compile_ordered_spatial_band(_packed(123456789), 9, 4, None),
+            123456789,
+            4,
+        )
+        return
+    calls = []
+
+    class Module:
+        @staticmethod
+        def spatial_ordered_tile(*args: object) -> object:
+            calls.append(args)
+            return native(*args)
+
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_CONTINUANT", "1")
+    monkeypatch.setattr(bands, "native_continuant_module", Module)
+    rng = Random(43017)
+    for width in (1, 8, 16, 17, 32):
+        for span in range(1, 5):
+            source = rng.randrange(10 ** (width - 1), 10**width)
+            previous = bands.compile_ordered_spatial_band(
+                _packed(source), width, span, None
+            )
+            _check(previous, source, span)
+            before = len(calls)
+            assert (
+                bands.compile_ordered_spatial_band(
+                    _packed(source), width, span, previous
+                )
+                is previous
+            )
+            assert len(calls) == before
+    assert calls
+
+
+def test_lower_halo_quotient_preserves_each_incoming_carry() -> None:
+    # Exhaustive causal halos up to four digits, not only the final row.
+    for span in range(1, 5):
+        for below in range(span + 1):
+            observed: dict[int, tuple[int, ...]] = {}
+            for lower in range(10**below):
+                packed = sum(
+                    int(d) << (24 * i)
+                    for i, d in enumerate(f"{lower:0{below}d}"[::-1][:below])
+                )
+                action = bands._action_key((packed, 1, below, span))
+                carries = tuple(
+                    (5**tick * lower) // 10**below for tick in range(1, span + 1)
+                )
+                assert observed.setdefault(action[2], carries) == carries
+
+
+def test_wide_ordered_band_carry_and_exact_fallback() -> None:
+    previous = None
+    for width in (33, 47, 64):
+        value = int("1" + "09" * ((width - 1) // 2) + ("0" if width % 2 == 0 else ""))
+        assert len(str(value)) == width
+        response = bands.compile_ordered_spatial_band(
+            _packed(value), width, 4, previous
+        )
+        _check(response, value, 4)
+        previous = response
+    with pytest.raises(ValueError, match="width"):
+        bands.compile_ordered_spatial_band(_packed(10**64), 65, 4, None)
+
+
+def test_live_wide_macro_successor_uses_authenticated_packed_source(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_SPATIAL_MACRO", "1")
+    ledger = ResourceLedger(max_nodes=1_000_000)
+    with Pow5OrderedBlockSource(ledger, spatial=True) as source:
+        while source._width < 32:
+            source.next_block(1, 200)
+        assert source._spatial_trace is not None and source._spatial_value
+        source._spatial_trace.issue(source._value, source._width, 4)
+        source.next_block(4, 1000)
+        assert source._width == 35 and source._exponent == 49
+        assert source._macro is not None
+
+        def forbidden(*_args: object, **_kwargs: object) -> None:
+            pytest.fail("wide packed successor fell back to physical rows")
+
+        with monkeypatch.context() as guard:
+            guard.setattr(traces.Pow5SpatialTrace, "issue", forbidden)
+            guard.setattr(Pow5OrderedBlockSource, "_geometric_rows", forbidden)
+            block = source.next_block(4, 1000)
+            assert block.product == _literal("".join(str(5**n) for n in range(50, 54)))
+            assert source._macro is not None and source._spatial_value
+            assert source._value == _packed(5**53)
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_live_wide_macro_budget_refusal_falls_back_exactly(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_SPATIAL_MACRO", "1")
+    ledger = ResourceLedger(max_nodes=1_000_000)
+    with Pow5OrderedBlockSource(ledger, spatial=True) as source:
+        while source._width < 32:
+            source.next_block(1, 200)
+        assert source._spatial_trace is not None
+        source._spatial_trace.issue(source._value, source._width, 4)
+        source.next_block(4, 1000)
+        ledger.max_cache_entries = ledger.entries
+        block = source.next_block(4, 1000)
+        assert block.product == _literal("".join(str(5**n) for n in range(50, 54)))
+        assert not source._spatial_value and source._macro is None
+    assert ledger.nodes == ledger.entries == 0

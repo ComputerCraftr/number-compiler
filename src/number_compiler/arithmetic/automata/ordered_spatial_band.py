@@ -9,6 +9,7 @@ leaves retain digit lanes for explicit subinterval demands.
 
 from __future__ import annotations
 
+import os
 from typing import NamedTuple
 
 from number_compiler.arithmetic.automata import carry_spacetime_trace as packed
@@ -17,6 +18,7 @@ from number_compiler.arithmetic.fields.ordered_matrix import (
     MatrixEntries,
     multiply_entries,
 )
+from number_compiler.kernels import native_continuant_module
 
 BandKey = tuple[int, int, int, int]
 _IDENTITY = (1, 0, 0, 1)
@@ -33,12 +35,16 @@ def _fold(digits: bytes) -> MatrixEntries:
 
 def _zero_prefixes() -> tuple[MatrixEntries, ...]:
     values = [_IDENTITY]
-    for _ in range(36):
+    for _ in range(68):
         values.append(multiply_entries(values[-1], _ZERO_DIGIT))
     return tuple(values)
 
 
 _ZERO_PREFIXES = _zero_prefixes()
+_ZERO_INVERSES = tuple(
+    (d, -b, -c, a) if index % 2 == 0 else (-d, b, c, -a)
+    for index, (a, b, c, d) in enumerate(_ZERO_PREFIXES)
+)
 
 
 class _RowAction(NamedTuple):
@@ -131,8 +137,21 @@ def _split(length: int) -> int:
 def _band_key(source24: int, start: int, length: int, span: int) -> BandKey:
     """Include exactly the lower causal halo of this spatial cut."""
     below = min(start, span)
-    inlet = (source24 >> (24 * (start - below))) & packed._LOW_MASKS[length + below]
+    inlet = (source24 >> (24 * (start - below))) & ((1 << (24 * (length + below))) - 1)
     return inlet, length, below, span
+
+
+def _action_key(key: BandKey) -> BandKey:
+    """Replace the lower halo by its complete sequence of incoming carries.
+
+    At tick t the incoming carry is floor(C / 5**(span-t)), where
+    C=floor(5**span * lower / 10**below). Thus the final carry C
+    determines every earlier carry, without admitting a source epoch.
+    """
+    inlet, width, below, span = key
+    lower = sum(((inlet >> (24 * i)) & 15) * 10**i for i in range(below))
+    carry = (5**span * lower) // (10**below)
+    return inlet >> (24 * below), width, carry, span
 
 
 def _candidate_words(width: int, span: int) -> int:
@@ -157,22 +176,41 @@ _CANDIDATE_WORDS = tuple(
 
 
 def candidate_words(width: int, span: int) -> int:
-    return _CANDIDATE_WORDS[width - 1][span - 1]
+    if width <= 32:
+        return _CANDIDATE_WORDS[width - 1][span - 1]
+    return _candidate_words(width, span)
 
 
 def _leaf(key: BandKey, values: tuple[int, ...] | None = None) -> SpatialBand:
     inlet, width, below, span = key
+    native_rows = None
+    if values is None and os.environ.get("NUMBER_COMPILER_ENABLE_CF_CONTINUANT") == "1":
+        native = getattr(native_continuant_module(), "spatial_ordered_tile", None)
+        if callable(native):
+            native_rows = native(
+                inlet.to_bytes(3 * (width + below), "little")[::3],
+                width,
+                below,
+                span,
+                False,
+            )
+            values = tuple(int.from_bytes(row[0], "little") for row in native_rows)
     if values is None:
         values = packed._trace_leaf(inlet, width, below, span)
     actions = []
-    for value in values:
-        digits = value.to_bytes(3 * width, "big")[2::3]
+    for index, value in enumerate(values):
         significant = (value.bit_length() + 23) // 24
-        trimmed = _fold(digits[width - significant :])
-        if significant == width:
-            padded = trimmed
+        if native_rows is not None:
+            padded = native_rows[index][1]
+            trimmed = multiply_entries(_ZERO_INVERSES[width - significant], padded)
         else:
-            padded = multiply_entries(_ZERO_PREFIXES[width - significant], trimmed)
+            digits = value.to_bytes(3 * width, "big")[2::3]
+            trimmed = _fold(digits[width - significant :])
+            padded = (
+                trimmed
+                if significant == width
+                else multiply_entries(_ZERO_PREFIXES[width - significant], trimmed)
+            )
         actions.append(_RowAction(significant, padded, trimmed))
     return SpatialBand(key, tuple(actions), values[-1], leaf_rows=values)
 
@@ -207,13 +245,13 @@ def compile_ordered_spatial_band(
     The cache is query-owned and bounded by the preceding tree. A hit
     needs neither a packed convolution nor a refold of the output digits.
     """
-    if type(width) is not int or not 1 <= width <= 32:
+    if type(width) is not int or not 1 <= width <= 64:
         raise ValueError("ordered spatial source width outside bounded kernel")
     if type(span) is not int or not 1 <= span <= 4:
         raise ValueError("ordered spatial span outside bounded kernel")
     if type(source24) is not int or not 0 <= source24 < 1 << (24 * width):
         raise ValueError("ordered spatial source outside its declared width")
-    ones = packed._LANE_ONES[width]
+    ones = ((1 << (24 * width)) - 1) // ((1 << 24) - 1)
     if source24 & ~(15 * ones) or (source24 + 6 * ones) & (16 * ones):
         raise ValueError("invalid decimal lane in ordered spatial source")
     if width > 1 and not source24 >> (24 * (width - 1)):
@@ -233,12 +271,13 @@ def compile_ordered_spatial_band(
     while pending:
         lo, length, joining = pending.pop()
         key = _band_key(source24, lo, length, span)
+        action = _action_key(key)
         if joining:
             high = values.pop()
             low = values.pop()
             found = _join(key, low, high)
         else:
-            found = new.get(key) or old.get(key)
+            found = new.get(action) or old.get(action)
             if found is None:
                 # Promote an issued raw tile without dispatching its terminal.
                 lanes = None if raw is None else raw.get(key)
@@ -256,7 +295,7 @@ def compile_ordered_spatial_band(
                         )
                         continue
                     found = _leaf(key)
-        new[key] = found
+        new[action] = found
         values.append(found)
 
     assert len(values) == 1
@@ -289,7 +328,7 @@ def has_reusable_band(
     while pending:
         lo, length = pending.pop()
         key = _band_key(source24, lo, length, span)
-        if key in old or (length > 16 and key in raw):
+        if _action_key(key) in old or (length > 16 and key in raw):
             return True
         mid = _split(length)
         if mid:

@@ -163,6 +163,70 @@ PyObject *ordered_product(PyObject * /*unused*/, PyObject *args) {
                          static_cast<unsigned long long>(c),
                          static_cast<unsigned long long>(d));
 }
+// A spatial macro miss: consume one bounded inlet (including the exact
+// lower halo) and emit its fixed-width row matrices and packed local lanes.
+// The Python Hashlife owner looks up the complete response before this call.
+PyObject *spatial_ordered_tile(PyObject * /*unused*/, PyObject *args) {
+    const char *source = nullptr;
+    Py_ssize_t length = 0;
+    int width = 0, below = 0, span = 0, include = 0;
+    if (!PyArg_ParseTuple(args, "y#iiip", &source, &length, &width, &below,
+                          &span, &include)) {
+        return nullptr;
+    }
+    if (width < 1 || width > 16 || below < 0 || below > 4 ||
+        span < 0 || span > 4 || below > span || span + include == 0 ||
+        length != width + below) {
+        PyErr_SetString(PyExc_ValueError, "spatial tile geometry outside native bounds");
+        return nullptr;
+    }
+    std::array<unsigned, 20> digits{};
+    for (int i = 0; i < length; ++i) {
+        digits[i] = static_cast<unsigned char>(source[i]);
+        if (digits[i] > 9) {
+            PyErr_SetString(PyExc_ValueError, "invalid decimal spatial inlet");
+            return nullptr;
+        }
+    }
+    PyObject *out = PyTuple_New(span + include);
+    if (out == nullptr) return nullptr;
+    int index = 0;
+    for (int tick = 0; tick <= span; ++tick) {
+        if (tick) {
+            unsigned carry = 0;
+            for (int i = 0; i < length; ++i) {
+                const unsigned v = 5 * digits[i] + carry;
+                digits[i] = v % 10;
+                carry = v / 10;
+            }
+        } else if (!include) {
+            continue;
+        }
+        std::array<char, 48> packed{};
+        for (int i = 0; i < width; ++i) {
+            packed[3*i] = static_cast<char>(digits[below+i]);
+        }
+        std::uint64_t a=1, b=0, c=0, d=1;
+        int i=width-1;
+        if (width & 1) {
+            a = digits[below+i]+1; b=1; c=1; d=0; --i;
+        }
+        // Same bounded two-column word-RAM alphabet as ordered_product.
+        for (; i >= 1; i -= 2) {
+            const auto w = alphabet[10*digits[below+i]+digits[below+i-1]];
+            const auto aa=a*w.a+b*w.c, bb=a*w.b+b*w.d;
+            const auto cc=c*w.a+d*w.c, dd=c*w.b+d*w.d;
+            a=aa; b=bb; c=cc; d=dd;
+        }
+        PyObject *row = Py_BuildValue("(y#(KKKK))", packed.data(),
+            static_cast<Py_ssize_t>(3*width),
+            static_cast<unsigned long long>(a), static_cast<unsigned long long>(b),
+            static_cast<unsigned long long>(c), static_cast<unsigned long long>(d));
+        if (row == nullptr) { Py_DECREF(out); return nullptr; }
+        PyTuple_SET_ITEM(out, index++, row);
+    }
+    return out;
+}
 // Each 32-byte record is the MSD-first continuant up to this cut. The
 // buffer is private to the issuing process and uses its native byte order.
 PyObject *prefix_bank(DecimalWord input) {
@@ -481,6 +545,12 @@ PyMethodDef methods[] = {
         "Compile two ordered pairs of settled rows.",
     },
 #endif
+    {
+        "spatial_ordered_tile",
+        spatial_ordered_tile,
+        METH_VARARGS,
+        "Compile a bounded spatial inlet into exact ordered row actions.",
+    },
     {
         "ordered_product",
         ordered_product,
