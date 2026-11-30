@@ -24,7 +24,7 @@ from number_compiler.sequences.collatz.execution.block_power import (
     CollatzPhysicalBlockEffect,
     PoweredCollatzTerm,
 )
-from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 from tests.support.assertions import assert_rejected_atomically
 
 
@@ -199,7 +199,7 @@ def test_public_constructor_aliases_reject_before_source_work(
 ) -> None:
     value = cast(int, value)
     module = (
-        "number_compiler.sequences.reverse_add.power"
+        "number_compiler.sequences.reverse_add.execution.power"
         if family == "reverse"
         else "number_compiler.sequences.collatz.execution.block_power"
     )
@@ -293,7 +293,8 @@ def test_number_compiler_rejects_aliases_before_powered_construction(
 ) -> None:
     value = cast(int, value)
     monkeypatch.setattr(
-        "number_compiler.sequences.reverse_add.power.ReverseAddPoweredTerm", forbidden
+        "number_compiler.sequences.reverse_add.execution.power.ReverseAddPoweredTerm",
+        forbidden,
     )
     monkeypatch.setattr(
         "number_compiler.sequences.collatz.execution.block_power.PoweredCollatzTerm",

@@ -11,9 +11,11 @@ from pathlib import Path
 import pytest
 
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.reverse_add.q19_broadword_publisher import PackedQ19
-from number_compiler.sequences.reverse_add.q19_carry_window import (
+from number_compiler.sequences.reverse_add.carry_boundary.q19_carry_window import (
     completed_continuation,
+)
+from number_compiler.sequences.reverse_add.execution.q19_broadword_publisher import (
+    PackedQ19,
 )
 
 pytestmark = pytest.mark.validation
@@ -130,7 +132,7 @@ def test_warm_q19_frontier_uses_native_suffix_without_step_replay(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     pytest.importorskip("number_compiler.kernels._reverse_quotients")
-    from number_compiler.sequences.reverse_add.q19_output import (
+    from number_compiler.sequences.reverse_add.execution.q19_output import (
         ReversePairQ19OutputOwner,
     )
 

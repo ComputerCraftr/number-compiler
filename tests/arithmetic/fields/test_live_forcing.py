@@ -169,7 +169,7 @@ def test_closed_arena_invalidates_projection() -> None:
 
 
 def test_modular_projection_cannot_be_published_as_exact_source() -> None:
-    from number_compiler.sequences.reverse_add.source_images import (
+    from number_compiler.sequences.reverse_add.admission.source_images import (
         ReverseSourceImageWorkspace,
     )
 

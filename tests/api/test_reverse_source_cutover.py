@@ -14,13 +14,13 @@ from number_compiler.arithmetic.functions import residual
 from number_compiler.hashlife.execution.tile_causal import CausalTileEngine
 from number_compiler.hashlife.observation.hashlife_projection import HashLifeBlockIndex
 from number_compiler.resources.metric_collection import collect_ledger_metrics
-from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
-from number_compiler.sequences.reverse_add.source_images import (
+from number_compiler.sequences.reverse_add.admission.source_images import (
     ReverseSourceImageAdapter,
 )
-from number_compiler.sequences.reverse_add.source_workspace import (
+from number_compiler.sequences.reverse_add.admission.source_workspace import (
     ReverseSourceImageWorkspace,
 )
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 from tests.support.oeis import oeis_rows
 from tests.support.reverse_cutover import (
     assert_completed_child_work,

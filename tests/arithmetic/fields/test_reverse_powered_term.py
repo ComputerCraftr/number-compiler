@@ -8,8 +8,8 @@ import pytest
 from number_compiler.api.number_api import NumberCompiler
 from number_compiler.api.query_types import ReverseAddTermQuery
 from number_compiler.arithmetic.fields.radix import digits_lsd, value_from_lsd_digits
-from number_compiler.sequences.reverse_add.extent import ReverseAddExtent
-from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+from number_compiler.sequences.reverse_add.execution.extent import ReverseAddExtent
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 from tests.support.power_assertions import assert_binary_power_bound
 
 
@@ -71,7 +71,7 @@ def test_number_api_keeps_reverse_add_width_exact_and_lazy() -> None:
 def test_direct_digit_projection_has_no_ordinary_temporal_successor_loop(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import number_compiler.sequences.reverse_add.digits as reverse_digits
+    import number_compiler.sequences.reverse_add.carry_boundary.digits as reverse_digits
 
     def forbidden(*_args: object, **_kwargs: object) -> Never:
         raise AssertionError("ordinary successor entered powered digit projection")

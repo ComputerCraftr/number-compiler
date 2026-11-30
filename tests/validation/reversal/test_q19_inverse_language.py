@@ -10,9 +10,11 @@ import pytest
 
 from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.reverse_add.q19_output import ReversePairQ19OutputOwner
-from number_compiler.sequences.reverse_add.q19_uniform_cone import (
+from number_compiler.sequences.reverse_add.carry_boundary.q19_uniform_cone import (
     UniformConeNotAuthorized,
+)
+from number_compiler.sequences.reverse_add.execution.q19_output import (
+    ReversePairQ19OutputOwner,
 )
 from tests.support.q19_tiles import physical_seed
 from tests.support.reference_arithmetic import literal_reverse_add_digits

@@ -15,7 +15,7 @@ from number_compiler.arithmetic.fields.dyadic_tile import (
 from number_compiler.hashlife.execution.tile_kernel import PrimitiveTileKernelAdapter
 from number_compiler.resources.metric_collection import collect_ledger_metrics
 from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
-from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 from tests.support.source_policy import module_sources
 
 

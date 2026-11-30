@@ -154,7 +154,9 @@ def worker(family: str, horizon: int) -> dict[str, object]:
     from number_compiler.sequences.collatz.execution.block_power import (
         PoweredCollatzTerm,
     )
-    from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+    from number_compiler.sequences.reverse_add.execution.power import (
+        ReverseAddPoweredTerm,
+    )
 
     source_before = git_source(ROOT)
     with (

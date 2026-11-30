@@ -25,12 +25,17 @@ from number_compiler.hashlife.execution.recursive_outputs import (
 )
 from number_compiler.hashlife.execution.tile_causal import CausalTileEngine
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.reverse_add import source_image_projection, source_images
-from number_compiler.sequences.reverse_add.cylinder_innovation import (
+from number_compiler.sequences.reverse_add.admission import (
+    source_image_projection,
+    source_images,
+)
+from number_compiler.sequences.reverse_add.carry_boundary.source_ports import (
+    SourceCarryPorts,
+)
+from number_compiler.sequences.reverse_add.execution.cylinder_innovation import (
     PrimitiveSuccessorClause,
 )
-from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
-from number_compiler.sequences.reverse_add.source_ports import SourceCarryPorts
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 from tests.support.reverse_cutover import forbid_uniform_context_compilation
 
 pytestmark = pytest.mark.validation

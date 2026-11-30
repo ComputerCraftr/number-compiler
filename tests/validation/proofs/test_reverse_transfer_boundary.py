@@ -28,7 +28,7 @@ from number_compiler.arithmetic.functions.finite_port_action import (
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_collection import collect_ledger_metrics
 from number_compiler.resources.stores import LedgerList
-from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 
 
 def carry_history(word: Iterable[int], incoming: int = 0) -> tuple[int, ...]:

@@ -26,7 +26,7 @@ from number_compiler.projection.digit_terminal import DigitNormalizeBlockEffect
 from number_compiler.projection.point_response import PointResponseRegister
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
-from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 from tests.support.assertions import assert_rejected_atomically
 
 if TYPE_CHECKING:

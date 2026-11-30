@@ -9,14 +9,14 @@ from typing import TYPE_CHECKING, Never
 import pytest
 
 from devtools.experiments.reverse_add import uniform_projection_reference
-from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 
 if TYPE_CHECKING:
-    from number_compiler.sequences.reverse_add.q19_output import (
-        ReversePairOutputOccurrence,
-    )
-    from number_compiler.sequences.reverse_add.source_workspace import (
+    from number_compiler.sequences.reverse_add.admission.source_workspace import (
         ReverseSourceImageWorkspace,
+    )
+    from number_compiler.sequences.reverse_add.execution.q19_output import (
+        ReversePairOutputOccurrence,
     )
 
 
@@ -24,7 +24,9 @@ def assert_q19_output_authority(
     term: ReverseAddPoweredTerm,
 ) -> tuple[ReverseSourceImageWorkspace, ReversePairOutputOccurrence]:
     """Authenticate the issued decimal output independently of legacy owners."""
-    from number_compiler.sequences.reverse_add.source_images import ReverseImagePayload
+    from number_compiler.sequences.reverse_add.admission.source_images import (
+        ReverseImagePayload,
+    )
 
     workspace = term.published_workspace
     assert workspace is not None

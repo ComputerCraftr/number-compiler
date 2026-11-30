@@ -191,7 +191,7 @@ def _render_value_body(
         PoweredCollatzTermPayload,
         PoweredReverseAddTermPayload,
     )
-    from number_compiler.sequences.reverse_add.extent import ReverseAddExtent
+    from number_compiler.sequences.reverse_add.execution.extent import ReverseAddExtent
 
     bit_extent: Extent
     if isinstance(term.payload, PoweredReverseAddTermPayload):

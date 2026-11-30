@@ -134,7 +134,7 @@ def reverse_transfer(
             else payload.term.temporal_moments(modulus=request.modulus)
         )
         return {**asdict(result), "execution_authority": False}
-    from number_compiler.sequences.reverse_add.source_transfer import (
+    from number_compiler.sequences.reverse_add.admission.source_transfer import (
         source_transfer_packet,
     )
 

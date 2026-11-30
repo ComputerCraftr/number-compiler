@@ -15,7 +15,7 @@ from number_compiler.hashlife.execution.field_images import (
     SourceCellArena,
 )
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.reverse_add.field_action import (
+from number_compiler.sequences.reverse_add.carry_boundary.field_action import (
     ReverseActionAutomorphisms,
     ReverseFieldActionArena,
     ReverseGeometry,

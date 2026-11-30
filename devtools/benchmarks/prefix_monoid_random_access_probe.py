@@ -15,7 +15,9 @@ from number_compiler.sequences.collatz.carry_boundary.parity import (
     collatz_parity_prefix_index,
     collatz_parity_word,
 )
-from number_compiler.sequences.reverse_add.digits import reverse_add_orbit_formulas
+from number_compiler.sequences.reverse_add.carry_boundary.digits import (
+    reverse_add_orbit_formulas,
+)
 
 ROOT = repository_root()
 

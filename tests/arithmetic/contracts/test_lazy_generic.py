@@ -28,8 +28,10 @@ from number_compiler.projection.digit_terminal import DigitNormalizeBlockEffect
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_collection import collect_ledger_metrics
 from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
-from number_compiler.sequences.reverse_add.compilation import compile_reverse_pair_power
-from number_compiler.sequences.reverse_add.power import (
+from number_compiler.sequences.reverse_add.admission.compilation import (
+    compile_reverse_pair_power,
+)
+from number_compiler.sequences.reverse_add.execution.power import (
     ReverseAddPoweredTerm,
     pair_field_from_integer,
 )

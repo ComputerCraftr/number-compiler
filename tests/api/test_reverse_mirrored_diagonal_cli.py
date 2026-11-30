@@ -9,7 +9,7 @@ import pytest
 
 from number_compiler.api.cli import main
 from number_compiler.api.json_output import is_string_object_mapping
-from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 
 
 def _forbidden(*_args: object, **_kwargs: object) -> Never:
@@ -82,7 +82,9 @@ def test_out_of_range_center_request_refuses_before_construction(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from number_compiler.sequences.reverse_add import temporal_mirrored_diagonal
+    from number_compiler.sequences.reverse_add.carry_boundary import (
+        temporal_mirrored_diagonal,
+    )
 
     monkeypatch.setattr(
         temporal_mirrored_diagonal, "native_decimal_string_transport", _forbidden
@@ -140,7 +142,7 @@ def test_center_request_rejects_nondecimal_source(
 def test_extended_center_cli_reports_literal_endpoint_and_refuses_before_tick(
     capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from number_compiler.sequences.reverse_add import (
+    from number_compiler.sequences.reverse_add.carry_boundary import (
         temporal_mirrored_diagonal as diagonal,
     )
 

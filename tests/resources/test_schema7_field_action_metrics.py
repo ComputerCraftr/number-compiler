@@ -469,7 +469,7 @@ def test_reverse_field_actions_are_owner_validated_semantic_nodes() -> None:
     from number_compiler.resources.field_action_payload_audit import (
         audit_field_action_payloads,
     )
-    from number_compiler.sequences.reverse_add.field_action import (
+    from number_compiler.sequences.reverse_add.carry_boundary.field_action import (
         ReverseActionAutomorphisms,
         ReverseFieldActionArena,
     )
@@ -493,7 +493,7 @@ def test_reverse_field_actions_are_owner_validated_semantic_nodes() -> None:
 
 
 def test_unbounded_reverse_semantic_key_rejects_before_publication() -> None:
-    from number_compiler.sequences.reverse_add.field_action import (
+    from number_compiler.sequences.reverse_add.carry_boundary.field_action import (
         ReverseActionAutomorphisms,
         ReverseFieldActionArena,
     )

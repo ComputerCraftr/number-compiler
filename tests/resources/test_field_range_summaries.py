@@ -11,7 +11,7 @@ from number_compiler.hashlife.execution.field_image_summaries import (
     ParametricFieldImageSummary,
 )
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.reverse_add.recursive_cutover import (
+from number_compiler.sequences.reverse_add.execution.recursive_cutover import (
     ReverseRecursiveTemporalCutover,
 )
 

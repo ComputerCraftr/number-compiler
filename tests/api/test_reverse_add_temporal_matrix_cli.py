@@ -6,7 +6,7 @@ import pytest
 
 from number_compiler.api import cli, cli_render
 from number_compiler.api.cli_requests import parse_request
-from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 
 
 def _no_render(*args: object, **kwargs: object) -> None:

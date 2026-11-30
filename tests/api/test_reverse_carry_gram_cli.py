@@ -90,7 +90,7 @@ def test_ordered_carry_gram_packet(
 def test_other_demands_do_not_build_carry_gram(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from number_compiler.sequences.reverse_add import q19_gram_observation
+    from number_compiler.sequences.reverse_add.execution import q19_gram_observation
 
     def forbidden(*_args: object, **_kwargs: object) -> object:
         raise AssertionError("unrequested carry correlation was evaluated")
@@ -131,10 +131,10 @@ def test_carry_gram_refusal_releases_source_scratch() -> None:
     )
     from number_compiler.arithmetic.fields.radix import digits_lsd
     from number_compiler.resources.ledger import ResourceLedger
-    from number_compiler.sequences.reverse_add.q19_gram_observation import (
+    from number_compiler.sequences.reverse_add.execution.q19_gram_observation import (
         source_carry_gram,
     )
-    from number_compiler.sequences.reverse_add.q19_output import (
+    from number_compiler.sequences.reverse_add.execution.q19_output import (
         ReversePairQ19OutputOwner,
     )
 
@@ -159,13 +159,13 @@ def test_carry_gram_interrupted_fold_releases_scratch(
 ) -> None:
     from number_compiler.arithmetic.fields.radix import digits_lsd
     from number_compiler.resources.ledger import ResourceLedger
-    from number_compiler.sequences.reverse_add.q19_gram_observation import (
-        source_carry_gram,
-    )
-    from number_compiler.sequences.reverse_add.q19_ordered_gram import (
+    from number_compiler.sequences.reverse_add.carry_boundary.q19_ordered_gram import (
         Q19OrderedGramAction,
     )
-    from number_compiler.sequences.reverse_add.q19_output import (
+    from number_compiler.sequences.reverse_add.execution.q19_gram_observation import (
+        source_carry_gram,
+    )
+    from number_compiler.sequences.reverse_add.execution.q19_output import (
         ReversePairQ19OutputOwner,
     )
 
@@ -192,10 +192,10 @@ def test_carry_gram_folds_repeated_q19_root_without_expansion(
 ) -> None:
     from number_compiler.arithmetic.fields.radix import digits_lsd
     from number_compiler.resources.ledger import ResourceLedger
-    from number_compiler.sequences.reverse_add.q19_gram_observation import (
+    from number_compiler.sequences.reverse_add.execution.q19_gram_observation import (
         source_carry_gram,
     )
-    from number_compiler.sequences.reverse_add.q19_output import (
+    from number_compiler.sequences.reverse_add.execution.q19_output import (
         ReversePairQ19OutputOwner,
     )
 
@@ -234,10 +234,10 @@ def test_carry_gram_rejects_foreign_and_stale_source() -> None:
 
     from number_compiler.arithmetic.fields.radix import digits_lsd
     from number_compiler.resources.ledger import ResourceLedger
-    from number_compiler.sequences.reverse_add.q19_gram_observation import (
+    from number_compiler.sequences.reverse_add.execution.q19_gram_observation import (
         source_carry_gram,
     )
-    from number_compiler.sequences.reverse_add.q19_output import (
+    from number_compiler.sequences.reverse_add.execution.q19_output import (
         ReversePairQ19OutputOwner,
     )
 
@@ -264,7 +264,7 @@ def test_carry_gram_rejects_foreign_and_stale_source() -> None:
 def test_source_gram_interns_only_three_ordered_carry_domains(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from number_compiler.sequences.reverse_add.q19_ordered_gram import (
+    from number_compiler.sequences.reverse_add.carry_boundary.q19_ordered_gram import (
         Q19OrderedGramAction,
     )
 
@@ -311,8 +311,8 @@ def test_carry_gram_rejects_bad_nonmarker_symbol_before_atom(
 
     from number_compiler.arithmetic.fields.radix import digits_lsd
     from number_compiler.resources.ledger import ResourceLedger
-    from number_compiler.sequences.reverse_add import q19_gram_observation
-    from number_compiler.sequences.reverse_add.q19_output import (
+    from number_compiler.sequences.reverse_add.execution import q19_gram_observation
+    from number_compiler.sequences.reverse_add.execution.q19_output import (
         ReversePairQ19OutputOwner,
     )
 

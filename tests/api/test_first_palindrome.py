@@ -98,7 +98,7 @@ def test_long_search_can_finish_before_prefix_budget(
 def test_partial_interval_stays_unresolved(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from number_compiler.sequences.reverse_add import q19_event_spans
+    from number_compiler.sequences.reverse_add.execution import q19_event_spans
 
     monkeypatch.setattr(q19_event_spans, "DEFAULT_EVENT_STEP_BUDGET", 4)
     assert (

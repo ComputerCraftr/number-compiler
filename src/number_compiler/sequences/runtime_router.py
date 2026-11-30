@@ -65,7 +65,7 @@ def build_certified_field_application(
     else:
         if family_hooks is not None:
             raise ValueError("reverse/add compiler has another family adapter")
-        from number_compiler.sequences.reverse_add.tile_pair_transfer import (
+        from number_compiler.sequences.reverse_add.execution.tile_pair_transfer import (
             ReverseAddFinitePairTransferFactory,
         )
 

@@ -7,11 +7,11 @@ import pytest
 from number_compiler.api import cli
 from number_compiler.api.cli_requests import parse_request
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.reverse_add import boundary_window
-from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
-from number_compiler.sequences.reverse_add.source_workspace import (
+from number_compiler.sequences.reverse_add.admission.source_workspace import (
     ReverseSourceImageWorkspace,
 )
+from number_compiler.sequences.reverse_add.carry_boundary import boundary_window
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 from tests.support.assertions import forbid_explicit_lowering
 
 

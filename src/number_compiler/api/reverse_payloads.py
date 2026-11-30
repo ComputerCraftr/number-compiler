@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Generic, Protocol, TypeVar
 from number_compiler.arithmetic.contracts.exact_tree_context import source_reads_only
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.symbolic_extent import Extent
-from number_compiler.sequences.reverse_add.extent import ReverseAddBitExtent
+from number_compiler.sequences.reverse_add.execution.extent import ReverseAddBitExtent
 
 if TYPE_CHECKING:
     from number_compiler.resources.reverse_power_metrics import (
@@ -17,7 +17,9 @@ if TYPE_CHECKING:
     )
     from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
     from number_compiler.sequences.five_reverse.term import FiveReverseTerm
-    from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+    from number_compiler.sequences.reverse_add.execution.power import (
+        ReverseAddPoweredTerm,
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,7 +27,9 @@ class PoweredReverseAddTermPayload:
     term: ReverseAddPoweredTerm
 
     def __post_init__(self) -> None:
-        from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+        from number_compiler.sequences.reverse_add.execution.power import (
+            ReverseAddPoweredTerm,
+        )
 
         if type(self.term) is not ReverseAddPoweredTerm:
             raise TypeError("powered reverse payload requires its exact term type")

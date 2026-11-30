@@ -147,7 +147,7 @@ def test_direct_recovery_cancels_before_sign_and_retains_terminal_seam() -> None
 
 
 def test_direct_events_do_not_grant_source_authority_from_residue_range() -> None:
-    from number_compiler.sequences.reverse_add.source_images import (
+    from number_compiler.sequences.reverse_add.admission.source_images import (
         ReverseSourceImageWorkspace,
     )
 
@@ -317,7 +317,7 @@ def test_translated_view_keeps_physical_order() -> None:
 
 
 def test_recovered_modular_carry_is_not_source_admission() -> None:
-    from number_compiler.sequences.reverse_add.source_images import (
+    from number_compiler.sequences.reverse_add.admission.source_images import (
         ReverseSourceImageWorkspace,
     )
 
@@ -370,10 +370,12 @@ def test_bounded_orbit_crosses_growth_and_neutral_runs(seed: int) -> None:
 
 def test_seven_symbol_witness_uses_authenticated_primitive_owner() -> None:
     from number_compiler.arithmetic.contracts.scoped_handles import ExactSource
-    from number_compiler.sequences.reverse_add.cylinder_innovation import (
+    from number_compiler.sequences.reverse_add.carry_boundary.source_ports import (
+        SourceCarryPorts,
+    )
+    from number_compiler.sequences.reverse_add.execution.cylinder_innovation import (
         primitive_successor_clause,
     )
-    from number_compiler.sequences.reverse_add.source_ports import SourceCarryPorts
 
     ledger = ResourceLedger()
     arena = SymbolicInnovationArena(ledger)

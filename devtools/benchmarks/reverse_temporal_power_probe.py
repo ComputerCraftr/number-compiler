@@ -44,7 +44,9 @@ def _metric_int(value: object) -> int:
 
 
 def _construction_rows() -> list[dict[str, int | float]]:
-    from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+    from number_compiler.sequences.reverse_add.execution.power import (
+        ReverseAddPoweredTerm,
+    )
 
     rows: list[dict[str, int | float]] = []
     for generation in CONSTRUCTION_INDICES:
@@ -80,7 +82,9 @@ def _scalar_digit(generation: int, position: int) -> int:
 
 
 def production_projection_rows() -> list[dict[str, object]]:
-    from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+    from number_compiler.sequences.reverse_add.execution.power import (
+        ReverseAddPoweredTerm,
+    )
 
     rows: list[dict[str, object]] = []
     for generation in PROJECTION_INDICES:
@@ -190,7 +194,7 @@ def source_audit() -> dict[str, bool]:
         ROOT / "src" / "number_compiler" / "hashlife/observation/hashlife_projection.py"
     )
     reverse = source_syntax(
-        ROOT / "src" / "number_compiler" / "sequences/reverse_add/power.py"
+        ROOT / "src" / "number_compiler" / "sequences/reverse_add/execution/power.py"
     )
     (
         compatibility_names,

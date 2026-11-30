@@ -17,7 +17,9 @@ from number_compiler.arithmetic.formula.types import RadixSpec
 from number_compiler.projection.collatz_orbits.binary import collatz_values
 from number_compiler.resources.instrumentation import formula_radix_residue
 from number_compiler.sequences.collatz.execution.orbit import collatz_monoid_metrics
-from number_compiler.sequences.reverse_add.digits import reverse_add_orbit_formulas
+from number_compiler.sequences.reverse_add.carry_boundary.digits import (
+    reverse_add_orbit_formulas,
+)
 
 
 def _reverse_base(n: int, base: int) -> int:
@@ -101,7 +103,9 @@ def test_collatz_monoids_and_residue_instrumentation() -> None:
 def test_smb_formula_view_is_derived_not_duplicate_state() -> None:
     from number_compiler.arithmetic.fields.digit_formula import closed_digit_at
     from number_compiler.arithmetic.formula.smb_formula import smb_formula_view
-    from number_compiler.sequences.reverse_add.digits import pair_root_from_integer
+    from number_compiler.sequences.reverse_add.carry_boundary.digits import (
+        pair_root_from_integer,
+    )
 
     arena = FormulaArena()
     spec = RadixSpec(10)
@@ -157,7 +161,9 @@ def test_smb_and_digit_compilation_cache_by_canonical_roots() -> None:
     from number_compiler.arithmetic.formula.formula import FormulaArena
     from number_compiler.arithmetic.formula.smb_formula import smb_formula_view
     from number_compiler.arithmetic.formula.types import RadixSpec
-    from number_compiler.sequences.reverse_add.digits import pair_root_from_integer
+    from number_compiler.sequences.reverse_add.carry_boundary.digits import (
+        pair_root_from_integer,
+    )
 
     arena = FormulaArena()
     pair = pair_root_from_integer(196, arena, RadixSpec(10))
@@ -187,7 +193,7 @@ def test_canonical_output_relation_never_repopulates_tuple_cache() -> None:
 def test_next_reverse_add_digits_get_growth_from_summary_not_terminal_carry_evaluation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from number_compiler.sequences.reverse_add.digits import (
+    from number_compiler.sequences.reverse_add.carry_boundary.digits import (
         next_digit_formula,
         pair_root_from_integer,
     )
@@ -210,7 +216,9 @@ def test_growth_bit_compatibility_api_does_not_build_carry_scan(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from number_compiler.arithmetic.formula import derived
-    from number_compiler.sequences.reverse_add.digits import pair_root_from_integer
+    from number_compiler.sequences.reverse_add.carry_boundary.digits import (
+        pair_root_from_integer,
+    )
 
     arena = FormulaArena()
     spec = RadixSpec(10)

@@ -26,7 +26,7 @@ from number_compiler.arithmetic.functions.finite_function_types import (
 from number_compiler.arithmetic.functions.finite_port_action import PortVariable
 from number_compiler.hashlife.interfaces.semantic_bits import BitFunctionArena
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.reverse_add.active_output import DIGIT, F5
+from number_compiler.sequences.reverse_add.execution.active_output import DIGIT, F5
 
 
 def test_primitive_cocycle_and_swapped_affine_arguments_are_extensional() -> None:

@@ -330,10 +330,10 @@ for removed in (
 assert not any(name == 'devtools' or name.startswith('devtools.') for name in sys.modules)
 from number_compiler.api.cli import main
 from unittest.mock import patch
-from number_compiler.sequences.reverse_add.recursive_cutover import (
+from number_compiler.sequences.reverse_add.execution.recursive_cutover import (
     ReverseRecursiveTemporalCutover,
 )
-from number_compiler.sequences.reverse_add.recursive_adapters import ReverseRecursiveFieldAdapter
+from number_compiler.sequences.reverse_add.execution.recursive_adapters import ReverseRecursiveFieldAdapter
 leaf_compile = ReverseRecursiveFieldAdapter.compile_completed
 def require_completed_children(self, action, source):
     assert self.sources.resolve(source).level == 0, 'parent recompiled original source'

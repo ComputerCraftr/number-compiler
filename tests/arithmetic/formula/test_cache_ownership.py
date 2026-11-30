@@ -27,7 +27,9 @@ from number_compiler.arithmetic.formula.pair_algebra import carry_prefix_project
 from number_compiler.arithmetic.formula.smb_formula import smb_formula_view
 from number_compiler.arithmetic.formula.summary import get_summary
 from number_compiler.arithmetic.formula.types import RadixSpec
-from number_compiler.sequences.reverse_add.digits import next_digit_formula
+from number_compiler.sequences.reverse_add.carry_boundary.digits import (
+    next_digit_formula,
+)
 
 
 def test_closed_bit_cache_rejects_foreign_local_id_before_lookup() -> None:

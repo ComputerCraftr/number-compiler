@@ -82,7 +82,9 @@ if TYPE_CHECKING:
     from number_compiler.sequences.collatz.execution.block_power import (
         PoweredCollatzTerm,
     )
-    from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+    from number_compiler.sequences.reverse_add.execution.power import (
+        ReverseAddPoweredTerm,
+    )
 
 __all__ = [
     "AntihydraTermQuery",
@@ -210,7 +212,7 @@ _EXPORT_MODULES = {
     "ResourceLedger": "number_compiler.resources.ledger",
     "CollatzPhysicalBlockMetrics": "number_compiler.resources.collatz_power_metrics",
     "PoweredCollatzTerm": "number_compiler.sequences.collatz.execution.block_power",
-    "ReverseAddPoweredTerm": "number_compiler.sequences.reverse_add.power",
+    "ReverseAddPoweredTerm": "number_compiler.sequences.reverse_add.execution.power",
     "ReverseAddPowerMetrics": "number_compiler.resources.reverse_power_metrics",
 }
 

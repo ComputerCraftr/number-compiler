@@ -54,7 +54,7 @@ def test_dependency_gate_rejects_local_alias_and_dynamic_oracle_imports(
     source: str,
 ) -> None:
     assert proof_import_violations(
-        source, "number_compiler.sequences.reverse_add.power"
+        source, "number_compiler.sequences.reverse_add.execution.power"
     )
 
 
@@ -119,7 +119,9 @@ def test_generic_admission_rejects_unadapted_proof_machine_handles() -> None:
     from number_compiler.arithmetic.contracts.kernel_admission import immutable_atom
     from number_compiler.arithmetic.contracts.scoped_handles import ArenaToken
     from number_compiler.hashlife.actions.lazy_compiler import UnsupportedInterfaceError
-    from number_compiler.sequences.reverse_add.field_action import ProofMachineStateID
+    from number_compiler.sequences.reverse_add.carry_boundary.field_action import (
+        ProofMachineStateID,
+    )
 
     proof_state = ProofMachineStateID(
         ArenaToken("proof-only-state"),

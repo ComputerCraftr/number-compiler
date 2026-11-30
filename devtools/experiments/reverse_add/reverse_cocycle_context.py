@@ -32,7 +32,10 @@ from number_compiler.hashlife.interfaces.semantic_bits import (
     FactoredFunctionID,
 )
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.reverse_add.active_output import CARRY_ACTION, F5
+from number_compiler.sequences.reverse_add.execution.active_output import (
+    CARRY_ACTION,
+    F5,
+)
 
 
 class BoundedReverseCocycle:

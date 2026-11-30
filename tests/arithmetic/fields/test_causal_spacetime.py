@@ -21,7 +21,7 @@ from number_compiler.arithmetic.fields.dyadic_tile import (
     source_span,
     tile_metrics,
 )
-from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 
 
 def _accelerated(value: int) -> tuple[int, int]:

@@ -10,10 +10,10 @@ from number_compiler.api.cli import main
 def test_reverse_source_matrix_uses_emitted_growth_guard(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from number_compiler.sequences.reverse_add.q19_conditional_stencil import (
+    from number_compiler.sequences.reverse_add.carry_boundary.q19_conditional_stencil import (
         GuardedPairStencil,
     )
-    from number_compiler.sequences.reverse_add.q19_output import (
+    from number_compiler.sequences.reverse_add.execution.q19_output import (
         ReversePairQ19OutputOwner,
     )
 

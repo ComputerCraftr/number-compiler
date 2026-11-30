@@ -29,7 +29,7 @@ from number_compiler.hashlife.interfaces.semantic_structures import (
 )
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.stores import LedgerDict
-from number_compiler.sequences.reverse_add.powered_local_codec import (
+from number_compiler.sequences.reverse_add.execution.powered_local_codec import (
     ReversePoweredLocalCodec,
 )
 from tests.support.reverse_field_action import source_cells

@@ -12,7 +12,7 @@ from number_compiler.api.reverse_payloads import PoweredReverseAddTermPayload
 from number_compiler.api.symbolic_terms import SymbolicExpression
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
 from number_compiler.arithmetic.fields.radix import bit_width
-from number_compiler.sequences.reverse_add.extent import ReverseAddExtent
+from number_compiler.sequences.reverse_add.execution.extent import ReverseAddExtent
 
 if TYPE_CHECKING:
     from number_compiler.api.number_api import NumberCompiler
@@ -22,7 +22,9 @@ if TYPE_CHECKING:
 def project(
     compiler: NumberCompiler, query: ReverseAddTermQuery
 ) -> ProjectedNumberTerm:
-    from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+    from number_compiler.sequences.reverse_add.execution.power import (
+        ReverseAddPoweredTerm,
+    )
 
     def valid(owner: ReverseAddPoweredTerm) -> bool:
         return (

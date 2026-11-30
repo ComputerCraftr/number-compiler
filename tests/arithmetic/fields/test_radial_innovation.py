@@ -14,7 +14,7 @@ from number_compiler.arithmetic.polynomials.cyclotomic_transport import (
     power_two_cyclotomic_radial_quotient,
 )
 from number_compiler.arithmetic.polynomials.digit_cyclotomic import CyclotomicDigitBlock
-from number_compiler.sequences.reverse_add.semantic_identity_cache import (
+from number_compiler.sequences.reverse_add.admission.semantic_identity_cache import (
     build_radial_identity,
 )
 

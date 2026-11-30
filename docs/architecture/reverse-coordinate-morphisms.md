@@ -18,7 +18,7 @@ not discharge the whole-profile scheduler obligations listed below.
 
 ## Ownership and equality
 
-`ReverseActiveOutputArena` in `sequences/reverse_add/active_output.py` owns
+`ReverseActiveOutputArena` in `sequences/reverse_add/execution/active_output.py` owns
 `CoordinateOutputMorphismID` values backed by reduced finite output functions.
 The output at one coordinate is a function into pair symbols `0..18`; its
 alpha, beta and nu projections are executable functions, as is its next

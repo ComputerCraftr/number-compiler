@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 from time import perf_counter
 
-from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 
 
 def reverse10(value: int) -> int:

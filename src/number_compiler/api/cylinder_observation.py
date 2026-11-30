@@ -40,7 +40,7 @@ from number_compiler.sequences.collatz.execution.observation_kind import (
     CollatzObservationKind,
 )
 from number_compiler.sequences.power_numbers.etale_factor import factor_from_etale_root
-from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 
 
 def observe_physical_clock(

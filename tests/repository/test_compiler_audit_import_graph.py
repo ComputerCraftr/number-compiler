@@ -71,7 +71,7 @@ def test_temporal_probe_source_audits_use_executable_syntax(
     )
     _write(
         tmp_path,
-        "src/number_compiler/sequences/reverse_add/power.py",
+        "src/number_compiler/sequences/reverse_add/execution/power.py",
         "# ReverseAddCausalSpacetimeEngine\n",
     )
     assert all(collatz_temporal_power_probe.source_audit().values())

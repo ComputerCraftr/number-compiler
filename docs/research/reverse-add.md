@@ -12,8 +12,8 @@ The readout requires the width and directional reset witnesses for those
 rows. The CLI's dyadic observation uses the ordinary exact modular
 projection.
 [Affine proof](../../proofs/isabelle/families/reverse_add/reverse_residuals/Reverse_Laurent_Producer_Refinement.thy),
-[implementation](../../src/number_compiler/sequences/reverse_add/q19_dyadic_residue.py),
-[literal and guard controls](../../tests/sequences/reverse_add/test_q19_dyadic_residue.py).
+[implementation](../../src/number_compiler/sequences/reverse_add/carry_boundary/q19_dyadic_residue.py),
+[literal and guard controls](../../tests/sequences/reverse_add/carry_boundary/test_q19_dyadic_residue.py).
 
 ## Reading guide
 

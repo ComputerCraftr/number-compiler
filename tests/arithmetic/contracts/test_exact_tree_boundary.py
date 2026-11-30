@@ -36,7 +36,7 @@ from number_compiler.arithmetic.fields.dyadic_tile import (
 )
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
-from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 from tests.support.assertions import assert_rejected_atomically
 
 
@@ -222,7 +222,7 @@ def test_public_explicit_lowering_releases_q19_output_arena_in_fresh_process() -
 import gc
 from number_compiler import ReverseAddPoweredTerm
 from number_compiler.arithmetic.fields.dyadic_tile import tile_arena_metrics
-from number_compiler.sequences.reverse_add.source_images import ReverseImagePayload
+from number_compiler.sequences.reverse_add.admission.source_images import ReverseImagePayload
 assert tile_arena_metrics()['canonical_nodes'] == 0
 term = ReverseAddPoweredTerm(196, 16)
 output = term.digits()

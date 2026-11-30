@@ -41,8 +41,10 @@ from number_compiler.hashlife.execution.recursive_outputs import (
 from number_compiler.hashlife.interfaces.semantic_structures import (
     LocalInterfaceID,
 )
-from number_compiler.sequences.reverse_add.field_action import ReverseFieldActionArena
-from number_compiler.sequences.reverse_add.higher_interface import (
+from number_compiler.sequences.reverse_add.carry_boundary.field_action import (
+    ReverseFieldActionArena,
+)
+from number_compiler.sequences.reverse_add.execution.higher_interface import (
     ReverseHigherInterfaceCompilation,
     ReverseHigherInterfaceCompiler,
 )
@@ -106,7 +108,7 @@ def test_reverse_schema_cache_cannot_be_entered_by_hash_equality_spoof() -> None
 
 
 def test_reverse_schema_readonly_validation_does_not_publish_cache_entries() -> None:
-    from number_compiler.sequences.reverse_add.higher_schema import (
+    from number_compiler.sequences.reverse_add.execution.higher_schema import (
         ReverseHigherActionSchema,
     )
 

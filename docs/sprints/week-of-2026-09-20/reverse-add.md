@@ -419,7 +419,7 @@ That report retains incoming/outgoing values only for independent comparison.
 The historical 190-class counts below remain historical measurements.
 
 - **Implemented production consumer:**
-  [SourceCarryPorts](../../../src/number_compiler/sequences/reverse_add/source_ports.py)
+  [SourceCarryPorts](../../../src/number_compiler/sequences/reverse_add/carry_boundary/source_ports.py)
   derives a second-layer threshold directly with `decimal_add_cocycle` from
   the two normalized F5/parity output channels. Reflection uses output extent
   `m+g`; the new leading digit has channels `(1,1)`. Physical carry still goes

@@ -50,8 +50,10 @@ def test_prechild_uv_cli_matches_complete_packet(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
-    from number_compiler.sequences.reverse_add.q19_output import (
+    from number_compiler.sequences.reverse_add.execution.power import (
+        ReverseAddPoweredTerm,
+    )
+    from number_compiler.sequences.reverse_add.execution.q19_output import (
         ReversePairQ19OutputOwner,
     )
 
@@ -109,10 +111,12 @@ def test_unadmitted_source_uses_exact_fallback(
 def test_preflight_capacity_refusal_releases_reservation() -> None:
     from number_compiler.arithmetic.fields.radix import digits_lsd
     from number_compiler.resources.ledger import ResourceLedger
-    from number_compiler.sequences.reverse_add.q19_output import (
+    from number_compiler.sequences.reverse_add.execution.q19_output import (
         ReversePairQ19OutputOwner,
     )
-    from number_compiler.sequences.reverse_add.q19_uv_gram import source_uv_gram
+    from number_compiler.sequences.reverse_add.execution.q19_uv_gram import (
+        source_uv_gram,
+    )
 
     ledger = ResourceLedger()
     owner = ReversePairQ19OutputOwner(ledger, digits_lsd(int(_seed(_U)), 10), base=10)
@@ -132,8 +136,8 @@ def test_malformed_source_symbol_refuses_without_index_alias(
 ) -> None:
     from number_compiler.arithmetic.fields.radix import digits_lsd
     from number_compiler.resources.ledger import ResourceLedger
-    from number_compiler.sequences.reverse_add import q19_uv_gram
-    from number_compiler.sequences.reverse_add.q19_output import (
+    from number_compiler.sequences.reverse_add.execution import q19_uv_gram
+    from number_compiler.sequences.reverse_add.execution.q19_output import (
         ReversePairQ19OutputOwner,
     )
 
@@ -162,8 +166,8 @@ def test_foreign_or_mutated_source_is_rejected(
 ) -> None:
     from number_compiler.arithmetic.fields.radix import digits_lsd
     from number_compiler.resources.ledger import ResourceLedger
-    from number_compiler.sequences.reverse_add import q19_uv_gram
-    from number_compiler.sequences.reverse_add.q19_output import (
+    from number_compiler.sequences.reverse_add.execution import q19_uv_gram
+    from number_compiler.sequences.reverse_add.execution.q19_output import (
         ReversePairQ19OutputOwner,
     )
 
@@ -201,13 +205,15 @@ def test_cancelled_uv_composition_releases_source_scratch(
 ) -> None:
     from number_compiler.arithmetic.fields.radix import digits_lsd
     from number_compiler.resources.ledger import ResourceLedger
-    from number_compiler.sequences.reverse_add.q19_ordered_gram import (
+    from number_compiler.sequences.reverse_add.carry_boundary.q19_ordered_gram import (
         Q19OrderedGramAction,
     )
-    from number_compiler.sequences.reverse_add.q19_output import (
+    from number_compiler.sequences.reverse_add.execution.q19_output import (
         ReversePairQ19OutputOwner,
     )
-    from number_compiler.sequences.reverse_add.q19_uv_gram import source_uv_gram
+    from number_compiler.sequences.reverse_add.execution.q19_uv_gram import (
+        source_uv_gram,
+    )
 
     ledger = ResourceLedger()
     owner = ReversePairQ19OutputOwner(ledger, digits_lsd(int(_seed(_U)), 10), base=10)
@@ -233,10 +239,12 @@ def test_midfold_budget_failure_propagates_and_releases_scratch() -> None:
     )
     from number_compiler.arithmetic.fields.radix import digits_lsd
     from number_compiler.resources.ledger import ResourceLedger
-    from number_compiler.sequences.reverse_add.q19_output import (
+    from number_compiler.sequences.reverse_add.execution.q19_output import (
         ReversePairQ19OutputOwner,
     )
-    from number_compiler.sequences.reverse_add.q19_uv_gram import source_uv_gram
+    from number_compiler.sequences.reverse_add.execution.q19_uv_gram import (
+        source_uv_gram,
+    )
 
     ledger = ResourceLedger()
     owner = ReversePairQ19OutputOwner(ledger, digits_lsd(int(_seed(_U)), 10), base=10)
@@ -258,10 +266,12 @@ def test_precheck_source_generation_mutation_does_not_fall_back(
 ) -> None:
     from number_compiler.arithmetic.fields.radix import digits_lsd
     from number_compiler.resources.ledger import ResourceLedger
-    from number_compiler.sequences.reverse_add.q19_output import (
+    from number_compiler.sequences.reverse_add.execution.q19_output import (
         ReversePairQ19OutputOwner,
     )
-    from number_compiler.sequences.reverse_add.q19_uv_gram import source_uv_gram
+    from number_compiler.sequences.reverse_add.execution.q19_uv_gram import (
+        source_uv_gram,
+    )
 
     ledger = ResourceLedger()
     owner = ReversePairQ19OutputOwner(ledger, digits_lsd(int(_seed(_U)), 10), base=10)
@@ -287,7 +297,7 @@ def test_precheck_source_generation_mutation_does_not_fall_back(
 def test_uv_alphabet_builds_each_state_symbol_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from number_compiler.sequences.reverse_add import q19_uv_gram
+    from number_compiler.sequences.reverse_add.execution import q19_uv_gram
 
     original = q19_uv_gram._transition  # pyright: ignore[reportPrivateUsage]
     calls = 0

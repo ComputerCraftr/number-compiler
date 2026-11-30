@@ -13,18 +13,18 @@ from number_compiler.arithmetic.contracts.block_effect import (
 )
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import reverse_add as reverse_add_metrics
-from number_compiler.sequences.reverse_add import temporal_accumulator99
-from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
-from number_compiler.sequences.reverse_add.temporal_accumulator99 import (
+from number_compiler.sequences.reverse_add.carry_boundary import temporal_accumulator99
+from number_compiler.sequences.reverse_add.carry_boundary.temporal_accumulator99 import (
     AccumulatorMooreState99,
     AccumulatorStateKey99,
     PoweredAccumulator99,
     RankOneAccumulatorAction99,
     from_seed,
 )
-from number_compiler.sequences.reverse_add.temporal_residue99 import (
+from number_compiler.sequences.reverse_add.carry_boundary.temporal_residue99 import (
     from_seed as scalar99,
 )
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 from tests.support.reverse_add_accumulator import (
     assert_accumulator99_cache_lifecycle,
 )
@@ -209,13 +209,13 @@ def test_nondecimal_rejected_for_accumulator_projection() -> None:
 def test_production_accumulator_bounds_source_before_decimal_scan(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import number_compiler.sequences.reverse_add.temporal_accumulator99 as accumulator
+    import number_compiler.sequences.reverse_add.carry_boundary.temporal_accumulator99 as accumulator
 
     def forbidden(*args: object, **kwargs: object) -> tuple[int, int]:
         raise AssertionError("source admission must precede decimal reversal")
 
     monkeypatch.setattr(accumulator, "reverse_decimal_and_width", forbidden)
-    import number_compiler.sequences.reverse_add.temporal_matrix as temporal_matrix
+    import number_compiler.sequences.reverse_add.carry_boundary.temporal_matrix as temporal_matrix
 
     monkeypatch.setattr(temporal_matrix, "reverse_decimal_and_width", forbidden)
     term = ReverseAddPoweredTerm(10**4096, 10**12)
@@ -232,7 +232,7 @@ def test_production_accumulator_bounds_source_before_decimal_scan(
 def test_production_accumulator_reservation_rolls_back_on_budget_and_failure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import number_compiler.sequences.reverse_add.temporal_accumulator99 as accumulator
+    import number_compiler.sequences.reverse_add.carry_boundary.temporal_accumulator99 as accumulator
 
     limited = ReverseAddPoweredTerm(196, 10**12, max_context_nodes=0)
     with pytest.raises(BlockContextBudgetExceeded):
@@ -284,7 +284,7 @@ def test_guarded_accumulator_preserves_trillion_generation_and_releases_scratch(
 
 
 def test_huge_index_mod99_matrix_uses_charged_residue_factors() -> None:
-    from number_compiler.sequences.reverse_add.temporal_matrix import (
+    from number_compiler.sequences.reverse_add.carry_boundary.temporal_matrix import (
         source_bound_modular_moments,
     )
 

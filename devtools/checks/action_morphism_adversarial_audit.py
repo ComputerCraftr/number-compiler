@@ -53,7 +53,7 @@ CASES = {
     "resource_metric_units": ("tests/projection/test_resource_metric_units.py",),
     "early_transfer_lookup": ("tests/validation/proofs/test_early_transfer_lookup.py",),
     "reverse_release_metric_units": (
-        "tests/sequences/reverse_add/test_reverse_temporal_power_probe.py::test_reverse_release_probe_requires_measured_source_image_execution",
+        "tests/sequences/reverse_add/execution/test_reverse_temporal_power_probe.py::test_reverse_release_probe_requires_measured_source_image_execution",
     ),
     "reverse_extensional_transfer_boundary": (
         "tests/validation/proofs/test_reverse_transfer_boundary.py",
@@ -63,15 +63,15 @@ CASES = {
         "tests/validation/proofs/test_proof_oracle_boundary.py",
     ),
     "public_metrics": (
-        "tests/sequences/reverse_add/test_reverse_temporal_power_probe.py::test_reverse_production_requires_exact_output_and_source_image_evidence",
-        "tests/sequences/reverse_add/test_hashlife_behavior_growth.py::test_reverse_source_image_reports_exact_output_and_publications",
+        "tests/sequences/reverse_add/execution/test_reverse_temporal_power_probe.py::test_reverse_production_requires_exact_output_and_source_image_evidence",
+        "tests/sequences/reverse_add/execution/test_hashlife_behavior_growth.py::test_reverse_source_image_reports_exact_output_and_publications",
         "tests/hashlife/execution/test_hashlife_behavior_growth.py::test_action_metrics_report_image_publication_and_warm_response_reuse",
         "tests/validation/proofs/test_spacetime_cache_integrity.py::test_retained_cache_accounting_matches_independently_observed_containers",
         "tests/resources/test_lazy_reporting.py::test_forged_reservation_counts_fail_independent_reconciliation",
         "tests/resources/test_lazy_reporting.py::test_radix_registry_audits_actual_projection_and_rejects_hidden_payloads",
     ),
     "reverse_offsets": (
-        "tests/sequences/reverse_add/test_lazy_reverse_public_audit.py::test_public_reverse_point_has_no_exact_future_carrier_or_global_offset_cache",
+        "tests/sequences/reverse_add/execution/test_lazy_reverse_public_audit.py::test_public_reverse_point_has_no_exact_future_carrier_or_global_offset_cache",
         "tests/resources/test_lazy_reporting.py::test_field_name_alone_cannot_disguise_an_unbounded_future_coefficient",
     ),
     "foreign_occurrence": (
@@ -136,7 +136,7 @@ CASES = {
     ),
     "interleaved_metrics": (
         "tests/validation/proofs/test_spacetime_cache_integrity.py::test_metrics_do_not_attribute_other_indices_work_to_an_existing_index",
-        "tests/sequences/reverse_add/test_lazy_reverse_public_audit.py::test_unrelated_public_reverse_query_cannot_change_existing_inventory_or_work",
+        "tests/sequences/reverse_add/execution/test_lazy_reverse_public_audit.py::test_unrelated_public_reverse_query_cannot_change_existing_inventory_or_work",
     ),
 }
 

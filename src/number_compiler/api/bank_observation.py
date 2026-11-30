@@ -21,9 +21,11 @@ if TYPE_CHECKING:
     from number_compiler.sequences.double_reverse.temporal_residue_quotient import (
         CertifiedResidueTemporalAction,
     )
-    from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
-    from number_compiler.sequences.reverse_add.q19_ordered_gram import (
+    from number_compiler.sequences.reverse_add.carry_boundary.q19_ordered_gram import (
         Q19OrderedGramAction,
+    )
+    from number_compiler.sequences.reverse_add.execution.power import (
+        ReverseAddPoweredTerm,
     )
 
 _PAIR_DOMAINS = DECIMAL_PAIR_BAND_NAMES
@@ -153,7 +155,7 @@ def reverse_bank_packet(
     )
     words = bank.output_words(("coefficient", *_PAIR_DOMAINS))
     output = words["coefficient"]
-    from number_compiler.sequences.reverse_add.q19_conditional_stencil import (
+    from number_compiler.sequences.reverse_add.carry_boundary.q19_conditional_stencil import (
         GuardedPairStencil,
     )
 
@@ -273,10 +275,10 @@ def double_reverse_open_ring_packet(
 def reverse_open_ring_packet(
     term: ReverseAddPoweredTerm, options: ReverseAddObservationOptions
 ) -> dict[str, object]:
-    from number_compiler.sequences.reverse_add.temporal_ring_channels import (
+    from number_compiler.sequences.reverse_add.carry_boundary.temporal_ring_channels import (
         ring_channel_wire_name,
     )
-    from number_compiler.sequences.reverse_add.temporal_ring_harmonics import (
+    from number_compiler.sequences.reverse_add.carry_boundary.temporal_ring_harmonics import (
         ReverseTemporalRingRefused,
     )
 
@@ -358,7 +360,7 @@ def reverse_seed_orbit_packet(term: ReverseAddPoweredTerm) -> dict[str, object]:
             "logarithmic_q19_power_certified": False,
         }
     from number_compiler.resources.metric_keys import reverse_add as reverse_metrics
-    from number_compiler.sequences.reverse_add.temporal_seed_morphism import (
+    from number_compiler.sequences.reverse_add.execution.temporal_seed_morphism import (
         certified_completed_reverse_add_seed_morphism,
     )
 
@@ -460,7 +462,7 @@ def _carry_gram_packet(
 
 def reverse_carry_gram_packet(term: ReverseAddPoweredTerm) -> dict[str, object]:
     """Project both directed carry streams of the selected decimal pair field."""
-    from number_compiler.sequences.reverse_add.q19_gram_observation import (
+    from number_compiler.sequences.reverse_add.execution.q19_gram_observation import (
         source_carry_gram,
     )
 
@@ -470,7 +472,9 @@ def reverse_carry_gram_packet(term: ReverseAddPoweredTerm) -> dict[str, object]:
         term.generation in (3, 9)
         and os.environ.get("NUMBER_COMPILER_ENABLE_UV_GRAM") == "1"
     ):
-        from number_compiler.sequences.reverse_add.q19_uv_gram import source_uv_gram
+        from number_compiler.sequences.reverse_add.execution.q19_uv_gram import (
+            source_uv_gram,
+        )
 
         source = workspace.actions.source(workspace.source)
         owner = workspace.adapter.q19_output_owner(source)

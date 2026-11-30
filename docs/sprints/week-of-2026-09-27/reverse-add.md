@@ -340,7 +340,7 @@ arena, its tests and research output; it does not wire these objects into
 leaves arbitrary-level EXIT promotion open.
 
 **Bounded independent check.**
-`tests/sequences/reverse_add/test_t191_exit_scope.py` checks all 3,610 symmetric
+`tests/sequences/reverse_add/carry_boundary/test_t191_exit_scope.py` checks all 3,610 symmetric
 D5 inputs with the literal pair recurrence. For the concrete input
 `(18,18,18,18,18)`, the next field is
 `(9,18,18,18,18,9)`: six active coefficients, including two active edge

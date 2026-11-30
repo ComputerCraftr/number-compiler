@@ -13,18 +13,18 @@ from number_compiler.resources.reverse_source_payload_audit import (
     ReverseSourcePayloadAudit,
     audit_reverse_source_payloads,
 )
-from number_compiler.sequences.reverse_add.q19_occurrence import (
+from number_compiler.sequences.reverse_add.admission.q19_occurrence import (
     ReversePairOutputOccurrence,
 )
-from number_compiler.sequences.reverse_add.q19_output import (
-    ReversePairQ19OutputOwner,
-)
-from number_compiler.sequences.reverse_add.recursive_cutover import (
-    ReverseRecursiveOccurrence,
-)
-from number_compiler.sequences.reverse_add.source_images import (
+from number_compiler.sequences.reverse_add.admission.source_images import (
     MAX_COMPLETED_CHILD_FALLBACK_STEPS,
     ReverseSourceImageWorkspace,
+)
+from number_compiler.sequences.reverse_add.execution.q19_output import (
+    ReversePairQ19OutputOwner,
+)
+from number_compiler.sequences.reverse_add.execution.recursive_cutover import (
+    ReverseRecursiveOccurrence,
 )
 
 
@@ -96,7 +96,9 @@ def test_disposal_keeps_canonical_arena_accounting_explicit() -> None:
 
 
 def test_repeated_d64_metrics_keep_the_complete_payload_audit() -> None:
-    from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+    from number_compiler.sequences.reverse_add.execution.power import (
+        ReverseAddPoweredTerm,
+    )
 
     term = ReverseAddPoweredTerm(196, 64)
     term.digit(0)
@@ -301,7 +303,7 @@ def test_source_image_rejects_same_owner_q19_occurrence_with_wrong_duration() ->
     owner = workspace.adapter.audit_snapshot().q19_owner
     image = workspace.audit_snapshot().image
     assert owner is not None and image is not None
-    from number_compiler.sequences.reverse_add.source_images import (
+    from number_compiler.sequences.reverse_add.admission.source_images import (
         ReverseImagePayload,
     )
 

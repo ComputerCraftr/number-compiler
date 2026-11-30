@@ -7,10 +7,10 @@ from contextlib import contextmanager
 
 from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.reverse_add.q19_border_control import (
+from number_compiler.sequences.reverse_add.admission.q19_border_control import (
     CertifiedBorderGrowth,
 )
-from number_compiler.sequences.reverse_add.q19_output import (
+from number_compiler.sequences.reverse_add.execution.q19_output import (
     ReversePairQ19OutputOwner,
 )
 

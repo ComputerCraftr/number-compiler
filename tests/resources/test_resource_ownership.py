@@ -16,10 +16,10 @@ from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.ownership import audit_execution_ownership
 from number_compiler.resources.stores import LedgerDict
 from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
-from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
-from number_compiler.sequences.reverse_add.source_images import (
+from number_compiler.sequences.reverse_add.admission.source_images import (
     ReverseSourceImageAdapter,
 )
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 from tests.support.private_attributes import set_private_test_attribute
 from tests.support.production_ast import ProductionASTGraph
 

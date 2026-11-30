@@ -492,7 +492,9 @@ def test_symbolic_metrics_do_not_execute_points_or_width(
     from number_compiler.sequences.collatz.execution.block_power import (
         PoweredCollatzTerm,
     )
-    from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+    from number_compiler.sequences.reverse_add.execution.power import (
+        ReverseAddPoweredTerm,
+    )
 
     terms: list[ProjectedNumberTerm] = []
 

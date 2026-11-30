@@ -35,14 +35,14 @@ from number_compiler.hashlife.execution.recursive_outputs import (
     RecursiveCoordinateMorphismArena,
 )
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.reverse_add.field_action import (
+from number_compiler.sequences.reverse_add.carry_boundary.field_action import (
     ReverseActionAutomorphisms,
     ReverseFieldActionArena,
 )
-from number_compiler.sequences.reverse_add.higher_interface import (
+from number_compiler.sequences.reverse_add.execution.higher_interface import (
     ReverseHigherInterfaceCompiler,
 )
-from number_compiler.sequences.reverse_add.higher_schema import (
+from number_compiler.sequences.reverse_add.execution.higher_schema import (
     ReverseHigherActionSchema,
 )
 

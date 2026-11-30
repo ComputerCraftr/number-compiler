@@ -34,7 +34,7 @@ from number_compiler.sequences.collatz.execution.block_power import (
 from number_compiler.sequences.collatz.execution.tile_family_hooks import (
     collatz_runtime_tile_hooks,
 )
-from number_compiler.sequences.reverse_add.tile_pair_transfer import (
+from number_compiler.sequences.reverse_add.execution.tile_pair_transfer import (
     ReverseAddFinitePairTransferFactory,
 )
 

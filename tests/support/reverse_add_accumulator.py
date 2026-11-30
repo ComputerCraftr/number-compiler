@@ -1,6 +1,6 @@
 """Shared lifecycle assertion for the term-owned mod-99 result memo."""
 
-from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 
 
 def assert_accumulator99_cache_lifecycle(term: ReverseAddPoweredTerm) -> None:

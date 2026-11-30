@@ -765,7 +765,9 @@ def test_owning_term_and_ledger_lifetime_does_not_pin_unowned_arenas() -> None:
     import gc
     import weakref
 
-    from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+    from number_compiler.sequences.reverse_add.execution.power import (
+        ReverseAddPoweredTerm,
+    )
 
     term = ReverseAddPoweredTerm(196, 16)
     term.completed_q19_occurrence()

@@ -5,7 +5,7 @@ from typing import Never
 
 import pytest
 
-import number_compiler.sequences.reverse_add.digits as reverse_digits
+import number_compiler.sequences.reverse_add.carry_boundary.digits as reverse_digits
 from number_compiler.api.cli import main as cli_main
 from number_compiler.api.number_api import NumberCompiler, PoweredReverseAddTermPayload
 from number_compiler.api.query_types import (

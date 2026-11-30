@@ -14,11 +14,13 @@ from number_compiler.arithmetic.fields.symbolic_innovation import (
 )
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.payload_audit import audit_registered_payloads
-from number_compiler.sequences.reverse_add.cylinder_innovation import (
+from number_compiler.sequences.reverse_add.carry_boundary.source_ports import (
+    SourceCarryPorts,
+)
+from number_compiler.sequences.reverse_add.execution.cylinder_innovation import (
     PrimitiveSuccessorClause,
     primitive_successor_clause,
 )
-from number_compiler.sequences.reverse_add.source_ports import SourceCarryPorts
 from tests.support.arithmetic_fixtures import forge_growth
 
 

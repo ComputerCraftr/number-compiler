@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from number_compiler.resources.metric_collection import collect_ledger_metrics
 from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
-from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 from tests.support.collatz_images import projected_collatz_runtime_term
 from tests.support.reference_arithmetic import literal_reverse_add
 

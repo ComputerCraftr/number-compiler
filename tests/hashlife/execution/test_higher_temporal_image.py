@@ -43,7 +43,9 @@ from number_compiler.hashlife.execution.recursive_outputs import (
 )
 from number_compiler.resources.higher_payload_audit import audit_higher_payloads
 from number_compiler.resources.stores import LedgerDict
-from number_compiler.sequences.reverse_add.field_action import ReverseFieldActionArena
+from number_compiler.sequences.reverse_add.carry_boundary.field_action import (
+    ReverseFieldActionArena,
+)
 from tests.support.private_attributes import private_test_attribute
 from tests.support.reverse_higher_runtime import macro_composer, reverse_higher_fixture
 

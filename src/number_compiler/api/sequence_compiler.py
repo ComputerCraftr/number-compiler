@@ -374,7 +374,7 @@ class CanonicalSequenceCompiler:
         from number_compiler.arithmetic.functions.state_reduction import (
             ReverseAddGrowthState,
         )
-        from number_compiler.sequences.reverse_add.digits import (
+        from number_compiler.sequences.reverse_add.carry_boundary.digits import (
             reverse_add_orbit_formulas,
         )
 

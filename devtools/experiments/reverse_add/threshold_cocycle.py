@@ -30,7 +30,7 @@ from number_compiler.hashlife.interfaces.semantic_bits import (
     FactoredFunctionID,
 )
 from number_compiler.resources.stores import LedgerDict
-from number_compiler.sequences.reverse_add.active_output import (
+from number_compiler.sequences.reverse_add.execution.active_output import (
     CARRY_ACTION,
     DIGIT,
     F5,

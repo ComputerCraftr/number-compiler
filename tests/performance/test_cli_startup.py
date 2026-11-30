@@ -36,7 +36,7 @@ import sys
 forbidden = {
     'number_compiler.resources.metric_records',
     'number_compiler.sequences.collatz.execution.block_power',
-    'number_compiler.sequences.reverse_add.power',
+    'number_compiler.sequences.reverse_add.execution.power',
     'number_compiler.api.cylinder_observation',
     'number_compiler.api.sequence_compiler',
 }
@@ -45,11 +45,11 @@ if arguments[0] in ('fermat', 'mersenne') and '--info' in arguments:
     forbidden.remove('number_compiler.api.sequence_compiler')
     forbidden.update({
         'number_compiler.sequences.collatz.execution.orbit',
-        'number_compiler.sequences.reverse_add.digits',
+        'number_compiler.sequences.reverse_add.carry_boundary.digits',
         'number_compiler.sequences.prime.lane_quotient',
     })
 if arguments[0] == 'reverse-add':
-    forbidden.remove('number_compiler.sequences.reverse_add.power')
+    forbidden.remove('number_compiler.sequences.reverse_add.execution.power')
     # Shared primitive admission checks recognize the exact Collatz atom type.
     # Its module may load; neither family's large metric schema is demanded.
     forbidden.remove('number_compiler.sequences.collatz.execution.block_power')

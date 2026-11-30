@@ -28,7 +28,7 @@ from number_compiler.hashlife.execution.tile_causal import CausalTileEngine
 from number_compiler.projection.microblock_cache import MicroblockCache
 from number_compiler.projection.point_response import PointResponseRegister
 from number_compiler.resources.payload_audit import audit_registered_payloads
-from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 
 
 def _reverse_digits(steps: int) -> tuple[int, ...]:

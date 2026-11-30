@@ -89,7 +89,7 @@ def joint_action_warm_publication_reuses_completed_result() -> None:
     os.environ["NUMBER_COMPILER_ENABLE_Q19_JOINT4"] = "1"
     from number_compiler.arithmetic.carry import native_reverse_actions
     from number_compiler.resources.ledger import ResourceLedger
-    from number_compiler.sequences.reverse_add.q19_output import (
+    from number_compiler.sequences.reverse_add.execution.q19_output import (
         ReversePairQ19OutputOwner,
     )
 

@@ -13,7 +13,9 @@ from dataclasses import dataclass
 from number_compiler.arithmetic.contracts.scoped_handles import ExactSource
 from number_compiler.arithmetic.formula.skew_residue_laws import pair_no_growth
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.reverse_add.source_ports import SourceCarryPorts
+from number_compiler.sequences.reverse_add.carry_boundary.source_ports import (
+    SourceCarryPorts,
+)
 
 
 @dataclass(frozen=True, slots=True)

@@ -26,7 +26,7 @@ from number_compiler.arithmetic.carry.carry_symmetry import (
 from number_compiler.sequences.collatz.carry_boundary.pair import (
     accelerated_odd_collatz,
 )
-from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 
 ROOT = repository_root()
 

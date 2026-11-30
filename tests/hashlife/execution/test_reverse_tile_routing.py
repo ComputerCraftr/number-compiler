@@ -21,7 +21,7 @@ from number_compiler.hashlife.interfaces.semantic_structures import (
     LocalInterfaceID,
 )
 from number_compiler.hashlife.tiles.tiles import TileID
-from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 from tests.support.reverse_cutover import (
     assert_completed_child_work,
     assert_q19_output_authority,

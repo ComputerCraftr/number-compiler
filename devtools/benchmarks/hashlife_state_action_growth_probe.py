@@ -25,7 +25,7 @@ from number_compiler.resources.metric_collection import ledger_fields_from
 from number_compiler.resources.metric_records import LedgerMetrics
 from number_compiler.resources.metric_replace import replace_metric
 from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
-from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 
 
 @dataclass(frozen=True, slots=True)

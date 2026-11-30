@@ -19,10 +19,10 @@ from number_compiler.sequences.collatz.carry_boundary.inverse_three_clock import
 from number_compiler.sequences.collatz.carry_boundary.pair import (
     accelerated_odd_collatz,
 )
-from number_compiler.sequences.reverse_add.active_output import PAIR
-from number_compiler.sequences.reverse_add.contextual_residual import (
+from number_compiler.sequences.reverse_add.carry_boundary.contextual_residual import (
     ReverseContextualResidualArena,
 )
+from number_compiler.sequences.reverse_add.execution.active_output import PAIR
 
 pytestmark = pytest.mark.validation
 

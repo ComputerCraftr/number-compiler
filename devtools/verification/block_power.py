@@ -301,7 +301,7 @@ def _apply_recursive_pair_power(
     from number_compiler.hashlife.observation.hashlife_projection import (
         HashLifeBlockIndex,
     )
-    from number_compiler.sequences.reverse_add.compilation import (
+    from number_compiler.sequences.reverse_add.admission.compilation import (
         compile_reverse_pair_power,
     )
 

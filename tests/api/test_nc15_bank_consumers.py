@@ -9,12 +9,16 @@ import pytest
 from number_compiler.api import cli
 from number_compiler.api.json_output import is_string_object_mapping
 from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
-from number_compiler.sequences.reverse_add.mixed_periodic_bank import MixedFrame
-from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
-from number_compiler.sequences.reverse_add.q19_bank_boolean import (
+from number_compiler.sequences.reverse_add.carry_boundary.mixed_periodic_bank import (
+    MixedFrame,
+)
+from number_compiler.sequences.reverse_add.carry_boundary.q19_bank_boolean import (
     CoupledBooleanBankFrame,
 )
-from number_compiler.sequences.reverse_add.q19_output import ReversePairQ19OutputOwner
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
+from number_compiler.sequences.reverse_add.execution.q19_output import (
+    ReversePairQ19OutputOwner,
+)
 from tests.support.observation_views import view_value
 from tests.support.reverse_add_sources import periodic_reverse_add_source
 

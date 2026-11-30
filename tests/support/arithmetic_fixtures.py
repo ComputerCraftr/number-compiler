@@ -14,7 +14,7 @@ from number_compiler.arithmetic.functions.finite_function_types import (
 )
 from number_compiler.arithmetic.functions.finite_port_action import PortVariable
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.reverse_add.cylinder_innovation import (
+from number_compiler.sequences.reverse_add.execution.cylinder_innovation import (
     PrimitiveSuccessorClause,
 )
 

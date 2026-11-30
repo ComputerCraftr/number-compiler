@@ -22,10 +22,10 @@ from number_compiler.hashlife.execution.field_images import (
     SourceForestID,
 )
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.reverse_add.field_action import (
+from number_compiler.sequences.reverse_add.carry_boundary.field_action import (
     ProofMachineStateID,
 )
-from number_compiler.sequences.reverse_add.powered_local_codec import (
+from number_compiler.sequences.reverse_add.execution.powered_local_codec import (
     ReverseLocalActionID,
     ReversePoweredLocalCodec,
 )

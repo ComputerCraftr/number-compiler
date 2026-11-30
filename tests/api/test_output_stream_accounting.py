@@ -18,7 +18,7 @@ from number_compiler.resources.output_stream_metrics import (
 )
 from number_compiler.sequences.antihydra.runtime import AntihydraArithmeticTerm
 from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
-from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 
 
 def test_collatz_partial_binary_stream_counts_only_pulled_digits() -> None:

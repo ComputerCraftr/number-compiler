@@ -18,7 +18,7 @@ There are no import redirection hooks or forwarding files. Low-level runtime,
 proof and experiment exports are not part of the public API.
 
 Internal callers import their implementation directly. For example, reverse terms
-are implemented in `number_compiler.sequences.reverse_add.power`, semantic structures
+are implemented in `number_compiler.sequences.reverse_add.execution.power`, semantic structures
 in `number_compiler.hashlife.interfaces.semantic_structures`, and explicit proof
 block operations in `devtools.verification.block_power`. Developer packages are not shipped
 in the production wheel.

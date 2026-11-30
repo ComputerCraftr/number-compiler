@@ -13,7 +13,7 @@ from number_compiler.hashlife.interfaces.tile_reverse_functions import (
     reverse_leaf_components,
 )
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.reverse_add.primitive_output_morphism import (
+from number_compiler.sequences.reverse_add.execution.primitive_output_morphism import (
     CHANNEL_SYMBOL,
     LEFT,
     LEFT_STATE,

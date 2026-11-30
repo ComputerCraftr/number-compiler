@@ -13,7 +13,7 @@ from number_compiler.api.number_api import (
 )
 from number_compiler.api.query_types import CollatzTermQuery, ReverseAddTermQuery
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 from tests.support.oeis import oeis_rows
 
 

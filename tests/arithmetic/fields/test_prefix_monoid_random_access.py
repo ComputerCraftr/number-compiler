@@ -22,7 +22,9 @@ from number_compiler.arithmetic.formula.formula import (
     RadixSpec,
 )
 from number_compiler.hashlife.execution.evaluator import materialize_values
-from number_compiler.sequences.reverse_add.digits import reverse_add_orbit_formulas
+from number_compiler.sequences.reverse_add.carry_boundary.digits import (
+    reverse_add_orbit_formulas,
+)
 
 
 def test_reverse_add_domain_index_matches_exact_pair_and_digit_orbit() -> None:
@@ -48,7 +50,7 @@ def test_reverse_add_domain_index_matches_exact_pair_and_digit_orbit() -> None:
 def test_reverse_add_random_digit_api_does_not_build_final_digit_formula(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import number_compiler.sequences.reverse_add.digits as reverse_digits
+    import number_compiler.sequences.reverse_add.carry_boundary.digits as reverse_digits
 
     def forbidden(*_args: object, **_kwargs: object) -> Never:
         raise AssertionError("final complete digit formula was constructed")

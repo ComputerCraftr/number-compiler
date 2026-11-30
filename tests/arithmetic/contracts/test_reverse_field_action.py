@@ -36,21 +36,23 @@ from number_compiler.hashlife.actions.field_actions import (
 from number_compiler.hashlife.actions.lazy_compiler import LazyCompiler
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.stores import LedgerDict
-from number_compiler.sequences.reverse_add.compilation import compile_reverse_pair_power
-from number_compiler.sequences.reverse_add.coordinate_program import (
-    ReverseCoordinateProgramArena,
+from number_compiler.sequences.reverse_add.admission.compilation import (
+    compile_reverse_pair_power,
 )
-from number_compiler.sequences.reverse_add.field_action import (
+from number_compiler.sequences.reverse_add.admission.semantic_identity_cache import (
+    SemanticIdentityMemoRecord,
+)
+from number_compiler.sequences.reverse_add.carry_boundary.field_action import (
     ProofMachineStateID,
     ReverseActionAutomorphisms,
     ReverseFieldActionArena,
     ReverseGeometry,
 )
-from number_compiler.sequences.reverse_add.powered_local_codec import (
-    ReversePoweredLocalCodec,
+from number_compiler.sequences.reverse_add.execution.coordinate_program import (
+    ReverseCoordinateProgramArena,
 )
-from number_compiler.sequences.reverse_add.semantic_identity_cache import (
-    SemanticIdentityMemoRecord,
+from number_compiler.sequences.reverse_add.execution.powered_local_codec import (
+    ReversePoweredLocalCodec,
 )
 from tests.support.assertions import assert_associative
 from tests.support.reverse_field_action import (
@@ -161,7 +163,7 @@ def test_reverse_semantic_identity_memo_hits_after_validating_action_handle(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from number_compiler.arithmetic.contracts.semantic_identity import SemanticIdentity
-    from number_compiler.sequences.reverse_add import (
+    from number_compiler.sequences.reverse_add.carry_boundary import (
         field_action as field_action_module,
     )
 
@@ -306,7 +308,7 @@ def test_reverse_semantic_identity_cache_rejects_foreign_stale_and_swapped_handl
     None
 ):
     from number_compiler.arithmetic.contracts.semantic_identity import SemanticIdentity
-    from number_compiler.sequences.reverse_add.semantic_identity_cache import (
+    from number_compiler.sequences.reverse_add.admission.semantic_identity_cache import (
         build_radial_identity,
     )
 

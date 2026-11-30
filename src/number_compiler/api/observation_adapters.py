@@ -255,7 +255,7 @@ def _reverse_modular_views(
     packets: dict[View, Packet] = {}
     for view in context.views_for(name):
         if view is View.RESIDUE:
-            from number_compiler.sequences.reverse_add.temporal_residue99 import (
+            from number_compiler.sequences.reverse_add.carry_boundary.temporal_residue99 import (
                 from_seed,
             )
 
@@ -308,7 +308,7 @@ def observe_reverse(context: QueryContext, name: ObservationId) -> Packet:
             context, name, reverse_carry_gram_packet(payload.term)
         )
     if name is ObservationId.TEMPORAL_MIRRORED_DIAGONAL:
-        from number_compiler.sequences.reverse_add.temporal_mirrored_diagonal import (
+        from number_compiler.sequences.reverse_add.carry_boundary.temporal_mirrored_diagonal import (
             CENTER11_WORK_UNITS,
             MAX_MIRRORED_TICKS,
             Center11WorkLimitExceeded,

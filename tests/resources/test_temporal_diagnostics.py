@@ -592,7 +592,7 @@ def test_warm_source_image_requests_record_hits_without_new_publications() -> No
 
 
 def test_reverse_point_and_length_requests_are_measured_at_query_entry() -> None:
-    from number_compiler.sequences.reverse_add.source_images import (
+    from number_compiler.sequences.reverse_add.admission.source_images import (
         ReverseSourceImageWorkspace,
     )
 

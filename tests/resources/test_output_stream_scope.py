@@ -11,10 +11,12 @@ from number_compiler.resources.output_stream_metrics import (
     closing_output_stream,
     measured_output_stream,
 )
-from number_compiler.sequences.reverse_add.source_chamber import (
+from number_compiler.sequences.reverse_add.admission.source_chamber import (
     iter_admitted_same_carry_digits,
 )
-from number_compiler.sequences.reverse_add.source_ports import SourceCarryPorts
+from number_compiler.sequences.reverse_add.carry_boundary.source_ports import (
+    SourceCarryPorts,
+)
 
 
 class _ClosableDigits(Iterator[int]):
