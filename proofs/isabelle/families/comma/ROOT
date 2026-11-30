@@ -2133,3 +2133,11 @@ session Comma_Symbolic_B32_Level1_Rows_41_42 in comma_symbolic_b32_level1_rows_4
 session Comma_Symbolic_B32_Level1_Rows_43_44 in comma_symbolic_b32_level1_rows_43_44 = Comma_Symbolic_B32_Level1_Rows_41_42 +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_B32_Level1_Rows_43_44
+
+session Comma_Symbolic_B32_Level1_Rows_45 in comma_symbolic_b32_level1_rows_45 = Comma_Symbolic_B32_Level1_Rows_43_44 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_B32_Level1_Rows_45
+
+session Comma_Symbolic_B32_Level1_Assembly in comma_symbolic_b32_level1_assembly = Comma_Symbolic_B32_Level1_Rows_45 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_B32_Level1_Assembly
