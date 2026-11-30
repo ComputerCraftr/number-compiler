@@ -1896,3 +1896,7 @@ session Comma_Symbolic_B32_Level1_Row_03 in comma_symbolic_b32_level1_row_03 = C
 session Comma_Symbolic_B32_Level1_Row_04 in comma_symbolic_b32_level1_row_04 = Comma_Symbolic_B32_Level1_Row_03 +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_B32_Level1_Row_04
+
+session Comma_Symbolic_B32_Level1_Rows_05_06 in comma_symbolic_b32_level1_rows_05_06 = Comma_Symbolic_B32_Level1_Row_04 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_B32_Level1_Rows_05_06
