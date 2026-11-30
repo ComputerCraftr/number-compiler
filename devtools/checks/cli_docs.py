@@ -8,6 +8,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
 
+from number_compiler.api.cli_oeis import OEIS_COMMANDS
 from number_compiler.api.cli_requests import parse_request
 from number_compiler.api.family_registry import CAPABILITIES
 from number_compiler.api.observation_views import VIEW_FLAGS
@@ -16,6 +17,8 @@ from number_compiler.arithmetic.contracts.family_identity import FamilyId
 
 START = "<!-- cli-capabilities:start -->"
 END = "<!-- cli-capabilities:end -->"
+OEIS_START = "<!-- cli-oeis:start -->"
+OEIS_END = "<!-- cli-oeis:end -->"
 VIEWS_START = "<!-- cli-views:start -->"
 VIEWS_END = "<!-- cli-views:end -->"
 GROUPS_START = "<!-- cli-2rev10-groups:start -->"
@@ -33,6 +36,15 @@ def capability_table() -> str:
         events = ", ".join(f"`{name}`" for name in capability.event_info) or "—"
         rows.append(
             f"| `{family}` | `{capability.unit}` | {parameters} | {nth} | {events} |"
+        )
+    return "\n".join(rows)
+
+
+def oeis_table() -> str:
+    rows = ["| Command | Offset | Exact value |", "| --- | ---: | --- |"]
+    for route in OEIS_COMMANDS.values():
+        rows.append(
+            f"| `{route.identifier.upper()}` | {route.offset} | {route.description} |"
         )
     return "\n".join(rows)
 
@@ -78,6 +90,9 @@ def check_cli_docs(root: Path) -> list[str]:
         expected = f"{START}\n{capability_table()}\n{END}"
         if expected not in text:
             errors.append("docs/cli.md:1: generated CLI capability table is stale")
+        expected = f"{OEIS_START}\n{oeis_table()}\n{OEIS_END}"
+        if expected not in text:
+            errors.append("docs/cli.md:1: generated CLI OEIS table is stale")
         expected = f"{VIEWS_START}\n{observation_view_table()}\n{VIEWS_END}"
         if expected not in text:
             errors.append(

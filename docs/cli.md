@@ -87,10 +87,9 @@ before sequence construction: one million requires 20 bits.
 
 Reverse/add, double-reversal, five-reversal and Collatz count iterations from the supplied
 source at index zero. Antihydra counts macro returns after startup, starting at 8.
-Prime queries use zero-based positions at or above `--start`; Fermat uses its
-zero-based sequence index, Mersenne uses a positive exponent, and A367620 uses
-positive OEIS indices with global-provider admission. The generated capability
-table below owns the supported source parameters and observations.
+Named prime queries use zero-based positions at or above `--start`. Fermat uses
+its zero-based sequence index, and `mersenne` uses a positive exponent. The
+[OEIS commands](#oeis-commands) use their own published coordinates.
 
 `5rev10` uses `x(0) = seed` and `x(n+1) = 5 * reverse10(x(n))` for a nonnegative
 seed. It preserves decimal normalization, for example `120 → 105`.
@@ -711,6 +710,59 @@ rank, with exact doubling when necessary. It assumes no prime-density bound.
 
 This finite production bridge does not establish cheap unbounded prime-stage
 discovery or the unresolved cross-family terminal and powered-construction proofs.
+
+## OEIS commands
+
+`number-compiler --list-families` lists the supported OEIS identifiers and named
+families. An identifier accepts any letter case. Pass `--nth N` or
+`--nth-power10 K` using the published coordinate. JSON reports `oeis_index` and
+the canonical lowercase identifier in `family`.
+
+<!-- cli-oeis:start -->
+| Command | Offset | Exact value |
+| --- | ---: | --- |
+| `A000040` | 1 | One-based prime rank, starting at 2. |
+| `A000215` | 0 | Fermat numbers by index, starting with 3. |
+| `A000225` | 0 | Mersenne numbers by exponent, including 2^0 - 1 = 0. |
+| `A000720` | 1 | Number of primes less than or equal to the index. |
+| `A006960` | 0 | Decimal reverse/add from 196, including the seed at index 0. |
+| `A008884` | 0 | Physical Collatz trajectory from 27, continuing through 1, 4, 2. |
+| `A036447` | 0 | Double then reverse decimal digits, starting from 1. |
+| `A045539` | 0 | Multiply by five then reverse decimal digits, starting from 1. |
+| `A367620` | 1 | One-based Comma sequence, starting from 20. |
+| `A386792` | 0 | Antihydra arithmetic state from 8, indexed by arithmetic returns. |
+<!-- cli-oeis:end -->
+
+```sh
+number-compiler A000040 --nth 1
+number-compiler a000720 --nth 100000
+number-compiler A045539 --nth 5 --format json
+number-compiler A000225 --nth 0
+```
+
+The numbered commands accept value and JSON output, `--output-base`,
+`--max-output-bits` and `--max-index-bits`. Fixed source flags shown in the
+command's help accept their declared value. Use named families for
+family-specific observers, symbolic output and alternate seeds or radices.
+A367620 retains its existing observations and resource controls.
+
+For A036447 and A045539, the adapter takes the seed-one live term at tick
+`N + 1` and divides by 2 or 5 exactly. This changes the operation order to
+multiply first and then write the decimal digits backwards. The normal physical
+step and state budgets still apply. A008884 uses physical Collatz ticks and
+continues around `1 → 4 → 2 → 1` after the first 1. A386792 reports arithmetic
+returns from 8. Its value does not establish a machine startup, tape or
+nonhalting claim.
+
+The [pinned OEIS references](../tests/support/oeis/README.md) also cover these
+distinct questions. They remain offline test data.
+
+| Reference | Why it stays a test reference |
+| --- | --- |
+| A000043, A000668 | These enumerate Mersenne-prime exponents and values by rank. The supported Mersenne calculation takes an exponent directly. |
+| A006577 | This asks for the first tick that reaches 1 for each seed. The physical term owner takes a tick, and the diagnostic trajectory helper would need bounded earliest-hit admission before serving a CLI command. |
+| A065318 | Each row selects a seed whose first decimal reverse/add palindrome occurs at tick 24. The CLI can search from a supplied seed. Indexed selection over those seeds needs a separate ranked producer. |
+| A000351 | These are raw powers of five. The supported continued-fraction projections publish digit windows, coefficient rows or their products. A standalone command would need an admitted full-value source at the requested exponent. |
 
 ## A367620 global-provider admission
 

@@ -44,6 +44,11 @@ The [CLI capability inventory](../../../docs/cli.md#output-and-observations)
 lists the registered families and observation views. These are the independent
 reference paths for their mathematical outputs.
 
+The [OEIS command catalog](../../../docs/cli.md#oeis-commands) lists the exact
+projections published by the installed CLI and explains which references need
+a different source or query contract. The test extracts remain outside that
+runtime path.
+
 | Family or projection | Published reference | Literal and specialized coverage |
 | --- | --- | --- |
 | `reverse-add` endpoint, digits, palindrome search | A006960 decimal orbit, A065318 decimal first-hit seeds | Seeded digit formulas in bases 2, 3, 5, 10 and 16, binary and ternary powered owners and residues, decimal residue, carry and source-clock checks. A006960 supplies a finite orbit prefix. |
