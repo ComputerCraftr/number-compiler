@@ -942,16 +942,16 @@ def nth_prime_at_or_after(
     count_mode: Literal["auto", "balanced", "hybrid", "legacy"] = "auto",
 ) -> tuple[int, PrimeRankSelectMetrics]:
     """Return the selected prime and its query-owned work measurements."""
-    weighted = (
+    standard_request = (
         type(start) is int
         and type(index) is int
         and 0 <= start < 2**24
-        and 200 <= index <= 4096
         and leaf_length == 8
         and max_states == 131_072
         and max_work == 1_000_000
         and max_stages == 4096
     )
+    weighted = standard_request and 200 <= index <= 4096
     if type(count_mode) is not str or count_mode not in (
         "auto",
         "balanced",
@@ -960,9 +960,12 @@ def nth_prime_at_or_after(
     ):
         raise ValueError("invalid prime count mode")
     explicit = count_mode in ("balanced", "hybrid")
-    # Preserve the small, authenticated wheel/short-relative and shared-cache
-    # paths. Native admission for unresolved larger intervals is finite-domain.
-    native = explicit and balanced_count.available()
+    # Preserve the small authenticated wheel and short-relative paths. The
+    # native request owns its profile even when the caller enables shared cache.
+    auto_native = (
+        count_mode == "auto" and standard_request and 4097 <= index <= 1_000_000
+    )
+    native = (explicit or auto_native) and balanced_count.available()
     if explicit and not native:
         raise ValueError(
             "balanced prime kernel not installed; build the optional extension"
@@ -984,9 +987,7 @@ def nth_prime_at_or_after(
         _weighted=weighted,
         _fused_masks=fused,
         _balanced=native,
-        _balanced_segmented=(
-            count_mode == "hybrid" or (count_mode == "auto" and max_work > 1_000_000)
-        ),
+        _balanced_segmented=(count_mode == "hybrid"),
         _balanced_strict=explicit,
         _balanced_terminal_cache=(2, 16384)
         if native and max_states >= 32768 and (start >= 1_000_000 or index >= 100_000)

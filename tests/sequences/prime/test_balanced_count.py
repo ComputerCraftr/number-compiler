@@ -13,6 +13,7 @@ from number_compiler.api import cli
 from number_compiler.api.cli_requests import parse_request
 from number_compiler.api.query_types import PrimeTermQuery
 from number_compiler.sequences.prime import balanced_count
+from number_compiler.sequences.prime import select as select_module
 from number_compiler.sequences.prime.select import (
     PrimePrefixRank,
     nth_prime_at_or_after,
@@ -210,6 +211,68 @@ def test_mode_parser_and_unavailable_kernel(monkeypatch: pytest.MonkeyPatch) -> 
     with pytest.raises(ValueError, match="kernel not installed"):
         nth_prime_at_or_after(2, 8192, count_mode="balanced")
     assert nth_prime_at_or_after(2, 3, count_mode="auto")[0] == 7
+
+
+def test_auto_admission_preserves_short_and_custom_paths(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[dict[str, object]] = []
+    original = select_module._nth_prime_at_or_after
+
+    def capture(*args: object, **kwargs: object) -> object:
+        calls.append(kwargs)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(select_module, "_nth_prime_at_or_after", capture)
+    monkeypatch.setattr(balanced_count, "available", lambda: False)
+    assert nth_prime_at_or_after(2, 4097)[0] == 38903
+    assert calls[-1]["_balanced"] is False
+    monkeypatch.setattr(balanced_count, "available", lambda: True)
+    # These paths do not invoke the optional kernel, even if it is available.
+    for start, index, options in (
+        (2, 99, {}),
+        (10_000, 3, {}),
+        (2, 4097, {"max_work": 1_000_001}),
+    ):
+        nth_prime_at_or_after(start, index, **options)
+        assert calls[-1]["_balanced"] is False
+
+
+def test_auto_domain_boundary_keeps_legacy_dispatch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[bool] = []
+
+    def capture(*args: object, **kwargs: object) -> object:
+        calls.append(bool(kwargs["_balanced"]))
+        return None
+
+    monkeypatch.setattr(select_module, "_nth_prime_at_or_after", capture)
+    monkeypatch.setattr(balanced_count, "available", lambda: True)
+    for start, index in ((2**24, 4097), (10**12 - 1, 4097), (2, 1_000_001)):
+        nth_prime_at_or_after(start, index)
+        assert calls[-1] is False
+
+
+@native
+@pytest.mark.parametrize(
+    "start,index,expected",
+    [
+        (2, 9999, 104729),
+        (2, 249999, 3497861),
+        (882389, 4097, 938681),
+        (10_000_000, 10_000, 10160551),
+    ],
+)
+def test_auto_uses_budgeted_balanced_owner(
+    start: int, index: int, expected: int
+) -> None:
+    value, metrics = nth_prime_at_or_after(start, index)
+    assert value == expected
+    counters = dict(metrics.scheduler_counters)
+    assert counters["prime_balanced_native_work"] > 0
+    assert counters.get("prime_balanced_candidate_slots", 0) == 0
+    assert metrics.projection_work <= 1_000_000
 
 
 @native
