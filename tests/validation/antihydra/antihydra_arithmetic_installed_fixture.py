@@ -57,6 +57,45 @@ def test_installed_contract() -> None:
         assert next_source - 8 == 3 * excess // 2 + 4
         assert next_source - 1 == (3 * centered + 1) // 2
         source = next_source
+    # Blank startup, the first even return, and the first odd return.
+    for index, h, ledger, left, right, head in (
+        (0, 8, 0, 5, 6, 1),
+        (1, 12, 2, 27, 31, 4),
+        (4, 40, 5, 445, 474, 29),
+    ):
+        for command in commands:
+            process = subprocess.run(
+                command
+                + [
+                    "antihydra",
+                    "--nth",
+                    str(index),
+                    "--info",
+                    "temporal.clock",
+                    "--format",
+                    "json",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+                env=environment,
+            )
+            packet = json.loads(process.stdout)
+            assert packet["value"] == str(h)
+            clock = packet["info"]["temporal.clock"]
+            assert clock["completed_returns"] == index
+            assert clock["halted"] is False
+            fields = clock["value"]
+            assert tuple(
+                fields[field] for field in ("h", "ledger", "left", "right", "head")
+            ) == (
+                h,
+                ledger,
+                left,
+                right,
+                head,
+            )
+            assert fields["physical_ticks"] == left + right
     for command in commands:
         process = subprocess.run(
             command + ["antihydra", "--nth", "-1"],
