@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from importlib.resources import files
 from pathlib import Path
 
 import pytest
@@ -111,11 +112,7 @@ def test_growth_table_fixture_loader_preserves_tuple_shapes_and_rejects_corrupti
     tmp_path: Path,
 ) -> None:
     fixture_path = (
-        Path(__file__).resolve().parents[4]
-        / "devtools"
-        / "verification"
-        / "data"
-        / "reverse_growth_g161.json"
+        files("devtools.experiments.reverse_add") / "data" / "reverse_growth_g161.json"
     )
     payload = json.loads(fixture_path.read_text(encoding="utf-8"))
     tables = load_growth_tables()
