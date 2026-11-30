@@ -150,24 +150,8 @@ struct
               val operand = operands slot id
               val tail = fold rest tail_input
               val substituted = detail ("vector-slot-" ^ Int.toString slot ^ "-substitution") (fn () =>
-                let
-                  val (map_head,zip_input) = Thm.dest_comb (Thm.rhs_of step)
-                  val (zip_left,tail_input') = Thm.dest_comb zip_input
-                  val (zip_head,operand_input) = Thm.dest_comb zip_left
-                  val operand_match = Thm.term_of operand_input aconv Thm.term_of (Thm.lhs_of operand)
-                  val tail_match = Thm.term_of tail_input' aconv Thm.term_of (Thm.lhs_of tail)
-                in
-                  if operand_match andalso tail_match then
-                    let val zipped = Thm.combination (Thm.combination (Thm.reflexive zip_head) operand) tail
-                    in Thm.combination (Thm.reflexive map_head) zipped end
-                  else
-                    let
-                      val _ = Comma_Proof_Profile.report ("Vector slot " ^ Int.toString slot ^
-                        " positioned substitution fallback operand=" ^ Bool.toString operand_match ^
-                        " tail=" ^ Bool.toString tail_match)
-                    in Simplifier.rewrite (put_simpset HOL_basic_ss ctxt |>
-                      Simplifier.add_simps [operand,tail]) (Thm.rhs_of step) end
-                end)
+                Simplifier.rewrite (put_simpset HOL_basic_ss ctxt |>
+                  Simplifier.add_simps [operand,tail]) (Thm.rhs_of step))
               val final = detail ("vector-slot-" ^ Int.toString slot ^ "-or") (fn () =>
                 or_literal (Thm.rhs_of substituted))
             in Thm.transitive step (Thm.transitive substituted final) end

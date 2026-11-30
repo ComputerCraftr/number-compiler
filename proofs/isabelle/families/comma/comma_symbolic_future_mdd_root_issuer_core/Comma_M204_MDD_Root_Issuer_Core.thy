@@ -1,5 +1,5 @@
 theory Comma_M204_MDD_Root_Issuer_Core
-  imports Comma_Symbolic_Future_MDD_Vector_Issuer.Comma_M204_MDD_Vector_Issuer
+  imports Comma_Symbolic_Future_MDD_Coverage_Helper.Comma_M204_MDD_Coverage_Helper
 begin
 
 text \<open>Load the exact request-keyed issuer without computing a root. A

@@ -188,6 +188,20 @@ struct
                 else error ("MDD branch " ^ Int.toString index ^ " child dispatch incomplete: " ^
                   premise_excerpt result)
             in Seq.single result end)
+          fun child_coverage state = detail "premise-child-coverage" (fn () =>
+            let
+              val checked = Comma_MDD_Coverage_Helper.issue ctxt children child_results labels child_function
+              val dispatch = @{thm comma_mdd_child_coverage_dispatch} OF [checked]
+              fun apply name tactic current = (case Seq.pull (tactic current) of
+                SOME (next,_) => next
+              | NONE => error ("MDD child coverage " ^ name ^ " failed: " ^ premise_excerpt current))
+              val implication = apply "implication elimination" (resolve_tac ctxt [@{thm mp}] 1) state
+              val dispatched = apply "ordered rule resolution" (resolve_tac ctxt [dispatch] 1) implication
+              val member = apply "child membership" (assume_tac ctxt 1) dispatched
+              val result = apply "class membership" (assume_tac ctxt 1) member
+              val _ = if Thm.nprems_of result = Thm.nprems_of state - 1 then ()
+                else error ("MDD child coverage incomplete: " ^ premise_excerpt result)
+            in Seq.single result end)
           fun finished state =
             if Thm.nprems_of state = 0 then Seq.single state
             else
@@ -198,7 +212,7 @@ struct
             step "phase introduction" (resolve_tac context [@{thm allI}] 1) THEN
             step "parent theorem resolution" (resolve_tac context [parent_rule] 1) THEN
             premise "wellformed" THEN premise "node-bound" THEN premise "branch-equation" THEN
-            premise "sorted-labels" THEN premise "child-coverage" THEN
+            premise "sorted-labels" THEN child_coverage THEN
             child_semantics THEN finished)
           val _ = if Term.exists_subterm (fn t => t aconv child_table) (Thm.prop_of literal_eq)
             then () else error "Parent receipt lost its exact child table"

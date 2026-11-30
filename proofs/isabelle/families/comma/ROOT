@@ -1489,7 +1489,7 @@ session Comma_Symbolic_Future_MDD_Mask_Sparse_Issuer in comma_symbolic_future_md
   theories
     Comma_M204_MDD_Mask_Sparse_Issuer
 
-session Comma_Symbolic_Future_MDD_Root_Issuer_Core in comma_symbolic_future_mdd_root_issuer_core = Comma_Symbolic_Future_MDD_Vector_Issuer +
+session Comma_Symbolic_Future_MDD_Root_Issuer_Core in comma_symbolic_future_mdd_root_issuer_core = Comma_Symbolic_Future_MDD_Coverage_Helper +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_M204_MDD_Root_Issuer_Core
