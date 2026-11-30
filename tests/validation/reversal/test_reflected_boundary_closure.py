@@ -8,6 +8,7 @@ import sys
 import pytest
 
 from devtools.experiments.double_reverse.reflected_boundary_closure import (
+    candidate_reflected_period,
     close_reflected_boundary,
 )
 from number_compiler.sequences.double_reverse.dyadic_residue import _two_ticks
@@ -98,9 +99,17 @@ def test_all_exterior_closure_on_actual_source_boundaries(
         (deep_start, deep_context, 415),
         (shallow_start, shallow_context, 322),
     ):
+        first = low_digits(rows[start], context)
+        second = low_digits(rows[start + 1], context)
+        assert (
+            candidate_reflected_period(
+                first, second, max_states=100000, max_period=period
+            )
+            == period
+        )
         certificate = close_reflected_boundary(
-            low_digits(rows[start], context),
-            low_digits(rows[start + 1], context),
+            first,
+            second,
             width=width,
             period=period,
             max_states=100000,
@@ -137,9 +146,12 @@ def test_all_exterior_closure_on_actual_source_boundaries(
             assert (phase, low_digits(early, context)) in certificate.states
             assert (phase, low_digits(late, context)) in certificate.states
             assert certificate.ends(phase) == (early[:415], early[-415:])
-            first, second = rows[9729], rows[11457]
-            assert (first[:415], first[-415:]) == (second[:415], second[-415:])
-            assert first[-416] == "1" and second[-416] == "9"
+            earlier_first, earlier_second = rows[9729], rows[11457]
+            assert (earlier_first[:415], earlier_first[-415:]) == (
+                earlier_second[:415],
+                earlier_second[-415:],
+            )
+            assert earlier_first[-416] == "1" and earlier_second[-416] == "9"
             assert rows[9731][-415] == "6" and rows[11459][-415] == "8"
             assert (9729 - start) % period == (11457 - start) % period
             assert (phase, low_digits(early, context)) != (
@@ -151,6 +163,10 @@ def test_all_exterior_closure_on_actual_source_boundaries(
 def test_graph_budget_and_mutated_roots_refuse() -> None:
     words = literal_snapshots(1, {240, 241})
     first, second = (low_digits(words[tick], 21) for tick in (240, 241))
+    with pytest.raises(ValueError, match="lasso state budget"):
+        candidate_reflected_period(first, second, max_states=1, max_period=48)
+    with pytest.raises(ValueError, match="candidate period budget"):
+        candidate_reflected_period(first, second, max_states=10000, max_period=1)
     with pytest.raises(ValueError, match="state budget"):
         close_reflected_boundary(
             first, second, width=16, period=48, max_states=2, max_edges=10000
