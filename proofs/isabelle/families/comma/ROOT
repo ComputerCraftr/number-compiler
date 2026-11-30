@@ -2187,3 +2187,12 @@ session Comma_Symbolic_Source_Point_Issuer in comma_symbolic_source_point_issuer
 session Comma_Symbolic_Source_Live_Cycle_Candidate in comma_symbolic_source_live_cycle_candidate = Comma_Symbolic_Source_Point_Trace +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_Source_Live_Cycle_Candidate
+
+session Comma_Symbolic_Source_Live_Cycle_Issuer in comma_symbolic_source_live_cycle_issuer = Comma_Symbolic_Source_Live_Cycle_Candidate +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Source_Point_Issuer
+  theories Comma_Symbolic_Source_Live_Cycle_Issuer
+
+session Comma_Symbolic_Source_Live_Cycle_Batch_000 in comma_symbolic_source_live_cycle_batch_000 = Comma_Symbolic_Source_Live_Cycle_Issuer +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_Source_Live_Cycle_Batch_000
