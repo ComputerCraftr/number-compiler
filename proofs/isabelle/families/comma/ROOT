@@ -2736,3 +2736,8 @@ session Comma_Cycle_Round_Program_308 in comma_cycle_round_program_308 = Comma_C
   options [document = false, quick_and_dirty = false]
   sessions Comma_Cycle_Writer_Request_308
   theories Comma_Cycle_Round_Program_308
+
+session Comma_Source_Cycle_Compiled_Writer in comma_source_cycle_compiled_writer = Comma_Cycle_Round_Program_308 +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Cycle_Writer_Request_Assembly Comma_Source20_Round_Programs Comma_Compact_Round_Recipe
+  theories Comma_Source_Cycle_Compiled_Writer
