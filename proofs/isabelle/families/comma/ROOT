@@ -2651,3 +2651,8 @@ session Comma_Source20_Prelude_Recipe in comma_source20_prelude_recipe = Comma_S
   options [document = false, quick_and_dirty = false]
   sessions Comma_Compact_Round_Recipe
   theories Comma_Source20_Prelude_Recipe
+
+session Comma_Source_Trace_Elapsed in comma_source_trace_elapsed = Comma_Cycle_Writer_Requests +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Source_Point_Unique
+  theories Comma_Source_Trace_Elapsed
