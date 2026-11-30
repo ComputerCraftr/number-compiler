@@ -2286,3 +2286,9 @@ session Comma_Decade_Entry_Seam in comma_decade_entry_seam = Comma_Symbolic_Roun
   options [document = false, quick_and_dirty = false]
   sessions Comma_Decimal_Root_Pure
   theories Comma_Decade_Entry_Seam
+
+session Comma_Symbolic_Crossing_Parent in comma_symbolic_crossing_parent = Comma_Symbolic_Round_Unique +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Decimal_Root_Pure
+  theories
+    Comma_Symbolic_Crossing_Parent
