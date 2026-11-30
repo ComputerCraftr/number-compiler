@@ -36,6 +36,11 @@ FORKS = (
     (6_999_999_999_963, (6_999_999_999_999, 7_000_000_000_000), 0),
     (19_999_999_999_918, (19_999_999_999_999, 20_000_000_000_000), 1),
 )
+FIRST_STOPS = (
+    (1, 20, 412987859, 10, 5, 2),
+    (412987860, 19_999_999_999, 143710993552, 12, 2, 7),
+    (143710993553, 6_999_999_999_999, 416092964958, 13, 1, 2),
+)
 
 
 def cli(*args: str) -> subprocess.CompletedProcess[str]:
@@ -225,6 +230,22 @@ def main() -> None:
         packet = json.loads(structured.stdout)
         assert packet["index"] == index
         assert packet["value"] == expected
+
+    for (initial, source, stop, exponent, decades, digit), (endpoint, _, _) in zip(
+        FIRST_STOPS, FORKS, strict=True
+    ):
+        clock = cli("--nth", str(stop), "--info", "temporal.clock", "--format", "json")
+        assert clock.returncode == 0, clock.stderr
+        fields = json.loads(clock.stdout)["info"]["temporal.clock"]["value"]
+        assert fields["represented_transitions"] == stop - 1
+        assert fields["writer_source"] == source
+        assert fields["writer_first_stop"] == endpoint
+        assert (
+            fields["writer_cut_steps"] == fields["writer_stop_steps"] == stop - initial
+        )
+        assert fields["writer_stop_exponent"] == exponent
+        assert fields["writer_elapsed_decades"] == decades
+        assert fields["writer_fork_digit"] == digit
 
     # Run every negative in a fresh process to exclude cached admission. Restore
     # the installed resource even if the subprocess or assertion fails.
