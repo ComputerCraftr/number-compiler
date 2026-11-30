@@ -76,6 +76,7 @@ def test_packed_conversion_preserves_interpreter_digit_limit() -> None:
 def test_wide_source_does_not_select_padded_h_before_packed(
     monkeypatch: pytest.MonkeyPatch, steps: int
 ) -> None:
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_5REV10_NATIVE", "0")
     seed = int("123456789" * 17)
     expected, _ = _literal(seed, steps)
 
@@ -153,6 +154,7 @@ def test_candidate_attempts_both_counters_when_accounting_fails(
 def test_production_packed_consumer_uses_authenticated_receiving_image(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_5REV10_NATIVE", "0")
     with FiveReverseTerm(73, 1, max_steps=1025) as term:
         initial = term.issued_endpoint_view()
         source = initial.binding.source

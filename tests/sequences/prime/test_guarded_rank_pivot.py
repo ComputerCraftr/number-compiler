@@ -111,7 +111,7 @@ def test_nondefault_budgets_keep_existing_path(max_work: int, leaf_length: int) 
         (0, 4097, False, False, RankPivotMode.BISECTION),
     ),
 )
-def test_automatic_dispatch_boundaries(
+def test_portable_automatic_dispatch_boundaries(
     monkeypatch: pytest.MonkeyPatch,
     start: int,
     index: int,
@@ -128,6 +128,7 @@ def test_automatic_dispatch_boundaries(
         return 2, PrimeRankSelectMetrics(0, 0, 0, 0, 0, 0)
 
     monkeypatch.setattr(select, "_nth_prime_at_or_after", capture)
+    monkeypatch.setattr(select.balanced_count, "available", lambda: False)
     select.nth_prime_at_or_after(start, index)
     assert seen[0]["_weighted"] is weighted
     assert seen[0]["_fused_masks"] is fused
