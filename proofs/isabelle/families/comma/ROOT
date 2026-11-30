@@ -108,16 +108,6 @@ session Comma_Source_Entry_Witness in comma_entry_witness = Comma_Literal_Bridge
   sessions Comma_Entry_Arithmetic
   theories
     Comma_Source_Entry_Witness
-session Comma_Source_Entry in comma_entry = Comma_Source_Entry_Witness +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_C1_Occurrence
-  theories
-    Comma_Source_Entry
-    Comma_Global_Root_Arithmetic
-session Comma_Source_Uniqueness in comma_unique = Comma_Source_Entry +
-  options [document = false, quick_and_dirty = false]
-  theories
-    Comma_Source_Unique
 session Comma_Round_Totality in comma_round = Comma_Chart_Bridge +
   options [document = false, quick_and_dirty = false]
   theories
@@ -475,16 +465,6 @@ session Comma_Run_Moore_Instance in comma_run_moore_instance = Comma_Future_Stru
   sessions Comma_Run_Moore
   theories
     Comma_Run_Moore_Instance
-session Comma_Future_Source in comma_future_source = Comma_Future_Structural_Check +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_Source_Uniqueness
-  theories
-    Comma_Future_Source
-session Comma_Return_Source in comma_return_source = Comma_Return_Instance +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_Future_Source Comma_Branch_Instance
-  theories
-    Comma_Return_Source
 session Comma_Fast_Decade_Rank in comma_fast_rank = Comma_Decade_Residual_Core +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Total_Macro
@@ -503,10 +483,6 @@ session Comma_Decade_Summary_Semantic in comma_summary_semantic = Comma_Decade_R
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Decade_Summary_Semantic
-session Comma_Decade_Occurrence_Semantic in comma_occurrence_semantic = Comma_Terminal_Event +
-  options [document = false, quick_and_dirty = false]
-  theories
-    Comma_Decade_Occurrence_Semantic
 session Comma_Decade_Summary_Transport in comma_summary_transport = Comma_Decade_Summary_Semantic +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Total_Macro
@@ -520,39 +496,6 @@ session Comma_Decade_Orbit_Layer_Instance in comma_decade_orbit_layer_full = Com
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Decade_Orbit_Layer_Instance
-session Comma_Decade_Occurrence_Lift in comma_decade_occurrence_lift = Comma_Decade_Residual_Core +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_Decade_Occurrence_Semantic Comma_Literal_Bridge
-  theories
-    Comma_Decade_Occurrence_Lift
-session Comma_C1_Occurrence in comma_c1_occurrence = Comma_C1_Borrow_Cocycle +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_Chart_Bridge Comma_Near_Period Comma_Source_First_Sector Shared_Carry_Dynamics
-  theories
-    Comma_C1_Occurrence
-    Comma_C1_Source_Coefficients
-    Comma_C1_Entry_Chart_Refinement
-    Comma_C1_2Primary_Saturation
-    Comma_C1_Normalization_Morphism
-    Comma_C1_Near_Chart_Refinement
-    Comma_C1_Fused_Entry_Refinement
-    Comma_C1_First_Sector
-session Comma_Native_Summary in comma_native_summary = Comma_Decade_Occurrence_Lift +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_Sparse_Core Comma_Terminal_Weight
-  theories
-    Comma_Native_Summary
-session Comma_Native_Summary_Occurrence in comma_native_summary_occurrence = Comma_Native_Summary +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_Literal_Bridge Comma_Frobenius_Recurrence
-  theories
-    Comma_Native_Summary_Occurrence
-session Comma_Native_Boundary in comma_native_boundary = Comma_Native_Summary_Occurrence +
-  options [document = false, quick_and_dirty = false]
-  theories
-    Comma_Native_Boundary
-    Comma_Native_Future
-    Comma_Native_Path_Uniqueness
 session Comma_Sparse_Audit in comma_sparse_audit = Comma_Sparse_Power_Algebra +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Sector_Mask_Audit

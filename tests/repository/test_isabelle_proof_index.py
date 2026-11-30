@@ -547,9 +547,7 @@ def test_header_rejects_unquoted_hyphens_and_keeps_quoted_symbols() -> None:
         "Comma_Round_Weights",
         "Comma_Short_Phase",
         "Comma_Round_Phase_Slice",
-        "Comma_Source_Entry",
         "Comma_Source_Entry_Witness",
-        "Comma_Source_Uniqueness",
         "Comma_Decade_Residual_Core",
         "Comma_Decade_Blocks",
         "Comma_Total_Macro",
@@ -694,7 +692,6 @@ def test_structural_future_instance_avoids_legacy_checked_instance(
         sessions["Comma_Decade_Summary_Checked"].parent == "Comma_Decade_Summary_Kernel"
     )
     assert sessions["Comma_Decade_Summary_Kernel"].parent == "Comma_Decade_Orbit"
-    assert sessions["Comma_Future_Source"].parent == "Comma_Future_Structural_Check"
     assert "Comma_Future_Structural_Check" in structural.dependencies
     assert "Comma_Decade_Summary_Checked" not in structural.dependencies
     ancestors = _session_ancestors(sessions, "Comma_Future_Structural_Instance")
@@ -727,10 +724,6 @@ def _session_ancestors(sessions: Mapping[str, syntax.Session], target: str) -> s
 @pytest.mark.parametrize(
     ("target", "required"),
     [
-        (
-            "Comma_Return_Source",
-            {"Comma_Return_Induction", "Comma_Return_Instance", "Comma_Future_Source"},
-        ),
         ("Comma_Branch_Induction", {"Comma_Future_Check"}),
         ("Comma_Branch_Instance", {"Comma_Branch_Induction", "Comma_Return_Induction"}),
         ("Comma_Branch_Period", {"Comma_Branch_Induction", "Comma_Return_Induction"}),
@@ -890,30 +883,9 @@ def test_direct_summary_semantics_does_not_depend_on_fuel_or_concrete_tables(
         ("Comma_Sparse_Core", "Comma_Decade_Orbit", "Comma_Decade_Orbit"),
         ("Comma_Response_Rows", "Comma_Sparse_Core", "Comma_Decade_Orbit"),
         ("Comma_Sparse_Power_Algebra", "Comma_Sparse_Core", "Comma_Decade_Orbit"),
-        (
-            "Comma_Native_Summary",
-            "Comma_Decade_Occurrence_Lift",
-            "Comma_Decade_Orbit",
-        ),
-        (
-            "Comma_Native_Summary_Occurrence",
-            "Comma_Native_Summary",
-            "Comma_Decade_Orbit",
-        ),
-        (
-            "Comma_Native_Boundary",
-            "Comma_Native_Summary_Occurrence",
-            "Comma_Decade_Orbit",
-        ),
         ("Comma_C1_Carry_Generator", "Comma_Arithmetic", "Comma_Arithmetic"),
         ("Comma_C1_Borrow_Cocycle", "Comma_C1_Phase_Power", "Comma_Arithmetic"),
         ("Comma_C1_Phase_Power", "Comma_C1_Carry_Generator", "Comma_Arithmetic"),
-        ("Comma_C1_Occurrence", "Comma_C1_Borrow_Cocycle", "Comma_Arithmetic"),
-        (
-            "Comma_Decade_Occurrence_Lift",
-            "Comma_Decade_Residual_Core",
-            "Comma_Decade_Residual_Core",
-        ),
         ("Comma_Prefix_Selection", "Comma_Closed_Near", "Comma_Closed_Near"),
         ("Comma_Future_Selector", "Comma_Cylinder", "Comma_Arithmetic"),
         ("Comma_Native19_Carry", "Shared_Carry_Dynamics", "Shared_Carry_Dynamics"),
@@ -928,11 +900,6 @@ def test_direct_summary_semantics_does_not_depend_on_fuel_or_concrete_tables(
             "Comma_Compact_Decade_Classifier",
             "Comma_Decade_Residual_Core",
             "Comma_Decade_Residual_Core",
-        ),
-        (
-            "Comma_Decade_Occurrence_Semantic",
-            "Comma_Terminal_Event",
-            "Comma_Terminal_Event",
         ),
     ],
 )

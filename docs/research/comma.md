@@ -434,7 +434,7 @@ reuses the shared decimal codec; the
 retains sector and orientation for exact zero-inclusive port reconstruction.
 The [six-element reset monoid](../../proofs/isabelle/integration/comma_reverse_add/comma_reset_germ/Comma_Reset_Germ.thy)
 forgets earlier reset events but cannot erase complete weighted outputs.
-The [terminal occurrence bridge](../../proofs/isabelle/families/comma/comma_occurrence_semantic/Comma_Decade_Occurrence_Semantic.thy)
+The terminal occurrence bridge (retired)
 retains literal prefixes and complete fork children without the total-macro
 owner. Its extension across decade crossings remains an **open obligation**.
 
@@ -548,7 +548,7 @@ theorems, not merely the 50-phase suffix identity.
 ### Exact exponent transport across decade re-entry
 
 **Checked occurrence lift, conditional on an exact summary.**
-[Comma_Decade_Occurrence_Lift](../../proofs/isabelle/families/comma/comma_decade_occurrence_lift/Comma_Decade_Occurrence_Lift.thy)
+Comma_Decade_Occurrence_Lift (retired)
 proves that `comma_decade_exact_summary s h tau`, together with an admitted
 source at physical exponent `p`, yields a literal prefix ending at exponent
 `p+h`. Each continuing decade contributes one exact exponent increment.
@@ -581,7 +581,7 @@ Continue-only diagram that merges all stopping outcomes, does not establish
 that relation.
 
 **Checked physical C1 occurrence.**
-[Comma_C1_Occurrence](../../proofs/isabelle/families/comma/comma_c1_occurrence/Comma_C1_Occurrence.thy)
+Comma_C1_Occurrence (retired)
 connects an admitted fixed-sector powered C1 return to its literal path and
 physical endpoint. For two independently admitted durations, the endpoint
 high-difference change is the difference of C1 counts plus the source borrow
@@ -809,13 +809,14 @@ constructors and a separate literal C enumerator, initialized explicitly at
 `k=20,n=1`, reach it at **412987859**. This is a disagreement with the published
 anchor, not a convention change. The preceding value is checked in the
 arithmetic tests; no later branch is chosen by a fixture.
-The checked theorem `comma_source20_to_fork` in
-[the source-entry theory](../../proofs/isabelle/families/comma/comma_entry/Comma_Source_Entry.thy)
-now establishes a literal path of exactly 412,987,858 transitions from 20 to
-that value, and `comma_source20_first_fork_children` proves the complete child
-set. The separate theorem `comma_source20_to_fork_unique` in
-[the uniqueness theory](../../proofs/isabelle/families/comma/comma_unique/Comma_Source_Unique.thy)
-proves that every preceding transition has exactly one child. These finite
+The former checked theorem `comma_source20_to_fork` in
+the source-entry theory (retired)
+established a literal path of exactly 412,987,858 transitions from 20 to
+that value, and `comma_source20_first_fork_children` proved the complete child
+set. The current [symbolic source20 proof](../../proofs/isabelle/families/comma/comma_source20_symbolic_unique/Comma_Source20_Symbolic_Unique.thy)
+independently proves the same unique prefix. The former theorem `comma_source20_to_fork_unique` in
+the uniqueness theory (retired)
+proved that every preceding transition has exactly one child. These finite
 prefix results do not establish an infinite continuation after the fork.
 The first excluded child is `20000000000`; its complete finite forest forces
 the other child, `19999999999`, at index 412987860. That agrees with the first
@@ -975,12 +976,12 @@ remains the returned weight `D=9H+8`.
 
 
 **Checked conditional sparse consumer.** The
-[sparse summary theorem](../../proofs/isabelle/families/comma/comma_native_summary/Comma_Native_Summary.thy)
+sparse summary theorem (retired)
 assumes complete B32 partial certificates over every phase of all 46 fibers,
 and that each retained label is `Stop h terminal` with `h≤26`. It then proves
 that executable lookup returns an exact decade summary for every admitted
 `(phase, offset)`. The
-[occurrence corollary](../../proofs/isabelle/families/comma/comma_native_summary_occurrence/Comma_Native_Summary_Occurrence.thy)
+occurrence corollary (retired)
 preserves the literal prefix, exact exponent gain and ordered terminal children.
 These assumptions concern the checked constructor output, not an external table.
 The concrete base-mask/power instance remains an open performance and kernel gate.
