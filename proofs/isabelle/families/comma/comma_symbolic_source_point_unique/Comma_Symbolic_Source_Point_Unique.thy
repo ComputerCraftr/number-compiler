@@ -75,8 +75,57 @@ proof -
   then show thesis by (auto intro: that)
 qed
 
+lemma comma_terminal_chart_ordered_children:
+  assumes admitted: "comma_round_admitted terminal" and exponent: "5 \<le> p"
+    and step: "comma_finite_step (p mod 924) terminal = Comma_Fork a delta"
+  shows "comma_child (comma_chart_value p terminal) v \<longleftrightarrow>
+    (v = comma_near_boundary a (p+delta) \<or> v = comma_zero_boundary a (p+delta))"
+proof -
+  obtain f delta' h where terminal: "terminal = Comma_Near f delta' h"
+    using step by (cases terminal) (auto simp: comma_entry_control_formula split: if_splits)
+  have extent: "delta' = delta"
+    using step terminal by (auto simp: comma_near_control_formula Let_def split: if_splits)
+  have bounds: "1 \<le> f" "f \<le> 9" "1 \<le> h" "h \<le> 540"
+    using admitted terminal by simp_all
+  have sector: "comma_sector f (p+delta) (comma_chart_value p terminal)"
+    using comma_near_chart_checked_sector[OF bounds(1,2) exponent bounds(3,4), of delta]
+      terminal extent by simp
+  have exp: "2 \<le> p+delta" using exponent by simp
+  have chart: "comma_chart_value p terminal = comma_chart_value p (Comma_Near f delta h)"
+    using terminal extent by simp
+  have fork: "comma_finite_step (p mod 924) (Comma_Near f delta h) = Comma_Fork a delta"
+    using step terminal extent by simp
+  have children: "comma_large_children f (p+delta) (comma_chart_value p terminal) =
+      [comma_near_boundary a (p+delta), comma_zero_boundary a (p+delta)]"
+    by (rule comma_near_chart_fork(3)[OF sector exp refl chart fork])
+  show ?thesis using comma_large_children_complete[OF sector exp, of v] children by simp
+qed
+
+lemma comma_terminal_chart_landmine_no_child:
+  assumes admitted: "comma_round_admitted terminal" and exponent: "5 \<le> p"
+    and step: "comma_finite_step (p mod 924) terminal = Comma_Landmine delta"
+  shows "\<nexists>v. comma_child (comma_chart_value p terminal) v"
+proof -
+  obtain f delta' h where terminal: "terminal = Comma_Near f delta' h"
+    using step by (cases terminal) (auto simp: comma_entry_control_formula split: if_splits)
+  have extent: "delta' = delta"
+    using step terminal by (auto simp: comma_near_control_formula Let_def split: if_splits)
+  have bounds: "1 \<le> f" "f \<le> 9" "1 \<le> h" "h \<le> 540"
+    using admitted terminal by simp_all
+  have sector: "comma_sector f (p+delta) (comma_chart_value p terminal)"
+    using comma_near_chart_checked_sector[OF bounds(1,2) exponent bounds(3,4), of delta]
+      terminal extent by simp
+  have exp: "2 \<le> p+delta" using exponent by simp
+  have chart: "comma_chart_value p terminal = comma_chart_value p (Comma_Near f delta h)"
+    using terminal extent by simp
+  have landmine: "comma_finite_step (p mod 924) (Comma_Near f delta h) = Comma_Landmine delta"
+    using step terminal extent by simp
+  show ?thesis by (rule comma_near_chart_landmine(2)[OF sector exp refl chart landmine])
+qed
+
 ML \<open>
-  val checked = @{thms comma_source_point_round_unique comma_source_point_trace_unique};
+  val checked = @{thms comma_source_point_round_unique comma_source_point_trace_unique
+    comma_terminal_chart_ordered_children comma_terminal_chart_landmine_no_child};
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "Unique source point trace"
     (Comma_Proof_Dependency_Audit.native_paths @ Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
 \<close>
