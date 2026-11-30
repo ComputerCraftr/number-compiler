@@ -24,8 +24,8 @@ lemma comma_mdd_vector_or_cons:
 
 ML_file "vector_parent.ML"
 
-ML \<open>
-  val ctxt = @{context};
+local_setup \<open>fn lthy => let
+  val ctxt = Local_Theory.target_of lthy;
   val guards = Comma_Sector_Guards.make ctxt {max_nodes=8192};
   val full = Thm.term_of (Thm.rhs_of (#guard guards 1 0 0));
   val children = [0,5,1,78,11,1,1,1,304,1,1];
@@ -41,6 +41,17 @@ ML \<open>
       null (Thm.tpairs_of actual) andalso null (Thm_Deps.all_oracles [actual]) andalso
       not (Thm_Deps.has_skip_proof [actual]) then ()
     else error "Vector parent did not match the clean 4716 receipt";
+  val (_,next) = Local_Theory.note
+    ((Binding.name "comma_mdd_vector_issuer_checked_4716",[]),[actual RS @{thm meta_eq_to_obj_eq}]) lthy;
+in next end
+\<close>
+
+ML \<open>
+  val checked = @{thms comma_mdd_vector_issuer_checked_4716 comma_mdd_vector_fold_nil
+    comma_mdd_vector_fold_cons comma_mdd_vector_or_nil comma_mdd_vector_or_cons};
+  val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context} "MDD vector issuer proof" checked;
+  val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "MDD vector issuer proof"
+    (Comma_Proof_Dependency_Audit.native_paths @ Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
 \<close>
 
 end
