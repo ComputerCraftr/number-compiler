@@ -2567,3 +2567,7 @@ session Comma_Cycle_Writer_Request_148 in comma_cycle_writer_request_148 = Comma
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_Source_Live_Cycle_Batch_148
   theories Comma_Cycle_Writer_Request_148
+
+session Comma_Source20_Finite_Prefix_Cut in comma_source20_finite_prefix_cut = Comma_Source20_Prelude +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Source20_Finite_Prefix_Cut
