@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from fractions import Fraction
+from itertools import product
 from typing import cast
 
 import pytest
@@ -28,17 +29,56 @@ def literal_forces(
     matrix: tuple[tuple[int, int], tuple[int, int]], horizon: int
 ) -> bool:
     (q, previous_q), (p, previous_p) = matrix
-    left, right = sorted((Fraction(p, q), Fraction(p + previous_p, q + previous_q)))
+    left_num, left_den = p, q
+    right_num, right_den = p + previous_p, q + previous_q
+    if left_num * right_den > right_num * left_den:
+        left_num, right_num = right_num, left_num
+        left_den, right_den = right_den, left_den
     for _ in range(horizon):
-        if not 0 <= left < right <= Fraction(1, 2):
+        if not (
+            0 <= left_num
+            and left_num * right_den < right_num * left_den
+            and 2 * right_num <= right_den
+        ):
             return False
-        if right <= Fraction(1, 3):
-            left, right = 3 * left / 2, 3 * right / 2
-        elif left >= Fraction(1, 3):
-            left, right = (3 * left - 1) / 2, (3 * right - 1) / 2
+        if 3 * right_num <= right_den:
+            left_num, right_num = 3 * left_num, 3 * right_num
+        elif 3 * left_num >= left_den:
+            left_num, right_num = 3 * left_num - left_den, 3 * right_num - right_den
         else:
             return False
-    return 0 <= left < right <= Fraction(1, 2)
+        left_den, right_den = 2 * left_den, 2 * right_den
+    return (
+        0 <= left_num
+        and left_num * right_den < right_num * left_den
+        and 2 * right_num <= right_den
+    )
+
+
+def test_literal_forces_matches_fraction_reference() -> None:
+    for width in range(1, 5):
+        for digits in product(range(3), repeat=width):
+            matrix = literal_matrix(list(digits))
+            (q, previous_q), (p, previous_p) = matrix
+            for horizon in (0, 1, 2, 5, 12):
+                left, right = sorted(
+                    (Fraction(p, q), Fraction(p + previous_p, q + previous_q))
+                )
+                for _ in range(horizon):
+                    if not 0 <= left < right <= Fraction(1, 2):
+                        break
+                    if right <= Fraction(1, 3):
+                        left, right = 3 * left / 2, 3 * right / 2
+                    elif left >= Fraction(1, 3):
+                        left, right = (3 * left - 1) / 2, (3 * right - 1) / 2
+                    else:
+                        break
+                else:
+                    assert literal_forces(matrix, horizon) == (
+                        0 <= left < right <= Fraction(1, 2)
+                    )
+                    continue
+                assert not literal_forces(matrix, horizon)
 
 
 def literal_cylinder(
