@@ -11,7 +11,9 @@ from typing import Literal
 import pytest
 
 from devtools.paths import isabelle_root, repository_root
+from devtools.verification import comma_future_candidate_codec as future_provider
 from devtools.verification.comma_c1_audit import candidate_c1_return
+from devtools.verification.comma_future_candidate_codec import SOURCE_COUNT
 from devtools.verification.comma_semantic_future_artifact import (
     canonical_candidate_bytes,
     decode_unsigned_varints,
@@ -33,13 +35,11 @@ from devtools.verification.comma_semantic_future_candidate import (
 from devtools.verification.comma_semantic_future_candidate import (
     main as candidate_main,
 )
-from number_compiler.sequences.comma import future_provider_codec as future_provider
 from number_compiler.sequences.comma.boundary_quotient import (
     BoundaryState,
     construct_completed_return,
     construct_macro,
 )
-from number_compiler.sequences.comma.future_provider_codec import SOURCE_COUNT
 from number_compiler.sequences.comma.occurrence import (
     BoundaryOccurrence,
     OccurrencePrefixReturn,

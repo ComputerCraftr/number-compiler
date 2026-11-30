@@ -3,19 +3,16 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from hashlib import sha256
 from types import MappingProxyType
-from typing import Final, cast
+from typing import Final, Literal, cast
 
 from number_compiler.arithmetic.contracts.input_validation import (
     is_object_list_instance,
 )
 from number_compiler.sequences.comma.artifact_json import canonical_json_bytes
 from number_compiler.sequences.comma.boundary_chart import PERIOD
-from number_compiler.sequences.comma.future_authority import (
-    FutureClassRow,
-    FutureControl,
-)
 from number_compiler.sequences.comma.future_source_mdd import (
     MAX_NODES,
     RADICES,
@@ -24,6 +21,33 @@ from number_compiler.sequences.comma.future_source_mdd import (
     SourceLeaf,
     SourceNode,
 )
+
+FutureControlKind = Literal["fork", "landmine"]
+FutureClassRow = tuple[int | None, int | None]
+
+
+@dataclass(frozen=True, slots=True)
+class FutureControl:
+    """Exact terminal class control carried by one checked quotient row."""
+
+    kind: FutureControlKind
+    fork_coefficient: int | None
+
+    def __post_init__(self) -> None:
+        if type(self.kind) is not str:
+            raise ValueError("unknown future class control")
+        if self.kind == "fork":
+            if (
+                type(self.fork_coefficient) is not int
+                or not 2 <= self.fork_coefficient <= 9
+            ):
+                raise ValueError("future Fork control needs its exact coefficient")
+        elif self.kind == "landmine":
+            if self.fork_coefficient is not None:
+                raise ValueError("future Landmine control cannot carry a coefficient")
+        else:
+            raise ValueError("unknown future class control")
+
 
 SOURCE_COUNT: Final[int] = 2 * 8 * PERIOD
 FUTURE_SOURCE_UNIVERSE: Final[str] = "kind=N,Z; a=2..9; residue=0..923; nested-order"

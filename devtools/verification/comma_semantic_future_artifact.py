@@ -83,7 +83,9 @@ def runtime_candidate_record_from_m204_data(
     source_text: str, graph_text: str
 ) -> dict[str, object]:
     """Read bounded literal ML proposals, without executing ML or granting authority."""
-    from number_compiler.sequences.comma import future_provider_codec
+    from devtools.verification import (
+        comma_future_candidate_codec as future_provider_codec,
+    )
 
     for text in (source_text, graph_text):
         if len(text.encode("utf-8")) > MAX_CANDIDATE_HOL_DATA_BYTES:
@@ -211,7 +213,9 @@ def write_runtime_candidate_from_native_export(
     function validates and copies its canonical bytes; it does not regenerate
     class data or grant the runtime provider authority.
     """
-    from number_compiler.sequences.comma import future_provider_codec
+    from devtools.verification import (
+        comma_future_candidate_codec as future_provider_codec,
+    )
 
     validate_output_paths(output_path)
     if source_path.resolve() == output_path.resolve():
@@ -258,7 +262,9 @@ def canonical_candidate_bytes(record: Mapping[str, object]) -> bytes:
 
 def runtime_candidate_record(record: Mapping[str, object]) -> dict[str, object]:
     """Compress an offline source audit into an untrusted CRT MDD candidate."""
-    from number_compiler.sequences.comma import future_provider_codec
+    from devtools.verification import (
+        comma_future_candidate_codec as future_provider_codec,
+    )
 
     if record.get("format") != _V1_FORMAT:
         raise ValueError("runtime candidate conversion requires a v1 candidate")
@@ -301,7 +307,7 @@ _PhaseGroup = tuple[int, tuple[int, ...]]
 
 def source_mdd_fields(source_classes: Sequence[int]) -> dict[str, object]:
     """Compress an independent full source audit; never used during production lookup."""
-    from number_compiler.sequences.comma.future_provider_codec import SOURCE_COUNT
+    from devtools.verification.comma_future_candidate_codec import SOURCE_COUNT
 
     if len(source_classes) != SOURCE_COUNT or any(
         type(cid) is not int or not 0 <= cid < SOURCE_COUNT for cid in source_classes

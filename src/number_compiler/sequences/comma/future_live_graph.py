@@ -26,13 +26,11 @@ from number_compiler.sequences.comma.boundary_quotient import (
     BoundaryState,
     boundary_state_signature,
 )
-from number_compiler.sequences.comma.future_authority import (
-    FutureClassRow,
-    FutureControl,
-)
 from number_compiler.sequences.comma.future_codec_common import (
     FUTURE_SOURCE_UNIVERSE,
     SOURCE_COUNT,
+    FutureClassRow,
+    FutureControl,
     charge_work_amount,
     decode_control_and_children,
     decode_source_mdd,

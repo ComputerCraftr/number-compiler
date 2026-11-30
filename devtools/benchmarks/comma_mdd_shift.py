@@ -11,6 +11,7 @@ from time import perf_counter_ns
 from typing import Literal, NamedTuple
 
 from devtools.paths import isabelle_root, report_output
+from devtools.verification.comma_future_candidate_codec import parse_future_candidate
 from devtools.verification.comma_semantic_future_artifact import (
     runtime_candidate_record_from_m204_data,
 )
@@ -19,7 +20,6 @@ from number_compiler.sequences.comma.boundary_quotient import (
     BoundaryState,
     construct_completed_return,
 )
-from number_compiler.sequences.comma.future_provider_codec import parse_future_candidate
 from number_compiler.sequences.comma.future_source_mdd import (
     RADICES,
     FutureSourceMDD,

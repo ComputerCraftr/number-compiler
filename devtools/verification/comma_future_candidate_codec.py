@@ -23,10 +23,11 @@ from number_compiler.sequences.comma.artifact_json import (
     preflight_future_candidate,
     reject_duplicate_keys,
 )
-from number_compiler.sequences.comma.future_authority import FutureClass
 from number_compiler.sequences.comma.future_codec_common import (
     FUTURE_SOURCE_UNIVERSE,
     SOURCE_COUNT,
+    FutureClassRow,
+    FutureControl,
     WorkCharger,
     charge_work_amount,
     decode_control_and_children,
@@ -34,6 +35,16 @@ from number_compiler.sequences.comma.future_codec_common import (
     future_candidate_sha256,
 )
 from number_compiler.sequences.comma.future_source_mdd import FutureSourceMDD
+
+
+@dataclass(frozen=True, slots=True)
+class FutureClass:
+    """A ranked row of an untrusted historical candidate."""
+
+    control: FutureControl
+    ordered_children: FutureClassRow
+    rank: int | None
+
 
 FUTURE_CANDIDATE_FORMAT: Final[str] = "comma-semantic-future-candidate-v3"
 FUTURE_CANDIDATE_AUTHORITY: Final[str] = "untrusted-source-derived-candidate"

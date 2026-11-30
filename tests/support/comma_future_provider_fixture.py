@@ -3,11 +3,11 @@
 from collections.abc import Callable
 
 from devtools.paths import isabelle_root
+from devtools.verification import comma_future_candidate_codec as future_provider_codec
 from devtools.verification.comma_semantic_future_artifact import (
     runtime_candidate_record_from_m204_data,
     source_mdd_fields,
 )
-from number_compiler.sequences.comma import future_provider_codec
 
 
 def candidate_record() -> dict[str, object]:

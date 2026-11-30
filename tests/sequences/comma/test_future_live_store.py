@@ -15,11 +15,6 @@ from number_compiler.sequences.comma.artifact_json import (
     canonical_json_bytes,
 )
 from number_compiler.sequences.comma.future_artifact import FUTURE_PROVIDER_ASSET
-from number_compiler.sequences.comma.future_authority import (
-    GLOBAL_RELEASE_CONTRACT_ID,
-    GLOBAL_RELEASE_SESSION_ID,
-    GLOBAL_RELEASE_THEOREM_ID,
-)
 from number_compiler.sequences.comma.future_codec_common import (
     FUTURE_SOURCE_UNIVERSE,
 )
@@ -113,11 +108,11 @@ def test_wrong_release_identity_is_rejected_before_opening_asset(
     admission = future_live_store.registered_v4_release()
     assert admission is not None
     if identity_fault == "session":
-        wrong = replace(admission, instance_id=GLOBAL_RELEASE_SESSION_ID)
+        wrong = replace(admission, instance_id="retired-future-session")
     elif identity_fault == "theorem":
-        wrong = replace(admission, theorem_id=GLOBAL_RELEASE_THEOREM_ID)
+        wrong = replace(admission, theorem_id="retired-future-theorem")
     elif identity_fault == "contract":
-        wrong = replace(admission, contract_id=GLOBAL_RELEASE_CONTRACT_ID)
+        wrong = replace(admission, contract_id="retired-future-contract")
     elif identity_fault == "claims_missing":
         wrong = replace(admission, claims=frozenset())
     elif identity_fault == "claims_extra":
