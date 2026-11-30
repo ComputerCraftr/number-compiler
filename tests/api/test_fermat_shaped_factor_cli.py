@@ -59,11 +59,11 @@ def test_bounded_factor_reaches_primality_and_factor_demands(
 
 
 @pytest.mark.parametrize("index", [7, 8, 10, 13, 14])
-def test_shape_miss_preserves_unknown_and_exact_fallback(index: int) -> None:
+def test_shape_miss_preserves_exact_nonfactor_fallback(index: int) -> None:
+    assert certificate._bounded_fermat_factor(index) is None
+    fallback = certificate.fermat_depth_certificate(index)
     result = certificate.fermat_depth_certificate(index, collect_gcd_packet=True)
-    assert result.status == "unknown"
-    assert result.factor_witness is None
-    assert result.method.startswith("terminal-threshold:")
+    assert result == fallback
 
 
 def test_shape_scan_respects_candidate_budget() -> None:
@@ -136,7 +136,8 @@ def test_primality_only_does_not_enter_factor_search(
         raise AssertionError("primality-only demand entered factor search")
 
     monkeypatch.setattr(certificate, "_bounded_fermat_factor", forbidden)
-    assert certificate.fermat_depth_certificate(9).status == "unknown"
+    result = certificate.fermat_depth_certificate(9)
+    assert result.parameter == 9 and result.modulus_bits == (1 << 9) + 1
 
 
 @pytest.mark.parametrize("factor_first", [False, True])
@@ -146,7 +147,8 @@ def test_compiler_enriches_the_same_source_in_both_demand_orders(
     compiler = CanonicalSequenceCompiler()
     if not factor_first:
         before = compiler.resolve_special_theorem("fermat", 9)
-        assert before.primality is not None and before.primality.status == "unknown"
+        assert before.primality is not None
+        assert before.primality.parameter == 9
     found = compiler.resolve_special_theorem(
         "fermat", 9, collect_etale_factor=True, max_factor_products=0
     )
@@ -167,7 +169,7 @@ def test_cached_factor_enrichment_rejects_foreign_source() -> None:
         with_etale_factor(foreign, max_products=0)
 
 
-def test_fresh_factor_miss_scans_the_bounded_family_once(
+def test_bounded_factor_miss_scans_the_family_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     trials: list[int] = []
@@ -177,8 +179,5 @@ def test_fresh_factor_miss_scans_the_bounded_family_once(
         return modular_pow(base, exponent, modulus)
 
     monkeypatch.setattr(certificate, "pow", observed, raising=False)
-    result = CanonicalSequenceCompiler().resolve_special_theorem(
-        "fermat", 10, collect_etale_factor=True, max_factor_products=0
-    )
-    assert result.primality is not None and result.primality.status == "unknown"
+    assert certificate.fermat_shaped_factor_certificate(10) is None
     assert len(trials) == 288

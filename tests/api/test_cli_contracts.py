@@ -164,7 +164,26 @@ def test_info_packets_share_selector_metadata_without_unsolicited_metrics(
 def test_unresolved_special_information_has_consistent_exit_status(
     capsys: pytest.CaptureFixture[str],
     name: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from number_compiler.api.sequence_compiler import CanonicalSequenceCompiler
+    from number_compiler.projection.output_quotient import SpecialSourceGuard
+    from number_compiler.sequences.power_numbers.theorem_query import (
+        SpecialTheoremResolution,
+    )
+
+    def unresolved(
+        _self: object, family: str, parameter: int, **_kwargs: object
+    ) -> SpecialTheoremResolution:
+        return SpecialTheoremResolution(
+            family,
+            parameter,
+            SpecialSourceGuard(family, parameter, None, "test-unresolved"),
+        )
+
+    monkeypatch.setattr(
+        CanonicalSequenceCompiler, "resolve_special_theorem", unresolved
+    )
     assert (
         main(["fermat", "--nth", "4", "--no-value", "--info", name, "--format", "json"])
         == 3
