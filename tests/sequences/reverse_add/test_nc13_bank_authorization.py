@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import operator
-from collections.abc import Callable, MutableMapping
+from collections.abc import MutableMapping
+from copy import copy
 from random import Random
 from typing import cast
 
@@ -43,27 +44,9 @@ def _pair(number: int, index: int) -> int:
 def _copied_border_with_word(
     record: CertifiedBorderGrowth, word: tuple[int, ...]
 ) -> CertifiedBorderGrowth:
-    clone = object.__new__(CertifiedBorderGrowth)
-    for attribute in (
-        "owner",
-        "source",
-        "growth_word",
-        "window_digits",
-        "max_visited_states",
-        "source_pair_inspections",
-        "birth_inlet",
-        "outer_pairs",
-        "window_tiles",
-        "physical_growth_certified",
-        "full_integer_certified",
-        "_seal",
-    ):
-        object.__setattr__(clone, attribute, getattr(record, attribute))
+    clone = copy(record)
     object.__setattr__(clone, "growth_word", word)
-    snapshot = cast(
-        Callable[[], tuple[object, ...]], object.__getattribute__(clone, "_snapshot")
-    )
-    object.__setattr__(clone, "_binding", snapshot())
+    object.__setattr__(clone, "_binding", clone.publication_snapshot())
     return clone
 
 
@@ -238,19 +221,19 @@ def test_width_published_from_border_without_physical_pair_steps(
         assert ledger.entries == ledger.nodes == 0
 
 
-def test_196_long_border_refuses_unproved_128_step_growth_word() -> None:
+def test_196_long_width_matches_literal_evolution() -> None:
     seed = 196
     for _ in range(79):
         seed += _rev(seed)
+    target = seed
+    for _ in range(128):
+        target += _rev(target)
     ledger = ResourceLedger()
-    owner = ReversePairQ19OutputOwner(ledger, digits_lsd(seed, 10), base=10)
+    workspace = ReverseSourceImageWorkspace(ledger, seed, 128)
     try:
-        with pytest.raises(BoundaryControlNotAuthorized):
-            owner.certify_border_growth(
-                owner.initial, steps=128, window_digits=4, max_states=4096
-            )
+        assert workspace.width() == len(str(target))
     finally:
-        owner.dispose()
+        workspace.dispose()
         assert ledger.entries == ledger.nodes == 0
 
 

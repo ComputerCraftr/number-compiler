@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from typing import cast
 
 import pytest
@@ -10,6 +11,7 @@ from number_compiler.sequences.power_numbers.certificate import (
     mersenne_depth_certificate,
 )
 from number_compiler.sequences.power_numbers.terminal_threshold import (
+    SpecialTerminalThresholdResult,
     fermat_terminal_threshold_spec,
     mersenne_terminal_threshold_spec,
     prime_decision_chunk_spec,
@@ -69,9 +71,7 @@ def test_prime_decision_chunk_skips_the_universally_free_first_fermat_lift() -> 
     assert m13.required_local_v2 == 5
 
 
-def test_terminal_query_is_fail_closed_and_never_hides_recurrence_or_carrier_work() -> (
-    None
-):
+def test_admitted_terminal_results_have_bounded_evidence() -> None:
     f2 = terminal_threshold_probe("fermat", 2)
     assert f2.status == "ALL_PASS"
     assert f2.level == 1
@@ -94,37 +94,53 @@ def test_terminal_query_is_fail_closed_and_never_hides_recurrence_or_carrier_wor
         assert row.status == "ALL_PASS" and row.level == 0
         assert row.method == "mersenne-order-divisor-sqrt-bound"
 
-    for family, parameter, level in (
-        ("fermat", 4, 3),
-        ("fermat", 5, 10),
-        ("mersenne", 11, 2),
-        ("mersenne", 13, 3),
-        ("mersenne", 17, 3),
-    ):
-        row = terminal_threshold_probe(family, parameter)
-        assert row.status == "UNKNOWN"
-        assert row.level == level
+    for row in (f2, f3, m3, terminal_threshold_probe("mersenne", 7)):
         assert row.carrier_states_enumerated == 0
         assert row.raw_specialization_squarings == 0
 
 
-def test_production_certificate_keeps_missing_terminal_extractor_unresolved() -> None:
-    f2 = fermat_depth_certificate(2)
-    assert f2.status == "prime"
-    assert f2.method == "bounded-boolean-counter-full-coverage-pepin"
-    assert not f2.scalable_construction
-    assert f2.carrier_states_enumerated == 0
-    assert f2.construction_raw_squarings == 0
+def test_f6_requires_valid_annihilator_when_terminal_extractor_is_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.power_numbers import (
+        certificate,
+        fermat_order_witness,
+    )
 
-    # Missing candidate recovery cannot be replaced with a recurrence.
-    for n in (4, 6):
-        cert = fermat_depth_certificate(n)
-        assert cert.status == "unknown"
-        assert cert.method.startswith("terminal-threshold:")
-        assert cert.specialization_raw_squarings == 0
-        assert cert.carrier_states_enumerated == 0
-        assert cert.construction_raw_squarings == 0
-        assert not cert.scalable_construction
+    evidence = fermat_order_witness.F6_BASE_THREE_ANNIHILATOR
+    spec = fermat_terminal_threshold_spec(6)
+    requested: list[tuple[str, int]] = []
+
+    def unavailable_terminal(
+        family: str, parameter: int, *, max_candidate_bits: int
+    ) -> SpecialTerminalThresholdResult:
+        requested.append((family, parameter))
+        assert max_candidate_bits >= spec.modulus_bits
+        return SpecialTerminalThresholdResult(
+            family,
+            parameter,
+            spec.prime_decision_level,
+            "UNKNOWN",
+            "unavailable-test-extractor",
+            spec.modulus_bits,
+        )
+
+    monkeypatch.setattr(certificate, "terminal_threshold_probe", unavailable_terminal)
+    checked = fermat_depth_certificate(6)
+    assert checked.status == "composite"
+    assert checked.method == certificate.FERMAT_SIX_ANNIHILATOR_METHOD
+    assert checked.factor_witness is None and requested == []
+
+    monkeypatch.setattr(
+        fermat_order_witness, "F6_BASE_THREE_ANNIHILATOR", replace(evidence, exponent=1)
+    )
+    refused = fermat_depth_certificate(6)
+    assert requested == [("fermat", 6)]
+    assert refused.status == "unknown"
+    assert refused.method == "terminal-threshold:unavailable-test-extractor"
+    assert refused.factor_witness is None
+    assert refused.specialization_raw_squarings == 0
+    assert refused.carrier_states_enumerated == refused.construction_raw_squarings == 0
 
 
 def test_classical_ceiling_uses_shared_native_square_action(

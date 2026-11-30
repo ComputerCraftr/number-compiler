@@ -1,10 +1,39 @@
 import pytest
 
 from number_compiler.api.sequence_compiler import CanonicalSequenceCompiler
+from number_compiler.sequences.power_numbers.certificate import (
+    FERMAT_SIX_ANNIHILATOR_METHOD,
+)
 from number_compiler.sequences.power_numbers.etale_factor import (
     fermat_additive_etale_frobenius_probe,
     mersenne_additive_etale_frobenius_probe,
 )
+from number_compiler.sequences.power_numbers.terminal_threshold import (
+    SpecialTerminalThresholdResult,
+    mersenne_terminal_threshold_spec,
+)
+
+
+@pytest.fixture
+def unavailable_mersenne_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
+    from number_compiler.sequences.power_numbers import certificate
+
+    def unavailable(
+        family: str, parameter: int, *, max_candidate_bits: int
+    ) -> SpecialTerminalThresholdResult:
+        assert family == "mersenne"
+        spec = mersenne_terminal_threshold_spec(parameter)
+        assert spec.modulus_bits <= max_candidate_bits
+        return SpecialTerminalThresholdResult(
+            family,
+            parameter,
+            spec.prime_decision_level,
+            "UNKNOWN",
+            "unavailable-test-extractor",
+            spec.modulus_bits,
+        )
+
+    monkeypatch.setattr(certificate, "terminal_threshold_probe", unavailable)
 
 
 @pytest.mark.parametrize("p,factor", [(11, 23), (23, 47), (83, 167), (131, 263)])
@@ -16,9 +45,8 @@ def test_exact_coefficient_factor_leaks(p: int, factor: int) -> None:
     assert probe.factor_enumeration == 0
     assert probe.ring_multiplications > p
     compiler = CanonicalSequenceCompiler()
-    # The optional factor proves composite without a primality recurrence.
-    assert not compiler.resolve_special_theorem("mersenne", p).decided
     result = compiler.resolve_special_theorem("mersenne", p, collect_etale_factor=True)
+    assert result.decided
     assert result.factor_witness == factor
     assert result.etale_ring_multiplications == probe.ring_multiplications
     assert (
@@ -37,7 +65,7 @@ def test_unrequested_factor_probe_never_runs_for_unknown(
 
     monkeypatch.setattr(owner, "mersenne_additive_etale_frobenius_probe", forbidden)
     result = CanonicalSequenceCompiler().resolve_special_theorem(
-        "mersenne", 13, allow_classical_ceiling=False
+        "mersenne", 13, use_terminal_certificate=False, allow_classical_ceiling=False
     )
     assert not result.decided
     assert result.factor_witness is None and result.etale_ring_multiplications == 0
@@ -63,6 +91,7 @@ def test_composite_exponent_factor_survives_constraint_only_result() -> None:
     assert result.etale_ring_multiplications == 0
 
 
+@pytest.mark.usefixtures("unavailable_mersenne_terminal")
 def test_unknown_factor_cache_does_not_mask_a_later_proof() -> None:
     compiler = CanonicalSequenceCompiler()
     result = compiler.resolve_special_theorem(
@@ -77,7 +106,10 @@ def test_unknown_factor_cache_does_not_mask_a_later_proof() -> None:
         "mersenne", 11, collect_etale_factor=True
     ).decided
     resolved = compiler.resolve_special_theorem(
-        "mersenne", 11, collect_etale_factor=True, allow_classical_ceiling=False
+        "mersenne",
+        11,
+        collect_etale_factor=True,
+        allow_classical_ceiling=False,
     )
     assert resolved.decided and resolved.factor_witness == 23
 
@@ -126,6 +158,7 @@ def test_known_factor_prints_with_zero_new_product_budget(
     assert reused.primality.specialization_raw_squarings == 0
 
 
+@pytest.mark.usefixtures("unavailable_mersenne_terminal")
 def test_no_split_is_cached_without_becoming_a_prime_certificate(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -146,14 +179,21 @@ def test_no_split_is_cached_without_becoming_a_prime_certificate(
 
 
 @pytest.mark.parametrize("family,parameter", [("fermat", 6), ("mersenne", 11)])
+@pytest.mark.usefixtures("unavailable_mersenne_terminal")
 def test_factor_enriches_cached_primality_without_terminal_reconstruction(
     family: str, parameter: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from number_compiler.sequences.power_numbers import theorem_query
+    from number_compiler.sequences.power_numbers import etale_factor, theorem_query
 
     compiler = CanonicalSequenceCompiler()
+    is_fermat = family == "fermat"
     base = compiler.resolve_special_theorem(family, parameter)
-    assert not base.decided
+    assert base.decided is is_fermat
+    assert base.factor_witness is None
+    assert base.factor_query_status == "not-requested"
+    if is_fermat:
+        assert base.primality is not None and base.primality.status == "composite"
+        assert base.primality.method == FERMAT_SIX_ANNIHILATOR_METHOD
     expected = theorem_query.resolve_special_theorem(
         family, parameter, collect_etale_factor=True
     )
@@ -162,16 +202,24 @@ def test_factor_enriches_cached_primality_without_terminal_reconstruction(
         pytest.fail("factor demand repeated the cached terminal constructor")
 
     monkeypatch.setattr(theorem_query, "resolve_special_theorem", forbidden)
-    refused = compiler.resolve_special_theorem(
-        family, parameter, collect_etale_factor=True, max_factor_products=0
-    )
-    assert not refused.decided
+    with monkeypatch.context() as guard:
+        guard.setattr(etale_factor, "_quadratic_power_pair", forbidden)
+        refused = compiler.resolve_special_theorem(
+            family,
+            parameter,
+            collect_etale_factor=True,
+            max_factor_products=0,
+        )
+    assert refused.source_guard.failure_bit is base.source_guard.failure_bit
+    assert refused.factor_witness is None and refused.etale_ring_multiplications == 0
     assert refused.factor_query_status == "product-budget-exceeded"
     result = compiler.resolve_special_theorem(
         family, parameter, collect_etale_factor=True
     )
-    assert result == expected
-    assert result.etale_ring_multiplications > 0
+    assert result.decided and expected.decided
+    assert result.factor_witness == expected.factor_witness
+    assert result.factor_query_status == expected.factor_query_status
+    assert result.etale_ring_multiplications == expected.etale_ring_multiplications > 0
     if result.factor_witness is not None:
         candidate = (
             (1 << (1 << parameter)) + 1 if family == "fermat" else (1 << parameter) - 1
@@ -179,8 +227,19 @@ def test_factor_enriches_cached_primality_without_terminal_reconstruction(
         assert 1 < result.factor_witness < candidate
         assert candidate % result.factor_witness == 0
     else:
-        assert result.factor_query_status == "no-split" and not result.decided
-    assert not base.decided  # Witness enrichment does not mutate the cached result.
+        assert is_fermat and result.factor_query_status == "no-split"
+        assert result.source_guard.failure_bit is True
+    assert base.decided is is_fermat
+    assert base.factor_witness is None and base.etale_ring_multiplications == 0
+    monkeypatch.setattr(etale_factor, "_quadratic_power_pair", forbidden)
+    assert (
+        compiler.resolve_special_theorem(
+            family,
+            parameter,
+            collect_etale_factor=True,
+        )
+        is result
+    )
     with pytest.raises(ValueError, match="candidate exceeds"):
         compiler.resolve_special_theorem(
             family, parameter, collect_etale_factor=True, max_candidate_bits=1

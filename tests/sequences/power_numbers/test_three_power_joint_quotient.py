@@ -12,6 +12,10 @@ from number_compiler.sequences.power_numbers import source_matrix
 from number_compiler.sequences.power_numbers import (
     three_power_joint_quotient as joint_owner,
 )
+from number_compiler.sequences.power_numbers.certificate import (
+    FERMAT_SIX_ANNIHILATOR_METHOD,
+    fermat_depth_certificate,
+)
 from number_compiler.sequences.power_numbers.numbers import FermatNumberSpec
 from number_compiler.sequences.power_numbers.source_matrix import SmallModulusWork
 from number_compiler.sequences.power_numbers.three_power_joint_quotient import (
@@ -83,7 +87,8 @@ def test_joined_crt_matches_complete_integer_source_bounded() -> None:
         assert packet.source_power_evaluations == 4
         assert packet.small_modulus_squarings == 8
         assert packet.candidate_modulus_squarings == 0
-        assert packet.terminal_status == "UNKNOWN"
+        assert packet.crt_modulus % ((1 << 16) + 1) != 0
+        assert packet.crt_coverage == "insufficient-finite-CRT-precision"
 
 
 def test_joint_terminal_f4_f5_and_radial_separation() -> None:
@@ -242,13 +247,8 @@ def test_walsh_source_masks_match_independent_literal_integer() -> None:
             assert tuple(value % 5 for value in spectrum) == walsh64_mod5(mask)
 
 
-def test_joint_source_authenticity_and_terminal_fail_closed() -> None:
+def test_joint_source_authenticity_and_precision_admission() -> None:
     from dataclasses import replace
-
-    from number_compiler.sequences.power_numbers.certificate import (
-        fermat_depth_certificate,
-        mersenne_depth_certificate,
-    )
 
     f4 = FermatNumberSpec(4).demand_joint_three_power_quotient(15)
     with pytest.raises(ValueError, match="normalized-unit CRT"):
@@ -263,14 +263,14 @@ def test_joint_source_authenticity_and_terminal_fail_closed() -> None:
         changes: dict[str, object] = {"walsh64": replace(f4.walsh64, source_bits=0)}
         unchecked_replace = cast(Callable[..., object], replace)
         unchecked_replace(f4, **changes)
-    for n in (4, 6):
-        certificate = fermat_depth_certificate(n)
-        assert certificate.status == "unknown"
-        assert certificate.specialization_raw_squarings == 0
-    for p in (11, 13):
-        certificate = mersenne_depth_certificate(p)
-        assert certificate.status == "unknown"
-        assert certificate.specialization_raw_squarings == 0
+
+    f6 = FermatNumberSpec(6).demand_joint_three_power_quotient(63)
+    assert f6.crt_modulus % ((1 << 64) + 1) != 0
+    assert f6.crt_coverage == "insufficient-finite-CRT-precision"
+    checked = fermat_depth_certificate(6)
+    assert checked.status == "composite"
+    assert checked.method == FERMAT_SIX_ANNIHILATOR_METHOD
+    assert checked.factor_witness is None
     with pytest.raises(ValueError, match="moving-pivot-precision-budget"):
         FermatNumberSpec(1_000_000).demand_joint_three_power_quotient(
             10**9, ((10, 3),), moving_width=12

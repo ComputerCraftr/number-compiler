@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
-from typing import cast
 
 import pytest
 
@@ -13,19 +11,22 @@ from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.reverse_add import q19_border_control
 from number_compiler.sequences.reverse_add.q19_output import ReversePairQ19OutputOwner
-from tests.support.private_attributes import private_test_attribute
 
 
-def _literal_growth(value: int) -> tuple[int, ...]:
-    growth: list[int] = []
+def _literal_words(value: int) -> list[str]:
+    words = [str(value)]
     for _ in range(3):
-        successor = value + int(str(value)[::-1])
-        growth.append(int(len(str(successor)) > len(str(value))))
-        value = successor
-    return tuple(growth)
+        value += int(words[-1][::-1])
+        words.append(str(value))
+    return words
 
 
-def test_source_guard_101_matches_literal_and_existing_border_relation() -> None:
+def test_source_guard_101_matches_literal_and_existing_border_relation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def use_general_relation(*_args: object, **_kwargs: object) -> None:
+        return None
+
     for value in range(100, 1000):
         digits = digits_lsd(value, 10)
         if not 14 <= digits[0] + digits[-1] <= 17:
@@ -33,26 +34,42 @@ def test_source_guard_101_matches_literal_and_existing_border_relation() -> None
         ledger = ResourceLedger()
         owner = ReversePairQ19OutputOwner(ledger, digits, base=10)
         try:
-            with ledger.reservation(owner.scratch_owner, nodes=400):
-                certify = cast(
-                    Callable[..., q19_border_control.CertifiedBorderGrowth],
-                    private_test_attribute(q19_border_control, "_certify_reserved"),
-                )
-                generic = certify(
-                    owner, owner.initial, steps=3, window_digits=1, max_states=100
-                )
-            # A second owner keeps the generic issued root out of the new path's cache.
+            words = _literal_words(value)
+            growth = tuple(
+                len(following) - len(previous)
+                for previous, following in zip(words[:-1], words[1:], strict=True)
+            )
+            certificate = owner.certify_border_growth(
+                owner.initial, steps=3, window_digits=1, max_states=100
+            )
+            assert certificate.growth_word == growth == (1, 0, 1)
+            assert certificate.final_width == len(words[-1])
+            assert certificate.source_pair_inspections == 0
+            # Give the general relation its own source so the issued shortcut
+            # cannot answer this request from the registry.
             other_ledger = ResourceLedger()
             other = ReversePairQ19OutputOwner(other_ledger, digits, base=10)
             try:
-                certificate = other.certify_border_growth(
-                    other.initial, steps=3, window_digits=1, max_states=100
-                )
-                assert certificate.growth_word == _literal_growth(value) == (1, 0, 1)
-                assert certificate.outer_pairs == generic.outer_pairs
-                assert certificate.window_tiles == generic.window_tiles
-                assert certificate.max_visited_states == generic.max_visited_states
-                assert certificate.source_pair_inspections == 0
+                with monkeypatch.context() as general:
+                    general.setattr(
+                        q19_border_control, "try_issue_growth_101", use_general_relation
+                    )
+                    generic = other.certify_border_growth(
+                        other.initial, steps=3, window_digits=1, max_states=100
+                    )
+                assert generic.growth_word == growth
+                assert generic.final_width == len(words[-1])
+                for issued in (certificate, generic):
+                    assert all(pair is not None for pair in issued.outer_pairs[:2])
+                    assert all(tile is not None for tile in issued.window_tiles[:2])
+                    for word, pair, tile in zip(
+                        words, issued.outer_pairs, issued.window_tiles, strict=True
+                    ):
+                        expected = (int(word[0]), int(word[-1]))
+                        if pair is not None:
+                            assert pair == expected
+                        if tile is not None:
+                            assert (tile.k, tile.high, tile.low) == (1, *expected)
             finally:
                 other.dispose()
                 assert other_ledger.nodes == other_ledger.entries == 0

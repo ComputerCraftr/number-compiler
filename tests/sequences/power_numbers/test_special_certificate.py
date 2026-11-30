@@ -3,12 +3,20 @@ from typing import Never, cast
 import pytest
 
 from number_compiler.sequences.power_numbers.certificate import (
+    FERMAT_SIX_ANNIHILATOR_METHOD,
     fermat_depth_certificate,
     mersenne_depth_certificate,
 )
+from number_compiler.sequences.power_numbers.fermat_order_witness import (
+    F6_BASE_THREE_ANNIHILATOR,
+)
+from number_compiler.sequences.power_numbers.terminal_threshold import (
+    SpecialTerminalThresholdResult,
+    terminal_threshold_spec,
+)
 
 
-def test_demanded_depth_certificates_never_fall_back_from_missing_extractor() -> None:
+def test_admitted_depth_certificates_use_checked_sources() -> None:
     for n in (0, 1, 2):
         cert = fermat_depth_certificate(n)
         assert cert.status == "prime"
@@ -21,13 +29,14 @@ def test_demanded_depth_certificates_never_fall_back_from_missing_extractor() ->
     f3 = fermat_depth_certificate(3)
     assert f3.status == "prime"
     assert f3.method == "bounded-boolean-counter-full-coverage-pepin"
-    for n in (4, 6):
-        cert = fermat_depth_certificate(n)
-        assert cert.status == "unknown"
-        assert cert.method.startswith("terminal-threshold:")
-        assert cert.specialization_raw_squarings == 0
-        assert cert.carrier_states_enumerated == 0
-        assert not cert.scalable_construction
+    f6 = fermat_depth_certificate(6)
+    assert f6.status == "composite"
+    assert f6.method == FERMAT_SIX_ANNIHILATOR_METHOD
+    assert f6.factor_witness is None
+    assert f6.specialization_raw_squarings == (
+        F6_BASE_THREE_ANNIHILATOR.exponent.bit_length() - 1 + 8
+    )
+    assert f6.carrier_states_enumerated == f6.construction_raw_squarings == 0
 
     assert mersenne_depth_certificate(2).status == "prime"
     m3 = mersenne_depth_certificate(3)
@@ -39,13 +48,6 @@ def test_demanded_depth_certificates_never_fall_back_from_missing_extractor() ->
         assert cert.method == "terminal-threshold:mersenne-order-divisor-sqrt-bound"
         assert cert.specialization_raw_squarings == 0
         assert cert.carrier_states_enumerated == 0
-    for p in (11, 13, 17):
-        cert = mersenne_depth_certificate(p)
-        assert cert.status == "unknown"
-        assert cert.method.startswith("terminal-threshold:")
-        assert cert.specialization_raw_squarings == 0
-        assert cert.carrier_states_enumerated == 0
-        assert not cert.scalable_construction
     # Composite exponents are still rejected by the cheap symbolic exponent theorem.
     assert mersenne_depth_certificate(9).status == "composite"
 
@@ -54,11 +56,12 @@ def test_prime_depth_metadata_is_attached_only_after_candidate_derived_target_pr
     None
 ):
     f2 = fermat_depth_certificate(2)
-    f4 = fermat_depth_certificate(4)
-    m13 = mersenne_depth_certificate(13)
+    f6 = fermat_depth_certificate(6)
+    m9 = mersenne_depth_certificate(9)
     assert f2.target_depth == 0 and f2.quotient_classes == 2
-    assert f4.target_depth is None and f4.quotient_classes == 0
-    assert m13.target_depth is None and m13.quotient_classes == 0
+    assert f6.status == m9.status == "composite"
+    assert f6.target_depth is None and f6.quotient_classes == 0
+    assert m9.target_depth is None and m9.quotient_classes == 0
 
 
 def test_certificate_module_has_no_reference_classifier_dependency() -> None:
@@ -88,10 +91,10 @@ def test_proved_pass_metadata_does_not_materialize_the_image_filtration(
         raise AssertionError("full image-rank tuples entered compact PASS metadata")
 
     monkeypatch.setattr(filtration, "pure_two_primary_image_filtration", forbidden)
-    f4 = fermat_depth_certificate(4)
-    m13 = mersenne_depth_certificate(13)
-    assert (f4.status, f4.quotient_classes, f4.target_depth) == ("unknown", 0, None)
-    assert (m13.status, m13.quotient_classes, m13.target_depth) == ("unknown", 0, None)
+    f3 = fermat_depth_certificate(3)
+    m7 = mersenne_depth_certificate(7)
+    assert (f3.status, f3.quotient_classes, f3.target_depth) == ("prime", 5, 3)
+    assert (m7.status, m7.quotient_classes, m7.target_depth) == ("prime", 7, 5)
 
 
 def test_no_classical_policy_returns_unknown_without_entering_fallback(
@@ -99,12 +102,28 @@ def test_no_classical_policy_returns_unknown_without_entering_fallback(
 ) -> None:
     import devtools.verification.oracles.special_classical_ceiling as ceiling
     from number_compiler.api.sequence_compiler import CanonicalSequenceCompiler
+    from number_compiler.sequences.power_numbers import certificate
 
     def forbidden(*_args: object, **_kwargs: object) -> Never:
         raise AssertionError("disabled classical ceiling was called")
 
+    def unavailable_terminal(
+        family: str, parameter: int, *, max_candidate_bits: int
+    ) -> SpecialTerminalThresholdResult:
+        spec = terminal_threshold_spec(family, parameter)
+        assert spec.modulus_bits <= max_candidate_bits
+        return SpecialTerminalThresholdResult(
+            family,
+            parameter,
+            spec.prime_decision_level,
+            "UNKNOWN",
+            "unavailable-test-extractor",
+            spec.modulus_bits,
+        )
+
     monkeypatch.setattr(ceiling, "fermat_classical_ceiling", forbidden)
     monkeypatch.setattr(ceiling, "mersenne_classical_ceiling", forbidden)
+    monkeypatch.setattr(certificate, "terminal_threshold_probe", unavailable_terminal)
     compiler = CanonicalSequenceCompiler()
     f4 = compiler.resolve_special_theorem("fermat", 4, allow_classical_ceiling=False)
     m13 = compiler.resolve_special_theorem(
@@ -112,9 +131,11 @@ def test_no_classical_policy_returns_unknown_without_entering_fallback(
     )
     assert not f4.decided and f4.primality is not None
     assert f4.primality.status == "unknown"
+    assert f4.primality.method == "terminal-threshold:unavailable-test-extractor"
     assert f4.primality.specialization_raw_squarings == 0
     assert not m13.decided and m13.primality is not None
     assert m13.primality.status == "unknown"
+    assert m13.primality.method == "terminal-threshold:unavailable-test-extractor"
     assert m13.primality.specialization_raw_squarings == 0
 
 
@@ -127,8 +148,9 @@ def test_no_classical_policy_preserves_independently_decided_branches() -> None:
         mersenne_depth_certificate(9, allow_classical_ceiling=False).status
         == "composite"
     )
-    assert fermat_depth_certificate(4).status == "unknown"
-    assert mersenne_depth_certificate(13).status == "unknown"
+    assert (
+        fermat_depth_certificate(6, allow_classical_ceiling=False).status == "composite"
+    )
 
 
 def test_public_pass_resolver_avoids_materialized_filtration(
