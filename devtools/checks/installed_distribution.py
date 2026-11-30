@@ -250,6 +250,12 @@ def verify_wheel(
         )
     if required_fermat_anchor not in members:
         raise ValueError("installed distribution lacks the F4 source anchor")
+    from devtools.checks.antihydra_arithmetic_export import ASSET as antihydra_asset
+
+    if f"number_compiler/{antihydra_asset}" not in members:
+        raise ValueError(
+            "installed distribution lacks the Antihydra arithmetic contract"
+        )
     environment = dict(os.environ)
     environment.pop("PYTHONPATH", None)
     environment.pop("MYPYPATH", None)
@@ -570,6 +576,20 @@ print(json.dumps({'python_version': list(sys.version_info[:3]), 'public_exports'
             text=True,
         )
         _report_stage("installed-source-cycle:complete")
+        _report_stage("installed-antihydra-contract:start")
+        antihydra_fixture = (
+            repository_root()
+            / "tests/validation/antihydra/antihydra_arithmetic_installed_fixture.py"
+        )
+        subprocess.run(
+            [str(python), "-I", str(antihydra_fixture)],
+            cwd=work,
+            env=environment,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        _report_stage("installed-antihydra-contract:complete")
         _report_stage("installed-cli-contracts:start prime")
         cli = subprocess.run(
             [

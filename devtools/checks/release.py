@@ -880,6 +880,19 @@ def _run(
                         )
                         and passed
                     )
+            if proof_passed:
+                from devtools.checks.antihydra_arithmetic_export import (
+                    antihydra_arithmetic_native_export,
+                )
+
+                arithmetic = antihydra_arithmetic_native_export()
+                if not options.session or arithmetic.session in options.session:
+                    passed = (
+                        arithmetic.check(
+                            run, options.isabelle, execute, acceptance=acceptance
+                        )
+                        and passed
+                    )
             if proof_passed and acceptance and options.suite == "all":
                 passed = comma_release_export(run, options.isabelle) and passed
         run.finish("completed" if passed else "failed")

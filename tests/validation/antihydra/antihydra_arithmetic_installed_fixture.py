@@ -1,0 +1,72 @@
+"""Check the installed arithmetic source contract and ordinary CLI outputs."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from hashlib import sha256
+from importlib.resources import files
+from pathlib import Path
+
+
+def test_installed_contract() -> None:
+    asset = files("number_compiler").joinpath("kernels/antihydra_arithmetic_v1.json")
+    payload = asset.read_bytes()
+    assert sha256(payload).hexdigest() == (
+        "41b1dea2d4b7a4195b6b1c8bfa4f3e64d64959458552df0f923ee5d3b84f4d77"
+    )
+    assert json.loads(payload) == {
+        "version": 1,
+        "family": "antihydra",
+        "source": 8,
+        "ledger": 0,
+        "step": "H+H//2",
+        "excess_offset": 8,
+        "centered_offset": 1,
+        "index": "arithmetic",
+    }
+    environment = os.environ.copy()
+    environment.pop("PYTHONPATH", None)
+    commands = (
+        [sys.executable, "-I", "-m", "number_compiler"],
+        [str(Path(sys.executable).with_name("number-compiler"))],
+    )
+    source = 8
+    for index in range(10):
+        for command in commands:
+            process = subprocess.run(
+                command + ["antihydra", "--nth", str(index), "--format", "json"],
+                capture_output=True,
+                text=True,
+                check=True,
+                env=environment,
+            )
+            packet = json.loads(process.stdout)
+            # This historical label counts arithmetic indices. A matching
+            # physical return requires the independent ledger admission.
+            assert packet["index_unit"] == "macro_returns_after_startup"
+            assert (packet["family"], packet["index"], packet["value"]) == (
+                "antihydra",
+                index,
+                str(source),
+            )
+        excess, centered = source - 8, source - 1
+        next_source = 3 * source // 2
+        assert next_source - 8 == 3 * excess // 2 + 4
+        assert next_source - 1 == (3 * centered + 1) // 2
+        source = next_source
+    for command in commands:
+        process = subprocess.run(
+            command + ["antihydra", "--nth", "-1"],
+            capture_output=True,
+            text=True,
+            check=False,
+            env=environment,
+        )
+        assert process.returncode == 2
+
+
+if __name__ == "__main__":
+    test_installed_contract()

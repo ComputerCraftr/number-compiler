@@ -11,3 +11,4 @@ session Antihydra in antihydra = HOL +
     Antihydra_Diagonal_Carry_Refinement
     Antihydra_Affine_Certificate
     Antihydra_Macro_Grammar
+    Antihydra_Arithmetic_Release
