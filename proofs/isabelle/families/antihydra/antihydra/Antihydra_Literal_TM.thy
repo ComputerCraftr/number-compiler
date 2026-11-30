@@ -135,12 +135,40 @@ corollary blank_startup_physical_clock:
    ah_head ((ah_step ^^ 11) ah_blank) = 1"
   using blank_startup_is_eleven_steps by (simp add: ah_startup_section_def)
 
+theorem blank_startup_first_E_blank:
+  assumes "n < 11"
+  shows "\<not> ah_halted ((ah_step ^^ n) ah_blank)"
+    "ah_control ((ah_step ^^ n) ah_blank) = StateE \<Longrightarrow>
+      ah_read ((ah_step ^^ n) ah_blank) = Mark"
+proof -
+  let ?c = "\<lambda>i. (ah_step ^^ i) ah_blank"
+  have trace:
+    "?c 0 = ah_blank" "?c 1 = ah_c1" "?c 2 = ah_c2" "?c 3 = ah_c3"
+    "?c 4 = ah_c4" "?c 5 = ah_c5" "?c 6 = ah_c6" "?c 7 = ah_c7"
+    "?c 8 = ah_c8" "?c 9 = ah_c9" "?c 10 = ah_c10"
+    by (simp_all only: numeral_nat funpow.simps comp_apply id_apply
+        blank_startup_literal_steps)
+  have range: "n = 0 \<or> n = 1 \<or> n = 2 \<or> n = 3 \<or> n = 4 \<or> n = 5 \<or>
+      n = 6 \<or> n = 7 \<or> n = 8 \<or> n = 9 \<or> n = 10"
+    using assms by presburger
+  have configuration: "?c n \<in> {ah_blank, ah_c1, ah_c2, ah_c3, ah_c4, ah_c5,
+       ah_c6, ah_c7, ah_c8, ah_c9, ah_c10}"
+    using range by (elim disjE; simp only: trace; simp)
+  show "\<not> ah_halted (?c n)"
+    using configuration by (auto simp add: ah_blank_def ah_c1_def ah_c2_def
+        ah_c3_def ah_c4_def ah_c5_def ah_c6_def ah_c7_def ah_c8_def ah_c9_def ah_c10_def)
+  show "ah_control (?c n) = StateE \<Longrightarrow> ah_read (?c n) = Mark"
+    using configuration by (auto simp add: ah_read_def ah_blank_def ah_c1_def ah_c2_def
+        ah_c3_def ah_c4_def ah_c5_def ah_c6_def ah_c7_def ah_c8_def ah_c9_def ah_c10_def)
+qed
+
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
     @{thms zero_move_is_exact_halt_boundary
       halt_boundary_does_not_move_or_write
       blank_startup_literal_steps
-      blank_startup_is_eleven_steps blank_startup_physical_clock}) then ()
+      blank_startup_is_eleven_steps blank_startup_physical_clock
+      blank_startup_first_E_blank}) then ()
     else error "Antihydra literal TM proof depends on an oracle";
 \<close>
 

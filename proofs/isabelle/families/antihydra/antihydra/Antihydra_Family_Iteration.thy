@@ -85,6 +85,15 @@ corollary antihydra_source_eight_centered_orbit:
   "antihydra_family_orbit 8 n = mahler_orbit 7 n + 1"
   using antihydra_family_centered_orbit[of 7 n] by simp
 
+lemma antihydra_family_step_floor:
+  "antihydra_family_step H = (3*H) div 2"
+  unfolding antihydra_family_step_def by presburger
+
+lemma antihydra_family_excess_step:
+  assumes "8 \<le> H"
+  shows "antihydra_family_step H - 8 = (3*(H-8)) div 2 + 4"
+  using assms unfolding antihydra_family_step_floor by presburger
+
 lemma antihydra_family_bits_length [simp]:
   "length (antihydra_family_bits a n) = n"
   by (induct n arbitrary: a) simp_all
@@ -136,6 +145,88 @@ lemma antihydra_family_orbit_add:
   "antihydra_family_orbit a (m+n) =
     antihydra_family_orbit (antihydra_family_orbit a m) n"
   by (induct m arbitrary: a) simp_all
+
+theorem antihydra_startup_total_coordinates:
+  "map (antihydra_family_orbit 8) [0,1,2,3] = [8,12,18,27]"
+  "antihydra_family_orbit 8 0 - 8 = 0"
+  "antihydra_family_orbit 8 (Suc n) - 8 =
+    (3*(antihydra_family_orbit 8 n - 8)) div 2 + 4"
+  "antihydra_family_orbit 8 n - 1 = mahler_orbit 7 n"
+proof -
+  have advance: "antihydra_family_orbit 8 (Suc k) =
+    antihydra_family_step (antihydra_family_orbit 8 k)" for k
+    using antihydra_family_orbit_add[of 8 k 1] by simp
+  have first: "antihydra_family_orbit 8 1 = 12"
+    using advance[of 0] by (simp add: antihydra_family_step_def)
+  have two: "(2::nat) = Suc 1" and three: "(3::nat) = Suc 2" by simp_all
+  have second_suc: "antihydra_family_orbit 8 (Suc 1) = 18"
+    unfolding advance[of 1] first by (simp add: antihydra_family_step_def)
+  have second: "antihydra_family_orbit 8 2 = 18"
+    unfolding two by (rule second_suc)
+  have third_suc: "antihydra_family_orbit 8 (Suc 2) = 27"
+    unfolding advance[of 2] second by (simp add: antihydra_family_step_def)
+  have third: "antihydra_family_orbit 8 3 = 27"
+    unfolding three by (rule third_suc)
+  show "map (antihydra_family_orbit 8) [0,1,2,3] = [8,12,18,27]"
+    using first second third by simp
+  show "antihydra_family_orbit 8 0 - 8 = 0" by simp
+  have lower: "8 \<le> antihydra_family_orbit H k" if "8 \<le> H" for k H
+    using that
+  proof (induction k arbitrary: H)
+    case 0
+    then show ?case by simp
+  next
+    case (Suc k)
+    have "H \<le> antihydra_family_step H" unfolding antihydra_family_step_def by simp
+    from Suc.prems this have "8 \<le> antihydra_family_step H" by (rule le_trans)
+    then show ?case using Suc.IH by simp
+  qed
+  show "antihydra_family_orbit 8 (Suc n) - 8 =
+      (3*(antihydra_family_orbit 8 n - 8)) div 2 + 4"
+    unfolding advance[of n] by (rule antihydra_family_excess_step) (rule lower, simp)
+  show "antihydra_family_orbit 8 n - 1 = mahler_orbit 7 n"
+    by (simp add: antihydra_source_eight_centered_orbit)
+qed
+
+lemma antihydra_family_balance_Suc:
+  "antihydra_family_balance H initial (Suc n) =
+    antihydra_family_balance (antihydra_family_step H)
+      (initial + (2 - 3 * int (H mod 2))) n"
+  by (simp add: antihydra_family_balance_def algebra_simps)
+
+theorem antihydra_family_centered_balance:
+  "antihydra_family_balance (D+1) initial n = initial + ledger_at D n"
+proof -
+  have split: "ledger_at D (Suc k) = ledger_at D 1 + ledger_at (mahler_D_step D) k" for k D
+  proof (induction k)
+    case 0
+    then show ?case by simp
+  next
+    case (Suc k)
+    have shifted: "mahler_orbit D (Suc k) = mahler_orbit (mahler_D_step D) k"
+      by (rule mahler_orbit_shift)
+    show ?case
+      by (simp only: ledger_at.simps(2)[of D "Suc k"]
+          ledger_at.simps(2)[of "mahler_D_step D" k] shifted Suc.IH add.assoc)
+  qed
+  have step: "antihydra_family_step (D+1) = mahler_D_step D + 1" for D
+    using centered_return_commutes[of D]
+      antihydra_family_step_is_total_skew[of "D+1"] by simp
+  have delta: "2 - 3 * int ((D+1) mod 2) = ledger_at D 1" for D
+    by (cases D rule: nat_mod_two_cases; simp add: mod_Suc algebra_simps)
+  show ?thesis
+  proof (induction n arbitrary: D initial)
+    case 0
+    then show ?case by (simp add: antihydra_family_balance_def)
+  next
+    case (Suc n)
+    have advance: "ledger_at D (Suc n) = ledger_at D 1 + ledger_at (mahler_D_step D) n"
+      by (rule split)
+    show ?case
+      using Suc.IH[where D="mahler_D_step D" and initial="initial + ledger_at D 1"]
+      by (simp only: antihydra_family_balance_Suc step delta advance add.assoc)
+  qed
+qed
 
 lemma skew_word_A [simp]: "sk_A (skew_word bs) = 3^length bs"
   by (induct bs) (simp_all add: skew_identity_def skew_atom_def skew_then_def)
@@ -247,6 +338,53 @@ theorem antihydra_block_safe_exactly_all_prefixes:
   unfolding antihydra_block_safe_def antihydra_family_minimum_def
   by (rule ledger_word_minprefix_exact_guard)
 
+lemma antihydra_block_safe_Suc:
+  "antihydra_block_safe H initial (Suc n) \<longleftrightarrow>
+    0 \<le> initial \<and> antihydra_block_safe (antihydra_family_step H)
+      (initial + (2 - 3 * int (H mod 2))) n"
+  by (simp add: antihydra_block_safe_exactly_all_prefixes)
+
+theorem antihydra_block_safe_iff_balances:
+  "antihydra_block_safe H initial n \<longleftrightarrow>
+    (\<forall>j\<le>n. 0 \<le> antihydra_family_balance H initial j)"
+proof (induction n arbitrary: H initial)
+  case 0
+  then show ?case
+    by (simp add: antihydra_block_safe_exactly_all_prefixes antihydra_family_balance_def)
+next
+  case (Suc n)
+  show ?case
+    by (simp only: antihydra_block_safe_Suc Suc.IH
+        less_Suc_eq_le[symmetric] All_less_Suc2
+        antihydra_family_balance_Suc;
+        simp add: antihydra_family_balance_def)
+qed
+
+theorem antihydra_first_failed_step:
+  assumes before: "antihydra_block_safe H initial n"
+    and failed: "\<not> antihydra_block_safe H initial (Suc n)"
+  shows "antihydra_family_balance H initial n = 0"
+    and "odd (antihydra_family_orbit H n)"
+proof -
+  let ?state = "antihydra_family_orbit H n"
+  let ?balance = "antihydra_family_balance H initial"
+  have safe: "0 \<le> ?balance n"
+    using before unfolding antihydra_block_safe_iff_balances by simp
+  have unsafe: "?balance (Suc n) < 0"
+    using before failed unfolding antihydra_block_safe_iff_balances
+    by (auto simp: le_Suc_eq)
+  have append: "ledger_word_delta (bs @ [bit]) = ledger_word_delta bs + (2-3*int bit)"
+    for bs bit by (induct bs) (simp_all add: algebra_simps)
+  have bits: "antihydra_family_bits H (Suc n) =
+      antihydra_family_bits H n @ [?state mod 2]"
+    using antihydra_family_bits_append[of H n 1] by simp
+  have update: "?balance (Suc n) = ?balance n + (2 - 3 * int (?state mod 2))"
+    unfolding antihydra_family_balance_def bits append by (simp add: algebra_simps)
+  from safe unsafe update show "odd ?state" by (cases "even ?state") auto
+  from safe unsafe update this show "?balance n = 0"
+    by (simp add: odd_iff_mod_2_eq_one; linarith)
+qed
+
 theorem antihydra_family_primary_independent_of_ledger:
   "fst (antihydra_family_orbit a n, antihydra_family_balance a initial n) =
     antihydra_family_orbit a n"
@@ -280,6 +418,8 @@ ML \<open>
   val _ = if null (Thm_Deps.all_oracles
     @{thms antihydra_family_step_is_total_skew
       antihydra_family_step_skew_equation antihydra_family_centered_orbit
+      antihydra_family_step_floor antihydra_family_excess_step
+      antihydra_startup_total_coordinates antihydra_family_centered_balance
       antihydra_source_eight_centered_orbit
       antihydra_family_bits_length antihydra_family_bits_binary
       ledger_word_minprefix_nonpositive ledger_word_minprefix_exact_guard
@@ -287,7 +427,8 @@ ML \<open>
       skew_word_A skew_word_D antihydra_arithmetic_block_skew_application
       antihydra_arithmetic_block_composition
       antihydra_arithmetic_block_ledger_projection
-      antihydra_block_safe_exactly_all_prefixes
+      antihydra_block_safe_exactly_all_prefixes antihydra_block_safe_iff_balances
+      antihydra_first_failed_step
       antihydra_family_primary_independent_of_ledger
       antihydra_guarded_before_failure_agrees antihydra_first_failed_block_refuses
       antihydra_source_eight_guarded_prefix}) then ()
