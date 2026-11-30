@@ -2,7 +2,7 @@
 
 import pytest
 
-from devtools.experiments.comma import temporal_masks
+from devtools.experiments.comma import generate_rank_candidate
 from devtools.experiments.comma.generate_rank_candidate import decade_round_candidate
 from devtools.experiments.comma.temporal_masks import (
     FULL_MASK,
@@ -116,7 +116,7 @@ def test_symbolic_construction_does_not_call_scalar_reference(
     def forbidden(*_args: object) -> object:
         raise AssertionError("symbolic constructor called the scalar round oracle")
 
-    monkeypatch.setattr(temporal_masks, "decade_round_candidate", forbidden)
+    monkeypatch.setattr(generate_rank_candidate, "decade_round_candidate", forbidden)
     compiler = SectorMaskCompiler()
     word = compiler.word(1, 0)
     work = (compiler.chart_moves, compiler.intersections, len(compiler.words))
