@@ -1489,7 +1489,7 @@ session Comma_Symbolic_Future_MDD_Mask_Sparse_Issuer in comma_symbolic_future_md
   theories
     Comma_M204_MDD_Mask_Sparse_Issuer
 
-session Comma_Symbolic_Future_MDD_Root_Issuer_Core in comma_symbolic_future_mdd_root_issuer_core = Comma_Symbolic_Future_MDD_Mask_Sparse_Issuer +
+session Comma_Symbolic_Future_MDD_Root_Issuer_Core in comma_symbolic_future_mdd_root_issuer_core = Comma_Symbolic_Future_MDD_Vector_Issuer +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_M204_MDD_Root_Issuer_Core
@@ -1852,3 +1852,8 @@ session Comma_Symbolic_Future_MDD_Vector_Issuer in comma_symbolic_future_mdd_vec
   sessions Comma_Symbolic_Future_MDD_Vector_Algebra
   theories
     Comma_M204_MDD_Vector_Issuer
+
+session Comma_Symbolic_Future_N2_Child_4748 in comma_symbolic_future_n2_child_4748 = Comma_Symbolic_Future_N2_Child_4747 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_M204_N2_Child_4748

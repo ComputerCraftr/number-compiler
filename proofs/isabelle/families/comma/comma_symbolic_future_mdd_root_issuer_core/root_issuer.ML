@@ -24,7 +24,7 @@ struct
         Thm.prop_of size aconv @{prop "length comma_m204_candidate_nodes = 6202"}
         then () else error "M204 root issuer has the wrong table"
       val seeds = Vector.fromList (Comma_Future_M204_Candidate_Data.classes_seeds ())
-      val masks = Comma_MDD_Sparse_Parent_Issuer.make ctxt
+      val direct_masks = Comma_MDD_Sparse_Parent_Issuer.make ctxt
       val guards = Comma_Sector_Guards.make ctxt {max_nodes=8192}
       val full_theorem = #guard guards 1 0 0
       val full = Thm.term_of (Thm.rhs_of full_theorem)
@@ -80,8 +80,13 @@ struct
           val child_rows = map (fn (child,(rows,_)) => (child,dest_rows rows)) child_results
           val labels = sort_distinct int_ord (maps (map fst o snd) child_rows)
           val period = nth [3,4,7,11] axis
-          val literal_eq = detail "literal-conversion" (fn () =>
-            #issue masks {period=period,children=children,labels=labels,child_rows=child_rows})
+          val literal_eq = Comma_Proof_Profile.detail_scope session "future" root parent
+            ("branch-" ^ Int.toString index ^ "-literal-conversion") (fn literal_parent =>
+            if axis < 2 then
+              Comma_MDD_Vector_Parent.issue_profiled ctxt session root literal_parent
+                {period=period,children=children,labels=labels,child_rows=child_rows}
+            else
+              #issue direct_masks {period=period,children=children,labels=labels,child_rows=child_rows})
           val rows = Thm.term_of (Thm.rhs_of literal_eq)
           val child_table = HOLogic.mk_list childT (map (fn (child,(rows,_)) =>
             HOLogic.mk_prod (nat child,rows)) child_results)
