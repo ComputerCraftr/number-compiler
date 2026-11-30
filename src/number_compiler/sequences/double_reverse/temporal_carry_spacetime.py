@@ -26,6 +26,11 @@ from number_compiler.resources.metric_keys import double_reverse as double_rever
 from number_compiler.resources.owned_memo import LedgerReservation
 
 from .stencil_moore import f_eight_cell, f_port_cell
+from .temporal_hashlife_actions import (
+    _issue_endpoint_action,
+    _lookup_action,
+    endpoint_transaction,
+)
 from .temporal_packed_diagonal import (
     PACKED_DIAGONAL_MIN_STEPS,
     publish_packed_diagonal,
@@ -450,10 +455,20 @@ def try_native_source_suffix(
     remaining = ticks - entry.physical_steps
     if remaining <= 0 or remaining % 2:
         raise ValueError("issued reflected suffix has the wrong physical clock")
-    return _native_reflected_endpoint(
+    steps = remaining // 2
+    if steps <= engine.max_steps:
+        action = _lookup_action(engine, root, steps, phase)
+        if action is not None:
+            result = engine.root_of(action.target)
+            width = adapter.arena.nodes[result].length
+            if adapter.width_bits(width) <= adapter.max_state_bits:
+                return result
+            return None
+    checkpoint = len(adapter.arena.nodes)
+    result = _native_reflected_endpoint(
         adapter.arena,
         root,
-        remaining // 2,
+        steps,
         phase,
         adapter.scratch_owner,
         native,
@@ -461,6 +476,13 @@ def try_native_source_suffix(
             adapter.width_bits(width) <= adapter.max_state_bits
         ),
     )
+    if result is not None and steps <= engine.max_steps:
+        try:
+            _issue_endpoint_action(engine, root, result, steps, phase)
+        except BaseException:
+            adapter.arena.rollback_unpublished_suffix(checkpoint)
+            raise
+    return result
 
 
 def try_native_root_endpoint(
@@ -522,16 +544,8 @@ def try_native_root_endpoint(
 def native_root_transaction(
     adapter: DoubleReverseSourceAdapter,
 ) -> AbstractContextManager[None]:
-    """Keep candidate arena nodes provisional through scheduler publication."""
-    from number_compiler.resources.lifecycle import cleanup_on_error
-
-    checkpoint = len(adapter.arena.nodes)
-
-    def rollback() -> None:
-        if len(adapter.arena.nodes) > checkpoint:
-            adapter.arena.rollback_unpublished_suffix(checkpoint)
-
-    return cleanup_on_error(rollback)
+    """Keep candidate roots and issued authorities provisional through publication."""
+    return endpoint_transaction(adapter.temporal_hashlife)
 
 
 def _native_reflected_endpoint(

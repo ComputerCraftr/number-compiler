@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -10,6 +9,7 @@ from types import FrameType
 
 import pytest
 
+import number_compiler.kernels as kernels
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
@@ -111,7 +111,7 @@ def test_optional_reflected_bounds_and_missing_extension_fall_back(
     arena = LedgerSLPArena(ledger, "optional reflected source", "grammar")
     root = arena.word((1, 7, 8, 8))
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", "1")
-    original = importlib.import_module
+    original = kernels.import_module
 
     def missing(name: str, package: str | None = None) -> object:
         if name == "number_compiler.kernels._reflected_multiply":
@@ -120,7 +120,7 @@ def test_optional_reflected_bounds_and_missing_extension_fall_back(
 
     try:
         assert try_native_reflected_endpoint(arena, root, 32, 0, owner) is None
-        monkeypatch.setattr(importlib, "import_module", missing)
+        monkeypatch.setattr(kernels, "import_module", missing)
         assert try_native_reflected_endpoint(arena, root, 64, 0, owner) is None
     finally:
         arena.dispose()
@@ -198,7 +198,7 @@ def test_native_rejects_wrong_ordered_outlet_before_publication(
     arena = LedgerSLPArena(ledger, "native wrong outlet source", "grammar")
     root = arena.word((1, 7, 8, 8))
     checkpoint = len(arena.nodes)
-    original = importlib.import_module
+    original = kernels.import_module
 
     class WrongOutlet:
         @staticmethod
@@ -215,7 +215,7 @@ def test_native_rejects_wrong_ordered_outlet_before_publication(
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", "1")
     try:
         with monkeypatch.context() as patch:
-            patch.setattr(importlib, "import_module", fake)
+            patch.setattr(kernels, "import_module", fake)
             with pytest.raises(ValueError, match="changed its issued borders"):
                 try_native_reflected_endpoint(arena, root, 64, 0, owner)
         assert len(arena.nodes) == checkpoint
@@ -279,3 +279,86 @@ def test_same_installed_cli_opt_in_and_fallback_have_exact_output() -> None:
         assert output["value"] == str(_literal(seed, ticks))
         outputs[label] = output
     assert outputs["enabled"] == outputs["disabled"] == outputs["default"]
+
+
+def test_source_suffix_reuses_issued_hashlife_action_before_native(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.double_reverse import (
+        temporal_carry_spacetime as carry,
+    )
+
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", "1")
+    native = pytest.importorskip("number_compiler.kernels._reflected_multiply")
+    calls: list[int] = []
+
+    class Native:
+        @staticmethod
+        def multiply(word: str, ticks: int) -> str:
+            calls.append(ticks)
+            return native.multiply(word, ticks)
+
+    monkeypatch.setattr(carry, "_reflected_kernel", lambda: Native())
+    with DoubleReverseTerm(73, 256, max_steps=256, max_state_bits=8192) as term:
+        adapter = term._adapter
+        first = carry.try_native_source_suffix(adapter, 256)
+        assert first is not None
+        from number_compiler.arithmetic.automata.slp_walks import iter_symbols
+
+        digits = iter_symbols(
+            adapter.arena, first, ledger=adapter.ledger, owner=adapter.scratch_owner
+        )
+        assert int("".join(str(digit) for digit in digits)) == _literal(73, 256)
+        assert len(calls) == 1
+        assert carry.try_native_source_suffix(adapter, 256) == first
+        assert len(calls) == 1
+        # A cached endpoint that exceeds the consumer's width guard is not used.
+        adapter.max_state_bits = 1
+        assert carry.try_native_source_suffix(adapter, 256) is None
+        assert len(calls) == 1
+
+
+def test_source_suffix_failed_action_publication_rolls_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.double_reverse import (
+        temporal_carry_spacetime as carry,
+    )
+
+    pytest.importorskip("number_compiler.kernels._reflected_multiply")
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", "1")
+    with DoubleReverseTerm(73, 256, max_steps=256, max_state_bits=8192) as term:
+        adapter = term._adapter
+        adapter.certified_prefix_entry(256, max_prefix=16, require_even_remainder=True)
+        before = len(adapter.arena.nodes)
+
+        def reject(*_args: object) -> None:
+            raise ValueError("refused publication")
+
+        monkeypatch.setattr(carry, "_issue_endpoint_action", reject)
+        with pytest.raises(ValueError, match="refused publication"):
+            carry.try_native_source_suffix(adapter, 256)
+        assert len(adapter.arena.nodes) == before
+
+
+def test_cold_native_transaction_rollback_can_retry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.double_reverse import (
+        temporal_carry_spacetime as carry,
+    )
+
+    pytest.importorskip("number_compiler.kernels._reflected_multiply")
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", "1")
+    with DoubleReverseTerm(73, 256, max_steps=256, max_state_bits=8192) as term:
+        adapter = term._adapter
+        assert adapter.temporal_hashlife.source_prefix() is None
+        with pytest.raises(ValueError, match="scheduler refused"):
+            with adapter.composite_transaction():
+                assert carry.try_native_source_suffix(adapter, 256) is not None
+                raise ValueError("scheduler refused")
+        assert adapter.temporal_hashlife.source_prefix() is None
+        with adapter.composite_transaction():
+            result = carry.try_native_source_suffix(adapter, 256)
+            assert result is not None
+        assert carry.try_native_source_suffix(adapter, 256) == result

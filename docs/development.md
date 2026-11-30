@@ -104,6 +104,12 @@ seams use the packed bank and refused graphs use the exact dense path.
 The native ledger records action hits, leaf work, covered digits and port
 construction. These flags remain opt-in.
 
+The reflected 2rev10 source suffix uses the same issued-action lookup as
+HashLife. After authenticating the source prefix, phase and remaining span,
+it checks for a complete action before dispatching native work. A successful
+native miss can publish under that same source-owned contract. The packed
+bank still handles individual seam tiles inside one native call.
+
 The reciprocal CF producer also works in pure Python.
 `NUMBER_COMPILER_ENABLE_CF_PREPARED_PREFIX=1` enables exact rational
 boundary pullback in the final CF block search after at least 256

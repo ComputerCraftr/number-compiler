@@ -30,6 +30,10 @@ from number_compiler.sequences.double_reverse.stencil_moore import stencil_cell
 from number_compiler.sequences.double_reverse.temporal_defect_quotient import (
     FourSymbolDefect,
 )
+from number_compiler.sequences.double_reverse.temporal_hashlife_actions import (
+    _issue_endpoint_action,
+    _lookup_action,
+)
 from number_compiler.sequences.double_reverse.temporal_hashlife_audit import (
     TemporalHashlifeAuditBase,
     audit_double_reverse_temporal_actions,
@@ -99,6 +103,7 @@ class DoubleReverseTemporalHashlife(TemporalHashlifeAuditBase):
         "_prefixes",
         "_slices",
         "_source_advancer",
+        "_transaction_actions",
         "arena",
         "issuer",
         "ledger",
@@ -134,6 +139,16 @@ class DoubleReverseTemporalHashlife(TemporalHashlifeAuditBase):
         self._actions = action_memo
         self._prefixes = source_prefix_memo
         self._source_advancer: Callable[[int], int] | None = None
+        self._transaction_actions: (
+            list[
+                tuple[
+                    tuple[int, int, int],
+                    IssuedDoubleReversePortAction | None,
+                    IssuedDoubleReversePortAction,
+                ]
+            ]
+            | None
+        ) = None
         self._prefix_issued: IssuedDoubleReverseSourcePrefix | None = None
         self._prefix_binding_snapshot: tuple[int | str | None, ...] | None = None
         self._audit_actions = action_memo.audit_snapshot().container
@@ -433,6 +448,14 @@ class DoubleReverseTemporalHashlife(TemporalHashlifeAuditBase):
         if key != (action.source.local_id, action.steps, action.phase_in):
             raise ValueError("temporal action key does not match its source")
         self._validate_action_shape(action)
+        journal = self._transaction_actions
+        if journal is not None:
+            self.ledger.reserve(self.scratch_owner, entries=1, nodes=1)
+            try:
+                journal.append((key, self._actions.get(key), issued))
+            except BaseException:
+                self.ledger.release(self.scratch_owner, entries=1, nodes=1)
+                raise
         self._actions[key] = issued
 
     def _validate_action_shape(
@@ -845,19 +868,8 @@ class DoubleReverseTemporalHashlife(TemporalHashlifeAuditBase):
             or steps & (steps - 1)
         ):
             raise ValueError("temporal port action requires a power of two")
-        key = (root, steps, phase)
-        self._refresh_node_memos()
-        issued = self._actions.get(key)
-        if issued is not None:
-            if type(issued) is not IssuedDoubleReversePortAction:
-                raise ValueError("temporal action memo payload is malformed")
-            cached = issued.action
-            self._validate_issued_action(cached, issued)
-            if cached.source != self.scoped_handle(root) or cached.phase_in != phase:
-                raise ValueError("cached 2rev10 action belongs to another source")
-            self.ledger.bump(
-                _double_reverse_keys.DOUBLE_REVERSE_TEMPORAL_PORT_ACTION_CACHE_HITS
-            )
+        cached = _lookup_action(self, root, steps, phase)
+        if cached is not None:
             self.ledger.bump(
                 _double_reverse_keys.DOUBLE_REVERSE_HASHLIFE_POWERED_T2_STEPS, steps
             )
@@ -866,21 +878,7 @@ class DoubleReverseTemporalHashlife(TemporalHashlifeAuditBase):
         if self.certify(root) != phase:
             raise ValueError("uncertified source for temporal port action")
         result = self._power_of_two(root, steps, phase)
-        left, right = growth_ports(phase, steps)
-        action = DoubleReversePortAction(
-            self.scoped_handle(root),
-            self.scoped_handle(result),
-            steps,
-            phase,
-            (phase + 2 * steps) % 4,
-            left,
-            right,
-        )
-        self._issue_action(key, action)
-        self.ledger.bump(
-            _double_reverse_keys.DOUBLE_REVERSE_TEMPORAL_PORT_ACTION_PUBLICATIONS
-        )
-        return action
+        return _issue_endpoint_action(self, root, result, steps, phase)
 
     def advance_action(
         self, root: int, steps: int, phase: int
@@ -896,15 +894,8 @@ class DoubleReverseTemporalHashlife(TemporalHashlifeAuditBase):
         ):
             raise ValueError("uncertified 2rev10 source cylinder")
         key = (root, steps, phase)
-        issued = self._actions.get(key)
-        if issued is not None:
-            if type(issued) is not IssuedDoubleReversePortAction:
-                raise ValueError("temporal action memo payload is malformed")
-            cached = issued.action
-            self._validate_issued_action(cached, issued)
-            self.ledger.bump(
-                _double_reverse_keys.DOUBLE_REVERSE_TEMPORAL_PORT_ACTION_CACHE_HITS
-            )
+        cached = _lookup_action(self, root, steps, phase)
+        if cached is not None:
             self.ledger.bump(
                 _double_reverse_keys.DOUBLE_REVERSE_HASHLIFE_POWERED_T2_STEPS, steps
             )
