@@ -78,7 +78,7 @@ from number_compiler.arithmetic.contracts.input_validation import (
 # Canonical P0 owners. Runtime gates live with their family or shared runtime,
 # while theorem/release obligations retain their proof-owner modules.
 P0 = (
-    "tests/api/test_comma_cli.py",
+    "tests/validation/proofs/test_comma_cli_release.py",
     "tests/sequences/collatz/execution/test_source_image_runtime.py",
     "tests/sequences/reverse_add/execution/test_source_image_runtime.py",
     "tests/validation/runtime/test_cross_family_runtime_reporting.py",
