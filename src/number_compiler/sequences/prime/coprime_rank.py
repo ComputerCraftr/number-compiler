@@ -658,13 +658,11 @@ class CoprimeRankDAG:
                     # The source owns every prime through p_d. Thus 1 is the
                     # sole positive survivor at or below that endpoint.
                     result = 1
-                elif d == 4 and self._consecutive_depth >= 4:
-                    # The fixed packed wheel owns the full translated band.
-                    # One quotient/remainder prefix projection replaces the
-                    # sixteen separate signed arithmetic terminal dispatches.
-                    self.charge_many(2, 2 * x.bit_length())
-                    result = fixed_wheel_rank(x, 4)
-                elif (cut := self._birth_core_depth(x, d)) < d:
+                # The 210 wheel precedes birth reduction; 2310 follows it.
+                elif (
+                    not (d == 4 and self._consecutive_depth >= 4)
+                    and (cut := self._birth_core_depth(x, d)) < d
+                ):
                     # At this fixed boundary, the authenticated prefix through
                     # sqrt(x) has removed every composite. Later primes delete
                     # only themselves, not another wheel or trajectory.
@@ -681,12 +679,11 @@ class CoprimeRankDAG:
                     self.ledger.bump(_prime_keys.PRIME_BIRTH_INNOVATION_COLLAPSES)
                     self.ledger.bump(_prime_keys.PRIME_BIRTH_INNOVATION_STAGES, d - cut)
                     result = core - lost
-                elif d == 5 and self._consecutive_depth >= 5:
-                    # A full 2310 wheel is two fixed 210 prefix responses.
-                    # The separately owned bounded suffix packet can still
-                    # build its packed boundary when its own guard admits it.
-                    self.charge_many(4, 4 * x.bit_length())
-                    result = fixed_wheel_rank(x, 5)
+                elif d in (4, 5) and d <= self._consecutive_depth:
+                    # The 2310 wheel uses two fixed 210 prefix responses.
+                    work = 2 if d == 4 else 4
+                    self.charge_many(work, work * x.bit_length())
+                    result = fixed_wheel_rank(x, d)
                 elif (
                     d >= 5
                     and (ordered_result := self._ordered_cyclotomic_carry_rank(x, d))
