@@ -416,6 +416,62 @@ proof -
   finally show "(15::nat)^(2^(r-1)) mod 2^(r+1) = 1" .
 qed
 
+lemma collatz_cartier_affine_power:
+  fixes delta modulus q :: nat
+  assumes square: "modulus dvd delta * delta"
+  shows "[(1 + delta)^q = 1 + q * delta] (mod modulus)"
+proof (induction q)
+  case 0
+  show ?case by simp
+next
+  case (Suc q)
+  have left: "[(1 + delta)^q * (1 + delta) =
+      (1 + q * delta) * (1 + delta)] (mod modulus)"
+    by (rule cong_mult[OF Suc.IH cong_refl])
+  have expansion: "(1 + q * delta) * (1 + delta) =
+      (1 + Suc q * delta) + (delta * delta) * q"
+    by (simp add: algebra_simps)
+  have zero: "[(delta * delta) * q = 0] (mod modulus)"
+    using dvd_mult2[OF square, of q] by (simp add: cong_def)
+  have right: "[(1 + q * delta) * (1 + delta) =
+       1 + Suc q * delta] (mod modulus)"
+    unfolding expansion using cong_add[OF cong_refl[of "1 + Suc q * delta"] zero]
+    by simp
+  show ?case using cong_trans[OF left right] by (simp only: power_Suc2)
+qed
+
+theorem collatz_cartier_affine_section:
+  fixes base stride_log width start q :: nat
+  assumes base: "base = 3 \<or> base = 5 \<or> base = 15"
+    and stride: "1 \<le> stride_log"
+    and precision: "width \<le> (stride_log + 2) + (stride_log + 2)"
+  shows "[base^(start + 2^stride_log * q) =
+      base^start * (1 + q * (base^(2^stride_log) - 1))] (mod 2^width)"
+proof -
+  let ?step = "base^(2^stride_log)"
+  let ?scale = "(2::nat)^(stride_log + 2)"
+  let ?delta = "?step - 1"
+  have r: "2 \<le> stride_log + 1" using stride by simp
+  have unit: "?step mod ?scale = 1"
+    using base collatz_dense_joint_return[OF r] by auto
+  have step_value: "?step = 1 + ?scale * (?step div ?scale)"
+    using mod_mult_div_eq[of ?step ?scale] unit by (simp add: algebra_simps)
+  have factoring: "?delta = ?scale * (?step div ?scale)" using step_value by simp
+  have square: "(2::nat)^width dvd ?scale * ?scale"
+    using le_imp_power_dvd[OF precision, of "2::nat"] by (simp only: power_add)
+  have modular_square: "(2::nat)^width dvd ?delta * ?delta"
+    unfolding factoring
+    using dvd_mult2[OF square, of "(?step div ?scale) * (?step div ?scale)"]
+    by (simp add: algebra_simps)
+  have "[(1 + ?delta)^q = 1 + q * ?delta] (mod 2^width)"
+    by (rule collatz_cartier_affine_power[OF modular_square])
+  then have "[base^start * (1 + ?delta)^q =
+       base^start * (1 + q * ?delta)] (mod 2^width)"
+    by (rule cong_mult[OF cong_refl])
+  moreover have "1 + ?delta = ?step" using step_value by simp
+  ultimately show ?thesis by (simp add: power_add power_mult)
+qed
+
 theorem collatz_dense_carry_earliest:
   fixes center u h r t :: nat
   assumes factor: "center = 2^h*u" and odd: "odd u"
@@ -498,7 +554,8 @@ ML \<open>
     collatz_sparse_wrapped_row collatz_sparse_wrapped_mask
     collatz_carry_strip_source_valuation collatz_dense_centered_parity_unit_bridge
     collatz_dense_centered_parity_unit_return
-    collatz_dense_joint_return collatz_first_active_joint_unit_return
+    collatz_dense_joint_return collatz_cartier_affine_power
+    collatz_cartier_affine_section collatz_first_active_joint_unit_return
     collatz_dense_carry_earliest collatz_dense_carry_joint_witness
     collatz_first_active_cut_incompatible
     collatz_corrected_first_cut_excludes_joint_hit
