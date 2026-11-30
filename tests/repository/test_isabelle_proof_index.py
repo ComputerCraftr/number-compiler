@@ -1006,3 +1006,33 @@ def test_compact_proof_layers_reuse_owners_without_fuel_tables(
             "Comma_Future_Rank_Data",
         }
     )
+
+
+@pytest.mark.validation
+def test_bounded_decade_receipts_are_isolated_from_source_cycle_release(
+    repository_proof_graph: _RepositoryProofGraph,
+) -> None:
+    from number_compiler.sequences.comma.source_cycle_store import SOURCE_CYCLE_SESSION
+
+    sessions = repository_proof_graph.sessions
+    fixtures = {
+        "Comma_Bounded_Decade_Regression",
+        "Comma_Bounded_Decade_Regression_Level2",
+    }
+    assert fixtures <= sessions.keys()
+    release_ancestors = _session_ancestors(sessions, SOURCE_CYCLE_SESSION)
+    assert fixtures.isdisjoint(release_ancestors)
+    for fixture in fixtures:
+        ancestors = _session_ancestors(sessions, fixture)
+        assert {
+            "Comma_Symbolic_B32_Level_0",
+            "Comma_Symbolic_B32_Level1_Assembly",
+        } <= ancestors
+        assert not any(
+            marker in name.lower()
+            for name in ancestors
+            for marker in ("occurrence", "bellman", "rank", "c1", "fuel")
+        )
+    assert "Comma_Symbolic_B32_Level2_Lookups" in _session_ancestors(
+        sessions, "Comma_Bounded_Decade_Regression_Level2"
+    )

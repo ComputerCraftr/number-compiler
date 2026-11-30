@@ -2755,3 +2755,11 @@ session Comma_Source_Cycle_Release in comma_source_cycle_release = Comma_Source_
     Comma_Compiled_Point_Elapsed
     Comma_Source20_Prelude_Recipe
   theories Comma_Source_Cycle_Release
+
+session Comma_Bounded_Decade_Regression in comma_bounded_decade_regression = Comma_Symbolic_B32_Level1_Assembly +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Bounded_Decade_Regression
+
+session Comma_Bounded_Decade_Regression_Level2 in comma_bounded_decade_regression_level2 = Comma_Symbolic_B32_Level2_Lookups +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Bounded_Decade_Regression_Level2
