@@ -2671,3 +2671,8 @@ session Comma_Cycle_Round_Program_004 in comma_cycle_round_program_004 = Comma_C
   options [document = false, quick_and_dirty = false]
   sessions Comma_Cycle_Writer_Request_004
   theories Comma_Cycle_Round_Program_004
+
+session Comma_Cycle_Round_Program_028 in comma_cycle_round_program_028 = Comma_Cycle_Round_Program_004 +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Cycle_Writer_Request_028
+  theories Comma_Cycle_Round_Program_028
