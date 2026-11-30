@@ -1,11 +1,42 @@
 # Reflected decimal multiplication
 
-The families `2rev10` and `5rev10` apply $T_m(x)=m\,\operatorname{rev}_{10}(x)$
-for $m\in\{2,5\}$. A physical tick performs one reversal and multiplication.
-The centered two-tick gate and a four-tick annular projection use different
-clocks. The results below require the stated source, halo, carry and width
-conditions. [Reverse/add](reverse-add.md) has its own pair-sum and width-birth
-laws. [Current release gates](../release-status.md) own validation status.
+A `2rev10` step writes a number's decimal digits backwards, removes any
+leading zeros, and multiplies by two. For example, `120 → 21 → 42`.
+`5rev10` uses the same reversal followed by multiplication by five, so
+`120 → 21 → 105`. Each arrow from one starting value to the final product
+is one physical tick.
+
+For seed 1, a source-checked `2rev10` correction cycle answers admitted
+residue queries up to 18 binary digits without constructing the requested
+endpoint. The cycle has period 48 modulo `2^18` after its checked entry.
+For example, tick `10^100+23` has residue `60412`. The fast readout
+requires its source and resource guards. Other requests use the exact available
+path. [Four-correction proof](../../proofs/isabelle/families/double_reverse/temporal_double_reverse/Double_Reverse_Dyadic_Readout.thy),
+[readout implementation](../../src/number_compiler/sequences/double_reverse/dyadic_residue.py),
+[CLI and literal controls](../../tests/sequences/double_reverse/test_dyadic_residue.py).
+
+The `5rev10` residue consumer can work backwards through sourced
+two-tick corrections. It accounts for a reversal that removes trailing zeros
+and for the resulting width change. A correction window needs enough precision
+and an admitted source; otherwise the exact fallback applies.
+[Two-tick arithmetic proof](../../proofs/isabelle/families/five_reverse/five_reverse/Five_Reverse_Dyadic_Readout.thy),
+[implementation](../../src/number_compiler/sequences/five_reverse/dyadic_residue.py),
+[literal controls](../../tests/sequences/five_reverse/test_dyadic_residue.py).
+
+## Reading guide
+
+- The examples above define one physical tick, including zero normalization.
+- [C0 pointed aperture](#periodic-c0-pointed-aperture) describes the checked
+  seed-1 source and bounded digit readout. The 18-bit residue cycle has a
+  separate source certificate and does not establish a 19-bit cycle.
+- [Cyclic relative returns](#cyclic-relative-returns-for-reflected-multiplication)
+  gives the digit-level derivation and the halo needed to apply it to a
+  finite source. [Carry-sheet mathematics](#decimal-multiplication-carry-sheet)
+  develops its arithmetic.
+
+The source, halo, carry and width hypotheses accompany each result. See the
+[reverse/add synthesis](reverse-add.md) for addition and
+[current release gates](../release-status.md) for validation status.
 
 ## Cyclic relative returns for reflected multiplication
 
@@ -110,11 +141,8 @@ are recorded in the [integration sprint](../sprints/week-of-2026-11-15/november-
 
 ## Beatty conjecture for strict lift multipliers
 
-Here Beatty refers to the separate proposed word of multipliers at
-successive strict rev10 lifts. The reported joint words for seeds 1 and
-168 contradict the proposed fixed slope `log10(8/5)`. Seed 196's observed
-word `322232222` fits that slope on the observed prefix. Its next joint
-×3 remains unverified, and the all-depth law remains open.
+The earlier fixed-slope proposal and its observed counterexamples are
+described in the [research history](../history.md).
 
 ## 2rev10 four-port successor and the mod-32 cut
 

@@ -1,17 +1,28 @@
 # Prime ranks, wheel actions, and Goldbach obligations
 
-[Current release gates](../release-status.md) own validation status; this page
-records mathematical scope and source connections.
+A prime has exactly two positive divisors. Starting at 10, the first three
+primes are `11, 13, 17`. Rank counts how many admitted primes fall before a
+cut; selection finds the prime at a requested position.
 
-Status: **deterministic prime rank/select has checked finite refinement;
-universal Goldbach multiplicity and its live finite prover remain separate**.
+The finite prime source and rank/select steps have checked refinements. An
+exact, complete source prefix lets the selector count and narrow a search
+window. Finite paired-residue checks leave universal Goldbach multiplicity
+open.
 
 ## Reading guide
 
-- **Definition:** `Phi(x,k)` counts positive integers at most `x` coprime to the first `k` primes. Its recurrence is `Phi(x,k-1) - Phi(floor(x/p_k),k-1)`, with `Phi(x,0)=x`.
-- **Checked theorem:** a sound complete prefix supports exact rank and binary selection; freshness and stopping conditions are explicit premises.
-- **Implemented construction:** numerical counting and demanded descent avoid a materialized parent gap cycle.
-- **Open obligation:** finite paired-residue checks do not establish universal Goldbach survival or an arbitrary-target construction bound.
+- The example above illustrates selection from a starting value. Prime
+  `--nth` positions start at zero.
+- [Prime source and rank/select](#prime-source-and-rankselect) connects
+  source admission to the checked selector and its finite scope.
+- [Ordered phase lanes](#ordered-phase-lanes-and-bounded-carry-defects)
+  derives the counting recurrence. [Progression and Goldbach views](#progression-and-goldbach-views)
+  describes the paired-residue question.
+
+For the first `k` primes, `Phi(x,k)` counts positive integers at most
+`x` that share no factor with them. Its inclusion/exclusion recurrence is
+`Phi(x,k-1) - Phi(floor(x/p_k),k-1)`. The
+[current release gates](../release-status.md) track production validation.
 
 ## Prime source and rank/select
 

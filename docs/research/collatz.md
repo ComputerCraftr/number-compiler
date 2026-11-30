@@ -1,18 +1,27 @@
 # Collatz physical time, events, and Hensel cylinders
 
-[Current release gates](../release-status.md) own validation status; this page
-records mathematical scope and source connections.
+A Collatz step halves an even number and changes an odd number to
+three times that number plus one. Starting at 27, the first two physical
+ticks are `27 → 82 → 41`. An accelerated event combines an odd step with
+the following halvings, so an event count and a physical tick count answer
+different questions.
 
-Status: **Finite physical/event laws and the numerical balanced worklist are
-checked; Python publication refinement and general construction-cost bounds
-remain open.**
+Finite physical steps, event transport, and the balanced numerical worklist
+have checked refinements. Production term and event observations use
+authenticated source images. The finite results leave convergence and a
+general construction-cost bound open.
 
 ## Reading guide
 
-- **Definitions:** physical iteration applies `T(x)=x/2` for even `x` and `T(x)=3*x+1` for odd `x`; an accelerated event groups a different number of those ticks.
-- **Checked theorem:** finite source cylinders, Hensel transport and physical/event refinements use the specified source, precision and action.
-- **Implemented construction:** physical terms and event observations consume authenticated source images.
-- **Open obligation:** exact finite output does not establish convergence or cheap construction at arbitrary horizons.
+- The example above shows the two clocks. [Exact source and clock laws](#exact-source-and-clock-laws)
+  specifies their relationship.
+- [Balanced construction](#balanced-physical-source-image-construction)
+  describes the current source image and the scope of its refinement.
+- [Saturated finite safety](#saturated-finite-safety-and-source-binding)
+  derives the first-failure observation. [Hensel cylinders](#exact-source-and-clock-laws)
+  describe the arithmetic used in a finite source window.
+
+See [current release gates](../release-status.md) for validation status.
 
 ## Balanced physical source-image construction
 

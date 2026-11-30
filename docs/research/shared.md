@@ -1,17 +1,28 @@
 # Shared actions, cylinders, and resource ownership
 
-[Current release gates](../release-status.md) own validation status; this page
-records mathematical scope and source connections.
+An action summarizes how a source changes. For example, applying
+`x → 2x+1` and then `x → 3x+4` has the combined result
+`x → 6x+7`. Combining summaries in their physical order lets a consumer
+reuse work while keeping the source and boundary conditions attached.
 
-Status: **the shared algebra and ownership rules are in production; no one
-shared action proves every family-specific publisher**.
+The shared algebra checks chronological composition and pullback laws for
+admitted actions. The scheduler and ledger own publication and reuse. Each
+family supplies the source admission and construction bounds for its own
+observation.
 
 ## Reading guide
 
-- **Definitions:** a skew action combines an arithmetic map with transported boundary data; a source occurrence also carries admission authority.
-- **Checked theorem:** chronological composition and pullback laws apply to admitted actions and consumers.
-- **Implemented construction:** the scheduler and ledger own publication and reuse; the associated scalar consumer has the form `F(x) = min(C, A*x+B)` with positive `A`.
-- **Open obligation:** shared algebra does not establish each family's source construction or its cost bound.
+- The example above shows ordered affine composition. [Composition versus
+  construction](#composition-versus-construction) explains what a summary
+  needs from its source.
+- [Shared execution model](#shared-execution-model) and
+  [checked shared algebra](#checked-shared-algebra) describe the current
+  ownership and theorem scope.
+- [Counterexample scope](#counterexample-scope) and
+  [memo authority](#memo-authority-and-accounting-audit) explain which
+  observations and bindings must survive reuse.
+
+[Current release gates](../release-status.md) own validation status.
 
 ## Profiler and cache authority audit
 

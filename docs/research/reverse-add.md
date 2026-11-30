@@ -1,15 +1,33 @@
 # Reverse/add source-bound temporal construction
 
-[Current release gates](../release-status.md) own validation status; this page
-records mathematical scope and source connections.
+A reverse/add step reverses the digits and adds the result to the original
+number. In decimal, `196 + 691 = 887`, and the next step gives
+`887 + 788 = 1675`. The initial seed is tick zero.
 
-Scope: **component arithmetic and restricted clauses do not establish unrestricted temporal closure**.
+The Q19 pair field records the sum of each mirrored pair of source digits.
+Its issued directional carry and width information can answer a requested
+residue modulo a power of two from a bounded suffix of corrections. Each
+correction is tied to an authenticated source row. Missing width or future
+reset witnesses leave the consumer on its exact fallback.
+[Affine proof](../../proofs/isabelle/families/reverse_add/reverse_residuals/Reverse_Laurent_Producer_Refinement.thy),
+[implementation](../../src/number_compiler/sequences/reverse_add/q19_dyadic_residue.py),
+[literal and guard controls](../../tests/sequences/reverse_add/test_q19_dyadic_residue.py).
 
-This synthesis is the maintained research account for decimal reverse/add and
-the powered 196 cutover. It covers source authority, forcing bases, carry
-direction, radial sign extraction, temporal closure, and restricted chambers.
-The separate [reflected multiplier research](rev10.md) covers `2rev10` and
-`5rev10`.
+## Reading guide
+
+- The example above shows physical decimal ticks. The CLI also supports other
+  radices. Decimal `--first-palindrome-within` searches a bounded interval.
+- [Source authority and publication](#source-authority-and-publication)
+  explains the admitted pair field and its bounded construction. General
+  source-derived temporal closure and its construction bound remain open.
+- [Carry cofactors](#carry-cofactors-at-a-width-birth) and
+  [ordered carry correlations](#ordered-carry-correlations) derive the
+  arithmetic at width changes. The pair field `P`, centered residual
+  `Delta = P - 9 E_m`, and its derivative `(1-z)Delta` are distinct
+  objects in those derivations.
+
+The [reflected multiplier synthesis](rev10.md) covers `2rev10` and
+`5rev10`. [Current release gates](../release-status.md) own validation status.
 
 ## Carry cofactors at a width birth
 
@@ -89,12 +107,7 @@ copies of 2 and $(4,5,4,8)$. A single center of 12 separates this half
 from its reflection. These formulas include the changing physical width
 and require both ordered collars.
 
-## Reading guide
-
-- **Definitions:** `P` is the symmetric pair field, `Delta = P - 9 E_m` its centered residual, and `beta` the carry-induced innovation. The derivative `(1-z)Delta` is a different object.
-- **Checked theorem:** local carry, normalization, radial transport and supplied-word transduction have the scoped proofs below.
-- **Implemented construction:** authenticated primitive publication and restricted clauses are available; carry moves only from LSD to MSD.
-- **Open obligation:** construct the source-derived compressed residue grammar and its complete temporal return with successful work and storage bounds.
+## Width and carry ports
 
 ### Periods conditioned on width and carry ports
 
@@ -960,29 +973,13 @@ The next right-half threshold/output grammar remains a construction obligation.
 
 ## Native source-only D4 squares
 
-`FactoredReverseCarrier` advances the exact `(domain,F5,epsilon)` grammar and
-emits affine cocycles without decoding pair tuples or reading a future orbit.
-Its returned grammar supplies the right half of the research D4/D8/D16 tree.
-
-This removes endpoint-oracle dependence, but the constructor still performs
-primitive grammar advances proportional to temporal extent. Endpoint-free
-construction is not the missing normalized D4-squared transformer. Production
-publication and its positive cutover gates remain unresolved.
-
-[Implementation and validation record](../sprints/week-of-2026-09-20/reverse-add.md#native-source-only-d4-squares).
+The earlier D4/D8 source-grammar construction and its temporal work scope are
+recorded in the [dated research](../sprints/week-of-2026-09-20/reverse-add.md#native-source-only-d4-squares).
 
 ## Spatial residual bisimulation and repeated-work fixes
 
-Spatial residual normalization may share functions with equal complete outputs
-and admission. It must preserve partiality, chart/source authority and later
-consumers; outgoing carry equality alone is insufficient.
-
-The bounded native grammar experiments still require fresh primitive advances
-when D4 is squared. Their spatial bisimulation and memo improvements do not
-establish a source-admitted temporal quotient. This is an implementation
-obligation, not a counterexample to the complete cylinder proposal.
-
-[Implementation and validation record](../sprints/week-of-2026-09-20/reverse-add.md#spatial-residual-bisimulation-and-repeated-work-fixes).
+The spatial residual comparison and its limits are recorded in the
+[dated research](../sprints/week-of-2026-09-20/reverse-add.md#spatial-residual-bisimulation-and-repeated-work-fixes).
 
 ## Construction scope
 

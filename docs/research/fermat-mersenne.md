@@ -1,22 +1,29 @@
 # Fermat and Mersenne square actions and terminal certificates
 
-[Current release gates](../release-status.md) own validation status; this page
-records mathematical scope and source connections.
+Fermat numbers have the form `F_n = 2^(2^n)+1`, so `F_2 = 17`.
+Mersenne numbers have the form `M_p = 2^p-1`, so `M_5 = 31`.
+Number Compiler can request a term, a primality result, or a separately
+budgeted factor observation.
 
-Status: **shared square arithmetic and conditional terminal theorems are
-checked; the candidate-derived compact terminal extractor remains missing**.
-
-Fermat and Mersenne use the shared square tile with different rings and terminal
-observers. Fermat is negacyclic and tests the `-1` terminal; Mersenne is cyclic,
-uses the `x^2-2` trace recurrence, and tests zero. A sign quotient valid for the
-Mersenne zero observer cannot be copied to Fermat's sign-sensitive observer.
+A checked preissued annihilator proves `F_6` composite. Its primality
+result carries no factor, and a factor request is a separate operation.
+The candidate-derived compact terminal construction remains open for the
+general family. An unavailable classification reports `unknown`.
+[Fermat evidence and checks](../../tests/sequences/power_numbers/test_fermat_annihilator.py).
 
 ## Reading guide
 
-- **Definitions:** `F_n=2^(2^n)+1` and `M_p=2^p-1`. An admitted etale defect satisfies `D*(D+2)=0 mod N`; a supplied root is not a candidate-derived terminal certificate.
-- **Checked theorem:** indexed transverse unit/annihilator criteria imply the corresponding terminal conclusions under their construction premises.
-- **Implemented construction:** compact ordinary terms and checked conditional factor output are available independently of primality resolution.
-- **Open obligation:** construct compact terminal evidence from the candidate and connect it to classification without enumerating progression leaves or replaying classical tests.
+- The examples above define the indexed numbers. [Production gate](#production-gate)
+  explains the available and unresolved terminal requests.
+- [Checked arithmetic](#checked-arithmetic) links the square actions and
+  conditional terminal theorems to their proof sources.
+- [Known invalid shortcuts](#known-invalid-shortcuts) gives small
+  counterexamples that distinguish a supplied residue from a
+  candidate-derived certificate.
+
+Fermat's square observation is sign-sensitive, while the Mersenne observer
+has its own ring and terminal test. The relevant hypotheses appear with each
+result. [Current release gates](../release-status.md) own validation status.
 
 ## Checked arithmetic
 
@@ -73,13 +80,17 @@ primality authority. Its admitted bounds and measurements are in the
 
 ## Production gate
 
-Production needs a candidate-derived, source-clock-bound compact evaluator for
-the transverse unit/annihilator information, a proof that it equals the indexed
-criterion, and a construction/demand bound that does not enumerate the whole
-progression window. When unavailable, primality remains `unknown`. A separately
-checked proper divisor may prove composite, but failure to find one does not
-prove prime. Classical modular Pépin and Lucas–Lehmer loops remain research
-oracles rather than hidden fallbacks.
+The live `F_6` consumer verifies a supplied modular annihilator and
+concludes compositeness. `F_5` has a checked proper factor, 641. These
+sources are independently admitted for their stated indices.
+
+A general compact evaluator still needs candidate-derived, source-clock-bound
+transverse information, equality to the indexed criterion, and a construction
+bound that avoids enumerating the whole progression window. When an applicable
+certificate is unavailable, primality remains `unknown`. A separately
+checked proper divisor can prove compositeness. A factor search that finds no
+split leaves the primality result as it was. Classical modular Pépin and
+Lucas–Lehmer loops remain research oracles.
 
 The reconstructive [integral witness reference](../../devtools/verification/fermat_integral_ideal_reference.py)
 lives in development tooling. Its bounded binomial fold and signed carry
