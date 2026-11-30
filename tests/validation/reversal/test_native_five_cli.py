@@ -111,6 +111,7 @@ def test_linux_auto_small_source_and_portable_fallback() -> None:
         pytest.skip("requires installed Linux x86-64 native and pure wheels")
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
     env = dict(os.environ)
+    env.pop("PYTHONPATH", None)
     for flag in (
         "NUMBER_COMPILER_ENABLE_NATIVE_REVERSE",
         "NUMBER_COMPILER_ENABLE_5REV10_NATIVE",
