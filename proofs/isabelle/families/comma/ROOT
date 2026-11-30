@@ -2512,3 +2512,7 @@ session Comma_Cycle_Writer_Request_Batch in comma_cycle_writer_request_batch = C
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_Source_Live_Cycle_Batch_000
   theories Comma_Cycle_Writer_Request_Batch
+
+session Comma_Finite_Sector_Program in comma_finite_sector_program = Comma_Source_Sector_Formula +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Finite_Sector_Program
