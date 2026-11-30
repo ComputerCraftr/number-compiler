@@ -2345,3 +2345,8 @@ session Comma_P5_Genuine_Trace_09 in comma_p5_genuine_trace_09 = Comma_P5_Genuin
 session Comma_P5_Genuine_Trace_Packet in comma_p5_genuine_trace_packet = Comma_P5_Genuine_Trace_09 +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Genuine_Trace_Packet
+
+session Comma_Unique_Path_No_Interior_Fork in comma_unique_path_no_interior_fork = Comma_Literal_Unique +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Decimal_Root_Pure
+  theories Comma_Unique_Path_No_Interior_Fork
