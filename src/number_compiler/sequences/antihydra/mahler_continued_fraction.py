@@ -199,13 +199,11 @@ def _band_action(
         # and their ordered products. Charge only additional retained motifs.
         scratch.require_bits(direct_bits + retained_bits)
 
-    memo = shared_cache and (
-        width == 1
-        or (
-            os.environ.get("NUMBER_COMPILER_ENABLE_CF_SPATIAL_MACRO") == "1"
-            and rows * width >= 128
-        )
+    reuse_completed = (
+        shared_cache
+        and os.environ.get("NUMBER_COMPILER_ENABLE_CF_SPATIAL_MACRO") == "1"
     )
+    memo = shared_cache and (width == 1 or (reuse_completed and rows * width >= 128))
     # Do not attempt an optional wide-band cache reservation that cannot
     # fit the existing exact projection budget. Preserve the old direct
     # admission under bounded ledgers, without an allocation/refusal round.
@@ -218,15 +216,19 @@ def _band_action(
         available = scratch.ledger.max_nodes - scratch.ledger.nodes + scratch.nodes
         memo = needed <= available
     try:
-        product = compile_dyadic_ordered_band(
-            quotient,
-            rows,
-            width,
-            reserve_action,
-            use_memo=memo,
-            reuse_completed=memo
-            and os.environ.get("NUMBER_COMPILER_ENABLE_CF_SPATIAL_MACRO") == "1",
-        )
+        if memo and reuse_completed:
+            product = compile_dyadic_ordered_band(
+                quotient,
+                rows,
+                width,
+                reserve_action,
+                use_memo=True,
+                reuse_completed=True,
+            )
+        else:
+            product = compile_dyadic_ordered_band(
+                quotient, rows, width, reserve_action, use_memo=memo
+            )
     except BlockContextBudgetExceeded:
         if not memo:
             raise
