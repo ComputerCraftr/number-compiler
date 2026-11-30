@@ -268,6 +268,6 @@ def test_ring_and_text_share_primitive_rotation_identity(
     canonical, pointed = canonical_ring(word, phase)
     assert text == "".join(map(str, canonical))
     assert pointed == (entry + phase) % len(canonical)
-    assert rotate_ring(canonical, pointed) * (len(word) // len(canonical)) == rotate_ring(
-        word, phase
-    )
+    assert rotate_ring(canonical, pointed) * (
+        len(word) // len(canonical)
+    ) == rotate_ring(word, phase)
