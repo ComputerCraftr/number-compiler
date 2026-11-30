@@ -591,7 +591,10 @@ def audit_reverse_pair_output_roots(
             fiber_binding = fiber_binding_value
             recognized.update((id(fiber), id(fiber_binding)))
             fiber_valid = (
-                fiber_binding == fiber.audit_binding()
+                len(fiber_binding) == 2
+                and 0 <= fiber_root < size
+                and fiber_binding[0] is arena.nodes[fiber_root]
+                and fiber_binding[1] == fiber.audit_binding()
                 and (fiber_root, fiber_width, fiber_pair_width) in issued_geometry
                 and fiber.width == fiber_width
                 and fiber.pair_width == fiber_pair_width

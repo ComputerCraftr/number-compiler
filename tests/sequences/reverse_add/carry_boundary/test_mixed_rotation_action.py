@@ -109,3 +109,32 @@ def test_same_issued_q19_word_effect_reused_at_distinct_generations(
         assert len(owner.word_fiber_cache) == 1
     finally:
         owner.dispose()
+
+
+def test_word_image_rejects_same_width_mod99_cross_owner_swap() -> None:
+    from number_compiler.resources.ledger import ResourceLedger
+    from number_compiler.sequences.reverse_add.execution import (
+        temporal_seed_morphism as morphism,
+    )
+    from number_compiler.sequences.reverse_add.execution.q19_output import (
+        ReversePairQ19OutputOwner,
+    )
+
+    left = ReversePairQ19OutputOwner(ResourceLedger(), (4, 9), base=10)
+    right = ReversePairQ19OutputOwner(ResourceLedger(), (1, 2, 1), base=10)
+    try:
+        left_image = morphism._fiber(left, 94, left.initial)
+        right_image = morphism._fiber(right, 121, right.initial)
+        assert left_image.width == right_image.width == 3
+        assert left_image.residue99 == right_image.residue99 == 44
+        left_key, left_entry = next(iter(left.word_fiber_cache.items()))
+        right_entry = next(iter(right.word_fiber_cache.values()))
+        left.word_fiber_cache[left_key] = right_entry
+        try:
+            with pytest.raises(ValueError, match="binding"):
+                morphism._fiber(left, 94, left.initial)
+        finally:
+            left.word_fiber_cache[left_key] = left_entry
+    finally:
+        left.dispose()
+        right.dispose()

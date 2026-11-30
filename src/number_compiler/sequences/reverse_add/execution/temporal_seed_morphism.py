@@ -297,7 +297,10 @@ def _fiber(
             type(cached) is not tuple
             or len(cached) != 2
             or type(cached[0]) is not Q19BandPortImage
-            or cached[1] != cached[0].audit_binding()
+            or type(cached[1]) is not tuple
+            or len(cached[1]) != 2
+            or cached[1][0] is not owner.arena.nodes[occurrence.root]
+            or cached[1][1] != cached[0].audit_binding()
         ):
             owner.ledger.bump(_reverse_add_keys.REVERSE_Q19_WORD_FIBER_FAILED_WORK)
             raise ValueError("cached Q19 port image failed its binding")
@@ -324,7 +327,10 @@ def _fiber(
         owner.ledger.bump(_reverse_add_keys.REVERSE_Q19_WORD_FIBER_FAILED_WORK)
         raise
     try:
-        memo[key] = (image, image.audit_binding())
+        memo[key] = (
+            image,
+            (owner.arena.nodes[occurrence.root], image.audit_binding()),
+        )
     except BlockContextBudgetExceeded:
         owner.ledger.bump(_reverse_add_keys.REVERSE_Q19_WORD_FIBER_CACHE_BYPASSES)
     else:
