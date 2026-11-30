@@ -1811,3 +1811,8 @@ session Comma_Symbolic_B32_Raw_Join_Row0_Pilot in comma_symbolic_b32_raw_join_ro
   sessions Comma_Symbolic_B32_Raw_Join_Cells
   theories
     Comma_Symbolic_B32_Raw_Join_Row0_Pilot
+
+session Comma_Symbolic_B32_Raw_Join_Row1_Pilot in comma_symbolic_b32_raw_join_row1_pilot = Comma_Symbolic_B32_Raw_Join_Row0_Pilot +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Raw_Join_Row1_Pilot
