@@ -2281,3 +2281,8 @@ session Comma_Normalized_Source_Round in comma_normalized_source_round = Comma_S
 session Comma_Finite_Injective_Rejection in comma_finite_injective_rejection = HOL +
   options [document = false, quick_and_dirty = false]
   theories Comma_Finite_Injective_Rejection
+
+session Comma_Decade_Entry_Seam in comma_decade_entry_seam = Comma_Symbolic_Round_Unique +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Decimal_Root_Pure
+  theories Comma_Decade_Entry_Seam
