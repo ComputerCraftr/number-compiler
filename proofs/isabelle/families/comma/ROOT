@@ -2205,3 +2205,7 @@ session Comma_Symbolic_Zero7_Physical_Rejection in comma_symbolic_zero7_physical
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_Source_Point_Unique Comma_Symbolic_Future_Physical
   theories Comma_Symbolic_Zero7_Physical_Rejection
+
+session Comma_Symbolic_Source_Live_Cycle_Batch_004 in comma_symbolic_source_live_cycle_batch_004 = Comma_Symbolic_Source_Live_Cycle_Batch_000 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_Source_Live_Cycle_Batch_004
