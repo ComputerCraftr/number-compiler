@@ -7,9 +7,12 @@ from pathlib import Path
 import pytest
 
 from devtools.checks import source_discovery
+from devtools.checks.ownership_policy import ownership_policy_violations
 from devtools.checks.policy_report_handoff import load_policy_report
+from devtools.checks.python_clones import duplicate_bodies
 from devtools.checks.repository_policy import (
     MAX_SOURCE_LINES,
+    _parsed_python_sources,
     isabelle_session_option_violations,
     physical_line_count,
     recursion_cycles,
@@ -25,19 +28,44 @@ ROOT = repository_root()
 
 
 @pytest.fixture(scope="module")
-def policy_report() -> Mapping[str, object]:
-    report = load_policy_report(ROOT)
-    return report if report is not None else repository_policy_report(ROOT)
+def policy_report() -> Mapping[str, object] | None:
+    return load_policy_report(ROOT)
+
+
+def _policy_gate(
+    report: Mapping[str, object] | None, key: str, check: Callable[[], object]
+) -> object:
+    return report[key] if report is not None else check()
+
+
+def test_policy_gate_uses_complete_handoff_or_direct_check() -> None:
+    calls: list[str] = []
+
+    def check() -> object:
+        calls.append("checked")
+        return (("oversized.py", 1001),)
+
+    assert _policy_gate({"lines": ()}, "lines", check) == ()
+    assert calls == []
+    assert _policy_gate(None, "lines", check) == (("oversized.py", 1001),)
+    assert calls == ["checked"]
 
 
 # Release quality runs the same whole-tree report once; keep its individual
 # conformance assertions in the explicit validation selection, not default unit.
 @pytest.mark.validation
 def test_all_source_files_stay_at_or_below_the_single_global_line_cap(
-    policy_report: Mapping[str, object],
+    policy_report: Mapping[str, object] | None,
 ) -> None:
     assert MAX_SOURCE_LINES == 1000
-    assert policy_report["source_line_violations"] == ()
+    assert (
+        _policy_gate(
+            policy_report,
+            "source_line_violations",
+            lambda: source_line_violations(ROOT),
+        )
+        == ()
+    )
 
 
 def test_aggregate_policy_report_uses_one_authored_source_walk(
@@ -134,30 +162,54 @@ def test_optional_policy_profile_reports_existing_snapshot_without_changing_repo
 
 @pytest.mark.validation
 def test_repository_root_has_no_session_level_execution_overrides(
-    policy_report: Mapping[str, object],
+    policy_report: Mapping[str, object] | None,
 ) -> None:
-    assert policy_report["isabelle_session_option_violations"] == ()
+    assert (
+        _policy_gate(
+            policy_report,
+            "isabelle_session_option_violations",
+            lambda: isabelle_session_option_violations(ROOT),
+        )
+        == ()
+    )
 
 
 @pytest.mark.validation
 def test_shared_and_family_ownership_dependencies_are_respected(
-    policy_report: Mapping[str, object],
+    policy_report: Mapping[str, object] | None,
 ) -> None:
-    assert policy_report["ownership_violations"] == ()
+    assert (
+        _policy_gate(
+            policy_report,
+            "ownership_violations",
+            lambda: ownership_policy_violations(ROOT),
+        )
+        == ()
+    )
 
 
 @pytest.mark.validation
 def test_repository_python_call_graph_has_no_direct_or_mutual_recursion(
-    policy_report: Mapping[str, object],
+    policy_report: Mapping[str, object] | None,
 ) -> None:
-    assert policy_report["recursion_cycles"] == ()
+    assert (
+        _policy_gate(policy_report, "recursion_cycles", lambda: recursion_cycles(ROOT))
+        == ()
+    )
 
 
 @pytest.mark.validation
 def test_repository_has_no_substantial_alpha_equivalent_logic(
-    policy_report: Mapping[str, object],
+    policy_report: Mapping[str, object] | None,
 ) -> None:
-    assert policy_report["duplicate_bodies"] == (), (
+    assert (
+        _policy_gate(
+            policy_report,
+            "duplicate_bodies",
+            lambda: duplicate_bodies(ROOT, _parsed_python_sources(ROOT)),
+        )
+        == ()
+    ), (
         "Duplicate logic: run python -m devtools.checks.repository_policy for exact locations"
     )
 

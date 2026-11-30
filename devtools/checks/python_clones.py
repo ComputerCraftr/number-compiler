@@ -780,7 +780,7 @@ def duplicate_bodies(
     Digest matches are checked against full token equality. Nested reports already
     covered by a larger duplicate are suppressed, never the larger violation.
     """
-    shape_groups: dict[tuple[int, ...], list[_Candidate]] = {}
+    shape_groups: dict[tuple[int, ...], _Candidate | list[_Candidate]] = {}
     groups: dict[bytes, list[_Candidate]] = {}
     collision_bindings: dict[ast.Module, Bindings] = {}
     profile_counts = (
@@ -812,15 +812,15 @@ def duplicate_bodies(
             profile_counts["ast_nodes"] += len(nodes)
         subtree_sizes: dict[ast.AST, tuple[int, int, int]] = {}
         for node in reversed(nodes):
-            children = [subtree_sizes[child] for child in all_children[node]]
-            subtree_sizes[node] = (
-                int(isinstance(node, (ast.stmt, ast.expr)))
-                + sum(size for size, _, _ in children),
-                int(isinstance(node, ast.stmt))
-                + sum(count for _, count, _ in children),
-                int(isinstance(node, OPERATIONS))
-                + sum(count for _, _, count in children),
-            )
+            size = int(isinstance(node, (ast.stmt, ast.expr)))
+            statements = int(isinstance(node, ast.stmt))
+            operations = int(isinstance(node, OPERATIONS))
+            for child in all_children[node]:
+                child_size, child_statements, child_operations = subtree_sizes[child]
+                size += child_size
+                statements += child_statements
+                operations += child_operations
+            subtree_sizes[node] = (size, statements, operations)
         del all_children
         node_shapes: dict[ast.AST, int] | None = None
         for function in nodes:
@@ -864,9 +864,14 @@ def duplicate_bodies(
                     if isinstance(function, ast.Lambda)
                     else tuple(node_shapes[node] for node in body)
                 )
-                shape_groups.setdefault(shape, []).append(
-                    _Candidate(site, None, 0, body, function, tree)
-                )
+                candidate = _Candidate(site, None, 0, body, function, tree)
+                previous = shape_groups.get(shape)
+                if previous is None:
+                    shape_groups[shape] = candidate
+                elif isinstance(previous, list):
+                    previous.append(candidate)
+                else:
+                    shape_groups[shape] = [previous, candidate]
         if (
             profile_callback is not None
             and profile_counts is not None
@@ -875,7 +880,7 @@ def duplicate_bodies(
             profile_callback(dict(profile_counts))
     shared_shapes: dict[ast.Module, list[_Candidate]] = {}
     for candidates in shape_groups.values():
-        if len(candidates) > 1:
+        if isinstance(candidates, list):
             for candidate in candidates:
                 assert candidate.tree is not None
                 shared_shapes.setdefault(candidate.tree, []).append(candidate)
