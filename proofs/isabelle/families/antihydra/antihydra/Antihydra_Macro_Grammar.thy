@@ -339,6 +339,44 @@ proof -
     by simp
 qed
 
+lemma literal_port_direction_difference:
+  "sum_list (map port_move ps) =
+    int (sum_list (map port_right ps)) - int (sum_list (map port_left ps))"
+proof (induction ps)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons p ps)
+  then show ?case by (cases p) (simp_all add: port_right_def port_left_def algebra_simps)
+qed
+
+theorem literal_admitted_directional_outputs:
+  assumes replay: "literal_replay (expand_word w) c = Some d"
+  shows "2 * int (ah_left d - ah_left c) = int (word_ticks w) - word_shift w"
+    "2 * int (ah_right d - ah_right c) = int (word_ticks w) + word_shift w"
+proof -
+  let ?p = "expand_word w"
+  let ?L = "sum_list (map port_left ?p)"
+  let ?R = "sum_list (map port_right ?p)"
+  have "word_ticks w = ?L + ?R"
+    using nonhalt_port_direction_count[OF expand_word_has_no_halt_port[of w]]
+      expand_word_length[of w] by simp
+  then have total: "int (word_ticks w) = int ?L + int ?R" by simp
+  have displacement: "word_shift w = int ?R - int ?L"
+    using literal_port_direction_difference[of ?p] expand_word_shift[of w] by simp
+  have clocks: "ah_left d - ah_left c = ?L" "ah_right d - ah_right c = ?R"
+    using admitted_literal_macro_has_physical_clock[OF replay] by simp_all
+  show "2 * int (ah_left d - ah_left c) = int (word_ticks w) - word_shift w"
+    "2 * int (ah_right d - ah_right c) = int (word_ticks w) + word_shift w"
+    unfolding clocks using total displacement by linarith+
+qed
+ML \<open>
+  val checked = @{thms literal_port_direction_difference literal_admitted_directional_outputs};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+    not (Thm_Deps.has_skip_proof checked) then ()
+    else error "Antihydra directional clock proof depends on an untrusted proof";
+\<close>
+
 definition literal_terminal_admitted ::
   "port_word \<Rightarrow> ah_configuration \<Rightarrow> ah_configuration \<Rightarrow> bool"
 where

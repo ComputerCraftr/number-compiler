@@ -1,5 +1,5 @@
 theory Antihydra_Arithmetic_Release
-  imports Antihydra_Family_Iteration
+  imports Antihydra_Family_Iteration Antihydra_Macro_Grammar
 begin
 
 text \<open>The arithmetic source contract records the total source-eight
@@ -35,7 +35,18 @@ proof (intro conjI allI)
     by (rule antihydra_family_centered_orbit)
 qed
 
+corollary antihydra_arithmetic_matches_literal_startup:
+  "ah_section (-4) (nat (antihydra_family_balance 8 0 0))
+    (antihydra_family_orbit 8 0 - 4) ((ah_step ^^ 11) ah_blank)"
+  using startup_section_invariant
+  by (simp add: antihydra_family_balance_def blank_startup_is_eleven_steps)
+
 ML \<open>
+  val checked = @{thms antihydra_arithmetic_release_contract
+    antihydra_arithmetic_matches_literal_startup};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+    not (Thm_Deps.has_skip_proof checked) then ()
+    else error "Antihydra arithmetic release depends on an untrusted proof";
   val contract = @{thm antihydra_arithmetic_release_contract};
   val expected = @{prop "antihydra_family_orbit 8 0 = 8 \<and>
    antihydra_family_orbit 8 1 = 12 \<and>
@@ -49,9 +60,7 @@ ML \<open>
    (\<forall>D n. antihydra_family_orbit (D+1) n = mahler_orbit D n + 1)"};
   val _ = if Thm.prop_of contract aconv expected
     andalso null (Thm.hyps_of contract) andalso Thm.nprems_of contract = 0
-    andalso null (Thm.tpairs_of contract)
-    andalso null (Thm_Deps.all_oracles [contract])
-    andalso not (Thm_Deps.has_skip_proof [contract]) then ()
+    andalso null (Thm.tpairs_of contract) then ()
     else error "Antihydra arithmetic release contract is not kernel checked";
   val payload = "{\"version\":1,\"family\":\"antihydra\",\"source\":8,\"ledger\":0,\"step\":\"H+H//2\",\"excess_offset\":8,\"centered_offset\":1,\"index\":\"arithmetic\"}\n";
   val _ = Export.export @{theory}
