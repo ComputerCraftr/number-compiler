@@ -8,11 +8,15 @@ from dataclasses import dataclass
 from itertools import islice
 from typing import Literal
 
+from number_compiler.arithmetic.automata.cyclic_word_power import CyclicWordPower
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.automata.slp_interval import fold_slp_interval
 from number_compiler.arithmetic.automata.slp_walks import iter_symbols, symbol_at
 from number_compiler.arithmetic.automata.temporal_cone_periodic import (
     advance_periodic_blocks_slp,
+)
+from number_compiler.arithmetic.automata.temporal_cone_ring_tiles import (
+    RingTileCoordinates,
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.lifecycle import cleanup_all
@@ -33,6 +37,10 @@ class TemporalSquareStats:
     packed_row_evaluations: int = 0
     packed_row_operand_bits: int = 0
     packed_output_digit_visits: int = 0
+    cyclic_action_misses: int = 0
+    cyclic_action_hits: int = 0
+    cyclic_local_cells: int = 0
+    cyclic_cone_shortcuts: int = 0
 
 
 class TemporalSquareScratchCapacityRefused(BlockContextBudgetExceeded):
@@ -218,6 +226,8 @@ class CarrySpacetimePower:
         "_slp_tile_entries",
         "_slp_published",
         "_slp_published_entries",
+        "_cyclic_power",
+        "_ring_tiles",
     )
 
     def __init__(
@@ -257,6 +267,23 @@ class CarrySpacetimePower:
         self._slp_tile_entries = 0
         self._slp_published: dict[tuple[LedgerSLPArena, int, int], int] = {}
         self._slp_published_entries = 0
+        self._cyclic_power = (
+            None
+            if cell_action is None
+            else CyclicWordPower(
+                lambda ring: tuple(
+                    cell_action(ring[i - 1], value) for i, value in enumerate(ring)
+                ),
+                scratch.acquire,
+                scratch.release,
+            )
+        )
+
+        self._ring_tiles = (
+            None
+            if self._cyclic_power is None
+            else RingTileCoordinates(scratch, self._cyclic_power)
+        )
 
     @property
     def stats(self) -> TemporalSquareStats:
@@ -267,10 +294,24 @@ class CarrySpacetimePower:
             source_traversal_tasks=self._source_traversal_tasks,
             canonical_tile_reuses=self._canonical_tile_reuses,
             packed_row_evaluations=0,
+            cyclic_action_misses=(
+                0 if self._cyclic_power is None else self._cyclic_power.misses
+            ),
+            cyclic_action_hits=(
+                0 if self._cyclic_power is None else self._cyclic_power.hits
+            ),
+            cyclic_local_cells=(
+                0 if self._cyclic_power is None else self._cyclic_power.local_cells
+            ),
+            cyclic_cone_shortcuts=(
+                0 if self._ring_tiles is None else self._ring_tiles.shortcuts
+            ),
         )
 
     def release_temporary_storage(self) -> None:
         """Drop the content graph even when a caller retains an exception."""
+        if self._ring_tiles is not None:
+            self._ring_tiles.close()
         self._powers.clear()
         self._intern.clear()
         self._tiles.clear()
@@ -316,6 +357,8 @@ class CarrySpacetimePower:
         result = len(self._tiles)
         self._intern[key] = result
         self._tiles.append(_TileNode(left_node.level + 1, left, right))
+        if self._ring_tiles is not None and self._ring_tiles.enabled:
+            self._ring_tiles.join(result, left, right, left_node.level)
         return result
 
     def compile_slp(
@@ -451,8 +494,19 @@ class CarrySpacetimePower:
                     if self._on_cone_visit is not None:
                         self._on_cone_visit(False)
                     node = tiles[frame.tile]
-                    if node.level == 1 and self._cell_action is not None:
-                        result = self._cell_action(node.left, node.right)
+                    shortcut = (
+                        None
+                        if self._ring_tiles is None or not self._ring_tiles.enabled
+                        else self._ring_tiles.middle(frame.tile, node.level, pair)
+                    )
+                    if (
+                        shortcut is None
+                        and node.level == 1
+                        and self._cell_action is not None
+                    ):
+                        shortcut = self._cell_action(node.left, node.right)
+                    if shortcut is not None:
+                        result = shortcut
                         self._scratch.acquire()
                         self._retained_graph_entries += 1
                         self._retained_graph_nodes += 1
@@ -717,6 +771,38 @@ class CarrySpacetimePower:
         endpoint_cells = cells + span
         checkpoint = len(arena.nodes)
         node = arena.nodes[source_root]
+        try:
+            periodic = advance_periodic_blocks_slp(
+                arena,
+                source_root,
+                span,
+                scratch=self._scratch,
+                pair=self.pair,
+                tile_from_slp=self._tile_from_cell_slp,
+                publish=self.publish,
+                middle=self.middle,
+                cyclic_power=self._cyclic_power,
+                ring_tiles=self._ring_tiles,
+            )
+            if periodic is not None:
+                return periodic
+        except BaseException as error:
+            try:
+                cleanup_all(
+                    (
+                        lambda: arena.rollback_unpublished_suffix(checkpoint),
+                        self._discard_published,
+                        *(
+                            (self._ring_tiles.close,)
+                            if self._ring_tiles is not None
+                            else ()
+                        ),
+                    )
+                )
+            except BaseException as cleanup_error:
+                raise error from cleanup_error
+            if not isinstance(error, TemporalSquareScratchCapacityRefused):
+                raise
         if node.kind == "REPEAT":
             unit_width = arena.nodes[node.child].length
             unit_blocks = unit_width // span
@@ -778,31 +864,6 @@ class CarrySpacetimePower:
                     raise
                 finally:
                     self._scratch.release(held, held)
-        try:
-            periodic = advance_periodic_blocks_slp(
-                arena,
-                source_root,
-                span,
-                scratch=self._scratch,
-                pair=self.pair,
-                tile_from_slp=self._tile_from_cell_slp,
-                publish=self.publish,
-                middle=self.middle,
-            )
-            if periodic is not None:
-                return periodic
-        except BaseException as error:
-            try:
-                cleanup_all(
-                    (
-                        lambda: arena.rollback_unpublished_suffix(checkpoint),
-                        self._discard_published,
-                    )
-                )
-            except BaseException as cleanup_error:
-                raise error from cleanup_error
-            if not isinstance(error, TemporalSquareScratchCapacityRefused):
-                raise
         reserve = 2 * (blocks + 1) + span.bit_length() + 16
         stream_reserve = reserve + 3 * span
         stream_inlet = (

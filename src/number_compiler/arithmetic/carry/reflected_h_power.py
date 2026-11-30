@@ -477,6 +477,14 @@ def _retire_padded_h_power(
         ledger.bump(carry_keys.REFLECTED_H_PRIMITIVE_TRANSITIONS, transitions)
         ledger.bump(carry_keys.REFLECTED_H_COMPUTED_CONES, stats.temporal_cones)
         ledger.bump(carry_keys.REFLECTED_H_REUSED_CONES, stats.reused_cones)
+        ledger.bump(
+            carry_keys.REFLECTED_H_CYCLIC_ACTION_MISSES, stats.cyclic_action_misses
+        )
+        ledger.bump(carry_keys.REFLECTED_H_CYCLIC_ACTION_HITS, stats.cyclic_action_hits)
+        ledger.bump(carry_keys.REFLECTED_H_CYCLIC_LOCAL_CELLS, stats.cyclic_local_cells)
+        ledger.bump(
+            carry_keys.REFLECTED_H_CYCLIC_CONE_SHORTCUTS, stats.cyclic_cone_shortcuts
+        )
     finally:
         bank.release_temporary_storage()
 
@@ -798,9 +806,7 @@ def padded_h_publish(
     checkpoint = len(arena.nodes)
     if type(use_slp_power) is not bool:
         raise TypeError("SLP powering selector must be Boolean")
-    # Keep the lower-cost tuple kernel for ordinary short/medium endpoints.
-    # Explicit source-SLP consumers select the compressed intermediate path;
-    # its cost is not universally lower for small physical words.
+    # Explicit source-SLP consumers select the compressed intermediate path.
     if use_slp_power and generation >= 128:
         try:
             return _padded_h_execute_slp(

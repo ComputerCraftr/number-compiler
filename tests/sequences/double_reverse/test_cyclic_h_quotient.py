@@ -87,7 +87,8 @@ def test_long_odd_period_issues_only_phase_and_boundary_actions(
             try:
                 output = bank.advance_blocks_slp(arena, root, 64)
                 assert arena.nodes[output].length == 98304 + 64
-                assert calls == 5
+                assert calls == 2
+                assert bank.stats.cyclic_action_misses > 0
             finally:
                 bank.release_temporary_storage()
         assert ledger.account_usage(owner) == (0, 0)

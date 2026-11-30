@@ -12,7 +12,6 @@ from number_compiler.arithmetic.contracts.input_validation import (
     is_exact_object_tuple,
     object_mapping,
 )
-from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.resources.ledger import (
     OwnedMemo,
     ResourceInventory,
@@ -523,6 +522,7 @@ def audit_reverse_pair_output_roots(
                 and type(frontier[1]) is bool
                 and (frontier[0], age) in state.issued.container
             )
+        issued_geometry: set[tuple[int, int, int]] = set()
         for occurrence_key, occurrence in memo_payload_items(state.issued):
             recognized.add(id(occurrence))
             if type(occurrence) is not ReversePairOutputOccurrence:
@@ -562,18 +562,20 @@ def audit_reverse_pair_output_roots(
                 and occurrence.growth == occurrence.output_width - len(state.digits)
                 and 0 <= occurrence.growth <= occurrence.temporal_steps
             )
+            issued_geometry.add(
+                (occurrence.root, occurrence.output_width, occurrence.pair_width)
+            )
         from number_compiler.sequences.reverse_add.execution.temporal_seed_morphism import (
             Q19BandPortImage,
         )
 
-        checked_seeds: dict[int, bool] = {}
         for fiber_key, cached in memo_payload_items(state.word_fibers):
             recognized.update((id(fiber_key), id(cached)))
             if not _is_int_triple(fiber_key):
                 valid = False
                 invalid.add((state.word_fibers_owner, id(cached)))
                 continue
-            fiber_root, fiber_steps, seed = fiber_key
+            fiber_root, fiber_width, fiber_pair_width = fiber_key
             if not _is_object_pair(cached):
                 valid = False
                 invalid.add((state.word_fibers_owner, id(cached)))
@@ -588,18 +590,11 @@ def audit_reverse_pair_output_roots(
             fiber = fiber_value
             fiber_binding = fiber_binding_value
             recognized.update((id(fiber), id(fiber_binding)))
-            occurrence = _memo_get(state.issued, (fiber_root, fiber_steps))
-            if seed not in checked_seeds:
-                checked_seeds[seed] = seed >= 0 and digits_lsd(seed, 10) == state.digits
             fiber_valid = (
                 fiber_binding == fiber.audit_binding()
-                and type(occurrence) is ReversePairOutputOccurrence
-                and (fiber_root, fiber_steps)
-                == (occurrence.root, occurrence.temporal_steps)
-                and seed >= 0
-                and checked_seeds[seed]
-                and fiber.width == occurrence.output_width
-                and fiber.pair_width == occurrence.pair_width
+                and (fiber_root, fiber_width, fiber_pair_width) in issued_geometry
+                and fiber.width == fiber_width
+                and fiber.pair_width == fiber_pair_width
                 and type(fiber.center) is tuple
                 and len(fiber.center) == (1 if fiber.width & 1 else 2)
                 and all(

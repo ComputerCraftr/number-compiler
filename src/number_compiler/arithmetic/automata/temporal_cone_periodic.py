@@ -4,10 +4,18 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from math import gcd
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
+from number_compiler.arithmetic.automata.cyclic_word_power import (
+    CyclicWordPower,
+    rotate_ring,
+)
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.automata.slp_interval import fold_slp_interval
+from number_compiler.arithmetic.automata.slp_walks import symbol_at
+
+if TYPE_CHECKING:
+    from .temporal_cone_ring_tiles import RingTileCoordinates
 
 
 class ScratchReservation(Protocol):
@@ -28,6 +36,8 @@ def advance_periodic_blocks_slp(
     tile_from_slp: Callable[[LedgerSLPArena, int], int],
     publish: Callable[[LedgerSLPArena, int], int],
     middle: Callable[[int], int],
+    cyclic_power: CyclicWordPower | None = None,
+    ring_tiles: RingTileCoordinates | None = None,
 ) -> int | None:
     """Power an exact repeated middle with phase-rotated inlet actions.
 
@@ -66,7 +76,7 @@ def advance_periodic_blocks_slp(
             scratch.release()
             examined += 1
             if examined > 128:
-                return None
+                break
             node = arena.nodes[node_id]
             if node.kind == "REPEAT":
                 if selected is None or node.length > selected[2]:
@@ -75,8 +85,12 @@ def advance_periodic_blocks_slp(
                 if not scratch.try_acquire(2, 2):
                     return None
                 pending_charge += 2
-                pending.append((node.right, offset + arena.nodes[node.left].length))
-                pending.append((node.left, offset))
+                left = (node.left, offset)
+                right = (node.right, offset + arena.nodes[node.left].length)
+                if arena.nodes[node.left].length < arena.nodes[node.right].length:
+                    pending.extend((left, right))
+                else:
+                    pending.extend((right, left))
             elif node.kind not in ("EMPTY", "TERM"):
                 raise ValueError("invalid SLP node kind")
     finally:
@@ -89,6 +103,14 @@ def advance_periodic_blocks_slp(
     motif_length = arena.nodes[motif].length
     if not motif_length:
         return None
+    # Preserve the cheaper existing aligned large-unit compiler.
+    if (
+        arena.nodes[root].kind == "REPEAT"
+        and motif_length > 32
+        and motif_length % span == 0
+        and motif_length // span <= 256
+    ):
+        return None
     # Blocks [first,last) lie entirely inside the certified repeated
     # interval. Partial blocks at its ends belong to the finite fringes.
     first = (offset + span - 1) // span
@@ -97,16 +119,39 @@ def advance_periodic_blocks_slp(
     run_blocks = last - first
     prefix_blocks = first
     suffix_blocks = blocks - last
-    if period > 32 or run_blocks < 2 * period or prefix_blocks > 8 or suffix_blocks > 8:
+    ring_available = cyclic_power is not None and motif_length <= 32
+    if (
+        (not ring_available and period > 32)
+        or run_blocks < 2 * period
+        or prefix_blocks > 8
+        or suffix_blocks > 8
+    ):
         return None
 
     charge = 4 * (period + prefix_blocks + suffix_blocks) + 16
+    if ring_available:
+        charge += 4 * motif_length
     if not scratch.try_acquire(charge, charge):
         return None
     try:
+        word = (
+            tuple(symbol_at(arena, motif, i) for i in range(motif_length))
+            if ring_available
+            else ()
+        )
+        if ring_available and any(type(x) is not int or not 0 <= x < 100 for x in word):
+            raise ValueError("H periodic source contains a non-base-100 cell")
+        if ring_available and ring_tiles is not None and cyclic_power is not None:
+            # Recursive proof tags only pay on a certified rotation return.
+            # Long-orbit rings still use the direct interior quotient, with
+            # the original cheaper exact-content boundary kernel.
+            ring_tiles.enabled = cyclic_power.is_rotor(word)
         zero = 0
-        for _ in range(span.bit_length() - 1):
-            zero = pair(zero, zero)
+        if ring_available and ring_tiles is not None:
+            zero = ring_tiles.tile((0,), 0, span.bit_length() - 1, pair)
+        else:
+            for _ in range(span.bit_length() - 1):
+                zero = pair(zero, zero)
 
         def interval(node: int, begin: int, end: int) -> int:
             # A CONCAT contributes at most two tasks and a REPEAT at most
@@ -146,20 +191,45 @@ def advance_periodic_blocks_slp(
             outputs.append(edge(previous, current))
             previous = current
 
-        # One canonical representative of every rotated block phase.
-        # Exact REPEAT semantics guarantee these representatives recur
-        # at all internal positions in [first,last), not merely at samples.
-        phases = [block(first + i) for i in range(period)]
-        outputs.append(edge(previous, phases[0]))
-        ring = [edge(phases[i], phases[(i + 1) % period]) for i in range(period)]
-        internal = run_blocks - 1
-        turns, tail = divmod(internal, period)
-        if turns:
-            outputs.append(arena.repeat(arena.concat_many(ring), turns))
-        if tail:
-            outputs.append(arena.concat_many(ring[:tail]))
-
-        previous = phases[(run_blocks - 1) % period]
+        if ring_available and cyclic_power is not None:
+            # The output at i depends on [i-span,i]. Only the first full
+            # block touches the left seam. The complete remaining interior
+            # is one exact powered ring, not a collection of rotated cones.
+            target, phase = cyclic_power.power(
+                word, (first + 1) * span - offset, span.bit_length() - 1
+            )
+            pointed = rotate_ring(target, phase)
+            turns, tail = divmod((run_blocks - 1) * span, len(pointed))
+            first_tile = (
+                block(first)
+                if ring_tiles is None
+                else ring_tiles.tile(
+                    word, first * span - offset, span.bit_length() - 1, pair
+                )
+            )
+            outputs.append(edge(previous, first_tile))
+            outputs.append(arena.repeat(arena.word(pointed), turns))
+            if tail:
+                outputs.append(arena.word(pointed[:tail]))
+            previous = (
+                block(last - 1)
+                if ring_tiles is None
+                else ring_tiles.tile(
+                    word, (last - 1) * span - offset, span.bit_length() - 1, pair
+                )
+            )
+        else:
+            # Large motifs retain the older finite block-phase quotient.
+            phases = [block(first + i) for i in range(period)]
+            outputs.append(edge(previous, phases[0]))
+            ring = [edge(phases[i], phases[(i + 1) % period]) for i in range(period)]
+            internal = run_blocks - 1
+            turns, tail = divmod(internal, period)
+            if turns:
+                outputs.append(arena.repeat(arena.concat_many(ring), turns))
+            if tail:
+                outputs.append(arena.concat_many(ring[:tail]))
+            previous = phases[(run_blocks - 1) % period]
         for index in range(last, blocks):
             current = block(index)
             outputs.append(edge(previous, current))

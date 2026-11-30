@@ -5,6 +5,10 @@ from typing import Final
 REFLECTED_H_PRIMITIVE_TRANSITIONS: Final = "reflected_h_primitive_transitions"
 REFLECTED_H_COMPUTED_CONES: Final = "reflected_h_computed_cones"
 REFLECTED_H_REUSED_CONES: Final = "reflected_h_reused_cones"
+REFLECTED_H_CYCLIC_ACTION_MISSES: Final = "reflected_h_cyclic_action_misses"
+REFLECTED_H_CYCLIC_ACTION_HITS: Final = "reflected_h_cyclic_action_hits"
+REFLECTED_H_CYCLIC_LOCAL_CELLS: Final = "reflected_h_cyclic_local_cells"
+REFLECTED_H_CYCLIC_CONE_SHORTCUTS: Final = "reflected_h_cyclic_cone_shortcuts"
 REFLECTED_H_PACKED_ROW_EVALUATIONS: Final = "reflected_h_packed_row_evaluations"
 REFLECTED_H_PACKED_ROW_OPERAND_BITS: Final = "reflected_h_packed_row_operand_bits"
 

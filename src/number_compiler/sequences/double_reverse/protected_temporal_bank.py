@@ -21,6 +21,10 @@ from enum import Enum
 from math import gcd, lcm
 from typing import TypeAlias, cast
 
+from number_compiler.arithmetic.automata.cyclic_word_power import (
+    CyclicWordPower,
+    canonical_ring,
+)
 from number_compiler.arithmetic.automata.slp import SLPArena
 from number_compiler.arithmetic.automata.slp_interval import (
     fold_slp_dag,
@@ -410,31 +414,40 @@ def _bank_frame(
     )
 
 
-def advance_periodic_state(
-    state: _PeriodicState, *, ledger: ResourceLedger | None = None
-) -> tuple[_PeriodicState, PeriodicBankFrame]:
-    left, right, offset_left, offset_right, phase = state
-    left_new = tuple(
-        stencil_cell(left[(i - 1) % len(left)], left[i], left[(i + 1) % len(left)])
-        for i in range(len(left))
-    )
-    right_new = tuple(
-        stencil_cell(right[(i - 1) % len(right)], right[i], right[(i + 1) % len(right)])
-        for i in range(len(right))
-    )
+def _stencil_ring(
+    word: tuple[int, ...],
+    ledger: ResourceLedger | None,
+) -> tuple[int, ...]:
     if ledger is not None:
         ledger.bump(
             _double_reverse_keys.DOUBLE_REVERSE_PERIODIC_BANK_STENCIL_EVALUATIONS,
-            3 * (len(left) + len(right)),
+            3 * len(word),
         )
+    return tuple(
+        stencil_cell(word[i - 1], digit, word[(i + 1) % len(word)])
+        for i, digit in enumerate(word)
+    )
+
+
+def advance_periodic_state(
+    state: _PeriodicState,
+    *,
+    ledger: ResourceLedger | None = None,
+    ring_power: CyclicWordPower | None = None,
+) -> tuple[_PeriodicState, PeriodicBankFrame]:
+    left, right, offset_left, offset_right, phase = state
     birth_left, birth_right = growth_ports(phase, 1)
-    # A Hashlife output at index k is F of source center k-L. The
-    # left symmetric cell follows one fixed source ray. The right symmetric
-    # cell follows the skew ray delta=R-L: this is the birth-clock term
-    # that cannot be erased by an independent right-edge automaton.
-    next_left_index = offset_left
-    next_right_index = (offset_right + birth_right - birth_left) % len(right)
+    # The right ray moves by R-L in source coordinates.
+    skew = birth_right - birth_left
     before = (left[offset_left], right[offset_right])
+    if ring_power is not None:
+        left_new, next_left_index = ring_power.power(left, offset_left, 0)
+        right_new, next_right_index = ring_power.power(right, offset_right + skew, 0)
+    else:
+        left_new = _stencil_ring(left, ledger)
+        right_new = _stencil_ring(right, ledger)
+        next_left_index = offset_left
+        next_right_index = (offset_right + skew) % len(right)
     after = (left_new[next_left_index], right_new[next_right_index])
     frame = _bank_frame(before, after, birth_left, birth_right)
     return (
@@ -888,7 +901,23 @@ def protected_periodic_bank(
     with ExitStack() as scratch:
         frames: list[PeriodicBankFrame] = []
         seen: dict[_PeriodicState, int] = {}
-        state: _PeriodicState = (left_period, right_period, 0, 0, phase)
+        left, left_entry = canonical_ring(left_period)
+        right, right_entry = canonical_ring(right_period)
+        state: _PeriodicState = (left, right, left_entry, right_entry, phase)
+        if ledger is None:
+            ring_power = CyclicWordPower(lambda word: _stencil_ring(word, None))
+        else:
+            account = cast(int, scratch_owner)
+            ring_power = CyclicWordPower(
+                lambda word: _stencil_ring(word, ledger),
+                lambda entries, nodes: ledger.reserve(
+                    account, entries=entries, nodes=nodes
+                ),
+                lambda entries, nodes: ledger.release(
+                    account, entries=entries, nodes=nodes
+                ),
+            )
+        scratch.callback(ring_power.close)
         repeat_begin: int | None = None
         # A finite horizon may end before a repeat is found. This is still an
         # exact finite protected action, but NOT a universal Moore certificate.
@@ -906,7 +935,9 @@ def protected_periodic_bank(
                     )
                 )
             seen[state] = len(frames)
-            state, frame = advance_periodic_state(state, ledger=ledger)
+            state, frame = advance_periodic_state(
+                state, ledger=ledger, ring_power=ring_power
+            )
             frames.append(frame)
             if ledger is not None:
                 ledger.bump(

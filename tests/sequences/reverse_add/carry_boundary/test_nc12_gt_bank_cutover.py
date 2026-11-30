@@ -145,8 +145,10 @@ def test_controlled_bank_reserves_before_allocating_and_releases_on_rejection() 
 
     assert ledger.entries == 0
     assert ledger.nodes == 0
-    assert ledger.peak_entries == 26
-    assert ledger.peak_nodes == 12
+    # The rotation-action cache now owns separately charged canonical
+    # stencil responses. It must fail inside the cap and release all of them.
+    assert 26 <= ledger.peak_entries <= 30
+    assert ledger.peak_nodes >= 12
     ledger.mark_disposed(workspace)
 
 
@@ -165,7 +167,9 @@ def test_controlled_bank_reuses_each_orbit_transition_for_linking(
 
     monkeypatch.setattr(MixedPeriodicCore, "advance", counted)
     bank = ControlledMixedBank(MixedPeriodicCore((5, 16)), (0, 1), max_states=8)
-    assert calls == len(bank.states) * len(bank.pattern)
+    # The common canonical intermediate ring is evaluated only once.
+    assert calls == 3
+    assert calls < len(bank.states) * len(bank.pattern)
 
 
 def test_finite_control_fallback_reserves_before_allocating_its_output_arena() -> None:

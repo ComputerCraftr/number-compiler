@@ -287,7 +287,9 @@ def _fiber(
     occurrence: ReversePairOutputOccurrence,
 ) -> Q19WordFiber:
     owner.validate_issued_occurrence(occurrence)
-    key = (occurrence.root, occurrence.temporal_steps, seed)
+    # This is an exact content/output effect, not a temporal frontier.
+    # The independently issued occurrence and seed clock are checked at use.
+    key = (occurrence.root, occurrence.output_width, occurrence.pair_width)
     memo = owner.word_fiber_cache
     if key in memo:
         cached = memo[key]
@@ -303,6 +305,11 @@ def _fiber(
             # The semantic image carries no occurrence. Rebind it only to
             # an independently issuer-validated request-local witness.
             fiber = cached[0].bind(occurrence)
+            if (
+                fiber.residue99
+                != from_seed(seed, occurrence.temporal_steps).target_mod99
+            ):
+                raise ValueError("cached Q19 effect disagrees with source clock")
         except ValueError:
             owner.ledger.bump(_reverse_add_keys.REVERSE_Q19_WORD_FIBER_FAILED_WORK)
             raise

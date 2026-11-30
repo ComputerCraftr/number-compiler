@@ -21,9 +21,10 @@ from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, NamedTuple, TypeVar
 
 from number_compiler.arithmetic.automata.temporal_slp import concatenate_temporal_slp
+from number_compiler.arithmetic.automata.word_period import least_rotation_index
 from number_compiler.arithmetic.fields.decimal_pair_partition import (
     decimal_pair_word_projection,
 )
@@ -264,6 +265,36 @@ class MixedFrame(NamedTuple):
         return decimal_pair_word_projection(self.target).wire_channels()
 
 
+_T = TypeVar("_T")
+
+
+def _rotate_tuple(values: tuple[_T, ...], phase: int) -> tuple[_T, ...]:
+    phase %= len(values)
+    return values[phase:] + values[:phase]
+
+
+def _canonical_core(core: MixedPeriodicCore) -> tuple[MixedPeriodicCore, int]:
+    values = core.coefficients
+    offset = least_rotation_index(values)
+    return (
+        core if not offset else MixedPeriodicCore(_rotate_tuple(values, offset)),
+        (-offset) % len(values),
+    )
+
+
+def _rotate_frame(frame: MixedFrame, phase: int) -> MixedFrame:
+    if phase % len(frame.target) == 0:
+        return frame
+    return MixedFrame(
+        _rotate_tuple(frame.target, phase),
+        frame.growth,
+        _rotate_tuple(frame.incoming, phase),
+        _rotate_tuple(frame.digits_low, phase),
+        _rotate_tuple(frame.digits_reflected, phase),
+        _rotate_tuple(frame.borrow_identity_if_next_quiet, phase),
+    )
+
+
 class _TemporalNode(NamedTuple):
     tag: str
     steps: int
@@ -271,6 +302,8 @@ class _TemporalNode(NamedTuple):
     left: int = 0
     right: int = 0
     copies: int = 1
+    rotation: int = 0
+    width: int = 0
 
 
 class MixedOutputArena:
@@ -309,9 +342,13 @@ class MixedOutputArena:
         return idx
 
     def emit(self, frame: MixedFrame) -> int:
-        return self.intern_record(("emit", frame), _TemporalNode("emit", 1, frame))
+        return self.intern_record(
+            ("emit", frame), _TemporalNode("emit", 1, frame, width=len(frame.target))
+        )
 
     def concat(self, a: int, b: int) -> int:
+        if a and b and self.nodes[a].width != self.nodes[b].width:
+            raise ValueError("incompatible mixed output widths")
         return concatenate_temporal_slp(
             a,
             b,
@@ -320,7 +357,7 @@ class MixedOutputArena:
             copies=lambda node: node.copies,
             intern=self.intern_record,
             make_concat=lambda left, right, x, y: _TemporalNode(
-                "concat", x.steps + y.steps, left=left, right=right
+                "concat", x.steps + y.steps, left=left, right=right, width=x.width
             ),
         )
 
@@ -337,18 +374,42 @@ class MixedOutputArena:
             x = self.nodes[a]
         return self.intern_record(
             ("repeat", a, copies),
-            _TemporalNode("repeat", x.steps * copies, left=a, copies=copies),
+            _TemporalNode(
+                "repeat", x.steps * copies, left=a, copies=copies, width=x.width
+            ),
+        )
+
+    def rotate(self, root: int, phase: int, width: int) -> int:
+        """Transport an entire synchronized temporal output, without replay."""
+        if width <= 0 or (root and self.nodes[root].width != width):
+            raise ValueError("incompatible mixed output rotation widths")
+        phase %= width
+        if not phase or not root:
+            return root
+        node = self.nodes[root]
+        if node.tag == "rotate":
+            if node.width != width:
+                raise ValueError("incompatible mixed output rotation widths")
+            root = node.left
+            phase = (phase + node.rotation) % width
+            if not phase:
+                return root
+            node = self.nodes[root]
+        return self.intern_record(
+            ("rotate", root, phase, width),
+            _TemporalNode("rotate", node.steps, left=root, rotation=phase, width=width),
         )
 
     def at(self, root: int, tick: int) -> MixedFrame:
         if type(tick) is not int or not 0 <= tick < self.nodes[root].steps:
             raise IndexError(tick)
+        phase = 0
         while True:
             node = self.nodes[root]
             if node.tag == "emit":
                 if node.frame is None:
                     raise AssertionError("missing frame")
-                return node.frame
+                return _rotate_frame(node.frame, phase)
             if node.tag == "concat":
                 n = self.nodes[node.left].steps
                 if tick < n:
@@ -359,6 +420,9 @@ class MixedOutputArena:
             elif node.tag == "repeat":
                 root = node.left
                 tick %= self.nodes[root].steps
+            elif node.tag == "rotate":
+                phase = (phase + node.rotation) % node.width
+                root = node.left
             else:
                 raise AssertionError("invalid temporal output node")
 
@@ -460,28 +524,35 @@ class ControlledMixedBank:
         self.arena = MixedOutputArena()
         self.states: list[MixedPeriodicCore] = []
         self.ids: dict[MixedPeriodicCore, int] = {}
-        self.one: list[tuple[int, int]] = []
+        self.one: list[tuple[int, int, int]] = []
+        self._ring_steps: dict[
+            tuple[MixedPeriodicCore, int], tuple[MixedPeriodicCore, int, MixedFrame]
+        ] = {}
+        self._canonical_source, self._entry = _canonical_core(source)
+        self._width = source.period
         next_states: list[MixedPeriodicCore] = []
-        s = source
+        s = self._canonical_source
         while s not in self.ids:
             if len(self.states) >= max_states:
                 raise IncompleteMixedBorder("mixed-bank orbit exceeds state budget")
             period = len(self.pattern)
-            self._reserve(
-                entries=7 + 3 * period,
-                nodes=2 * period + 1,
-            )
-            current = s
-            self.ids[current] = len(self.states)
-            self.states.append(current)
+            self._reserve(entries=7 + 3 * period, nodes=2 * period + 1)
+            self.ids[s] = len(self.states)
+            self.states.append(s)
             root = 0
+            phase = 0
             for bit in self.pattern:
-                s, frame = s.advance(bit)
-                root = self.arena.concat(root, self.arena.emit(frame))
-            self.one.append((-1, root))
+                target, shift, frame = self._ring_step(s, bit)
+                if phase:
+                    self._reserve(entries=1, nodes=1)
+                emitted = self.arena.rotate(self.arena.emit(frame), phase, self._width)
+                root = self.arena.concat(root, emitted)
+                s = target
+                phase = (phase + shift) % self._width
+            self.one.append((-1, phase, root))
             next_states.append(s)
         for i, target in enumerate(next_states):
-            self.one[i] = (self.ids[target], self.one[i][1])
+            self.one[i] = (self.ids[target], self.one[i][1], self.one[i][2])
         self._reserve(
             entries=len(self.states) * (2 * len(self.pattern) + 8),
             nodes=0,
@@ -491,17 +562,32 @@ class ControlledMixedBank:
         reps: dict[int, int] = {}
         for i, c in enumerate(self.classes):
             reps.setdefault(c, i)
-        # Moore IDs own only the complete FUTURE output action. The distinct
-        # raw finite state is retained as a transient exact endpoint witness;
-        # equal future actions do not assert equal current pair coefficients.
         self.representatives = tuple(reps[i] for i in range(len(reps)))
-        self.raw_jumps = [tuple(nxt for nxt, _ in self.one)]
+        # Raw canonical endpoints and phase cocycles are distinct from the
+        # complete future-output quotient. Neither stores a physical history.
+        self.raw_jumps = [tuple((nxt, shift) for nxt, shift, _ in self.one)]
         self.semantic_layers = [
             tuple(
-                (self.classes[self.one[raw][0]], self.one[raw][1])
+                (self.classes[self.one[raw][0]], self.one[raw][1], self.one[raw][2])
                 for raw in self.representatives
             )
         ]
+
+    def _ring_step(
+        self,
+        core: MixedPeriodicCore,
+        bit: int,
+    ) -> tuple[MixedPeriodicCore, int, MixedFrame]:
+        key = core, bit
+        found = self._ring_steps.get(key)
+        if found is not None:
+            return found
+        self._reserve(entries=1, nodes=8 * core.period + 2)
+        target, frame = core.advance(bit)
+        canonical, shift = _canonical_core(target)
+        found = canonical, shift, frame
+        self._ring_steps[key] = found
+        return found
 
     def _reserve(self, *, entries: int, nodes: int) -> None:
         """Reserve temporary capacity before growing constructor-owned arrays."""
@@ -525,24 +611,12 @@ class ControlledMixedBank:
                 colors.append(color)
             return tuple(colors)
 
-        # Full emitted coefficient/F5/output behavior is the specified
-        # observer; equality here is exact, not modulo a sampled ray.
-        def observable(frame: MixedFrame) -> tuple[object, ...]:
-            # Input coefficients and internal carry ingress are NOT emitted
-            # Moore coordinates. Future pair/F5 masks, oriented digits, growth
-            # and guarded innovation identity bits are the exact observables.
-            # The future carry response is derivable from the target period.
-            return (
-                frame.growth,
-                frame.target,
-                frame.digits_low,
-                frame.digits_reflected,
-                frame.borrow_identity_if_next_quiet,
-            )
-
+        # Compare complete canonical frames and the phase cocycle. Equal
+        # classes can be composed in every caller rotation. Incoming ports
+        # are included because they are part of the public frame contract.
         signatures = tuple(
-            tuple(observable(self.arena.at(root, i)) for i in range(len(self.pattern)))
-            for _next, root in self.one
+            (shift, tuple(self.arena.at(root, i) for i in range(len(self.pattern))))
+            for _next, shift, root in self.one
         )
         colors = partition(signatures)
         while True:
@@ -560,13 +634,22 @@ class ControlledMixedBank:
         while len(self.semantic_layers) <= binary_depth:
             old_raw = self.raw_jumps[-1]
             self.raw_jumps.append(
-                tuple(old_raw[old_raw[i]] for i in range(len(self.states)))
+                tuple(
+                    (old_raw[nxt][0], (shift + old_raw[nxt][1]) % self._width)
+                    for nxt, shift in old_raw
+                )
             )
             old = self.semantic_layers[-1]
             self.semantic_layers.append(
                 tuple(
-                    (old[old[i][0]][0], self.arena.concat(old[i][1], old[old[i][0]][1]))
-                    for i in range(self.moore_state_count)
+                    (
+                        old[nxt][0],
+                        (shift + old[nxt][1]) % self._width,
+                        self.arena.concat(
+                            root, self.arena.rotate(old[nxt][2], shift, self._width)
+                        ),
+                    )
+                    for nxt, shift, root in old
                 )
             )
 
@@ -591,28 +674,44 @@ class ControlledMixedBank:
         # state and binary level. Reserve before growing the layer arrays or
         # adding their SLP nodes; the constructor reservation stays live too.
         self._reserve(
-            entries=binary_depth * (len(self.states) + self.moore_state_count),
-            nodes=binary_depth * self.moore_state_count + 2 * len(self.pattern) + 4,
+            entries=(
+                binary_depth * (len(self.states) + 2 * self.moore_state_count)
+                + 2 * blocks.bit_count()
+                + 3 * len(self.pattern)
+                + 4
+            ),
+            nodes=(
+                2 * binary_depth * self.moore_state_count
+                + 2 * blocks.bit_count()
+                + 3 * len(self.pattern)
+                + 4
+            ),
         )
         self._ensure(binary_depth)
-        q = self.ids[self.source]
+        q = self.ids[self._canonical_source]
+        phase = self._entry
         root = 0
         i = 0
         while blocks:
             if blocks & 1:
-                next_class, emitted = self.semantic_layers[i][self.classes[q]]
-                root = self.arena.concat(root, emitted)
-                q = self.raw_jumps[i][q]
-                if self.classes[q] != next_class:
-                    raise AssertionError(
-                        "Moore future quotient was not successor-closed"
-                    )
+                next_class, shift, emitted = self.semantic_layers[i][self.classes[q]]
+                root = self.arena.concat(
+                    root, self.arena.rotate(emitted, phase, self._width)
+                )
+                q, raw_shift = self.raw_jumps[i][q]
+                if self.classes[q] != next_class or raw_shift != shift:
+                    raise AssertionError("Moore future quotient lost its phase cocycle")
+                phase = (phase + shift) % self._width
             blocks >>= 1
             i += 1
         current = self.states[q]
         for bit in self.pattern[:rem]:
-            current, frame = current.advance(bit)
-            root = self.arena.concat(root, self.arena.emit(frame))
+            current, shift, frame = self._ring_step(current, bit)
+            root = self.arena.concat(
+                root, self.arena.rotate(self.arena.emit(frame), phase, self._width)
+            )
+            phase = (phase + shift) % self._width
+        current = MixedPeriodicCore(_rotate_tuple(current.coefficients, phase))
         if self.arena.nodes[root].steps != steps:
             raise AssertionError("binary mixed-bank square lost an output tick")
         self.arena.freeze()
