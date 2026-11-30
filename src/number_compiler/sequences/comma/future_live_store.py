@@ -27,7 +27,9 @@ from number_compiler.sequences.comma.future_live_graph import (
 )
 from number_compiler.sequences.comma.future_source_mdd import SourceBranch
 from number_compiler.sequences.comma.physical_nth_candidate import source20_from_graph
-from number_compiler.sequences.comma.physical_writer_candidate import PhysicalFragment
+from number_compiler.sequences.comma.physical_writer_candidate import (
+    PhysicalFragment,
+)
 
 V4_RELEASE_SESSION_ID: Final = "Comma_Symbolic_Release_Instance"
 V4_RELEASE_THEOREM_ID: Final = (
@@ -219,6 +221,7 @@ class RankFreeFutureStore:
         charge_work: Callable[[int], None],
         charge_bits: Callable[[int], None],
         visit: Callable[[PhysicalFragment | None, int], None] | None = None,
+        observe_stop: Callable[[int, int, int, int, int, int, int], None] | None = None,
     ) -> int:
         """Use the retained graph for one zero-based source-20 cut."""
         if type(index) is not int or index < 0:
@@ -232,7 +235,9 @@ class RankFreeFutureStore:
             current = registered_v4_release()
             if current is None or _admission_signature(current) != admission:
                 raise PermissionError("rank-free Future registration changed")
-            value = source20_from_graph(graph, index, charge_work, charge_bits, visit)
+            value = source20_from_graph(
+                graph, index, charge_work, charge_bits, visit, observe_stop
+            )
             current = registered_v4_release()
             if (
                 self._closed
@@ -282,7 +287,12 @@ class RankFreeFutureLease:
         charge_work: Callable[[int], None],
         charge_bits: Callable[[int], None],
         visit: Callable[[PhysicalFragment | None, int], None] | None = None,
+        observe_stop: Callable[[int, int, int, int, int, int, int], None] | None = None,
     ) -> int:
         return self._store.nth(
-            index, charge_work=charge_work, charge_bits=charge_bits, visit=visit
+            index,
+            charge_work=charge_work,
+            charge_bits=charge_bits,
+            visit=visit,
+            observe_stop=observe_stop,
         )

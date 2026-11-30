@@ -127,6 +127,13 @@ def test_clock_counts_only_requested_weighted_prefix(
         assert clock["seam_steps"] == seams
         assert clock["phase_cycles"] == 0
         assert clock["phase_prefix_transitions"] == 0
+        assert clock["writer_source"] == 20
+        assert clock["writer_first_stop"] == 19_999_999_918
+        assert clock["writer_stop_steps"] == 412_987_858
+        assert clock["writer_cut_steps"] == transitions
+        assert clock["writer_elapsed_decades"] == 5
+        assert clock["writer_stop_exponent"] == 10
+        assert clock["writer_fork_digit"] == 2
         assert owner.clock() == clock
         owner.close()
 
@@ -149,6 +156,18 @@ def test_clock_includes_only_selected_first_fork_edge(
         child_clock["phase_prefix_transitions"]
         == terminal_clock["phase_prefix_transitions"]
     )
+    assert (
+        terminal_clock["writer_cut_steps"]
+        == terminal_clock["writer_stop_steps"]
+        == 412_987_858
+    )
+    assert child_clock["writer_source"] == 19_999_999_999
+    assert child_clock["writer_first_stop"] == 6_999_999_999_963
+    assert child_clock["writer_stop_steps"] == 143_298_005_692
+    assert child_clock["writer_cut_steps"] == 0
+    assert child_clock["writer_elapsed_decades"] == 2
+    assert child_clock["writer_stop_exponent"] == 12
+    assert child_clock["writer_fork_digit"] == 7
     assert child.materialize() == 19_999_999_999
     terminal.close()
     child.close()

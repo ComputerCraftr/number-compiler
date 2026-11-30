@@ -66,6 +66,7 @@ def _nth_from_boundary(
     charge_work: Callable[[int], None],
     charge_bits: Callable[[int], None],
     visit: Callable[[PhysicalFragment | None, int], None] | None = None,
+    observe_stop: Callable[[int, int, int, int, int, int, int], None] | None = None,
 ) -> int:
     while True:
         charge_work(1)
@@ -90,6 +91,16 @@ def _nth_from_boundary(
         if boundary_state_signature(current) != current_signature:
             raise PermissionError(
                 "physical continuation source changed during selection"
+            )
+        if observe_stop is not None:
+            observe_stop(
+                writer.source,
+                writer.terminal,
+                writer.duration,
+                min(index, writer.duration),
+                writer.elapsed_decades,
+                writer.exponent,
+                writer.fork_digit,
             )
         if index <= writer.duration:
             if visit is not None:
@@ -125,6 +136,7 @@ def source20_from_graph(
     charge_work: Callable[[int], None],
     charge_bits: Callable[[int], None],
     visit: Callable[[PhysicalFragment | None, int], None] | None = None,
+    observe_stop: Callable[[int, int, int, int, int, int, int], None] | None = None,
 ) -> int:
     """Evaluate a source-20 query against an already checked graph snapshot."""
     prelude = source20_first_stop(charge_work=charge_work, charge_bits=charge_bits)
@@ -138,6 +150,16 @@ def source20_from_graph(
     if not graph.rows[north_class].live or graph.rows[zero_class].live:
         raise ValueError("source-20 first Fork has a different live slot")
     charge_bits(index.bit_length() + 1)
+    if observe_stop is not None:
+        observe_stop(
+            prelude.source,
+            prelude.terminal,
+            prelude.duration,
+            min(index, prelude.duration),
+            prelude.elapsed_decades,
+            prelude.exponent,
+            digit,
+        )
     if index <= prelude.duration:
         if visit is not None:
             prelude.visit_prefix(index, visit)
@@ -153,4 +175,5 @@ def source20_from_graph(
         charge_work,
         charge_bits,
         visit,
+        observe_stop,
     )

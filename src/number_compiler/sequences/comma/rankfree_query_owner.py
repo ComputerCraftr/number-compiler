@@ -68,6 +68,7 @@ class RankFreeCommaTerm:
         self._lease: RankFreeFutureLease | None = None
         self._value: int | None = None
         self._clock_stats: tuple[int, int, int] | None = None
+        self._clock_stop: tuple[int, int, int, int, int, int, int] | None = None
         self._value_reservation: LedgerReservation | None = None
         self._closed = False
         self._active_streams = 0
@@ -189,11 +190,49 @@ class RankFreeCommaTerm:
                     cycles += whole
                     prefix += residual
 
+            stop_details: tuple[int, int, int, int, int, int, int] | None = None
+
+            def observe_stop(
+                source: int,
+                terminal: int,
+                duration: int,
+                offset: int,
+                decades: int,
+                exponent: int,
+                fork_digit: int,
+            ) -> None:
+                nonlocal stop_details
+                self._charge(1)
+                self._charge_bits(
+                    sum(
+                        value.bit_length()
+                        for value in (
+                            source,
+                            terminal,
+                            duration,
+                            offset,
+                            decades,
+                            exponent,
+                            fork_digit,
+                        )
+                    )
+                )
+                stop_details = (
+                    source,
+                    terminal,
+                    duration,
+                    offset,
+                    decades,
+                    exponent,
+                    fork_digit,
+                )
+
             value = lease.nth(
                 self.index - 1,
                 charge_work=self._charge,
                 charge_bits=self._charge_bits,
                 visit=visit if collect_clock else None,
+                observe_stop=observe_stop if collect_clock else None,
             )
             lease.require_active()
             if collect_clock and represented != self.index - 1:
@@ -223,9 +262,11 @@ class RankFreeCommaTerm:
                 stats_reservation = self._value_reservation
                 if stats_reservation is None:
                     raise PermissionError("rank-free value reservation disappeared")
+                if stop_details is None:
+                    raise ArithmeticError("weighted clock has no first-stop receipt")
                 stats_nodes = 1 + sum(
-                    max(1, (value.bit_length() + 63) // 64)
-                    for value in (cycles, prefix, seams)
+                    max(1, (part.bit_length() + 63) // 64)
+                    for part in (cycles, prefix, seams, *stop_details)
                 )
                 stats_reservation.reserve(nodes=stats_nodes)
                 try:
@@ -234,6 +275,7 @@ class RankFreeCommaTerm:
                     stats_reservation.release(nodes=stats_nodes)
                     raise
                 self._clock_stats = (cycles, prefix, seams)
+                self._clock_stop = stop_details
                 self.ledger.bump(comma_keys.COMMA_PHASE_CYCLES, cycles)
                 self.ledger.bump(comma_keys.COMMA_PHASE_PREFIX_TRANSITIONS, prefix)
                 self.ledger.bump(comma_keys.COMMA_SCALAR_SEAM_STEPS, seams)
@@ -270,16 +312,27 @@ class RankFreeCommaTerm:
         Cycle and residual counts decompose each visited weighted fragment;
         seam steps count strict scalar fragments and selected Fork edges. These
         units describe this writer's grouping, not legacy image-action counts.
+        The writer stop and cut fields describe the last segment containing the
+        requested value, with physical steps measured from that segment's source.
         """
         with self._lock:
             value = self.resolve_index(collect_clock=True)
             self._charge_bits(3 * value.bit_length())
             sector = decimal_sector(value)
             stats = self._clock_stats
-            if stats is None:
+            stop = self._clock_stop
+            if stats is None or stop is None:
                 raise ArithmeticError("weighted clock statistics were not retained")
             cycles, prefix, seams = stats
+            source, terminal, duration, offset, decades, exponent, fork_digit = stop
             return {
+                "writer_source": source,
+                "writer_first_stop": terminal,
+                "writer_stop_steps": duration,
+                "writer_cut_steps": offset,
+                "writer_elapsed_decades": decades,
+                "writer_stop_exponent": exponent,
+                "writer_fork_digit": fork_digit,
                 "represented_transitions": self.index - 1,
                 "phase_cycles": cycles,
                 "phase_prefix_transitions": prefix,
@@ -358,6 +411,7 @@ class RankFreeCommaTerm:
             self._closed = True
             self._value = None
             self._clock_stats = None
+            self._clock_stop = None
             if self._value_reservation is not None:
                 self._value_reservation.close()
                 self._value_reservation = None
