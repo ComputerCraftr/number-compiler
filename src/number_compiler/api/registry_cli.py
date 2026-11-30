@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import fields
 
+from number_compiler.api.cli_oeis import OEIS_COMMANDS
 from number_compiler.api.cli_types import PresentationOptions, QueryRequest
 from number_compiler.api.family_registry import CAPABILITIES, FamilySpec
 from number_compiler.api.observation_types import (
@@ -39,6 +40,9 @@ def family_listing() -> tuple[str, ...]:
             )
         if spec.verify_flag is not None:
             lines.append(f"  --{spec.verify_flag.replace('_', '-')} PATH")
+    lines.append("  OEIS commands (case-insensitive):")
+    for route in OEIS_COMMANDS.values():
+        lines.append(f"  {route.identifier.upper()}: {route.description}")
     return tuple(lines)
 
 
