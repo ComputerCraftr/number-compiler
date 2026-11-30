@@ -3,9 +3,7 @@
 A Collatz step halves an even number and changes an odd number to
 three times that number plus one. Starting at 27, the first two physical
 ticks are `27 → 82 → 41`. An accelerated event combines an odd step with
-the following halvings. For example, the first event is `27 → 82 → 41`,
-which takes two physical ticks. An event count and a physical tick count answer
-different questions.
+the following halvings, so those two physical ticks form one event.
 
 Finite physical steps, event transport, and the balanced numerical worklist
 have checked refinements. Production term and event observations use

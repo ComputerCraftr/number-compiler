@@ -17,11 +17,9 @@ derives odd and even physical values for `2rev10` and `5rev10` from admitted
 decimal inputs. [Session registration](../proofs/isabelle/families/double_reverse/ROOT) · [Endpoint theory](../proofs/isabelle/families/double_reverse/temporal_double_reverse/Double_Reverse_Reflected_SLP_Endpoint.thy)
 
 The `Five_Reverse` session includes packed-word and budget consumers for the
-two-step action, BCD validity, width bounds and first refusal.
-[Session registration](../proofs/isabelle/families/five_reverse/ROOT) The executable
+two-step action, BCD validity, width bounds and first refusal. The executable
 lexicographic prefix comparison has differential coverage. A direct refinement
-of that implementation remains open. The current build and performance
-evidence is recorded in the [integration sprint](sprints/week-of-2026-11-15/november-20-performance-ports.md).
+of that implementation remains open. [Session registration](../proofs/isabelle/families/five_reverse/ROOT) · [Dated integration evidence](sprints/week-of-2026-11-15/november-20-performance-ports.md)
 
 Within `Double_Reverse_Temporal_Refinement`,
 [`Double_Reverse_Point_Receiving`](../proofs/isabelle/families/double_reverse/temporal_double_reverse/Double_Reverse_Point_Receiving.thy)
@@ -339,7 +337,8 @@ later Antihydra state with centered value `D = a−1`, an all-future Z-safe
 tail with integer part `D` has the same subsequent centered integer orbit.
 The finite-prefix safety bound and centered orbit equations establish this
 alignment. The negative-ledger theorem then applies to the remaining balance.
-No such join or entry time has been established. [Safe-prefix bounds](../proofs/isabelle/integration/antihydra_mahler/mahler_safety/Mahler_Safety_Cylinders.thy) · [Centered orbit theorem](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Family_Iteration.thy)
+A witness for that join and its entry time remain open. [Safe-prefix bounds](../proofs/isabelle/integration/antihydra_mahler/mahler_safety/Mahler_Safety_Cylinders.thy) · [Centered orbit theorem](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Family_Iteration.thy)
+
 `mahler_bounded_gap_two_control` checks the finite example with `D=9`,
 `t=53/108`, and first negative tick 8 when the initial balance is 1.
 Z-number existence and the standard source-seven machine question remain

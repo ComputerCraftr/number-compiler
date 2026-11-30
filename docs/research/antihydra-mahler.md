@@ -22,9 +22,9 @@ source-seven ledger is nonnegative through those ticks. That exclusion leaves
 open a later join. At a later Antihydra state, an all-future Z-safe real tail
 whose integer part equals the then-current `D = a - 1` would align with the
 subsequent centered orbit and force the ledger below zero from any finite
-remaining balance. No such join or entry time has been established. Nor has
-the standard source-seven machine's unconditional halting or the existence of
-a Z-number been established. Finite-prefix safety checks, all-future Z-safety,
+remaining balance. A witness for the join and its entry time remain open,
+along with unconditional halting for the standard source-seven machine and
+the existence of a Z-number. Finite-prefix safety checks, all-future Z-safety,
 and literal-machine behavior are separate statements. [Separation theorem](../../proofs/isabelle/integration/antihydra_mahler/mahler_safety/Mahler_Safety_Ledger_Separation.thy)
 
 ## Reading guide

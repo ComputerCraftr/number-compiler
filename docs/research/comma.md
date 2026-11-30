@@ -15,9 +15,8 @@ packaged data to `comma_source_cycle_release_checked`.
 - Read [the global stream and writer](#certificates-and-proof-scope) for the
   source-cycle result, ordered forks, and weighted prefix queries.
 - See [the sector arithmetic](#carry-normalization-and-source-action-authority),
-  [bounded decade regression](#bounded-decade-regression), and
-  [proof statement](../../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy)
-  for the mathematical ingredients and their exact scope.
+  and [bounded decade regression](#bounded-decade-regression) for the local
+  arithmetic and the scope of the finite checks.
 - The [first-fork index discrepancy](#first-fork-index-discrepancy) records a
   difference from the published anchor.
 

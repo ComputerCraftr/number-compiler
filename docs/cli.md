@@ -209,11 +209,18 @@ one source preparation. Each value retains its own precision and coverage.
 | `temporal.macro` | `--temporal-macro-kind` | `executed` (collatz), `graph-action` (antihydra) |
 <!-- cli-views:end -->
 
-The family listing shows supported choices. Antihydra always reports the
-arithmetic ledger when requested. Its optional finite guard reports the
-weighted source action. For the authenticated source 7 the fractional
-interval is certified empty from two steps onward. The ledger continues
-to report the physical prefix and first failure independently.
+The family listing shows supported choices. Antihydra's ledger view reports
+the arithmetic balance, its minimum, and any first negative return in the
+requested prefix. The finite guard tracks a separate test on real fractional
+tails. For the centered start `D = 7` (`a = 8`), every real in `[7, 7.5)` fails
+that test by the second multiplication, while the arithmetic ledger stays
+nonnegative through both steps. [Source-seven separation proof](../proofs/isabelle/integration/antihydra_mahler/mahler_safety/Mahler_Safety_Ledger_Separation.thy)
+
+If the orbit later joins a real tail that stays safe forever, the ledger goes
+negative from any finite remaining balance. Such a join would start with the
+real tail's integer part equal to the current centered state `D = a - 1`. The
+starting-interval result leaves that later join open. The finite guard and
+graph views publish only the requested finite observations. [Conditional result and literal-machine scope](research/antihydra-mahler.md#a-conditional-result-for-z-safe-orbits)
 
 Finite rational safety and closed graph actions share the exact fractional tail
 at the selected centered endpoint. Their results count physical ticks. The
@@ -516,7 +523,8 @@ checked integer target and discovery accounting.
 reports `prime` with method `fermat-source-signed-rotation`. The installed
 proof receipt supplies the source anchor and both raw-squaring counters
 are zero. An arithmetic check of the anchor records 11 construction
-squarings before the same signed specialization.
+squarings before the same signed specialization. Isabelle proves primality
+in [`fermat_four_source_anchor_prime`](../proofs/isabelle/integration/etale/etale/Fermat_Four_Signed_Rotation.thy).
 
 Fermat index 6 resolves as composite by verifying a supplied modular
 annihilator and its gcd with the Fermat exponent. The primality packet
@@ -664,11 +672,11 @@ Applicable observation defaults remain 4,096 for the event-selector
 limit described above. These are admission limits, not a
 promise of inexpensive arbitrary-size jumps.
 
-`Antihydra_Family_Iteration.thy` proves total arithmetic iteration, its generated
-parity-word skew action, ledger/minimum-prefix agreement and guarded agreement
-before first failure. Its scope does not include the full Python powered
-constructor, all literal-TM projections, or a source-7 non-halting barrier.
-Existing P0 mathematical and performance assertions remain release gates.
+The Antihydra arithmetic theory proves that a generated parity word gives
+the same finite ledger and minimum balance as direct arithmetic, and that the
+guarded arithmetic agrees through every admitted prefix. The full Python
+powered constructor, literal-machine projections, and the source-seven
+nonhalting barrier have separate release obligations. [Arithmetic iteration and ledger theorems](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Family_Iteration.thy) · [Current release gates](release-status.md)
 
 ## Prime rank/select resource limits
 
@@ -771,9 +779,11 @@ semantics. It rejects `--seed`, `--base`, `--radix`, `--start` and `--events`.
 Construction budgets are `--max-comma-states` (131,072) and `--max-comma-work`
 (1,000,000); stricter resource limits still apply.
 
-Value requests use the registered source-cycle v4 release artifact. Its
-kernel-checked authority and installed-wheel checks are described in the
-[Comma release gate](../devtools/cutovers/README.md). Requests fail closed with
+Value requests use the registered source-cycle v4 release artifact. The theorem
+[`comma_source_cycle_release_checked`](../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy)
+checks the unique source-20 path, compiled writer and export contract. The
+[Comma release gate](../devtools/cutovers/README.md) describes the artifact and
+installed-wheel checks. Requests fail closed with
 an `unresolved_sequence_boundary` error if the required admission or artifact
 is unavailable or invalid. The following forms query the admitted sequence.
 

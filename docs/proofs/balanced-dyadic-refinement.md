@@ -54,7 +54,7 @@ and a reviewed Python mapping are distinct from verification of Python itself.
 Build evidence for the prefix, borrow, dyadic arithmetic, and reverse width
 theorems is recorded in the [October 5 successor and shared-proof follow-up](../sprints/week-of-2026-10-04/output-tape-integration.md#october-5-successor-and-shared-proof-follow-up).
 
-`Prefix_Effect.blank_ledger_word_append` and
+[`blank_ledger_word_append`](../../proofs/isabelle/shared/prefix_effect/core/Prefix_Effect.thy) and
 `blank_ledger_repeat_closed_form` model the shared Python `BlankLedger`:
 displacement, minimum prefix and maximum prefix, with chronological composition
 and closed-form repetition. The lower lane uses the original displacement;
@@ -62,28 +62,28 @@ the upper lane uses its negation. The word and repetition theorems describe an
 already authenticated sequence of displacements. They do not authorize repeating
 a source action or merging occurrences that share a width summary.
 
-`Comma_C1_Borrow_Cocycle.comma_c1_borrow_ledger_append` applies this shared
-composition to the native C1 one-step innovation word, transporting both source
-phases at the split. Its delta theorem recovers the existing accumulated borrow
-innovation. Its one-step formula retains the phase admission and adjacent-sector
-hypotheses.
+The standalone C1 audit applies the shared composition to an earlier one-step
+innovation word. It transports both source phases at the split and recovers
+the accumulated borrow under the stated adjacent-sector and phase hypotheses.
+[Borrow composition lemma](../../proofs/isabelle/families/comma/audit/comma_c1_borrow/Comma_C1_Borrow_Cocycle.thy) · [Current Comma authority](../proofs.md#comma-arithmetic-and-source-cycle-release)
 
-`Dyadic_Balanced_Arithmetic.source_effect_blank_ledger_projection` identifies
+[`source_effect_blank_ledger_projection`](../../proofs/isabelle/shared/arithmetic/s_arithmetic/Dyadic_Balanced_Arithmetic.thy) identifies
 the shared lower/delta projection with the existing constructed source safety
 summary. `source_effect_blank_ledger_append` composes the full summary across
 source-word segments. The dyadic effect records the lower extremum and delta.
 Comma innovations, Collatz width increments, and Mahler safety predicates
 each keep their own semantic authority when they use this algebra.
 
-`Reverse_Threshold_Cocycle.native_source_width` proves that pair width is
+[`native_source_width`](../../proofs/isabelle/families/reverse_add/reverse_residuals/Reverse_Threshold_Cocycle.thy) proves that pair width is
 source width plus `native_growth_count`, defined by producer growth flags along
 actual successors. `native_source_growth_count_add` composes that count at the
 returned successor. `native_terminal_output_length` keeps final digit carry
 separate. The model proves the width equation for exact list successors.
 Compressed temporal construction and its cost require separate refinements.
 
-`Maximal_Run_Arithmetic` models the homogeneous contractions used by
-`collatz/temporal_run_quotient.py` and `antihydra/arithmetic_images.py`:
+The maximal-run theory models consecutive steps that follow the same branch.
+The implementations use these contractions in the Collatz run quotient and the
+Antihydra arithmetic images. [Maximal-run theory](../../proofs/isabelle/integration/dyadic/integration_dyadic/Maximal_Run_Arithmetic.thy) · [Collatz run quotient](../../src/number_compiler/sequences/collatz/carry_boundary/temporal_run_quotient.py) · [Antihydra arithmetic images](../../src/number_compiler/sequences/antihydra/arithmetic_images.py)
 
 - `collatz_physical_odd_run` consumes `2k` physical ticks from
   `2^k*u-1`, with `u>0`, and returns `3^k*u-1`.
@@ -223,12 +223,11 @@ under scale at least one and nonnegative cap. Comma's translation guard uses
 the existing `repeated_prefix_minimum_closed` in that same theory. The
 different family guards and source classifiers are not interchangeable.
 
-The focused [comma ordered-root model](../../proofs/isabelle/families/comma/shared/arithmetic/comma_vieta_root/Comma_Vieta_Root_Frame.thy)
-uses the actual phase/displacement definitions. Its bounded selector refines
-one local Near prefix, under explicit frame, alignment and headroom guards;
-its row port permits two root crossings. Neither this local constructor nor
-shared run algebra supplies the missing source-to-residual classifier,
-weighted repeating return or global branch safety required for forest removal.
+The Comma ordered-root model refines one local Near prefix under explicit
+frame, alignment and headroom guards. Its row-port lemma checks up to two
+root crossings. The current source-cycle release establishes global branch
+safety and weighted queries for the source-20 stream in a separate proof.
+[Local root and row-port laws](../../proofs/isabelle/families/comma/shared/arithmetic/comma_vieta_root/Comma_Vieta_Root_Frame.thy) · [Source-cycle release theorem](../../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy)
 
 `Collatz_Reduced_Precision` additionally proves an upward high-fiber identity:
 `source + 2^min(n,even_count(n,source)+1) * high` has the same complete finite

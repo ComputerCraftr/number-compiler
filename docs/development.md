@@ -388,10 +388,11 @@ using Isabelle’s native graph including installed session dependencies; it nev
 `--session SESSION`, or omit them for the aggregate build. Reused heaps are reported
 separately from rebuilt sessions and do not demonstrate cold-build performance.
 
-The Comma production authority is `comma_source_cycle_release_checked` in
-the `Comma_Source_Cycle_Release` theory and its source-cycle v4 export.
-The theory proves the source-20 stream, global safety and writer contract.
-[Release theory](../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy) · [Session registration](../proofs/isabelle/families/comma/source_cycle/ROOT)
+The `Comma_Source_Cycle_Release` Isabelle session registers a theory of the
+same name. Its theorem `comma_source_cycle_release_checked` establishes the
+unique source-20 stream, global safety and the writer contract. The theory's
+source-cycle v4 export supplies the production certificate.
+[Session registration](../proofs/isabelle/families/comma/source_cycle/ROOT) · [Release theory](../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy)
 
 Run the proof, export comparison and installed-wheel checks with
 `python -m devtools.checks.release --comma-stage release`, as described in the
