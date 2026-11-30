@@ -2407,3 +2407,79 @@ session Comma_Cycle_Writer_Requests in comma_cycle_writer_requests = Comma_Symbo
 session Comma_P5_Competing_Transport in comma_p5_competing_transport = Comma_Source20_Marker_Rejection +
   options [document = false, quick_and_dirty = false]
   theories Comma_P5_Competing_Transport
+
+session Comma_P5_Competing_Trace_Protocol in comma_p5_competing_trace_protocol = Comma_Symbolic_Source_Point_Issuer +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_P5_Competing_Trace_Protocol
+
+session Comma_P5_Competing_Trace_00 in comma_p5_competing_trace_00 = Comma_P5_Competing_Trace_Protocol +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_P5_Competing_Trace_00
+
+session Comma_P5_Competing_Trace_01 in comma_p5_competing_trace_01 = Comma_P5_Competing_Trace_Protocol +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_P5_Competing_Trace_01
+
+session Comma_P5_Competing_Trace_02 in comma_p5_competing_trace_02 = Comma_P5_Competing_Trace_Protocol +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_P5_Competing_Trace_02
+
+session Comma_P5_Competing_Trace_03 in comma_p5_competing_trace_03 = Comma_P5_Competing_Trace_Protocol +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_P5_Competing_Trace_03
+
+session Comma_P5_Competing_Trace_04 in comma_p5_competing_trace_04 = Comma_P5_Competing_Trace_Protocol +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_P5_Competing_Trace_04
+
+session Comma_P5_Competing_Trace_05 in comma_p5_competing_trace_05 = Comma_P5_Competing_Trace_Protocol +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_P5_Competing_Trace_05
+
+session Comma_P5_Competing_Trace_06 in comma_p5_competing_trace_06 = Comma_P5_Competing_Trace_Protocol +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_P5_Competing_Trace_06
+
+session Comma_P5_Competing_Trace_07 in comma_p5_competing_trace_07 = Comma_P5_Competing_Trace_Protocol +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_P5_Competing_Trace_07
+
+session Comma_P5_Competing_Trace_08 in comma_p5_competing_trace_08 = Comma_P5_Competing_Trace_Protocol +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_P5_Competing_Trace_08
+
+session Comma_P5_Competing_Trace_09 in comma_p5_competing_trace_09 = Comma_P5_Competing_Trace_Protocol +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_P5_Competing_Trace_09
+
+session Comma_P5_Competing_Trace_10 in comma_p5_competing_trace_10 = Comma_P5_Competing_Trace_Protocol +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_P5_Competing_Trace_10
+
+session Comma_P5_Competing_Trace_11 in comma_p5_competing_trace_11 = Comma_P5_Competing_Trace_Protocol +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_P5_Competing_Trace_11
+
+session Comma_P5_Competing_Trace_12 in comma_p5_competing_trace_12 = Comma_P5_Competing_Trace_Protocol +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_P5_Competing_Trace_12
+
+session Comma_P5_Competing_Trace_13 in comma_p5_competing_trace_13 = Comma_P5_Competing_Trace_Protocol +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_P5_Competing_Trace_13
+
+session Comma_P5_Competing_Trace_14 in comma_p5_competing_trace_14 = Comma_P5_Competing_Trace_Protocol +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_P5_Competing_Trace_14
+
+session Comma_P5_Competing_Trace_15 in comma_p5_competing_trace_15 = Comma_P5_Competing_Trace_Protocol +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_P5_Competing_Trace_15
+
+session Comma_P5_Competing_Trace_16 in comma_p5_competing_trace_16 = Comma_P5_Competing_Trace_Protocol +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_P5_Competing_Trace_16
+
+session Comma_P5_Competing_Trace_17 in comma_p5_competing_trace_17 = Comma_P5_Competing_Trace_Protocol +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_P5_Competing_Trace_17
