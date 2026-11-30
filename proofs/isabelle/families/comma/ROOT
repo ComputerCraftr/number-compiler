@@ -2403,3 +2403,7 @@ session Comma_Cycle_Writer_Requests in comma_cycle_writer_requests = Comma_Symbo
   options [document = false, quick_and_dirty = false]
   sessions Comma_Source_Round_Descriptor
   theories Comma_Cycle_Writer_Requests
+
+session Comma_P5_Competing_Transport in comma_p5_competing_transport = Comma_Source20_Marker_Rejection +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_P5_Competing_Transport
