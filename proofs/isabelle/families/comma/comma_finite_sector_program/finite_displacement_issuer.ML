@@ -15,17 +15,15 @@ struct
       val values = accumulate count (0,0)
       val literal = HOLogic.mk_list @{typ nat} (map nat values)
       val displacement = @{term comma_period_displacement} $ nat leading $ nat digit
-      val nth = @{term "(!) :: nat list \<Rightarrow> nat \<Rightarrow> nat"} $ literal
-      val predicate = Abs ("i",@{typ nat},HOLogic.mk_eq
-        (displacement $ Bound 0,nth $ Bound 0))
+      val predicate = @{term comma_displacement_table_at} $ nat leading $ nat digit $ literal
       fun step i = Drule.infer_instantiate ctxt [( ("j",0),cterm (nat i))]
         @{thm comma_period_displacement_succ} |> Simplifier.full_simplify arithmetic
       val steps = map step (0 upto (count-1))
       val zero = Goal.prove ctxt [] [] (HOLogic.mk_Trueprop
         (HOLogic.mk_eq (displacement $ nat 0,nat 0)))
-        (fn _ => simp_tac (arithmetic |> Simplifier.add_simps @{thms comma_period_displacement_def}) 1)
+        (fn _ => simp_tac (arithmetic |> Simplifier.add_simps @{thms comma_period_displacement_def lessThan_0 sum.empty}) 1)
       val context = arithmetic |> Simplifier.add_simps
-        (@{thms comma_phase_digit_def nth_Cons'} @ zero :: steps)
+        (@{thms comma_displacement_table_at_def comma_phase_digit_def nth_Cons'} @ zero :: steps)
       fun prove_item i = Goal.prove ctxt [] [] (HOLogic.mk_Trueprop (predicate $ nat i))
         (fn _ => simp_tac context 1)
       val successors = Comma_Selected_List_Conversion.make_successor_cache ctxt count

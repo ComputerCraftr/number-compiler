@@ -50,10 +50,15 @@ struct
           val predicate = Abs ("i",@{typ nat},HOLogic.mk_eq (displacement $ Bound 0,nth $ Bound 0))
           val bounded = HOLogic.mk_all ("i",@{typ nat},HOLogic.mk_imp
             (less $ Bound 0 $ nat count,predicate $ Bound 0))
-          val bounded_fact = prove (arithmetic |> Simplifier.add_simps [list_proof] |>
-            Simplifier.add_simps @{thms list_all_iff}) bounded
+          val bounded_fact = @{thm comma_indexed_displacement_table_bounded} OF [list_proof]
+          val _ = if Thm.prop_of bounded_fact aconv HOLogic.mk_Trueprop (Envir.beta_norm bounded)
+            then () else error "Indexed displacement bound changed proposition"
         in (table,bounded_fact) end
-      fun entry {phase,leading,delta,offset} =
+      fun inclusive_table fact bound =
+        let
+          val successor = prove arithmetic (equation (@{term Suc} $ nat bound) (nat (bound+1)))
+        in @{thm comma_displacement_bound_le} OF [fact,successor] end
+      fun entry_details {phase,leading,delta,offset} =
         let
           val _ = if 0 <= phase andalso phase < 924 andalso 1 <= leading andalso leading <= 9 andalso
             0 <= delta andalso 0 <= offset andalso offset <= 98 then () else error "Invalid Entry sector key"
@@ -74,28 +79,32 @@ struct
           val (entry_table,entry_fact) = checked_table leading d width_value
           val near_digit = (10 - h mod 10) mod 10
           val (near_table,near_fact) = checked_table leading near_digit (g+1)
+          val near_inclusive = inclusive_table near_fact g
           val request = @{term comma_entry_program_checked} $ nat phase $ nat leading $ nat delta $ nat offset $
             nat h $ nat period_value $ nat width_value $ nat g $ entry_table $ near_table
           val context = arithmetic |> Simplifier.add_simps
-            ([head_fact,period_fact,width_fact,germ_fact,entry_fact,near_fact] @
-              @{thms comma_entry_program_checked_def list.size nth_Cons' less_Suc_eq})
+            ([head_fact,period_fact,width_fact,germ_fact,entry_fact,near_inclusive] @
+              @{thms comma_entry_program_checked_def list.size})
           val fact = prove context request
           val _ = if Thm.prop_of fact aconv HOLogic.mk_Trueprop request andalso null (Thm.hyps_of fact) andalso
             Thm.nprems_of fact = 0 andalso null (Thm.tpairs_of fact) then () else error "Entry program theorem changed"
-        in fact end
-      fun near {phase,leading,delta,headroom} =
+        in (fact,[head_fact,period_fact,germ_fact]) end
+      fun entry key = #1 (entry_details key)
+      fun near_details {phase,leading,delta,headroom} =
         let
           val _ = if 0 <= phase andalso phase < 924 andalso 1 <= leading andalso leading <= 9 andalso
             0 <= delta andalso 1 <= headroom andalso headroom <= 540 then () else error "Invalid Near sector key"
           val (g,germ_fact) = germ leading headroom
           val near_digit = (10 - headroom mod 10) mod 10
           val (table,table_fact) = checked_table leading near_digit (g+1)
+          val inclusive = inclusive_table table_fact g
           val request = @{term comma_near_program_checked} $ nat leading $ nat headroom $ nat g $ table
           val context = arithmetic |> Simplifier.add_simps
-            ([germ_fact,table_fact] @ @{thms comma_near_program_checked_def list.size nth_Cons' less_Suc_eq})
+            ([germ_fact,inclusive] @ @{thms comma_near_program_checked_def list.size})
           val fact = prove context request
           val _ = if Thm.prop_of fact aconv HOLogic.mk_Trueprop request andalso null (Thm.hyps_of fact) andalso
             Thm.nprems_of fact = 0 andalso null (Thm.tpairs_of fact) then () else error "Near program theorem changed"
-        in fact end
-    in {entry=entry,near=near} end
+        in (fact,germ_fact) end
+      fun near key = #1 (near_details key)
+    in {entry=entry,near=near,entry_details=entry_details,near_details=near_details} end
 end

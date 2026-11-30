@@ -84,6 +84,24 @@ theorem comma_near_program_exact:
     comma_descriptor_sector_formulas_exact[symmetric])
 
 
+
+definition comma_displacement_table_at :: "nat \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> bool" where
+  "comma_displacement_table_at f digit table i \<longleftrightarrow>
+    comma_period_displacement f digit i = table!i"
+
+
+lemma comma_indexed_displacement_table_bounded:
+  assumes "list_all (comma_displacement_table_at f digit table) [0..<n]"
+  shows "\<forall>i<n. comma_period_displacement f digit i = table!i"
+  using assms by (auto simp: list_all_iff comma_displacement_table_at_def)
+
+
+lemma comma_displacement_bound_le:
+  assumes "\<forall>i<bound. comma_period_displacement f digit i = table!i"
+    and "Suc limit = bound"
+  shows "\<forall>i\<le>limit. comma_period_displacement f digit i = table!i"
+  using assms by auto
+
 ML_file "finite_displacement_issuer.ML"
 ML_file "finite_sector_issuer.ML"
 ML_file "finite_sector_auto_issuer.ML"
