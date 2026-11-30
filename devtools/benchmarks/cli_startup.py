@@ -13,6 +13,8 @@ import tempfile
 from pathlib import Path
 from time import perf_counter
 
+from devtools.checks.installed_environment import installed_environment
+
 CASES = {
     "families": ["--list-families"],
     "prime": ["prime", "--nth", "1000", "--format", "json"],
@@ -92,8 +94,7 @@ def compare(
 ) -> dict[str, object]:
     if not 1 <= samples <= 5:
         raise ValueError("samples must be 1..5")
-    environment = dict(os.environ)
-    environment.pop("PYTHONPATH", None)
+    environment = installed_environment()
     environment.pop("MYPYPATH", None)
     rows: list[dict[str, object]] = []
     with tempfile.TemporaryDirectory(prefix="number-compiler-cli-timing-") as temporary:

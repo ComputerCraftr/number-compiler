@@ -1,4 +1,6 @@
-"""Run a fixture against the installed wheel selected by the guarded runner."""
+"""Launch installed wheel entry points with an isolated import environment."""
+
+from __future__ import annotations
 
 import os
 import subprocess
@@ -7,8 +9,13 @@ from typing import Literal
 
 import pytest
 
+from devtools.checks.installed_environment import (
+    installed_environment as installed_environment,
+)
 
-def run_installed_wheel_fixture(fixture: Path, mode: Literal["native", "pure"]) -> None:
+
+def installed_interpreter(mode: Literal["native", "pure"]) -> str:
+    """Return the guarded runner's selected wheel or preserve its skip."""
     setting = (
         "NUMBER_COMPILER_INSTALLED_PYTHON"
         if mode == "native"
@@ -17,4 +24,29 @@ def run_installed_wheel_fixture(fixture: Path, mode: Literal["native", "pure"]) 
     installed = os.environ.get(setting)
     if not installed:
         pytest.skip(f"requires {mode} wheel")
-    subprocess.run([installed, "-I", str(fixture), mode], check=True)
+    assert installed is not None
+    return installed
+
+
+def console_command(interpreter: str, *args: str) -> list[str]:
+    """Address the installed console script through its wheel environment."""
+    return [str(Path(interpreter).with_name("number-compiler")), *args]
+
+
+def module_command(interpreter: str, *args: str) -> list[str]:
+    """Run the package's module entry point in isolated interpreter mode."""
+    return [interpreter, "-I", "-m", "number_compiler", *args]
+
+
+def fixture_command(interpreter: str, fixture: Path, *args: str) -> list[str]:
+    """Run a fixture in isolated interpreter mode against the selected wheel."""
+    return [interpreter, "-I", str(fixture), *args]
+
+
+def run_installed_wheel_fixture(fixture: Path, mode: Literal["native", "pure"]) -> None:
+    installed = installed_interpreter(mode)
+    subprocess.run(
+        fixture_command(installed, fixture, mode),
+        env=installed_environment(),
+        check=True,
+    )

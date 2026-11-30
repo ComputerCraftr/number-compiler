@@ -28,7 +28,6 @@ def test_installed_contract() -> None:
         "index": "arithmetic",
     }
     environment = os.environ.copy()
-    environment.pop("PYTHONPATH", None)
     commands = (
         [sys.executable, "-I", "-m", "number_compiler"],
         [str(Path(sys.executable).with_name("number-compiler"))],

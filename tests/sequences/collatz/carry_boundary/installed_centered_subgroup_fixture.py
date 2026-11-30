@@ -39,8 +39,6 @@ def main_check() -> None:
     assert Path(number_compiler.__file__).resolve() in owned
     check_high_cut()
     env = os.environ.copy()
-    env.pop("PYTHONPATH", None)
-    env.pop("PYTHONHOME", None)
     command = Path(sys.executable).with_name("number-compiler")
     result = subprocess.run(
         [

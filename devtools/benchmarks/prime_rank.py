@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import subprocess
 import tempfile
 from contextlib import ExitStack
@@ -13,6 +12,7 @@ from statistics import median
 from typing import TypedDict, cast
 
 from devtools.benchmarks.cli_startup import CASES, install_wheel
+from devtools.checks.installed_environment import installed_environment
 
 
 class PrimeSample(TypedDict):
@@ -88,8 +88,7 @@ def main() -> None:
     args = parser.parse_args()
     if not 1 <= args.samples <= 5:
         parser.error("samples must be 1..5")
-    environment = dict(os.environ)
-    environment.pop("PYTHONPATH", None)
+    environment = installed_environment()
     environment.pop("MYPYPATH", None)
     reports: dict[str, dict[str, list[PrimeSample]]] = {
         "baseline": {},

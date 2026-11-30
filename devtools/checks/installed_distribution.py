@@ -15,6 +15,7 @@ from hashlib import sha256
 from pathlib import Path
 from time import perf_counter
 
+from devtools.checks.installed_environment import installed_environment
 from devtools.checks.native_proof_exports import NativeProofExport, exact_native_payload
 from devtools.checks.package_contracts import DEVELOPER_ROOTS
 from number_compiler.api.family_registry import family_spec
@@ -256,9 +257,7 @@ def verify_wheel(
         raise ValueError(
             "installed distribution lacks the Antihydra arithmetic contract"
         )
-    environment = dict(os.environ)
-    environment.pop("PYTHONPATH", None)
-    environment.pop("MYPYPATH", None)
+    environment = installed_environment()
     with tempfile.TemporaryDirectory(
         prefix="number-compiler-wheel-check-"
     ) as directory:
