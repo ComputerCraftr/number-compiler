@@ -144,6 +144,21 @@ tick 9967 returns digit 6 at LSD-first position 414 under its explicit
 packed-state allowance. The finite observation and its installed controls
 are recorded in the [integration sprint](../sprints/week-of-2026-11-15/november-20-performance-ports.md#periodic-c0-aperture-weighted-reset-bulk-and-sparse-carry).
 
+At this cut, equal visible ends at the same phase can still lead to different
+digits. For seed 1, ticks 9729 and 11457 match at both visible ends, but their
+416th digit from the units end differs and changes the projected digit two
+ticks later.
+The bounded closure checks all ten exterior digits against the retained
+ordered context. Under that stronger check, ticks 9967 and 11695 give the
+same 415-digit ends and an exact width gain of 864. Their trailing ends agree
+through 418 digits, short of the retained 434-digit context. [Boundary closure and counterexample tests](../../tests/validation/reversal/test_reflected_boundary_closure.py)
+
+With explicit larger limits, a completed source image supplies both adjacent
+rails through its two directional reads. The current default cold issuer
+refuses this aperture. Publishing the checked observation quotient across
+live phase-equivalent requests remains a separate production obligation.
+[Installed source control](../../tests/validation/reversal/reflected_boundary_source_fixture.py)
+
 ## Beatty conjecture for strict lift multipliers
 
 The [archived fixed-slope proposal](../archive/research/superseded-approaches.md#beatty-fixed-slope-proposal)

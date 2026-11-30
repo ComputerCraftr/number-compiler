@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import random
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -12,8 +13,15 @@ from devtools.experiments.double_reverse.reflected_boundary_closure import (
     close_reflected_boundary,
 )
 from number_compiler.sequences.double_reverse.dyadic_residue import _two_ticks
+from tests.support.installed_wheel_fixture import run_installed_wheel_fixture
 
 pytestmark = pytest.mark.validation
+
+
+def test_developer_closure_reads_one_installed_native_source() -> None:
+    run_installed_wheel_fixture(
+        Path(__file__).with_name("reflected_boundary_source_fixture.py"), "native"
+    )
 
 
 def literal_snapshots(seed: int, ticks: set[int]) -> dict[int, str]:

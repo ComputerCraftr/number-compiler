@@ -9,11 +9,54 @@ issuing a production cache entry.
 from __future__ import annotations
 
 from collections import deque
+from contextlib import closing
 from dataclasses import dataclass
+from itertools import islice
 from math import lcm
+from typing import TYPE_CHECKING
 
 from number_compiler.arithmetic.fields.radix import value_from_lsd_digits
 from number_compiler.sequences.double_reverse.dyadic_residue import _two_ticks
+
+if TYPE_CHECKING:
+    from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
+
+
+@dataclass(frozen=True, slots=True)
+class IssuedBoundaryRoots:
+    width: int
+    phase: int
+    current_low: bytes
+    following_low: bytes
+
+
+def issued_boundary_roots(term: DoubleReverseTerm, context: int) -> IssuedBoundaryRoots:
+    """Read both parity roots from a single existing, certified physical row."""
+    if type(context) is not int or context < 2:
+        raise ValueError("reflected context must contain at least two digits")
+    root = term.issued_completed_endpoint_root()
+    if root is None:
+        raise ValueError("reflected roots require an already issued endpoint")
+    engine = term._adapter.temporal_hashlife
+    width = engine.arena.nodes[root].length
+    if context >= width:
+        raise ValueError("reflected context needs one exterior source digit")
+    phase = engine.certify(root)
+    if phase is None:
+        raise ValueError("reflected roots require the exact C0 phase")
+    with closing(term._iter_symbols(root, reverse=True)) as digits:
+        current = bytes(islice(digits, context))
+    carry = 0
+    following = bytearray()
+    with closing(term._iter_symbols(root, reverse=False)) as digits:
+        for digit in islice(digits, context):
+            # The original high edge is read in reverse's receiving order.
+            # Doubling starts at the new units edge with carry zero.
+            carry, output = divmod(2 * digit + carry, 10)
+            following.append(output)
+    if len(current) != context or len(following) != context:
+        raise ArithmeticError("issued reflected context lost its alignment")
+    return IssuedBoundaryRoots(width, phase, current, bytes(following))
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,6 +153,10 @@ def close_reflected_boundary(
         or any(digit > 9 for digit in first + second)
     ):
         raise ValueError("invalid reflected boundary closure request")
+    if period > max_states:
+        raise ValueError("reflected closure state budget exceeded")
+    if 10 * period > max_edges:
+        raise ValueError("reflected closure edge budget exceeded")
     context = len(first)
     output: list[bytes | None] = [None] * period
     growth: list[int | None] = [None] * period
