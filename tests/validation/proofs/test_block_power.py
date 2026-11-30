@@ -17,8 +17,8 @@ from number_compiler.arithmetic.contracts.block_effect import (
 from number_compiler.arithmetic.contracts.block_kernel import (
     BaseBlockEffect,
 )
+from tests.sequences.reverse_add.support.reverse_pair_oracle import reference_successor
 from tests.support.reference_arithmetic import symmetric_word
-from tests.support.reverse_pair_oracle import reference_successor
 
 __all__ = ("symmetric_word",)
 

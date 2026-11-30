@@ -4,7 +4,10 @@ import pytest
 
 from number_compiler.sequences.prime.coprime_rank import CoprimeRankDAG
 from number_compiler.sequences.prime.successor_action import PrimeSuccessorActionArena
-from tests.support.prime_actions import corrupt_prime_factor, prime_factor_store
+from tests.sequences.prime.support.prime_actions import (
+    corrupt_prime_factor,
+    prime_factor_store,
+)
 
 
 def test_action_accesses_do_not_copy_or_rescan_an_unchanged_prefix(

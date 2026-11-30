@@ -14,7 +14,7 @@ from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.reverse_add.carry_boundary.source_ports import (
     SourceCarryPorts,
 )
-from tests.support.reverse_source_ports import (
+from tests.sequences.reverse_add.support.reverse_source_ports import (
     pair_sums,
     source_from_value,
     successor_digits,

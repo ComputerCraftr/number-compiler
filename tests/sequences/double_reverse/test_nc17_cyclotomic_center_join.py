@@ -22,7 +22,9 @@ from number_compiler.sequences.double_reverse.temporal_center_cyclotomic import 
     spatial_bank_residue,
 )
 from number_compiler.sequences.double_reverse.temporal_hashlife import growth_ports
-from tests.support.reverse_add_source_data import double_reverse_orbit
+from tests.sequences.reverse_add.support.reverse_add_source_data import (
+    double_reverse_orbit,
+)
 
 
 def literal(seed: int, steps: int) -> tuple[str, ...]:

@@ -9,7 +9,7 @@ import pytest
 
 from number_compiler.api.cli import main
 from number_compiler.api.number_api import NumberCompiler
-from tests.support.mahler_harmonic_reference import mapping
+from tests.sequences.antihydra.support.mahler_harmonic_reference import mapping
 
 _BASE = ["antihydra", "--nth", "0", "--no-value", "--format", "json"]
 _CF = ["--info", "arithmetic.continued-fraction"]

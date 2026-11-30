@@ -6,7 +6,9 @@ import pytest
 
 from number_compiler.resources.metric_collection import collect_ledger_metrics
 from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
-from tests.support.collatz_images import projected_collatz_runtime_term
+from tests.sequences.collatz.support.collatz_images import (
+    projected_collatz_runtime_term,
+)
 from tests.support.reference_arithmetic import physical_collatz_literal
 from tests.support.source_image_assertions import (
     assert_source_image_replay_stable,

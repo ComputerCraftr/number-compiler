@@ -13,7 +13,7 @@ from number_compiler.sequences.prime.partial_successor_image import (
     PrimePartialSuccessorQuery,
 )
 from number_compiler.sequences.prime.successor_action import PrimeSuccessorActionArena
-from tests.support.prime_actions import partial_prime_arena
+from tests.sequences.prime.support.prime_actions import partial_prime_arena
 
 
 def _assert_prior_inventory_unchanged(

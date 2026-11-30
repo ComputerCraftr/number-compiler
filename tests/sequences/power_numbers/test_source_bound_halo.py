@@ -24,7 +24,7 @@ from number_compiler.sequences.power_numbers.source_matrix import (
     demand_unwrapped_inner_radix_port,
     source_no_wrap_guard,
 )
-from tests.support.power_number_source_oracle import (
+from tests.sequences.power_numbers.support.power_number_source_oracle import (
     literal_power_number_radix_port,
     literal_power_number_sparse_digits,
 )

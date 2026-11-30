@@ -22,14 +22,14 @@ from number_compiler.sequences.antihydra.mahler_odd_macro import (
     odd_seam_step,
 )
 from number_compiler.sequences.antihydra.runtime import AntihydraArithmeticTerm
-from tests.support.exact_integer_power import exact_integer_power
-from tests.support.mahler_harmonic_reference import (
+from tests.sequences.antihydra.support.mahler_harmonic_reference import (
     literal_q_harmonic_counts,
     source_for_motif,
 )
-from tests.support.mahler_harmonic_reference import (
+from tests.sequences.antihydra.support.mahler_harmonic_reference import (
     mapping as _mapping,
 )
+from tests.support.exact_integer_power import exact_integer_power
 
 
 def _ring(source: int, word: tuple[int, ...]) -> Ring:

@@ -24,7 +24,9 @@ from number_compiler.sequences.reverse_add.carry_boundary.q19_conditional_stenci
 from number_compiler.sequences.reverse_add.execution.q19_output import (
     ReversePairQ19OutputOwner,
 )
-from tests.support.reverse_add_source_data import reverse_add_source_data
+from tests.sequences.reverse_add.support.reverse_add_source_data import (
+    reverse_add_source_data,
+)
 
 
 def _pair_accessor(symbols: tuple[int, ...]) -> Callable[[int], int]:

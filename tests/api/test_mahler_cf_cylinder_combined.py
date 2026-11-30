@@ -7,7 +7,7 @@ import json
 import pytest
 
 from number_compiler.api.cli import main
-from tests.support.mahler_harmonic_reference import mapping
+from tests.sequences.antihydra.support.mahler_harmonic_reference import mapping
 
 _PREFIX = ["antihydra", "--nth", "254", "--no-value", "--format", "json"]
 _CF = ["--info", "arithmetic.continued-fraction"]

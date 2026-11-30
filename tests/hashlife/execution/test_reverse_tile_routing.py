@@ -22,11 +22,11 @@ from number_compiler.hashlife.interfaces.semantic_structures import (
 )
 from number_compiler.hashlife.tiles.tiles import TileID
 from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
-from tests.support.reverse_cutover import (
+from tests.sequences.reverse_add.support.reverse_cutover import (
     assert_completed_child_work,
     assert_q19_output_authority,
 )
-from tests.support.reverse_higher_interface import direct_step
+from tests.sequences.reverse_add.support.reverse_higher_interface import direct_step
 from tests.support.tile_kernel import make_tile_from_symbols, make_tile_runtime
 
 

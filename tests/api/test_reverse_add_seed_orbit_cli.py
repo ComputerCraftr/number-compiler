@@ -8,8 +8,10 @@ import pytest
 
 from number_compiler.api import cli
 from number_compiler.api.cli_requests import parse_request
+from tests.sequences.reverse_add.support.reverse_add_source_data import (
+    iterate_reverse_add,
+)
 from tests.support.observation_views import view_value
-from tests.support.reverse_add_source_data import iterate_reverse_add
 
 
 @pytest.mark.parametrize("seed,n", [(196, 5), (196, 65), (1, 33), (99, 19)])

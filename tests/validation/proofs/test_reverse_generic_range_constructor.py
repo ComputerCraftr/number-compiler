@@ -36,7 +36,9 @@ from number_compiler.sequences.reverse_add.execution.cylinder_innovation import 
     PrimitiveSuccessorClause,
 )
 from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
-from tests.support.reverse_cutover import forbid_uniform_context_compilation
+from tests.sequences.reverse_add.support.reverse_cutover import (
+    forbid_uniform_context_compilation,
+)
 
 pytestmark = pytest.mark.validation
 

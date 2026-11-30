@@ -24,7 +24,10 @@ from number_compiler.sequences.collatz.carry_boundary.innovation_port_moore impo
 from number_compiler.sequences.collatz.carry_boundary.temporal_run_quotient import (
     compile_collatz_temporal_run_quotient,
 )
-from tests.support.collatz_finite_trace import normalized_trace, physical_values
+from tests.sequences.collatz.support.collatz_finite_trace import (
+    normalized_trace,
+    physical_values,
+)
 
 
 def _require(condition: bool, detail: object) -> None:

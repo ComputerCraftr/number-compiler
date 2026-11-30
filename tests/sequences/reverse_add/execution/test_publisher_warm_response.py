@@ -2,7 +2,9 @@
 
 from number_compiler.resources.metric_collection import collect_ledger_metrics
 from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
-from tests.support.reverse_cutover import assert_q19_output_authority
+from tests.sequences.reverse_add.support.reverse_cutover import (
+    assert_q19_output_authority,
+)
 
 
 def test_public_196_point_reuses_authenticated_scalar_without_replaying_image() -> None:

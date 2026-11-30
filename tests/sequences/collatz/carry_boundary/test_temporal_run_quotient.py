@@ -15,7 +15,9 @@ from number_compiler.sequences.collatz.carry_boundary.temporal_run_quotient impo
     root_fiber_certificate,
 )
 from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
-from tests.support.collatz_affine_fixtures import alternating_collatz_source_action
+from tests.sequences.collatz.support.collatz_affine_fixtures import (
+    alternating_collatz_source_action,
+)
 
 
 def test_runs_match_physical_clock_at_every_half_step() -> None:

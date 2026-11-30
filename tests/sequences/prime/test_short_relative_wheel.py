@@ -20,7 +20,7 @@ from number_compiler.sequences.prime.select import (
     PrimePrefixRank,
     nth_prime_at_or_after,
 )
-from tests.support.prime_actions import primes_through
+from tests.sequences.prime.support.prime_actions import primes_through
 
 if TYPE_CHECKING:
     from number_compiler.sequences.prime.factor_source import PrimeFactorSourceIdentity

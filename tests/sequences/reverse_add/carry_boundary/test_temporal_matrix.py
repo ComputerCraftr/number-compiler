@@ -14,7 +14,9 @@ from number_compiler.sequences.reverse_add.carry_boundary.temporal_matrix import
     SourceBoundMoment,
 )
 from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
-from tests.support.reverse_pair_oracle import literal_decimal_borrow_tape
+from tests.sequences.reverse_add.support.reverse_pair_oracle import (
+    literal_decimal_borrow_tape,
+)
 
 
 def reverse10(value: int) -> int:

@@ -15,7 +15,7 @@ from number_compiler.sequences.antihydra.mahler_odd_prefilter import (
 from number_compiler.sequences.antihydra.mahler_odd_source_transfer import (
     select_source_certified_odd_macro,
 )
-from tests.support.mahler_harmonic_reference import source_for_motif
+from tests.sequences.antihydra.support.mahler_harmonic_reference import source_for_motif
 
 
 def test_2adic_filter_never_rejects_a_source_issued_macro() -> None:

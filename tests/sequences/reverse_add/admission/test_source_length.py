@@ -24,7 +24,7 @@ from number_compiler.sequences.reverse_add.admission.source_images import (
 from number_compiler.sequences.reverse_add.admission.source_workspace import (
     ReverseSourceImageWorkspace as DirectReverseSourceImageWorkspace,
 )
-from tests.support.reverse_source_length import (
+from tests.sequences.reverse_add.support.reverse_source_length import (
     fused_two_step_width,
     iter_second_pairs,
     one_step_width,

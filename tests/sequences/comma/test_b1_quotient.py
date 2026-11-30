@@ -34,7 +34,7 @@ from number_compiler.sequences.comma.decisive_endpoint import (
     evaluate_b1_source,
     source_endpoint,
 )
-from tests.support.comma_oracles import literal_children
+from tests.sequences.comma.support.comma_oracles import literal_children
 
 
 @pytest.mark.validation

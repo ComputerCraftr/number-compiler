@@ -16,7 +16,7 @@ from number_compiler.sequences.reverse_add.carry_boundary.q19_uniform_cone impor
 from number_compiler.sequences.reverse_add.execution.q19_output import (
     ReversePairQ19OutputOwner,
 )
-from tests.support.q19_tiles import physical_seed
+from tests.sequences.reverse_add.support.q19_tiles import physical_seed
 from tests.support.reference_arithmetic import literal_reverse_add_digits
 
 

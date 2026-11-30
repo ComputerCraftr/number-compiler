@@ -19,11 +19,11 @@ from number_compiler.resources.metric_collection import collect_ledger_metrics
 from number_compiler.resources.stores import LedgerList
 from number_compiler.sequences.reverse_add.execution import power as powered_module
 from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
-from tests.support.private_attributes import private_test_attribute
-from tests.support.reverse_cutover import (
+from tests.sequences.reverse_add.support.reverse_cutover import (
     assert_mirror_scratch_released,
     assert_q19_output_authority,
 )
+from tests.support.private_attributes import private_test_attribute
 
 _sheet = cast(
     Callable[[TileArena, TileID, int, int, int], TwistedCylinderProjection],

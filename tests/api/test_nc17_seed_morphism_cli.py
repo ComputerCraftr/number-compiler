@@ -13,8 +13,10 @@ from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
 from number_compiler.sequences.double_reverse.temporal_seed_cli import (
     seed_morphism_cli_packet,
 )
+from tests.sequences.reverse_add.support.reverse_add_source_data import (
+    iterate_double_reverse as literal,
+)
 from tests.support.observation_views import view_value
-from tests.support.reverse_add_source_data import iterate_double_reverse as literal
 
 
 def _mapping(value: object) -> dict[str, object]:

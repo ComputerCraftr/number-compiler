@@ -18,9 +18,9 @@ from number_compiler.api import (
     ReverseAddTermQuery,
 )
 from number_compiler.api.cli import main
+from tests.sequences.antihydra.support.mahler_harmonic_reference import mapping
 from tests.sequences.antihydra.test_mahler_cf_cylinder import literal_forces
 from tests.sequences.antihydra.test_mahler_continued_fraction import literal_matrix
-from tests.support.mahler_harmonic_reference import mapping
 from tests.support.oeis import oeis_rows
 
 _REVERSALS = (

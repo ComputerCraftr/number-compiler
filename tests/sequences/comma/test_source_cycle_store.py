@@ -15,7 +15,9 @@ from number_compiler.sequences.comma.kernel_admission import (
     KERNEL_RELEASE_SCOPE,
     KernelInstanceAdmission,
 )
-from tests.support.comma_source20_prefix_fixture import _SOURCE20_SMALL_SECTORS
+from tests.sequences.comma.support.comma_source20_prefix_fixture import (
+    _SOURCE20_SMALL_SECTORS,
+)
 
 
 def _ignore_charge(_: int) -> None:

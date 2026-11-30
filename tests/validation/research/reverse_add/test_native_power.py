@@ -17,11 +17,11 @@ from number_compiler.arithmetic.formula.derived import successor
 from number_compiler.arithmetic.formula.formula import FormulaArena, root_from_values
 from number_compiler.arithmetic.formula.types import RadixSpec
 from number_compiler.hashlife.execution.evaluator import materialize_values
-from tests.support.reference_arithmetic import symmetric_word
-from tests.support.reverse_pair_oracle import reference_power
-from tests.support.reverse_pair_oracle import (
+from tests.sequences.reverse_add.support.reverse_pair_oracle import reference_power
+from tests.sequences.reverse_add.support.reverse_pair_oracle import (
     symmetric_reference_successor as reference_successor,
 )
+from tests.support.reference_arithmetic import symmetric_word
 
 __all__ = ("symmetric_word",)
 

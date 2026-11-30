@@ -14,7 +14,9 @@ from number_compiler.sequences.power_numbers.three_power_adaptive_interior impor
     AdaptiveRefinedTape,
     demand_three_power_adaptive_interior,
 )
-from tests.support.power_numbers import track_two_adic_source_demands
+from tests.sequences.power_numbers.support.power_numbers import (
+    track_two_adic_source_demands,
+)
 
 
 def _small_refined_tape() -> tuple[DyadicCertifiedTape, AdaptiveRefinedTape]:

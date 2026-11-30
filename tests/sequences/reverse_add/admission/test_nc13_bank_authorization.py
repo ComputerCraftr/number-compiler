@@ -29,7 +29,9 @@ from number_compiler.sequences.reverse_add.carry_boundary.q19_bank_boolean impor
 from number_compiler.sequences.reverse_add.execution.q19_output import (
     ReversePairQ19OutputOwner,
 )
-from tests.support.reverse_add_sources import periodic_reverse_add_source
+from tests.sequences.reverse_add.support.reverse_add_sources import (
+    periodic_reverse_add_source,
+)
 
 
 def _rev(x: int) -> int:

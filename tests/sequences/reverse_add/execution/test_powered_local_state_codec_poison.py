@@ -5,7 +5,9 @@ from typing import Never
 import pytest
 
 from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
-from tests.support.reverse_cutover import assert_q19_output_authority
+from tests.sequences.reverse_add.support.reverse_cutover import (
+    assert_q19_output_authority,
+)
 
 
 @pytest.mark.validation  # N=64 end-to-end reverse point, width and route poisons.

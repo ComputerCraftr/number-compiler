@@ -15,7 +15,9 @@ from number_compiler.sequences.double_reverse.temporal_digit_affine import (
     Seed196TwoBaseBand,
     seed196_low_four_digits_at_even_generation,
 )
-from tests.support.reverse_add_source_data import iterate_double_reverse
+from tests.sequences.reverse_add.support.reverse_add_source_data import (
+    iterate_double_reverse,
+)
 
 
 @pytest.mark.parametrize("generation", range(16, 66, 2))

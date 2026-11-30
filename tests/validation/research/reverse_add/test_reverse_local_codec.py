@@ -29,8 +29,8 @@ from number_compiler.sequences.reverse_add.execution.powered_local_codec import 
     ReverseLocalActionID,
     ReversePoweredLocalCodec,
 )
+from tests.sequences.reverse_add.support.reverse_field_action import source_cells
 from tests.support.local_codec_assertions import assert_publication_refused
-from tests.support.reverse_field_action import source_cells
 
 
 @pytest.mark.representation

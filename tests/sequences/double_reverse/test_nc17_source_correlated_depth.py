@@ -33,7 +33,9 @@ from number_compiler.sequences.double_reverse.temporal_hashlife import (
 from number_compiler.sequences.double_reverse.temporal_hashlife_types import (
     DoubleReversePortAction,
 )
-from tests.support.reverse_add_source_data import double_reverse_orbit
+from tests.sequences.reverse_add.support.reverse_add_source_data import (
+    double_reverse_orbit,
+)
 
 
 def _orbit(seed: int, steps: int) -> tuple[str, ...]:

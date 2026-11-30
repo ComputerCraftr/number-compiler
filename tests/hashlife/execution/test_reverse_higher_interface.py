@@ -48,15 +48,15 @@ from number_compiler.sequences.reverse_add.execution.higher_interface import (
     ReverseHigherInterfaceCompilation,
     ReverseHigherInterfaceCompiler,
 )
-from tests.support.assertions import (
-    assert_no_forbidden_dataclass_fields,
-    assert_rejected_atomically,
-)
-from tests.support.reverse_higher_interface import direct_step
-from tests.support.reverse_higher_runtime import (
+from tests.sequences.reverse_add.support.reverse_higher_interface import direct_step
+from tests.sequences.reverse_add.support.reverse_higher_runtime import (
     macro_composer,
     observed_macro,
     reverse_higher_fixture,
+)
+from tests.support.assertions import (
+    assert_no_forbidden_dataclass_fields,
+    assert_rejected_atomically,
 )
 
 

@@ -48,7 +48,10 @@ from number_compiler.sequences.collatz.carry_boundary.unified_skew_chain import 
 from number_compiler.sequences.collatz.carry_boundary.unified_skew_clock import (
     SkewQuadraticClock,
 )
-from tests.support.collatz_finite_trace import normalized_trace, physical_values
+from tests.sequences.collatz.support.collatz_finite_trace import (
+    normalized_trace,
+    physical_values,
+)
 
 
 class _UnifiedChainFactory(Protocol):

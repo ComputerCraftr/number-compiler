@@ -20,7 +20,9 @@ from number_compiler.sequences.double_reverse.temporal_hashlife import (
     DoubleReverseTemporalHashlife,
     growth_ports,
 )
-from tests.support.reverse_add_source_data import iterate_double_reverse
+from tests.sequences.reverse_add.support.reverse_add_source_data import (
+    iterate_double_reverse,
+)
 
 
 @pytest.mark.validation

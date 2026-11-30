@@ -21,7 +21,9 @@ from number_compiler.sequences.reverse_add.execution.temporal_seed_morphism impo
     CertifiedReverseAddSeedMorphism,
     certified_completed_reverse_add_seed_morphism,
 )
-from tests.support.reverse_add_source_data import iterate_reverse_add as _literal
+from tests.sequences.reverse_add.support.reverse_add_source_data import (
+    iterate_reverse_add as _literal,
+)
 
 
 def _check(record: CertifiedReverseAddSeedMorphism, seed: int) -> int:

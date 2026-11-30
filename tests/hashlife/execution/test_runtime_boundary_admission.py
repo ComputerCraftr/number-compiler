@@ -31,7 +31,9 @@ from number_compiler.hashlife.execution.field_images import SourceCellID
 from number_compiler.resources.higher_value_record_audit import (
     valid_runtime_value_record,
 )
-from tests.support.reverse_higher_runtime import reverse_higher_fixture
+from tests.sequences.reverse_add.support.reverse_higher_runtime import (
+    reverse_higher_fixture,
+)
 
 
 def test_runtime_function_rejects_foreign_numeric_and_stale_ids_before_mutation() -> (

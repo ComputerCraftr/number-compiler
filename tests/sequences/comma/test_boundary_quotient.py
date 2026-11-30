@@ -30,8 +30,12 @@ from number_compiler.sequences.comma.boundary_quotient import (
     SectorFragment,
     construct_macro,
 )
-from tests.support.comma_oracles import literal_children as _literal_children
-from tests.support.comma_oracles import literal_phase_jump as _literal_phase_jump
+from tests.sequences.comma.support.comma_oracles import (
+    literal_children as _literal_children,
+)
+from tests.sequences.comma.support.comma_oracles import (
+    literal_phase_jump as _literal_phase_jump,
+)
 
 
 class _AffineValue(Protocol):

@@ -6,7 +6,7 @@ import pytest
 
 from devtools.experiments.comma.comma_root_entries import audit_root_entries
 from devtools.experiments.comma.comma_semantic_quotients import build_future_graph
-from tests.support.comma_oracles import literal_children
+from tests.sequences.comma.support.comma_oracles import literal_children
 
 
 @pytest.mark.validation

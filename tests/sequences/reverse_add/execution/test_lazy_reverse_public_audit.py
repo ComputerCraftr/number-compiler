@@ -4,7 +4,7 @@ import pytest
 
 from number_compiler.resources.metric_collection import collect_ledger_metrics
 from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
-from tests.support.reverse_cutover import (
+from tests.sequences.reverse_add.support.reverse_cutover import (
     assert_q19_application_counts_unchanged,
     assert_q19_output_authority,
     q19_application_counts,

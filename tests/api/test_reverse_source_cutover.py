@@ -21,12 +21,12 @@ from number_compiler.sequences.reverse_add.admission.source_workspace import (
     ReverseSourceImageWorkspace,
 )
 from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
-from tests.support.oeis import oeis_rows
-from tests.support.reverse_cutover import (
+from tests.sequences.reverse_add.support.reverse_cutover import (
     assert_completed_child_work,
     assert_q19_output_authority,
     forbid_uniform_context_compilation,
 )
+from tests.support.oeis import oeis_rows
 
 _DECIMAL_REVERSE_ADD_ORBIT = dict(oeis_rows("A006960"))
 _ORBIT_SEED = _DECIMAL_REVERSE_ADD_ORBIT[0]

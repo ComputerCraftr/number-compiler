@@ -19,7 +19,7 @@ from number_compiler.sequences.comma.future_live_graph import (
     LIVE_GRAPH_FORMAT,
     parse_live_graph_candidate,
 )
-from tests.support.comma_future_provider_fixture import (
+from tests.sequences.comma.support.comma_future_provider_fixture import (
     authored_candidate_record,
     candidate_record,
     work_log,

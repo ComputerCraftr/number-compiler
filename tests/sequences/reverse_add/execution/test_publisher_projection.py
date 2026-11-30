@@ -29,7 +29,7 @@ from number_compiler.sequences.reverse_add.execution.power import (
     ReverseAddPoweredTerm,
     pair_field_from_integer,
 )
-from tests.support.reverse_higher_interface import direct_step
+from tests.sequences.reverse_add.support.reverse_higher_interface import direct_step
 
 
 def _reference_publisher(term: ReverseAddPoweredTerm) -> ReversePublisherProjection:

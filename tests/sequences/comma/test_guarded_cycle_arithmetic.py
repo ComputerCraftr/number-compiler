@@ -11,7 +11,9 @@ from number_compiler.sequences.comma.arithmetic import (
     decimal_sector,
     safe_complete_cycles,
 )
-from tests.support.comma_oracles import literal_children as _literal_children
+from tests.sequences.comma.support.comma_oracles import (
+    literal_children as _literal_children,
+)
 
 
 @pytest.mark.parametrize("leading", range(1, 10))

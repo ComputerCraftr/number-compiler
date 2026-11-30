@@ -13,7 +13,7 @@ from number_compiler.resources.payload_audit import audit_registered_payloads
 from number_compiler.sequences.collatz.admission.physical_images import (
     CollatzPhysicalImageWorkspace,
 )
-from tests.support.collatz_images import assert_branch_segments
+from tests.sequences.collatz.support.collatz_images import assert_branch_segments
 
 
 def _reference(seed: int, steps: int) -> tuple[int, int, tuple[int, ...]]:

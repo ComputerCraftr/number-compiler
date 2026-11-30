@@ -36,10 +36,12 @@ from tests.sequences.double_reverse.packet_helpers import (
     object_list,
     object_mapping,
 )
+from tests.sequences.reverse_add.support.reverse_add_source_data import (
+    iterate_double_reverse,
+)
 from tests.support.decimal_mod70_oracle import (
     literal_mod70_packet as _literal_mod70_packet,
 )
-from tests.support.reverse_add_source_data import iterate_double_reverse
 
 _Summary = TypeVar("_Summary")
 

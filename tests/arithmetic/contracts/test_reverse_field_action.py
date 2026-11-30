@@ -54,13 +54,13 @@ from number_compiler.sequences.reverse_add.execution.coordinate_program import (
 from number_compiler.sequences.reverse_add.execution.powered_local_codec import (
     ReversePoweredLocalCodec,
 )
-from tests.support.assertions import assert_associative
-from tests.support.reverse_field_action import (
+from tests.sequences.reverse_add.support.reverse_field_action import (
     concatenate,
     reverse_action_arena,
     reverse_action_atom,
     source_cells,
 )
+from tests.support.assertions import assert_associative
 
 
 def _identity_records(

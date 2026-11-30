@@ -3,7 +3,7 @@
 import pytest
 
 from devtools.verification.block_power import apply_block_power, power_block_effect
-from tests.support.reverse_pair_oracle import reference_successor
+from tests.sequences.reverse_add.support.reverse_pair_oracle import reference_successor
 
 
 @pytest.mark.parametrize("source", ((7, 18, 7), (1, 2, 2, 1), (4, 4), (18,)))

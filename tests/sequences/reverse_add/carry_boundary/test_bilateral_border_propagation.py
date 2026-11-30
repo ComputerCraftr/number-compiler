@@ -23,7 +23,9 @@ from number_compiler.sequences.reverse_add.carry_boundary.border_carry_safety im
 from number_compiler.sequences.reverse_add.execution.q19_output import (
     ReversePairQ19OutputOwner,
 )
-from tests.support.reverse_add_carry_fixture import source_196_generation_79_border
+from tests.sequences.reverse_add.support.reverse_add_carry_fixture import (
+    source_196_generation_79_border,
+)
 
 
 def _tile(value: int, k: int) -> BorderTile:
@@ -154,7 +156,9 @@ def test_full_k_tile_trace_never_invents_a_window() -> None:
 
 
 def test_bank_exposes_guarded_bilateral_constraints() -> None:
-    from tests.support.reverse_add_banks import source_guarded_periodic_banks
+    from tests.sequences.reverse_add.support.reverse_add_banks import (
+        source_guarded_periodic_banks,
+    )
 
     with source_guarded_periodic_banks() as (_ledger, owner, cert, bank, morph):
         assert len(cert.bilateral_window_ports()) == 8

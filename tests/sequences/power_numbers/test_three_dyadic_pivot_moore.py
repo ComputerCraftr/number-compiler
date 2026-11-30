@@ -9,7 +9,7 @@ from number_compiler.sequences.power_numbers.three_dyadic_pivot_moore import (
     fixed_unit_innovation_window,
     moving_unit_innovation_window,
 )
-from tests.support.fermat_guarded_source_oracle import (
+from tests.sequences.power_numbers.support.fermat_guarded_source_oracle import (
     literal_pivot_packet,
     literal_unit_window,
 )

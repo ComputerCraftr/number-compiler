@@ -8,7 +8,9 @@ from number_compiler.arithmetic.contracts.block_effect import BlockContextBudget
 from number_compiler.hashlife.execution.continuations.higher_summaries import (
     HigherSummaryArena,
 )
-from tests.support.reverse_higher_runtime import reverse_higher_fixture
+from tests.sequences.reverse_add.support.reverse_higher_runtime import (
+    reverse_higher_fixture,
+)
 
 
 def _populations(summaries: HigherSummaryArena) -> tuple[int, int, int, int]:

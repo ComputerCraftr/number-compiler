@@ -12,8 +12,8 @@ from number_compiler.hashlife.execution.continuations.higher_summaries import (
 from number_compiler.hashlife.execution.continuations.higher_types import (
     HigherFunctionID,
 )
-from tests.support.reverse_higher_interface import direct_step
-from tests.support.reverse_higher_runtime import (
+from tests.sequences.reverse_add.support.reverse_higher_interface import direct_step
+from tests.sequences.reverse_add.support.reverse_higher_runtime import (
     reverse_higher_fixture,
     single_cell_fixture,
     single_cell_summary_fixture,

@@ -7,7 +7,10 @@ from math import gcd
 import pytest
 
 from number_compiler.sequences.prime.coprime_rank import CoprimeRankDAG
-from tests.support.prime_actions import prime_inverse_workspace, primes_through
+from tests.sequences.prime.support.prime_actions import (
+    prime_inverse_workspace,
+    primes_through,
+)
 
 
 def _oracle(x: int, factors: tuple[int, ...], modulus: int, residue: int) -> int:

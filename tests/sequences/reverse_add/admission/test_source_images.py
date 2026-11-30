@@ -33,12 +33,14 @@ from number_compiler.sequences.reverse_add.execution.recursive_adapters import (
 from number_compiler.sequences.reverse_add.execution.recursive_cutover import (
     ReverseRecursiveTemporalCutover,
 )
+from tests.sequences.reverse_add.support.reverse_cutover import (
+    assert_completed_child_work,
+)
 from tests.support.payload_audit_failures import (
     assert_payload_publication_released,
     fail_after_payload_audit_publication,
 )
 from tests.support.reference_arithmetic import literal_reverse_add_digits
-from tests.support.reverse_cutover import assert_completed_child_work
 from tests.support.source_image_assertions import assert_exact_digit_observers
 
 

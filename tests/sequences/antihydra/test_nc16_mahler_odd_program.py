@@ -17,10 +17,10 @@ from number_compiler.sequences.antihydra.mahler_odd_macro import MahlerOddToOddA
 from number_compiler.sequences.antihydra.mahler_odd_program import (
     compile_mahler_odd_program,
 )
-from tests.support.mahler_harmonic_reference import (
+from tests.sequences.antihydra.support.mahler_harmonic_reference import (
     mapping as _mapping,
 )
-from tests.support.mahler_harmonic_reference import (
+from tests.sequences.antihydra.support.mahler_harmonic_reference import (
     source_for_motif,
 )
 

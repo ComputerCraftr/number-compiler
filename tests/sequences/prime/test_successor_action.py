@@ -22,7 +22,7 @@ from number_compiler.sequences.prime.successor_action_contracts import (
 from number_compiler.sequences.prime.successor_image_adapter import (
     PrimeSuccessorImageAdapter,
 )
-from tests.support.prime_actions import (
+from tests.sequences.prime.support.prime_actions import (
     partial_prime_arena,
     prime_factor_store,
     prime_inverse_workspace,

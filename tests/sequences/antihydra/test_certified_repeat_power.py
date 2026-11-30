@@ -11,7 +11,9 @@ from number_compiler.hashlife.execution.dyadic_return_records import (
 from number_compiler.hashlife.execution.dyadic_return_runs import RunArithmeticWorkspace
 from number_compiler.sequences.antihydra import mahler_joint_future
 from number_compiler.sequences.antihydra.runtime import AntihydraArithmeticTerm
-from tests.support.mahler_harmonic_reference import literal_antihydra_summary
+from tests.sequences.antihydra.support.mahler_harmonic_reference import (
+    literal_antihydra_summary,
+)
 from tests.support.source_image_assertions import dyadic_image_summary
 
 

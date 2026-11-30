@@ -25,7 +25,9 @@ from tests.sequences.double_reverse.packet_helpers import (
     object_mapping,
     string_field,
 )
-from tests.support.reverse_add_source_data import double_reverse_orbit
+from tests.sequences.reverse_add.support.reverse_add_source_data import (
+    double_reverse_orbit,
+)
 
 
 def midpair(value: int) -> tuple[int, int]:

@@ -21,8 +21,8 @@ from number_compiler.hashlife.interfaces.semantic_structures import (
 )
 from number_compiler.resources.higher_payload_audit import audit_higher_payloads
 from number_compiler.resources.stores import LedgerDict
-from tests.support.reverse_higher_interface import direct_step
-from tests.support.reverse_higher_runtime import (
+from tests.sequences.reverse_add.support.reverse_higher_interface import direct_step
+from tests.sequences.reverse_add.support.reverse_higher_runtime import (
     macro_composer,
     observed_macro,
     reverse_higher_fixture,

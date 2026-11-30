@@ -17,13 +17,13 @@ from number_compiler.resources.ledger import OwnedMemo, ResourceLedger
 from number_compiler.sequences.reverse_add.carry_boundary.source_ports import (
     SourceCarryPorts,
 )
-from tests.support.private_attributes import private_test_attribute
-from tests.support.reverse_source_ports import (
+from tests.sequences.reverse_add.support.reverse_source_ports import (
     carry_scan,
     pair_sums,
     source_from_value,
     successor_digits,
 )
+from tests.support.private_attributes import private_test_attribute
 
 
 @pytest.mark.parametrize("after_apply", (False, True))

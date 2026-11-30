@@ -27,7 +27,7 @@ from number_compiler.sequences.antihydra.mahler_mixed_harmonic_ring import (
 from number_compiler.sequences.antihydra.mahler_source_actions import (
     MahlerOccurrenceConsumer,
 )
-from tests.support.mahler_harmonic_reference import (
+from tests.sequences.antihydra.support.mahler_harmonic_reference import (
     literal_antihydra_summary,
     source_for_motif,
 )

@@ -13,7 +13,7 @@ from number_compiler.sequences.collatz.admission.physical_images import (
     CollatzPhysicalImageWorkspace,
 )
 from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
-from tests.support.collatz_images import assert_branch_segments
+from tests.sequences.collatz.support.collatz_images import assert_branch_segments
 
 
 def _literal(seed: int, steps: int) -> tuple[int, tuple[int, ...]]:

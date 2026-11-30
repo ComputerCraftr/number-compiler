@@ -19,7 +19,9 @@ from number_compiler.sequences.reverse_add.carry_boundary.temporal_matrix import
 from number_compiler.sequences.reverse_add.execution.q19_output import (
     ReversePairQ19OutputOwner,
 )
-from tests.support.reverse_pair_oracle import literal_decimal_borrow_tape
+from tests.sequences.reverse_add.support.reverse_pair_oracle import (
+    literal_decimal_borrow_tape,
+)
 
 
 def _reverse(value: int) -> int:

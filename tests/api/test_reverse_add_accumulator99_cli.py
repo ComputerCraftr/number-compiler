@@ -25,7 +25,7 @@ from number_compiler.sequences.reverse_add.carry_boundary.temporal_residue99 imp
     from_seed as scalar99,
 )
 from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
-from tests.support.reverse_add_accumulator import (
+from tests.sequences.reverse_add.support.reverse_add_accumulator import (
     assert_accumulator99_cache_lifecycle,
 )
 

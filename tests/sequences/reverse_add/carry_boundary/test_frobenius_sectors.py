@@ -17,12 +17,12 @@ from number_compiler.arithmetic.polynomials.frobenius_sector import (
     DECIMAL_REVERSE_GROWTH_CERTIFICATE,
     ReverseFrobeniusPlan,
 )
-from tests.support.reference_arithmetic import carry_summary as _carry_summary
-from tests.support.reference_arithmetic import negacyclic_reduce as _reduce
-from tests.support.reverse_sector_reference import (
+from tests.sequences.reverse_add.support.reverse_sector_reference import (
     from_annihilated_source,
     from_endpoint_sectors,
 )
+from tests.support.reference_arithmetic import carry_summary as _carry_summary
+from tests.support.reference_arithmetic import negacyclic_reduce as _reduce
 
 
 def test_observed_product_projects_and_composes_every_sector() -> None:

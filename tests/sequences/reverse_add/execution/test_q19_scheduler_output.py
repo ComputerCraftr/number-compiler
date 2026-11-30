@@ -23,11 +23,11 @@ from number_compiler.sequences.reverse_add.execution.power import ReverseAddPowe
 from number_compiler.sequences.reverse_add.execution.recursive_cutover import (
     ReverseRecursiveTemporalCutover,
 )
-from tests.support.reference_arithmetic import literal_reverse_add_digits
-from tests.support.reverse_cutover import (
+from tests.sequences.reverse_add.support.reverse_cutover import (
     assert_q19_application_counts_unchanged,
     q19_application_counts,
 )
+from tests.support.reference_arithmetic import literal_reverse_add_digits
 from tests.support.source_image_assertions import assert_exact_digit_observers
 
 

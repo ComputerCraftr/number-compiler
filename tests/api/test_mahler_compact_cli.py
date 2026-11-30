@@ -14,7 +14,7 @@ from number_compiler.resources.process_cache import (
     temporary_process_cache,
 )
 from number_compiler.sequences.antihydra.runtime import ArithmeticResult
-from tests.support.mahler_harmonic_reference import mapping
+from tests.sequences.antihydra.support.mahler_harmonic_reference import mapping
 
 _BASE = ["antihydra", "--no-value", "--format", "json"]
 _SAFETY = ["--info", "safety.ledger", "--safety-ledger-detail", "finite-safety"]

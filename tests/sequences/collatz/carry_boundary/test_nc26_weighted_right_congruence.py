@@ -25,7 +25,7 @@ from number_compiler.sequences.collatz.carry_boundary.weighted_right_congruence 
     exact_double_weight,
     transport_weighted_right_binding,
 )
-from tests.support.collatz_finite_trace import normalized_trace
+from tests.sequences.collatz.support.collatz_finite_trace import normalized_trace
 from tests.support.observation_views import view_value
 
 

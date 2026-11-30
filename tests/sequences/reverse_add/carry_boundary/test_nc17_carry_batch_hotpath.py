@@ -11,7 +11,9 @@ from number_compiler.sequences.reverse_add.admission.q19_border_control import (
 from number_compiler.sequences.reverse_add.carry_boundary.temporal_carry_phase import (
     CertifiedCarryWord,
 )
-from tests.support.reverse_add_carry_fixture import source_196_generation_79_border
+from tests.sequences.reverse_add.support.reverse_add_carry_fixture import (
+    source_196_generation_79_border,
+)
 
 
 def _word(certificate: CertifiedBorderGrowth) -> CertifiedCarryWord:

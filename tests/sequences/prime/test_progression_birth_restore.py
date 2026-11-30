@@ -10,7 +10,7 @@ import pytest
 from number_compiler.resources.metric_keys import prime as metric
 from number_compiler.sequences.prime.coprime_rank import CoprimeRankDAG
 from number_compiler.sequences.prime.set import AdditiveTranslation
-from tests.support.prime_actions import primes_through
+from tests.sequences.prime.support.prime_actions import primes_through
 
 
 def test_progression_suffix_matches_literal_shared_and_coprime_moduli() -> None:

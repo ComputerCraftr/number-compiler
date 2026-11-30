@@ -14,9 +14,11 @@ from number_compiler.sequences.reverse_add.carry_boundary import mixed_periodic_
 from number_compiler.sequences.reverse_add.carry_boundary.mixed_periodic_bank import (
     MixedPeriodicCore,
 )
+from tests.sequences.reverse_add.support.reverse_add_source_data import reverse_add_step
+from tests.sequences.reverse_add.support.reverse_add_sources import (
+    periodic_reverse_add_source,
+)
 from tests.support.private_attributes import private_test_attribute
-from tests.support.reverse_add_source_data import reverse_add_step
-from tests.support.reverse_add_sources import periodic_reverse_add_source
 
 
 def _word(index: int, digit: int, high: int) -> tuple[int, int, int]:

@@ -31,8 +31,10 @@ from number_compiler.sequences.antihydra.mahler_open_harmonic_moore import (
 from number_compiler.sequences.antihydra.mahler_open_harmonic_moore import (
     open_bank_entry,
 )
+from tests.sequences.antihydra.support.mahler_harmonic_reference import (
+    literal_q_harmonic_counts,
+)
 from tests.support.exact_integer_power import exact_integer_power
-from tests.support.mahler_harmonic_reference import literal_q_harmonic_counts
 
 
 def _mapping(value: object) -> Mapping[object, object]:

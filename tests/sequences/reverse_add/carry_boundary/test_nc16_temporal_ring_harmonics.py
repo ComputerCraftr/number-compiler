@@ -38,7 +38,9 @@ from number_compiler.sequences.reverse_add.carry_boundary.temporal_ring_harmonic
 from number_compiler.sequences.reverse_add.execution.q19_output import (
     ReversePairQ19OutputOwner,
 )
-from tests.support.reverse_add_source_data import reverse_add_source_data
+from tests.sequences.reverse_add.support.reverse_add_source_data import (
+    reverse_add_source_data,
+)
 
 
 @pytest.mark.parametrize("options", [(1, 1), (1, 2, 2), (9, 9)])
@@ -547,7 +549,9 @@ def _assert_source_certified_temporal_bank_forces_ring_f5_orbit(
     *, duration: int
 ) -> None:
     """The reverse/add GT-bank supplies an *input* to the inward ring, not an observer."""
-    from tests.support.reverse_add_banks import source_guarded_periodic_temporal_bank
+    from tests.sequences.reverse_add.support.reverse_add_banks import (
+        source_guarded_periodic_temporal_bank,
+    )
 
     coordinate = 20 if duration == 2 else 200
     with source_guarded_periodic_temporal_bank(
@@ -690,7 +694,9 @@ def test_temporal_ring_marks_finite_horizon_and_center_refusals() -> None:
 
 def test_periodic_bank_cannot_bypass_wrong_certified_border_owner() -> None:
     """A different owner/certificate cannot supply conditional inlet authority."""
-    from tests.support.reverse_add_banks import source_guarded_periodic_temporal_bank
+    from tests.sequences.reverse_add.support.reverse_add_banks import (
+        source_guarded_periodic_temporal_bank,
+    )
 
     with source_guarded_periodic_temporal_bank() as (_ledger, _owner, _cert, bank):
         other_ledger, other_owner = owner_for(17071)

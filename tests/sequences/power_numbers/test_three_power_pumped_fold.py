@@ -11,7 +11,7 @@ from number_compiler.sequences.power_numbers.fermat_binary_pair_fold import (
 from number_compiler.sequences.power_numbers.three_power_pumped_fold import (
     GuardedBinarySource,
 )
-from tests.support.fermat_guarded_source_oracle import (
+from tests.sequences.power_numbers.support.fermat_guarded_source_oracle import (
     literal_fermat_residue,
     literal_radial_width,
     literal_toggle_runs,

@@ -36,7 +36,7 @@ from number_compiler.sequences.reverse_add.carry_boundary.source_ports import (
 from number_compiler.sequences.reverse_add.execution.primitive_output_morphism import (
     PORTS,
 )
-from tests.support.reverse_source_ports import source_from_value
+from tests.sequences.reverse_add.support.reverse_source_ports import source_from_value
 
 
 def _pairs(value: int) -> tuple[int, ...]:

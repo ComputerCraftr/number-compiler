@@ -32,7 +32,7 @@ from number_compiler.resources.stores import LedgerDict
 from number_compiler.sequences.reverse_add.execution.powered_local_codec import (
     ReversePoweredLocalCodec,
 )
-from tests.support.reverse_field_action import source_cells
+from tests.sequences.reverse_add.support.reverse_field_action import source_cells
 
 
 def test_powered_local_effect_accepts_only_exact_runtime_handle_sorts() -> None:

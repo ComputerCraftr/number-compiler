@@ -14,8 +14,8 @@ from number_compiler.sequences.reverse_add.execution.q19_gram_observation import
 from number_compiler.sequences.reverse_add.execution.q19_output import (
     ReversePairQ19OutputOwner,
 )
-from tests.support.q19_tiles import U as _U
-from tests.support.q19_tiles import physical_seed
+from tests.sequences.reverse_add.support.q19_tiles import U as _U
+from tests.sequences.reverse_add.support.q19_tiles import physical_seed
 
 
 @contextmanager

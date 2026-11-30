@@ -19,8 +19,10 @@ from number_compiler.sequences.reverse_add.execution.power import ReverseAddPowe
 from number_compiler.sequences.reverse_add.execution.q19_output import (
     ReversePairQ19OutputOwner,
 )
+from tests.sequences.reverse_add.support.reverse_add_sources import (
+    periodic_reverse_add_source,
+)
 from tests.support.observation_views import view_value
-from tests.support.reverse_add_sources import periodic_reverse_add_source
 
 
 def _no_endpoint(*args: object, **kwargs: object) -> None:

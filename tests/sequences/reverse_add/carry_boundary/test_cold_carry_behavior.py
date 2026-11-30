@@ -8,8 +8,10 @@ from number_compiler.arithmetic.contracts.block_kernel import BaseBlockEffect
 from number_compiler.hashlife.behavior.reverse_bound_output import ReverseBoundOutput
 from number_compiler.hashlife.execution.tile_causal import CausalTileEngine
 from number_compiler.hashlife.tiles.tiles import TileAlphabetID, TileLease
+from tests.sequences.reverse_add.support.reverse_interface import (
+    reverse_interface_payload,
+)
 from tests.support.reference_arithmetic import carry_summary as _sectors
-from tests.support.reverse_interface import reverse_interface_payload
 from tests.support.tile_kernel import make_tile_from_symbols, make_tile_runtime
 
 

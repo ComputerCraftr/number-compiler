@@ -29,7 +29,9 @@ from number_compiler.sequences.comma.domain import (
     coarse_entry_coordinate,
     decade_root_coordinate,
 )
-from tests.support.comma_oracles import literal_children as _literal_children
+from tests.sequences.comma.support.comma_oracles import (
+    literal_children as _literal_children,
+)
 
 
 def _value(chart: BoundaryChart, exponent: int) -> int:

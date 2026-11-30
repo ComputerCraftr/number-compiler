@@ -53,7 +53,7 @@ from number_compiler.sequences.collatz.carry_boundary.unified_skew_clock import 
     SkewQuadraticClock,
 )
 from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
-from tests.support.collatz_finite_trace import physical_values
+from tests.sequences.collatz.support.collatz_finite_trace import physical_values
 
 
 class _IssuedPowerFactory(Protocol):

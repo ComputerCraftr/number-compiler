@@ -46,8 +46,11 @@ from number_compiler.resources.stores import LedgerDict
 from number_compiler.sequences.reverse_add.carry_boundary.field_action import (
     ReverseFieldActionArena,
 )
+from tests.sequences.reverse_add.support.reverse_higher_runtime import (
+    macro_composer,
+    reverse_higher_fixture,
+)
 from tests.support.private_attributes import private_test_attribute
-from tests.support.reverse_higher_runtime import macro_composer, reverse_higher_fixture
 
 
 def _bound_step(

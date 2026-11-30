@@ -15,9 +15,11 @@ from number_compiler.api.query_types import (
     PrimeTermQuery,
     ReverseAddTermQuery,
 )
+from tests.sequences.reverse_add.support.reverse_cutover import (
+    assert_q19_output_authority,
+)
 from tests.support.oeis import oeis_rows
 from tests.support.power_assertions import assert_collatz_radices
-from tests.support.reverse_cutover import assert_q19_output_authority
 
 
 def test_nth_terms_are_exact_across_all_canonical_families() -> None:

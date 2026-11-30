@@ -16,7 +16,9 @@ from number_compiler.sequences.power_numbers.source_matrix import (
     FermatMultiradixPort,
     ThreePowerRadixBoundary,
 )
-from tests.support.fermat_pumped_oracle import literal_pumped_fermat_remainder
+from tests.sequences.power_numbers.support.fermat_pumped_oracle import (
+    literal_pumped_fermat_remainder,
+)
 
 
 def test_pumped_unit_keeps_symbolic_width_and_radial_unit_lanes() -> None:

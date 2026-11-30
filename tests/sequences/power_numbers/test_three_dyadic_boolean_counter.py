@@ -212,7 +212,9 @@ def test_joint_source_and_terminal_handoff_share_counter() -> None:
 def test_joint_counter_uses_one_binomial_source_demand(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from tests.support.power_numbers import track_two_adic_source_demands
+    from tests.sequences.power_numbers.support.power_numbers import (
+        track_two_adic_source_demands,
+    )
 
     packet = FermatNumberSpec(4).demand_joint_three_power_quotient(15, moving_width=0)
     calls = track_two_adic_source_demands(monkeypatch)

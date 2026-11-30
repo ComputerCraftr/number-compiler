@@ -19,7 +19,7 @@ from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.reverse_add.admission.compilation import (
     compile_reverse_pair_power,
 )
-from tests.support.reverse_pair_oracle import reference_successor
+from tests.sequences.reverse_add.support.reverse_pair_oracle import reference_successor
 
 
 @pytest.mark.parametrize("exponent", [0, 1, 2, 3, 4, 17, 10**18])

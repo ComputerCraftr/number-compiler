@@ -17,7 +17,10 @@ from number_compiler.sequences.comma.boundary_chart import (
     ChartMove,
     chart_moves,
 )
-from tests.support.comma_oracles import literal_children, literal_phase_jump
+from tests.sequences.comma.support.comma_oracles import (
+    literal_children,
+    literal_phase_jump,
+)
 
 
 def _value(chart: BoundaryChart, exponent: int) -> int:

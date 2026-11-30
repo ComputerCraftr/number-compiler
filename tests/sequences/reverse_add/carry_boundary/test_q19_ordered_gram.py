@@ -127,9 +127,9 @@ def test_mixed_eq_shifted_phase_preserves_both_ordered_cross_terms() -> None:
 
 
 def test_ordered_34_column_tiles_and_physical_101_seams() -> None:
-    from tests.support.q19_tiles import U as u
-    from tests.support.q19_tiles import V as v
-    from tests.support.q19_tiles import physical_seed
+    from tests.sequences.reverse_add.support.q19_tiles import U as u
+    from tests.sequences.reverse_add.support.q19_tiles import V as v
+    from tests.sequences.reverse_add.support.q19_tiles import physical_seed
 
     assert len(u) == len(v) == 34
     assert u != v

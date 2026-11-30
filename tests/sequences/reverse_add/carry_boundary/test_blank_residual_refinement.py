@@ -30,7 +30,10 @@ from number_compiler.projection.digit_terminal import DigitNormalizeBlockEffect
 from number_compiler.sequences.reverse_add.execution.higher_schema import (
     ReverseHigherActionSchema,
 )
-from tests.support.reverse_higher_runtime import macro_composer, reverse_higher_fixture
+from tests.sequences.reverse_add.support.reverse_higher_runtime import (
+    macro_composer,
+    reverse_higher_fixture,
+)
 
 
 def test_decimal_blank_pair_residual_is_left_idempotent_and_right_identity() -> None:

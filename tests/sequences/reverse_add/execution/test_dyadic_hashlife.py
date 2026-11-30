@@ -69,7 +69,9 @@ def test_reverse_q19_completed_occurrence_reuses_public_projection() -> None:
     from number_compiler.sequences.reverse_add.execution.power import (
         ReverseAddPoweredTerm,
     )
-    from tests.support.reverse_cutover import assert_q19_output_authority
+    from tests.sequences.reverse_add.support.reverse_cutover import (
+        assert_q19_output_authority,
+    )
 
     term = ReverseAddPoweredTerm(196, 128)
     position = term.maximum_width // 3

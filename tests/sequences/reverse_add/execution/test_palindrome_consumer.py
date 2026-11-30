@@ -14,8 +14,12 @@ from number_compiler.sequences.reverse_add.execution.palindrome import (
     next_result_is_palindrome,
 )
 from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
-from tests.support.reverse_add_source_data import iterate_reverse_add
-from tests.support.reverse_cutover import assert_mirror_scratch_released
+from tests.sequences.reverse_add.support.reverse_add_source_data import (
+    iterate_reverse_add,
+)
+from tests.sequences.reverse_add.support.reverse_cutover import (
+    assert_mirror_scratch_released,
+)
 
 
 def test_exact_carry_and_shifted_mirror_theorem_across_radices() -> None:

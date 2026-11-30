@@ -52,8 +52,10 @@ from number_compiler.sequences.reverse_add.carry_boundary.temporal_bulk_moore im
 from number_compiler.sequences.reverse_add.execution.q19_output import (
     ReversePairQ19OutputOwner,
 )
+from tests.sequences.reverse_add.support.reverse_add_sources import (
+    periodic_reverse_add_source,
+)
 from tests.support.private_attributes import private_test_attribute
-from tests.support.reverse_add_sources import periodic_reverse_add_source
 
 
 def _rev(x: int) -> int:

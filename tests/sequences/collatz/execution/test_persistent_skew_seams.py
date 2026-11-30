@@ -13,7 +13,7 @@ from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.collatz.carry_boundary.temporal_run_quotient import (
     compile_collatz_temporal_run_quotient,
 )
-from tests.support.collatz_finite_trace import physical_values
+from tests.sequences.collatz.support.collatz_finite_trace import physical_values
 
 
 def test_later_certified_seam_reenters_and_keeps_run_global_clocks() -> None:

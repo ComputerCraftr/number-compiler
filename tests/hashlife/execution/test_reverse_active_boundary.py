@@ -55,8 +55,10 @@ from number_compiler.resources.result_cache_kinds import (
     REVERSE_BOUND_OUTPUT_RETAINED_NODES,
 )
 from tests.arithmetic.contracts.test_tile_causal_private import scan
+from tests.sequences.reverse_add.support.reverse_interface import (
+    reverse_interface_payload,
+)
 from tests.support.causal_frames import run_causal_frame
-from tests.support.reverse_interface import reverse_interface_payload
 from tests.support.tile_kernel import make_tile_from_symbols, make_tile_runtime
 
 

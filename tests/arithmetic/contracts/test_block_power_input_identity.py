@@ -68,7 +68,9 @@ def test_all_reverse_bases_bypass_proof_execution(
     base: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from devtools.verification.block_composed import ComposedBlockEffect
-    from tests.support.reverse_pair_oracle import reference_successor
+    from tests.sequences.reverse_add.support.reverse_pair_oracle import (
+        reference_successor,
+    )
 
     power = power_block_effect(base=base, exponent=4)
     source = (base, base)

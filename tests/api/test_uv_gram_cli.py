@@ -8,9 +8,9 @@ from typing import cast
 import pytest
 
 from number_compiler.api import cli
-from tests.support.q19_tiles import U as _U
-from tests.support.q19_tiles import V as _V
-from tests.support.q19_tiles import physical_seed as _seed
+from tests.sequences.reverse_add.support.q19_tiles import U as _U
+from tests.sequences.reverse_add.support.q19_tiles import V as _V
+from tests.sequences.reverse_add.support.q19_tiles import physical_seed as _seed
 
 
 def _cli(

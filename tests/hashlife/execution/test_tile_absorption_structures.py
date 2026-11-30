@@ -57,8 +57,10 @@ from number_compiler.hashlife.interfaces.semantic_structures import (
     StructureID,
 )
 from number_compiler.resources.ledger import ResourceLedger
+from tests.sequences.reverse_add.support.reverse_higher_runtime import (
+    reverse_higher_fixture,
+)
 from tests.support.assertions import assert_rejected_atomically
-from tests.support.reverse_higher_runtime import reverse_higher_fixture
 
 
 @dataclass

@@ -319,7 +319,9 @@ def test_later_source_first_non9_is_not_folded_from_previous_pair_root() -> None
 
 
 def test_certified_gt_bank_consumes_same_leading_safety_trace() -> None:
-    from tests.support.reverse_add_banks import source_guarded_periodic_banks
+    from tests.sequences.reverse_add.support.reverse_add_banks import (
+        source_guarded_periodic_banks,
+    )
 
     with source_guarded_periodic_banks() as (ledger, owner, cert, bank, spatial):
         assert bank.control_certified

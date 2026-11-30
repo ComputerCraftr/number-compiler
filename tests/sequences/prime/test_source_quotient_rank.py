@@ -13,7 +13,7 @@ from number_compiler.sequences.prime.ordered_rank import (
     OrderedRankBoundary2310,
 )
 from number_compiler.sequences.prime.select import PrimePrefixRank
-from tests.support.prime_actions import primes_through
+from tests.sequences.prime.support.prime_actions import primes_through
 
 
 @pytest.mark.parametrize("stage", ("boundary", "suffix"))

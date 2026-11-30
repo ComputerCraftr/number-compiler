@@ -11,12 +11,12 @@ from number_compiler.hashlife.execution.continuations.higher_macro_composer impo
     SourceBoundHigherMacro,
 )
 from number_compiler.hashlife.execution.field_images import SourceForestID
-from tests.support.assertions import assert_rejected_atomically
-from tests.support.reverse_higher_runtime import (
+from tests.sequences.reverse_add.support.reverse_higher_runtime import (
     compiled_macro_fixture,
     macro_composer,
     reverse_higher_fixture,
 )
+from tests.support.assertions import assert_rejected_atomically
 
 
 def test_reverse_macro_probes_the_source_parent_before_descending(
