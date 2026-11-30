@@ -2384,3 +2384,7 @@ session Comma_Source_Round_Descriptor in comma_source_round_descriptor = Comma_S
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_First_Sector_Writer
   theories Comma_Source_Round_Descriptor
+
+session Comma_Source_Sector_Formula in comma_source_sector_formula = Comma_Source_Round_Descriptor +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Source_Sector_Formula
