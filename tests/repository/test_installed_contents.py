@@ -160,15 +160,21 @@ def test_mac_arm64_default_wheel_and_pure_override(
 
 
 @pytest.mark.parametrize("leak", [False, True])
-def test_cf_native_sources_are_excluded_from_wheel(tmp_path: Path, leak: bool) -> None:
+@pytest.mark.parametrize(
+    ("directory", "filename"),
+    [("native_cf", "continuant.cpp"), ("native_common", "hash_mix.hpp")],
+)
+def test_native_build_sources_are_excluded_from_wheel(
+    tmp_path: Path, leak: bool, directory: str, filename: str
+) -> None:
     source = tmp_path / "src"
-    native = source / "number_compiler" / "kernels" / "native_cf"
+    native = source / "number_compiler" / "kernels" / directory
     native.mkdir(parents=True)
-    (native / "continuant.cpp").write_text("int cf();\n")
+    (native / filename).write_text("// native build fixture\n")
     wheel = tmp_path / "package.whl"
     with ZipFile(wheel, "w") as archive:
         if leak:
-            archive.writestr("number_compiler/kernels/native_cf/continuant.cpp", "")
+            archive.writestr(f"number_compiler/kernels/{directory}/{filename}", "")
     if leak:
         with pytest.raises(ValueError, match="extra_package_files"):
             validate_wheel_contents(wheel, source)

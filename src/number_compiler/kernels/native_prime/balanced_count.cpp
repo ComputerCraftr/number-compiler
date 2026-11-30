@@ -4,6 +4,7 @@
 #define PY_SSIZE_T_CLEAN
 #endif
 #include <Python.h>
+#include "../native_common/hash_mix.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -147,10 +148,8 @@ struct TerminalCache {
     }
     Entry& slot(U v,Budget& b) {
         // Constant two-entry bucket probe, metered as one bounded operation.
-        b.tick(); U h=v;
-        h=(h^(h>>30))*0xbf58476d1ce4e5b9ULL;
-        h=(h^(h>>27))*0x94d049bb133111ebULL;
-        h^=h>>31;
+        b.tick();
+        U h = number_compiler::native::mix64(v);
         Entry* x=&slots[2*(h&((capacity/2)-1))]; Entry* y=x+1;
         if(x->cut==v) return *x;
         if(y->cut==v) return *y;

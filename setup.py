@@ -5,6 +5,7 @@ from runpy import run_path
 from setuptools import Extension, setup
 
 source = "src/number_compiler/kernels/native_reverse/"
+shared_hash = "src/number_compiler/kernels/native_common/hash_mix.hpp"
 extensions: list[Extension] = []
 requested = run_path("src/number_compiler/kernels/_native_build.py")[
     "requested_extensions"
@@ -18,7 +19,8 @@ if "_reflected_multiply" in requested:
                 source + "reflected_multiply_bindings.cpp",
                 source + "rev10.cpp",
             ],
-            depends=[
+            depends=[shared_hash]
+            + [
                 source + name
                 for name in (
                     "c0_pointed_aperture.hpp",
@@ -49,7 +51,8 @@ if "_reverse_quotients" in requested:
                     "rev10.cpp",
                 )
             ],
-            depends=[
+            depends=[shared_hash]
+            + [
                 source + name
                 for name in (
                     "causal_add.hpp",
@@ -109,7 +112,10 @@ if "_prime_count" in requested:
         Extension(
             "number_compiler.kernels._prime_count",
             sources=["src/number_compiler/kernels/native_prime/balanced_count.cpp"],
-            depends=["src/number_compiler/kernels/native_prime/wordram_band.hpp"],
+            depends=[
+                "src/number_compiler/kernels/native_prime/wordram_band.hpp",
+                shared_hash,
+            ],
             define_macros=[("PY_SSIZE_T_CLEAN", None)],
             extra_compile_args=["-std=c++20"],
             language="c++",

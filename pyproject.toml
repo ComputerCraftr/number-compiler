@@ -35,6 +35,7 @@ number_compiler = [
 ]
 
 [tool.setuptools.exclude-package-data]
+"number_compiler.kernels.native_common" = ["*.hpp"]
 "number_compiler.kernels.native_reverse" = ["*.cpp", "*.hpp"]
 "number_compiler.kernels.native_cf" = ["*.cpp", "*.hpp"]
 "number_compiler.kernels.native_collatz" = ["*.cpp"]

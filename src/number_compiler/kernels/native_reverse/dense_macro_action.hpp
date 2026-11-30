@@ -3,6 +3,7 @@
 
 // Exact spatial composition of one
 // full packed temporal band. No physical position or elapsed time is a key.
+#include "../native_common/hash_mix.hpp"
 #include "cartier_lie_ring.hpp"
 #include "dense_digitplanes.hpp"
 #include <bit>
@@ -25,13 +26,9 @@ namespace macro_detail {
 struct Refused {};
 using Id = std::uint32_t;
 inline std::size_t mix(std::size_t h, Word x) {
-    x ^= x >> 30;
-    x *= UINT64_C(0xbf58476d1ce4e5b9);
-    x ^= x >> 27;
-    x *= UINT64_C(0x94d049bb133111eb);
-    x ^= x >> 31;
-    return h ^
-           (static_cast<std::size_t>(x) + 0x9e3779b9U + (h << 6) + (h >> 2));
+    const auto mixed = number_compiler::native::mix64(x);
+    return h ^ (static_cast<std::size_t>(mixed) + 0x9e3779b9U + (h << 6) +
+                (h >> 2));
 }
 
 // Only nonzero symbols in each live one-hot plane are necessary. The zero
