@@ -1857,3 +1857,7 @@ session Comma_Symbolic_Future_N2_Child_4748 in comma_symbolic_future_n2_child_47
   options [document = false, quick_and_dirty = false]
   theories
     Comma_M204_N2_Child_4748
+
+session Comma_Source20_Symbolic_Cut_Unique in comma_source20_symbolic_cut_unique = Comma_Source20_Symbolic_Weighted +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Source20_Symbolic_Cut_Unique
