@@ -30,8 +30,10 @@ from number_compiler.hashlife.tiles.tiles import TileArena, TileID, TileLease
 from number_compiler.projection.digit_terminal import DigitNormalizeBlockEffect
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.stores import LedgerDict
-from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
-from number_compiler.sequences.collatz.tile_family_hooks import (
+from number_compiler.sequences.collatz.execution.block_power import (
+    CollatzPhysicalBlockEffect,
+)
+from number_compiler.sequences.collatz.execution.tile_family_hooks import (
     collatz_runtime_tile_hooks,
 )
 from tests.support.tile_kernel import literal_tile_output as _step

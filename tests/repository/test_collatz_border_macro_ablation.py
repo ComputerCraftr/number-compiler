@@ -5,7 +5,9 @@ import pytest
 from devtools.benchmarks import collatz_border_macro_ablation as benchmark
 from devtools.benchmarks.collatz_border_macro_ablation import Sample
 from devtools.verification.oracles.sequence_arithmetic import collatz_literal
-from number_compiler.sequences.collatz.border_harmonic_ring import PeriodicTail6305Ring
+from number_compiler.sequences.collatz.carry_boundary.border_harmonic_ring import (
+    PeriodicTail6305Ring,
+)
 
 
 def test_packet_reads_consumed_macro_counters_from_execution_metrics() -> None:
@@ -56,12 +58,16 @@ def test_all_selector_ablation_disables_named_and_mixed_selector() -> None:
     from importlib import import_module
 
     execution = import_module(
-        "number_compiler.sequences.collatz.temporal_border_return_execution"
+        "number_compiler.sequences.collatz.execution.temporal_border_return_execution"
     )
-    unified = import_module("number_compiler.sequences.collatz.unified_skew_admission")
-    mixed = import_module("number_compiler.sequences.collatz.temporal_mixed_execution")
+    unified = import_module(
+        "number_compiler.sequences.collatz.admission.unified_skew_admission"
+    )
+    mixed = import_module(
+        "number_compiler.sequences.collatz.execution.temporal_mixed_execution"
+    )
     conditional = import_module(
-        "number_compiler.sequences.collatz.conditional_scheduler_adapter"
+        "number_compiler.sequences.collatz.execution.conditional_scheduler_adapter"
     )
     original = (
         execution.select_border_return_macro,

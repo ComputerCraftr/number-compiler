@@ -2,10 +2,10 @@
 
 from number_compiler.api.number_api import NumberCompiler, PoweredCollatzTermPayload
 from number_compiler.api.query_types import CollatzTermQuery
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
-from number_compiler.sequences.collatz.physical_images import (
+from number_compiler.sequences.collatz.admission.physical_images import (
     CollatzPhysicalImageWorkspace,
 )
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 
 
 def assert_branch_segments(

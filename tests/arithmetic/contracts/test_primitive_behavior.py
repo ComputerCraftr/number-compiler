@@ -42,8 +42,10 @@ from number_compiler.hashlife.interfaces.primitive_behavior import (
 from number_compiler.resources.ledger import LedgerSnapshot, ResourceLedger
 from number_compiler.resources.metric_collection import collect_ledger_metrics
 from number_compiler.resources.ownership import audit_execution_ownership
-from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
-from number_compiler.sequences.collatz.tile_family_hooks import (
+from number_compiler.sequences.collatz.execution.block_power import (
+    CollatzPhysicalBlockEffect,
+)
+from number_compiler.sequences.collatz.execution.tile_family_hooks import (
     collatz_runtime_tile_hooks,
 )
 from tests.support.assertions import assert_rejected_atomically

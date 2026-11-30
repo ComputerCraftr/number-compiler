@@ -21,7 +21,7 @@ forbidden = {
     "number_compiler.hashlife.tiles.tile_results",
     "number_compiler.resources.causal_workspace",
     "number_compiler.resources.tile_dependency_leases",
-    "number_compiler.sequences.collatz.physical_support",
+    "number_compiler.sequences.collatz.admission.physical_support",
 }
 
 class RejectPhysicalImports(importlib.abc.MetaPathFinder):

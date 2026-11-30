@@ -16,7 +16,7 @@ from number_compiler.arithmetic.formula.formula import FormulaArena
 from number_compiler.arithmetic.formula.types import RadixSpec
 from number_compiler.projection.collatz_orbits.binary import collatz_values
 from number_compiler.resources.instrumentation import formula_radix_residue
-from number_compiler.sequences.collatz.orbit import collatz_monoid_metrics
+from number_compiler.sequences.collatz.execution.orbit import collatz_monoid_metrics
 from number_compiler.sequences.reverse_add.digits import reverse_add_orbit_formulas
 
 

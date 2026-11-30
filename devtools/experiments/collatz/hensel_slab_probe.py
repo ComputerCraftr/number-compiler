@@ -10,8 +10,10 @@ from unittest.mock import patch
 from devtools.experiments.collatz.hensel_slabs import HenselSlabArena
 from devtools.verification import exact_oracle
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
-from number_compiler.sequences.collatz.frame import CollatzAffineSuffixGerm
-from number_compiler.sequences.collatz.hensel_cylinders import (
+from number_compiler.sequences.collatz.carry_boundary.frame import (
+    CollatzAffineSuffixGerm,
+)
+from number_compiler.sequences.collatz.carry_boundary.hensel_cylinders import (
     HenselAffineBlock,
     HenselCylinder,
 )

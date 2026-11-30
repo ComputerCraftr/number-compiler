@@ -28,8 +28,10 @@ from number_compiler.resources.metric_registry import NODE_ROLE_GROUPS
 from number_compiler.resources.ownership import audit_execution_ownership
 from number_compiler.resources.payload_audit import audit_registered_payloads
 from number_compiler.resources.stores import LedgerList
-from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
-from number_compiler.sequences.collatz.tile_family_hooks import (
+from number_compiler.sequences.collatz.execution.block_power import (
+    CollatzPhysicalBlockEffect,
+)
+from number_compiler.sequences.collatz.execution.tile_family_hooks import (
     collatz_runtime_tile_hooks,
 )
 from tests.support.diamond_quotient import curried_increment

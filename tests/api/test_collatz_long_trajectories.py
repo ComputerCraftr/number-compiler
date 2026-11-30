@@ -13,7 +13,7 @@ import pytest
 
 from number_compiler.api.cli import main
 from number_compiler.hashlife.execution.tile_causal import CausalTileEngine
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 
 
 @dataclass(frozen=True)

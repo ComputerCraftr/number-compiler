@@ -16,8 +16,8 @@ from number_compiler.arithmetic.functions.finite_function_types import (
 from number_compiler.hashlife.execution.tile_application import TileApplication
 from number_compiler.hashlife.execution.tile_kernel import PrimitiveTileKernelAdapter
 from number_compiler.hashlife.interfaces.semantic_bits import FactoredFunctionID
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
-from number_compiler.sequences.collatz.power import CollatzEventArena
+from number_compiler.sequences.collatz.carry_boundary.power import CollatzEventArena
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 
 
 def _forbidden(*args: object, **kwargs: object) -> Never:
@@ -56,7 +56,7 @@ def test_physical_clock_cli_uses_bound_interface(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from number_compiler.sequences.collatz import raw_field
+    from number_compiler.sequences.collatz.carry_boundary import raw_field
 
     monkeypatch.setattr(CollatzEventArena, "__init__", _forbidden)
     monkeypatch.setattr(
@@ -236,7 +236,7 @@ def test_width_tape_clock_reuses_the_admitted_run(
     seed: int, ticks: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from number_compiler.api.cylinder_observation import observe_physical_clock
-    from number_compiler.sequences.collatz import temporal_run_quotient
+    from number_compiler.sequences.collatz.carry_boundary import temporal_run_quotient
 
     term = PoweredCollatzTerm(seed, ticks)
     term.s_arithmetic_clock()

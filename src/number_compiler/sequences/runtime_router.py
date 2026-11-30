@@ -43,7 +43,7 @@ def build_certified_field_application(
     family_hooks = compiler.family_hooks
     pair_transfer_factory = None
     if certificate.family == "collatz":
-        from number_compiler.sequences.collatz.tile_family_hooks import (
+        from number_compiler.sequences.collatz.execution.tile_family_hooks import (
             collatz_tile_hooks_for_effect,
         )
 

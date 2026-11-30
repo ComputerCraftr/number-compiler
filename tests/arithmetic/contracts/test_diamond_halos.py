@@ -11,8 +11,10 @@ from number_compiler.hashlife.actions.lazy_compiler import LazyCompiler
 from number_compiler.hashlife.observation.hashlife_projection import HashLifeBlockIndex
 from number_compiler.projection.digit_terminal import DigitNormalizeBlockEffect
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
-from number_compiler.sequences.collatz.tile_family_hooks import (
+from number_compiler.sequences.collatz.execution.block_power import (
+    CollatzPhysicalBlockEffect,
+)
+from number_compiler.sequences.collatz.execution.tile_family_hooks import (
     collatz_tile_hooks_for_effect,
 )
 from tests.support.diamond_halos import suffix_parity

@@ -20,7 +20,7 @@ from number_compiler.arithmetic.formula.formula import (
     formula_metrics,
 )
 from number_compiler.resources.instrumentation import ResidueChannel, residue_bundle
-from number_compiler.sequences.collatz.orbit import (
+from number_compiler.sequences.collatz.execution.orbit import (
     BINARY,
     CollatzStep,
     collatz_successor_formula,

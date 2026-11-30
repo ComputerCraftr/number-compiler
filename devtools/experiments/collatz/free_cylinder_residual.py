@@ -37,14 +37,14 @@ from devtools.experiments.collatz.free_cylinder_moore import (
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.functions.decision import MultiTerminalDecisionArena
-from number_compiler.sequences.collatz.hensel_cylinders import (
+from number_compiler.sequences.collatz.admission.physical_support import (
+    PhysicalSupport,
+    PhysicalSupportArena,
+)
+from number_compiler.sequences.collatz.carry_boundary.hensel_cylinders import (
     MAX_CYLINDER_BITS,
     HenselAffineBlock,
     HenselCylinder,
-)
-from number_compiler.sequences.collatz.physical_support import (
-    PhysicalSupport,
-    PhysicalSupportArena,
 )
 
 

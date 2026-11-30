@@ -9,7 +9,9 @@ from typing import cast
 
 from devtools.paths import isabelle_root
 from number_compiler.arithmetic.functions.finite_port_action import PortVariable
-from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
+from number_compiler.sequences.collatz.execution.block_power import (
+    CollatzPhysicalBlockEffect,
+)
 from tests.support.tile_kernel import make_tile_runtime
 
 

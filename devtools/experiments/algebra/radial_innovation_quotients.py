@@ -30,19 +30,19 @@ from number_compiler.arithmetic.formula.symmetry_frame import (
 from number_compiler.arithmetic.polynomials.cyclotomic_transport import (
     power_two_cyclotomic_radial_quotient,
 )
-from number_compiler.sequences.collatz.frame import (
+from number_compiler.sequences.collatz.carry_boundary.frame import (
     CollatzFixedPointPadicFrame,
     collatz_affine_suffix_valuations_value,
     collatz_affine_suffix_valuations_word,
     collatz_radix4_frame_factorization,
     fixed_frame_future_collision,
 )
-from number_compiler.sequences.collatz.pair import (
+from number_compiler.sequences.collatz.carry_boundary.pair import (
     accelerated_odd_collatz,
     valuation_itinerary_slab,
 )
-from number_compiler.sequences.collatz.parity import collatz_slab_padic3
-from number_compiler.sequences.collatz.root_germs import RationalPadicRootGerm
+from number_compiler.sequences.collatz.carry_boundary.parity import collatz_slab_padic3
+from number_compiler.sequences.collatz.execution.root_germs import RationalPadicRootGerm
 
 
 @dataclass(frozen=True, slots=True)

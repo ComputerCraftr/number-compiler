@@ -18,7 +18,9 @@ from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.antihydra.arithmetic_images import (
     ANTIHYDRA_ARITHMETIC_LAW,
 )
-from number_compiler.sequences.collatz.physical_images import COLLATZ_PHYSICAL_LAW
+from number_compiler.sequences.collatz.admission.physical_images import (
+    COLLATZ_PHYSICAL_LAW,
+)
 
 
 @pytest.mark.parametrize("law", (COLLATZ_PHYSICAL_LAW, ANTIHYDRA_ARITHMETIC_LAW))

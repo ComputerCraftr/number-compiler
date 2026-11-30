@@ -6,7 +6,7 @@ import pytest
 
 from number_compiler.api import cli, cli_render
 from number_compiler.api.cli_requests import parse_request
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 from tests.support.assertions import forbid_explicit_lowering
 
 

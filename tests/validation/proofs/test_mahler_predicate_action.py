@@ -149,7 +149,7 @@ def test_odd_event_cursor_does_not_scan_irregular_high_source(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from number_compiler.arithmetic.automata import program_word
-    from number_compiler.sequences.collatz import root_germs
+    from number_compiler.sequences.collatz.execution import root_germs
 
     word = program_word.from_values((3,) + tuple(i % 4 for i in range(256)))
     original_runs = program_word.iter_runs

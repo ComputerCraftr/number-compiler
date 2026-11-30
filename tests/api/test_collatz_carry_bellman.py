@@ -6,8 +6,8 @@ import pytest
 
 from number_compiler.api.cli import main
 from number_compiler.arithmetic.contracts.input_validation import string_keyed_mapping
-from number_compiler.sequences.collatz import future_carry_bellman
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.carry_boundary import future_carry_bellman
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 
 
 @pytest.mark.parametrize(

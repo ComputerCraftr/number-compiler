@@ -7,7 +7,7 @@ from number_compiler.hashlife.interfaces.semantic_bits import (
     BitFunctionArena,
     FactoredFunctionID,
 )
-from number_compiler.sequences.collatz.output_morphism import (
+from number_compiler.sequences.collatz.execution.output_morphism import (
     CARRY,
     DIGIT,
     RESIDUAL_SHIFT,

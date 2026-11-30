@@ -22,7 +22,7 @@ from number_compiler.arithmetic.fields.radix import bit_width
 from number_compiler.arithmetic.polynomials.digit_convolution import (
     binary_square_sign_representative,
 )
-from number_compiler.sequences.collatz.parity import collatz_parity_word
+from number_compiler.sequences.collatz.carry_boundary.parity import collatz_parity_word
 
 S = TypeVar("S", bound=Hashable)
 ObservationT = TypeVar("ObservationT", bound=Hashable)

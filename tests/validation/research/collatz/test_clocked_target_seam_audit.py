@@ -6,7 +6,9 @@ import pytest
 
 from devtools.experiments.collatz.collatz_clocked_target_seam_probe import build_report
 from devtools.verification.endpoint_seam_audit import BoundedEndpointPowerArena
-from number_compiler.sequences.collatz.pair import accelerated_odd_collatz
+from number_compiler.sequences.collatz.carry_boundary.pair import (
+    accelerated_odd_collatz,
+)
 
 
 def _step(value: int) -> int:

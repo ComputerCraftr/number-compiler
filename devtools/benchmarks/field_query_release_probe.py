@@ -151,7 +151,9 @@ def _no_microblock(*_args: object, **_kwargs: object) -> None:
 def worker(family: str, horizon: int) -> dict[str, object]:
     from number_compiler.projection.microblock_cache import MicroblockCache
     from number_compiler.projection.point_response import PointResponseRegister
-    from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+    from number_compiler.sequences.collatz.execution.block_power import (
+        PoweredCollatzTerm,
+    )
     from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
 
     source_before = git_source(ROOT)

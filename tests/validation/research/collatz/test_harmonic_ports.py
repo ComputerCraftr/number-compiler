@@ -26,7 +26,9 @@ from number_compiler.arithmetic.polynomials.primary_jet import (
     primary_jet_add,
     primary_jet_multiply,
 )
-from number_compiler.sequences.collatz.hensel_cylinders import HenselCylinder
+from number_compiler.sequences.collatz.carry_boundary.hensel_cylinders import (
+    HenselCylinder,
+)
 
 
 def test_two_wire_projection_and_spatial_associativity() -> None:

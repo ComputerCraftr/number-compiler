@@ -10,8 +10,10 @@ from number_compiler.api import cli, cli_render
 from number_compiler.arithmetic.fields.homogeneous_growth import (
     GrowthArithmeticEvaluator,
 )
-from number_compiler.sequences.collatz.border_identity import CollatzSegmentIdentity
-from number_compiler.sequences.collatz.radial_boundary_coupling import (
+from number_compiler.sequences.collatz.carry_boundary.border_identity import (
+    CollatzSegmentIdentity,
+)
+from number_compiler.sequences.collatz.carry_boundary.radial_boundary_coupling import (
     CollatzRadialBoundarySeam,
 )
 

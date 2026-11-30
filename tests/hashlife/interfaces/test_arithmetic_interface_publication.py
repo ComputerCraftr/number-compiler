@@ -26,8 +26,10 @@ from number_compiler.resources.stores import (
     LedgerDict,
     TrackedDict,
 )
-from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
-from number_compiler.sequences.collatz.tile_family_hooks import (
+from number_compiler.sequences.collatz.execution.block_power import (
+    CollatzPhysicalBlockEffect,
+)
+from number_compiler.sequences.collatz.execution.tile_family_hooks import (
     collatz_runtime_tile_hooks,
 )
 from tests.support.diamond_quotient import division_interface

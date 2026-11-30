@@ -46,8 +46,12 @@ from number_compiler.arithmetic.polynomials.digit_convolution import (
 from number_compiler.arithmetic.polynomials.digit_cyclotomic import CyclotomicDigitBlock
 from number_compiler.arithmetic.polynomials.polynomial import polynomial_remainder_monic
 from number_compiler.arithmetic.polynomials.primary_jet import primary_jet_from_digits
-from number_compiler.sequences.collatz.pair import accelerated_odd_collatz
-from number_compiler.sequences.collatz.raw_field import CollatzRawDigitField
+from number_compiler.sequences.collatz.carry_boundary.pair import (
+    accelerated_odd_collatz,
+)
+from number_compiler.sequences.collatz.carry_boundary.raw_field import (
+    CollatzRawDigitField,
+)
 
 if TYPE_CHECKING:
     from number_compiler.arithmetic.carry.carry_normalization import NormalizationDefect

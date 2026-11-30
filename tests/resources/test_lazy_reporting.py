@@ -104,7 +104,9 @@ def test_field_name_alone_cannot_disguise_an_unbounded_future_coefficient() -> N
 
 def test_radix_registry_audits_actual_projection_and_rejects_hidden_payloads() -> None:
     from number_compiler.projection.lazy_radix import collatz_radix_digit
-    from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+    from number_compiler.sequences.collatz.execution.block_power import (
+        PoweredCollatzTerm,
+    )
 
     term = PoweredCollatzTerm(27, 4)
     assert collatz_radix_digit(term, 3, 0) == 2
@@ -130,7 +132,9 @@ def test_radix_registry_audits_actual_projection_and_rejects_hidden_payloads() -
 def test_public_powered_metrics_do_not_run_payload_audits() -> None:
     from unittest.mock import patch
 
-    from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+    from number_compiler.sequences.collatz.execution.block_power import (
+        PoweredCollatzTerm,
+    )
 
     term = PoweredCollatzTerm(27, 16)
     assert term.digit(0) in (0, 1)

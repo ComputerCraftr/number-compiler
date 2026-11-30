@@ -33,11 +33,14 @@ from number_compiler.arithmetic.carry.collatz_output_quotient import (
 )
 from number_compiler.arithmetic.fields.radix import digits_lsd, value_from_lsd_digits
 from number_compiler.arithmetic.fields.two_adic import v2_positive
-from number_compiler.sequences.collatz import radix64_transducer, raw_field
-from number_compiler.sequences.collatz.raw_field import (
+from number_compiler.sequences.collatz.carry_boundary import (
+    radix64_transducer,
+    raw_field,
+)
+from number_compiler.sequences.collatz.carry_boundary.raw_field import (
     summarize_collatz_sentinel_boundaries,
 )
-from number_compiler.sequences.collatz.root_germs import (
+from number_compiler.sequences.collatz.execution.root_germs import (
     PadicAngularBoundaryGerm,
     RationalPadicRootGerm,
 )

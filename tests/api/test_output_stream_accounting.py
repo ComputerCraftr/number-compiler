@@ -17,7 +17,7 @@ from number_compiler.resources.output_stream_metrics import (
     measured_output_stream,
 )
 from number_compiler.sequences.antihydra.runtime import AntihydraArithmeticTerm
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
 
 

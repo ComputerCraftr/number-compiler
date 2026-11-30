@@ -9,7 +9,7 @@ from number_compiler.arithmetic.fields.digit_formula import (
 )
 from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.arithmetic.formula.formula import FormulaArena, formula_metrics
-from number_compiler.sequences.collatz.raw_field import (
+from number_compiler.sequences.collatz.carry_boundary.raw_field import (
     CollatzSentinelFormulaStep,
     CollatzSentinelStep,
     accelerated_collatz_sentinel_formula_step,

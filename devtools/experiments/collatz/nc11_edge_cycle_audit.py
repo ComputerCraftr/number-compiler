@@ -8,13 +8,13 @@ from pathlib import Path
 
 from devtools.paths import report_output
 from devtools.verification.oracles.sequence_arithmetic import collatz_literal
-from number_compiler.sequences.collatz.border_identity import (
+from number_compiler.sequences.collatz.carry_boundary.border_identity import (
     ENTRY_0563,
     ENTRY_4721,
     ENTRY_26847_PHASES,
     BoundaryActionIdentity,
 )
-from number_compiler.sequences.collatz.boundary_macros import (
+from number_compiler.sequences.collatz.carry_boundary.boundary_macros import (
     boundary_metric_suffix,
     select_boundary_macro,
     validate_boundary_macro,

@@ -45,7 +45,7 @@ from number_compiler.arithmetic.fields.skew_transfer import SkewTransfer
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.stores import LedgerDict, LedgerList
 from number_compiler.sequences.antihydra.blocks import arithmetic_kernel
-from number_compiler.sequences.collatz.root_germs import (
+from number_compiler.sequences.collatz.execution.root_germs import (
     RationalPadicRootGerm,
     RationalPadicRootMismatch,
 )

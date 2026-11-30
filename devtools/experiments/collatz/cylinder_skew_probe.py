@@ -5,9 +5,13 @@ from __future__ import annotations
 import json
 
 from number_compiler.api.cylinder_observation import observe_collatz
-from number_compiler.sequences.collatz.clock_observers import CollatzClockObservers
-from number_compiler.sequences.collatz.observation_kind import CollatzObservationKind
-from number_compiler.sequences.collatz.power import CollatzEventArena
+from number_compiler.sequences.collatz.carry_boundary.power import CollatzEventArena
+from number_compiler.sequences.collatz.execution.clock_observers import (
+    CollatzClockObservers,
+)
+from number_compiler.sequences.collatz.execution.observation_kind import (
+    CollatzObservationKind,
+)
 
 
 def run_probe() -> dict[str, object]:

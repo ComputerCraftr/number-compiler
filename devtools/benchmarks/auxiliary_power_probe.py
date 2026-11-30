@@ -5,7 +5,7 @@ from __future__ import annotations
 from devtools.benchmarks.reporting import write_json_report
 from devtools.paths import report_directory, repository_root
 from devtools.runs import run_reported
-from number_compiler.sequences.collatz.power import (
+from number_compiler.sequences.collatz.carry_boundary.power import (
     CollatzPowerArena,
     collatz_apply_word,
     collatz_branch_word,

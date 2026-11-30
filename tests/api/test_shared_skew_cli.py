@@ -20,7 +20,7 @@ from number_compiler.hashlife.execution.source_image_inventory import (
 )
 from number_compiler.hashlife.execution.tile_causal import CausalTileEngine
 from number_compiler.hashlife.execution.tile_scheduler import TileScheduler
-from number_compiler.sequences.collatz.physical_images import (
+from number_compiler.sequences.collatz.admission.physical_images import (
     CollatzPhysicalImageWorkspace,
 )
 from number_compiler.sequences.prime.select import PrimePrefixRank

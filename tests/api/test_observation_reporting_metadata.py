@@ -19,8 +19,8 @@ from number_compiler.sequences.antihydra.runtime import (
     AntihydraArithmeticTerm,
     run,
 )
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
-from number_compiler.sequences.collatz.observation_kind import (
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.observation_kind import (
     CollatzObservationKind,
 )
 from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm

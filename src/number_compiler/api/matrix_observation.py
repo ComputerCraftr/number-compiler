@@ -194,7 +194,7 @@ def collatz_transfer(
     context: QueryContext, request: MatrixRequest
 ) -> dict[str, object]:
     from number_compiler.api.number_api import PoweredCollatzTermPayload
-    from number_compiler.sequences.collatz.named_border_carry_matrix import (
+    from number_compiler.sequences.collatz.carry_boundary.named_border_carry_matrix import (
         powered_from_term,
     )
 

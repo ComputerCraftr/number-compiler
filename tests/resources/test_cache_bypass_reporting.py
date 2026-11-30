@@ -12,7 +12,7 @@ from number_compiler.resources.temporal_diagnostics import (
 from number_compiler.sequences.antihydra import mahler_cache
 from number_compiler.sequences.antihydra.mahler_action import associated_action
 from number_compiler.sequences.antihydra.runtime import AntihydraArithmeticTerm
-from number_compiler.sequences.collatz.source_cylinder_cache import (
+from number_compiler.sequences.collatz.admission.source_cylinder_cache import (
     CollatzDyadicMacros,
 )
 
@@ -103,7 +103,7 @@ def test_disabled_store_is_not_a_capacity_refusal(
     from number_compiler.sequences.antihydra.arithmetic_images import (
         ANTIHYDRA_ARITHMETIC_LAW,
     )
-    from number_compiler.sequences.collatz import source_cylinder_cache
+    from number_compiler.sequences.collatz.admission import source_cylinder_cache
 
     cache = ProcessCache(enabled=False)
     for module in (

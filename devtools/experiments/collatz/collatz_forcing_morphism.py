@@ -17,7 +17,9 @@ from number_compiler.arithmetic.fields.dyadic_tile import (
     align_span,
     first_symbol,
 )
-from number_compiler.sequences.collatz.frame import CollatzFixedPointPadicFrame
+from number_compiler.sequences.collatz.carry_boundary.frame import (
+    CollatzFixedPointPadicFrame,
+)
 
 
 @dataclass(frozen=True, slots=True)

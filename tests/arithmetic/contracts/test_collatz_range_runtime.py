@@ -11,7 +11,7 @@ from number_compiler.arithmetic.contracts.scoped_handles import ArenaToken, Exac
 from number_compiler.arithmetic.contracts.source_geometry import SourceGeometry
 from number_compiler.hashlife.execution.field_images import SourceCellArena
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.collatz.range_runtime import (
+from number_compiler.sequences.collatz.execution.range_runtime import (
     CollatzRadix4RangeArena,
     CollatzRadix4RangeID,
 )

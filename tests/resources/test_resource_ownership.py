@@ -15,7 +15,7 @@ from devtools.paths import repository_root
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.ownership import audit_execution_ownership
 from number_compiler.resources.stores import LedgerDict
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
 from number_compiler.sequences.reverse_add.source_images import (
     ReverseSourceImageAdapter,

@@ -40,7 +40,7 @@ from number_compiler.api.query_types import (
     ReverseAddTermQuery,
 )
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
-from number_compiler.sequences.collatz.observation_kind import (
+from number_compiler.sequences.collatz.execution.observation_kind import (
     CollatzObservationKind,
 )
 
@@ -552,7 +552,7 @@ def observe_collatz(context: QueryContext, name: ObservationId) -> Packet:
             coordinates=(("physical_ticks",),),
         )
     if name is ObservationId.TEMPORAL_CARRY_BELLMAN:
-        from number_compiler.sequences.collatz.future_carry_bellman import (
+        from number_compiler.sequences.collatz.carry_boundary.future_carry_bellman import (
             centered_carry_signal,
         )
 

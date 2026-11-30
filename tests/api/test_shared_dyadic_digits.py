@@ -13,10 +13,10 @@ from number_compiler.sequences.antihydra.arithmetic_images import (
     AntihydraArithmeticImageWorkspace,
 )
 from number_compiler.sequences.antihydra.runtime import AntihydraArithmeticTerm
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
-from number_compiler.sequences.collatz.physical_images import (
+from number_compiler.sequences.collatz.admission.physical_images import (
     CollatzPhysicalImageWorkspace,
 )
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 
 
 @pytest.mark.parametrize("steps", (0, 1, 2, 63, 64, 65, 130, 257, 1024))

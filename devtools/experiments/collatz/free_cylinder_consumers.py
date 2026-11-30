@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from number_compiler.sequences.collatz.hensel_cylinders import (
+from number_compiler.sequences.collatz.admission.physical_support import PhysicalSupport
+from number_compiler.sequences.collatz.carry_boundary.hensel_cylinders import (
     HenselAffineBlock,
     HenselCylinder,
 )
-from number_compiler.sequences.collatz.physical_support import PhysicalSupport
 
 
 @dataclass(frozen=True, slots=True)

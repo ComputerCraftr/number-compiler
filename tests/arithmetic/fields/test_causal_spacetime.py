@@ -127,7 +127,7 @@ def test_collatz_spacetime_one_event_is_canonical_field_arithmetic_without_scala
 def test_collatz_event_dag_is_built_from_canonical_field_steps_not_whole_germs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import number_compiler.sequences.collatz.germ_cache as old_germs
+    import number_compiler.sequences.collatz.execution.germ_cache as old_germs
 
     def forbidden_advance(*_args: object, **_kwargs: object) -> object:
         raise AssertionError("whole-germ advance used")

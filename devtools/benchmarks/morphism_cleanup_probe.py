@@ -15,13 +15,18 @@ from devtools.experiments.collatz.collatz_frame_projection import (
 )
 from devtools.paths import report_output
 from number_compiler.arithmetic.automata.program_word import from_runs
-from number_compiler.sequences.collatz.pair import accelerated_odd_collatz
-from number_compiler.sequences.collatz.parity import (
+from number_compiler.sequences.collatz.carry_boundary.pair import (
+    accelerated_odd_collatz,
+)
+from number_compiler.sequences.collatz.carry_boundary.parity import (
     CollatzParityTimeOperator,
     CollatzValuationCursor,
     CollatzValuationSchedule,
 )
-from number_compiler.sequences.collatz.power import CollatzEventArena, CollatzPowerArena
+from number_compiler.sequences.collatz.carry_boundary.power import (
+    CollatzEventArena,
+    CollatzPowerArena,
+)
 
 
 def _collatz_event_control() -> dict[str, object]:

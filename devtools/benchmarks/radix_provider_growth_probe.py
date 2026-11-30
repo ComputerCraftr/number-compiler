@@ -18,7 +18,7 @@ from devtools.checks.validation_policy import (
 )
 from devtools.git_source import git_source, same_git_revision
 from devtools.paths import repository_root
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 
 ROOT = repository_root()
 

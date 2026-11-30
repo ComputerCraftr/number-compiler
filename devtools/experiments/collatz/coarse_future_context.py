@@ -14,7 +14,7 @@ from number_compiler.arithmetic.fields.branch_quotients import (
     PRIME_BANK,
     PrimeBucketWorkspace,
 )
-from number_compiler.sequences.collatz.saturated_future import (
+from number_compiler.sequences.collatz.carry_boundary.saturated_future import (
     SaturatedCollatzOccurrence,
 )
 

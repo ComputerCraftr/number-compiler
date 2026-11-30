@@ -9,8 +9,10 @@ from devtools.experiments.collatz.collatz_symbolic_action import (
     CollatzSymbolicActionArena,
 )
 from devtools.experiments.collatz.lazy_collatz import LazyCollatzApplication
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
-from number_compiler.sequences.collatz.germ_cache import CollatzGermTransitionCache
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.germ_cache import (
+    CollatzGermTransitionCache,
+)
 from tests.support.reference_arithmetic import (
     physical_collatz_literal as _physical_oracle,
 )

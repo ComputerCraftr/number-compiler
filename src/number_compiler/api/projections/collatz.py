@@ -23,7 +23,9 @@ if TYPE_CHECKING:
 
 def project(compiler: NumberCompiler, query: CollatzTermQuery) -> ProjectedNumberTerm:
     from number_compiler.api.query_types import CollatzTermQuery
-    from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+    from number_compiler.sequences.collatz.execution.block_power import (
+        PoweredCollatzTerm,
+    )
 
     def valid(owner: PoweredCollatzTerm) -> bool:
         return (

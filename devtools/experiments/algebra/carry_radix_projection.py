@@ -49,8 +49,12 @@ from number_compiler.arithmetic.polynomials.digit_convolution import (
     cyclic_binary_square_add_projection,
     negacyclic_binary_square_projection,
 )
-from number_compiler.sequences.collatz.pair import accelerated_odd_collatz
-from number_compiler.sequences.collatz.raw_field import CollatzRawDigitField
+from number_compiler.sequences.collatz.carry_boundary.pair import (
+    accelerated_odd_collatz,
+)
+from number_compiler.sequences.collatz.carry_boundary.raw_field import (
+    CollatzRawDigitField,
+)
 
 if TYPE_CHECKING:
     from number_compiler.arithmetic.polynomials.digit_convolution import (

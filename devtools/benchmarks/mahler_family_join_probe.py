@@ -26,13 +26,15 @@ from number_compiler.sequences.antihydra.mahler_center_depth_matrix import (
 from number_compiler.sequences.antihydra.mahler_center_exterior_join import (
     MahlerCenterExteriorEvidence,
 )
-from number_compiler.sequences.collatz.dyadic_terminal_cocycle import (
+from number_compiler.sequences.collatz.carry_boundary.dyadic_terminal_cocycle import (
     DyadicTerminalFieldAction,
 )
-from number_compiler.sequences.collatz.named_border_carry_matrix import (
+from number_compiler.sequences.collatz.carry_boundary.named_border_carry_matrix import (
     UnitsCarryMatrix,
 )
-from number_compiler.sequences.collatz.parity_carry_tape import ParityCarryTape
+from number_compiler.sequences.collatz.carry_boundary.parity_carry_tape import (
+    ParityCarryTape,
+)
 
 
 @dataclass(frozen=True, slots=True)

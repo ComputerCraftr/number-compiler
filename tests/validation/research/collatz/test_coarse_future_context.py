@@ -16,8 +16,12 @@ from number_compiler.arithmetic.fields.branch_quotients import (
     prime_lane_after,
 )
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.collatz.pair import accelerated_odd_collatz
-from number_compiler.sequences.collatz.saturated_future import publish_valuation_block
+from number_compiler.sequences.collatz.carry_boundary.pair import (
+    accelerated_odd_collatz,
+)
+from number_compiler.sequences.collatz.carry_boundary.saturated_future import (
+    publish_valuation_block,
+)
 
 
 @pytest.mark.validation

@@ -30,7 +30,7 @@ from number_compiler.resources.primitive_kernel_payload import (
 )
 from number_compiler.resources.semantic_payload import SemanticPayloadRegistry
 from number_compiler.resources.stores import LedgerDict
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 from tests.support.assertions import (
     assert_mutation_rejected,
     assert_rejected_atomically,

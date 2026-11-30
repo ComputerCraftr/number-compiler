@@ -9,7 +9,7 @@ from number_compiler.api.number_api import NumberCompiler
 from number_compiler.arithmetic.automata.program_word import from_runs, from_values
 from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.arithmetic.fields.two_adic import v2_positive
-from number_compiler.sequences.collatz.character import (
+from number_compiler.sequences.collatz.execution.character import (
     collatz_growth_character_value,
     collatz_radial_character_word,
     collatz_radial_characters_word,

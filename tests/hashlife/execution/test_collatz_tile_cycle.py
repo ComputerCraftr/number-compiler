@@ -9,7 +9,7 @@ import pytest
 
 from number_compiler.hashlife.execution.tile_causal import CausalTileEngine
 from number_compiler.resources.payload_audit import audit_registered_payloads
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 from tests.support.assertions import assert_rejected_atomically
 
 

@@ -16,7 +16,7 @@ from number_compiler.api.observation_types import ObservationId
 from number_compiler.api.query_types import TermQuery
 
 if TYPE_CHECKING:
-    from number_compiler.sequences.collatz.source_publisher import (
+    from number_compiler.sequences.collatz.admission.source_publisher import (
         CollatzPublishedPrefix,
     )
 
@@ -344,7 +344,7 @@ def test_collatz_event_cli_consumes_published_support_without_digit_replay(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from number_compiler.sequences.collatz import raw_field
+    from number_compiler.sequences.collatz.carry_boundary import raw_field
 
     monkeypatch.setattr(
         raw_field, "accelerated_collatz_sentinel_step_digits", forbidden
@@ -376,7 +376,7 @@ def test_collatz_event_cli_consumes_published_support_without_digit_replay(
 
 def test_collatz_context_rejects_substituted_published_root() -> None:
     from number_compiler.api.cylinder_observation import observe_collatz
-    from number_compiler.sequences.collatz.observation_kind import (
+    from number_compiler.sequences.collatz.execution.observation_kind import (
         CollatzObservationKind,
     )
 
@@ -402,7 +402,7 @@ def test_collatz_finite_safety_cli_shares_discovery(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from number_compiler.sequences.collatz import saturated_future
+    from number_compiler.sequences.collatz.carry_boundary import saturated_future
 
     original = saturated_future.from_published_prefix
     calls = 0
@@ -469,7 +469,7 @@ def test_unrequested_collatz_safety_does_no_threshold_work(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from number_compiler.sequences.collatz import saturated_future
+    from number_compiler.sequences.collatz.carry_boundary import saturated_future
 
     monkeypatch.setattr(saturated_future, "from_published_prefix", forbidden)
     assert (
@@ -775,7 +775,9 @@ def test_collatz_clock_budget_rejection_precedes_observer_preparation(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+    from number_compiler.sequences.collatz.execution.block_power import (
+        PoweredCollatzTerm,
+    )
 
     for method in (
         "prepare_width_spine",
@@ -816,7 +818,9 @@ def test_failed_collatz_prepare_retries_without_reprojecting(
         QueryRequest,
     )
     from number_compiler.api.query_types import CollatzTermQuery
-    from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+    from number_compiler.sequences.collatz.execution.block_power import (
+        PoweredCollatzTerm,
+    )
 
     project = NumberCompiler.project
     projected: list[TermQuery] = []

@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from number_compiler.api.cylinder_observation import CollatzObservationContext
     from number_compiler.api.registry_adapters import ResolvedObservationAdapter
     from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
-    from number_compiler.sequences.collatz.parity_carry_tape_actions import (
+    from number_compiler.sequences.collatz.carry_boundary.parity_carry_tape_actions import (
         LedgeredParityTapeActions,
     )
     from number_compiler.sequences.double_reverse.temporal_residue_quotient import (
@@ -75,7 +75,7 @@ class QueryContext:
         """Own one lazily demanded parity cache on the selected term's ledger."""
         self._require_open()
         from number_compiler.api.number_api import PoweredCollatzTermPayload
-        from number_compiler.sequences.collatz.parity_carry_tape_actions import (
+        from number_compiler.sequences.collatz.carry_boundary.parity_carry_tape_actions import (
             LedgeredParityTapeActions,
         )
 

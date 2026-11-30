@@ -13,12 +13,12 @@ from number_compiler.arithmetic.formula.formula import (
     FormulaRoot,
     formula_metrics,
 )
-from number_compiler.sequences.collatz.orbit import CollatzStep
-from number_compiler.sequences.collatz.radix import (
+from number_compiler.sequences.collatz.carry_boundary.radix import (
     TERNARY,
     collatz_successor_formula_local_composite_radix,
     collatz_successor_formula_ternary,
 )
+from number_compiler.sequences.collatz.execution.orbit import CollatzStep
 
 
 def _record(

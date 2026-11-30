@@ -11,7 +11,7 @@ from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.antihydra.arithmetic_images import (
     ANTIHYDRA_ARITHMETIC_LAW,
 )
-from number_compiler.sequences.collatz.physical_images import (
+from number_compiler.sequences.collatz.admission.physical_images import (
     COLLATZ_PHYSICAL_LAW,
     CollatzPhysicalImageWorkspace,
 )
@@ -84,7 +84,9 @@ def test_cycleless_first_child_never_constructs_parent_integer(
 def test_public_mixed_collatz_skips_unused_exact_source_assembly(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+    from number_compiler.sequences.collatz.execution.block_power import (
+        PoweredCollatzTerm,
+    )
 
     seed = (1 << 4096) + 27
     expected = seed
@@ -102,9 +104,13 @@ def test_public_mixed_collatz_skips_unused_exact_source_assembly(
 def test_public_power_of_two_skips_mixed_and_d8_discovery(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from number_compiler.sequences.collatz import temporal_run_executor
-    from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
-    from number_compiler.sequences.collatz.temporal_dyadic import D8TemporalTable
+    from number_compiler.sequences.collatz.carry_boundary.temporal_dyadic import (
+        D8TemporalTable,
+    )
+    from number_compiler.sequences.collatz.execution import temporal_run_executor
+    from number_compiler.sequences.collatz.execution.block_power import (
+        PoweredCollatzTerm,
+    )
 
     def forbidden(*_args: object, **_kwargs: object) -> Never:
         raise AssertionError("known homogeneous source entered mixed discovery")

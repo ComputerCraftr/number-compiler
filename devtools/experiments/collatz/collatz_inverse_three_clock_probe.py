@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from number_compiler.sequences.collatz.inverse_three_clock import (
+from number_compiler.sequences.collatz.carry_boundary.inverse_three_clock import (
     ClockedTangentArena,
     InverseThreeClock,
     radix64_cylinder_views,

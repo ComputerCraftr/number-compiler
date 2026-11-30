@@ -12,7 +12,7 @@ from devtools.verification.oracles.sequence_arithmetic import (
 from devtools.verification.oracles.sequence_arithmetic import (
     reverse_add_literal as _reverse_scalar,
 )
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
 
 ROOT = repository_root()

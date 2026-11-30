@@ -33,8 +33,8 @@ from number_compiler.resources.ledger import OwnedMemo, ResourceLedger
 from number_compiler.resources.metric_keys import projection as _projection_keys
 from number_compiler.resources.metric_keys import shared as _shared_keys
 from number_compiler.resources.owned_memo import OwnedMemoAuditSnapshot
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
-from number_compiler.sequences.collatz.cycle import fixed_cycle_target
+from number_compiler.sequences.collatz.admission.cycle import fixed_cycle_target
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 
 
 class RadixProjection:

@@ -46,7 +46,7 @@ from number_compiler.arithmetic.polynomials.digit_convolution import (
     karatsuba_square,
     negacyclic_binary_square_projection,
 )
-from number_compiler.sequences.collatz.parity import (
+from number_compiler.sequences.collatz.carry_boundary.parity import (
     collatz_parity_slab,
     collatz_parity_word,
     collatz_slab_padic3,

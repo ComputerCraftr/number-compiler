@@ -10,7 +10,9 @@ from number_compiler.api.output_schema import CollatzDiagonalPacket
 from number_compiler.hashlife.execution.dyadic_return_runs import RunArithmeticWorkspace
 
 if TYPE_CHECKING:
-    from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+    from number_compiler.sequences.collatz.execution.block_power import (
+        PoweredCollatzTerm,
+    )
 
 
 def diagonal_packet(

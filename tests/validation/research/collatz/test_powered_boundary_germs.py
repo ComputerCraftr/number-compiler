@@ -26,7 +26,7 @@ from number_compiler.sequences.antihydra.arithmetic_images import (
     ANTIHYDRA_ARITHMETIC_LAW,
     AntihydraArithmeticImageWorkspace,
 )
-from number_compiler.sequences.collatz.physical_images import (
+from number_compiler.sequences.collatz.admission.physical_images import (
     COLLATZ_PHYSICAL_LAW,
     CollatzPhysicalImageWorkspace,
 )

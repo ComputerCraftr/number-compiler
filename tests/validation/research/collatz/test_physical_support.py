@@ -8,8 +8,12 @@ from devtools.experiments.collatz.free_cylinder_residual import (
     FreeCylinderResidualArena,
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
-from number_compiler.sequences.collatz.hensel_cylinders import HenselAffineBlock
-from number_compiler.sequences.collatz.physical_support import PhysicalSupportArena
+from number_compiler.sequences.collatz.admission.physical_support import (
+    PhysicalSupportArena,
+)
+from number_compiler.sequences.collatz.carry_boundary.hensel_cylinders import (
+    HenselAffineBlock,
+)
 
 
 def _bits(source: int) -> Callable[[int], int]:

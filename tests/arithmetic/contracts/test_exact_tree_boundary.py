@@ -35,7 +35,7 @@ from number_compiler.arithmetic.fields.dyadic_tile import (
     uniform,
 )
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
 from tests.support.assertions import assert_rejected_atomically
 

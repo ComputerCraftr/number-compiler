@@ -8,8 +8,10 @@ from devtools.experiments.collatz.generate_physical_collatz_four_kernel import b
 from number_compiler.hashlife.actions.lazy_compiler import LazyCompiler
 from number_compiler.hashlife.observation.hashlife_projection import HashLifeBlockIndex
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.collatz.compilation import compile_collatz_physical_power
-from number_compiler.sequences.collatz.tile_family_hooks import (
+from number_compiler.sequences.collatz.execution.compilation import (
+    compile_collatz_physical_power,
+)
+from number_compiler.sequences.collatz.execution.tile_family_hooks import (
     collatz_runtime_tile_hooks,
 )
 

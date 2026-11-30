@@ -17,7 +17,7 @@ from number_compiler.arithmetic.contracts.exact_tree_context import (
     require_endpoint_construction,
 )
 from number_compiler.arithmetic.functions.decision import MultiTerminalDecisionArena
-from number_compiler.sequences.collatz.hensel_cylinders import (
+from number_compiler.sequences.collatz.carry_boundary.hensel_cylinders import (
     HenselAffineBlock,
     HenselCylinder,
 )

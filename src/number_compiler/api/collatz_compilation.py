@@ -15,16 +15,18 @@ from number_compiler.api.sequence_types import (
 from number_compiler.arithmetic.fields.digit_formula import DigitSpec
 from number_compiler.arithmetic.fields.radix import symbol_runs
 from number_compiler.projection.collatz_orbits.binary import collatz_orbit_formulas
-from number_compiler.sequences.collatz.pair import (
+from number_compiler.sequences.collatz.carry_boundary.pair import (
     CollatzValuationState,
 )
-from number_compiler.sequences.collatz.radix import (
+from number_compiler.sequences.collatz.carry_boundary.radix import (
     collatz_orbit_formulas_local_composite_radix,
     collatz_orbit_formulas_ternary,
 )
 
 if TYPE_CHECKING:
-    from number_compiler.sequences.collatz.frame import CollatzFutureValuationRoot
+    from number_compiler.sequences.collatz.carry_boundary.frame import (
+        CollatzFutureValuationRoot,
+    )
 
 
 def compile_collatz(
@@ -74,18 +76,18 @@ def compile_collatz(
     valuation_state_classes = valuation_state_max_bits = 0
     future_valuation_roots: tuple[CollatzFutureValuationRoot, ...] = ()
     if diagnostics:
-        from number_compiler.sequences.collatz.frame import (
+        from number_compiler.sequences.collatz.carry_boundary.frame import (
             CollatzFutureValuationRoot,
         )
-        from number_compiler.sequences.collatz.pair import (
+        from number_compiler.sequences.collatz.carry_boundary.pair import (
             valuation_projection_from_runs,
         )
-        from number_compiler.sequences.collatz.parity import (
+        from number_compiler.sequences.collatz.carry_boundary.parity import (
             collatz_parity_slab,
             collatz_parity_word_from_valuations,
             collatz_slab_padic3,
         )
-        from number_compiler.sequences.collatz.raw_field import (
+        from number_compiler.sequences.collatz.carry_boundary.raw_field import (
             collatz_sentinel_orbit,
         )
 

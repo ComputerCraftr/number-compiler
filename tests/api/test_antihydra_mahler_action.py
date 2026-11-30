@@ -141,7 +141,9 @@ def test_tangent_uses_one_precision_limited_clock(
     precision: int, extent: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from number_compiler.sequences.antihydra import mahler
-    from number_compiler.sequences.collatz.inverse_three_clock import InverseThreeClock
+    from number_compiler.sequences.collatz.carry_boundary.inverse_three_clock import (
+        InverseThreeClock,
+    )
 
     result = AntihydraArithmeticTerm(extent).result()
     demanded: list[tuple[int, int]] = []
@@ -615,7 +617,7 @@ def test_independent_audit_accepts_run_image_and_demanded_support(family: str) -
         audit_dyadic_return_payloads,
     )
     from number_compiler.resources.ledger import ResourceLedger
-    from number_compiler.sequences.collatz.physical_images import (
+    from number_compiler.sequences.collatz.admission.physical_images import (
         CollatzPhysicalImageWorkspace,
     )
 
@@ -641,7 +643,7 @@ def test_independent_audit_rejects_resealed_saturated_run_forgery(
         audit_dyadic_return_payloads,
     )
     from number_compiler.resources.ledger import ResourceLedger
-    from number_compiler.sequences.collatz.physical_images import (
+    from number_compiler.sequences.collatz.admission.physical_images import (
         CollatzPhysicalImageWorkspace,
     )
 
@@ -710,7 +712,7 @@ def test_audit_rejects_negative_demanded_transfer_with_matching_exact_endpoint()
         audit_dyadic_return_payloads,
     )
     from number_compiler.resources.ledger import ResourceLedger
-    from number_compiler.sequences.collatz.physical_images import (
+    from number_compiler.sequences.collatz.admission.physical_images import (
         CollatzPhysicalImageWorkspace,
     )
 

@@ -489,7 +489,7 @@ baseline.
 
 ```bash
 python -m devtools.checks.release --suite unit \
-  --select tests/sequences/collatz/test_source_image_runtime.py --profile
+  --select tests/sequences/collatz/execution/test_source_image_runtime.py --profile
 ```
 
 The runner writes the profile beside its guarded timing and outcome records.

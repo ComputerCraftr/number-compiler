@@ -77,7 +77,7 @@ CASES = {
     "foreign_occurrence": (
         "tests/validation/proofs/reverse_add/test_reverse_occurrence_ownership.py::test_reverse_occurrence_foreign_owner_rejected_before_lookup",
         "tests/arithmetic/contracts/test_lazy_compiler_ownership.py::test_compiler_rejects_foreign_program_before_warm_or_zero_power",
-        "tests/sequences/collatz/test_lazy_collatz_adversarial.py::test_collatz_foreign_view_rejected_for_point_summary_and_lowering",
+        "tests/sequences/collatz/execution/test_lazy_collatz_adversarial.py::test_collatz_foreign_view_rejected_for_point_summary_and_lowering",
     ),
     "operator_dispatch": (
         "tests/arithmetic/contracts/test_lazy_generic.py::test_generic_identity_then_normalization_is_two_without_family_inference",
@@ -87,17 +87,17 @@ CASES = {
         "tests/arithmetic/contracts/test_lazy_generic.py::test_finite_kernel_identity_covers_frozen_behavior_and_ignores_names",
     ),
     "physical_fallback": (
-        "tests/sequences/collatz/test_lazy_collatz_adversarial.py::test_public_collatz_point_and_width_never_lower_an_endpoint",
+        "tests/sequences/collatz/execution/test_lazy_collatz_adversarial.py::test_public_collatz_point_and_width_never_lower_an_endpoint",
         "tests/resources/test_lazy_collatz.py::test_fixed_physical_cycle_and_even_prefix_do_not_expand_with_ticks",
     ),
     "adaptive_tail": (
-        "tests/sequences/collatz/test_lazy_collatz_adversarial.py::test_large_valuation_keeps_only_finite_carries_and_symbolic_shifts",
+        "tests/sequences/collatz/execution/test_lazy_collatz_adversarial.py::test_large_valuation_keeps_only_finite_carries_and_symbolic_shifts",
         "tests/resources/test_lazy_collatz.py::test_long_zero_prefix_is_a_transfer_witness_not_an_integer_prefix",
     ),
     "symbolic_offset_lowering": (
         "tests/resources/test_lazy_reporting.py::test_payload_audit_detects_future_digits_and_unbounded_arithmetic",
         "tests/hashlife/execution/test_lowering_capability_poison.py::test_public_point_never_creates_lowering_capability",
-        "tests/sequences/collatz/test_lazy_radix_adversarial.py",
+        "tests/sequences/collatz/execution/test_lazy_radix_adversarial.py",
     ),
     "budget_enforcement": (
         "tests/arithmetic/contracts/test_lazy_generic.py::test_zero_budget_rejects_before_source_geometry_or_branch_work",

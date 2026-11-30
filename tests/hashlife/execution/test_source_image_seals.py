@@ -17,7 +17,9 @@ from number_compiler.hashlife.execution.source_image_seals import (
     publication_seal,
 )
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.collatz.powered_local_codec import CollatzLocalActionID
+from number_compiler.sequences.collatz.carry_boundary.powered_local_codec import (
+    CollatzLocalActionID,
+)
 from number_compiler.sequences.reverse_add.powered_local_codec import (
     ReverseLocalActionID,
 )

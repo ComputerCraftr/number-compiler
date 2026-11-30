@@ -238,7 +238,9 @@ def test_public_payload_constructors_reject_integer_aliases(
 def test_powered_collatz_payload_rejects_radix_aliases(
     alias: bool | float | str,
 ) -> None:
-    from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+    from number_compiler.sequences.collatz.execution.block_power import (
+        PoweredCollatzTerm,
+    )
 
     with pytest.raises(TypeError, match="payload radix"):
         PoweredCollatzTermPayload(PoweredCollatzTerm(1, 0), cast("int", alias))
@@ -487,7 +489,9 @@ def test_symbolic_metrics_do_not_execute_points_or_width(
     family: str,
     extra: list[str],
 ) -> None:
-    from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+    from number_compiler.sequences.collatz.execution.block_power import (
+        PoweredCollatzTerm,
+    )
     from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
 
     terms: list[ProjectedNumberTerm] = []

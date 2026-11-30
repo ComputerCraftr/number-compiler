@@ -9,7 +9,7 @@ from number_compiler.hashlife.execution.dyadic_return_images import (
     DyadicReturnImageWorkspace,
 )
 from number_compiler.hashlife.execution.tile_causal import CausalTileEngine
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 
 
 @pytest.mark.parametrize(

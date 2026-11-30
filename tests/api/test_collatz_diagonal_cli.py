@@ -13,7 +13,7 @@ from tests.support.cold_import import assert_import_stays_lazy
 def test_collatz_metadata_keeps_diagonal_projection_lazy() -> None:
     assert_import_stays_lazy(
         "number_compiler.api.family_registry",
-        "number_compiler.sequences.collatz.diagonal_carry_action",
+        "number_compiler.sequences.collatz.carry_boundary.diagonal_carry_action",
     )
 
 
@@ -99,7 +99,7 @@ def test_diagonal_cli_reports_bounded_prefix_as_incomplete(
 def test_diagonal_cli_reuses_issued_endpoint(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from number_compiler.sequences.collatz.diagonal_carry_action import (
+    from number_compiler.sequences.collatz.carry_boundary.diagonal_carry_action import (
         CollatzDiagonalField,
         CollatzDiagonalSeam,
     )

@@ -9,7 +9,7 @@ from number_compiler.api.cli_context import QueryContext
 from number_compiler.api.cli_requests import parse_request
 from number_compiler.api.number_api import NumberCompiler, PoweredCollatzTermPayload
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.collatz.parity_carry_tape_actions import (
+from number_compiler.sequences.collatz.carry_boundary.parity_carry_tape_actions import (
     LedgeredParityTapeActions,
 )
 

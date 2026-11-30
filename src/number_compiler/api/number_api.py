@@ -41,8 +41,10 @@ if TYPE_CHECKING:
         CollatzPhysicalBlockMetrics,
     )
     from number_compiler.sequences.antihydra.runtime import AntihydraArithmeticTerm, Run
-    from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
-    from number_compiler.sequences.collatz.character import (
+    from number_compiler.sequences.collatz.execution.block_power import (
+        PoweredCollatzTerm,
+    )
+    from number_compiler.sequences.collatz.execution.character import (
         CollatzGrowthCharacter,
         CollatzRadialCharacter,
     )
@@ -139,7 +141,9 @@ class PoweredCollatzTermPayload:
     radix: int
 
     def __post_init__(self) -> None:
-        from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+        from number_compiler.sequences.collatz.execution.block_power import (
+            PoweredCollatzTerm,
+        )
 
         if type(self.term) is not PoweredCollatzTerm:
             raise TypeError("powered Collatz payload requires its exact term type")
@@ -571,7 +575,7 @@ class NumberCompiler:
         This deliberately bypasses orbit construction and exact valuation/root
         germ acquisition.
         """
-        from number_compiler.sequences.collatz.character import (
+        from number_compiler.sequences.collatz.execution.character import (
             collatz_growth_character_value,
         )
 
@@ -588,7 +592,7 @@ class NumberCompiler:
         For compressed radix-four sources use ``collatz_radial_character_word``
         directly so the full valuation coordinate need not be retained.
         """
-        from number_compiler.sequences.collatz.character import (
+        from number_compiler.sequences.collatz.execution.character import (
             collatz_radial_character_value,
         )
 

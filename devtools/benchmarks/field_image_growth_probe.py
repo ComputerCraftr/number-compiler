@@ -186,7 +186,9 @@ def run_probe(
     *,
     horizons: Iterable[int] | None = None,
 ) -> dict[str, object]:
-    from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+    from number_compiler.sequences.collatz.execution.block_power import (
+        PoweredCollatzTerm,
+    )
     from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
 
     orders = ("ascending", "descending") if order == "both" else (order,)

@@ -65,7 +65,9 @@ def test_diamond_roles_cannot_reclassify_a_packed_history_as_an_action() -> None
 
 
 def test_runtime_image_publication_is_accounted_and_reused() -> None:
-    from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+    from number_compiler.sequences.collatz.execution.block_power import (
+        PoweredCollatzTerm,
+    )
     from tests.support.source_image_assertions import (
         assert_collatz_source_publications,
         assert_source_image_replay_stable,

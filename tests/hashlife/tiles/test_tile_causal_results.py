@@ -28,7 +28,9 @@ from number_compiler.hashlife.tiles.tile_boundaries import (
 from number_compiler.hashlife.tiles.tile_context import ResultSemantics, TemporalCocycle
 from number_compiler.hashlife.tiles.tile_ports import BoundPorts, FusedBoundaryContract
 from number_compiler.hashlife.tiles.tiles import TileAlphabet
-from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
+from number_compiler.sequences.collatz.execution.block_power import (
+    CollatzPhysicalBlockEffect,
+)
 from tests.support.assertions import assert_rejected_atomically
 from tests.support.tile_kernel import (
     literal_tile_output,

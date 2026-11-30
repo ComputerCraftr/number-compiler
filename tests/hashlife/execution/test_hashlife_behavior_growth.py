@@ -4,7 +4,7 @@ from typing import cast
 
 import pytest
 
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
 from tests.support.source_image_assertions import assert_source_image_behavior
 

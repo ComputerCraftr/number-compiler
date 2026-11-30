@@ -34,7 +34,9 @@ from number_compiler.arithmetic.polynomials.primary_jet import (
     primary_jet_from_digits,
     primary_jet_multiply,
 )
-from number_compiler.sequences.collatz.hensel_cylinders import HenselCylinder
+from number_compiler.sequences.collatz.carry_boundary.hensel_cylinders import (
+    HenselCylinder,
+)
 
 __all__ = ("binary_carry_birth", "radix64_phi5")
 

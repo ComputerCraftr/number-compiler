@@ -33,12 +33,12 @@ from number_compiler.arithmetic.contracts.exact_tree_context import (
 from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.arithmetic.fields.run_pairing import append_run
 from number_compiler.arithmetic.fields.two_adic import v2_positive
-from number_compiler.sequences.collatz.frame import (
+from number_compiler.sequences.collatz.carry_boundary.frame import (
     CollatzAffineSuffixAdvance,
     CollatzAffineSuffixGerm,
     normalize_collatz_frame_word,
 )
-from number_compiler.sequences.collatz.root_germs import (
+from number_compiler.sequences.collatz.execution.root_germs import (
     PadicAngularBoundaryGerm,
     RationalPadicRootGerm,
     RationalPadicRootMismatch,

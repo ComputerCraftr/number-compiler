@@ -97,7 +97,7 @@ def test_prefix_stage_count_is_logarithmic_not_spatial_width() -> None:
 
 
 def test_collatz_explicit_parity_prefix_uses_cached_block_monoid() -> None:
-    from number_compiler.sequences.collatz.parity import (
+    from number_compiler.sequences.collatz.carry_boundary.parity import (
         CollatzParityCursor,
         advance_collatz_parity,
         collatz_parity_prefix_index,
@@ -145,8 +145,8 @@ def test_collatz_sentinel_formula_endpoint_uses_prefix_select_not_sentinel_scan(
 ) -> None:
     from number_compiler.arithmetic.fields import digit_formula
     from number_compiler.arithmetic.fields.digit_formula import digit_root_from_values
-    from number_compiler.sequences.collatz import radix
-    from number_compiler.sequences.collatz.raw_field import (
+    from number_compiler.sequences.collatz.carry_boundary import radix
+    from number_compiler.sequences.collatz.carry_boundary.raw_field import (
         accelerated_collatz_sentinel_formula_step,
     )
 

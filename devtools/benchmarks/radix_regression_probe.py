@@ -29,7 +29,7 @@ from devtools.git_source import git_source, same_git_revision
 from devtools.paths import report_output, repository_root
 from number_compiler.projection.lazy_radix import collatz_radix_digit
 from number_compiler.resources.metric_collection import collect_ledger_metrics
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 
 ROOT = repository_root()
 SEED = (1 << 95) + 0x123456789ABCDEF12345

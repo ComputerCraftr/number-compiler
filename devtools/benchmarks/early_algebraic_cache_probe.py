@@ -8,8 +8,10 @@ from devtools.experiments.collatz.collatz_frame_projection import (
 )
 from devtools.paths import report_output
 from number_compiler.arithmetic.automata.program_word import from_runs
-from number_compiler.sequences.collatz.germ_cache import CollatzGermTransitionCache
-from number_compiler.sequences.collatz.power import CollatzEventArena
+from number_compiler.sequences.collatz.carry_boundary.power import CollatzEventArena
+from number_compiler.sequences.collatz.execution.germ_cache import (
+    CollatzGermTransitionCache,
+)
 
 
 def _bsgs_rows() -> list[dict[str, object]]:

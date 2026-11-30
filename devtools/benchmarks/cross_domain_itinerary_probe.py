@@ -32,14 +32,16 @@ from number_compiler.arithmetic.carry.event_memory import (
     forcing_event,
     pair_step,
 )
-from number_compiler.sequences.collatz.pair import (
+from number_compiler.sequences.collatz.carry_boundary.pair import (
     accelerated_odd_target_mod3_from_valuation,
     collatz_slab_mod_odd,
     collatz_valuation_itinerary,
     mul3_carry_monoid,
     valuation_itinerary_slab,
 )
-from number_compiler.sequences.collatz.raw_field import CollatzRawDigitField
+from number_compiler.sequences.collatz.carry_boundary.raw_field import (
+    CollatzRawDigitField,
+)
 
 ROOT = repository_root()
 

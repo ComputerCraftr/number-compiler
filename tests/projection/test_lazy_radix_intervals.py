@@ -7,7 +7,7 @@ import pytest
 from number_compiler.projection.lazy_radix import collatz_radix_digit
 from number_compiler.projection.microblock_cache import MicroblockKey
 from number_compiler.resources.metric_collection import collect_ledger_metrics
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 from tests.support.radix_projection import microblock_cache, radix_projection
 from tests.support.reference_arithmetic import collatz_literal as _collatz
 

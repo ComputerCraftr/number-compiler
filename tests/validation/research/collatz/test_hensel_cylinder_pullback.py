@@ -2,7 +2,7 @@
 
 import pytest
 
-from number_compiler.sequences.collatz.hensel_cylinders import (
+from number_compiler.sequences.collatz.carry_boundary.hensel_cylinders import (
     HenselAffineBlock,
     HenselCylinder,
 )

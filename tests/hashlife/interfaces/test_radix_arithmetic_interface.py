@@ -18,8 +18,10 @@ from number_compiler.hashlife.execution.tile_kernel import PrimitiveTileKernelAd
 from number_compiler.hashlife.observation.tile_projection import build_tile_projection
 from number_compiler.hashlife.tiles.tile_context import TemporalCocycle
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
-from number_compiler.sequences.collatz.tile_family_hooks import (
+from number_compiler.sequences.collatz.execution.block_power import (
+    CollatzPhysicalBlockEffect,
+)
+from number_compiler.sequences.collatz.execution.tile_family_hooks import (
     collatz_runtime_tile_hooks,
 )
 from tests.support.assertions import assert_rejected_atomically

@@ -10,7 +10,7 @@ import pytest
 
 from number_compiler.api import cli, cli_render
 from number_compiler.api.number_api import FermatTermPayload, MersenneTermPayload
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
 
 

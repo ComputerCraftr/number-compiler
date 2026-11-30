@@ -29,7 +29,7 @@ from number_compiler.projection.microblock_cache import (
 from number_compiler.resources.ledger import ResourceScope
 from number_compiler.resources.metric_collection import collect_ledger_metrics
 from number_compiler.resources.stores import LedgerDict, LedgerList
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 
 if TYPE_CHECKING:
     from number_compiler.resources.ledger import ResourceLedger

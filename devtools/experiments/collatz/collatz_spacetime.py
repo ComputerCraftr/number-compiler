@@ -50,7 +50,10 @@ from number_compiler.arithmetic.fields.dyadic_tile import (
     source_span,
 )
 from number_compiler.arithmetic.fields.radix import digits_lsd, value_from_lsd_digits
-from number_compiler.sequences.collatz.power import CollatzEventArena, CollatzEventNode
+from number_compiler.sequences.collatz.carry_boundary.power import (
+    CollatzEventArena,
+    CollatzEventNode,
+)
 
 
 @dataclass(frozen=True, slots=True)

@@ -10,7 +10,7 @@ from number_compiler.api.number_api import NumberCompiler
 from number_compiler.api.query_types import ReverseAddTermQuery
 from number_compiler.arithmetic.formula.types import RadixSpec
 from number_compiler.hashlife.execution.evaluator import materialize_values
-from number_compiler.sequences.collatz.parity import (
+from number_compiler.sequences.collatz.carry_boundary.parity import (
     CollatzParityCursor,
     collatz_parity_prefix_index,
     collatz_parity_word,
@@ -74,7 +74,9 @@ def collatz_metrics() -> dict[str, object]:
 
     rows: list[dict[str, object]] = []
     leaf_bits_examined: list[int] = []
-    from number_compiler.sequences.collatz.parity import advance_collatz_parity
+    from number_compiler.sequences.collatz.carry_boundary.parity import (
+        advance_collatz_parity,
+    )
 
     for ticks in (1, 257, 2048, 4096):
         result = advance_collatz_parity(cursor, ticks)

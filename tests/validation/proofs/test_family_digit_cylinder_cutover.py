@@ -50,7 +50,7 @@ def test_exact_digits_do_not_enter_causal_or_temporal_replay(
     monkeypatch.setattr(HigherBimachineRuntime, "point", forbidden)
     monkeypatch.setattr(RecursiveCoordinateMorphismArena, "temporal", forbidden)
     if family == "collatz":
-        from number_compiler.sequences.collatz import compilation
+        from number_compiler.sequences.collatz.execution import compilation
 
         monkeypatch.setattr(compilation, "compile_collatz_physical_power", forbidden)
     arguments = [family, "--nth", str(index)]

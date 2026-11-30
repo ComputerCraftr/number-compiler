@@ -6,12 +6,14 @@ from typing import TypeGuard
 
 from number_compiler.arithmetic.automata.program_word import CanonicalWord
 from number_compiler.arithmetic.fields.radix import digits_lsd
-from number_compiler.sequences.collatz.frame import (
+from number_compiler.sequences.collatz.carry_boundary.frame import (
     CollatzAffineSuffixEventProjection,
     CollatzAffineSuffixGerm,
 )
-from number_compiler.sequences.collatz.germ_cache import CollatzGermTransitionCache
-from number_compiler.sequences.collatz.power import CollatzEventArena
+from number_compiler.sequences.collatz.carry_boundary.power import CollatzEventArena
+from number_compiler.sequences.collatz.execution.germ_cache import (
+    CollatzGermTransitionCache,
+)
 
 
 def _is_event_arena(value: object) -> TypeGuard[CollatzEventArena]:
@@ -35,8 +37,10 @@ def collatz_affine_suffix_event_power_word(
     valuation tuple, parity word, E/O program, dyadic domain residue, or eager
     multi-event affine offset is constructed.
     """
-    from number_compiler.sequences.collatz.germ_cache import CollatzGermTransitionCache
-    from number_compiler.sequences.collatz.power import CollatzEventArena
+    from number_compiler.sequences.collatz.carry_boundary.power import CollatzEventArena
+    from number_compiler.sequences.collatz.execution.germ_cache import (
+        CollatzGermTransitionCache,
+    )
 
     if type(steps) is not int:
         raise TypeError("Collatz event count must be an exact integer")
@@ -95,7 +99,7 @@ def collatz_affine_suffix_event_power_value(
         CollatzCausalSpacetimeEngine,
         CollatzRadixField,
     )
-    from number_compiler.sequences.collatz.power import CollatzEventArena
+    from number_compiler.sequences.collatz.carry_boundary.power import CollatzEventArena
 
     if arena is None:
         arena = CollatzEventArena()

@@ -9,7 +9,7 @@ import pytest
 from devtools.experiments.collatz.lazy_collatz import LazyCollatzApplication
 from number_compiler.api.number_api import NumberCompiler, PoweredCollatzTermPayload
 from number_compiler.api.query_types import CollatzTermQuery
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 from tests.support.performance_assertions import performance_bound
 
 

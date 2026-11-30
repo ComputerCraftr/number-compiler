@@ -11,8 +11,10 @@ from number_compiler.api.number_api import (
     PoweredCollatzTermPayload,
 )
 from number_compiler.api.query_types import CollatzTermQuery
-from number_compiler.sequences.collatz import temporal_mixed_execution
-from number_compiler.sequences.collatz.temporal_dyadic import D8TemporalTable
+from number_compiler.sequences.collatz.carry_boundary.temporal_dyadic import (
+    D8TemporalTable,
+)
+from number_compiler.sequences.collatz.execution import temporal_mixed_execution
 
 _POWER_TWO_PREIMAGE = ((1 << 160) - 1) // 3
 
@@ -29,7 +31,7 @@ def test_public_terminal_preimage_route_precedes_mixed_discovery(
     )
     monkeypatch.setattr(temporal_mixed_execution, "select_mixed_macro", _forbidden)
     monkeypatch.setattr(
-        "number_compiler.sequences.collatz.temporal_run_executor.select_mixed_macro",
+        "number_compiler.sequences.collatz.execution.temporal_run_executor.select_mixed_macro",
         _forbidden,
     )
     monkeypatch.setattr(D8TemporalTable, "select", _forbidden)

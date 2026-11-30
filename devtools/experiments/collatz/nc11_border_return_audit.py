@@ -9,16 +9,20 @@ from pathlib import Path
 
 from devtools.paths import report_output
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.collatz.border_identity import (
+from number_compiler.sequences.collatz.carry_boundary.border_identity import (
     BoundaryPathKind,
     GuardedBorderPath,
 )
-from number_compiler.sequences.collatz.border_return_grammar import BorderReturnMacro
-from number_compiler.sequences.collatz.innovation_carry_cocycle import (
+from number_compiler.sequences.collatz.carry_boundary.border_return_grammar import (
+    BorderReturnMacro,
+)
+from number_compiler.sequences.collatz.carry_boundary.innovation_carry_cocycle import (
     exact_source_symbol,
 )
-from number_compiler.sequences.collatz.innovation_port_moore import SIGNED_SYMBOLS
-from number_compiler.sequences.collatz.temporal_run_quotient import (
+from number_compiler.sequences.collatz.carry_boundary.innovation_port_moore import (
+    SIGNED_SYMBOLS,
+)
+from number_compiler.sequences.collatz.carry_boundary.temporal_run_quotient import (
     compile_collatz_temporal_run_quotient,
 )
 

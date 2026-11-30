@@ -1,7 +1,9 @@
 import pytest
 
 from number_compiler.projection.collatz_orbits.binary import collatz_orbit_formulas
-from number_compiler.sequences.collatz.radix import collatz_orbit_formulas_ternary
+from number_compiler.sequences.collatz.carry_boundary.radix import (
+    collatz_orbit_formulas_ternary,
+)
 
 
 @pytest.mark.validation  # Complete 111-step binary/ternary formula orbits.

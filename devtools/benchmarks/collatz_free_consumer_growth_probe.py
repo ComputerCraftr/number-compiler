@@ -16,11 +16,13 @@ from number_compiler.arithmetic.carry.collatz_output_quotient import (
 from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.hashlife.interfaces.semantic_bits import BitFunctionArena
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.collatz import radix64_transducer
-from number_compiler.sequences.collatz.output_morphism import (
+from number_compiler.sequences.collatz.carry_boundary import radix64_transducer
+from number_compiler.sequences.collatz.carry_boundary.pair import (
+    accelerated_odd_collatz,
+)
+from number_compiler.sequences.collatz.execution.output_morphism import (
     CollatzOutputMorphism,
 )
-from number_compiler.sequences.collatz.pair import accelerated_odd_collatz
 
 
 class _MutableRadix64TransducerModule(Protocol):

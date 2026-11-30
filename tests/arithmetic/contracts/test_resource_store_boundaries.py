@@ -19,7 +19,9 @@ from number_compiler.hashlife.actions.lazy_compiler import (
 from number_compiler.projection.digit_terminal import DigitNormalizeBlockEffect
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.stores import LedgerDict, LedgerList
-from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
+from number_compiler.sequences.collatz.execution.block_power import (
+    CollatzPhysicalBlockEffect,
+)
 
 
 def test_builtin_mutation_descriptors_cannot_bypass_zero_reservations_or_recycle_ids() -> (

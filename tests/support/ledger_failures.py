@@ -12,10 +12,12 @@ from number_compiler.resources.ledger_records import ResourceInventory
 from number_compiler.resources.stores import LedgerDict
 
 if TYPE_CHECKING:
-    from number_compiler.sequences.collatz.named_border_carry_matrix import (
+    from number_compiler.sequences.collatz.carry_boundary.named_border_carry_matrix import (
         UnitsCarryMatrix,
     )
-    from number_compiler.sequences.collatz.parity_carry_tape import ParityCarryTape
+    from number_compiler.sequences.collatz.carry_boundary.parity_carry_tape import (
+        ParityCarryTape,
+    )
 
 
 def assert_empty_ledger_account(
@@ -93,7 +95,9 @@ def observe_parity_prefix_reservation(
     owner: int,
 ) -> list[tuple[int, int]]:
     """Capture ledger scratch at the entry to weighted parity-prefix work."""
-    from number_compiler.sequences.collatz.parity_carry_tape import ParityCarryTape
+    from number_compiler.sequences.collatz.carry_boundary.parity_carry_tape import (
+        ParityCarryTape,
+    )
 
     original_prefix = ParityCarryTape.prefix_units
     reservations: list[tuple[int, int]] = []

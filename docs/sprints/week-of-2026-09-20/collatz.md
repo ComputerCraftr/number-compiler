@@ -54,7 +54,7 @@ Record period: 2026-09-22.
 <summary>Implementation, validation and remaining work</summary>
 
 The downloaded source-free quotient patch is selectively integrated through
-[saturated_future.py](../../../src/number_compiler/sequences/collatz/saturated_future.py).
+[saturated_future.py](../../../src/number_compiler/sequences/collatz/carry_boundary/saturated_future.py).
 The retained finite action has an exact skew endpoint and the shared
 [threshold envelope](../../../src/number_compiler/arithmetic/fields/threshold_envelope.py).
 Its occurrence adds the Hensel source cylinder and event count. It contains no
@@ -164,7 +164,7 @@ Record period: 2026-09-21.
   minimality among independent one-sided response partitions for this fixed
   consumer. This does not prove closure under repeated temporal application.
 - **HashLife arithmetic consumer:**
-  [CollatzOutputMorphism](../../../src/number_compiler/sequences/collatz/output_morphism.py)
+  [CollatzOutputMorphism](../../../src/number_compiler/sequences/collatz/execution/output_morphism.py)
   composes these reduced ports in the existing `BitFunctionArena`, without
   constructing the joined target digit. Optional F5 tables and its result
   memo are demanded lazily. The ledger accounts for the evictable memo;

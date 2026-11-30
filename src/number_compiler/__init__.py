@@ -79,7 +79,9 @@ if TYPE_CHECKING:
     from number_compiler.resources.reverse_power_metrics import (
         ReverseAddPowerMetrics,
     )
-    from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+    from number_compiler.sequences.collatz.execution.block_power import (
+        PoweredCollatzTerm,
+    )
     from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
 
 __all__ = [
@@ -207,7 +209,7 @@ _EXPORT_MODULES = {
     "BlockContextBudgetExceeded": "number_compiler.arithmetic.contracts.block_effect",
     "ResourceLedger": "number_compiler.resources.ledger",
     "CollatzPhysicalBlockMetrics": "number_compiler.resources.collatz_power_metrics",
-    "PoweredCollatzTerm": "number_compiler.sequences.collatz.block_power",
+    "PoweredCollatzTerm": "number_compiler.sequences.collatz.execution.block_power",
     "ReverseAddPoweredTerm": "number_compiler.sequences.reverse_add.power",
     "ReverseAddPowerMetrics": "number_compiler.resources.reverse_power_metrics",
 }

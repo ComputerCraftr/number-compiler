@@ -13,15 +13,15 @@ from devtools.experiments.collatz.collatz_word_transducer import (
 from devtools.paths import report_directory, report_output, repository_root
 from number_compiler.arithmetic.automata.program_word import from_runs, word_metrics
 from number_compiler.projection.collatz_orbits.binary import collatz_orbit_formulas
-from number_compiler.sequences.collatz.pair import (
+from number_compiler.sequences.collatz.carry_boundary.pair import (
     collatz_valuation_itinerary,
     mul3_carry_monoid,
 )
-from number_compiler.sequences.collatz.radix import (
+from number_compiler.sequences.collatz.carry_boundary.radix import (
     collatz_orbit_formulas_local_composite_radix,
     collatz_orbit_formulas_ternary,
 )
-from number_compiler.sequences.collatz.raw_field import (
+from number_compiler.sequences.collatz.carry_boundary.raw_field import (
     CollatzRawDigitField,
     collatz_orbit_formulas_sentinel_power4,
     collatz_sentinel_digit,

@@ -557,7 +557,7 @@ def test_warm_source_image_requests_record_hits_without_new_publications() -> No
     from number_compiler.hashlife.execution.source_image_inventory import (
         SourceImageDemand,
     )
-    from number_compiler.sequences.collatz.physical_images import (
+    from number_compiler.sequences.collatz.admission.physical_images import (
         CollatzPhysicalImageWorkspace,
     )
 

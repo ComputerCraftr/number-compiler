@@ -10,20 +10,24 @@ import pytest
 
 from number_compiler.api import cli
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.collatz import temporal_border_return_execution
-from number_compiler.sequences.collatz.border_identity import BoundaryPathKind
-from number_compiler.sequences.collatz.border_return_grammar import (
+from number_compiler.sequences.collatz.carry_boundary.border_identity import (
+    BoundaryPathKind,
+)
+from number_compiler.sequences.collatz.carry_boundary.border_return_grammar import (
     BorderReturnMacro,
     select_border_return_macro,
 )
-from number_compiler.sequences.collatz.dyadic_terminal_cocycle import (
+from number_compiler.sequences.collatz.carry_boundary.dyadic_terminal_cocycle import (
     DyadicTerminalFieldAction,
 )
-from number_compiler.sequences.collatz.tape_width import CollatzTapeWidthSummary
-from number_compiler.sequences.collatz.temporal_dyadic import (
+from number_compiler.sequences.collatz.carry_boundary.tape_width import (
+    CollatzTapeWidthSummary,
+)
+from number_compiler.sequences.collatz.carry_boundary.temporal_dyadic import (
     D8CylinderFrame,
     D8TemporalTable,
 )
+from number_compiler.sequences.collatz.execution import temporal_border_return_execution
 
 
 @pytest.mark.usefixtures("isolated_process_cache")

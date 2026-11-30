@@ -13,7 +13,7 @@ from number_compiler.hashlife.execution.source_image_inventory import (
 )
 from number_compiler.resources.hashlife_behavior_metrics import HashLifeBehaviorMetrics
 from number_compiler.resources.metric_collection import collect_ledger_metrics
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
 
 SourceImageTerm = PoweredCollatzTerm | ReverseAddPoweredTerm

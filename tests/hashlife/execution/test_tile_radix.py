@@ -40,8 +40,10 @@ from number_compiler.projection.tile_radix import (
 )
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.payload_audit import audit_registered_payloads
-from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
-from number_compiler.sequences.collatz.tile_family_hooks import (
+from number_compiler.sequences.collatz.execution.block_power import (
+    CollatzPhysicalBlockEffect,
+)
+from number_compiler.sequences.collatz.execution.tile_family_hooks import (
     collatz_runtime_tile_hooks,
 )
 from tests.support.assertions import assert_rejected_atomically
@@ -358,7 +360,9 @@ def test_large_seed_collatz_radix_uses_admitted_image_projection(
     steps: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from number_compiler.projection.lazy_radix import collatz_radix_digit
-    from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+    from number_compiler.sequences.collatz.execution.block_power import (
+        PoweredCollatzTerm,
+    )
 
     original = PoweredCollatzTerm.admitted_radix_digit
     calls = 0
@@ -530,7 +534,7 @@ def test_actual_collatz_completed_tile_feeds_radix_projection(
 def test_collatz_radix_observation_composes_without_endpoint_completion(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from number_compiler.sequences.collatz.compilation import (
+    from number_compiler.sequences.collatz.execution.compilation import (
         compile_collatz_physical_power,
     )
 
@@ -579,7 +583,7 @@ def test_collatz_radix_observation_composes_without_endpoint_completion(
 
 
 def test_warm_radix_observation_rejects_a_foreign_application_before_lookup() -> None:
-    from number_compiler.sequences.collatz.compilation import (
+    from number_compiler.sequences.collatz.execution.compilation import (
         compile_collatz_physical_power,
     )
 

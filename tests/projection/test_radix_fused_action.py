@@ -15,7 +15,7 @@ from number_compiler.arithmetic.functions.finite_port_action import PortVariable
 from number_compiler.projection.lazy_radix import collatz_radix_digit
 from number_compiler.projection.radix_fused_action import FusedRadixArena
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 from tests.support.assertions import assert_rejected_atomically
 from tests.support.radix_projection import radix_projection
 

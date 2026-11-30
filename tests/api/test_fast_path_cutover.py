@@ -6,7 +6,7 @@ import number_compiler
 from devtools.paths import repository_root
 from number_compiler.api.number_api import NumberCompiler, PoweredCollatzTermPayload
 from number_compiler.api.query_types import CollatzTermQuery
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
 from tests.support.power_assertions import (
     assert_binary_power_bound,
@@ -18,7 +18,7 @@ def test_public_api_excludes_retired_entrypoints() -> None:
     root = repository_root() / "src" / "number_compiler"
     reverse_text = (root / "sequences/reverse_add/power.py").read_text()
     api_text = (root / "api/number_api.py").read_text()
-    collatz_text = (root / "sequences/collatz/block_power.py").read_text()
+    collatz_text = (root / "sequences/collatz/execution/block_power.py").read_text()
 
     assert "ReverseAddCausalSpacetimeEngine" not in reverse_text
     assert "collatz_orbit_formulas(" not in api_text

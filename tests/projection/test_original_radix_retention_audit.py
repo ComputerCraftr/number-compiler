@@ -13,7 +13,7 @@ from number_compiler.projection.radix_original_source import (
 )
 from number_compiler.resources.metric_collection import collect_ledger_metrics
 from number_compiler.resources.stores import LedgerDict
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 
 
 def digits(value: int, radix: int) -> tuple[int, ...]:

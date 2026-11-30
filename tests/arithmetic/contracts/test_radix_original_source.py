@@ -17,7 +17,7 @@ from number_compiler.projection.radix_original_source import (
 )
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_collection import collect_ledger_metrics
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 from tests.support.assertions import assert_rejected_atomically
 from tests.support.radix_projection import radix_projection
 

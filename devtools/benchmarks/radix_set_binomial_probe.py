@@ -16,7 +16,7 @@ from number_compiler.projection.radix_decision import (
     collatz_inverse_symbolic_decision_metrics,
     shared_radix_decision_metrics,
 )
-from number_compiler.sequences.collatz.parity import (
+from number_compiler.sequences.collatz.carry_boundary.parity import (
     CollatzParityCursor,
     CollatzParityTimeOperator,
     collatz_parity_inverse_residue,
@@ -26,7 +26,9 @@ from number_compiler.sequences.collatz.parity import (
     pow3_mod_pow2_binomial,
     valid_physical_branch_count,
 )
-from number_compiler.sequences.collatz.radix import collatz_orbit_formulas_ternary
+from number_compiler.sequences.collatz.carry_boundary.radix import (
+    collatz_orbit_formulas_ternary,
+)
 from number_compiler.sequences.prime.binomial import project_binomial_prime_block
 from number_compiler.sequences.prime.quotient import (
     prime_block_summary_quotient,

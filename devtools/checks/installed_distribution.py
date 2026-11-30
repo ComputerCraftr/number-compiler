@@ -384,7 +384,7 @@ assert mahler_metrics['observations']['mahler_source_composed_image_reads'] == 1
 assert mahler_metrics['observations']['mahler_associated_action_demands'] == 1
 assert mahler_metrics['observations']['mahler_root_shell_projections'] == 1
 assert mahler_metrics['observations']['mahler_root_shell_operand_bits'] > 0
-from number_compiler.sequences.collatz.source_publisher import CollatzSourcePublisher
+from number_compiler.sequences.collatz.admission.source_publisher import CollatzSourcePublisher
 original_publish = CollatzSourcePublisher.publish
 published_sources = []
 def traced_publish(self):
@@ -430,7 +430,7 @@ try:
 finally:
     Images.saturated_summary = original_summary
 from number_compiler.api.number_api import PoweredCollatzTermPayload
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 limb_seed = (1 << 512) + 27
 limb_expected = limb_seed
 for _ in range(129):

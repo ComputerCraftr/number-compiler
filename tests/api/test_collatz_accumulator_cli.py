@@ -5,8 +5,10 @@ import json
 import pytest
 
 from number_compiler.api import cli, cli_render
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
-from number_compiler.sequences.collatz.joint_temporal_action import JointTemporalSpine
+from number_compiler.sequences.collatz.carry_boundary.joint_temporal_action import (
+    JointTemporalSpine,
+)
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 from tests.support.assertions import forbid_explicit_lowering
 
 

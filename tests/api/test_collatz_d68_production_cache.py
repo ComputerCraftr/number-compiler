@@ -20,16 +20,20 @@ from number_compiler.arithmetic.contracts.block_effect import (
 )
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.process_cache import CacheRecordIssuerMismatch
-from number_compiler.sequences.collatz import (
-    mixed_clock_macros,
+from number_compiler.sequences.collatz.carry_boundary import mixed_clock_macros
+from number_compiler.sequences.collatz.carry_boundary.boundary_templates import (
+    BoundaryActionTemplateMemo,
+)
+from number_compiler.sequences.collatz.carry_boundary.mixed_clock_macros import (
+    MixedClockMacro,
+)
+from number_compiler.sequences.collatz.carry_boundary.temporal_dyadic import (
+    D8TemporalTable,
+)
+from number_compiler.sequences.collatz.execution import (
     temporal_mixed_execution,
     temporal_run_executor,
 )
-from number_compiler.sequences.collatz.boundary_templates import (
-    BoundaryActionTemplateMemo,
-)
-from number_compiler.sequences.collatz.mixed_clock_macros import MixedClockMacro
-from number_compiler.sequences.collatz.temporal_dyadic import D8TemporalTable
 from tests.support.reference_arithmetic import collatz_literal
 
 _D68_SEED = (1 << 160) + 48_233_076_155_686_138_603

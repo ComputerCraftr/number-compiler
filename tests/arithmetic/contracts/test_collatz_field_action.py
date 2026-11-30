@@ -13,12 +13,7 @@ from number_compiler.arithmetic.contracts.scoped_handles import (
 )
 from number_compiler.arithmetic.contracts.semantic_identity import SemanticIdentity
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.collatz.character import CollatzRadialCharacter
-from number_compiler.sequences.collatz.defect_arena import (
-    CollatzDefectArena,
-    CollatzDefectClassID,
-)
-from number_compiler.sequences.collatz.field_action import (
+from number_compiler.sequences.collatz.carry_boundary.field_action import (
     CollatzActionGeometry,
     CollatzCharacterAction,
     CollatzCocyclePrograms,
@@ -27,6 +22,11 @@ from number_compiler.sequences.collatz.field_action import (
     CollatzFieldActionID,
     ProgramRole,
     bounded_3adic_innovation,
+)
+from number_compiler.sequences.collatz.execution.character import CollatzRadialCharacter
+from number_compiler.sequences.collatz.execution.defect_arena import (
+    CollatzDefectArena,
+    CollatzDefectClassID,
 )
 from tests.support.assertions import assert_associative
 

@@ -10,7 +10,7 @@ from number_compiler.arithmetic.fields.digit_formula import (
     root_to_int,
 )
 from number_compiler.arithmetic.formula.formula import FormulaArena
-from number_compiler.sequences.collatz.radix import (
+from number_compiler.sequences.collatz.carry_boundary.radix import (
     collatz_orbit_formulas_local_composite_radix,
     collatz_successor_formula_local_composite_radix,
 )

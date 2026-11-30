@@ -155,7 +155,7 @@ def test_reverse_add_innovation_composition_discards_multiplier_provenance() -> 
 
 @exact_oracle()
 def test_legacy_carry_shadow_adapters_are_absent() -> None:
-    import number_compiler.sequences.collatz.pair as collatz_pair
+    import number_compiler.sequences.collatz.carry_boundary.pair as collatz_pair
     from devtools.verification import carry_action_quotient
 
     assert not hasattr(carry_action_quotient.CarryResetSignature, "cyclotomic_block")

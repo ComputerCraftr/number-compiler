@@ -143,7 +143,7 @@ For chronological blocks A then B, its threshold is
 with the pullback of B's cylinder. Empty prefixes have no descent, and equality
 at a threshold is not strict descent.
 
-**Implemented:** [saturated_future.py](../../src/number_compiler/sequences/collatz/saturated_future.py)
+**Implemented:** [saturated_future.py](../../src/number_compiler/sequences/collatz/carry_boundary/saturated_future.py)
 binds this arithmetic to the Hensel cylinder and event count.
 `collatz --events N --info safety.execution` consumes the authenticated event publication
 and reports `all_time_claim: false`. The value is not an authority token.

@@ -5,7 +5,9 @@ from __future__ import annotations
 import pytest
 
 from number_compiler.hashlife.tiles.source_root_match_memo import source_root_match
-from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
+from number_compiler.sequences.collatz.execution.block_power import (
+    CollatzPhysicalBlockEffect,
+)
 from tests.support.tile_kernel import make_tile_runtime_source
 
 

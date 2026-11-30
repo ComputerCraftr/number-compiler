@@ -12,7 +12,7 @@ from number_compiler.arithmetic.carry.collatz_carry_wires import (
     CollatzCarryWires,
     collatz_digit_carry_wires,
 )
-from number_compiler.sequences.collatz.pair import mul3_carry_monoid
+from number_compiler.sequences.collatz.carry_boundary.pair import mul3_carry_monoid
 
 
 @pytest.mark.parametrize("base", (4, 7, 10, 13, 16, 64, 256))

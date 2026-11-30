@@ -8,7 +8,7 @@ from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.projection.lazy_radix import RadixProjection, collatz_radix_digit
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_collection import collect_ledger_metrics
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 from tests.support.performance_assertions import performance_bound
 from tests.support.radix_projection import (
     microblock_cache,

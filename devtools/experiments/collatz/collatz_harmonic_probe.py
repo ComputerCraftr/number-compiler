@@ -25,7 +25,7 @@ from number_compiler.arithmetic.polynomials.primary_jet import (
     PrimaryJetAffineMorphism,
     primary_jet_from_digits,
 )
-from number_compiler.sequences.collatz.raw_field import (
+from number_compiler.sequences.collatz.carry_boundary.raw_field import (
     summarize_collatz_sentinel_boundaries,
 )
 

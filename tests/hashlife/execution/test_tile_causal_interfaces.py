@@ -22,7 +22,9 @@ from number_compiler.hashlife.execution.tile_causal_results import PrimitiveCaus
 from number_compiler.hashlife.tiles.tile_context import TemporalCocycle
 from number_compiler.hashlife.tiles.tile_results import ResultLease
 from number_compiler.resources.ledger import LedgerSnapshot, ResourceLedger
-from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
+from number_compiler.sequences.collatz.execution.block_power import (
+    CollatzPhysicalBlockEffect,
+)
 from tests.support.causal_frames import initial_causal_state, run_causal_frame
 from tests.support.tile_kernel import (
     literal_tile_output,

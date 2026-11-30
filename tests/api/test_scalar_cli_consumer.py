@@ -71,7 +71,7 @@ assert 'number_compiler.sequences.power_numbers.numbers' not in sys.modules
 def test_cold_collatz_value_does_not_load_undemanded_innovation_observer() -> None:
     program = """
 import sys
-sys.modules['number_compiler.sequences.collatz.innovation_port_moore'] = None
+sys.modules['number_compiler.sequences.collatz.carry_boundary.innovation_port_moore'] = None
 from number_compiler.api.cli import main
 assert main(['collatz', '--seed', '27', '--nth', '16']) == 0
 """

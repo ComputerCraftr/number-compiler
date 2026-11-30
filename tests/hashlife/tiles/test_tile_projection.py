@@ -48,7 +48,9 @@ from number_compiler.hashlife.tiles.tile_results import CompletedResultArena
 from number_compiler.hashlife.tiles.tiles import TileAlphabet, TileArena, TileID
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.stores import LedgerDict
-from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
+from number_compiler.sequences.collatz.execution.block_power import (
+    CollatzPhysicalBlockEffect,
+)
 from tests.support.assertions import assert_rejected_atomically
 from tests.support.diamond_runtime import oracle
 from tests.support.finite_functions import carry_atoms

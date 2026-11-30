@@ -29,10 +29,14 @@ from number_compiler.arithmetic.polynomials.arithmetic_tile import (
     ArithmeticTile,
     ArithmeticTileSpec,
 )
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
-from number_compiler.sequences.collatz.clock_observers import CollatzClockObservers
-from number_compiler.sequences.collatz.hensel_cylinders import HenselCylinder
-from number_compiler.sequences.collatz.observation_kind import (
+from number_compiler.sequences.collatz.carry_boundary.hensel_cylinders import (
+    HenselCylinder,
+)
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.clock_observers import (
+    CollatzClockObservers,
+)
+from number_compiler.sequences.collatz.execution.observation_kind import (
     CollatzObservationKind,
 )
 from number_compiler.sequences.power_numbers.etale_factor import factor_from_etale_root
@@ -134,7 +138,7 @@ class CollatzObservationContext:
     def __init__(
         self, seed: int, events: int, *, max_events: int, max_digits: int
     ) -> None:
-        from number_compiler.sequences.collatz.source_publisher import (
+        from number_compiler.sequences.collatz.admission.source_publisher import (
             CollatzSourcePublisher,
         )
 
@@ -248,7 +252,7 @@ def observe_collatz(
         support = observer.factor_observation(root, modulus)
         value = {"support": support.divisor, "factor": support.proper_factor}
     elif kind is CollatzObservationKind.SAFETY:
-        from number_compiler.sequences.collatz.saturated_future import (
+        from number_compiler.sequences.collatz.carry_boundary.saturated_future import (
             from_published_prefix,
         )
 

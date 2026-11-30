@@ -7,7 +7,9 @@ from devtools.experiments.collatz.free_cylinder_residual import (
     FreeCylinderResidualArena,
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
-from number_compiler.sequences.collatz.hensel_cylinders import HenselAffineBlock
+from number_compiler.sequences.collatz.carry_boundary.hensel_cylinders import (
+    HenselAffineBlock,
+)
 
 
 def _advance(source: int, events: int) -> tuple[int, int]:

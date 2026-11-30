@@ -4,7 +4,7 @@ from collections.abc import MutableMapping
 
 from number_compiler.projection.lazy_radix import RadixProjection
 from number_compiler.projection.microblock_cache import MicroblockCache
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 
 
 def radix_projection(term: PoweredCollatzTerm, radix: int) -> RadixProjection:

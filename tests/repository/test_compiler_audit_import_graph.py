@@ -28,7 +28,7 @@ def test_temporal_probe_source_audits_use_executable_syntax(
     )
     _write(
         tmp_path,
-        "src/number_compiler/sequences/collatz/block_power.py",
+        "src/number_compiler/sequences/collatz/execution/block_power.py",
         '"""CollatzCausalSpacetimeEngine"""\n',
     )
     _write(
@@ -88,7 +88,7 @@ def test_temporal_probe_source_audits_use_executable_syntax(
         collatz_temporal_power_probe.source_audit()
     _write(tmp_path, bounded_path, bounded_source)
 
-    block = "src/number_compiler/sequences/collatz/block_power.py"
+    block = "src/number_compiler/sequences/collatz/execution/block_power.py"
     _write(
         tmp_path, block, "from retired import CollatzCausalSpacetimeEngine as Fast\n"
     )

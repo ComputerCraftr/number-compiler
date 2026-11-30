@@ -21,7 +21,7 @@ from number_compiler.hashlife.tiles.tile_ports import (
 )
 from number_compiler.hashlife.tiles.tiles import TileArena, TileID
 from number_compiler.resources.payload_audit import audit_registered_payloads
-from number_compiler.sequences.collatz.block_power import (
+from number_compiler.sequences.collatz.execution.block_power import (
     CollatzPhysicalBlockEffect,
     PoweredCollatzTerm,
 )

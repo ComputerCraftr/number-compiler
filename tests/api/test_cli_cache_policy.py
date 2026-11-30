@@ -6,7 +6,7 @@ import pytest
 
 from devtools.benchmarks.public_query_comparison import cli_invocation
 from number_compiler.api.number_api import NumberCompiler
-from number_compiler.sequences.collatz import source_cylinder_cache
+from number_compiler.sequences.collatz.admission import source_cylinder_cache
 
 
 def test_embedded_cli_bypass_never_acquires_collatz_process_cache(

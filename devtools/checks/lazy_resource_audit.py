@@ -250,7 +250,9 @@ def _integer_field(value: Mapping[str, object], name: str) -> int:
 
 
 def worker(family: str, steps: int, seed: int | None = None) -> dict[str, object]:
-    from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+    from number_compiler.sequences.collatz.execution.block_power import (
+        PoweredCollatzTerm,
+    )
     from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
 
     seed = (196 if family == "reverse" else 27) if seed is None else seed

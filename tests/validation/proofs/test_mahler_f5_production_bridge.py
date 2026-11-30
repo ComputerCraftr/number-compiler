@@ -172,7 +172,7 @@ def test_dead_collatz_jet_does_not_erase_source_descent_consumer(modulus: int) -
     from number_compiler.arithmetic.polynomials.primary_jet import (
         PrimaryJetAffineMorphism,
     )
-    from number_compiler.sequences.collatz.saturated_future import (
+    from number_compiler.sequences.collatz.carry_boundary.saturated_future import (
         SourceFreeSaturatedCollatzProgram,
     )
 

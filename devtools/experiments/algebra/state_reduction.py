@@ -23,7 +23,7 @@ from number_compiler.arithmetic.fields.radix import (
 from number_compiler.arithmetic.functions.state_reduction import (
     ReverseAddGrowthState,
 )
-from number_compiler.sequences.collatz.pair import (
+from number_compiler.sequences.collatz.carry_boundary.pair import (
     CollatzValuationState,
     accelerated_odd_collatz,
 )

@@ -17,9 +17,11 @@ from number_compiler.arithmetic.polynomials.arithmetic_tile import (
 from number_compiler.arithmetic.polynomials.twisted_observer import (
     first_mirror_obstruction,
 )
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
-from number_compiler.sequences.collatz.clock_observers import CollatzClockObservers
-from number_compiler.sequences.collatz.power import CollatzEventArena
+from number_compiler.sequences.collatz.carry_boundary.power import CollatzEventArena
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.clock_observers import (
+    CollatzClockObservers,
+)
 
 
 def forbidden(*args: object, **kwargs: object) -> Never:

@@ -28,7 +28,7 @@ from devtools.benchmarks.report_schema import record
 from devtools.verification.oracles.sequence_arithmetic import collatz_literal
 from number_compiler.api.number_api import NumberCompiler
 from number_compiler.api.registry_cli import option_argv
-from number_compiler.sequences.collatz.border_harmonic_ring import (
+from number_compiler.sequences.collatz.carry_boundary.border_harmonic_ring import (
     PeriodicTail6305Ring,
 )
 
@@ -85,9 +85,11 @@ def _disabled_selector(*_args: object, **_kwargs: object) -> None:
 def selector_ablation(*, include_mixed: bool = False) -> Generator[None, None, None]:
     """Disable named 6305 selector call sites and optionally mixed selection."""
     execution = import_module(
-        "number_compiler.sequences.collatz.temporal_border_return_execution"
+        "number_compiler.sequences.collatz.execution.temporal_border_return_execution"
     )
-    unified = import_module("number_compiler.sequences.collatz.unified_skew_admission")
+    unified = import_module(
+        "number_compiler.sequences.collatz.admission.unified_skew_admission"
+    )
     with ExitStack() as stack:
         stack.enter_context(
             patch.object(execution, "select_border_return_macro", _disabled_selector)
@@ -97,7 +99,7 @@ def selector_ablation(*, include_mixed: bool = False) -> Generator[None, None, N
         )
         if include_mixed:
             conditional = import_module(
-                "number_compiler.sequences.collatz.conditional_scheduler_adapter"
+                "number_compiler.sequences.collatz.execution.conditional_scheduler_adapter"
             )
             stack.enter_context(
                 patch.object(
@@ -107,7 +109,7 @@ def selector_ablation(*, include_mixed: bool = False) -> Generator[None, None, N
                 )
             )
             mixed = import_module(
-                "number_compiler.sequences.collatz.temporal_mixed_execution"
+                "number_compiler.sequences.collatz.execution.temporal_mixed_execution"
             )
             stack.enter_context(
                 patch.object(mixed, "select_mixed_clock_macro", _disabled_selector)

@@ -17,12 +17,12 @@ from number_compiler.arithmetic.contracts.source_geometry import SourceGeometry
 from number_compiler.hashlife.observation.hashlife_projection import HashLifeBlockIndex
 from number_compiler.resources.ledger import OwnedMemo, ResourceLedger, ResourceScope
 from number_compiler.resources.stores import LedgerList
-from number_compiler.sequences.collatz.block_power import (
+from number_compiler.sequences.collatz.carry_boundary.physical_block_effect import (
+    power_collatz_physical_effect,
+)
+from number_compiler.sequences.collatz.execution.block_power import (
     CollatzPhysicalBlockEffect,
     PoweredCollatzTerm,
-)
-from number_compiler.sequences.collatz.physical_block_effect import (
-    power_collatz_physical_effect,
 )
 from number_compiler.sequences.reverse_add.power import ReverseAddPoweredTerm
 from tests.support.assertions import assert_rejected_atomically
@@ -201,7 +201,7 @@ def test_public_constructor_aliases_reject_before_source_work(
     module = (
         "number_compiler.sequences.reverse_add.power"
         if family == "reverse"
-        else "number_compiler.sequences.collatz.block_power"
+        else "number_compiler.sequences.collatz.execution.block_power"
     )
     monkeypatch.setattr(module + ".digits_lsd", forbidden)
     constructor = ReverseAddPoweredTerm if family == "reverse" else PoweredCollatzTerm
@@ -222,7 +222,7 @@ def test_standalone_collatz_power_rejects_step_aliases_before_compilation(
 ) -> None:
     value = cast(int, value)
     monkeypatch.setattr(
-        "number_compiler.sequences.collatz.physical_block_effect.LazyCompiler",
+        "number_compiler.sequences.collatz.carry_boundary.physical_block_effect.LazyCompiler",
         forbidden,
     )
     with pytest.raises((TypeError, ValueError)):
@@ -296,7 +296,8 @@ def test_number_compiler_rejects_aliases_before_powered_construction(
         "number_compiler.sequences.reverse_add.power.ReverseAddPoweredTerm", forbidden
     )
     monkeypatch.setattr(
-        "number_compiler.sequences.collatz.block_power.PoweredCollatzTerm", forbidden
+        "number_compiler.sequences.collatz.execution.block_power.PoweredCollatzTerm",
+        forbidden,
     )
     with pytest.raises((TypeError, ValueError)):
         query = (

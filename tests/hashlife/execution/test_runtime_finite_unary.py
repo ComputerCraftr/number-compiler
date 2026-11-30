@@ -36,7 +36,7 @@ from number_compiler.resources.higher_value_record_audit import (
     valid_runtime_value_record,
 )
 from number_compiler.resources.stores import LedgerDict
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 from tests.support.reverse_higher_runtime import reverse_higher_fixture
 
 

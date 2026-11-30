@@ -4,7 +4,7 @@ begin
 
 text \<open>
   This theory checks the finite output consumer compiled by
-  sequences/collatz/physical_output_quotient.py.  A left state is one of the
+  sequences/collatz/execution/physical_output_quotient.py.  A left state is one of the
   six states of CollatzPhysicalBlockEffect, a source and right symbol are in
   the padded binary alphabet {0,1,2}, and 2 is blank.  The runtime's original
   source binding remains outside this local finite table and is not modeled by

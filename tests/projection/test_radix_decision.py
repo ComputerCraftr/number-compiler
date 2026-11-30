@@ -4,7 +4,9 @@ from number_compiler.projection.radix_decision import (
     collatz_inverse_symbolic_decision_metrics,
     shared_radix_decision_metrics,
 )
-from number_compiler.sequences.collatz.parity import collatz_parity_inverse_residue
+from number_compiler.sequences.collatz.carry_boundary.parity import (
+    collatz_parity_inverse_residue,
+)
 from number_compiler.sequences.prime.set import project_odd_prime_block
 
 

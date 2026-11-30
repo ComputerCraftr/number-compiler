@@ -35,7 +35,7 @@ from number_compiler.api.number_api import (
 from number_compiler.api.query_types import CollatzTermQuery
 from number_compiler.resources.collatz_power_metrics import CollatzPhysicalBlockMetrics
 from number_compiler.resources.metric_collection import collect_ledger_metrics
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 
 ROOT = repository_root()
 
@@ -319,7 +319,7 @@ def projection_rows() -> list[dict[str, object]]:
 def source_audit() -> dict[str, bool]:
     api = source_syntax(ROOT / "src" / "number_compiler" / "api/number_api.py")
     block = source_syntax(
-        ROOT / "src" / "number_compiler" / "sequences/collatz/block_power.py"
+        ROOT / "src" / "number_compiler" / "sequences/collatz/execution/block_power.py"
     )
     (
         compatibility_names,

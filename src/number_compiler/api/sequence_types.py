@@ -29,8 +29,12 @@ if TYPE_CHECKING:
         PowerTwoCyclotomicRadialQuotient,
     )
     from number_compiler.projection.output_quotient import SpecialSourceGuard
-    from number_compiler.sequences.collatz.frame import CollatzFutureValuationRoot
-    from number_compiler.sequences.collatz.pair import CollatzValuationProjectionBlock
+    from number_compiler.sequences.collatz.carry_boundary.frame import (
+        CollatzFutureValuationRoot,
+    )
+    from number_compiler.sequences.collatz.carry_boundary.pair import (
+        CollatzValuationProjectionBlock,
+    )
     from number_compiler.sequences.prime.lane_quotient import (
         PrimeLaneQuotientCompilation,
     )
@@ -280,7 +284,9 @@ class CollatzCompilation:
 
     @property
     def successor_morphism_key(self) -> tuple[object, ...]:
-        from number_compiler.sequences.collatz.orbit import COLLATZ_PIECEWISE_MORPHISM
+        from number_compiler.sequences.collatz.execution.orbit import (
+            COLLATZ_PIECEWISE_MORPHISM,
+        )
 
         return COLLATZ_PIECEWISE_MORPHISM.canonical_key
 

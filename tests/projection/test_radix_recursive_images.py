@@ -15,7 +15,7 @@ from number_compiler.projection.lazy_radix import RadixProjection, collatz_radix
 from number_compiler.projection.microblock_cache import MicroblockCache
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.payload_audit import audit_registered_payloads
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 from tests.projection.support.radix_stage_images import (
     RadixDivisionImageArena,
     RadixDivisionImageID,

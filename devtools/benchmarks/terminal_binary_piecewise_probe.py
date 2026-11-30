@@ -20,7 +20,7 @@ from number_compiler.arithmetic.fields.binary_piecewise import (
 )
 from number_compiler.arithmetic.fields.digit_formula import digit_root_from_int
 from number_compiler.arithmetic.formula.formula import FormulaArena
-from number_compiler.sequences.collatz.orbit import (
+from number_compiler.sequences.collatz.execution.orbit import (
     BINARY,
     COLLATZ_BINARY_HANDLER,
     COLLATZ_PIECEWISE_MORPHISM,

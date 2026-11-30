@@ -26,7 +26,7 @@ from number_compiler.arithmetic.fields.radix import (
     symbol_runs,
     value_from_lsd_digits,
 )
-from number_compiler.sequences.collatz.pair import (
+from number_compiler.sequences.collatz.carry_boundary.pair import (
     collatz_slab_mod_odd,
     collatz_valuation_itinerary,
     valuation_projection_from_runs,

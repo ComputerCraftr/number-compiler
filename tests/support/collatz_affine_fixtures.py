@@ -1,6 +1,6 @@
 """Exact test sources selected by finite normalized parity words."""
 
-from number_compiler.sequences.collatz.dyadic_terminal_cocycle import (
+from number_compiler.sequences.collatz.carry_boundary.dyadic_terminal_cocycle import (
     DyadicTerminalFieldAction,
 )
 

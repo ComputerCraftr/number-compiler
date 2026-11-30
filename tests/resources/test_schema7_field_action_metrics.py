@@ -30,7 +30,9 @@ def test_schema_eight_does_not_report_historical_proof_sizes_as_runtime_metrics(
 
 
 def test_public_collatz_accounts_for_shared_images_without_retired_tiles() -> None:
-    from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+    from number_compiler.sequences.collatz.execution.block_power import (
+        PoweredCollatzTerm,
+    )
 
     term = PoweredCollatzTerm(27, 16)
     assert term.digit(0) == 1
@@ -513,8 +515,12 @@ def test_collatz_field_actions_are_owner_validated_semantic_nodes() -> None:
         ActionProgramID,
         ArenaToken,
     )
-    from number_compiler.sequences.collatz.defect_arena import CollatzDefectArena
-    from number_compiler.sequences.collatz.field_action import CollatzFieldActionArena
+    from number_compiler.sequences.collatz.carry_boundary.field_action import (
+        CollatzFieldActionArena,
+    )
+    from number_compiler.sequences.collatz.execution.defect_arena import (
+        CollatzDefectArena,
+    )
 
     class Programs:
         def __init__(self) -> None:

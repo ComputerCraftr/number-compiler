@@ -48,8 +48,8 @@ def test_powered_collatz_queries_cannot_select_orbit_helpers(
     import number_compiler.projection.collatz_orbits.binary as binary_proof
     import number_compiler.projection.collatz_orbits.radix as radix_proof
     import number_compiler.projection.collatz_orbits.sentinel as raw_proof
-    import number_compiler.sequences.collatz.raw_field as raw
-    from number_compiler.sequences.collatz import radix
+    import number_compiler.sequences.collatz.carry_boundary.raw_field as raw
+    from number_compiler.sequences.collatz.carry_boundary import radix
 
     def forbidden(*_args: object, **_kwargs: object) -> Never:
         raise AssertionError("sequential Collatz proof orbit entered powered query")

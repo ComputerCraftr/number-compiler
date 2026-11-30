@@ -172,10 +172,10 @@ def test_collatz_cli_matrix_joins_adjacent_macros_without_refolding(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from number_compiler.sequences.collatz import boundary_macros
-    from number_compiler.sequences.collatz.guarded_parity_binding import (
+    from number_compiler.sequences.collatz.admission.guarded_parity_binding import (
         ParityTapeActionBinding,
     )
+    from number_compiler.sequences.collatz.carry_boundary import boundary_macros
 
     def reject_full_fold(_cls: type[ParityTapeActionBinding], *_args: object) -> None:
         raise AssertionError("production matrix join refolded a retained parity tape")
@@ -222,7 +222,9 @@ def test_collatz_cli_matrix_joins_adjacent_macros_without_refolding(
 def test_collatz_cli_matrix_refuses_unsupported_guarded_tail(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+    from number_compiler.sequences.collatz.execution.block_power import (
+        PoweredCollatzTerm,
+    )
 
     # The source has an exact four-tick endpoint, but after 7→11 there is no
     # admitted named macro at 11. Endpoint equality cannot supply that guard.

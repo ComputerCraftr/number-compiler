@@ -20,8 +20,10 @@ from number_compiler.resources.primitive_kernel_payload import (
     PrimitiveKernelPayloadAudit,
 )
 from number_compiler.resources.stores import LedgerList
-from number_compiler.sequences.collatz.block_power import CollatzPhysicalBlockEffect
-from number_compiler.sequences.collatz.tile_family_hooks import (
+from number_compiler.sequences.collatz.execution.block_power import (
+    CollatzPhysicalBlockEffect,
+)
+from number_compiler.sequences.collatz.execution.tile_family_hooks import (
     collatz_runtime_tile_hooks,
 )
 

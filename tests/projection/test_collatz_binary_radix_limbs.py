@@ -11,7 +11,7 @@ from number_compiler.hashlife.execution.dyadic_return_images import DyadicReturn
 from number_compiler.hashlife.execution.source_image_inventory import (
     SourceImageDemand,
 )
-from number_compiler.sequences.collatz.block_power import PoweredCollatzTerm
+from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 
 
 @pytest.mark.parametrize(
