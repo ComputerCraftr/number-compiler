@@ -42,7 +42,7 @@ _QUOTIENT_OPTIONS = {
 }
 
 
-def five_reverse_spec(modulus: OptionSpec) -> FamilySpec:
+def five_reverse_spec(modulus: OptionSpec, dyadic_bits: OptionSpec) -> FamilySpec:
     """Bind the family to the registry-owned modular option declaration."""
     quotient_options = tuple(
         (
@@ -79,6 +79,14 @@ def five_reverse_spec(modulus: OptionSpec) -> FamilySpec:
         ),
         views=(
             ViewSpec(
+                View.DYADIC,
+                "five-reversal-dyadic-residue",
+                "physical-recurrence-ticks",
+                "power-of-two",
+                "completed-source",
+                options=("dyadic_bits",),
+            ),
+            ViewSpec(
                 View.ENDPOINT_RESIDUE,
                 "five-reversal-mod45",
                 "physical-recurrence-ticks",
@@ -106,9 +114,14 @@ def five_reverse_spec(modulus: OptionSpec) -> FamilySpec:
             ),
         ),
         term_observation=ObservationValueBinding(
-            FiveReverseObservationOptions, ("modulus", *_QUOTIENT_OPTIONS)
+            FiveReverseObservationOptions,
+            ("modulus", "dyadic_bits", *_QUOTIENT_OPTIONS),
         ),
-        observer_options=(("modulus", modulus), *quotient_options),
+        observer_options=(
+            ("modulus", modulus),
+            ("dyadic_bits", dyadic_bits),
+            *quotient_options,
+        ),
         matrix=MatrixCapability(
             "number_compiler.api.five_reverse_observation",
             "matrix",

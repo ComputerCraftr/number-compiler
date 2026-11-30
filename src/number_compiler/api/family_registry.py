@@ -75,6 +75,10 @@ def _observation(
     return ObservationAdapterBinding(module, prepare, admit, observe)
 
 
+_DYADIC_BITS = OptionSpec(
+    18, (ObservationId.ARITHMETIC_MODULAR,), flag_name="arithmetic_dyadic_bits"
+)
+
 _COMMON_OBSERVER_OPTIONS = {
     "defect": OptionSpec(None, (ObservationId.NUMBER_THEORY_ROOT,)),
     "modulus": OptionSpec(
@@ -162,10 +166,12 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
                 "bank_morphism_count",
                 "grammar_period",
                 "quotient_only",
+                "dyadic_bits",
             ),
         ),
         observer_options=_opts("width")
         + (
+            ("dyadic_bits", _DYADIC_BITS),
             ("modulus", OptionSpec(None, (ObservationId.ARITHMETIC_MODULAR,))),
             (
                 "quotient_only",
@@ -320,6 +326,7 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
         term_observation=ObservationValueBinding(
             DoubleReverseObservationOptions,
             (
+                "dyadic_bits",
                 "modulus",
                 "stencil_position",
                 "pair_bank_position",
@@ -339,6 +346,7 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
             ),
         ),
         observer_options=(
+            ("dyadic_bits", _DYADIC_BITS),
             (
                 "prefix_horizon",
                 OptionSpec(
@@ -533,7 +541,8 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
             _COMMON_OBSERVER_OPTIONS["modulus"],
             default=45,
             information=(ObservationId.ARITHMETIC_MODULAR,),
-        )
+        ),
+        _DYADIC_BITS,
     ),
     FamilyId.COLLATZ: FamilySpec(
         FamilyCapability(

@@ -53,6 +53,15 @@ def observe(context: QueryContext, name: ObservationId) -> dict[str, JsonValue]:
                     "source_index": context.request.presentation_index,
                     "execution_authority": False,
                 }
+            elif view is View.DYADIC:
+                payload = context.raw_projected_term().payload
+                if not isinstance(payload, FiveReverseTermPayload):
+                    raise TypeError("dyadic residue requires its five-reversal source")
+                bits = options.dyadic_bits
+                packet = {
+                    "modulus": 1 << bits,
+                    "residue": payload.term.dyadic_residue(bits),
+                }
             else:
                 from number_compiler.sequences.five_reverse.quotients import (
                     MovingCutBudgetExceeded,

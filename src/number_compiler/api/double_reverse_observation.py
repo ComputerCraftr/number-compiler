@@ -41,6 +41,8 @@ def observe(context: QueryContext, name: ObservationId) -> Packet:
 
 
 def _observe(context: QueryContext, name: ObservationId, view: View | None) -> Packet:
+    if view is View.DYADIC:
+        return _dyadic_residue(context, name)
     if view is View.MIXED_ADIC:
         from number_compiler.sequences.double_reverse.temporal_mixed_adic_consumer import (
             certified_mixed_adic_packet,
@@ -531,3 +533,38 @@ def _observe_double_reverse_cylinder(
         return publish_observation(
             context, name, {"status": "unavailable", "reason": str(exc)}
         )
+
+
+def _dyadic_residue(context: QueryContext, name: ObservationId) -> Packet:
+    from itertools import islice
+
+    from number_compiler.api.reverse_payloads import DoubleReverseTermPayload
+    from number_compiler.arithmetic.fields.radix import value_from_lsd_digits
+    from number_compiler.sequences.double_reverse.dyadic_residue import (
+        seed_one_dyadic_residue,
+    )
+
+    options = observation_options(context, DoubleReverseObservationOptions)
+    query = context.request.execution
+    if not isinstance(query, DoubleReverseTermQuery):
+        raise TypeError("2rev10 residue requires its typed source")
+    bits = options.dyadic_bits
+    modulus = 1 << bits
+    powered = seed_one_dyadic_residue(
+        query.seed,
+        query.index,
+        bits,
+        max_steps=query.max_steps,
+        max_state_bits=query.max_state_bits,
+    )
+    if powered is not None:
+        return publish_observation(context, name, {"modulus": modulus, **powered})
+    payload = context.raw_projected_term().payload
+    if not isinstance(payload, DoubleReverseTermPayload):
+        raise TypeError("2rev10 residue received a foreign term payload")
+    digits = payload.term.iter_digits()
+    try:
+        residue = value_from_lsd_digits(islice(digits, bits), 10) % modulus
+    finally:
+        digits.close()
+    return publish_observation(context, name, {"modulus": modulus, "residue": residue})

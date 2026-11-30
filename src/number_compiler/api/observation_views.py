@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 class ObservationView(Enum):
     ENDPOINT_RESIDUE = (ObservationId.ARITHMETIC_MODULAR, "endpoint")
     RESIDUE = (ObservationId.ARITHMETIC_MODULAR, "residue")
+    DYADIC = (ObservationId.ARITHMETIC_MODULAR, "dyadic")
     DIGIT_FIELD = (ObservationId.ARITHMETIC_MODULAR, "digit-field")
     MIXED_ADIC = (ObservationId.ARITHMETIC_MODULAR, "mixed-adic")
     RESIDUE_PERIOD = (ObservationId.TEMPORAL_CLOCK, "residue-period")

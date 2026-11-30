@@ -15,6 +15,14 @@ def family_observation_views(family: FamilyId) -> tuple[ViewSpec, ...]:
 _VIEWS: dict[FamilyId, tuple[ViewSpec, ...]] = {
     FamilyId.REVERSE_ADD: (
         ViewSpec(
+            View.DYADIC,
+            "decimal-reverse-add-dyadic-residue",
+            _TICKS,
+            "power-of-two",
+            "completed-source",
+            options=("dyadic_bits",),
+        ),
+        ViewSpec(
             View.ENDPOINT_RESIDUE,
             "small-radix-reverse-add-endpoint",
             _TICKS,
@@ -48,6 +56,14 @@ _VIEWS: dict[FamilyId, tuple[ViewSpec, ...]] = {
         ),
     ),
     FamilyId.DOUBLE_REVERSE: (
+        ViewSpec(
+            View.DYADIC,
+            "double-reverse-dyadic-residue",
+            _TICKS,
+            "power-of-two",
+            "source-guarded",
+            options=("dyadic_bits",),
+        ),
         ViewSpec(
             View.RESIDUE,
             "decimal-width-residue",

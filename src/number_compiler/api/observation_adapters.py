@@ -246,43 +246,58 @@ def admit_reverse(context: QueryContext) -> None:
         raise ValueError("reverse/add observation target exceeds digit budget")
 
 
-def observe_reverse(context: QueryContext, name: ObservationId) -> Packet:
-    options = observation_options(context, ReverseAddObservationOptions)
+def _reverse_modular_views(
+    context: QueryContext, options: ReverseAddObservationOptions
+) -> Packet:
     from number_compiler.api.number_api import PoweredReverseAddTermPayload
 
-    if (
-        name is ObservationId.ARITHMETIC_MODULAR
-        and View.ENDPOINT_RESIDUE in context.request.views
-    ):
+    name = ObservationId.ARITHMETIC_MODULAR
+    packets: dict[View, Packet] = {}
+    for view in context.views_for(name):
+        if view is View.RESIDUE:
+            from number_compiler.sequences.reverse_add.temporal_residue99 import (
+                from_seed,
+            )
+
+            query = context.request.execution
+            if not isinstance(query, ReverseAddTermQuery) or query.base != 10:
+                raise ValueError(
+                    "temporal residue99 requires a decimal reverse/add query"
+                )
+            packets[view] = publish_observation(
+                context,
+                name,
+                asdict(from_seed(query.seed, query.index)),
+                coordinates=(("duration",),),
+            )
+            continue
         payload = context.raw_projected_term().payload
         if not isinstance(payload, PoweredReverseAddTermPayload):
             raise TypeError("reverse/add modular endpoint requires a powered term")
-        modulus = options.modulus if options.modulus is not None else 257
-        packet = publish_observation(
-            context,
-            name,
-            {
+        if view is View.DYADIC:
+            modulus = 1 << options.dyadic_bits
+            value: dict[str, object] = {
+                "modulus": modulus,
+                "residue": payload.term.modular_residue(modulus),
+            }
+        else:
+            modulus = options.modulus if options.modulus is not None else 257
+            value = {
                 "base": payload.term.base,
                 "modulus": modulus,
                 "residue": payload.term.modular_residue(modulus),
                 "width": payload.term.width(),
-            },
-        )
-        return publish_views(context, name, {View.ENDPOINT_RESIDUE: packet})
+            }
+        packets[view] = publish_observation(context, name, value)
+    return publish_views(context, name, packets)
+
+
+def observe_reverse(context: QueryContext, name: ObservationId) -> Packet:
+    options = observation_options(context, ReverseAddObservationOptions)
+    from number_compiler.api.number_api import PoweredReverseAddTermPayload
+
     if name is ObservationId.ARITHMETIC_MODULAR:
-        from number_compiler.sequences.reverse_add.temporal_residue99 import from_seed
-
-        query = context.request.execution
-        if not isinstance(query, ReverseAddTermQuery) or query.base != 10:
-            raise ValueError("temporal residue99 requires a decimal reverse/add query")
-        packet = publish_observation(
-            context,
-            name,
-            asdict(from_seed(query.seed, query.index)),
-            coordinates=(("duration",),),
-        )
-        return publish_views(context, name, {View.RESIDUE: packet})
-
+        return _reverse_modular_views(context, options)
     payload = context.term.payload
     if not isinstance(payload, PoweredReverseAddTermPayload):
         raise TypeError("reverse/add query published a foreign term payload")

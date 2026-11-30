@@ -98,9 +98,11 @@ class ReverseAddObservationOptions:
     bank_morphism_count: int = 16
     grammar_period: int = 2
     quotient_only: bool = False
+    dyadic_bits: int = 18
 
     def __post_init__(self) -> None:
         _validate_info_names(self.info)
+        require_integer(self.dyadic_bits, "--arithmetic-dyadic-bits", 1, 128)
         if type(self.quotient_only) is not bool:
             raise TypeError("quotient_only must be a boolean")
         require_integer(self.pair_bank_position, "--spatial-pair-bank-position", 0)
@@ -140,9 +142,11 @@ class DoubleReverseObservationOptions:
     period_max_lag: int = 16
     period_drivers: bool = False
     prefix_horizon: int = 128
+    dyadic_bits: int = 18
 
     def __post_init__(self) -> None:
         _validate_info_names(self.info)
+        require_integer(self.dyadic_bits, "--arithmetic-dyadic-bits", 1, 128)
         require_integer(self.prefix_horizon, "--temporal-prefix-horizon", 1, 512)
         require_integer(self.period_samples, "--temporal-period-samples", 0, 128)
         require_integer(self.defect_digits, "--temporal-defect-digits", 0, 96)
@@ -192,9 +196,11 @@ class FiveReverseObservationOptions:
     arithmetic_modular_places: int = 2
     temporal_closed_form_places: int = 32
     temporal_closed_form_digits: int = 0
+    dyadic_bits: int = 18
 
     def __post_init__(self) -> None:
         _validate_info_names(self.info)
+        require_integer(self.dyadic_bits, "--arithmetic-dyadic-bits", 1, 128)
         require_integer(self.modulus, "--modulus", 1, 45)
         if 45 % self.modulus:
             raise ValueError("5rev10 modular observation requires a divisor of 45")
@@ -575,6 +581,8 @@ class QueryRequest:
             if isinstance(self.execution, ReverseAddTermQuery):
                 if ObservationView.RESIDUE in self.views and self.execution.base != 10:
                     raise ValueError("temporal residue99 requires decimal base")
+                if ObservationView.DYADIC in self.views and self.execution.base != 10:
+                    raise ValueError("reverse/add dyadic residue requires decimal base")
                 if (
                     ObservationView.ENDPOINT_RESIDUE in self.views
                     and self.execution.base not in (2, 3)
