@@ -1800,3 +1800,8 @@ session Comma_Symbolic_B32_Raw_Join_Cells_Smoke in comma_symbolic_b32_raw_join_c
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Raw_Join_Cells_Smoke
+
+session Comma_Symbolic_Future_MDD_Lookup_Alignment in comma_symbolic_future_mdd_lookup_alignment = Comma_Symbolic_Future_MDD_Mask_Sparse_Issuer +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_M204_MDD_Lookup_Alignment

@@ -2,7 +2,7 @@
    branch, coverage, and child semantics through comma_mdd_sparse_parent_exact. *)
 structure Comma_MDD_Sparse_Parent_Issuer =
 struct
-  fun make ctxt =
+  fun make_with ctxt extra =
     let
       val guards = Comma_Sector_Guards.make ctxt {max_nodes=8192}
       val natT = @{typ nat}
@@ -64,7 +64,8 @@ struct
             Simplifier.add_simps @{thms comma_mdd_sparse_parent_def comma_mdd_branch_class_mask_def
               comma_indexed_phase_union_def comma_mdd_child_rows_lookup.simps comma_mdd_sparse_mask_lookup.simps
               comma_mask_union.simps comma_mdd_phase_mask_residue upt_rec
-              list.map list.size list.case zip.simps prod.case}
+              list.map list.size list.case zip.simps prod.case} |>
+            Simplifier.add_simps extra
           val first = Simplifier.rewrite context (Thm.cterm_of ctxt requested)
           val numerals = put_simpset HOL_basic_ss ctxt |> Simplifier.add_simps
             @{thms One_nat_def[symmetric] Suc_1 Suc_numeral add_num_simps}
@@ -103,4 +104,5 @@ struct
             else error "Sparse parent conversion changed its input"
         in theorem end
     in {issue=issue} end
+  fun make ctxt = make_with ctxt []
 end
