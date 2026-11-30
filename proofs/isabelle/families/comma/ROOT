@@ -1969,3 +1969,11 @@ session Comma_Symbolic_B32_Level1_Rows_07_08 in comma_symbolic_b32_level1_rows_0
 session Comma_Symbolic_B32_Level1_Rows_09_10 in comma_symbolic_b32_level1_rows_09_10 = Comma_Symbolic_B32_Level1_Rows_07_08 +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_B32_Level1_Rows_09_10
+
+session Comma_Symbolic_B32_Level1_Rows_11_12 in comma_symbolic_b32_level1_rows_11_12 = Comma_Symbolic_B32_Level1_Rows_09_10 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_B32_Level1_Rows_11_12
+
+session Comma_Symbolic_B32_Level1_Rows_13_14 in comma_symbolic_b32_level1_rows_13_14 = Comma_Symbolic_B32_Level1_Rows_11_12 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_B32_Level1_Rows_13_14
