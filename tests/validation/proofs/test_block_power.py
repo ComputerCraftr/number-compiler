@@ -141,44 +141,51 @@ def test_composed_runtime_stats_contain_no_retired_finite_kernel() -> None:
     assert stats["finite_kernel_storage_bytes"] == 0
 
 
-def test_t4_uses_canonical_partition_decision_state_not_history() -> None:
+def test_t4_recursive_actions_preserve_continuation_and_reuse() -> None:
+    from devtools.verification.block_composed import ComposedBlockEffect
+    from devtools.verification.block_recursive import _RecursiveResidualAction
+    from number_compiler.arithmetic.fields.dyadic_tile import join, leaf
+
     effect = power_block_effect(base=10, exponent=4).root
-    assert effect is not None
+    assert isinstance(effect, ComposedBlockEffect)
 
-    # These are distinct input histories but the exact T^4 left continuation
-    # functions are equal over the complete primitive-composition domain.
-    start_left = effect.initial(BoundarySide.LEFT)
-    a = effect.advance(
-        BoundarySide.LEFT,
-        effect.advance(BoundarySide.LEFT, start_left, 19),
-        0,
-    )
-    b = effect.advance(
-        BoundarySide.LEFT,
-        effect.advance(BoundarySide.LEFT, start_left, 19),
-        1,
-    )
-    assert a is b
-
-    # Same check on the opposite side. Equality is partition/MTDD identity,
-    # not a cache hit on one sampled argument.
-    start_right = effect.initial(BoundarySide.RIGHT)
-    c = effect.advance(
-        BoundarySide.RIGHT,
-        effect.advance(BoundarySide.RIGHT, start_right, 0),
-        0,
-    )
-    d = effect.advance(
-        BoundarySide.RIGHT,
-        effect.advance(BoundarySide.RIGHT, start_right, 1),
-        0,
-    )
-    assert c is d
+    # Distinct exact spatial actions can represent the same continuation. Check
+    # every reachable opposite T² boundary, rather than requiring an eager
+    # quotient over that whole domain at the recursive action layer.
+    for side, histories, expected_count in (
+        (BoundarySide.LEFT, ((19, 0), (19, 1)), 179),
+        (BoundarySide.RIGHT, ((0, 0), (1, 0)), 1423),
+    ):
+        first, _second = histories
+        block = join(leaf(first[0]), leaf(first[1]))
+        start = effect.initial(side)
+        states = []
+        for history in histories:
+            state = start
+            for symbol in history:
+                state = effect.advance(side, state, symbol)
+            assert isinstance(state, _RecursiveResidualAction)
+            states.append(state)
+        opposite = (
+            BoundarySide.RIGHT if side is BoundarySide.LEFT else BoundarySide.LEFT
+        )
+        domain = effect.first.boundary_universe(opposite)
+        assert domain is not None and len(domain) == expected_count
+        # The private evaluator is the focused exact residual control, since
+        # public emit adds the symbol and outer boundary to this function.
+        for argument in domain:
+            assert effect._eval_recursive_residual(
+                side, states[0], argument
+            ) == effect._eval_recursive_residual(side, states[1], argument)
+        # Advancing the identical ordered action in one tile or as two symbols
+        # must intern to the same object. Creating the tile before the symbol
+        # scan exposes the already-interned dyadic parent to the action owner.
+        assert effect.advance_effect_tile_macro(effect, side, start, block) is states[0]
 
     stats = effect.runtime_stats()
-    assert stats["canonical_partition_left_states"] > 0
-    assert stats["canonical_partition_right_states"] > 0
-    assert stats["partition_residual_intern_hits"] >= 2
+    assert stats["canonical_recursive_left_states"] > 0
+    assert stats["canonical_recursive_right_states"] > 0
+    assert stats["recursive_action_intern_hits"] >= 2
     assert stats["provenance_path_left_states"] == 0
     assert stats["provenance_path_right_states"] == 0
 
