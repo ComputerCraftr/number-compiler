@@ -2369,3 +2369,8 @@ session Comma_Normalized_Marker_Liveness in comma_normalized_marker_liveness = C
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_Future_Physical Comma_Symbolic_Source_Point_Unique
   theories Comma_Normalized_Marker_Liveness
+
+session Comma_Symbolic_Marker_Trace_Walk in comma_symbolic_marker_trace_walk = Comma_Normalized_Marker +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Source_Live_Cycle_Candidate
+  theories Comma_Symbolic_Marker_Trace_Walk
