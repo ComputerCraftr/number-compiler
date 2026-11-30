@@ -21,7 +21,7 @@ _CHUNK = 250  # valid even with Python's smallest permitted decimal limit
 
 
 def admits_native(value: int, steps: int) -> bool:
-    """Select the measured small-source diagonal workload on macOS ARM64."""
+    """Select measured small-source diagonal workloads on supported hosts."""
     import os
 
     if os.environ.get("NUMBER_COMPILER_ENABLE_5REV10_NATIVE") == "0":
@@ -30,15 +30,19 @@ def admits_native(value: int, steps: int) -> bool:
         return True
     if os.environ.get("NUMBER_COMPILER_ENABLE_NATIVE_REVERSE") is not None:
         return False
-    if not 1024 <= steps <= 4096 or not 0 < value.bit_length() <= 512:
+    if not 0 < value.bit_length() <= 512:
         return False
     import platform
     import sys
 
-    return sys.platform == "darwin" and platform.machine().lower() in {
-        "arm64",
-        "aarch64",
-    }
+    machine = platform.machine().lower()
+    if sys.platform == "linux" and machine in {"x86_64", "amd64"}:
+        return 512 <= steps <= 1024
+    return (
+        sys.platform == "darwin"
+        and machine in {"arm64", "aarch64"}
+        and 1024 <= steps <= 4096
+    )
 
 
 def _digits(packed: int) -> int:

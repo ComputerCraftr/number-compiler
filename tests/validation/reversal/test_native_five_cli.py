@@ -97,6 +97,72 @@ def test_installed_five_reverse_native_and_refused_paths() -> None:
     )
 
 
+def test_linux_auto_small_source_and_portable_fallback() -> None:
+    import platform
+
+    installed = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
+    pure = os.environ.get("NUMBER_COMPILER_INSTALLED_PURE_PYTHON")
+    if (
+        not installed
+        or not pure
+        or sys.platform != "linux"
+        or platform.machine().lower() not in {"x86_64", "amd64"}
+    ):
+        pytest.skip("requires installed Linux x86-64 native and pure wheels")
+    fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
+    env = dict(os.environ)
+    for flag in (
+        "NUMBER_COMPILER_ENABLE_NATIVE_REVERSE",
+        "NUMBER_COMPILER_ENABLE_5REV10_NATIVE",
+        "NUMBER_COMPILER_ENABLE_REV10_DENSE",
+        "NUMBER_COMPILER_ENABLE_REV10_FRONT",
+    ):
+        env.pop(flag, None)
+    for seed, ticks in (
+        (73, 511),
+        (120, 512),
+        (196, 1024),
+        ((1 << 511) + 713, 1024),
+        (1 << 512, 1024),
+        (73, 1025),
+    ):
+        args = [
+            "5rev10",
+            "--seed",
+            str(seed),
+            "--nth",
+            str(ticks),
+            "--max-steps",
+            str(ticks),
+            "--max-state-bits",
+            "8192",
+            "--max-output-bits",
+            "8192",
+            "--format",
+            "json",
+        ]
+        native = subprocess.run(
+            [installed, "-I", str(fixture), "five", *args],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=True,
+            env=env,
+        )
+        portable = subprocess.run(
+            [str(Path(pure).with_name("number-compiler")), *args],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=True,
+            env=env,
+        )
+        assert native.stdout == portable.stdout
+        assert json.loads(native.stdout)["value"] == str(_literal(seed, ticks))
+        calls = int(native.stderr.strip().split("NATIVE_C_CALLS ")[-1])
+        assert calls == int(512 <= ticks <= 1024 and seed.bit_length() <= 512)
+
+
 @pytest.fixture
 def installed_arm64() -> str:
     installed = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
