@@ -42,6 +42,14 @@ def test_partition_keeps_files_and_serial_order() -> None:
     ]
 
 
+def test_audited_exhaustive_cases_are_distributed_without_changing_ids() -> None:
+    path = "tests/validation/proofs/test_block_power.py"
+    left = (f"{path}::test_case[3-8-True]", False)
+    right = (f"{path}::test_case[5-4-True]", False)
+    workers = pytest_plan.partition_nodes((left, right), 2)
+    assert tuple(worker.nodes for worker in workers) == ((left,), (right,))
+
+
 @pytest.mark.parametrize("mutation", (None, "lost", "duplicate", "skip", "truncated"))
 def test_worker_requires_every_successful_phase_once(
     tmp_path: Path, mutation: str | None
@@ -73,11 +81,11 @@ def test_worker_requires_every_successful_phase_once(
 def test_worker_cap_uses_cpu_and_shared_memory(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(MEMORY_BUDGET_ENV, str(PYTHON_MEMORY_BYTES))
     monkeypatch.setattr(os, "cpu_count", lambda: 32)
-    monkeypatch.setattr(release_workers, "_linux_limits", lambda: (3, 2 * 1024**3))
+    monkeypatch.setattr(release_workers, "_linux_limits", lambda: (3, 3 * 1024**3 // 2))
     assert release_workers.worker_limit(4) <= 2
     assert release_workers.worker_limit(1) == 1
     with pytest.raises(ValueError, match="worker count"):
-        release_workers.worker_limit(5)
+        release_workers.worker_limit(release_workers.MAX_WORKERS + 1)
 
 
 def test_worker_outputs_and_temporary_directories_are_private(tmp_path: Path) -> None:

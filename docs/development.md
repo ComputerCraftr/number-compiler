@@ -339,13 +339,14 @@ in the unit suite. Classification changes selection, not test assertions,
 fixtures, parameter values, watchdogs or runtime budgets. New long workloads must
 declare their validation role; a failing unit test is not moved merely to hide it.
 
-The default release plan runs up to four independent pytest processes. The
-launcher caps the request by available CPU and uses one GiB of the inherited
-memory budget as a planning allowance per worker. The outer guard measures the
+The default release plan runs up to eight independent pytest processes. The
+launcher caps that number by available CPU and memory, with 512 MiB of planning
+headroom for the controller and 448 MiB per worker. The outer guard measures the
 complete process tree against the existing 4 GiB cap, including collection,
 workers, their descendants and the ordered serial subset. Each test keeps its
 60-second watchdog. Workers have private temp, cache, log, active-test, timing
-and JUnit paths. Test files stay together. Repository checks, host timing and
+and JUnit paths. Test files stay together except for audited exhaustive modules
+whose parameter cases construct independent contexts. Repository checks, host timing and
 resource probes, and explicitly marked `serial` files run without overlapping
 workers. Mark a test `serial` when it needs an uncontended host or shared ordering.
 The work within a single test can still exercise its own cache.
@@ -367,7 +368,7 @@ missing or timed-out work invalidates the run. Selected worker plans use
 `parallel-plan-selected`. Serial reproduction retains its serial mode labels.
 Validate a completed acceptance run with
 `python -m devtools.checks.test_run_evidence PATH/all.xml`. Add
-`--serial-baseline` when validating that separate baseline's JUnit.
+`--serial-baseline` when validating JUnit from a baseline run with `--acceptance`.
 
 Mypy checks retained authored Python in production, tests and developer tools.
 `src` is the explicit production import base; regular package initializers give

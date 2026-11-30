@@ -15,7 +15,9 @@ from typing import BinaryIO
 from devtools.checks.process_guard import MEMORY_BUDGET_ENV, guard_context_is_live
 from devtools.checks.validation_policy import GIB
 
-MAX_WORKERS = 4
+MAX_WORKERS = 8
+_CONTROLLER_HEADROOM = GIB // 2
+_WORKER_ALLOWANCE = 7 * GIB // 16
 OUTPUT_LIMIT = 8 * 1024**2
 
 
@@ -53,7 +55,7 @@ def _linux_limits() -> tuple[int | None, int | None]:
 
 
 def worker_limit(requested: int) -> int:
-    """Bound concurrency with a one-GiB planning allowance per worker."""
+    """Reserve planning headroom before applying the outer measured guard."""
     if not 1 <= requested <= MAX_WORKERS:
         raise ValueError(f"worker count must be between 1 and {MAX_WORKERS}")
     cpu = os.cpu_count() or 1
@@ -73,7 +75,9 @@ def worker_limit(requested: int) -> int:
         memory = min(memory, available * 1024)
     except (OSError, StopIteration, ValueError, IndexError):
         pass
-    return max(1, min(requested, cpu, memory // GIB))
+    return max(
+        1, min(requested, cpu, (memory - _CONTROLLER_HEADROOM) // _WORKER_ALLOWANCE)
+    )
 
 
 @dataclass(frozen=True)

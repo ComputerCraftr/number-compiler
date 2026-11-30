@@ -16,6 +16,7 @@ from devtools.checks.pytest_partition import (
     COLLECTION_OPTION,
     SHARD_MODE_ENV,
     SHARD_OPTION,
+    assignment_key,
 )
 from devtools.checks.pytest_policy import ACTIVE_TEST_ENV
 from devtools.checks.release_workers import Job, WorkerPool, worker_limit
@@ -79,8 +80,8 @@ def partition_nodes(nodes: tuple[CollectedNode, ...], limit: int) -> tuple[Shard
     files: dict[str, int] = {}
     for node, serial in nodes:
         if not serial:
-            file = node.partition("::")[0]
-            files[file] = files.get(file, 0) + 1
+            key = assignment_key(node)
+            files[key] = files.get(key, 0) + 1
     assignment: dict[str, int] = {}
     loads = [0] * min(limit, len(files))
     for file, count in sorted(files.items(), key=lambda pair: (-pair[1], pair[0])):
@@ -94,7 +95,7 @@ def partition_nodes(nodes: tuple[CollectedNode, ...], limit: int) -> tuple[Shard
         if serial:
             serial_nodes.append(row)
         else:
-            lanes[assignment[node.partition("::")[0]]].append(row)
+            lanes[assignment[assignment_key(node)]].append(row)
     parallel = tuple(
         Shard(f"worker-{index + 1}", tuple(items), PARALLEL_SHARD)
         for index, items in enumerate(lanes)
@@ -289,11 +290,7 @@ def run_plan(request: Mapping[str, Any], junit: Path) -> int:
     parallel_jobs = [job for job in jobs if job.directory.name != "serial"]
     serial_jobs = [job for job in jobs if job.directory.name == "serial"]
     parallel_results = pool.run(parallel_jobs, limit)
-    serial_results = (
-        ()
-        if any(result.returncode for result in parallel_results)
-        else pool.run(serial_jobs, 1)
-    )
+    serial_results = pool.run(serial_jobs, 1)
     results = (*parallel_results, *serial_results)
     write_json(directory / "outcomes.json", [asdict(result) for result in results])
     if len(results) != len(shards) or any(result.returncode for result in results):

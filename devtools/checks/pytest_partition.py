@@ -22,6 +22,22 @@ SERIAL_FILES = frozenset(
 )
 
 
+# These exhaustive modules construct fresh contexts and oracles per parameter
+# case. Their width/base sweeps are independent within the file.
+INDEPENDENT_CASE_FILES = frozenset(
+    {
+        "tests/validation/proofs/test_block_power.py",
+        "tests/validation/proofs/reverse_add/test_factored_carrier_exhaustive.py",
+        "tests/validation/proofs/reverse_add/test_threshold_geometry_exhaustive.py",
+    }
+)
+
+
+def assignment_key(node: str) -> str:
+    file = node.partition("::")[0]
+    return node if file in INDEPENDENT_CASE_FILES else file
+
+
 def takes_serial_lane(item: pytest.Item) -> bool:
     file = item.nodeid.partition("::")[0]
     return (
