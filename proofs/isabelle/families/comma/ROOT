@@ -2359,3 +2359,8 @@ session Comma_Marker_Scale_Bridge in comma_marker_scale_bridge = Comma_Normalize
   options [document = false, quick_and_dirty = false]
   sessions Comma_Same_Scale_No_Merge
   theories Comma_Marker_Scale_Bridge
+
+session Comma_Marker_Incoming in comma_marker_incoming = Comma_Marker_Scale_Bridge +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Source_Point_Unique
+  theories Comma_Marker_Incoming
