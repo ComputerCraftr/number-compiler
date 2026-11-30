@@ -2516,3 +2516,8 @@ session Comma_Cycle_Writer_Request_Batch in comma_cycle_writer_request_batch = C
 session Comma_Finite_Sector_Program in comma_finite_sector_program = Comma_Source_Sector_Formula +
   options [document = false, quick_and_dirty = false]
   theories Comma_Finite_Sector_Program
+
+session Comma_Cycle_Writer_Request_004 in comma_cycle_writer_request_004 = Comma_Cycle_Writer_Request_Batch +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Source_Live_Cycle_Batch_004
+  theories Comma_Cycle_Writer_Request_004
