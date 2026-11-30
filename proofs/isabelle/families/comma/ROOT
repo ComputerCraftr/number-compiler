@@ -1981,3 +1981,14 @@ session Comma_Symbolic_B32_Level1_Rows_13_14 in comma_symbolic_b32_level1_rows_1
 session Comma_Symbolic_B32_Level1_Rows_15_16 in comma_symbolic_b32_level1_rows_15_16 = Comma_Symbolic_B32_Level1_Rows_13_14 +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_B32_Level1_Rows_15_16
+
+session Comma_Symbolic_Future_MDD_Coverage_Helper in comma_symbolic_future_mdd_coverage_helper = Comma_Symbolic_Future_MDD_Vector_Issuer +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_M204_MDD_Coverage_Helper
+
+session Comma_Symbolic_Future_Root00_Coverage_Benchmark in comma_symbolic_future_root00_coverage_benchmark = Comma_Symbolic_Future_Root_00 +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Future_MDD_Coverage_Helper
+  theories
+    Comma_M204_Root00_Coverage_Benchmark
