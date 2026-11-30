@@ -1996,3 +1996,11 @@ session Comma_Symbolic_Future_Root00_Coverage_Benchmark in comma_symbolic_future
 session Comma_Symbolic_B32_Level1_Rows_17_18 in comma_symbolic_b32_level1_rows_17_18 = Comma_Symbolic_B32_Level1_Rows_15_16 +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_B32_Level1_Rows_17_18
+
+session Comma_Symbolic_B32_Level1_Rows_19_20 in comma_symbolic_b32_level1_rows_19_20 = Comma_Symbolic_B32_Level1_Rows_17_18 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_B32_Level1_Rows_19_20
+
+session Comma_Symbolic_B32_Level1_Rows_21_22 in comma_symbolic_b32_level1_rows_21_22 = Comma_Symbolic_B32_Level1_Rows_19_20 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_B32_Level1_Rows_21_22
