@@ -2093,3 +2093,11 @@ session Comma_Symbolic_Future_Child4864_Comparison in comma_symbolic_future_chil
   options [document = false, quick_and_dirty = false]
   theories
     Comma_M204_Child4864_Comparison
+
+session Comma_Symbolic_B32_Level1_Rows_25_26 in comma_symbolic_b32_level1_rows_25_26 = Comma_Symbolic_B32_Level1_Rows_23_24 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_B32_Level1_Rows_25_26
+
+session Comma_Symbolic_B32_Level1_Rows_27_28 in comma_symbolic_b32_level1_rows_27_28 = Comma_Symbolic_B32_Level1_Rows_25_26 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_B32_Level1_Rows_27_28
