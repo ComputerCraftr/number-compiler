@@ -268,12 +268,11 @@ conditional finite-set argument is not checker refinement.
 
 The development [forest checker](../../devtools/experiments/comma/forest_certificate.py)
 uses exact integer sectors. Production imports no generator or fixture.
-[Production admission](../../src/number_compiler/sequences/comma/certificates.py)
-requires an authenticated global-provider artifact and a reviewed kernel
-admission. An artifact checksum identifies bytes; it does not prove the
-global theorem. Information requests report the available evidence without
-authorizing values. The required concrete certificate remains an obligation;
-see the [current release gate](../release-status.md).
+The production registry binds the exact source-cycle artifact to its checked
+global-root, unique-stream and compiled-writer theorem. Metadata requests can
+report the registered authority before opening the artifact.
+[Production admission](../../src/number_compiler/sequences/comma/source_cycle_store.py)
+and [current release gate](../release-status.md).
 
 Beyond the first fork, a discarded branch needs a complete finite termination
 certificate. Only the common prefix of all surviving candidate paths is
