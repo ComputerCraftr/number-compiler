@@ -168,3 +168,55 @@ def test_partial_channel_publication_budget_and_mutation_contracts() -> None:
     templates[0] = template
     ledger.evict_query_memos()
     assert arena.pullback_channels(symbol, left, right) == channels
+
+
+@pytest.mark.validation
+def test_symbolic_channels_fall_back_when_batch_scratch_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ledger = ResourceLedger()
+    bits = BitFunctionArena(ledger)
+    owner = ReversePrimitiveOutputMorphism(bits)
+    reserve = ledger.reserve
+    refused: list[int] = []
+
+    def limited(account: int, entries: int = 0, nodes: int = 0) -> None:
+        if account == bits.functions.workspace_owner and (entries, nodes) == (512, 128):
+            refused.append(1)
+            raise BlockContextBudgetExceeded("batch scratch unavailable")
+        reserve(account, entries=entries, nodes=nodes)
+
+    monkeypatch.setattr(ledger, "reserve", limited)
+    _assert_correlated_symbol_and_ports_are_substituted(bits, owner, (0, 1, 12, 19))
+    assert refused == [1]
+    assert all(item.accounting_delta == 0 for item in ledger.inventory())
+
+
+@pytest.mark.validation
+def test_symbolic_channel_batch_failure_releases_workspace(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.hashlife.interfaces.semantic_bits import (
+        BooleanCircuit,
+        FactoredFunction,
+    )
+
+    ledger = ResourceLedger()
+    bits = BitFunctionArena(ledger)
+    owner = ReversePrimitiveOutputMorphism(bits)
+    original = BooleanCircuit.imported
+
+    def fail_on_batch(
+        self: BooleanCircuit, function: FactoredFunction
+    ) -> tuple[tuple[int, ...], int]:
+        if len(self.inputs) == 3:
+            raise RuntimeError("injected ordered batch failure")
+        return original(self, function)
+
+    monkeypatch.setattr(BooleanCircuit, "imported", fail_on_batch)
+    with pytest.raises(RuntimeError, match="injected ordered batch failure"):
+        owner._symbolic_channels()
+    assert not owner.audit_snapshot().channel_templates.container
+    assert not owner.audit_snapshot().channel_seals.container
+    assert all(item.accounting_delta == 0 for item in ledger.inventory())
+    assert bits.functions.workspace.entries == bits.functions.workspace.nodes == 0

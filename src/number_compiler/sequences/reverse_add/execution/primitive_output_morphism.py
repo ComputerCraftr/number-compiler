@@ -11,6 +11,7 @@ from number_compiler.arithmetic.carry.reverse_port_functions import (
     ReversePortCodec,
     ReverseRightTransfer,
 )
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.block_kernel import BaseBlockEffect
 from number_compiler.arithmetic.functions.finite_function_types import (
     BOOL,
@@ -22,6 +23,7 @@ from number_compiler.arithmetic.functions.finite_port_action import PortVariable
 from number_compiler.hashlife.interfaces.diamond_kernel import PrimitiveKernel
 from number_compiler.hashlife.interfaces.semantic_bits import (
     BitFunctionArena,
+    BooleanCircuit,
     FactoredFunctionID,
 )
 from number_compiler.resources.ledger import OwnedMemo
@@ -156,49 +158,78 @@ class ReversePrimitiveOutputMorphism:
         symbol = bits.variable(inputs, SYMBOL, CHANNEL_SYMBOL)
         left_port = bits.variable(PORTS, LEFT, LEFT_STATE)
         right_port = bits.variable(PORTS, RIGHT, RIGHT_STATE)
-        # Each branch is one existing primitive law. Only the fixed alphabet
-        # and the two unary boundary domains are inspected, never their product
-        # or the caller's source assignments.
-        roots: tuple[FactoredFunctionID, ...] = ()
-        for value in reversed(range(20)):
-            self.ledger.bump(
-                _reverse_add_keys.REVERSE_SYMBOLIC_CHANNEL_ALPHABET_BRANCHES
-            )
-            left = ReverseLeftTransfer.leaf(10, value)
-            right = ReverseRightTransfer.leaf(10, value)
-            branches = (
-                bits.map_atoms(
-                    left_port,
-                    LEFT_STATE,
-                    tuple(
-                        codec.encode_left(left.apply(codec.decode_left(i)))
-                        for i in range(43)
-                    ),
-                ),
-                bits.map_atoms(
-                    right_port,
-                    RIGHT_STATE,
-                    tuple(
-                        codec.encode_right(right.apply(codec.decode_right(i)))
-                        for i in range(5)
-                    ),
-                ),
-                bits.map_atoms(
-                    self._compile_leaf(value), CHANNEL_SYMBOL, tuple(range(20))
-                ),
-            )
-
-            condition = bits.map_atoms(
-                symbol, BOOL, tuple(int(i == value) for i in range(20))
-            )
-            if not roots:
-                # Import the full three-port domain even for constant branches.
-                roots = tuple(bits.select(condition, f, f) for f in branches)
-            else:
-                roots = tuple(
-                    bits.select(condition, f, other)
-                    for f, other in zip(branches, roots, strict=True)
+        # Compile the bounded alphabet first, then share one ordered decision
+        # construction across all channel roots. The padded codes are rejected
+        # by the symbol's existing validity predicate.
+        if (
+            self.ledger.max_nodes is not None
+            or self.ledger.max_cache_entries is not None
+        ):
+            # Keep the existing admission profile under explicit resource limits.
+            roots = self._sequential_channel_roots(symbol, left_port, right_port, codec)
+        else:
+            try:
+                self.ledger.reserve(
+                    bits.functions.workspace_owner, entries=512, nodes=128
                 )
+            except BlockContextBudgetExceeded:
+                roots = self._sequential_channel_roots(
+                    symbol, left_port, right_port, codec
+                )
+            else:
+                try:
+                    branches_by_value: list[tuple[FactoredFunctionID, ...]] = []
+                    for value in range(20):
+                        branches_by_value.append(
+                            self._channel_branch(value, left_port, right_port, codec)
+                        )
+                    circuit = BooleanCircuit(bits.functions, inputs)
+                    try:
+                        selector, selector_valid = circuit.imported(
+                            bits.resolve(symbol)
+                        )
+                        pending = []
+                        for channel, output_sort in enumerate(
+                            (LEFT_STATE, RIGHT_STATE, CHANNEL_SYMBOL)
+                        ):
+                            row = [
+                                circuit.imported(bits.resolve(branch[channel]))
+                                for branch in branches_by_value
+                            ]
+                            row.extend([row[-1]] * ((1 << len(selector)) - len(row)))
+                            for condition in selector:
+                                row = [
+                                    (
+                                        tuple(
+                                            circuit.choose(condition, hi, lo)
+                                            for lo, hi in zip(
+                                                row[i][0], row[i + 1][0], strict=True
+                                            )
+                                        ),
+                                        circuit.choose(
+                                            condition, row[i + 1][1], row[i][1]
+                                        ),
+                                    )
+                                    for i in range(0, len(row), 2)
+                                ]
+                            output_bits, valid = row[0]
+                            valid = circuit.conjunction(selector_valid, valid)
+                            valid = circuit.conjunction(circuit.admitted(), valid)
+                            pending.append(
+                                circuit.normalized(
+                                    FunctionSignature(inputs, output_sort),
+                                    output_bits,
+                                    valid,
+                                )
+                            )
+                        roots = bits.publish_circuit(circuit, tuple(pending))
+                    except BaseException:
+                        circuit.tx.close()
+                        raise
+                finally:
+                    self.ledger.release(
+                        bits.functions.workspace_owner, entries=512, nodes=128
+                    )
         if len(roots) != 3:
             raise AssertionError("symbolic reverse channels did not close")
         forward, backward, output = roots[0], roots[1], roots[2]
@@ -231,6 +262,63 @@ class ReversePrimitiveOutputMorphism:
             self._channel_seals.clear()
             raise
         return result
+
+    def _channel_branch(
+        self,
+        value: int,
+        left_port: FactoredFunctionID,
+        right_port: FactoredFunctionID,
+        codec: ReversePortCodec,
+    ) -> tuple[FactoredFunctionID, ...]:
+        """Compile one fixed cell law using the common source-free owner."""
+        bits = self.bits
+        self.ledger.bump(_reverse_add_keys.REVERSE_SYMBOLIC_CHANNEL_ALPHABET_BRANCHES)
+        left = ReverseLeftTransfer.leaf(10, value)
+        right = ReverseRightTransfer.leaf(10, value)
+        return (
+            bits.map_atoms(
+                left_port,
+                LEFT_STATE,
+                tuple(
+                    codec.encode_left(left.apply(codec.decode_left(i)))
+                    for i in range(43)
+                ),
+            ),
+            bits.map_atoms(
+                right_port,
+                RIGHT_STATE,
+                tuple(
+                    codec.encode_right(right.apply(codec.decode_right(i)))
+                    for i in range(5)
+                ),
+            ),
+            bits.map_atoms(self._compile_leaf(value), CHANNEL_SYMBOL, tuple(range(20))),
+        )
+
+    def _sequential_channel_roots(
+        self,
+        symbol: FactoredFunctionID,
+        left_port: FactoredFunctionID,
+        right_port: FactoredFunctionID,
+        codec: ReversePortCodec,
+    ) -> tuple[FactoredFunctionID, ...]:
+        """Retain the original exact path when batch scratch is unavailable."""
+        bits = self.bits
+        roots: tuple[FactoredFunctionID, ...] = ()
+        for value in reversed(range(20)):
+            branches = self._channel_branch(value, left_port, right_port, codec)
+            condition = bits.map_atoms(
+                symbol, BOOL, tuple(int(i == value) for i in range(20))
+            )
+            if not roots:
+                # Import the full three-port domain even for constant branches.
+                roots = tuple(bits.select(condition, f, f) for f in branches)
+            else:
+                roots = tuple(
+                    bits.select(condition, f, other)
+                    for f, other in zip(branches, roots, strict=True)
+                )
+        return roots
 
     def bind(self, symbol: int, ports: tuple[int, int]) -> FactoredFunctionID:
         """Specialize known producer ports before building a decision function.
