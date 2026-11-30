@@ -1,5 +1,5 @@
 theory Antihydra_Arithmetic_Release
-  imports Antihydra_Family_Iteration Antihydra_Literal_TM
+  imports Antihydra_Family_Iteration
 begin
 
 text \<open>The arithmetic source contract records the total source-eight
@@ -13,32 +13,26 @@ theorem antihydra_arithmetic_release_contract:
    antihydra_family_orbit 8 3 = 27 \<and>
    antihydra_family_balance 8 0 0 = 0 \<and>
    (\<forall>H. antihydra_family_step H = H + H div 2) \<and>
+   (\<forall>H. antihydra_family_step H = (3*H) div 2) \<and>
+   (\<forall>n. antihydra_family_orbit 8 (Suc n) - 8 =
+      (3*(antihydra_family_orbit 8 n - 8)) div 2 + 4) \<and>
    (\<forall>D n. antihydra_family_orbit (D+1) n = mahler_orbit D n + 1)"
-proof -
-  have two: "antihydra_family_orbit 8 (Suc (Suc 0)) = 18"
-    by (simp only: antihydra_family_orbit.simps; simp add: antihydra_family_step_def)
-  have three: "antihydra_family_orbit 8 (Suc (Suc (Suc 0))) = 27"
-    by (simp only: antihydra_family_orbit.simps; simp add: antihydra_family_step_def)
-  have nat_two: "(2::nat) = Suc (Suc 0)" by simp
-  have nat_three: "(3::nat) = Suc (Suc (Suc 0))" by simp
-  have two': "antihydra_family_orbit 8 2 = 18"
-    unfolding nat_two by (rule two)
-  have three': "antihydra_family_orbit 8 3 = 27"
-    unfolding nat_three by (rule three)
-  show ?thesis
-  proof (intro conjI allI)
-    show "antihydra_family_orbit 8 0 = 8" by simp
-    show "antihydra_family_orbit 8 1 = 12"
-      by (simp add: antihydra_family_step_def)
-    show "antihydra_family_orbit 8 2 = 18" by (rule two')
-    show "antihydra_family_orbit 8 3 = 27" by (rule three')
-    show "antihydra_family_balance 8 0 0 = 0"
-      by (simp add: antihydra_family_balance_def)
-    show "antihydra_family_step H = H + H div 2" for H
-      by (simp add: antihydra_family_step_def)
-    show "antihydra_family_orbit (D+1) n = mahler_orbit D n + 1" for D n
-      by (rule antihydra_family_centered_orbit)
-  qed
+proof (intro conjI allI)
+  show "antihydra_family_orbit 8 0 = 8" by simp
+  from antihydra_startup_total_coordinates(1)
+  show "antihydra_family_orbit 8 1 = 12" "antihydra_family_orbit 8 2 = 18"
+    "antihydra_family_orbit 8 3 = 27" by simp_all
+  show "antihydra_family_balance 8 0 0 = 0"
+    by (simp add: antihydra_family_balance_def)
+  show "antihydra_family_step H = H + H div 2" for H
+    by (rule antihydra_family_step_def)
+  show "antihydra_family_step H = (3*H) div 2" for H
+    by (rule antihydra_family_step_floor)
+  show "antihydra_family_orbit 8 (Suc n) - 8 =
+    (3*(antihydra_family_orbit 8 n - 8)) div 2 + 4" for n
+    by (rule antihydra_startup_total_coordinates(3))
+  show "antihydra_family_orbit (D+1) n = mahler_orbit D n + 1" for D n
+    by (rule antihydra_family_centered_orbit)
 qed
 
 ML \<open>
@@ -49,6 +43,9 @@ ML \<open>
    antihydra_family_orbit 8 3 = 27 \<and>
    antihydra_family_balance 8 0 0 = 0 \<and>
    (\<forall>H. antihydra_family_step H = H + H div 2) \<and>
+   (\<forall>H. antihydra_family_step H = (3*H) div 2) \<and>
+   (\<forall>n. antihydra_family_orbit 8 (Suc n) - 8 =
+      (3*(antihydra_family_orbit 8 n - 8)) div 2 + 4) \<and>
    (\<forall>D n. antihydra_family_orbit (D+1) n = mahler_orbit D n + 1)"};
   val _ = if Thm.prop_of contract aconv expected
     andalso null (Thm.hyps_of contract) andalso Thm.nprems_of contract = 0
