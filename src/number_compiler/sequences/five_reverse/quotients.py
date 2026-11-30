@@ -7,6 +7,7 @@ low bands require the separate, explicitly bounded moving cut below.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
@@ -179,6 +180,7 @@ def physical_low_band_from_h(
     *,
     max_places: int = 4096,
     max_digit_actions: int = MAX_MOVING_CUT_DIGIT_ACTIONS,
+    charge_actions: Callable[[int], None] | None = None,
 ) -> int:
     """Return an exact normalized physical low band by the bounded moving cut."""
     seed = require_integer(seed, "five-reversal seed", 0)
@@ -201,6 +203,8 @@ def physical_low_band_from_h(
                 "moving-cut digit actions exceed their budget"
             )
         max_digit_actions -= actions
+        if charge_actions is not None:
+            charge_actions(actions)
         return h_power_mod(source.source, source.exponent, places)
 
     places = min(digits, max_places)

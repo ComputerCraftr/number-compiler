@@ -942,6 +942,24 @@ class FiveReverseTerm:
         width = require_integer(width, "five-reversal digit-band width", 1, 90)
         return self._ordered_output(steps, width, modulus, coefficients, trace=trace)
 
+    def dyadic_residue(self, bits: int, *, correction_suffix: bool = False) -> int:
+        """Read low bits, optionally trying the bounded source correction suffix."""
+        self.check_open()
+        bits = require_integer(bits, "five-reverse residue precision", 1, 128)
+        if correction_suffix:
+            from .dyadic_residue import five_reverse_dyadic_residue
+
+            result = five_reverse_dyadic_residue(
+                self.seed,
+                self.generation,
+                bits,
+                max_steps=self.max_steps,
+                max_state_bits=self.max_state_bits,
+            )
+            if result is not None:
+                return result[0]
+        return self._endpoint_value() % (1 << bits)
+
     def iter_digits(self) -> Iterator[int]:
         value = self._endpoint_value()
         while True:
