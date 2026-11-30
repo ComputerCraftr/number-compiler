@@ -799,6 +799,135 @@ proof -
   show ?thesis using replay new_shape by blast
 qed
 
+lemma literal_sweep_return:
+  assumes live: "\<not> ah_halted c" and control: "ah_control c = StateB"
+    and here: "ah_head c \<in> ah_ones c"
+    and left: "ah_head c - 1 \<in> ah_ones c"
+  defines "d \<equiv> ah_step (ah_step (ah_step c))"
+  shows "literal_replay [PB1,PE1,PE1] c = Some d"
+    "ah_control d = StateE"
+    "\<not> ah_halted d"
+    "ah_head d = ah_head c + 1"
+    "ah_ones d = ah_ones c"
+  using live control here left
+  by (simp add: d_def ah_step_def ah_read_def ah_write_def algebra_simps;
+      auto)+
+
+lemma west_shape_finishes_sweep:
+  assumes shape: "ah_sweep_west_shape s a m j c" and room: "s+4 \<le> m"
+  shows "\<exists>d. literal_replay [PB1,PE1,PE1] c = Some d \<and>
+    ah_sweep_shape s a (m-2) (Suc j) d"
+proof -
+  have control: "ah_control c = StateB" and live: "\<not> ah_halted c"
+    and head: "ah_head c = m-2"
+    and tape: "ah_ones c = {i. s - int a \<le> i \<and> i < s} \<union>
+      {i. s < i \<and> i \<le> m-2} \<union>
+      {i. m \<le> i \<and> i \<le> m + int (3*j) + 2}"
+    using shape by (auto simp: ah_sweep_west_shape_def)
+  have here: "ah_head c \<in> ah_ones c" using head tape room by (auto; linarith)
+  have left: "ah_head c - 1 \<in> ah_ones c" using head tape room by (auto; linarith)
+  let ?d = "ah_step (ah_step (ah_step c))"
+  have result:
+      "literal_replay [PB1,PE1,PE1] c = Some ?d"
+      "ah_control ?d = StateE" "\<not> ah_halted ?d"
+      "ah_head ?d = m-1" "ah_ones ?d = ah_ones c"
+    using literal_sweep_return[OF live control here left] head by simp_all
+  have next_shape: "ah_sweep_shape s a (m-2) (Suc j) ?d"
+    using result(2,3,4,5) tape room
+    by (simp add: ah_sweep_shape_def algebra_simps)
+  show ?thesis using result(1) next_shape by blast
+qed
+
+lemma literal_sweep_word_admitted:
+  assumes shape: "ah_sweep_shape s a m j c" and room: "s+4 \<le> m"
+  shows "\<exists>d. literal_replay (expand_word (sweep_word j)) c = Some d \<and>
+    ah_sweep_shape s a (m-2) (Suc j) d"
+proof -
+  let ?prefix = "[PE0,PF1] @ replicate (3*j+1) PA1 @ [PA0,PB0] @
+    replicate (3*j+2) PC1 @ [PC0,PD1]"
+  have room2: "s+2 \<le> m" using room by linarith
+  obtain c' where prefix:
+    "literal_replay ?prefix c = Some c'" "ah_sweep_west_shape s a m j c'"
+    using sweep_to_west_turn[OF shape room2] by blast
+  obtain d where suffix:
+    "literal_replay [PB1,PE1,PE1] c' = Some d"
+    "ah_sweep_shape s a (m-2) (Suc j) d"
+    using west_shape_finishes_sweep[OF prefix(2) room] by blast
+  have replay: "literal_replay (?prefix @ [PB1,PE1,PE1]) c = Some d"
+    by (subst literal_replay_append, subst prefix(1), simp only: option.simps suffix(1))
+  have word: "expand_word (sweep_word j) = ?prefix @ [PB1,PE1,PE1]"
+    by (simp add: expand_word_def sweep_word_def numeral_2_eq_2)
+  have actual: "literal_replay (expand_word (sweep_word j)) c = Some d"
+    by (subst word, rule replay)
+  show ?thesis
+    by (rule exI[of _ d], rule conjI, rule actual, rule suffix(2))
+qed
+
+lemma expand_word_append [simp]:
+  "expand_word (u@v) = expand_word u @ expand_word v"
+  by (simp add: expand_word_def concat_append)
+
+theorem literal_sweep_prefix_admitted:
+  assumes sec: "ah_section s a b c" and limits: "2*n+2 \<le> b"
+  shows "\<exists>d. literal_replay (expand_word (sweep_prefix n)) c = Some d \<and>
+    ah_sweep_shape s a (s + int b - int (2*n)) n d"
+  using limits
+proof (induct n)
+  case 0
+  then show ?case using section_initial_sweep[OF sec] by (auto simp: expand_word_def)
+next
+  case (Suc n)
+  have previous: "2*n+2 \<le> b" using Suc.prems by simp
+  obtain d where prefix:
+      "literal_replay (expand_word (sweep_prefix n)) c = Some d"
+      "ah_sweep_shape s a (s+int b-int (2*n)) n d"
+    using Suc.hyps[OF previous] by blast
+  have integer_limit: "int (2*(Suc n)+2) \<le> int b"
+    using Suc.prems by simp
+  have room: "s+4 \<le> s+int b-int (2*n)"
+    using integer_limit by (simp add: algebra_simps; linarith)
+  obtain e where step_result:
+      "literal_replay (expand_word (sweep_word n)) d = Some e"
+      "ah_sweep_shape s a ((s+int b-int (2*n))-2) (Suc n) e"
+    using literal_sweep_word_admitted[OF prefix(2) room] by blast
+  have joined:
+      "literal_replay (expand_word (sweep_prefix n) @ expand_word (sweep_word n)) c = Some e"
+    by (subst literal_replay_append, subst prefix(1), simp only: option.simps step_result(1))
+  show ?case using joined step_result(2)
+    by (auto simp: algebra_simps)
+qed
+
+theorem literal_sweep_prefix_and_V:
+  assumes sec: "ah_section s a (2*k+e) c"
+    and positive: "1 \<le> k" and parity: "e \<le> 1"
+  shows "\<exists>d. literal_replay
+      (expand_word (sweep_prefix (k-1)) @ expand_word (suffix_v k)) c = Some d \<and>
+    ah_sweep_west_shape s a (s+2+int e) (k-1) d"
+proof -
+  have limit: "2*(k-1)+2 \<le> 2*k+e" using positive by simp
+  obtain q where prefix:
+      "literal_replay (expand_word (sweep_prefix (k-1))) c = Some q"
+      "ah_sweep_shape s a (s+int (2*k+e)-int (2*(k-1))) (k-1) q"
+    using literal_sweep_prefix_admitted[OF sec limit] by blast
+  have position: "s+int (2*k+e)-int (2*(k-1)) = s+2+int e"
+    using positive by (simp add: algebra_simps)
+  have room: "s+2 \<le> s+2+int e" by simp
+  obtain d where suffix:
+      "literal_replay
+        ([PE0,PF1] @ replicate (3*(k-1)+1) PA1 @ [PA0,PB0] @
+          replicate (3*(k-1)+2) PC1 @ [PC0,PD1]) q = Some d"
+      "ah_sweep_west_shape s a (s+2+int e) (k-1) d"
+    using sweep_to_west_turn[OF prefix(2)[unfolded position] room] by blast
+  have word: "expand_word (suffix_v k) =
+      [PE0,PF1] @ replicate (3*(k-1)+1) PA1 @ [PA0,PB0] @
+        replicate (3*(k-1)+2) PC1 @ [PC0,PD1]"
+    using positive by (cases k) (simp_all add: expand_word_def suffix_v_def algebra_simps numeral_2_eq_2)
+  have replay: "literal_replay
+      (expand_word (sweep_prefix (k-1)) @ expand_word (suffix_v k)) c = Some d"
+    by (subst literal_replay_append, subst prefix(1), simp only: option.simps word suffix(1))
+  show ?thesis using replay suffix(2) by blast
+qed
+
 lemma literal_replay_is_physical_run:
   assumes "literal_replay ps c = Some c'"
   shows "(ah_step ^^ length ps) c = c'"
