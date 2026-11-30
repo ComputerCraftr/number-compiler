@@ -2488,3 +2488,8 @@ session Comma_Marker_Stream_Unique in comma_marker_stream_unique = Comma_Source2
   options [document = false, quick_and_dirty = false]
   sessions Comma_Source20_Symbolic_Unique
   theories Comma_Marker_Stream_Unique
+
+session Comma_Cycle_Writer_Sector_Projection in comma_cycle_writer_sector_projection = Comma_Cycle_Writer_Requests +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Source_Sector_Formula
+  theories Comma_Cycle_Writer_Sector_Projection
