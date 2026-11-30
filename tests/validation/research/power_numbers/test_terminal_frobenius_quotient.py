@@ -268,21 +268,33 @@ def test_r_level_chunk_composition_matches_direct_stride_residue_and_short_circu
         assert row.polynomial_terms_materialized == row.one_level_replays == 0
 
 
-def test_terminal_threshold_now_uses_frobenius_chunk_surface_but_does_not_fake_extraction() -> (
-    None
-):
+def test_terminal_threshold_matches_the_candidate_chunk_without_replay() -> None:
     from number_compiler.sequences.power_numbers.terminal_threshold import (
+        prime_decision_chunk_spec,
         terminal_threshold_probe,
+        terminal_threshold_spec,
     )
 
-    for family, parameter in (
-        ("fermat", 4),
-        ("fermat", 5),
-        ("mersenne", 11),
-        ("mersenne", 13),
+    for family, parameter, expected_prime in (
+        ("fermat", 4, True),
+        ("fermat", 5, False),
+        ("mersenne", 11, False),
+        ("mersenne", 13, True),
     ):
+        spec = terminal_threshold_spec(family, parameter)
+        chunk = prime_decision_chunk_spec(spec)
         row = terminal_threshold_probe(family, parameter)
-        assert row.status == "UNKNOWN"
-        assert row.method == "constraint-pullback-unresolved"
+        assert (row.family, row.parameter) == (chunk.family, chunk.parameter)
+        assert row.level == chunk.end_level
+        assert row.modulus_bits == chunk.modulus_bits
+        assert chunk.required_local_v2 == spec.prime_decision_required_local_v2
+        if row.decided:
+            assert row.all_pass is expected_prime
+        else:
+            assert row.source_demand is not None
+            assert (row.source_demand.family, row.source_demand.parameter) == (
+                family,
+                parameter,
+            )
         assert row.carrier_states_enumerated == 0
         assert row.raw_specialization_squarings == 0
