@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -27,6 +28,20 @@ class CenteredCarrySignal:
     hits: CarryEventHits
     numerator_bits: int
     numerator_residue: int
+
+
+def _bit_growth_reservation(scratch: LedgerReservation) -> Callable[[int], None]:
+    """Charge additional coefficient capacity above the admitted source."""
+    reserved_nodes = 0
+
+    def reserve_bits(bits: int) -> None:
+        nonlocal reserved_nodes
+        needed = (bits + 29) // 30
+        if needed > reserved_nodes:
+            scratch.reserve(nodes=needed - reserved_nodes)
+            reserved_nodes = needed
+
+    return reserve_bits
 
 
 def first_simultaneous_even_carries(
@@ -106,14 +121,6 @@ def centered_carry_hermite(
         try:
             scratch.reserve(nodes=(3 * source.bit_length() + precision + 29) // 30)
             future = CenteredCarryFuture.from_normalized_source(source, precision)
-            reserved = 0
-
-            def reserve_bits(bits: int) -> None:
-                nonlocal reserved
-                if bits > reserved:
-                    scratch.reserve(nodes=(bits + 29) // 30 - (reserved + 29) // 30)
-                    reserved = bits
-
             return future.hermite_section(
                 demands,
                 start=start,
@@ -122,7 +129,7 @@ def centered_carry_hermite(
                 order=order,
                 sigma=sigma,
                 max_states=max_states,
-                reserve_bits=reserve_bits,
+                reserve_bits=_bit_growth_reservation(scratch),
             )
         finally:
             scratch.retire()
@@ -173,21 +180,11 @@ def _evaluate_carry_signal(
             if horizon == 0:
                 return CarryEventHits(), source % (1 << precision)
             future = CenteredCarryFuture.from_normalized_source(source, precision)
-            reserved_bits = 0
-
-            def reserve_bits(bits: int) -> None:
-                nonlocal reserved_bits
-                if bits > reserved_bits:
-                    scratch.reserve(
-                        nodes=(bits + 29) // 30 - (reserved_bits + 29) // 30
-                    )
-                    reserved_bits = bits
-
             hits = future.first_same_time_even(
                 cuts,
                 horizon=horizon,
                 max_phase_states=max_phase_states,
-                reserve_bits=reserve_bits,
+                reserve_bits=_bit_growth_reservation(scratch),
                 include_correction=include_correction,
                 bump_work=ledger.bump,
             )
