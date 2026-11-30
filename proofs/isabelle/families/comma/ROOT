@@ -2547,3 +2547,8 @@ session Comma_Cycle_Writer_Request_100 in comma_cycle_writer_request_100 = Comma
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_Source_Live_Cycle_Batch_100
   theories Comma_Cycle_Writer_Request_100
+
+session Comma_Source20_Query_Contract in comma_source20_query_contract = Comma_Marker_Stream_Unique +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Source_Cycle_Witness Comma_Source_Action_Writer_Bridge
+  theories Comma_Source20_Query_Contract
