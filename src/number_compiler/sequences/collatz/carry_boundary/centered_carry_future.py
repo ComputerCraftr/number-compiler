@@ -6,7 +6,7 @@ import os
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Literal, cast
+from typing import TYPE_CHECKING, Literal, cast
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.fields.dyadic_unit_phase import (
@@ -15,13 +15,11 @@ from number_compiler.arithmetic.fields.dyadic_unit_phase import (
 )
 from number_compiler.kernels import native_collatz_carry_module
 from number_compiler.resources.metric_keys import collatz as _keys
-from number_compiler.sequences.collatz.carry_boundary.coupled_carry_cartier import (
-    CarryHermiteCoefficient,
-    affine_guard,
-    coupled_bits,
-    first_positive_zero,
-    hermite_coefficient,
-)
+
+if TYPE_CHECKING:
+    from number_compiler.sequences.collatz.carry_boundary.coupled_carry_cartier import (
+        CarryHermiteCoefficient,
+    )
 
 _SparseKernel = Callable[[int, int, int, int, int], int | None]
 _WorkCounter = Callable[[str, int], None]
@@ -105,6 +103,12 @@ class CenteredCarryFuture:
         The absolute exponent section is contained in [first,last], itself
         contained in the valuation guard. No exact affine field is required.
         """
+        from number_compiler.sequences.collatz.carry_boundary.coupled_carry_cartier import (
+            CarryHermiteCoefficient,
+            coupled_bits,
+            hermite_coefficient,
+        )
+
         if (
             any(
                 type(x) is not int
@@ -303,9 +307,16 @@ def _first_subgroup_even(
 ) -> int | None:
     """Search the residual unit quotient with an optional affine section."""
     exponent = stride.bit_length() - 1
-    if os.environ.get("NUMBER_COMPILER_ENABLE_COLLATZ_CARTIER") == "1" and affine_guard(
-        width, exponent
+    if (
+        os.environ.get("NUMBER_COMPILER_ENABLE_COLLATZ_CARTIER") == "1"
+        and exponent >= 1
+        and width <= 2 * (exponent + 2)
     ):
+        from number_compiler.sequences.collatz.carry_boundary.coupled_carry_cartier import (
+            coupled_bits,
+            first_positive_zero,
+        )
+
         base_scratch = 32 * (width + len(boundaries) * (width + 128) + 256)
         try:
             reserve_bits(base_scratch)

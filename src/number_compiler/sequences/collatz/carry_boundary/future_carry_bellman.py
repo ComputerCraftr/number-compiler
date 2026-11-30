@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from number_compiler.arithmetic.fields.dyadic_unit_phase import (
     MAX_DYADIC_PHASE_PRECISION,
@@ -12,9 +13,11 @@ from number_compiler.sequences.collatz.carry_boundary.centered_carry_future impo
     CarryEventHits,
     CenteredCarryFuture,
 )
-from number_compiler.sequences.collatz.carry_boundary.coupled_carry_cartier import (
-    CarryHermiteCoefficient,
-)
+
+if TYPE_CHECKING:
+    from number_compiler.sequences.collatz.carry_boundary.coupled_carry_cartier import (
+        CarryHermiteCoefficient,
+    )
 
 
 @dataclass(frozen=True, slots=True)

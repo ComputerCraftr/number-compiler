@@ -160,7 +160,9 @@ def test_optional_cartier_refusal_preserves_exact_fallback(
     def refuse(*_args: object, **_kwargs: object) -> None:
         raise BlockContextBudgetExceeded("optional quotient refused")
 
-    monkeypatch.setattr(centered_carry_future, "first_positive_zero", refuse)
+    from number_compiler.sequences.collatz.carry_boundary import coupled_carry_cartier
+
+    monkeypatch.setattr(coupled_carry_cartier, "first_positive_zero", refuse)
     ledger = ResourceLedger()
     v = 2048
     cuts = tuple(v + i for i in (1, 2, 3, 5))
