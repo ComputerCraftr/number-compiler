@@ -165,18 +165,23 @@ def test_worker_outputs_and_temporary_directories_are_private(tmp_path: Path) ->
         "-c",
         "import os,sys; print(os.environ['TMPDIR']); sys.exit(int(sys.argv[1]))",
     )
-    pool = release_workers.WorkerPool()
     jobs = tuple(
         release_workers.Job(
             tmp_path / f"test-{index}", (*command, str(index)), dict(os.environ)
         )
         for index in range(2)
     )
-    result = pool.run(jobs, 2)
+    with release_workers.worker_scratch(Path.cwd()) as scratch:
+        root = Path(scratch)
+        pool = release_workers.WorkerPool(root)
+        result = pool.run(jobs, 2)
+        assert not root.is_relative_to(Path.cwd())
+        assert all((root / job.directory.name).is_dir() for job in jobs)
+    assert not root.exists()
     assert [row.returncode for row in result] == [0, 1]
     for job in jobs:
         assert (job.directory / "stdout.log").read_text().strip() == str(
-            job.directory / "tmp"
+            root / job.directory.name
         )
 
 

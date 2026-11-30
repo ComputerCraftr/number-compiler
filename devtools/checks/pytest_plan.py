@@ -21,7 +21,13 @@ from devtools.checks.pytest_partition import (
 )
 from devtools.checks.pytest_policy import ACTIVE_TEST_ENV
 from devtools.checks.pytest_weights import estimates, load_weights
-from devtools.checks.release_workers import MAX_WORKERS, Job, WorkerPool, worker_limit
+from devtools.checks.release_workers import (
+    MAX_WORKERS,
+    Job,
+    WorkerPool,
+    worker_limit,
+    worker_scratch,
+)
 from devtools.checks.test_run_evidence import (
     EXECUTION_MODE,
     MANIFEST,
@@ -133,8 +139,6 @@ def _pytest_job(
         PARTITION_PLUGIN,
         "-o",
         f"cache_dir={directory / 'pytest-cache'}",
-        "--basetemp",
-        str(directory / "pytest-tmp"),
         *extra,
     )
     return Job(directory, command, environment)
@@ -256,7 +260,7 @@ def shard_evidence(directory: Path, suite: str, shard: Shard) -> dict[str, objec
 
 
 def run_plan(request: Mapping[str, Any], junit: Path) -> int:
-    pool = WorkerPool()
+    pool = WorkerPool(Path(request["scratch"]))
     started = time.monotonic()
     source = git_source(Path.cwd())
     if source.dirty and os.environ[PROVENANCE_MODE_ENV] == "acceptance":
@@ -398,34 +402,36 @@ def run_pytest_workers(
 ) -> bool:
     junit = run.path / f"{suite}.xml"
     request = run.path / f"{suite}-request.json"
-    write_json(
-        request,
-        {
-            "suite": suite,
-            "selectors": selectors,
-            "mark": mark,
-            "workers": workers,
-            "timings": [str(path.resolve()) for path in timings],
-        },
-    )
     root = run.path / f"{suite}-workers"
     names = tuple(f"worker-{index + 1}" for index in range(MAX_WORKERS)) + ("serial",)
-    if not execute(
-        run,
-        suite,
-        (
-            sys.executable,
-            "-m",
-            "devtools.checks.release",
-            "--worker-plan",
-            str(request),
-            f"--junitxml={junit}",
-        ),
-        policy,
-        acceptance=acceptance,
-        worker_active_paths=tuple(root / name / "active-test" for name in names),
-    ):
-        return False
+    with worker_scratch(run.root) as scratch:
+        write_json(
+            request,
+            {
+                "suite": suite,
+                "selectors": selectors,
+                "mark": mark,
+                "workers": workers,
+                "timings": [str(path.resolve()) for path in timings],
+                "scratch": scratch,
+            },
+        )
+        if not execute(
+            run,
+            suite,
+            (
+                sys.executable,
+                "-m",
+                "devtools.checks.release",
+                "--worker-plan",
+                str(request),
+                f"--junitxml={junit}",
+            ),
+            policy,
+            acceptance=acceptance,
+            worker_active_paths=tuple(root / name / "active-test" for name in names),
+        ):
+            return False
     try:
         report = validate_parallel_release(
             junit,

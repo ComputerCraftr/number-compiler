@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import selectors
 import subprocess
+import tempfile
 import time
 from collections.abc import Sequence
 from contextlib import ExitStack
@@ -19,6 +20,14 @@ MAX_WORKERS = 8
 _CONTROLLER_HEADROOM = GIB // 2
 _WORKER_ALLOWANCE = 7 * GIB // 16
 OUTPUT_LIMIT = 8 * 1024**2
+
+
+def worker_scratch(root: Path) -> tempfile.TemporaryDirectory[str]:
+    """Keep private test sources outside the checkout and its ignore rules."""
+    parent = Path(tempfile.gettempdir()).resolve()
+    if parent.is_relative_to(root.resolve()):
+        parent = root.resolve().parent
+    return tempfile.TemporaryDirectory(prefix="number-compiler-workers-", dir=parent)
 
 
 def _linux_limits() -> tuple[int | None, int | None]:
@@ -105,9 +114,14 @@ class _Child:
 class WorkerPool:
     """Drain private logs with a single output budget across all phases."""
 
-    def __init__(self) -> None:
+    def __init__(self, scratch: Path) -> None:
         if not guard_context_is_live(os.environ):
             raise ValueError("worker plans require the release runner's live guard")
+        if not scratch.is_dir() or scratch.resolve().is_relative_to(
+            Path.cwd().resolve()
+        ):
+            raise ValueError("worker scratch must be outside the checkout")
+        self.scratch = scratch
         self.output_bytes = 0
 
     def run(self, jobs: Sequence[Job], limit: int) -> tuple[JobResult, ...]:
@@ -119,8 +133,9 @@ class WorkerPool:
         with ExitStack() as stack, selectors.DefaultSelector() as output:
 
             def launch(job: Job) -> None:
-                temporary = job.directory / "tmp"
-                temporary.mkdir(parents=True)
+                temporary = self.scratch / job.directory.name
+                temporary.mkdir()
+                job.directory.mkdir(parents=True, exist_ok=True)
                 environment = {
                     **job.environment,
                     "TMPDIR": str(temporary),

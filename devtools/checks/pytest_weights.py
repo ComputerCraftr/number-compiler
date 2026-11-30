@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import math
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from pathlib import Path
@@ -48,7 +47,6 @@ def phase_weights(path: Path, selected: set[str]) -> dict[str, int]:
                 or node not in selected
                 or not isinstance(seconds, (int, float))
                 or isinstance(seconds, bool)
-                or not math.isfinite(seconds)
                 or not 0 <= seconds <= PYTHON_TEST_SECONDS
             ):
                 current = None

@@ -344,8 +344,9 @@ launcher caps that number by available CPU and memory, with 512 MiB of planning
 headroom for the controller and 448 MiB per worker. The outer guard measures the
 complete process tree against the existing 4 GiB cap, including collection,
 workers, their descendants and the ordered serial subset. Each test keeps its
-60-second watchdog. Workers have private temp, cache, log, active-test, timing
-and JUnit paths. Test files stay together except for audited exhaustive modules
+60-second watchdog. Workers use private scratch directories outside the checkout.
+Their cache, log, active-test, timing and JUnit paths stay with the run evidence.
+Test files stay together except for audited exhaustive modules
 whose parameter cases construct independent contexts. The scheduler balances
 estimated setup, call, and teardown time using phase records from recent guarded
 runs. Use `--timings PATH` to supply a specific run directory. A prior run can

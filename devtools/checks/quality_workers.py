@@ -10,7 +10,12 @@ from pathlib import Path
 from typing import Any
 
 from devtools.checks.pytest_plan import write_json
-from devtools.checks.release_workers import Job, WorkerPool, worker_limit
+from devtools.checks.release_workers import (
+    Job,
+    WorkerPool,
+    worker_limit,
+    worker_scratch,
+)
 from devtools.runs import EvidenceRun
 
 # Toolchain setup, Pyright's npm tree, mutable check caches, repository-policy
@@ -29,27 +34,30 @@ def run_quality_workers(
     acceptance: bool,
 ) -> bool:
     request = run.path / "quality-request.json"
-    write_json(request, {"workers": workers, "commands": commands})
-    return execute(
-        run,
-        "quality-independent",
-        (
-            sys.executable,
-            "-m",
-            "devtools.checks.release",
-            "--worker-plan",
-            str(request),
-        ),
-        acceptance=acceptance,
-        record_fields={
-            "execution_mode": "parallel-quality",
-            "checks": [name for name, _ in commands],
-        },
-    )
+    with worker_scratch(run.root) as scratch:
+        write_json(
+            request, {"workers": workers, "commands": commands, "scratch": scratch}
+        )
+        return execute(
+            run,
+            "quality-independent",
+            (
+                sys.executable,
+                "-m",
+                "devtools.checks.release",
+                "--worker-plan",
+                str(request),
+            ),
+            acceptance=acceptance,
+            record_fields={
+                "execution_mode": "parallel-quality",
+                "checks": [name for name, _ in commands],
+            },
+        )
 
 
 def run_quality_plan(request: Mapping[str, Any], directory: Path) -> int:
-    pool = WorkerPool()
+    pool = WorkerPool(Path(request["scratch"]))
     limit = worker_limit(int(request["workers"]))
     jobs: list[Job] = []
     for name, command in request["commands"]:
