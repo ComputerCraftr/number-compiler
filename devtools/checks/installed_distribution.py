@@ -315,6 +315,17 @@ def verify_wheel(
                 capture_output=True,
                 text=True,
             )
+        _report_stage("installed-oeis:start")
+        from devtools.checks.installed_oeis import verify_installed_oeis
+
+        verify_installed_oeis(
+            python,
+            venv,
+            work,
+            environment,
+            comma_installed_reference_cases(repository_root()),
+        )
+        _report_stage("installed-oeis:complete")
         _report_stage("installed-smoke:start")
         smoke = subprocess.run(
             [

@@ -1,0 +1,90 @@
+"""Exercise installed OEIS routes against rows provided by the wheel verifier."""
+
+import contextlib
+import io
+import json
+import sys
+
+from number_compiler.api.cli import main
+
+
+def invoke(arguments: list[str]) -> tuple[int | None, str, str]:
+    stdout = io.StringIO()
+    stderr = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            status = main(arguments)
+    except SystemExit as error:
+        status = error.code
+    return status, stdout.getvalue(), stderr.getvalue()
+
+
+def check() -> None:
+    cases = json.load(sys.stdin)
+    for sequence, rows in cases.items():
+        for index, expected in rows:
+            command = [sequence.lower(), "--nth", str(index), "--format", "json"]
+            status, stdout, stderr = invoke(command)
+            assert status == 0, (command, status, stderr)
+            packet = json.loads(stdout)
+            assert packet["family"].lower() == sequence.lower(), (command, packet)
+            assert packet["index"] == index, (command, packet)
+            assert packet["index_unit"] == "oeis_index", (command, packet)
+            assert int(packet["value"]) == expected, (command, packet)
+        command = [sequence.upper(), "--nth", str(rows[0][0])]
+        status, stdout, stderr = invoke(command)
+        assert status == 0 and int(stdout) == rows[0][1], (command, stdout, stderr)
+
+    status, stdout, stderr = invoke(["a008884", "--nth", "112"])
+    assert status == 0 and int(stdout) == 4, (status, stdout, stderr)
+
+    matching = (
+        (["a006960", "--nth", "0", "--seed", "196", "--base", "10"], "196"),
+        (["a008884", "--nth", "1", "--seed", "27", "--radix", "2"], "82"),
+        (["a036447", "--nth", "4", "--output-base", "16"], "3d"),
+    )
+    for command, expected in matching:
+        status, stdout, stderr = invoke(command)
+        assert status == 0 and stdout.strip() == expected, (
+            command,
+            status,
+            stdout,
+            stderr,
+        )
+
+    failures = [
+        ["a000040", "--nth", "0"],
+        ["a367620", "--nth", "0"],
+        ["a000225", "--nth", "-1"],
+        ["a000225", "--nth", "10", "--max-output-bits", "3"],
+        ["a000225", "--nth", "0", "--format", "symbolic"],
+        ["a036447", "--nth", "1", "--no-value"],
+        ["a036447", "--nth", "1", "--seed", "2"],
+        ["a045539", "--nth", "1", "--seed", "2"],
+        ["a006960", "--nth", "1", "--seed", "197"],
+        ["a006960", "--nth", "1", "--base", "2"],
+        ["a008884", "--nth", "1", "--seed", "28"],
+        ["a008884", "--nth", "1", "--radix", "3"],
+        ["a000040", "--nth", "1", "--start", "3"],
+        ["a036447", "--nth", "1", "--info", "temporal.matrix"],
+        ["a000720", "--nth", "1", "--info", "number-theory.primality"],
+        ["a000043", "--nth", "1"],
+        ["a065318", "--nth", "1"],
+        ["a999999", "--nth", "1"],
+    ]
+    for command in failures:
+        status, stdout, stderr = invoke(command)
+        assert status == 2 and not stdout, (command, status, stdout, stderr)
+    print(
+        json.dumps(
+            {
+                "sequences": len(cases),
+                "rows": sum(map(len, cases.values())),
+                "rejections": len(failures),
+            }
+        )
+    )
+
+
+if __name__ == "__main__":
+    check()
