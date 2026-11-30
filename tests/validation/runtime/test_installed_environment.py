@@ -28,9 +28,11 @@ def test_poisoned_python_environment_cannot_replace_installed_package(
     )
     monkeypatch.setenv("PYTHONPATH", str(poisoned))
     monkeypatch.setenv("PYTHONHOME", str(poisoned))
+    monkeypatch.setenv("MYPYPATH", str(poisoned))
     monkeypatch.setenv("NUMBER_COMPILER_TEST_FEATURE", "preserved")
     env = installed_environment()
     assert env["NUMBER_COMPILER_TEST_FEATURE"] == "preserved"
+    assert not {"PYTHONPATH", "PYTHONHOME", "MYPYPATH"} & env.keys()
     for command in (
         console_command(interpreter, "prime", "--nth", "0"),
         module_command(interpreter, "prime", "--nth", "0"),
