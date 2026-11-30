@@ -1,0 +1,684 @@
+#ifndef NUMBER_COMPILER_DENSE_MACRO_ACTION_HPP
+#define NUMBER_COMPILER_DENSE_MACRO_ACTION_HPP
+
+// Exact spatial composition of one
+// full packed temporal band. No physical position or elapsed time is a key.
+#include "cartier_lie_ring.hpp"
+#include "dense_digitplanes.hpp"
+#include <bit>
+#include <map>
+#include <memory>
+#include <unordered_map>
+#include <utility>
+
+namespace rev10::dense {
+struct MacroWork {
+    std::uint64_t hits = 0, joins = 0, leaves = 0, skipped = 0, nodes = 0,
+                  actions = 0, bands = 0, refusals = 0, bytes = 0, reclaims = 0,
+                  hit_words = 0;
+    std::uint64_t cartier_states = 0, cartier_cells = 0, cartier_regions = 0,
+                  cartier_digits = 0, cartier_port_builds = 0,
+                  cartier_band_words = 0;
+};
+
+namespace macro_detail {
+struct Refused {};
+using Id = std::uint32_t;
+inline std::size_t mix(std::size_t h, Word x) {
+    x ^= x >> 30;
+    x *= UINT64_C(0xbf58476d1ce4e5b9);
+    x ^= x >> 27;
+    x *= UINT64_C(0x94d049bb133111eb);
+    x ^= x >> 31;
+    return h ^
+           (static_cast<std::size_t>(x) + 0x9e3779b9U + (h << 6) + (h >> 2));
+}
+
+// Only nonzero symbols in each live one-hot plane are necessary. The zero
+// plane is their complement, unused planes are zero, high lanes are dead.
+// Low lanes never depend on high lanes in digitplanes (left shifts and
+// addition), so this is an exact congruence of the full outgoing port.
+using Port = std::array<Word, 10>;
+template <int M> Port encode(const State &s, int count) {
+    const Word mask = count == 64 ? ~Word{0} : (Word{1} << count) - 1;
+    Port out{};
+    std::size_t k = 0;
+    auto take = [&](const Planes &p, int radix) {
+        for (int d = 1; d < radix; ++d)
+            out[k++] = p[d] & mask;
+    };
+    take(s.r, 10 / M);
+    take(s.c, M);
+    take(s.s, 10 / M);
+    take(s.t, M);
+    return out;
+}
+template <int M> State decode(const Port &p) {
+    State s{};
+    std::size_t k = 0;
+    auto put = [&](Planes &v, int radix) {
+        Word used = 0;
+        for (int d = 1; d < radix; ++d) {
+            v[d] = p[k++];
+            used |= v[d];
+        }
+        v[0] = ~used;
+    };
+    put(s.r, 10 / M);
+    put(s.c, M);
+    put(s.s, 10 / M);
+    put(s.t, M);
+    return s;
+}
+
+struct NodeKey {
+    Word a, b;
+    bool operator==(const NodeKey &) const = default;
+};
+struct NodeHash {
+    std::size_t operator()(const NodeKey &k) const {
+        return mix(mix(0, k.a), k.b);
+    }
+};
+struct Node {
+    NodeKey key;
+    std::size_t width;
+    bool zero;
+};
+struct ActionKey {
+    Port inlet;
+    Id source;
+    int lanes;
+    bool operator==(const ActionKey &) const = default;
+};
+struct ActionHash {
+    std::size_t operator()(const ActionKey &k) const {
+        auto h = mix(k.source, static_cast<Word>(k.lanes));
+        for (auto w : k.inlet)
+            h = mix(h, w);
+        return h;
+    }
+};
+struct Response {
+    Port outlet;
+    Id output;
+};
+
+// Source-issued cyclic guard for one packed band. Its original full-run
+// authentication and closed graph live outside the band owner. At the
+// receiving cut, each lane is reconstructed from two adjacent sections
+// of that graph, not from a previously constructed physical row.
+struct BandRegion {
+    std::size_t begin, end, origin, pairs, phase;
+    const cartier::Cycle *cycle;
+    std::string pointed;
+    struct CachedPort {
+        int lanes;
+        Port value;
+    };
+    std::array<std::optional<CachedPort>, cartier::max_period> ports{};
+    std::map<std::pair<std::size_t, std::size_t>, Id> words;
+
+    template <int M> Port outlet(std::size_t cut, int lanes, MacroWork &work) {
+        constexpr int Q = 10 / M;
+        const auto p = pointed.size();
+        const auto x = (cut - origin) % p;
+        if (ports[x] && ports[x]->lanes == lanes)
+            return ports[x]->value;
+        State state{};
+        const auto order = cycle->order();
+        const auto period = order / std::gcd(order, std::size_t{2});
+        const auto primitive =
+            std::min<std::size_t>(period, static_cast<std::size_t>(lanes));
+        for (std::size_t k = 0; k < primitive; ++k) {
+            const auto t = pairs + 2 * k;
+            const auto a = phase + (x + p - 1) % p;
+            const auto b = phase + (x + 2 * p - 2) % p;
+            // A single two-tick carry pair has r=d[-1] mod Q and
+            // c=H_m(m*(d[-2] mod Q)+H_m(d[-1])). The second pair
+            // reads the closed successor section, not a new lane row.
+            const int d = cycle->digit(t, a), prev = cycle->digit(t, b);
+            const int y = cycle->digit(t + 1, a),
+                      before = cycle->digit(t + 1, b);
+            const Word bit = Word{1} << k;
+            state.r[d % Q] |= bit;
+            state.c[(M * (prev % Q) + d / Q) / Q] |= bit;
+            state.s[y % Q] |= bit;
+            state.t[(M * (before % Q) + y / Q) / Q] |= bit;
+        }
+        // Lift the finite two-pair phase word to the machine's live lanes.
+        // Only a bounded packed port is constructed, never a temporal row
+        // or a phase word whose length depends on the requested horizon.
+        for (auto filled = primitive; filled < static_cast<std::size_t>(lanes);
+             filled *= 2) {
+            for (auto *planes : {&state.r, &state.c, &state.s, &state.t})
+                for (auto &mask : *planes)
+                    mask |= mask << filled;
+        }
+        ++work.cartier_port_builds;
+        const auto value = encode<M>(state, lanes);
+        ports[x] = CachedPort{lanes, value};
+        return value;
+    }
+};
+
+// A canonical length-dependent binary decomposition, with at most 16
+// digits per leaf. Equal words have equal IDs irrespective of position,
+// source grammar or whether produced by another band.  The sentinel in a
+// literal leaf is length, not a packed temporal history or countdown.
+// No transition is retained without exact source and complete boundary.
+template <int M> class Bank {
+    static constexpr std::size_t leaf_width = 16;
+    std::size_t node_cap_, action_cap_;
+    bool pmull_;
+    MacroWork &work_;
+    std::uint64_t &updates_;
+    std::vector<Node> nodes_{{{0, 0}, 0, true}};
+    std::unordered_map<NodeKey, Id, NodeHash> words_;
+    std::unordered_map<ActionKey, Response, ActionHash> actions_;
+
+    Id intern(NodeKey key, std::size_t width, bool zero) {
+        if (const auto i = words_.find(key); i != words_.end())
+            return i->second;
+        if (words_.size() == node_cap_)
+            throw Refused{};
+        const auto id = static_cast<Id>(nodes_.size());
+        nodes_.push_back({key, width, zero});
+        words_.emplace(key, id);
+        ++work_.nodes;
+        return id;
+    }
+    Id literal(std::string_view s) {
+        Word value = 1;
+        bool zero = true;
+        for (char c : s) {
+            value = 10 * value + static_cast<unsigned>(c - '0');
+            zero &= c == '0';
+        }
+        return intern({0, value}, s.size(), zero);
+    }
+    Id join(Id a, Id b) {
+        return intern({a, b}, nodes_[a].width + nodes_[b].width,
+                      nodes_[a].zero && nodes_[b].zero);
+    }
+    static std::size_t split(std::size_t width) {
+        // Fixed leaf alignment, not dependent on the physical coordinate.
+        return std::bit_floor((width - 1) / leaf_width) * leaf_width;
+    }
+    std::string leaf(const Node &n) const {
+        std::string s(n.width, '0');
+        auto code = n.key.b;
+        for (std::size_t i = n.width; i > 0; --i) {
+            s[i - 1] = static_cast<char>('0' + code % 10);
+            code /= 10;
+        }
+        return s;
+    }
+
+  public:
+    Bank(std::size_t width, bool pmull, MacroWork &work, std::uint64_t &updates)
+        : node_cap_(std::min<std::size_t>(16384, width / 4 + 64)),
+          action_cap_(std::min<std::size_t>(8192, width / 8 + 32)),
+          pmull_(pmull), work_(work), updates_(updates) {
+        // Conservative owned scratch bound including vectors, map buckets,
+        // allocation overhead and recursive frames. Existing receiving
+        // reservation is >= 256*width + 128 KiB. No global cache.
+        // Two arenas may coexist during a semantic DAG handoff. The
+        // old one is destroyed before the next band is evaluated.
+        work_.bytes = std::max<std::uint64_t>(
+            work_.bytes,
+            2 * (128 * (node_cap_ + 1) + 512 * action_cap_ + 16384));
+    }
+    Id source(std::string_view s) {
+        if (s.size() <= leaf_width)
+            return literal(s);
+        auto k = split(s.size());
+        auto left = source(s.substr(0, k));
+        auto right = source(s.substr(k));
+        return join(left, right);
+    }
+    std::size_t nodes() const { return words_.size(); }
+    bool pressure() const {
+        return words_.size() > node_cap_ / 3 ||
+               actions_.size() > action_cap_ / 3;
+    }
+    Id import(const Bank &donor, Id root, std::vector<Id> &map) {
+        if (map[root])
+            return map[root];
+        const auto &n = donor.nodes_[root];
+        Id id;
+        if (n.key.a == 0)
+            id = intern(n.key, n.width, n.zero);
+        else {
+            auto a = import(donor, static_cast<Id>(n.key.a), map);
+            auto b = import(donor, static_cast<Id>(n.key.b), map);
+            id = join(a, b);
+        }
+        return map[root] = id;
+    }
+    Id import(const Bank &donor, Id root) {
+        std::vector<Id> map(donor.nodes_.size());
+        return import(donor, root, map);
+    }
+    Response apply(Id root, const Port &inlet, int lanes) {
+        const auto n = nodes_[root]; // recursive publication can grow vector
+        if (n.zero && inlet == Port{}) {
+            // All-zero band is a fixed point for a zero inlet (all lanes).
+            // This shortcut is authenticated by the complete word, not a
+            // sample.
+            work_.skipped += n.width;
+            return {inlet, root};
+        }
+        const ActionKey key{inlet, root, lanes};
+        if (const auto i = actions_.find(key); i != actions_.end()) {
+            ++work_.hits;
+            work_.skipped += n.width;
+            work_.hit_words += n.width;
+            return i->second; // no native calls, no children visited
+        }
+        if (actions_.size() == action_cap_)
+            throw Refused{};
+        Response r;
+        if (n.key.a == 0) {
+            ++work_.leaves;
+            auto state = decode<M>(inlet);
+            auto s = leaf(n);
+            for (auto &c : s) {
+                c = static_cast<char>(
+                    '0' + digitplanes<M>(state, c - '0', lanes, true, pmull_));
+                ++updates_;
+            }
+            r = {encode<M>(state, lanes), literal(s)};
+        } else {
+            ++work_.joins;
+            auto a = apply(static_cast<Id>(n.key.a), inlet, lanes);
+            auto b = apply(static_cast<Id>(n.key.b), a.outlet, lanes);
+            r = {b.outlet, join(a.output, b.output)};
+        }
+        if (actions_.size() == action_cap_)
+            throw Refused{};
+        actions_.emplace(key, r);
+        ++work_.actions;
+        return r;
+    }
+    Id periodic_word(BandRegion &region, std::size_t width, std::size_t phase) {
+        phase %= region.pointed.size();
+        const auto key = std::pair{width, phase};
+        if (const auto found = region.words.find(key);
+            found != region.words.end())
+            return found->second;
+        if (region.words.size() == 256)
+            throw Refused{};
+        Id id;
+        if (width <= leaf_width) {
+            std::string s(width, '0');
+            for (std::size_t i = 0; i < width; ++i)
+                s[i] = region.pointed[(phase + i) % region.pointed.size()];
+            id = literal(s);
+        } else {
+            const auto k = split(width);
+            const auto left = periodic_word(region, k, phase);
+            const auto right = periodic_word(region, width - k, phase + k);
+            id = join(left, right);
+        }
+        region.words.emplace(key, id);
+        return id;
+    }
+    // Append a certified periodic fringe without expanding the retained
+    // seam root. The canonical split of an extended word can change only
+    // on its right spine (or add a new parent above the old root).
+    Id extend(Id root, std::size_t width, BandRegion &region,
+              std::size_t phase) {
+        const auto old = nodes_[root].width;
+        if (width == old)
+            return root;
+        if (!old)
+            return periodic_word(region, width, phase);
+        if (width <= leaf_width) {
+            auto s = leaf(nodes_[root]);
+            for (std::size_t i = old; i < width; ++i)
+                s += region.pointed[(phase + i - old) % region.pointed.size()];
+            return literal(s);
+        }
+        const auto k = split(width);
+        if (old <= k) {
+            const auto left = extend(root, k, region, phase);
+            const auto right =
+                periodic_word(region, width - k, phase + k - old);
+            return join(left, right);
+        }
+        const auto n = nodes_[root];
+        // old>k implies its canonical split is also k.
+        const auto left = static_cast<Id>(n.key.a);
+        const auto right =
+            extend(static_cast<Id>(n.key.b), width - k, region, phase);
+        return join(left, right);
+    }
+    std::size_t width(Id root) const { return nodes_[root].width; }
+    void append(Id root, std::string &out) const {
+        const auto &n = nodes_[root];
+        if (n.key.a == 0)
+            out += leaf(n);
+        else {
+            append(static_cast<Id>(n.key.a), out);
+            append(static_cast<Id>(n.key.b), out);
+        }
+    }
+};
+} // namespace macro_detail
+
+// Cheap dispatch hint only. No proof is inferred from sampled blocks.
+// Admit local repeated words even if the remainder is irregular. The exact
+// source interner and complete inlet equality are the proof on every hit.
+inline bool promising_macro_source(std::string_view seed, std::size_t ticks) {
+    if (ticks < 512)
+        return false;
+    // Short sources have an authenticated long zero halo. Its full-band
+    // fixed action remains profitable even when the nonzero orbit is not
+    // periodic. Admit independently of repeated nonzero source words.
+    if (seed.size() < 128)
+        return ticks >= 1024;
+    // At most 64 probes; repeated 16-digit blocks (including shifted motifs).
+    std::array<std::string_view, 64> seen{};
+    std::size_t used = 0;
+    const auto blocks = seed.size() / 16;
+    const auto probes = std::min<std::size_t>(blocks, 64);
+    std::size_t repeats = 0;
+    for (std::size_t i = 0; i < probes; ++i) {
+        const auto word =
+            seed.substr(16 * (i * (blocks - 1) / (probes - 1)), 16);
+        bool duplicate = false;
+        for (std::size_t j = 0; j < used; ++j)
+            if (seen[j] == word) {
+                duplicate = true;
+                break;
+            }
+        if (duplicate)
+            ++repeats;
+        else
+            seen[used++] = word;
+    }
+    return repeats >= (probes + 3) / 4;
+}
+
+// Each initially untouched four-tick lane is zero and, on its first
+// inlet, emits zero (verify directly from digitplanes). Hence extending
+// the triangular scheduler to a rectangle with zero high lanes does not
+// change any active ports or digits. The fixed-height bands can be composed
+// in temporal order, each consuming the preceding band output DAG.
+// If the bounded distinct-action arena refuses, no partial result is issued;
+// the caller may use its exact old kernel. All attempted native work counts.
+template <int M>
+std::optional<std::string>
+macro_rectangle(std::string_view source, std::size_t blocks,
+                std::uint64_t &updates, MacroWork &work) {
+    const auto width = source.size();
+    using Bank = macro_detail::Bank<M>;
+    const bool pmull = has_pmull();
+    auto bank = std::make_unique<Bank>(width, pmull, work, updates);
+    try {
+        auto root = bank->source(source);
+        for (std::size_t b = 0; b < blocks; b += 64) {
+            const auto lanes =
+                static_cast<int>(std::min<std::size_t>(64, blocks - b));
+            // Reclaim unreachable output nodes at band boundaries. Retain
+            // exact source/port identities while the owned bank permits.
+            auto reclaim = [&] {
+                auto fresh =
+                    std::make_unique<Bank>(width, pmull, work, updates);
+                root = fresh->import(*bank, root);
+                bank = std::move(fresh);
+                ++work.reclaims;
+            };
+            if (b && bank->pressure())
+                reclaim();
+            try {
+                root = bank->apply(root, macro_detail::Port{}, lanes).output;
+            } catch (const macro_detail::Refused &) {
+                reclaim();
+                root = bank->apply(root, macro_detail::Port{}, lanes).output;
+            }
+            ++work.bands;
+        }
+        std::string out;
+        out.reserve(width);
+        bank->append(root, out);
+        return out;
+    } catch (const macro_detail::Refused &) {
+        return std::nullopt;
+    }
+}
+
+template <int M>
+std::optional<std::string>
+try_macro_wave(const std::string &seed, std::size_t ticks,
+               std::uint64_t &updates, MacroWork &work) {
+    const auto blocks = ticks / 4;
+    const auto width = seed.size() + 4 * blocks;
+    if (!blocks || !promising_macro_source(seed, ticks))
+        return std::nullopt;
+    std::string s(seed.rbegin(), seed.rend());
+    s.resize(width, '0');
+    auto out = macro_rectangle<M>(s, blocks, updates, work);
+    if (!out)
+        ++work.refusals;
+    return out;
+}
+
+namespace cartier_detail {
+struct Region {
+    std::size_t begin, end, graph, phase;
+};
+struct Entry {
+    std::string key;
+    std::optional<cartier::Cycle> cycle;
+};
+struct Plan {
+    std::vector<Region> regions;
+    std::vector<Entry> graphs;
+};
+constexpr std::size_t max_regions = 8;
+inline std::size_t period(std::string_view s, std::size_t i) {
+    constexpr std::size_t probe = 64;
+    if (s.size() - i < probe)
+        return 0;
+    for (std::size_t p = 1; p <= cartier::max_period; ++p)
+        if (s.substr(i, probe - p) == s.substr(i + p, probe - p))
+            return p;
+    return 0;
+}
+
+// Authentication of finite spatial runs precedes any occurrence-specific
+// work. The guard is exactly containment of [i-ticks,i] in [a,b). Its
+// support exit at a fixed i is floor((i-a)/2)+1 pairs; this is not an
+// assertion of the first actual wrong digit after an exterior can arrive.
+template <int M>
+Plan plan(std::string_view s, std::size_t ticks, MacroWork &work) {
+    Plan result;
+    std::size_t previous = 0;
+    for (std::size_t i = 0; i + 64 <= s.size();) {
+        const auto p = period(s, i);
+        if (!p) {
+            i += 64;
+            continue;
+        }
+        auto end = i + 64;
+        while (end < s.size() && s[end] == s[end - p])
+            ++end;
+        auto start = i;
+        while (start > previous && s[start - 1] == s[start - 1 + p])
+            --start;
+        i = end;
+        previous = end;
+        if (end - start < ticks + 256)
+            continue;
+        auto point = cartier::canonical(s.substr(start, p));
+        auto it =
+            std::find_if(result.graphs.begin(), result.graphs.end(),
+                         [&](const Entry &e) { return e.key == point.word; });
+        if (it == result.graphs.end()) {
+            if (result.graphs.size() == max_regions)
+                return {};
+            auto graph = cartier::close<M>(point.word, work.cartier_states,
+                                           work.cartier_cells);
+            result.graphs.push_back({point.word, std::move(graph)});
+            it = result.graphs.end() - 1;
+        }
+        if (!it->cycle)
+            continue;
+        if (result.regions.size() == max_regions)
+            return {};
+        result.regions.push_back(
+            {start, end, static_cast<std::size_t>(it - result.graphs.begin()),
+             point.phase});
+    }
+    return result;
+}
+
+inline std::vector<macro_detail::BandRegion>
+band(const Plan &plan, std::size_t before, std::size_t after) {
+    std::vector<macro_detail::BandRegion> out;
+    out.reserve(plan.regions.size());
+    for (const auto &r : plan.regions) {
+        const auto &graph = *plan.graphs[r.graph].cycle;
+        const auto target = graph.power(after / 2, r.phase);
+        out.push_back({r.begin + after,
+                       r.end,
+                       r.begin,
+                       before / 2,
+                       r.phase,
+                       &graph,
+                       cartier::rotate(target.word, target.phase),
+                       {},
+                       {}});
+    }
+    return out;
+}
+} // namespace cartier_detail
+
+// Cross-band quotient admission. The closed graph is acquired ONCE from
+// the finite source. Only unresolved seam roots enter the existing bank.
+// Their moving input cuts and outgoing live ports are derived directly
+// from graph powers. No intermediate protected interior is constructed.
+template <int M>
+std::optional<std::string>
+try_cartier_wave(const std::string &seed, std::size_t ticks,
+                 std::uint64_t &updates, MacroWork &work) {
+    ticks = (ticks / 4) * 4;
+    // The older exact macro bank remains faster for long, narrow x5
+    // requests; no eager dense cutover is forced on those sources. This
+    // is a measured scheduling gate, separate from the exact proof guard.
+    const std::size_t width_ratio = (M == 5 && ticks >= 4096) ? 8 : 4;
+    if (ticks < 1024 || seed.size() < width_ratio * ticks ||
+        !promising_macro_source(seed, ticks))
+        return std::nullopt;
+    const auto width = seed.size() + ticks;
+    std::string s(seed.rbegin(), seed.rend());
+    auto plan = cartier_detail::plan<M>(s, ticks, work);
+    // At most eight 64-state graphs, eight per-band 256-entry word maps,
+    // eight small phase-port caches, plus source/publication scratch.
+    const std::uint64_t overhead = 196608 + 8 * width;
+    work.bytes = std::max(work.bytes, overhead);
+    std::size_t covered = 0;
+    for (const auto &r : plan.regions)
+        covered += r.end - r.begin - ticks;
+    if (covered < width / 3)
+        return std::nullopt;
+    s.resize(width, '0');
+    using Bank = macro_detail::Bank<M>;
+    const bool pmull = has_pmull();
+    auto bank = std::make_unique<Bank>(width, pmull, work, updates);
+    try {
+        // Only unresolved seam roots are retained. At t=0 their right
+        // cuts are the original periodic-run starts, and every other
+        // left cut is the preceding run's fixed right endpoint.
+        std::vector<macro_detail::Id> roots;
+        std::size_t cursor = 0;
+        for (const auto &r : plan.regions) {
+            roots.push_back(r.begin == cursor
+                                ? 0
+                                : bank->source(std::string_view(s).substr(
+                                      cursor, r.begin - cursor)));
+            cursor = r.end;
+        }
+        roots.push_back(cursor == width
+                            ? 0
+                            : bank->source(std::string_view(s).substr(cursor)));
+        for (std::size_t b = 0; b < ticks / 4; b += 64) {
+            const auto lanes =
+                static_cast<int>(std::min<std::size_t>(64, ticks / 4 - b));
+            const auto before = 4 * b,
+                       after = before + 4 * static_cast<std::size_t>(lanes);
+            auto reclaim = [&] {
+                auto fresh =
+                    std::make_unique<Bank>(width, pmull, work, updates);
+                for (auto &root : roots)
+                    if (root)
+                        root = fresh->import(*bank, root);
+                bank = std::move(fresh);
+                ++work.reclaims;
+            };
+            auto evaluate = [&] {
+                auto regions = cartier_detail::band(plan, before, before);
+                std::vector<macro_detail::Id> next;
+                next.reserve(roots.size());
+                for (std::size_t i = 0; i < roots.size(); ++i) {
+                    auto root = roots[i];
+                    if (i < regions.size()) {
+                        // The seam grows only by its newly exposed source
+                        // fringe. Obtain this exact slice by orbit phase;
+                        // do not build the rest of the protected interior.
+                        root = bank->extend(root,
+                                            bank->width(root) + after - before,
+                                            regions[i], before);
+                    }
+                    const auto inlet =
+                        i ? regions[i - 1].template outlet<M>(
+                                plan.regions[i - 1].end, lanes, work)
+                          : macro_detail::Port{};
+                    next.push_back(root ? bank->apply(root, inlet, lanes).output
+                                        : 0);
+                }
+                roots = std::move(next);
+            };
+            if (b && bank->pressure())
+                reclaim();
+            try {
+                evaluate();
+            } catch (const macro_detail::Refused &) {
+                reclaim();
+                evaluate();
+            }
+            ++work.bands;
+            for (const auto &r : plan.regions)
+                work.cartier_band_words += r.end - r.begin - after;
+        }
+        std::string out;
+        out.reserve(width);
+        const auto final = cartier_detail::band(plan, ticks, ticks);
+        for (std::size_t i = 0; i < roots.size(); ++i) {
+            if (roots[i])
+                bank->append(roots[i], out);
+            if (i < final.size()) {
+                const auto &r = final[i];
+                const auto length = r.end - r.begin;
+                auto word = cartier::rotate(r.pointed, (r.begin - r.origin) %
+                                                           r.pointed.size());
+                // This is final physical publication, not an action or
+                // proof loop. No earlier interior word is materialized.
+                for (std::size_t k = 0; k < length / word.size(); ++k)
+                    out += word;
+                out.append(word, 0, length % word.size());
+            }
+        }
+        work.cartier_regions = plan.regions.size();
+        work.cartier_digits = covered;
+        work.bytes += overhead;
+        return out;
+    } catch (const macro_detail::Refused &) {
+        work.bytes += overhead;
+        return std::nullopt;
+    }
+}
+} // namespace rev10::dense
+#endif

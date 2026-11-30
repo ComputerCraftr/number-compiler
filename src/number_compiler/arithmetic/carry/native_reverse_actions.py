@@ -143,6 +143,71 @@ def native_laurent_projection(
     return native.add_laurent(_decimal(source), steps)
 
 
+_NATIVE_MACRO_KEYS = (
+    _keys.NATIVE_MACRO_HITS,
+    _keys.NATIVE_MACRO_JOINS,
+    _keys.NATIVE_MACRO_LEAVES,
+    _keys.NATIVE_MACRO_SKIPPED,
+    _keys.NATIVE_MACRO_NODES,
+    _keys.NATIVE_MACRO_ACTIONS,
+    _keys.NATIVE_MACRO_BANDS,
+    _keys.NATIVE_MACRO_REFUSALS,
+    _keys.NATIVE_MACRO_BYTES,
+    _keys.NATIVE_MACRO_RECLAIMS,
+    _keys.NATIVE_MACRO_HIT_WORDS,
+    _keys.NATIVE_CARTIER_STATES,
+    _keys.NATIVE_CARTIER_CELLS,
+    _keys.NATIVE_CARTIER_REGIONS,
+    _keys.NATIVE_CARTIER_DIGITS,
+    _keys.NATIVE_CARTIER_PORT_BUILDS,
+    _keys.NATIVE_CARTIER_BAND_WORDS,
+)
+
+
+def record_macro_work(
+    ledger: ResourceLedger, counts: tuple[int, ...], slots: int
+) -> None:
+    """Account for the native action bank only after validating its receipt."""
+    if (
+        type(counts) is not tuple
+        or len(counts) != len(_NATIVE_MACRO_KEYS)
+        or any(type(value) is not int or value < 0 for value in counts)
+    ):
+        raise RuntimeError("invalid native macro work receipt")
+    (
+        hits,
+        joins,
+        leaves,
+        skipped,
+        nodes,
+        actions,
+        bands,
+        refusals,
+        size,
+        reclaims,
+        hit_words,
+    ) = counts[:11]
+    states, cells, regions, digits, ports, band_words = counts[11:]
+    if (
+        size > slots
+        or hit_words > skipped
+        or hits > hit_words
+        or actions > joins + leaves
+        or refusals > 1
+        or (not size and any(counts))
+        or states > 8 * 64
+        or not states <= cells <= 32 * states
+        or regions > 8
+        or bool(regions) != bool(digits)
+        or (regions and (not states or digits < 256 * regions or not band_words))
+        or (ports and not states)
+    ):
+        raise RuntimeError("invalid native macro action accounting")
+    for key, value in zip(_NATIVE_MACRO_KEYS, counts, strict=True):
+        if value:
+            ledger.bump(key, value)
+
+
 def diagonal_endpoint(
     ledger: ResourceLedger,
     scratch_owner: int,
@@ -180,6 +245,8 @@ def diagonal_endpoint(
         if not _reserve(stack, ledger, scratch_owner, slots):
             return None
         front = getattr(native, "multiply_front_profiled", None)
+        macro = getattr(native, "multiply_macro_profiled", None)
+        macro_counts: tuple[int, ...] | None = None
         front_columns = 0
         front_probes = 0
         train_columns = 0
@@ -225,6 +292,14 @@ def diagonal_endpoint(
                 or train_ready_lookups < 0
             ):
                 raise RuntimeError("invalid native periodic front work")
+        elif (
+            os.environ.get("NUMBER_COMPILER_ENABLE_REV10_DENSE") == "1"
+            and os.environ.get("NUMBER_COMPILER_REV10_MACRO") == "1"
+            and callable(macro)
+        ):
+            digits, counters, macro_counts = macro(
+                _decimal(value), multiplier, steps, side
+            )
         else:
             digits, counters = native.multiply(_decimal(value), multiplier, steps, side)
         work = DiagonalWork(*counters)
@@ -247,6 +322,8 @@ def diagonal_endpoint(
             or work.table_bytes > slots
         ):
             raise RuntimeError("invalid native diagonal endpoint")
+        if macro_counts is not None:
+            record_macro_work(ledger, macro_counts, slots)
         if train_columns:
             ledger.bump(_keys.NATIVE_DENSE_TRAIN_COLUMNS, train_columns)
         if train_words_skipped:

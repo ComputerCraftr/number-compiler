@@ -593,6 +593,8 @@ def _native_reflected_endpoint(
 
             front = getattr(native, "multiply_front_profiled", None)
             profiled = getattr(native, "multiply_profiled", None)
+            macro = getattr(native, "multiply_macro_profiled", None)
+            macro_counts: tuple[int, ...] | None = None
             word_updates = 0
             front_columns = 0
             front_probes = 0
@@ -613,6 +615,12 @@ def _native_reflected_endpoint(
                     train_words_skipped,
                     train_ready_lookups,
                 ) = cast(tuple[str, int, int, int, int, int, int], front(word, ticks))
+            elif (
+                os.environ.get("NUMBER_COMPILER_ENABLE_REV10_DENSE") == "1"
+                and os.environ.get("NUMBER_COMPILER_REV10_MACRO") == "1"
+                and callable(macro)
+            ):
+                result, word_updates, macro_counts = macro(word, ticks)
             elif os.environ.get(
                 "NUMBER_COMPILER_ENABLE_REV10_DENSE"
             ) == "1" and callable(profiled):
@@ -637,6 +645,12 @@ def _native_reflected_endpoint(
                 or front_probes > width + ticks
             ):
                 raise ValueError("native reflected work count is invalid")
+            if macro_counts is not None:
+                from number_compiler.arithmetic.carry.native_reverse_actions import (
+                    record_macro_work,
+                )
+
+                record_macro_work(ledger, macro_counts, slots)
             if word_updates:
                 ledger.bump(
                     double_reverse_keys.DOUBLE_REVERSE_NATIVE_DENSE_WORD_UPDATES,

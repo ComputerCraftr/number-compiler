@@ -30,7 +30,7 @@ void translate_exception(std::exception_ptr error) {
     }
 }
 
-PyObject *multiply_impl(PyObject *args, bool report_front) {
+PyObject *multiply_impl(PyObject *args, int report_front) {
     const char *source = nullptr;
     Py_ssize_t size = 0;
     int multiplier = 0;
@@ -54,6 +54,36 @@ PyObject *multiply_impl(PyObject *args, bool report_front) {
             return nullptr;
         }
         const auto &work = result.stats;
+        if (report_front == 2) {
+            return Py_BuildValue(
+                "s#(KKKKKKdd)(KKKKKKKKKKKKKKKKK)", result.digits.data(),
+                static_cast<Py_ssize_t>(result.digits.size()),
+                static_cast<unsigned long long>(work.tiles),
+                static_cast<unsigned long long>(work.fringe_gates),
+                static_cast<unsigned long long>(work.rows),
+                static_cast<unsigned long long>(work.word_updates),
+                static_cast<unsigned long long>(work.table_entries),
+                static_cast<unsigned long long>(work.table_bytes +
+                                                work.table_aux_bytes),
+                work.setup_ms, work.eval_ms,
+                static_cast<unsigned long long>(work.macro_hits),
+                static_cast<unsigned long long>(work.macro_joins),
+                static_cast<unsigned long long>(work.macro_leaves),
+                static_cast<unsigned long long>(work.macro_skipped),
+                static_cast<unsigned long long>(work.macro_nodes),
+                static_cast<unsigned long long>(work.macro_actions),
+                static_cast<unsigned long long>(work.macro_bands),
+                static_cast<unsigned long long>(work.macro_refusals),
+                static_cast<unsigned long long>(work.macro_bytes),
+                static_cast<unsigned long long>(work.macro_reclaims),
+                static_cast<unsigned long long>(work.macro_hit_words),
+                static_cast<unsigned long long>(work.cartier_states),
+                static_cast<unsigned long long>(work.cartier_cells),
+                static_cast<unsigned long long>(work.cartier_regions),
+                static_cast<unsigned long long>(work.cartier_digits),
+                static_cast<unsigned long long>(work.cartier_port_builds),
+                static_cast<unsigned long long>(work.cartier_band_words));
+        }
         return Py_BuildValue(
             report_front ? "s#(KKKKKKdd)KKKKK" : "s#(KKKKKKdd)",
             result.digits.data(), static_cast<Py_ssize_t>(result.digits.size()),
@@ -80,7 +110,10 @@ PyObject *multiply(PyObject * /*unused*/, PyObject *args) {
     return multiply_impl(args, false);
 }
 PyObject *multiply_front_profiled(PyObject * /*unused*/, PyObject *args) {
-    return multiply_impl(args, true);
+    return multiply_impl(args, 1);
+}
+PyObject *multiply_macro_profiled(PyObject * /*unused*/, PyObject *args) {
+    return multiply_impl(args, 2);
 }
 
 PyObject *add_laurent(PyObject * /*unused*/, PyObject *args) {
@@ -312,6 +345,8 @@ PyObject *add_small_radix(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyMethodDef methods[] = {
+    {"multiply_macro_profiled", multiply_macro_profiled, METH_VARARGS,
+     "Bounded reflected multiply with spatial action accounting."},
     {
         "add_laurent",
         add_laurent,

@@ -3,6 +3,7 @@
 // Finite Laurent support; no physical width replay or temporal carry bank.
 #include "rev10.hpp"
 #include "dense_digitplanes.hpp"
+#include "dense_macro_action.hpp"
 #include "relative_return.hpp"
 #ifdef __ARM_NEON
 #include <arm_neon.h>
@@ -617,7 +618,46 @@ static string dense_wave(const string &seed, int multiplier, I ticks,
     const bool enable_front =
         front_option != nullptr && string_view(front_option) == "1";
     u64 front_table_bytes = 0;
-    string raw = multiplier == 2
+    dense::MacroWork macro;
+    optional<string> powered;
+    const char *macro_option = std::getenv("NUMBER_COMPILER_REV10_MACRO");
+    const char *cartier_option = std::getenv("NUMBER_COMPILER_REV10_CARTIER");
+    if (!enable_front && macro_option != nullptr &&
+        string_view(macro_option) == "1") {
+        if (cartier_option != nullptr && string_view(cartier_option) == "1") {
+            powered = multiplier == 2
+                          ? dense::try_cartier_wave<2>(seed, physical_ticks,
+                                                       st.word_updates, macro)
+                          : dense::try_cartier_wave<5>(seed, physical_ticks,
+                                                       st.word_updates, macro);
+        }
+        if (!powered) {
+            powered = multiplier == 2
+                          ? dense::try_macro_wave<2>(seed, physical_ticks,
+                                                     st.word_updates, macro)
+                          : dense::try_macro_wave<5>(seed, physical_ticks,
+                                                     st.word_updates, macro);
+        }
+    }
+    st.macro_hits = macro.hits;
+    st.macro_joins = macro.joins;
+    st.macro_leaves = macro.leaves;
+    st.macro_skipped = macro.skipped;
+    st.macro_nodes = macro.nodes;
+    st.macro_actions = macro.actions;
+    st.macro_bands = macro.bands;
+    st.macro_refusals = macro.refusals;
+    st.macro_bytes = macro.bytes;
+    st.macro_reclaims = macro.reclaims;
+    st.macro_hit_words = macro.hit_words;
+    st.cartier_states = macro.cartier_states;
+    st.cartier_cells = macro.cartier_cells;
+    st.cartier_regions = macro.cartier_regions;
+    st.cartier_digits = macro.cartier_digits;
+    st.cartier_port_builds = macro.cartier_port_builds;
+    st.cartier_band_words = macro.cartier_band_words;
+    string raw = powered ? std::move(*powered)
+                 : multiplier == 2
                      ? dense::four_tick_wave<2>(
                            seed, physical_ticks, st.word_updates,
                            st.front_columns, st.front_probes, st.train_columns,
@@ -656,7 +696,7 @@ static string dense_wave(const string &seed, int multiplier, I ticks,
     }
     st.table_bytes = (static_cast<u64>(((physical_ticks / 4) + 63) / 64) *
                       sizeof(dense::State)) +
-                     front_table_bytes;
+                     front_table_bytes + macro.bytes;
     st.eval_ms = max(0.0, ms(begin, Clock::now()) - st.setup_ms);
     return physical_readout(std::move(raw), multiplier, ticks);
 }

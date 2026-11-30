@@ -34,6 +34,30 @@ PyObject *multiply_impl(PyObject *args, int report_work) {
         if (PyErr_CheckSignals() < 0) {
             return nullptr;
         }
+        if (report_work == 3) {
+            const auto &work = result.stats;
+            return Py_BuildValue(
+                "s#K(KKKKKKKKKKKKKKKKK)", result.digits.data(),
+                static_cast<Py_ssize_t>(result.digits.size()),
+                static_cast<unsigned long long>(work.word_updates),
+                static_cast<unsigned long long>(work.macro_hits),
+                static_cast<unsigned long long>(work.macro_joins),
+                static_cast<unsigned long long>(work.macro_leaves),
+                static_cast<unsigned long long>(work.macro_skipped),
+                static_cast<unsigned long long>(work.macro_nodes),
+                static_cast<unsigned long long>(work.macro_actions),
+                static_cast<unsigned long long>(work.macro_bands),
+                static_cast<unsigned long long>(work.macro_refusals),
+                static_cast<unsigned long long>(work.macro_bytes),
+                static_cast<unsigned long long>(work.macro_reclaims),
+                static_cast<unsigned long long>(work.macro_hit_words),
+                static_cast<unsigned long long>(work.cartier_states),
+                static_cast<unsigned long long>(work.cartier_cells),
+                static_cast<unsigned long long>(work.cartier_regions),
+                static_cast<unsigned long long>(work.cartier_digits),
+                static_cast<unsigned long long>(work.cartier_port_builds),
+                static_cast<unsigned long long>(work.cartier_band_words));
+        }
         if (report_work == 2) {
             return Py_BuildValue(
                 "s#KKKKKK", result.digits.data(),
@@ -67,6 +91,9 @@ PyObject *multiply(PyObject * /*unused*/, PyObject *args) {
 }
 PyObject *multiply_profiled(PyObject * /*unused*/, PyObject *args) {
     return multiply_impl(args, 1);
+}
+PyObject *multiply_macro_profiled(PyObject * /*unused*/, PyObject *args) {
+    return multiply_impl(args, 3);
 }
 PyObject *multiply_front_profiled(PyObject * /*unused*/, PyObject *args) {
     return multiply_impl(args, 2);
@@ -246,6 +273,8 @@ PyObject *c0_terminal_border(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyMethodDef methods[] = {
+    {"multiply_macro_profiled", multiply_macro_profiled, METH_VARARGS,
+     "Bounded reflected multiply with spatial action accounting."},
     {
         "advance_decimal_edges",
         advance_decimal_edges,

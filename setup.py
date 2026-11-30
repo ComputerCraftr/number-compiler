@@ -26,6 +26,8 @@ if "_reflected_multiply" in requested:
                     "rev10.hpp",
                     "relative_return.hpp",
                     "dense_digitplanes.hpp",
+                    "dense_macro_action.hpp",
+                    "cartier_lie_ring.hpp",
                 )
             ],
             define_macros=[("PY_SSIZE_T_CLEAN", None)],
@@ -56,6 +58,8 @@ if "_reverse_quotients" in requested:
                     "pair_half_kick.hpp",
                     "rev10.hpp",
                     "dense_digitplanes.hpp",
+                    "dense_macro_action.hpp",
+                    "cartier_lie_ring.hpp",
                     "relative_return.hpp",
                     "joint_slab.hpp",
                     "guarded_q19_clock.hpp",

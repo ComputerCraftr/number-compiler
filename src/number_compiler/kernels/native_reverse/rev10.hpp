@@ -10,6 +10,12 @@ struct Stats {
                   table_aux_bytes = 0, front_columns = 0, front_probes = 0,
                   train_columns = 0, train_words_skipped = 0,
                   train_ready_lookups = 0;
+    std::uint64_t macro_hits = 0, macro_joins = 0, macro_leaves = 0,
+                  macro_skipped = 0, macro_nodes = 0, macro_actions = 0,
+                  macro_bands = 0, macro_refusals = 0, macro_bytes = 0,
+                  macro_reclaims = 0, macro_hit_words = 0, cartier_states = 0,
+                  cartier_cells = 0, cartier_regions = 0, cartier_digits = 0,
+                  cartier_port_builds = 0, cartier_band_words = 0;
     double setup_ms = 0, eval_ms = 0;
 };
 struct Result {
