@@ -219,7 +219,13 @@ def _band_action(
         memo = needed <= available
     try:
         product = compile_dyadic_ordered_band(
-            quotient, rows, width, reserve_action, use_memo=memo
+            quotient,
+            rows,
+            width,
+            reserve_action,
+            use_memo=memo,
+            reuse_completed=memo
+            and os.environ.get("NUMBER_COMPILER_ENABLE_CF_SPATIAL_MACRO") == "1",
         )
     except BlockContextBudgetExceeded:
         if not memo:

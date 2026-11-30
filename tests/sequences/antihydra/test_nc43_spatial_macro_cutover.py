@@ -209,7 +209,7 @@ def test_completed_parent_is_probed_before_reopening_dyadic_children(
 
     monkeypatch.setattr(matrices, "dyadic_band_period", checked)
     got = matrices.compile_dyadic_ordered_band(
-        q, count, 1, lambda *_: None, use_memo=True
+        q, count, 1, lambda *_: None, use_memo=True, reuse_completed=True
     )
     assert got == _literal("".join(str((q >> i) % 10) for i in range(count)))
     assert calls.count(key) == 1
