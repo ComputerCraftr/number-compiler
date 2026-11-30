@@ -47,6 +47,20 @@ After installing the wheel, workload-specific dispatch uses the eligible
 native routes. A refused request uses the existing exact route within its
 budget. These overrides exercise additional bounded routes for diagnosis.
 
+`NUMBER_COMPILER_ENABLE_CF_SPATIAL_MACRO=1` enables completed ×5 spatial
+band reuse for the ordered continued-fraction source. Each band is keyed by
+its packed inlet and causal halo. `NUMBER_COMPILER_ENABLE_COLLATZ_CARTIER=1`
+enables the guarded affine first-hit solver for sparse centered carry cuts.
+Both routes use the existing source admission and fall back when the
+optional bounded route cannot be admitted. The source-issued weighted
+Hermite query is available through `centered_carry_hermite`.
+
+The registered ordered-matrix algebra checks composition and the centered
+carry theory checks the valuation and multiplier reductions. The affine
+section and weighted Gram contraction still need a registered completeness
+proof. The spatial macro is opt-in because matched admission-inclusive 48-row
+runs on Linux x86-64 showed slower ordinary source workloads in this revision.
+
 ```bash
 NUMBER_COMPILER_ENABLE_NATIVE_REVERSE=1 number-compiler 5rev10 --seed 73 --nth 1024
 NUMBER_COMPILER_ENABLE_CF_RECIPROCAL=1 NUMBER_COMPILER_ENABLE_CF_CONTINUANT=1 number-compiler antihydra --nth 0 --no-value --info arithmetic.continued-fraction --safety-horizon 4096

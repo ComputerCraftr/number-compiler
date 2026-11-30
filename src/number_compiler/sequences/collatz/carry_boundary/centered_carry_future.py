@@ -8,12 +8,20 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal, cast
 
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.fields.dyadic_unit_phase import (
     MAX_DYADIC_PHASE_PRECISION,
     DyadicUnitPhase,
 )
 from number_compiler.kernels import native_collatz_carry_module
 from number_compiler.resources.metric_keys import collatz as _keys
+from number_compiler.sequences.collatz.carry_boundary.coupled_carry_cartier import (
+    CarryHermiteCoefficient,
+    affine_guard,
+    coupled_bits,
+    first_positive_zero,
+    hermite_coefficient,
+)
 
 _SparseKernel = Callable[[int, int, int, int, int], int | None]
 _WorkCounter = Callable[[str, int], None]
@@ -74,6 +82,96 @@ class CenteredCarryFuture:
         bases: tuple[Literal[3, 5, 15], ...] = (3, 5, 15)
         return max(
             DyadicUnitPhase.from_exponent(base, 0, active).order for base in bases
+        )
+
+    def hermite_section(
+        self,
+        demands: tuple[tuple[int, int], ...],
+        *,
+        start: int,
+        stride_log: int,
+        levels: int,
+        order: int,
+        sigma: int = 1,
+        max_states: int = 8192,
+        reserve_bits: Callable[[int], None],
+        first: int = 1,
+        last: int | None = None,
+    ) -> CarryHermiteCoefficient:
+        """Demand-first carry/digit/wrap readout of the admitted odd source.
+
+        Port indices 0..3: corrected 3 and homogeneous 3/5/15 carries.
+        Port 4: staged 5-after-3 wrap; ports 5..7: homogeneous output bits.
+        The absolute exponent section is contained in [first,last], itself
+        contained in the valuation guard. No exact affine field is required.
+        """
+        if (
+            any(
+                type(x) is not int
+                for x in (start, stride_log, levels, order, sigma, max_states, first)
+            )
+            or start < first
+            or first < 1
+            or stride_log < 1
+            or levels < 0
+            or order < 0
+            or sigma not in (-1, 1)
+            or max_states < 1
+            or not callable(reserve_bits)
+            or type(demands) is not tuple
+            or not demands
+            or any(
+                type(d) is not tuple
+                or len(d) != 2
+                or type(d[0]) is not int
+                or d[0] not in range(8)
+                or type(d[1]) is not int
+                or not 0 <= d[1] < self.precision
+                for d in demands
+            )
+        ):
+            raise ValueError("invalid source-issued carry Hermite demand")
+        if last is None:
+            last = self.headroom
+        if type(last) is not int or not first <= last <= self.headroom:
+            raise ValueError("carry Hermite source guard is not authenticated")
+        remaining = last - start
+        # Reject large out-of-guard sections before allocating their extent.
+        if remaining < 0 or (
+            levels
+            and (
+                stride_log + levels - 1 >= remaining.bit_length()
+                or ((1 << levels) - 1) << stride_log > remaining
+            )
+        ):
+            raise ValueError("carry Hermite section exceeds certified future")
+        width = max(0, max(c + int(p >= 5) for p, c in demands) - self.headroom)
+        base_scratch = 32 * (
+            self.centered.bit_length()
+            + len(demands) * (width + 128)
+            + order.bit_length()
+            + start.bit_length()
+            + 256
+        )
+        reserve_bits(base_scratch)
+        if (
+            self.centered <= 0
+            or (self.centered & -self.centered).bit_length() - 1 != self.headroom
+        ):
+            raise ValueError("carry Hermite source guard is not authenticated")
+        low = ((self.centered >> self.headroom) & ((1 << width) - 1)) if width else 0
+        actions = coupled_bits(
+            low, tuple((p, c - self.headroom) for p, c in demands), start, stride_log
+        )
+        return hermite_coefficient(
+            actions,
+            start,
+            stride_log,
+            levels,
+            order,
+            sigma,
+            max_states=max_states,
+            reserve_bits=lambda bits: reserve_bits(base_scratch + bits),
         )
 
     def first_same_time_even(
@@ -137,6 +235,7 @@ class CenteredCarryFuture:
                     horizon,
                     period,
                     max_phase_states,
+                    reserve_bits=reserve_bits,
                     bump_work=bump_work,
                 )
             )
@@ -199,9 +298,36 @@ def _first_subgroup_even(
     period: int,
     budget: int,
     *,
+    reserve_bits: Callable[[int], None],
     bump_work: _WorkCounter | None = None,
 ) -> int | None:
-    """Bounded search over the residual unit quotient, not physical ticks."""
+    """Search the residual unit quotient with an optional affine section."""
+    exponent = stride.bit_length() - 1
+    if os.environ.get("NUMBER_COMPILER_ENABLE_COLLATZ_CARTIER") == "1" and affine_guard(
+        width, exponent
+    ):
+        base_scratch = 32 * (width + len(boundaries) * (width + 128) + 256)
+        try:
+            reserve_bits(base_scratch)
+            demands = tuple((port, cut) for port in (1, 2, 3) for cut in boundaries)
+            actions = coupled_bits(source, demands, 0, exponent)
+            result = first_positive_zero(
+                actions,
+                max_states=budget,
+                reserve_bits=lambda bits: reserve_bits(base_scratch + bits),
+            )
+        except BlockContextBudgetExceeded:
+            pass
+        except ValueError as error:
+            if "phase budget exceeded" not in str(error):
+                raise
+        else:
+            return (
+                result * stride
+                if result is not None and result * stride <= horizon
+                else None
+            )
+
     modulus = 1 << width
     mask = modulus - 1
     step3 = pow(3, stride, modulus)

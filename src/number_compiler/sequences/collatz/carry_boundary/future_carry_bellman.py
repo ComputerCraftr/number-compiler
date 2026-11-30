@@ -12,6 +12,9 @@ from number_compiler.sequences.collatz.carry_boundary.centered_carry_future impo
     CarryEventHits,
     CenteredCarryFuture,
 )
+from number_compiler.sequences.collatz.carry_boundary.coupled_carry_cartier import (
+    CarryHermiteCoefficient,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +62,69 @@ def centered_carry_signal(
     )
     assert numerator is not None
     return CenteredCarrySignal(hits, max(cuts) + 1, numerator)
+
+
+def centered_carry_hermite(
+    source: int,
+    demands: tuple[tuple[int, int], ...],
+    *,
+    start: int,
+    stride_log: int,
+    levels: int,
+    order: int,
+    sigma: int = 1,
+    ledger: ResourceLedger,
+    max_states: int = 8192,
+) -> CarryHermiteCoefficient:
+    """Direct receiving-source issuer, before any exact joint field or period."""
+    if (
+        type(source) is not int
+        or source < 1
+        or not source & 1
+        or type(demands) is not tuple
+        or not demands
+        or any(
+            type(d) is not tuple
+            or len(d) != 2
+            or type(d[1]) is not int
+            or not 0 <= d[1] < MAX_DYADIC_PHASE_PRECISION
+            for d in demands
+        )
+    ):
+        raise ValueError("invalid centered carry Hermite source or cuts")
+    if type(ledger) is not ResourceLedger:
+        raise TypeError("carry Hermite requires its exact resource ledger")
+    precision = max(c for _, c in demands) + 1
+    owner = ledger.register(
+        f"collatz-carry-hermite-{ledger.owner_count}", "temporal_signal_scratch"
+    )
+    try:
+        scratch = LedgerReservation(ledger, owner)
+        try:
+            scratch.reserve(nodes=(3 * source.bit_length() + precision + 29) // 30)
+            future = CenteredCarryFuture.from_normalized_source(source, precision)
+            reserved = 0
+
+            def reserve_bits(bits: int) -> None:
+                nonlocal reserved
+                if bits > reserved:
+                    scratch.reserve(nodes=(bits + 29) // 30 - (reserved + 29) // 30)
+                    reserved = bits
+
+            return future.hermite_section(
+                demands,
+                start=start,
+                stride_log=stride_log,
+                levels=levels,
+                order=order,
+                sigma=sigma,
+                max_states=max_states,
+                reserve_bits=reserve_bits,
+            )
+        finally:
+            scratch.retire()
+    finally:
+        ledger.mark_disposed(owner)
 
 
 def _evaluate_carry_signal(
