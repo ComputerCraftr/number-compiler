@@ -2292,3 +2292,8 @@ session Comma_Symbolic_Crossing_Parent in comma_symbolic_crossing_parent = Comma
   sessions Comma_Decimal_Root_Pure
   theories
     Comma_Symbolic_Crossing_Parent
+
+session Comma_Normalized_Marker in comma_normalized_marker = Comma_Normalized_Source_Round +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Decade_Entry_Seam Comma_Symbolic_Crossing_Parent
+  theories Comma_Normalized_Marker
