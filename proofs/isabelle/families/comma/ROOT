@@ -2374,3 +2374,8 @@ session Comma_Symbolic_Marker_Trace_Walk in comma_symbolic_marker_trace_walk = C
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_Source_Live_Cycle_Candidate
   theories Comma_Symbolic_Marker_Trace_Walk
+
+session Comma_Marker_Rejected_Exit in comma_marker_rejected_exit = Comma_Marker_Incoming +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Normalized_Marker_Liveness Comma_Symbolic_Marker_Trace_Walk Comma_Finite_Injective_Rejection
+  theories Comma_Marker_Rejected_Exit
