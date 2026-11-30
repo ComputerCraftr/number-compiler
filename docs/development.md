@@ -472,7 +472,10 @@ has one directory and keeps its declared name and native timeout. Shared theorie
 do not import families; family-to-family bridges belong to integration owners.
 Generic carry/borrow equations are shared only when their hypotheses and transported
 phase conventions agree. Family safety, recurrence and source-admission statements
-remain with their family.
+remain with their family. Comma has distinct `source_cycle`, `bounded_decade`,
+and `shared` registrations. Its `audit` directory owns standalone checks.
+The two bounded regressions and their B32 dependencies are outside the
+production source-cycle closure.
 
 Tests follow the mathematical or runtime owner. Migration records must map moved
 assertions and proof claims to their retained owner. Directory relocation cannot
