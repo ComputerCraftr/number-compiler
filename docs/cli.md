@@ -34,7 +34,7 @@ The registered controls below accompany the selectors and `--info` on the
 | Output and presentation | `--format`, `--output-base`, `--no-value` |
 | Resource limits | `--max-output-bits`, `--max-index-bits`, `--max-steps`, `--max-state-bits` |
 | Observation options | `--spatial-pair-bank-position`, `--spatial-bank-morphism-count`, `--temporal-grammar-period`, `--arithmetic-radix-places` |
-| Arithmetic observation options | `--arithmetic-modular-kind` |
+| Arithmetic observation options | `--arithmetic-modular-kind`, `--arithmetic-dyadic-bits` |
 | Temporal observation options | `--temporal-clock-detail`, `--temporal-accumulator-kind`, `--temporal-closed-form-kind`, `--temporal-matrix-kind`, `--temporal-matrix-steps`, `--temporal-matrix-pair-depth`, `--temporal-matrix-band-width`, `--temporal-matrix-coefficients`, `--temporal-matrix-modulus`, `--temporal-prefix-horizon`, `--temporal-period-samples`, `--temporal-defect-digits`, `--temporal-period-stride`, `--temporal-period-depth`, `--temporal-period-max-lag`, `--temporal-period-drivers`, `--temporal-closed-form-modulus`, `--temporal-open-ring-lookback`, `--temporal-grammar-position`, `--temporal-walsh-start` |
 | Spatial observation options | `--spatial-stencil-position` |
 <!-- cli-2rev10-groups:end -->
@@ -202,7 +202,7 @@ one source preparation. Each value retains its own precision and coverage.
 <!-- cli-views:start -->
 | Category | View flag | Views |
 | --- | --- | --- |
-| `arithmetic.modular` | `--arithmetic-modular-kind` | `endpoint` (reverse-add, 5rev10, collatz, antihydra), `residue` (reverse-add, 2rev10), `mixed-adic` (2rev10), `digit-field` (5rev10) |
+| `arithmetic.modular` | `--arithmetic-modular-kind` | `dyadic` (reverse-add, 2rev10, 5rev10), `endpoint` (reverse-add, 5rev10, collatz, antihydra), `residue` (reverse-add, 2rev10), `mixed-adic` (2rev10), `digit-field` (5rev10) |
 | `temporal.clock` | `--temporal-clock-detail` | `residue-period` (2rev10), `defect-samples` (2rev10) |
 | `temporal.accumulator` | `--temporal-accumulator-kind` | `alternating` (reverse-add, 2rev10, collatz), `single` (collatz) |
 | `temporal.closed-form` | `--temporal-closed-form-kind` | `source-action` (reverse-add, 2rev10), `endpoint` (2rev10, 5rev10) |
