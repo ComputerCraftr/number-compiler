@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
+from tests.support.installed_wheel_fixture import console_command
 
 
 @pytest.mark.validation
@@ -52,7 +53,7 @@ def test_pure_wheel_uses_exact_fallback_for_wide_source() -> None:
     packets: list[str] = []
     for python in (native, pure):
         result = subprocess.run(
-            [str(Path(python).with_name("number-compiler")), *args],
+            console_command(python, *args),
             env=env,
             capture_output=True,
             text=True,

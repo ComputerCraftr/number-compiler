@@ -14,7 +14,10 @@ import pytest
 
 from devtools.checks.installed_environment import installed_environment
 from tests.support.host_platform import host_platform
-from tests.support.installed_wheel_fixture import find_installed_interpreter
+from tests.support.installed_wheel_fixture import (
+    console_command,
+    find_installed_interpreter,
+)
 
 pytestmark = pytest.mark.validation
 
@@ -35,8 +38,8 @@ def _run(
     else:
         env["NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY"] = "0"
     process = subprocess.run(
-        [
-            str(Path(python).with_name("number-compiler")),
+        console_command(
+            python,
             "2rev10",
             "--seed",
             str(seed),
@@ -52,7 +55,7 @@ def _run(
             "metrics",
             "--format",
             "json",
-        ],
+        ),
         capture_output=True,
         text=True,
         timeout=30,

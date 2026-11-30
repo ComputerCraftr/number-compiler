@@ -5,12 +5,12 @@ from __future__ import annotations
 import json
 import os
 import subprocess
-from pathlib import Path
 from typing import Any, cast
 
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
+from tests.support.installed_wheel_fixture import console_command
 
 
 def _field(
@@ -25,8 +25,8 @@ def _field(
         pytest.skip("set NUMBER_COMPILER_INSTALLED_PYTHON to an installed wheel")
     environment = installed_environment()
     completed = subprocess.run(
-        [
-            str(Path(python).with_name("number-compiler")),
+        console_command(
+            python,
             "5rev10",
             "--seed",
             str(seed),
@@ -42,7 +42,7 @@ def _field(
             "--format",
             "json",
             *extra,
-        ],
+        ),
         check=False,
         capture_output=True,
         text=True,

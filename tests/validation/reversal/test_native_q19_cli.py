@@ -18,6 +18,7 @@ from number_compiler.sequences.reverse_add.carry_boundary.q19_carry_window impor
 from number_compiler.sequences.reverse_add.execution.q19_broadword_publisher import (
     PackedQ19,
 )
+from tests.support.installed_wheel_fixture import fixture_command
 
 pytestmark = pytest.mark.validation
 
@@ -102,10 +103,9 @@ def test_installed_cli_native_admission_and_refusals() -> None:
         if enabled:
             env["NUMBER_COMPILER_ENABLE_NATIVE_REVERSE"] = "1"
         result = subprocess.run(
-            [
+            fixture_command(
                 interpreter,
-                "-I",
-                str(Path(__file__).with_name("installed_native_cli_fixture.py")),
+                Path(__file__).with_name("installed_native_cli_fixture.py"),
                 "q19",
                 "reverse-add",
                 "--seed",
@@ -114,7 +114,7 @@ def test_installed_cli_native_admission_and_refusals() -> None:
                 str(ticks),
                 "--format",
                 "json",
-            ],
+            ),
             check=True,
             capture_output=True,
             text=True,
@@ -395,10 +395,9 @@ def test_installed_cli_prefers_source_guarded_four_tick_tiles() -> None:
         if joint:
             env["NUMBER_COMPILER_ENABLE_Q19_JOINT4"] = "1"
         result = subprocess.run(
-            [
+            fixture_command(
                 interpreter,
-                "-I",
-                str(fixture),
+                fixture,
                 "q19-bank",
                 "reverse-add",
                 "--seed",
@@ -407,7 +406,7 @@ def test_installed_cli_prefers_source_guarded_four_tick_tiles() -> None:
                 str(ticks),
                 "--format",
                 "json",
-            ],
+            ),
             check=True,
             capture_output=True,
             text=True,

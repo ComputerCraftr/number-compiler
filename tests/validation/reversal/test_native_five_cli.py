@@ -12,7 +12,11 @@ import pytest
 
 from devtools.checks.installed_environment import installed_environment
 from tests.support.host_platform import HostPlatform, host_platform
-from tests.support.installed_wheel_fixture import find_installed_interpreter
+from tests.support.installed_wheel_fixture import (
+    console_command,
+    find_installed_interpreter,
+    fixture_command,
+)
 
 pytestmark = pytest.mark.validation
 
@@ -139,7 +143,7 @@ def test_linux_auto_small_source_and_portable_fallback() -> None:
             "json",
         ]
         native = subprocess.run(
-            [installed, "-I", str(fixture), "five", *args],
+            fixture_command(installed, fixture, "five", *args),
             capture_output=True,
             text=True,
             timeout=60,
@@ -147,7 +151,7 @@ def test_linux_auto_small_source_and_portable_fallback() -> None:
             env=env,
         )
         portable = subprocess.run(
-            [str(Path(pure).with_name("number-compiler")), *args],
+            console_command(pure, *args),
             capture_output=True,
             text=True,
             timeout=60,
@@ -272,7 +276,7 @@ def test_automatic_dispatch_keeps_unadmitted_and_missing_native_paths(
             env=env,
         )
         reference = subprocess.run(
-            [str(Path(pure).with_name("number-compiler")), *args],
+            console_command(pure, *args),
             capture_output=True,
             text=True,
             timeout=60,
@@ -297,7 +301,7 @@ def test_automatic_dispatch_keeps_unadmitted_and_missing_native_paths(
         "json",
     ]
     missing = subprocess.run(
-        [str(Path(pure).with_name("number-compiler")), *args],
+        console_command(pure, *args),
         capture_output=True,
         text=True,
         timeout=60,

@@ -15,6 +15,7 @@ from number_compiler.sequences.double_reverse.stencil_moore import stencil_cell
 from tests.sequences.reverse_add.support.reverse_add_source_data import (
     iterate_double_reverse,
 )
+from tests.support.installed_wheel_fixture import fixture_command
 
 
 def _installed() -> tuple[str, Path]:
@@ -162,7 +163,7 @@ def _read_aperture(
     source = tmp_path / name
     source.write_text(source_row, encoding="ascii")
     result = subprocess.run(
-        [installed, "-I", str(fixture), "pointed-api", str(source), "414"],
+        fixture_command(installed, fixture, "pointed-api", str(source), "414"),
         capture_output=True,
         text=True,
         timeout=25,

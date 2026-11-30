@@ -3,12 +3,12 @@
 import json
 import os
 import subprocess
-from pathlib import Path
 from typing import cast
 
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
+from tests.support.installed_wheel_fixture import console_command
 from tests.support.report_values import pop_observation_counters
 
 
@@ -31,8 +31,8 @@ def test_installed_sparse_carry_routes(horizon: int, last_cut: int) -> None:
     work: list[dict[str, int]] = []
     for python in (native, pure):
         result = subprocess.run(
-            [
-                str(Path(python).with_name("number-compiler")),
+            console_command(
+                python,
                 "collatz",
                 "--seed",
                 str(source),
@@ -49,7 +49,7 @@ def test_installed_sparse_carry_routes(horizon: int, last_cut: int) -> None:
                 str(horizon),
                 "--format",
                 "json",
-            ],
+            ),
             env=environment,
             capture_output=True,
             text=True,

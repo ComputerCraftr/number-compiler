@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
+from tests.support.installed_wheel_fixture import fixture_command
 
 pytestmark = pytest.mark.validation
 
@@ -118,7 +119,7 @@ def test_joint_native_both_clocks_and_rejected_eq_core() -> None:
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
     task = "joint_native_both_clocks_and_rejected_eq_core"
     subprocess.run(
-        [interpreter, "-I", str(fixture), "joint-task", task],
+        fixture_command(interpreter, fixture, "joint-task", task),
         check=True,
         env=installed_environment(),
     )
@@ -162,7 +163,7 @@ def test_joint_action_warm_publication_reuses_completed_result() -> None:
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
     task = "joint_action_warm_publication_reuses_completed_result"
     subprocess.run(
-        [interpreter, "-I", str(fixture), "joint-task", task],
+        fixture_command(interpreter, fixture, "joint-task", task),
         check=True,
         env=installed_environment(),
     )
@@ -248,7 +249,7 @@ def test_two_birth_slabs_match_physical_rows_and_mixed_receipts() -> None:
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
     task = "two_birth_slabs_match_physical_rows_and_mixed_receipts"
     subprocess.run(
-        [interpreter, "-I", str(fixture), "joint-task", task],
+        fixture_command(interpreter, fixture, "joint-task", task),
         check=True,
         env=installed_environment(),
     )
@@ -261,7 +262,9 @@ def test_one_birth_slab_uses_physical_collars_and_center() -> None:
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
     task = "one_birth_slab_uses_physical_collars_and_center"
     subprocess.run(
-        [interpreter, "-I", str(fixture), "joint-task", task, str(_two_birth_seed(18))],
+        fixture_command(
+            interpreter, fixture, "joint-task", task, str(_two_birth_seed(18))
+        ),
         check=True,
         env=installed_environment(),
     )
@@ -331,7 +334,7 @@ def test_four_tick_carries_match_literal_width_and_center_transitions() -> None:
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
     task = "four_tick_carries_match_literal_width_and_center_transitions"
     subprocess.run(
-        [interpreter, "-I", str(fixture), "joint-task", task],
+        fixture_command(interpreter, fixture, "joint-task", task),
         check=True,
         env=installed_environment(),
     )
@@ -344,7 +347,7 @@ def test_four_tick_failed_publication_releases_native_reservation() -> None:
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
     task = "four_tick_failed_publication_releases_native_reservation"
     subprocess.run(
-        [interpreter, "-I", str(fixture), "joint-task", task],
+        fixture_command(interpreter, fixture, "joint-task", task),
         check=True,
         env=installed_environment(),
     )

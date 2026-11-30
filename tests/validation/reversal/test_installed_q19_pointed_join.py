@@ -3,12 +3,12 @@
 import json
 import os
 import subprocess
-from pathlib import Path
 from typing import cast
 
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
+from tests.support.installed_wheel_fixture import console_command
 from tests.support.reference_arithmetic import literal_reverse_add
 
 
@@ -20,11 +20,10 @@ def test_installed_source_transfer_contracts_the_pointed_first_birth(
     python = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
     if python is None:
         pytest.skip("requires a fresh installed wheel")
-    cli = Path(python).with_name("number-compiler")
     env = installed_environment()
     env["NUMBER_COMPILER_ENABLE_Q19_ONE_BIRTH_INGRESS"] = "1"
-    args = [
-        str(cli),
+    args = console_command(
+        python,
         "reverse-add",
         "--seed",
         "196",
@@ -43,7 +42,7 @@ def test_installed_source_transfer_contracts_the_pointed_first_birth(
         "metrics",
         "--format",
         "json",
-    ]
+    )
     run = subprocess.run(args, env=env, capture_output=True, text=True, timeout=15)
     assert run.returncode == 0, run.stderr
     packet = cast(dict[str, object], json.loads(run.stdout))
