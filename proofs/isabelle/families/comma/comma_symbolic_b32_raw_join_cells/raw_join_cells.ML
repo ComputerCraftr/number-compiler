@@ -2,17 +2,35 @@
    kernel. The cache key is the complete literal receiver lookup request. *)
 structure Comma_B32_Raw_Join_Cells =
 struct
-  fun make ctxt session cid =
+  fun make_with_receipts ctxt session receipts =
     let
       val natT = @{typ nat}
       val rowT = @{typ comma_guarded_row}
       fun nat n = HOLogic.mk_number natT n
       fun number t = (case try HOLogic.dest_number t of SOME (typ,n) =>
         if typ = natT andalso n >= 0 then SOME n else NONE | NONE => NONE)
+      fun closed term = null (Term.add_frees term []) andalso null (Term.add_vars term [])
+        andalso not (Term.is_open term)
+      fun transfer fact =
+        let val fact' = Thm.transfer (Proof_Context.theory_of ctxt) fact
+            val lhs = Thm.term_of (Thm.lhs_of fact')
+            val rhs = Thm.term_of (Thm.rhs_of fact')
+            val _ = if closed lhs andalso closed rhs andalso null (Thm.hyps_of fact') andalso
+              Thm.nprems_of fact' = 0 andalso null (Thm.tpairs_of fact') then ()
+              else error "conditional or open ledger equation"
+        in (lhs,fact') end
+      val ledger = fold (fn fact => fn table =>
+        let val (lhs,checked) = transfer fact
+        in case Termtab.lookup table lhs of NONE => Termtab.update (lhs,checked) table
+          | SOME prior => if Thm.prop_of prior aconv Thm.prop_of checked then table
+            else error "conflicting exact ledger equations" end) receipts Termtab.empty
       val masks = Comma_Sector_Guards.make ctxt {max_nodes=8192}
       val arithmetic = Comma_Entry_Arithmetic.natural_context ctxt
       val and_head = Term.head_of @{term "a AND b :: nat"}
       val rotate_head = @{term comma_rotate_phase}
+      fun new_packed_stages () = Comma_Proof_Profile.make_stage_totals "raw_packed"
+        ["rotation", "intersection"]
+      val packed_stages = Unsynchronized.ref (new_packed_stages ())
       val packed = Simplifier.make_simproc ctxt
         {name="comma_raw_join_packed",kind=Simplifier.Simproc,
          lhss=map (Term.map_aterms (fn Free (name,typ) => Var ((name,0),typ) | atom => atom))
@@ -20,8 +38,11 @@ struct
          proc=fn _ => fn _ => fn ct =>
            (case strip_comb (Thm.term_of ct) of
              (head,[a,b]) => (case (number a,number b) of
-               (SOME shift,SOME _) => if head = and_head then SOME (#theorem (#mask_and masks a b))
-                 else if head = rotate_head then SOME (#theorem (#mask_rotate masks shift b)) else NONE
+               (SOME shift,SOME _) => if head = and_head then SOME (Comma_Proof_Profile.time_stage (!packed_stages) "intersection"
+                   (fn () => #theorem (#mask_and masks a b)))
+                 else if head = rotate_head then SOME (Comma_Proof_Profile.time_stage (!packed_stages) "rotation"
+                   (fn () => case Termtab.lookup ledger (Thm.term_of ct) of
+                      SOME fact => fact | NONE => #theorem (#mask_rotate masks shift b))) else NONE
              | _ => NONE)
            | _ => NONE), identifier=[]}
       val lookup_context = arithmetic |> Simplifier.add_simps
@@ -33,9 +54,6 @@ struct
       val lookups = Unsynchronized.ref (Termtab.empty : thm Termtab.table)
       val lookup_hits = Unsynchronized.ref 0
       val lookup_misses = Unsynchronized.ref 0
-      val stages = Comma_Proof_Profile.make_stage_totals "raw_join_cells"
-        ["lookup", "singleton", "assembly", "compact"]
-      fun timed stage work = Comma_Proof_Profile.time_stage stages stage work
       fun exact label request theorem =
         if Thm.term_of (Thm.lhs_of theorem) aconv request andalso
           null (Thm.hyps_of theorem) andalso Thm.nprems_of theorem = 0 andalso
@@ -83,9 +101,10 @@ struct
         in if Term.head_of rhs = @{term "nth :: comma_guarded_row list \<Rightarrow> nat \<Rightarrow> comma_guarded_row"}
           then Thm.transitive prefix (selected_nth (Thm.rhs_of prefix))
           else Simplifier.rewrite lookup_context (Thm.cterm_of ctxt request) end
-      fun lookup parent receiver child =
+      fun lookup cid timed parent receiver child =
         let val request = receiver $ child
-        in case Termtab.lookup (!lookups) request of
+        in case (case Termtab.lookup ledger request of SOME fact => SOME fact
+          | NONE => Termtab.lookup (!lookups) request) of
           SOME fact => (lookup_hits := !lookup_hits + 1; exact "receiver lookup" request fact)
         | NONE => let
             val fact = Comma_Proof_Profile.detail_scope session "sparse-cell-join" (SOME cid) parent
@@ -95,11 +114,18 @@ struct
             val _ = lookups := Termtab.update (request,fact) (!lookups)
             val _ = lookup_misses := !lookup_misses + 1
           in fact end end
-      fun issue span left receivers =
+      fun issue_using cid span left receivers validation_rows =
         Comma_Proof_Profile.semantic_scope session "sparse-cell-join" (SOME cid) NONE
           "raw-cell-join" (fn parent => let
+            val stages = Comma_Proof_Profile.make_stage_totals "raw_join_cells"
+              ["lookup", "singleton", "assembly", "compact"]
+            fun timed stage work = Comma_Proof_Profile.time_stage stages stage work
+            val _ = packed_stages := new_packed_stages ()
+            val initial_hits = !lookup_hits
+            val initial_misses = !lookup_misses
+            val initial_packed = #packed_stats masks ()
             val inputs = HOLogic.dest_list left
-            val _ = if length (HOLogic.dest_list receivers) = 46 then () else error "raw join needs 46 receivers"
+            val _ = if length (HOLogic.dest_list validation_rows) = 46 then () else error "raw join needs 46 receivers"
             val _ = Comma_Proof_Profile.report ("raw cell join class=" ^ Int.toString cid ^
               " input_cells=" ^ Int.toString (length inputs))
             val receiver = @{term comma_sparse_receive} $ receivers
@@ -111,7 +137,7 @@ struct
                   val (_,out) = HOLogic.dest_prod cell
                   val lookup_rules = (case strip_comb out of
                       (Const (name,_),[child]) => if name = @{const_name Comma_Guarded_Live}
-                        then [lookup invocation receiver child] else error "foreign unary join action"
+                        then [lookup cid timed invocation receiver child] else error "foreign unary join action"
                     | (Const (name,_),[]) => if name = @{const_name Comma_Guarded_Invalid}
                         then [] else error "foreign nullary join action"
                     | (Const (name,_),[_,_]) => if name = @{const_name Comma_Guarded_Stop}
@@ -164,8 +190,8 @@ struct
             val _ = exact "full raw join" request raw
             val raw_cells = HOLogic.dest_list (Thm.term_of (Thm.rhs_of raw))
             val _ = Output.physical_stderr ("raw cell join class=" ^ Int.toString cid ^
-              " raw_cells=" ^ Int.toString (length raw_cells) ^ " lookup_hits=" ^ Int.toString (!lookup_hits) ^
-              " lookup_misses=" ^ Int.toString (!lookup_misses) ^ " " ^
+              " raw_cells=" ^ Int.toString (length raw_cells) ^ " lookup_hits=" ^ Int.toString (!lookup_hits - initial_hits) ^
+              " lookup_misses=" ^ Int.toString (!lookup_misses - initial_misses) ^ " " ^
               Comma_Proof_Profile.stage_profile_stats stages ^ "\n")
             val compact = @{term comma_sparse_compact}
             val compact_eq = Comma_Proof_Profile.detail_scope session "sparse-cell-join" (SOME cid) parent
@@ -175,8 +201,26 @@ struct
               (Thm.combination (Thm.reflexive (Thm.cterm_of ctxt compact)) raw) compact_eq
             val _ = exact "compacted cell join" (compact $ request) result
             val _ = ignore (HOLogic.dest_list (Thm.term_of (Thm.rhs_of result)))
-            val _ = Output.physical_stderr ("raw cell join class=" ^ Int.toString cid ^
-              " completed " ^ Comma_Proof_Profile.stage_profile_stats stages ^ "\n")
+            val final_packed = #packed_stats masks ()
+            val _ = Comma_Proof_Profile.report ("raw cell join class=" ^ Int.toString cid ^
+              " packed_hits=" ^ Int.toString (#hits final_packed - #hits initial_packed) ^
+              " packed_misses=" ^ Int.toString (#misses final_packed - #misses initial_packed) ^
+              " completed " ^ Comma_Proof_Profile.stage_profile_stats stages ^ " " ^
+              Comma_Proof_Profile.stage_profile_stats (!packed_stages))
           in result end)
-    in {issue=issue} end
+      fun issue cid span left receivers = issue_using cid span left receivers receivers
+      fun issue_named cid span left definition =
+        let
+          val (named,def) = transfer definition
+          val literal = Thm.term_of (Thm.rhs_of def)
+          val _ = if fastype_of named = @{typ "comma_guarded_row list"} then ()
+            else error "factored receiver vector has wrong type"
+        in issue_using cid span left named literal end
+      fun receiver_fact cid receiver child = lookup cid (fn _ => fn work => work ()) NONE receiver child
+      fun rotation_fact shift bits = #theorem (#mask_rotate masks shift bits)
+    in {issue=issue,issue_named=issue_named,receiver_fact=receiver_fact,rotation_fact=rotation_fact} end
+  fun make_shared ctxt session = make_with_receipts ctxt session []
+  fun make ctxt session cid =
+    let val shared = make_shared ctxt session
+    in {issue=fn span => fn left => fn receivers => #issue shared cid span left receivers} end
 end
