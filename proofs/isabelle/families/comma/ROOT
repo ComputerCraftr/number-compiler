@@ -1784,3 +1784,8 @@ session Comma_Symbolic_B32_Level_0 in comma_symbolic_b32_level_0 = Comma_Symboli
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Symbolic_B32_Level_0
+
+session Comma_Symbolic_B32_Row_Checkpoint in comma_symbolic_b32_row_checkpoint = Comma_Symbolic_B32_Row_Square +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Symbolic_B32_Row_Checkpoint
