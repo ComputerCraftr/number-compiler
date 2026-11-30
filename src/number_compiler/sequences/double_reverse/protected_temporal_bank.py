@@ -17,7 +17,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 from contextlib import ExitStack, nullcontext
 from dataclasses import dataclass
-from enum import Enum
 from math import gcd, lcm
 from typing import TypeAlias, cast
 
@@ -58,53 +57,22 @@ from ._temporal_bank_authority import (
 from .relative_bank_counts import rail_digit, relative_counts
 from .relative_stencil import checked_translation
 from .stencil_moore import stencil_cell
-from .temporal_hashlife import edge_phase, growth_ports
-
-
-class TemporalBankChannel(Enum):
-    """Typed identities for non-band outputs of the double-reverse bank."""
-
-    F5 = "f5"
-    CARRY_LEFT = "carry_left"
-    CARRY_RIGHT = "carry_right"
-    CARRY_XOR = "carry_xor"
-    BORROW_LEFT_0 = "borrow_left_0"
-    BORROW_LEFT_1 = "borrow_left_1"
-    BORROW_RIGHT_0 = "borrow_right_0"
-    BORROW_RIGHT_1 = "borrow_right_1"
-    GROWTH_LEFT = "growth_left"
-    GROWTH_RIGHT = "growth_right"
-
-
-BankChannel: TypeAlias = DecimalPairBand | TemporalBankChannel
-BANK_CHANNELS: tuple[BankChannel, ...] = (
-    *DECIMAL_PAIR_BANDS,
-    *tuple(TemporalBankChannel),
+from .temporal_bank_channels import (
+    BANK_CHANNELS as BANK_CHANNELS,
 )
-
-
-def bank_channel_name(channel: BankChannel) -> str:
-    """Return the established serialized spelling for a typed bank channel."""
-    value: object = channel.value
-    if type(value) is not str:
-        raise TypeError("bank channel identity has no string wire spelling")
-    return value
-
-
-def parse_bank_channel(value: object) -> BankChannel:
-    """Parse a wire spelling once at a public observation boundary."""
-    if isinstance(value, (DecimalPairBand, TemporalBankChannel)):
-        return value
-    if type(value) is not str:
-        raise ValueError("unknown temporal bank output channel")
-    try:
-        return DecimalPairBand(value)
-    except ValueError:
-        try:
-            return TemporalBankChannel(value)
-        except ValueError as exc:
-            raise ValueError("unknown temporal bank output channel") from exc
-
+from .temporal_bank_channels import (
+    BankChannel as BankChannel,
+)
+from .temporal_bank_channels import (
+    TemporalBankChannel as TemporalBankChannel,
+)
+from .temporal_bank_channels import (
+    bank_channel_name as bank_channel_name,
+)
+from .temporal_bank_channels import (
+    parse_bank_channel as parse_bank_channel,
+)
+from .temporal_hashlife import edge_phase, growth_ports
 
 MAX_PROTECTED_PERIOD = 8
 MAX_RELATIVE_PERIOD = 128
