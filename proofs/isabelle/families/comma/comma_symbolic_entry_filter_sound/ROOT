@@ -1,4 +1,0 @@
-session Comma_Symbolic_Entry_Filter_Sound = Comma_Source_Guarded_Join +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_Symbolic_Future_Physical
-  theories Comma_Symbolic_Entry_Filter_Sound

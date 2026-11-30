@@ -1,4 +1,0 @@
-session Comma_Symbolic_Future_Candidate_Word_Slices_Composed = Comma_Symbolic_Future_Candidate_Word_Slice_11 +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_Symbolic_Future_Candidate_Rows
-  theories Comma_M204_Candidate_Word_Slices_Composed

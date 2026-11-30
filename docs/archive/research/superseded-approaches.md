@@ -111,3 +111,44 @@ children 4748, 4781, and 4814 had the same class-label union as its stored
 root receipt. Its source explicitly described a benchmark without source
 correspondence or release authority. The complete original theories and
 registration remain available in commit `0c94b80f`.
+
+### Conditional M204 graph and boundary writer
+
+The registered standalone graph experiments at source commit `0c94b80f`
+checked candidate rows and selected N2 receipts without proving their global
+correspondence to the physical source. Sparse MDD mask products formed unions
+of child supports and gave zero for an absent class. Sorted lookup alignment
+proved equality as the lookup advanced. The source fork and terminal bridges
+preserved North then Zero ordering and first-terminal semantics under their
+stated source-receipt premises.
+
+The word-elimination experiment composed 551 checked block receipts in a
+balanced tree. It derived elimination and the graph property for the candidate
+M204 table. Its words represented proof-certificate state. Matching the vertex
+set to the live list and authenticating physical source edges were separate
+obligations. The conditional release additionally assumed checked graph/source
+closure and a finite exponent-five entry filter. Under those premises it
+assembled source-20 uniqueness and weighted writer cuts. It did not export a
+production artifact. The complete derivations and generated rows are retained
+in the original theories under `proofs/isabelle/families/comma/` at commit
+`0c94b80f`.
+
+### Source-20 cuts and Zero7 rejection
+
+The standalone `Comma_Source20_Symbolic_Cut_Unique` proved that for
+`i <= 412985919` the writer point at `1939+i` is the unique literal path
+endpoint from 20. It combined the unique prefix bound with the writer's exact
+physical cut and equality of unique endpoints. `Comma_Symbolic_Zero7_Physical_Rejection`
+proved that 7000000000000 has no unbounded literal continuation by lifting a
+checked boundary terminal and its no-child endpoint. Both original theories
+and their dependencies are available at commit `0c94b80f`.
+
+### B5 layer and source-row experiments
+
+The rank-free B5 layer experiment built checked 91-result layers and compared
+an exact 46-class offset-orbit representation. The source-row experiments
+separated the typed first stop, physical crossing offset and ordered writer
+cut. Their selective-source pilots issued checked full rows only for supplied
+seed receipts and left general source closure open. The individual checked
+rows, compiler code, and original theory statements remain in their named
+session directories at commit `0c94b80f`.

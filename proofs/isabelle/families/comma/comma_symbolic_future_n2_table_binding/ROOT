@@ -1,4 +1,0 @@
-session Comma_Symbolic_Future_N2_Table_Binding = Comma_Symbolic_Future_Class_Indexed_Wellformed +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_Symbolic_Future_Candidate_Binding
-  theories Comma_M204_N2_Table_Binding

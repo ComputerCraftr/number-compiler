@@ -1,3 +1,0 @@
-session Comma_Symbolic_Future_Class_Total = Comma_Symbolic_Future_Class_Indexed_Wellformed +
-  options [document = false, quick_and_dirty = false]
-  theories Comma_M204_Class_Total
