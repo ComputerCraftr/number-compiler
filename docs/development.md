@@ -47,9 +47,14 @@ After installing the wheel, workload-specific dispatch uses the eligible
 native routes. A refused request uses the existing exact route within its
 budget. These overrides exercise additional bounded routes for diagnosis.
 
-`NUMBER_COMPILER_ENABLE_CF_SPATIAL_MACRO=1` enables completed ×5 spatial
-band reuse for the ordered continued-fraction source. Each band is keyed by
-its packed inlet and causal halo. `NUMBER_COMPILER_ENABLE_COLLATZ_CARTIER=1`
+`NUMBER_COMPILER_ENABLE_CF_SPATIAL_MACRO=1` enables ×5 spatial band
+compilation and reuse for the ordered continued-fraction source. The
+settled inlet must fit the requested rows and the query ledger. Once issued,
+its packed successor can admit bands up to 64 columns. Band lookup uses
+the ordered inlet and its incoming carries before opening any children.
+With `NUMBER_COMPILER_ENABLE_CF_CONTINUANT=1`, misses can use the installed
+C++ leaf to compute the output lanes and ordered row matrices together.
+`NUMBER_COMPILER_ENABLE_COLLATZ_CARTIER=1`
 enables the guarded affine first-hit solver for sparse centered carry cuts.
 Both routes use the existing source admission and fall back when the
 optional bounded route cannot be admitted. The source-issued weighted
