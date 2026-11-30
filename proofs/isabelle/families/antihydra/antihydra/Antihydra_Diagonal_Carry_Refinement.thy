@@ -115,15 +115,8 @@ lemma antihydra_physical_decimal_x15_below_shift:
   assumes "cut \<le> n"
   shows "((15::int)^n * int h - (5::int)^n *
       antihydra_physical_floor_correction h n) mod (10::int)^cut = 0"
-proof -
-  have split: "n = cut + (n-cut)" using assms by simp
-  have scale: "(10::int)^n = (10::int)^cut * (10::int)^(n-cut)"
-    using arg_cong[OF split, of "\<lambda>k. (10::int)^k"]
-    by (simp only: power_add)
-  show ?thesis
-    unfolding antihydra_physical_decimal_x15_identity[symmetric]
-    using scale by (simp add: algebra_simps)
-qed
+  unfolding antihydra_physical_decimal_x15_identity[symmetric] mod_eq_0_iff_dvd
+  by (rule dvd_mult2, rule le_imp_power_dvd[OF assms])
 
 theorem antihydra_coupled_raw_cut_exact:
   "antihydra_physical_floor_correction h n =
