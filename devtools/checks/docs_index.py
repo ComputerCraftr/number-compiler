@@ -6,8 +6,11 @@ import argparse
 import re
 import subprocess
 import tomllib
+from bisect import bisect_right
 from collections import Counter
+from collections.abc import Iterator
 from datetime import date, timedelta
+from itertools import accumulate
 from pathlib import Path
 from typing import TypeGuard
 from urllib.parse import unquote, urlsplit
@@ -15,8 +18,13 @@ from urllib.parse import unquote, urlsplit
 from devtools.checks.sprint_scaffold import HEADINGS, refresh_index
 from devtools.paths import repository_root
 
-_LINK = re.compile(r"!?\[[^\]\n]*\]\((<[^>]+>|[^)\s]+)(?:\s+[^)]*)?\)")
-_REFERENCE = re.compile(r"^\s*\[[^]]+\]:\s*(<[^>]+>|\S+)")
+_LINK = re.compile(
+    r"!?\[(?:[^\]\n]|\n(?![ \t]*\n))*\]"
+    r"\([ \t]*(?:\n[ \t]*)?(<[^>\n]+>|[^)\s]+)(?:\s+[^)]*)?\)"
+)
+_REFERENCE = re.compile(
+    r"^ {0,3}\[[^\]\n]+\]:[ \t]*(?:\n[ \t]*)?(<[^>\n]+>|\S+)", re.MULTILINE
+)
 _RAW = {".log", ".json", ".xml", ".prof", ".pstats", ".jsonl"}
 _STATUSES = {"current", "superseded", "historical", "rejected"}
 
@@ -84,6 +92,20 @@ def _lines(text: str) -> list[tuple[int, str]]:
     return _markdown_lines(text)[0]
 
 
+def _link_targets(lines: list[tuple[int, str]]) -> Iterator[tuple[int, str]]:
+    if not lines:
+        return
+    # Blank rows preserve line numbers and prevent links spanning a fenced block.
+    prose = [""] * lines[-1][0]
+    for number, line in lines:
+        prose[number - 1] = line
+    offsets = list(accumulate((len(line) + 1 for line in prose), initial=0))
+    markdown = "\n".join(prose)
+    for pattern in (_LINK, _REFERENCE):
+        for match in pattern.finditer(markdown):
+            yield bisect_right(offsets, match.start(1)), match[1]
+
+
 def _anchors(text: str) -> set[str]:
     found: set[str] = set()
     counts: Counter[str] = Counter()
@@ -98,17 +120,15 @@ def _anchors(text: str) -> set[str]:
     return found
 
 
-def _tracked(root: Path) -> set[str]:
+def _tracked(root: Path) -> set[str] | None:
+    if not (root / ".git").exists():
+        return None
     result = subprocess.run(
         ["git", "-C", str(root), "ls-files", "-z"],
         capture_output=True,
-        check=False,
+        check=True,
     )
-    return (
-        {p.decode() for p in result.stdout.split(b"\0") if p}
-        if result.returncode == 0
-        else set()
-    )
+    return {p.decode() for p in result.stdout.split(b"\0") if p}
 
 
 def _local_path(root: Path, value: str) -> Path | None:
@@ -153,44 +173,78 @@ def _sprint_errors(name: str, kind: str, week_start: object, text: str) -> list[
     return errors
 
 
-def _link_errors(root: Path, path: Path, *, durable: bool) -> list[str]:
+def _link_errors(
+    root: Path,
+    path: Path,
+    tracked_targets: set[str] | None,
+    anchors: dict[Path, set[str]],
+    *,
+    durable: bool,
+) -> list[str]:
     errors: list[str] = []
     relative = path.relative_to(root)
     lines, opening = _markdown_lines(path.read_text())
     if opening is not None:
         errors.append(f"{relative}:{opening}: unclosed Markdown code fence")
-    for number, line in lines:
-        targets = [match.group(1) for match in _LINK.finditer(line)]
-        reference = _REFERENCE.match(line)
-        if reference:
-            targets.append(reference.group(1))
-        for target in targets:
-            parts = urlsplit(target.strip("<>"))
-            if parts.scheme or parts.netloc:
-                continue
-            destination = (path.parent / unquote(parts.path)).resolve()
-            if not parts.path:
-                destination = path
-            prefix = f"{relative}:{number}:"
-            if not destination.is_relative_to(root):
-                errors.append(f"{prefix} link escapes repository: {target}")
-            elif not destination.exists():
-                errors.append(f"{prefix} missing local link: {target}")
-            elif durable and destination.suffix in _RAW:
-                errors.append(
-                    f"{prefix} durable page links a raw run artifact: {target}"
-                )
-            elif (
-                parts.fragment
-                and destination.suffix == ".md"
-                and unquote(parts.fragment) not in _anchors(destination.read_text())
-            ):
+    for number, target in _link_targets(lines):
+        parts = urlsplit(target.strip("<>"))
+        if parts.scheme or parts.netloc:
+            continue
+        destination = (
+            (path.parent / unquote(parts.path)).resolve() if parts.path else path
+        )
+        prefix = f"{relative}:{number}:"
+        if not destination.is_relative_to(root):
+            errors.append(f"{prefix} link escapes repository: {target}")
+        elif not destination.exists():
+            errors.append(f"{prefix} missing local link: {target}")
+        elif durable and destination.suffix in _RAW:
+            errors.append(f"{prefix} durable page links a raw run artifact: {target}")
+        elif (
+            tracked_targets is not None
+            and destination.relative_to(root).as_posix() not in tracked_targets
+        ):
+            errors.append(f"{prefix} untracked local link target: {target}")
+        elif (
+            parts.fragment
+            and destination.suffix.lower() == ".md"
+            and destination.is_file()
+        ):
+            if destination not in anchors:
+                anchors[destination] = _anchors(destination.read_text())
+            if unquote(parts.fragment) not in anchors[destination]:
                 errors.append(f"{prefix} missing local heading: {target}")
     return errors
 
 
+def _repository_link_errors(
+    root: Path, catalogued: set[str], tracked: set[str] | None
+) -> list[str]:
+    documents = catalogued | {"README.md"}
+    tracked_targets: set[str] | None = None
+    if tracked is not None:
+        documents.update(name for name in tracked if Path(name).suffix.lower() == ".md")
+        # Git records files, so a link to a directory needs a tracked descendant.
+        tracked_targets = tracked | {
+            parent.as_posix() for name in tracked for parent in Path(name).parents
+        }
+    errors: list[str] = []
+    anchors: dict[Path, set[str]] = {}
+    for name in sorted(documents):
+        path = _local_path(root, name)
+        if path is not None and path.is_file():
+            durable = name == "README.md" or (
+                name.startswith("docs/")
+                and not name.startswith(("docs/archive/", "docs/sprints/"))
+            )
+            errors.extend(
+                _link_errors(root, path, tracked_targets, anchors, durable=durable)
+            )
+    return errors
+
+
 def check_docs(root: Path) -> tuple[str, ...]:
-    """Check the reviewed catalog and current links; preserve archive text verbatim."""
+    """Check the reviewed catalog and links in the repository's Markdown."""
     root = root.resolve()
     catalog = root / "docs/catalog.toml"
     if not catalog.is_file():
@@ -268,15 +322,6 @@ def check_docs(root: Path) -> tuple[str, ...]:
                     errors.append(
                         f"{name}:1: generated sprint topic links/counts are stale"
                     )
-        if not name.startswith("docs/archive/"):
-            errors.extend(
-                _link_errors(
-                    root,
-                    path,
-                    durable=name.startswith("docs/")
-                    and not name.startswith("docs/sprints/"),
-                )
-            )
     # Iterative traversal also detects cycles without imposing a recursion limit.
     complete: set[str] = set()
     for identifier in ids:
@@ -302,10 +347,15 @@ def check_docs(root: Path) -> tuple[str, ...]:
         for path in (root / "docs").rglob("*.md")
         if "archive" not in path.relative_to(root / "docs").parts
     }
-    tracked = _tracked(root)
+    try:
+        tracked = _tracked(root)
+    except subprocess.CalledProcessError:
+        return (
+            "docs/catalog.toml:1: could not read the Git index for link validation",
+        )
     required_paths.update(
         name
-        for name in tracked
+        for name in tracked or ()
         if name.startswith("results/")
         and name.endswith(".md")
         and (root / name).exists()
@@ -322,15 +372,13 @@ def check_docs(root: Path) -> tuple[str, ...]:
         allowed = parsed_allowed
     errors.extend(
         f"{name}:1: tracked raw result payload must be an explicit retained fixture"
-        for name in sorted(tracked)
+        for name in sorted(tracked or ())
         if name.startswith("results/")
         and Path(name).suffix in _RAW
         and (root / name).exists()
         and name not in allowed
     )
-    readme = root / "README.md"
-    if readme.is_file() and "README.md" not in paths:
-        errors.extend(_link_errors(root, readme, durable=True))
+    errors.extend(_repository_link_errors(root, paths, tracked))
     if (root / "src/number_compiler/api/cli_requests.py").is_file():
         from devtools.checks.cli_docs import check_cli_docs
 

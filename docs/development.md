@@ -698,6 +698,9 @@ Externally supplied archived documents retain their original text.
 
 Register maintained pages in [docs/catalog.toml](catalog.toml). Check links and headings with
 `devtools.checks.docs_index` through the guarded validation runner after edits.
+The check reads every tracked Markdown file and requires local link targets
+to exist in Git. It also checks Markdown heading fragments. External URLs
+are outside this offline check.
 A documentation change cannot close a failing execution or proof gate.
 
 Generated run payloads under `results/` are local or CI artifacts and are ignored

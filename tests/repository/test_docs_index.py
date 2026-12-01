@@ -1,5 +1,6 @@
 """Documentation navigation and evidence cannot conceal missing or stale claims."""
 
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -111,6 +112,79 @@ def test_repository_documentation_is_indexed_and_links_resolve() -> None:
     from devtools.paths import repository_root
 
     assert check_docs(repository_root()) == ()
+
+
+@pytest.fixture
+def tracked_docs(tmp_path: Path) -> Path:
+    _fixture(tmp_path)
+    subprocess.run(["git", "init", "--quiet", str(tmp_path)], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "add", "docs"], check=True)
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "README.md",
+        "docs/archive/supplied.md",
+        "devtools/cutovers/README.md",
+        "tests/support/oeis/README.md",
+    ],
+)
+def test_link_policy_checks_all_tracked_markdown(tracked_docs: Path, name: str) -> None:
+    page = tracked_docs / name
+    page.parent.mkdir(parents=True, exist_ok=True)
+    guide = "../" * len(Path(name).parent.parts) + "docs/paper.md"
+    page.write_text(f"[Guide][guide]\n\n[guide]: {guide}#proof\n")
+    subprocess.run(["git", "-C", str(tracked_docs), "add", name], check=True)
+    assert check_docs(tracked_docs) == ()
+
+    page.write_text(f"[Guide][guide]\n\n[guide]: {guide}#renamed\n")
+    assert check_docs(tracked_docs) == (
+        f"{name}:3: missing local heading: {guide}#renamed",
+    )
+
+    page.write_text(f"[Guide]({guide.replace('paper.md', 'old.md')})\n")
+    assert check_docs(tracked_docs) == (
+        f"{name}:1: missing local link: {guide.replace('paper.md', 'old.md')}",
+    )
+
+
+def test_local_links_cannot_depend_on_untracked_files_or_directories(
+    tracked_docs: Path,
+) -> None:
+    local = tracked_docs / "local"
+    local.mkdir()
+    (local / "notes.md").write_text("# Notes\n")
+    (tracked_docs / "docs/index.md").write_text(
+        "[Notes](../local/notes.md#notes)\n[Folder](../local/)\n"
+        "[External](https://example.org/unchecked.md)\n"
+    )
+    assert check_docs(tracked_docs) == (
+        "docs/index.md:1: untracked local link target: ../local/notes.md#notes",
+        "docs/index.md:2: untracked local link target: ../local/",
+    )
+
+    subprocess.run(["git", "-C", str(tracked_docs), "add", "local"], check=True)
+    assert check_docs(tracked_docs) == ()
+
+
+@pytest.mark.parametrize(
+    "markdown",
+    [
+        "[A link with\na wrapped label](\n  paper.md#proof)\n",
+        "[A reference link][paper]\n\n[paper]:\n  paper.md#proof\n",
+    ],
+)
+def test_wrapped_markdown_links_are_checked(tracked_docs: Path, markdown: str) -> None:
+    index = tracked_docs / "docs/index.md"
+    index.write_text(markdown)
+    assert check_docs(tracked_docs) == ()
+
+    (tracked_docs / "docs/paper.md").write_text("# Paper\n\n## Renamed\n")
+    assert check_docs(tracked_docs) == (
+        f"docs/index.md:{len(markdown.splitlines())}: missing local heading: paper.md#proof",
+    )
 
 
 def test_scaffold_preserves_authored_topic_and_registers_new_category(
