@@ -87,3 +87,17 @@ def test_unindexed_metrics_preserve_actual_point_work_without_new_queries() -> N
     after = collect_unindexed_metrics(ledger)
     assert after.direct_powered_point_queries == 9
     assert after.point_queries == 14
+
+
+def test_uninstrumented_retired_powered_counters_are_unavailable() -> None:
+    from number_compiler.sequences.reverse_add.execution.power import (
+        ReverseAddPoweredTerm,
+    )
+
+    term = ReverseAddPoweredTerm(196, 16)
+    before = dict(term.resource_ledger.counters)
+    report = term.metrics()
+    assert report.run_action_cache_entries is None
+    assert report.spacetime_primitive_field_steps is None
+    assert report.spacetime_forcing_classes is None
+    assert dict(term.resource_ledger.counters) == before

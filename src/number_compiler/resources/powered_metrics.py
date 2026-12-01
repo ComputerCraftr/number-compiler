@@ -97,6 +97,8 @@ def project_powered_metrics(
         source = _ALIASES.get(name, name)
         if source in observed:
             values[name] = observed[source]
+        elif name in _RETIRED_COUNTERS:
+            values[name] = point.resource_work_counters.get(name)
         elif name in _WORK_COUNTER_FIELDS:
             values[name] = point.resource_work_counters.get(name, 0)
         else:

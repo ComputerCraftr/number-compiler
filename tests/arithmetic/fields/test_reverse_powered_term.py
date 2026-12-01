@@ -51,7 +51,7 @@ def test_huge_nth_term_construction_is_logarithmic_and_does_not_project() -> Non
     term = ReverseAddPoweredTerm(196, generation, base=10)
     metrics = term.metrics()
     assert metrics.point_queries == 0
-    assert metrics.run_action_cache_entries == 0
+    assert metrics.run_action_cache_entries is None
     assert_binary_power_bound(metrics, generation)
     assert metrics.descriptor_bits <= 2 * generation.bit_length()
 
