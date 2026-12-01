@@ -26,6 +26,14 @@ two-step action, BCD validity, width bounds and first refusal. The executable
 lexicographic prefix comparison has differential coverage. A direct refinement
 of that implementation remains open. [Session registration](../proofs/isabelle/families/five_reverse/ROOT) · [Dated integration evidence](sprints/week-of-2026-11-15/november-20-performance-ports.md)
 
+The `Five_Reverse_Selected_Pair_Check` session checks which low two digits
+the first physical step produces from the source's leading pair. The theorem
+`five_reversed_source_low_pair` gives the exact remainder modulo 100, and the
+seam lemmas distinguish zero trimming from a nonzero units digit. The full
+physical width and trim bridge is covered by literal controls and remains
+open in Isabelle.
+[Selected pair theory](../proofs/isabelle/families/five_reverse/selected_pair/Five_Reverse_Selected_Pair.thy)
+
 Within `Double_Reverse_Temporal_Refinement`,
 [`Double_Reverse_Point_Receiving`](../proofs/isabelle/families/double_reverse/temporal_double_reverse/Double_Reverse_Point_Receiving.thy)
 checks the physical collared suffix step and earliest feasible C0 anchor

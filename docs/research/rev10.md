@@ -95,6 +95,7 @@ Seeds 347001495410 and 347058935410 share the same four outer digits at both
 ends and the same first six width changes. Only the second seed grows on
 the seventh tick. Those equal padded borders cannot certify a later action.
 [C0 width and composition theorem](../../proofs/isabelle/families/double_reverse/selected_width/Double_Reverse_Selected_Width.thy)
+[Checked two-digit seam](../../proofs/isabelle/families/five_reverse/selected_pair/Five_Reverse_Selected_Pair.thy)
 [Paired-width literal and seam controls](../../tests/sequences/five_reverse/test_selected_width.py)
 
 The harmonic channel instead sums the weights

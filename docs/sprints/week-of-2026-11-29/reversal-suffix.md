@@ -186,3 +186,10 @@ endpoint, 5rev10 physical row, Q19 child image, or Q19 native segment for
 the admitted test cases. Both wheel content and smoke checks passed.
 Runtime revision `2c32cca2` and raw timings are recorded in
 `results/runs/reversal-selected-20261201`.
+
+The registered 2rev10 child checked the exact physical successor, inward
+carry agreement and selected-response composition. The registered 5rev10
+child checked the two-digit decimal carry seam. The full 5rev10 physical
+trim and width bridge retains literal coverage. Q19 reuses the existing
+checked U/V physical receipts. The selected P0 run passed 29 cases, and
+the repository policy selection passed 10.
