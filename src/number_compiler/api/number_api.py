@@ -33,7 +33,17 @@ from number_compiler.resources.metric_keys import shared as _shared_metrics
 from number_compiler.resources.output_stream_metrics import measured_output_stream
 
 if TYPE_CHECKING:
-    from number_compiler.api.query_types import AntihydraTermQuery
+    from number_compiler.api.query_types import (
+        AntihydraTermQuery,
+        DoubleReverseTermQuery,
+        FiveReverseTermQuery,
+        ReverseAddTermQuery,
+    )
+    from number_compiler.api.reversal_phase import ReversalHermiteCoefficient
+    from number_compiler.arithmetic.automata.hasse_phase import (
+        LucasPhaseDemand,
+        SelectedWidth,
+    )
     from number_compiler.arithmetic.formula.formula import FormulaRoot
     from number_compiler.arithmetic.functions.state_reduction import (
         ReverseAddGrowthState,
@@ -594,6 +604,17 @@ class NumberCompiler:
         if digit_index < 0:
             raise IndexError(digit_index)
         return self.project(query).digit(digit_index)
+
+    def project_reversal_phase(
+        self,
+        query: DoubleReverseTermQuery | FiveReverseTermQuery | ReverseAddTermQuery,
+        demand: LucasPhaseDemand,
+        channel: str = "width",
+    ) -> SelectedWidth | ReversalHermiteCoefficient:
+        """Read one selected phase response directly from its reversal source."""
+        from number_compiler.api.reversal_phase import project_selected_phase
+
+        return project_selected_phase(query, demand, channel)
 
     def project_antihydra_gain_coefficient(
         self,

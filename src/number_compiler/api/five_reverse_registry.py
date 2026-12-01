@@ -25,6 +25,7 @@ from number_compiler.api.observation_types import (
 from number_compiler.api.observation_views import ObservationView as View
 from number_compiler.api.observation_views import ViewSpec
 from number_compiler.api.query_types import FiveReverseTermQuery
+from number_compiler.api.reversal_phase import PHASE_FIELDS, PHASE_OPTIONS
 
 _QUOTIENT_OPTIONS = {
     "arithmetic_modular_places": (
@@ -65,6 +66,7 @@ def five_reverse_spec(modulus: OptionSpec, dyadic_bits: OptionSpec) -> FamilySpe
                 ObservationId.METRICS,
                 ObservationId.TEMPORAL_BANK,
                 ObservationId.ARITHMETIC_MODULAR,
+                ObservationId.ARITHMETIC_HASSE,
                 ObservationId.TEMPORAL_CLOSED_FORM,
                 ObservationId.TEMPORAL_MATRIX,
             ),
@@ -115,12 +117,13 @@ def five_reverse_spec(modulus: OptionSpec, dyadic_bits: OptionSpec) -> FamilySpe
         ),
         term_observation=ObservationValueBinding(
             FiveReverseObservationOptions,
-            ("modulus", "dyadic_bits", *_QUOTIENT_OPTIONS),
+            ("modulus", "dyadic_bits", *_QUOTIENT_OPTIONS, *PHASE_FIELDS),
         ),
         observer_options=(
             ("modulus", modulus),
             ("dyadic_bits", dyadic_bits),
             *quotient_options,
+            *PHASE_OPTIONS,
         ),
         matrix=MatrixCapability(
             "number_compiler.api.five_reverse_observation",

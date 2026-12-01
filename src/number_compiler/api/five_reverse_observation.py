@@ -30,6 +30,11 @@ if TYPE_CHECKING:
 
 
 def observe(context: QueryContext, name: ObservationId) -> dict[str, JsonValue]:
+
+    if name is ObservationId.ARITHMETIC_HASSE:
+        from number_compiler.api.reversal_phase import observe_selected_phase
+
+        return observe_selected_phase(context)
     from number_compiler.api.observation_adapters import (
         publish_observation,
         publish_views,

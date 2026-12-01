@@ -60,6 +60,7 @@ from number_compiler.api.query_types import (
     PrimeTermQuery,
     ReverseAddTermQuery,
 )
+from number_compiler.api.reversal_phase import PHASE_FIELDS, PHASE_OPTIONS
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
 
 _OBSERVATION_MODULE = "number_compiler.api.observation_adapters"
@@ -145,6 +146,7 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
                 ObservationId.SPATIAL_CARRY_GRAM,
                 ObservationId.TEMPORAL_MACRO,
                 ObservationId.TEMPORAL_MATRIX,
+                ObservationId.ARITHMETIC_HASSE,
                 ObservationId.ARITHMETIC_MODULAR,
                 ObservationId.TEMPORAL_ACCUMULATOR,
                 ObservationId.TEMPORAL_MIRRORED_DIAGONAL,
@@ -169,11 +171,13 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
                 "bank_morphism_count",
                 "grammar_period",
                 "quotient_only",
+                *PHASE_FIELDS,
                 "dyadic_bits",
             ),
         ),
         observer_options=_opts("width")
         + (
+            *PHASE_OPTIONS,
             ("dyadic_bits", _DYADIC_BITS),
             ("modulus", OptionSpec(None, (ObservationId.ARITHMETIC_MODULAR,))),
             (
@@ -229,6 +233,12 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
         ),
         output_bound=SizeBound.SEED,
         observation_constraints=(
+            (
+                ObservationId.ARITHMETIC_HASSE,
+                "base",
+                10,
+                "reversal Hasse projection requires decimal base",
+            ),
             (
                 ObservationId.SPATIAL_CARRY_GRAM,
                 "base",
@@ -303,6 +313,7 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
                 ObservationId.METRICS,
                 ObservationId.TEMPORAL_MATRIX,
                 ObservationId.TEMPORAL_CLOSED_FORM,
+                ObservationId.ARITHMETIC_HASSE,
                 ObservationId.ARITHMETIC_MODULAR,
                 ObservationId.TEMPORAL_ACCUMULATOR,
                 ObservationId.TEMPORAL_CLOCK,
@@ -329,6 +340,7 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
         term_observation=ObservationValueBinding(
             DoubleReverseObservationOptions,
             (
+                *PHASE_FIELDS,
                 "dyadic_bits",
                 "modulus",
                 "stencil_position",
@@ -349,6 +361,7 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
             ),
         ),
         observer_options=(
+            *PHASE_OPTIONS,
             ("dyadic_bits", _DYADIC_BITS),
             (
                 "prefix_horizon",

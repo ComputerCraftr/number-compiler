@@ -15,6 +15,10 @@ from number_compiler.api.observation_types import (
 )
 from number_compiler.api.observation_views import ObservationView
 from number_compiler.api.query_types import ExecutionQuery, FirstPalindromeQuery
+from number_compiler.arithmetic.automata.hasse_phase import (
+    LucasPhaseDemand,
+    WidthChannel,
+)
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
 from number_compiler.arithmetic.contracts.input_validation import (
     is_exact_integer_tuple,
@@ -88,6 +92,13 @@ class NoObservations:
         _validate_info_names(self.info)
 
 
+def _validate_reversal_phase(required: int, forbidden: int, channel: str) -> None:
+    if type(required) is not int or type(forbidden) is not int or required or forbidden:
+        LucasPhaseDemand(0, required, forbidden)
+    if channel not in (WidthChannel.WIDTH, "harmonic"):
+        WidthChannel(channel)
+
+
 @dataclass(frozen=True, slots=True)
 class ReverseAddObservationOptions:
     info: tuple[ObservationId, ...] = ()
@@ -99,9 +110,15 @@ class ReverseAddObservationOptions:
     grammar_period: int = 2
     quotient_only: bool = False
     dyadic_bits: int = 18
+    hasse_mask: int = 0
+    cartier_forbidden: int = 0
+    hasse_channel: str = "width"
 
     def __post_init__(self) -> None:
         _validate_info_names(self.info)
+        _validate_reversal_phase(
+            self.hasse_mask, self.cartier_forbidden, self.hasse_channel
+        )
         require_integer(self.dyadic_bits, "--arithmetic-dyadic-bits", 1, 128)
         if type(self.quotient_only) is not bool:
             raise TypeError("quotient_only must be a boolean")
@@ -143,9 +160,15 @@ class DoubleReverseObservationOptions:
     period_drivers: bool = False
     prefix_horizon: int = 128
     dyadic_bits: int = 18
+    hasse_mask: int = 0
+    cartier_forbidden: int = 0
+    hasse_channel: str = "width"
 
     def __post_init__(self) -> None:
         _validate_info_names(self.info)
+        _validate_reversal_phase(
+            self.hasse_mask, self.cartier_forbidden, self.hasse_channel
+        )
         require_integer(self.dyadic_bits, "--arithmetic-dyadic-bits", 1, 128)
         require_integer(self.prefix_horizon, "--temporal-prefix-horizon", 1, 512)
         require_integer(self.period_samples, "--temporal-period-samples", 0, 128)
@@ -197,9 +220,15 @@ class FiveReverseObservationOptions:
     temporal_closed_form_places: int = 32
     temporal_closed_form_digits: int = 0
     dyadic_bits: int = 18
+    hasse_mask: int = 0
+    cartier_forbidden: int = 0
+    hasse_channel: str = "width"
 
     def __post_init__(self) -> None:
         _validate_info_names(self.info)
+        _validate_reversal_phase(
+            self.hasse_mask, self.cartier_forbidden, self.hasse_channel
+        )
         require_integer(self.dyadic_bits, "--arithmetic-dyadic-bits", 1, 128)
         require_integer(self.modulus, "--modulus", 1, 45)
         if 45 % self.modulus:

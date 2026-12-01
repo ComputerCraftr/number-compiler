@@ -312,6 +312,11 @@ def _reverse_modular_views(
 
 
 def observe_reverse(context: QueryContext, name: ObservationId) -> Packet:
+
+    if name is ObservationId.ARITHMETIC_HASSE:
+        from number_compiler.api.reversal_phase import observe_selected_phase
+
+        return observe_selected_phase(context)
     options = observation_options(context, ReverseAddObservationOptions)
     from number_compiler.api.number_api import PoweredReverseAddTermPayload
 

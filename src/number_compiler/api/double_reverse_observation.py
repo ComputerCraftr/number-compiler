@@ -85,6 +85,11 @@ def _packed_stencil(
 
 def observe(context: QueryContext, name: ObservationId) -> Packet:
     """Demand either an admitted pointed cylinder or completed endpoint ports."""
+
+    if name is ObservationId.ARITHMETIC_HASSE:
+        from number_compiler.api.reversal_phase import observe_selected_phase
+
+        return observe_selected_phase(context)
     views = context.views_for(name)
     if views:
         return publish_views(
