@@ -65,7 +65,7 @@ def project(compiler: NumberCompiler, query: CollatzTermQuery) -> ProjectedNumbe
             FamilyId.COLLATZ,
             query.index,
             term.compose_operations,
-            0,
+            None,
             max(1, term.operator_nodes),
             descriptor_bits,
             term.maximum_width,

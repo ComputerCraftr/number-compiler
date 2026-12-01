@@ -80,7 +80,14 @@ def metrics_json(
     payload["prime_scheduler_counters"] = (
         None if scheduler_counters is None else dict(scheduler_counters)
     )
-    payload["construction_steps_scope"] = "projection_descriptor_construction"
+    payload["construction_steps_scope"] = (
+        "unavailable"
+        if term.metrics.construction_steps is None
+        else "projection_descriptor_construction"
+    )
+    payload["projection_work_scope"] = (
+        "unavailable" if term.metrics.projection_work is None else "prime_selection"
+    )
     payload["raw_squarings_scope"] = "unavailable_in_projection_descriptor"
     if term.family is FamilyId.PRIME:
         payload["prime_scheduler_metrics_scope"] = "query_before_disposal"

@@ -23,8 +23,8 @@ their separately sourced construction and specialization work.
 | --- | --- | --- |
 | `family`, `index` | CLI query context, family identifier and requested coordinate | Query identity, contract |
 | `kind`, `index_unit`, `status` | CLI query context, observation identity, coordinate unit and availability | Query result, contract |
-| `construction_steps` | Family projection adapter, construction operations in that adapter's own unit | Descriptor snapshot, live work where instrumented. The accompanying `construction_steps_scope` identifies descriptor construction. It does not count later physical execution. |
-| `projection_work` | Family projection adapter's measured projection work | Descriptor snapshot, live work in its adapter's units |
+| `construction_steps` | Family projection adapter, construction operations in that adapter's own unit | Descriptor snapshot, live work where instrumented. The accompanying `construction_steps_scope` identifies descriptor construction. Null means the adapter has no construction counter. It does not count later physical execution. |
+| `projection_work` | Family projection adapter's measured projection work | Descriptor snapshot, measured for prime selection and null where the adapter has no counter |
 | `descriptor_nodes`, `descriptor_bits` | Family projection adapter's node and bit extent of the projected descriptor | Descriptor snapshot, structural measurement |
 | `width` | Family projection adapter's width or symbolic bound, with its family-specific extent | Descriptor snapshot, contract. Unavailable values are null. |
 | `raw_squarings` | Legacy projection descriptor field with no producer | Unavailable, retained as null for API and JSON compatibility. Primality certificate counts are separate. |
@@ -36,7 +36,7 @@ their separately sourced construction and specialization work.
 | `prime_birth_innovation_collapses`, `prime_birth_innovation_stages` | Prime selection owner's measured collapse and stage counts | Prime request before disposal, live work. Null for other families. |
 | `shared_cache_hits`, `shared_cache_misses`, `shared_cache_entries`, `shared_cache_bytes`, `shared_cache_evictions`, `shared_cache_bypasses`, `shared_cache_publications` | Prime selection owner's process-cache lease statistics, measured in events, retained entries or bytes | Prime request before disposal. Null where the family adapter supplies no lease measurements. |
 | `descriptor_reporting.field_reads`, `descriptor_reporting.counter_items_copied` | CLI serializer, fields inspected and prime scheduler entries copied | Reporting work for this snapshot. The latter is null when prime scheduler counters are unavailable. |
-| `metrics_scope`, `construction_steps_scope`, `raw_squarings_scope`, `prime_scheduler_metrics_scope`, `execution_metrics_scope`, `process_cache_scope` | CLI serializer, units of ownership and lifecycle for the adjoining fields | Static contract labels, never work counters |
+| `metrics_scope`, `construction_steps_scope`, `projection_work_scope`, `raw_squarings_scope`, `prime_scheduler_metrics_scope`, `execution_metrics_scope`, `process_cache_scope` | CLI serializer, units of ownership and lifecycle for the adjoining fields | Static contract labels, never work counters |
 | `execution_metrics` | Existing family ledger, collected without issuing an action | Query-ledger snapshot, live work and resource state. Null when no ledger exists. |
 | `process_cache` | Existing process-cache snapshot | Process aggregate, not attributable to one query. Null when no cache exists. |
 | `source_work` | Direct OEIS source owner's existing ledger counters | Query-local event, physical tick or owner-specific unit identified by each counter name. Only emitted for requested direct-route metrics. |

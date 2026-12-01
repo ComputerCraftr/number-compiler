@@ -49,7 +49,8 @@ def test_collatz_huge_nth_construction_is_logarithmic_and_does_not_execute_endpo
 
 def test_number_api_collatz_projection_is_lazy_binary_powered() -> None:
     term = NumberCompiler().project(CollatzTermQuery(10**12, seed=27, radix=2))
-    assert term.metrics.projection_work == 0
+    assert term.metrics.projection_work is None
+    assert term.metrics.construction_steps is not None
     assert term.metrics.construction_steps < 2 * (10**12).bit_length()
     assert isinstance(term.payload, PoweredCollatzTermPayload)
     payload_metrics = term.payload.power_metrics()

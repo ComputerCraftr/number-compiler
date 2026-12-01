@@ -57,8 +57,8 @@ _PoweredOwner = TypeVar("_PoweredOwner")
 class ProjectionMetrics:
     family: FamilyId
     index: int
-    construction_steps: int
-    projection_work: int
+    construction_steps: int | None
+    projection_work: int | None
     descriptor_nodes: int
     descriptor_bits: int
     width: Extent | None

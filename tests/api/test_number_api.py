@@ -58,8 +58,9 @@ def test_projection_phase_does_not_materialize_formula_terms(
     # Both iterative families now construct source-independent binary-powered
     # operators.  Endpoint execution is deferred until a digit/value is asked
     # for; no orbit is replayed during projection construction.
-    assert r.metrics.projection_work == 0
-    assert z.metrics.projection_work == 0
+    assert r.metrics.projection_work is None
+    assert z.metrics.projection_work is None
+    assert z.metrics.construction_steps is not None
     assert z.metrics.construction_steps <= 2 * (32).bit_length()
     assert r.metrics.raw_squarings is None
     assert z.metrics.raw_squarings is None
@@ -69,8 +70,8 @@ def test_special_term_projection_is_direct_and_has_no_raw_squaring() -> None:
     c = NumberCompiler()
     f = c.project(FermatTermQuery(20))
     m = c.project(MersenneTermQuery(100_000))
-    assert f.metrics.projection_work == 0
-    assert m.metrics.projection_work == 0
+    assert f.metrics.projection_work is None
+    assert m.metrics.projection_work is None
     assert f.metrics.raw_squarings is None
     assert m.metrics.raw_squarings is None
     assert f.metrics.descriptor_bits <= 8
@@ -238,7 +239,7 @@ def test_unavailable_projection_metrics_do_not_report_prime_work(
     assert metrics["raw_squarings"] is None
     assert metrics["prime_block_compilations"] is None
     assert metrics["prime_scheduler_counters"] is None
-    assert metrics["construction_steps_scope"] == "projection_descriptor_construction"
+    assert metrics["construction_steps_scope"] == "unavailable"
 
     assert (
         cli_main(

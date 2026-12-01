@@ -62,6 +62,12 @@ def project(compiler: NumberCompiler, query: AntihydraTermQuery) -> ProjectedNum
         SymbolicExpression(FamilyId.ANTIHYDRA, query.index),
         AntihydraTermPayload(term),
         ProjectionMetrics(
-            FamilyId.ANTIHYDRA, query.index, 0, 0, 1, descriptor_bits, 4 + query.index
+            FamilyId.ANTIHYDRA,
+            query.index,
+            None,
+            None,
+            1,
+            descriptor_bits,
+            4 + query.index,
         ),
     )

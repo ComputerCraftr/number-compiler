@@ -136,12 +136,10 @@ def publish_observation(
     coordinates: tuple[tuple[str, ...], ...] = (),
 ) -> Packet:
     result = _present_requested_coordinates(context, json_integers(packet), coordinates)
-    raw_status = result.get("status")
-    status = (
-        output_status(raw_status)
-        if isinstance(raw_status, str)
-        else OutputStatus.AVAILABLE
-    )
+    raw_status = result.get("status", OutputStatus.AVAILABLE.value)
+    if not isinstance(raw_status, str):
+        raise TypeError("observation status must be a declared string")
+    status = output_status(raw_status)
     metadata = _common_metadata(context, name, status=status)
     result["family"] = metadata["family"]
     result["kind"] = metadata["kind"]
@@ -166,7 +164,10 @@ def publish_views(
     status = OutputStatus.AVAILABLE
     for view, packet in packets.items():
         spec = specs[view]
-        view_status = packet["status"]
+        raw_status = packet["status"]
+        if not isinstance(raw_status, str):
+            raise TypeError("observation view status must be a declared string")
+        view_status = output_status(raw_status)
         if view_status == OutputStatus.UNAVAILABLE:
             status = OutputStatus.UNAVAILABLE
         elif view_status == OutputStatus.UNKNOWN and status is OutputStatus.AVAILABLE:

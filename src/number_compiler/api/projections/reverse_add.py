@@ -64,7 +64,7 @@ def project(
             FamilyId.REVERSE_ADD,
             query.index,
             term.compose_operations,
-            0,
+            None,
             max(1, term.operator_nodes),
             descriptor_bits,
             ReverseAddExtent(query.seed, query.base, query.index),

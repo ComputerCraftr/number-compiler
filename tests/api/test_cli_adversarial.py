@@ -442,7 +442,7 @@ def test_emitted_execution_metrics_match_actual_rendered_term_ledger(
     else:
         metrics = rendered["metrics"]
     assert metrics["metrics_scope"] == "construction_and_projection_descriptors"
-    assert metrics["projection_work"] == 0
+    assert metrics["projection_work"] is None
     assert metrics["execution_metrics_scope"] == "current_query_ledger_snapshot"
     execution = metrics["execution_metrics"]
     term = terms[0]
