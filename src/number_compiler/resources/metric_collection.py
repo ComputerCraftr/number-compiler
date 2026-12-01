@@ -539,9 +539,15 @@ def collect_ledger_metrics(
             for item in inventory
             if normalize_payload_role(item.role) in ("explicit_lowering", "lowering")
         ),
-        forbidden_future_payloads=audit.forbidden_future_payloads if audit_is_current else None,
-        retained_unbounded_future_integers=audit.unbounded_future_integers if audit_is_current else None,
-        resource_audit_unknown_payloads=audit.unknown_payloads if audit_is_current else None,
+        forbidden_future_payloads=audit.forbidden_future_payloads
+        if audit_is_current
+        else None,
+        retained_unbounded_future_integers=audit.unbounded_future_integers
+        if audit_is_current
+        else None,
+        resource_audit_unknown_payloads=audit.unknown_payloads
+        if audit_is_current
+        else None,
         resource_audit_complete=int(
             audit_is_current
             and ownership_is_current

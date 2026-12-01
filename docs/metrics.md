@@ -64,8 +64,8 @@ probes; its `metrics_schema_version` is also 8.
   a saturated extensional macrocell or count its semantic equivalence classes.
 - `construction` reports scheduler operations; finite source discovery is
   reported separately under `family_work`.
-- `construction.five_reverse_work` reports the source owner's measured
-  `exact_steps` and its packed `packed_executed_pairs` separately from
+- `construction.five_reverse_work` separates `portable_attempted_ticks` and
+  `native_represented_ticks` from `packed_executed_pairs` and
   `packed_logical_digit_reads`. The last count describes represented decimal
   digit reads, while packed pairs are executed word operations. Missing
   counters are omitted from the work list.
