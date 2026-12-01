@@ -1,4 +1,4 @@
-"""Cold schema-seven M(N, X) measurements with explicit horizon ordering."""
+"""Cold M(N, X) measurements with explicit horizon ordering."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from time import perf_counter
 from typing import Any, cast
 
 from devtools.benchmarks.report_schema import record
+from number_compiler.resources.metric_collection import collect_ledger_metrics
 from number_compiler.resources.temporal_diagnostics import METRICS_SCHEMA_VERSION
 
 
@@ -35,7 +36,7 @@ class ColdFieldImageRow:
     whole_word_symbol_visits: int
     proof_machine_applications: int
     forbidden_future_payloads: int
-    resource_accounting_mismatch: int
+    resource_accounting_mismatch: int | None
 
 
 def _validated_measurement_inputs(seed: int, horizon: int) -> tuple[int, int]:
@@ -76,11 +77,13 @@ def cold_rows(
         ledgers.append(term.resource_ledger)
         digit = term.digit(0)
         metrics = term.metrics()
+        audit = collect_ledger_metrics(term.resource_ledger)
         if (
             metrics.metrics_schema_version != METRICS_SCHEMA_VERSION
-            or metrics.forbidden_future_payloads
+            or not audit.resource_audit_complete
+            or audit.forbidden_future_payloads != 0
         ):
-            raise AssertionError(("invalid-schema7-cold-snapshot", horizon, metrics))
+            raise AssertionError(("invalid-cold-snapshot", horizon, metrics))
         rows.append(
             ColdFieldImageRow(
                 family,
@@ -101,8 +104,8 @@ def cold_rows(
                 metrics.whole_word_sweeps,
                 metrics.whole_word_symbol_visits,
                 metrics.proof_machine_applications,
-                metrics.forbidden_future_payloads,
-                metrics.resource_accounting_mismatch,
+                audit.forbidden_future_payloads,
+                audit.resource_accounting_mismatch,
             )
         )
     return tuple(rows)

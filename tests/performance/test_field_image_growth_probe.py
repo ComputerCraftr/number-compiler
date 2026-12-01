@@ -12,6 +12,7 @@ from devtools.benchmarks.field_image_growth_probe import (
     cold_rows,
     ordered_horizons,
 )
+from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.temporal_diagnostics import METRICS_SCHEMA_VERSION
 from tests.support.report_values import object_record, text_values
 
@@ -21,13 +22,13 @@ if TYPE_CHECKING:
 
 class _Term:
     @property
-    def resource_ledger(self) -> object:
+    def resource_ledger(self) -> ResourceLedger:
         """Read the resource owner without executing the effect."""
         return self._ledger
 
-    def __init__(self, horizon: int, ledger: object | None = None) -> None:
+    def __init__(self, horizon: int, ledger: ResourceLedger | None = None) -> None:
         self.horizon = horizon
-        self._ledger = object() if ledger is None else ledger
+        self._ledger = ResourceLedger() if ledger is None else ledger
 
     def digit(self, position: int) -> int:
         assert position == 0
@@ -44,12 +45,10 @@ class _Term:
             spatial_parent_evaluations=self.horizon.bit_length(),
             resource_ledger_entries=3,
             resource_ledger_nodes=2,
-            forbidden_future_payloads=0,
             sequential_generation_advances=0,
             whole_word_sweeps=0,
             whole_word_symbol_visits=0,
             proof_machine_applications=0,
-            resource_accounting_mismatch=0,
         )
 
 
@@ -72,7 +71,7 @@ def test_reverse_order_uses_fresh_indexes_and_keeps_m_bound_to_each_horizon() ->
 
 
 def test_reused_ledger_is_rejected_instead_of_reported_as_cold() -> None:
-    shared = object()
+    shared = ResourceLedger()
     with pytest.raises(AssertionError, match="reused an index ledger"):
         cold_rows("test", lambda n: _Term(n, shared), (16, 32), order="ascending")
 

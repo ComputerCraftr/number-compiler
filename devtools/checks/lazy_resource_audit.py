@@ -121,9 +121,7 @@ FIELDS = (
     "application_program_nodes",
     "transfer_summary_nodes",
     "exact_endpoint_nodes",
-    "bounded_application_nonlinear_branch_evaluations",
     "retained_point_response_scalars",
-    "bounded_application_primitive_step_evaluations",
     "composition_requests",
     "composition_cache_hits",
     "composition_evaluations",
@@ -250,6 +248,7 @@ def _integer_field(value: Mapping[str, object], name: str) -> int:
 
 
 def worker(family: str, steps: int, seed: int | None = None) -> dict[str, object]:
+    from number_compiler.resources.metric_collection import collect_ledger_metrics
     from number_compiler.sequences.collatz.execution.block_power import (
         PoweredCollatzTerm,
     )
@@ -270,7 +269,21 @@ def worker(family: str, steps: int, seed: int | None = None) -> dict[str, object
 
     def take() -> MetricSnapshot:
         metrics = term.metrics()
-        return {name: getattr(metrics, name) for name in FIELDS}
+        audit = collect_ledger_metrics(term.resource_ledger)
+        result = {name: getattr(metrics, name) for name in FIELDS}
+        for name in (
+            "resource_observed_entries",
+            "resource_observed_nodes",
+            "resource_audit_complete",
+            "resource_accounting_mismatch",
+            "resource_audit_unknown_payloads",
+            "resource_unregistered_containers",
+            "resource_unregistered_payload_resolvers",
+            "forbidden_future_payloads",
+            "retained_unbounded_future_integers",
+        ):
+            result[name] = getattr(audit, name)
+        return result
 
     construction = take()
     start = perf_counter()
@@ -375,7 +388,9 @@ def worker(family: str, steps: int, seed: int | None = None) -> dict[str, object
     assert cold["resource_accounting_mismatch"] == 0
     assert cold["resource_unregistered_containers"] == 0
     assert cold["exact_endpoint_nodes"] == cold["endpoint_lowering_requests"] == 0
-    assert cold["bimachine_composition_certified"] == 1
+    assert cold["bimachine_composition_certified"] == 1, (
+        "indexed bimachine composition is unverified"
+    )
     assert cold["sequential_generation_advances"] == 0
     cold_work = cold["resource_work_counters"]
     warm_work = warm["resource_work_counters"]

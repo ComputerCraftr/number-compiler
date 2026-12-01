@@ -21,7 +21,10 @@ from devtools.checks.lazy_scaling_audit import (
     WORK_METRICS,
     assess_series,
 )
-from number_compiler.resources.metric_collection import ledger_fields_from
+from number_compiler.resources.metric_collection import (
+    collect_ledger_metrics,
+    ledger_fields_from,
+)
 from number_compiler.resources.metric_records import LedgerMetrics
 from number_compiler.resources.metric_replace import replace_metric
 from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
@@ -254,7 +257,16 @@ def _build_rows(
                 m.execution_memo_entries,
             ),
         )
-        row = replace_metric(row, ledger_fields_from(m))
+        audit = collect_ledger_metrics(term.resource_ledger)
+        values = ledger_fields_from(m)
+        values.update(
+            resource_audit_complete=audit.resource_audit_complete,
+            resource_accounting_mismatch=audit.resource_accounting_mismatch,
+            resource_observed_entries=audit.resource_observed_entries,
+            retained_unbounded_future_integers=audit.retained_unbounded_future_integers,
+            forbidden_future_payloads=audit.forbidden_future_payloads,
+        )
+        row = replace_metric(row, values)
         rows.append(row)
         previous = row
     return rows

@@ -12,6 +12,7 @@ from devtools.verification.oracles.sequence_arithmetic import (
 from devtools.verification.oracles.sequence_arithmetic import (
     reverse_add_literal as _reverse_scalar,
 )
+from number_compiler.resources.metric_collection import collect_ledger_metrics
 from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 
@@ -51,6 +52,7 @@ def _row(
     before_replay = dict(term.resource_ledger.counters)
     assert term.digit(0) == low
     after_replay = term.resource_ledger.counters
+    audit = collect_ledger_metrics(term.resource_ledger)
     return {
         "index": index,
         "seconds": elapsed,
@@ -58,7 +60,7 @@ def _row(
         "retained_entries": metrics.resource_ledger_entries,
         "sequential_generation_advances": metrics.sequential_generation_advances,
         "spatial_occurrence_bindings": metrics.spatial_occurrence_bindings,
-        "forbidden_future_payloads": metrics.forbidden_future_payloads,
+        "forbidden_future_payloads": _metric_int(audit.forbidden_future_payloads),
         "representation_boundary_complete": metrics.representation_boundary_complete,
         "runtime_image_matches_oracle": low == expected_low,
         "runtime_image_publications": first_publications,
@@ -67,8 +69,8 @@ def _row(
         - before_replay.get(publication_counter, 0),
         "replay_projection_publication_delta": after_replay.get(projection_counter, 0)
         - before_replay.get(projection_counter, 0),
-        "resource_audit_complete": metrics.resource_audit_complete,
-        "resource_accounting_mismatch": metrics.resource_accounting_mismatch,
+        "resource_audit_complete": audit.resource_audit_complete,
+        "resource_accounting_mismatch": _metric_int(audit.resource_accounting_mismatch),
     }
 
 
