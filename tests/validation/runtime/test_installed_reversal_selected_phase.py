@@ -27,7 +27,19 @@ def test_installed_selected_physical_widths(
     python = installed_interpreter(mode)
     options = ("--no-value", "--info", "arithmetic.hasse", "--format", "json")
     case_options = (
-        ("2rev10", "--seed", "196", "--nth", "4096", "--hasse-channel", "birth"),
+        (
+            "2rev10",
+            "--seed",
+            "196",
+            "--nth",
+            "4096",
+            "--hasse-channel",
+            "birth",
+            "--hasse-mask",
+            "5",
+            "--cartier-forbidden",
+            "16",
+        ),
         ("5rev10", "--seed", "1000", "--nth", "2"),
         ("reverse-add", "--seed", "599", "--nth", "2"),
         ("2rev10", "--seed", "1", "--nth-power10", "100"),
