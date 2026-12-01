@@ -514,8 +514,8 @@ The ordinary `temporal.open-ring` demand retains its 32-F-step limit.
 | `reverse-add` | `iterations` | `--seed`, `--base` | `temporal`, `metrics`, `spatial.mirror`, `spatial.carry-gram`, `temporal.macro`, `temporal.matrix`, `arithmetic.modular`, `temporal.accumulator`, `temporal.mirrored-diagonal`, `temporal.open-ring`, `temporal.closed-form`, `temporal.stencil`, `spatial.bank-morphism`, `temporal.matrix.trace` | — |
 | `2rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.matrix`, `temporal.closed-form`, `arithmetic.modular`, `temporal.accumulator`, `temporal.clock`, `temporal.carry-safety`, `spatial.stencil`, `temporal.bank`, `temporal.open-ring`, `temporal.birth-layers`, `spatial.pair-bank`, `spatial.bank-morphism`, `spatial.bank-window`, `temporal.grammar`, `temporal.radix-walsh`, `arithmetic.radix25-shift`, `temporal.matrix.trace` | — |
 | `5rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.bank`, `arithmetic.modular`, `temporal.closed-form`, `temporal.matrix`, `temporal.matrix.trace` | — |
-| `collatz` | `physical_iterations` | `--seed`, `--radix` | `temporal`, `metrics`, `temporal.matrix`, `temporal.clock`, `temporal.accumulator`, `temporal.diagonal-carry`, `temporal.carry-bellman`, `temporal.macro`, `temporal.innovation-borrow`, `temporal.matrix.trace` | `temporal`, `temporal.clock`, `arithmetic.modular`, `arithmetic.twisted`, `arithmetic.hasse`, `arithmetic.hensel`, `arithmetic.tropical`, `arithmetic.factor`, `safety.execution` |
-| `antihydra` | `macro_returns_after_startup` | — | `temporal`, `metrics`, `temporal.matrix`, `safety.ledger`, `safety.certificate`, `temporal.clock`, `arithmetic.modular`, `spatial.tape`, `arithmetic.twisted`, `temporal.spacetime`, `temporal.diagonal-carry`, `arithmetic.hasse`, `arithmetic.hensel`, `arithmetic.mahler`, `arithmetic.continued-fraction`, `temporal.macro`, `arithmetic.tropical`, `arithmetic.factor`, `temporal.matrix.trace` | — |
+| `collatz` | `physical_iterations` | `--seed`, `--radix` | `temporal`, `metrics`, `temporal.matrix`, `temporal.clock`, `temporal.accumulator`, `temporal.diagonal-carry`, `temporal.carry-bellman`, `temporal.macro`, `temporal.innovation-borrow`, `arithmetic.normalized-residue`, `temporal.matrix.trace` | `temporal`, `temporal.clock`, `arithmetic.modular`, `arithmetic.twisted`, `arithmetic.hasse`, `arithmetic.hensel`, `arithmetic.tropical`, `arithmetic.factor`, `safety.execution` |
+| `antihydra` | `macro_returns_after_startup` | — | `temporal`, `metrics`, `temporal.matrix`, `safety.ledger`, `safety.certificate`, `temporal.clock`, `arithmetic.modular`, `spatial.tape`, `arithmetic.twisted`, `temporal.spacetime`, `temporal.diagonal-carry`, `arithmetic.hasse`, `arithmetic.gain-hasse`, `arithmetic.normalized-residue`, `arithmetic.hensel`, `arithmetic.mahler`, `arithmetic.continued-fraction`, `temporal.macro`, `arithmetic.tropical`, `arithmetic.factor`, `temporal.matrix.trace` | — |
 | `comma` | `oeis_index` | — | `temporal`, `metrics`, `temporal.clock`, `arithmetic.tropical`, `safety.certificate` | — |
 | `prime` | `prime_index` | `--start` | `metrics` | — |
 | `fermat` | `fermat_index` | — | `temporal`, `metrics`, `temporal.matrix`, `number-theory.primality`, `number-theory.factor`, `number-theory.root`, `temporal.matrix.trace` | — |
@@ -700,6 +700,52 @@ checks its source trajectory. Retention metrics count nodes and bounded records;
 operand-bit counters are separate and are not presented as allocated bytes.
 
 ## Dyadic residue queries
+
+### Selected gain coefficients
+
+`antihydra --info arithmetic.gain-hasse` reads one coefficient of
+`P_T(3+z)` modulo `2^w`. The selected index is `T`, and
+`--arithmetic-gain-order` chooses the power of `z` (default 0).
+`--arithmetic-gain-coordinate total` uses `P_T(3) = 2^T H_T`.
+Choose `excess` for `P_T(3) = 2^T (H_T-8)`. These are scaled
+numerators. The tape Hasse observation and the normalized integer
+residue have separate contracts.
+
+```sh
+number-compiler antihydra --nth-power10 100 --no-value --info arithmetic.gain-hasse --arithmetic-gain-order 9 --arithmetic-gain-bits 96 --format json
+```
+
+The receiver uses an authenticated prefix of at most `w` arithmetic
+steps and contracts the rest at the requested order. Near the top degree,
+even fewer source steps can contribute. Order and horizon each allow up
+to 4,097 bits. Precision is 1 through 128 bits (default 32). The bounded
+arithmetic source still observes `--max-steps` and `--max-state-bits`.
+`--arithmetic-gain-max-work` can tighten the default cap of 1,000,000
+charged units. The packet reports the selected algorithm, prefix size,
+coefficient terms, odd-factorial steps, block reads, and charged work.
+
+### Certified cyclic normalized residues
+
+`arithmetic.normalized-residue` reads a low binary band after
+`--arithmetic-normalized-steps` steps (default 0). Specify 1 through
+4,096 bits with `--arithmetic-normalized-bits` (default 32).
+
+```sh
+number-compiler collatz --seed 1 --nth 0 --no-value --info arithmetic.normalized-residue --arithmetic-normalized-steps 5
+number-compiler antihydra --nth 0 --no-value --info arithmetic.normalized-residue --arithmetic-normalized-steps 3
+```
+
+Collatz reads from the seed (`--nth 0`). Each odd normalized step
+combines `3x+1` with the first halving, so the sink motif is
+`1 → 2 → 1` and the first command reports 2. The existing fixed-tail
+3-border source can also admit a finite cut. Antihydra anchors the
+readout at the centered value `D=H-1` of the selected arithmetic index.
+From `D=7`, the checked motif supplies the first three centered steps
+`7 → 11 → 17 → 26`. A requested cut beyond the certified valuation
+reports `unknown`. Ordinary Collatz ticks and Antihydra values keep
+their existing meanings.
+
+### Reversal residues
 
 For reverse/add, `2rev10`, and `5rev10`, the `dyadic` modular view returns
 the remainder after division by `2^bits`. Set the precision with

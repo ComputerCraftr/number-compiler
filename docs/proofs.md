@@ -293,6 +293,16 @@ session dispositions are recorded in the [release gates](release-status.md).
 
 ## Mahler safety and the Antihydra ledger
 
+The gain receiver's `gain_descending_prefix_cut` proves that only the
+first `min(T,w,T−j)` forcing terms contribute to coefficient `j` at
+precision `2^w` when `j≤T`. `cyclic_positive_defect_modular` checks the
+rotated signed offset and modular normalized projection once the source
+supplies the motif, seams and defect divisibility. The implementation's
+authenticated source bindings and dyadic block binomials have separate
+executable controls.
+[Gain receiving theory](../proofs/isabelle/shared/arithmetic/s_arithmetic/Gain_Receiving.thy) ·
+[CLI observations](cli.md#selected-gain-coefficients)
+
 `Antihydra` checks the six-state blank startup, the translated two-run
 section at tick 11, and the arithmetic source beginning at `H = 8` with
 ledger zero. The arithmetic release theorem owns the matching wheel
