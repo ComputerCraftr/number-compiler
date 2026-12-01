@@ -61,8 +61,6 @@ def assert_source_image_runtime_bridge(term: SourceImageTerm, family: str) -> No
     assert audit.forbidden_future_payloads == 0
     assert audit.representation_boundary_complete == 1
     assert behavior.temporal_quotient_family == family
-    assert behavior.temporal_quotient_state_class_bound == 0
-    assert behavior.temporal_quotient_action_class_bound == 0
     assert behavior.seed_application_temporal_action_nodes > 0
     before = dict(term.resource_ledger.counters)
     assert term.digit(0) == first

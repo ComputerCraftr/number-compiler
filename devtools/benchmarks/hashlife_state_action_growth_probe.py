@@ -44,12 +44,8 @@ class GrowthRow(LedgerMetrics):
     temporal_cell_payload_bits: int
     temporal_residue_prime: int
     temporal_residue_precision: int
-    temporal_residue_classes: int
     temporal_symbolic_exponent_fields: int
-    temporal_quotient_state_class_bound: int
-    temporal_quotient_action_class_bound: int
     temporal_local_action_class_bound: int
-    temporal_quotient_descriptor_bits_bound: int
     temporal_cocycle_weight_fields: int
     compiler_temporal_state_nodes: int
     compiler_temporal_action_nodes: int
@@ -62,23 +58,13 @@ class GrowthRow(LedgerMetrics):
     spatial_occurrence_action_nodes: int
     spatial_occurrence_recursive_state_action_shared_nodes: int
     spatial_occurrence_description_nodes: int
-    unquotiented_recursive_application_state_nodes: int | None
-    unquotiented_recursive_application_action_nodes: int | None
-    unquotiented_recursive_application_description_nodes: int | None
     runtime_image_matches_oracle: bool
     runtime_replay_publications_stable: bool
     runtime_source_image_publications: int
     runtime_completed_result_publications: int
     execution_memo_entries: int
     retained_effect_memo_entries: int
-    recursive_spatial_residual_max_extent: int
-    recursive_spatial_residual_max_depth: int
-    recursive_boundary_wrapper_nodes: int | None
     spatial_occurrence_accounting_delta: int
-    raw_temporal_scalar_length_fields: int | None
-    raw_temporal_span_fields: int | None
-    raw_spatial_occurrence_scalar_extent_fields: int | None
-    eager_spatial_observer_fields: int | None
     bounded_application_exact_spatial_occurrences: int
     bounded_application_symbolic_action_nodes: int
     bounded_application_jump_entries: int
@@ -218,12 +204,8 @@ def _build_rows(
             temporal_cell_payload_bits=m.temporal_cell_payload_bits,
             temporal_residue_prime=m.temporal_residue_prime,
             temporal_residue_precision=m.temporal_residue_precision,
-            temporal_residue_classes=m.temporal_residue_classes,
             temporal_symbolic_exponent_fields=m.temporal_symbolic_exponent_fields,
-            temporal_quotient_state_class_bound=m.temporal_quotient_state_class_bound,
-            temporal_quotient_action_class_bound=m.temporal_quotient_action_class_bound,
             temporal_local_action_class_bound=m.temporal_local_action_class_bound,
-            temporal_quotient_descriptor_bits_bound=m.temporal_quotient_descriptor_bits_bound,
             temporal_cocycle_weight_fields=m.temporal_cocycle_weight_fields,
             compiler_temporal_state_nodes=m.compiler_temporal_state_nodes,
             compiler_temporal_action_nodes=m.compiler_temporal_action_nodes,
@@ -236,9 +218,6 @@ def _build_rows(
             spatial_occurrence_action_nodes=m.spatial_occurrence_action_nodes,
             spatial_occurrence_recursive_state_action_shared_nodes=m.spatial_occurrence_recursive_state_action_shared_nodes,
             spatial_occurrence_description_nodes=spatial_occ,
-            unquotiented_recursive_application_state_nodes=m.unquotiented_recursive_application_state_nodes,
-            unquotiented_recursive_application_action_nodes=m.unquotiented_recursive_application_action_nodes,
-            unquotiented_recursive_application_description_nodes=m.unquotiented_recursive_application_description_nodes,
             runtime_image_matches_oracle=observed_low == expected_low,
             runtime_replay_publications_stable=replay_publications_stable,
             runtime_source_image_publications=(
@@ -247,14 +226,7 @@ def _build_rows(
             runtime_completed_result_publications=m.completed_result_publications,
             execution_memo_entries=m.execution_memo_entries,
             retained_effect_memo_entries=m.retained_effect_memo_entries,
-            recursive_spatial_residual_max_extent=m.recursive_spatial_residual_max_extent,
-            recursive_spatial_residual_max_depth=m.recursive_spatial_residual_max_depth,
-            recursive_boundary_wrapper_nodes=m.recursive_boundary_wrapper_nodes,
             spatial_occurrence_accounting_delta=m.spatial_occurrence_accounting_delta,
-            raw_temporal_scalar_length_fields=m.raw_temporal_scalar_length_fields,
-            raw_temporal_span_fields=m.raw_temporal_span_fields,
-            raw_spatial_occurrence_scalar_extent_fields=m.raw_spatial_occurrence_scalar_extent_fields,
-            eager_spatial_observer_fields=m.eager_spatial_observer_fields,
             bounded_application_exact_spatial_occurrences=m.bounded_application_exact_spatial_occurrences,
             bounded_application_symbolic_action_nodes=m.bounded_application_symbolic_action_nodes,
             bounded_application_jump_entries=m.bounded_application_jump_entries,
@@ -372,10 +344,6 @@ def main() -> None:
                 <= r.temporal_local_action_class_bound
                 for r in rows
             ),
-            "temporal_quotient_class_bounds_are_generation_independent": (
-                len({r.temporal_quotient_state_class_bound for r in rows}) == 1
-                and len({r.temporal_quotient_action_class_bound for r in rows}) == 1
-            ),
             "spatial_occurrence_accounting_is_exact": all(
                 r.resource_audit_complete == 1 and r.resource_accounting_mismatch == 0
                 for r in rows
@@ -393,9 +361,6 @@ def main() -> None:
                 == r.application_program_nodes
                 and r.cache_slots == r.resource_observed_entries
                 for r in rows
-            ),
-            "symbolic_action_closure_has_no_fixed_finite_bound": all(
-                r.temporal_quotient_action_class_bound == 0 for r in rows
             ),
             "primitive_branch_work_is_reported_separately": all(
                 r.bounded_application_primitive_step_evaluations

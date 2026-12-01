@@ -974,7 +974,6 @@ class ReverseAddPoweredTerm:
             compose_operations=self.compose_operations,
             syntax_depth_bound=self.syntax_depth_bound,
             descriptor_bits=self.descriptor_bits,
-            spacetime_carry_direction="lsd-to-msd",
         )
 
 

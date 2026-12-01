@@ -15,62 +15,35 @@ class ReverseAddPowerMetrics(LedgerMetrics):
     syntax_depth_bound: int
     descriptor_bits: int
     point_queries: int
-    run_action_cache_entries: int | None
     retained_execution_nodes: int
     canonical_program_word_roots: int
     left_boundary_residuals: int
     right_boundary_residuals: int
-    hashlife_section_cache_entries: int = 0
-    hashlife_section_cache_hits: int = 0
-    hashlife_tile_roots: int = 0
-    hashlife_leaf_cache_entries: int = 0
-    hashlife_leaf_cache_hits: int = 0
-    hashlife_boundary_cache_entries: int = 0
-    hashlife_boundary_cache_hits: int = 0
-    hashlife_forest_chunks: int = 0
-    hashlife_max_level: int = 0
-    hashlife_temporal_leaf_applications: int = 0
-    hashlife_high_level_tile_hits: int = 0
-    hashlife_finite_action_unique: int = 0
-    hashlife_finite_action_alias_hits: int = 0
-    hashlife_finite_action_tile_hits: int = 0
-    hashlife_finite_action_retained_entries: int = 0
-    hashlife_finite_action_mirror_alias_hits: int = 0
-    hashlife_finite_action_conjugate_alias_hits: int = 0
-    hashlife_peak_live_tile_roots: int = 0
-    hashlife_tile_observations: int = 0
-    hashlife_direct_powered_point_queries: int = 0
-    spacetime_primitive_field_steps: int | None = None
-    spacetime_primitive_slab_steps: int | None = None
-    spacetime_slab_jump_entries: int | None = None
-    spacetime_jump_entries: int | None = None
-    spacetime_affine_apply_entries: int | None = None
-    spacetime_carry_projection_entries: int | None = None
-    spacetime_carry_projection_hits: int | None = None
-    spacetime_carry_unique_actions: int | None = None
-    spacetime_carry_action_alias_hits: int | None = None
-    spacetime_carry_mirror_alias_hits: int | None = None
-    spacetime_carry_conjugate_alias_hits: int | None = None
-    spacetime_domain_canonical_refs: int | None = None
-    spacetime_finite_cell_alphabet: int | None = None
-    spacetime_carry_direction: str = "lsd-to-msd"
-    spacetime_terminal_projection_entries: int | None = None
-    spacetime_forcing_classes: int | None = None
-    spacetime_forcing_history_aliases: int | None = None
-    spacetime_forcing_source_hits: int | None = None
-    spacetime_forcing_carry_behavior_classes: int | None = None
-    spacetime_forcing_carry_behavior_aliases: int | None = None
-    spacetime_primitive_forcing_steps: int | None = None
-    spacetime_forcing_jump_entries: int | None = None
-    spacetime_forcing_occurrences: int | None = None
-    spacetime_forcing_action_aliases: int | None = None
-    spacetime_forcing_successor_conflicts: int | None = None
-    spacetime_forcing_exact_target_conflicts: int | None = None
+    section_cache_entries: int = 0
+    section_cache_hits: int = 0
+    canonical_tile_roots: int = 0
+    leaf_word_cache_entries: int = 0
+    leaf_word_cache_hits: int = 0
+    boundary_cache_entries: int = 0
+    boundary_cache_hits: int = 0
+    dyadic_forest_chunks: int = 0
+    dyadic_max_level: int = 0
+    temporal_leaf_applications: int = 0
+    high_level_tile_hits: int = 0
+    finite_action_unique: int = 0
+    finite_action_alias_hits: int = 0
+    finite_action_tile_hits: int = 0
+    finite_action_retained_entries: int = 0
+    finite_action_mirror_alias_hits: int = 0
+    finite_action_conjugate_alias_hits: int = 0
+    peak_live_tile_roots: int = 0
+    tile_observations: int = 0
+    direct_powered_point_queries: int = 0
     canonical_spacetime_macrocell_roots: int = 0
     spacetime_tile_output_entries: int = 0
     spacetime_tile_output_max_level: int = 0
     spacetime_temporal_absorption_max: int = 0
-    hashlife_high_level_tile_misses: int = 0
+    high_level_tile_misses: int = 0
     retained_cache_entries: int = 0
     raw_spacetime_boundary_cache_entries: int = 0
     retained_cache_accounting_delta: int = 0

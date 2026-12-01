@@ -31,13 +31,8 @@ class HashLifeBehaviorMetrics(LedgerMetrics):
     temporal_cell_payload_bits: int
     temporal_residue_prime: int
     temporal_residue_precision: int
-    temporal_residue_classes: int
     temporal_symbolic_exponent_fields: int
-    temporal_quotient_state_class_bound: int
-    # Zero means no finite bound on the symbolic composed-action closure.
-    temporal_quotient_action_class_bound: int
     temporal_local_action_class_bound: int
-    temporal_quotient_descriptor_bits_bound: int
     temporal_cocycle_weight_fields: int
 
     compiler_temporal_state_nodes: int
@@ -52,21 +47,9 @@ class HashLifeBehaviorMetrics(LedgerMetrics):
     spatial_occurrence_action_nodes: int
     spatial_occurrence_recursive_state_action_shared_nodes: int
     spatial_occurrence_description_nodes: int
-    # These legacy category counts are unavailable until a source audit
-    # classifies individual retained payloads into the named categories.
-    unquotiented_recursive_application_state_nodes: int | None
-    unquotiented_recursive_application_action_nodes: int | None
-    unquotiented_recursive_application_description_nodes: int | None
     execution_memo_entries: int
     retained_effect_memo_entries: int
-    recursive_spatial_residual_max_extent: int
-    recursive_spatial_residual_max_depth: int
-    recursive_boundary_wrapper_nodes: int | None
     spatial_occurrence_accounting_delta: int
-    raw_temporal_scalar_length_fields: int | None
-    raw_temporal_span_fields: int | None
-    raw_spatial_occurrence_scalar_extent_fields: int | None
-    eager_spatial_observer_fields: int | None
     carry_port_function_class_bound: int = 0
     spatial_interval_action_classes: int = 0
     spatial_interval_action_class_bound: int = 0

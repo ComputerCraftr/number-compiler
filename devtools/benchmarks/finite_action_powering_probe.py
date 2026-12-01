@@ -50,36 +50,15 @@ def _reverse_rows() -> list[dict[str, int | bool | str | None]]:
         if digit != want:
             raise AssertionError((generation, position, digit, want))
         metrics = term.metrics()
-        if metrics.hashlife_temporal_leaf_applications:
+        if metrics.temporal_leaf_applications:
             raise AssertionError(("production-replayed-t2", generation))
-        if metrics.spacetime_carry_direction != "lsd-to-msd":
-            raise AssertionError(metrics.spacetime_carry_direction)
         rows.append(
             {
                 "generation": generation,
                 "position": position,
                 "digit": digit,
-                "t2_leaf_applications": metrics.hashlife_temporal_leaf_applications,
+                "t2_leaf_applications": metrics.temporal_leaf_applications,
                 "retained_normalized_action_nodes": metrics.retained_execution_nodes,
-                "finite_cell_alphabet": metrics.spacetime_finite_cell_alphabet,
-                "carry_direction": metrics.spacetime_carry_direction,
-                "carry_unique_actions": metrics.spacetime_carry_unique_actions,
-                "carry_action_alias_hits": metrics.spacetime_carry_action_alias_hits,
-                "mirror_alias_hits": metrics.spacetime_carry_mirror_alias_hits,
-                "conjugate_alias_hits": metrics.spacetime_carry_conjugate_alias_hits,
-                "primitive_field_steps": metrics.spacetime_primitive_field_steps,
-                "primitive_slab_steps": metrics.spacetime_primitive_slab_steps,
-                "primitive_forcing_steps": metrics.spacetime_primitive_forcing_steps,
-                "slab_jump_entries": metrics.spacetime_slab_jump_entries,
-                "forcing_jump_entries": metrics.spacetime_forcing_jump_entries,
-                "jump_entries": metrics.spacetime_jump_entries,
-                "forcing_action_classes": metrics.spacetime_forcing_classes,
-                "forcing_occurrences": metrics.spacetime_forcing_occurrences,
-                "forcing_action_aliases": metrics.spacetime_forcing_action_aliases,
-                "forcing_history_aliases": metrics.spacetime_forcing_history_aliases,
-                "forcing_source_hits": metrics.spacetime_forcing_source_hits,
-                "forcing_carry_behavior_classes": metrics.spacetime_forcing_carry_behavior_classes,
-                "forcing_carry_behavior_aliases": metrics.spacetime_forcing_carry_behavior_aliases,
             }
         )
     return rows

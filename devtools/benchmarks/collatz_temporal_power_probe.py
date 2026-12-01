@@ -134,7 +134,6 @@ def projection_rows() -> list[dict[str, object]]:
             raise AssertionError((steps, low, expected))
         first_publications = dict(term.resource_ledger.counters)
         metrics = term.metrics()
-        behavior = term.behavior_metrics()
         if term.digit(0) != low:
             raise AssertionError(("source-image-replay-mismatch", steps, low))
         replay_publications = term.resource_ledger.counters
@@ -313,7 +312,6 @@ def projection_rows() -> list[dict[str, object]]:
                 "field_image_nodes": metrics.field_image_nodes,
                 "field_interface_nodes": metrics.field_interface_nodes,
                 "total_internal_action_work": metrics.total_internal_action_work,
-                "unquotiented_recursive_application_nodes": behavior.unquotiented_recursive_application_description_nodes,
             }
         )
     return rows

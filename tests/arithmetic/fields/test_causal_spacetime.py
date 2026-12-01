@@ -97,8 +97,6 @@ def test_reverse_powered_point_normalizes_only_the_target_digit(
     for position in (0, len(expected) // 2, len(expected) - 1):
         assert term.digit(position) == expected[position]
     assert term.width() == len(expected)
-    assert term.metrics().spacetime_carry_direction == "lsd-to-msd"
-    assert term.metrics().spacetime_terminal_projection_entries is None
 
 
 def test_collatz_spacetime_one_event_is_canonical_field_arithmetic_without_scalar_materialization(

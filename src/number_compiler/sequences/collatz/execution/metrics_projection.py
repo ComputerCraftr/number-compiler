@@ -40,11 +40,6 @@ def project_collatz_term_metrics(
                 _collatz_keys.COLLATZ_PHYSICAL_FACTORED_OUTPUT_COMPILATIONS, 0
             )
         ),
-        collatz_physical_joint_output_tables_elided=(
-            point.resource_work_counters.get(
-                _collatz_keys.COLLATZ_PHYSICAL_JOINT_OUTPUT_TABLES_ELIDED, 0
-            )
-        ),
     )
 
 

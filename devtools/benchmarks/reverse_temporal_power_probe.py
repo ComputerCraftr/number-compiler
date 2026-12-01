@@ -102,7 +102,6 @@ def production_projection_rows() -> list[dict[str, object]]:
                 ("runtime-image-replay-mismatch", generation, position)
             )
         after_replay = term.resource_ledger.counters
-        behavior = term.behavior_metrics()
         audit, audit_seconds, audit_work = explicit_resource_audit(term.resource_ledger)
         counters = metrics.resource_work_counters
         source_publications = counters.get("source_image_publications", 0)
@@ -177,7 +176,6 @@ def production_projection_rows() -> list[dict[str, object]]:
                 "explicit_resource_audit_work_counters": audit_work,
                 "projection_seconds": elapsed,
                 "recursive_value_cache_entries": metrics.recursive_value_cache_entries,
-                "unquotiented_recursive_application_nodes": behavior.unquotiented_recursive_application_description_nodes,
                 "whole_word_sweeps": metrics.whole_word_sweeps,
                 "whole_word_symbol_visits": metrics.whole_word_symbol_visits,
                 "proof_machine_applications": metrics.proof_machine_applications,

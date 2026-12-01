@@ -205,7 +205,6 @@ def test_unrelated_index_work_cannot_change_an_existing_index_metrics() -> None:
         "resource_ledger_entries",
         "resource_ledger_nodes",
         "composition_requests",
-        "spacetime_primitive_field_steps",
         "symbolic_port_queries",
     ):
         assert getattr(before, name) == getattr(after, name)

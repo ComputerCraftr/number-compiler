@@ -25,14 +25,11 @@ def collect_behavior_metrics(index: HashLifeBlockIndex) -> HashLifeBehaviorMetri
 
     family = "generic-tile-hashlife"
     horizon = bits = local_bound = symbolic_exponents = cocycle_fields = 0
-    state_bound = action_bound = 0
     carry_function_bound = interval_bound = interval_classes = 0
     certificate = index_snapshot.certificate
     tile_runtime = type(index_snapshot.lazy_application) is TileProjection
     if certificate is not None and tile_runtime:
         family = f"{certificate.family}-tile-hashlife"
-        state_bound = report.local_interface_nodes
-        action_bound = report.field_action_nodes
         if certificate.family == "reverse-add":
             from number_compiler.arithmetic.carry.event_memory import (
                 event_memory_horizon,
@@ -64,12 +61,8 @@ def collect_behavior_metrics(index: HashLifeBlockIndex) -> HashLifeBehaviorMetri
         spatial_interval_action_class_bound=interval_bound,
         temporal_residue_prime=0,
         temporal_residue_precision=0,
-        temporal_residue_classes=0,
         temporal_symbolic_exponent_fields=symbolic_exponents,
-        temporal_quotient_state_class_bound=state_bound,
-        temporal_quotient_action_class_bound=action_bound,
         temporal_local_action_class_bound=local_bound,
-        temporal_quotient_descriptor_bits_bound=0,
         temporal_cocycle_weight_fields=cocycle_fields,
         compiler_temporal_state_nodes=0,
         compiler_temporal_action_nodes=report.compiler_program_nodes,
@@ -94,19 +87,9 @@ def collect_behavior_metrics(index: HashLifeBlockIndex) -> HashLifeBehaviorMetri
             + report.spatial_action_program_nodes
             + report.diamond_cell_nodes
         ),
-        unquotiented_recursive_application_state_nodes=None,
-        unquotiented_recursive_application_action_nodes=None,
-        unquotiented_recursive_application_description_nodes=None,
         execution_memo_entries=report.resource_ledger_entries,
         retained_effect_memo_entries=baseline.get("retained_cache_entries", 0),
-        recursive_spatial_residual_max_extent=0,
-        recursive_spatial_residual_max_depth=0,
-        recursive_boundary_wrapper_nodes=None,
         spatial_occurrence_accounting_delta=report.resource_accounting_mismatch,
-        raw_temporal_scalar_length_fields=None,
-        raw_temporal_span_fields=None,
-        raw_spatial_occurrence_scalar_extent_fields=None,
-        eager_spatial_observer_fields=None,
     )
     values = ledger_fields_from(report)
     for name in (

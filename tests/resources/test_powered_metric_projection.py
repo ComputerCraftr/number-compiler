@@ -30,11 +30,6 @@ def test_every_shared_metric_is_forwarded_without_positional_zeros(
         point,
         {
             **observations,
-            "resource_work_counters": {
-                "spacetime_primitive_field_steps": 17,
-                "spacetime_forcing_classes": 23,
-                "run_action_cache_entries": 29,
-            },
         },
     )
     metadata: dict[str, object] = {
@@ -45,7 +40,7 @@ def test_every_shared_metric_is_forwarded_without_positional_zeros(
         "descriptor_bits": 19,
     }
     if kind is ReverseAddPowerMetrics:
-        metadata.update(base=10, generation=16, spacetime_carry_direction="lsd-to-msd")
+        metadata.update(base=10, generation=16)
     else:
         metadata.update(steps=16)
     report = project_powered_metrics(kind, point, **metadata)
@@ -56,12 +51,9 @@ def test_every_shared_metric_is_forwarded_without_positional_zeros(
     assert report.resource_work_counters is point.resource_work_counters
     if kind is ReverseAddPowerMetrics:
         assert isinstance(report, ReverseAddPowerMetrics)
-        assert report.hashlife_tile_roots == point.canonical_tile_roots
-        assert report.hashlife_leaf_cache_entries == point.leaf_word_cache_entries
-        assert report.hashlife_section_cache_hits == point.section_cache_hits
-        assert report.spacetime_primitive_field_steps == 17
-        assert report.spacetime_forcing_classes == 23
-        assert report.run_action_cache_entries == 29
+        assert report.canonical_tile_roots == point.canonical_tile_roots
+        assert report.leaf_word_cache_entries == point.leaf_word_cache_entries
+        assert report.section_cache_hits == point.section_cache_hits
 
 
 def test_unknown_powered_metadata_is_not_silently_dropped() -> None:
@@ -89,7 +81,7 @@ def test_unindexed_metrics_preserve_actual_point_work_without_new_queries() -> N
     assert after.point_queries == 14
 
 
-def test_uninstrumented_retired_powered_counters_are_unavailable() -> None:
+def test_retired_powered_counters_are_absent_without_running_queries() -> None:
     from number_compiler.sequences.reverse_add.execution.power import (
         ReverseAddPoweredTerm,
     )
@@ -97,7 +89,7 @@ def test_uninstrumented_retired_powered_counters_are_unavailable() -> None:
     term = ReverseAddPoweredTerm(196, 16)
     before = dict(term.resource_ledger.counters)
     report = term.metrics()
-    assert report.run_action_cache_entries is None
-    assert report.spacetime_primitive_field_steps is None
-    assert report.spacetime_forcing_classes is None
+    assert not hasattr(report, "run_action_cache_entries")
+    assert not hasattr(report, "spacetime_primitive_field_steps")
+    assert report.point_queries == 0
     assert dict(term.resource_ledger.counters) == before

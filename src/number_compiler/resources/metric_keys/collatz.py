@@ -209,9 +209,6 @@ COLLATZ_PHYSICAL_EVENT_SOURCE_READS_ELIDED: Final = (
 COLLATZ_PHYSICAL_FACTORED_OUTPUT_COMPILATIONS: Final = (
     "collatz_physical_factored_output_compilations"
 )
-COLLATZ_PHYSICAL_JOINT_OUTPUT_TABLES_ELIDED: Final = (
-    "collatz_physical_joint_output_tables_elided"
-)
 COLLATZ_PHYSICAL_TAPE_WIDTH_COMPOSITIONS: Final = (
     "collatz_physical_tape_width_compositions"
 )
@@ -567,8 +564,6 @@ COLLATZ_TWO_SIDED_CYLINDER_OPERAND_BITS: Final = (
 COLLATZ_RADIX6_COVERAGE_EVALUATIONS: Final = "collatz_radix6_coverage_evaluations"
 COLLATZ_RADIX6_COVERAGE_OPERAND_BITS: Final = "collatz_radix6_coverage_operand_bits"
 DIRECT_POWERED_POINT_QUERIES: Final = "direct_powered_point_queries"
-PHYSICAL_CYCLE_ACTION_VISITS: Final = "physical_cycle_action_visits"
-PHYSICAL_CYCLE_SOURCE_CERTIFICATIONS: Final = "physical_cycle_source_certifications"
 TEMPORAL_PARENT_LATE_DUPLICATE_REDUCTIONS: Final = (
     "temporal_parent_late_duplicate_reductions"
 )

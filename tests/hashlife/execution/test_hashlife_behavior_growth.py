@@ -13,8 +13,6 @@ from tests.support.source_image_assertions import assert_source_image_behavior
 def test_collatz_hashlife_reports_source_image_work() -> None:
     _, after = assert_source_image_behavior(PoweredCollatzTerm(27, 64))
     assert after.temporal_quotient_family == "collatz-dyadic-source-image"
-    assert after.temporal_quotient_state_class_bound == 0
-    assert after.temporal_quotient_action_class_bound == 0
     assert after.seed_application_temporal_action_nodes > 0
     assert after.seed_application_temporal_description_nodes > 0
     counters = after.resource_work_counters

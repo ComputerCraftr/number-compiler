@@ -21,7 +21,6 @@ class CollatzPhysicalBlockMetrics(LedgerMetrics):
     direct_powered_point_queries: int
     temporal_leaf_applications: int
     collatz_physical_factored_output_compilations: int = 0
-    collatz_physical_joint_output_tables_elided: int = 0
     canonical_spacetime_macrocell_roots: int = 0
     spacetime_tile_output_entries: int = 0
     spacetime_tile_output_max_level: int = 0

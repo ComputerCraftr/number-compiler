@@ -108,11 +108,10 @@ def test_reverse_q19_completed_occurrence_reuses_public_projection() -> None:
     summary = q19_owner.published_word_summary(occurrence.root)
     assert summary.symbols == (occurrence.pair_width + 1) // 2
     assert (
-        metrics.hashlife_boundary_cache_entries <= 4 * term.maximum_width.bit_length()
+        metrics.boundary_cache_entries <= 4 * term.maximum_width.bit_length()
     )
-    assert metrics.hashlife_section_cache_entries == 0
-    assert metrics.hashlife_leaf_cache_entries == 0
-    assert metrics.spacetime_carry_direction == "lsd-to-msd"
+    assert metrics.section_cache_entries == 0
+    assert metrics.leaf_word_cache_entries == 0
     assert workspace is term.published_workspace
 
 

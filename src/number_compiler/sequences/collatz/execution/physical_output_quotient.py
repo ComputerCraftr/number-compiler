@@ -77,7 +77,6 @@ def collatz_physical_leaf_output(
     )
     result = bits.select(consumes_right, shifted, local)
     bits.ledger.bump(_collatz_keys.COLLATZ_PHYSICAL_FACTORED_OUTPUT_COMPILATIONS)
-    bits.ledger.bump(_collatz_keys.COLLATZ_PHYSICAL_JOINT_OUTPUT_TABLES_ELIDED)
     return result
 
 

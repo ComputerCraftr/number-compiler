@@ -72,7 +72,6 @@ def projection_accounting(metrics: LedgerMetrics) -> dict[str, int]:
         "reverse_morphism_directional_compositions",
         "reverse_morphism_leaf_bindings",
         "collatz_physical_factored_output_compilations",
-        "collatz_physical_joint_output_tables_elided",
         "collatz_physical_event_source_reads_elided",
         "reverse_threshold_summary_requests",
         "reverse_threshold_summary_known_missing_probe_elisions",

@@ -17,7 +17,5 @@ def test_reverse_source_image_reports_exact_output_and_publications() -> None:
     _, after = assert_source_image_behavior(term)
     assert after.temporal_quotient_family == "reverse-add-source-cylinder"
     assert event_memory_horizon(10) == 20
-    assert after.temporal_quotient_state_class_bound == 0
-    assert after.temporal_quotient_action_class_bound == 0
     assert after.field_action_nodes == 0
     assert after.higher_concrete_operation_evaluations == 0

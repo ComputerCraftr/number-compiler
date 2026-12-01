@@ -19,7 +19,6 @@ def test_reverse_temporal_binary_operator_construction_is_logarithmic_and_lazy()
         assert metrics.operator_nodes <= 4 * bits
         assert metrics.compose_operations <= 4 * bits
         assert metrics.point_queries == 0
-        assert metrics.run_action_cache_entries is None
 
 
 @pytest.mark.validation
