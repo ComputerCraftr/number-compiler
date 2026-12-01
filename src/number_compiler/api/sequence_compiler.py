@@ -402,9 +402,6 @@ class CanonicalSequenceCompiler:
             bits = pair_plane_bits(spec.base)
         else:
             bits = 0
-        live_avg: float | None = None
-        live_max: int | None = None
-        live_ratio: float | None = None
         # Full symmetric pair roots already carry a constant-size BlockSummary.
         # Project its first reset/relationship directly: no growth bit-vector or
         # positional carry scan is retained for the branch decision.
@@ -472,9 +469,6 @@ class CanonicalSequenceCompiler:
         return ReverseAddCompilation(
             spec,
             terms,
-            live_avg,
-            live_max,
-            live_ratio,
             tuple(cyclotomic),
             radial_modes,
             growth_state_classes,

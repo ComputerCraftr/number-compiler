@@ -83,9 +83,9 @@ def test_package_import_and_cold_warm_queries_work_with_proof_imports_blocked() 
             assert term.metrics().exact_endpoint_nodes == 0
         from number_compiler import CanonicalSequenceCompiler, ReverseAddSequenceSpec
         diagnostic = CanonicalSequenceCompiler().compile_diagnostic(ReverseAddSequenceSpec(196, 10, 24))
-        assert diagnostic.live_rows_average is None
-        assert diagnostic.live_rows_max is None
-        assert diagnostic.carry_reset_max_bits is None
+        assert not hasattr(diagnostic, "live_rows_average")
+        assert not hasattr(diagnostic, "live_rows_max")
+        assert not hasattr(diagnostic, "carry_reset_max_bits")
         collatz = PoweredCollatzTerm(27, 16)
         assert collatz.digit(0) == collatz.digit(0)
         assert collatz.width() == collatz.width()

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass
 
 from devtools.verification import require_exact_oracle
 from devtools.verification.carry_action_quotient import CarryResetSignature
@@ -16,7 +16,19 @@ from number_compiler.arithmetic.carry.event_memory import (
 from number_compiler.arithmetic.fields.radix import reverse_pair_sums
 
 
-def with_carry_diagnostics(compilation: ReverseAddCompilation) -> ReverseAddCompilation:
+@dataclass(frozen=True, slots=True)
+class ReverseAddCarryDiagnostics:
+    """Independent carry-history measurements for one admitted compilation."""
+
+    live_rows_average: float | None
+    live_rows_max: int | None
+    live_carry_bits_ratio: float | None
+    carry_reset_max_bits: int
+
+
+def with_carry_diagnostics(
+    compilation: ReverseAddCompilation,
+) -> ReverseAddCarryDiagnostics:
     """Return independent proof metrics without changing production caches."""
     require_exact_oracle()
     spec = compilation.spec
@@ -50,8 +62,7 @@ def with_carry_diagnostics(compilation: ReverseAddCompilation) -> ReverseAddComp
         average = sum(counts) / len(counts)
         maximum = max(counts)
         ratio = live_bits / fixed_bits if fixed_bits else 1.0
-    return replace(
-        compilation,
+    return ReverseAddCarryDiagnostics(
         live_rows_average=average,
         live_rows_max=maximum,
         live_carry_bits_ratio=ratio,

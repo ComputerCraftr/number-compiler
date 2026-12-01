@@ -230,14 +230,10 @@ class RadixTermMetrics:
 class ReverseAddCompilation:
     spec: ReverseAddSequenceSpec
     terms: tuple[RadixTermMetrics, ...]
-    live_rows_average: float | None
-    live_rows_max: int | None
-    live_carry_bits_ratio: float | None
     cyclotomic_memory_max: tuple[tuple[int, int], ...]
     cyclotomic_radial_modes: tuple[PowerTwoCyclotomicRadialQuotient, ...] = ()
     growth_state_classes: int = 0
     growth_state_max_bits: int = 0
-    carry_reset_max_bits: int | None = None
     symmetry_frame_modes: tuple[ReverseAddSymmetryLinearAction, ...] = ()
 
     @property

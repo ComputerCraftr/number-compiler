@@ -84,7 +84,8 @@ def main() -> None:
     r_spec = ReverseAddSequenceSpec(196, 10, 64)
     r_sem = compiler.compile(r_spec)
     with exact_oracle():
-        r_diag = with_carry_diagnostics(compiler.compile_diagnostic(r_spec))
+        r_diag = compiler.compile_diagnostic(r_spec)
+        carry_diagnostics = with_carry_diagnostics(r_diag)
 
     c_spec = CollatzSequenceSpec(27, 6, 200)
     c_sem = compiler.compile(c_spec)
@@ -122,8 +123,7 @@ def main() -> None:
         ),
         "semantic_primary_jets": sum(t.primary_jet is not None for t in r_sem.terms),
         "diagnostic_primary_jets": sum(t.primary_jet is not None for t in r_diag.terms),
-        "semantic_carry_reset_max_bits": r_sem.carry_reset_max_bits,
-        "diagnostic_carry_reset_max_bits": r_diag.carry_reset_max_bits,
+        "diagnostic_carry_reset_max_bits": carry_diagnostics.carry_reset_max_bits,
         "growth_state_max_bits": r_sem.growth_state_max_bits,
         "growth_state_classes": r_sem.growth_state_classes,
         "growth_tuple_retained": "growths" in type(r_sem).__dataclass_fields__,

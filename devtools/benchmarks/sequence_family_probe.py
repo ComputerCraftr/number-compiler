@@ -42,8 +42,7 @@ def _reverse_worker() -> WorkerReport:
     for base in bases:
         for seed in seeds:
             result = compiler.compile_diagnostic(ReverseAddSequenceSpec(seed, base, 24))
-            if base >= 3:
-                result = with_carry_diagnostics(result)
+            carry = with_carry_diagnostics(result) if base >= 3 else None
             rows.append(
                 {
                     "seed": seed,
@@ -54,13 +53,19 @@ def _reverse_worker() -> WorkerReport:
                     "final_formula_description_bits": result.terms[
                         -1
                     ].formula_description_bits,
-                    "live_rows_average": result.live_rows_average,
-                    "live_rows_max": result.live_rows_max,
-                    "live_carry_bits_ratio": result.live_carry_bits_ratio,
+                    "live_rows_average": None
+                    if carry is None
+                    else carry.live_rows_average,
+                    "live_rows_max": None if carry is None else carry.live_rows_max,
+                    "live_carry_bits_ratio": None
+                    if carry is None
+                    else carry.live_carry_bits_ratio,
                     "cyclotomic_memory_max": dict(result.cyclotomic_memory_max),
                     "growth_state_classes": result.growth_state_classes,
                     "growth_state_max_bits": result.growth_state_max_bits,
-                    "carry_reset_max_bits": result.carry_reset_max_bits,
+                    "carry_reset_max_bits": None
+                    if carry is None
+                    else carry.carry_reset_max_bits,
                 }
             )
     return {"rows": rows, "cache_entries": compiler.cache_size}
