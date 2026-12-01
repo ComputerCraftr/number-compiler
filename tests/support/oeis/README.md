@@ -8,7 +8,7 @@ data or proof authority and are excluded from the wheel.
 
 ## Finite extracts
 
-Retrieved on 2026-11-29 except for the four rows identified below. Each
+Retrieved on 2026-11-29 except for the rows identified below. Each
 extract retains only the listed data rows from the linked b-file. Original
 indices and values are preserved, with whitespace normalized as needed and
 source comments omitted. The local loader verifies the extracted bytes
@@ -29,11 +29,13 @@ against [SHA256SUMS](SHA256SUMS).
 | [A036447](https://oeis.org/A036447) | [b036447.txt](https://oeis.org/A036447/b036447.txt) | 0 | 0–16 | Seed 1, double then reverse decimal digits. Live `2rev10` tick `n + 1` equals `2 * a(n)`. |
 | [A045539](https://oeis.org/A045539) | [b045539.txt](https://oeis.org/A045539/b045539.txt) | 0 | 0–16 | Seed 1, multiply by five then reverse decimal digits. Live `5rev10` tick `n + 1` equals `5 * a(n)`. |
 | [A065318](https://oeis.org/A065318) | [b065318.txt](https://oeis.org/A065318/b065318.txt) | 1 | 1–8 | Decimal seeds whose first palindrome occurs after exactly 24 reverse/add ticks. The row index orders the seeds. |
+| [A400003](https://oeis.org/A400003) | [b400003.txt](https://oeis.org/A400003/b400003.txt) | 1 | 1–314 | One-based fork choices of the infinite decimal comma path from 20, where 0 selects the smaller child. |
 | [A386792](https://oeis.org/A386792) | [b386792.txt](https://oeis.org/A386792/b386792.txt) | 0 | 0–32 | Antihydra arithmetic state `a` from 8, indexed by arithmetic returns. |
 
 The extracts retrieved on 2026-11-30 are A000351 (b-file by T. D. Noe),
-A036447 (Harvey P. Dale), A045539 (Alois P. Heinz), and A065318
-(Vincenzo Librandi). The A006960 b-file credits T. D. Noe and Michael Lee.
+A036447 (Harvey P. Dale), A045539 (Alois P. Heinz), A065318
+(Vincenzo Librandi), and A400003 (Paul G. Roberts). The A400003 table was
+previously published as A399179 and retains its original one-based indices. The A006960 b-file credits T. D. Noe and Michael Lee.
 
 The Mersenne-prime extracts give positive controls only. The Fermat values give
 arithmetic controls only. The Antihydra extract supplies no tape or ledger data.
@@ -56,7 +58,8 @@ runtime path.
 | Binary ×5 reversal arithmetic | Literal comparison | The generic radix reversal and multiply formula compose against a binary string oracle. The CLI registry exposes `5rev10`. |
 | Collatz physical ticks, accelerated events and radix projections | A008884 orbit and A006577 first-1 ticks | Literal parity and halving oracles check event words, arithmetic and transport. Radix 2, 3 and multiples of 6 are views of the same ordinary trajectory. |
 | Antihydra arithmetic, tape, safety and Mahler CF | A386792 arithmetic returns, A000351 CF source powers | Tape, clock and guarded arithmetic retain literal checks. CF tests cut significant `5^n` digits for the cylinder, equivalent moving windows of `5^n` and `2^(-n)`, and zero-filled fixed-cut residues. The digit-to-coefficient map adds one at every position. The 539/540 boundary and specialized consumer tests remain. |
-| Comma `a367620`, gap and first-stop projections | A367620 for one-based terms | Literal fork, gap and stop oracles exercise the other projections and certificate checks. |
+| Comma `comma`, gap and first-stop projections | A367620 for one-based terms | Literal fork, gap and stop oracles exercise the other projections and certificate checks. |
+| Comma `comma-branches` | A400003 for one-based fork decisions | The published 314-row table tests one period and independent periodic controls test the wrap. |
 | Prime selection and inclusive rank | A000040 and A000720 | Existing source and wheel tests cover shifted starts, coordinates, rank and prefix consumers. |
 | Fermat and Mersenne endpoint, primality, factor and root views | A000215, A000225, A000043 and A000668 | Existing exact formula and certificate tests cover the other number-theory outputs. |
 
