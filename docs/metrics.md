@@ -36,6 +36,7 @@ their separately sourced construction and specialization work.
 | `prime_arithmetic_bit_work`, `prime_parent_gap_positions_materialized` | Prime selection owner, operand-bit work and materialized gap positions | Prime request before disposal, live work. Null for other families. |
 | `prime_admission_work`, `prime_request_allocations`, `prime_scheduler_work`, `prime_scheduler_peak_entries` | Prime selection owner, admission operations, allocations, scheduler work and peak entries | Prime request before disposal, live work. Null for other families. |
 | `prime_scheduler_counters` | Prime selection owner's named scheduler counters | Prime request before disposal, live work. Null for other families. |
+| `prime_native_work`, `prime_native_peak_rows` | Native balanced-count owner, native budget units and peak live rows | Prime request before disposal. Null without native execution. Separate from successor scheduler work and peak entries. |
 | `prime_birth_innovation_collapses`, `prime_birth_innovation_stages` | Prime selection owner's measured collapse and stage counts | Prime request before disposal, live work. Null for other families. |
 | `shared_cache_hits`, `shared_cache_misses`, `shared_cache_entries`, `shared_cache_bytes`, `shared_cache_evictions`, `shared_cache_bypasses`, `shared_cache_publications` | Prime selection owner's process-cache lease statistics, measured in events, retained entries or bytes | Prime request before disposal. Null where the family adapter supplies no lease measurements. |
 | `descriptor_reporting.field_reads`, `descriptor_reporting.counter_items_copied` | CLI serializer, fields inspected and prime scheduler entries copied | Reporting work for this snapshot. The latter is null when prime scheduler counters are unavailable. |
@@ -43,6 +44,11 @@ their separately sourced construction and specialization work.
 | `execution_metrics` | Existing family ledger, collected without issuing an action | Query-ledger snapshot, live work and resource state. Null when no ledger exists. |
 | `process_cache` | Existing process-cache snapshot | Process aggregate, not attributable to one query. Null when no cache exists. |
 | `source_work` | Direct OEIS source owner's existing ledger counters | Query-local event, physical tick or owner-specific unit identified by each counter name. Only emitted for requested direct-route metrics. |
+
+`prime_request_allocations` is null because request-end retention does not
+measure cumulative allocations. `prime_retained_entries` still reports live
+items at the snapshot. A prime query with `--no-value --info metrics` returns a
+request snapshot without running selection merely to populate the report.
 
 All registered OEIS commands accept `--info metrics`. Fixed-source term
 routes use their normal family owner. The two multiply-then-reverse routes

@@ -143,6 +143,36 @@ def test_prime_cli_reports_real_descriptor_work_without_parent_gaps(
     assert metrics["prime_parent_gap_positions_materialized"] == 0
 
 
+def test_metrics_without_value_does_not_select_prime(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def forbidden(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("metrics-only query selected a prime")
+
+    monkeypatch.setattr(NumberCompiler, "project", forbidden)
+    assert (
+        cli.main(
+            [
+                "prime",
+                "--nth",
+                "10000",
+                "--no-value",
+                "--info",
+                "metrics",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
+    report = json.loads(capsys.readouterr().out)
+    assert report["value"] is None
+    metrics = report["info"]["metrics"]
+    assert metrics["status"] == "snapshot"
+    assert metrics["index"] == 10000 and metrics["projection_work"] is None
+    assert metrics["execution_metrics_scope"] == "not_requested"
+
+
 def test_prime_api_surfaces_rank_workspace_metrics(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

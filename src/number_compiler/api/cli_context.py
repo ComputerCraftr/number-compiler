@@ -20,6 +20,7 @@ from number_compiler.api.observation_views import ObservationView
 from number_compiler.api.output_schema import JsonValue
 from number_compiler.api.query_types import is_term_query
 from number_compiler.api.registry_adapters import resolve_observation_adapter
+from number_compiler.arithmetic.contracts.family_identity import FamilyId
 from number_compiler.arithmetic.contracts.unresolved_term import UnresolvedSequenceTerm
 
 if TYPE_CHECKING:
@@ -232,7 +233,22 @@ class QueryContext:
             ObservationId.METRICS in requested_info
             and ObservationId.METRICS not in self._info
         ):
-            if index_exponent is None:
+            if (
+                self.request.family is FamilyId.PRIME
+                and self.request.presentation.no_value
+                and self._raw_term is None
+            ):
+                # Prime projection selects the exact value. A report of an
+                # unperformed request must not run selection just to count it.
+                metrics = {
+                    "status": OutputStatus.SNAPSHOT.value,
+                    "metrics_scope": "query_snapshot_only",
+                    "projection_work": None,
+                    "construction_steps": None,
+                    "execution_metrics": None,
+                    "execution_metrics_scope": "not_requested",
+                }
+            elif index_exponent is None:
                 metrics = metrics_json(self.term)
             else:
                 presentation_index: dict[str, int | str] = {
