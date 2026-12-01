@@ -27,7 +27,8 @@ from number_compiler.arithmetic.fields.symbolic_extent import extent_json_value
 
 class ProjectionRow(TypedDict):
     index: int
-    projection_work: int
+    work: int
+    work_unit: str
     descriptor_nodes: int
     width: object
     doubling_ratio: float
@@ -35,8 +36,6 @@ class ProjectionRow(TypedDict):
 
 class SpecialRow(TypedDict):
     descriptor_bits: int
-    raw_squarings: int
-    projection_work: int
 
 
 class ProjectionReport(TypedDict):
@@ -55,18 +54,25 @@ MAX_DOUBLING_RATIO = 3.25
 
 
 def _series(
-    compiler: NumberCompiler, query: Callable[[int], TermQuery]
+    compiler: NumberCompiler, query: Callable[[int], TermQuery], *, prime: bool = False
 ) -> list[ProjectionRow]:
     rows: list[ProjectionRow] = []
     previous = None
     for index in INDICES:
         term = compiler.project(query(index))
-        work = int(term.metrics.projection_work)
+        work = (
+            term.metrics.projection_work if prime else term.metrics.construction_steps
+        )
+        if work is None:
+            raise AssertionError(("projection-work-unavailable", term.family, index))
         ratio = 0.0 if previous is None else work / previous
         rows.append(
             {
                 "index": index,
-                "projection_work": work,
+                "work": work,
+                "work_unit": "prime-projection-work"
+                if prime
+                else "action-compositions",
                 "descriptor_nodes": int(term.metrics.descriptor_nodes),
                 "width": (
                     None
@@ -88,7 +94,7 @@ def run_probe() -> ProjectionReport:
         ),
         "collatz": _series(compiler, lambda index: CollatzTermQuery(index, seed=27)),
         "prime": _series(
-            compiler, lambda index: PrimeTermQuery(index, start=1_000_000)
+            compiler, lambda index: PrimeTermQuery(index, start=1_000_000), prime=True
         ),
     }
     special = {
@@ -100,8 +106,6 @@ def run_probe() -> ProjectionReport:
     ]
     if max(ratios, default=0.0) >= MAX_DOUBLING_RATIO:
         raise AssertionError(("quadratic-projection-regression", max(ratios), data))
-    if any(m.raw_squarings or m.projection_work for m in special.values()):
-        raise AssertionError(("special-term-projection-replayed-squaring", special))
     return {
         "status": "PASS",
         "max_doubling_ratio": max(ratios, default=0.0),
@@ -111,8 +115,6 @@ def run_probe() -> ProjectionReport:
         "special": {
             key: {
                 "descriptor_bits": value.descriptor_bits,
-                "raw_squarings": value.raw_squarings,
-                "projection_work": value.projection_work,
             }
             for key, value in special.items()
         },

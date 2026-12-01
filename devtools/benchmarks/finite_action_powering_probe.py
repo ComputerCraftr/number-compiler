@@ -39,8 +39,8 @@ def _reverse_add_scalar(seed: int, generation: int) -> int:
     return value
 
 
-def _reverse_rows() -> list[dict[str, int | bool | str]]:
-    rows: list[dict[str, int | bool | str]] = []
+def _reverse_rows() -> list[dict[str, int | bool | str | None]]:
+    rows: list[dict[str, int | bool | str | None]] = []
     for generation in (64, 128, 256):
         scalar = _reverse_add_scalar(196, generation)
         term = ReverseAddPoweredTerm(196, generation)

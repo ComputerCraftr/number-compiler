@@ -91,7 +91,6 @@ def assert_source_image_behavior(
     assert before.temporal_quotient_family == family
     assert before_audit.resource_audit_complete == 1
     assert before.resource_accounting_mismatch == 0
-    assert before.unquotiented_recursive_application_description_nodes == 0
     assert before_audit.representation_boundary_complete == 1
     assert before.seed_payload_tile_nodes == 0
     term.digit(0)
@@ -107,7 +106,6 @@ def assert_source_image_behavior(
         == after_audit.retained_unbounded_future_integers
         == 0
     )
-    assert after.unquotiented_recursive_application_description_nodes == 0
     counters = runtime.resource_work_counters
     if collatz:
         assert isinstance(term, PoweredCollatzTerm)

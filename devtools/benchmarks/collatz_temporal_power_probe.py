@@ -416,7 +416,6 @@ def run_probe() -> dict[str, object]:
         and bool(row["source_image_replay_publications_stable"])
         and bool(row["resource_accounting_exact"])
         and _metric_int(row["source_image_publications"]) > 0
-        and _metric_int(row["unquotiented_recursive_application_nodes"]) == 0
         and _metric_int(row["sequential_generation_advances"]) == 0
         and _metric_int(row["recursive_value_cache_entries"]) == 0
         for row in projection

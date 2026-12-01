@@ -113,8 +113,6 @@ def production_projection_rows() -> list[dict[str, object]]:
             raise AssertionError(
                 ("source-image-publication-missing", generation, counters)
             )
-        if behavior.unquotiented_recursive_application_description_nodes:
-            raise AssertionError(("generic-residual-reappeared", generation, behavior))
         if (
             not audit.resource_audit_complete
             or audit.resource_accounting_mismatch

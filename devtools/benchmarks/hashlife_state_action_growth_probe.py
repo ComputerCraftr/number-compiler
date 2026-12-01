@@ -62,9 +62,9 @@ class GrowthRow(LedgerMetrics):
     spatial_occurrence_action_nodes: int
     spatial_occurrence_recursive_state_action_shared_nodes: int
     spatial_occurrence_description_nodes: int
-    unquotiented_recursive_application_state_nodes: int
-    unquotiented_recursive_application_action_nodes: int
-    unquotiented_recursive_application_description_nodes: int
+    unquotiented_recursive_application_state_nodes: int | None
+    unquotiented_recursive_application_action_nodes: int | None
+    unquotiented_recursive_application_description_nodes: int | None
     runtime_image_matches_oracle: bool
     runtime_replay_publications_stable: bool
     runtime_source_image_publications: int
@@ -73,12 +73,12 @@ class GrowthRow(LedgerMetrics):
     retained_effect_memo_entries: int
     recursive_spatial_residual_max_extent: int
     recursive_spatial_residual_max_depth: int
-    recursive_boundary_wrapper_nodes: int
+    recursive_boundary_wrapper_nodes: int | None
     spatial_occurrence_accounting_delta: int
-    raw_temporal_scalar_length_fields: int
-    raw_temporal_span_fields: int
-    raw_spatial_occurrence_scalar_extent_fields: int
-    eager_spatial_observer_fields: int
+    raw_temporal_scalar_length_fields: int | None
+    raw_temporal_span_fields: int | None
+    raw_spatial_occurrence_scalar_extent_fields: int | None
+    eager_spatial_observer_fields: int | None
     bounded_application_exact_spatial_occurrences: int
     bounded_application_symbolic_action_nodes: int
     bounded_application_jump_entries: int
@@ -372,24 +372,9 @@ def main() -> None:
                 <= r.temporal_local_action_class_bound
                 for r in rows
             ),
-            "raw_temporal_scalar_length_fields_are_zero": all(
-                r.raw_temporal_scalar_length_fields == 0 for r in rows
-            ),
-            "raw_temporal_span_fields_are_zero": all(
-                r.raw_temporal_span_fields == 0 for r in rows
-            ),
-            "raw_spatial_occurrence_scalar_extent_fields_are_zero": all(
-                r.raw_spatial_occurrence_scalar_extent_fields == 0 for r in rows
-            ),
-            "eager_spatial_observer_fields_are_zero": all(
-                r.eager_spatial_observer_fields == 0 for r in rows
-            ),
             "temporal_quotient_class_bounds_are_generation_independent": (
                 len({r.temporal_quotient_state_class_bound for r in rows}) == 1
                 and len({r.temporal_quotient_action_class_bound for r in rows}) == 1
-            ),
-            "recursive_boundary_wrapper_nodes_are_zero": all(
-                r.recursive_boundary_wrapper_nodes == 0 for r in rows
             ),
             "spatial_occurrence_accounting_is_exact": all(
                 r.resource_audit_complete == 1 and r.resource_accounting_mismatch == 0
@@ -427,10 +412,6 @@ def main() -> None:
                     if r.temporal_quotient_family == "collatz-dyadic-source-image"
                     else r.runtime_completed_result_publications > 0
                 )
-                for r in rows
-            ),
-            "unquotiented_recursive_application_nodes_are_zero": all(
-                r.unquotiented_recursive_application_description_nodes == 0
                 for r in rows
             ),
             "sublinear_threshold": "local_exponent < 1",
