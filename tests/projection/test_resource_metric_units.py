@@ -96,7 +96,7 @@ def test_collatz_source_image_metrics_do_not_report_proof_sizes_as_runtime_class
     assert_node_partition(metrics)
     assert metrics.local_interface_nodes == metrics.field_action_nodes == 0
     assert metrics.canonical_tile_nodes == 0
-    assert metrics.bounded_application_exact_endpoint_entries == 0
+    assert not hasattr(metrics, "bounded_application_exact_endpoint_entries")
     assert collect_ledger_metrics(term.resource_ledger).forbidden_future_payloads == 0
     assert metrics.whole_word_sweeps == metrics.proof_machine_applications == 0
     assert metrics.resource_work_counters["source_image_publications"] > 0

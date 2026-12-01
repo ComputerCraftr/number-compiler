@@ -16,6 +16,7 @@ from devtools.paths import report_output
 from number_compiler.api.cli import main as cli_main
 from number_compiler.api.cli_render import radix_string
 from number_compiler.api.cli_requests import cli_integer_vector, parse_request
+from number_compiler.api.cli_types import QueryRequest
 from number_compiler.api.family_registry import CAPABILITIES, family_spec
 from number_compiler.api.json_output import (
     is_object_sequence,
@@ -287,7 +288,7 @@ def compare(
         source_request = parse_request(
             [family, *option_argv("nth", horizon), *seed_arguments, *source_arguments]
         )
-        assert source_request is not None
+        assert isinstance(source_request, QueryRequest)
         query = source_request.execution
         assert is_term_query(query)
         if no_value:
