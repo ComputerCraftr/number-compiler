@@ -236,6 +236,7 @@ def predictive_source_transfer(
 
         before = term.metrics()
         projection_modes: list[str] = []
+        projection_modes_by_side: dict[str, str] = {}
         affine_summaries: list[dict[str, object]] = []
         projected: dict[str, tuple[int, ...]] = {}
         for label, forced in (("left", forced_left), ("right", forced_right)):
@@ -245,6 +246,7 @@ def predictive_source_transfer(
                     keys.DOUBLE_REVERSE_POINTED_RING_FORCED_PORTS, len(forced)
                 )
                 projection_modes.append("registered_macro_forced_" + label)
+                projection_modes_by_side[label] = "registered-macro-forced"
 
         if requests:
             try:
@@ -254,6 +256,7 @@ def predictive_source_transfer(
                 for label, window in zip(labels, windows, strict=True):
                     projected[label] = window.digits
                     projection_modes.append("packed_digit_affine_carry_ring")
+                    projection_modes_by_side[label] = "packed-digit-affine-carry-ring"
                     for action in window.actions:
                         affine = action.action
                         four_phase_offset = None
@@ -290,6 +293,7 @@ def predictive_source_transfer(
                         request.count,
                     )
                     projection_modes.append("guarded_hashlife_budget_fallback")
+                    projection_modes_by_side[label] = "guarded-hashlife-budget-fallback"
 
         target_left = projected["left"]
         target_right = projected["right"]
@@ -439,8 +443,8 @@ def predictive_source_transfer(
             "inner_pair_period_certified": False,
             "execution_authority": False,
             "projection_engine": "guarded_macro_first_packed_digit_affine_carry_ring",
-            "target_border_verified_by_pointed_cone": target_edge,
-            "target_border_verified_by_exact_ring_projection": target_edge,
+            "matrix_report_version": 2,
+            "target_border_projection_modes": projection_modes_by_side,
             "source_port_puncture": {
                 "leading_two_admissible": tuple(sorted(leading_domains)),
                 "trailing_two_admissible": tuple(sorted(trailing_domains)),
