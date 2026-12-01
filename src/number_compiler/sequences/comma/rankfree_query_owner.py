@@ -106,31 +106,25 @@ class RankFreeCommaTerm:
             admission = registered_source_cycle_release()
             if self._lease is not None:
                 self._lease.require_active()
+            if admission is None:
+                return {
+                    "certificate_report_version": 3,
+                    "status": "unknown",
+                    "runtime_verified": False,
+                    "isabelle_instance_checked": False,
+                    "reason": "no kernel-admitted global comma future is registered",
+                }
             return {
-                "family": "a367620",
-                "status": "unknown" if admission is None else "available",
-                "certificate_id": None if admission is None else admission.contract_id,
-                "certificate_sha256": None
-                if admission is None
-                else admission.artifact_sha256,
-                "certified_max_index": None,
-                "requested_index": self.index,
+                "certificate_report_version": 3,
+                "status": "available",
+                "certificate_id": admission.contract_id,
+                "certificate_sha256": admission.artifact_sha256,
                 "runtime_verified": self._lease is not None,
-                "isabelle_instance_checked": admission is not None,
+                "isabelle_instance_checked": True,
                 "proof_scope": "global_decimal_root_future_safety",
-                "proof_session_id": None
-                if admission is None
-                else admission.instance_id,
-                "proof_theorem_id": None if admission is None else admission.theorem_id,
-                "coverage": "none" if admission is None else "all_positive_indices",
-                "global_release_registered": admission is not None,
-                "reason": (
-                    "no kernel-admitted global comma future is registered"
-                    if admission is None
-                    else "the global release provider is admitted for this query"
-                    if self._lease is not None
-                    else "the global release theorem is registered; runtime provider is not loaded"
-                ),
+                "proof_session_id": admission.instance_id,
+                "proof_theorem_id": admission.theorem_id,
+                "coverage": "all_positive_indices",
             }
 
     def require_certified_public_prefix(self) -> None:

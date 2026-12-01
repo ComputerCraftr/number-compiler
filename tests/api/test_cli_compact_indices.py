@@ -474,7 +474,9 @@ def test_compact_metadata_only_preserves_unresolved_comma_boundary(
     packet = json.loads(capsys.readouterr().out)
     encoded = {"encoding": "power10", "exponent": 9}
     assert packet["index"] == packet["error"]["requested_index"] == encoded
-    assert packet["info"]["safety.certificate"]["requested_index"] == encoded
+    certificate = packet["info"]["safety.certificate"]
+    assert certificate["index"] == encoded
+    assert "requested_index" not in certificate
 
 
 def test_compact_presentation_does_not_rewrite_equal_arithmetic_values() -> None:

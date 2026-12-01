@@ -98,6 +98,8 @@ def main() -> None:
     certificate = status["info"]["safety.certificate"]
     assert status["index_unit"] == "oeis_index"
     assert status["value"] is None
+    assert certificate["certificate_report_version"] == 3
+    assert {"certified_max_index", "global_release_registered", "requested_index"}.isdisjoint(certificate)
     assert certificate["runtime_verified"] is False
     assert certificate["isabelle_instance_checked"] is True
     assert certificate["proof_session_id"] == SESSION

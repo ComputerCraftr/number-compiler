@@ -702,7 +702,6 @@ def observe_comma(context: QueryContext, name: ObservationId) -> Packet:
             context,
             name,
             payload.term.certificate_status(),
-            coordinates=(("requested_index",),),
         )
     payload.require_certified()
     value = (
