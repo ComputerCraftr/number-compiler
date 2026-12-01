@@ -12,6 +12,7 @@ from tests.support.installed_wheel_fixture import (
     console_command,
     installed_interpreter,
     module_command,
+    run_installed_wheel_fixture,
 )
 
 
@@ -108,3 +109,12 @@ def test_installed_negacyclic_guards_reject_out_of_bounds(
         )
         assert result.returncode == 2
         assert result.stderr
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("pure", "native"))
+def test_installed_negacyclic_source_avoids_replay(
+    mode: Literal["pure", "native"],
+) -> None:
+    fixture = Path(__file__).with_name("fermat_tripling_installed_fixture.py")
+    run_installed_wheel_fixture(fixture, mode)
