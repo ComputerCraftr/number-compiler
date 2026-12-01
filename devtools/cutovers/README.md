@@ -22,6 +22,10 @@ path. Its `comma/source-entry-v1.json` receipt carries the v4 digest and
 the chart coordinates used by the five-block locator.
 [Registered Entry theorem](../../proofs/isabelle/families/comma/source_cycle/release/comma_source_entry_release/Comma_Source_Entry_Release.thy)
 
+The release gate also checks the `Comma_Packed_Entry_Band` child session.
+Its signed carry and sparse-band laws use the existing Entry receipt.
+[Registered packed-band theorem](../../proofs/isabelle/families/comma/source_cycle/writer/comma_packed_entry_band/Comma_Packed_Entry_Band.thy)
+
 Run the guarded release gate on a clean checkout.
 
 ```sh

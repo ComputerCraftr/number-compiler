@@ -209,6 +209,62 @@ guard, reusing the retained checked v4 heap. Both exports matched the packaged
 bytes. The interrupted cold writer rebuild is preserved as historical
 evidence. Local receipts are under `comma-native-rational-cutover-20261130`.
 
+## December 1 signed packed-band reuse
+
+A compressed Entry now issues one ordered decimal action under its existing
+source lease. The bounded low edge determines the carry into the gap. The
+same zero-input action transports that carry through each position in the
+gap, and the high edge receives its outlet. The action supplies point, band,
+stream and render output without opening individual decimal words. An
+authenticated wrap-one example reused one action across 55 distinct all-nine
+words and both bounded seams. Changing the source, phase, width or collar
+refuses the retained action. Scratch-allocation refusal retains the exact
+word path. [Packed-band theorem](../../../proofs/isabelle/families/comma/source_cycle/writer/comma_packed_entry_band/Comma_Packed_Entry_Band.thy)
+
+The new session checked Euclidean composition, the closed return's fixed
+carry after at most two passes, and the exact sparse output on the guarded
+source-20 Entry. The radix-10000 control with multiplier 46 produces four
+all-nine lanes at carry 45 and four zero lanes at carry 46. The scratch run
+matched 193,694 tile controls, 5,000 synthetic motif comparisons, and 116
+words from real rational sources. The real repeated borrow is a uniform
+run. General mixed motifs still require an authenticated repeated source.
+The scratch fused SSE2 leaf measured 23.6 ns per tile versus 17.4 for scalar
+lanes and 14.1 for scalar wide arithmetic, and remains disabled.
+
+For the opt-in integer rational locator, the scalar path can evaluate one
+requested band of 17–64 digits with one signed inlet calculation. Each
+request uses the existing remainder gate. The native mode retains its
+existing cached words for this literal path. An initial native-wide trial
+regressed warm reads, which is why the wider rational read is enabled only
+on the scalar route.
+
+Matched Linux x86-64 medians compare runtime-identical starting-main wheels
+at `a49171e0` with fresh wheels at `9a089be4`. Cold API measurements include
+source admission. Retained measurements reuse the same owner.
+
+| Request | Pure before → after | Native before → after |
+| --- | ---: | ---: |
+| Three 64-digit seam bands, cold API, ms | 2.64 → 2.46 | 2.92 → 2.48 |
+| Three 64-digit seam bands, retained, µs | 259.7 → 88.4 | 81.8 → 86.8 |
+| Three distinct digits, retained, µs | 131.7 → 36.2 | 64.7 → 36.8 |
+| Decimal render, retained, µs | 1516.6 → 39.6 | 2682.3 → 40.3 |
+| Mixed rational bands, retained, µs | 547.0 → 233.1 | 65.0 → 68.0 |
+| Compressed outside-Entry refusal, µs | 207.2 → 208.2 | 208.7 → 209.1 |
+| Compressed decimal CLI render, ms | 180.1 → 179.0 | 185.6 → 181.9 |
+
+Cold pure point requests varied between runs, and the end-to-end CLI samples
+showed no stable speedup. The installed controls forbid child traversal,
+endpoint construction and legacy word evaluation on admitted sparse
+requests. The wider scalar mixed controls use one inlet action per requested
+band and retain the exact locator seam test.
+
+The scoped kernel check took 29.13 seconds using the retained source-cycle
+and Entry heaps. Both fresh wheels passed their package and export checks.
+The guarded selections passed 54 targeted tests, four selected Comma P0
+tests, and 53 repository and documentation tests. Linux x86-64 covered the
+native dispatch and pure scalar path. Local receipts are under
+`comma-packed-band-20261201`.
+
 ## Remaining work
 
 Relative Entry addresses cover the fixed `1/0/3` chart at its certified wraps.

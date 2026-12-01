@@ -163,6 +163,18 @@ and signed collar. The absolute-index path retains its gated carry test.
 Ordinary integer queries still handle Near and germ cuts outside this guard.
 [Checked Entry release](../../proofs/isabelle/families/comma/source_cycle/release/comma_source_entry_release/Comma_Source_Entry_Release.thy)
 
+A sparse Entry can pack its bounded edges for reuse across distinct cuts.
+For example, subtracting 1858 below `322*10^900` changes the high edge to
+321 and leaves a span of nines. The low edge fixes the incoming carry at
+−1. At each blank position the same zero-input action emits a nine and
+passes −1 to its successor. In a more general band, a carry can stabilize
+after at most two passes when the same source action repeats and preserves
+the bounded carry interval. The checked sparse representation supplies
+that repetition for its uniform spans. Literal mixed bands use a single
+requested scalar slice when native word caching is inactive. A mixed
+output alone supplies no proof that its source action repeats.
+[Signed packed-band proof](../../proofs/isabelle/families/comma/source_cycle/writer/comma_packed_entry_band/Comma_Packed_Entry_Band.thy)
+
 The optional native receiver packs each eligible 16-digit word using the
 platform's SIMD instructions and shares the retained word between bands,
 digit reads, streams, and decimal rendering. The scalar receiver admits

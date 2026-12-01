@@ -952,6 +952,11 @@ An address that crosses into the germ reports
 ordinary absolute indices and their exact fallbacks.
 [Checked Entry result](../proofs/isabelle/families/comma/source_cycle/release/comma_source_entry_release/Comma_Source_Entry_Release.thy)
 
+For a supported sparse Entry, the source packs its two bounded edges once.
+The signed carry determines the intervening zero or nine span. Subsequent
+cuts through the same source use that action directly, including across a
+seam. The band, point, stream and decimal render use the same source lease.
+
 On a wheel built with `NUMBER_COMPILER_BUILD_NATIVE_COMMA=1`,
 `NUMBER_COMPILER_ENABLE_NATIVE_COMMA=1` selects the native decimal tile
 receiver. Eligible mixed words and seams use packed SIMD on x86-64 and ARM64.
