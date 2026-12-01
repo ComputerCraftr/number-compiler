@@ -156,6 +156,8 @@ def issued_entry_band(
     """Get a whole band under the query owner's already checked source lease."""
     if not isinstance(view, CycleEntryCut):
         return None
+    if owner._decimal_view is not view:
+        raise PermissionError("packed band has a foreign Entry source")
     retained = owner._entry_band
     if retained is not None:
         if retained.source is not view:

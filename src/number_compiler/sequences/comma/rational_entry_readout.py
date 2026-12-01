@@ -192,6 +192,8 @@ def read_wide_rational_band(
     """Read a demanded scalar band before opening any individual words."""
     if not 16 < count <= MAX_RATIONAL_BAND_DIGITS:
         return None
+    if owner._decimal_view is not view:
+        raise PermissionError("rational band has a foreign Entry source")
     reservation = owner._decimal_reservation
     if reservation is None:
         raise PermissionError("comma rational band has no reservation")

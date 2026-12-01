@@ -5,7 +5,10 @@ from random import Random
 import pytest
 
 from number_compiler.sequences.comma.cycle_entry_readout import ScaledEntryOffset
-from number_compiler.sequences.comma.packed_entry_band import fixed_motif_carry
+from number_compiler.sequences.comma.packed_entry_band import (
+    fixed_motif_carry,
+    issued_entry_band,
+)
 from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
 
 _RADIX = 10_000
@@ -65,6 +68,8 @@ def test_entry_band_requires_one_source_and_unchanged_phase_and_seam() -> None:
         assert owner.digit(16) == 9
         band = owner._entry_band
         assert band is not None and band.carry == -1
+        with pytest.raises(PermissionError, match="foreign Entry source"):
+            issued_entry_band(foreign, band.source)
         foreign._entry_band = band
         with pytest.raises(PermissionError, match="foreign Entry source"):
             foreign.digit(16)
