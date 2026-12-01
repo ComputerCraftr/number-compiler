@@ -305,9 +305,20 @@ class AntihydraObservationOptions:
     continued_fraction_band: tuple[int, ...] | None = None
     continued_fraction_temporal_band: tuple[int, ...] | None = None
     continued_fraction_max_coefficients: int | None = None
+    physical_certificate: str | None = None
 
     def __post_init__(self) -> None:
         _validate_info_names(self.info)
+        path = self.physical_certificate
+        if path is not None:
+            if type(path) is not str or not path or "\0" in path:
+                raise ValueError(
+                    "physical certificate path must be a nonempty pathname"
+                )
+            if ObservationId.SAFETY_CERTIFICATE not in self.info:
+                raise ValueError(
+                    "--physical-certificate requires --info safety.certificate"
+                )
         modulus = require_integer(self.modulus, "--modulus", 2)
         if modulus.bit_length() > 4096:
             raise ValueError("coefficient modulus exceeds bit budget")

@@ -361,16 +361,17 @@ def _add_option(
             help=option.help,
         )
     else:
-        numeric_parser = {
+        value_parser = {
             OptionValueKind.INTEGER: cli_integer,
             OptionValueKind.INTEGER_VECTOR: cli_integer_vector,
             OptionValueKind.BIG_INTEGER_VECTOR: cli_big_integer_vector,
             OptionValueKind.RATIONAL: cli_rational,
+            OptionValueKind.PATH: str,
         }[kind]
         add_argument(
             option.flag,
             dest=option.name,
-            type=numeric_parser,
+            type=value_parser,
             default=option.default,
             action=UniqueValue,
             help=option.help,

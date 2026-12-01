@@ -36,6 +36,7 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                 ObservationId.METRICS,
                 ObservationId.TEMPORAL_MATRIX,
                 ObservationId.SAFETY_LEDGER,
+                ObservationId.SAFETY_CERTIFICATE,
                 ObservationId.TEMPORAL_CLOCK,
                 ObservationId.ARITHMETIC_MODULAR,
                 ObservationId.SPATIAL_TAPE,
@@ -85,6 +86,7 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                 "continued_fraction_band",
                 "continued_fraction_temporal_band",
                 "continued_fraction_max_coefficients",
+                "physical_certificate",
             ),
         ),
         observer_options=tuple(
@@ -103,6 +105,15 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
             for name, option in common_options
         )
         + (
+            (
+                "physical_certificate",
+                OptionSpec(
+                    None,
+                    (ObservationId.SAFETY_CERTIFICATE,),
+                    value_kind=OptionValueKind.PATH,
+                    help="independently verify a finite physical Antihydra certificate file",
+                ),
+            ),
             (
                 "safety_horizon",
                 OptionSpec(

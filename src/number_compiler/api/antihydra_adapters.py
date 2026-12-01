@@ -64,8 +64,9 @@ def admit_antihydra(context: QueryContext) -> None:
 
     if context.request.family is not FamilyId.ANTIHYDRA:
         raise TypeError("Antihydra query received a foreign context")
-    if context.request.presentation.no_value and context.request.observations.info == (
-        ObservationId.ARITHMETIC_CONTINUED_FRACTION,
+    if context.request.presentation.no_value and context.request.observations.info in (
+        (ObservationId.ARITHMETIC_CONTINUED_FRACTION,),
+        (ObservationId.SAFETY_CERTIFICATE,),
     ):
         return
     term = context.raw_projected_term()
@@ -75,6 +76,31 @@ def admit_antihydra(context: QueryContext) -> None:
 
 def observe_antihydra(context: QueryContext, name: ObservationId) -> Packet:
     options = observation_options(context, AntihydraObservationOptions)
+    if name is ObservationId.SAFETY_CERTIFICATE:
+        from number_compiler.sequences.antihydra.physical_certificate import (
+            registered_physical_result,
+            verify_physical_file,
+        )
+
+        index = context.request.index
+        path = options.physical_certificate
+        physical_result = (
+            registered_physical_result(index)
+            if path is None
+            else verify_physical_file(path, index)
+        )
+        certificate_packet: dict[str, object] = {
+            "scope": "finite blank-derived literal execution",
+            "physical_result_verified": physical_result is not None,
+        }
+        if physical_result is None:
+            certificate_packet["status"] = OutputStatus.UNKNOWN.value
+            certificate_packet["reason"] = (
+                "no registered physical result for the requested index"
+            )
+        else:
+            certificate_packet["certificate"] = asdict(physical_result)
+        return publish_observation(context, name, certificate_packet)
     if name is ObservationId.ARITHMETIC_CONTINUED_FRACTION:
         from number_compiler.api.mahler_compact_observation import (
             observe_continued_fraction,

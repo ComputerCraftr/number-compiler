@@ -29,6 +29,35 @@ from number_compiler.sequences.antihydra.support import (
 )
 
 
+def test_cli_physical_receipt_requires_no_arithmetic_term(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def forbidden(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("receipt verification constructed an arithmetic term")
+
+    monkeypatch.setattr(
+        "number_compiler.api.cli_context.QueryContext.raw_projected_term", forbidden
+    )
+    assert (
+        main(
+            [
+                "antihydra",
+                "--nth",
+                "3",
+                "--no-value",
+                "--info",
+                "safety.certificate",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
+    packet = json.loads(capsys.readouterr().out)
+    assert packet["value"] is None
+    assert packet["info"]["safety.certificate"]["certificate"]["ticks"] == 419
+
+
 @pytest.mark.parametrize("a", range(4))
 @pytest.mark.parametrize("b", range(3, 21))
 def test_section_grammar_every_transition(a: int, b: int) -> None:

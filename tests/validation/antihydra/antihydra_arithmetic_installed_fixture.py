@@ -56,10 +56,11 @@ def test_installed_contract() -> None:
         assert next_source - 8 == 3 * excess // 2 + 4
         assert next_source - 1 == (3 * centered + 1) // 2
         source = next_source
-    # Blank startup, the first even return, and the first odd return.
+    # Blank startup, both parity branches, and the separately certified return.
     for index, h, ledger, left, right, head in (
         (0, 8, 0, 5, 6, 1),
         (1, 12, 2, 27, 31, 4),
+        (3, 27, 6, 201, 218, 17),
         (4, 40, 5, 445, 474, 29),
     ):
         for command in commands:
