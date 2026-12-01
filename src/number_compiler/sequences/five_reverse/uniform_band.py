@@ -17,6 +17,16 @@ def _five_digit(digit: int, carry: int) -> int:
     return 5 * digit % 10 + carry
 
 
+def _multiply_fringe(fringe: str, carry: int) -> tuple[str, int]:
+    """Multiply the ordered receiving digits and issue the outgoing carry."""
+    digits = []
+    for symbol in fringe:
+        digit = ord(symbol) - 48
+        digits.append(chr(48 + _five_digit(digit, carry)))
+        carry = digit // 2
+    return "".join(digits), carry
+
+
 def uniform_band_endpoint(
     adapter: FiveReverseSourceAdapter, source: int, steps: int
 ) -> int | None:
@@ -69,25 +79,16 @@ def uniform_band_endpoint(
             count = end - begin
             fringe_reads = 0
             for _ in range(steps):
-                prefix = []
-                carry = 0
-                for symbol in high:
-                    digit = ord(symbol) - 48
-                    prefix.append(chr(48 + _five_digit(digit, carry)))
-                    carry = digit // 2
+                prefix, carry = _multiply_fringe(high, 0)
                 inlet = _five_digit(value, carry)
                 carry = value // 2
                 following = _five_digit(value, carry)
-                suffix = []
-                for symbol in low:
-                    digit = ord(symbol) - 48
-                    suffix.append(chr(48 + _five_digit(digit, carry)))
-                    carry = digit // 2
+                suffix, carry = _multiply_fringe(low, carry)
                 if carry:
-                    suffix.append(chr(48 + carry))
+                    suffix += chr(48 + carry)
                 fringe_reads += len(high) + len(low) + 1
-                high = "".join(reversed(suffix)).lstrip("0")
-                low = chr(48 + inlet) + "".join(reversed(prefix))
+                high = suffix[::-1].lstrip("0")
+                low = chr(48 + inlet) + prefix[::-1]
                 value = following
                 count -= 1
             # The receiving endpoint is the only whole output assembled.
