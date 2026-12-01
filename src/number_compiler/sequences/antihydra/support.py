@@ -264,7 +264,7 @@ def directional_hasse(result: Run, degree: int, modulus: int) -> dict[str, objec
         raise ArithmeticError(
             "directional support augmentation disagrees with physical clock"
         )
-    result.ledger.counters[_antihydra_keys.DIRECTIONAL_POLYNOMIAL_SAMPLES] = samples
+    result.ledger.bump(_antihydra_keys.DIRECTIONAL_POLYNOMIAL_SAMPLES, samples)
     return {
         "center": 1,
         "modulus": modulus,

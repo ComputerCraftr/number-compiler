@@ -57,16 +57,16 @@ def tape_projection(
     intervals = tape_intervals(result)
     values = [0] * width
     period = width * (2 if sign == -1 else 1)
+    cells = 0
     for lo, hi, prime in intervals:
-        for offset in range(min(hi - lo, period)):
+        visited = min(hi - lo, period)
+        cells += visited
+        for offset in range(visited):
             x = lo + offset
             turns, slot = divmod(x, width)
             copies = (hi - lo - 1 - offset) // period + 1
             values[slot] += prime * copies * (-1 if sign == -1 and turns & 1 else 1)
-    result.ledger.counters[_antihydra_keys.TAPE_PROJECTION_CELLS] = (
-        result.ledger.counters.get(_antihydra_keys.TAPE_PROJECTION_CELLS, 0)
-        + len(intervals) * period
-    )
+    result.ledger.bump(_antihydra_keys.TAPE_PROJECTION_CELLS, cells)
     return TwistedCylinderProjection(width, sign, tuple(x % modulus for x in values))
 
 

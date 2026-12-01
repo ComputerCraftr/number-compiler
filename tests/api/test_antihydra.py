@@ -389,3 +389,23 @@ def test_refinement_rejects_other_source_failures() -> None:
         evidence = candidate_failure(bits, 32, 10000)
         assert evidence["status"] == "SPURIOUS_SOURCE_PATH"
         assert evidence["source_8_admitted"] is False
+
+
+def test_repeated_antihydra_factor_and_tape_work_accumulates() -> None:
+    from number_compiler.api.antihydra_observation import AntihydraRunKind, observe_run
+    from number_compiler.resources.metric_keys import antihydra as keys
+    from number_compiler.resources.metric_keys.api import FACTOR_GCD_QUERIES
+    from number_compiler.sequences.antihydra.support import tape_intervals
+
+    result = run(2)
+    width = 2
+    intervals = tape_intervals(result)
+    expected_cells = sum(min(hi - lo, width) for lo, hi, _ in intervals)
+    for count in (1, 2):
+        observe_run(
+            result, kind=AntihydraRunKind.FACTOR, modulus=3, width=width, sign=1
+        )
+        assert result.ledger.counters[FACTOR_GCD_QUERIES] == count
+        assert (
+            result.ledger.counters[keys.TAPE_PROJECTION_CELLS] == count * expected_cells
+        )

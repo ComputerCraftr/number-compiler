@@ -239,8 +239,8 @@ def observe_run(
             "coefficients": tape_hasse(result, width, modulus),
             "directional_events": directional_hasse(result, width, modulus),
         }
-        result.ledger.counters[_api_metrics.TAPE_HASSE_TERMS] = (width + 1) * len(
-            tape_intervals(result)
+        result.ledger.bump(
+            _api_metrics.TAPE_HASSE_TERMS, (width + 1) * len(tape_intervals(result))
         )
     elif kind is AntihydraRunKind.TROPICAL:
         from number_compiler.sequences.antihydra.support import tape_intervals
@@ -299,7 +299,7 @@ def _factor_projection_value(
     modulus: int,
 ) -> dict[str, object]:
     support = projection.support(radix=2, modulus=modulus)
-    result.ledger.counters[_api_metrics.FACTOR_GCD_QUERIES] = 1
+    result.ledger.bump(_api_metrics.FACTOR_GCD_QUERIES)
     return {
         **tape_value,
         "factor_target": modulus,
