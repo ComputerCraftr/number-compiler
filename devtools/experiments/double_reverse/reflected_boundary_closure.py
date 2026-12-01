@@ -16,7 +16,7 @@ from math import lcm
 from typing import TYPE_CHECKING
 
 from number_compiler.arithmetic.fields.radix import value_from_lsd_digits
-from number_compiler.sequences.double_reverse.dyadic_residue import _two_ticks
+from number_compiler.sequences.double_reverse.dyadic_residue import two_tick_aperture
 
 if TYPE_CHECKING:
     from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
@@ -115,7 +115,7 @@ def candidate_reflected_period(
             seen[source] = len(seen)
             visited += 1
             quiet = int(source[0] < 5)
-            successor = _two_ticks(source + b"\0", quiet, len(source))
+            successor = two_tick_aperture(source + b"\0", quiet, len(source))
             if not successor[0] or int(successor[0] < 5) != 1 - quiet:
                 raise ValueError("reflected source violates the phase guard")
             source = successor
@@ -185,7 +185,7 @@ def close_reflected_boundary(
         for exterior in range(10):
             if edges >= max_edges:
                 raise ValueError("reflected closure edge budget exceeded")
-            successor = _two_ticks(source + bytes((exterior,)), quiet, context)
+            successor = two_tick_aperture(source + bytes((exterior,)), quiet, context)
             successor_phase = (phase + 2) % period
             record(successor_phase, successor, 1 - quiet)
             edges += 1

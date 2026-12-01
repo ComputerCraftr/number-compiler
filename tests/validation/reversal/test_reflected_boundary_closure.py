@@ -12,7 +12,7 @@ from devtools.experiments.double_reverse.reflected_boundary_closure import (
     candidate_reflected_period,
     close_reflected_boundary,
 )
-from number_compiler.sequences.double_reverse.dyadic_residue import _two_ticks
+from number_compiler.sequences.double_reverse.dyadic_residue import two_tick_aperture
 from tests.support.installed_wheel_fixture import run_installed_wheel_fixture
 
 pytestmark = pytest.mark.validation
@@ -63,7 +63,7 @@ def test_two_tick_transfer_matches_independent_literal_cells() -> None:
             else 2 * first[0] % 10
             for i in range(width - 3)
         )
-        assert _two_ticks(digits, quiet, width - 3) == expected
+        assert two_tick_aperture(digits, quiet, width - 3) == expected
 
 
 @pytest.mark.parametrize(

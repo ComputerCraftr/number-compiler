@@ -8,7 +8,7 @@ import pytest
 
 from number_compiler.sequences.double_reverse.dyadic_residue import (
     _carry_digits,
-    _two_ticks,
+    two_tick_aperture,
 )
 
 
@@ -128,7 +128,7 @@ def test_closed_joint_outer_and_carry_lift(
             assert suffix[:_LOWER] == low[tick][:_LOWER]
             assert _high_after_reverse(suffix[:_LOWER]) == high[(tick + 1) % ticks]
             for exterior in range(10):
-                middle = _two_ticks(
+                middle = two_tick_aperture(
                     suffix + bytes([exterior]), shift, width + second_shift
                 )
                 assert middle[0] and (middle[0] < 5) == second_shift
@@ -138,7 +138,7 @@ def test_closed_joint_outer_and_carry_lift(
                 )
                 successor = (
                     (tick + 4) % ticks,
-                    _two_ticks(middle, second_shift, width),
+                    two_tick_aperture(middle, second_shift, width),
                 )
                 if successor not in seen:
                     assert len(seen) < count

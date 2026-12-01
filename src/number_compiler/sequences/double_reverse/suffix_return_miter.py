@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from sys import getsizeof
 
 from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
-from number_compiler.sequences.double_reverse.dyadic_residue import _two_ticks
+from number_compiler.sequences.double_reverse.dyadic_residue import two_tick_aperture
 
 
 class SuffixReturnRefused(ValueError):
@@ -89,7 +89,7 @@ def check_suffix_return(
     cut = max(2, demand - 2)
     checked_tail = demand - cut
     collar_size = context - demand
-    set_table_bytes = getsizeof(set()) + 128 * max_states
+    set_table_bytes = getsizeof(set[bytes]()) + 128 * max_states
     word_bytes = getsizeof(b"") + context + 2
     collar_bytes = getsizeof(b"") + collar_size + 2
     workspace_bytes = (
@@ -114,7 +114,7 @@ def check_suffix_return(
                     raise SuffixReturnRefused("suffix return cell budget exceeded")
                 cells += charged
                 transfers += 1
-                return _two_ticks(source, shift, width)
+                return two_tick_aperture(source, shift, width)
 
             for pass_number in range(1, max_passes + 1):
                 states = initial.copy()

@@ -207,6 +207,22 @@ def packed_c0_source_demand(demand: C0PointedDemand) -> C0PointedDemand | None:
     )
 
 
+def fits_seed_one_legacy_aperture(demand: C0PointedDemand) -> bool:
+    """Keep the existing one-rail path when its prefix and storage fit."""
+    if demand.seed != 1 or demand.position < 3 or demand.generation <= demand.max_steps:
+        return False
+    ticks = demand.generation - 4 - 9
+    if demand.position + 1 >= _width(5, 1, ticks):
+        return False
+    plan = select_c0_aperture(5, 1, ticks, demand.position + 1)
+    if plan is None or 9 + plan.offset > min(demand.max_steps, _LITERAL_CAP):
+        return False
+    literal, clipped = _work(5, 1, plan)
+    return (
+        8 * plan.width <= demand.max_state_bits and 19 + literal + clipped <= _CELL_CAP
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class _PackedC0Point:
     aperture: PackedC0Aperture
@@ -322,11 +338,13 @@ class C0PointedOwner:
             if type(point) is _PackedC0Point:
                 # Fixed records and seals, plus the actual packed digit payload.
                 return 96 + demand_limbs + (len(point.aperture.packed_digits) + 7) // 8
-            return (
-                15
-                + demand_limbs
-                + (len(point.source_low) + len(point.source_next_low) + 7) // 8
-            )
+            if type(point) is C0PointedAperture:
+                return (
+                    15
+                    + demand_limbs
+                    + (len(point.source_low) + len(point.source_next_low) + 7) // 8
+                )
+            raise ValueError("foreign C0 point result")
 
         self._result: OwnedMemo[int, C0PointedAperture | _PackedC0Point] = OwnedMemo(
             self.ledger,
@@ -629,7 +647,7 @@ class C0PointedOwner:
         if views is None:
             return None
         point = self._checked_cached()
-        if point is None or not point.source_low:
+        if type(point) is not C0PointedAperture or not point.source_low:
             return None
         if point.source_next_low:
             self.ledger.bump(_keys.DOUBLE_REVERSE_C0_RAIL_PAIR_HITS)

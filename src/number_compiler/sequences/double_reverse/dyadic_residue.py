@@ -33,7 +33,7 @@ def _add_carry(even_digits: bytes, carries: bytes) -> bytes:
     return combined.to_bytes(len(even_digits))
 
 
-def _two_ticks(source: bytes, quiet: int, width: int) -> bytes:
+def two_tick_aperture(source: bytes, quiet: int, width: int) -> bytes:
     """Apply the two reflected digit sweeps on the retained low aperture."""
     first = _add_carry(
         bytes(2) + source.translate(_DOUBLE_DIGIT),
@@ -85,7 +85,7 @@ def _admit_seed_one() -> _SeedOneCorrections:
             rows.append(bytes(digits_lsd(source, 10))[: _SUFFIX + 1])
         if tick < _SOURCE_END:
             source = 2 * reverse_decimal_and_width(source)[0]
-    phases = []
+    phases: list[tuple[bytes, ...]] = []
     edges = 0
     for phase, expected_states in enumerate(_STATE_COUNTS):
         entry = rows[phase][:_SUFFIX]
@@ -109,7 +109,7 @@ def _admit_seed_one() -> _SeedOneCorrections:
                 )
             for exterior in range(10):
                 edges += 1
-                middle = _two_ticks(
+                middle = two_tick_aperture(
                     suffix + bytes([exterior]), quiet, _SUFFIX + second_quiet
                 )
                 if not _phase_guard(middle, second_quiet):
@@ -128,7 +128,7 @@ def _admit_seed_one() -> _SeedOneCorrections:
                     )
                 successor = (
                     (block + 1) % _BLOCK_PERIOD,
-                    _two_ticks(middle, second_quiet, _SUFFIX),
+                    two_tick_aperture(middle, second_quiet, _SUFFIX),
                 )
                 if successor not in visited:
                     if len(visited) >= expected_states:

@@ -8,7 +8,7 @@ import pytest
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.double_reverse.dyadic_residue import _two_ticks
+from number_compiler.sequences.double_reverse.dyadic_residue import two_tick_aperture
 from number_compiler.sequences.double_reverse.suffix_return_miter import (
     SuffixReturnCheck,
     SuffixReturnRefused,
@@ -53,8 +53,10 @@ def test_clipped_transfers_preserve_every_demanded_boundary_cell() -> None:
         for _ in range(1000):
             source = bytes(rng.randrange(10) for _ in range(context))
             exterior = rng.randrange(10)
-            full = _two_ticks(source + bytes((exterior,)), quiet, context + 1 - quiet)
-            partial = _two_ticks(
+            full = two_tick_aperture(
+                source + bytes((exterior,)), quiet, context + 1 - quiet
+            )
+            partial = two_tick_aperture(
                 source[cut - 2 :] + bytes((exterior,)),
                 quiet,
                 context + 1 - quiet - cut + 2,

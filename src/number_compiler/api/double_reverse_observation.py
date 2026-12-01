@@ -32,12 +32,17 @@ if TYPE_CHECKING:
 
 
 def _packed_stencil(
-    context: QueryContext, query: DoubleReverseTermQuery, position: int
+    context: QueryContext,
+    query: DoubleReverseTermQuery,
+    position: int,
+    *,
+    after_legacy: bool,
 ) -> Packet | None:
     from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
         C0PointedAperture,
         C0PointedDemand,
         C0PointedOwner,
+        fits_seed_one_legacy_aperture,
         packed_c0_source_demand,
     )
 
@@ -45,7 +50,7 @@ def _packed_stencil(
         query.seed, query.index, position, query.max_steps, query.max_state_bits
     )
     source = packed_c0_source_demand(incoming)
-    if source is None:
+    if source is None or fits_seed_one_legacy_aperture(incoming) is not after_legacy:
         return None
 
     point: C0PointedAperture | None = None
@@ -127,7 +132,9 @@ def _observe(context: QueryContext, name: ObservationId, view: View | None) -> P
         and isinstance(query, DoubleReverseTermQuery)
         and not retain_source
     ):
-        packet = _packed_stencil(context, query, options.stencil_position)
+        packet = _packed_stencil(
+            context, query, options.stencil_position, after_legacy=False
+        )
         if packet is not None:
             return packet
 
@@ -226,6 +233,12 @@ def _observe(context: QueryContext, name: ObservationId, view: View | None) -> P
             return publish_observation(
                 context, name, point.packet(options.stencil_position)
             )
+        if not retain_source:
+            packet = _packed_stencil(
+                context, query, options.stencil_position, after_legacy=True
+            )
+            if packet is not None:
+                return packet
     try:
         payload = context.term.payload
     except BlockContextBudgetExceeded as exc:
