@@ -83,7 +83,7 @@ def check_case(index: int, value: int) -> dict[str, int]:
                 TileArena, "join", side_effect=AssertionError("tile child rebuild")
             ),
         ):
-            for position in (0, 1, 15, 16, 200, 400, 700, 900):
+            for position in (0, 1, 15, 16, 200, 400, 700, 900, 928, 929, 930):
                 assert owner.read_digit_band(position, 16) == literal_band(
                     value, position, 16
                 )
@@ -140,13 +140,33 @@ def check_scope(boundary: int) -> None:
         inside.close()
 
 
+def check_entry_upper_edge(boundary: int) -> None:
+    periods = (10**929 - 180) // 460
+    end = boundary + 10 * periods
+    value = 10**929 + 3 + 460 * periods
+    germ_value = value + 10 * (value % 10) + 1
+    last = RankFreeCommaTerm(end, shared_cache=False)
+    germ = RankFreeCommaTerm(end + 1, shared_cache=False)
+    try:
+        assert last.read_digit_band(0, 16) == literal_band(value, 0, 16)
+        assert last.ledger.counters["comma_decimal_rational_admissions"] == 1
+        assert germ.read_digit_band(0, 16) == literal_band(germ_value, 0, 16)
+        assert germ.ledger.counters["comma_decimal_rational_refusals"] == 1
+        assert "comma_decimal_rational_admissions" not in germ.ledger.counters
+    finally:
+        last.close()
+        germ.close()
+
+
 def main() -> None:
     assert os.environ.get("NUMBER_COMPILER_ENABLE_COMMA_RATIONAL") == "1"
     cases = json.load(sys.stdin)
     independent_tie()
     results = [check_case(int(index), int(value)) for index, value in cases]
     check_revocation(int(cases[0][0]))
-    check_scope(int(cases[0][0]) - 1)
+    boundary = int(cases[0][0]) - 1
+    check_scope(boundary)
+    check_entry_upper_edge(boundary)
     print(json.dumps(results))
 
 
