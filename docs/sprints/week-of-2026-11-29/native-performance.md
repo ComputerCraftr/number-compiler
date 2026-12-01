@@ -114,7 +114,8 @@ seams. Each family retains its exact evaluator for unsupported inputs.
   path and the existing optional native receiver retain their roles.
 
 Linux x86-64 medians compare the baseline at `b14c0e93` with the
-runtime at `3385f772`. Cold API times charge source admission. Warm CF
+cutover runtime. The 5rev10 measurements include the shared fringe loop
+at `5f6c9085`. Cold API times charge source admission. Warm CF
 is a distinct successor and warm Comma uses distinct positions. The
 optional CF spatial-macro flag is off in the CF lines below.
 
@@ -122,8 +123,8 @@ optional CF spatial-macro flag is off in the CF lines below.
 | --- | ---: | ---: |
 | 2rev10 wide endpoint, cold API | 58.06 → 52.24 ms | 70.05 → 53.61 ms |
 | 2rev10 same endpoint, warm render | 32.04 → 32.97 ms | 32.17 → 34.25 ms |
-| 5rev10 uniform endpoint, cold API | 1.822 → 1.474 ms | 1.814 → 1.454 ms |
-| 5rev10 same endpoint, warm render | 1.26 → 1.24 µs | 1.23 → 1.20 µs |
+| 5rev10 uniform endpoint, cold API | 1.822 → 1.467 ms | 1.814 → 1.470 ms |
+| 5rev10 same endpoint, warm render | 1.26 → 1.29 µs | 1.23 → 1.21 µs |
 | CF 32×32 first band, cold API | 472 → 537 µs | 461 → 541 µs |
 | CF successor, warm API | 378 → 103 µs | 372 → 104 µs |
 | Comma mixed band, cold API | 214.44 → 210.25 ms | 212.44 → 213.10 ms |
@@ -131,8 +132,8 @@ optional CF spatial-macro flag is off in the CF lines below.
 | Comma mixed band, one identical warm word | 8.49 → 21.23 µs | 7.08 → 21.24 µs |
 
 The CF pair wins after charging cold admission at this width. Fresh
-one-shot CF and Comma CLI timings included startup and did not establish a
-win. The CF spatial-macro flag is still explicit. The Comma rational flag
+one-shot 5rev10, CF and Comma CLI timings included startup and did not
+establish a repeatable win. The CF spatial-macro flag is still explicit. The Comma rational flag
 also remains explicit. Its native cached word baseline is faster for
 identical requests, and no fused SSE2 leaf was enabled. Alternating
 installed native samples put the two short 5rev10 fallback cases around
@@ -140,7 +141,8 @@ installed native samples put the two short 5rev10 fallback cases around
 
 The new Comma signed-normalization and 5rev10 uniform-fringe Isabelle
 sessions passed. The x86-64 selection passed 207 guarded tests and nine
-selected P0 checks. Both installed wheels passed package validation. The
+selected P0 checks. Both installed wheels passed package validation, and
+the documentation and repository policy selection passed 30 cases. The
 broader selection recorded six existing ARM64-only skips and its evidence
 was rejected under the current validator. There was no standalone pow5
 checkout to test separately. Run manifests, raw counters and timings
