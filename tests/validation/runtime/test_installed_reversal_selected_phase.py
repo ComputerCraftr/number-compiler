@@ -58,8 +58,9 @@ def test_installed_selected_physical_widths(
             capture_output=True,
             text=True,
             timeout=15,
-            check=True,
+            check=False,
         )
+        assert result.returncode == (3 if expected is None else 0), result.stderr
         packet = json.loads(result.stdout)
         assert packet["value"] is None
         observation = packet["info"]["arithmetic.hasse"]
