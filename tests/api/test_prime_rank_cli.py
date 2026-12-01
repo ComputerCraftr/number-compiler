@@ -41,7 +41,7 @@ def test_prime_budget_options_are_typed_and_prime_only() -> None:
             "7",
         ]
     )
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     assert isinstance(request.execution, PrimeTermQuery)
     assert (
         request.execution.max_prime_states,

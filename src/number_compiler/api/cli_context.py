@@ -233,6 +233,7 @@ class QueryContext:
             ObservationId.METRICS in requested_info
             and ObservationId.METRICS not in self._info
         ):
+            metrics: dict[str, object]
             if (
                 self.request.family is FamilyId.PRIME
                 and self.request.presentation.no_value

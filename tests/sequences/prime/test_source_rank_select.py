@@ -139,6 +139,7 @@ def test_source_image_work_cannot_escape_prime_work_budget() -> None:
         shared_cache=False,
     )
     assert value == 31
+    assert metrics.scheduler_work is not None
     assert 0 < metrics.scheduler_work <= metrics.projection_work <= 1000
 
 
