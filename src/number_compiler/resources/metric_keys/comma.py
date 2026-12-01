@@ -83,3 +83,7 @@ COMMA_DECIMAL_RATIONAL_COMPACT_WORDS: Final = "comma_decimal_rational_compact_wo
 COMMA_DECIMAL_RATIONAL_GATED_WORDS: Final = "comma_decimal_rational_gated_words"
 COMMA_DECIMAL_RATIONAL_THRESHOLD_READS: Final = "comma_decimal_rational_threshold_reads"
 COMMA_DECIMAL_RATIONAL_REFUSALS: Final = "comma_decimal_rational_refusals"
+
+COMMA_DECIMAL_NATIVE_TILE_BUILDS: Final = "comma_decimal_native_tile_builds"
+COMMA_DECIMAL_NATIVE_TILE_HITS: Final = "comma_decimal_native_tile_hits"
+COMMA_DECIMAL_NATIVE_RUN_WORDS: Final = "comma_decimal_native_run_words"

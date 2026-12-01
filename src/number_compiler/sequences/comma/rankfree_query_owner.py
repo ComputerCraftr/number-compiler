@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Generator
 from os import environ
 from threading import RLock
+from typing import cast
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import require_integer
@@ -26,8 +27,17 @@ from number_compiler.sequences.comma.arithmetic import (
     decimal_sector,
     sector_tropical,
 )
+from number_compiler.sequences.comma.cycle_entry_readout import (
+    CycleEntryCut,
+    ScaledEntryOffset,
+)
 from number_compiler.sequences.comma.decimal_collar import DecimalCollar
 from number_compiler.sequences.comma.entry_decimal import EntryOffsetCut
+from number_compiler.sequences.comma.native_tile_receiver import (
+    native_decimal_band,
+    native_decimal_kernel,
+    native_decimal_word,
+)
 from number_compiler.sequences.comma.rational_entry_readout import RationalEntryCut
 from number_compiler.sequences.comma.source_cycle_store import (
     SourceCycleLease,
@@ -53,7 +63,7 @@ _AFFINE_TILE_CAPACITY = 32
 # Cheap prefilter for the first 924-decade phase wrap. The locator still
 # checks the exact lower and upper cut boundaries before issuing anything.
 _RATIONAL_ENTRY_INDEX_BITS = (3081, 3082)
-DecimalView = DecimalCollar | EntryOffsetCut | RationalEntryCut
+DecimalView = DecimalCollar | EntryOffsetCut | RationalEntryCut | CycleEntryCut
 
 
 def _unpack_decimal_word(word: int) -> tuple[int, ...]:
@@ -65,7 +75,7 @@ def _unpack_decimal_word(word: int) -> tuple[int, ...]:
 
 
 def _decimal_coordinates(
-    receipt: DecimalSourceCut | DecimalCollar,
+    receipt: DecimalSourceCut | DecimalCollar | CycleEntryCut,
 ) -> tuple[object, ...]:
     if isinstance(receipt, DecimalCollar):
         return (
@@ -77,6 +87,8 @@ def _decimal_coordinates(
         )
     if isinstance(receipt, SignedSourceCut):
         return receipt.coefficient, receipt.exponent, receipt.correction
+    if isinstance(receipt, CycleEntryCut):
+        return receipt._coordinates()
     if isinstance(receipt, RationalEntryCut):
         return (
             receipt.index,
@@ -110,7 +122,7 @@ class RankFreeCommaTerm:
         max_cache_entries: int | None = None,
         shared_cache: bool = True,
     ) -> None:
-        self.index = require_integer(index, "A367620 index", 1)
+        self._index = require_integer(index, "A367620 index", 1)
         self.max_states = require_integer(max_states, "comma state budget", 1)
         self.max_work = require_integer(max_work, "comma work budget", 1)
         if type(shared_cache) is not bool:
@@ -135,12 +147,77 @@ class RankFreeCommaTerm:
         self._clock_stop: tuple[int, int, int, int, int, int, int] | None = None
         self._value_reservation: LedgerReservation | None = None
         self._decimal_reservation: LedgerReservation | None = None
-        self._decimal_cut: DecimalSourceCut | None = None
+        self._decimal_cut: DecimalSourceCut | CycleEntryCut | None = None
+        self._cycle_entry = False
         self._decimal_view: DecimalView | None = None
         self._decimal_authority: tuple[object, ...] | None = None
         self._affine_tiles: OwnedMemo[int, int] | None = None
         self._closed = False
         self._active_streams = 0
+
+    @classmethod
+    def from_cycle_entry(
+        cls,
+        cycles: int,
+        offset: ScaledEntryOffset,
+        *,
+        max_states: int = 131_072,
+        max_work: int = 1_000_000,
+        shared_cache: bool = True,
+    ) -> RankFreeCommaTerm | None:
+        """Bind an in-sector compressed offset to the admitted source cycle."""
+        cycles = require_integer(cycles, "source-cycle count", 0)
+        if type(offset) is not ScaledEntryOffset:
+            raise TypeError("compressed Entry requires a sourced offset")
+        owner = cls(
+            1, max_states=max_states, max_work=max_work, shared_cache=shared_cache
+        )
+        try:
+            owner.require_certified_public_prefix()
+            lease = owner._lease
+            if lease is None:
+                raise PermissionError("comma source admission disappeared")
+            reservation = LedgerReservation(
+                owner.ledger,
+                owner.ledger.register("comma-decimal-cut", "comma_decimal_cut"),
+            )
+            owner._decimal_reservation = reservation
+            reservation.reserve(entries=1, nodes=64 + (cycles.bit_length() + 63) // 64)
+            issuer = lease.cycle_entry_cut
+            cut = issuer(
+                cycles,
+                offset,
+                charge_work=owner._charge,
+                charge_bits=owner._charge_bits,
+            )
+            if cut is None:
+                owner.close()
+                return None
+            if type(cut) is not CycleEntryCut:
+                raise PermissionError("compressed Entry issuer returned a foreign cut")
+            cut.require_active()
+            owner._decimal_cut = owner._decimal_view = cut
+            owner._cycle_entry = True
+            owner._decimal_authority = (
+                lease,
+                owner._index,
+                id(cut),
+                _decimal_coordinates(cut),
+                id(cut),
+                _decimal_coordinates(cut),
+            )
+            owner.ledger.bump(comma_keys.COMMA_DECIMAL_ADMISSIONS)
+            return owner
+        except BaseException:
+            owner.close()
+            raise
+
+    @property
+    def index(self) -> int:
+        """Expose a literal index only when the query was issued with one."""
+        if self._cycle_entry:
+            raise ValueError("compressed Entry has no materialized literal index")
+        return self._index
 
     def _require_open(self) -> None:
         if self._closed:
@@ -174,7 +251,7 @@ class RankFreeCommaTerm:
             or self._decimal_authority
             != (
                 lease,
-                self.index,
+                self._index,
                 id(cut),
                 _decimal_coordinates(cut),
                 id(view),
@@ -183,6 +260,8 @@ class RankFreeCommaTerm:
         ):
             raise PermissionError("comma decimal cut lost its source binding")
         lease.require_active()
+        if isinstance(cut, CycleEntryCut):
+            cut.require_active()
 
     def _decimal_readout(self, *, rational: bool = False) -> DecimalView | None:
         """Retain one source-checked cut and its compact spatial receipt."""
@@ -195,7 +274,7 @@ class RankFreeCommaTerm:
         # The scalar path is cheaper for short values and keeps its tight
         # budget behavior. A compact readout also needs room to issue a cut.
         if (
-            self.index.bit_length() < _MIN_SPATIAL_INDEX_BITS
+            self._index.bit_length() < _MIN_SPATIAL_INDEX_BITS
             or self.max_work < 65_536
             or min(self.max_states, self.ledger.max_nodes or self.max_states) < 4096
             or self._value is not None
@@ -207,7 +286,7 @@ class RankFreeCommaTerm:
             raise PermissionError("comma decimal source admission disappeared")
         owner = self.ledger.register("comma-decimal-cut", "comma_decimal_cut")
         reservation = LedgerReservation(self.ledger, owner)
-        nodes = (self.index.bit_length() + 127) // 64
+        nodes = (self._index.bit_length() + 127) // 64
         try:
             reservation.reserve(entries=1, nodes=32 + 8 * nodes)
         except BlockContextBudgetExceeded:
@@ -218,17 +297,17 @@ class RankFreeCommaTerm:
             if (
                 rational
                 and environ.get("NUMBER_COMPILER_ENABLE_COMMA_RATIONAL") == "1"
-                and self.index.bit_length() in _RATIONAL_ENTRY_INDEX_BITS
+                and self._index.bit_length() in _RATIONAL_ENTRY_INDEX_BITS
                 and self.max_work >= 500_000
             ):
                 cut = lease.rational_cut(
-                    self.index, charge_work=self._charge, charge_bits=self._charge_bits
+                    self._index, charge_work=self._charge, charge_bits=self._charge_bits
                 )
                 if cut is None:
                     self.ledger.bump(comma_keys.COMMA_DECIMAL_RATIONAL_REFUSALS)
             if cut is None:
                 cut = lease.decimal_cut(
-                    self.index - 1,
+                    self._index - 1,
                     charge_work=self._charge,
                     charge_bits=self._charge_bits,
                 )
@@ -269,7 +348,7 @@ class RankFreeCommaTerm:
             raise
         self._decimal_authority = (
             lease,
-            self.index,
+            self._index,
             id(cut),
             _decimal_coordinates(cut),
             id(view),
@@ -315,7 +394,7 @@ class RankFreeCommaTerm:
             }
 
     def require_certified_public_prefix(self) -> None:
-        self._require_certified_query(self.index)
+        self._require_certified_query(self._index)
 
     def _require_certified_query(self, index: int) -> None:
         with self._lock:
@@ -359,6 +438,8 @@ class RankFreeCommaTerm:
     def branch(self, index: int) -> int:
         """Read the one-based physical fork choice of the admitted source-20 path."""
         index = require_integer(index, "comma fork index", 1)
+        if self._cycle_entry:
+            raise ValueError("compressed Entry does not select a fork index")
         with self._lock:
             self._require_certified_query(index)
             lease = self._lease
@@ -371,6 +452,8 @@ class RankFreeCommaTerm:
     def resolve_index(self, *, collect_clock: bool = False) -> int:
         with self._lock:
             self._require_open()
+            if self._cycle_entry:
+                raise ValueError("compressed Entry cannot materialize an index")
             self.ledger.bump(comma_keys.COMMA_WRITER_COMPLETIONS, 0)
             self.ledger.bump(comma_keys.COMMA_RESOLVED_VALUE_HITS, 0)
             self.require_certified_public_prefix()
@@ -421,20 +504,24 @@ class RankFreeCommaTerm:
                 )
                 self._charge_bits(sum(part.bit_length() for part in stop_details))
 
-            if not collect_clock and self._decimal_cut is not None:
+            if (
+                not collect_clock
+                and self._decimal_cut is not None
+                and not isinstance(self._decimal_cut, CycleEntryCut)
+            ):
                 self._validate_decimal_cut()
                 self._charge_bits(4 * self._decimal_cut.exponent + 1)
                 value = self._decimal_cut.value()
             else:
                 value = lease.nth(
-                    self.index - 1,
+                    self._index - 1,
                     charge_work=self._charge,
                     charge_bits=self._charge_bits,
                     visit=visit if collect_clock else None,
                     observe_stop=observe_stop if collect_clock else None,
                 )
             lease.require_active()
-            if collect_clock and represented != self.index - 1:
+            if collect_clock and represented != self._index - 1:
                 raise ArithmeticError(
                     "weighted clock prefix lost represented transitions"
                 )
@@ -495,7 +582,7 @@ class RankFreeCommaTerm:
             view = self._decimal_readout(rational=True)
             if isinstance(view, DecimalCollar):
                 return view.width
-            if isinstance(view, (EntryOffsetCut, RationalEntryCut)):
+            if isinstance(view, (EntryOffsetCut, RationalEntryCut, CycleEntryCut)):
                 return view.exponent + 1
             value = self.resolve_index()
             self._charge_bits(3 * value.bit_length())
@@ -512,6 +599,27 @@ class RankFreeCommaTerm:
         )
         with self._lock:
             view = self._decimal_readout(rational=True)
+            kernel = native_decimal_kernel() if view is not None else None
+            if kernel is not None and view is not None:
+                if count == 16 and start % 16 == 0:
+                    return cast(
+                        "tuple[int, ...]",
+                        kernel.unpack_word(
+                            native_decimal_word(self, view, start, kernel)
+                        ),
+                    )
+                reservation = self._decimal_reservation
+                if reservation is None:
+                    raise PermissionError("comma decimal cut has no reservation")
+                try:
+                    reservation.reserve(nodes=3 * count)
+                except BlockContextBudgetExceeded:
+                    kernel = None
+                else:
+                    try:
+                        return native_decimal_band(self, view, start, count, kernel)
+                    finally:
+                        reservation.release(nodes=3 * count)
             if isinstance(view, DecimalCollar):
                 if count == 1:
                     return (view.digit(start),)
@@ -530,7 +638,7 @@ class RankFreeCommaTerm:
                     return view.band(start, count)
                 finally:
                     reservation.release(nodes=3 * count)
-            if isinstance(view, (EntryOffsetCut, RationalEntryCut)):
+            if isinstance(view, (EntryOffsetCut, RationalEntryCut, CycleEntryCut)):
                 return self._read_affine_band(view, start, count)
             if self._decimal_cut is not None:
                 self.ledger.bump(comma_keys.COMMA_DECIMAL_FALLBACKS)
@@ -544,7 +652,10 @@ class RankFreeCommaTerm:
             return digits + (0,) * (count - len(digits))
 
     def _read_affine_band(
-        self, view: EntryOffsetCut | RationalEntryCut, start: int, count: int
+        self,
+        view: EntryOffsetCut | RationalEntryCut | CycleEntryCut,
+        start: int,
+        count: int,
     ) -> tuple[int, ...]:
         tiles = self._affine_tiles if count == 16 else None
         if count == 16 and tiles is None:
@@ -564,6 +675,11 @@ class RankFreeCommaTerm:
             view.cut.bit_length()
             if isinstance(view, EntryOffsetCut)
             else view.operand_bits
+            if isinstance(view, RationalEntryCut)
+            else view.offset.coefficient.bit_length()
+            + view.offset.exponent.bit_length()
+            + abs(view.offset.collar).bit_length()
+            + view.multiplier.bit_length()
         )
         work_nodes = 8 + 4 * ((bits + 63) // 64) + count
         reservation.reserve(nodes=work_nodes)
@@ -593,7 +709,10 @@ class RankFreeCommaTerm:
         return result
 
     def _affine_word(
-        self, view: EntryOffsetCut | RationalEntryCut, start: int, count: int
+        self,
+        view: EntryOffsetCut | RationalEntryCut | CycleEntryCut,
+        start: int,
+        count: int,
     ) -> tuple[int, ...]:
         if isinstance(view, RationalEntryCut):
             return view.word(
@@ -611,16 +730,16 @@ class RankFreeCommaTerm:
         """Bulk-render an admitted run when its output bound is decisive."""
         require_integer(max_bits, "output bit cap", 0)
         with self._lock:
-            view = self._decimal_readout()
+            view = self._decimal_readout(rational=True)
             if view is None:
                 return None
             width = view.width if isinstance(view, DecimalCollar) else view.exponent + 1
             if (width - 1) * 332192 // 100000 + 1 > max_bits:
                 raise ValueError(f"output exceeds --max-output-bits ({max_bits})")
+            kernel = native_decimal_kernel()
             if (
-                not isinstance(view, DecimalCollar)
-                or width * 332193 // 100000 + 1 > max_bits
-            ):
+                not isinstance(view, (DecimalCollar, CycleEntryCut)) and kernel is None
+            ) or width * 332193 // 100000 + 1 > max_bits:
                 self.ledger.bump(comma_keys.COMMA_DECIMAL_FALLBACKS)
                 return None
             reservation = self._decimal_reservation
@@ -634,7 +753,22 @@ class RankFreeCommaTerm:
                 return None
             try:
                 self._charge((width + 15) // 16)
-                result = view.decimal_bytes(max_digits=width).decode("ascii")
+                if isinstance(view, DecimalCollar):
+                    result = view.decimal_bytes(max_digits=width).decode("ascii")
+                else:
+                    if kernel is None:
+                        digits = self._read_affine_band(view, 0, width)
+                        output = bytes(48 + digit for digit in reversed(digits))
+                    else:
+                        chunks = [
+                            kernel.render_word(
+                                native_decimal_word(self, view, start, kernel),
+                                min(16, width - start),
+                            )
+                            for start in range(0, width, 16)
+                        ]
+                        output = b"".join(reversed(chunks))
+                    result = output.decode("ascii")
                 self._validate_decimal_cut()
             finally:
                 reservation.release(nodes=nodes)
@@ -668,7 +802,7 @@ class RankFreeCommaTerm:
                 "writer_elapsed_decades": decades,
                 "writer_stop_exponent": exponent,
                 "writer_fork_digit": fork_digit,
-                "represented_transitions": self.index - 1,
+                "represented_transitions": self._index - 1,
                 "phase_cycles": cycles,
                 "phase_prefix_transitions": prefix,
                 "seam_steps": seams,
@@ -690,7 +824,7 @@ class RankFreeCommaTerm:
             with self._lock:
                 self._require_open()
                 initialize_output_stream_metrics(self.ledger, "comma_stream")
-                view = self._decimal_readout()
+                view = self._decimal_readout(rational=True)
                 cache = get_process_cache() if self.shared_cache else None
                 generation = cache.generation if cache is not None else None
 
@@ -703,9 +837,33 @@ class RankFreeCommaTerm:
                         if current > peak:
                             self.ledger.bump(name, current - peak)
 
-                if isinstance(view, DecimalCollar):
+                kernel = native_decimal_kernel() if view is not None else None
+                if kernel is not None and view is not None:
+
+                    def native_stream() -> Generator[int, None, None]:
+                        width = (
+                            view.width
+                            if isinstance(view, DecimalCollar)
+                            else view.exponent + 1
+                        )
+                        for start in range(0, width, 16):
+                            yield from native_decimal_band(
+                                self, view, start, min(16, width - start), kernel
+                            )
+
+                    stream = native_stream()
+                elif isinstance(view, DecimalCollar):
                     self._charge((view.width + 15) // 16)
                     stream = view.iter_digits()
+                elif isinstance(view, CycleEntryCut):
+
+                    def scalar_stream() -> Generator[int, None, None]:
+                        for start in range(0, view.exponent + 1, 16):
+                            yield from self._read_affine_band(
+                                view, start, min(16, view.exponent + 1 - start)
+                            )
+
+                    stream = scalar_stream()
                 else:
                     if view is not None:
                         self.ledger.bump(comma_keys.COMMA_DECIMAL_FALLBACKS)
@@ -729,7 +887,10 @@ class RankFreeCommaTerm:
                             raise ValueError(
                                 "stale comma stream admission after cache reset"
                             )
-                        if isinstance(view, DecimalCollar):
+                        if (
+                            isinstance(view, (DecimalCollar, CycleEntryCut))
+                            or kernel is not None
+                        ):
                             self._validate_decimal_cut()
                         else:
                             self._lease.require_active()

@@ -64,25 +64,24 @@ class EntryOffsetCut:
         scale: int = 10**self.exponent
         return self.coefficient * scale + self.multiplier * self.cut + self.beta
 
-    def word(
+    def packed_value(
         self, start: int, count: int, *, charge_work: Charge, charge_bits: Charge
-    ) -> tuple[int, ...]:
-        """Read physical digits in units-first order without building the endpoint."""
+    ) -> tuple[int, int]:
+        """Issue one bounded numeric decimal word from the certified affine cut."""
         if (
             type(start) is not int
             or start < 0
             or type(count) is not int
-            or count < 1
-            or count > 16
+            or not 1 <= count <= 16
             or not callable(charge_work)
             or not callable(charge_bits)
         ):
             raise ValueError("invalid Entry decimal word request")
         charge_work(1)
         if start > self.exponent:
-            return (0,) * count
+            return 0, count
         if start == self.exponent:
-            return (self.coefficient,) + (0,) * (count - 1)
+            return self.coefficient, count
         low_count = min(count, self.exponent - start)
         upper_bits = (
             max(
@@ -92,24 +91,35 @@ class EntryOffsetCut:
             + 1
         )
         if start and 3 * start >= upper_bits:
-            return finish_entry_word((0,) * low_count, self.coefficient, count)
-        # Only t modulo 10**(start+low_count) can affect this word.
-        end = start + low_count
-        if 3 * end >= self.cut.bit_length():
-            tail = self.cut
+            value = 0
         else:
-            charge_bits(4 * end + self.cut.bit_length())
-            tail = self.cut % 10**end
-        charge_bits(
-            tail.bit_length()
-            + self.multiplier.bit_length()
-            + abs(self.beta).bit_length()
+            end = start + low_count
+            if 3 * end >= self.cut.bit_length():
+                tail = self.cut
+            else:
+                charge_bits(4 * end + self.cut.bit_length())
+                tail = self.cut % 10**end
+            charge_bits(
+                tail.bit_length()
+                + self.multiplier.bit_length()
+                + abs(self.beta).bit_length()
+            )
+            portion = _floor_decimal(
+                self.multiplier * tail + self.beta, start, charge_bits
+            )
+            value = portion % 10**low_count
+        if low_count < count:
+            value += self.coefficient * 10**low_count
+        return value, count
+
+    def word(
+        self, start: int, count: int, *, charge_work: Charge, charge_bits: Charge
+    ) -> tuple[int, ...]:
+        """Read physical digits in units-first order without building the endpoint."""
+        value, count = self.packed_value(
+            start, count, charge_work=charge_work, charge_bits=charge_bits
         )
-        portion = _floor_decimal(self.multiplier * tail + self.beta, start, charge_bits)
-        value = portion % 10**low_count
-        return finish_entry_word(
-            digits_lsd(value, 10, low_count), self.coefficient, count
-        )
+        return digits_lsd(value, 10, count)
 
     def packed16(self, start: int, *, charge_work: Charge, charge_bits: Charge) -> int:
         """Read a 16-digit units-first word, four bits per digit."""

@@ -1,0 +1,215 @@
+#include <Python.h>
+
+#include <algorithm>
+#include <cstdint>
+#include <cstring>
+
+#if defined(__SSE2__)
+#include <emmintrin.h>
+#elif defined(__ARM_NEON)
+#include <arm_neon.h>
+#endif
+
+namespace {
+std::uint64_t pack_digits(const std::uint8_t *digits) {
+#if defined(__SSE2__)
+    // Each 16-bit lane holds two decimal bytes. Pack the second nibble into
+    // the first byte, then compact the eight 16-bit lanes to one 64-bit word.
+    const __m128i input = _mm_loadu_si128(reinterpret_cast<const __m128i *>(digits));
+    const __m128i low = _mm_and_si128(input, _mm_set1_epi16(0x000f));
+    const __m128i high = _mm_and_si128(_mm_srli_epi16(input, 4), _mm_set1_epi16(0x00f0));
+    const __m128i pairs = _mm_or_si128(low, high);
+    const __m128i compact = _mm_packus_epi16(pairs, _mm_setzero_si128());
+    return static_cast<std::uint64_t>(_mm_cvtsi128_si64(compact));
+#elif defined(__ARM_NEON)
+    const uint8x16_t input = vld1q_u8(digits);
+    const uint16x8_t lanes = vreinterpretq_u16_u8(input);
+    const uint16x8_t low = vandq_u16(lanes, vdupq_n_u16(0x000f));
+    const uint16x8_t high = vandq_u16(vshrq_n_u16(lanes, 4), vdupq_n_u16(0x00f0));
+    const uint8x8_t compact = vmovn_u16(vorrq_u16(low, high));
+    return vget_lane_u64(vreinterpret_u64_u8(compact), 0);
+#else
+    std::uint64_t packed = 0;
+    for (unsigned i = 0; i < 16; ++i) {
+        packed |= std::uint64_t(digits[i]) << (4 * i);
+    }
+    return packed;
+#endif
+}
+
+PyObject *pack_collar(PyObject *, PyObject *args) {
+    const char *low = nullptr, *high = nullptr;
+    Py_ssize_t low_size = 0, high_size = 0;
+    Py_ssize_t run = 0, width = 0, start = 0;
+    int fill = 0;
+    if (!PyArg_ParseTuple(args, "y#iny#nn:pack_collar", &low, &low_size,
+                          &fill, &run, &high, &high_size, &width, &start)) {
+        return nullptr;
+    }
+    if ((fill != 0 && fill != 9) || run < 0 || width < 1 || start < 0 ||
+        low_size > PY_SSIZE_T_MAX - run ||
+        high_size > PY_SSIZE_T_MAX - low_size - run ||
+        (width > low_size + run + high_size &&
+         !(width == 1 && low_size == 0 && run == 0 && high_size == 0))) {
+        PyErr_SetString(PyExc_ValueError, "invalid decimal collar");
+        return nullptr;
+    }
+    for (Py_ssize_t i = 0; i < low_size; ++i) {
+        if (static_cast<unsigned char>(low[i]) > 9) {
+            PyErr_SetString(PyExc_ValueError, "invalid low decimal digit");
+            return nullptr;
+        }
+    }
+    for (Py_ssize_t i = 0; i < high_size; ++i) {
+        if (static_cast<unsigned char>(high[i]) > 9) {
+            PyErr_SetString(PyExc_ValueError, "invalid high decimal digit");
+            return nullptr;
+        }
+    }
+    alignas(16) std::uint8_t digits[16] = {};
+    if (start < width) {
+        const Py_ssize_t available = std::min<Py_ssize_t>(16, width - start);
+        const Py_ssize_t run_start = low_size;
+        const Py_ssize_t high_start = low_size + run;
+        const Py_ssize_t end = start + available;
+        const Py_ssize_t low_end = std::min(end, low_size);
+        if (start < low_end) {
+            std::memcpy(digits, low + start, static_cast<std::size_t>(low_end - start));
+        }
+        const Py_ssize_t fill_start = std::max(start, run_start);
+        const Py_ssize_t fill_end = std::min(end, high_start);
+        if (fill_start < fill_end) {
+            std::memset(digits + (fill_start - start), fill,
+                        static_cast<std::size_t>(fill_end - fill_start));
+        }
+        const Py_ssize_t copy_start = std::max(start, high_start);
+        if (copy_start < end) {
+            std::memcpy(digits + (copy_start - start), high + (copy_start - high_start),
+                        static_cast<std::size_t>(end - copy_start));
+        }
+    }
+    return PyLong_FromUnsignedLongLong(pack_digits(digits));
+}
+
+PyObject *pack_value(PyObject *, PyObject *args) {
+    PyObject *number = nullptr;
+    int count = 0;
+    if (!PyArg_ParseTuple(args, "Oi:pack_value", &number, &count)) {
+        return nullptr;
+    }
+    if (!PyLong_CheckExact(number)) {
+        PyErr_SetString(PyExc_TypeError, "decimal tile requires an exact integer");
+        return nullptr;
+    }
+    unsigned long long value = PyLong_AsUnsignedLongLong(number);
+    if (PyErr_Occurred() != nullptr) {
+        return nullptr;
+    }
+    if (count < 0 || count > 16 || value >= 10000000000000000ULL) {
+        PyErr_SetString(PyExc_ValueError, "decimal tile width must be 0..16");
+        return nullptr;
+    }
+    alignas(16) std::uint8_t digits[16] = {};
+    for (int i = 0; i < count; ++i) {
+        digits[i] = static_cast<std::uint8_t>(value % 10);
+        value /= 10;
+    }
+    if (value != 0) {
+        PyErr_SetString(PyExc_ValueError, "decimal tile value exceeds its width");
+        return nullptr;
+    }
+    return PyLong_FromUnsignedLongLong(pack_digits(digits));
+}
+
+PyObject *unpack_word(PyObject *, PyObject *args) {
+    PyObject *number = nullptr;
+    if (!PyArg_ParseTuple(args, "O:unpack_word", &number)) {
+        return nullptr;
+    }
+    if (!PyLong_CheckExact(number)) {
+        PyErr_SetString(PyExc_TypeError, "packed tile requires an exact integer");
+        return nullptr;
+    }
+    std::uint64_t value = PyLong_AsUnsignedLongLong(number);
+    if (PyErr_Occurred() != nullptr) {
+        return nullptr;
+    }
+    PyObject *result = PyTuple_New(16);
+    if (result == nullptr) {
+        return nullptr;
+    }
+    for (int i = 0; i < 16; ++i) {
+        const unsigned digit = value & 15;
+        if (digit > 9) {
+            Py_DECREF(result);
+            PyErr_SetString(PyExc_ValueError, "invalid packed decimal digit");
+            return nullptr;
+        }
+        PyObject *item = PyLong_FromLong(digit);
+        if (item == nullptr) {
+            Py_DECREF(result);
+            return nullptr;
+        }
+        PyTuple_SET_ITEM(result, i, item);
+        value >>= 4;
+    }
+    return result;
+}
+
+PyObject *render_word(PyObject *, PyObject *args) {
+    PyObject *number = nullptr;
+    int count = 0;
+    if (!PyArg_ParseTuple(args, "Oi:render_word", &number, &count)) {
+        return nullptr;
+    }
+    if (!PyLong_CheckExact(number)) {
+        PyErr_SetString(PyExc_TypeError, "packed tile requires an exact integer");
+        return nullptr;
+    }
+    std::uint64_t value = PyLong_AsUnsignedLongLong(number);
+    if (PyErr_Occurred() != nullptr) {
+        return nullptr;
+    }
+    if (count < 1 || count > 16) {
+        PyErr_SetString(PyExc_ValueError, "decimal tile width must be 1..16");
+        return nullptr;
+    }
+    char output[16];
+    for (int i = 0; i < count; ++i) {
+        const unsigned digit = value & 15;
+        if (digit > 9) {
+            PyErr_SetString(PyExc_ValueError, "invalid packed decimal digit");
+            return nullptr;
+        }
+        output[count - i - 1] = static_cast<char>('0' + digit);
+        value >>= 4;
+    }
+    return PyBytes_FromStringAndSize(output, count);
+}
+
+PyObject *backend(PyObject *, PyObject *) {
+#if defined(__SSE2__)
+    return PyUnicode_FromString("sse2");
+#elif defined(__ARM_NEON)
+    return PyUnicode_FromString("neon");
+#else
+    return PyUnicode_FromString("portable");
+#endif
+}
+
+PyMethodDef methods[] = {
+    {"backend", backend, METH_NOARGS, "Identify the compiled packing kernel."},
+    {"pack_collar", pack_collar, METH_VARARGS, "Pack a guarded collar cut."},
+    {"render_word", render_word, METH_VARARGS, "Render a packed decimal word."},
+    {"unpack_word", unpack_word, METH_VARARGS, "Receive a packed decimal tile."},
+    {"pack_value", pack_value, METH_VARARGS, "Pack a bounded decimal word."},
+    {nullptr, nullptr, 0, nullptr},
+};
+
+PyModuleDef module = {
+    PyModuleDef_HEAD_INIT, "_comma_decimal", nullptr, -1, methods,
+    nullptr, nullptr, nullptr, nullptr,
+};
+} // namespace
+
+PyMODINIT_FUNC PyInit__comma_decimal() { return PyModule_Create(&module); }

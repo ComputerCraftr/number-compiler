@@ -122,4 +122,15 @@ if "_prime_count" in requested:
         )
     )
 
+if "_comma_decimal" in requested:
+    extensions.append(
+        Extension(
+            "number_compiler.kernels._comma_decimal",
+            sources=["src/number_compiler/kernels/native_comma/decimal_tiles.cpp"],
+            define_macros=[("PY_SSIZE_T_CLEAN", None)],
+            extra_compile_args=["-std=c++20"],
+            language="c++",
+        )
+    )
+
 setup(ext_modules=extensions)
