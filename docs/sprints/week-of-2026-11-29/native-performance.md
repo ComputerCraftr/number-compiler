@@ -84,3 +84,64 @@ through both carry directions, Collatz solver completeness and weighted Gram
 contraction, and the Antihydra live Hermite fibre remain open in their
 respective proof scopes. The measured opt-in results are scoped to the
 controls and hosts that ran.
+
+## December 1 guarded whole-tile and whole-band dispatch
+
+The four live owners now check source authority ahead of native or scalar
+leaf dispatch. The new actions use source geometry and authenticated
+seams. Each family retains its exact evaluator for unsupported inputs.
+
+- A wide translating C0 source can issue full 2rev10 endpoint tiles directly
+  from the certified source interval. The 2,074-digit, 512-tick fixture
+  reused two interior tiles covering 1,024 digits, with the exact cones
+  used for the fringes. The seed-196, 2,048-tick control retained 1,008
+  native suffix ticks and one HashLife publication.
+- The 5rev10 owner transports a nonzero constant interior and evaluates the
+  two physical fringes. The 800-digit, 32-tick case emitted 762 interior
+  symbols and read 771 fringe digits, with zero native diagonal tiles.
+  The successor control admits a further eight ticks and matches the
+  literal trajectory. The short seed-73 and seed-196 controls retain
+  3,533 and 3,722 native diagonal tiles.
+- The CF owner reuses a wide ordered action on the same ended diagonal.
+  The updated automatic admission requires an enabled process cache,
+  exponent at least 64, nine rows and at least 992 coefficients in the
+  added region. The successor folds one boundary row without forming a
+  new source power or invoking the ordered child or native product.
+- In the existing opt-in Comma rational Entry, four identical source
+  words in a normalized 64-digit aperture authorize a packed signed
+  action. Different digit positions reuse its carry and phase. A changed
+  source word takes the ordinary exact path. The uniform sparse Entry
+  path and the existing optional native receiver retain their roles.
+
+Linux x86-64 medians compare the baseline at `b14c0e93` with the
+runtime at `3385f772`. Cold API times charge source admission. Warm CF
+is a distinct successor and warm Comma uses distinct positions. The
+optional CF spatial-macro flag is off in the CF lines below.
+
+| Installed demand | Pure wheel before → after | Native wheel before → after |
+| --- | ---: | ---: |
+| 2rev10 wide endpoint, cold API | 58.06 → 52.24 ms | 70.05 → 53.61 ms |
+| 2rev10 same endpoint, warm render | 32.04 → 32.97 ms | 32.17 → 34.25 ms |
+| 5rev10 uniform endpoint, cold API | 1.822 → 1.474 ms | 1.814 → 1.454 ms |
+| 5rev10 same endpoint, warm render | 1.26 → 1.24 µs | 1.23 → 1.20 µs |
+| CF 32×32 first band, cold API | 472 → 537 µs | 461 → 541 µs |
+| CF successor, warm API | 378 → 103 µs | 372 → 104 µs |
+| Comma mixed band, cold API | 214.44 → 210.25 ms | 212.44 → 213.10 ms |
+| Comma mixed band, distinct warm reads | 74.50 → 22.11 µs | 20.21 → 22.56 µs |
+| Comma mixed band, one identical warm word | 8.49 → 21.23 µs | 7.08 → 21.24 µs |
+
+The CF pair wins after charging cold admission at this width. Fresh
+one-shot CF and Comma CLI timings included startup and did not establish a
+win. The CF spatial-macro flag is still explicit. The Comma rational flag
+also remains explicit. Its native cached word baseline is faster for
+identical requests, and no fused SSE2 leaf was enabled. Alternating
+installed native samples put the two short 5rev10 fallback cases around
+0.9 ms on both revisions, despite variation in the shorter benchmark.
+
+The new Comma signed-normalization and 5rev10 uniform-fringe Isabelle
+sessions passed. The x86-64 selection passed 207 guarded tests and nine
+selected P0 checks. Both installed wheels passed package validation. The
+broader selection recorded six existing ARM64-only skips and its evidence
+was rejected under the current validator. There was no standalone pow5
+checkout to test separately. Run manifests, raw counters and timings
+are in `results/runs/whole-action-20261201`.
