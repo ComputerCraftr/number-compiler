@@ -175,10 +175,11 @@ qed
 
 ML \<open>
   val checked = @{thms comma_source_entry_release_checked source20_relative_entry_successor};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
+    then () else error "Comma Entry release used an untrusted proof";
   val release = @{thm comma_source_entry_release_checked};
-  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked) andalso
-    null (Thm.prems_of release) andalso null (Thm.hyps_of release)
-    then () else error "Comma Entry release theorem is not closed and trusted";
+  val _ = if null (Thm.prems_of release) andalso null (Thm.hyps_of release)
+    then () else error "Comma Entry release theorem has undischarged premises";
   val receipt =
     "{\"schema\":\"comma-source-entry-v1\",\"source_cycle_sha256\":\"3729d457bd0e07952f1bee8d5366bb21bbcc33560b224f71f075445fac4722dc\"," ^
     "\"cycle_origin\":[\"N\",2,10],\"row\":[\"Z\",8,1],\"row_crossings\":9,\"crossing\":4," ^
