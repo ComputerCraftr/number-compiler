@@ -300,3 +300,76 @@ def test_source_clock_cache_reuses_only_matching_revision_and_lease(
                 )
     finally:
         third.close()
+
+
+def test_scoped_entry_candidate_loads_five_blocks_and_defers_clock() -> None:
+    owner = RankFreeCommaTerm(1, shared_cache=False)
+    try:
+        owner.require_certified_public_prefix()
+        assert owner._lease is not None
+        with (
+            patch(
+                "number_compiler.sequences.comma.cycle_entry_readout._checked_scoped_entry_release",
+                return_value=True,
+            ),
+            patch(
+                "number_compiler.sequences.comma.source_clock_cache._fold",
+                side_effect=AssertionError("admission evaluated the absolute clock"),
+            ),
+        ):
+            cut = owner._lease.cycle_entry_cut(
+                1,
+                ScaledEntryOffset(3, 50, -7),
+                charge_work=owner._charge,
+                charge_bits=owner._charge_bits,
+            )
+        assert cut is not None and cut.base_clock is None
+        assert owner.ledger.counters["comma_index_round_decodes"] == 5
+        assert owner.ledger.counters.get("comma_writer_completions", 0) == 0
+        assert owner.ledger.counters["comma_work"] < 10_000
+        clock = cut.clock_receipt(
+            charge_work=owner._charge, charge_bits=owner._charge_bits
+        )
+        assert len(clock) == 5
+        origin, exponent, sector, scale, constant = clock
+        assert (exponent, sector) == (929, cut.sector)
+        first = Fraction(
+            origin.numerator_scale * 10**929 + origin.numerator_offset,
+            origin.denominator,
+        )
+        index = first + scale * 10**1853 + constant + 3 * 10**50 - 7
+        assert index.denominator == 1
+        reference = RankFreeCommaTerm(int(index), shared_cache=False)
+        try:
+            for start in (0, 49, 50, 60, 1852, 1853):
+                assert cut.word(
+                    start, 16, charge_work=ignore, charge_bits=ignore
+                ) == reference.read_digit_band(start, 16)
+        finally:
+            reference.close()
+    finally:
+        owner.close()
+
+
+def test_scoped_entry_candidate_rejects_missing_crossing() -> None:
+    owner = RankFreeCommaTerm(1, shared_cache=False)
+    try:
+        owner.require_certified_public_prefix()
+        assert owner._lease is not None
+        source = owner._lease._store._require(owner._lease)
+        with (
+            patch(
+                "number_compiler.sequences.comma.cycle_entry_readout._checked_scoped_entry_release",
+                return_value=True,
+            ),
+            patch.object(source, "_rounds_for", return_value=iter(())),
+            pytest.raises(PermissionError, match="incomplete"),
+        ):
+            owner._lease.cycle_entry_cut(
+                0,
+                ScaledEntryOffset(0, 0, 0),
+                charge_work=owner._charge,
+                charge_bits=owner._charge_bits,
+            )
+    finally:
+        owner.close()

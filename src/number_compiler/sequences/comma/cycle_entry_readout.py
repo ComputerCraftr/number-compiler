@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from fractions import Fraction
+from itertools import islice
 from typing import TYPE_CHECKING
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
@@ -12,7 +13,11 @@ from number_compiler.sequences.comma.boundary_quotient import AffineWeight
 from number_compiler.sequences.comma.entry_decimal import Charge, _floor_decimal
 
 if TYPE_CHECKING:
-    from number_compiler.sequences.comma.source_cycle_store import SourceCycleLease
+    from number_compiler.sequences.comma.source_cycle_store import (
+        SourceCycleLease,
+        _IndexedSourceCycle,
+    )
+    from number_compiler.sequences.comma.source_descriptor_candidate import Position
     from number_compiler.sequences.comma.source_sector_candidate import EntrySector
 
 _CYCLE_ENTRY_ISSUER = object()
@@ -86,7 +91,7 @@ class CycleEntryCut:
     lease: SourceCycleLease
     cycles: int
     offset: ScaledEntryOffset
-    base_clock: AffineWeight
+    base_clock: AffineWeight | None
     cycle_scale: Fraction | None
     cycle_constant: Fraction | None
     sector: EntrySector
@@ -113,14 +118,15 @@ class CycleEntryCut:
 
     def _coordinates(self) -> tuple[object, ...]:
         sector = self.sector
+        clock = self.base_clock
         return (
             self.cycles,
             self.offset.coefficient,
             self.offset.exponent,
             self.offset.collar,
-            self.base_clock.numerator_scale,
-            self.base_clock.numerator_offset,
-            self.base_clock.denominator,
+            None if clock is None else clock.numerator_scale,
+            None if clock is None else clock.numerator_offset,
+            None if clock is None else clock.denominator,
             self.cycle_scale,
             self.cycle_constant,
             sector.leading,
@@ -145,22 +151,29 @@ class CycleEntryCut:
             self.offset.coefficient,
             self.offset.exponent,
             self.offset.collar,
-            self.base_clock.numerator_scale,
-            self.base_clock.numerator_offset,
-            self.base_clock.denominator,
             self.exponent,
             self.multiplier,
             self.beta,
         )
-        cycle_values = (self.cycle_scale, self.cycle_constant)
+        clock_values = (self.cycle_scale, self.cycle_constant)
+        base_values = (
+            ()
+            if self.base_clock is None
+            else (
+                self.base_clock.numerator_scale,
+                self.base_clock.numerator_offset,
+                self.base_clock.denominator,
+            )
+        )
         return (
             sum(abs(value).bit_length() for value in values)
             + sum(
                 abs(part).bit_length()
-                for fraction in cycle_values
+                for fraction in clock_values
                 if fraction is not None
                 for part in (fraction.numerator, fraction.denominator)
             )
+            + sum(abs(value).bit_length() for value in base_values)
             + 256
         )
 
@@ -222,12 +235,36 @@ class CycleEntryCut:
         )
         return digits_lsd(value, 10, width)
 
+    def clock_receipt(
+        self, *, charge_work: Charge, charge_bits: Charge
+    ) -> (
+        tuple[AffineWeight, int, EntrySector]
+        | tuple[AffineWeight, int, EntrySector, Fraction, Fraction]
+    ):
+        """Demand the exact absolute source clock under this same lease."""
+        from number_compiler.sequences.comma.source_clock_cache import (
+            issued_source_clock,
+        )
+
+        self.require_active()
+        store = self.lease._store
+        with store._lock:
+            source = store._require(self.lease)
+            clock = issued_source_clock(
+                source,
+                repeat_action=self.cycles != 0,
+                charge_work=charge_work,
+                charge_bits=charge_bits,
+            )
+            self.require_active()
+            return clock
+
 
 def _admit_cycle_entry(
     lease: SourceCycleLease,
     cycles: int,
     offset: ScaledEntryOffset,
-    base_clock: AffineWeight,
+    base_clock: AffineWeight | None,
     sector: EntrySector,
     cycle_scale: Fraction | None,
     cycle_constant: Fraction | None,
@@ -319,19 +356,23 @@ def source_cycle_entry_cut(
             charge_bits,
         ):
             return None
-        clock = issued_source_clock(
-            source,
-            charge_work=charge_work,
-            charge_bits=charge_bits,
-            repeat_action=cycles != 0,
-        )
-        if len(clock) == 3 and cycles == 0:
-            origin, _exponent, sector = clock
-            scale, constant = None, None
-        elif len(clock) == 5 and cycles != 0:
-            origin, _exponent, sector, scale, constant = clock
+        if _checked_scoped_entry_release():
+            sector = _scoped_entry_sector(source, charge_work)
+            origin, scale, constant = None, None, None
         else:
-            raise ValueError("source-clock returned no authenticated Entry action")
+            clock = issued_source_clock(
+                source,
+                charge_work=charge_work,
+                charge_bits=charge_bits,
+                repeat_action=cycles != 0,
+            )
+            if len(clock) == 3 and cycles == 0:
+                origin, _exponent, sector = clock
+                scale, constant = None, None
+            elif len(clock) == 5 and cycles != 0:
+                origin, _exponent, sector, scale, constant = clock
+            else:
+                raise ValueError("source-clock returned no authenticated Entry action")
         result = _admit_cycle_entry(
             lease,
             cycles,
@@ -345,3 +386,57 @@ def source_cycle_entry_cut(
         )
         store._require(lease)
         return result
+
+
+def _checked_scoped_entry_release() -> bool:
+    """Use the scoped source action only when the release owns its proof."""
+    from number_compiler.sequences.comma.source_cycle_store import (
+        registered_source_cycle_release,
+    )
+
+    admission = registered_source_cycle_release()
+    return admission is not None and "scoped_entry_return_v1" in admission.claims
+
+
+def _scoped_entry_sector(
+    source: _IndexedSourceCycle, charge_work: Charge
+) -> EntrySector:
+    """Authenticate the cyclic source and the four Entry-crossing actions."""
+    from number_compiler.sequences.comma.source_descriptor_candidate import (
+        validated_descriptor_sectors,
+    )
+    from number_compiler.sequences.comma.source_sector_candidate import EntrySector
+
+    cycle = source._load_cycle(charge_work)
+    row = cycle.rows[-1]
+    if (row.kind, row.digit, row.phase, row.crossings) != ("Z", 8, 1, 9):
+        raise PermissionError("checked source-cycle wrap has a different entry row")
+    exponent = 10 + sum(item.crossings for item in cycle.rows[:-1])
+    if exponent != 925:
+        raise PermissionError("checked source-cycle wrap has a different exponent")
+    position: Position = ("Entry", 8, 0, 0)
+    for number, (steps, programs) in enumerate(
+        islice(source._rounds_for(row, position, charge_work), 5)
+    ):
+        if not steps or steps[0].source != position:
+            raise PermissionError("source-cycle Entry path lost its successor")
+        sectors = tuple(
+            validated_descriptor_sectors(steps, programs, exponent, charge_work)
+        )
+        if number == 4:
+            if (exponent, position) != (929, ("Entry", 1, 0, 3)):
+                raise PermissionError("source-cycle Entry target changed")
+            sector = sectors[0][1]
+            if type(sector) is not EntrySector:
+                raise PermissionError("source-cycle Entry target has no sector")
+            return sector
+        successor = steps[-1].successor
+        if (
+            steps[-1].action != "Cross"
+            or successor is None
+            or successor[:3] != ("Entry", 1, 1)
+        ):
+            raise PermissionError("source-cycle Entry has a different crossing")
+        position = ("Entry", 1, 0, successor[3])
+        exponent += 1
+    raise PermissionError("source-cycle Entry action is incomplete")
