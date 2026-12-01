@@ -697,12 +697,12 @@ def proofs(
 
 def comma_release_export(run: EvidenceRun, executable: str) -> bool:
     """Compare guarded source-cycle native bytes with the admitted package asset."""
-    from devtools.checks.installed_distribution import (
+    from devtools.checks.comma_source_cycle_index import (
         SOURCE_CYCLE_NATIVE_EXPORT,
-        SOURCE_CYCLE_RELEASE_ASSET,
         verify_source_cycle_native_export,
     )
     from number_compiler.sequences.comma.source_cycle_store import (
+        SOURCE_CYCLE_ASSET,
         SOURCE_CYCLE_SESSION,
         SOURCE_CYCLE_THEOREM,
     )
@@ -712,7 +712,7 @@ def comma_release_export(run: EvidenceRun, executable: str) -> bool:
         SOURCE_CYCLE_SESSION,
         SOURCE_CYCLE_THEOREM,
         SOURCE_CYCLE_NATIVE_EXPORT,
-        "kernels/" + SOURCE_CYCLE_RELEASE_ASSET,
+        SOURCE_CYCLE_ASSET,
         verify_source_cycle_native_export,
     ).check(run, executable, execute, acceptance=True)
 

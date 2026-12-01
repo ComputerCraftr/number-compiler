@@ -8,8 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from devtools.checks.comma_source_cycle_index import derive_source_cycle_index
-from devtools.checks.installed_distribution import verify_source_cycle_native_export
+from devtools.checks.comma_source_cycle_index import (
+    derive_source_cycle_index,
+    verify_source_cycle_native_export,
+)
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import comma as keys
@@ -198,3 +200,25 @@ def test_index_budget_reserves_before_admission_and_round_budget_refuses_cleanly
         finally:
             owner.close()
         assert owner.ledger.nodes == owner.ledger.entries == 0
+
+
+def test_reset_revokes_memoized_value_and_open_digit_stream() -> None:
+    owner = RankFreeCommaTerm(20000)
+    stream = owner.iter_digits()
+    try:
+        assert next(stream) == 4
+        clear_process_cache()
+        with pytest.raises(ValueError, match="stale comma stream"):
+            next(stream)
+        with pytest.raises(PermissionError, match="stale source-cycle lease"):
+            owner.materialize()
+        fresh = RankFreeCommaTerm(20000)
+        try:
+            assert fresh.materialize() == 1039404
+        finally:
+            fresh.close()
+    finally:
+        stream.close()
+        owner.close()
+        clear_process_cache()
+    assert owner.ledger.nodes == owner.ledger.entries == 0

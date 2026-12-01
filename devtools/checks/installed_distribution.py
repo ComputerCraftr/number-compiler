@@ -49,53 +49,8 @@ def comma_installed_reference_cases(root: Path) -> tuple[tuple[int, int], ...]:
     return cases
 
 
-SOURCE_CYCLE_NATIVE_EXPORT = "comma/source-cycle-v4.json"
 SOURCE_CYCLE_RELEASE_ASSET = "comma_source_cycle_v4.json"
 _FERMAT_FOUR_NATIVE_EXPORT = "fermat-four-source-anchor-v1.json"
-
-
-def verify_source_cycle_native_export(export_root: Path, packaged_asset: Path) -> str:
-    """Bind the packaged navigation index and artifact to the exact native export."""
-    from devtools.checks.comma_source_cycle_index import derive_source_cycle_index
-    from number_compiler.sequences.comma.source_cycle_index import (
-        INDEX_ASSET,
-        decode_source_cycle_index,
-    )
-
-    native, native_digest = exact_native_payload(
-        export_root, packaged_asset, SOURCE_CYCLE_NATIVE_EXPORT, "comma artifact"
-    )
-    from number_compiler.sequences.comma.source_cycle_store import (
-        decode_source_cycle_release,
-        registered_source_cycle_release,
-    )
-
-    admission = registered_source_cycle_release()
-    if admission is None or admission.artifact_sha256 != native_digest:
-        raise PermissionError(
-            "source-cycle native export lacks its exact registered approval"
-        )
-    try:
-        decoded = decode_source_cycle_release(
-            native, native_digest, charge_work=lambda _amount: None
-        )
-    except (TypeError, ValueError) as error:
-        raise ValueError(
-            f"native source-cycle export violates its schema: {error}"
-        ) from error
-    if decoded.artifact_sha256 != native_digest:
-        raise PermissionError("source-cycle decoded artifact identity changed")
-    index = packaged_asset.with_name(Path(INDEX_ASSET).name).read_bytes()
-    decode_source_cycle_index(index, native_digest)
-    if index != derive_source_cycle_index(native):
-        raise PermissionError(
-            "packaged source-cycle index differs from the native export"
-        )
-    if registered_source_cycle_release() != admission:
-        raise PermissionError(
-            "source-cycle approval changed during export verification"
-        )
-    return native_digest
 
 
 def _verify_fermat_four_native_export(export_root: Path, packaged_asset: Path) -> str:

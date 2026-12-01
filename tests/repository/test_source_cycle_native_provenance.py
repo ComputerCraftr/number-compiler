@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from devtools.checks.installed_distribution import (
+from devtools.checks.comma_source_cycle_index import (
     SOURCE_CYCLE_NATIVE_EXPORT,
     verify_source_cycle_native_export,
 )

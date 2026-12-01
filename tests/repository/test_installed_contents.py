@@ -12,6 +12,7 @@ from zipfile import ZipFile
 import pytest
 
 from devtools.checks import installed_distribution
+from devtools.checks.comma_source_cycle_index import SOURCE_CYCLE_NATIVE_EXPORT
 from devtools.checks.installed_distribution import validate_wheel_contents
 from devtools.checks.native_proof_exports import exact_native_payload
 from devtools.paths import repository_root
@@ -255,20 +256,18 @@ def test_source_cycle_binds_packaged_bytes_to_native_export(
     payload = b"checked native bytes"
     asset.write_bytes(b"stale wheel data" if fault == "stale" else payload)
     if fault != "missing":
-        native = export / installed_distribution.SOURCE_CYCLE_NATIVE_EXPORT
+        native = export / SOURCE_CYCLE_NATIVE_EXPORT
         native.parent.mkdir(parents=True)
         native.write_bytes(payload)
     if fault == "duplicate":
-        other = (
-            export / "second-theory" / installed_distribution.SOURCE_CYCLE_NATIVE_EXPORT
-        )
+        other = export / "second-theory" / SOURCE_CYCLE_NATIVE_EXPORT
         other.parent.mkdir(parents=True)
         other.write_bytes(payload)
     if fault == "identical":
         data, digest = exact_native_payload(
             export,
             asset,
-            installed_distribution.SOURCE_CYCLE_NATIVE_EXPORT,
+            SOURCE_CYCLE_NATIVE_EXPORT,
             "comma artifact",
         )
         assert data == payload
@@ -278,7 +277,7 @@ def test_source_cycle_binds_packaged_bytes_to_native_export(
             exact_native_payload(
                 export,
                 asset,
-                installed_distribution.SOURCE_CYCLE_NATIVE_EXPORT,
+                SOURCE_CYCLE_NATIVE_EXPORT,
                 "comma artifact",
             )
 
@@ -312,10 +311,7 @@ def test_source_cycle_filename_is_shared_by_runtime_and_native_checks() -> None:
         SOURCE_CYCLE_ASSET
         == "kernels/" + installed_distribution.SOURCE_CYCLE_RELEASE_ASSET
     )
-    assert (
-        installed_distribution.SOURCE_CYCLE_NATIVE_EXPORT
-        == "comma/source-cycle-v4.json"
-    )
+    assert SOURCE_CYCLE_NATIVE_EXPORT == "comma/source-cycle-v4.json"
 
 
 def test_comma_installed_reference_cases_use_pinned_oeis_data(tmp_path: Path) -> None:
