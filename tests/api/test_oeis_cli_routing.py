@@ -120,6 +120,7 @@ def test_every_oeis_command_accepts_metrics_with_its_public_coordinate(
     packet = json.loads(capsys.readouterr().out)
     assert packet["value"] == expected
     metrics = packet["info"]["metrics"]
+    assert metrics["schema_version"] == 9
     assert metrics["family"] == identifier.lower()
     assert metrics["index"] == index
     assert metrics["index_unit"] == "oeis_index"
@@ -157,4 +158,5 @@ def test_direct_oeis_metrics_text_and_unavailable_boundary(
     assert main(["A000225", "--nth", "0", "--info", "metrics", "--format", "json"]) == 0
     metrics = json.loads(capsys.readouterr().out)["info"]["metrics"]
     assert metrics["status"] == "unavailable"
-    assert metrics["source_work"] is None
+    assert "source_work" not in metrics
+    assert metrics["execution_metrics_scope"] == "unavailable_for_this_boundary"

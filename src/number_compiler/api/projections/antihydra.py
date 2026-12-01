@@ -64,8 +64,6 @@ def project(compiler: NumberCompiler, query: AntihydraTermQuery) -> ProjectedNum
         ProjectionMetrics(
             FamilyId.ANTIHYDRA,
             query.index,
-            None,
-            None,
             1,
             descriptor_bits,
             4 + query.index,

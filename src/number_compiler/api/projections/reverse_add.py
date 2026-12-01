@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from number_compiler.api.number_api import (
+    PoweredProjectionMetrics,
     ProjectedNumberTerm,
-    ProjectionMetrics,
 )
 from number_compiler.api.reverse_payloads import PoweredReverseAddTermPayload
 from number_compiler.api.symbolic_terms import SymbolicExpression
@@ -60,13 +60,12 @@ def project(
         query.base,
         SymbolicExpression(FamilyId.REVERSE_ADD, query.index, query.seed, query.base),
         PoweredReverseAddTermPayload(term),
-        ProjectionMetrics(
+        PoweredProjectionMetrics(
             FamilyId.REVERSE_ADD,
             query.index,
-            term.compose_operations,
-            None,
             max(1, term.operator_nodes),
             descriptor_bits,
             ReverseAddExtent(query.seed, query.base, query.index),
+            term.compose_operations,
         ),
     )

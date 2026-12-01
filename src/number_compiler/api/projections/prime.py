@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from number_compiler.api.elementary_payloads import ScalarTermPayload
-from number_compiler.api.number_api import ProjectedNumberTerm, ProjectionMetrics
+from number_compiler.api.number_api import PrimeProjectionMetrics, ProjectedNumberTerm
 from number_compiler.api.symbolic_terms import SymbolicExpression
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
 
@@ -25,14 +25,14 @@ def project(compiler: NumberCompiler, query: PrimeTermQuery) -> ProjectedNumberT
         None,
         SymbolicExpression(FamilyId.PRIME, query.index, query.start),
         ScalarTermPayload(value),
-        ProjectionMetrics(
+        PrimeProjectionMetrics(
             FamilyId.PRIME,
             query.index,
-            metrics.descent_rounds + metrics.expansion_rounds,
-            metrics.projection_work,
             1,
             max(1, value.bit_length()),
             1,
+            metrics.descent_rounds + metrics.expansion_rounds,
+            metrics.projection_work,
             prime_block_compilations=metrics.block_compilations,
             prime_max_block_length=metrics.max_block_length,
             prime_dag_states=metrics.dag_states,
@@ -53,7 +53,6 @@ def project(compiler: NumberCompiler, query: PrimeTermQuery) -> ProjectedNumberT
             shared_cache_bypasses=metrics.shared_cache_bypasses,
             shared_cache_publications=metrics.shared_cache_publications,
             prime_admission_work=metrics.admission_work,
-            prime_request_allocations=metrics.request_allocations,
             prime_scheduler_work=metrics.scheduler_work,
             prime_scheduler_peak_entries=metrics.scheduler_allocations,
             prime_scheduler_counters=metrics.scheduler_counters,

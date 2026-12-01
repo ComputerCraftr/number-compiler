@@ -241,12 +241,14 @@ class QueryContext:
             ):
                 # Prime projection selects the exact value. A report of an
                 # unperformed request must not run selection just to count it.
+                from number_compiler.resources.temporal_diagnostic_records import (
+                    METRICS_SCHEMA_VERSION,
+                )
+
                 metrics = {
+                    "schema_version": METRICS_SCHEMA_VERSION,
                     "status": OutputStatus.SNAPSHOT.value,
                     "metrics_scope": "query_snapshot_only",
-                    "projection_work": None,
-                    "construction_steps": None,
-                    "execution_metrics": None,
                     "execution_metrics_scope": "not_requested",
                 }
             elif index_exponent is None:

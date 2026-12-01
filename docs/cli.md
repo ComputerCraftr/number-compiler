@@ -1,6 +1,6 @@
 # CLI reference
 
-Use `number-compiler FAMILY --nth N` for exact terms and request observations with repeated `--info NAME` options. `number-compiler --list-families` lists supported families. Use `number-compiler FAMILY --help` to see the selectors and budgets for that family. The public Python entry points are exported from `number_compiler`; the console entry point is `number_compiler.api.cli:main`. See the [metrics reference](metrics.md) for schema 8 accounting.
+Use `number-compiler FAMILY --nth N` for exact terms and request observations with repeated `--info NAME` options. `number-compiler --list-families` lists supported families. Use `number-compiler FAMILY --help` to see the selectors and budgets for that family. The public Python entry points are exported from `number_compiler`; the console entry point is `number_compiler.api.cli:main`. See the [metrics reference](metrics.md) for schema 9 accounting.
 
 ```sh
 number-compiler --list-families
@@ -413,15 +413,14 @@ remain separate: physical iterations and accelerated odd events are different
 units. Antihydra uses `macro_returns_after_startup`; Collatz terms use
 `physical_iterations` and event queries use `accelerated_odd_events`.
 
-Work-counter inventories are emitted only through `--info metrics`. Schema 8
+Work-counter inventories are emitted only through `--info metrics`. Schema 9
 execution metrics use a read-only scalar-ledger snapshot after all requested
 work. Reporting never invokes semantic audits or inventory callbacks:
-`audit_complete` is false and `accounting_mismatch` is null. The `reporting`
+`audit_complete` is false and an unperformed comparison is omitted. The `reporting`
 lane records counter extraction size separately from execution work; it does
 not measure dataclass-to-dictionary conversion or JSON serialization. Explicit
 Python audited metrics remain available.
-Families without a live execution ledger report null execution metrics rather
-than invented zero work.
+Families without a live execution ledger omit execution metrics.
 
 The explicit `spatial.carry-gram` reverse/add observation folds the selected
 decimal pair field in least-significant-first order. It reports four ordered
@@ -850,23 +849,19 @@ The safety.certificate packet distinguishes `runtime_verified` from
 `isabelle_instance_checked`. Only an exact artifact registered against the
 global kernel release contract can authorize values; metadata or a checksum
 alone cannot. `--info metrics` alone never initiates certificate verification
-or arithmetic. Metrics remain read-only schema 8.
+or arithmetic. Metrics remain read-only schema 9.
 Its shared `family_work` rows report `punctured_event_actions` (completed
 source events) and `punctured_event_symbols` (transitions represented by those
-events). They remain null when uninstrumented. These counters do not imply
+events). They are omitted when uninstrumented. These counters do not imply
 source discovery was skipped or that anonymous harmonic fibers determine a
 successor.
-Its `comma` lane distinguishes published transitions from evaluated image work,
-phase cycles, transfer constructions and phase-fold terms. Work budgets charge
-ten conservative slots per transfer; operand widths include phase-fold bounds,
-composition inputs and arbitrary-precision step counts. These are charged
-work units, not measured CPU instructions or a bit-complexity theorem. Missing
-counters are null. Exact width is null until a width demand has a certified result; it is
-not replaced by a bit upper bound. See the [mathematics](research/comma.md).
+Its `comma` lane reports indexed reads, decoded blocks and writer work when
+the source owner publishes those measurements. The lane is omitted until the
+owner supplies counters. [Comma mathematics](research/comma.md)
 
 Provider admission retains source, generation and ledger ownership checks.
 Parsing, authority checks and source-selected execution remain budgeted.
-Legacy certificate metric fields remain part of schema 8; their presence does
+Certificate metrics have their own issuance scope; their presence does
 not mean the retired forest verifier ran.
 
 ### Homogeneous growth projections

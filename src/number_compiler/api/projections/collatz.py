@@ -6,8 +6,8 @@ from typing import TYPE_CHECKING
 
 from number_compiler.api.number_api import (
     PoweredCollatzTermPayload,
+    PoweredProjectionMetrics,
     ProjectedNumberTerm,
-    ProjectionMetrics,
 )
 from number_compiler.api.symbolic_terms import SymbolicExpression
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
@@ -61,13 +61,12 @@ def project(compiler: NumberCompiler, query: CollatzTermQuery) -> ProjectedNumbe
         query.radix,
         SymbolicExpression(FamilyId.COLLATZ, query.index, query.seed),
         PoweredCollatzTermPayload(term, query.radix),
-        ProjectionMetrics(
+        PoweredProjectionMetrics(
             FamilyId.COLLATZ,
             query.index,
-            term.compose_operations,
-            None,
             max(1, term.operator_nodes),
             descriptor_bits,
             term.maximum_width,
+            term.compose_operations,
         ),
     )

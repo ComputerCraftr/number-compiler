@@ -7,7 +7,11 @@ import pytest
 
 import number_compiler.sequences.reverse_add.carry_boundary.digits as reverse_digits
 from number_compiler.api.cli import main as cli_main
-from number_compiler.api.number_api import NumberCompiler, PoweredReverseAddTermPayload
+from number_compiler.api.number_api import (
+    NumberCompiler,
+    PoweredProjectionMetrics,
+    PoweredReverseAddTermPayload,
+)
 from number_compiler.api.query_types import (
     CollatzTermQuery,
     FermatTermQuery,
@@ -58,22 +62,23 @@ def test_projection_phase_does_not_materialize_formula_terms(
     # Both iterative families now construct source-independent binary-powered
     # operators.  Endpoint execution is deferred until a digit/value is asked
     # for; no orbit is replayed during projection construction.
-    assert r.metrics.projection_work is None
-    assert z.metrics.projection_work is None
-    assert z.metrics.construction_steps is not None
+    assert isinstance(r.metrics, PoweredProjectionMetrics)
+    assert isinstance(z.metrics, PoweredProjectionMetrics)
+    assert not hasattr(r.metrics, "projection_work")
+    assert not hasattr(z.metrics, "projection_work")
     assert z.metrics.construction_steps <= 2 * (32).bit_length()
-    assert r.metrics.raw_squarings is None
-    assert z.metrics.raw_squarings is None
+    assert not hasattr(r.metrics, "raw_squarings")
+    assert not hasattr(z.metrics, "raw_squarings")
 
 
 def test_special_term_projection_is_direct_and_has_no_raw_squaring() -> None:
     c = NumberCompiler()
     f = c.project(FermatTermQuery(20))
     m = c.project(MersenneTermQuery(100_000))
-    assert f.metrics.projection_work is None
-    assert m.metrics.projection_work is None
-    assert f.metrics.raw_squarings is None
-    assert m.metrics.raw_squarings is None
+    assert not hasattr(f.metrics, "projection_work")
+    assert not hasattr(m.metrics, "projection_work")
+    assert not hasattr(f.metrics, "raw_squarings")
+    assert not hasattr(m.metrics, "raw_squarings")
     assert f.metrics.descriptor_bits <= 8
     assert m.metrics.descriptor_bits <= 17
     assert f.symbolic == "2^(2^20)+1"
@@ -236,10 +241,13 @@ def test_unavailable_projection_metrics_do_not_report_prime_work(
         cli_main(["fermat", "--nth", "6", "--format", "json", "--info", "metrics"]) == 0
     )
     metrics = json.loads(capsys.readouterr().out)["info"]["metrics"]
-    assert metrics["raw_squarings"] is None
-    assert metrics["prime_block_compilations"] is None
-    assert metrics["prime_scheduler_counters"] is None
-    assert metrics["construction_steps_scope"] == "unavailable"
+    assert metrics["schema_version"] == 9
+    assert "raw_squarings" not in metrics
+    assert "raw_squarings_scope" not in metrics
+    assert "prime_block_compilations" not in metrics
+    assert "prime_scheduler_counters" not in metrics
+    assert "construction_steps" not in metrics
+    assert "construction_steps_scope" not in metrics
 
     assert (
         cli_main(
@@ -259,7 +267,7 @@ def test_unavailable_projection_metrics_do_not_report_prime_work(
         == 0
     )
     info = json.loads(capsys.readouterr().out)["info"]
-    assert info["metrics"]["raw_squarings"] is None
+    assert "raw_squarings" not in info["metrics"]
     assert (
         info["number-theory.primality"]["certificate"]["specialization_raw_squarings"]
         == 61
@@ -267,11 +275,10 @@ def test_unavailable_projection_metrics_do_not_report_prime_work(
 
 
 def test_execution_metrics_snapshot_uses_existing_source_without_running_it() -> None:
-    from dataclasses import asdict
-
     from number_compiler.api.cli_render import metrics_json
     from number_compiler.api.query_types import FiveReverseTermQuery
     from number_compiler.api.reverse_payloads import FiveReverseTermPayload
+    from number_compiler.resources.temporal_diagnostics import temporal_diagnostics_json
 
     term = NumberCompiler().project(FiveReverseTermQuery(128, seed=196))
     assert isinstance(term.payload, FiveReverseTermPayload)
@@ -291,9 +298,55 @@ def test_execution_metrics_snapshot_uses_existing_source_without_running_it() ->
     work = dict(hot.construction.five_reverse_work)
     assert work["packed_executed_pairs"] > 0
     assert work["packed_logical_digit_reads"] > 0
-    assert metrics_json(term)["execution_metrics"] == asdict(hot)
+    assert metrics_json(term)["execution_metrics"] == temporal_diagnostics_json(hot)
     assert dict(ledger.counters) == executed
 
     special = NumberCompiler().project(FermatTermQuery(6))
     assert special.execution_metrics() is None
-    assert special.metrics.raw_squarings is None
+    assert not hasattr(special.metrics, "raw_squarings")
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["reverse-add", "--seed", "196"],
+        ["2rev10", "--seed", "1"],
+        ["5rev10", "--seed", "1"],
+        ["collatz", "--seed", "27"],
+        ["antihydra"],
+        ["a367620"],
+        ["fermat"],
+        ["mersenne"],
+        ["prime"],
+    ],
+)
+def test_schema_nine_metrics_are_versioned_and_family_scoped(
+    args: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert (
+        cli_main(
+            [
+                *args,
+                "--nth",
+                "1",
+                "--no-value",
+                "--info",
+                "metrics",
+                "--format",
+                "json",
+            ],
+            shared_cache=False,
+        )
+        == 0
+    )
+    packet = json.loads(capsys.readouterr().out)
+    metrics = packet["info"]["metrics"]
+    assert packet["value"] is None
+    assert metrics["schema_version"] == 9
+    assert "raw_squarings" not in metrics
+    assert "raw_squarings_scope" not in metrics
+    assert "prime_request_allocations" not in metrics
+    if args[0] != "prime":
+        assert not any(key.startswith("prime_") for key in metrics)
+    if args[0] in {"fermat", "mersenne", "prime"}:
+        assert "execution_metrics" not in metrics

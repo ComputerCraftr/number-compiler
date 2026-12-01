@@ -63,8 +63,6 @@ def project(compiler: NumberCompiler, query: CommaTermQuery) -> ProjectedNumberT
         ProjectionMetrics(
             FamilyId.A367620,
             query.index,
-            None,
-            None,
             1,
             query.index.bit_length() + 5,
             None,

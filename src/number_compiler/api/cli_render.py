@@ -6,7 +6,6 @@ from collections.abc import Iterable
 from dataclasses import asdict, fields
 from typing import TYPE_CHECKING
 
-from number_compiler.arithmetic.contracts.family_identity import FamilyId
 from number_compiler.arithmetic.contracts.input_validation import (
     require_integer as _integer,
 )
@@ -32,49 +31,48 @@ def metrics_json(
     coordinate: CoordinatePresentation | None = None,
 ) -> dict[str, object]:
     """Separate immutable construction descriptors from observed runtime work."""
-    # Projection descriptors are immutable. Do not recursively copy scheduler
-    # counters only to replace that copy with their JSON mapping below.
+    from number_compiler.api.number_api import (
+        PoweredProjectionMetrics,
+        PrimeProjectionMetrics,
+    )
+    from number_compiler.resources.temporal_diagnostic_records import (
+        METRICS_SCHEMA_VERSION,
+    )
+
     descriptors = fields(term.metrics)
-    payload = {field.name: getattr(term.metrics, field.name) for field in descriptors}
-    scheduler_counters = term.metrics.prime_scheduler_counters
-    payload["descriptor_reporting"] = {
-        "field_reads": len(descriptors),
-        "counter_items_copied": (
-            None if scheduler_counters is None else len(scheduler_counters)
-        ),
+    payload = {
+        field.name: value
+        for field in descriptors
+        if (value := getattr(term.metrics, field.name)) is not None
     }
-    payload["width"] = (
-        None
-        if term.metrics.width is None
-        else extent_json_value(term.metrics.width, coordinate=coordinate)
-    )
+    payload["schema_version"] = METRICS_SCHEMA_VERSION
+    payload["descriptor_reporting"] = {"field_reads": len(descriptors)}
+    if term.metrics.width is not None:
+        payload["width"] = extent_json_value(term.metrics.width, coordinate=coordinate)
     payload["metrics_scope"] = "construction_and_projection_descriptors"
-    payload["prime_scheduler_counters"] = (
-        None if scheduler_counters is None else dict(scheduler_counters)
-    )
-    payload["construction_steps_scope"] = (
-        "unavailable"
-        if term.metrics.construction_steps is None
-        else "projection_descriptor_construction"
-    )
-    payload["projection_work_scope"] = (
-        "unavailable" if term.metrics.projection_work is None else "prime_selection"
-    )
-    payload["raw_squarings_scope"] = "unavailable_in_projection_descriptor"
-    if term.family is FamilyId.PRIME:
+    if isinstance(term.metrics, PoweredProjectionMetrics):
+        payload["construction_steps_scope"] = "projection_descriptor_construction"
+    if isinstance(term.metrics, PrimeProjectionMetrics):
+        counters = term.metrics.prime_scheduler_counters
+        if counters is not None:
+            payload["prime_scheduler_counters"] = dict(counters)
+            payload["descriptor_reporting"]["counter_items_copied"] = len(counters)
+        payload["projection_work_scope"] = "prime_selection"
         payload["prime_scheduler_metrics_scope"] = "query_before_disposal"
     execution = term.execution_metrics()
     if execution is not None:
-        payload["execution_metrics"] = asdict(execution)
+        from number_compiler.resources.temporal_diagnostics import (
+            temporal_diagnostics_json,
+        )
+
+        payload["execution_metrics"] = temporal_diagnostics_json(execution)
         payload["execution_metrics_scope"] = "current_query_ledger_snapshot"
-    else:
-        payload["execution_metrics"] = None
-        payload["execution_metrics_scope"] = "unavailable_for_this_family"
     from number_compiler.resources.process_cache import process_cache_stats
 
     shared = process_cache_stats()
-    payload["process_cache"] = None if shared is None else asdict(shared)
-    payload["process_cache_scope"] = "process_aggregate_not_query_work"
+    if shared is not None:
+        payload["process_cache"] = asdict(shared)
+        payload["process_cache_scope"] = "process_aggregate_not_query_work"
     return payload
 
 

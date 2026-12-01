@@ -43,8 +43,6 @@ def project(
         ProjectionMetrics(
             FamilyId.FIVE_REVERSE,
             query.index,
-            None,
-            None,
             1,
             query.seed.bit_length() + query.index.bit_length(),
             None,

@@ -287,15 +287,24 @@ def _oeis_direct_metrics(
 ) -> dict[str, dict[str, JsonValue]]:
     if not request.metrics_requested:
         return {}
+    from number_compiler.resources.temporal_diagnostic_records import (
+        METRICS_SCHEMA_VERSION,
+    )
+
     return {
         "metrics": {
+            "schema_version": METRICS_SCHEMA_VERSION,
             "family": request.command.identifier,
             "kind": "metrics",
             "index": request.presentation_index,
             "index_unit": IndexUnit.OEIS_INDEX.value,
             "status": "available" if counters is not None else "unavailable",
-            "execution_metrics_scope": "current_query_ledger_snapshot",
-            "source_work": None if counters is None else dict(counters),
+            "execution_metrics_scope": (
+                "unavailable_for_this_boundary"
+                if counters is None
+                else "current_query_ledger_snapshot"
+            ),
+            **({"source_work": dict(counters)} if counters is not None else {}),
         }
     }
 

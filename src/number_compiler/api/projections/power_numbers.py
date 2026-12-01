@@ -35,8 +35,6 @@ def project_fermat(
         ProjectionMetrics(
             FamilyId.FERMAT,
             query.index,
-            None,
-            None,
             1,
             spec.description_bits,
             spec.bit_length_extent,
@@ -58,8 +56,6 @@ def project_mersenne(
         ProjectionMetrics(
             FamilyId.MERSENNE,
             query.index,
-            None,
-            None,
             1,
             spec.description_bits,
             spec.bit_length,

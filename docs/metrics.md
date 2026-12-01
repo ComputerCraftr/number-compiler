@@ -5,8 +5,7 @@ Python field groups to their producers, units and lifetimes.
 
 The CLI observation namespace uses `--info temporal` for a request-context
 snapshot and `temporal.*`, `spatial.*`, `arithmetic.*`, `safety.*` and
-`number-theory.*` for explicit detail demands. `metrics` remains unchanged.
-This spelling migration does not change execution schema 8 or counter values.
+`number-theory.*` for explicit detail demands. Metrics packets use schema 9.
 Counter names are declared once in resource-domain modules; reports serialize
 the same keys. Border packets carry a typed cycle/path projection, entry phase
 and derived display label. Labels do not identify cached actions, and an
@@ -15,39 +14,35 @@ and derived display label. Labels do not identify cached actions, and an
 ## Projection and OEIS reporting inventory
 
 The descriptor fields are snapshots made when a term is projected. Their
-legacy names remain available to API and CLI consumers. Runtime measurements
-are collected separately from the existing owner after the requested value and
-observations have run. `null` means a counter is unavailable or its owner
-was not used. The descriptor's `raw_squarings` now returns `null` because
-that descriptor has no squaring instrumentation. Certificate fields report
-their separately sourced construction and specialization work.
+Python and CLI records contain only fields applicable to the family. Runtime
+measurements are collected separately from the existing owner after requested
+work. The obsolete descriptor `raw_squarings` has been removed. Certificate
+fields report their separately sourced construction and specialization work.
 
 | Public fields | Owner and meaning | Lifecycle and classification |
 | --- | --- | --- |
 | `family`, `index` | CLI query context, family identifier and requested coordinate | Query identity, contract |
 | `kind`, `index_unit`, `status` | CLI query context, observation identity, coordinate unit and availability | Query result, contract |
-| `construction_steps` | Family projection adapter, construction operations in that adapter's own unit | Descriptor snapshot, live work where instrumented. The accompanying `construction_steps_scope` identifies descriptor construction. Null means the adapter has no construction counter. It does not count later physical execution. |
-| `projection_work` | Family projection adapter's measured projection work | Descriptor snapshot, measured for prime selection and null where the adapter has no counter |
+| `construction_steps` | Family projection adapter, construction operations in that adapter's own unit | Descriptor snapshot, live work where instrumented. The accompanying `construction_steps_scope` identifies descriptor construction. Adapters without a construction counter omit the field. It does not count later physical execution. |
+| `projection_work` | Family projection adapter's measured projection work | Descriptor snapshot, measured for prime selection and omitted where the adapter has no counter |
 | `descriptor_nodes`, `descriptor_bits` | Family projection adapter's node and bit extent of the projected descriptor | Descriptor snapshot, structural measurement |
-| `width` | Family projection adapter's width or symbolic bound, with its family-specific extent | Descriptor snapshot, contract. Unavailable values are null. |
-| `raw_squarings` | Legacy projection descriptor field with no producer | Unavailable, retained as null for API and JSON compatibility. Primality certificate counts are separate. |
-| `prime_block_compilations`, `prime_max_block_length`, `prime_dag_states`, `prime_cache_hits` | Prime selection owner, compilations, maximum block length, DAG states and local hits | Prime request before owner disposal, live work. Null for other families. |
-| `prime_factor_stages`, `prime_discovery_queries`, `prime_peak_pending_frames`, `prime_retained_entries` | Prime selection owner, stages, queries, peak frames and retained entries | Prime request before disposal, live work. Null for other families. |
-| `prime_arithmetic_bit_work`, `prime_parent_gap_positions_materialized` | Prime selection owner, operand-bit work and materialized gap positions | Prime request before disposal, live work. Null for other families. |
-| `prime_admission_work`, `prime_request_allocations`, `prime_scheduler_work`, `prime_scheduler_peak_entries` | Prime selection owner, admission operations, allocations, scheduler work and peak entries | Prime request before disposal, live work. Null for other families. |
-| `prime_scheduler_counters` | Prime selection owner's named scheduler counters | Prime request before disposal, live work. Null for other families. |
-| `prime_native_work`, `prime_native_peak_rows` | Native balanced-count owner, native budget units and peak live rows | Prime request before disposal. Null without native execution. Separate from successor scheduler work and peak entries. |
-| `prime_birth_innovation_collapses`, `prime_birth_innovation_stages` | Prime selection owner's measured collapse and stage counts | Prime request before disposal, live work. Null for other families. |
-| `shared_cache_hits`, `shared_cache_misses`, `shared_cache_entries`, `shared_cache_bytes`, `shared_cache_evictions`, `shared_cache_bypasses`, `shared_cache_publications` | Prime selection owner's process-cache lease statistics, measured in events, retained entries or bytes | Prime request before disposal. Null where the family adapter supplies no lease measurements. |
-| `descriptor_reporting.field_reads`, `descriptor_reporting.counter_items_copied` | CLI serializer, fields inspected and prime scheduler entries copied | Reporting work for this snapshot. The latter is null when prime scheduler counters are unavailable. |
-| `metrics_scope`, `construction_steps_scope`, `projection_work_scope`, `raw_squarings_scope`, `prime_scheduler_metrics_scope`, `execution_metrics_scope`, `process_cache_scope` | CLI serializer, units of ownership and lifecycle for the adjoining fields | Static contract labels, never work counters |
-| `execution_metrics` | Existing family ledger, collected without issuing an action | Query-ledger snapshot, live work and resource state. Null when no ledger exists. |
-| `process_cache` | Existing process-cache snapshot | Process aggregate, not attributable to one query. Null when no cache exists. |
+| `width` | Family projection adapter's width or symbolic bound, with its family-specific extent | Descriptor snapshot, contract. Unavailable values are omitted from JSON. |
+| `prime_block_compilations`, `prime_max_block_length`, `prime_dag_states`, `prime_cache_hits` | Prime selection owner, compilations, maximum block length, DAG states and local hits | Prime request before owner disposal, live work. Omitted for other families. |
+| `prime_factor_stages`, `prime_discovery_queries`, `prime_peak_pending_frames`, `prime_retained_entries` | Prime selection owner, stages, queries, peak frames and retained entries | Prime request before disposal, live work. Omitted for other families. |
+| `prime_arithmetic_bit_work`, `prime_parent_gap_positions_materialized` | Prime selection owner, operand-bit work and materialized gap positions | Prime request before disposal, live work. Omitted for other families. |
+| `prime_admission_work`, `prime_scheduler_work`, `prime_scheduler_peak_entries` | Prime selection owner, admission operations, scheduler work and peak entries | Prime request before disposal, live work. Omitted for other families. |
+| `prime_scheduler_counters` | Prime selection owner's named scheduler counters | Prime request before disposal, live work. Omitted for other families. |
+| `prime_native_work`, `prime_native_peak_rows` | Native balanced-count owner, native budget units and peak live rows | Prime request before disposal. Omitted without native execution. Separate from successor scheduler work and peak entries. |
+| `prime_birth_innovation_collapses`, `prime_birth_innovation_stages` | Prime selection owner's measured collapse and stage counts | Prime request before disposal, live work. Omitted for other families. |
+| `shared_cache_hits`, `shared_cache_misses`, `shared_cache_entries`, `shared_cache_bytes`, `shared_cache_evictions`, `shared_cache_bypasses`, `shared_cache_publications` | Prime selection owner's process-cache lease statistics, measured in events, retained entries or bytes | Prime request before disposal. Omitted where the family adapter supplies no lease measurements. |
+| `descriptor_reporting.field_reads`, `descriptor_reporting.counter_items_copied` | CLI serializer, fields inspected and prime scheduler entries copied | Reporting work for this snapshot. The latter is omitted when prime scheduler counters are unavailable. |
+| `metrics_scope`, `construction_steps_scope`, `projection_work_scope`, `prime_scheduler_metrics_scope`, `execution_metrics_scope`, `process_cache_scope` | CLI serializer, units of ownership and lifecycle for the adjoining fields | Static contract labels, never work counters |
+| `execution_metrics` | Existing family ledger, collected without issuing an action | Query-ledger snapshot, live work and resource state. Omitted when no ledger exists. |
+| `process_cache` | Existing process-cache snapshot | Process aggregate, not attributable to one query. Omitted when no cache exists. |
 | `source_work` | Direct OEIS source owner's existing ledger counters | Query-local event, physical tick or owner-specific unit identified by each counter name. Only emitted for requested direct-route metrics. |
 
-`prime_request_allocations` is null because request-end retention does not
-measure cumulative allocations. `prime_retained_entries` still reports live
-items at the snapshot. A prime query with `--no-value --info metrics` returns a
+The unwritten `prime_request_allocations` field is removed.
+`prime_retained_entries` reports live items at the snapshot. A prime query with `--no-value --info metrics` returns a
 request snapshot without running selection merely to populate the report.
 
 All registered OEIS commands accept `--info metrics`. Fixed-source term
@@ -55,19 +50,27 @@ routes use their normal family owner. The two multiply-then-reverse routes
 report work for the live term before division. A000351 reports its direct
 row source, A006577 reports its first-hit source, and A000720 reports prime
 prefix-count ledger work. The explicit A000225 zero boundary has no measured
-owner and reports `source_work: null`. No observation is issued solely to
-populate these fields.
+owner and reports `execution_metrics_scope: unavailable_for_this_boundary`.
+No observation is issued solely to populate these fields.
 
 ## Metrics schema 8
 
+Schema 8 is historical. Version 9 removes unwritten counters and omits inactive
+family and execution lanes. Consumers should branch on the report's
+`schema_version`, use `PrimeProjectionMetrics` and
+`PoweredProjectionMetrics` for family-specific Python measurements, and
+read certificate squaring work from the certificate fields. Ordinary value
+envelopes keep their existing format.
+
+## Metrics schema 9
+
 CLI
 `--info metrics` emits a compact `execution_metrics` object with
-`schema_version: 8`. The detailed Python ledger report remains available to
-probes; its `metrics_schema_version` is also 8.
+`schema_version: 9`. The detailed Python ledger report remains available to
+probes; its `metrics_schema_version` is also 9.
 
-- `action`, `application` and `projection` keep separate reuse populations.
-  Action counts describe the current admitted action arena; they do not certify
-  a saturated extensional macrocell or count its semantic equivalence classes.
+- `application` and `projection` keep separate reuse populations.
+  Family source actions are reported in their source-owned lanes.
 - `construction` reports scheduler operations; finite source discovery is
   reported separately under `family_work`.
 - `construction.five_reverse_work` separates `portable_attempted_ticks` and
@@ -84,7 +87,7 @@ probes; its `metrics_schema_version` is also 8.
   lookups, hits, misses, publications and capacity bypasses. These are separate
   from source-occurrence and innovation-observer reuse. A template hit still
   requires the receiving source's cylinder and physical-duration admission;
-  it does not transfer another source's endpoint. Unused owners report `null`.
+  it does not transfer another source's endpoint. Unused owners are omitted.
 - `family_work.guarded_prefix_*` separates consumed macro requests, root and
   interval candidates, arithmetic operand bits, new root-checkpoint publications
   and budget bypasses. Interior interval joins retain the occurrence owner's
@@ -107,10 +110,10 @@ probes; its `metrics_schema_version` is also 8.
   symbols. A stream visit is not a temporal jump.
 - `observations` exposes measured observer work; `resources` reports entries,
   nodes, peaks and accounting status.
-- `null` means the exact counter is unavailable. Only an instrumented zero is
-  emitted as `0`. Antihydra snapshot capture leaves `audit_complete=false`;
-  unknown inventory comparisons remain `null`. No bootstrap bound or constructor success is inferred from
-  missing counters, cache hits or a zero primitive count.
+- Unavailable execution counters and inactive lanes are omitted. Only an
+  instrumented zero is emitted as `0`. Antihydra snapshot capture leaves
+  `audit_complete=false`. No bootstrap bound or constructor success is
+  inferred from missing counters, cache hits or a zero primitive count.
 
 The `macrocells` rows, when instrumented, distinguish semantic interning from
 source-qualified occurrence reuse. Each instrumented lane reports lookups, misses and publications.
@@ -129,7 +132,7 @@ count normalized symbols, whereas the public nth index counts physical ticks.
 Primitive discovery increments at evaluation, including a bounded root probe
 whose action is not used; it is not delayed until successful run publication.
 Merges, spatial leaf visits and operand-bit work retain their own units. Missing instrumentation
-remains `null`; a family without this owner has no macrocell row.
+is omitted; a family without this owner has no macrocell row.
 
 Additional macrocell measurements distinguish consumed `applied_parent_hits`
 from key construction (`key_operand_bits`), `cold_child_discoveries`, and
@@ -144,27 +147,14 @@ occurrence and Mahler outer-observer lanes additionally distinguish
 reuse or choosing the small-action constructor does not imply a capacity
 refusal. A local Collatz hit does not bypass a process lookup that was never
 needed. Local occurrence root removals are counted as `evictions`. Output-region
-visits, emitted digits and failed work remain nullable until their owners measure
+visits, emitted digits and failed work are omitted until their owners measure
 them. Reading these columns does not run a constructor or a storage audit.
-
-The finite Comma boundary observer's legacy `macrocells` row uses `index_unit="oeis_transition"` and
-`cache_scope="guarded_interior_cycle_action"`. Its semantic lane measures exact
-complete-cycle action retrieval, followed by separately counted successful
-scheduler application. Source value, absolute index and headroom are rebound
-and checked at application. This is not a Q19/M111 future-branch quotient.
-Complete-cycle arithmetic keys use `digit mod gcd(leading,10)`; the local
-application retains its actual entering digit. A process hit across rotations
-therefore shares an equal complete-cycle summary, not a partial phase prefix
-or a different source endpoint. The extra key-normalization operation is charged.
-Occurrence-lane and tree-depth measurements remain `null`; no depth or merge
-count is inferred from a large represented duration. Explicit cache bypass is
-reported in the semantic lane but does not count as a capacity refusal.
 
 The installed A367620 route uses the indexed source-cycle owner. Its
 `execution_metrics.comma` distinguishes bytes actually read, successful
 prefix/cycle/round decodes, owner-local decoded round hits, shared authenticated
 raw-block hits, completed writer calls and resolved-value hits. An unopened
-indexed owner reports these fields as null. A measured zero after admission
+indexed owner omits these fields. A measured zero after admission
 can mean a block kind was unnecessary or the relevant cache was never hit.
 
 The optional `cellular` lane separates `2rev10` spatial transducer applications
@@ -177,7 +167,7 @@ Boundary classifications, boundary-node
 visits and tile selections expose validation and spatial selection work even
 when an action or cone is retrieved from a cache. Weighted carry, moment and affine port
 publications count demanded observation construction. Uninstrumented fields are
-`null`; the collector does not derive a count from temporal depth or render an
+omitted; the collector does not derive a count from temporal depth or render an
 endpoint to fill a field.
 
 The raw `double_reverse_periodic_bank_moore_constructions` counter counts
@@ -197,7 +187,7 @@ reading it never creates the cache or a lease. Descriptor-era `shared_cache_*`
 fields describe the prime query snapshot, not these later macrocell operations.
 
 Each `family_work` record may expose `odd_macro_work`, the measured counters
-from that family's guarded odd-event constructor. It is null when the owner
+from that family's guarded odd-event constructor. It is omitted when the owner
 has not instrumented that path. Selector calls, misses, macro evaluations
 and operand sizes describe work; represented repetitions and return steps
 describe the admitted action's extent. Neither is an occurrence-cache hit.
@@ -209,14 +199,14 @@ these counters never runs the selector or requests that physical observation.
 
 Collatz's `conditional_scheduler_work` reports consumed source-certified
 conditional actions, represented returns, physical ticks and optional cache
-publication bypasses. It is null before that owner records work. These counts
+publication bypasses. It is omitted before that owner records work. These counts
 are not cache hits or proof-completion flags; candidate discovery and failed
 attempts are charged separately by the owner.
 
 Collatz's `mixed_clock_work` reports consumed mixed-clock actions, their
 repetitions and physical ticks from the existing executor counters. A named
 border-action count can be zero when this earlier powered route handles the
-request. The lane is null when no corresponding counter was published; the
+request. The lane is omitted when no corresponding counter was published; the
 snapshot does not select a macro to populate it.
 
 Public Python metric reports retain per-owner inventory and raw counters, but
@@ -242,7 +232,7 @@ Reverse exact-width reuse is exposed in `observations` through
 and `reverse_recursive_pair_width_failures`. Lookup misses include failed searches;
 publications count only completed searches. These are occurrence-bound observation
 counters, not authenticated producer growth or temporal-construction savings.
-Missing instrumentation remains null. Metric snapshots do not calculate width.
+Missing instrumentation is omitted. Metric snapshots do not calculate width.
 Reverse terminal growth reports `reverse_recursive_terminal_reset_prefix_symbols`,
 `reverse_recursive_terminal_reset_hits` and `reverse_recursive_terminal_neutral_fields`.
 These measure the symmetry-based first-reset consumer; they do not include or
@@ -251,7 +241,7 @@ counts actual forward digit normalization, not a removed whole-word width fold.
 Final digit-stream emissions include reverse/add's terminal carry. Underlying
 recursive pair-symbol visits remain separate from final output. Stream requests,
 emissions, cancellations and failures are charged at consumption, including
-partial streams; unavailable measurements stay null. The separate `rendering`
+partial streams; unavailable measurements are omitted. The separate `rendering`
 record counts complete CLI render attempts, produced output digits, failures and
 the bit sizes passed to integer-to-text conversion. It covers decimal conversion
 that bypasses a native binary stream, without counting those two layers as the
@@ -311,7 +301,7 @@ measures exact associated-action retrieval, with scope
 constructor input and law; source seed, lift and precision are checked at
 receiving-image admission rather than duplicated in this pure-action key.
 An action hit is not an occurrence application or skipped child discovery;
-unmeasured application and parent-hit fields remain null. Their hits are not added.
+unmeasured application and parent-hit fields are omitted. Their hits are not added.
 No number of semantic interning hits or temporal depth is converted into
 occurrence applications or estimated work saved.
 
@@ -322,11 +312,11 @@ is enabled. Their counters use `antihydra_hashlife_source_action_*` and appear
 in the Antihydra row's `source_action` lane, separate from its `occurrence` lane.
 A parent hit skips cold arithmetic discovery; it does not mean a Mahler observer
 was requested. No Mahler binding is published for digit-only requests. Small
-and cache-bypassed digit requests leave this lane uninstrumented (`null`).
+and cache-bypassed digit requests leave this lane uninstrumented and omitted.
 
 ## Homogeneous growth and canonical gain reuse
 
-Schema 8 separates Collatz canonical-gain lookup from occurrence application.
+Schema 9 separates Collatz canonical-gain lookup from occurrence application.
 The macrocell row's `gain_local_hits` and `gain_process_hits` count retrievals of
 `3^H`; they are never added to occurrence or semantic-action hits.
 `gain_key_operand_bits`, `gain_construction_operand_bits`,
@@ -335,7 +325,7 @@ The macrocell row's `gain_local_hits` and `gain_process_hits` count retrievals o
 `growth_readout` describes demanded exact homogeneous radix arithmetic:
 work, operand bits, precision bits, refinements, exact rational cases, bounded
 integer-ratio cases, identity shortcuts, memo hits,
-continued-fraction requests and budget refusals. Missing instrumentation is null. These
+continued-fraction requests and budget refusals. Missing instrumentation is omitted. These
 are observation costs, not measurements of nonlinear source discovery or the
 number of actual endpoint growth events. Metrics snapshots perform no readout.
 
@@ -351,7 +341,7 @@ requests, operand-bit work, interval checks, precision refinements, full-precisi
 boundary decisions and failed work. These counters measure deciding a width
 from an admitted nonnegative affine source view; they do not count source
 discovery or emitted digits. A width decision refines an ambiguous interval
-instead of rounding it. Uninstrumented fields remain null, and reading this
+instead of rounding it. Uninstrumented fields are omitted, and reading this
 lane never evaluates an affine view.
 
 `macrocells[].width_projection` counts source-qualified width-summary lookups,
@@ -379,14 +369,14 @@ output grammar or prove a sublinear cold constructor.
 the live-event polynomial reconstruction. Each update includes two products, an
 addition and a modular reduction; schedule, binomial and modular-power work is
 not included in this counter. A spatial-row count alone does not measure that
-reconstruction. Like the other optional constructor fields, it remains null
+reconstruction. Like the other optional constructor fields, it is omitted
 when that owner has not run.
 
 `macrocells[].joint_action` separately reports requested joint endpoint and
 accumulator-action reuse. It reads the existing `*_hashlife_joint_*` counters;
 retrieval, transported admission and consumed application remain distinct.
 It never adds these hits to endpoint-only occurrence or semantic interning
-hits. Uninstrumented fields remain null, and reporting performs no joint
+hits. Uninstrumented fields are omitted, and reporting performs no joint
 construction or accumulator observation.
 
 `macrocells[].mixed_action` reports complete guarded periodic actions separately
@@ -404,8 +394,8 @@ the root route's bounded remainder. That check precedes action restoration and
 does not count as an admitted or applied hit. A low-bit index collision alone
 cannot produce this refusal: the complete source cylinder must match.
 Key, payload and validation operand-bit counts measure their respective work;
-they do not estimate work saved. These fields are snapshot-only and remain
-null when the owner was not instrumented.
+they do not estimate work saved. These fields are snapshot-only and are omitted
+when the owner was not instrumented.
 
 ## Source-bound radix integration
 
@@ -439,7 +429,7 @@ counts successful minimized input-driven publications. These are not cache hits.
 `double_reverse_open_ring_guard_refusals` records failed optional admission.
 An observed inlet motif never grants authority beyond its certified horizon.
 The `temporal.open-ring` packet is a demanded observer; metrics-only requests
-do not build it. Execution metrics retain schema 8.
+do not build it. Execution metrics use schema 9.
 
 Reverse finite-ring work is recorded separately as
 `reverse_q19_temporal_ring_constraint_cells`,
@@ -448,7 +438,7 @@ Reverse finite-ring work is recorded separately as
 `reverse_q19_temporal_ring_failures` includes failed guarded construction.
 Reading an already-published packet does not count those operations again.
 These finite-ring counters are exposed under
-`execution_metrics.observations`, with `null` when the corresponding owner
+`execution_metrics.observations`, and omitted when the corresponding owner
 has not performed that work. Publication counts increase after consistency
 validation; guard refusals do not count as publications or cache hits.
 
@@ -461,8 +451,8 @@ are compared; serializing the resulting witness does not repeat that work.
 in the shared linear finite-period search. One comparison can inspect a
 structured symbol; it is not a count of machine instructions or integer bits.
 These count executed work;
-a reported physical return period is not a cache-hit count. The counters stay
-null until the birth-layer owner is demanded. Scratch space is reserved through
+a reported physical return period is not a cache-hit count. The counters are omitted
+until the birth-layer owner is demanded. Scratch space is reserved through
 the existing ledger and released on both successful and failed construction.
 
 Optional reverse width relations report `reverse_q19_border_width_*` requests,
@@ -481,7 +471,7 @@ Construction counts are successful immutable cylinder publications; coverage
 evaluations include valid requests that cannot certify a common width.
 Operand-bit counters sum the integer operand lengths at instrumented sites,
 including unsuccessful work. They are neither elapsed time nor cache hits.
-Unobserved owners remain null, and reading metrics performs no cylinder work.
+Unobserved owners are omitted, and reading metrics performs no cylinder work.
 
 Demanded `2rev10` packed projections separate actual packed-row steps and operand
 bits from `double_reverse_pointed_ring_stencil_cells`, which is the equivalent
@@ -516,7 +506,7 @@ not materialize a term or run a resource inventory. The descriptor returned by
 
 Prime request-local cache event counters are zero when no cache operation was
 performed. Retained cache entries and bytes are unavailable when there is no
-lease to inspect and are reported as null.
+lease to inspect and are omitted from JSON.
 
 The 2rev10 packed frontier reports its live high-water as
 `double_reverse_c0_packed_peak_live_bits`. The old

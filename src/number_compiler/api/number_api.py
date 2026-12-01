@@ -59,14 +59,27 @@ _PoweredOwner = TypeVar("_PoweredOwner")
 
 @dataclass(frozen=True, slots=True)
 class ProjectionMetrics:
+    """Descriptor shape shared by every projected family."""
+
     family: FamilyId
     index: int
-    construction_steps: int | None
-    projection_work: int | None
     descriptor_nodes: int
     descriptor_bits: int
     width: Extent | None
-    raw_squarings: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class PoweredProjectionMetrics(ProjectionMetrics):
+    """Measured family descriptor construction work."""
+
+    construction_steps: int
+
+
+@dataclass(frozen=True, slots=True)
+class PrimeProjectionMetrics(PoweredProjectionMetrics):
+    """Prime-selection measurements retained before disposal."""
+
+    projection_work: int
     prime_block_compilations: int | None = None
     prime_max_block_length: int | None = None
     prime_dag_states: int | None = None
@@ -85,7 +98,6 @@ class ProjectionMetrics:
     shared_cache_bypasses: int | None = None
     shared_cache_publications: int | None = None
     prime_admission_work: int | None = None
-    prime_request_allocations: int | None = None
     prime_scheduler_work: int | None = None
     prime_scheduler_peak_entries: int | None = None
     prime_scheduler_counters: tuple[tuple[str, int], ...] | None = None
@@ -655,6 +667,8 @@ __all__ = [
     "MersenneTermPayload",
     "NumberCompiler",
     "PoweredCollatzTermPayload",
+    "PoweredProjectionMetrics",
+    "PrimeProjectionMetrics",
     "PoweredReverseAddTermPayload",
     "ProjectedNumberTerm",
     "ProjectionMetrics",

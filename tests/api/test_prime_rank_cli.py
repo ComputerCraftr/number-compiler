@@ -169,7 +169,9 @@ def test_metrics_without_value_does_not_select_prime(
     assert report["value"] is None
     metrics = report["info"]["metrics"]
     assert metrics["status"] == "snapshot"
-    assert metrics["index"] == 10000 and metrics["projection_work"] is None
+    assert metrics["index"] == 10000
+    assert "projection_work" not in metrics
+    assert metrics["schema_version"] == 9
     assert metrics["execution_metrics_scope"] == "not_requested"
 
 
@@ -199,7 +201,6 @@ def test_prime_api_surfaces_rank_workspace_metrics(
         shared_cache_bypasses=2,
         shared_cache_publications=3,
         admission_work=8,
-        request_allocations=5,
         scheduler_work=17,
         scheduler_allocations=23,
         scheduler_counters=(("source_image_primitive_applications", 3),),
@@ -240,6 +241,9 @@ def test_prime_api_surfaces_rank_workspace_metrics(
         )
         .metrics
     )
+    from number_compiler.api.number_api import PrimeProjectionMetrics
+
+    assert isinstance(metrics, PrimeProjectionMetrics)
     assert metrics.projection_work == 89
     assert metrics.prime_dag_states == 34
     assert metrics.prime_cache_hits == 55
@@ -259,7 +263,7 @@ def test_prime_api_surfaces_rank_workspace_metrics(
     assert metrics.shared_cache_bypasses == 2
     assert metrics.shared_cache_publications == 3
     assert metrics.prime_admission_work == 8
-    assert metrics.prime_request_allocations == 5
+    assert not hasattr(metrics, "prime_request_allocations")
     assert metrics.prime_scheduler_work == 17
     assert metrics.prime_scheduler_peak_entries == 23
     assert metrics.prime_scheduler_counters == (
