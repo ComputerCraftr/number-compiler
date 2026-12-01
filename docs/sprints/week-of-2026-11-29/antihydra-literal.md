@@ -85,6 +85,52 @@ P0 selection passed two checks and failed the existing source-seven
 non-halting certificate check. The finite receipt leaves the all-time gate
 open. Local evidence is in `antihydra-physical-release-20261130`.
 
+## November 30 gain coefficients and normalized cyclic cuts
+
+The donor ZIP's README matches `antihydra2.md`. The gain observer issues one coefficient of the scaled Antihydra numerator
+from the existing arithmetic prefix. At precision `2^w`, forcing after
+step `w` contributes zero at every order. A top-near order can require an
+even shorter prefix. The short odd-unit binomial and dyadic block paths
+share the same neighboring-coefficient transfer. The published work
+separates source steps, coefficient terms, factorial steps and block reads
+from the conservative work-budget charge.
+[Gain receiving proof](../../../proofs/isabelle/shared/arithmetic/s_arithmetic/Gain_Receiving.thy) ·
+[CLI coordinates and limits](../../cli.md#selected-gain-coefficients)
+
+The normalized receiver projects only a source-admitted motif. Collatz
+supports the normalized sink and finite fixed-tail 3-border cuts in the
+CLI. An already issued changing-tail motif is available through its
+existing Python owner. The Mahler readout applies to its selected centered
+source and refuses a cut past the certified valuation. The existing
+full-period consumers retain their faster specialized methods.
+[Normalized residue contract](../../cli.md#certified-cyclic-normalized-residues)
+
+The native and pure wheel medians below use the same exact requests on
+Linux x86-64. API cold timings include source acquisition and any block
+construction. Warm timings reuse the source owner. Forced block timings
+are a matched alternate algorithm in the test harness.
+
+| Antihydra request at `T=2^4096`, 96 bits | Selected API cold | Selected API warm | Forced block API cold | Fresh CLI |
+| --- | ---: | ---: | ---: | ---: |
+| Order 9 | 3.77–3.84 ms | 1.16–1.25 ms | 7.63–7.84 ms | 211–217 ms |
+| Order `T−73` | 2.76–2.79 ms | 0.31–0.32 ms | 6.83–6.90 ms | 211–217 ms |
+| Order `T/2` | 7.36 ms | 4.86–5.00 ms | — | 228–231 ms |
+
+The 817-step Collatz cut took 8.4–8.8 µs with admission and 3.2–3.3 µs
+with the issued ring, against about 143 µs for literal normalized iteration.
+Fresh CLI launches took 124–125 ms. Both observations are explicit.
+
+The registered proof selection and proof-index audit passed at `ffec84df`.
+Both fresh wheel gates passed. The guarded selection at `7056d4e1` passed
+271 tests, including installed positive and refusal cases. Four repository
+policy checks passed. The targeted P0
+selection passed nine checks and failed the existing source-seven
+non-halting certificate check. Independent exact comparisons cover
+moderate middle orders and astronomical edge orders. The independent
+astronomical middle control checks the low eight bits. Formal refinement of
+the dyadic binomial block implementation and source-owner issuance remains
+open. Local evidence is in `nc43-gain-receiving-20261130`.
+
 ## Remaining work
 
 Existence and timing of a live all-future Z-safe join, existence of a
