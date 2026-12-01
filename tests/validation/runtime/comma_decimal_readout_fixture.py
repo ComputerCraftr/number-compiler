@@ -10,6 +10,7 @@ from unittest.mock import patch
 from number_compiler.resources.process_cache import clear_process_cache
 from number_compiler.sequences.comma import source_cycle_store
 from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
+from number_compiler.sequences.comma.source_cycle_store import SourceCycleLease
 
 
 def reference_band(value: int, start: int, count: int) -> tuple[int, ...]:
@@ -23,10 +24,19 @@ def checked_collar(index: int, value: int) -> dict[str, int]:
     expected = str(value)
     owner = RankFreeCommaTerm(index, shared_cache=False)
     try:
-        with patch.object(
-            RankFreeCommaTerm,
-            "resolve_index",
-            side_effect=AssertionError("decimal source read built its endpoint"),
+        with (
+            patch.object(
+                RankFreeCommaTerm,
+                "resolve_index",
+                side_effect=AssertionError("decimal source read built its endpoint"),
+            ),
+            patch.object(
+                SourceCycleLease,
+                "nth",
+                side_effect=AssertionError(
+                    "decimal source read ran the endpoint writer"
+                ),
+            ),
         ):
             assert owner.width() == len(expected)
             for position in (
@@ -81,10 +91,17 @@ def checked_mixed(index: int, value: int) -> None:
     owner = RankFreeCommaTerm(index, shared_cache=False)
     try:
         text = str(value)
-        with patch.object(
-            RankFreeCommaTerm,
-            "resolve_index",
-            side_effect=AssertionError("mixed band built the full endpoint"),
+        with (
+            patch.object(
+                RankFreeCommaTerm,
+                "resolve_index",
+                side_effect=AssertionError("mixed band built the full endpoint"),
+            ),
+            patch.object(
+                SourceCycleLease,
+                "nth",
+                side_effect=AssertionError("mixed band ran the endpoint writer"),
+            ),
         ):
             for start in (0, 15, 31, 212, 400, 768, len(text) - 17):
                 assert owner.read_digit_band(start, 16) == reference_band(
