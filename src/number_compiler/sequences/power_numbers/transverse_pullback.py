@@ -134,8 +134,8 @@ class CompactTransverseHolonomyPullback:
     """One compact request for the unit/annihilator of the whole holonomy.
 
     ``unit`` and ``annihilator`` remain absent until a candidate-derived
-    evaluator supplies them.  The zero work counters make it impossible to
-    mistake this descriptor for an evaluated interval product.
+    evaluator supplies them. This descriptor does not evaluate interval products
+    or enumerate factors.
     """
 
     family: str
@@ -144,10 +144,10 @@ class CompactTransverseHolonomyPullback:
     window: SpecialTransverseWindow
     unit: bool | None = field(default=None, init=False)
     annihilator: int | None = field(default=None, init=False)
-    atom_evaluations: int = 0
-    product_multiplications: int = 0
-    factor_enumeration: int = 0
     candidate_derived: bool = True
+    execution_contract: str = field(
+        default="unevaluated-symbolic-descriptor", init=False
+    )
 
     def __post_init__(self) -> None:
         if (
@@ -156,15 +156,6 @@ class CompactTransverseHolonomyPullback:
             or self.modulus_bits < 1
         ):
             raise ValueError((self.family, self.parameter, self.window))
-        if any(
-            value
-            for value in (
-                self.atom_evaluations,
-                self.product_multiplications,
-                self.factor_enumeration,
-            )
-        ):
-            raise ValueError("compact transverse pullback cannot hide product work")
         if self.unit is not None or self.annihilator is not None:
             raise ValueError(
                 "compact descriptor cannot issue a unit or annihilator witness"

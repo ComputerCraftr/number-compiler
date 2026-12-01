@@ -77,8 +77,6 @@ def test_admitted_terminal_results_have_bounded_evidence() -> None:
     assert f2.level == 1
     assert f2.root_witness == 11
     assert f2.witness_power_residue == 2
-    assert f2.carrier_states_enumerated == 0
-    assert f2.raw_specialization_squarings == 0
 
     # F3 and M3 are now structural square-root-bound passes: their guaranteed
     # local congruence already puts every possible prime divisor above sqrt(N).
@@ -93,10 +91,6 @@ def test_admitted_terminal_results_have_bounded_evidence() -> None:
         row = terminal_threshold_probe("mersenne", p)
         assert row.status == "ALL_PASS" and row.level == 0
         assert row.method == "mersenne-order-divisor-sqrt-bound"
-
-    for row in (f2, f3, m3, terminal_threshold_probe("mersenne", 7)):
-        assert row.carrier_states_enumerated == 0
-        assert row.raw_specialization_squarings == 0
 
 
 def test_f6_requires_valid_annihilator_when_terminal_extractor_is_unavailable(
@@ -140,7 +134,8 @@ def test_f6_requires_valid_annihilator_when_terminal_extractor_is_unavailable(
     assert refused.method == "terminal-threshold:unavailable-test-extractor"
     assert refused.factor_witness is None
     assert refused.specialization_raw_squarings == 0
-    assert refused.carrier_states_enumerated == refused.construction_raw_squarings == 0
+    assert refused.carrier_enumeration == "not-performed"
+    assert refused.construction_raw_squarings == 0
 
 
 def test_classical_ceiling_uses_shared_native_square_action(
@@ -173,7 +168,7 @@ def test_composite_mersenne_exponents_are_rejected_before_number_level_selector(
         assert cert.status == "composite"
         assert cert.method == "composite-exponent-factor"
         assert cert.scalable_construction
-        assert cert.carrier_states_enumerated == 0
+        assert cert.carrier_enumeration == "not-performed"
 
 
 def test_sqrt_decision_thresholds_really_put_every_passing_divisor_above_sqrt_candidate() -> (

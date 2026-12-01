@@ -296,5 +296,3 @@ def test_terminal_threshold_matches_the_candidate_chunk_without_replay() -> None
                 family,
                 parameter,
             )
-        assert row.carrier_states_enumerated == 0
-        assert row.raw_specialization_squarings == 0

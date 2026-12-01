@@ -105,7 +105,10 @@ def _verify_fermat_four_cli(stdout: str) -> None:
         or certificate.get("method") != FERMAT_FOUR_SIGNED_ROTATION_METHOD
         or certificate.get("construction_raw_squarings") != 0
         or certificate.get("specialization_raw_squarings") != 0
-        or certificate.get("carrier_states_enumerated") != 0
+        or certificate.get("certificate_report_version") != 3
+        or certificate.get("carrier_enumeration") != "not-performed"
+        or "carrier_states_enumerated" in certificate
+        or "construction_states" in certificate
         or certificate.get("scalable_construction") is not True
     ):
         raise ValueError(

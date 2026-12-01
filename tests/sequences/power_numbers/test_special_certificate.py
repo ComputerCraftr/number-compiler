@@ -21,7 +21,7 @@ def test_admitted_depth_certificates_use_checked_sources() -> None:
         cert = fermat_depth_certificate(n)
         assert cert.status == "prime"
         assert cert.specialization_raw_squarings == 0
-        assert cert.carrier_states_enumerated == 0
+        assert cert.carrier_enumeration == "not-performed"
     for n in (1, 2, 3):
         cert = fermat_depth_certificate(n)
         assert cert.method == "bounded-boolean-counter-full-coverage-pepin"
@@ -36,7 +36,8 @@ def test_admitted_depth_certificates_use_checked_sources() -> None:
     assert f6.specialization_raw_squarings == (
         F6_BASE_THREE_ANNIHILATOR.exponent.bit_length() - 1 + 8
     )
-    assert f6.carrier_states_enumerated == f6.construction_raw_squarings == 0
+    assert f6.construction_raw_squarings == 0
+    assert f6.carrier_enumeration == "not-performed"
 
     assert mersenne_depth_certificate(2).status == "prime"
     m3 = mersenne_depth_certificate(3)
@@ -47,7 +48,7 @@ def test_admitted_depth_certificates_use_checked_sources() -> None:
         assert cert.status == "prime"
         assert cert.method == "terminal-threshold:mersenne-order-divisor-sqrt-bound"
         assert cert.specialization_raw_squarings == 0
-        assert cert.carrier_states_enumerated == 0
+        assert cert.carrier_enumeration == "not-performed"
     # Composite exponents are still rejected by the cheap symbolic exponent theorem.
     assert mersenne_depth_certificate(9).status == "composite"
 
@@ -62,7 +63,8 @@ def test_prime_depth_metadata_is_attached_only_after_candidate_derived_target_pr
     assert f6.status == m9.status == "composite"
     assert f6.target_depth is f6.quotient_classes is None
     assert m9.target_depth is m9.quotient_classes is None
-    assert f6.construction_states is m9.construction_states is None
+    assert not hasattr(f6, "construction_states")
+    assert not hasattr(m9, "construction_states")
     assert f2.source_counter_windows == 2
     assert f6.source_counter_windows is None
 

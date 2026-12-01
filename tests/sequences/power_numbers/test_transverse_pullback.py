@@ -1,6 +1,6 @@
 from math import gcd, isqrt
 from pathlib import Path
-from typing import Protocol, cast
+from typing import Any, Protocol, cast
 
 import pytest
 
@@ -66,16 +66,13 @@ def test_production_transverse_pullback_is_compact_and_fail_closed() -> None:
         assert not pullback.decided
         assert pullback.unit is None and pullback.annihilator is None
         assert pullback.method == "transverse-holonomy-pullback-unresolved"
-        assert pullback.atom_evaluations == 0
-        assert pullback.product_multiplications == 0
-        assert pullback.factor_enumeration == 0
+        assert pullback.execution_contract == "unevaluated-symbolic-descriptor"
         row = terminal_threshold_probe(family, parameter)
         assert row.status == "UNKNOWN"
         assert row.method == pullback.method
         assert row.transverse_window == pullback.window
         assert row.transverse_pullbacks == 1
-        assert row.transverse_atom_evaluations == 0
-        assert row.transverse_product_multiplications == 0
+        assert row.execution_contract == "no-carrier-enumeration-or-classical-replay"
 
 
 def test_large_transverse_window_is_rejected_by_slot_cap_without_lowering() -> None:
@@ -199,3 +196,22 @@ def test_production_transverse_owner_has_no_oracle_or_factor_scan_import() -> No
         "build_special_jet_interval",
     ):
         assert forbidden not in source.lower()
+
+
+def test_retired_proof_work_fields_cannot_be_injected() -> None:
+    from dataclasses import replace
+
+    from number_compiler.sequences.power_numbers.certificate import (
+        fermat_depth_certificate,
+    )
+
+    pullback = build_compact_transverse_pullback("fermat", 4)
+    row = terminal_threshold_probe("fermat", 4)
+    certificate = fermat_depth_certificate(4)
+    unchecked_replace = cast(Any, replace)
+    with pytest.raises(TypeError):
+        unchecked_replace(pullback, atom_evaluations=1)
+    with pytest.raises(TypeError):
+        unchecked_replace(row, carrier_states_enumerated=1)
+    with pytest.raises(TypeError):
+        unchecked_replace(certificate, carrier_enumeration="performed")

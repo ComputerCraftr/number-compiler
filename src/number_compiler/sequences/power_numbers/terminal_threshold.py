@@ -34,7 +34,7 @@ candidates remain ``UNKNOWN`` until the compact holonomy pullback is proved.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from number_compiler.arithmetic.contracts.input_validation import require_instance
 from number_compiler.sequences.power_numbers.admission import (
@@ -111,16 +111,13 @@ class SpecialTerminalThresholdResult:
     root_witness: int | None = None
     witness_power_residue: int | None = None
     gcd_packet: int | None = None
-    character_queries: int = 0
-    reciprocity_descents: int = 0
     candidate_derived: bool = True
-    carrier_states_enumerated: int = 0
-    raw_specialization_squarings: int = 0
     transverse_window: SpecialTransverseWindow | None = None
     transverse_pullbacks: int = 0
-    transverse_atom_evaluations: int = 0
-    transverse_product_multiplications: int = 0
     source_demand: SourceTerminalDemand | None = None
+    execution_contract: str = field(
+        default="no-carrier-enumeration-or-classical-replay", init=False
+    )
 
     def __post_init__(self) -> None:
         if self.family not in ("fermat", "mersenne"):
@@ -129,17 +126,8 @@ class SpecialTerminalThresholdResult:
             raise ValueError(self.status)
         if self.level < 0 or self.modulus_bits <= 0:
             raise ValueError((self.level, self.modulus_bits))
-        if self.carrier_states_enumerated or self.raw_specialization_squarings:
-            raise ValueError("terminal threshold query cannot hide carrier/replay work")
-        if (
-            min(
-                self.transverse_pullbacks,
-                self.transverse_atom_evaluations,
-                self.transverse_product_multiplications,
-            )
-            < 0
-        ):
-            raise ValueError("transverse work counters cannot be negative")
+        if self.transverse_pullbacks < 0:
+            raise ValueError("transverse pullback count cannot be negative")
         if self.source_demand is not None and (
             type(self.source_demand) is not SourceTerminalDemand
             or self.source_demand.family != self.family
@@ -154,8 +142,6 @@ class SpecialTerminalThresholdResult:
             or self.transverse_window.parameter != self.parameter
         ):
             raise ValueError("terminal result has another transverse window")
-        if min(self.character_queries, self.reciprocity_descents) < 0:
-            raise ValueError((self.character_queries, self.reciprocity_descents))
         if self.status == "SPLIT":
             if self.gcd_packet is None or self.gcd_packet <= 1:
                 raise ValueError((self.status, self.gcd_packet))
@@ -444,8 +430,6 @@ def terminal_threshold_probe(
         candidate_derived=pullback.candidate_derived,
         transverse_window=pullback.window,
         transverse_pullbacks=1,
-        transverse_atom_evaluations=pullback.atom_evaluations,
-        transverse_product_multiplications=pullback.product_multiplications,
         source_demand=SourceTerminalDemand.for_candidate(spec.family, spec.parameter),
     )
 

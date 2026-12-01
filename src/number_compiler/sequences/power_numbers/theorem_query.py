@@ -154,8 +154,6 @@ def fermat_terminal(
                 construction_raw_squarings=certificate.construction_raw_squarings,
                 scalable_construction=certificate.scalable_construction,
             )
-            or type(certificate.carrier_states_enumerated) is not int
-            or certificate.carrier_states_enumerated != 0
             or certificate.factor_witness is not None
             or result.factor_witness is not None
             or result.etale_ring_multiplications != 0

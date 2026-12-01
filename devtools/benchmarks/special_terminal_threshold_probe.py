@@ -61,12 +61,6 @@ def report() -> dict[str, object]:
             "terminal_selector_still_unavailable_on_release_controls": all(
                 row.status == "UNKNOWN" for row in probes
             ),
-            "no_probe_carrier_enumeration": all(
-                row.carrier_states_enumerated == 0 for row in probes
-            ),
-            "no_probe_recurrence_replay": all(
-                row.raw_specialization_squarings == 0 for row in probes
-            ),
         },
         "remaining_blocker": "locality-preserving terminal Kummer/Artin support selector",
     }

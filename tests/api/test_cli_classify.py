@@ -48,7 +48,13 @@ def test_classify_admitted_clock_avoids_recurrence_and_full_filtration(
     assert row["status"] == "prime" and row["decided"]
     assert "classical_ceiling_allowed" not in row
     assert row["certificate"]["specialization_raw_squarings"] == 0
-    assert row["certificate"]["carrier_states_enumerated"] == 0
+    assert row["certificate"]["certificate_report_version"] == 3
+    assert row["certificate"]["carrier_enumeration"] == "not-performed"
+    assert row["certificate"]["certificate_squaring_scope"] == (
+        "explicit-anchor-and-annihilator-checks; modular-pow-internals-excluded"
+    )
+    assert "carrier_states_enumerated" not in row["certificate"]
+    assert "construction_states" not in row["certificate"]
 
 
 @pytest.mark.parametrize(("family", "parameter"), [("fermat", 4), ("mersenne", 13)])

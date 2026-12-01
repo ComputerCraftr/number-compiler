@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import itertools
 from collections.abc import Sequence
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Generic, TypeVar
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Generic, Literal, TypeVar
 
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
 from number_compiler.arithmetic.fields.symbolic_extent import Extent
@@ -337,14 +337,10 @@ class SpecialDepthCertificateSummary:
     method: str
     quotient_classes: int | None = None
     quotient_state_bits: int | None = None
-    construction_states: int | None = None  # Retired; no live producer.
     construction_raw_squarings: int = 0
     specialization_raw_squarings: int = 0
     target_depth: int | None = None
     scalable_construction: bool = False
-    carrier_states_enumerated: int = 0
-    character_queries: int | None = None
-    reciprocity_descents: int | None = None
     gcd_witnesses: int = 0
     stable_image_states: int | None = None
     image_depth_classes: int | None = None
@@ -352,8 +348,16 @@ class SpecialDepthCertificateSummary:
     factor_witness: int | None = None
     source_counter_windows: int | None = None
     terminal_pullbacks: int | None = None
-    terminal_atom_evaluations: int | None = None
-    terminal_product_multiplications: int | None = None
+    certificate_report_version: Literal[3] = field(default=3, init=False)
+    carrier_enumeration: Literal["not-performed"] = field(
+        default="not-performed", init=False
+    )
+    certificate_squaring_scope: Literal[
+        "explicit-anchor-and-annihilator-checks; modular-pow-internals-excluded"
+    ] = field(
+        default="explicit-anchor-and-annihilator-checks; modular-pow-internals-excluded",
+        init=False,
+    )
 
     def __post_init__(self) -> None:
         if self.family not in (FamilyId.FERMAT, FamilyId.MERSENNE):
@@ -365,24 +369,16 @@ class SpecialDepthCertificateSummary:
         counts = (
             self.quotient_classes,
             self.quotient_state_bits,
-            self.construction_states,
             self.construction_raw_squarings,
             self.specialization_raw_squarings,
-            self.carrier_states_enumerated,
-            self.character_queries,
-            self.reciprocity_descents,
             self.gcd_witnesses,
             self.stable_image_states,
             self.image_depth_classes,
             self.source_counter_windows,
             self.terminal_pullbacks,
-            self.terminal_atom_evaluations,
-            self.terminal_product_multiplications,
         )
         if any(value is not None and value < 0 for value in counts):
             raise ValueError(counts)
-        if self.scalable_construction and self.carrier_states_enumerated:
-            raise ValueError("scalable certificate cannot enumerate a carrier")
 
     @property
     def decided(self) -> bool:

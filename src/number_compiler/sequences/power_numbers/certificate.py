@@ -120,8 +120,6 @@ def _summary_from_terminal_pass(
         max(1, (shape.quotient_classes - 1).bit_length()),
         target_depth=shape.target_depth,
         scalable_construction=True,
-        character_queries=probe.character_queries,
-        reciprocity_descents=probe.reciprocity_descents,
         stable_image_states=shape.stable_image_states,
         image_depth_classes=shape.image_depth_classes,
         moore_equals_image_depth=True,
@@ -140,10 +138,7 @@ def _summary_from_terminal_composite(
         "composite",
         f"terminal-threshold:{probe.method}",
         scalable_construction=True,
-        carrier_states_enumerated=0,
         specialization_raw_squarings=0,
-        character_queries=probe.character_queries,
-        reciprocity_descents=probe.reciprocity_descents,
         gcd_witnesses=int(probe.status == "SPLIT"),
         factor_witness=probe.gcd_packet,
     )
@@ -165,9 +160,6 @@ def _summary_from_terminal_unknown(
             else f"terminal-threshold:{probe.method}"
         ),
         scalable_construction=False,
-        carrier_states_enumerated=0,
-        character_queries=probe.character_queries,
-        reciprocity_descents=probe.reciprocity_descents,
     )
 
 
@@ -194,8 +186,6 @@ def _summarize_terminal(
     return replace(
         result,
         terminal_pullbacks=probe.transverse_pullbacks,
-        terminal_atom_evaluations=probe.transverse_atom_evaluations,
-        terminal_product_multiplications=probe.transverse_product_multiplications,
     )
 
 

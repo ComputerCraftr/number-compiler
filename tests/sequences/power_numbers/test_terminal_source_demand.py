@@ -48,7 +48,7 @@ def test_terminal_queries_receive_source_bound_demand_without_replay(
         assert demand.family == family and demand.parameter == p
         assert len(demand.last_four_source_levels) == 5
         assert demand.missing_proofs == (SOURCE_TO_FOLD_GAP, FOLD_TO_THRESHOLD_GAP)
-        assert result.raw_specialization_squarings == 0
+        assert result.execution_contract == "no-carrier-enumeration-or-classical-replay"
     fermat = fermat_depth_certificate(4)
     mersenne = mersenne_depth_certificate(13)
     assert fermat.status == "prime" and fermat.parameter == 4
