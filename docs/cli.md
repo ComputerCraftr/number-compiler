@@ -759,7 +759,9 @@ the canonical lowercase identifier in `family`.
 | `A000040` | 1 | One-based prime rank, starting at 2. |
 | `A000215` | 0 | Fermat numbers by index, starting with 3. |
 | `A000225` | 0 | Mersenne numbers by exponent, including 2^0 - 1 = 0. |
+| `A000351` | 0 | Powers of five by exponent, including 5^0 = 1. |
 | `A000720` | 1 | Number of primes less than or equal to the index. |
+| `A006577` | 1 | Ordinary Collatz ticks to the first 1, with the index as the seed. |
 | `A006960` | 0 | Decimal reverse/add from 196, including the seed at index 0. |
 | `A008884` | 0 | Physical Collatz trajectory from 27, continuing through 1, 4, 2. |
 | `A036447` | 0 | Double then reverse decimal digits, starting from 1. |
@@ -773,6 +775,8 @@ number-compiler A000040 --nth 1
 number-compiler a000720 --nth 100000
 number-compiler A045539 --nth 5 --format json
 number-compiler A000225 --nth 0
+number-compiler A000351 --nth 3
+number-compiler A006577 --nth 27
 ```
 
 The numbered commands accept value and JSON output, `--output-base`,
@@ -784,10 +788,19 @@ A367620 retains its existing observations and resource controls.
 For A036447 and A045539, the adapter takes the seed-one live term at tick
 `N + 1` and divides by 2 or 5 exactly. This changes the operation order to
 multiply first and then write the decimal digits backwards. The normal physical
-step and state budgets still apply. A008884 uses physical Collatz ticks and
-continues around `1 → 4 → 2 → 1` after the first 1. A386792 reports arithmetic
-returns from 8. Its value does not establish a machine startup, tape or
-nonhalting claim.
+step and state budgets still apply. A006577 uses the index as its seed and
+counts individual Collatz steps through the first 1. It returns 0 for seed 1
+and 111 for seed 27. The route refuses a query if it cannot certify a first
+hit within 4,096 ordinary steps and 4,096 state bits. A008884 indexes the
+trajectory from seed 27, including the subsequent cycle `1 → 4 → 2 → 1`.
+A000351 returns the decimal source value `5^N`, including 1 at index 0.
+It admits the requested full row against the powers-of-five source limit of
+4,096 and the output bit budget before requesting its packed digits.
+A repeated read by the same source can return its authenticated packed row
+directly. Separate CLI requests acquire their own source rows.
+A386792 reports arithmetic returns from 8. Its value describes the arithmetic
+recurrence, while startup, tape, and nonhalting claims require physical machine
+evidence.
 
 The [pinned OEIS references](../tests/support/oeis/README.md) also cover these
 distinct questions. They remain offline test data.
@@ -795,9 +808,7 @@ distinct questions. They remain offline test data.
 | Reference | Why it stays a test reference |
 | --- | --- |
 | A000043, A000668 | These enumerate Mersenne-prime exponents and values by rank. The supported Mersenne calculation takes an exponent directly. |
-| A006577 | This asks for the first tick that reaches 1 for each seed. The physical term owner takes a tick, and the diagnostic trajectory helper would need bounded earliest-hit admission before serving a CLI command. |
 | A065318 | Each row selects a seed whose first decimal reverse/add palindrome occurs at tick 24. The CLI can search from a supplied seed. Indexed selection over those seeds needs a separate ranked producer. |
-| A000351 | These are raw powers of five. The supported continued-fraction projections publish digit windows, coefficient rows or their products. A standalone command would need an admitted full-value source at the requested exponent. |
 
 ## A367620 global-provider admission
 

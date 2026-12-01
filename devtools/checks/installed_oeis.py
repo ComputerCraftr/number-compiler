@@ -20,7 +20,9 @@ def oeis_installed_reference_cases(
         "A000040": (1, 2, 10, 100),
         "A000215": (0, 1, 4, 8),
         "A000225": (0, 1, 2, 31),
+        "A000351": (0, 1, 3, 13, 27, 40),
         "A000720": (1, 2, 10, 100, 100000),
+        "A006577": (1, 2, 3, 27, 63, 64),
         "A006960": (0, 1, 5, 20),
         "A008884": (0, 1, 63, 111),
         "A036447": (0, 1, 4, 8, 16),
@@ -71,6 +73,10 @@ def verify_installed_oeis(
             "2",
         ),
         ([str(console), "a000225", "--nth", "0"], "0"),
+        ([str(console), "A006577", "--nth", "27"], "111"),
+        ([str(python), "-I", "-m", "number_compiler", "a006577", "--nth", "1"], "0"),
+        ([str(console), "a000351", "--nth", "0"], "1"),
+        ([str(python), "-I", "-m", "number_compiler", "A000351", "--nth", "3"], "125"),
     ):
         output = subprocess.run(
             command,

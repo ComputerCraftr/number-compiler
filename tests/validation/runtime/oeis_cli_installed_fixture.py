@@ -42,6 +42,11 @@ def check() -> None:
         (["a006960", "--nth", "0", "--seed", "196", "--base", "10"], "196"),
         (["a008884", "--nth", "1", "--seed", "27", "--radix", "2"], "82"),
         (["a036447", "--nth", "4", "--output-base", "16"], "3d"),
+        (["a006577", "--nth", "27", "--output-base", "16"], "6f"),
+        (["A006577", "--nth", str(1 << 130)], "130"),
+        (["a000351", "--nth", "3", "--max-output-bits", "7"], "125"),
+        (["A000351", "--nth", "3", "--output-base", "16"], "7d"),
+        (["a000351", "--nth", "256"], str(5**256)),
     )
     for command, expected in matching:
         status, stdout, stderr = invoke(command)
@@ -58,6 +63,12 @@ def check() -> None:
         ["a000225", "--nth", "-1"],
         ["a000225", "--nth", "10", "--max-output-bits", "3"],
         ["a000225", "--nth", "0", "--format", "symbolic"],
+        ["a006577", "--nth", "0"],
+        ["a006577", "--nth", "27", "--seed", "27"],
+        ["a006577", "--nth", "27", "--max-output-bits", "6"],
+        ["a000351", "--nth", "-1"],
+        ["a000351", "--nth", "3", "--max-output-bits", "6"],
+        ["a000351", "--nth", "3", "--info", "arithmetic.continued-fraction"],
         ["a036447", "--nth", "1", "--no-value"],
         ["a036447", "--nth", "1", "--seed", "2"],
         ["a045539", "--nth", "1", "--seed", "2"],

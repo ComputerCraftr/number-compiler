@@ -17,6 +17,8 @@ if TYPE_CHECKING:
 class OEISProjection(StrEnum):
     TERM = "term"
     PRIME_COUNT = "prime_count"
+    COLLATZ_FIRST_ONE = "collatz_first_one"
+    POW5_DIGITS = "pow5_digits"
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,6 +81,16 @@ _COMMANDS = (
         value_at_zero=0,
     ),
     OEISCommand(
+        "a000351",
+        FamilyId.ANTIHYDRA,
+        0,
+        0,
+        1,
+        (),
+        "Powers of five by exponent, including 5^0 = 1.",
+        projection=OEISProjection.POW5_DIGITS,
+    ),
+    OEISCommand(
         "a000720",
         FamilyId.PRIME,
         1,
@@ -87,6 +99,16 @@ _COMMANDS = (
         (("start", 2),),
         "Number of primes less than or equal to the index.",
         projection=OEISProjection.PRIME_COUNT,
+    ),
+    OEISCommand(
+        "a006577",
+        FamilyId.COLLATZ,
+        1,
+        0,
+        1,
+        (),
+        "Ordinary Collatz ticks to the first 1, with the index as the seed.",
+        projection=OEISProjection.COLLATZ_FIRST_ONE,
     ),
     OEISCommand(
         "a006960",

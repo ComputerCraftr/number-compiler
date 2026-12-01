@@ -5,10 +5,11 @@ import json
 import pytest
 
 from number_compiler.api.cli import main
-from number_compiler.api.cli_oeis import OEISRequest
+from number_compiler.api.cli_oeis import OEISProjection, OEISRequest
 from number_compiler.api.cli_requests import parse_request
 from number_compiler.api.number_api import NumberCompiler
 from number_compiler.api.query_types import MersenneTermQuery, PrimeTermQuery, TermQuery
+from tests.support.oeis import oeis_rows
 
 
 def test_power10_prime_rank_keeps_public_coordinate(
@@ -31,6 +32,31 @@ def test_mersenne_zero_is_only_an_oeis_boundary() -> None:
     assert isinstance(request, OEISRequest) and request.native is None
     with pytest.raises(ValueError, match="Mersenne exponent/index"):
         MersenneTermQuery(0)
+
+
+@pytest.mark.parametrize(
+    ("identifier", "projection"),
+    (
+        ("A006577", OEISProjection.COLLATZ_FIRST_ONE),
+        ("A000351", OEISProjection.POW5_DIGITS),
+    ),
+)
+def test_direct_oeis_projections_match_the_complete_finite_reference(
+    identifier: str,
+    projection: OEISProjection,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    for index, expected in oeis_rows(identifier):
+        args = [identifier, "--nth", str(index), "--format", "json"]
+        request = parse_request(args)
+        assert isinstance(request, OEISRequest)
+        assert request.index == index and request.native is None
+        assert request.command.projection is projection
+        assert main(args, shared_cache=False) == 0
+        packet = json.loads(capsys.readouterr().out)
+        assert packet["family"] == identifier.lower()
+        assert packet["index_unit"] == "oeis_index" and packet["index"] == index
+        assert packet["value"] == str(expected)
 
 
 def test_shifted_reversal_uses_public_index_and_projected_bit_budget(

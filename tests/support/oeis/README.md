@@ -19,7 +19,7 @@ against [SHA256SUMS](SHA256SUMS).
 | [A000040](https://oeis.org/A000040) | [b000040.txt](https://oeis.org/A000040/b000040.txt) | 1 | 1–100 | One-based prime rank. Selection starting at 2 uses rank minus one. |
 | [A000720](https://oeis.org/A000720) | [b000720.txt](https://oeis.org/A000720/b000720.txt) | 1 | 1–100, 1,000, 10,000, 100,000 | Prime count through the inclusive cut. |
 | [A000225](https://oeis.org/A000225) | [b000225.txt](https://oeis.org/A000225/b000225.txt) | 0 | 0–31 | Mersenne values by exponent. The production source starts at exponent 1. |
-| [A000351](https://oeis.org/A000351) | [b000351.txt](https://oeis.org/A000351/b000351.txt) | 0 | 0–40 | Source powers `5^n`. Exact decimal windows feed the independent continuant and cylinder oracles. |
+| [A000351](https://oeis.org/A000351) | [b000351.txt](https://oeis.org/A000351/b000351.txt) | 0 | 0–40 | Source powers `5^n` for the raw-value route and the independent continuant and cylinder oracles. |
 | [A000043](https://oeis.org/A000043) | [b000043.txt](https://oeis.org/A000043/b000043.txt) | 1 | 1–8 | Positive Mersenne-prime exponents by rank. |
 | [A000668](https://oeis.org/A000668) | [b000668.txt](https://oeis.org/A000668/b000668.txt) | 1 | 1–8 | Positive Mersenne-prime values at the corresponding ranks. |
 | [A000215](https://oeis.org/A000215) | [b000215.txt](https://oeis.org/A000215/b000215.txt) | 0 | 0–8 | Fermat values by index. |

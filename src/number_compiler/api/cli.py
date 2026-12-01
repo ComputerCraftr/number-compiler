@@ -187,7 +187,26 @@ def _execute_oeis(
     if native is not None and command.divisor == 1:
         return _execute(native, shared_cache)
     ceiling = request.presentation.max_output_bits
-    if command.projection is OEISProjection.PRIME_COUNT:
+    if command.projection is OEISProjection.POW5_DIGITS:
+        from number_compiler.sequences.antihydra.mahler_pow5_digit_receiver import (
+            pow5_row_digits,
+        )
+
+        digits = pow5_row_digits(
+            request.index, max_bits=ceiling, shared_cache=shared_cache
+        )
+        if request.presentation.output_base == 10:
+            return digits.decode("ascii"), {}, None, False
+        from number_compiler.arithmetic.fields.radix import value_from_lsd_digits
+
+        value = value_from_lsd_digits((digit - 48 for digit in reversed(digits)), 10)
+    elif command.projection is OEISProjection.COLLATZ_FIRST_ONE:
+        from number_compiler.sequences.collatz.execution.first_hit import (
+            first_collatz_one,
+        )
+
+        value = first_collatz_one(request.index, max_steps=4096, max_state_bits=4096)
+    elif command.projection is OEISProjection.PRIME_COUNT:
         value = _prime_count(request.index, shared_cache)
     elif request.index == 0 and command.value_at_zero is not None:
         value = command.value_at_zero
