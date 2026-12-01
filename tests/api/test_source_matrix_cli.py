@@ -253,3 +253,64 @@ def test_collatz_cli_matrix_refuses_unsupported_guarded_tail(
     assert matrix["reason"] == (
         "no admitted border macro covers the requested endpoint horizon"
     )
+
+
+@pytest.mark.parametrize("steps", [1, 127])
+def test_fermat_matrix_reports_direct_construction_and_join_contract(
+    steps: int, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert (
+        main(
+            [
+                "fermat",
+                "--nth",
+                "2",
+                "--no-value",
+                "--info",
+                "temporal.matrix",
+                "--temporal-matrix-steps",
+                str(steps),
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
+    packet = json.loads(capsys.readouterr().out)["info"]["temporal.matrix"]
+    assert packet["matrix_report_version"] == 2
+    assert (
+        packet["matrix_join_contract"]
+        == "conditional lower/upper ports successor closed"
+    )
+    assert packet["summary_construction_mode"] == "direct-source-issuance"
+    assert packet["summary_composition_joins"] == 0
+    assert "matrix_join_status" not in packet
+
+
+def test_antihydra_direct_matrix_distinguishes_sparse_from_certified_joins(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert (
+        main(
+            [
+                "antihydra",
+                "--nth",
+                "0",
+                "--no-value",
+                "--info",
+                "temporal.matrix",
+                "--temporal-matrix-steps",
+                "16",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
+    packet = json.loads(capsys.readouterr().out)["info"]["temporal.matrix"]
+    assert packet["temporal_matrix_join_mode"] == "direct-source-issuance"
+    assert packet["composition_joins"] == 0
+    assert packet["conditional_relation_execution"] == "sparse-only"
+    work = packet["conditional_relation_work"]
+    assert work["sparse_compositions"] == 15
+    assert "full_row_products_performed" not in work

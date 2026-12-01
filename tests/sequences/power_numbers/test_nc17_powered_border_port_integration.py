@@ -128,6 +128,10 @@ def test_fermat_join_consumes_issued_children_without_recompiling(
     )
     joined = first.then(later)
     assert joined.producer_verified
+    assert first.packet()["summary_composition_joins"] == 0
+    assert expected.packet()["summary_construction_mode"] == "direct-source-issuance"
+    assert joined.packet()["summary_construction_mode"] == "joined-issued-actions"
+    assert joined.packet()["summary_composition_joins"] == 1
     assert joined.source_residue == expected.source_residue
     assert joined.endpoint_residue == expected.endpoint_residue
     assert joined.conditional_endpoints == expected.conditional_endpoints
@@ -302,6 +306,10 @@ def test_mersenne_join_consumes_issued_children_without_recompiling(
     )
     joined = first.then(later)
     assert joined.producer_verified
+    assert first.packet()["summary_composition_joins"] == 0
+    assert expected.packet()["summary_construction_mode"] == "direct-source-issuance"
+    assert joined.packet()["summary_construction_mode"] == "joined-issued-actions"
+    assert joined.packet()["summary_composition_joins"] == 1
     assert joined.source_residue == expected.source_residue
     assert joined.endpoint_residue == expected.endpoint_residue
     assert joined.conditional_endpoints == expected.conditional_endpoints

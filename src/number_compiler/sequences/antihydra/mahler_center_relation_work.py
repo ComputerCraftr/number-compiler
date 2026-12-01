@@ -146,7 +146,6 @@ class MahlerCenterRelationWork:
             "sparse_composed_edges": self.sparse_composed_edges,
             "sparse_compositions": self.sparse_compositions,
             "full_row_products_avoided": self.full_row_products_avoided,
-            "full_row_products_performed": self.full_row_products_performed,
             "canonical_rows_materialized": self.canonical_rows_materialized,
         }
 

@@ -92,6 +92,7 @@ class FermatPoweredPortMatrix:
     endpoint_residue: int
     conditional_endpoints: tuple[int, ...]
     punctures: tuple[FermatPuncturedPort, ...]
+    joined_from_actions: bool = False
     _issuer: object = field(default=None, init=False, repr=False, compare=False)
 
     def issuer_payload(self) -> tuple[object, ...]:
@@ -104,6 +105,7 @@ class FermatPoweredPortMatrix:
             self.endpoint_residue,
             self.conditional_endpoints,
             self.punctures,
+            self.joined_from_actions,
         )
 
     @property
@@ -210,6 +212,7 @@ class FermatPoweredPortMatrix:
                 first_offset=self.physical_offset,
                 total_steps=self.physical_steps + later.physical_steps,
             ),
+            True,
         )
         issue_harmonic(
             joined,
@@ -317,7 +320,15 @@ class FermatPoweredPortMatrix:
                 else "not-issued; low source only"
             ),
             "physical_clock_status": "closed at every puncture",
-            "matrix_join_status": "conditional lower/upper ports successor closed",
+            "matrix_report_version": 2,
+            "matrix_join_contract": "conditional lower/upper ports successor closed",
+            "summary_construction_mode": (
+                "joined-issued-actions"
+                if self.joined_from_actions
+                else "direct-source-issuance"
+            ),
+            "summary_composition_joins": int(self.joined_from_actions),
+            "summary_work_scope": "join performed when this summary was issued; child construction excluded",
             "powered_action": "multiply-by-3**ticks mod radix**(position+1)",
             "powered_endpoint_exponent_bits": self.physical_steps.bit_length(),
             "puncture_count": len(self.punctures),

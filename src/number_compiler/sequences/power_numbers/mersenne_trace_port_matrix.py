@@ -306,6 +306,7 @@ class MersennePoweredTraceMatrix:
     endpoint_residue: int
     conditional_endpoints: tuple[int, ...]
     punctures: tuple[TracePortPuncture, ...]
+    joined_from_actions: bool = False
     _issuer: object = field(default=None, init=False, repr=False, compare=False)
 
     def issuer_payload(self) -> tuple[object, ...]:
@@ -319,6 +320,7 @@ class MersennePoweredTraceMatrix:
             self.endpoint_residue,
             self.conditional_endpoints,
             self.punctures,
+            self.joined_from_actions,
         )
 
     @property
@@ -392,6 +394,7 @@ class MersennePoweredTraceMatrix:
                 first_offset=self.offset,
                 total_steps=self.steps + later.steps,
             ),
+            True,
         )
         issue_harmonic(joined, joined.issuer_payload(), issuer=_TRACE_MATRIX_ISSUER)
         if not joined.producer_verified:
@@ -477,6 +480,14 @@ class MersennePoweredTraceMatrix:
             ),
             "modular_clocks_successor_closed": True,
             "conditional_ports_successor_closed": True,
+            "matrix_report_version": 2,
+            "summary_construction_mode": (
+                "joined-issued-actions"
+                if self.joined_from_actions
+                else "direct-source-issuance"
+            ),
+            "summary_composition_joins": int(self.joined_from_actions),
+            "summary_work_scope": "join performed when this summary was issued; child construction excluded",
             "powered_action": "trace((x,-1;1,0)**(2**trace_squaring_steps))",
             "primality_authority": False,
             "complete_cyclic_fold_certified": False,

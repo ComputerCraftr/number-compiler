@@ -48,7 +48,6 @@ def center_matrix_packet(
         }
         for counter in work_counters.values():
             ledger.bump(counter, 0)
-        ledger.bump(keys.MAHLER_CENTER_MATRIX_DENSE_PRODUCTS, 0)
 
         def record_work(event: MahlerCenterWorkEvent, amount: int) -> None:
             ledger.bump(work_counters[event], amount)

@@ -42,6 +42,8 @@ def center_transfer_packet(
             if transfer.composition_joins
             else "direct-source-issuance"
         ),
+        "matrix_report_version": 2,
+        "join_counts_scope": "certified source-fiber summary composition",
         "composition_joins": transfer.composition_joins,
         "equal_span_joins": transfer.equal_span_joins,
         "reissued_intermediate_source_cones_on_join": False,
@@ -49,6 +51,8 @@ def center_transfer_packet(
         "pointed_last_center": transfer.pointed_centers[-1],
         "candidate_source_roots_refused_by_join": transfer.rejected_source_paths,
         "conditional_matrix_nonzero_entries": transfer.conditional_composition.edges,
+        "conditional_relation_work_scope": "sparse conditional relation construction",
+        "conditional_relation_execution": "sparse-only",
         "conditional_relation_work": transfer.relation_work.packet(),
         "source_witness_pruned_relation_entries": sum(
             (a & ~b).bit_count()
