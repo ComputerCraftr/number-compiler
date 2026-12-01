@@ -1,0 +1,97 @@
+# Ownership reorganization and weighted release validation
+
+Period: 2026-11-29 through 2026-12-05 (Sunday–Saturday).
+
+[Week index](README.md)
+
+## Objective
+
+The November 30 work made family ownership easier to navigate and moved
+independent checks into guarded pytest processes. It also addressed
+serial-reproduced test, cache and installed regressions exposed by the
+unfiltered suite.
+
+## Changes
+
+Collatz and reverse/add now group admission, carry/boundary actions and
+execution with matching family test paths. Family tooling, fixtures and
+metrics moved to their owning family or developer package. Comma proof
+session names and the live artifact contract were preserved during
+relocation. Reviewed retirements removed independent experiments without a
+retained caller. The provenance and useful derivations remain in the
+curated archive. [Architecture](../../architecture.md) · [Research archive](../../archive/research/superseded-approaches.md) · [Comma proof and wheel evidence](comma-release.md)
+
+Installed console, module and fixture launches share the test and developer
+environment policy. Poisoned Python startup paths exercise the installed
+package on both Linux wheel types. Test host normalization accepts OS and CPU
+aliases with eligibility still decided by each family test.
+
+The default release plan uses one authoritative collection, weights independent
+node groups with guarded phase timings and runs dependent checks in an ordered
+lane. One process-tree budget covers collection and both lanes. Records are merged
+only with exact-once coverage at a single source revision. The suite limit is
+300 s, memory is 4 GiB and the individual watchdog is 60 s. The separate
+serial baseline remains available. [Validation runner](../../development.md#unit-and-exhaustive-validation-suites)
+
+## November 30 matched scheduler results
+
+Both members of each Linux x86-64 pair selected the same node IDs and
+revision. All selected tests passed without skips. Wall time includes
+collection and the ordered lane.
+
+| Tests | Revision | Serial wall | Parallel wall | Serial peak | Parallel peak |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 4,654 | `62478891` | 100.19 s | 26.46 s | 262.6 MiB | 925.5 MiB |
+| 685 | `cc98a335` | 15.18 s | 10.43 s | 162.2 MiB | 396.5 MiB |
+
+## Established results
+
+The post-layout family selection passed 1,322 tests. The installed
+isolation selection passed 170 tests on Linux x86-64. The block-power timeout
+was reproduced in serial and removed by using the existing source-bound
+dyadic executor for the long physical projection. The growth fixture,
+native reversal edge and 5rev10 endpoint-demand controls passed in the
+integrated selection.
+
+At the earlier `0c94b80f` checkpoint, the branch audit archived 248 historical
+branch names locally and pinned 33 reflog-only commits. It verified that all
+248 names could be restored to their exact tips and kept the integration
+checkout used by the checked Comma heaps. Remote-tracking refs were verified
+unchanged. The proof-index audit, 121 targeted tests and installed Comma checks
+passed at that checkpoint.
+
+At `bca7999b`, the unfiltered diagnostic recorded exactly one outcome for
+each of 17,393 nodes, with 244.37 s wall time and 3.26 GiB peak sampled Linux
+RSS plus swap. Collection used 24.19 s, the parallel lane 202.36 s and the
+ordered lane 17.25 s. It had 17,377 passes, five failures and 11 established
+platform skips. The remaining failures were one Antihydra source-seven
+assertion and four Mersenne 11/13 candidate and CLI assertions. No passing
+aggregate evidence was issued.
+
+## Rejected approaches
+
+Node counts alone gave substantially different worker runtimes. A small
+94-case comparison was faster in serial because worker startup and
+collection dominated. Matched subset comparisons establish those subsets'
+timings. The failed unfiltered run establishes diagnostic coverage and
+resource use.
+
+## Validation provenance
+
+The ownership integration landed through `cda64097`.
+`comma-branch-audit-20261130` holds the restorable archive manifest and the
+branch-by-branch decisions. The maintained proof-link and mathematical-scope
+audit landed through `1232300f` and passed 161 guarded checks and 17 installed
+examples. Its evidence is in `docs-proof-scope-20261130`.
+`parallel-release-tranche-20261130` holds matched scheduler, serial
+reproduction and wheel evidence. `installed-isolation-20261130` holds the
+poison and entry-point controls. The exact-once diagnostic is in
+`release-correctness-followup-20261130/weighted-retry`. An earlier collection
+attempt in that follow-up used a stale Q19 selector and did not complete.
+
+## Remaining work
+
+Full release acceptance remains open. The proof obligations listed above
+and the separately reported semantic-name and entry-point policy findings
+have their own checks. The dated diagnostic cannot certify a later source
+revision. [Current release gates](../../release-status.md)

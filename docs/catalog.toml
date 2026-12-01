@@ -614,3 +614,59 @@ kind = "sprint-topic"
 topic = "november-20-performance-ports"
 status = "current"
 week_start = "2026-11-15"
+
+[[document]]
+id = "sprint-2026-11-29-readme"
+path = "docs/sprints/week-of-2026-11-29/README.md"
+kind = "sprint"
+topic = "readme"
+status = "current"
+week_start = "2026-11-29"
+
+[[document]]
+id = "sprint-2026-11-29-comma-release"
+path = "docs/sprints/week-of-2026-11-29/comma-release.md"
+kind = "sprint-topic"
+topic = "comma-release"
+status = "current"
+week_start = "2026-11-29"
+
+[[document]]
+id = "sprint-2026-11-29-reversal-suffix"
+path = "docs/sprints/week-of-2026-11-29/reversal-suffix.md"
+kind = "sprint-topic"
+topic = "reversal-suffix"
+status = "current"
+week_start = "2026-11-29"
+
+[[document]]
+id = "sprint-2026-11-29-antihydra-literal"
+path = "docs/sprints/week-of-2026-11-29/antihydra-literal.md"
+kind = "sprint-topic"
+topic = "antihydra-literal"
+status = "current"
+week_start = "2026-11-29"
+
+[[document]]
+id = "sprint-2026-11-29-sequence-cli"
+path = "docs/sprints/week-of-2026-11-29/sequence-cli.md"
+kind = "sprint-topic"
+topic = "sequence-cli"
+status = "current"
+week_start = "2026-11-29"
+
+[[document]]
+id = "sprint-2026-11-29-native-performance"
+path = "docs/sprints/week-of-2026-11-29/native-performance.md"
+kind = "sprint-topic"
+topic = "native-performance"
+status = "current"
+week_start = "2026-11-29"
+
+[[document]]
+id = "sprint-2026-11-29-release-validation"
+path = "docs/sprints/week-of-2026-11-29/release-validation.md"
+kind = "sprint-topic"
+topic = "release-validation"
+status = "current"
+week_start = "2026-11-29"
