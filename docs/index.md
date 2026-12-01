@@ -18,6 +18,7 @@
 
 - [CLI reference](cli.md)
 - [Metrics reference](metrics.md)
+- [Production reporting inventory](reporting-inventory.md)
 
 ## Architecture
 

@@ -1,5 +1,8 @@
 # Metrics reference
 
+The [production reporting inventory](reporting-inventory.md) maps CLI and
+Python field groups to their producers, units and lifetimes.
+
 The CLI observation namespace uses `--info temporal` for a request-context
 snapshot and `temporal.*`, `spatial.*`, `arithmetic.*`, `safety.*` and
 `number-theory.*` for explicit detail demands. `metrics` remains unchanged.
@@ -138,7 +141,7 @@ needed. Local occurrence root removals are counted as `evictions`. Output-region
 visits, emitted digits and failed work remain nullable until their owners measure
 them. Reading these columns does not run a constructor or a storage audit.
 
-Comma's `macrocells` row uses `index_unit="oeis_transition"` and
+The finite Comma boundary observer's legacy `macrocells` row uses `index_unit="oeis_transition"` and
 `cache_scope="guarded_interior_cycle_action"`. Its semantic lane measures exact
 complete-cycle action retrieval, followed by separately counted successful
 scheduler application. Source value, absolute index and headroom are rebound
@@ -150,6 +153,13 @@ or a different source endpoint. The extra key-normalization operation is charged
 Occurrence-lane and tree-depth measurements remain `null`; no depth or merge
 count is inferred from a large represented duration. Explicit cache bypass is
 reported in the semantic lane but does not count as a capacity refusal.
+
+The installed A367620 route uses the indexed source-cycle owner. Its
+`execution_metrics.comma` distinguishes bytes actually read, successful
+prefix/cycle/round decodes, owner-local decoded round hits, shared authenticated
+raw-block hits, completed writer calls and resolved-value hits. An unopened
+indexed owner reports these fields as null. A measured zero after admission
+can mean a block kind was unnecessary or the relevant cache was never hit.
 
 The optional `cellular` lane separates `2rev10` spatial transducer applications
 and direct two-step squares from temporal HashLife
