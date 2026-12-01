@@ -771,13 +771,19 @@ class RankFreeCommaTerm:
                         digits = self._read_affine_band(view, 0, width)
                         output = bytes(48 + digit for digit in reversed(digits))
                     else:
-                        chunks = [
-                            kernel.render_word(
-                                native_decimal_word(self, view, start, kernel),
-                                min(16, width - start),
-                            )
-                            for start in range(0, width, 16)
-                        ]
+                        chunks = []
+                        for start in range(0, width, 16):
+                            count = min(16, width - start)
+                            try:
+                                word = native_decimal_word(self, view, start, kernel)
+                            except NativeTileScratchRefusal:
+                                self.ledger.bump(comma_keys.COMMA_DECIMAL_FALLBACKS)
+                                digits = self._read_affine_band(view, start, count)
+                                chunks.append(
+                                    bytes(48 + digit for digit in reversed(digits))
+                                )
+                            else:
+                                chunks.append(kernel.render_word(word, count))
                         output = b"".join(reversed(chunks))
                     result = output.decode("ascii")
                 self._validate_decimal_cut()
@@ -858,9 +864,18 @@ class RankFreeCommaTerm:
                             else view.exponent + 1
                         )
                         for start in range(0, width, 16):
-                            yield from native_decimal_band(
-                                self, view, start, min(16, width - start), kernel
-                            )
+                            count = min(16, width - start)
+                            try:
+                                digits = native_decimal_band(
+                                    self, view, start, count, kernel
+                                )
+                            except NativeTileScratchRefusal:
+                                self.ledger.bump(comma_keys.COMMA_DECIMAL_FALLBACKS)
+                                if isinstance(view, DecimalCollar):
+                                    digits = view.band(start, count)
+                                else:
+                                    digits = self._read_affine_band(view, start, count)
+                            yield from digits
 
                     stream = native_stream()
                 elif isinstance(view, DecimalCollar):
