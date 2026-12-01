@@ -359,10 +359,16 @@ def _pair_admission(
 
 
 def _record_pair_work(ledger: ResourceLedger, work: PairWork) -> None:
+    ledger.bump(_keys.NATIVE_PAIR_STATES, work.states)
+    ledger.bump(_keys.NATIVE_PAIR_BIRTHS, work.births)
     ledger.bump(_keys.NATIVE_PAIR_BANDS, work.bands)
     ledger.bump(_keys.NATIVE_PAIR_JOINS, work.joins)
     ledger.bump(_keys.NATIVE_PAIR_PULLS, work.pulls)
-    ledger.bump(_keys.NATIVE_PAIR_TABLE_BYTES, work.table_bytes)
+    previous_table_peak = ledger.counters.get(_keys.NATIVE_PAIR_TABLE_PEAK_BYTES, 0)
+    if work.table_bytes > previous_table_peak:
+        ledger.bump(
+            _keys.NATIVE_PAIR_TABLE_PEAK_BYTES, work.table_bytes - previous_table_peak
+        )
     if work.tile_attempts:
         ledger.bump(_keys.NATIVE_PAIR_TILE_ATTEMPTS, work.tile_attempts)
         ledger.bump(_keys.NATIVE_PAIR_TILE_ACTIONS, work.tile_actions)
