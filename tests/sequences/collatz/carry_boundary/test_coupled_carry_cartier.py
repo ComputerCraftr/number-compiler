@@ -242,7 +242,13 @@ def test_carry_sections_issue_only_requested_unit_phases() -> None:
         assert calls == [(5, 5, 256), (5, 4, 256)]
         calls.clear()
         coupled_carry_cartier.coupled_bits(9, ((3, 7),), 0, 2)
-        assert calls == [(3, 4, 256), (5, 4, 256)]
+        assert calls == [(15, 4, 256)]
+        calls.clear()
+        coupled_carry_cartier.coupled_bits(9, ((3, 7),), 5, 2)
+        assert calls == [(15, 5, 256), (15, 4, 256)]
+        calls.clear()
+        coupled_carry_cartier.coupled_bits(9, ((1, 7), (2, 7), (3, 7)), 5, 2)
+        assert calls == [(3, 5, 256), (5, 5, 256), (3, 4, 256), (5, 4, 256)]
 
     foreign_stride = coupled_carry_cartier._CoupledStride(9, 2)
     with pytest.raises(ValueError, match="another ring or exponent"):

@@ -62,13 +62,14 @@ def affine_guard(width: int, stride_log: int) -> bool:
 class _CoupledStride:
     """Request-local unit powers for one dyadic ring and exponent stride."""
 
-    __slots__ = ("_width", "_stride_log", "_three", "_five")
+    __slots__ = ("_width", "_stride_log", "_three", "_five", "_fifteen")
 
     def __init__(self, width: int, stride_log: int) -> None:
         self._width = width
         self._stride_log = stride_log
         self._three: int | None = None
         self._five: int | None = None
+        self._fifteen: int | None = None
 
     @property
     def width(self) -> int:
@@ -87,6 +88,13 @@ class _CoupledStride:
             if self._five is None:
                 self._five = self._acquire(base)
             return self._five
+        if base == 15:
+            if self._fifteen is None:
+                if self._three is not None and self._five is not None:
+                    self._fifteen = self._three * self._five % (1 << self.width)
+                else:
+                    self._fifteen = self._acquire(base)
+            return self._fifteen
         raise ValueError("unsupported coupled carry multiplier")
 
     def _acquire(self, base: int) -> int:
@@ -126,14 +134,21 @@ def coupled_bits(
         if cut > 0
         for p in ((1, 3) if port == 4 else (port - 4 if port >= 5 else port,))
     }
-    needs_three = bool(active_ports & {0, 1, 3})
-    needs_five = bool(active_ports & {2, 3})
+    needs_three = bool(active_ports & {0, 1})
+    needs_five = 2 in active_ports
+    needs_fifteen = 3 in active_ports
     a3 = pow(3, start, modulus) if start and needs_three else 1
     a5 = pow(5, start, modulus) if start and needs_five else 1
     h3 = stride.multiplier(3) if needs_three else 1
     h5 = stride.multiplier(5) if needs_five else 1
-    bases = (a3, a3, a5, a3 * a5 % modulus if 3 in active_ports else 1)
-    steps = (h3, h3, h5, h3 * h5 % modulus if 3 in active_ports else 1)
+    a15 = 1
+    if needs_fifteen and start:
+        a15 = (
+            a3 * a5 % modulus if needs_three and needs_five else pow(15, start, modulus)
+        )
+    h15 = stride.multiplier(15) if needs_fifteen else 1
+    bases = (a3, a3, a5, a15)
+    steps = (h3, h3, h5, h15)
     out: list[CarryBit] = []
     for port, cut in demands:
         digit = port >= 5
