@@ -91,3 +91,33 @@ def test_installed_source_first_full_reflected_endpoint(
         timeout=20,
         check=True,
     )
+    seed = "70" + "6" * 794 + "1400"
+    expected = int(seed)
+    for _ in range(32):
+        expected = 5 * int(str(expected)[::-1])
+    result = subprocess.run(
+        module_command(
+            python,
+            "5rev10",
+            "--seed",
+            seed,
+            "--nth",
+            "32",
+            "--info",
+            "metrics",
+            "--format",
+            "json",
+        ),
+        cwd=tmp_path,
+        env=installed_environment(),
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=True,
+    )
+    response = json.loads(result.stdout)
+    assert response["value"] == str(expected)
+    construction = response["info"]["metrics"]["execution_metrics"]["construction"]
+    work = dict(construction["five_reverse_work"])
+    assert work["uniform_band_actions"] == 1
+    assert work["uniform_band_symbols"] == 762

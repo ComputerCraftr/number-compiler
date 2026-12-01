@@ -7,6 +7,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.resources.metric_keys import five_reverse as keys
 
 if TYPE_CHECKING:
     from .source_adapter import FiveReverseSourceAdapter
@@ -93,10 +94,10 @@ def uniform_band_endpoint(
             result = int(Decimal(high + chr(48 + value) * count + low))
             term.check_open()
             adapter.validate_source(adapter.source)
-            ledger.bump("five_reverse_uniform_band_actions")
-            ledger.bump("five_reverse_uniform_band_symbols", count)
-            ledger.bump("five_reverse_uniform_fringe_digit_reads", fringe_reads)
-            ledger.bump("five_reverse_uniform_represented_ticks", steps)
+            ledger.bump(keys.FIVE_REVERSE_UNIFORM_BAND_ACTIONS)
+            ledger.bump(keys.FIVE_REVERSE_UNIFORM_BAND_SYMBOLS, count)
+            ledger.bump(keys.FIVE_REVERSE_UNIFORM_FRINGE_READS, fringe_reads)
+            ledger.bump(keys.FIVE_REVERSE_UNIFORM_REPRESENTED_TICKS, steps)
             return result
     except BlockContextBudgetExceeded:
         return None

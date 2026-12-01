@@ -120,6 +120,26 @@ def check_whole_endpoint() -> None:
     finally:
         missed.payload.term.dispose()
 
+    raw = "70" + "6" * 794 + "1400"
+    five = compiler.project(FiveReverseTermQuery(32, seed=int(raw)))
+    try:
+        with (
+            patch.object(FiveReverseTerm, "packed_value", forbidden),
+            patch.object(FiveReverseTerm, "_next", forbidden),
+        ):
+            exact = expected_endpoint(raw, 5, 32)
+            assert five.materialize(max_bits=4096) == exact
+            for position in (60, 121, 511):
+                assert five.read_digit_band(position, 32) == tuple(
+                    int(digit) for digit in str(exact)[::-1][position : position + 32]
+                )
+        work = five.payload.term.resource_ledger.counters
+        assert work["five_reverse_uniform_band_actions"] == 1
+        assert work["five_reverse_uniform_band_symbols"] == 762
+        assert work.get("native_diagonal_tiles", 0) == 0
+    finally:
+        five.payload.term.dispose()
+
 
 if __name__ == "__main__":
     if sys.argv[2:] == ["whole"]:
