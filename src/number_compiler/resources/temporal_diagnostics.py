@@ -497,6 +497,22 @@ def collect_temporal_diagnostics(
             five_reverse_work=_named_work(
                 counters, _five_reverse_keys.FIVE_REVERSE_PREFIX
             ),
+            native_reverse_work=tuple(
+                sorted(
+                    (name, value)
+                    for name, value in counters.items()
+                    if name.startswith(
+                        (
+                            "native_diagonal_",
+                            "native_dense_",
+                            "native_pair_",
+                            "native_macro_",
+                            "native_cartier_",
+                        )
+                    )
+                )
+            )
+            or None,
             postorder_frames=_count(
                 counters, _execution_keys.SOURCE_IMAGE_POSTORDER_FRAMES
             ),

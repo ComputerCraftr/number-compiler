@@ -206,7 +206,7 @@ class FiveReverseTerm:
         return width
 
     def _next(self, value: int) -> int:
-        self.resource_ledger.bump(_keys.FIVE_REVERSE_EXACT_STEPS)
+        self.resource_ledger.bump(_keys.FIVE_REVERSE_PORTABLE_ATTEMPTED_TICKS)
         width_bound = max(1, (value.bit_length() * 30103 + 99999) // 100000)
         if (
             self.resource_ledger.max_nodes is not None
@@ -296,7 +296,9 @@ class FiveReverseTerm:
                     receive_native,
                 )
                 if result is not None:
-                    self.resource_ledger.bump(_keys.FIVE_REVERSE_EXACT_STEPS, steps)
+                    self.resource_ledger.bump(
+                        _keys.FIVE_REVERSE_NATIVE_REPRESENTED_TICKS, steps
+                    )
                     return result
             except BaseException as error:
                 try:
@@ -341,7 +343,7 @@ class FiveReverseTerm:
                 finally:
                     accounting: tuple[Callable[[], None], ...] = (
                         lambda: self.resource_ledger.bump(
-                            _keys.FIVE_REVERSE_EXACT_STEPS, work.attempted
+                            _keys.FIVE_REVERSE_PORTABLE_ATTEMPTED_TICKS, work.attempted
                         ),
                         lambda: self.resource_ledger.bump(
                             _keys.FIVE_REVERSE_PACKED_LOGICAL_DIGIT_READS,

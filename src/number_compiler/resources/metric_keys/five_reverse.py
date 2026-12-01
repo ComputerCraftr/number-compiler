@@ -3,7 +3,8 @@
 from typing import Final
 
 FIVE_REVERSE_PREFIX: Final = "five_reverse_"
-FIVE_REVERSE_EXACT_STEPS: Final = "five_reverse_exact_steps"
+FIVE_REVERSE_PORTABLE_ATTEMPTED_TICKS: Final = "five_reverse_portable_attempted_ticks"
+FIVE_REVERSE_NATIVE_REPRESENTED_TICKS: Final = "five_reverse_native_represented_ticks"
 FIVE_REVERSE_FAILED_STEPS: Final = "five_reverse_failed_steps"
 FIVE_REVERSE_DIGIT_READS: Final = "five_reverse_digit_reads"
 FIVE_REVERSE_PACKED_LOGICAL_DIGIT_READS: Final = (

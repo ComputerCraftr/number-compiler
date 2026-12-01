@@ -96,7 +96,10 @@ def test_source_owned_candidate_releases_scratch_and_reports_physical_work() -> 
     with FiveReverseTerm(73, 128, max_steps=128) as term:
         expected, reads = _literal(73, 128)
         assert term.packed_value(73, 128) == expected
-        assert term.resource_ledger.counters[metrics.FIVE_REVERSE_EXACT_STEPS] == 128
+        assert (
+            term.resource_ledger.counters[metrics.FIVE_REVERSE_PORTABLE_ATTEMPTED_TICKS]
+            == 128
+        )
         assert (
             term.resource_ledger.counters[
                 metrics.FIVE_REVERSE_PACKED_LOGICAL_DIGIT_READS
@@ -115,7 +118,10 @@ def test_source_owned_candidate_accounts_for_intermediate_refusal() -> None:
     with FiveReverseTerm(6, 64, max_steps=64, max_state_bits=4) as term:
         with pytest.raises(BlockContextBudgetExceeded):
             term.packed_value(6, 64)
-        assert term.resource_ledger.counters[metrics.FIVE_REVERSE_EXACT_STEPS] == 1
+        assert (
+            term.resource_ledger.counters[metrics.FIVE_REVERSE_PORTABLE_ATTEMPTED_TICKS]
+            == 1
+        )
         assert term.resource_ledger.counters[metrics.FIVE_REVERSE_FAILED_STEPS] == 1
         assert (
             term.resource_ledger.counters.get(
@@ -137,7 +143,7 @@ def test_candidate_attempts_both_counters_when_accounting_fails(
 
         def fail_first(owner: ResourceLedger, counter: str, amount: int = 1) -> None:
             seen.append(counter)
-            if counter == metrics.FIVE_REVERSE_EXACT_STEPS:
+            if counter == metrics.FIVE_REVERSE_PORTABLE_ATTEMPTED_TICKS:
                 raise RuntimeError("counter fault")
             bump(owner, counter, amount)
 
@@ -212,7 +218,10 @@ def test_native_failure_is_counted_and_propagated(
             term.packed_value(73, 512)
         assert term.resource_ledger.counters[metrics.FIVE_REVERSE_FAILED_STEPS] == 1
         assert (
-            term.resource_ledger.counters.get(metrics.FIVE_REVERSE_EXACT_STEPS, 0) == 0
+            term.resource_ledger.counters.get(
+                metrics.FIVE_REVERSE_PORTABLE_ATTEMPTED_TICKS, 0
+            )
+            == 0
         )
         ledger = term.resource_ledger
     assert ledger.entries == ledger.nodes == 0
@@ -259,3 +268,18 @@ def test_native_output_obeys_python_decimal_conversion_limit(
             assert term.packed_value(73, 1024) == expected
     finally:
         sys.set_int_max_str_digits(limit)
+
+
+def test_native_receipt_reports_represented_ticks_without_portable_attempts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.arithmetic.carry import native_reverse_actions
+    from number_compiler.sequences.five_reverse import packed_two_step
+
+    monkeypatch.setattr(packed_two_step, "admits_native", lambda *_args: True)
+    monkeypatch.setattr(native_reverse_actions, "diagonal_endpoint", lambda *_args: 260)
+    with FiveReverseTerm(5, 2, max_steps=2) as term:
+        assert term.packed_value(5, 2) == 260
+        counters = term.resource_ledger.counters
+        assert counters[metrics.FIVE_REVERSE_NATIVE_REPRESENTED_TICKS] == 2
+        assert metrics.FIVE_REVERSE_PORTABLE_ATTEMPTED_TICKS not in counters

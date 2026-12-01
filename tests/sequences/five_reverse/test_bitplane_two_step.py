@@ -100,7 +100,10 @@ def test_capped_owner_keeps_the_existing_executor(
     ) as term:
         with pytest.raises(BlockContextBudgetExceeded):
             term.packed_value(6, 2)
-        assert term.resource_ledger.counters[keys.FIVE_REVERSE_EXACT_STEPS] == 1
+        assert (
+            term.resource_ledger.counters[keys.FIVE_REVERSE_PORTABLE_ATTEMPTED_TICKS]
+            == 1
+        )
         assert (
             term.resource_ledger.counters.get(keys.FIVE_REVERSE_BITPLANE_PAIRS, 0) == 0
         )
