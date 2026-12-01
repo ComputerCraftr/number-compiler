@@ -86,7 +86,8 @@ def check_suffix_return(
     # In two ticks, output i depends on input i+quiet-2 through i+quiet.
     # All live alternatives agree through the demand, so only the two cells
     # at its inner boundary and the uncertain collar require separate work.
-    cut = demand - 2
+    cut = max(2, demand - 2)
+    checked_tail = demand - cut
     collar_size = context - demand
     set_table_bytes = getsizeof(set()) + 128 * max_states
     word_bytes = getsizeof(b"") + context + 2
@@ -147,21 +148,24 @@ def check_suffix_return(
                             middle_tail = transfer(
                                 source_tail, quiet, context + 1 - quiet - cut + 2
                             )[2:]
-                            if middle_tail[:2] != mid_reference[cut:demand]:
+                            if middle_tail[:checked_tail] != mid_reference[cut:demand]:
                                 raise SuffixReturnRefused(
                                     "suffix miter splits at a paired phase"
                                 )
-                            middle_collar = middle_tail[2:]
+                            middle_collar = middle_tail[checked_tail:]
                             successor_tail = transfer(
                                 mid_reference[cut - 2 : demand] + middle_collar,
                                 1 - quiet,
                                 context - cut + 2,
                             )[2:]
-                            if successor_tail[:2] != next_reference[cut:demand]:
+                            if (
+                                successor_tail[:checked_tail]
+                                != next_reference[cut:demand]
+                            ):
                                 raise SuffixReturnRefused(
                                     "suffix miter splits at a return phase"
                                 )
-                            successor = successor_tail[2:]
+                            successor = successor_tail[checked_tail:]
                             edges += 1
                             if successor not in next_states:
                                 if len(next_states) >= max_states:

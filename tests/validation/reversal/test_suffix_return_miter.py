@@ -62,6 +62,14 @@ def test_clipped_transfers_preserve_every_demanded_boundary_cell() -> None:
             assert partial == full[cut:]
 
 
+def test_smallest_supported_demand_has_a_closed_return() -> None:
+    inlet = bytes((8, 6, 5, 3, 6, 0, 3))
+    ledger = ResourceLedger()
+    result = _check(ledger, inlet, period=24, demand=3)
+    assert result.period == 24 and result.projected_digits == 3
+    assert ledger.nodes == ledger.entries == 0
+
+
 def test_suffix_miter_checks_all_exteriors_and_literal_intermediate_returns() -> None:
     ticks = {9967, 10543, 11119, 11695}
     rows = literal_snapshots(1, ticks)
