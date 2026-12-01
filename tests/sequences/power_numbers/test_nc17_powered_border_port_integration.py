@@ -108,6 +108,16 @@ def test_fermat_squaring_and_false_join_rejection(power: int) -> None:
         copied.packet()
 
 
+def _assert_issued_matrix_join_work(
+    first: dict[str, object], direct: dict[str, object], joined: dict[str, object]
+) -> None:
+    for source in (first, direct):
+        assert source["summary_construction_mode"] == "direct-source-issuance"
+        assert source["summary_composition_joins"] == 0
+    assert joined["summary_construction_mode"] == "joined-issued-actions"
+    assert joined["summary_composition_joins"] == 1
+
+
 def test_fermat_join_consumes_issued_children_without_recompiling(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -128,10 +138,6 @@ def test_fermat_join_consumes_issued_children_without_recompiling(
     )
     joined = first.then(later)
     assert joined.producer_verified
-    assert first.packet()["summary_composition_joins"] == 0
-    assert expected.packet()["summary_construction_mode"] == "direct-source-issuance"
-    assert joined.packet()["summary_construction_mode"] == "joined-issued-actions"
-    assert joined.packet()["summary_composition_joins"] == 1
     assert joined.source_residue == expected.source_residue
     assert joined.endpoint_residue == expected.endpoint_residue
     assert joined.conditional_endpoints == expected.conditional_endpoints
@@ -139,6 +145,7 @@ def test_fermat_join_consumes_issued_children_without_recompiling(
     ticks = tuple(point.tick for point in joined.punctures)
     assert ticks == tuple(sorted(set(ticks)))
     assert ticks[0] == 0 and ticks[-1] == 10
+    _assert_issued_matrix_join_work(first.packet(), expected.packet(), joined.packet())
 
 
 def test_fermat_registry_issued_before_matrix_has_actual_carry_clocks() -> None:
@@ -306,15 +313,12 @@ def test_mersenne_join_consumes_issued_children_without_recompiling(
     )
     joined = first.then(later)
     assert joined.producer_verified
-    assert first.packet()["summary_composition_joins"] == 0
-    assert expected.packet()["summary_construction_mode"] == "direct-source-issuance"
-    assert joined.packet()["summary_construction_mode"] == "joined-issued-actions"
-    assert joined.packet()["summary_composition_joins"] == 1
     assert joined.source_residue == expected.source_residue
     assert joined.endpoint_residue == expected.endpoint_residue
     assert joined.conditional_endpoints == expected.conditional_endpoints
     assert joined.offset == 0 and joined.steps == 6
     assert tuple(point.tick for point in joined.punctures) == (0, 1, 2, 4, 6)
+    _assert_issued_matrix_join_work(first.packet(), expected.packet(), joined.packet())
 
 
 @pytest.mark.parametrize("exponent", (0, 1))
