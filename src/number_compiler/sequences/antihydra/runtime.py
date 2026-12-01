@@ -23,6 +23,7 @@ from number_compiler.sequences.antihydra.blocks import (
     physical_roof,
     terminal_effect,
 )
+from number_compiler.sequences.antihydra.gain_hasse import issue_gain_coefficient
 from number_compiler.sequences.antihydra.machine import MACHINE_SHA256
 from number_compiler.sequences.antihydra.projection_fragments import (
     ProjectionFragmentCache,
@@ -541,6 +542,8 @@ class AntihydraArithmeticTerm:
         if symbol == 2:
             raise IndexError(index)
         return symbol
+
+    gain_coefficient = issue_gain_coefficient
 
     def finite_safety_guard(self) -> MahlerFiniteSafetyProjection:
         """Project the issued source action without constructing a parity word."""
