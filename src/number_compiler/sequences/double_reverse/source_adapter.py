@@ -668,6 +668,11 @@ class DoubleReverseSourceAdapter:
             prior.action.steps == 0
             and prior.root == self.source.root
             and exact_action.steps >= 512
+            and not (
+                self.source.translating_phase is not None
+                and exact_action.steps % 2 == 0
+                and self.arena.nodes[prior.root].length >= 4 * exact_action.steps + 8
+            )
         ):
             result = try_native_root_endpoint(self, exact_action.steps)
         if (

@@ -21,6 +21,9 @@ from number_compiler.sequences.double_reverse.temporal_hashlife_types import (
 
 if TYPE_CHECKING:
     from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
+    from number_compiler.sequences.double_reverse.temporal_hashlife import (
+        DoubleReverseTemporalHashlife,
+    )
 
 
 def admit_source_strip(term: DoubleReverseTerm) -> None:
@@ -58,6 +61,41 @@ def admit_source_strip(term: DoubleReverseTerm) -> None:
         )
         if receipt is not None:
             object.__setattr__(term._source, "defect_edge", receipt)
+
+
+def certified_power_strip(
+    engine: DoubleReverseTemporalHashlife, root: int, steps: int
+) -> bool:
+    """Certify the exact local translation and each source grammar join."""
+    width = engine.arena.nodes[root].length
+    if steps < 16 or width < 8 * steps + 8:
+        return False
+    try:
+        result = analyze_translating_strip(
+            engine.arena, root, 2, 3, width - 3, engine.ledger, engine.scratch_owner
+        )
+    except BlockContextBudgetExceeded:
+        engine.ledger.bump("reflected_strip_guard_budget_refusals")
+        return False
+    return result.translates
+
+
+def translated_power_tile(
+    engine: DoubleReverseTemporalHashlife,
+    root: int,
+    steps: int,
+    offset: int,
+    certified: bool,
+) -> int | None:
+    """Issue a whole centered cone directly from its translating source range."""
+    width = engine.arena.nodes[root].length
+    if not certified or offset - 2 * steps < 4 or offset + 2 * steps > width - 4:
+        return None
+    # The F^steps output tile at this offset is the source interval
+    # [offset, offset + 2*steps). Its complete causal halo is protected.
+    engine.ledger.bump("double_reverse_translated_whole_tile_hits")
+    engine.ledger.bump("double_reverse_translated_whole_tile_digits", 2 * steps)
+    return engine.part(root, offset, offset + 2 * steps)
 
 
 def _source_cut(

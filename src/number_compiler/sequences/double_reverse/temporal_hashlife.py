@@ -782,7 +782,10 @@ class DoubleReverseTemporalHashlife(TemporalHashlifeAuditBase):
     def _power_of_two(self, root: int, steps: int, phase: int) -> int:
         """Produce the physical SLP from a guarded F^steps causal cone."""
         width = self.arena.nodes[root].length
-        if steps >= 64:
+        from .translated_source import certified_power_strip, translated_power_tile
+
+        translated_strip = certified_power_strip(self, root, steps)
+        if steps >= 64 and not translated_strip:
             from .temporal_carry_spacetime import try_native_reflected_endpoint
 
             native = try_native_reflected_endpoint(
@@ -808,11 +811,14 @@ class DoubleReverseTemporalHashlife(TemporalHashlifeAuditBase):
                 self.ledger.bump(
                     _double_reverse_keys.DOUBLE_REVERSE_HASHLIFE_TILE_SELECTIONS
                 )
-                block = self.part(
-                    padded,
-                    tile_index * span,
-                    tile_index * span + 4 * steps,
+                offset = tile_index * span
+                tile = translated_power_tile(
+                    self, root, steps, offset, translated_strip
                 )
+                if tile is not None:
+                    yield tile
+                    continue
+                block = self.part(padded, offset, offset + 4 * steps)
                 yield self._cone_step(block, steps)
 
         tiles = select_tiles()
