@@ -1,6 +1,5 @@
 """Exact chart and selected coefficient controls for admitted odd returns."""
 
-from math import comb
 from random import Random
 
 import pytest
@@ -85,7 +84,6 @@ def test_odd_return_coefficient_against_literal_polynomial() -> None:
             source, exponent=q, source_scale=scale, precision=8, work=GainWork(1000000)
         )
         assert actual == expected[order]
-        assert comb(q, 0) == 1
     with pytest.raises(ValueError):
         centered_odd_return_coefficient(
             (1,), exponent=0, source_scale=1, precision=8, work=GainWork(1)
