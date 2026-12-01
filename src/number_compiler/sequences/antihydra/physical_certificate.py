@@ -197,5 +197,7 @@ def registered_physical_result(index: int) -> PhysicalResult | None:
         with resource.open("rb") as stream:
             payload = stream.read(_MAX_CERTIFICATE_BYTES + 1)
     except OSError as error:
-        raise ValueError("registered Antihydra physical certificate is missing") from error
+        raise ValueError(
+            "registered Antihydra physical certificate is missing"
+        ) from error
     return decode_physical_contract(payload)
