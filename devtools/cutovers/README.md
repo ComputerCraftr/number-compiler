@@ -1,44 +1,38 @@
 # Comma source-cycle release
 
-The public `comma` and `comma-branches` queries use the kernel-admitted
-source-cycle release. Their OEIS aliases are A367620 and A400003. Its
-registered authority is `Comma_Source_Cycle_Release`, theorem
-`comma_source_cycle_release_checked`. Isabelle exports
-`comma/source-cycle-v4.json`. The wheel contains
-`kernels/comma_source_cycle_v4.json`. The registry binds the exact asset digest
-to the theorem and its claims. The release carries the source cycle, checked
-round recipes and source20 prefix program used for weighted cuts.
+The `comma` command reads a term on the unique infinite path starting at
+20. The `comma-branches` command reads which next number the path takes
+at a fork. The same release supplies A367620 and A400003.
+[Rule, examples, and proof scope](../../docs/research/comma.md)
 
-The wheel also includes `kernels/comma_source_cycle_v4.idx`. Its fixed-width
-directory binds the native export digest, exact block offsets, sizes, and
-digests. It locates the prefix, cycle routing table, and round programs without
-decoding the full export. The gate derives the directory from the actual
-Isabelle bytes and compares it to the packaged index and its pinned digest.
+## Verify the release
 
-The `Comma_Source_Entry_Release` session extends those checks to relative
-decimal cuts at each certified phase wrap. It proves that the source-20
-stream reaches the Entry and that guarded offsets follow the same physical
-path. Its `comma/source-entry-v1.json` receipt carries the v4 digest and
-the chart coordinates used by the five-block locator.
-[Registered Entry theorem](../../proofs/isabelle/families/comma/source_cycle/release/comma_source_entry_release/Comma_Source_Entry_Release.thy)
-
-The release gate also checks the `Comma_Packed_Entry_Band` child session.
-Its signed carry and sparse-band laws use the existing Entry receipt.
-[Registered packed-band theorem](../../proofs/isabelle/families/comma/source_cycle/writer/comma_packed_entry_band/Comma_Packed_Entry_Band.thy)
-
-Run the guarded release gate on a clean checkout.
+Run the guarded check on a clean checkout.
 
 ```sh
 python -m devtools.checks.release --comma-stage release
 ```
 
-The gate audits the proof dependencies, builds the registered native sessions,
-compares both exports with the packaged assets and tests a freshly installed wheel.
-The installed checks verify exact values against independent references and
-exercise fail-closed cases. The proof build uses the existing session timing
-limits.
+The gate checks the proof dependencies, compares the Isabelle exports to
+the packaged data, and tests a fresh wheel. For current acceptance status
+and the other release commands, see the
+[release status](../../docs/release-status.md) and
+[development guide](../../docs/development.md#reproducible-release-commands).
 
-The finite public forest admission and the subsequent eager ranked provider
-have been retired. Independent arithmetic and literal prefix comparisons remain.
+## Proof and packaged data
+
+The registered release session checks the existence and uniqueness
+of the source-20 stream and the exact writer used by the commands.
+[Source-cycle session registration](../../proofs/isabelle/families/comma/source_cycle/ROOT) ·
+[Source-cycle release theory](../../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy)
+
+The wheel carries the checked [source-cycle data](../../src/number_compiler/kernels/comma_source_cycle_v4.json)
+and [block directory](../../src/number_compiler/kernels/comma_source_cycle_v4.idx).
+The separately checked [Entry receipt](../../src/number_compiler/kernels/comma_source_entry_v1.json)
+supports decimal cuts measured from a certified wrap.
+[Entry placement and signed cuts](../../docs/research/comma.md#decimal-digits-from-a-checked-cut)
+
+## Earlier providers
+
 The [forest deletion record](../../docs/sprints/week-of-2026-11-01/comma-global-cutover.md)
-preserves the earlier migration history.
+covers the retired finite forest and eager ranked provider.

@@ -1,6 +1,18 @@
 # CLI reference
 
-Use `number-compiler FAMILY --nth N` for exact terms and request observations with repeated `--info NAME` options. `number-compiler --list-families` lists supported families. Use `number-compiler FAMILY --help` to see the selectors and budgets for that family. The public Python entry points are exported from `number_compiler`; the console entry point is `number_compiler.api.cli:main`. See the [metrics reference](metrics.md) for schema 9 accounting.
+Use `number-compiler FAMILY --nth N` to print a term. Add `--info NAME`
+to ask for another result, such as a digit, a count of steps, or a proof
+receipt. Use `--no-value` if you only need the information report.
+[Console entry point](../src/number_compiler/api/cli.py) ·
+[Typed Python queries](#typed-python-queries) · [Metrics reference](metrics.md)
+
+## Quick examples
+
+Reverse/add flips the digits and adds the reversed number to the original.
+For example, one decimal step from 120 gives `120 + 21 = 141`.
+The `2rev10` and `5rev10` operations flip the digits first, then multiply
+by 2 or 5. Collatz divides an even number by 2 or multiplies an odd number
+by 3 and adds 1. From 6, the first two Collatz steps give 3 and 10.
 
 ```sh
 number-compiler --list-families
@@ -15,10 +27,11 @@ number-compiler fermat --nth 5 --info number-theory.primality --info number-theo
 number-compiler mersenne --nth 131 --no-value --info number-theory.primality
 number-compiler collatz --events 20 --seed 27 --info arithmetic.hensel
 number-compiler collatz --events 20 --seed 27 --info safety.execution --format json
-number-compiler antihydra --verify-nonhalting certificate.json
+number-compiler antihydra --verify-nonhalting PATH
 ```
 
-Family help groups term selection, presentation, resource limits, and
+Use `number-compiler --list-families` to list the families. Family help
+groups term selection, presentation, resource limits, and
 observation controls. The observation groups reflect the registered scope of
 each control. Shared controls appear once, even when several views consume them.
 
@@ -65,7 +78,10 @@ number-compiler comma --nth-power10 8 --info metrics --format json
 number-compiler fermat --nth-power10 3 --no-value --info metrics --format json
 ```
 
-For decimal `reverse-add` and `2rev10`, `--first-palindrome-within N` searches
+### First palindrome search
+
+A palindrome reads the same forwards and backwards, such as 141. For
+decimal `reverse-add` and `2rev10`, `--first-palindrome-within N` searches
 physical generations 1 through N, inclusively. The seed is generation zero.
 A successful value is the earliest generation, or `none` if the entire interval
 has been excluded. JSON reports `first_generation` and `searched_through`
@@ -74,8 +90,9 @@ under `info["first-palindrome-within"]`. At horizon zero these are `null` and
 An earlier hit answers a longer request. When a longer interval remains open,
 JSON reports the last covered generation in the unresolved result. Double
 reverse uses its source and step budgets. A budget refusal has a nonzero exit
-status. Ordinary term and digit
-requests incur no event search.
+status.
+
+### Power-of-ten index display
 
 Compact queries present the coordinate as
 `{"index": {"encoding": "power10", "exponent": 6}}` in JSON and information
@@ -85,6 +102,8 @@ binary integer. For example, `--nth-power10 6 --max-index-bits 19` refuses
 before sequence construction: one million requires 20 bits.
 
 
+### Family index units
+
 Reverse/add, double-reversal, five-reversal and Collatz count iterations from the supplied
 source at index zero. Antihydra's arithmetic return index starts at 0 with
 value 8. [Antihydra arithmetic and physical observations](#antihydra-arithmetic-and-physical-observations)
@@ -92,17 +111,17 @@ Named prime queries use zero-based positions at or above `--start`. Fermat uses
 its zero-based sequence index, and `mersenne` uses a positive exponent. The
 [OEIS commands](#oeis-commands) use their own published coordinates.
 
-`5rev10` uses `x(0) = seed` and `x(n+1) = 5 * reverse10(x(n))` for a nonnegative
-seed. It preserves decimal normalization, for example `120 → 105`.
-Exact bounded execution defaults to 4,096 physical steps and 4,096 state bits.
-For wide sources and long bounded requests, the endpoint publisher can use
-overlapping padded digit cones. Eligible spans of at least 1,024 steps on
-uncapped ledgers can use a packed two-step action from the authenticated
-receiving value. Each physical intermediate is checked against the state-bit
-budget. The execution preserves zero trimming and both generation parities.
+## Five-reversal observations
+
+One `5rev10` step turns 120 into 21 and then multiplies by 5 to give 105.
+The seed is the term at index zero. Exact bounded execution defaults to
+4,096 physical steps and 4,096 state bits and checks the actual width
+after decimal zero trimming.
+
 `arithmetic.modular` projects the all-source mod-45 clock without constructing
 the full term; its modulus must divide 45. A finite source certificate does not
 authorize repeating a border cycle beyond that certificate's horizon.
+[Full endpoint and guarded readouts](research/rev10.md#source-issued-digit-bands)
 
 `5rev10 --info arithmetic.modular --arithmetic-modular-kind digit-field` reports the variable-width concatenation
 of the blocks `decimal(5*d)` modulo \(9\cdot5^k\).
@@ -118,7 +137,12 @@ number-compiler 5rev10 --seed 196 --nth-power10 60 --no-value --info arithmetic.
 number-compiler 5rev10 --seed 196 --nth 209 --no-value --info temporal.closed-form --temporal-closed-form-digits 4 --format json
 ```
 
-For `2rev10`, `5rev10`, and decimal `reverse-add`,
+## Selected reversal width and weights
+
+To count how many digits a number gained or lost, first choose which
+steps to include. For example, `5rev10` sends 1000 to 5 and then to 25.
+The first step loses three digits and the second gains one. For
+`2rev10`, `5rev10`, and decimal `reverse-add`,
 `--info arithmetic.hasse` selects physical transitions before the requested
 index. `--hasse-mask` sets required binary tick bits and `--cartier-forbidden`
 sets bits that must be zero. Both default to zero, which selects every tick.
@@ -141,6 +165,10 @@ The decimal reverse/add response reports any ordered source-port layers or
 U/V guard nodes separately.
 [Source scope and coefficient definitions](research/rev10.md#selected-physical-width-and-weighted-coefficients)
 
+## Reversal matrices and traces
+
+A matrix can summarize how a block of steps changes a set of inputs.
+The order matters because the later steps act on the earlier results.
 The reversal families use `temporal.matrix` for demanded ordered outputs as
 well as source transfer. `--temporal-matrix-kind digit-band` uses
 `--temporal-matrix-band-width` in decimal digits (default 2).
@@ -159,12 +187,9 @@ kind retains its own default modulus behavior. Bit-fibre `carry-continuant`
 outputs are not advertised until their concrete source-period refinement is
 accepted. A base-five port is not a bit-fibre certificate.
 
-`2rev10` uses `U(n) = 2 * reverse10(n)`, including decimal normalization,
-for example `10 → 2`. Its decimal grammar is applied through the shared
-scheduler. Admitted four-phase boundary cylinders use temporal HashLife
-composition of the exact two-step cellular rule. On ARM64, native wheels
-can select an authenticated root endpoint before splitting eligible
-requests. Other requests use the exact bounded cone or packed paths.
+## Double-reversal observations
+
+One `2rev10` step rewrites 10 as 1 and doubles it to give 2.
 `--max-steps` and `--max-state-bits` both default to 4,096. The family supports
 output formats, output bases, the bounded `--first-palindrome-within`
 selector and the observations in its generated capability table.
@@ -225,7 +250,7 @@ spectral projections.
 number-compiler 2rev10 --seed 196 --nth 0 --no-value --info arithmetic.radix25-shift --arithmetic-radix-places 8 --format json
 ```
 
-### Grouped result views
+## Grouped result views
 
 Use each view flag more than once to request several results under one
 information category. Unsupported combinations fail at parsing. JSON puts
@@ -244,22 +269,15 @@ one source preparation. Each value retains its own precision and coverage.
 | `temporal.macro` | `--temporal-macro-kind` | `executed` (collatz), `graph-action` (antihydra) |
 <!-- cli-views:end -->
 
-The family listing shows supported choices. Antihydra's ledger view reports
-the arithmetic balance, its minimum, and any first negative return in the
-requested prefix. The finite guard tracks a separate test on real fractional
-tails. For the centered start `D = 7` (`a = 8`), every real in `[7, 7.5)` fails
-that test by the second multiplication, while the arithmetic ledger stays
-nonnegative through both steps. [Source-seven separation proof](../proofs/isabelle/integration/antihydra_mahler/mahler_safety/Mahler_Safety_Ledger_Separation.thy)
+### Antihydra finite safety and ledger
 
-If the orbit later joins a real tail that stays safe forever, the ledger goes
-negative from any finite remaining balance. Such a join would start with the
-real tail's integer part equal to the current centered state `D = a - 1`. The
-starting-interval result leaves that later join open. The finite guard and
-graph views publish only the requested finite observations. [Conditional result and literal-machine scope](research/antihydra-mahler.md#a-conditional-result-for-z-safe-orbits)
-
-Finite rational safety and closed graph actions share the exact fractional tail
-at the selected centered endpoint. Their results count physical ticks. The
-graph view covers the certified 60/40 row and its rotation, up to 2,048 copies.
+Ask the ledger view for the balance, its lowest point, and the first
+negative return in the requested prefix. The finite safety view checks
+the fractional part of a supplied real tail over that prefix.
+The finite safety and graph views use the same fractional tail and count
+physical ticks. The graph view covers the certified 60/40 row and its
+rotation, up to 2,048 copies.
+[How finite checks relate to the conditional halt theorem](research/antihydra-mahler.md#a-conditional-result-for-z-safe-orbits)
 
 ```sh
 number-compiler antihydra --nth 254 --no-value --format json \
@@ -267,6 +285,13 @@ number-compiler antihydra --nth 254 --no-value --format json \
   --info temporal.macro --temporal-macro-kind graph-action --temporal-macro-copies 2 \
   --fractional-tail 1/57
 ```
+
+## Continued-fraction observations
+
+Read a window of decimal digits from a power of five and add one to each
+digit. For example, reading both digits of `5^2 = 25` gives coefficients
+3 and 6. The CLI combines those coefficients in order into a matrix
+called a continuant.
 
 The continued-fraction band takes the starting power-of-five exponent, the
 decimal cut, the digit width, and the row count. The cut advances one place per
@@ -322,7 +347,10 @@ to select the portable guard. Setting both to `1` explicitly requests the
 native guard. Both routes use the exact interval and coefficient budget, and
 the portable guard handles a missing extension or optional capacity refusal.
 
-Reverse/add and `2rev10` support `--info arithmetic.modular --arithmetic-modular-kind residue`
+## Reversal residue and carry views
+
+A residue is the remainder after division. For example, 123 modulo 99
+is 24. Reverse/add and `2rev10` support `--info arithmetic.modular --arithmetic-modular-kind residue`
 without rendering an endpoint. Reverse/add predicts modulo 99. The certified 2rev10
 width clock predicts modulo 99 and 198. These scalar projections do not select
 future carry banks or authorize a full digit word.
@@ -409,6 +437,8 @@ number-compiler reverse-add --seed 196 --nth-power10 12 --no-value --info arithm
 number-compiler 2rev10 --seed 196 --nth 64 --no-value --info spatial.bank-window --spatial-pair-bank-position 0 --spatial-bank-morphism-count 14 --format json
 ```
 
+## Event and certificate selectors
+
 Collatz `--events E` selects accelerated odd events from an odd seed, requires
 `--info`, and has no ordinary term value. It is exclusive with both term selectors.
 Explicit `--radix`, `--output-base`, and `--max-output-bits` are rejected for
@@ -449,6 +479,8 @@ lane records counter extraction size separately from execution work; it does
 not measure dataclass-to-dictionary conversion or JSON serialization. Explicit
 Python audited metrics remain available.
 Families without a live execution ledger omit execution metrics.
+
+### Carry and matrix packet options
 
 The explicit `spatial.carry-gram` reverse/add observation folds the selected
 decimal pair field in least-significant-first order. It reports four ordered
@@ -551,6 +583,8 @@ The ordinary `temporal.open-ring` demand retains its 32-F-step limit.
 | `comma-branches` | `comma_fork_index` | — | `metrics`, `safety.certificate` | — |
 <!-- cli-capabilities:end -->
 
+### Primality and factor observations
+
 Family help lists the applicable projection parameters. Primality and factor
 discovery run only when explicitly requested. UNKNOWN remains unresolved;
 there is no classical primality fallback. A conditional factor result may say
@@ -560,15 +594,14 @@ Printed witnesses retain their
 checked integer target and discovery accounting.
 
 `number-compiler fermat --nth 4 --no-value --info number-theory.primality --format json`
-reports `prime` with method `fermat-source-signed-rotation`. The installed
-proof receipt supplies the source anchor and both raw-squaring counters
-are zero. An arithmetic check of the anchor records 11 construction
-squarings before the same signed specialization. Isabelle proves primality
-in [`fermat_four_source_anchor_prime`](../proofs/isabelle/integration/etale/etale/Fermat_Four_Signed_Rotation.thy).
+reports `prime` with method `fermat-source-signed-rotation`. Isabelle proves
+the result in [`fermat_four_source_anchor_prime`](../proofs/isabelle/integration/etale/etale/Fermat_Four_Signed_Rotation.thy).
 
 Fermat index 6 resolves as composite by verifying a supplied modular
 annihilator and its gcd with the Fermat exponent. The primality packet
 carries no factor from this certificate.
+
+### Collatz finite execution safety
 
 Collatz `safety.execution` asks whether any event in the admitted finite prefix fell
 strictly below the starting seed. Its exact affine endpoint, Hensel cylinder
@@ -576,6 +609,8 @@ and normalized inverse-threshold envelope are included. Events stop at one,
 as for the other event observations. A false result only describes this
 prefix; it is not a claim about the infinite trajectory. Safety reuses event
 discovery, but its demanded threshold construction still costs work.
+
+## Exit status
 
 Exit codes are 0 for successful requests, 2 for invalid input or budget refusal,
 3 for requested information with UNKNOWN or unavailable status, and 1 for a
@@ -610,7 +645,10 @@ number-compiler reverse-add --seed 196 --nth 20 --no-value --info temporal.matri
 
 ## Collatz diagonal carry observations
 
-`--info temporal.diagonal-carry` uses the query's already issued joint action.
+A carry moves a value from one digit column into the next. For example,
+adding 8 and 7 leaves 5 in the units column and passes 1 to the tens
+column. `--info temporal.diagonal-carry` reads the carry summary for the
+requested Collatz prefix.
 It reports normalized and physical endpoints separately, including a pending
 odd half-step. `--temporal-clock-max-digits` bounds its binary spatial field;
 truncated fields are marked incomplete. The packet also reports the aggregate
@@ -647,6 +685,13 @@ number-compiler collatz --seed 7 --nth 2 --no-value --info temporal.carry-bellma
 
 ## Antihydra arithmetic and physical observations
 
+The literal machine reads one tape cell, may overwrite it, and moves the
+head one cell per step. A physical return is when it reaches the next
+designated tape section. Use the arithmetic value for the number sequence
+and the physical observations for the head, tape, and moves.
+
+### Arithmetic values
+
 The ordinary value is the total arithmetic state `H`. For example,
 `number-compiler antihydra --nth 0` prints `8`, and `--nth 1`, `--nth 2`
 and `--nth 3` print `12`, `18` and `27`. Each update is `floor(3H/2)`.
@@ -666,10 +711,9 @@ The ledger starts at zero, adds 2 on even `H`, and subtracts 1 on odd
 `safety.ledger` and `arithmetic.modular` use the arithmetic owner without a
 physical clock roof.
 
-The release gate checks that the wheel's arithmetic contract matches the
-registered Isabelle export byte for byte. It then checks the ordinary values
-and index label through both installed entry points. The CLI computes those
-values through its existing arithmetic owner. [Arithmetic release theory](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Arithmetic_Release.thy)
+[Arithmetic contract](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Arithmetic_Release.thy)
+
+### Physical receipt
 
 The physical receipt covers the third live return from blank tape.
 
@@ -690,6 +734,8 @@ with code 2. An index with no packaged receipt reports `unknown` and
 exits with code 3. The receipt concerns one finite live execution.
 [Physical release theory](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Physical_Release.thy)
 
+### Carry fields
+
 `--info temporal.diagonal-carry` projects the raw multiplication and corrected
 physical carry fields from that same authenticated arithmetic endpoint.
 `--spatial-width 0` requests every significant column; a positive width requests
@@ -703,29 +749,19 @@ floor. The returned correction keeps them distinct. This observation supplies
 finite source-bound arithmetic, not an all-time safety or non-halting certificate.
 Ordinary value, ledger and temporal-summary requests do not construct the field.
 
-Physical observations use guarded execution after the eleven-step blank-tape
-startup. If a requested target crosses a discovered halt, they report an
-unavailable result with the actual halt boundary. Continued arithmetic does
-not authorize a continued tape or physical clock.
-In the Isabelle machine, the first unsafe arithmetic update leads to F/0.
-Recording that halt preserves the head, tape, and physical clocks.
-The installed CLI checks exercise startup and bounded live clocks through
-both entry points. [Blank-run refinement](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Return_Refinement.thy)
+### Physical clocks
 
-Value and information share a query owner. Bounded arithmetic blocks retain
-their chronological branch words; demanded physical roofs reuse those words.
-This removes repeated branch discovery for the roof, but source discovery and
-roof arithmetic still cost work and are charged. Isabelle checks the
-clock polynomial and ordered addition laws for safe, admitted blocks. The
-installed tests exercise their Python use, including the clocks at the certified
-third return. [Quotient-clock theorem](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Physical_Cylinder.thy)
+If a request crosses a discovered halt, the physical observations report an
+unavailable result with the actual halt boundary. The halt records the state,
+head, tape, and move counts at the first undefined transition.
+[Blank-run refinement](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Return_Refinement.thy)
 
-The compatibility `run()` and `CylinderEngine.execute()` Python entry points
-also use this owner. Physical results carry a charged issuance record so a
-changed cached endpoint cannot be accepted by an observer. This record validates
-an output; it does not select successors. Shared payload auditing independently
-checks its source trajectory. Retention metrics count nodes and bounded records;
-operand-bit counters are separate and are not presented as allocated bytes.
+The clock reports physical moves, including startup. Request it alongside
+the arithmetic value to see both coordinates. The compatibility Python
+entry points `run()` and `CylinderEngine.execute()` use the same physical
+semantics.
+[Clock theorem](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Physical_Cylinder.thy) ·
+[Physical machine and arithmetic scope](research/antihydra-mahler.md)
 
 ## Dyadic residue queries
 
@@ -800,12 +836,9 @@ Applicable observation defaults remain 4,096 for the event-selector
 limit described above. These are admission limits, not a
 promise of inexpensive arbitrary-size jumps.
 
-The Antihydra arithmetic theory proves that a generated parity word gives
-the same finite ledger and minimum balance as direct arithmetic, and that the
-guarded arithmetic agrees through every admitted prefix. The Isabelle
-refinements relate the arithmetic source to the literal six-state semantics.
-The full Python powered constructor and the source-seven nonhalting barrier
-have separate release obligations. [Arithmetic iteration and ledger theorems](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Family_Iteration.thy) · [Current release gates](release-status.md)
+The budget flags limit the work a request can perform. Each certificate
+describes what was checked for that request.
+[Current release gates](release-status.md) · [Proof index](proofs.md)
 
 ## Prime rank/select resource limits
 
@@ -909,9 +942,8 @@ It admits the requested full row against the powers-of-five source limit of
 4,096 and the output bit budget before requesting its packed digits.
 A repeated read by the same source can return its authenticated packed row
 directly. Separate CLI requests acquire their own source rows.
-A386792 reports arithmetic returns from 8. Its value describes the arithmetic
-recurrence, while startup, tape, and nonhalting claims require physical machine
-evidence.
+A386792 reports the arithmetic sequence starting at 8.
+[Antihydra index and tape outputs](#antihydra-arithmetic-and-physical-observations)
 
 The [pinned OEIS references](../tests/support/oeis/README.md) also cover these
 distinct questions. They remain offline test data.
@@ -1019,7 +1051,12 @@ in historical records. The branch coordinate leaves the established A367620
 term numbering intact, including the difference at the first fork.
 [OEIS renumbering notice](https://oeis.org/wiki/Deleted_sequences) · [First-fork term indices](research/comma.md#first-fork-index-discrepancy)
 
-### Homogeneous growth projections
+## Homogeneous growth projections
+
+This view tracks the size of a multiplier built from the steps. For
+example, a factor of 3 followed by division by 2 gives a multiplier
+of 1.5. Its size can differ from the size of the final number because
+the steps also add offsets.
 
 Collatz's requested `temporal.clock` value includes `homogeneous_growth`, with exact
 `growths=H`, `halvings=D`, `radix=10` and
@@ -1040,7 +1077,7 @@ width-walk certificate. Reading it never starts another trajectory or tape
 compiler. It is not a complete carry tape or a decimal-width projection.
 
 
-### Reverse boundary certificates
+## Reverse boundary certificates
 
 Decimal `reverse-add` accepts `--info temporal.macro`. With
 `--no-value`, this requests only a source-bound boundary certificate: unanimous
@@ -1070,6 +1107,8 @@ contracts, while their source issuers, guards, clocks and recurrence laws
 remain family-owned. An observed finite return or burst does not certify that
 it repeats after its authenticated source interval.
 
+
+## More Collatz observations
 
 ### Collatz accumulator action
 

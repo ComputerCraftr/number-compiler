@@ -1,5 +1,12 @@
 # Metrics reference
 
+## Reading a metrics packet
+
+A result and its work report answer different questions. A digit is part
+of the result. The number of rows the compiler opened to find it is a
+work count. A cached result can report zero opened rows when the owner
+actually measured that work.
+
 The [production reporting inventory](reporting-inventory.md) maps CLI and
 Python field groups to their producers, units and lifetimes.
 
@@ -64,8 +71,7 @@ envelopes keep their existing format.
 
 ## Metrics schema 9
 
-CLI
-`--info metrics` emits a compact `execution_metrics` object with
+The CLI's `--info metrics` emits a compact `execution_metrics` object with
 `schema_version: 9`. The detailed Python ledger report remains available to
 probes; its `metrics_schema_version` is also 9.
 

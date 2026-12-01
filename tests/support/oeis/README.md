@@ -65,7 +65,7 @@ runtime path.
 
 ## A367620
 
-`b367620.txt` is an unmodified copy retrieved on 2026-09-23.
+The [local copy](b367620.txt) is an unmodified extract retrieved on 2026-09-23.
 See the [OEIS A367620 entry](https://oeis.org/A367620) and the
 [source b-file](https://oeis.org/A367620/b367620.txt).
 

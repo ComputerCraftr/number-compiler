@@ -1,6 +1,14 @@
 # Scheduler optimization and measurement
 
-The shared `TileScheduler` owns admitted source images. Family arithmetic,
+## How reuse works
+
+If the same block of digits occurs twice, the compiler can reuse its
+result when the operation and the boundary conditions also match. For
+example, adding an incoming carry of 1 can turn a run of nines to zeros.
+The same run with an incoming carry of 0 has a different result.
+
+The shared [tile scheduler](../src/number_compiler/hashlife/execution/tile_scheduler.py)
+stores checked results for matching source blocks and actions. Family arithmetic,
 source admission, exact occurrences and demanded observations are distinct.
 See [shared research](research/shared.md) for the algebra and
 [release status](release-status.md) for current construction coverage.
@@ -16,8 +24,8 @@ See [shared research](research/shared.md) for the algebra and
   separately accounted stores. Eviction may remove reuse, not correctness.
 - Request output digits, physical clocks and optional classifiers independently.
   A width query must not render digits; streamed output must reuse construction.
-- Count reflected coordinates as chart transport. Reverse/add physical carry
-  travels only LSD to MSD.
+- Count reflected coordinates as chart transport. In reverse/add, the
+  physical carry travels from the units digit toward more significant digits.
 
 Proofs for supplied actions do not establish cheap discovery of those actions.
 
