@@ -68,11 +68,13 @@ def _join(left: _Node, right: _Node, charge_work: Charge, charge_bits: Charge) -
 
 
 def _iter_fragments(node: _Node) -> Iterator[PhysicalFragment]:
-    if isinstance(node, _Leaf):
-        yield from node.fragments
-    else:
-        yield from _iter_fragments(node.left)
-        yield from _iter_fragments(node.right)
+    pending = [node]
+    while pending:
+        current = pending.pop()
+        if isinstance(current, _Leaf):
+            yield from current.fragments
+        else:
+            pending.extend((current.right, current.left))
 
 
 @dataclass(frozen=True, slots=True)
@@ -274,19 +276,29 @@ def _dyadic(
     charge_bits: Charge,
 ) -> tuple[_Node, _Round, int]:
     """Compose 2**level source decades, retaining the first terminal."""
-    _charge(charge_work, 1)
-    if level == 0:
+    # A frame with no left subtree is waiting for its first half.
+    pending: list[tuple[int, _Node | None]] = []
+    crossed = 0
+    while True:
+        _charge(charge_work, 1)
+        while level:
+            level -= 1
+            pending.append((level, None))
+            _charge(charge_work, 1)
         result = _round(chart, exponent, charge_work, charge_bits)
-        return result.tree, result, 0 if result.stopped else 1
-    first, result, crossed = _dyadic(
-        level - 1, chart, exponent, charge_work, charge_bits
-    )
-    if result.stopped:
-        return first, result, crossed
-    later, result, more = _dyadic(
-        level - 1, result.chart, result.exponent, charge_work, charge_bits
-    )
-    return _join(first, later, charge_work, charge_bits), result, crossed + more
+        tree: _Node = result.tree
+        crossed += int(not result.stopped)
+        while pending:
+            child_level, first = pending.pop()
+            if first is not None:
+                tree = _join(first, tree, charge_work, charge_bits)
+            elif not result.stopped:
+                pending.append((child_level, tree))
+                level = child_level
+                chart, exponent = result.chart, result.exponent
+                break
+        else:
+            return tree, result, crossed
 
 
 def _compose_first_stop(

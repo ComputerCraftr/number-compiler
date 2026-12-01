@@ -6,10 +6,20 @@ from random import Random
 import pytest
 
 from devtools.experiments.power_numbers.fermat_square_band import (
+    FermatSquareBand,
     all_ones_square_seam,
     project_fermat_square_low,
 )
 from number_compiler.arithmetic.automata.program_word import from_runs
+
+
+def _check_full_square(
+    source: int, width: int, bits: int, square: int, low: int, high: int
+) -> FermatSquareBand:
+    result = project_fermat_square_low(source, width, bits)
+    assert result.signed == (low - high) % (1 << bits)
+    assert result.canonical == square % ((1 << width) + 1) % (1 << bits)
+    return result
 
 
 def test_small_square_bands_match_independent_full_square() -> None:
@@ -19,9 +29,7 @@ def test_small_square_bands_match_independent_full_square() -> None:
             square = source * source
             high, low = divmod(square, block)
             for bits in (1, width):
-                result = project_fermat_square_low(source, width, bits)
-                assert result.signed == (low - high) % (1 << bits)
-                assert result.canonical == square % (block + 1) % (1 << bits)
+                result = _check_full_square(source, width, bits, square, low, high)
                 signed_only = project_fermat_square_low(
                     source, width, bits, canonical=False
                 )
@@ -41,9 +49,7 @@ def test_random_and_boundary_bands_match_independent_full_square() -> None:
             square = source * source
             high, low = divmod(square, block)
             for bits in (1, 4, min(16, width)):
-                result = project_fermat_square_low(source, width, bits)
-                assert result.signed == (low - high) % (1 << bits)
-                assert result.canonical == square % (block + 1) % (1 << bits)
+                result = _check_full_square(source, width, bits, square, low, high)
                 assert result.source_limbs_touched <= result.source_limbs_read
                 assert result.limb_products <= 1_000_000
 

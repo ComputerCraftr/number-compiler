@@ -105,12 +105,7 @@ def test_installed_five_reverse_native_and_refused_paths() -> None:
     )
 
 
-def test_linux_auto_small_source_and_portable_fallback() -> None:
-    installed = find_installed_interpreter("native")
-    pure = find_installed_interpreter("pure")
-    if not installed or not pure or host_platform() != HostPlatform("linux", "x86_64"):
-        pytest.skip("requires installed Linux x86-64 native and pure wheels")
-    fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
+def _automatic_environment() -> dict[str, str]:
     env = installed_environment()
     for flag in (
         "NUMBER_COMPILER_ENABLE_NATIVE_REVERSE",
@@ -119,6 +114,16 @@ def test_linux_auto_small_source_and_portable_fallback() -> None:
         "NUMBER_COMPILER_ENABLE_REV10_FRONT",
     ):
         env.pop(flag, None)
+    return env
+
+
+def test_linux_auto_small_source_and_portable_fallback() -> None:
+    installed = find_installed_interpreter("native")
+    pure = find_installed_interpreter("pure")
+    if not installed or not pure or host_platform() != HostPlatform("linux", "x86_64"):
+        pytest.skip("requires installed Linux x86-64 native and pure wheels")
+    fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
+    env = _automatic_environment()
     for seed, ticks in (
         (73, 511),
         (120, 512),
@@ -238,14 +243,7 @@ def test_automatic_dispatch_keeps_unadmitted_and_missing_native_paths(
     if pure is None:
         pytest.skip("requires both installed wheels")
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
-    env = installed_environment()
-    for flag in (
-        "NUMBER_COMPILER_ENABLE_NATIVE_REVERSE",
-        "NUMBER_COMPILER_ENABLE_5REV10_NATIVE",
-        "NUMBER_COMPILER_ENABLE_REV10_DENSE",
-        "NUMBER_COMPILER_ENABLE_REV10_FRONT",
-    ):
-        env.pop(flag, None)
+    env = _automatic_environment()
     for seed, ticks, bits in (
         (73, 1023, 8192),
         (0, 1024, 8192),

@@ -136,6 +136,7 @@ def source20_cycle_nth_candidate(
 ) -> int:
     """Evaluate a zero-based candidate; this does not authorize public output."""
     from number_compiler.sequences.comma.physical_writer_candidate import (
+        PhysicalStop,
         physical_first_stop,
         source20_first_stop,
     )
@@ -151,13 +152,20 @@ def source20_cycle_nth_candidate(
     first = source20_first_stop(charge_work=charge_work, charge_bits=charge_bits)
     if first.fork_digit != 2 or first.exponent != 10:
         raise ValueError("source20 first Fork does not match its candidate")
-    if index <= first.duration:
+
+    def observe_cut(writer: PhysicalStop, offset: int) -> int | None:
+        if offset <= writer.duration:
+            if visit is not None:
+                writer.visit_prefix(offset, visit)
+            return writer.at(offset, charge_work=charge_work, charge_bits=charge_bits)
         if visit is not None:
-            first.visit_prefix(index, visit)
-        return first.at(index, charge_work=charge_work, charge_bits=charge_bits)
-    if visit is not None:
-        first.visit_prefix(first.duration, visit)
-        visit(None, 1)
+            writer.visit_prefix(writer.duration, visit)
+            visit(None, 1)
+        return None
+
+    found = observe_cut(first, index)
+    if found is not None:
+        return found
     index -= first.duration + 1
     position = 0
     exponent = 10
@@ -180,13 +188,9 @@ def source20_cycle_nth_candidate(
             or writer.exponent != exponent + row.crossings
         ):
             raise ValueError("source-cycle candidate differs from physical first stop")
-        if index <= writer.duration:
-            if visit is not None:
-                writer.visit_prefix(index, visit)
-            return writer.at(index, charge_work=charge_work, charge_bits=charge_bits)
-        if visit is not None:
-            writer.visit_prefix(writer.duration, visit)
-            visit(None, 1)
+        found = observe_cut(writer, index)
+        if found is not None:
+            return found
         index -= writer.duration + 1
         exponent = writer.exponent
         position = (position + 1) % len(cycle.rows)
