@@ -43,6 +43,47 @@ def main() -> None:
         group="console_scripts", name="number-compiler"
     )
     run = entry.load()
+
+    def demand_band(
+        band: tuple[int, int, int, int],
+        modulus: int,
+        *,
+        max_terms: int,
+        forbid_source: bool = False,
+    ) -> dict[str, int]:
+        args = [
+            "antihydra",
+            "--nth",
+            "0",
+            "--no-value",
+            "--format",
+            "json",
+            "--info",
+            "arithmetic.continued-fraction",
+            "--continued-fraction-temporal-band",
+            ",".join(map(str, band)),
+            "--modulus",
+            str(modulus),
+            "--max-observer-terms",
+            str(max_terms),
+        ]
+        source_guard = (
+            patch.object(
+                temporal,
+                "pow",
+                side_effect=AssertionError("source opened"),
+                create=True,
+            )
+            if forbid_source
+            else contextlib.nullcontext()
+        )
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), source_guard:
+            assert run(args, shared_cache=False) == 0
+        matrix, work = _matrix_and_work(output.getvalue())
+        assert matrix == literal(*band, modulus)
+        return work
+
     for modulus, group in ((5, 60), (25, 300)):
         period = 4 * group
         for width in (1, 2, 3):
@@ -56,38 +97,14 @@ def main() -> None:
                 period - 1,
                 period,
             ):
-                args = [
-                    "antihydra",
-                    "--nth",
-                    "0",
-                    "--no-value",
-                    "--format",
-                    "json",
-                    "--info",
-                    "arithmetic.continued-fraction",
-                    "--continued-fraction-temporal-band",
-                    f"11,4,{width},{rows}",
-                    "--modulus",
-                    str(modulus),
-                    "--max-observer-terms",
-                    "4096",
-                ]
-                output = io.StringIO()
-                with contextlib.redirect_stdout(output):
-                    if rows in (0, period):
-                        with patch.object(
-                            temporal,
-                            "pow",
-                            side_effect=AssertionError("source opened"),
-                            create=True,
-                        ):
-                            code = run(args, shared_cache=False)
-                    else:
-                        code = run(args, shared_cache=False)
-                assert code == 0
-                matrix, work = _matrix_and_work(output.getvalue())
-                assert matrix == literal(11, 4, width, rows, modulus)
-                if rows in (0, period):
+                identity = rows in (0, period)
+                work = demand_band(
+                    (11, 4, width, rows),
+                    modulus,
+                    max_terms=4096,
+                    forbid_source=identity,
+                )
+                if identity:
                     assert work == {
                         "rows": 0,
                         "digits": 0,
@@ -98,52 +115,11 @@ def main() -> None:
                     assert work["rows"] == period - rows
                     assert work["digits"] == (period - rows) * width
 
-    args = [
-        "antihydra",
-        "--nth",
-        "0",
-        "--no-value",
-        "--format",
-        "json",
-        "--info",
-        "arithmetic.continued-fraction",
-        "--continued-fraction-temporal-band",
-        "4,4,2,19",
-        "--modulus",
-        "25",
-    ]
-    output = io.StringIO()
-    with contextlib.redirect_stdout(output):
-        code = run(args, shared_cache=False)
-    assert code == 0
-    matrix, work = _matrix_and_work(output.getvalue())
-    assert matrix == literal(4, 4, 2, 19, 25)
+    work = demand_band((4, 4, 2, 19), 25, max_terms=4096)
     assert work == {"rows": 4, "digits": 8, "digit_folds": 8, "matrix_joins": 4}
 
-    # One real public request crosses the half period but not the full period.
-    # Literal folding remains independent of either periodic implementation.
-    args = [
-        "antihydra",
-        "--nth",
-        "0",
-        "--no-value",
-        "--format",
-        "json",
-        "--info",
-        "arithmetic.continued-fraction",
-        "--continued-fraction-temporal-band",
-        "13,13,1,3000",
-        "--modulus",
-        "5",
-        "--max-observer-terms",
-        "3000",
-    ]
-    output = io.StringIO()
-    with contextlib.redirect_stdout(output):
-        code = run(args, shared_cache=False)
-    assert code == 0
-    matrix, work = _matrix_and_work(output.getvalue())
-    assert matrix == literal(13, 13, 1, 3000, 5)
+    # This request crosses the half period but stays below the full period.
+    work = demand_band((13, 13, 1, 3000), 5, max_terms=3000)
     assert work["rows"] == 1024
     assert work["digits"] == 1024
 
