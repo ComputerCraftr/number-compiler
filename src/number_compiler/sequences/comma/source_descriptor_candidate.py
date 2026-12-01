@@ -7,13 +7,14 @@ complete program coverage, and the runtime correspondence remain separate.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from hashlib import sha256
 from itertools import pairwise
 from types import MappingProxyType
-from typing import Literal, cast
+from typing import TYPE_CHECKING, Final, Literal, cast
 
+from number_compiler.arithmetic.contracts.input_validation import is_object_list
 from number_compiler.sequences.comma.artifact_json import (
     canonical_json_bytes,
     decode_future_candidate_json,
@@ -25,6 +26,15 @@ from number_compiler.sequences.comma.source_sector_candidate import (
     Sector,
     sector_duration_and_cut,
 )
+
+if TYPE_CHECKING:
+    from number_compiler.sequences.comma.source_cycle_candidate import (
+        SourceCycleCandidate,
+        SourceCycleRow,
+    )
+
+COMPACT_RECIPE_SCHEMA: Final[str] = "comma-round-recipes-compact-v1"
+_RECIPE_SCHEMA: Final[str] = "comma-round-recipes-v1"
 
 Position = tuple[Literal["Entry", "Near"], int, int, int]
 SectorKey = tuple[int, Position]
@@ -50,7 +60,8 @@ def sector_program_from_record(
     """Read one literal record in the native finite-sector renderer's format."""
     if type(record) is not dict:
         raise ValueError("sector record must be an exact object")
-    kind = record.get("kind")
+    fields = cast(dict[str, object], record)
+    kind = fields.get("kind")
     common = {
         "kind",
         "phase",
@@ -63,24 +74,24 @@ def sector_program_from_record(
     expected = common | (
         {"offset", "period", "cycle_length", "entry_displacement"}
         if kind == "Entry"
-        else set()
+        else set[str]()
     )
-    if kind not in ("Entry", "Near") or set(record) != expected:
+    if kind not in ("Entry", "Near") or set(fields) != expected:
         raise ValueError("invalid sector record shape")
 
     def number(name: str) -> int:
-        value = record[name]
+        value = fields[name]
         if type(value) is not int or value < 0:
             raise ValueError(f"sector {name} must be a natural number")
         return value
 
     def array(name: str) -> tuple[int, ...]:
-        value = record[name]
-        if type(value) is not list or any(
+        value = fields[name]
+        if not is_object_list(value) or any(
             type(item) is not int or item < 0 for item in value
         ):
             raise ValueError(f"sector {name} must be a natural-number array")
-        return tuple(value)
+        return tuple(cast(list[int], value))
 
     phase, leading, delta = number("phase"), number("leading"), number("delta")
     if phase >= 924:
@@ -131,18 +142,18 @@ def _compact_natural(value: object) -> int:
 
 
 def _compact_table(value: object) -> tuple[int, ...]:
-    if type(value) is not list:
+    if not is_object_list(value):
         raise ValueError("compact displacement table must be an array")
-    return tuple(map(_compact_natural, cast(list[object], value)))
+    return tuple(map(_compact_natural, value))
 
 
 def _compact_program(phase: int, raw: object) -> tuple[Position, Sector]:
-    if type(raw) is not list or not raw:
+    if not is_object_list(raw) or not raw:
         raise ValueError("compact sector program must be a tagged array")
     tag = _compact_natural(raw[0])
     if tag == 0 and len(raw) == 10:
         leading, delta, offset, headroom, period, width, germ = map(
-            _compact_natural, cast(list[object], raw[1:8])
+            _compact_natural, raw[1:8]
         )
         entry = EntrySector(
             leading,
@@ -158,13 +169,53 @@ def _compact_program(phase: int, raw: object) -> tuple[Position, Sector]:
         )
         return ("Entry", leading, delta, offset), entry
     if tag == 1 and len(raw) == 6:
-        leading, delta, headroom, germ = map(
-            _compact_natural, cast(list[object], raw[1:5])
-        )
+        leading, delta, headroom, germ = map(_compact_natural, raw[1:5])
         return ("Near", leading, delta, headroom), NearSector(
             leading, delta, headroom, germ, _compact_table(raw[5])
         )
     raise ValueError("invalid compact sector program")
+
+
+Round = tuple[DescriptorStep, ...]
+Recipe = tuple[Round, Mapping[SectorKey, Sector]]
+
+
+def parse_compact_round(row: object) -> tuple[SectorKey, Recipe]:
+    """Decode one independently authenticated compact action round."""
+    programs: dict[SectorKey, Sector] = {}
+    if not is_object_list(row) or len(row) != 3:
+        raise ValueError("compact recipe round must be a three-field array")
+    phase = _compact_natural(row[0])
+    raw_programs: object = row[1]
+    crossing: object = row[2]
+    if (
+        phase >= 924
+        or not is_object_list(raw_programs)
+        or not 1 <= len(raw_programs) <= 9
+    ):
+        raise ValueError("invalid compact recipe phase or sector count")
+    sources: list[Position] = []
+    for raw in raw_programs:
+        source, program = _compact_program(phase, raw)
+        if sources and source[1] <= sources[-1][1]:
+            raise ValueError("compact descriptor sectors do not increase")
+        program_key = (phase, source)
+        programs[program_key] = program
+        sources.append(source)
+    steps = [
+        DescriptorStep(source, "Next", successor)
+        for source, successor in pairwise(sources)
+    ]
+    terminal = sources[-1]
+    if crossing is None:
+        steps.append(DescriptorStep(terminal, "Stop"))
+    else:
+        offset = _compact_natural(crossing)
+        if terminal[1] != 9 or offset > 98:
+            raise ValueError("invalid compact decade crossing")
+        steps.append(DescriptorStep(terminal, "Cross", ("Entry", 1, 1, offset)))
+    key = (phase, sources[0])
+    return key, (tuple(steps), MappingProxyType(programs))
 
 
 def parse_compact_round_recipes(
@@ -173,52 +224,23 @@ def parse_compact_round_recipes(
     """Reconstruct the checked descriptor using its ordered program sources."""
     if (
         tuple(record) != ("schema", "rounds")
-        or record["schema"] != "comma-round-recipes-compact-v1"
+        or record["schema"] != COMPACT_RECIPE_SCHEMA
     ):
         raise ValueError("unsupported compact descriptor recipe schema")
     rows = record["rounds"]
-    if type(rows) is not list or not 1 <= len(rows) <= 4096:
+    if not is_object_list(rows) or not 1 <= len(rows) <= 4096:
         raise ValueError("invalid compact recipe round count")
 
-    rounds: dict[SectorKey, tuple[DescriptorStep, ...]] = {}
+    rounds: dict[SectorKey, Round] = {}
     programs: dict[SectorKey, Sector] = {}
-    for row in cast(list[object], rows):
-        if type(row) is not list or len(row) != 3:
-            raise ValueError("compact recipe round must be a three-field array")
-        phase = _compact_natural(row[0])
-        raw_programs: object = row[1]
-        crossing: object = row[2]
-        if (
-            phase >= 924
-            or type(raw_programs) is not list
-            or not 1 <= len(raw_programs) <= 9
-        ):
-            raise ValueError("invalid compact recipe phase or sector count")
-        sources: list[Position] = []
-        for raw in cast(list[object], raw_programs):
-            source, program = _compact_program(phase, raw)
-            if sources and source[1] <= sources[-1][1]:
-                raise ValueError("compact descriptor sectors do not increase")
-            program_key = (phase, source)
-            if programs.setdefault(program_key, program) != program:
-                raise ValueError("conflicting compact sector programs")
-            sources.append(source)
-        steps = [
-            DescriptorStep(source, "Next", successor)
-            for source, successor in pairwise(sources)
-        ]
-        terminal = sources[-1]
-        if crossing is None:
-            steps.append(DescriptorStep(terminal, "Stop"))
-        else:
-            offset = _compact_natural(crossing)
-            if terminal[1] != 9 or offset > 98:
-                raise ValueError("invalid compact decade crossing")
-            steps.append(DescriptorStep(terminal, "Cross", ("Entry", 1, 1, offset)))
-        key = (phase, sources[0])
+    for row in rows:
+        key, (steps, local) = parse_compact_round(row)
         if key in rounds:
             raise ValueError("duplicate compact descriptor round")
-        rounds[key] = tuple(steps)
+        rounds[key] = steps
+        for program_key, program in local.items():
+            if programs.setdefault(program_key, program) != program:
+                raise ValueError("conflicting compact sector programs")
 
     return RoundRecipeCandidate(
         MappingProxyType(rounds),
@@ -230,14 +252,22 @@ def parse_compact_round_recipes(
 def _position(record: object) -> Position:
     if type(record) is not dict:
         raise ValueError("descriptor chart must be an object")
-    kind = record.get("kind")
+    fields = cast(dict[str, object], record)
+    kind = fields.get("kind")
     if kind not in ("Entry", "Near"):
         raise ValueError("descriptor chart kind is invalid")
     field = "offset" if kind == "Entry" else "headroom"
-    if set(record) != {"kind", "leading", "delta", field}:
+    if set(fields) != {"kind", "leading", "delta", field}:
         raise ValueError("descriptor chart fields are invalid")
-    leading, delta, final = record["leading"], record["delta"], record[field]
-    if any(type(n) is not int or n < 0 for n in (leading, delta, final)):
+    leading, delta, final = fields["leading"], fields["delta"], fields[field]
+    if (
+        type(leading) is not int
+        or leading < 0
+        or type(delta) is not int
+        or delta < 0
+        or type(final) is not int
+        or final < 0
+    ):
         raise ValueError("descriptor chart values must be natural numbers")
     if (
         not 1 <= leading <= 9
@@ -255,55 +285,56 @@ def _position(record: object) -> Position:
 def parse_round_recipes_candidate(payload: bytes) -> RoundRecipeCandidate:
     """Decode bounded diagnostic recipe bytes without granting authority."""
     record = decode_future_candidate_json(payload)
-    if (
-        set(record) != {"schema", "rounds"}
-        or record["schema"] != "comma-round-recipes-v1"
-    ):
+    if set(record) != {"schema", "rounds"} or record["schema"] != _RECIPE_SCHEMA:
         raise ValueError("unsupported descriptor recipe schema")
     if (json.dumps(record, separators=(",", ":"), ensure_ascii=True) + "\n").encode(
         "ascii"
     ) != payload:
         raise ValueError("descriptor recipe bytes are not compact canonical JSON")
     rows = record["rounds"]
-    if type(rows) is not list or not rows or len(rows) > 4096:
+    if not is_object_list(rows) or not rows or len(rows) > 4096:
         raise ValueError("descriptor recipe round count is invalid")
     rounds: dict[SectorKey, tuple[DescriptorStep, ...]] = {}
     programs: dict[SectorKey, Sector] = {}
     for row in rows:
-        if type(row) is not dict or set(row) != {
+        if type(row) is not dict:
+            raise ValueError("descriptor round fields are invalid")
+        record = cast(dict[str, object], row)
+        if set(record) != {
             "phase",
             "source",
             "descriptor",
             "programs",
         }:
             raise ValueError("descriptor round fields are invalid")
-        phase = row["phase"]
+        phase = record["phase"]
         if type(phase) is not int or not 0 <= phase < 924:
             raise ValueError("descriptor round phase is invalid")
-        source = _position(row["source"])
+        source = _position(record["source"])
         key = (phase, source)
         if key in rounds:
             raise ValueError("descriptor round is duplicated")
-        raw_programs = row["programs"]
-        if type(raw_programs) is not list:
+        raw_programs = record["programs"]
+        if not is_object_list(raw_programs):
             raise ValueError("descriptor programs must be an array")
         steps: list[DescriptorStep] = []
-        node = row["descriptor"]
+        node = record["descriptor"]
         while True:
             if type(node) is not dict or len(steps) >= 4096:
                 raise ValueError("descriptor tree is invalid or too deep")
-            action = node.get("op")
+            branch = cast(dict[str, object], node)
+            action = branch.get("op")
             if action not in ("Stop", "Cross", "Next"):
                 raise ValueError("descriptor operation is invalid")
             fields = (
                 {"op", "source"}
-                | ({"successor"} if action != "Stop" else set())
-                | ({"tail"} if action == "Next" else set())
+                | ({"successor"} if action != "Stop" else set[str]())
+                | ({"tail"} if action == "Next" else set[str]())
             )
-            if set(node) != fields:
+            if set(branch) != fields:
                 raise ValueError("descriptor node fields are invalid")
-            position = _position(node["source"])
-            successor = _position(node["successor"]) if action != "Stop" else None
+            position = _position(branch["source"])
+            successor = _position(branch["successor"]) if action != "Stop" else None
             if action == "Stop":
                 steps.append(DescriptorStep(position, "Stop"))
                 break
@@ -311,11 +342,15 @@ def parse_round_recipes_candidate(payload: bytes) -> RoundRecipeCandidate:
                 steps.append(DescriptorStep(position, "Cross", successor))
                 break
             steps.append(DescriptorStep(position, "Next", successor))
-            node = node["tail"]
+            node = branch["tail"]
         if not steps or steps[0].source != source or len(raw_programs) != len(steps):
             raise ValueError("descriptor source or program count differs")
         for step, raw in zip(steps, raw_programs, strict=True):
-            program_key, program = sector_program_from_record(raw)
+            if type(raw) is not dict:
+                raise ValueError("sector record must be an exact object")
+            program_key, program = sector_program_from_record(
+                cast(dict[str, object], raw)
+            )
             if program_key != (phase, step.source):
                 raise ValueError("finite program differs from its descriptor source")
             if program_key in programs and programs[program_key] != program:
@@ -443,8 +478,8 @@ def descriptor_duration_and_cut(
 
 
 def _cycle_stop_observation(
-    rounds: tuple[tuple[DescriptorStep, ...], ...],
-    programs: Mapping[SectorKey, Sector],
+    rounds: Iterable[Recipe],
+    expected_source: Position,
     exponent: int,
     cut_offset: int,
     crossings: int,
@@ -457,10 +492,9 @@ def _cycle_stop_observation(
     from number_compiler.sequences.comma.arithmetic import comma_children
 
     total = 0
-    expected_source = rounds[0][0].source
     source_value = _chart_value(expected_source, exponent, charge_bits)
     terminal = 0
-    for number, recipe in enumerate(rounds):
+    for number, (recipe, programs) in enumerate(rounds):
         if (
             type(recipe) is not tuple
             or not recipe
@@ -523,13 +557,52 @@ def source20_cycle_nth_program_candidate(
     prefix_cut: Callable[[int, Visit | None], int],
 ) -> int:
     """Read an untrusted cycle through proposed sector programs and round recipes."""
-    from number_compiler.sequences.comma.arithmetic import comma_children
     from number_compiler.sequences.comma.source_cycle_candidate import (
         SourceCycleCandidate,
     )
 
     if type(cycle) is not SourceCycleCandidate or type(index) is not int or index < 0:
         raise ValueError("invalid source-cycle program query")
+
+    def prelude(number: int, _source: Position) -> Recipe:
+        if type(prelude_rounds) is not tuple or len(prelude_rounds) != 6:
+            raise ValueError("source20 has missing prelude round recipes")
+        return prelude_rounds[number], programs
+
+    def rounds_for(row: SourceCycleRow, _source: Position) -> Iterable[Recipe]:
+        rounds = descriptors.get(row.key)
+        if type(rounds) is not tuple or len(rounds) != row.crossings + 1:
+            raise ValueError("source-cycle has missing round recipes")
+        return ((recipe, programs) for recipe in rounds)
+
+    return source20_cycle_nth_from_blocks(
+        index,
+        charge_work=charge_work,
+        charge_bits=charge_bits,
+        prefix_cut=prefix_cut,
+        prelude=prelude,
+        cycle=lambda: cycle,
+        rounds_for=rounds_for,
+        visit=visit,
+        observe_stop=observe_stop,
+    )
+
+
+def source20_cycle_nth_from_blocks(
+    index: int,
+    *,
+    charge_work: Callable[[int], None],
+    charge_bits: Callable[[int], None],
+    prefix_cut: Callable[[int, Visit | None], int],
+    prelude: Callable[[int, Position], Recipe],
+    cycle: Callable[[], SourceCycleCandidate],
+    rounds_for: Callable[[SourceCycleRow, Position], Iterable[Recipe]],
+    visit: Visit | None = None,
+    observe_stop: Callable[[SourceStopObservation], None] | None = None,
+) -> int:
+    """Evaluate the exact writer while obtaining only its visited action blocks."""
+    from number_compiler.sequences.comma.arithmetic import comma_children
+
     if not callable(charge_work) or not callable(charge_bits):
         raise TypeError("source-cycle program query requires resource chargers")
     if (visit is not None and not callable(visit)) or (
@@ -550,15 +623,14 @@ def source20_cycle_nth_program_candidate(
     if visit is not None:
         if prefix_cut(1939, visit) != 100003:
             raise ValueError("source20 compiled prefix has the wrong endpoint")
-    if type(prelude_rounds) is not tuple or len(prelude_rounds) != 6:
-        raise ValueError("source20 has missing prelude round recipes")
     index -= 1939
     offsets = (3, 68, 79, 90, 27, 47)
     durations = (17204, 179836, 1782971, 17371823, 176242784, 217391301)
     endpoints = (1000068, 10000079, 100000090, 1000000027, 10000000047, 19999999918)
-    for number, recipe in enumerate(prelude_rounds):
+    for number, offset in enumerate(offsets):
         exponent = 5 + number
-        source: Position = ("Entry", 1, 0, offsets[number])
+        source: Position = ("Entry", 1, 0, offset)
+        recipe, programs = prelude(number, source)
         if type(recipe) is not tuple or not recipe or recipe[0].source != source:
             raise ValueError("source20 prelude round has the wrong source")
         final = number == 5
@@ -602,20 +674,21 @@ def source20_cycle_nth_program_candidate(
                 visit=visit,
             )
         index -= duration
-    if comma_children(endpoints[-1]) != (19999999999, 20000000000):
+    children = comma_children(endpoints[-1])
+    if children != (19999999999, 20000000000):
         raise ValueError("source20 first fork does not have the exact ordered children")
     if visit is not None:
         visit(None, 1)
     index -= 1
+    if index == 0 and observe_stop is None:
+        return children[0]
     exponent = 10
+    cycle_rows = cycle().rows
     cycle_index = 0
     while True:
-        row = cycle.rows[cycle_index]
+        row = cycle_rows[cycle_index]
         if row.phase != exponent % 924:
             raise ValueError("source-cycle phase differs from the physical exponent")
-        rounds = descriptors.get(row.key)
-        if type(rounds) is not tuple or len(rounds) != row.crossings + 1:
-            raise ValueError("source-cycle has missing round recipes")
         row_index = index
         row_exponent = exponent
         source = (
@@ -623,7 +696,8 @@ def source20_cycle_nth_program_candidate(
             if row.kind == "N"
             else ("Entry", row.digit, 0, 0)
         )
-        for number, recipe in enumerate(rounds):
+        boundary_source: Position = source
+        for number, (recipe, programs) in enumerate(rounds_for(row, boundary_source)):
             charge_work(1)
             if type(recipe) is not tuple or not recipe or recipe[0].source != source:
                 raise ValueError("source-cycle round has the wrong chart source")
@@ -656,8 +730,8 @@ def source20_cycle_nth_program_candidate(
                 if observe_stop is not None:
                     observe_stop(
                         _cycle_stop_observation(
-                            rounds,
-                            programs,
+                            rounds_for(row, boundary_source),
+                            boundary_source,
                             row_exponent,
                             row_index,
                             row.crossings,
@@ -711,4 +785,6 @@ def source20_cycle_nth_program_candidate(
                 if visit is not None:
                     visit(None, 1)
                 index -= duration + 1
-                cycle_index = (cycle_index + 1) % len(cycle.rows)
+                if index == 0 and observe_stop is None:
+                    return selected_value
+                cycle_index = (cycle_index + 1) % len(cycle_rows)

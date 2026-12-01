@@ -118,9 +118,12 @@ def main() -> None:
     assert compact_status["index"] == {"encoding": "power10", "exponent": 0}
     assert compact_status["value"] is None
 
+    from number_compiler.resources.metric_keys import comma as keys
     from number_compiler.sequences.comma import source_cycle_store as store
     from number_compiler.sequences.comma.arithmetic import comma_children
     from number_compiler.sequences.comma.artifact_json import canonical_json_bytes
+    from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
+    from number_compiler.sequences.comma.source_cycle_index import INDEX_ASSET
 
     def reject(label: str, action: object, expected: type[Exception]) -> None:
         if not callable(action):
@@ -231,6 +234,17 @@ def main() -> None:
         assert packet["index"] == index
         assert packet["value"] == expected
 
+    for index, rounds in ((1, 0), (20000, 2), (412987860, 6)):
+        term = RankFreeCommaTerm(index, shared_cache=False)
+        try:
+            assert term.materialize() == int(dict(CASES)[index])
+            counters = term.ledger.counters
+            assert counters.get(keys.COMMA_INDEX_ROUND_DECODES, 0) == rounds
+            assert counters.get(keys.COMMA_INDEX_CYCLE_DECODES, 0) == 0
+            assert counters[keys.COMMA_INDEX_BLOCK_READ_BYTES] < 4000
+        finally:
+            term.close()
+
     for (initial, source, stop, exponent, decades, digit), (endpoint, _, _) in zip(
         FIRST_STOPS, FORKS, strict=True
     ):
@@ -267,6 +281,16 @@ def main() -> None:
         assert cli("--nth", "1").returncode != 0, "missing artifact was admitted"
     finally:
         installed.write_bytes(original)
+
+    index_asset = Path(str(files("number_compiler").joinpath(INDEX_ASSET)))
+    index_data = index_asset.read_bytes()
+    try:
+        index_asset.write_bytes(index_data[:-1] + bytes((index_data[-1] ^ 1,)))
+        assert cli("--nth", "1").returncode != 0, "tampered index was admitted"
+        index_asset.unlink()
+        assert cli("--nth", "1").returncode != 0, "missing index was admitted"
+    finally:
+        index_asset.write_bytes(index_data)
 
 
 if __name__ == "__main__":

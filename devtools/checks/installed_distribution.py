@@ -55,11 +55,13 @@ _FERMAT_FOUR_NATIVE_EXPORT = "fermat-four-source-anchor-v1.json"
 
 
 def verify_source_cycle_native_export(export_root: Path, packaged_asset: Path) -> str:
-    """Require native bytes, package bytes, registration, and schema to agree.
+    """Bind the packaged navigation index and artifact to the exact native export."""
+    from devtools.checks.comma_source_cycle_index import derive_source_cycle_index
+    from number_compiler.sequences.comma.source_cycle_index import (
+        INDEX_ASSET,
+        decode_source_cycle_index,
+    )
 
-    The source-cycle registry remains empty until the full checked release is
-    available. This candidate gate never creates a registration or digest.
-    """
     native, native_digest = exact_native_payload(
         export_root, packaged_asset, SOURCE_CYCLE_NATIVE_EXPORT, "comma artifact"
     )
@@ -83,6 +85,12 @@ def verify_source_cycle_native_export(export_root: Path, packaged_asset: Path) -
         ) from error
     if decoded.artifact_sha256 != native_digest:
         raise PermissionError("source-cycle decoded artifact identity changed")
+    index = packaged_asset.with_name(Path(INDEX_ASSET).name).read_bytes()
+    decode_source_cycle_index(index, native_digest)
+    if index != derive_source_cycle_index(native):
+        raise PermissionError(
+            "packaged source-cycle index differs from the native export"
+        )
     if registered_source_cycle_release() != admission:
         raise PermissionError(
             "source-cycle approval changed during export verification"
@@ -241,11 +249,13 @@ def verify_wheel(
         raise ValueError("installed distribution has no typing marker")
     if any(name.startswith("number_compiler/kernels/base10_t2_") for name in members):
         raise ValueError("retired reverse/add proof-machine resource was packaged")
+    from number_compiler.sequences.comma.source_cycle_index import INDEX_ASSET
+
     required_cycle_asset = f"number_compiler/kernels/{SOURCE_CYCLE_RELEASE_ASSET}"
     required_fermat_anchor = (
         f"number_compiler/{fermat_four_native_export().package_path}"
     )
-    if required_cycle_asset not in members:
+    if not {required_cycle_asset, f"number_compiler/{INDEX_ASSET}"} <= set(members):
         raise ValueError(
             "installed distribution lacks the admitted source-cycle artifact"
         )

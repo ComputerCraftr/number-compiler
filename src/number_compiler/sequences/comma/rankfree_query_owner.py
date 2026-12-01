@@ -1,8 +1,4 @@
-"""Dormant source-20 query owner backed by an admitted source-cycle program.
-
-This owner is not wired to public projections. The registry remains empty
-until the exact native release has been checked and reviewed.
-"""
+"""Public source-20 query owner backed by the admitted indexed cycle."""
 
 from __future__ import annotations
 
@@ -61,6 +57,9 @@ class RankFreeCommaTerm:
         if max_cache_entries is not None:
             require_integer(max_cache_entries, "comma cache entries", 1)
         self.shared_cache = shared_cache
+        self._cache_generation = (
+            get_process_cache().generation if shared_cache else None
+        )
         self.ledger = ResourceLedger(
             max_nodes=min(max_states, max_context_nodes or max_states),
             max_cache_entries=min(max_states, max_cache_entries or max_states),
@@ -79,6 +78,12 @@ class RankFreeCommaTerm:
     def _require_open(self) -> None:
         if self._closed:
             raise RuntimeError("comma query owner is closed")
+
+    def cache_generation_matches(self) -> bool:
+        return (
+            self._cache_generation is None
+            or get_process_cache().generation == self._cache_generation
+        )
 
     def _charge(self, amount: int = 1) -> None:
         used = self.ledger.counters.get(
@@ -142,10 +147,15 @@ class RankFreeCommaTerm:
                     "rank-free-release-unregistered",
                     "no kernel-admitted global comma future is registered",
                 )
-            store = SourceCycleStore(self.ledger)
+            if not self.cache_generation_matches():
+                raise PermissionError("stale comma query owner after cache reset")
+            store = SourceCycleStore(self.ledger, shared_cache=self.shared_cache)
             try:
                 lease = store.load_registered(charge_work=self._charge)
                 self._charge_certificate()
+                if not self.cache_generation_matches():
+                    raise PermissionError("stale comma query owner after cache reset")
+                lease.require_active()
             except BaseException:
                 store.close()
                 raise
@@ -367,11 +377,11 @@ class RankFreeCommaTerm:
                             raise PermissionError(
                                 "rank-free comma admission disappeared"
                             )
-                        self._lease.require_active()
                         if cache is not None and cache.generation != generation:
                             raise ValueError(
                                 "stale comma stream admission after cache reset"
                             )
+                        self._lease.require_active()
                         try:
                             digit = next(stream)
                         except StopIteration:

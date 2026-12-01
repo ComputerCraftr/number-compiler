@@ -137,3 +137,11 @@ COMMA_SYMBOLIC_VALID_MASK_CACHE_MISSES: Final = "comma_symbolic_valid_mask_cache
 COMMA_TRANSFER_CONSTRUCTIONS: Final = "comma_transfer_constructions"
 COMMA_TRANSFER_PHASE_TERMS: Final = "comma_transfer_phase_terms"
 COMMA_WORK: Final = "comma_work"
+
+COMMA_INDEX_READ_BYTES: Final = "comma_index_read_bytes"
+COMMA_INDEX_BLOCK_READ_BYTES: Final = "comma_index_block_read_bytes"
+COMMA_INDEX_SHARED_BLOCK_HITS: Final = "comma_index_shared_block_hits"
+COMMA_INDEX_CYCLE_DECODES: Final = "comma_index_cycle_decodes"
+COMMA_INDEX_PREFIX_DECODES: Final = "comma_index_prefix_decodes"
+COMMA_INDEX_ROUND_HITS: Final = "comma_index_round_hits"
+COMMA_INDEX_ROUND_DECODES: Final = "comma_index_round_decodes"

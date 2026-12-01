@@ -32,6 +32,7 @@ def project(compiler: NumberCompiler, query: CommaTermQuery) -> ProjectedNumberT
     def valid(owner: RankFreeCommaTerm) -> bool:
         return (
             owner.index == query.index
+            and owner.cache_generation_matches()
             and owner.max_states == query.max_comma_states
             and owner.max_work == query.max_comma_work
             and owner.shared_cache is compiler.shared_cache

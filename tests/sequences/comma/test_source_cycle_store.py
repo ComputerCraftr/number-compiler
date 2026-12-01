@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from hashlib import sha256
 from math import gcd
 from types import MappingProxyType
@@ -111,23 +110,15 @@ def test_prefix_decoder_rejects_a_missing_crossing() -> None:
         source_cycle_store._parse_prefix(prefix)
 
 
-def test_source_cycle_reentrant_load_does_not_retain_nodes(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_source_cycle_reentrant_load_does_not_retain_nodes() -> None:
     ledger = ResourceLedger()
     store = source_cycle_store.SourceCycleStore(ledger)
-
-    def interrupted(
-        *, charge_work: Callable[[int], None]
-    ) -> source_cycle_store.SourceCycleRelease:
-        charge_work(1)
-        raise PermissionError("fixture stopped before retaining data")
 
     def reenter(_: int) -> None:
         with pytest.raises(RuntimeError, match="reentrant source-cycle admission"):
             store.load_registered(charge_work=_ignore_charge)
+        raise PermissionError("fixture stopped before retaining data")
 
-    monkeypatch.setattr(source_cycle_store, "load_registered_source_cycle", interrupted)
     with pytest.raises(PermissionError, match="fixture stopped"):
         store.load_registered(charge_work=reenter)
     assert ledger.nodes == ledger.entries == 0

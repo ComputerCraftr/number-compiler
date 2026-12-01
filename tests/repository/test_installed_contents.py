@@ -334,7 +334,9 @@ def test_comma_installed_reference_cases_use_pinned_oeis_data(tmp_path: Path) ->
 def test_wheel_packages_the_reviewed_comma_name_from_project_metadata(
     tmp_path: Path,
 ) -> None:
-    """Exercise setuptools with both candidate names and inspect its wheel."""
+    """Exercise setuptools with the native export and its navigation asset."""
+    from number_compiler.sequences.comma.source_cycle_index import INDEX_ASSET
+
     source = repository_root()
     stage = tmp_path / "source"
     stage.mkdir()
@@ -347,6 +349,7 @@ def test_wheel_packages_the_reviewed_comma_name_from_project_metadata(
     (package / "py.typed").write_text("", encoding="utf-8")
     expected = b'{"untrusted":true}\n'
     (kernels / installed_distribution.SOURCE_CYCLE_RELEASE_ASSET).write_bytes(expected)
+    (package / INDEX_ASSET).write_bytes(b"navigation index")
     retired = (
         "comma_semantic_future_v3.json",
         "comma_semantic_future_v4.json",
@@ -383,6 +386,7 @@ def test_wheel_packages_the_reviewed_comma_name_from_project_metadata(
             )
             == expected
         )
+        assert archive.read(f"number_compiler/{INDEX_ASSET}") == b"navigation index"
         assert not {f"number_compiler/kernels/{name}" for name in retired}.intersection(
             archive.namelist()
         )

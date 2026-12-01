@@ -2,17 +2,32 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+import json
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from hashlib import sha256
 from importlib.resources import files
+from importlib.resources.abc import Traversable
 from itertools import pairwise
+from os import SEEK_END, SEEK_SET, fstat
+from stat import S_ISREG
 from threading import RLock
 from types import MappingProxyType
-from typing import Final, cast
+from typing import IO, Final, cast
 
-from number_compiler.arithmetic.contracts.input_validation import require_integer
-from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_object_list,
+    require_integer,
+)
+from number_compiler.resources.ledger import (
+    LedgerReservation,
+    OwnedMemo,
+    ResourceLedger,
+)
+from number_compiler.resources.lifecycle import cleanup_all
+from number_compiler.resources.metric_keys import comma as keys
+from number_compiler.resources.process_cache import MISSING, get_process_cache
 from number_compiler.sequences.comma.artifact_json import (
     MAX_CANDIDATE_BYTES,
     canonical_json_bytes,
@@ -26,15 +41,29 @@ from number_compiler.sequences.comma.kernel_admission import (
 )
 from number_compiler.sequences.comma.source_cycle_candidate import (
     SourceCycleCandidate,
+    SourceCycleRow,
     parse_source_cycle_candidate,
+)
+from number_compiler.sequences.comma.source_cycle_index import (
+    INDEX_ASSET,
+    INDEX_DIRECTORY_OFFSET,
+    INDEX_SHA256,
+    MAX_INDEX_BYTES,
+    BlockSlice,
+    SourceCycleIndex,
+    decode_source_cycle_index,
 )
 from number_compiler.sequences.comma.source_descriptor_candidate import (
     DescriptorStep,
     Position,
+    Recipe,
     RoundRecipeCandidate,
+    SectorKey,
     SourceStopObservation,
     Visit,
+    parse_compact_round,
     parse_compact_round_recipes,
+    source20_cycle_nth_from_blocks,
     source20_cycle_nth_program_candidate,
 )
 from number_compiler.sequences.comma.source_sector_candidate import (
@@ -47,7 +76,7 @@ SOURCE_CYCLE_SESSION: Final = "Comma_Source_Cycle_Release"
 SOURCE_CYCLE_THEOREM: Final = (
     "Comma_Source_Cycle_Release.comma_source_cycle_release_checked"
 )
-SOURCE_CYCLE_CONTRACT: Final = "comma-source-cycle-release-v4"
+SOURCE_CYCLE_CONTRACT: Final[str] = "comma-source-cycle-release-v4"
 SOURCE_CYCLE_CLAIMS: Final = frozenset(
     {
         "authenticated-source-cycle-and-ordered-choices",
@@ -75,6 +104,7 @@ _CYCLE_RELEASES: Final[Mapping[str, KernelInstanceAdmission]] = MappingProxyType
     }
 )
 _SMALL_PREFIX_EDGES = 1939
+_PREFIX_SCHEMA: Final[str] = "comma-source20-prefix-v1"
 _PRELUDE_OFFSETS = (3, 68, 79, 90, 27, 47)
 _PERIOD = 924
 WorkCharger = Callable[[int], None]
@@ -202,24 +232,27 @@ def registered_source_cycle_release() -> KernelInstanceAdmission | None:
 
 
 def _record(value: object, fields: set[str], message: str) -> dict[str, object]:
-    if type(value) is not dict or set(value) != fields:
+    if type(value) is not dict:
         raise ValueError(message)
-    return cast(dict[str, object], value)
+    record = cast(dict[str, object], value)
+    if set(record) != fields:
+        raise ValueError(message)
+    return record
 
 
 def _parse_prefix(value: object) -> _PrefixProgram:
     record = _record(value, {"schema", "startup", "rows"}, "invalid source20 prefix")
-    if record["schema"] != "comma-source20-prefix-v1":
+    if record["schema"] != _PREFIX_SCHEMA:
         raise ValueError("unsupported source20 prefix schema")
     initial = record["startup"]
     if (
-        type(initial) is not list
+        not is_object_list(initial)
         or any(type(item) is not int for item in initial)
         or initial != [20, 22, 46, 107]
     ):
         raise ValueError("source20 startup differs from its checked path")
     raw_rows = record["rows"]
-    if type(raw_rows) is not list or len(raw_rows) != 27:
+    if not is_object_list(raw_rows) or len(raw_rows) != 27:
         raise ValueError("source20 prefix must contain 27 ordered sectors")
     sectors: list[_PrefixSector] = []
     expected_source = 107
@@ -250,7 +283,7 @@ def _parse_prefix(value: object) -> _PrefixProgram:
         )
         period = require_integer(row["period"], "source20 sector period", 1, 990)
         raw_displacements = row["displacements"]
-        if type(raw_displacements) is not list or len(raw_displacements) != width:
+        if not is_object_list(raw_displacements) or len(raw_displacements) != width:
             raise ValueError("source20 sector displacement table has the wrong length")
         displacements = tuple(
             require_integer(item, "source20 sector displacement", 0, period - 1)
@@ -362,7 +395,7 @@ def decode_source_cycle_release(
         descriptors[row.key] = _round_sequence(
             recipes, used, row.phase, source, row.crossings
         )
-    if used != recipes.rounds.keys():
+    if used != set(recipes.rounds):
         raise ValueError("source-cycle release includes unreachable round recipes")
     return SourceCycleRelease(
         cycle, recipes, MappingProxyType(descriptors), prelude, prefix, artifact_sha256
@@ -390,15 +423,257 @@ def load_registered_source_cycle(*, charge_work: WorkCharger) -> SourceCycleRele
     return compiled
 
 
-@dataclass(frozen=True, slots=True)
-class SourceCycleLease:
-    """An installed query handle revoked with its ledger-owned store."""
+_BLOCK_CACHE_VERSION: Final[str] = "comma-indexed-round-bytes-v1"
+_BLOCK_ISSUER = object()
+FileRevision = tuple[int, int, int, int, int]
 
-    _store: SourceCycleStore
+
+def _file_revision(reader: IO[bytes]) -> FileRevision | None:
+    try:
+        stamp = fstat(reader.fileno())
+    except (OSError, AttributeError, ValueError):
+        # Resources without a filesystem descriptor may still be read and
+        # authenticated by digest. Their bytes do not cross store boundaries.
+        return None
+    if not S_ISREG(stamp.st_mode):
+        return None
+    return (
+        stamp.st_dev,
+        stamp.st_ino,
+        stamp.st_size,
+        stamp.st_mtime_ns,
+        stamp.st_ctime_ns,
+    )
+
+
+def _recipe_nodes(_key: SectorKey, item: Recipe) -> int:
+    recipe, programs = item
+    return (
+        1
+        + len(recipe)
+        + sum(
+            1
+            + len(program.germ_displacement)
+            + (
+                len(program.entry_displacement)
+                if isinstance(program, EntrySector)
+                else 0
+            )
+            for program in programs.values()
+        )
+    )
+
+
+class _IndexedSourceCycle:
+    """A single ledger's decoded action blocks and native export navigation."""
+
+    def __init__(
+        self,
+        ledger: ResourceLedger,
+        admission: KernelInstanceAdmission,
+        charge_work: WorkCharger,
+        shared_cache: bool,
+    ) -> None:
+        self.ledger = ledger
+        self.artifact_sha256 = admission.artifact_sha256
+        self._cache = get_process_cache() if shared_cache else None
+        self._generation = None if self._cache is None else self._cache.generation
+        root = files("number_compiler")
+        self._asset = root.joinpath(SOURCE_CYCLE_ASSET)
+        self._retained = LedgerReservation(
+            ledger, ledger.register("comma-source-cycle-index", "comma_query_artifact")
+        )
+        try:
+            self._index = self._admit_index(root.joinpath(INDEX_ASSET), charge_work)
+            with self._open_export() as reader:
+                self._require_export_size(reader)
+            self.require_active()
+            self._rounds: OwnedMemo[SectorKey, Recipe] = OwnedMemo(
+                ledger,
+                ledger.register("comma-source-cycle-rounds", "query_memo"),
+                node_cost=_recipe_nodes,
+            )
+        except BaseException:
+            self._retained.close()
+            raise
+        self._scratch = ledger.register("comma-source-cycle-decode", "observer-scratch")
+        self._cycle: SourceCycleCandidate | None = None
+        self._prefix: _PrefixProgram | None = None
+        self._closed = False
+
+    def _admit_index(self, path: Traversable, charge: WorkCharger) -> SourceCycleIndex:
+        try:
+            resource = path.open("rb")
+        except OSError as exc:
+            raise PermissionError("registered source-cycle index is missing") from exc
+        with resource as reader:
+            size = reader.seek(0, SEEK_END)
+            if not INDEX_DIRECTORY_OFFSET <= size <= MAX_INDEX_BYTES:
+                raise PermissionError("invalid registered source-cycle index size")
+            charge(1 + (size + 65535) // 65536)
+            self._retained.reserve(entries=1, nodes=16 + (size + 7) // 8)
+            reader.seek(0, SEEK_SET)
+            payload = reader.read(size + 1)
+        if len(payload) != size:
+            raise PermissionError(
+                "registered source-cycle index changed during admission"
+            )
+        self.ledger.bump(keys.COMMA_INDEX_READ_BYTES, size)
+        return decode_source_cycle_index(payload, self.artifact_sha256)
 
     def require_active(self) -> None:
-        with self._store._lock:
-            self._store._require(self)
+        if self._cache is not None and self._cache.generation != self._generation:
+            raise PermissionError("stale source-cycle lease after cache reset")
+
+    def _open_export(self) -> IO[bytes]:
+        try:
+            return self._asset.open("rb")
+        except OSError as exc:
+            raise PermissionError(
+                "the registered source-cycle artifact is missing"
+            ) from exc
+
+    def _require_export_size(self, reader: IO[bytes]) -> None:
+        if reader.seek(0, SEEK_END) != self._index.export_size:
+            raise PermissionError("registered source-cycle export size changed")
+
+    def _read_verified(self, reader: IO[bytes], block: BlockSlice) -> bytes:
+        reader.seek(block.offset, SEEK_SET)
+        payload = reader.read(block.size)
+        self.ledger.bump(keys.COMMA_INDEX_BLOCK_READ_BYTES, len(payload))
+        if len(payload) != block.size or sha256(payload).digest() != block.digest:
+            raise PermissionError(
+                "demanded source-cycle block differs from its proof-bound digest"
+            )
+        return payload
+
+    def _read_shared(
+        self, reader: IO[bytes], block: BlockSlice, stamp: FileRevision
+    ) -> bytes:
+        cache = self._cache
+        if cache is None or not cache.enabled:
+            return self._read_verified(reader, block)
+        try:
+            lease = cache.acquire(
+                "comma-source-cycle-block",
+                _BLOCK_CACHE_VERSION,
+                (self.artifact_sha256, INDEX_SHA256, *stamp),
+            )
+        except BlockContextBudgetExceeded:
+            return self._read_verified(reader, block)
+        with lease:
+            key = (block.digest,)
+            stored = lease.get_issued(key, _BLOCK_ISSUER)
+            if stored is not MISSING:
+                if (
+                    type(stored) is not bytes
+                    or len(stored) != block.size
+                    or sha256(stored).digest() != block.digest
+                ):
+                    raise PermissionError(
+                        "shared source-cycle block lost its authenticated binding"
+                    )
+                self.ledger.bump(keys.COMMA_INDEX_SHARED_BLOCK_HITS)
+                return stored
+            payload = self._read_verified(reader, block)
+            if _file_revision(reader) != stamp:
+                raise PermissionError(
+                    "source-cycle export changed during block admission"
+                )
+            try:
+                lease.put_issued(key, payload, _BLOCK_ISSUER)
+            except BlockContextBudgetExceeded:
+                pass
+            return payload
+
+    def _block(self, block: BlockSlice, charge: WorkCharger) -> bytes:
+        # The authenticated geometry bounds both wire size and parser nodes.
+        charge(block.json_nodes + 1 + (block.size + 65535) // 65536)
+        self.require_active()
+        with self._open_export() as reader:
+            self._require_export_size(reader)
+            stamp = _file_revision(reader)
+            payload = (
+                self._read_verified(reader, block)
+                if stamp is None
+                else self._read_shared(reader, block, stamp)
+            )
+            if stamp is not None and _file_revision(reader) != stamp:
+                raise PermissionError(
+                    "source-cycle export changed during block admission"
+                )
+        self.require_active()
+        return payload
+
+    def _load_cycle(self, charge: WorkCharger) -> SourceCycleCandidate:
+        if self._cycle is None:
+            block = self._index.cycle
+            with self.ledger.reservation(
+                self._scratch, nodes=block.json_nodes + 2 * ((block.size + 8) // 8)
+            ):
+                value = parse_source_cycle_candidate(self._block(block, charge) + b"\n")
+                self._retained.reserve(entries=1, nodes=1 + len(value.rows))
+                self._cycle = value
+                self.ledger.bump(keys.COMMA_INDEX_CYCLE_DECODES)
+        return self._cycle
+
+    def _cut_prefix(
+        self, index: int, visit: Visit | None, charge: WorkCharger, bits: WorkCharger
+    ) -> int:
+        if self._prefix is None:
+            block = self._index.prefix
+            with self.ledger.reservation(
+                self._scratch, nodes=block.json_nodes + (block.size + 7) // 8
+            ):
+                value = _parse_prefix(
+                    decode_future_candidate_json(self._block(block, charge))
+                )
+                nodes = len(value.startup) + sum(
+                    1 + len(row.displacements) for row in value.sectors
+                )
+                self._retained.reserve(entries=1, nodes=nodes)
+                self._prefix = value
+                self.ledger.bump(keys.COMMA_INDEX_PREFIX_DECODES)
+        return self._prefix.cut(index, charge, bits, visit)
+
+    def _round(self, key: SectorKey, charge: WorkCharger) -> Recipe:
+        charge(1)
+        found = self._rounds.get(key)
+        if found is not None:
+            self.ledger.bump(keys.COMMA_INDEX_ROUND_HITS)
+            return found
+        block = self._index.locate_round(key)
+        with self.ledger.reservation(
+            self._scratch, nodes=block.json_nodes + (block.size + 7) // 8
+        ):
+            raw: object = json.loads(self._block(block, charge))
+            decoded, recipe = parse_compact_round(raw)
+            if decoded != key:
+                raise PermissionError(
+                    "indexed action block has a different semantic source"
+                )
+            self._rounds[key] = recipe
+            self.ledger.bump(keys.COMMA_INDEX_ROUND_DECODES)
+            return recipe
+
+    def _rounds_for(
+        self, row: SourceCycleRow, source: Position, charge: WorkCharger
+    ) -> Iterable[Recipe]:
+        phase = row.phase
+        for number in range(row.crossings + 1):
+            recipe = self._round((phase, source), charge)
+            yield recipe
+            if number < row.crossings:
+                terminal = recipe[0][-1]
+                successor = terminal.successor
+                if (
+                    terminal.action != "Cross"
+                    or successor is None
+                    or successor[:3] != ("Entry", 1, 1)
+                ):
+                    raise ValueError("source-cycle release has a different crossing")
+                source = ("Entry", 1, 0, successor[3])
+                phase = (phase + 1) % _PERIOD
 
     def nth(
         self,
@@ -409,39 +684,106 @@ class SourceCycleLease:
         visit: Visit | None = None,
         observe_stop: Callable[[SourceStopObservation], None] | None = None,
     ) -> int:
-        with self._store._lock:
-            artifact = self._store._require(self)
-            result = artifact.nth(
-                index,
-                charge_work=charge_work,
-                charge_bits=charge_bits,
-                visit=visit,
-                observe_stop=observe_stop,
-            )
-            self._store._require(self)
-            return result
+        require_integer(index, "source20 literal index", 0)
+        return source20_cycle_nth_from_blocks(
+            index,
+            charge_work=charge_work,
+            charge_bits=charge_bits,
+            prefix_cut=lambda cut, visitor: self._cut_prefix(
+                cut, visitor, charge_work, charge_bits
+            ),
+            prelude=lambda number, source: self._round(
+                (5 + number, source), charge_work
+            ),
+            cycle=lambda: self._load_cycle(charge_work),
+            rounds_for=lambda row, source: self._rounds_for(row, source, charge_work),
+            visit=visit,
+            observe_stop=observe_stop,
+        )
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._prefix = None
+        self._cycle = None
+        cleanup_all((self._rounds.dispose, self._retained.close))
+        self._closed = True
+
+
+@dataclass(frozen=True, slots=True)
+class SourceCycleLease:
+    """An installed query handle revoked with its ledger-owned store."""
+
+    _store: SourceCycleStore
+
+    def require_active(self) -> None:
+        self._store.require_lease(self)
+
+    def nth(
+        self,
+        index: int,
+        *,
+        charge_work: WorkCharger,
+        charge_bits: WorkCharger,
+        visit: Visit | None = None,
+        observe_stop: Callable[[SourceStopObservation], None] | None = None,
+    ) -> int:
+        return self._store.evaluate_lease(
+            self,
+            index,
+            charge_work=charge_work,
+            charge_bits=charge_bits,
+            visit=visit,
+            observe_stop=observe_stop,
+        )
 
 
 class SourceCycleStore:
     """Retain one approved snapshot under the query's resource ledger."""
 
-    def __init__(self, ledger: ResourceLedger) -> None:
+    def __init__(self, ledger: ResourceLedger, *, shared_cache: bool = True) -> None:
         self.ledger = ledger
+        self._shared_cache = shared_cache
         self._lock = RLock()
         self._closed = False
         self._loading = False
-        self._artifact: SourceCycleRelease | None = None
-        self._reservation: LedgerReservation | None = None
+        self._artifact: _IndexedSourceCycle | None = None
         self._lease: SourceCycleLease | None = None
 
-    def _require(self, lease: SourceCycleLease) -> SourceCycleRelease:
+    def _require(self, lease: SourceCycleLease) -> _IndexedSourceCycle:
         artifact = self._artifact
         if self._closed or lease is not self._lease or artifact is None:
             raise PermissionError("source-cycle lease is no longer active")
         admission = registered_source_cycle_release()
         if admission is None or admission.artifact_sha256 != artifact.artifact_sha256:
             raise PermissionError("source-cycle lease lost its native approval")
+        artifact.require_active()
         return artifact
+
+    def require_lease(self, lease: SourceCycleLease) -> None:
+        with self._lock:
+            self._require(lease)
+
+    def evaluate_lease(
+        self,
+        lease: SourceCycleLease,
+        index: int,
+        *,
+        charge_work: WorkCharger,
+        charge_bits: WorkCharger,
+        visit: Visit | None,
+        observe_stop: Callable[[SourceStopObservation], None] | None,
+    ) -> int:
+        with self._lock:
+            result = self._require(lease).nth(
+                index,
+                charge_work=charge_work,
+                charge_bits=charge_bits,
+                visit=visit,
+                observe_stop=observe_stop,
+            )
+            self._require(lease)
+            return result
 
     def load_registered(self, *, charge_work: WorkCharger) -> SourceCycleLease:
         with self._lock:
@@ -452,56 +794,36 @@ class SourceCycleStore:
                 return self._lease
             if self._loading:
                 raise RuntimeError("reentrant source-cycle admission")
+            admission = registered_source_cycle_release()
+            if admission is None:
+                raise PermissionError(
+                    "no kernel-admitted source-cycle release is registered"
+                )
             self._loading = True
             try:
-                artifact = load_registered_source_cycle(charge_work=charge_work)
+                artifact = _IndexedSourceCycle(
+                    self.ledger, admission, charge_work, self._shared_cache
+                )
             finally:
                 self._loading = False
-            if self._closed:
-                raise RuntimeError("source-cycle store closed during admission")
-            rows = len(artifact.cycle.rows) + len(artifact.prelude)
-            rounds = sum(1 + len(recipe) for recipe in artifact.recipes.rounds.values())
-            programs = sum(
-                1
-                + len(program.germ_displacement)
-                + (
-                    len(program.entry_displacement)
-                    if isinstance(program, EntrySector)
-                    else 0
-                )
-                for program in artifact.recipes.programs.values()
-            )
-            prefix = len(artifact.prefix.startup) + sum(
-                1 + len(row.displacements) for row in artifact.prefix.sectors
-            )
-            owner = self.ledger.register(
-                "comma-source-cycle-release", "comma_query_artifact"
-            )
-            reservation = LedgerReservation(self.ledger, owner)
             try:
-                reservation.reserve(entries=1, nodes=rows + rounds + programs + prefix)
-                admission = registered_source_cycle_release()
-                if (
-                    admission is None
-                    or admission.artifact_sha256 != artifact.artifact_sha256
-                ):
+                if self._closed:
+                    raise RuntimeError("source-cycle store closed during admission")
+                if registered_source_cycle_release() != admission:
                     raise PermissionError(
-                        "source-cycle approval changed during retention"
+                        "source-cycle approval changed during admission"
                     )
+                artifact.require_active()
             except BaseException:
-                reservation.close()
+                artifact.close()
                 raise
             lease = SourceCycleLease(self)
-            self._artifact, self._reservation, self._lease = (
-                artifact,
-                reservation,
-                lease,
-            )
+            self._artifact, self._lease = artifact, lease
             return lease
 
     def close(self) -> None:
         with self._lock:
-            if self._reservation is not None:
-                self._reservation.close()
-            self._artifact, self._reservation, self._lease = None, None, None
+            if self._artifact is not None:
+                self._artifact.close()
+            self._artifact, self._lease = None, None
             self._closed = True
