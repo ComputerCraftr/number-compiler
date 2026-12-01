@@ -139,6 +139,7 @@ def validate_wheel_contents(
             "native_reverse",
             "native_cf",
             "native_collatz",
+            "native_comma",
             "native_prime",
             "native_common",
         )
