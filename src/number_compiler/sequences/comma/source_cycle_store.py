@@ -43,7 +43,6 @@ from number_compiler.sequences.comma.rational_entry_readout import (
     RationalEntryCut,
     admit_rational_entry,
 )
-from number_compiler.sequences.comma.source_clock_locator import source_clock_at_entry
 from number_compiler.sequences.comma.source_cycle_candidate import (
     SourceCycleCandidate,
     SourceCycleRow,
@@ -731,6 +730,10 @@ class _IndexedSourceCycle:
     def select_rational_cut(
         self, index: int, *, charge_work: WorkCharger, charge_bits: WorkCharger
     ) -> RationalEntryCut | None:
+        from number_compiler.sequences.comma.source_clock_locator import (
+            source_clock_at_entry,
+        )
+
         weight, exponent, sector = source_clock_at_entry(
             prefix_cut=lambda cut: self._cut_prefix(
                 cut, None, charge_work, charge_bits

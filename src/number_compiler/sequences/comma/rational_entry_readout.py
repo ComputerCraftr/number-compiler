@@ -6,11 +6,13 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.resources.metric_keys import comma as keys
 from number_compiler.sequences.comma.entry_decimal import (
     Charge,
     _floor_decimal,
     compact_locator_carry,
+    finish_entry_word,
     grammar_locator_carry,
 )
 from number_compiler.sequences.comma.literal_query_cut import literal_query_cut
@@ -80,15 +82,12 @@ class RationalEntryCut:
         if start > self.exponent:
             return (0,) * count
         low_count = min(count, self.exponent - start)
-        digits: list[int] = []
-        if low_count:
-            digits.extend(
-                self._low_word(start, low_count, charge_work, charge_bits, report)
-            )
-        if low_count < count:
-            digits.append(self.coefficient)
-        digits.extend([0] * (count - len(digits)))
-        return tuple(digits)
+        digits = (
+            self._low_word(start, low_count, charge_work, charge_bits, report)
+            if low_count
+            else ()
+        )
+        return finish_entry_word(digits, self.coefficient, count)
 
     def _low_word(
         self,
@@ -158,11 +157,7 @@ class RationalEntryCut:
             )
             report(keys.COMMA_DECIMAL_RATIONAL_GATED_WORDS, 1)
         value = (self.multiplier * (source.high - entry_high) + seam) % base
-        digits = []
-        for _ in range(count):
-            value, digit = divmod(value, 10)
-            digits.append(digit)
-        return tuple(digits)
+        return digits_lsd(value, 10, count)
 
 
 def admit_rational_entry(

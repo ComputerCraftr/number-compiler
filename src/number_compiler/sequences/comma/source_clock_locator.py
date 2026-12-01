@@ -117,6 +117,22 @@ def _check_fork(
         raise ValueError("source-clock fork selection differs from its chart")
 
 
+def _add_round_clock(
+    coefficient: Fraction,
+    constant: Fraction,
+    scale: Fraction,
+    extra: Fraction,
+    charge_bits: Charge,
+) -> tuple[Fraction, Fraction]:
+    charge_bits(
+        coefficient.numerator.bit_length()
+        + coefficient.denominator.bit_length()
+        + constant.numerator.bit_length()
+        + constant.denominator.bit_length()
+    )
+    return coefficient + scale, constant + extra
+
+
 def source_clock_at_entry(
     *,
     prefix_cut: Callable[[int], int],
@@ -155,14 +171,9 @@ def source_clock_at_entry(
         )
         if scale * 10**exponent + extra != prelude_durations[number]:
             raise ValueError("source-clock prelude duration changed")
-        charge_bits(
-            coefficient.numerator.bit_length()
-            + coefficient.denominator.bit_length()
-            + constant.numerator.bit_length()
-            + constant.denominator.bit_length()
+        coefficient, constant = _add_round_clock(
+            coefficient, constant, scale, extra, charge_bits
         )
-        coefficient += scale
-        constant += extra
         if number < 5:
             successor = steps[-1].successor
             if (
@@ -224,14 +235,9 @@ def source_clock_at_entry(
                 charge_work=charge_work,
                 charge_bits=charge_bits,
             )
-            charge_bits(
-                coefficient.numerator.bit_length()
-                + coefficient.denominator.bit_length()
-                + constant.numerator.bit_length()
-                + constant.denominator.bit_length()
+            coefficient, constant = _add_round_clock(
+                coefficient, constant, scale, extra, charge_bits
             )
-            coefficient += scale
-            constant += extra
             if crossing:
                 successor = steps[-1].successor
                 if successor is None or successor[:3] != ("Entry", 1, 1):

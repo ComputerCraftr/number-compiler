@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.sequences.comma.source_sector_candidate import EntrySector
 
 Charge = Callable[[int], None]
@@ -33,6 +34,16 @@ def _within_decimal_scale(value: int, places: int, charge_bits: Charge) -> bool:
     charge_bits(value.bit_length() + 4 * places + 1)
     scale: int = 10**places
     return value <= scale
+
+
+def finish_entry_word(
+    low_digits: tuple[int, ...], coefficient: int, count: int
+) -> tuple[int, ...]:
+    """Append the physical leading digit and then zero-extend the cut."""
+    missing = count - len(low_digits)
+    if missing:
+        return low_digits + (coefficient,) + (0,) * (missing - 1)
+    return low_digits
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,10 +92,7 @@ class EntryOffsetCut:
             + 1
         )
         if start and 3 * start >= upper_bits:
-            digits = [0] * low_count
-            if low_count < count:
-                digits.append(self.coefficient)
-            return tuple(digits + [0] * (count - len(digits)))
+            return finish_entry_word((0,) * low_count, self.coefficient, count)
         # Only t modulo 10**(start+low_count) can affect this word.
         end = start + low_count
         if 3 * end >= self.cut.bit_length():
@@ -99,14 +107,9 @@ class EntryOffsetCut:
         )
         portion = _floor_decimal(self.multiplier * tail + self.beta, start, charge_bits)
         value = portion % 10**low_count
-        digits = []
-        for _ in range(low_count):
-            value, digit = divmod(value, 10)
-            digits.append(digit)
-        if low_count < count:
-            digits.append(self.coefficient)
-        digits.extend([0] * (count - len(digits)))
-        return tuple(digits)
+        return finish_entry_word(
+            digits_lsd(value, 10, low_count), self.coefficient, count
+        )
 
     def packed16(self, start: int, *, charge_work: Charge, charge_bits: Charge) -> int:
         """Read a 16-digit units-first word, four bits per digit."""
