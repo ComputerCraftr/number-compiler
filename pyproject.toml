@@ -36,6 +36,7 @@ number_compiler = [
     "kernels/antihydra_arithmetic_v1.json",
     "kernels/antihydra_physical_v1.json",
     "kernels/fermat_four_source_anchor_v1.json",
+    "kernels/mersenne_eleven_character_v1.json",
     "py.typed",
 ]
 

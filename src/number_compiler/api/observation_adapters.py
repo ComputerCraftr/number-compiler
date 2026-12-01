@@ -805,6 +805,8 @@ def observe_special(context: QueryContext, name: ObservationId) -> Packet:
             for name in measured:
                 if certificate_packet[name] is None:
                     certificate_packet.pop(name)
+            if certificate_packet["character_replay"] is None:
+                certificate_packet.pop("character_replay")
         factor_proof = None
         if resolution.factor_witness is not None:
             factor_proof = "proper-coefficient-gcd"

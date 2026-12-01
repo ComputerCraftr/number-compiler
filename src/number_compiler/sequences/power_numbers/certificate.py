@@ -44,6 +44,7 @@ FERMAT_FIVE_BINOMIAL_METHOD: Final = "fermat-binomial-signed-factor"
 FERMAT_SIX_ANNIHILATOR_METHOD: Final = "fermat-preissued-annihilator-contradiction"
 FERMAT_SIX_JOINT_CHARACTER_METHOD: Final = "fermat-joint-9-over-5-character"
 FERMAT_SHAPED_FACTOR_METHOD: Final = "fermat-bounded-dyadic-factor"
+MERSENNE_ELEVEN_CHARACTER_METHOD: Final = "mersenne-norm-one-character"
 
 
 def _bounded_fermat_factor(index: int) -> int | None:
@@ -458,6 +459,22 @@ def _mersenne_depth_for_prime_exponent(
         )
     if not (exponent & 1):
         raise AssertionError((exponent, "even exponent escaped factor rejection"))
+    if exponent == 11:
+        from number_compiler.sequences.power_numbers.mersenne_character import (
+            issued_mersenne_character,
+        )
+
+        replay = issued_mersenne_character(exponent)
+        if replay is not None:
+            return SpecialDepthCertificateSummary(
+                FamilyId.MERSENNE,
+                exponent,
+                exponent,
+                "composite",
+                MERSENNE_ELEVEN_CHARACTER_METHOD,
+                scalable_construction=True,
+                character_replay=replay,
+            )
     return _summarize_terminal(
         terminal_threshold_probe(
             "mersenne",

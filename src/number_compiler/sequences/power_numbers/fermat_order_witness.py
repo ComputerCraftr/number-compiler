@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 from hashlib import sha256
-from importlib.resources import files
 from math import gcd
 from typing import Final
+
+from number_compiler.sequences.power_numbers.projected_character import (
+    decode_certificate,
+    half_contradiction,
+    projection_modulus,
+    read_certificate,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,13 +100,15 @@ def check_fermat_joint_character(
         or evidence.sign not in (-1, 1)
     ):
         return False, 0
-    precision = 1 << evidence.precision
+    width = 1 << evidence.index
+    precision = projection_modulus(evidence.precision, width)
     if (
-        evidence.ratio_weight != precision // 2
+        precision is None
+        or not 0 <= evidence.ratio_weight < precision
+        or not half_contradiction(evidence.ratio_weight, precision)
         or not 0 <= evidence.rotation < precision
     ):
         return False, 0
-    width = 1 << evidence.index
     modulus = (1 << width) + 1
     if not 0 < evidence.root < modulus or gcd(evidence.root, modulus) != 1:
         return False, 0
@@ -175,10 +182,6 @@ def decode_fermat_four_anchor(payload: bytes) -> FermatSignedRotationEvidence:
         or sha256(payload).hexdigest() != FERMAT_FOUR_ANCHOR_SHA256
     ):
         raise ValueError("Fermat source anchor is not the registered proof export")
-    try:
-        record = json.loads(payload)
-    except (UnicodeDecodeError, ValueError) as error:
-        raise ValueError("Fermat source anchor is malformed") from error
     expected = {
         "version": 1,
         "base": 3,
@@ -188,22 +191,14 @@ def decode_fermat_four_anchor(payload: bytes) -> FermatSignedRotationEvidence:
         "rotation_base": 2,
         "rotation_exponent": 19,
     }
-    if (
-        type(record) is not dict
-        or record != expected
-        or any(type(value) is not int for value in record.values())
-    ):
+    record = decode_certificate(payload, max_bytes=126, keys=set(expected))
+    if record != expected or any(type(value) is not int for value in record.values()):
         raise ValueError("Fermat source anchor has another source or phase")
     return FermatSignedRotationEvidence(4, 3, 11, 19)
 
 
 def _read_fermat_four_anchor() -> bytes | None:
-    try:
-        asset = files("number_compiler").joinpath(FERMAT_FOUR_ANCHOR_ASSET)
-        with asset.open("rb") as stream:
-            return stream.read(127)
-    except (FileNotFoundError, ModuleNotFoundError, OSError):
-        return None
+    return read_certificate(FERMAT_FOUR_ANCHOR_ASSET, 126)
 
 
 def check_fermat_signed_rotation(

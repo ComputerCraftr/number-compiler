@@ -3,6 +3,7 @@ import pytest
 from number_compiler.api.sequence_compiler import CanonicalSequenceCompiler
 from number_compiler.sequences.power_numbers.certificate import (
     FERMAT_SIX_JOINT_CHARACTER_METHOD,
+    MERSENNE_ELEVEN_CHARACTER_METHOD,
 )
 from number_compiler.sequences.power_numbers.etale_factor import (
     fermat_additive_etale_frobenius_probe,
@@ -97,15 +98,21 @@ def test_composite_exponent_factor_survives_constraint_only_result() -> None:
 
 
 @pytest.mark.usefixtures("unavailable_mersenne_terminal")
-def test_unknown_factor_cache_does_not_mask_a_later_proof() -> None:
+def test_unknown_factor_cache_does_not_mask_a_later_proof(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.power_numbers import mersenne_character
+
     compiler = CanonicalSequenceCompiler()
-    result = compiler.resolve_special_theorem(
-        "mersenne",
-        11,
-        collect_etale_factor=True,
-        allow_classical_ceiling=False,
-        max_factor_products=0,
-    )
+    with monkeypatch.context() as absent:
+        absent.setattr(mersenne_character, "issued_mersenne_character", lambda _: None)
+        result = compiler.resolve_special_theorem(
+            "mersenne",
+            11,
+            collect_etale_factor=True,
+            allow_classical_ceiling=False,
+            max_factor_products=0,
+        )
     assert not result.decided
     assert compiler.resolve_special_theorem(
         "mersenne", 11, collect_etale_factor=True
@@ -193,12 +200,15 @@ def test_factor_enriches_cached_primality_without_terminal_reconstruction(
     compiler = CanonicalSequenceCompiler()
     is_fermat = family == "fermat"
     base = compiler.resolve_special_theorem(family, parameter)
-    assert base.decided is is_fermat
+    assert base.decided
     assert base.factor_witness is None
     assert base.factor_query_status == "not-requested"
-    if is_fermat:
-        assert base.primality is not None and base.primality.status == "composite"
-        assert base.primality.method == FERMAT_SIX_JOINT_CHARACTER_METHOD
+    assert base.primality is not None and base.primality.status == "composite"
+    assert base.primality.method == (
+        FERMAT_SIX_JOINT_CHARACTER_METHOD
+        if is_fermat
+        else MERSENNE_ELEVEN_CHARACTER_METHOD
+    )
     expected = theorem_query.resolve_special_theorem(
         family, parameter, collect_etale_factor=True
     )
@@ -232,13 +242,13 @@ def test_factor_enriches_cached_primality_without_terminal_reconstruction(
         )
         assert 1 < result.factor_witness < candidate
         assert candidate % result.factor_witness == 0
+        assert result.projection_method == "additive-etale-coefficient-gcd"
     else:
         assert is_fermat and result.factor_query_status == "no-split"
         assert result.source_guard.failure_bit is True
         assert result.primality is base.primality
         assert result.primality is not None
         assert result.primality.specialization_raw_squarings == 17
-    assert base.decided is is_fermat
     assert base.factor_witness is None and base.etale_ring_multiplications is None
     monkeypatch.setattr(etale_factor, "_quadratic_power_pair", forbidden)
     assert (

@@ -35,6 +35,9 @@ if TYPE_CHECKING:
     from number_compiler.sequences.collatz.carry_boundary.pair import (
         CollatzValuationProjectionBlock,
     )
+    from number_compiler.sequences.power_numbers.mersenne_character import (
+        MersenneCharacterWork,
+    )
     from number_compiler.sequences.prime.lane_quotient import (
         PrimeLaneQuotientCompilation,
     )
@@ -344,6 +347,7 @@ class SpecialDepthCertificateSummary:
     factor_witness: int | None = None
     source_counter_windows: int | None = None
     terminal_pullbacks: int | None = None
+    character_replay: MersenneCharacterWork | None = field(default=None, kw_only=True)
     certificate_report_version: Literal[3] = field(default=3, init=False)
     carrier_enumeration: Literal["not-performed"] = field(
         default="not-performed", init=False

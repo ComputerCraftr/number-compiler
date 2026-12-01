@@ -228,6 +228,13 @@ def verify_wheel(
         )
     if required_fermat_anchor not in members:
         raise ValueError("installed distribution lacks the F4 source anchor")
+    from number_compiler.sequences.power_numbers.mersenne_character import (
+        ASSET as mersenne_asset,
+    )
+
+    required_mersenne_certificate = f"number_compiler/{mersenne_asset}"
+    if required_mersenne_certificate not in members:
+        raise ValueError("installed distribution lacks the M11 character certificate")
     from devtools.checks.antihydra_arithmetic_export import ASSET as antihydra_asset
     from number_compiler.sequences.antihydra.physical_certificate import (
         PHYSICAL_RESULT_ASSET,
@@ -941,7 +948,11 @@ print(json.dumps({'python_version': list(sys.version_info[:3]), 'public_exports'
         _report_stage("cold-cli:complete")
         return {
             "wheel": wheel.name,
-            "kernel_resources": [required_cycle_asset, required_fermat_anchor],
+            "kernel_resources": [
+                required_cycle_asset,
+                required_fermat_anchor,
+                required_mersenne_certificate,
+            ],
             "smoke": json.loads(smoke.stdout),
             "cli_value": "2",
             "cli_m11_factor": 23,

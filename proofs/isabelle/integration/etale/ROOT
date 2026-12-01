@@ -28,3 +28,8 @@ session Fermat_Joint_Character_Check in joint_character = "HOL-Number_Theory" +
   options [document = false, quick_and_dirty = false]
   theories
     Fermat_Joint_Character
+
+session Mersenne_Eleven_Character_Check in mersenne_character = "HOL-Number_Theory" +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Mersenne_Eleven_Character
