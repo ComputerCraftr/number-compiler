@@ -371,7 +371,11 @@ def _record_pair_work(ledger: ResourceLedger, work: PairWork) -> None:
         ledger.bump(_keys.NATIVE_PAIR_TILE_CORES, work.tile_cores)
         ledger.bump(_keys.NATIVE_PAIR_TILE_REFUSALS, work.tile_refusals)
         ledger.bump(_keys.NATIVE_PAIR_TILE_CONVERTED_PAIRS, work.tile_converted_pairs)
-        ledger.bump(_keys.NATIVE_PAIR_TILE_PEAK_BYTES, work.tile_peak_bytes)
+        previous_peak = ledger.counters.get(_keys.NATIVE_PAIR_TILE_PEAK_BYTES, 0)
+        if work.tile_peak_bytes > previous_peak:
+            ledger.bump(
+                _keys.NATIVE_PAIR_TILE_PEAK_BYTES, work.tile_peak_bytes - previous_peak
+            )
     if work.join_bank_probes or work.join_bank_row_compares:
         ledger.bump(_keys.NATIVE_PAIR_BANK_PROBES, work.join_bank_probes)
         ledger.bump(_keys.NATIVE_PAIR_BANK_BUILDS, work.join_bank_builds)
