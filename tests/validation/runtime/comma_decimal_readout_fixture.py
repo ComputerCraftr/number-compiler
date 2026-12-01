@@ -40,25 +40,15 @@ def checked_collar(index: int, value: int) -> dict[str, int]:
                     "decimal source read ran the endpoint writer"
                 ),
             ),
+            patch.object(
+                TileArena, "point", side_effect=AssertionError("tile traversal")
+            ),
+            patch.object(
+                TileArena, "join", side_effect=AssertionError("tile child rebuild")
+            ),
         ):
             assert owner.width() == len(expected)
-            with (
-                patch.object(
-                    TileArena,
-                    "point",
-                    side_effect=AssertionError(
-                        "warm decimal band opened tile children"
-                    ),
-                ),
-                patch.object(
-                    TileArena,
-                    "join",
-                    side_effect=AssertionError(
-                        "warm decimal band rebuilt tile children"
-                    ),
-                ),
-            ):
-                assert owner.read_digit_band(400, 16) == reference_band(value, 400, 16)
+            assert owner.read_digit_band(400, 16) == reference_band(value, 400, 16)
             for position in (
                 0,
                 1,
@@ -121,6 +111,12 @@ def checked_mixed(index: int, value: int) -> None:
                 SourceCycleLease,
                 "nth",
                 side_effect=AssertionError("mixed band ran the endpoint writer"),
+            ),
+            patch.object(
+                TileArena, "point", side_effect=AssertionError("tile traversal")
+            ),
+            patch.object(
+                TileArena, "join", side_effect=AssertionError("tile child rebuild")
             ),
         ):
             for start in (0, 15, 31, 212, 400, 768, len(text) - 17):
