@@ -7,6 +7,7 @@ import sys
 from types import MappingProxyType
 from unittest.mock import patch
 
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.process_cache import clear_process_cache
 from number_compiler.sequences.comma import source_cycle_store
 from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
@@ -156,7 +157,7 @@ def check_certificate_and_budget(index: int, value: int) -> None:
     try:
         try:
             limited.read_digit_band(0, 16)
-        except ValueError:
+        except (ValueError, BlockContextBudgetExceeded):
             pass
         else:
             raise AssertionError("decimal read ignored the admission work budget")
