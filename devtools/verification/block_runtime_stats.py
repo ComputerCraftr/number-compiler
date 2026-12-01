@@ -295,7 +295,6 @@ def composed_runtime_stats(self: ComposedBlockEffect) -> dict[str, int]:
         "finite_kernel_storage_bytes": finite_kernel_storage,
         "blank_left_saturation_hits": blank_hits[0],
         "blank_right_saturation_hits": blank_hits[1],
-        "residual_cache_dropped_entries": 0,
         "functional_residual_intern_hits": functional_hits,
         "functional_residual_intern_misses": functional_misses,
         "canonical_function_left_states": canonical_function_states[0],

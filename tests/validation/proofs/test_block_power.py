@@ -121,8 +121,7 @@ def test_projection_memos_do_not_drop_exact_reusable_entries() -> None:
     power = power_block_effect(base=10, exponent=64, max_cache_entries=1_000_000)
     application = apply_block_power(power, source)
     stats = application.runtime_stats
-    assert stats["residual_cache_dropped_entries"] == 0
-    assert stats["output_cache_slots"] == stats["output_cache_occupied"]
+    assert stats["projection_positions_visited"] == len(application.values)
     assert stats["retained_cache_entries"] > 0
     assert stats["canonical_program_word_roots"] == 0
     assert stats["canonical_spacetime_boundary_roots"] == 0
@@ -133,7 +132,6 @@ def test_projection_memos_do_not_drop_exact_reusable_entries() -> None:
     assert stats["spacetime_tile_output_entries"] > 0
     assert stats["provenance_path_left_states"] == 0
     assert stats["provenance_path_right_states"] == 0
-    assert stats["positional_context_vectors"] == 0
 
 
 def test_composed_runtime_stats_contain_no_retired_finite_kernel() -> None:

@@ -412,12 +412,6 @@ def _apply_recursive_pair_power(
     query_entries = sum(
         item.entries for item in snapshot.inventory if item.role == "query_memo"
     )
-    recursive_nodes = sum(
-        item.nodes
-        for item in snapshot.inventory
-        if item.role
-        in ("higher_semantic_expression", "field_cell_action", "field_action")
-    )
     output_entries = sum(
         item.entries
         for item in snapshot.inventory
@@ -426,20 +420,11 @@ def _apply_recursive_pair_power(
     stats.update(
         {
             "projection_positions_visited": len(output),
+            "query_memo_entries": query_entries,
             "source_run_count": sum(
                 index == 0 or value != values[index - 1]
                 for index, value in enumerate(values)
             ),
-            "right_context_slots": 0,
-            "run_action_cache_entries": 0,
-            "positional_context_vectors": 0,
-            "residual_cache_dropped_entries": 0,
-            "output_cache_slots": query_entries,
-            "output_cache_occupied": query_entries,
-            "canonical_recursive_left_states": recursive_nodes,
-            "canonical_recursive_right_states": recursive_nodes,
-            "recursive_action_left_nodes": recursive_nodes,
-            "recursive_action_right_nodes": recursive_nodes,
             "spacetime_tile_output_entries": output_entries,
         }
     )
