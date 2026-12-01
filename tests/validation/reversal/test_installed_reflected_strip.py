@@ -70,3 +70,24 @@ def test_installed_reflected_source_bands(
     work = dict(construction["reflected_strip_work"])
     assert work["guard_admissions"] == work["digit_hits"] == 1
     assert "native_reverse_work" not in construction
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_source_first_full_reflected_endpoint(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    python = installed_interpreter(mode)
+    fixture = Path(__file__).with_name("reflected_strip_installed_fixture.py")
+    subprocess.run(
+        fixture_command(python, fixture, mode, "whole"),
+        cwd=tmp_path,
+        env={
+            **installed_environment(),
+            "NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY": "1",
+        },
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=True,
+    )

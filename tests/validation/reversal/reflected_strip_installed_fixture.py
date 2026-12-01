@@ -15,10 +15,15 @@ from number_compiler.sequences.five_reverse.term import FiveReverseTerm
 def expected_band(
     source: str, multiplier: int, ticks: int, start: int
 ) -> tuple[int, ...]:
+    value = expected_endpoint(source, multiplier, ticks)
+    return tuple(int(digit) for digit in str(value)[::-1][start : start + 32])
+
+
+def expected_endpoint(source: str, multiplier: int, ticks: int) -> int:
     value = int(source)
     for _ in range(ticks):
         value = multiplier * int(str(value)[::-1])
-    return tuple(int(digit) for digit in str(value)[::-1][start : start + 32])
+    return value
 
 
 def forbidden(*args: object, **kwargs: object) -> int:
@@ -65,5 +70,59 @@ def check() -> None:
     print(json.dumps(output))
 
 
+def check_whole_endpoint() -> None:
+    from number_compiler.sequences.double_reverse.temporal_hashlife import (
+        DoubleReverseTemporalHashlife,
+    )
+
+    source = "17" + "029703297" * 230 + "88"
+    compiler = NumberCompiler(shared_cache=False)
+    projected = compiler.project(
+        DoubleReverseTermQuery(512, seed=int(source), max_state_bits=8192)
+    )
+    owner = projected.payload.term
+    original = DoubleReverseTemporalHashlife._cone_step
+    try:
+        with (
+            patch(
+                "number_compiler.sequences.double_reverse.source_adapter.try_native_root_endpoint",
+                side_effect=AssertionError("native root preceded the source guard"),
+            ),
+            patch(
+                "number_compiler.sequences.double_reverse.temporal_carry_spacetime.try_native_reflected_endpoint",
+                side_effect=AssertionError(
+                    "native whole operand preceded the source guard"
+                ),
+            ),
+            patch.object(
+                DoubleReverseTemporalHashlife,
+                "_cone_step",
+                autospec=True,
+                side_effect=original,
+            ) as fringe,
+        ):
+            assert projected.materialize(max_bits=8192) == expected_endpoint(
+                source, 2, 512
+            )
+        counts = owner.metrics()
+        hits = counts["double_reverse_translated_whole_tile_hits"]
+        assert hits == 2
+        assert (
+            fringe.call_count
+            == counts["double_reverse_hashlife_tile_selections"] - hits
+        )
+    finally:
+        owner.dispose()
+
+    missed = compiler.project(DoubleReverseTermQuery(2048, seed=196))
+    try:
+        assert missed.materialize(max_bits=4096) == expected_endpoint("196", 2, 2048)
+    finally:
+        missed.payload.term.dispose()
+
+
 if __name__ == "__main__":
-    check()
+    if sys.argv[2:] == ["whole"]:
+        check_whole_endpoint()
+    else:
+        check()
