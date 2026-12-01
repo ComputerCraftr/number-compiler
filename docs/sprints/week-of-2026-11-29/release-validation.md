@@ -151,6 +151,27 @@ resource audit. The prior revision stopped earlier on missing audit evidence.
 The probe still requires its existing certificate and resource checks.
 
 
+## December 1 documentation audit
+
+The three-agent audit, integrated through `65a45357`, linked maintained
+proof and source references and removed inaccessible local paths from
+authored records. The eight research guides introduce their operations
+with plain-language examples. The Antihydra guide owns the explanation of
+the conditional later-join halt, and dated validation remains in the sprint
+records. Three externally supplied reports matched their recorded SHA-256
+checksums. [Research index](../../index.md#current-findings) · [Archive provenance](../../history.md)
+
+The catalog and all 20 guarded documentation tests passed. An independent
+scan covered 1,868 local links and heading anchors across 184 tracked
+Markdown files. The static Isabelle index passed for 423 sessions and 873
+theories, including the Comma production-owner check. Both installed entry
+points on the Linux x86-64 pure and native wheels matched six worked
+examples. The installed wheels came from `5f6c9085`, whose runtime and
+packaging sources matched the documentation revision. The audit exercised
+documentation, registration and the selected examples. Full release
+acceptance remains a separate gate.
+[CLI examples](../../cli.md#quick-examples) · [Proof index](../../proofs.md)
+
 ## Remaining work
 
 Full release acceptance remains open. The proof obligations listed above

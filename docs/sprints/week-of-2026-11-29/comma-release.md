@@ -265,6 +265,18 @@ The guarded selections passed 54 targeted tests, four selected Comma P0
 tests, and 53 repository and documentation tests. Linux x86-64 covered the
 native dispatch and pure scalar path.
 
+## December 1 mixed rational aperture
+
+The opt-in first-wrap path now checks a normalized 64-digit source aperture
+for four identical 16-digit words before evaluating individual words. The
+signed multiplier carry and the subtraction borrow are bound separately.
+The checked return allows distinct positions inside that aperture to reuse
+one packed action. A changed source word takes the exact fallback.
+Implementation `860fba54` and installed lease control `679733ef` cover
+distinct reads and revocation. General mixed repetition and later absolute
+indices remain outside this admission.
+[Exact normalization and carry proof](../../../proofs/isabelle/families/comma/source_cycle/writer/comma_mixed_rational_band/Comma_Mixed_Rational_Band.thy) · [Installed comparisons and dispatch scope](native-performance.md#december-1-guarded-whole-tile-and-whole-band-dispatch)
+
 ## Remaining work
 
 Relative Entry addresses cover the fixed `1/0/3` chart at its certified wraps.
