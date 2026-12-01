@@ -169,3 +169,131 @@ def test_optional_cartier_refusal_preserves_exact_fallback(
     signal = centered_carry_signal((1 << v) - 1, cuts, horizon=64, ledger=ledger)
     assert (signal.hits.homogeneous, signal.hits.corrected) == (16, None)
     assert ledger.nodes == ledger.entries == 0
+
+
+@pytest.mark.parametrize("packed", (False, True))
+def test_cartier_refusal_reuses_only_the_exact_stride_phases(
+    monkeypatch: pytest.MonkeyPatch, packed: bool
+) -> None:
+    from number_compiler.arithmetic.contracts.block_effect import (
+        BlockContextBudgetExceeded,
+    )
+    from number_compiler.sequences.collatz.carry_boundary import coupled_carry_cartier
+
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_COLLATZ_CARTIER", "1")
+    monkeypatch.setattr(centered_carry_future, "_sparse_kernel", lambda _: None)
+
+    def refuse(*_args: object, **_kwargs: object) -> None:
+        raise BlockContextBudgetExceeded("optional quotient refused")
+
+    monkeypatch.setattr(coupled_carry_cartier, "first_positive_zero", refuse)
+    calls: list[tuple[int, int, int]] = []
+
+    def checked_power(base: int, exponent: int, modulus: int) -> int:
+        calls.append((base, exponent, modulus))
+        return pow(base, exponent, modulus)
+
+    monkeypatch.setattr(coupled_carry_cartier, "pow", checked_power, raising=False)
+    source, boundaries, width, stride, horizon = 53, [3, 7], 8, 4, 1024
+    if not packed:
+        monkeypatch.setattr(centered_carry_future, "_PACKED_CARRY_WORD_BITS", 7)
+    expected = next(
+        (
+            tick
+            for tick in range(stride, horizon + 1, stride)
+            if all(
+                ((base**tick * (source % (1 << cut))) >> cut) % 2 == 0
+                for base in (3, 5, 15)
+                for cut in boundaries
+            )
+        ),
+        None,
+    )
+    result = centered_carry_future._first_subgroup_even(
+        source,
+        boundaries,
+        width,
+        stride,
+        horizon,
+        1024,
+        256,
+        reserve_bits=lambda _: None,
+    )
+    assert result == expected
+    assert calls == [(3, stride, 1 << width), (5, stride, 1 << width)]
+
+
+def test_carry_sections_issue_only_requested_unit_phases() -> None:
+    from unittest.mock import patch
+
+    from number_compiler.sequences.collatz.carry_boundary import coupled_carry_cartier
+
+    calls: list[tuple[int, int, int]] = []
+
+    def checked_power(base: int, exponent: int, modulus: int) -> int:
+        calls.append((base, exponent, modulus))
+        return pow(base, exponent, modulus)
+
+    with patch.object(coupled_carry_cartier, "pow", checked_power, create=True):
+        coupled_carry_cartier.coupled_bits(9, ((1, 7),), 5, 2)
+        assert calls == [(3, 5, 256), (3, 4, 256)]
+        calls.clear()
+        coupled_carry_cartier.coupled_bits(9, ((2, 7),), 5, 2)
+        assert calls == [(5, 5, 256), (5, 4, 256)]
+        calls.clear()
+        coupled_carry_cartier.coupled_bits(9, ((3, 7),), 0, 2)
+        assert calls == [(3, 4, 256), (5, 4, 256)]
+
+    foreign_stride = coupled_carry_cartier._CoupledStride(9, 2)
+    with pytest.raises(ValueError, match="another ring or exponent"):
+        coupled_carry_cartier.coupled_bits(9, ((3, 7),), 0, 2, stride=foreign_stride)
+    foreign_stride = coupled_carry_cartier._CoupledStride(8, 3)
+    with pytest.raises(ValueError, match="another ring or exponent"):
+        coupled_carry_cartier.coupled_bits(9, ((3, 7),), 0, 2, stride=foreign_stride)
+
+
+def test_native_sparse_fallback_receives_the_same_bounded_stride_action(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.arithmetic.contracts.block_effect import (
+        BlockContextBudgetExceeded,
+    )
+    from number_compiler.sequences.collatz.carry_boundary import coupled_carry_cartier
+
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_COLLATZ_CARTIER", "1")
+
+    def refuse(*_args: object, **_kwargs: object) -> None:
+        raise BlockContextBudgetExceeded("optional quotient refused")
+
+    monkeypatch.setattr(coupled_carry_cartier, "first_positive_zero", refuse)
+    observed: list[tuple[int, int, int, int, int]] = []
+
+    def native(
+        source: int, cuts: int, step3: int, step5: int, limit: int
+    ) -> int | None:
+        observed.append((source, cuts, step3, step5, limit))
+        assert all(0 <= value < 1 << 32 for value in (source, cuts, step3, step5))
+        return centered_carry_future._first_packed_phase(
+            source, cuts, 255, step3, step5, limit
+        )
+
+    monkeypatch.setattr(centered_carry_future, "_sparse_kernel", lambda _: native)
+    result = centered_carry_future._first_subgroup_even(
+        53, [3, 7], 8, 4, 4096, 4096, 1024, reserve_bits=lambda _: None
+    )
+    expected = next(
+        tick
+        for tick in range(4, 4097, 4)
+        if all(
+            ((base**tick * 53 >> cut) - (53 >> cut)) % 2 == 0
+            for base in (3, 5, 15)
+            for cut in (3, 7)
+        )
+    )
+    assert result == expected
+    assert observed == [(53, (1 << 3) | (1 << 7), 81, 113, 1024)]
+
+    with pytest.raises(ValueError, match="positive power of two"):
+        centered_carry_future._first_subgroup_even(
+            53, [3, 7], 8, 6, 4096, 4096, 1024, reserve_bits=lambda _: None
+        )

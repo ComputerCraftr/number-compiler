@@ -59,8 +59,49 @@ def affine_guard(width: int, stride_log: int) -> bool:
     return stride_log >= 1 and width <= 2 * (stride_log + 2)
 
 
+class _CoupledStride:
+    """Request-local unit powers for one dyadic ring and exponent stride."""
+
+    __slots__ = ("_width", "_stride_log", "_three", "_five")
+
+    def __init__(self, width: int, stride_log: int) -> None:
+        self._width = width
+        self._stride_log = stride_log
+        self._three: int | None = None
+        self._five: int | None = None
+
+    @property
+    def width(self) -> int:
+        return self._width
+
+    @property
+    def stride_log(self) -> int:
+        return self._stride_log
+
+    def multiplier(self, base: int) -> int:
+        if base == 3:
+            if self._three is None:
+                self._three = self._acquire(base)
+            return self._three
+        if base == 5:
+            if self._five is None:
+                self._five = self._acquire(base)
+            return self._five
+        raise ValueError("unsupported coupled carry multiplier")
+
+    def _acquire(self, base: int) -> int:
+        if self.stride_log + 2 >= self.width:
+            return 1
+        return pow(base, 1 << self.stride_log, 1 << self.width)
+
+
 def coupled_bits(
-    source: int, demands: tuple[tuple[int, int], ...], start: int, stride_log: int
+    source: int,
+    demands: tuple[tuple[int, int], ...],
+    start: int,
+    stride_log: int,
+    *,
+    stride: _CoupledStride | None = None,
 ) -> tuple[CarryBit, ...]:
     """Reduced odd inlet, reduced carry cuts, common exponent section.
 
@@ -75,14 +116,24 @@ def coupled_bits(
     if not affine_guard(width, stride_log):
         raise ValueError("carry Cartier section is outside the affine precision guard")
     modulus = 1 << max(1, width)
-    a3, a5 = pow(3, start, modulus), pow(5, start, modulus)
-    h3, h5 = (
-        (1, 1)
-        if stride_log + 2 >= width
-        else (pow(3, 1 << stride_log, modulus), pow(5, 1 << stride_log, modulus))
-    )
-    bases = (a3, a3, a5, a3 * a5 % modulus)
-    steps = (h3, h3, h5, h3 * h5 % modulus)
+    if stride is None:
+        stride = _CoupledStride(width, stride_log)
+    elif stride.width != width or stride.stride_log != stride_log:
+        raise ValueError("coupled stride belongs to another ring or exponent")
+    active_ports = {
+        p
+        for port, cut in demands
+        if cut > 0
+        for p in ((1, 3) if port == 4 else (port - 4 if port >= 5 else port,))
+    }
+    needs_three = bool(active_ports & {0, 1, 3})
+    needs_five = bool(active_ports & {2, 3})
+    a3 = pow(3, start, modulus) if start and needs_three else 1
+    a5 = pow(5, start, modulus) if start and needs_five else 1
+    h3 = stride.multiplier(3) if needs_three else 1
+    h5 = stride.multiplier(5) if needs_five else 1
+    bases = (a3, a3, a5, a3 * a5 % modulus if 3 in active_ports else 1)
+    steps = (h3, h3, h5, h3 * h5 % modulus if 3 in active_ports else 1)
     out: list[CarryBit] = []
     for port, cut in demands:
         digit = port >= 5

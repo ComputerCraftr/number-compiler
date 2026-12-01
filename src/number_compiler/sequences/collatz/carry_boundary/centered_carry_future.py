@@ -305,7 +305,14 @@ def _first_subgroup_even(
     bump_work: _WorkCounter | None = None,
 ) -> int | None:
     """Search the residual unit quotient with an optional affine section."""
+    from number_compiler.sequences.collatz.carry_boundary.coupled_carry_cartier import (
+        _CoupledStride,
+    )
+
+    if type(stride) is not int or stride < 1 or stride & (stride - 1):
+        raise ValueError("carry subgroup stride must be a positive power of two")
     exponent = stride.bit_length() - 1
+    phase_stride = _CoupledStride(width, exponent)
     if (
         os.environ.get("NUMBER_COMPILER_ENABLE_COLLATZ_CARTIER") == "1"
         and exponent >= 1
@@ -320,7 +327,7 @@ def _first_subgroup_even(
         try:
             reserve_bits(base_scratch)
             demands = tuple((port, cut) for port in (1, 2, 3) for cut in boundaries)
-            actions = coupled_bits(source, demands, 0, exponent)
+            actions = coupled_bits(source, demands, 0, exponent, stride=phase_stride)
             result = first_positive_zero(
                 actions,
                 max_states=budget,
@@ -340,8 +347,8 @@ def _first_subgroup_even(
 
     modulus = 1 << width
     mask = modulus - 1
-    step3 = pow(3, stride, modulus)
-    step5 = pow(5, stride, modulus)
+    step3 = phase_stride.multiplier(3)
+    step5 = phase_stride.multiplier(5)
     extent = min(horizon, period) // stride
     limit = min(extent, budget)
     if width <= _PACKED_CARRY_WORD_BITS and len(boundaries) >= 2 and limit >= 128:
