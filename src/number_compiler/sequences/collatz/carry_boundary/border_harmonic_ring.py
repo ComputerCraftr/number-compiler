@@ -15,9 +15,12 @@ remain on the same source-bound action, and positions/Walsh are demanded only.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, cast
 
+from number_compiler.arithmetic.fields.cyclic_normalized import (
+    cyclic_normalized_residue,
+)
 from number_compiler.arithmetic.fields.homogeneous_growth import (
     HomogeneousGrowthScale,
 )
@@ -477,6 +480,8 @@ class PeriodicTail6305Ring:
     steps: int
     return_capacity: int | None
 
+    _source_seal: tuple[object, ...] = field(init=False, repr=False, compare=False)
+
     def __post_init__(self) -> None:
         # Do not allow callers to forge source authorization by constructing
         # a dataclass with an arbitrary capacity or affine coefficient.
@@ -501,6 +506,17 @@ class PeriodicTail6305Ring:
             or (capacity is not None and capacity < 1)
         ):
             raise ValueError("periodic ring has a foreign source-cylinder capacity")
+        object.__setattr__(self, "_source_seal", self._coordinates())
+
+    def _coordinates(self) -> tuple[object, ...]:
+        return (
+            self.source,
+            self.motif,
+            self.gain,
+            self.offset,
+            self.steps,
+            self.return_capacity,
+        )
 
     @classmethod
     def from_source(cls, source: int, motif: tuple[int, ...]) -> PeriodicTail6305Ring:
@@ -626,6 +642,40 @@ class PeriodicTail6305Ring:
         ):
             raise AssertionError("periodic ring parity action lost its source")
         return action
+
+    def binary_residue_at(self, bits: int, steps: int) -> int:
+        """Receive the normalized Collatz state at a source-certified phase."""
+        if self._source_seal != self._coordinates():
+            raise ValueError("periodic Collatz source certificate was changed")
+        if type(steps) is not int or steps < 0:
+            raise ValueError("normalized steps must be a nonnegative integer")
+        if type(bits) is not int or not 0 <= bits <= 65536:
+            raise ValueError("2-adic precision outside supported budget")
+        phase = steps % self.steps
+        consumed = 0
+        prefix_gain, prefix_offset = 1, 0
+        for tail in self.motif:
+            if consumed == phase:
+                break
+            prefix_gain *= 3
+            prefix_offset = 3 * prefix_offset + (1 << consumed)
+            consumed += 1
+            consumed += min(tail, phase - consumed)
+            if consumed == phase:
+                break
+            prefix_gain *= 3
+            prefix_offset = 3 * prefix_offset + (1 << consumed)
+            consumed += 1
+        return cyclic_normalized_residue(
+            source=self.source,
+            period=self.steps,
+            gain=self.gain,
+            offset=self.offset,
+            steps=steps,
+            bits=bits,
+            prefix_gain=prefix_gain,
+            prefix_offset=prefix_offset,
+        )
 
     def binary_residue(self, bits: int, repetitions: int) -> int:
         """Exact 2-adic endpoint, dividing the certified defect *first*."""

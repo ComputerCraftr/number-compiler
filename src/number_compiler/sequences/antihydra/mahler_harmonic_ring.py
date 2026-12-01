@@ -16,11 +16,14 @@ ledger remain separate predicates and no infinite-source repetition is claimed.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from math import gcd
 from typing import TYPE_CHECKING, TypeVar
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.arithmetic.fields.cyclic_normalized import (
+    cyclic_normalized_residue,
+)
 from number_compiler.arithmetic.fields.morphism_core import AffineCocycle, binary_power
 from number_compiler.arithmetic.fields.two_adic import v2_nonzero, v2_positive
 from number_compiler.arithmetic.fields.walsh import walsh64_mod5
@@ -180,6 +183,9 @@ class MahlerFixedOddHarmonicRing:
     exponent: int
     capacity: int
     defect: int
+    _source_seal: tuple[int, int, int, int] = field(
+        init=False, repr=False, compare=False
+    )
 
     @classmethod
     def from_source(
@@ -215,6 +221,11 @@ class MahlerFixedOddHarmonicRing:
             0, (v2_nonzero(self.defect) - 1) // self.exponent
         ):
             raise ValueError("ring source/cylinder capacity certificate is invalid")
+        object.__setattr__(
+            self,
+            "_source_seal",
+            (self.source, self.exponent, self.capacity, self.defect),
+        )
 
     @property
     def p(self) -> int:
@@ -310,6 +321,33 @@ class MahlerFixedOddHarmonicRing:
         if remainder or endpoint <= 0 or not endpoint & 1:
             raise ArithmeticError("fixed-run ring lost its exact odd endpoint")
         return endpoint
+
+    def binary_residue_at(self, bits: int, steps: int) -> int:
+        """Receive centered Mahler D after source-admitted physical steps."""
+        if self._source_seal != (
+            self.source,
+            self.exponent,
+            self.capacity,
+            self.defect,
+        ):
+            raise ValueError("Mahler cyclic source certificate was changed")
+        if type(steps) is not int or steps < 0:
+            raise ValueError("physical steps must be a nonnegative integer")
+        if type(bits) is not int or not 0 <= bits <= 4096:
+            raise ValueError("binary precision outside supported budget")
+        phase = steps % self.exponent
+        prefix_gain = 3**phase
+        prefix_offset = 3 ** (phase - 1) if phase else 0
+        return cyclic_normalized_residue(
+            source=self.source,
+            period=self.exponent,
+            gain=self.p,
+            offset=self.j,
+            steps=steps,
+            bits=bits,
+            prefix_gain=prefix_gain,
+            prefix_offset=prefix_offset,
+        )
 
     def binary_residue(self, bits: int, repetitions: int) -> int:
         """Exact low bits using the source defect after a*r dyadic shifts."""
