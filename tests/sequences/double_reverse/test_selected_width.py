@@ -116,3 +116,19 @@ def test_trim_and_admission_guards() -> None:
     assert selected(1, 0, 0, 0, WidthChannel.WIDTH).residue_mod9 == 0
     with pytest.raises(ValueError):
         LucasPhaseDemand(100, 1, 1)
+
+
+def test_changed_growth_action_refuses_instead_of_returning_a_residue(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    forged = list(PHYSICAL_GROWTH_CYCLES)
+    forged[1] = (1, 0, 0, 1)
+    entry = source_entry(196)
+    assert entry is not None
+    forged[entry.phase] = tuple(1 - x for x in forged[entry.phase])
+    monkeypatch.setattr(
+        "number_compiler.sequences.double_reverse.temporal_mixed_adic_consumer.PHYSICAL_GROWTH_CYCLES",
+        tuple(forged),
+    )
+    with pytest.raises(PermissionError, match="physical growth word"):
+        selected(196, 100, 0, 0, WidthChannel.WIDTH)

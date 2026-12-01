@@ -130,6 +130,21 @@ class SourceEntry:
         return _EDGE_INDEX[self.edge]
 
 
+def source_growth_word(entry: SourceEntry) -> tuple[int, int, int, int]:
+    """Bind the four physical responses to the admitted C0 phase action."""
+    if (
+        type(entry) is not SourceEntry
+        or entry.edge not in _EDGE_INDEX
+        or edge_phase(entry.edge[:2], entry.edge[2:]) != entry.phase
+    ):
+        raise PermissionError("selected width has a foreign C0 entry")
+    expected = tuple(_GROWTH[(entry.phase + step) % 4] for step in range(4))
+    word = PHYSICAL_GROWTH_CYCLES[entry.phase]
+    if word != expected:
+        raise PermissionError("selected width has a changed physical growth word")
+    return word
+
+
 def source_entry(
     seed: int,
     max_prefix: int = 64,

@@ -8,11 +8,9 @@ from number_compiler.arithmetic.automata.hasse_phase import (
     WidthChannel,
 )
 from number_compiler.arithmetic.contracts.input_validation import require_integer
-from number_compiler.sequences.double_reverse.temporal_hashlife_borders import (
-    PHYSICAL_GROWTH_CYCLES,
-)
 from number_compiler.sequences.double_reverse.temporal_mixed_adic_consumer import (
     source_entry_word,
+    source_growth_word,
 )
 
 
@@ -79,7 +77,7 @@ def selected_c0_width(
     prior = LucasPhaseDemand(
         entry.generation, demand.required, demand.forbidden
     ).masses(4, modulus=9)
-    growth = PHYSICAL_GROWTH_CYCLES[entry.phase]
+    growth = source_growth_word(entry)
     if channel is WidthChannel.SHRINK:
         contribution = 0
     else:
