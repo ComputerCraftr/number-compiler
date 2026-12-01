@@ -159,6 +159,17 @@ digit from an admitted temporal cylinder. A single stencil request with
 `--no-value` can use a source-certified C0 aperture beyond the full-term step
 limit. The finite prefix, clipped recurrence, and packed state must still fit
 their budgets. This route returns the selected digit.
+For seed 1, the packed suffix aperture admits tick 9967 at the default limits.
+The CLI reports digit 6 at position 414 and a physical width of 4983.
+Within one compiler owner, the checked suffix returns every 576 ticks with
+288 more digits of width. This receipt covers the low 417 digits at those
+return ticks. Leading digits and requests between returns use their existing
+guards.
+
+```bash
+number-compiler 2rev10 --seed 1 --nth 9967 --no-value --info spatial.stencil --spatial-stencil-position 414 --format json
+```
+
 `--info temporal.bank` reports the
 admitted border’s forced growth/carry word and separately labeled bounds for
 conditional observers. Both share bounded, charged entry discovery and avoid

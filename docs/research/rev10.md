@@ -129,19 +129,19 @@ width and both centered carry transports.
 
 For seed 1, the checked C0 entry is tick 9, width 5, phase 1. The width
 events are `0011`, so for `d >= 0` the width at tick `9+d` is
-`5 + 2*(d//4) + max(0, d%4-2)`. The point owner compares the two
+`5 + 2*(d//4) + max(0, d%4-2)`. The one-rail issuer compares the two
 same-parity anchor classes. Moving one anchor four ticks later adds two
 physical digits and removes one required halo digit. The initial slack
 therefore determines the earliest feasible anchor by division by three.
-The implementation constructs that bounded literal prefix and then applies
+That issuer constructs a bounded literal prefix and then applies
 the one-sided clipped physical recurrence.
 
 The two ordered receiving responses give the digit for each fifth-cell
 class. The selector can be omitted when the responses agree.
 `rev10_equal_receiving_responses` certifies precisely that observation.
 Continuation requires its own ordered outgoing seam. The seed-1 query at
-tick 9967 returns digit 6 at LSD-first position 414 under its explicit
-packed-state allowance. The finite observation and its installed controls
+tick 9967 returns digit 6 at LSD-first position 414 under the default
+limits. The earlier finite observation and its installed controls
 are recorded in the [integration sprint](../sprints/week-of-2026-11-15/november-20-performance-ports.md#periodic-c0-aperture-weighted-reset-bulk-and-sparse-carry).
 
 At this cut, equal visible ends at the same phase can still lead to different
@@ -153,10 +153,24 @@ ordered context. Under that stronger check, ticks 9967 and 11695 give the
 same 415-digit ends and an exact width gain of 864. Their trailing ends agree
 through 418 digits, short of the retained 434-digit context. [Boundary closure and counterexample tests](../../tests/validation/reversal/test_reflected_boundary_closure.py)
 
+The default point issuer keeps at most 896 digit masks. It checks the nine
+startup ticks, then applies 2489 ordered four-tick transfers and one quiet
+pair in place. The full-width prefix ends at tick 1789. The remaining 8178
+physical ticks advance a clipped frontier with unknown inward digits. At tick
+9967 it can issue 448 exact units-first digits and width 4983.
+
+A finite check uses 425 of those digits to close the 417-digit suffix
+against every admissible inward digit. Every 576 ticks the suffix returns in
+the same phase and width increases by 288. The compiler's source owner reuses
+this receipt at those ticks before row or native execution. The widths at
+ticks 10543, 11119, and 11695 are 5271, 5559, and 5847. The first two leading
+415-digit projections differ from the one at entry, so this suffix receipt
+cannot issue a leading or joined result.
+[Independent suffix controls](../../tests/validation/reversal/test_suffix_return_miter.py)
+
 With explicit larger limits, a completed source image supplies both adjacent
-rails through its two directional reads. The current default cold issuer
-refuses this aperture. Publishing the checked observation quotient across
-live phase-equivalent requests remains a separate production obligation.
+rails through its two directional reads. The joined 1728-tick evidence has
+its own source and context checks.
 [Installed source control](../../tests/validation/reversal/reflected_boundary_source_fixture.py)
 
 ## Beatty conjecture for strict lift multipliers
