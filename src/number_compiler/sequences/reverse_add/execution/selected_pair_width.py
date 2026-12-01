@@ -9,17 +9,48 @@ from number_compiler.arithmetic.automata.hasse_phase import (
 )
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.resources.metric_keys import reverse_add as keys
 from number_compiler.sequences.reverse_add.admission.source_workspace import (
     ReverseSourceImageWorkspace,
 )
 
 
-def _only_first_two(demand: LucasPhaseDemand) -> bool:
-    if demand.horizon <= 2:
+def _only_prefix(demand: LucasPhaseDemand, extent: int) -> bool:
+    """Test all selected ticks are in the checked physical prefix."""
+    if demand.horizon <= extent:
         return True
-    possible_bits = (1 << (demand.horizon - 1).bit_length()) - 1
-    high_bits = possible_bits & ~1
-    return demand.forbidden & high_bits == high_bits
+    selected = sum(demand.contains(tick) for tick in range(extent))
+    return demand.masses(1, cap=extent + 1)[0] == selected
+
+
+def _only_first_two(demand: LucasPhaseDemand) -> bool:
+    return _only_prefix(demand, 2)
+
+
+def _only_first_nine(demand: LucasPhaseDemand) -> bool:
+    return _only_prefix(demand, 9)
+
+
+def _uv_selected_width(
+    workspace: ReverseSourceImageWorkspace, demand: LucasPhaseDemand
+) -> SelectedWidth:
+    """Read the nine checked births only after the source's U/V DFA accepts."""
+    from number_compiler.sequences.reverse_add.execution.q19_uv_gram import (
+        source_uv_guard,
+    )
+
+    source = workspace.actions.source(workspace.source)
+    owner = workspace.adapter.q19_output_owner(source)
+    workspace.register_source_payload_audit_contract()
+    with source_uv_guard(owner, owner.initial) as admitted:
+        if admitted is None:
+            return SelectedWidth(None, 0, reason="Q19 U/V source guard did not accept")
+        # uv_actual_three_steps and uv_protected_steps certify the physical
+        # birth choices while binding the ordered reflected carries at each seam.
+        selected = sum(demand.contains(tick) for tick in (0, 2, 4, 6, 8)) % 9
+        workspace.check_open()
+        workspace.ledger.bump(keys.REVERSE_Q19_UV_SELECTED_WIDTH_ADMISSIONS)
+        return SelectedWidth(selected, 0)
 
 
 def selected_pair_width_from_source(
@@ -44,6 +75,8 @@ def selected_pair_width_from_source(
         raise ValueError("selected width demand requires a decimal source")
     if demand.empty or channel is WidthChannel.SHRINK:
         return SelectedWidth(0, 0)
+    if not _only_first_two(demand) and _only_first_nine(demand):
+        return _uv_selected_width(workspace, demand)
     if not _only_first_two(demand):
         return SelectedWidth(
             None, 0, reason="Q19 temporal source closure beyond two steps is not issued"
@@ -93,13 +126,13 @@ def selected_pair_width(
     max_steps = require_integer(max_steps, "source step budget", 0)
     if demand.empty or channel is WidthChannel.SHRINK:
         return SelectedWidth(0, 0)
-    if not _only_first_two(demand):
+    if not _only_first_two(demand) and not _only_first_nine(demand):
         return SelectedWidth(
             None, 0, reason="Q19 temporal source closure beyond two steps is not issued"
         )
     ledger = ResourceLedger()
     workspace = ReverseSourceImageWorkspace(
-        ledger, seed, min(demand.horizon, 2), base=10
+        ledger, seed, min(demand.horizon, 9), base=10
     )
     try:
         return selected_pair_width_from_source(

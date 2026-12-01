@@ -7,6 +7,7 @@ REVERSE_Q19_UV_GUARD_TRANSITIONS: Final = "reverse_q19_uv_guard_transitions"
 REVERSE_Q19_UV_GUARD_READS: Final = "reverse_q19_uv_guard_reads"
 REVERSE_Q19_UV_GRAM_HITS: Final = "reverse_q19_uv_gram_hits"
 REVERSE_Q19_UV_GRAM_SKIPPED_TICKS: Final = "reverse_q19_uv_gram_skipped_ticks"
+REVERSE_Q19_UV_SELECTED_WIDTH_ADMISSIONS: Final = "reverse_q19_uv_selected_width_admissions"
 
 REVERSE_Q19_GRAM_ATOM_BUILDS: Final = "reverse_q19_gram_atom_builds"
 REVERSE_Q19_GRAM_NODE_VISITS: Final = "reverse_q19_gram_node_visits"

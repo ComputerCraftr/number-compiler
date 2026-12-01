@@ -82,17 +82,16 @@ def _then(first: tuple[int, ...], later: tuple[int, ...]) -> tuple[int, ...]:
 
 
 @contextmanager
-def source_uv_gram(
+def source_uv_guard(
     owner: ReversePairQ19OutputOwner,
     source: ReversePairOutputOccurrence,
-    generation: int = 3,
-) -> Generator[Q19OrderedGramAction | None, None, None]:
-    """Probe exact source tiles and issue their ordered projection at the certified clock."""
+    *,
+    gram_observation: bool = False,
+) -> Generator[int | None, None, None]:
+    """Authenticate the ordered U/V source and retain its charged guard scope."""
     owner.validate_issued_occurrence(source)
     if owner.base != 10 or source is not owner.initial or source.temporal_steps != 1:
         raise ValueError("Q19 U/V action requires its initial decimal source")
-    if generation not in (3, 9):
-        raise ValueError("unsupported Q19 U/V projection clock")
     width = source.pair_width
     if width < 72 or width % 68 != 4:
         yield None
@@ -177,7 +176,8 @@ def source_uv_gram(
             def evaluate(_node: int) -> None:
                 reservation.reserve(entries=1, nodes=states + 2)
                 owner.ledger.bump(keys.REVERSE_Q19_UV_GUARD_NODES)
-                owner.ledger.bump(keys.REVERSE_Q19_GRAM_NODE_VISITS)
+                if gram_observation:
+                    owner.ledger.bump(keys.REVERSE_Q19_GRAM_NODE_VISITS)
 
             def release_value(_node: int) -> None:
                 reservation.release(entries=1, nodes=states + 2)
@@ -207,47 +207,61 @@ def source_uv_gram(
                 if values[root][0] != accepted:
                     yield None
                     return
-                # The checked physical field is head, uniform twos, tail, center
-                # and the reflected half in reverse order. Carry atoms distinguish
-                # all three decimal domains even when a fringe is one digit wide.
-                head: tuple[int, ...]
-                tail: tuple[int, ...]
-                center: tuple[int, ...]
-                if generation == 3:
-                    head, tail, center = (8, 7, 11), (3, 10), ()
-                    copies = n - 2
-                else:
-                    head, tail, center = (4, 9, 6, 9, 9, 6, 6), (4, 5, 4, 8), (12,)
-                    copies = n - 7
-                atoms_by_domain: dict[int, Q19OrderedGramAction] = {}
-
-                def atom(digit: int) -> Q19OrderedGramAction:
-                    domain = min(10, max(8, digit))
-                    if domain not in atoms_by_domain:
-                        atoms_by_domain[domain] = Q19OrderedGramAction.atom(
-                            domain, 1, 1_000_000_007, 3
-                        )
-                        owner.ledger.bump(keys.REVERSE_Q19_GRAM_ATOM_BUILDS)
-                    return atoms_by_domain[domain]
-
-                def compose() -> None:
-                    owner.ledger.bump(keys.REVERSE_Q19_GRAM_COMPOSITIONS)
-
-                core = atom(2).repeat(copies, on_compose=compose)
-                result = atom(head[0])
-                for digit in head[1:]:
-                    result = result.then(atom(digit), on_compose=compose)
-                result = result.then(core, on_compose=compose)
-                for digit in (*tail, *center, *reversed(tail)):
-                    result = result.then(atom(digit), on_compose=compose)
-                result = result.then(core, on_compose=compose)
-                for digit in reversed(head):
-                    result = result.then(atom(digit), on_compose=compose)
-                physical_width = source.pair_width + (2 if generation == 3 else 5)
-                if result.length != physical_width:
-                    raise AssertionError("Q19 U/V projection changed physical width")
-                owner.ledger.bump(keys.REVERSE_Q19_UV_GRAM_HITS)
-                owner.ledger.bump(keys.REVERSE_Q19_UV_GRAM_SKIPPED_TICKS, generation)
-                yield result
+                yield n
+                check_source()
             finally:
                 values.clear()
+
+
+@contextmanager
+def source_uv_gram(
+    owner: ReversePairQ19OutputOwner,
+    source: ReversePairOutputOccurrence,
+    generation: int = 3,
+) -> Generator[Q19OrderedGramAction | None, None, None]:
+    """Issue a spatial Gram from one authenticated finite U/V action."""
+    if generation not in (3, 9):
+        raise ValueError("unsupported Q19 U/V projection clock")
+    with source_uv_guard(owner, source, gram_observation=True) as n:
+        if n is None:
+            yield None
+            return
+        head: tuple[int, ...]
+        tail: tuple[int, ...]
+        center: tuple[int, ...]
+        if generation == 3:
+            head, tail, center = (8, 7, 11), (3, 10), ()
+            copies = n - 2
+        else:
+            head, tail, center = (4, 9, 6, 9, 9, 6, 6), (4, 5, 4, 8), (12,)
+            copies = n - 7
+        atoms_by_domain: dict[int, Q19OrderedGramAction] = {}
+
+        def atom(digit: int) -> Q19OrderedGramAction:
+            domain = min(10, max(8, digit))
+            if domain not in atoms_by_domain:
+                atoms_by_domain[domain] = Q19OrderedGramAction.atom(
+                    domain, 1, 1_000_000_007, 3
+                )
+                owner.ledger.bump(keys.REVERSE_Q19_GRAM_ATOM_BUILDS)
+            return atoms_by_domain[domain]
+
+        def compose() -> None:
+            owner.ledger.bump(keys.REVERSE_Q19_GRAM_COMPOSITIONS)
+
+        core = atom(2).repeat(copies, on_compose=compose)
+        result = atom(head[0])
+        for digit in head[1:]:
+            result = result.then(atom(digit), on_compose=compose)
+        result = result.then(core, on_compose=compose)
+        for digit in (*tail, *center, *reversed(tail)):
+            result = result.then(atom(digit), on_compose=compose)
+        result = result.then(core, on_compose=compose)
+        for digit in reversed(head):
+            result = result.then(atom(digit), on_compose=compose)
+        physical_width = source.pair_width + (2 if generation == 3 else 5)
+        if result.length != physical_width:
+            raise AssertionError("Q19 U/V projection changed physical width")
+        owner.ledger.bump(keys.REVERSE_Q19_UV_GRAM_HITS)
+        owner.ledger.bump(keys.REVERSE_Q19_UV_GRAM_SKIPPED_TICKS, generation)
+        yield result

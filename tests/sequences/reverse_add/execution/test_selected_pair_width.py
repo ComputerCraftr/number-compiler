@@ -162,3 +162,73 @@ def test_selected_width_refuses_unissued_successor_and_mutated_source() -> None:
         source.steps = 2
     finally:
         source.dispose()
+
+
+def test_clipped_lucas_selection_uses_two_physical_ports() -> None:
+    demand = LucasPhaseDemand(3, required=1)
+    result = selected_pair_width(
+        599, demand, WidthChannel.BIRTH, max_steps=2, max_state_bits=128
+    )
+    assert result.residue_mod9 == literal_births(599, 2)[1]
+    assert result.physical_admission_steps == 2
+
+
+@pytest.mark.parametrize("word_name", ["U", "V", "UV", "VU"])
+def test_uv_guarded_nine_tick_width_matches_literal(word_name: str) -> None:
+    from tests.sequences.reverse_add.support.q19_tiles import U, V, physical_seed
+
+    words = {"U": U, "V": V, "UV": U + V, "VU": V + U}
+    seed = int(physical_seed(words[word_name]))
+    births = literal_births(seed, 10)
+    assert births[:9] == (1, 0, 1, 0, 1, 0, 1, 0, 1)
+    for horizon in (3, 5, 9):
+        for required, forbidden in ((0, 0), (1, 0), (0, 2), (4, 1)):
+            demand = LucasPhaseDemand(horizon, required, forbidden)
+            expected = sum(births[t] for t in range(horizon) if demand.contains(t)) % 9
+            with patch.object(
+                ReverseSourceImageWorkspace,
+                "_demanded_image",
+                side_effect=AssertionError("physical image opened"),
+            ):
+                result = selected_pair_width(
+                    seed, demand, WidthChannel.BIRTH, max_steps=2, max_state_bits=2048
+                )
+            assert result.residue_mod9 == expected
+            assert result.physical_post_admission_steps == 0
+    # A tenth physical transition is outside the theorem, even if it happens
+    # to agree on this source; an unselected tenth tick remains admissible.
+    assert (
+        selected_pair_width(
+            seed,
+            LucasPhaseDemand(10),
+            WidthChannel.BIRTH,
+            max_steps=2,
+            max_state_bits=2048,
+        ).residue_mod9
+        is None
+    )
+    huge = 10**100
+    forbidden = ((1 << (huge - 1).bit_length()) - 1) & ~7
+    result = selected_pair_width(
+        seed,
+        LucasPhaseDemand(huge, forbidden=forbidden),
+        WidthChannel.BIRTH,
+        max_steps=2,
+        max_state_bits=2048,
+    )
+    assert result.residue_mod9 == 4
+
+
+def test_uv_selected_width_rejects_changed_source() -> None:
+    from tests.sequences.reverse_add.support.q19_tiles import U, physical_seed
+
+    original = physical_seed(U)
+    changed = original[:12] + ("0" if original[12] != "0" else "1") + original[13:]
+    result = selected_pair_width(
+        int(changed),
+        LucasPhaseDemand(9),
+        WidthChannel.BIRTH,
+        max_steps=0,
+        max_state_bits=2048,
+    )
+    assert result.residue_mod9 is None
