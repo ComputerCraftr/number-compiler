@@ -61,6 +61,7 @@ def main() -> None:
         assert verify_physical_file(str(path), 3) == result
         mutations = (
             (b"1RB", b"1LB"),
+            (result.machine_sha256.encode("ascii"), b"0" * 64),
             (b'"index":3', b'"index":4'),
             (b'"value":27', b'"value":28'),
             (b'"head":17', b'"head":18'),
