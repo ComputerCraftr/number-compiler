@@ -13,21 +13,7 @@ from number_compiler.arithmetic.fields.gain_coefficient import (
     gain_prefix_extent,
 )
 from number_compiler.sequences.antihydra.runtime import AntihydraArithmeticTerm
-
-
-def literal_gain(horizon: int, order: int, precision: int, shifted: bool) -> int:
-    mask = (1 << precision) - 1
-    state = 8
-    jet = [0 if shifted else 8] + [0] * order
-    for tick in range(horizon):
-        parity = state & 1
-        state = (3 * state - parity) // 2
-        jet = [
-            (3 * value + (jet[index - 1] if index else 0)) & mask
-            for index, value in enumerate(jet)
-        ]
-        jet[0] = (jet[0] + ((8 * shifted - parity) << tick)) & mask
-    return jet[order]
+from tests.support.gain_reference import gain_reference, literal_gain
 
 
 def test_source_coefficients_against_independent_literal_jets() -> None:
@@ -41,7 +27,7 @@ def test_source_coefficients_against_independent_literal_jets() -> None:
         )
         for shifted in (False, True):
             got = source.gain_coefficient(horizon, order, precision, shifted=shifted)
-            assert got.value == literal_gain(horizon, order, precision, shifted)
+            assert got.value == literal_gain(horizon, order, precision, excess=shifted)
             assert got.prefix_steps == min(horizon, precision, max(0, horizon - order))
             if order > horizon:
                 assert got.coefficient_terms == got.work_units == 0
@@ -70,27 +56,11 @@ def test_dyadic_middle_and_successive_zero_residues() -> None:
 def test_huge_orders_use_bounded_source_and_exact_edge_oracle() -> None:
     horizon = 1 << 4096
     precision = 96
-    mask = (1 << precision) - 1
     for order in (9, horizon - 9, horizon, horizon + 1):
         extent = gain_prefix_extent(horizon, order, precision)
         source = AntihydraArithmeticTerm(extent, shared_cache=False)
         result = source.gain_coefficient(horizon, order, precision)
-        state = 8
-        prefix = [8]
-        for tick in range(extent):
-            parity = state & 1
-            state = (3 * state - parity) // 2
-            prefix.append(-parity << tick)
-        expected = (
-            sum(
-                coefficient
-                * comb(horizon - i, min(order, horizon - i - order))
-                * pow(3, horizon - i - order, 1 << precision)
-                for i, coefficient in enumerate(prefix)
-                if horizon - i >= order
-            )
-            & mask
-        )
+        expected = gain_reference(horizon, order, precision)
         assert result.value == expected
         assert result.algorithm in ("edge", "zero")
         assert result.factorial_steps == 0
