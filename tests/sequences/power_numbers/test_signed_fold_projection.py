@@ -19,9 +19,11 @@ from devtools.experiments.power_numbers.fermat_integral_ideal_reference import (
 from number_compiler.arithmetic.automata.slp import SLPArena
 from number_compiler.arithmetic.carry.signed_weighted_carry import WideSignedCarryAction
 from number_compiler.sequences.power_numbers.numbers import FermatNumberSpec
-from number_compiler.sequences.power_numbers.signed_terminal_halo import (
-    compose_four_exact_birth_observations,
+from number_compiler.sequences.power_numbers.signed_fold import (
     demand_signed_birth_window,
+)
+from tests.support.power_number_birth_observation import (
+    compose_four_exact_birth_observations,
 )
 
 
@@ -218,3 +220,27 @@ def test_family_seam_and_width_guards_cannot_cross_sources() -> None:
         FermatNumberSpec(4).project_signed_fold_birth_window(source_13, length=13)
     with pytest.raises(ValueError, match="Mersenne"):
         MersenneNumberSpec(13).project_signed_fold_birth_window(source_16, length=13)
+
+
+def test_signed_fold_rejects_mutated_seams_and_malformed_packet() -> None:
+    for sign in (-1, 1):
+        action = _carry_action_from_coefficients((3, 1, -2, 0, 4, 2, 0, 0), sign=sign)
+        window = demand_signed_birth_window(action, length=8)
+        with pytest.raises(TypeError, match="exact integers"):
+            replace(window, width=True)
+        with pytest.raises(ValueError, match="output digit"):
+            replace(window, digits=(2,) + window.digits[1:])
+        action.c0 += 1
+        with pytest.raises(ArithmeticError, match="seam"):
+            demand_signed_birth_window(action, length=8)
+
+
+def test_negacyclic_signed_minus_one_is_preserved_across_split_windows() -> None:
+    action = _carry_action_from_coefficients((0, 0, 0, 2), sign=-1)
+    whole = demand_signed_birth_window(action, length=4)
+    left = demand_signed_birth_window(action, length=1)
+    right = demand_signed_birth_window(action, start=1, length=3)
+    assert whole.digits == (-1, 0, 0, 0)
+    assert whole.digits == left.digits + right.digits
+    assert whole.carries == left.carries[:-1] + right.carries
+    assert whole.carries[-1] == -whole.carries[0]

@@ -1,14 +1,4 @@
-"""Exact signed-fold carry-birth projection into the NC14 halo algebra.
-
-This is a *consumer* of an already authenticated cyclic/negacyclic folded
-coefficient SLP.  It deliberately cannot manufacture a source certificate from
-an unwrapped 3^(2^t) low-radix/CRT packet, and never returns a prime label.
-
-The mod-16 primary tangent is formed from adjacent *observed* signed-fold
-birth jets, not by guessing the quadratic forcing from a small digit window.
-This allows proof producers to connect to the existing four-birth consumer
-without hiding the still-open source-to-global-fold morphism.
-"""
+"""Bounded literal fold observations used by the power-number tests."""
 
 from __future__ import annotations
 
@@ -20,89 +10,38 @@ from number_compiler.arithmetic.polynomials.primary_jet import (
     PrimaryJetAffineMorphism,
     primary_jet_from_digits,
 )
-from number_compiler.sequences.power_numbers.source_halo import (
-    HALO_BOUNDARIES,
-    compose_last_four_source_tangents,
+from number_compiler.sequences.power_numbers.signed_fold import (
+    demand_signed_birth_window,
 )
 
 
-@dataclass(frozen=True, slots=True)
-class SignedFoldBirthWindow:
-    """An exact *spatial* birth window, not a source-authenticated prime proof."""
+def compose_last_four_source_tangents(
+    tangents: tuple[PrimaryJetAffineMorphism, ...],
+) -> PrimaryJetAffineMorphism:
+    """Consume four supplied ``(2*X_t,B_t)`` actions modulo 16.
 
-    sign: int
-    width: int
-    start: int
-    birth_parity_mask: int
-    carry_parity_mask: int
-    carries: tuple[int, ...]
-    digits: tuple[int, ...]
-    births: tuple[int, ...]
-
-    def __post_init__(self) -> None:
-        if self.sign not in (-1, 1) or self.width < 1:
-            raise ValueError("invalid signed-fold birth window")
-        if self.start < 0 or self.start + len(self.births) > self.width:
-            raise ValueError("invalid signed-fold window range")
-        if not 1 <= len(self.births) <= 64:
-            raise ValueError("only finite 1..64-cell windows are admitted")
-        if (len(self.digits), len(self.carries)) != (
-            len(self.births),
-            len(self.births) + 1,
-        ):
-            raise ValueError("incomplete signed-fold birth witnesses")
-        mask = (1 << len(self.births)) - 1
-        if self.birth_parity_mask & ~mask or self.carry_parity_mask & ~mask:
-            raise ValueError("signed-fold parity mask exceeds demand")
-        for i, birth in enumerate(self.births):
-            if birth != self.carries[i] - 2 * self.carries[i + 1]:
-                raise ValueError("unauthenticated carry-cochain birth")
-            if birth & 1 != (self.birth_parity_mask >> i) & 1:
-                raise ValueError("incorrect signed-fold birth parity")
-            if self.carries[i] & 1 != (self.carry_parity_mask >> i) & 1:
-                raise ValueError("incorrect signed-fold carry parity")
-        if self.birth_parity_mask != self.carry_parity_mask:
-            raise ValueError("binary carry-birth parity identity failed")
-
-    @property
-    def h5(self) -> WalshH5:
-        """Exact finite projection, derived only when the consumer requests it."""
-        return WalshH5.from_mask(self.birth_parity_mask, len(self.births))
-
-    @property
-    def first_halo_carries(self) -> tuple[int, ...]:
-        """Only the carry boundaries covered by the requested window."""
-        return tuple(
-            self.carries[position - self.start]
-            for position in HALO_BOUNDARIES
-            if self.start <= position <= self.start + len(self.births)
-        )
-
-
-def demand_signed_birth_window(
-    action: WideSignedCarryAction, *, start: int = 0, length: int = 64
-) -> SignedFoldBirthWindow:
-    """Project exact carry parity and H5 from a signed-fold SLP.
-
-    ``WideSignedCarryAction`` verifies the signed cyclic seam.  This routine
-    additionally checks every demanded cochain identity, but does *not*
-    certify that its input coefficients came from the Fermat/Mersenne power.
+    The shared primary-jet affine algebra proves that their old-source kernel
+    vanishes.  This consumer never derives an unknown ``B_t`` from a halo port;
+    callers must supply exact forcing births from an independent source proof.
     """
-    if type(action) is not WideSignedCarryAction:
-        raise TypeError("signed-fold demand requires the exact carry action")
-    digits, carries = action.checked_band(start, length)
-    births = tuple(carries[i] - 2 * carries[i + 1] for i in range(length))
-    mask = sum((birth & 1) << i for i, birth in enumerate(births))
-    return SignedFoldBirthWindow(
-        action.sign,
-        action.width,
-        start,
-        mask,
-        mask,
-        carries,
-        digits,
-        births,
-    )
+    if type(tangents) is not tuple or len(tangents) != 4:
+        raise ValueError("four chronological mod-16 source tangents are required")
+    if any(
+        type(action) is not PrimaryJetAffineMorphism
+        or action.degree != 2
+        or action.modulus != 16
+        or any(coefficient & 1 for coefficient in action.kernel)
+        for action in tangents
+    ):
+        raise ValueError("four even degree-two source tangents modulo 16 are required")
+    result = PrimaryJetAffineMorphism.identity(degree=2, modulus=16)
+    for action in tangents:
+        result = result.then(action)
+    if not result.source_annihilated:
+        raise ArithmeticError(
+            "four even primary kernels failed to annihilate the old jet"
+        )
+    return result
 
 
 @dataclass(frozen=True, slots=True)
@@ -192,11 +131,3 @@ def compose_four_exact_birth_observations(
     return FourBirthPrimaryObservation(
         result, endpoint_birth_jet, tuple(forcing), tuple(harmonics)
     )
-
-
-__all__ = [
-    "FourBirthPrimaryObservation",
-    "SignedFoldBirthWindow",
-    "compose_four_exact_birth_observations",
-    "demand_signed_birth_window",
-]

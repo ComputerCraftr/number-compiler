@@ -844,6 +844,8 @@ def radix_port_from_source_residue(
 
 
 def _raw_square_prefix(source: int, base: int, norm_one: bool) -> tuple[int, ...]:
+    if not norm_one and base == 2 and source == 1:
+        return (1, 0, 0, 0, 0, 0)
     if norm_one and base == source == 2:
         return (-2, 0, 1, 0, 0, 0)  # Square the single occupied binary column.
     digits: list[int] = []
@@ -870,6 +872,93 @@ def demand_unwrapped_inner_radix_port(
     return radix_port_from_source_residue(family, parameter, level, base, source, work)
 
 
+@dataclass(frozen=True, slots=True)
+class StationaryRadixAction:
+    """A powered constant source emission over a guarded interval."""
+
+    family: str
+    parameter: int
+    source_level: int
+    span: int
+
+    def __post_init__(self) -> None:
+        minimum_level = (
+            4 if self.family == "fermat" else 2 if self.family == "mersenne" else None
+        )
+        if minimum_level is None:
+            raise ValueError(self.family)
+        if type(self.source_level) is not int or self.source_level < minimum_level:
+            raise ValueError(("stable-source-start-level-required", self.source_level))
+        if type(self.span) is not int or self.span < 1:
+            raise ValueError(("positive-source-span-required", self.span))
+        require_source_no_wrap(
+            self.family, self.parameter, self.source_level + self.span - 1
+        )
+
+    @property
+    def end_level_exclusive(self) -> int:
+        return self.source_level + self.span
+
+    @property
+    def single_output(self) -> UnwrappedInnerRadixPort:
+        source = 1 if self.family == "fermat" else 2
+        return radix_port_from_source_residue(
+            self.family,
+            self.parameter,
+            self.source_level,
+            2,
+            source,
+            SmallModulusWork(64, 0, 0, 0),
+        )
+
+    @property
+    def semantic_key(self) -> tuple[object, ...]:
+        return (
+            "stationary-inner-radix-source",
+            self.family,
+            self.single_output.semantic_observation,
+            "source-guarded-no-wrap-interval",
+        )
+
+    @property
+    def observation_runs(
+        self,
+    ) -> tuple[tuple[tuple[object, ...], int], ...]:
+        return ((self.single_output.semantic_observation, self.span),)
+
+    def then(self, downstream: StationaryRadixAction) -> StationaryRadixAction:
+        if type(downstream) is not StationaryRadixAction:
+            raise TypeError(type(downstream))
+        if (
+            (self.family, self.parameter) != (downstream.family, downstream.parameter)
+            or self.end_level_exclusive != downstream.source_level
+            or self.semantic_key != downstream.semantic_key
+        ):
+            raise ValueError("source guard or adjacent interval mismatch")
+        return StationaryRadixAction(
+            self.family, self.parameter, self.source_level, self.span + downstream.span
+        )
+
+    def square(self) -> StationaryRadixAction:
+        """Double interval length and recheck every source bound structurally."""
+        return StationaryRadixAction(
+            self.family, self.parameter, self.source_level, self.span * 2
+        )
+
+    def power_duration(self, duration: int) -> StationaryRadixAction:
+        """Create a constant RLE emission without visiting its time leaves."""
+        return StationaryRadixAction(
+            self.family, self.parameter, self.source_level, duration
+        )
+
+    @property
+    def last_four_carry_ports(self) -> tuple[tuple[int, ...], ...]:
+        if self.span < 4:
+            raise ValueError("four carry ports require at least four source levels")
+        row = self.single_output.carry
+        return (row, row, row, row)
+
+
 __all__ = [
     "MAX_DIGIT_MODULUS",
     "MAX_MULTIRADIX_PLACES",
@@ -877,6 +966,7 @@ __all__ = [
     "MAX_SPARSE_DIGIT_POSITIONS",
     "MULTIRADIX_BASES",
     "PORT_BOUNDARIES",
+    "StationaryRadixAction",
     "FermatMultiradixPort",
     "SmallModulusWork",
     "ThreePowerRadixBoundary",

@@ -7,7 +7,7 @@ from number_compiler.arithmetic.automata.slp import SLPArena
 from number_compiler.arithmetic.carry.signed_weighted_carry import WideSignedCarryAction
 from number_compiler.sequences.power_numbers import mersenne_character
 from number_compiler.sequences.power_numbers.numbers import MersenneNumberSpec
-from number_compiler.sequences.power_numbers.signed_terminal_halo import (
+from number_compiler.sequences.power_numbers.signed_fold import (
     SignedFoldBirthWindow,
 )
 
@@ -63,9 +63,9 @@ def check_supplied_fold() -> None:
         assert result.carries[0] == result.carries[-1] == action.c0
         assert prefix.call_args_list == [call(0)]
 
-    block = MersenneNumberSpec(1 << 16).power_stable_unwrapped_inner_halo(2, 8)
+    block = MersenneNumberSpec(1 << 16).power_stable_unwrapped_radix_port(2, 8)
     assert block.single_output.carry == (-1, -1, 0, 0, 0)
-    assert block.last_four_halo == (block.single_output.carry,) * 4
+    assert block.last_four_carry_ports == (block.single_output.carry,) * 4
 
 
 if __name__ == "__main__":

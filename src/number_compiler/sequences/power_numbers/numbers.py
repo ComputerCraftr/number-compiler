@@ -36,14 +36,12 @@ if TYPE_CHECKING:
     from number_compiler.sequences.power_numbers.mersenne_trace_port_matrix import (
         MersennePoweredTraceMatrix,
     )
-    from number_compiler.sequences.power_numbers.signed_terminal_halo import (
+    from number_compiler.sequences.power_numbers.signed_fold import (
         SignedFoldBirthWindow,
-    )
-    from number_compiler.sequences.power_numbers.source_halo import (
-        StableUnwrappedHaloBlock,
     )
     from number_compiler.sequences.power_numbers.source_matrix import (
         FermatMultiradixPort,
+        StationaryRadixAction,
         UnwrappedInnerDigitStencil,
         UnwrappedInnerRadixPort,
     )
@@ -629,15 +627,15 @@ class FermatNumberSpec:
             "fermat", self.index, level, base, positions
         )
 
-    def power_stable_unwrapped_inner_halo(
+    def power_stable_unwrapped_radix_port(
         self, source_level: int, span: int
-    ) -> StableUnwrappedHaloBlock:
-        """Power an explicitly requested stationary no-wrap binary halo."""
-        from number_compiler.sequences.power_numbers.source_halo import (
-            StableUnwrappedHaloBlock,
+    ) -> StationaryRadixAction:
+        """Power a source-guarded stationary no-wrap binary radix port."""
+        from number_compiler.sequences.power_numbers.source_matrix import (
+            StationaryRadixAction,
         )
 
-        return StableUnwrappedHaloBlock("fermat", self.index, source_level, span)
+        return StationaryRadixAction("fermat", self.index, source_level, span)
 
     def project_signed_fold_birth_window(
         self, source: object, *, start: int = 0, length: int = 64
@@ -646,7 +644,7 @@ class FermatNumberSpec:
         from number_compiler.arithmetic.carry.signed_weighted_carry import (
             WideSignedCarryAction,
         )
-        from number_compiler.sequences.power_numbers.signed_terminal_halo import (
+        from number_compiler.sequences.power_numbers.signed_fold import (
             demand_signed_birth_window,
         )
 
@@ -698,7 +696,7 @@ class MersenneNumberSpec:
         from number_compiler.arithmetic.carry.signed_weighted_carry import (
             WideSignedCarryAction,
         )
-        from number_compiler.sequences.power_numbers.signed_terminal_halo import (
+        from number_compiler.sequences.power_numbers.signed_fold import (
             demand_signed_birth_window,
         )
 
@@ -742,15 +740,15 @@ class MersenneNumberSpec:
             "mersenne", self.exponent, level, base, positions
         )
 
-    def power_stable_unwrapped_inner_halo(
+    def power_stable_unwrapped_radix_port(
         self, source_level: int, span: int
-    ) -> StableUnwrappedHaloBlock:
-        """Power an explicitly requested stationary no-wrap binary halo."""
-        from number_compiler.sequences.power_numbers.source_halo import (
-            StableUnwrappedHaloBlock,
+    ) -> StationaryRadixAction:
+        """Power a source-guarded stationary no-wrap binary radix port."""
+        from number_compiler.sequences.power_numbers.source_matrix import (
+            StationaryRadixAction,
         )
 
-        return StableUnwrappedHaloBlock("mersenne", self.exponent, source_level, span)
+        return StationaryRadixAction("mersenne", self.exponent, source_level, span)
 
 
 @dataclass(frozen=True, slots=True)

@@ -62,15 +62,15 @@ def run() -> dict[str, object]:
 
     # These blocks carry very large source parameters and spans, but neither a
     # represented candidate nor a temporal list is built.
-    fermat_block = FermatNumberSpec(10**9).power_stable_unwrapped_inner_halo(
+    fermat_block = FermatNumberSpec(10**9).power_stable_unwrapped_radix_port(
         4, 100_000_000
     )
     assert len(fermat_block.observation_runs) == 1
     assert fermat_block.observation_runs[0][1] == 100_000_000
-    mersenne_block = MersenneNumberSpec(1 << 2048).power_stable_unwrapped_inner_halo(
+    mersenne_block = MersenneNumberSpec(1 << 2048).power_stable_unwrapped_radix_port(
         2, 1024
     )
-    assert mersenne_block.last_four_halo == ((-1, -1, 0, 0, 0),) * 4
+    assert mersenne_block.last_four_carry_ports == ((-1, -1, 0, 0, 0),) * 4
 
     guard_refusals = 0
     for family, parameter, level in (

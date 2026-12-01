@@ -15,18 +15,17 @@ from number_compiler.sequences.power_numbers.numbers import (
     FermatNumberSpec,
     MersenneNumberSpec,
 )
-from number_compiler.sequences.power_numbers.source_halo import (
-    StableUnwrappedHaloBlock,
-    compose_last_four_source_tangents,
-    demand_unwrapped_inner_halo_port,
-)
 from number_compiler.sequences.power_numbers.source_matrix import (
     MAX_SPARSE_DIGIT_POSITIONS,
     SmallModulusWork,
+    StationaryRadixAction,
     UnwrappedInnerDigitStencil,
     demand_unwrapped_inner_digit_stencil,
     demand_unwrapped_inner_radix_port,
     source_no_wrap_guard,
+)
+from tests.support.power_number_birth_observation import (
+    compose_last_four_source_tangents,
 )
 
 
@@ -106,31 +105,31 @@ def test_guarded_refusals_and_stationary_powering() -> None:
     with pytest.raises(ValueError, match="budget"):
         FermatNumberSpec(10**9).demand_unwrapped_inner_radix_port(4, 100)
     with pytest.raises(ValueError, match="stable"):
-        StableUnwrappedHaloBlock("fermat", 4096, 3, 8)
+        StationaryRadixAction("fermat", 4096, 3, 8)
 
-    mersenne_short = MersenneNumberSpec(1 << 10).power_stable_unwrapped_inner_halo(2, 1)
-    mersenne_next = MersenneNumberSpec(1 << 10).power_stable_unwrapped_inner_halo(3, 2)
+    mersenne_short = MersenneNumberSpec(1 << 10).power_stable_unwrapped_radix_port(2, 1)
+    mersenne_next = MersenneNumberSpec(1 << 10).power_stable_unwrapped_radix_port(3, 2)
     assert mersenne_short.then(mersenne_next) == MersenneNumberSpec(
         1 << 10
-    ).power_stable_unwrapped_inner_halo(2, 3)
+    ).power_stable_unwrapped_radix_port(2, 3)
     assert (
         mersenne_short.single_output.semantic_observation
         == mersenne_next.single_output.semantic_observation
     )
     with pytest.raises(ValueError, match="stable"):
-        FermatNumberSpec(4096).power_stable_unwrapped_inner_halo(3, 1)
+        FermatNumberSpec(4096).power_stable_unwrapped_radix_port(3, 1)
 
-    block = FermatNumberSpec(10**9).power_stable_unwrapped_inner_halo(4, 100_000_000)
+    block = FermatNumberSpec(10**9).power_stable_unwrapped_radix_port(4, 100_000_000)
     assert block.span == 100_000_000
     assert len(block.observation_runs) == 1
     assert block.observation_runs[0][1] == block.span
     assert block.single_output.digit_at(0) == 1
-    assert block.last_four_halo == ((0, 0, 0, 0, 0),) * 4
+    assert block.last_four_carry_ports == ((0, 0, 0, 0, 0),) * 4
     assert block.power_duration(block.span) == block
 
-    mersenne = MersenneNumberSpec(1 << 2048).power_stable_unwrapped_inner_halo(2, 1024)
+    mersenne = MersenneNumberSpec(1 << 2048).power_stable_unwrapped_radix_port(2, 1024)
     assert mersenne.single_output.carry == (-1, -1, 0, 0, 0)
-    assert mersenne.last_four_halo == ((-1, -1, 0, 0, 0),) * 4
+    assert mersenne.last_four_carry_ports == ((-1, -1, 0, 0, 0),) * 4
     with pytest.raises(ValueError, match="wrap"):
         mersenne.square()
 
@@ -155,7 +154,7 @@ def test_last_four_mod16_consumer_is_separate_from_halo_forcing() -> None:
         assert suffix.source_annihilated
         assert suffix.apply((3, 15)) == full.apply((3, 15))
 
-    halo = demand_unwrapped_inner_halo_port("fermat", 20, 4)
+    halo = demand_unwrapped_inner_radix_port("fermat", 20, 4, 2)
     first = PrimaryJetAffineMorphism.square_tangent(
         (1, 0), (0, 0), degree=2, modulus=16
     )
@@ -166,7 +165,36 @@ def test_last_four_mod16_consumer_is_separate_from_halo_forcing() -> None:
     right = compose_last_four_source_tangents((first, first, first, second))
     assert (
         halo.semantic_observation
-        == demand_unwrapped_inner_halo_port("fermat", 20, 5).semantic_observation
+        == demand_unwrapped_inner_radix_port("fermat", 20, 5, 2).semantic_observation
     )
     assert left.kernel == right.kernel == (0, 0)
     assert left.offset != right.offset
+
+
+@pytest.mark.parametrize(
+    "family,parameter,start", (("fermat", 12, 4), ("mersenne", 4096, 2))
+)
+def test_stationary_action_matches_independent_source_ports(
+    family: str, parameter: int, start: int
+) -> None:
+    for level in range(start, 9):
+        block = StationaryRadixAction(family, parameter, level, 1)
+        expected = literal_power_number_radix_port(family, level, 2)
+        port = block.single_output
+        assert (
+            port.source_prefix,
+            port.target_prefix,
+            port.carry,
+            port.borrow,
+            port.xor,
+        ) == (
+            expected.source_prefix,
+            expected.target_prefix,
+            expected.carry,
+            expected.borrow,
+            expected.xor,
+        )
+    with pytest.raises(ValueError):
+        StationaryRadixAction(family, parameter, True, 1)
+    with pytest.raises(ValueError):
+        StationaryRadixAction(family, parameter, start, True)
