@@ -23,6 +23,10 @@ if TYPE_CHECKING:
 _AFFINE_TILE_CAPACITY = 32
 
 
+class NativeTileScratchRefusal(BlockContextBudgetExceeded):
+    """An optional tile scratch allocation did not fit its owner's limit."""
+
+
 def native_decimal_kernel() -> ModuleType | None:
     if environ.get("NUMBER_COMPILER_ENABLE_NATIVE_COMMA") != "1":
         return None
@@ -62,7 +66,12 @@ def native_decimal_word(
             self._charge(1)
             self.ledger.bump(comma_keys.COMMA_DECIMAL_FALLBACKS)
             return view.packed16(start)
-        reservation.reserve(nodes=32)
+        try:
+            reservation.reserve(nodes=32)
+        except BlockContextBudgetExceeded:
+            self._charge(1)
+            self.ledger.bump(comma_keys.COMMA_DECIMAL_FALLBACKS)
+            return view.packed16(start)
         try:
             self._charge(1)
             word = kernel.pack_collar(
@@ -93,7 +102,10 @@ def native_decimal_word(
             + view.multiplier.bit_length()
         )
         nodes = 24 + 4 * ((bits + 63) // 64)
-        reservation.reserve(nodes=nodes)
+        try:
+            reservation.reserve(nodes=nodes)
+        except BlockContextBudgetExceeded as error:
+            raise NativeTileScratchRefusal(str(error)) from error
         try:
             if isinstance(view, RationalEntryCut):
                 packed_value = view.packed_value

@@ -34,6 +34,7 @@ from number_compiler.sequences.comma.cycle_entry_readout import (
 from number_compiler.sequences.comma.decimal_collar import DecimalCollar
 from number_compiler.sequences.comma.entry_decimal import EntryOffsetCut
 from number_compiler.sequences.comma.native_tile_receiver import (
+    NativeTileScratchRefusal,
     native_decimal_band,
     native_decimal_kernel,
     native_decimal_word,
@@ -603,24 +604,33 @@ class RankFreeCommaTerm:
             kernel = native_decimal_kernel() if view is not None else None
             if kernel is not None and view is not None:
                 if count == 16 and start % 16 == 0:
-                    return cast(
-                        "tuple[int, ...]",
-                        kernel.unpack_word(
-                            native_decimal_word(self, view, start, kernel)
-                        ),
-                    )
-                reservation = self._decimal_reservation
-                if reservation is None:
-                    raise PermissionError("comma decimal cut has no reservation")
-                try:
-                    reservation.reserve(nodes=3 * count)
-                except BlockContextBudgetExceeded:
-                    kernel = None
-                else:
                     try:
-                        return native_decimal_band(self, view, start, count, kernel)
-                    finally:
-                        reservation.release(nodes=3 * count)
+                        return cast(
+                            "tuple[int, ...]",
+                            kernel.unpack_word(
+                                native_decimal_word(self, view, start, kernel)
+                            ),
+                        )
+                    except NativeTileScratchRefusal:
+                        self.ledger.bump(comma_keys.COMMA_DECIMAL_FALLBACKS)
+                else:
+                    reservation = self._decimal_reservation
+                    if reservation is None:
+                        raise PermissionError("comma decimal cut has no reservation")
+                    try:
+                        reservation.reserve(nodes=3 * count)
+                    except BlockContextBudgetExceeded:
+                        pass
+                    else:
+                        try:
+                            try:
+                                return native_decimal_band(
+                                    self, view, start, count, kernel
+                                )
+                            except NativeTileScratchRefusal:
+                                self.ledger.bump(comma_keys.COMMA_DECIMAL_FALLBACKS)
+                        finally:
+                            reservation.release(nodes=3 * count)
             if isinstance(view, DecimalCollar):
                 if count == 1:
                     return (view.digit(start),)
