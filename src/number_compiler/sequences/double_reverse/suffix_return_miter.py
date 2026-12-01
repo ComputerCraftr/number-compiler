@@ -7,6 +7,7 @@ the physical C0 phase and the source width before using this finite result.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from sys import getsizeof
 
@@ -43,6 +44,7 @@ def check_suffix_return(
     max_edges: int,
     max_passes: int,
     max_cells: int,
+    on_work: Callable[[int, int, int], None] | None = None,
 ) -> SuffixReturnCheck:
     """Check a four-tick local return against every exterior decimal digit.
 
@@ -55,6 +57,9 @@ def check_suffix_return(
     This check certifies no source provenance and makes no statement about
     the leading digits. The caller must bind the exact inlet to a live source
     and independently establish its C0 chart and width clock.
+
+    When supplied, `on_work` receives checked edges, symbolic pair transfers
+    and transfer-cell visits exactly once, including on a bounded refusal.
     """
     if (
         type(ledger) is not ResourceLedger
@@ -65,6 +70,7 @@ def check_suffix_return(
         or type(max_edges) is not int
         or type(max_passes) is not int
         or type(max_cells) is not int
+        or (on_work is not None and not callable(on_work))
         or not 3 <= demand < len(inlet)
         or not inlet[0]
         or any(digit > 9 for digit in inlet)
@@ -88,6 +94,7 @@ def check_suffix_return(
     workspace_bytes = (
         3 * set_table_bytes + 3 * max_states * collar_bytes + 14 * word_bytes
     )
+    edges = cells = transfers = 0
     owner = ledger.register(
         f"suffix-return-miter-{ledger.owner_count}", "observer-scratch"
     )
@@ -96,16 +103,16 @@ def check_suffix_return(
             scratch.reserve(nodes=(workspace_bytes + 7) // 8)
             quiet = int(inlet[0] < 5)
             initial = {inlet[demand:]}
-            edges = cells = 0
             maximum = 1
 
             def transfer(source: bytes, shift: int, width: int) -> bytes:
-                nonlocal cells
+                nonlocal cells, transfers
                 # The two directed sweeps each visit the input geometry.
                 charged = len(source) + width
                 if cells + charged > max_cells:
                     raise SuffixReturnRefused("suffix return cell budget exceeded")
                 cells += charged
+                transfers += 1
                 return _two_ticks(source, shift, width)
 
             for pass_number in range(1, max_passes + 1):
@@ -174,7 +181,7 @@ def check_suffix_return(
                         quiet,
                         pass_number,
                         edges,
-                        2 * (edges + pass_number * (period // 4)),
+                        transfers,
                         cells,
                         maximum,
                         workspace_bytes,
@@ -188,4 +195,8 @@ def check_suffix_return(
                         initial.add(state)
             raise SuffixReturnRefused("suffix return pass budget exceeded")
     finally:
-        ledger.mark_disposed(owner)
+        try:
+            ledger.mark_disposed(owner)
+        finally:
+            if on_work is not None:
+                on_work(edges, transfers, cells)

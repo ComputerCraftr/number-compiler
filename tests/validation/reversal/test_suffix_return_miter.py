@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from random import Random
 
 import pytest
@@ -15,29 +14,12 @@ from number_compiler.sequences.double_reverse.suffix_return_miter import (
     SuffixReturnRefused,
     check_suffix_return,
 )
+from tests.validation.reversal.test_reflected_boundary_closure import (
+    literal_snapshots,
+    low_digits,
+)
 
 pytestmark = pytest.mark.validation
-
-
-def _literal_sources(ticks: set[int]) -> dict[int, str]:
-    old_limit = sys.get_int_max_str_digits()
-    sys.set_int_max_str_digits(0)
-    try:
-        value = 1
-        result = {}
-        for tick in range(max(ticks) + 1):
-            word = str(value)
-            if tick in ticks:
-                result[tick] = word
-            if tick < max(ticks):
-                value = 2 * int(word[::-1])
-        return result
-    finally:
-        sys.set_int_max_str_digits(old_limit)
-
-
-def _inlet(word: str, width: int = 425) -> bytes:
-    return bytes(int(digit) for digit in word[-width:][::-1])
 
 
 def _check(
@@ -82,9 +64,9 @@ def test_clipped_transfers_preserve_every_demanded_boundary_cell() -> None:
 
 def test_suffix_miter_checks_all_exteriors_and_literal_intermediate_returns() -> None:
     ticks = {9967, 10543, 11119, 11695}
-    rows = _literal_sources(ticks)
+    rows = literal_snapshots(1, ticks)
     assert [len(rows[tick]) for tick in sorted(ticks)] == [4983, 5271, 5559, 5847]
-    source = _inlet(rows[9967])
+    source = low_digits(rows[9967], 425)
     assert source[414] == 6
     ledger = ResourceLedger(max_nodes=4000)
     result = _check(ledger, source)
@@ -96,19 +78,19 @@ def test_suffix_miter_checks_all_exteriors_and_literal_intermediate_returns() ->
     assert ledger.peak_nodes == (result.workspace_bytes_reserved + 7) // 8
     assert ledger.nodes == ledger.entries == 0
     for tick in ticks:
-        assert _inlet(rows[tick])[:417] == source[:417]
+        assert low_digits(rows[tick], 425)[:417] == source[:417]
     assert rows[9967][:415] != rows[10543][:415]
     assert rows[9967][:415] != rows[11119][:415]
     assert rows[9967][:415] == rows[11695][:415]
 
 
 def test_suffix_miter_refuses_false_alias_and_enforces_work_guards() -> None:
-    rows = _literal_sources({9729, 9967, 11457})
-    first = _inlet(rows[9967])
+    rows = literal_snapshots(1, {9729, 9967, 11457})
+    first = low_digits(rows[9967], 425)
     altered = first[:414] + bytes(((first[414] + 1) % 10,)) + first[415:]
     for inlet, options in (
         (altered, {}),
-        (_inlet(rows[9729]), {"period": 1728, "demand": 415}),
+        (low_digits(rows[9729], 425), {"period": 1728, "demand": 415}),
         (first, {"max_states": 1}),
         (first, {"max_edges": 9}),
         (first, {"max_passes": 1}),
@@ -124,3 +106,42 @@ def test_suffix_miter_refuses_false_alias_and_enforces_work_guards() -> None:
     with pytest.raises(BlockContextBudgetExceeded):
         _check(ledger, first)
     assert ledger.nodes == ledger.entries == 0
+
+
+def test_work_callback_reports_success_and_refused_transfer_work() -> None:
+    inlet = low_digits(literal_snapshots(1, {9967})[9967], 425)
+    for edge_limit in (9, 100_000):
+        calls: list[tuple[int, int, int]] = []
+        ledger = ResourceLedger()
+
+        def capture(
+            edges: int,
+            transfers: int,
+            cells: int,
+            target: list[tuple[int, int, int]] = calls,
+        ) -> None:
+            target.append((edges, transfers, cells))
+
+        kwargs = dict(
+            period=576,
+            demand=417,
+            max_states=32,
+            max_edges=edge_limit,
+            max_passes=4,
+            max_cells=8_388_608,
+            on_work=capture,
+        )
+        if edge_limit == 9:
+            with pytest.raises(SuffixReturnRefused):
+                check_suffix_return(ledger, inlet, **kwargs)
+            assert len(calls) == 1
+            edges, transfers, cells = calls[0]
+            assert edges == 9
+            assert transfers == 20
+            assert cells > 0
+        else:
+            result = check_suffix_return(ledger, inlet, **kwargs)
+            assert calls == [
+                (result.edges, result.symbolic_pair_transfers, result.transfer_cells)
+            ]
+        assert ledger.nodes == ledger.entries == 0
