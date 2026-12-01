@@ -133,9 +133,9 @@ def test_f6_requires_valid_annihilator_when_terminal_extractor_is_unavailable(
     assert refused.status == "unknown"
     assert refused.method == "terminal-threshold:unavailable-test-extractor"
     assert refused.factor_witness is None
-    assert refused.specialization_raw_squarings == 0
+    assert refused.specialization_raw_squarings is None
     assert refused.carrier_enumeration == "not-performed"
-    assert refused.construction_raw_squarings == 0
+    assert refused.construction_raw_squarings is None
 
 
 def test_classical_ceiling_uses_shared_native_square_action(

@@ -47,12 +47,11 @@ def test_classify_admitted_clock_avoids_recurrence_and_full_filtration(
     row = json.loads(capsys.readouterr().out)["info"]["number-theory.primality"]
     assert row["status"] == "prime" and row["decided"]
     assert "classical_ceiling_allowed" not in row
-    assert row["certificate"]["specialization_raw_squarings"] == 0
+    assert "specialization_raw_squarings" not in row["certificate"]
+    assert "construction_raw_squarings" not in row["certificate"]
+    assert "certificate_squaring_scope" not in row["certificate"]
     assert row["certificate"]["certificate_report_version"] == 3
     assert row["certificate"]["carrier_enumeration"] == "not-performed"
-    assert row["certificate"]["certificate_squaring_scope"] == (
-        "explicit-anchor-and-annihilator-checks; modular-pow-internals-excluded"
-    )
     assert "carrier_states_enumerated" not in row["certificate"]
     assert "construction_states" not in row["certificate"]
 
@@ -80,9 +79,11 @@ def test_classify_special_without_classical_fallback(
     )
     row = json.loads(capsys.readouterr().out)["info"]["number-theory.primality"]
     if row["certificate"] is not None:
-        assert row["certificate"]["specialization_raw_squarings"] == 0
         if family == "fermat":
             assert row["certificate"]["construction_raw_squarings"] == 0
+            assert row["certificate"]["specialization_raw_squarings"] == 0
+        else:
+            assert "specialization_raw_squarings" not in row["certificate"]
     if family == "fermat" or row["decided"]:
         assert status == 0 and row["status"] == "prime"
     else:
@@ -196,7 +197,7 @@ def test_factor_output_and_extra_work_are_explicit(
     assert row["theorem_report_version"] == 3
     assert row["etale_ring_multiplications"] == 261
     assert row["etale_ring_multiplications_scope"] == "factor_probe_issuance"
-    assert row["certificate"]["specialization_raw_squarings"] == 0
+    assert "specialization_raw_squarings" not in row["certificate"]
     assert (
         main(
             [

@@ -755,6 +755,17 @@ def observe_special(context: QueryContext, name: ObservationId) -> Packet:
         failure = resolution.source_guard.failure_bit
         status = "unknown" if failure is None else "composite" if failure else "prime"
         certificate = resolution.primality
+        certificate_packet = None if certificate is None else asdict(certificate)
+        if certificate_packet is not None:
+            measured = (
+                "construction_raw_squarings",
+                "specialization_raw_squarings",
+            )
+            if all(certificate_packet[name] is None for name in measured):
+                certificate_packet.pop("certificate_squaring_scope")
+            for name in measured:
+                if certificate_packet[name] is None:
+                    certificate_packet.pop(name)
         factor_proof = None
         if resolution.factor_witness is not None:
             factor_proof = "proper-coefficient-gcd"
@@ -772,7 +783,7 @@ def observe_special(context: QueryContext, name: ObservationId) -> Packet:
             "decided": resolution.decided,
             "method": resolution.projection_method,
             "factor_query_status": resolution.factor_query_status,
-            "certificate": None if certificate is None else asdict(certificate),
+            "certificate": certificate_packet,
             **(
                 {"certificate_work_scope": "certificate_issuance"}
                 if certificate is not None

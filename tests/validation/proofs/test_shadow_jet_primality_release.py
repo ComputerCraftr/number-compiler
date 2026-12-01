@@ -30,7 +30,8 @@ def test_candidate_shadow_bit_decides_without_classical_recurrence(
     assert result.decided, "P0: candidate-derived shadow-cylinder prime bit is missing"
     assert result.primality is not None
     assert result.primality.status == status
-    assert result.primality.specialization_raw_squarings == 0
+    if family == "fermat" and parameter == 4:
+        assert result.primality.specialization_raw_squarings == 0
     assert result.primality.carrier_enumeration == "not-performed"
     assert result.primality.scalable_construction
     assert result.etale_ring_multiplications is None
@@ -69,6 +70,7 @@ def test_cli_consumes_candidate_shadow_bit(
     assert exit_code == 0, "P0: production CLI cannot recover the candidate prime bit"
     assert primality["decided"] and primality["status"] == status
     assert primality["certificate"]["scalable_construction"]
-    assert primality["certificate"]["specialization_raw_squarings"] == 0
+    if family == "fermat" and parameter == 4:
+        assert primality["certificate"]["specialization_raw_squarings"] == 0
     assert primality["certificate"]["carrier_enumeration"] == "not-performed"
     assert "etale_ring_multiplications" not in primality

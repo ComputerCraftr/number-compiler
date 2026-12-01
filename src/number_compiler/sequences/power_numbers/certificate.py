@@ -138,7 +138,6 @@ def _summary_from_terminal_composite(
         "composite",
         f"terminal-threshold:{probe.method}",
         scalable_construction=True,
-        specialization_raw_squarings=0,
         gcd_witnesses=int(probe.status == "SPLIT"),
         factor_witness=probe.gcd_packet,
     )
@@ -269,7 +268,8 @@ def fermat_depth_certificate(
                 source_counter_windows=len(complete_counter.windows),
             )
 
-    construction_squares = specialization_squares = 0
+    construction_squares: int | None = None
+    specialization_squares: int | None = None
     if n == 4:
         from number_compiler.sequences.power_numbers.fermat_order_witness import (
             F4_BASE_THREE_SIGNED_ROTATION,
@@ -288,6 +288,7 @@ def fermat_depth_certificate(
                 FERMAT_FOUR_SIGNED_ROTATION_METHOD,
                 scalable_construction=construction_squares == 0,
                 construction_raw_squarings=construction_squares,
+                specialization_raw_squarings=0,
             )
 
     if n == 5:

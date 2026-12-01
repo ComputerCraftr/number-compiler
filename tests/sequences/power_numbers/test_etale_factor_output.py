@@ -160,7 +160,7 @@ def test_known_factor_prints_with_zero_new_product_budget(
     )
     assert reused is result
     assert reused.primality is not None and reused.primality.status == "composite"
-    assert reused.primality.specialization_raw_squarings == 0
+    assert reused.primality.specialization_raw_squarings is None
 
 
 @pytest.mark.usefixtures("unavailable_mersenne_terminal")

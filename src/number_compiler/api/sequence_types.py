@@ -333,8 +333,8 @@ class SpecialDepthCertificateSummary:
     method: str
     quotient_classes: int | None = None
     quotient_state_bits: int | None = None
-    construction_raw_squarings: int = 0
-    specialization_raw_squarings: int = 0
+    construction_raw_squarings: int | None = None
+    specialization_raw_squarings: int | None = None
     target_depth: int | None = None
     scalable_construction: bool = False
     gcd_witnesses: int = 0

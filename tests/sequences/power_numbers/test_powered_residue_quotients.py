@@ -298,7 +298,7 @@ def test_unified_compiler_retains_shared_sensitivity_and_digit_projection_interf
     assert f5.projection_method == "fermat-binomial-signed-factor"
     assert f5.primality is not None
     assert f5.factor_witness == 641 and f5.primality.status == "composite"
-    assert f5.primality.specialization_raw_squarings == 0
+    assert f5.primality.specialization_raw_squarings is None
     assert f5.primality.decided and f5.primality.target_depth is None
     assert f5.source_guard.failure_bit is True
     # The historical packed factor projection remains an explicit opt-in tool;

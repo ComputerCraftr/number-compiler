@@ -189,7 +189,7 @@ def test_fermat_and_mersenne_are_actual_symbolic_radix_compilations_not_material
     assert lazy_f5.factor_witness == 641
     primality = lazy_f5.primality
     assert primality is not None and primality.status == "composite"
-    assert primality.specialization_raw_squarings == 0
+    assert primality.specialization_raw_squarings is None
     assert lazy_f5.source_guard.failure_bit is True
 
     mersenne = compiler.compile_diagnostic(
@@ -316,7 +316,7 @@ def test_special_theorem_query_defers_then_checks_available_evidence() -> None:
     f5 = compiler.resolve_special_theorem("fermat", 5)
     assert f5.factor_witness == 641
     assert f5.primality is not None and f5.primality.status == "composite"
-    assert f5.primality.specialization_raw_squarings == 0
+    assert f5.primality.specialization_raw_squarings is None
     assert f5.source_guard.failure_bit is True
 
     raw = compiler.compile_diagnostic(

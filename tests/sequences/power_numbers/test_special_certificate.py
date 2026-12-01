@@ -20,7 +20,7 @@ def test_admitted_depth_certificates_use_checked_sources() -> None:
     for n in (0, 1, 2):
         cert = fermat_depth_certificate(n)
         assert cert.status == "prime"
-        assert cert.specialization_raw_squarings == 0
+        assert cert.specialization_raw_squarings is None
         assert cert.carrier_enumeration == "not-performed"
     for n in (1, 2, 3):
         cert = fermat_depth_certificate(n)
@@ -36,7 +36,7 @@ def test_admitted_depth_certificates_use_checked_sources() -> None:
     assert f6.specialization_raw_squarings == (
         F6_BASE_THREE_ANNIHILATOR.exponent.bit_length() - 1 + 8
     )
-    assert f6.construction_raw_squarings == 0
+    assert f6.construction_raw_squarings is None
     assert f6.carrier_enumeration == "not-performed"
 
     assert mersenne_depth_certificate(2).status == "prime"
@@ -47,7 +47,7 @@ def test_admitted_depth_certificates_use_checked_sources() -> None:
         cert = mersenne_depth_certificate(p)
         assert cert.status == "prime"
         assert cert.method == "terminal-threshold:mersenne-order-divisor-sqrt-bound"
-        assert cert.specialization_raw_squarings == 0
+        assert cert.specialization_raw_squarings is None
         assert cert.carrier_enumeration == "not-performed"
     # Composite exponents are still rejected by the cheap symbolic exponent theorem.
     assert mersenne_depth_certificate(9).status == "composite"
@@ -149,7 +149,7 @@ def test_no_classical_policy_handles_unavailable_terminal_without_fallback(
                 result.primality.method
                 == "terminal-threshold:unavailable-test-extractor"
             )
-            assert result.primality.specialization_raw_squarings == 0
+            assert result.primality.specialization_raw_squarings is None
 
 
 def test_no_classical_policy_preserves_independently_decided_branches() -> None:

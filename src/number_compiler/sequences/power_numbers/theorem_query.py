@@ -152,6 +152,7 @@ def fermat_terminal(
                 "prime",
                 FERMAT_FOUR_SIGNED_ROTATION_METHOD,
                 construction_raw_squarings=certificate.construction_raw_squarings,
+                specialization_raw_squarings=0,
                 scalable_construction=certificate.scalable_construction,
             )
             or certificate.factor_witness is not None
