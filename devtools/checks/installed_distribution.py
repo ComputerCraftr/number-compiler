@@ -407,7 +407,7 @@ assert mahler_metrics['schema_version'] == 9
 assert mahler_metrics['construction']['source_image_adapter_registrations'] == 1
 assert mahler_metrics['construction']['arithmetic_result_publications'] == 1
 assert mahler_metrics['projection']['publications'] == 1
-assert mahler_metrics['observations']['physical_roof_evaluations'] is None
+assert 'physical_roof_evaluations' not in mahler_metrics['observations']
 assert mahler_metrics['observations']['mahler_source_composed_image_reads'] == 1
 assert mahler_metrics['observations']['mahler_associated_action_demands'] == 1
 assert mahler_metrics['observations']['mahler_root_shell_projections'] == 1
