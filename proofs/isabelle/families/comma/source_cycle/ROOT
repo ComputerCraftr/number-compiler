@@ -641,3 +641,8 @@ session Comma_Source_Cycle_Release in "release/comma_source_cycle_release" = Com
     Comma_Compiled_Point_Elapsed
     Comma_Source20_Prelude_Recipe
   theories Comma_Source_Cycle_Release
+
+session Comma_Source_Cycle_Decimal_Cut in "writer/comma_source_cycle_decimal_cut" = Comma_Source_Cycle_Release +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_Entry_Source
+  theories Comma_Source_Cycle_Decimal_Cut
