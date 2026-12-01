@@ -18,6 +18,7 @@ observer. They are NOT periods of the mixed-adic or complete physical word.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
 from math import gcd
@@ -146,7 +147,12 @@ def source_entry(
 
 
 def source_entry_word(
-    seed: int, max_prefix: int, *, max_state_bits: int
+    seed: int,
+    max_prefix: int,
+    *,
+    max_state_bits: int,
+    on_width_delta: Callable[[int, int], None] | None = None,
+    on_source_read: Callable[[int], None] | None = None,
 ) -> tuple[SourceEntry, tuple[int, ...], int] | None:
     """Return the C0 entry with its same-source LSD word and literal work."""
     require_integer(seed, "mixed-adic seed", 0)
@@ -157,10 +163,14 @@ def source_entry_word(
     certified_edge_action()
     x = seed
     work = 0
+    previous_width: int | None = None
     for n in range(max_prefix + 1):
         if x.bit_length() > max_state_bits:
             return None
         digits = digits_lsd(x, 10)
+        if previous_width is not None and on_width_delta is not None:
+            on_width_delta(n - 1, len(digits) - previous_width)
+        previous_width = len(digits)
         if len(digits) >= 5:
             edge = (digits[-1], digits[-2], digits[1], digits[0])
             if edge in _EDGE_INDEX:
@@ -171,6 +181,8 @@ def source_entry_word(
                 return entry, digits, work
         if n != max_prefix:
             work += len(digits)
+            if on_source_read is not None:
+                on_source_read(len(digits))
             x = 2 * value_from_lsd_digits(reversed(digits), 10)
     return None
 
