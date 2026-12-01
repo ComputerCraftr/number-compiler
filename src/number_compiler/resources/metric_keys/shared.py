@@ -10,7 +10,6 @@ ANTIHYDRA_DIGIT_CONVERSION_OPERAND_BITS: Final = (
     "antihydra_digit_conversion_operand_bits"
 )
 ANTIHYDRA_DIGIT_CONVERSION_REQUESTS: Final = "antihydra_digit_conversion_requests"
-BOUND_RESPONSE_GUARD_VISITS: Final = "bound_response_guard_visits"
 BOUNDARY_TILE_LEASE_PEAK: Final = "boundary_tile_lease_peak"
 CAUSAL_EXTENT_DISCHARGED_BY_BEHAVIOR: Final = "causal_extent_discharged_by_behavior"
 CAUSAL_INTERFACE_RESULT_PUBLICATIONS: Final = "causal_interface_result_publications"
@@ -19,7 +18,6 @@ COLLATZ_INITIAL_ROOT_SKIPPED_TICKS: Final = "collatz_initial_root_skipped_ticks"
 COMPOSITION_CACHE_HITS: Final = "composition_cache_hits"
 COMPOSITION_EVALUATIONS: Final = "composition_evaluations"
 COMPOSITION_REQUESTS: Final = "composition_requests"
-DIAMOND_IMAGE_NORMALIZED_REQUESTS: Final = "diamond_image_normalized_requests"
 DIAMOND_TEMPORAL_COMPOSITION_EVALUATIONS: Final = (
     "diamond_temporal_composition_evaluations"
 )

@@ -95,7 +95,6 @@ class PrimeRankSelectMetrics:
     shared_cache_misses: int = 0
     shared_cache_entries: int | None = None
     shared_cache_bytes: int | None = None
-    request_allocations: int | None = None  # No cumulative allocation instrument.
     shared_cache_evictions: int = 0
     shared_cache_bypasses: int = 0
     shared_cache_publications: int = 0
@@ -884,7 +883,6 @@ def _nth_prime_at_or_after(
             shared_misses,
             shared_entries,
             shared_bytes,
-            None,
             shared_evictions,
             shared_bypasses,
             shared_publications,

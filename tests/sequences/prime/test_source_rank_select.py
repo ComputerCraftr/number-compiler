@@ -250,7 +250,7 @@ def test_process_reuse_keeps_source_discovery_warm_but_not_an_endpoint_cache() -
         assert warm.shared_cache_hits > 0
         assert warm.shared_cache_misses == 0
         assert warm.dag_states == 0
-        assert warm.request_allocations is None
+        assert not hasattr(warm, "request_allocations")
         assert warm.retained_entries == warm.factor_stages
         # Selection still performs each rank descent; only qualified Phi roots
         # and source-prefix evidence are retained.
