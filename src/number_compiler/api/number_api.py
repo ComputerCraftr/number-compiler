@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from collections.abc import Callable, Hashable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import ceil, log2
 from typing import TYPE_CHECKING, TypeVar
 
@@ -33,6 +33,7 @@ from number_compiler.resources.metric_keys import shared as _shared_metrics
 from number_compiler.resources.output_stream_metrics import measured_output_stream
 
 if TYPE_CHECKING:
+    from number_compiler.api.query_types import AntihydraTermQuery
     from number_compiler.arithmetic.formula.formula import FormulaRoot
     from number_compiler.arithmetic.functions.state_reduction import (
         ReverseAddGrowthState,
@@ -41,6 +42,7 @@ if TYPE_CHECKING:
     from number_compiler.resources.temporal_diagnostic_records import (
         TemporalExecutionDiagnostics,
     )
+    from number_compiler.sequences.antihydra.gain_hasse import GainCoefficient
     from number_compiler.sequences.antihydra.runtime import AntihydraArithmeticTerm, Run
     from number_compiler.sequences.collatz.execution.block_power import (
         PoweredCollatzTerm,
@@ -592,6 +594,31 @@ class NumberCompiler:
         if digit_index < 0:
             raise IndexError(digit_index)
         return self.project(query).digit(digit_index)
+
+    def project_antihydra_gain_coefficient(
+        self,
+        query: AntihydraTermQuery,
+        order: int,
+        precision: int,
+        *,
+        shifted: bool = False,
+        max_work: int = 1_000_000,
+    ) -> GainCoefficient:
+        """Read one scaled-numerator coefficient using the bounded source owner."""
+        from number_compiler.api.query_types import AntihydraTermQuery
+        from number_compiler.arithmetic.fields.gain_coefficient import (
+            gain_prefix_extent,
+        )
+
+        if type(query) is not AntihydraTermQuery:
+            raise TypeError("gain coefficient requires an AntihydraTermQuery")
+        extent = gain_prefix_extent(query.index, order, precision)
+        prefix = self.project(replace(query, index=extent)).payload
+        if not isinstance(prefix, AntihydraTermPayload):
+            raise TypeError("gain coefficient received a foreign source")
+        return prefix.term.gain_coefficient(
+            query.index, order, precision, shifted=shifted, max_work=max_work
+        )
 
     def project_reverse_add_growth_state(
         self,

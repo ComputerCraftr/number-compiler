@@ -3,7 +3,10 @@
 from dataclasses import replace
 
 from number_compiler.api.cli_types import AntihydraObservationOptions
-from number_compiler.api.family_observation_views import family_observation_views
+from number_compiler.api.family_observation_views import (
+    NORMALIZED_RESIDUE_OPTIONS,
+    family_observation_views,
+)
 from number_compiler.api.family_types import (
     AdapterBinding,
     FamilyCapability,
@@ -44,6 +47,8 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                 ObservationId.TEMPORAL_SPACETIME,
                 ObservationId.TEMPORAL_DIAGONAL_CARRY,
                 ObservationId.ARITHMETIC_HASSE,
+                ObservationId.ARITHMETIC_GAIN_HASSE,
+                ObservationId.ARITHMETIC_NORMALIZED_RESIDUE,
                 ObservationId.ARITHMETIC_HENSEL,
                 ObservationId.ARITHMETIC_MAHLER,
                 ObservationId.ARITHMETIC_CONTINUED_FRACTION,
@@ -87,6 +92,12 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                 "continued_fraction_temporal_band",
                 "continued_fraction_max_coefficients",
                 "physical_certificate",
+                "gain_order",
+                "gain_bits",
+                "gain_coordinate",
+                "gain_max_work",
+                "normalized_steps",
+                "normalized_bits",
             ),
         ),
         observer_options=tuple(
@@ -104,7 +115,46 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
             else (name, option)
             for name, option in common_options
         )
+        + NORMALIZED_RESIDUE_OPTIONS
         + (
+            (
+                "gain_max_work",
+                OptionSpec(
+                    1_000_000,
+                    (ObservationId.ARITHMETIC_GAIN_HASSE,),
+                    flag_name="arithmetic_gain_max_work",
+                    help="upper bound on charged gain receiver work units",
+                ),
+            ),
+            (
+                "gain_order",
+                OptionSpec(
+                    0,
+                    (ObservationId.ARITHMETIC_GAIN_HASSE,),
+                    flag_name="arithmetic_gain_order",
+                    help="selected gain-variable Hasse coefficient order",
+                ),
+            ),
+            (
+                "gain_bits",
+                OptionSpec(
+                    32,
+                    (ObservationId.ARITHMETIC_GAIN_HASSE,),
+                    flag_name="arithmetic_gain_bits",
+                    help="gain coefficient precision in binary bits",
+                ),
+            ),
+            (
+                "gain_coordinate",
+                OptionSpec(
+                    "total",
+                    (ObservationId.ARITHMETIC_GAIN_HASSE,),
+                    value_kind=OptionValueKind.CHOICE,
+                    choices=("total", "excess"),
+                    flag_name="arithmetic_gain_coordinate",
+                    help="scaled numerator of the total H or the excess H−8",
+                ),
+            ),
             (
                 "physical_certificate",
                 OptionSpec(

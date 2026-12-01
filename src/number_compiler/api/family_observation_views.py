@@ -1,11 +1,32 @@
 """Result-view contracts used by the canonical family registry."""
 
-from number_compiler.api.observation_types import SelectorId
+from number_compiler.api.observation_types import ObservationId, OptionSpec, SelectorId
 from number_compiler.api.observation_views import ObservationView as View
 from number_compiler.api.observation_views import ViewSpec
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
 
 _TICKS = "physical-recurrence-ticks"
+
+NORMALIZED_RESIDUE_OPTIONS = (
+    (
+        "normalized_steps",
+        OptionSpec(
+            0,
+            (ObservationId.ARITHMETIC_NORMALIZED_RESIDUE,),
+            flag_name="arithmetic_normalized_steps",
+            help="steps from the admitted source in this family's normalized clock",
+        ),
+    ),
+    (
+        "normalized_bits",
+        OptionSpec(
+            32,
+            (ObservationId.ARITHMETIC_NORMALIZED_RESIDUE,),
+            flag_name="arithmetic_normalized_bits",
+            help="binary precision for the normalized cyclic residue",
+        ),
+    ),
+)
 
 
 def family_observation_views(family: FamilyId) -> tuple[ViewSpec, ...]:

@@ -215,6 +215,13 @@ class FiveReverseObservationOptions:
         )
 
 
+def _validate_normalized_residue(steps: int, bits: int) -> None:
+    require_integer(steps, "--arithmetic-normalized-steps", 0)
+    require_integer(bits, "--arithmetic-normalized-bits", 1, 4096)
+    if steps.bit_length() > 4097:
+        raise ValueError("normalized steps exceed the 4097-bit coordinate budget")
+
+
 @dataclass(frozen=True, slots=True)
 class CollatzTermObservationOptions:
     info: tuple[ObservationId, ...] = ()
@@ -224,9 +231,13 @@ class CollatzTermObservationOptions:
     clock_max_digits: int = 4096
     carry_bellman_cuts: tuple[int, ...] = (1,)
     carry_bellman_horizon: int = 1
+    normalized_steps: int = 0
+    normalized_bits: int = 32
 
     def __post_init__(self) -> None:
         _validate_info_names(self.info)
+        if ObservationId.ARITHMETIC_NORMALIZED_RESIDUE in self.info:
+            _validate_normalized_residue(self.normalized_steps, self.normalized_bits)
         if ObservationId.TEMPORAL_CARRY_BELLMAN in self.info:
             require_integer(
                 self.carry_bellman_horizon, "--temporal-bellman-horizon", 0, 4096
@@ -306,9 +317,25 @@ class AntihydraObservationOptions:
     continued_fraction_temporal_band: tuple[int, ...] | None = None
     continued_fraction_max_coefficients: int | None = None
     physical_certificate: str | None = None
+    gain_order: int = 0
+    gain_bits: int = 32
+    gain_coordinate: str = "total"
+    gain_max_work: int = 1_000_000
+    normalized_steps: int = 0
+    normalized_bits: int = 32
 
     def __post_init__(self) -> None:
         _validate_info_names(self.info)
+        if ObservationId.ARITHMETIC_NORMALIZED_RESIDUE in self.info:
+            _validate_normalized_residue(self.normalized_steps, self.normalized_bits)
+        if ObservationId.ARITHMETIC_GAIN_HASSE in self.info:
+            require_integer(self.gain_order, "--arithmetic-gain-order", 0)
+            require_integer(self.gain_bits, "--arithmetic-gain-bits", 1)
+            require_integer(
+                self.gain_max_work, "--arithmetic-gain-max-work", 0, 1_000_000
+            )
+            if self.gain_coordinate not in ("total", "excess"):
+                raise ValueError("--arithmetic-gain-coordinate must be total or excess")
         path = self.physical_certificate
         if path is not None:
             if type(path) is not str or not path or "\0" in path:

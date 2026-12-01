@@ -17,7 +17,10 @@ from number_compiler.api.cli_types import (
     ReverseAddObservationOptions,
     SpecialObservationOptions,
 )
-from number_compiler.api.family_observation_views import family_observation_views
+from number_compiler.api.family_observation_views import (
+    NORMALIZED_RESIDUE_OPTIONS,
+    family_observation_views,
+)
 from number_compiler.api.family_types import (
     AdapterBinding,
     AdmitObserver,
@@ -557,6 +560,7 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
                 ObservationId.TEMPORAL_CARRY_BELLMAN,
                 ObservationId.TEMPORAL_MACRO,
                 ObservationId.TEMPORAL_INNOVATION_BORROW,
+                ObservationId.ARITHMETIC_NORMALIZED_RESIDUE,
             ),
             (
                 ObservationId.TEMPORAL_CLOCK,
@@ -584,6 +588,8 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
                 "clock_max_digits",
                 "carry_bellman_cuts",
                 "carry_bellman_horizon",
+                "normalized_steps",
+                "normalized_bits",
             ),
         ),
         event_observation=ObservationValueBinding(
@@ -727,7 +733,8 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
                     flag_name="temporal_clock_max_digits",
                 ),
             ),
-        ),
+        )
+        + NORMALIZED_RESIDUE_OPTIONS,
         bounded_observations=(ObservationId.TEMPORAL_CLOCK,),
         clock_budget=(
             ObservationId.TEMPORAL_CLOCK,

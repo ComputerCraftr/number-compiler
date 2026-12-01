@@ -149,6 +149,24 @@ def publish_observation(
     return result
 
 
+def publish_normalized_residue(
+    context: QueryContext, value: int | None, steps: int, bits: int, step_unit: str
+) -> Packet:
+    fields: dict[str, object] = {
+        "steps": steps,
+        "step_unit": step_unit,
+        "precision_bits": bits,
+    }
+    if value is None:
+        fields["status"] = OutputStatus.UNKNOWN.value
+        fields["reason"] = "no certified cyclic source covers the requested cut"
+    else:
+        fields["value"] = value
+    return publish_observation(
+        context, ObservationId.ARITHMETIC_NORMALIZED_RESIDUE, fields
+    )
+
+
 def publish_views(
     context: QueryContext, name: ObservationId, packets: Mapping[View, Packet]
 ) -> Packet:
@@ -446,6 +464,8 @@ def admit_collatz(context: QueryContext) -> None:
     if request.selector is not SelectorId.NTH or not request.observations.info:
         return
     options = observation_options(context, CollatzTermObservationOptions)
+    if ObservationId.ARITHMETIC_NORMALIZED_RESIDUE in options.info and request.index:
+        raise ValueError("Collatz normalized residue starts at the seed (--nth 0)")
     if ObservationId.TEMPORAL_CLOCK not in options.info or request.index == 0:
         return
     from number_compiler.api.number_api import PoweredCollatzTermPayload
@@ -524,6 +544,20 @@ def observe_collatz(context: QueryContext, name: ObservationId) -> Packet:
     execution = request.execution
     if not isinstance(execution, CollatzTermQuery):
         raise TypeError("term observer received a non-term Collatz query")
+    if name is ObservationId.ARITHMETIC_NORMALIZED_RESIDUE:
+        from number_compiler.sequences.collatz.carry_boundary.cyclic_receiving import (
+            certified_cyclic_normalized_residue,
+        )
+
+        steps, bits = term_options.normalized_steps, term_options.normalized_bits
+        value = (
+            certified_cyclic_normalized_residue(execution.seed, steps, bits)
+            if steps
+            else execution.seed % (1 << bits)
+        )
+        return publish_normalized_residue(
+            context, value, steps, bits, "normalized-collatz"
+        )
     from number_compiler.api.number_api import PoweredCollatzTermPayload
 
     payload = context.term.payload

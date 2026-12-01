@@ -142,6 +142,8 @@ class ObservationId(StrEnum):
     ARITHMETIC_RADIX25_SHIFT = "arithmetic.radix25-shift"
     ARITHMETIC_TWISTED = "arithmetic.twisted"
     ARITHMETIC_HASSE = "arithmetic.hasse"
+    ARITHMETIC_GAIN_HASSE = "arithmetic.gain-hasse"
+    ARITHMETIC_NORMALIZED_RESIDUE = "arithmetic.normalized-residue"
     ARITHMETIC_HENSEL = "arithmetic.hensel"
     ARITHMETIC_MAHLER = "arithmetic.mahler"
     ARITHMETIC_CONTINUED_FRACTION = "arithmetic.continued-fraction"
@@ -295,6 +297,8 @@ _CATEGORIES: Final[dict[ObservationCategory, tuple[ObservationId, ...]]] = {
         ObservationId.ARITHMETIC_RADIX25_SHIFT,
         ObservationId.ARITHMETIC_TWISTED,
         ObservationId.ARITHMETIC_HASSE,
+        ObservationId.ARITHMETIC_GAIN_HASSE,
+        ObservationId.ARITHMETIC_NORMALIZED_RESIDUE,
         ObservationId.ARITHMETIC_HENSEL,
         ObservationId.ARITHMETIC_MAHLER,
         ObservationId.ARITHMETIC_CONTINUED_FRACTION,

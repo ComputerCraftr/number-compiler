@@ -13,6 +13,7 @@ from number_compiler.api.cli_types import AntihydraObservationOptions
 from number_compiler.api.observation_adapters import (
     Packet,
     observation_options,
+    publish_normalized_residue,
     publish_observation,
     publish_views,
 )
@@ -45,6 +46,11 @@ _TAPE_OBSERVATIONS = frozenset(
     {ObservationId.ARITHMETIC_TWISTED, ObservationId.SPATIAL_TAPE}
 )
 _TAPE_AND_FACTOR_OBSERVATIONS = _TAPE_OBSERVATIONS | {ObservationId.ARITHMETIC_FACTOR}
+_INDEPENDENT_OBSERVATIONS = {
+    ObservationId.ARITHMETIC_CONTINUED_FRACTION,
+    ObservationId.ARITHMETIC_GAIN_HASSE,
+    ObservationId.SAFETY_CERTIFICATE,
+}
 
 
 def prepare_antihydra(context: QueryContext, term: ProjectedNumberTerm) -> None:
@@ -64,9 +70,11 @@ def admit_antihydra(context: QueryContext) -> None:
 
     if context.request.family is not FamilyId.ANTIHYDRA:
         raise TypeError("Antihydra query received a foreign context")
-    if context.request.presentation.no_value and context.request.observations.info in (
-        (ObservationId.ARITHMETIC_CONTINUED_FRACTION,),
-        (ObservationId.SAFETY_CERTIFICATE,),
+    information = context.request.observations.info
+    if (
+        context.request.presentation.no_value
+        and information
+        and _INDEPENDENT_OBSERVATIONS.issuperset(information)
     ):
         return
     term = context.raw_projected_term()
@@ -76,6 +84,52 @@ def admit_antihydra(context: QueryContext) -> None:
 
 def observe_antihydra(context: QueryContext, name: ObservationId) -> Packet:
     options = observation_options(context, AntihydraObservationOptions)
+    if name is ObservationId.ARITHMETIC_GAIN_HASSE:
+        from number_compiler.api.query_types import AntihydraTermQuery
+
+        query = context.request.execution
+        if type(query) is not AntihydraTermQuery:
+            raise TypeError("gain coefficient received a foreign Antihydra query")
+        coefficient = context.compiler.project_antihydra_gain_coefficient(
+            query,
+            options.gain_order,
+            options.gain_bits,
+            shifted=options.gain_coordinate == "excess",
+            max_work=options.gain_max_work,
+        )
+        return publish_observation(
+            context,
+            name,
+            {
+                **asdict(coefficient),
+                "order": options.gain_order,
+                "precision_bits": options.gain_bits,
+                "coordinate": options.gain_coordinate,
+                "scale": "dyadic-numerator",
+                "gain_point": 3,
+            },
+        )
+    if name is ObservationId.ARITHMETIC_NORMALIZED_RESIDUE:
+        from number_compiler.api.number_api import AntihydraTermPayload
+        from number_compiler.sequences.antihydra.mahler_harmonic_ring import (
+            MahlerFixedOddHarmonicRing,
+        )
+
+        payload = context.term.payload
+        if not isinstance(payload, AntihydraTermPayload):
+            raise TypeError("Mahler normalized residue received a foreign source")
+        source = payload.term.result().h - 1
+        steps, bits = options.normalized_steps, options.normalized_bits
+        residue = None
+        if not steps:
+            residue = source % (1 << bits)
+        elif source % 2:
+            ring = MahlerFixedOddHarmonicRing.from_source(source)
+            if steps <= ring.defect_valuation:
+                residue = ring.binary_residue_at(bits, steps)
+        return publish_normalized_residue(
+            context, residue, steps, bits, "centered-mahler"
+        )
     if name is ObservationId.SAFETY_CERTIFICATE:
         from number_compiler.sequences.antihydra.physical_certificate import (
             registered_physical_result,
