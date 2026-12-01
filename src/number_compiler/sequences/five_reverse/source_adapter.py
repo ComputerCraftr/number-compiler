@@ -382,6 +382,11 @@ class FiveReverseSourceAdapter:
         self.term.check_open()
         self.validate_action(FiveReverseAction(steps))
         self.validate_payload(source)
+        from .uniform_band import uniform_band_endpoint
+
+        whole_band = uniform_band_endpoint(self, source, steps)
+        if whole_band is not None:
+            return whole_band
         if (
             steps >= _MIN_PACKED_STEPS
             and self.ledger.max_nodes is None
