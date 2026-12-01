@@ -16,6 +16,9 @@ from number_compiler.arithmetic.contracts.block_effect import BlockContextBudget
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import comma as keys
 from number_compiler.resources.process_cache import clear_process_cache
+from number_compiler.resources.temporal_diagnostics import (
+    collect_temporal_diagnostics_snapshot,
+)
 from number_compiler.sequences.comma import source_cycle_store as cycle
 from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
 from number_compiler.sequences.comma.source_cycle_index import (
@@ -75,17 +78,27 @@ def test_cold_query_reads_only_demanded_blocks(
     eager = cycle.load_registered_source_cycle(charge_work=_ignore)
     actual = RankFreeCommaTerm(index, shared_cache=False)
     try:
+        before = collect_temporal_diagnostics_snapshot(actual.ledger).comma
+        assert before.index_read_bytes is before.writer_completions is None
         assert actual.materialize() == eager.nth(
             index - 1, charge_work=_ignore, charge_bits=_ignore
         )
-        counters = actual.ledger.counters
-        assert counters.get(keys.COMMA_INDEX_ROUND_DECODES, 0) == rounds
-        assert counters.get(keys.COMMA_INDEX_PREFIX_DECODES, 0) == prefixes
-        assert counters.get(keys.COMMA_INDEX_CYCLE_DECODES, 0) == 0
-        assert counters[keys.COMMA_INDEX_BLOCK_READ_BYTES] < 4_000
+        cold = collect_temporal_diagnostics_snapshot(actual.ledger).comma
+        assert cold.index_read_bytes == len(
+            files("number_compiler").joinpath(INDEX_ASSET).read_bytes()
+        )
+        assert cold.index_round_decodes == rounds
+        assert cold.index_prefix_decodes == prefixes
+        assert cold.index_cycle_decodes == 0
+        assert cold.index_block_read_bytes is not None
+        assert 0 < cold.index_block_read_bytes < 4_000
+        assert cold.writer_completions == 1 and cold.resolved_value_hits == 0
         assert tuple(actual.iter_digits()) == tuple(
             map(int, str(actual.materialize())[::-1])
         )
+        warm = collect_temporal_diagnostics_snapshot(actual.ledger).comma
+        assert warm.index_block_read_bytes == cold.index_block_read_bytes
+        assert warm.writer_completions == 1 and warm.resolved_value_hits == 2
     finally:
         actual.close()
     assert actual.ledger.nodes == actual.ledger.entries == 0
@@ -104,7 +117,7 @@ def test_repeat_and_shared_block_hits_and_cache_generation() -> None:
         later = second.load_registered(charge_work=_ignore)
         assert later.nth(19999, charge_work=_ignore, charge_bits=_ignore) == 1039404
         assert second.ledger.counters[keys.COMMA_INDEX_SHARED_BLOCK_HITS] == 2
-        assert second.ledger.counters.get(keys.COMMA_INDEX_BLOCK_READ_BYTES, 0) == 0
+        assert second.ledger.counters[keys.COMMA_INDEX_BLOCK_READ_BYTES] == 0
         clear_process_cache()
         with pytest.raises(PermissionError, match="stale source-cycle"):
             initial.require_active()

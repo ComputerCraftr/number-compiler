@@ -118,6 +118,25 @@ def main() -> None:
     assert compact_status["index"] == {"encoding": "power10", "exponent": 0}
     assert compact_status["value"] is None
 
+    admission_only = cli(
+        "--nth", "1", "--no-value", "--info", "metrics", "--format", "json"
+    )
+    assert admission_only.returncode == 0, admission_only.stderr
+    initial_work = json.loads(admission_only.stdout)["info"]["metrics"][
+        "execution_metrics"
+    ]["comma"]
+    assert initial_work.get("index_read_bytes") is None
+    assert initial_work.get("writer_completions") is None
+    for index, decoded_rounds in ((1, 0), (20000, 2), (412987860, 6)):
+        rendered = cli("--nth", str(index), "--info", "metrics")
+        assert rendered.returncode == 0, rendered.stderr
+        assert rendered.stdout.strip() == dict(CASES)[index]
+        work = json.loads(rendered.stderr)["metrics"]["execution_metrics"]["comma"]
+        assert 0 < work["index_block_read_bytes"] < 4000
+        assert work["index_round_decodes"] == decoded_rounds
+        assert work["index_cycle_decodes"] == work["index_shared_block_hits"] == 0
+        assert work["writer_completions"] == 1
+
     from number_compiler.resources.metric_keys import comma as keys
     from number_compiler.sequences.comma import source_cycle_store as store
     from number_compiler.sequences.comma.arithmetic import comma_children

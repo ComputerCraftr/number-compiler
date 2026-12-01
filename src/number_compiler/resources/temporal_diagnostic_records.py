@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from number_compiler.resources.cellular_diagnostics import CellularTemporalWork
+from number_compiler.resources.metric_keys import comma as _comma_keys
 from number_compiler.resources.reuse_diagnostics import (
     CompleteActionReuse,
     TemporalReuseLane,
+)
+from number_compiler.resources.reuse_diagnostics import (
+    measured_count as _count,
 )
 
 METRICS_SCHEMA_VERSION = 8
@@ -290,6 +295,152 @@ class TemporalCommaWork:
     certificate_cache_publications: int | None = None
     budget_refusals: int | None = None
     certificate_budget_refusals: int | None = None
+    index_read_bytes: int | None = None
+    index_block_read_bytes: int | None = None
+    index_shared_block_hits: int | None = None
+    index_cycle_decodes: int | None = None
+    index_prefix_decodes: int | None = None
+    index_round_hits: int | None = None
+    index_round_decodes: int | None = None
+    writer_completions: int | None = None
+    resolved_value_hits: int | None = None
+
+    @classmethod
+    def from_counters(cls, counters: Mapping[str, int]) -> TemporalCommaWork:
+        return cls(
+            operations=_count(counters, _comma_keys.COMMA_WORK),
+            binary_compositions=_count(counters, "comma_binary_composition_work"),
+            transfer_constructions=_count(
+                counters, _comma_keys.COMMA_TRANSFER_CONSTRUCTIONS
+            ),
+            transfer_phase_terms=_count(
+                counters, _comma_keys.COMMA_TRANSFER_PHASE_TERMS
+            ),
+            cycle_rule_evaluations=_count(
+                counters, _comma_keys.COMMA_CYCLE_RULE_EVALUATIONS
+            ),
+            child_candidate_checks=_count(
+                counters, _comma_keys.COMMA_CHILD_CANDIDATE_CHECKS
+            ),
+            seam_predicate_check_bound=_count(
+                counters, _comma_keys.COMMA_SEAM_PREDICATE_CHECKS
+            ),
+            operand_bits=_count(counters, _comma_keys.COMMA_OPERAND_BIT_WORK),
+            represented_phase_cycles=_count(counters, _comma_keys.COMMA_PHASE_CYCLES),
+            powered_image_applications=_count(
+                counters, _comma_keys.COMMA_POWERED_IMAGE_APPLICATIONS
+            ),
+            represented_transitions=_count(
+                counters, _comma_keys.COMMA_REPRESENTED_TRANSITIONS
+            ),
+            evaluated_transitions=_count(
+                counters, _comma_keys.COMMA_EVALUATED_TRANSITIONS
+            ),
+            seam_steps=_count(counters, _comma_keys.COMMA_SCALAR_SEAM_STEPS),
+            relative_guard_checks=_count(
+                counters, _comma_keys.COMMA_RELATIVE_GUARD_CHECKS
+            ),
+            relative_cycle_rebindings=_count(
+                counters, _comma_keys.COMMA_RELATIVE_CYCLE_REBINDINGS
+            ),
+            boundary_template_hits=_count(
+                counters, _comma_keys.COMMA_BOUNDARY_TEMPLATE_HITS
+            ),
+            boundary_template_misses=_count(
+                counters, _comma_keys.COMMA_BOUNDARY_TEMPLATE_MISSES
+            ),
+            boundary_template_publications=_count(
+                counters, _comma_keys.COMMA_BOUNDARY_TEMPLATE_PUBLICATIONS
+            ),
+            boundary_template_retained_nodes=_count(
+                counters, _comma_keys.COMMA_BOUNDARY_TEMPLATE_RETAINED_NODES
+            ),
+            boundary_seal_checks=_count(
+                counters, _comma_keys.COMMA_BOUNDARY_SEAL_CHECKS
+            ),
+            boundary_explicit_audit_component_checks=_count(
+                counters, _comma_keys.COMMA_BOUNDARY_EXPLICIT_AUDIT_COMPONENT_CHECKS
+            ),
+            boundary_explicit_audit_operand_bits=_count(
+                counters, _comma_keys.COMMA_BOUNDARY_EXPLICIT_AUDIT_OPERAND_BITS
+            ),
+            boundary_seal_retained_slots=_count(
+                counters, _comma_keys.COMMA_BOUNDARY_SEAL_RETAINED_SLOTS
+            ),
+            boundary_seal_retained_integer_bits=_count(
+                counters, _comma_keys.COMMA_BOUNDARY_SEAL_RETAINED_INTEGER_BITS
+            ),
+            boundary_prefix_applications=_count(
+                counters, _comma_keys.COMMA_BOUNDARY_PREFIX_APPLICATIONS
+            ),
+            boundary_represented_transitions=_count(
+                counters, _comma_keys.COMMA_BOUNDARY_REPRESENTED_TRANSITIONS
+            ),
+            stream_requests=_count(counters, "comma_stream_requests"),
+            stream_emitted_digits=_count(counters, "comma_stream_emitted_digits"),
+            stream_workspace_peak_slots=_count(
+                counters, "comma_stream_workspace_peak_slots"
+            ),
+            stream_workspace_peak_integer_bits=_count(
+                counters, "comma_stream_workspace_peak_integer_bits"
+            ),
+            certificate_operations=_count(counters, _comma_keys.COMMA_CERTIFICATE_WORK),
+            certificate_sector_entries=_count(
+                counters, _comma_keys.COMMA_CERTIFICATE_SECTOR_ENTRIES
+            ),
+            certificate_boundary_classifications=_count(
+                counters, _comma_keys.COMMA_CERTIFICATE_BOUNDARY_CLASSIFICATIONS
+            ),
+            certificate_candidate_digit_trials=_count(
+                counters, _comma_keys.COMMA_CERTIFICATE_CANDIDATE_DIGIT_TRIALS
+            ),
+            certificate_operand_bits=_count(
+                counters, _comma_keys.COMMA_CERTIFICATE_OPERAND_BIT_WORK
+            ),
+            certificate_read_bytes=_count(
+                counters, _comma_keys.COMMA_CERTIFICATE_READ_BYTES
+            ),
+            certificate_uncompressed_bytes=_count(
+                counters, _comma_keys.COMMA_CERTIFICATE_UNCOMPRESSED_BYTES
+            ),
+            certificate_frontier_peak=_count(
+                counters, _comma_keys.COMMA_CERTIFICATE_FRONTIER_PEAK
+            ),
+            certificate_local_hits=_count(
+                counters, _comma_keys.COMMA_CERTIFICATE_LOCAL_HITS
+            ),
+            certificate_cache_hits=_count(
+                counters, _comma_keys.COMMA_CERTIFICATE_CACHE_HITS
+            ),
+            certificate_cache_misses=_count(
+                counters, _comma_keys.COMMA_CERTIFICATE_CACHE_MISSES
+            ),
+            certificate_cache_bypasses=_count(
+                counters, _comma_keys.COMMA_CERTIFICATE_CACHE_BYPASSES
+            ),
+            certificate_cache_publications=_count(
+                counters, _comma_keys.COMMA_CERTIFICATE_CACHE_PUBLICATIONS
+            ),
+            budget_refusals=_count(counters, _comma_keys.COMMA_BUDGET_REFUSALS),
+            certificate_budget_refusals=_count(
+                counters, _comma_keys.COMMA_CERTIFICATE_BUDGET_REFUSALS
+            ),
+            index_read_bytes=_count(counters, _comma_keys.COMMA_INDEX_READ_BYTES),
+            index_block_read_bytes=_count(
+                counters, _comma_keys.COMMA_INDEX_BLOCK_READ_BYTES
+            ),
+            index_shared_block_hits=_count(
+                counters, _comma_keys.COMMA_INDEX_SHARED_BLOCK_HITS
+            ),
+            index_cycle_decodes=_count(counters, _comma_keys.COMMA_INDEX_CYCLE_DECODES),
+            index_prefix_decodes=_count(
+                counters, _comma_keys.COMMA_INDEX_PREFIX_DECODES
+            ),
+            index_round_hits=_count(counters, _comma_keys.COMMA_INDEX_ROUND_HITS),
+            index_round_decodes=_count(counters, _comma_keys.COMMA_INDEX_ROUND_DECODES),
+            writer_completions=_count(counters, _comma_keys.COMMA_WRITER_COMPLETIONS),
+            resolved_value_hits=_count(counters, _comma_keys.COMMA_RESOLVED_VALUE_HITS),
+        )
 
 
 @dataclass(frozen=True, slots=True)

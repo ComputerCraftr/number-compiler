@@ -145,3 +145,15 @@ COMMA_INDEX_CYCLE_DECODES: Final = "comma_index_cycle_decodes"
 COMMA_INDEX_PREFIX_DECODES: Final = "comma_index_prefix_decodes"
 COMMA_INDEX_ROUND_HITS: Final = "comma_index_round_hits"
 COMMA_INDEX_ROUND_DECODES: Final = "comma_index_round_decodes"
+COMMA_WRITER_COMPLETIONS: Final = "comma_writer_completions"
+COMMA_RESOLVED_VALUE_HITS: Final = "comma_resolved_value_hits"
+
+INDEX_WORK_COUNTERS = (
+    COMMA_INDEX_READ_BYTES,
+    COMMA_INDEX_BLOCK_READ_BYTES,
+    COMMA_INDEX_SHARED_BLOCK_HITS,
+    COMMA_INDEX_CYCLE_DECODES,
+    COMMA_INDEX_PREFIX_DECODES,
+    COMMA_INDEX_ROUND_HITS,
+    COMMA_INDEX_ROUND_DECODES,
+)

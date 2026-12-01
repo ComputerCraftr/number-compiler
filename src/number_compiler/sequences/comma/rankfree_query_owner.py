@@ -174,6 +174,9 @@ class RankFreeCommaTerm:
 
     def resolve_index(self, *, collect_clock: bool = False) -> int:
         with self._lock:
+            self._require_open()
+            self.ledger.bump(comma_keys.COMMA_WRITER_COMPLETIONS, 0)
+            self.ledger.bump(comma_keys.COMMA_RESOLVED_VALUE_HITS, 0)
             self.require_certified_public_prefix()
             lease = self._lease
             if lease is None:
@@ -182,6 +185,7 @@ class RankFreeCommaTerm:
             if self._value is not None and (
                 not collect_clock or self._clock_stats is not None
             ):
+                self.ledger.bump(comma_keys.COMMA_RESOLVED_VALUE_HITS)
                 return self._value
 
             # These are writer-group units, not the legacy image-action counts:
@@ -273,6 +277,7 @@ class RankFreeCommaTerm:
                 self.ledger.bump(comma_keys.COMMA_PHASE_CYCLES, cycles)
                 self.ledger.bump(comma_keys.COMMA_PHASE_PREFIX_TRANSITIONS, prefix)
                 self.ledger.bump(comma_keys.COMMA_SCALAR_SEAM_STEPS, seams)
+            self.ledger.bump(comma_keys.COMMA_WRITER_COMPLETIONS)
             return value
 
     def materialize(self, *, max_bits: int | None = None) -> int:

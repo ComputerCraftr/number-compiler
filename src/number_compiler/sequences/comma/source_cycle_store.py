@@ -483,6 +483,8 @@ class _IndexedSourceCycle:
         self._retained = LedgerReservation(
             ledger, ledger.register("comma-source-cycle-index", "comma_query_artifact")
         )
+        for counter in keys.INDEX_WORK_COUNTERS:
+            ledger.bump(counter, 0)
         try:
             self._index = self._admit_index(root.joinpath(INDEX_ASSET), charge_work)
             with self._open_export() as reader:
@@ -514,11 +516,11 @@ class _IndexedSourceCycle:
             self._retained.reserve(entries=1, nodes=16 + (size + 7) // 8)
             reader.seek(0, SEEK_SET)
             payload = reader.read(size + 1)
+        self.ledger.bump(keys.COMMA_INDEX_READ_BYTES, len(payload))
         if len(payload) != size:
             raise PermissionError(
                 "registered source-cycle index changed during admission"
             )
-        self.ledger.bump(keys.COMMA_INDEX_READ_BYTES, size)
         return decode_source_cycle_index(payload, self.artifact_sha256)
 
     def require_active(self) -> None:
