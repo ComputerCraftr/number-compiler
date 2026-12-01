@@ -56,6 +56,8 @@ class SignedFoldBirthWindow:
             or not 0 <= self.carry_parity_mask <= mask
         ):
             raise ValueError("signed-fold parity mask exceeds demand")
+        if self.birth_parity_mask != self.carry_parity_mask:
+            raise ValueError("binary carry-birth parity identity failed")
         if type(self.carries[-1]) is not int:
             raise TypeError("signed-fold witnesses require exact integers")
         for i, birth in enumerate(self.births):
@@ -71,12 +73,9 @@ class SignedFoldBirthWindow:
                 raise ValueError("invalid signed-fold output digit")
             if birth != self.carries[i] - 2 * self.carries[i + 1]:
                 raise ValueError("unauthenticated carry-cochain birth")
-            if birth & 1 != (self.birth_parity_mask >> i) & 1:
-                raise ValueError("incorrect signed-fold birth parity")
+            # The checked cochain makes the birth and incoming carry congruent.
             if self.carries[i] & 1 != (self.carry_parity_mask >> i) & 1:
                 raise ValueError("incorrect signed-fold carry parity")
-        if self.birth_parity_mask != self.carry_parity_mask:
-            raise ValueError("binary carry-birth parity identity failed")
 
     @property
     def h5(self) -> WalshH5:

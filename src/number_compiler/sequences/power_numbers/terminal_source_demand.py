@@ -51,7 +51,6 @@ from number_compiler.sequences.power_numbers.three_power_joint_quotient import (
     demand_three_power_joint_quotient,
 )
 
-HALO_BOUNDARIES = (1, 2, 3, 5, 6)
 SOURCE_TO_FOLD_GAP = "powered-unwrapped-source-to-global-signed-fold-not-certified"
 FOLD_TO_THRESHOLD_GAP = "signed-halo-to-local-support-threshold-not-certified"
 MAX_EXPLICIT_OBSERVED_LEVEL = 512
@@ -594,7 +593,6 @@ class MersenneTerminalSourceObservations:
 
 __all__ = [
     "FOLD_TO_THRESHOLD_GAP",
-    "HALO_BOUNDARIES",
     "SOURCE_TO_FOLD_GAP",
     "FermatTerminalSourceObservations",
     "MersenneTerminalSourceObservations",
