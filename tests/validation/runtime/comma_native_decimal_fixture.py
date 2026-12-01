@@ -131,6 +131,8 @@ def main() -> None:
         assert kernel is None
     else:
         assert kernel is not None and kernel.backend() == backend
+        assert kernel.pack_collar(b"", 0, 0, b"", 1, 0) == 0
+        assert kernel.render_word(0, 1) == b"0"
         mixed_index, mixed_value = data["mixed"]
         check_native_mixed(int(mixed_index), mixed_value)
         collar_index, collar_value = data["collar"]
