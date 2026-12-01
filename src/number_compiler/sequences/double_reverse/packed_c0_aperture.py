@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from sys import getsizeof
 
 from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
+from number_compiler.resources.metric_keys import double_reverse as _keys
 from number_compiler.sequences.double_reverse.temporal_mixed_adic_consumer import (
     source_entry_word,
 )
@@ -239,11 +240,28 @@ def issue_packed_c0_aperture(
             _set(frontier, index, 1 << digit)
         width = len(digits)
         evaluations = source_cells
-        for _ in range(quartets):
-            evaluations += _quartet(frontier, width)
-            width += 2
-        if tail:
-            evaluations += _quiet_pair(frontier, width)
+        completed_quartets = 0
+        completed_pairs = 0
+        try:
+            for _ in range(quartets):
+                evaluations += _quartet(frontier, width)
+                completed_quartets += 1
+                width += 2
+            if tail:
+                evaluations += _quiet_pair(frontier, width)
+                completed_pairs += 1
+        finally:
+            ledger.bump(_keys.DOUBLE_REVERSE_C0_PACKED_QUARTETS, completed_quartets)
+            ledger.bump(_keys.DOUBLE_REVERSE_C0_PACKED_QUIET_PAIRS, completed_pairs)
+            ledger.bump(_keys.DOUBLE_REVERSE_C0_PACKED_CELL_EVALUATIONS, evaluations)
+            previous_peak = ledger.counters.get(
+                _keys.DOUBLE_REVERSE_C0_PACKED_PEAK_LIVE_BITS, 0
+            )
+            if live_bits > previous_peak:
+                ledger.bump(
+                    _keys.DOUBLE_REVERSE_C0_PACKED_PEAK_LIVE_BITS,
+                    live_bits - previous_peak,
+                )
         if evaluations != estimated:
             raise ArithmeticError("packed C0 frontier work accounting changed")
         known = 0
@@ -261,6 +279,14 @@ def issue_packed_c0_aperture(
         del frontier[packed_length:]
         allocation = getsizeof(frontier) - getsizeof(bytearray())
         live_bits = max(live_bits, 8 * (allocation + packed_length) + startup_bits)
+        previous_peak = ledger.counters.get(
+            _keys.DOUBLE_REVERSE_C0_PACKED_PEAK_LIVE_BITS, 0
+        )
+        if live_bits > previous_peak:
+            ledger.bump(
+                _keys.DOUBLE_REVERSE_C0_PACKED_PEAK_LIVE_BITS,
+                live_bits - previous_peak,
+            )
         if live_bits > max_state_bits:
             return None
         scanned_cells = known + int(known < min(width, _CELLS))

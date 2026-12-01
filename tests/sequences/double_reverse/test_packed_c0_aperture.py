@@ -120,3 +120,24 @@ def test_first_cut_415_source_matches_literal_at_physical_tick_9967() -> None:
     assert ledger.entries == ledger.nodes == 0
     with pytest.raises(IndexError):
         result.digit(448)
+
+
+def test_refused_packed_point_retains_completed_work_and_peak(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.double_reverse import packed_c0_aperture as packed
+
+    ledger = ResourceLedger()
+    monkeypatch.setattr(packed, "_get", lambda *_args: packed._ALL)
+    for _ in range(2):
+        assert (
+            packed.issue_packed_c0_aperture(
+                1, 9, max_steps=9, max_state_bits=4096, ledger=ledger
+            )
+            is None
+        )
+    counters = ledger.counters
+    assert counters["double_reverse_c0_packed_cell_evaluations"] > 0
+    assert counters["double_reverse_c0_packed_peak_live_bits"] == 3904
+    assert counters["double_reverse_c0_packed_quartets"] == 0
+    assert ledger.nodes == ledger.entries == 0

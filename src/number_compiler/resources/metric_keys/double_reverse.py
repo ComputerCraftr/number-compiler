@@ -29,7 +29,9 @@ DOUBLE_REVERSE_C0_PACKED_CELL_EVALUATIONS: Final = (
     "double_reverse_c0_packed_cell_evaluations"
 )
 DOUBLE_REVERSE_C0_PACKED_CHARGED_CELLS: Final = "double_reverse_c0_packed_charged_cells"
-DOUBLE_REVERSE_C0_PACKED_LIVE_BITS: Final = "double_reverse_c0_packed_live_bits"
+DOUBLE_REVERSE_C0_PACKED_PEAK_LIVE_BITS: Final = (
+    "double_reverse_c0_packed_peak_live_bits"
+)
 DOUBLE_REVERSE_C0_SUFFIX_RETURNS_ISSUED: Final = (
     "double_reverse_c0_suffix_returns_issued"
 )

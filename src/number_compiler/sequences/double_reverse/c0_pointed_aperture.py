@@ -471,16 +471,8 @@ class C0PointedOwner:
         ledger.bump(
             _keys.DOUBLE_REVERSE_C0_PACKED_FULL_PREFIX, aperture.physical_prefix_steps
         )
-        ledger.bump(_keys.DOUBLE_REVERSE_C0_PACKED_QUARTETS, aperture.quartet_sweeps)
-        ledger.bump(_keys.DOUBLE_REVERSE_C0_PACKED_QUIET_PAIRS, aperture.quiet_pairs)
-        ledger.bump(
-            _keys.DOUBLE_REVERSE_C0_PACKED_CELL_EVALUATIONS, aperture.mask_evaluations
-        )
         ledger.bump(
             _keys.DOUBLE_REVERSE_C0_PACKED_CHARGED_CELLS, aperture.charged_cells
-        )
-        ledger.bump(
-            _keys.DOUBLE_REVERSE_C0_PACKED_LIVE_BITS, aperture.live_payload_bits
         )
         receipt = _PackedC0Point(aperture, self._verify_suffix_return(aperture))
         self._publish(receipt)
