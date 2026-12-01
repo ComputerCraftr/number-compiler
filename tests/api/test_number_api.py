@@ -270,7 +270,7 @@ def test_unavailable_projection_metrics_do_not_report_prime_work(
     assert "raw_squarings" not in info["metrics"]
     assert (
         info["number-theory.primality"]["certificate"]["specialization_raw_squarings"]
-        == 61
+        == 17
     )
 
 

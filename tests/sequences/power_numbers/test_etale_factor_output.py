@@ -2,7 +2,7 @@ import pytest
 
 from number_compiler.api.sequence_compiler import CanonicalSequenceCompiler
 from number_compiler.sequences.power_numbers.certificate import (
-    FERMAT_SIX_ANNIHILATOR_METHOD,
+    FERMAT_SIX_JOINT_CHARACTER_METHOD,
 )
 from number_compiler.sequences.power_numbers.etale_factor import (
     fermat_additive_etale_frobenius_probe,
@@ -198,7 +198,7 @@ def test_factor_enriches_cached_primality_without_terminal_reconstruction(
     assert base.factor_query_status == "not-requested"
     if is_fermat:
         assert base.primality is not None and base.primality.status == "composite"
-        assert base.primality.method == FERMAT_SIX_ANNIHILATOR_METHOD
+        assert base.primality.method == FERMAT_SIX_JOINT_CHARACTER_METHOD
     expected = theorem_query.resolve_special_theorem(
         family, parameter, collect_etale_factor=True
     )
@@ -237,7 +237,7 @@ def test_factor_enriches_cached_primality_without_terminal_reconstruction(
         assert result.source_guard.failure_bit is True
         assert result.primality is base.primality
         assert result.primality is not None
-        assert result.primality.specialization_raw_squarings == 61
+        assert result.primality.specialization_raw_squarings == 17
     assert base.decided is is_fermat
     assert base.factor_witness is None and base.etale_ring_multiplications is None
     monkeypatch.setattr(etale_factor, "_quadratic_power_pair", forbidden)

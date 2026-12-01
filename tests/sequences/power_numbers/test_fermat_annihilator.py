@@ -7,7 +7,7 @@ import pytest
 
 from number_compiler.sequences.power_numbers.certificate import (
     FERMAT_FIVE_BINOMIAL_FACTOR,
-    FERMAT_SIX_ANNIHILATOR_METHOD,
+    FERMAT_SIX_JOINT_CHARACTER_METHOD,
     fermat_depth_certificate,
 )
 from number_compiler.sequences.power_numbers.fermat_order_witness import (
@@ -68,10 +68,8 @@ def test_live_theorem_consumer_uses_only_admitted_source() -> None:
     result = resolve_special_theorem("fermat", 6)
     assert result.primality is not None
     assert result.primality.status == "composite"
-    assert result.primality.method == FERMAT_SIX_ANNIHILATOR_METHOD
-    assert result.primality.specialization_raw_squarings == (
-        F6_BASE_THREE_ANNIHILATOR.exponent.bit_length() - 1 + 8
-    )
+    assert result.primality.method == FERMAT_SIX_JOINT_CHARACTER_METHOD
+    assert result.primality.specialization_raw_squarings == 17
     assert result.factor_witness is None
     assert fermat_depth_certificate(5).factor_witness == FERMAT_FIVE_BINOMIAL_FACTOR
     assert (
@@ -179,6 +177,9 @@ def test_f4_unavailable_rotation_retains_unknown_cache(
 
     monkeypatch.setattr(
         owner, "check_fermat_signed_rotation", lambda _evidence: (False, 0)
+    )
+    monkeypatch.setattr(
+        owner, "check_fermat_four_joint_rotation", lambda _evidence: (False, 0)
     )
     compiler = CanonicalSequenceCompiler()
     first = compiler.resolve_special_theorem("fermat", 4)

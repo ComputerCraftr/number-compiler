@@ -55,7 +55,10 @@ def test_installed_fermat_six_primality(variable: str) -> None:
     assert "etale_ring_multiplications" not in packet
     certificate = packet["certificate"]
     assert certificate["certificate_report_version"] == 3
-    assert certificate["specialization_raw_squarings"] == 61
+    assert certificate["specialization_raw_squarings"] == 17
+    assert certificate["certificate_squaring_scope"] == (
+        "explicit-projected-root-and-ratio-checks; modular-pow-internals-excluded"
+    )
     for retired in (
         "construction_states",
         "carrier_states_enumerated",
@@ -63,5 +66,5 @@ def test_installed_fermat_six_primality(variable: str) -> None:
     ):
         assert retired not in certificate
     assert packet["status"] == "composite"
-    assert packet["method"] == "fermat-preissued-annihilator-contradiction"
+    assert packet["method"] == "fermat-joint-9-over-5-character"
     assert packet["factor_witness"] is None

@@ -23,3 +23,8 @@ session Etale_Primary_Carry in etale = "HOL-Number_Theory" +
     Twisted_Support_Observers
     Runtime_Cylinder_Refinement
     Cylinder_Vector_Refinement
+
+session Fermat_Joint_Character_Check in joint_character = "HOL-Number_Theory" +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Fermat_Joint_Character

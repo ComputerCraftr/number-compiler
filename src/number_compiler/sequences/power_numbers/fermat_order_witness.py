@@ -1,4 +1,4 @@
-"""Bounded, preissued annihilator evidence for a Fermat primality demand."""
+"""Bounded source evidence for Fermat primality demands."""
 
 from __future__ import annotations
 
@@ -36,6 +36,81 @@ def _pow_mod(base: int, exponent: int, modulus: int) -> tuple[int, int]:
             base = base * base % modulus
             squares += 1
     return value, squares
+
+
+@dataclass(frozen=True, slots=True)
+class FermatJointCharacterEvidence:
+    """A weighted relation for 9/5, contracted to one projected root."""
+
+    index: int
+    precision: int
+    numerator: int
+    denominator: int
+    root: int
+    rotation: int
+    sign: int
+    ratio_weight: int
+
+
+F5_JOINT_CHARACTER: Final = FermatJointCharacterEvidence(
+    5, 8, 9, 5, 2_751_978_975, 160, -1, 128
+)
+F6_JOINT_CHARACTER: Final = FermatJointCharacterEvidence(
+    6, 9, 9, 5, 12_172_053_738_219_118_948, 128, 1, 256
+)
+
+
+def check_fermat_joint_character(
+    index: int,
+    evidence: FermatJointCharacterEvidence,
+) -> tuple[bool, int]:
+    """Check the compact identity and count the modular squarings it uses.
+
+    If the candidate is prime, raising the identity to 2**(W-precision)
+    kills the signed rotation and the projected root. The ratio side becomes
+    (9/5)**(2**(W-1)) = -1 by quadratic reciprocity for 5. The identity
+    therefore rules out primality without evaluating that terminal power.
+    """
+    if type(index) is not int or type(evidence) is not FermatJointCharacterEvidence:
+        return False, 0
+    if any(
+        type(value) is not int
+        for value in (
+            evidence.index,
+            evidence.precision,
+            evidence.numerator,
+            evidence.denominator,
+            evidence.root,
+            evidence.rotation,
+            evidence.sign,
+            evidence.ratio_weight,
+        )
+    ):
+        return False, 0
+    if (
+        index not in (5, 6)
+        or evidence.index != index
+        or evidence.precision != evidence.index + 3
+        or (evidence.numerator, evidence.denominator) != (9, 5)
+        or evidence.sign not in (-1, 1)
+    ):
+        return False, 0
+    precision = 1 << evidence.precision
+    if (
+        evidence.ratio_weight != precision // 2
+        or not 0 <= evidence.rotation < precision
+    ):
+        return False, 0
+    width = 1 << evidence.index
+    modulus = (1 << width) + 1
+    if not 0 < evidence.root < modulus or gcd(evidence.root, modulus) != 1:
+        return False, 0
+    ratio = evidence.numerator * pow(evidence.denominator, -1, modulus) % modulus
+    turns, phase = divmod(evidence.rotation, width)
+    rotation = evidence.sign * (-1 if turns % 2 else 1) * (1 << phase)
+    root_power, root_squares = _pow_mod(evidence.root, precision, modulus)
+    ratio_power, ratio_squares = _pow_mod(ratio, evidence.ratio_weight, modulus)
+    return root_power == rotation * ratio_power % modulus, root_squares + ratio_squares
 
 
 def check_fermat_annihilator(
@@ -79,6 +154,7 @@ class FermatSignedRotationEvidence:
 
 
 F4_BASE_THREE_SIGNED_ROTATION: Final = FermatSignedRotationEvidence(4, 3, 11, 19)
+F4_JOINT_SIGNED_ROTATION: Final = FermatSignedRotationEvidence(4, 39_324, 11, 13)
 
 
 FERMAT_FOUR_ANCHOR_ASSET: Final = "kernels/fermat_four_source_anchor_v1.json"
@@ -177,6 +253,35 @@ def check_fermat_signed_rotation(
     for _ in range(width - 1 - evidence.anchor_level):
         phase = 2 * phase % (2 * width)
     return phase == width, squares
+
+
+def check_fermat_four_joint_rotation(
+    evidence: FermatSignedRotationEvidence,
+) -> tuple[bool, int]:
+    """Check the joint F4 anchor and transport it to the half-angle phase."""
+    if type(evidence) is not FermatSignedRotationEvidence or any(
+        type(value) is not int
+        for value in (
+            evidence.index,
+            evidence.base,
+            evidence.anchor_level,
+            evidence.phase,
+        )
+    ):
+        return False, 0
+    if (
+        evidence.index != 4
+        or evidence.anchor_level != 11
+        or not 0 <= evidence.phase < 32
+        or (5 * evidence.base - 9) % 65_537 != 0
+        or not 0 < evidence.base < 65_537
+    ):
+        return False, 0
+    source, squares = _pow_mod(evidence.base, 1 << evidence.anchor_level, 65_537)
+    if source != (1 << evidence.phase) % 65_537:
+        return False, squares
+    terminal_phase = (evidence.phase << (14 - evidence.anchor_level)) % 32
+    return terminal_phase in (8, 24), squares
 
 
 def verifies_fermat_composite(evidence: FermatAnnihilatorEvidence) -> bool:

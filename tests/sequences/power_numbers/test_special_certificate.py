@@ -3,12 +3,9 @@ from typing import Never, cast
 import pytest
 
 from number_compiler.sequences.power_numbers.certificate import (
-    FERMAT_SIX_ANNIHILATOR_METHOD,
+    FERMAT_SIX_JOINT_CHARACTER_METHOD,
     fermat_depth_certificate,
     mersenne_depth_certificate,
-)
-from number_compiler.sequences.power_numbers.fermat_order_witness import (
-    F6_BASE_THREE_ANNIHILATOR,
 )
 from number_compiler.sequences.power_numbers.terminal_threshold import (
     SpecialTerminalThresholdResult,
@@ -31,11 +28,9 @@ def test_admitted_depth_certificates_use_checked_sources() -> None:
     assert f3.method == "bounded-boolean-counter-full-coverage-pepin"
     f6 = fermat_depth_certificate(6)
     assert f6.status == "composite"
-    assert f6.method == FERMAT_SIX_ANNIHILATOR_METHOD
+    assert f6.method == FERMAT_SIX_JOINT_CHARACTER_METHOD
     assert f6.factor_witness is None
-    assert f6.specialization_raw_squarings == (
-        F6_BASE_THREE_ANNIHILATOR.exponent.bit_length() - 1 + 8
-    )
+    assert f6.specialization_raw_squarings == 17
     assert f6.construction_raw_squarings is None
     assert f6.carrier_enumeration == "not-performed"
 

@@ -599,9 +599,12 @@ checked integer target and discovery accounting.
 reports `prime` with method `fermat-source-signed-rotation`. Isabelle proves
 the result in [`fermat_four_source_anchor_prime`](../proofs/isabelle/integration/etale/etale/Fermat_Four_Signed_Rotation.thy).
 
-Fermat index 6 resolves as composite by verifying a supplied modular
-annihilator and its gcd with the Fermat exponent. The primality packet
-carries no factor from this certificate.
+Fermat index 6 resolves as composite with
+`fermat-joint-9-over-5-character`. The verifier checks a short modular
+identity that would contradict the behavior of 9 divided by 5 in a prime
+ring. The separate base-3 annihilator is available if the joint receipt
+fails validation. Both certificates make a decision without supplying
+a factor. [Joint-character proof](../proofs/isabelle/integration/etale/joint_character/Fermat_Joint_Character.thy)
 
 ### Collatz finite execution safety
 

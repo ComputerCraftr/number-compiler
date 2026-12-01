@@ -126,7 +126,7 @@ def test_preissued_five_and_six_do_not_enter_shape_search(
     six = certificate.fermat_depth_certificate(6)
     assert (five.status, five.factor_witness) == ("composite", 641)
     assert six.status == "composite"
-    assert six.method == certificate.FERMAT_SIX_ANNIHILATOR_METHOD
+    assert six.method == certificate.FERMAT_SIX_JOINT_CHARACTER_METHOD
 
 
 def test_primality_only_does_not_enter_factor_search(

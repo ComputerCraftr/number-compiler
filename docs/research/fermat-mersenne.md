@@ -17,11 +17,13 @@ double the position four times and land at position 16, which represents
 the source anchor without runtime replay.
 [`Fermat_Four_Signed_Rotation.thy`](../../proofs/isabelle/integration/etale/etale/Fermat_Four_Signed_Rotation.thy).
 
-A checked preissued annihilator proves `F_6` composite. Its primality
-result carries no factor, and a factor request is a separate operation.
+A checked modular relation proves `F_6` composite. It combines a set of
+multiplicative equations into one test involving 9 divided by 5. If the
+number were prime, the relation would make `1` equal to `−1` in its
+remainder arithmetic. A factor request is a separate operation.
 The candidate-derived compact terminal construction remains open for the
 general family. An unavailable classification reports `unknown`.
-[Checked composite theorem](../../proofs/isabelle/integration/etale/etale/Fermat_Annihilator_Composite.thy).
+[Checked composite theorem](../../proofs/isabelle/integration/etale/joint_character/Fermat_Joint_Character.thy)
 
 ## Reading guide
 
@@ -95,9 +97,23 @@ primality authority. Its admitted bounds and measurements are in the
 `F_4` uses the exact source anchor and signed position from its registered
 proof receipt. A separately checked arithmetic fallback records its 11
 source squarings as construction work before applying the signed rotation.
-The live `F_6` consumer verifies a supplied modular annihilator and
-concludes compositeness. `F_5` has a checked proper factor, 641. These
-sources are independently admitted for their stated indices.
+The live `F_6` consumer checks a projected nine-bit character relation. In
+the hypothetical prime ring, the weighted equations reduce to
+`0 = 256 mod 512`. The verifier checks their contracted multiplicative
+identity with a supplied root. It has no need to determine the separate
+orders of 3 and 5. `F_5` has a checked proper factor, 641, and an independent
+eight-bit character receipt. The base-3 annihilator remains independent
+fallback evidence for `F_6`.
+[Joint proof](../../proofs/isabelle/integration/etale/joint_character/Fermat_Joint_Character.thy) ·
+[Annihilator proof](../../proofs/isabelle/integration/etale/etale/Fermat_Annihilator_Composite.thy)
+
+The triangular carry projection requires an exact source lift and signed
+carries at its cuts. For `F_7`, the scaled `G` defect has the same five-bit
+coefficients at levels 6 and 7, but the corresponding wrapped residues
+have low bits 8 and 14. This finite coincidence cannot supply the
+receiving seam. The existing tripling matrix starts from a different
+source, a power of 3, and returns the exact canonical residues and quotient.
+[Literal counterexample](../../tests/sequences/power_numbers/test_fermat_joint_character.py)
 
 A general compact evaluator still needs candidate-derived, source-clock-bound
 transverse information, equality to the indexed criterion, and a construction

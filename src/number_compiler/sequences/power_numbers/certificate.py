@@ -2,8 +2,8 @@
 
 Production uses a fully source-covered Boolean counter and Pépin's sufficient
 criterion for Fermat indices 1–3, checked source-signed rotation for F4,
-a signed binomial factor for F5, and a
-checked preissued modular annihilator for F6. An explicit factor demand can
+a signed binomial factor for F5, and a projected joint-character
+contradiction for F6. An explicit factor demand can
 search a finite dyadic-shape family before constructing a wide modulus.
 Other indices use the constrained terminal étale threshold. Incomplete
 source recovery is reported as ``UNKNOWN``.
@@ -38,9 +38,11 @@ _BOUNDED_BOOLEAN_FULL_COVERAGE_PEPIN_METHOD: Final[str] = (
     "bounded-boolean-counter-full-coverage-pepin"
 )
 FERMAT_FOUR_SIGNED_ROTATION_METHOD: Final = "fermat-source-signed-rotation"
+FERMAT_FOUR_JOINT_ROTATION_METHOD: Final = "fermat-joint-9-over-5-signed-rotation"
 FERMAT_FIVE_BINOMIAL_FACTOR: Final = (5 << 7) + 1
 FERMAT_FIVE_BINOMIAL_METHOD: Final = "fermat-binomial-signed-factor"
 FERMAT_SIX_ANNIHILATOR_METHOD: Final = "fermat-preissued-annihilator-contradiction"
+FERMAT_SIX_JOINT_CHARACTER_METHOD: Final = "fermat-joint-9-over-5-character"
 FERMAT_SHAPED_FACTOR_METHOD: Final = "fermat-bounded-dyadic-factor"
 
 
@@ -273,6 +275,8 @@ def fermat_depth_certificate(
     if n == 4:
         from number_compiler.sequences.power_numbers.fermat_order_witness import (
             F4_BASE_THREE_SIGNED_ROTATION,
+            F4_JOINT_SIGNED_ROTATION,
+            check_fermat_four_joint_rotation,
             check_fermat_signed_rotation,
         )
 
@@ -287,6 +291,20 @@ def fermat_depth_certificate(
                 "prime",
                 FERMAT_FOUR_SIGNED_ROTATION_METHOD,
                 scalable_construction=construction_squares == 0,
+                construction_raw_squarings=construction_squares,
+                specialization_raw_squarings=0,
+            )
+        checked, joint_squares = check_fermat_four_joint_rotation(
+            F4_JOINT_SIGNED_ROTATION
+        )
+        construction_squares += joint_squares
+        if checked:
+            return SpecialDepthCertificateSummary(
+                FamilyId.FERMAT,
+                n,
+                modulus_bits,
+                "prime",
+                FERMAT_FOUR_JOINT_ROTATION_METHOD,
                 construction_raw_squarings=construction_squares,
                 specialization_raw_squarings=0,
             )
@@ -305,12 +323,31 @@ def fermat_depth_certificate(
     if n == 6:
         from number_compiler.sequences.power_numbers.fermat_order_witness import (
             F6_BASE_THREE_ANNIHILATOR,
+            F6_JOINT_CHARACTER,
             check_fermat_annihilator,
+            check_fermat_joint_character,
         )
 
-        checked, specialization_squares = check_fermat_annihilator(
+        checked, specialization_squares = check_fermat_joint_character(
+            n, F6_JOINT_CHARACTER
+        )
+        if checked:
+            return SpecialDepthCertificateSummary(
+                FamilyId.FERMAT,
+                n,
+                modulus_bits,
+                "composite",
+                FERMAT_SIX_JOINT_CHARACTER_METHOD,
+                scalable_construction=False,
+                specialization_raw_squarings=specialization_squares,
+                certificate_squaring_scope=(
+                    "explicit-projected-root-and-ratio-checks; modular-pow-internals-excluded"
+                ),
+            )
+        checked, annihilator_squares = check_fermat_annihilator(
             F6_BASE_THREE_ANNIHILATOR
         )
+        specialization_squares += annihilator_squares
         if checked:
             return SpecialDepthCertificateSummary(
                 FamilyId.FERMAT,

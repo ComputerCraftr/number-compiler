@@ -93,7 +93,7 @@ def test_admitted_terminal_results_have_bounded_evidence() -> None:
         assert row.method == "mersenne-order-divisor-sqrt-bound"
 
 
-def test_f6_requires_valid_annihilator_when_terminal_extractor_is_unavailable(
+def test_f6_preserves_annihilator_fallback_and_rejects_missing_evidence(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from number_compiler.sequences.power_numbers import (
@@ -121,8 +121,14 @@ def test_f6_requires_valid_annihilator_when_terminal_extractor_is_unavailable(
 
     monkeypatch.setattr(certificate, "terminal_threshold_probe", unavailable_terminal)
     checked = fermat_depth_certificate(6)
+    assert checked.method == certificate.FERMAT_SIX_JOINT_CHARACTER_METHOD
+    assert checked.status == "composite" and requested == []
+
+    monkeypatch.setattr(fermat_order_witness, "F6_JOINT_CHARACTER", None)
+    checked = fermat_depth_certificate(6)
     assert checked.status == "composite"
     assert checked.method == certificate.FERMAT_SIX_ANNIHILATOR_METHOD
+    assert checked.specialization_raw_squarings == 61
     assert checked.factor_witness is None and requested == []
 
     monkeypatch.setattr(

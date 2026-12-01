@@ -78,6 +78,11 @@ terminal. The session exports the checked source and phase values. The
 release runner compares the native export with the packaged receipt, and
 the installed gate checks the signed specialization and its work counters.
 
+[`Fermat_Joint_Character`](../proofs/isabelle/integration/etale/joint_character/Fermat_Joint_Character.thy)
+checks the F4 joint anchor and the F5 and F6 projected root identities.
+The compositeness proof raises the identity to kill the signed rotation
+and applies the quadratic character of 5 under the prime hypothesis.
+
 The common forward-carry append law is owned by
 [`Reverse_Residuals`](../proofs/isabelle/families/reverse_add/reverse_residuals/Reverse_Residuals.thy), beside `carry_out`.
 Publisher and two-port proofs reuse it; the harmonic port folds reuse HOL's

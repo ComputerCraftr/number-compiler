@@ -349,10 +349,11 @@ class SpecialDepthCertificateSummary:
         default="not-performed", init=False
     )
     certificate_squaring_scope: Literal[
-        "explicit-anchor-and-annihilator-checks; modular-pow-internals-excluded"
+        "explicit-anchor-and-annihilator-checks; modular-pow-internals-excluded",
+        "explicit-projected-root-and-ratio-checks; modular-pow-internals-excluded",
     ] = field(
         default="explicit-anchor-and-annihilator-checks; modular-pow-internals-excluded",
-        init=False,
+        kw_only=True,
     )
 
     def __post_init__(self) -> None:

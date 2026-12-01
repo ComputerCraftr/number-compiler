@@ -13,7 +13,7 @@ from number_compiler.sequences.power_numbers import (
     three_power_joint_quotient as joint_owner,
 )
 from number_compiler.sequences.power_numbers.certificate import (
-    FERMAT_SIX_ANNIHILATOR_METHOD,
+    FERMAT_SIX_JOINT_CHARACTER_METHOD,
     fermat_depth_certificate,
 )
 from number_compiler.sequences.power_numbers.numbers import FermatNumberSpec
@@ -269,7 +269,7 @@ def test_joint_source_authenticity_and_precision_admission() -> None:
     assert f6.crt_coverage == "insufficient-finite-CRT-precision"
     checked = fermat_depth_certificate(6)
     assert checked.status == "composite"
-    assert checked.method == FERMAT_SIX_ANNIHILATOR_METHOD
+    assert checked.method == FERMAT_SIX_JOINT_CHARACTER_METHOD
     assert checked.factor_witness is None
     with pytest.raises(ValueError, match="moving-pivot-precision-budget"):
         FermatNumberSpec(1_000_000).demand_joint_three_power_quotient(
