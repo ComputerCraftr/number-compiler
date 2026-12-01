@@ -10,7 +10,7 @@
   20. `comma` reads its terms, and `comma-branches` reads the 314-fork
   period of safe choices. [Comma terms and forks](research/comma.md)
 - `2rev10` writes the decimal digits backwards and doubles the result.
-  For seed 1, the checked readout can find the last 18 binary digits
+  For seed 1, the checked readout can find up to 18 low binary digits
   after entry without writing out the whole number. Reverse/add and
   `5rev10` have their own checked readouts.
   [Reverse/add](research/reverse-add.md) · [Decimal reversal products](research/rev10.md)

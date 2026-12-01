@@ -16,6 +16,8 @@ by 3 and adds 1. From 6, the first two Collatz steps give 3 and 10.
 
 ```sh
 number-compiler --list-families
+number-compiler reverse-add --seed 120 --nth 1
+number-compiler collatz --seed 6 --nth 2
 number-compiler antihydra --help
 number-compiler reverse-add --seed 196 --nth 8
 number-compiler reverse-add --seed 89 --first-palindrome-within 24 --format json
@@ -745,8 +747,8 @@ with explicit lane offsets and widths; large packed words use the common exact
 hexadecimal integer encoding. It does not retain intermediate temporal rows.
 
 The raw floor of `(3/2)^n * a(0)` differs from iterating the physical integer
-floor. The returned correction keeps them distinct. This observation supplies
-finite source-bound arithmetic, not an all-time safety or non-halting certificate.
+floor. The returned correction keeps them distinct. Its scope is the
+requested arithmetic value.
 Ordinary value, ledger and temporal-summary requests do not construct the field.
 
 ### Physical clocks

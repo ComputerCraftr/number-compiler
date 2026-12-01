@@ -127,6 +127,21 @@ Both wheel verification runs, 428 targeted guarded tests, 41 selected
 P0 checks and 24 documentation and policy checks passed.
 The source-action evidence was recorded with the November 30 validation run.
 
+## November 30 bounded dyadic correction controls
+
+For 5rev10, independent literal comparisons covered 384 correction-only
+18-bit endpoints across seeds 1, 168, and 196. The opt-in term method
+uses the correction suffix when admitted and takes the exact endpoint
+fallback otherwise. The installed CLI still uses the endpoint by default.
+[5rev10 correction and fallback tests](../../../tests/sequences/five_reverse/test_dyadic_residue.py)
+
+For reverse/add, the same three seeds gave the exact 18-bit residue with at
+most 38 already-issued Q19 corrections in each covered query. The controls
+check directional carry and include a run of nines next to a non-nine pair
+that fixes its carry. The tests supply the authenticated rows. Ordinary CLI dyadic requests
+use the existing modular projection or the seed-zero source read.
+[Q19 correction and guard tests](../../../tests/sequences/reverse_add/carry_boundary/test_q19_dyadic_residue.py)
+
 ## December 1 selected reversal quotients
 
 The CLI and typed API now ask the existing reversal sources for selected

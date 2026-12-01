@@ -120,7 +120,7 @@ appending physical time. A source-bound recursive construction remains open.
 
 [Selective import, input fingerprints and demand measurements](../sprints/week-of-2026-09-20/shared.md#affine-point-germ-consumers).
 
-- **Checked theorem:** `Collatz_Reduced_Precision` proves that, for `n` physical
+- **Checked theorem:** [`Collatz_Reduced_Precision`](../../proofs/isabelle/integration/dyadic/integration_dyadic/Collatz_Reduced_Precision.thy) proves that, for `n` physical
   steps containing `e` even steps, adding `2^min(n,e+1) * h` to the source
   (`h` natural) preserves its complete finite branch/effect and safety fields.
   Odd physical steps consume no source parity bit. This is a high-fiber law,

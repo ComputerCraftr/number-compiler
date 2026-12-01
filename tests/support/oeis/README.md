@@ -57,7 +57,7 @@ runtime path.
 | `2rev10` endpoint and digits, `5rev10` endpoint and digits | A036447 and A045539, shifted and scaled after a separate seed tick | Other seeds, including zero and sources with trailing zeros, use literal decimal recurrence. Existing tests cover `2rev10` palindrome search and the residue, carry, digit-field, ordered-matrix and closed endpoints. |
 | Binary ×5 reversal arithmetic | Literal comparison | The generic radix reversal and multiply formula compose against a binary string oracle. The CLI registry exposes `5rev10`. |
 | Collatz physical ticks, accelerated events and radix projections | A008884 orbit and A006577 first-1 ticks | Literal parity and halving oracles check event words, arithmetic and transport. Radix 2, 3 and multiples of 6 are views of the same ordinary trajectory. |
-| Antihydra arithmetic, tape, safety and Mahler CF | A386792 arithmetic returns, A000351 CF source powers | Tape, clock and guarded arithmetic retain literal checks. CF tests cut significant `5^n` digits for the cylinder, equivalent moving windows of `5^n` and `2^(-n)`, and zero-filled fixed-cut residues. The digit-to-coefficient map adds one at every position. The 539/540 boundary and specialized consumer tests remain. |
+| Antihydra arithmetic, tape, safety and Mahler CF | A386792 arithmetic returns, A000351 CF source powers | Tape, clock and guarded arithmetic retain literal checks. CF tests cut significant `5^n` digits for the cylinder, equivalent moving windows of `5^n` and `2^(-n)`, and zero-filled fixed-cut residues. The digit-to-coefficient map adds one at every position. [Separate cylinder boundary tests](../../sequences/antihydra/test_mahler_cf_cylinder.py) cover the 539/540 boundary. |
 | Comma `comma`, gap and first-stop projections | A367620 for one-based terms | Literal fork, gap and stop oracles exercise the other projections and certificate checks. |
 | Comma `comma-branches` | A400003 for one-based fork decisions | The published 314-row table tests one period and independent periodic controls test the wrap. |
 | Prime selection and inclusive rank | A000040 and A000720 | Existing source and wheel tests cover shifted starts, coordinates, rank and prefix consumers. |
@@ -65,7 +65,7 @@ runtime path.
 
 ## A367620
 
-The [local copy](b367620.txt) is an unmodified extract retrieved on 2026-09-23.
+The [local fixture](b367620.txt) is an unmodified copy retrieved on 2026-09-23.
 See the [OEIS A367620 entry](https://oeis.org/A367620) and the
 [source b-file](https://oeis.org/A367620/b367620.txt).
 

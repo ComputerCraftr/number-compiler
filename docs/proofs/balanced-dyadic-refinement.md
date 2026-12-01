@@ -133,7 +133,7 @@ execution oracle. `cache_admit` abstracts optional cache reservation, so cache
 refusal cannot change the numeric result. A request-wide budget failure in
 Python still refuses the request rather than satisfying a success theorem.
 
-The registered `Balanced_Dyadic_Integration` session audits exported theorem
+The registered [`Balanced_Dyadic_Integration`](../../proofs/isabelle/integration/dyadic/ROOT) session audits exported theorem
 dependencies for oracles. The [validation guide](../development.md#reproducible-release-commands)
 owns its build and resource policy. Bounded differential and ownership checks
 cover the executable mapping. Global Collatz and Antihydra claims remain
@@ -319,7 +319,7 @@ matching a finite quotient label does not discharge that invariant.
 work avoided by a valid memo hit. They do not erase key construction, admission,
 integer arithmetic or Python storage validation.
 
-The normalized parity germ belongs to `Source_Cache_Integration`, with its
+The normalized parity germ belongs to [`Source_Cache_Integration`](../../proofs/isabelle/integration/source_cache/ROOT), with its
 physical-map and dyadic-source dependencies. Whole-constructor refinement,
 generation-qualified Python cache lifecycle, reverse output publication and
 cold construction bounds remain separate gates.

@@ -15,7 +15,7 @@ python -m pip check
 ```
 
 On Linux aarch64 (including Colima), use
-`devtools/typing/constraints-py314-linux.txt` instead. The quality runner selects
+the [Linux dependency lock](../devtools/typing/constraints-py314-linux.txt) instead. The quality runner selects
 exactly one lock by its declared interpreter and platform target; ambiguous or
 missing targets fail validation. Container runs need Git, `ps`, and an init
 process that reaps orphaned children (`docker run --init`). Copy authored sources
@@ -444,10 +444,9 @@ export supplies the production certificate.
 Run the proof, export comparison and installed-wheel checks with
 `python -m devtools.checks.release --comma-stage release`, as described in the
 [Comma release gate](../devtools/cutovers/README.md). The optional
-`Comma_Bounded_Decade_Regression` and
-`Comma_Bounded_Decade_Regression_Level2` sessions check bounded decade
+[`Comma_Bounded_Decade_Regression`](../proofs/isabelle/families/comma/bounded_decade/ROOT) and
+[`Comma_Bounded_Decade_Regression_Level2`](../proofs/isabelle/families/comma/bounded_decade/ROOT) sessions check bounded decade
 occurrences independently of the production release dependency graph.
-[Bounded session registration](../proofs/isabelle/families/comma/bounded_decade/ROOT)
 An aggregate build also includes registered diagnostic sessions.
 
 Development runs allow dirty work and record Git HEAD, tree object, object format
@@ -644,7 +643,7 @@ affected wide-port decision-DAG algorithm acceptable. Large failing probes stay
 paused until the construction path is bounded. Guard failures are incomplete
 evidence, and application allocation budgets remain independently enforced.
 
-Use `python -m devtools.checks.package_release --output-dir results/runs/package-review` for a clean staged wheel build and installed-distribution verification. The tool stages current source in a fresh directory, builds the wheel in isolation, and exercises the installed CLI and kernel admission outside the checkout. Package identity comes from current project metadata; stale local build products cannot supply deleted modules.
+Use `python -m devtools.checks.package_release --output-dir PATH` for a clean staged wheel build and installed-distribution verification. Replace `PATH` with a fresh output directory. The tool stages current source in a fresh directory, builds the wheel in isolation, and exercises the installed CLI and kernel admission outside the checkout. Package identity comes from current project metadata.
 
 Use `python -m devtools.checks.release --comma-stage source` for the source certificate,
 or substitute `kernel`, `export`, or `installed` to check the corresponding
@@ -658,9 +657,9 @@ wall time and peak memory with the standard limits. Add `--profile` to collect
 the available detailed native work counters. Full release acceptance still uses
 `--suite all --acceptance`.
 
-Canonical probe entry points accept `--output-dir PATH`. Choose a fresh directory for every invocation; an existing directory is rejected. Without this option, a unique timestamp/UUID directory is allocated under `results/runs/`. Reports share the invocation's directory and `manifest.json`, which records command, tool versions, metrics schema, limits, Git provenance, effective limits, and completion outcome. Interrupted work remains diagnostic; dirty development runs never certify a commit. Raw JSON, logs and profiles stay local; summarize scoped conclusions in the reviewed sprint topic.
+Canonical probe entry points accept `--output-dir PATH`. Choose a fresh directory for every invocation. If you omit the option, the runner creates a unique local results directory. It writes the command, tool versions, schema, effective limits, source revision, and outcome alongside the reports. An interrupted or dirty run supplies diagnostic evidence. Keep raw results local and summarize the findings in the owning sprint topic.
 
-For configurable current public-route comparisons, use `python -m devtools.benchmarks.public_query_comparison --family collatz --horizons 16 32 64 --trials 5 --modes cold warm bypass --bases 2 10 --position 0 --output-dir results/runs/public-query-review`. The report retains warm priming and all CLI/point samples; it measures route agreement and states its timing scope without introducing a release threshold. Point positions must be valid at every requested horizon, including cycle values.
+For configurable current public-route comparisons, use `python -m devtools.benchmarks.public_query_comparison --family collatz --horizons 16 32 64 --trials 5 --modes cold warm bypass --bases 2 10 --position 0 --output-dir PATH`. The report retains warm priming and all CLI/point samples and measures exact agreement across the routes. Point positions must be valid at every requested horizon, including cycle values.
 
 New evidence uses Git object identities and an explicit development/acceptance mode. Historical fingerprint evidence remains unchanged and cannot be upgraded to current acceptance evidence.
 

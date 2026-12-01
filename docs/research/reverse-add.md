@@ -16,7 +16,7 @@ It also needs the width and the carries entering from both ends. A pair
 sum of nine passes an incoming carry through unchanged. The first different
 sum fixes that carry, giving a reset that the readout can use.
 [Affine proof](../../proofs/isabelle/families/reverse_add/reverse_residuals/Reverse_Laurent_Producer_Refinement.thy),
-[validation record](../sprints/week-of-2026-11-29/reversal-suffix.md).
+[bounded validation record](../sprints/week-of-2026-11-29/reversal-suffix.md#november-30-bounded-dyadic-correction-controls).
 
 Decimal seed zero has a direct dyadic readout. Reversal and addition
 leave its single zero digit in place at every tick, so the source issues
@@ -814,52 +814,17 @@ The restricted clauses should be retained as proved building blocks. Their
 assumptions must remain visible in code and documentation so a chamber theorem
 is never relabeled as generic closure.
 
-## Historical carry-slab owner and the correct temporal acceptance target
+<a id="historical-carry-slab-owner-and-the-correct-temporal-acceptance-target"></a>
+<a id="comparison-with-the-current-output-morphism-gates"></a>
+<a id="complete-effect-squaring-gate"></a>
+<a id="replacing-persistence-of-the-slab"></a>
 
-The preserved [carry-slab report](../archive/reverse-add/CARRY_SLAB_JUMP_RESULTS.md)
-records exact guarded jumps and a near-linear retained representation. It lacks
-cold D4/D8 and final-output timings, so representation size is not an end-to-end
-work bound. It leaves about one nonlinear slab generation per temporal step.
+## Carry-domain jumps and temporal reuse
 
-### Comparison with the current output-morphism gates
-
-Carry-domain jumping is a historical capability baseline; quotienting repeated
-nonlinear actions is the stronger target. The old digit/wreath executor and
-pair-SLP prototype are different constructions and cannot refute that baseline.
-The comparison tables, missing-evidence qualifications and archive hash are
-retained with the sprint review.
-
-[Dated evidence](../sprints/week-of-2026-09-20/reverse-add.md#historical-carry-slab-comparison).
-
-### Complete-effect squaring gate
-
-The next D4/D8 constructor check must build `D2=NF(D1 star D1)`, then
-`D4=NF(D2 star D2)` and `D8=NF(D4 star D4)` on admitted source cylinders.
-The normalized D4 result must be the input to the D8 composition. A supplied
-repeated word or a fresh chain of primitive successors is not that experiment.
-
-The construction must derive complete effects without replaying ordinary
-successors or rebuilding their digit and pair grammars. Source admission,
-construction, storage and demanded output have separate costs. The intended
-result preserves exact output, growth and subsequent-consumer equivalence.
-Repeated aliases alone do not establish a residual reduction or a pump.
-
-### Replacing persistence of the slab
-
-The checked forcing cutoff supplies a way to discard old modular contributions
-before traversal. The replacement should retain normalized live forcing and
-its admitted chart/effect, rather than make historical slab planes permanent
-semantic state. This still needs a substitution rule preserving the influence
-already transmitted into later carry and growth decisions. In particular, the
-20-step lifetime bound alone does not collapse D4 or D8: those horizons can
-contain distinct live nonlinear actions. Their reduction must come from the
-complete-effect equivalence or pump being tested.
-
-Thus **carry-domain jumping** and **quotienting the repeated nonlinear carry
-action** have different evidence. Recovering and refining the former is the
-appropriate baseline for the latter. Neither restoration of the removed slab
-backend nor success of the spatial pair grammar is the required production
-cutover.
+A checked carry-domain jump summarizes the movement of carries through a
+known block. Reusing a temporal action also requires the result to supply
+the next admitted action. The earlier slab method established the former
+for guarded requests. [Historical baseline and its limits](../archive/research/superseded-approaches.md#reverseadd-carry-slab-baseline)
 
 <a id="cli-re-entry-measurement"></a>
 
@@ -954,7 +919,7 @@ executable-worklist and temporal-constructor refinement.
 For an admitted block of at least four steps, homogeneous parity transport
 vanishes and `F2_block = epsilon_out`. Output parity remains observable.
 `source_four_step_no_growth`, `source_block_parity_forcing` and
-`source_196_block_parity_forcing` in `Reverse_Growth_Admission` derive this
+`source_196_block_parity_forcing` in [`Reverse_Growth_Admission`](../../proofs/isabelle/families/reverse_add/ROOT) derive this
 from the valid trajectory rather than a supplied growth itinerary.
 
 The F2 affine owner discards earlier forcing only when the **later** linear
@@ -1049,7 +1014,7 @@ context-free recoding rule, not a complete source-bound cylinder.
   substitution. The research cocycle owner uses this operation. Partiality
   remains observable even when a later output is constant.
 - **Checked theorem:** `q95_decode`, `q95_range` and `q95_derived_carry` in
-  `Reverse_Factored_Channels` concern local encoding and the carry projection.
+  [`Reverse_Factored_Channels`](../../proofs/isabelle/families/reverse_add/reverse_residuals/Reverse_Factored_Channels.thy) concern local encoding and the carry projection.
   `saturated_interface_image_complete_outputs_and_admission` in
   `Reverse_196_Complete_Interface_Substitution` is extensional congruence for
   a supplied complete interface, not a constructor for a future source region.
@@ -1071,7 +1036,7 @@ context-free recoding rule, not a complete source-bound cylinder.
   occurrence-parameterized action. A shared transformer can correctly return
   different results from different recursive source occurrences. The complete
   recursive application and its construction bound remain to be established.
-- **Checked local laws:** `Reverse_Boundary_Germ_Local` proves Q95/blank
+- **Checked local laws:** [`Reverse_Boundary_Germ_Local`](../../proofs/isabelle/families/reverse_add/reverse_residuals/Reverse_Boundary_Germ_Local.thy) proves Q95/blank
   separation, exact threshold carry, equality at 9, edge reflection and
   symbol-complement carry conjugacy. Complementing a pair symbol does not
   supply a transformation of its F5 forcing. These results do not authorize

@@ -24,7 +24,7 @@ sourced two-tick updates. It tracks width changes when reversal removes
 trailing zeros and asks for enough bits to perform the exact division.
 Its admitted scope and fallback are described with the dated validation.
 [Two-tick arithmetic proof](../../proofs/isabelle/families/five_reverse/five_reverse/Five_Reverse_Dyadic_Readout.thy) ·
-[Validation record](../sprints/week-of-2026-11-29/reversal-suffix.md)
+[Bounded validation record](../sprints/week-of-2026-11-29/reversal-suffix.md#november-30-bounded-dyadic-correction-controls)
 
 ## Reading guide
 

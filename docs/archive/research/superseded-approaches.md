@@ -173,3 +173,52 @@ constructed the first decade row from the short-sector DAG. Closure over
 all 46 source fibers and stop positions remained open for that construction. `Comma_Fast_Rank_Smoke` was a
 first-phase performance probe. Their dated outcomes remain in the
 [September Comma sprint record](../../sprints/week-of-2026-09-27/comma.md).
+
+## Reverse/add carry-slab baseline
+
+The reverse/add guide recorded this approach under “Historical carry-slab owner and the correct temporal acceptance target.” The September 20–26 sprint contains the original comparison.
+
+The preserved [carry-slab report](../reverse-add/CARRY_SLAB_JUMP_RESULTS.md)
+records exact guarded jumps and a near-linear retained representation. It lacks
+cold D4/D8 and final-output timings, so representation size is not an end-to-end
+work bound. It leaves about one nonlinear slab generation per temporal step.
+
+### Comparison with the current output-morphism gates
+
+Carry-domain jumping is a historical capability baseline; quotienting repeated
+nonlinear actions is the stronger target. The old digit/wreath executor and
+pair-SLP prototype are different constructions and cannot refute that baseline.
+The comparison tables, missing-evidence qualifications and archive hash are
+retained with the sprint review.
+
+[Dated evidence](../../sprints/week-of-2026-09-20/reverse-add.md#historical-carry-slab-comparison).
+
+### Complete-effect squaring gate
+
+The next D4/D8 constructor check must build `D2=NF(D1 star D1)`, then
+`D4=NF(D2 star D2)` and `D8=NF(D4 star D4)` on admitted source cylinders.
+The normalized D4 result must be the input to the D8 composition. A supplied
+repeated word or a fresh chain of primitive successors is not that experiment.
+
+The construction must derive complete effects without replaying ordinary
+successors or rebuilding their digit and pair grammars. Source admission,
+construction, storage and demanded output have separate costs. The intended
+result preserves exact output, growth and subsequent-consumer equivalence.
+Repeated aliases alone do not establish a residual reduction or a pump.
+
+### Replacing persistence of the slab
+
+The checked forcing cutoff supplies a way to discard old modular contributions
+before traversal. The replacement should retain normalized live forcing and
+its admitted chart/effect, rather than make historical slab planes permanent
+semantic state. This still needs a substitution rule preserving the influence
+already transmitted into later carry and growth decisions. In particular, the
+20-step lifetime bound alone does not collapse D4 or D8: those horizons can
+contain distinct live nonlinear actions. Their reduction must come from the
+complete-effect equivalence or pump being tested.
+
+Thus **carry-domain jumping** and **quotienting the repeated nonlinear carry
+action** have different evidence. Recovering and refining the former is the
+appropriate baseline for the latter. Neither restoration of the removed slab
+backend nor success of the spatial pair grammar is the required production
+cutover.

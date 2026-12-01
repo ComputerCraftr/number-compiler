@@ -13,22 +13,22 @@ Dated build results and historical validation limits are recorded in the
 
 ## Reversal session scope
 
-The `Double_Reverse_Temporal_Refinement` session checks reflected SLP seams,
+The [`Double_Reverse_Temporal_Refinement`](../proofs/isabelle/families/double_reverse/ROOT) session checks reflected SLP seams,
 normalization, block construction, emission and endpoints. Its endpoint theory
 derives odd and even physical values for `2rev10` and `5rev10` from admitted
-decimal inputs. [Session registration](../proofs/isabelle/families/double_reverse/ROOT) · [Endpoint theory](../proofs/isabelle/families/double_reverse/temporal_double_reverse/Double_Reverse_Reflected_SLP_Endpoint.thy)
+decimal inputs. [Endpoint theory](../proofs/isabelle/families/double_reverse/temporal_double_reverse/Double_Reverse_Reflected_SLP_Endpoint.thy)
 
-The `Double_Reverse_Selected_Width_Check` session derives the next physical
+The [`Double_Reverse_Selected_Width_Check`](../proofs/isabelle/families/double_reverse/ROOT) session derives the next physical
 width and phase from an admitted C0 border. It checks agreement for the two
 possible inward carries and composition of ordered selected width responses.
-[Session registration](../proofs/isabelle/families/double_reverse/ROOT) · [Selected width theorems](../proofs/isabelle/families/double_reverse/selected_width/Double_Reverse_Selected_Width.thy)
+[Selected width theorems](../proofs/isabelle/families/double_reverse/selected_width/Double_Reverse_Selected_Width.thy)
 
-The `Five_Reverse` session includes packed-word and budget consumers for the
+The [`Five_Reverse`](../proofs/isabelle/families/five_reverse/ROOT) session includes packed-word and budget consumers for the
 two-step action, BCD validity, width bounds and first refusal. The executable
 lexicographic prefix comparison has differential coverage. A direct refinement
-of that implementation remains open. [Session registration](../proofs/isabelle/families/five_reverse/ROOT) · [Dated integration evidence](sprints/week-of-2026-11-15/november-20-performance-ports.md)
+of that implementation remains open. [Dated integration evidence](sprints/week-of-2026-11-15/november-20-performance-ports.md)
 
-The `Five_Reverse_Selected_Pair_Check` session checks which low two digits
+The [`Five_Reverse_Selected_Pair_Check`](../proofs/isabelle/families/five_reverse/ROOT) session checks which low two digits
 the first physical step produces from the source's leading pair. The theorem
 `five_reversed_source_low_pair` gives the exact remainder modulo 100, and the
 seam lemmas distinguish zero trimming from a nonzero units digit. The full
@@ -36,7 +36,7 @@ physical width and trim bridge is covered by literal controls and remains
 open in Isabelle.
 [Selected pair theory](../proofs/isabelle/families/five_reverse/selected_pair/Five_Reverse_Selected_Pair.thy)
 
-The `Five_Reverse_Uniform_Band_Check` session checks a separate full-endpoint
+The [`Five_Reverse_Uniform_Band_Check`](../proofs/isabelle/families/five_reverse/ROOT) session checks a separate full-endpoint
 action. It proves the exact receiving word for a uniform interior after
 the incoming carry, shows the receiving digit stays nonzero, and checks
 that physical high-zero trim then affects only the unresolved fringe.
@@ -73,7 +73,7 @@ proves finite semantic observer equations and bounded counterexamples.
 bind the production source or supply terminal primality evidence.
 
 [`Fermat_Four_Signed_Rotation`](../proofs/isabelle/integration/etale/etale/Fermat_Four_Signed_Rotation.thy)
-in `Etale_Primary_Carry` checks the F4 source anchor, signed phase and Pépin
+in [`Etale_Primary_Carry`](../proofs/isabelle/integration/etale/ROOT) checks the F4 source anchor, signed phase and Pépin
 terminal. The session exports the checked source and phase values. The
 release runner compares the native export with the packaged receipt, and
 the installed gate checks the signed specialization and its work counters.
@@ -93,10 +93,10 @@ production authority is the checked source-cycle release.
 
 ## Finite saturated threshold actions
 
-`Associated_Action_Core` now depends directly on HOL. Its scalar algebra never
+[`Associated_Action_Core`](../proofs/isabelle/integration/associated_actions/ROOT) now depends directly on HOL. Its scalar algebra never
 needed the decimal temporal constructor. The optional
 [`Source_Chart_Selector_Fusion`](../proofs/isabelle/integration/decimal_reverse_add/integration_decimal/Source_Chart_Selector_Fusion.thy) theory remains registered in
-`Decimal_196_Integration`, with its original temporal dependencies. No theorem
+[`Decimal_196_Integration`](../proofs/isabelle/integration/decimal_reverse_add/ROOT), with its original temporal dependencies. No theorem
 or aggregate acceptance target was removed.
 
 The new
@@ -118,11 +118,11 @@ connects the shared skew endpoint and finite inverse-threshold envelope:
 These are finite algebra and rewrite lemmas. Full Python hull-stack refinement,
 canonicality, source-selector refinement and a bound on source application are
 not implied. Oracle audits cover the exported results in the registered
-`Associated_Action_Core` and `Antihydra_Mahler_Integration` sessions.
+`Associated_Action_Core` and [`Antihydra_Mahler_Integration`](../proofs/isabelle/integration/antihydra_mahler/ROOT) sessions.
 
 ## Inventory and existing branches
 
-`Collatz_Cylinder_Refinement` checks
+[`Collatz_Cylinder_Refinement`](../proofs/isabelle/families/collatz/ROOT) checks
 `collatz_physical_admitted_leaf_loop_refinement` and
 `collatz_physical_d4_base_refinement` in
 [Collatz_Physical_Cylinder_Lift](../proofs/isabelle/families/collatz/temporal_collatz/Collatz_Physical_Cylinder_Lift.thy).
@@ -139,7 +139,7 @@ also proves `physical_collatz_distinct_time_actions`. For `n < m`, input
 why a complete source-independent action retains its exact duration even
 when a source-bound cycle or high-fiber refinement compresses execution.
 
-The `Reverse_Digit_Terminal` session also checks
+The [`Reverse_Digit_Terminal`](../proofs/isabelle/families/reverse_add/ROOT) session also checks
 `streamed_digits_refines_terminal` in
 [Reverse_Digit_Terminal_Refinement](../proofs/isabelle/families/reverse_add/reverse_terminal/Reverse_Digit_Terminal_Refinement.thy).
 It proves the single-carry streaming fold used by the D1/D2 output iterators
@@ -200,10 +200,10 @@ prove the missing reverse temporal normalizer or authorize CLI admission.
 The focused sessions separate three independent branches from the larger temporal
 suite:
 
-- `Cylinder_Radial_Algebra` proves sparse radial certificate and binomial pivot
+- [`Cylinder_Radial_Algebra`](../proofs/isabelle/shared/ROOT) proves sparse radial certificate and binomial pivot
   algebra. Its comments explicitly exclude temporal closure and source
   admission.
-- `Cylinder_Forcing_Automata` proves the local decimal forcing alphabet and
+- [`Cylinder_Forcing_Automata`](../proofs/isabelle/integration/temporal_cylinders/ROOT) proves the local decimal forcing alphabet and
   residue-carry scan laws, plus the carry-SLP polynomial append/repetition
   laws. [`Reverse_Centered_Future_Grammar`](../proofs/isabelle/integration/temporal_cylinders/temporal_forcing/Reverse_Centered_Future_Grammar.thy) also proves constant-run reset
   idempotence, first-reset emission, signed-reset telescoping and the exact
@@ -224,11 +224,11 @@ suite:
 
 - `Collatz_Cylinder_Refinement` contains the finite cylinder, physical lift,
   cycle, source Hensel and inverse-three branches without the decimal temporal
-  constructor dependency. [`Hensel_Cylinders`](../proofs/isabelle/shared/arithmetic/s_arithmetic/Hensel_Cylinders.thy) belongs to `Shared_S_Arithmetic`;
+  constructor dependency. [`Hensel_Cylinders`](../proofs/isabelle/shared/arithmetic/s_arithmetic/Hensel_Cylinders.thy) belongs to [`Shared_S_Arithmetic`](../proofs/isabelle/shared/ROOT);
   Collatz no longer inherits `Reverse_Residuals` just to access that generic
   theory. Its source/admission assumptions remain unchanged.
 
-`Temporal_Clock_Jumps` depends on all three sessions, so its aggregate build retains
+[`Temporal_Clock_Jumps`](../proofs/isabelle/integration/temporal_cylinders/ROOT) depends on all three sessions, so its aggregate build retains
 their acceptance coverage. A proof change should build its smallest owning
 session first. Release validation still builds the aggregate sessions. Every
 session keeps `quick_and_dirty = false`, and theorem-level oracle audits remain
@@ -245,7 +245,7 @@ bounded exact memo, numerical source refinement and finite safety bridge.
 The [theorem-to-runtime map](proofs/balanced-dyadic-refinement.md) identifies
 each checked statement and the Python publication, retained-ID and cost
 obligations it does not discharge. Its downstream family session is
-`Balanced_Dyadic_Integration`; validation evidence is recorded by source
+[`Balanced_Dyadic_Integration`](../proofs/isabelle/integration/dyadic/ROOT); validation evidence is recorded by source
 fingerprint in the weekly sprint.
 
 [`Maximal_Run_Arithmetic`](../proofs/isabelle/integration/dyadic/integration_dyadic/Maximal_Run_Arithmetic.thy) adds exact homogeneous Collatz and Antihydra run
@@ -370,9 +370,6 @@ finite exclusions and necessary all-time conditions. The
 `source_seven_not_Z` theorem excludes starts in `[7, 7.5)`, leaving a later
 join to a safe tail unresolved. [Session registration](../proofs/isabelle/integration/antihydra_mahler/ROOT) · [Source-seven exclusion](../proofs/isabelle/integration/antihydra_mahler/mahler_safety/Generated_Mahler_Safety.thy)
 
-The four theories audit their exported results with `Thm_Deps.all_oracles`.
-A successful focused build does not replace aggregate release validation.
-
 The same session includes
 [`Mahler_Cyclotomic_Boundary`](../proofs/isabelle/integration/antihydra_mahler/mahler_safety/Mahler_Cyclotomic_Boundary.thy):
 
@@ -389,7 +386,7 @@ Python handle, worklist and resource accounting refinement remains outside these
 algebraic theorems. The [research synthesis](research/antihydra-mahler.md#signed-current-tail-boundary)
 and weekly evidence distinguish these scopes.
 
-`Mahler_Source_Transport` is a focused child session for exact symbolic
+[`Mahler_Source_Transport`](../proofs/isabelle/integration/antihydra_mahler/ROOT) is a focused child session for exact symbolic
 high-fiber routing, fractional-guard composition, source-selected diamond
 events, source-repetition obstructions and spatial carry pumping. Its
 theories retain the strict original safety predicate. The cylinder theory's
@@ -471,7 +468,7 @@ its input must be a completed spatial image. Temporal witnesses are rejected,
 including witnesses in undemanded siblings. The theorem does not prove temporal
 closure, source extent, the iterative Python worklist or its complexity bound.
 
-The registered `Reverse_Cylinder_Length_Refinement` session owns the focused
+The registered [`Reverse_Cylinder_Length_Refinement`](../proofs/isabelle/families/reverse_add/ROOT) session owns the focused
 theory. The shared runner enforces the repository session policy described in
 the [validation guide](development.md#reproducible-release-commands).
 

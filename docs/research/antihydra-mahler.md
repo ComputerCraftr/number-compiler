@@ -196,8 +196,8 @@ failure predicate is `2*num*3^k ≥ den*2^k`; equality fails the guard. The curr
 runtime selects runs by exact valuations, without floating logarithms.
 
 **Proof scope:** finite associated-action laws are checked in
-`Associated_Action_Core` and `Antihydra_Mahler_Integration`. The downstream
-`Balanced_Dyadic_Integration` connects the shared numerical worklist to actual
+[`Associated_Action_Core`](../../proofs/isabelle/integration/associated_actions/ROOT) and [`Antihydra_Mahler_Integration`](../../proofs/isabelle/integration/antihydra_mahler/ROOT). The downstream
+[`Balanced_Dyadic_Integration`](../../proofs/isabelle/integration/dyadic/ROOT) connects the shared numerical worklist to actual
 Antihydra source bits, finite ledger guards and Mahler's demanded coefficients;
 see the [executable refinement map](../proofs/balanced-dyadic-refinement.md).
 Python publication/retained-ID refinement, resource bounds and a source-global
@@ -600,7 +600,7 @@ uses the existing `mahler_orbit` and proves source routing, chronological guard
 composition, endpoint composition and arbitrary natural high-fiber transport.
 The [event-safety theory](../../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Source_Event_Safety.thy)
 states the exact source-selected event guard. Both belong to
-`Mahler_Source_Transport`, a focused child of `Mahler_Safety_Cylinders`.
+[`Mahler_Source_Transport`](../../proofs/isabelle/integration/antihydra_mahler/ROOT), a focused child of `Mahler_Safety_Cylinders`.
 They formalize the mathematical constructor rules; they are not a proof of
 the Python runtime, its full worklist implementation or a production CLI cutover.
 Both transport theories have checked focused-session evidence; they do not

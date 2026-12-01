@@ -1,5 +1,7 @@
 # Architecture and ownership
 
+## From source to result
+
 A sequence query starts with a source, such as seed 120 for `2rev10`. Its
 first step reverses the digits to 21 and doubles them to 42. The source owner
 checks which exact shortcuts apply before a requested value or digit is read.
@@ -26,7 +28,8 @@ than duplicating it into two implementations. Their public specifications and
 compiled terms remain separate.
 
 Public reverse/add, physical Collatz, and supported generic compositions use
-`TileScheduler`. Temporal composition shares canonical tiles, completed
+the [tile scheduler](../src/number_compiler/hashlife/execution/tile_scheduler.py).
+Temporal composition shares canonical tiles, completed
 midpoints, and results with admitted observations. Family adapters establish
 the exact source, applicable action, and scope of that reuse. See
 [release status](release-status.md) for the remaining construction and

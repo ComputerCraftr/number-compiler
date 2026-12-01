@@ -24,7 +24,7 @@ is also preserved verbatim (SHA-256
 `e5a4e9bb00d4391b6c6e99c35b3fb1ef8570d75dbf13189ed349338a9a6bc310`).
 It records historical D4/D8 representation sizes and guarded jump results;
 its executable and raw measurement environment have not been recovered.
-The [comparison](research/reverse-add.md#comparison-with-the-current-output-morphism-gates)
+The [comparison](archive/research/superseded-approaches.md#reverseadd-carry-slab-baseline)
 separates those results from current production cutover acceptance.
 
 The supplied [NC43 binary and ternary report](archive/reverse-add/NC43_binary_ternary_production_report.md)
