@@ -16,6 +16,18 @@ projection.
 [implementation](../../src/number_compiler/sequences/reverse_add/carry_boundary/q19_dyadic_residue.py),
 [literal and guard controls](../../tests/sequences/reverse_add/carry_boundary/test_q19_dyadic_residue.py).
 
+Decimal seed zero has a direct dyadic readout. Reversal and addition
+leave its single zero digit in place at every tick, so the source issues
+the residue without building future rows. Its physical width stays one.
+For nonzero seeds,
+a source-issued suffix still requires a successor-closed rule that
+tracks physical alignment, both carry directions and the first non-nine
+reset across width births. Padding alone cannot align the addends. For
+example, `01` and `10` have identical sums in a padded two-digit frame.
+Once normalized to physical integers, their next reverse/add values are
+`2` and `11`.
+[Fixed-point and alignment controls](../../tests/sequences/reverse_add/execution/test_q19_zero_source_residue.py).
+
 ## Reading guide
 
 - The example above shows physical decimal ticks. The CLI also supports other

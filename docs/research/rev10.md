@@ -31,6 +31,8 @@ the exact endpoint by default.
 ## Reading guide
 
 - The examples above define one physical tick, including zero normalization.
+- [Source-issued digit bands](#source-issued-digit-bands) explains when
+  the digit and band queries can read straight from the starting word.
 - [C0 pointed aperture](#periodic-c0-pointed-aperture) describes the checked
   seed-1 source and bounded digit readout. The 18-bit residue cycle has a
   separate source certificate and does not establish a 19-bit cycle.
@@ -42,6 +44,32 @@ the exact endpoint by default.
 The source, halo, carry and width hypotheses accompany each result. See the
 [reverse/add synthesis](reverse-add.md) for addition and
 [current release gates](../release-status.md) for validation status.
+
+## Source-issued digit bands
+
+A source can contain a long strip where two ticks copy each digit from
+its neighbor. In that part of the word, a request after 256 pairs can
+read 256 columns farther into the starting strip. The whole interval
+of inputs that can affect the requested digits must lie on the checked
+strip. Its joins use the actual end digits on each side, so independently
+chosen tiles need no common period.
+
+For `2rev10`, the checked C0 boundary at the starting source determines
+the future width and the units end's position in the starting chart.
+That fixes the columns for ordinary digit and band requests. For
+`5rev10`, the shortcut covers a checked nonzero uniform strip when
+every possible alignment gives the same digits. The potential movement
+includes reversal dropping a trailing zero. A nonuniform `5rev10`
+strip still needs an exact physical alignment for this readout.
+[Relative interval and physical-window theorems](../../proofs/isabelle/shared/arithmetic/carry_dynamics/Reflected_H_Cells.thy)
+and [installed digit and band controls](../../tests/validation/reversal/test_installed_reflected_strip.py).
+
+With `NUMBER_COMPILER_ENABLE_REFLECTED_DEFECT=1`, `2rev10` can read the
+two leading digits of a single defect inside a stationary packed strip.
+The source composes the ordered ten-state carry maps and selects the
+final response from the admitted inlet. Requests for the coupled wake,
+a wider band or the whole word continue through the exact evaluator.
+[Single-defect controls](../../tests/sequences/double_reverse/test_reflected_defect_source.py).
 
 ## Cyclic relative returns for reflected multiplication
 

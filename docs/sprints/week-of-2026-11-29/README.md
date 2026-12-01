@@ -13,7 +13,7 @@ Period: 2026-11-29 through 2026-12-05 (Sunday–Saturday).
 | [Comma source-cycle release and indexed admission](comma-release.md) | 2 |
 | [NC43 native integration and hot-path consolidation](native-performance.md) | 1 |
 | [Ownership reorganization and weighted release validation](release-validation.md) | 3 |
-| [2rev10 joined boundary checks and suffix-only return](reversal-suffix.md) | 1 |
+| [2rev10 joined boundary checks and suffix-only return](reversal-suffix.md) | 2 |
 | [OEIS routing, offline references, and special-form queries](sequence-cli.md) | 1 |
 <!-- sprint-topics:end -->
 

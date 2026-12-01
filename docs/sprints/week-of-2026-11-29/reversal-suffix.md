@@ -67,3 +67,63 @@ A default-budget cold join for both ends remains outside the suffix
 authority. The joined evidence uses a separately admitted source image with
 explicit larger limits. The suffix receipt carries its own source, side,
 phase and alignment for later reads.
+
+## November 30 source-strip dispatch
+
+The follow-up through `895b744e` added ordinary digit and band reads
+for C0-aligned `2rev10` strips, including a nonperiodic concatenation of
+different motifs. The `5rev10` readout uses a nonzero uniform strip that
+agrees across every possible physical alignment. A trailing zero can
+move that alignment. The `2rev10` single-defect action is an explicit
+opt-in for the first two digits of the defect edge. Its local carry
+composition adds cold admission cost and leaves the coupled wake to the
+exact evaluator. General `5rev10` branching strips still need a source
+certificate for exact outer displacement.
+[Production scope and derivation](../../research/rev10.md#source-issued-digit-bands)
+
+On Linux x86-64, fresh pure and native wheels at `b0f1e2ff` and
+`895b744e` were compared at 512 ticks. Installed API medians in
+milliseconds include source admission in the cold read. The baseline
+32-digit read uses the available single-digit projection at each
+coordinate. The ordinary `2rev10` CLI was timed in a fresh process,
+including startup.
+
+| Demand | Pure, before → after | Native wheel, before → after |
+| --- | ---: | ---: |
+| `2rev10` cold digit | 7.52 → 3.41 | 7.38 → 3.29 |
+| `2rev10` warm digit | 0.076 → 0.011 | 0.067 → 0.011 |
+| `2rev10` cold 32 digits | 114.59 → 3.43 | 112.43 → 3.28 |
+| `2rev10` cold CLI digit | 257.81 → 253.04 | 258.21 → 255.39 |
+| `5rev10` cold digit | 3.80 → 0.20 | 3.70 → 0.20 |
+| `5rev10` warm digit | 0.304 → 0.004 | 0.298 → 0.004 |
+| `5rev10` cold 32 digits | 13.12 → 0.20 | 13.06 → 0.20 |
+
+The mutated-source cold single-digit premium was 0.23–0.60 ms for
+`2rev10` and 0.06 ms for `5rev10`. The installed tests checked exact
+literal digits, disabled endpoint or row construction on admitted reads,
+and observed no native tile work. The nonperiodic `2rev10` 32-digit
+demand counted 136 source grammar nodes and 29 interval visits at
+admission, then one band hit. The `5rev10` demand inspected 1,631
+source digits and recorded one band hit.
+
+With the single-defect opt-in enabled, the native wheel's installed cold
+digit took 6.63 ms versus 2.87 ms with the opt-in disabled. A warm digit
+took 0.008 ms versus 0.062 ms. The pure wheel had the same trade-off.
+
+Decimal seed zero in reverse/add now reads its dyadic residue at the
+source with one counted read and no future witnesses or image
+publications. At tick 65,536 the cold installed CLI median went from
+384.39 to 161.82 ms on the pure wheel and 376.51 to 157.11 ms on the
+native wheel. The warm installed API request on the native wheel went
+from 0.202 ms to under 0.001 ms. The seed-196 control used the same exact
+fallback and image counts on both revisions.
+[Nonzero suffix obligation](../../research/reverse-add.md)
+
+The registered `Double_Reverse_Temporal_Refinement` and
+`Reverse_Residuals` sessions passed within their existing limits.
+The repository policy follow-up at `e536c76a` moved the single-tick word
+machine beside its caller and consolidated the literal test oracle.
+Both wheel verification runs, 428 targeted guarded tests, 41 selected
+P0 checks and 24 documentation and policy checks passed.
+Raw evidence is recorded locally in
+`results/runs/reversal-source-action-20261130`.

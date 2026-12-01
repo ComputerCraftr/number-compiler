@@ -1011,6 +1011,14 @@ assert compiler.nth(query) == 71
 assert compiler.project_digit(query, 0) == 1
 ```
 
+For `2rev10` and `5rev10`, `compiler.project(query).read_digit_band(start,
+count)` returns a tuple of physical decimal digits, starting at the
+zero-based units coordinate `start` and proceeding toward the most
+significant digit. The `2rev10` CLI accepts a single digit coordinate
+through `--info spatial.stencil --spatial-stencil-position`.
+[Source-issued digit bands](research/rev10.md#source-issued-digit-bands)
+describes when these queries can avoid building the output word.
+
 The family registry supplies parser options, capability documentation and lazy
 execution/observation adapters. Help does not import family engines. Query
 constructors reject invalid external integers, including Booleans; cache admission

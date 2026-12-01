@@ -78,6 +78,14 @@ probes; its `metrics_schema_version` is also 9.
   `packed_logical_digit_reads`. The last count describes represented decimal
   digit reads, while packed pairs are executed word operations. Missing
   counters are omitted from the work list.
+- `construction.reflected_strip_work` separates source admission
+  (`guard_nodes`, `guard_interval_visits` or `guard_source_digits`)
+  from fulfilled `digit_hits` and `band_hits`. `band_digits` counts
+  emitted digits, including single-defect bands. Defect admissions and
+  hits have their own counters, distinct from the finite kernel transitions,
+  ordered joins and interval visits needed to issue that action.
+- `observations.reverse_q19_dyadic_zero_source_reads` counts direct
+  residue reads for the decimal seed-zero fixed point.
 - `family_work.finite_block_*` separates finite-cylinder lookups, hits, misses,
   publications, evictions and cold arithmetic (atoms and transitions) from
   action interning and the outer balanced-effect memo. These are read-only
