@@ -63,14 +63,10 @@ def collect_behavior_metrics(
         carry_port_function_class_bound=carry_function_bound,
         spatial_interval_action_classes=interval_classes,
         spatial_interval_action_class_bound=interval_bound,
-        temporal_residue_prime=0,
-        temporal_residue_precision=0,
         temporal_symbolic_exponent_fields=symbolic_exponents,
         temporal_local_action_class_bound=local_bound,
         temporal_cocycle_weight_fields=cocycle_fields,
-        compiler_temporal_state_nodes=0,
         compiler_temporal_action_nodes=report.compiler_program_nodes,
-        compiler_recursive_state_action_shared_nodes=0,
         temporal_description_nodes=report.temporal_program_nodes,
         seed_application_temporal_state_nodes=0,
         seed_application_temporal_action_nodes=report.application_program_nodes,
@@ -82,7 +78,6 @@ def collect_behavior_metrics(
             + report.image_action_nodes
             + report.spatial_action_program_nodes
         ),
-        spatial_occurrence_recursive_state_action_shared_nodes=0,
         spatial_occurrence_description_nodes=(
             report.spatial_binding_nodes
             + report.boundary_state_nodes

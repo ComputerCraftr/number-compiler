@@ -29,15 +29,11 @@ class HashLifeBehaviorMetrics(LedgerMetrics):
     # Compatibility: minimum code bits for the local spatial action class,
     # excluding geometry and scoped-ID storage; not an exact temporal cell.
     temporal_cell_payload_bits: int
-    temporal_residue_prime: int
-    temporal_residue_precision: int
     temporal_symbolic_exponent_fields: int
     temporal_local_action_class_bound: int
     temporal_cocycle_weight_fields: int
 
-    compiler_temporal_state_nodes: int
     compiler_temporal_action_nodes: int
-    compiler_recursive_state_action_shared_nodes: int
     temporal_description_nodes: int
     seed_application_temporal_state_nodes: int
     seed_application_temporal_action_nodes: int
@@ -45,13 +41,20 @@ class HashLifeBehaviorMetrics(LedgerMetrics):
 
     spatial_occurrence_state_nodes: int
     spatial_occurrence_action_nodes: int
-    spatial_occurrence_recursive_state_action_shared_nodes: int
     spatial_occurrence_description_nodes: int
     execution_memo_entries: int
     retained_effect_memo_entries: int
     carry_port_function_class_bound: int = 0
     spatial_interval_action_classes: int = 0
     spatial_interval_action_class_bound: int = 0
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CollatzHashLifeBehaviorMetrics(HashLifeBehaviorMetrics):
+    """Dyadic residue contract issued by the Collatz source."""
+
+    temporal_residue_prime: int
+    temporal_residue_precision: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,4 +74,4 @@ class IndexedHashLifeBehaviorMetrics(HashLifeBehaviorMetrics):
     bounded_application_residual_physical_steps: int = 0
 
 
-__all__ = ["HashLifeBehaviorMetrics", "IndexedHashLifeBehaviorMetrics"]
+__all__ = ["CollatzHashLifeBehaviorMetrics", "HashLifeBehaviorMetrics", "IndexedHashLifeBehaviorMetrics"]

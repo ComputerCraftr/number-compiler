@@ -42,21 +42,16 @@ class GrowthRow(LedgerMetrics):
     temporal_quotient_family: str
     temporal_quotient_horizon: int
     temporal_cell_payload_bits: int
-    temporal_residue_prime: int
-    temporal_residue_precision: int
     temporal_symbolic_exponent_fields: int
     temporal_local_action_class_bound: int
     temporal_cocycle_weight_fields: int
-    compiler_temporal_state_nodes: int
     compiler_temporal_action_nodes: int
-    compiler_recursive_state_action_shared_nodes: int
     temporal_description_nodes: int
     seed_application_temporal_state_nodes: int
     seed_application_temporal_action_nodes: int
     seed_application_temporal_description_nodes: int
     spatial_occurrence_state_nodes: int
     spatial_occurrence_action_nodes: int
-    spatial_occurrence_recursive_state_action_shared_nodes: int
     spatial_occurrence_description_nodes: int
     runtime_image_matches_oracle: bool
     runtime_replay_publications_stable: bool
@@ -191,21 +186,16 @@ def _build_rows(
             temporal_quotient_family=m.temporal_quotient_family,
             temporal_quotient_horizon=m.temporal_quotient_horizon,
             temporal_cell_payload_bits=m.temporal_cell_payload_bits,
-            temporal_residue_prime=m.temporal_residue_prime,
-            temporal_residue_precision=m.temporal_residue_precision,
             temporal_symbolic_exponent_fields=m.temporal_symbolic_exponent_fields,
             temporal_local_action_class_bound=m.temporal_local_action_class_bound,
             temporal_cocycle_weight_fields=m.temporal_cocycle_weight_fields,
-            compiler_temporal_state_nodes=m.compiler_temporal_state_nodes,
             compiler_temporal_action_nodes=m.compiler_temporal_action_nodes,
-            compiler_recursive_state_action_shared_nodes=m.compiler_recursive_state_action_shared_nodes,
             temporal_description_nodes=m.temporal_description_nodes,
             seed_application_temporal_state_nodes=m.seed_application_temporal_state_nodes,
             seed_application_temporal_action_nodes=m.seed_application_temporal_action_nodes,
             seed_application_temporal_description_nodes=m.seed_application_temporal_description_nodes,
             spatial_occurrence_state_nodes=m.spatial_occurrence_state_nodes,
             spatial_occurrence_action_nodes=m.spatial_occurrence_action_nodes,
-            spatial_occurrence_recursive_state_action_shared_nodes=m.spatial_occurrence_recursive_state_action_shared_nodes,
             spatial_occurrence_description_nodes=spatial_occ,
             runtime_image_matches_oracle=observed_low == expected_low,
             runtime_replay_publications_stable=replay_publications_stable,

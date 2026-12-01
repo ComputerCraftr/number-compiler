@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from number_compiler.resources.hashlife_behavior_metrics import (
-    HashLifeBehaviorMetrics,
+    CollatzHashLifeBehaviorMetrics,
 )
 from number_compiler.resources.metric_collection import (
     collect_ledger_metrics,
@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     )
 
 
-def collatz_behavior_metrics(term: PoweredCollatzTerm) -> HashLifeBehaviorMetrics:
+def collatz_behavior_metrics(term: PoweredCollatzTerm) -> CollatzHashLifeBehaviorMetrics:
     workspace = term.audit_snapshot().workspace
     # Reporting does not discover the source or evaluate the endpoint.
     actions = 0 if workspace is None else len(workspace.actions)
@@ -27,7 +27,7 @@ def collatz_behavior_metrics(term: PoweredCollatzTerm) -> HashLifeBehaviorMetric
     images = 0 if workspace is None else len(workspace.images)
     support = 0 if workspace is None else len(workspace.support)
     report = collect_ledger_metrics(term.resource_ledger, audit_payloads=False)
-    result = HashLifeBehaviorMetrics(
+    result = CollatzHashLifeBehaviorMetrics(
         effect_exponent=term.steps,
         logical_width_bound=term.maximum_width,
         seed_payload_tile_nodes=0,
@@ -43,9 +43,7 @@ def collatz_behavior_metrics(term: PoweredCollatzTerm) -> HashLifeBehaviorMetric
         temporal_symbolic_exponent_fields=1,
         temporal_local_action_class_bound=2,
         temporal_cocycle_weight_fields=2,
-        compiler_temporal_state_nodes=0,
         compiler_temporal_action_nodes=report.compiler_program_nodes,
-        compiler_recursive_state_action_shared_nodes=0,
         temporal_description_nodes=report.compiler_program_nodes + actions,
         seed_application_temporal_state_nodes=sources,
         seed_application_temporal_action_nodes=actions,
@@ -55,7 +53,6 @@ def collatz_behavior_metrics(term: PoweredCollatzTerm) -> HashLifeBehaviorMetric
         + support,
         spatial_occurrence_state_nodes=0,
         spatial_occurrence_action_nodes=0,
-        spatial_occurrence_recursive_state_action_shared_nodes=0,
         spatial_occurrence_description_nodes=0,
         execution_memo_entries=report.resource_ledger_entries,
         retained_effect_memo_entries=0,
