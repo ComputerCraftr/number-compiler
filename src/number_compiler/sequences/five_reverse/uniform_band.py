@@ -27,22 +27,22 @@ def uniform_band_endpoint(
     Both boundary strings carry the exact neighbor into that action. The
     high-end strip applies physical zero normalization at every step.
     """
-    term = adapter.term
-    term.check_open()
-    adapter.validate_source(adapter.source)
+    source_bits = source.bit_length()
+    if source_bits < 2600 or not 1 <= steps <= 63:
+        return None
     conversion_limit = sys.get_int_max_str_digits()
-    minimum_width = ((source.bit_length() - 1) * 30102) // 100000 + 1
+    minimum_width = ((source_bits - 1) * 30102) // 100000 + 1
     if (
         (steps < 8 and (conversion_limit == 0 or minimum_width <= conversion_limit))
         or source != adapter.source.seed
-        or source == 0
-        or not 1 <= steps <= 63
-        or source.bit_length() < 2600
         or adapter.ledger.max_nodes is not None
         or adapter.ledger.max_cache_entries is not None
     ):
         return None
-    width_bound = (source.bit_length() * 30103 + 99999) // 100000 + 1
+    term = adapter.term
+    term.check_open()
+    adapter.validate_source(adapter.source)
+    width_bound = (source_bits * 30103 + 99999) // 100000 + 1
     # The envelope bounds every intermediate row, including the shorter
     # physical width after reversal drops low zeros. Tighter budgets fall back.
     if (3322 * (width_bound + steps + 1) + 999) // 1000 > term.max_state_bits:
