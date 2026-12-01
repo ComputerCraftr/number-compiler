@@ -9,7 +9,6 @@ from number_compiler.arithmetic.fields.two_adic import v2_positive
 from number_compiler.sequences.collatz.admission.cycle import fixed_cycle_target
 from number_compiler.sequences.collatz.carry_boundary.border_harmonic_ring import (
     ConstantTail6305Ring,
-    PeriodicTail6305Ring,
 )
 
 
@@ -46,11 +45,7 @@ def certified_cyclic_normalized_residue(
         )
     if source.bit_length() > 4096 or source % 10 != 3:
         return None
-    try:
-        tail = ConstantTail6305Ring.from_source(source).tail
-        ring = PeriodicTail6305Ring.from_source(source, (tail,))
-    except ValueError:
-        return None
+    ring = ConstantTail6305Ring.from_source(source)
     if ring.defect and steps > v2_positive(abs(ring.defect)):
         return None
     return ring.binary_residue_at(bits, steps)

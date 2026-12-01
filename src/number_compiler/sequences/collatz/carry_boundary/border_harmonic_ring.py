@@ -246,6 +246,7 @@ class ConstantTail6305Ring:
     source: int
     tail: int
     return_capacity: int
+    _source_seal: tuple[int, int, int] = field(init=False, repr=False, compare=False)
 
     @classmethod
     def from_source(cls, source: int) -> ConstantTail6305Ring:
@@ -273,6 +274,9 @@ class ConstantTail6305Ring:
             0, (v2_positive(abs(defect)) - 1) // self.steps
         ):
             raise ValueError("constant-tail guard does not match its cylinder")
+        object.__setattr__(
+            self, "_source_seal", (self.source, self.tail, self.return_capacity)
+        )
 
     @property
     def steps(self) -> int:
@@ -340,6 +344,26 @@ class ConstantTail6305Ring:
             raise AssertionError("constant-tail affine power lost its exact endpoint")
         endpoint: int = quotient
         return endpoint
+
+    def binary_residue_at(self, bits: int, steps: int) -> int:
+        """Receive a guarded partial or complete fixed-tail normalized cut."""
+        if self._source_seal != (self.source, self.tail, self.return_capacity):
+            raise ValueError("constant-tail cyclic source certificate was changed")
+        if type(steps) is not int or steps < 0:
+            raise ValueError("normalized steps must be a nonnegative integer")
+        phase = steps % self.steps
+        # The first odd step precedes the entire zero run. The second odd
+        # step belongs to the whole period, so it is absent at every phase.
+        return cyclic_normalized_residue(
+            source=self.source,
+            period=self.steps,
+            gain=9,
+            offset=self.offset,
+            steps=steps,
+            bits=bits,
+            prefix_gain=3 if phase else 1,
+            prefix_offset=1 if phase else 0,
+        )
 
     def binary_residue(self, bits: int, repetitions: int) -> int:
         if type(bits) is not int or not 0 <= bits <= 65536:
