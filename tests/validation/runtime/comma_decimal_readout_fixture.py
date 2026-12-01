@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from number_compiler import CommaTermQuery, NumberCompiler
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.hashlife.tiles.tiles import TileArena
 from number_compiler.resources.process_cache import clear_process_cache
 from number_compiler.sequences.comma import source_cycle_store
 from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
@@ -41,6 +42,23 @@ def checked_collar(index: int, value: int) -> dict[str, int]:
             ),
         ):
             assert owner.width() == len(expected)
+            with (
+                patch.object(
+                    TileArena,
+                    "point",
+                    side_effect=AssertionError(
+                        "warm decimal band opened tile children"
+                    ),
+                ),
+                patch.object(
+                    TileArena,
+                    "join",
+                    side_effect=AssertionError(
+                        "warm decimal band rebuilt tile children"
+                    ),
+                ),
+            ):
+                assert owner.read_digit_band(400, 16) == reference_band(value, 400, 16)
             for position in (
                 0,
                 1,
