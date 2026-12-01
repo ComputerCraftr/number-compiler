@@ -127,3 +127,62 @@ Both wheel verification runs, 428 targeted guarded tests, 41 selected
 P0 checks and 24 documentation and policy checks passed.
 Raw evidence is recorded locally in
 `results/runs/reversal-source-action-20261130`.
+
+## December 1 selected reversal quotients
+
+The CLI and typed API now ask the existing reversal sources for selected
+physical width changes modulo nine. The binary mask selects transitions,
+starting at tick zero. The weighted Hermite coefficient uses a separate
+18-phase character, and regular digit and band requests still use the
+existing source charts. [Definitions and controls](../../research/rev10.md#selected-physical-width-and-weighted-coefficients)
+
+- 2rev10 binds the checked C0 phase to the admitted physical border and
+  contracts selected future changes by phase. Seed 196 at tick 4,096 used
+  required mask 5 and forbidden mask 16, returned birth residue 3, and
+  admitted 16 physical startup steps and 57 source digits. Seed 1 at
+  horizon (10^{100}) returned net width residue 4 after 9 steps and 19
+  source digits. Whole-cycle arithmetic checks the latter after the C0 entry.
+- 5rev10 reads the normalized first pair from the ordered source end and
+  low carry seam. Seed 1000 gives net width residue 7 after two selected
+  transitions, with four source digits and no rebuilt row. Selecting a
+  later tick requires another authenticated seam. The two seed controls
+  with borders `3470 … 5410` agree for six steps and disagree on the seventh.
+- Decimal reverse/add reads two physical widths through the ordered carry
+  ports. The separate authenticated U/V grammar extends coverage to nine
+  ticks. Its checked birth word is `101010101`; matching current Gram
+  values alone cannot advance the source. The literal 40/50 and padded
+  01/10 controls retain the distinguishing carry and normalization.
+  [Q19 scope](../../research/reverse-add.md#ordered-carry-correlations)
+
+The bounded 5rev10 and Q19 actions refuse a selection that reaches a
+later uncertified transition. The remaining work is to prove physical
+successor closure with the distinguishing seams retained. The selected
+projections are explicit and the ordinary digit and band dispatchers
+continue to use their existing guards.
+
+The installed Linux x86-64 comparison used matching width answers.
+Cold API times include source admission. Repeated requests reuse the
+compiler. The baseline reads the existing endpoint width, and its
+previously cached terms make repeated endpoint requests cheaper.
+
+| Width demand | Pure API cold before → after | Native wheel API cold before → after | Native wheel API repeated before → after |
+| --- | ---: | ---: | ---: |
+| 5rev10 seed 1000, two ticks | 0.773 → 0.155 ms | 0.786 → 0.154 ms | 0.024 → 0.150 ms |
+| Reverse/add seed 599, two ticks | 2.187 → 0.614 ms | 2.202 → 0.610 ms | 0.251 → 0.606 ms |
+| Reverse/add U/V, nine ticks | 9.505 → 4.899 ms | 9.494 → 4.430 ms | 0.307 → 4.426 ms |
+
+The 2rev10 selected-birth API took 87–88 µs, versus 106–107 ms for the
+independent literal calculation. The old CLI had no selected-birth
+projection. Fresh installed CLI timings for the bounded width examples
+ranged from 164 to 358 ms after the change. Process startup dominated,
+and improvements were mixed across the two wheel modes. The measured
+ordinary digit paths retained their previous behavior. A fresh refusal
+took 163–173 ms for 5rev10 and 338–359 ms for Q19.
+
+The guarded targeted run passed 164 cases, including fresh installed
+pure and native CLI and API controls, independent references, and
+mutation and refusal. Installed API instrumentation observed no opened
+endpoint, 5rev10 physical row, Q19 child image, or Q19 native segment for
+the admitted test cases. Both wheel content and smoke checks passed.
+Runtime revision `2c32cca2` and raw timings are recorded in
+`results/runs/reversal-selected-20261201`.
