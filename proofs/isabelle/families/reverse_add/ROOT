@@ -26,6 +26,7 @@ session Reverse_Residuals in reverse_residuals = Shared_Carry_Dynamics +
     Reverse_Laurent_Source_Refinement
     Reverse_Guarded_Laurent_Forcing
     Reverse_Punctured_Run_Pairing
+    Reverse_Laurent_Carry_Defect
     Reverse_Laurent_Producer_Refinement
     Reverse_Center11_Controlled_Action
     Reverse_Center11_Source_Refinement

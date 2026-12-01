@@ -43,7 +43,9 @@ session Comma_Symbolic_Future_Physical in "source/comma_symbolic_future_physical
 
 session Comma_Source20_Prelude in "source/comma_source20_prelude" = Comma_Literal_Unique +
   options [document = false, quick_and_dirty = false]
-  theories Comma_Source20_Prelude
+  theories
+    Comma_Source20_Small_Sectors
+    Comma_Source20_Prelude
 
 session Comma_Decimal_Root_Pure in "live_cycle/comma_decimal_root_pure" = Comma_Source20_Prelude +
   options [document = false, quick_and_dirty = false]
