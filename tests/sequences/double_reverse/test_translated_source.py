@@ -72,6 +72,15 @@ def test_source_strip_projects_physical_digits_without_temporal_rows(
         assert stencil.prefix_steps == 0
         assert term.resource_ledger.counters["reflected_strip_digit_hits"] == 9
         assert term.resource_ledger.counters["reflected_strip_guard_admissions"] == 1
+        for name in (
+            "double_reverse_hashlife_tile_selections",
+            "double_reverse_pointed_stencil_tiles",
+            "double_reverse_packed_diagonal_row_evaluations",
+            "double_reverse_pointed_border_entry_steps",
+            "double_reverse_native_dense_endpoints",
+            "double_reverse_native_dense_word_updates",
+        ):
+            assert term.resource_ledger.counters[name] == 0
         assert term._image is None
     finally:
         term.dispose()
