@@ -724,3 +724,20 @@ class ParityCarryTape(tuple[_ParityTapePayload, ...]):
         if len(observed) > max_seams:
             observed = set(sorted(observed)[:max_seams])
         return tuple(sorted(observed))
+
+
+def parity_action_construction_bound(node: ParityCarryTape) -> int:
+    # Upper bound in 64-bit ledger units for the affine fields and
+    # temporary multiply/add operands, including intermediate powers.
+    # Coefficients of an s-step word have O(s) bits. For a repeated
+    # block, s is the *expanded* extent, so huge unmaterializable powers
+    # are refused by finite node budgets before computing their integers.
+    s = node.steps
+    o = node.odds
+    # At most 12 simultaneous coefficients/intermediates of <=
+    # 4*(s+2*o+8) bits; charge 64-bit words, with a fixed header budget.
+    # The SLP word tuple can retain one Python integer object per input
+    # letter. Reserve those objects explicitly; the affine bound below
+    # accounts only for the action coefficients and arithmetic scratch.
+    word_nodes = 4 * len(node.word)
+    return word_nodes + 160 + 12 * ((4 * (s + 2 * o + 8) + 63) // 64)

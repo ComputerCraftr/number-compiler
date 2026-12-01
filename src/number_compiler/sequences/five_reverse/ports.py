@@ -10,6 +10,7 @@ from number_compiler.arithmetic.contracts.ordered_output import (
     OrderedPhaseCoordinate,
     OrderedSourceCoverage,
 )
+from number_compiler.arithmetic.fields.radix import digits_lsd
 
 MAX_FIVE_REVERSE_MATRIX_STEPS = 4096
 MAX_FIVE_REVERSE_TRACE_STEPS = 128
@@ -147,3 +148,29 @@ def source_residue45(seed: int, generation: int) -> int:
     if generation == 0:
         return seed % 45
     return (10 * (seed * pow(5, generation, 9) % 9)) % 45
+
+
+def reverse_fixed_three(value: int) -> int:
+    return (value % 10) * 100 + (value // 10 % 10) * 10 + value // 100
+
+
+def advance_guarded_border(head3: int, tail3: int, inlet: int) -> tuple[int, int, int]:
+    if not 100 <= head3 <= 999 or not 0 <= tail3 <= 999 or not 0 <= inlet <= 4:
+        raise ValueError("guarded five-reversal border is outside its exact domain")
+    raw = 5 * reverse_fixed_three(tail3) + inlet
+    if raw < 100:
+        raise ValueError("five-reversal guarded border exits through width loss")
+    growth = int(raw >= 1000)
+    next_head = raw // 10 if growth else raw
+    next_tail = 5 * reverse_fixed_three(head3) % 1000
+    return next_head, next_tail, growth
+
+
+def packed_carry_prefix(head3: int, places: int) -> int:
+    digits = tuple(reversed(digits_lsd(head3, 10)))
+    value = 0
+    power = 1
+    for digit in digits[:places]:
+        value += (digit // 2) * power
+        power *= 5
+    return value

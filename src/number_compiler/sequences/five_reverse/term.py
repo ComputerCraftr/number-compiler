@@ -50,6 +50,9 @@ from .ports import (
     FiveCarryPort,
     FivePortTransition,
     FiveSourceTransfer,
+    advance_guarded_border,
+    packed_carry_prefix,
+    reverse_fixed_three,
     source_residue45,
 )
 from .source_adapter import (
@@ -487,24 +490,6 @@ class FiveReverseTerm:
             low = digits_lsd(low_value, 10)
         return FiveBorderPort(width, high, low, value % 45)
 
-    @staticmethod
-    def _reverse_fixed_three(value: int) -> int:
-        return (value % 10) * 100 + (value // 10 % 10) * 10 + value // 100
-
-    @classmethod
-    def _advance_guarded_border(
-        cls, head3: int, tail3: int, inlet: int
-    ) -> tuple[int, int, int]:
-        if not 100 <= head3 <= 999 or not 0 <= tail3 <= 999 or not 0 <= inlet <= 4:
-            raise ValueError("guarded five-reversal border is outside its exact domain")
-        raw = 5 * cls._reverse_fixed_three(tail3) + inlet
-        if raw < 100:
-            raise ValueError("five-reversal guarded border exits through width loss")
-        growth = int(raw >= 1000)
-        next_head = raw // 10 if growth else raw
-        next_tail = 5 * cls._reverse_fixed_three(head3) % 1000
-        return next_head, next_tail, growth
-
     def _source_guarded_window(
         self, *, through_generation: int
     ) -> _GuardedWindow | None:
@@ -554,7 +539,7 @@ class FiveReverseTerm:
                 stage = self.generation - certificate.start_generation
                 incoming_growth: int | None = None
                 for prior_stage, inlet in enumerate(inlets[:stage]):
-                    next_head, next_tail, border_growth = self._advance_guarded_border(
+                    next_head, next_tail, border_growth = advance_guarded_border(
                         *border, inlet
                     )
                     if (next_head, next_tail) != certificate.borders[prior_stage + 1]:
@@ -589,16 +574,6 @@ class FiveReverseTerm:
                     raise release_error from error
                 self._guarded_window_reserved = False
                 raise
-
-    @staticmethod
-    def _packed_prefix(head3: int, places: int) -> int:
-        digits = tuple(reversed(digits_lsd(head3, 10)))
-        value = 0
-        power = 1
-        for digit in digits[:places]:
-            value += (digit // 2) * power
-            power *= 5
-        return value
 
     def _validate_guarded_window(self, window: _GuardedWindow) -> None:
         self.check_open()
@@ -640,7 +615,7 @@ class FiveReverseTerm:
         expected_growth: int | None = None
         if window.stage > 0:
             previous_head, previous_tail = certificate.borders[window.stage - 1]
-            next_head, next_tail, expected_growth = self._advance_guarded_border(
+            next_head, next_tail, expected_growth = advance_guarded_border(
                 previous_head,
                 previous_tail,
                 certificate.inlets[window.stage - 1],
@@ -665,8 +640,8 @@ class FiveReverseTerm:
             window.stage,
             window.head3,
             window.tail3,
-            self._packed_prefix(window.head3, 2),
-            self._packed_prefix(window.head3, 3),
+            packed_carry_prefix(window.head3, 2),
+            packed_carry_prefix(window.head3, 3),
             window.head3 % 2,
             window.tail3 % 2,
             window.incoming_growth,
@@ -679,7 +654,7 @@ class FiveReverseTerm:
         if not window.remaining_inlets:
             raise ValueError("five-reversal guarded source window is exhausted")
         inlet = window.remaining_inlets[0]
-        next_head, next_tail, border_growth = self._advance_guarded_border(
+        next_head, next_tail, border_growth = advance_guarded_border(
             window.head3, window.tail3, inlet
         )
         if (next_head, next_tail) != window.certificate.borders[window.stage + 1]:
@@ -740,7 +715,7 @@ class FiveReverseTerm:
                 else:
                     certificate = guarded.certificate
                     prior_head, prior_tail = certificate.borders[stage - 1]
-                    head, tail, growth = self._advance_guarded_border(
+                    head, tail, growth = advance_guarded_border(
                         prior_head, prior_tail, certificate.inlets[stage - 1]
                     )
                     if (head, tail) != certificate.borders[stage]:
@@ -883,7 +858,7 @@ class FiveReverseTerm:
         trace_rows: list[tuple[Matrix2, ...]] = []
         for _ in range(steps):
             if cursor is not None:
-                low = 5 * self._reverse_fixed_three(cursor.head3) % 1000
+                low = 5 * reverse_fixed_three(cursor.head3) % 1000
                 following = None
                 cursor, _growth = self._advance_guarded_window(cursor)
             else:

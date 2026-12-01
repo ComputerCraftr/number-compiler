@@ -19,6 +19,18 @@ from devtools.experiments.collatz.collatz_carry_ranges import (
 from devtools.experiments.collatz.collatz_carry_ranges import (
     CarryRangeTransfer as _CarryRangeTransfer,
 )
+from devtools.experiments.collatz.lazy_collatz_keys import (
+    ResultKey as _ResultKey,
+)
+from devtools.experiments.collatz.lazy_collatz_keys import (
+    SourceRangeKey as _SourceRangeKey,
+)
+from devtools.experiments.collatz.lazy_collatz_keys import (
+    SummaryKey as _SummaryKey,
+)
+from devtools.experiments.collatz.lazy_collatz_keys import (
+    _ExactProgramWidth,
+)
 from devtools.experiments.collatz.lazy_collatz_metrics import (
     collect_lazy_collatz_metrics,
 )
@@ -120,47 +132,9 @@ class _ShiftPort:
 ShiftPort = _ShiftPort
 
 
-@dataclass(frozen=True, slots=True)
-class _SummaryKey:
-    program: ActionProgramID
-    width: int
-
-
-SummaryKey = _SummaryKey
-
-
-@dataclass(frozen=True, slots=True)
-class _SourceRangeKey:
-    width: int
-
-
-SourceRangeKey = _SourceRangeKey
-
-
-@dataclass(frozen=True, slots=True)
-class _ResultKey:
-    kind: str
-    steps: int
-
-
 ResultKey = _ResultKey
-
-
-@dataclass(frozen=True, slots=True)
-class _ExactProgramWidth:
-    """Typed geometry metadata for one source-bound symbolic program."""
-
-    program: ActionProgramID
-    width: int
-
-    def __post_init__(self) -> None:
-        if (
-            type(self.program) is not ActionProgramID
-            or self.program.kind != "program"
-            or type(self.width) is not int
-            or self.width <= 0
-        ):
-            raise ValueError("invalid exact Collatz program extent")
+SourceRangeKey = _SourceRangeKey
+SummaryKey = _SummaryKey
 
 
 @dataclass(frozen=True, slots=True)

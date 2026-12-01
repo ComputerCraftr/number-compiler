@@ -24,7 +24,7 @@ Descriptor construction alone is not evidence of a cheap observed endpoint.
 from __future__ import annotations
 
 from collections.abc import Iterator, MutableMapping
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from number_compiler.arithmetic.contracts.block_effect import (
     BlockEffect,
@@ -72,12 +72,12 @@ from number_compiler.sequences.collatz.execution.radix_source_api import (
 
 if TYPE_CHECKING:
     from number_compiler.projection.lazy_radix import RadixProjection
+    from number_compiler.projection.microblock_cache import MicroblockCacheAuditSnapshot
     from number_compiler.resources.hashlife_behavior_metrics import (
         HashLifeBehaviorMetrics,
     )
     from number_compiler.sequences.collatz.admission.physical_images import (
         CollatzPhysicalImageWorkspace,
-        CollatzTermAuditSnapshot,
     )
     from number_compiler.sequences.collatz.carry_boundary.diagonal_carry_action import (
         CollatzDiagonalSeam,
@@ -100,6 +100,14 @@ if TYPE_CHECKING:
     from number_compiler.sequences.collatz.execution.power_metrics import (
         CollatzPhysicalBlockMetrics,
     )
+
+
+class CollatzTermAuditSnapshot(NamedTuple):
+    """Already-published owners, without starting a source or observation."""
+
+    ledger: ResourceLedger
+    workspace: CollatzPhysicalImageWorkspace | None
+    microblocks: MicroblockCacheAuditSnapshot
 
 
 class PoweredCollatzTerm(RadixProjectionSourceAuditor):
@@ -226,10 +234,6 @@ class PoweredCollatzTerm(RadixProjectionSourceAuditor):
         self.syntax_depth_bound = 0
 
     def audit_snapshot(self) -> CollatzTermAuditSnapshot:
-        from number_compiler.sequences.collatz.admission.physical_images import (
-            CollatzTermAuditSnapshot,
-        )
-
         return CollatzTermAuditSnapshot(
             self._ledger,
             self._workspace,

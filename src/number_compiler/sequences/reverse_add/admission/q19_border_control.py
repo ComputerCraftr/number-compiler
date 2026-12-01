@@ -14,7 +14,6 @@ that the observed word continues periodically or controls arbitrary depths.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from itertools import chain
 from os import getenv
 from typing import TYPE_CHECKING, Literal
 
@@ -25,6 +24,13 @@ from number_compiler.arithmetic.contracts.block_effect import (
 from number_compiler.resources.metric_keys import reverse_add as _reverse_add_keys
 from number_compiler.sequences.reverse_add.admission._q19_issuance import (
     issue_q19_record,
+)
+from number_compiler.sequences.reverse_add.admission.q19_source_carry import (
+    BoundaryControlNotAuthorized as BoundaryControlNotAuthorized,
+)
+from number_compiler.sequences.reverse_add.admission.q19_source_carry import (
+    initial_pair_interval,
+    source_inner_carry,
 )
 from number_compiler.sequences.reverse_add.carry_boundary import (
     q19_one_birth_ingress as _birth,
@@ -72,9 +78,6 @@ if TYPE_CHECKING:
     from number_compiler.sequences.reverse_add.carry_boundary.q19_controlled_gt_bank import (
         SourceGuardedGTBankAction,
     )
-    from number_compiler.sequences.reverse_add.carry_boundary.q19_word_summary import (
-        Q19Summary,
-    )
     from number_compiler.sequences.reverse_add.carry_boundary.temporal_inward_constraints import (
         ReverseInwardConstraints,
     )
@@ -97,10 +100,6 @@ _BORDER_WIDTH_METRIC_KEYS = {
         _reverse_add_keys.REVERSE_Q19_BORDER_WIDTH_RELATION_CELLS
     ),
 }
-
-
-class BoundaryControlNotAuthorized(ValueError):
-    """The finite boundary relation cannot certify every requested event."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -659,7 +658,7 @@ class CertifiedBorderGrowth:
         k = self.window_digits if window_digits is None else window_digits
         if width < 2 * k + 1:
             return None
-        middle = _initial_pair_interval(self.owner, self.source, k, width - k)
+        middle = initial_pair_interval(self.owner, self.source, k, width - k)
         return (
             CarryFn.CONST0
             if middle.domain == -1
@@ -796,12 +795,12 @@ def _certify_reserved(
         raise BoundaryControlNotAuthorized(
             "source prefix does not fit an active k-digit tile"
         )
-    incoming, source_pair_inspections = _source_inner_carry(
+    incoming, source_pair_inspections = source_inner_carry(
         owner, source, width=width, k=k, max_states=max_states
     )
     border = BorderTile(k, prefix, suffix)
     if digits is not None:
-        middle = _initial_pair_interval(owner, source, k, width - k)
+        middle = initial_pair_interval(owner, source, k, width - k)
         middle_transfer = (
             CarryFn.CONST0
             if middle.domain == -1
@@ -898,96 +897,6 @@ def _certify_reserved(
         outer_pairs=tuple(outer_trace),
         window_tiles=tuple(window_trace),
     )
-
-
-def _initial_pair_interval(
-    owner: ReversePairQ19OutputOwner,
-    source: ReversePairOutputOccurrence,
-    start: int,
-    end: int,
-) -> Q19Summary:
-    """Fold an exact pair interval in source order without lowering the SLP."""
-    width = source.pair_width
-    half = owner.published_word_summary(source.root).symbols
-    if not 0 <= start <= end <= width:
-        raise IndexError((start, end))
-    if end <= half:
-        return owner.range_summary(source.root, start, end)
-    if start >= half:
-        return owner.range_summary(
-            source.root, width - end, width - start, reverse=True
-        )
-    return owner.range_summary(source.root, start, half).then(
-        owner.range_summary(source.root, width - end, width - half, reverse=True)
-    )
-
-
-def _source_inner_carry(
-    owner: ReversePairQ19OutputOwner,
-    source: ReversePairOutputOccurrence,
-    *,
-    width: int,
-    k: int,
-    max_states: int,
-) -> tuple[int, int]:
-    """Authorize the first high-window carry from the actual Q19 pair source."""
-    from number_compiler.sequences.reverse_add.carry_boundary.q19_conditional_stencil import (
-        GuardedPairStencil,
-    )
-
-    stencil = GuardedPairStencil.from_occurrence(owner, source)
-    if source is owner.initial:
-        end = width - k
-        complete = _initial_pair_interval(owner, source, 0, end)
-        if complete.domain == 0:
-            depth = end
-            carry = 0
-        else:
-            low, high = 1, end
-            while low < high:
-                middle = (low + high) // 2
-                interval = _initial_pair_interval(owner, source, end - middle, end)
-                if interval.domain == 0:
-                    low = middle + 1
-                else:
-                    high = middle
-            depth = low
-            decisive = _initial_pair_interval(owner, source, end - depth, end)
-            carry = int(decisive.domain == 1)
-        owner.ledger.bump(
-            _reverse_add_keys.REVERSE_Q19_BORDER_CONTROL_SOURCE_PAIR_INSPECTIONS,
-            min(depth, max_states),
-        )
-        if depth > max_states:
-            raise BoundaryControlNotAuthorized(
-                "unresolved source 9-wire exceeds the reset probe budget"
-            )
-        if carry != stencil.carry_at(owner, end):
-            raise AssertionError(
-                "compressed source reset fold disagrees with Q19 carry"
-            )
-        return carry, depth
-
-    half = (width + 1) // 2
-    inspections = 0
-    candidate_indices = chain(range(k, half), range(half - 1 - (width & 1), -1, -1))
-    for index in candidate_indices:
-        if inspections >= max_states:
-            raise BoundaryControlNotAuthorized(
-                "unresolved emitted-source 9-wire exceeds the reset probe budget"
-            )
-        inspections += 1
-        owner.ledger.bump(
-            _reverse_add_keys.REVERSE_Q19_BORDER_CONTROL_SOURCE_PAIR_INSPECTIONS
-        )
-        if stencil.source_growth and 0 < index < stencil.source_width:
-            domain = stencil.next_carry_domain_at(owner, index)
-        else:
-            coefficient = stencil.cell_at(owner, index).coefficient
-            domain = None if coefficient == 9 else int(coefficient > 9)
-        if domain is not None:
-            return domain, inspections
-    return 0, inspections
 
 
 def _issue_border(

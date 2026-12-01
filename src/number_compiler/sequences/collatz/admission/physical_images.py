@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Hashable, Iterator, Mapping
-from typing import TYPE_CHECKING, Final, NamedTuple
+from typing import TYPE_CHECKING, Final
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import (
@@ -54,9 +54,6 @@ from number_compiler.sequences.collatz.admission.physical_image_publication impo
 )
 
 if TYPE_CHECKING:
-    from number_compiler.projection.microblock_cache import (
-        MicroblockCacheAuditSnapshot,
-    )
     from number_compiler.sequences.collatz.carry_boundary.border_return_grammar import (
         BorderReturnMacro,
     )
@@ -108,14 +105,6 @@ def audit_collatz_physical_image_workspace(
     ):
         raise TypeError("Collatz physical-image audit received a foreign root")
     return root.payload_audit_contribution(ledger)
-
-
-class CollatzTermAuditSnapshot(NamedTuple):
-    """Already-published owners, without starting a source or observation."""
-
-    ledger: ResourceLedger
-    workspace: CollatzPhysicalImageWorkspace | None
-    microblocks: MicroblockCacheAuditSnapshot
 
 
 class CollatzPhysicalImageWorkspace(
