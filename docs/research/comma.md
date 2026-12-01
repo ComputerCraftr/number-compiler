@@ -1,11 +1,12 @@
-# Decimal comma sequence and A367620
+# Decimal Comma terms and forks
 
 <a id="decimal-comma-cylinders-and-a367620"></a>
+<a id="decimal-comma-sequence-and-a367620"></a>
 
 The checked **source-cycle v4** release proves the existence and uniqueness of
 the infinite decimal comma stream beginning at 20 and supplies the ordered
-writer used by the public A367620 query. The first OEIS index is one, so
-`number-compiler a367620 --nth 1` returns `20`. The release binds its
+writer used by `comma` and its A367620 alias. The first term has index 1, so
+`number-compiler comma --nth 1` returns `20`. The release binds its
 packaged data to `comma_source_cycle_release_checked`.
 [Release theorem](../../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy) · [Source-cycle release](../../devtools/cutovers/README.md)
 
@@ -17,6 +18,7 @@ packaged data to `comma_source_cycle_release_checked`.
 - See [the sector arithmetic](#carry-normalization-and-source-action-authority),
   and [bounded decade regression](#bounded-decade-regression) for the local
   arithmetic and the scope of the finite checks.
+- The [fork decisions](#fork-decisions) explain the binary sequence A400003.
 - The [first-fork index discrepancy](#first-fork-index-discrepancy) records a
   difference from the published anchor.
 
@@ -142,6 +144,23 @@ investigations are described in the
 The [curated research archive](../archive/research/superseded-approaches.md#comma-boundary-quotients)
 collects selected derivations and counterexamples from those approaches.
 
+## Fork decisions
+
+When a term has two children, `comma-branches` reports which child continues
+along the infinite source-20 path. It returns 0 for the smaller child and 1
+for the larger child. The first fork is at the value `19999999918`. Its
+surviving child `19999999999` is the smaller of the two, so the first fork
+has index 1 and value 0. The sequence is published as A400003. A399179 was its
+previous identifier. [First-fork theorem](../../proofs/isabelle/families/comma/source_cycle/source/comma_source20_query_contract/Comma_Source20_Query_Contract.thy) · [OEIS sequence](https://oeis.org/A400003) · [OEIS renumbering notice](https://oeis.org/wiki/Deleted_sequences)
+
+The checked entry leads into the ordered 314-row source cycle. A row's
+selected `N` side corresponds to the smaller child and `Z` to the larger
+child. The first cycle row gives the decision at fork 2. Its last row
+selects `N`, matching the initial fork when the period wraps. A branch
+query authenticates the source-cycle data and selects by residue modulo
+314. The modulus is in fork units. The term writer has a separate weighted
+clock for every comma step.
+
 ## First-fork index discrepancy
 
 The published first-fork value is `19999999918`, with ordered children
@@ -156,5 +175,5 @@ and the release theorem state the finite prefix and query equations. The indepen
 [installed controls](../../tests/validation/runtime/comma_source_cycle_installed_fixture.py)
 exercise the fork and its neighbors. The earlier
 [reproduction record](../sprints/week-of-2026-09-20/comma.md#a367620-integration)
-retains the literal-counter details. The first surviving branch agrees with the
-published [branch-pruning sequence](https://oeis.org/A399179).
+retains the literal-counter details. The two sets of term indices identify
+the same physical fork and agree on its choice in A400003.

@@ -1,6 +1,7 @@
 # Comma source-cycle release
 
-The public A367620 query uses the kernel-admitted source-cycle release. Its
+The public `comma` and `comma-branches` queries use the kernel-admitted
+source-cycle release. Their OEIS aliases are A367620 and A400003. Its
 registered authority is `Comma_Source_Cycle_Release`, theorem
 `comma_source_cycle_release_checked`. Isabelle exports
 `comma/source-cycle-v4.json`. The wheel contains

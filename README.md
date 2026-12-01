@@ -2,7 +2,7 @@
 
 Number Compiler computes exact sequence terms, digits, and other requested
 properties. It supports reverse/add, `2rev10`, `5rev10`, Collatz, Antihydra,
-primes, Fermat and Mersenne numbers, and the A367620 Comma sequence.
+primes, Fermat and Mersenne numbers, and Comma terms and fork decisions.
 
 ## Quickstart
 
@@ -14,13 +14,14 @@ python -m pip install -e .
 number-compiler --list-families
 number-compiler 2rev10 --seed 120 --nth 1
 number-compiler 5rev10 --seed 120 --nth 1
-number-compiler a367620 --nth 1
+number-compiler comma --nth 1
+number-compiler comma-branches --nth 1
 ```
 
-The last three commands print `42`, `105`, and `20`. The two reversal
-operations read the decimal digits backwards and multiply by 2 or 5.
-The Comma source-cycle proof establishes the unique infinite stream from 20,
-and the release binds its writer to a checked certificate.
+The four queries print `42`, `105`, `20`, and `0`. The reversal operations
+read the decimal digits backwards and multiply by 2 or 5. Comma terms start
+at 20. The branch query returns 0 at the first fork because the smaller child
+continues along the unique infinite path proved by the source-cycle release.
 [Release theorem](proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy) · [Release gate](devtools/cutovers/README.md)
 
 ## Where to read next

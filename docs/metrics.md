@@ -150,12 +150,16 @@ needed. Local occurrence root removals are counted as `evictions`. Output-region
 visits, emitted digits and failed work are omitted until their owners measure
 them. Reading these columns does not run a constructor or a storage audit.
 
-The installed A367620 route uses the indexed source-cycle owner. Its
+The installed Comma term and fork routes use the indexed source-cycle owner. Its
 `execution_metrics.comma` distinguishes bytes actually read, successful
 prefix/cycle/round decodes, owner-local decoded round hits, shared authenticated
 raw-block hits, completed writer calls and resolved-value hits. An unopened
 indexed owner omits these fields. A measured zero after admission
 can mean a block kind was unnecessary or the relevant cache was never hit.
+`comma-branches` and A400003 report `comma_fork_index`. Their value queries
+admit the index and the checked cycle block. They leave prefix and round
+decodes at zero and omit writer completions. A metrics-only request with
+`--no-value` omits the execution snapshot.
 
 The optional `cellular` lane separates `2rev10` spatial transducer applications
 and direct two-step squares from temporal HashLife

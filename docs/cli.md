@@ -61,7 +61,7 @@ execution at that horizon.
 
 ```sh
 number-compiler collatz --seed 27 --nth-power10 6
-number-compiler a367620 --nth-power10 8 --info metrics --format json
+number-compiler comma --nth-power10 8 --info metrics --format json
 number-compiler fermat --nth-power10 3 --no-value --info metrics --format json
 ```
 
@@ -516,10 +516,11 @@ The ordinary `temporal.open-ring` demand retains its 32-F-step limit.
 | `5rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.bank`, `arithmetic.modular`, `temporal.closed-form`, `temporal.matrix`, `temporal.matrix.trace` | — |
 | `collatz` | `physical_iterations` | `--seed`, `--radix` | `temporal`, `metrics`, `temporal.matrix`, `temporal.clock`, `temporal.accumulator`, `temporal.diagonal-carry`, `temporal.carry-bellman`, `temporal.macro`, `temporal.innovation-borrow`, `temporal.matrix.trace` | `temporal`, `temporal.clock`, `arithmetic.modular`, `arithmetic.twisted`, `arithmetic.hasse`, `arithmetic.hensel`, `arithmetic.tropical`, `arithmetic.factor`, `safety.execution` |
 | `antihydra` | `macro_returns_after_startup` | — | `temporal`, `metrics`, `temporal.matrix`, `safety.ledger`, `temporal.clock`, `arithmetic.modular`, `spatial.tape`, `arithmetic.twisted`, `temporal.spacetime`, `temporal.diagonal-carry`, `arithmetic.hasse`, `arithmetic.hensel`, `arithmetic.mahler`, `arithmetic.continued-fraction`, `temporal.macro`, `arithmetic.tropical`, `arithmetic.factor`, `temporal.matrix.trace` | — |
-| `a367620` | `oeis_index` | — | `temporal`, `metrics`, `temporal.clock`, `arithmetic.tropical`, `safety.certificate` | — |
+| `comma` | `oeis_index` | — | `temporal`, `metrics`, `temporal.clock`, `arithmetic.tropical`, `safety.certificate` | — |
 | `prime` | `prime_index` | `--start` | `metrics` | — |
 | `fermat` | `fermat_index` | — | `temporal`, `metrics`, `temporal.matrix`, `number-theory.primality`, `number-theory.factor`, `number-theory.root`, `temporal.matrix.trace` | — |
 | `mersenne` | `mersenne_exponent` | — | `temporal`, `metrics`, `temporal.matrix`, `number-theory.primality`, `number-theory.factor`, `number-theory.root`, `temporal.matrix.trace` | — |
+| `comma-branches` | `comma_fork_index` | — | `metrics`, `safety.certificate` | — |
 <!-- cli-capabilities:end -->
 
 Family help lists the applicable projection parameters. Primality and factor
@@ -760,8 +761,8 @@ discovery or the unresolved cross-family terminal and powered-construction proof
 
 `number-compiler --list-families` lists the supported OEIS identifiers and named
 families. An identifier accepts any letter case. Pass `--nth N` or
-`--nth-power10 K` using the published coordinate. JSON reports `oeis_index` and
-the canonical lowercase identifier in `family`.
+`--nth-power10 K` using the published coordinate. JSON reports the canonical lowercase identifier in `family` and identifies
+the coordinate in `index_unit`.
 
 <!-- cli-oeis:start -->
 | Command | Offset | Exact value |
@@ -778,6 +779,7 @@ the canonical lowercase identifier in `family`.
 | `A045539` | 0 | Multiply by five then reverse decimal digits, starting from 1. |
 | `A367620` | 1 | One-based Comma sequence, starting from 20. |
 | `A386792` | 0 | Antihydra arithmetic state from 8, indexed by arithmetic returns. |
+| `A400003` | 1 | One-based smaller/larger fork choices on the source-20 safe path. |
 <!-- cli-oeis:end -->
 
 ```sh
@@ -796,7 +798,8 @@ division. The zero boundary of A000225 reports its direct source work as
 unavailable. Fixed source flags shown in the
 command's help accept their declared value. Use named families for
 family-specific observers, symbolic output and alternate seeds or radices.
-A367620 retains its existing observations and resource controls.
+A367620 retains the Comma term observations and resource controls. A400003
+uses the fork coordinate described below.
 
 For A036447 and A045539, the adapter takes the seed-one live term at tick
 `N + 1` and divides by 2 or 5 exactly. This changes the operation order to
@@ -823,10 +826,14 @@ distinct questions. They remain offline test data.
 | A000043, A000668 | These enumerate Mersenne-prime exponents and values by rank. The supported Mersenne calculation takes an exponent directly. |
 | A065318 | Each row selects a seed whose first decimal reverse/add palindrome occurs at tick 24. The CLI can search from a supplied seed. Indexed selection over those seeds needs a separate ranked producer. |
 
-## A367620 global-provider admission
+## Comma terms and forks
 
-`number-compiler a367620 --nth N` uses fixed source 20 and decimal comma-child
-semantics. It rejects `--seed`, `--base`, `--radix`, `--start` and `--events`.
+<a id="a367620-global-provider-admission"></a>
+
+`comma --nth N` and its case-insensitive A367620 alias count terms from 1
+on the infinite decimal path beginning at 20. Both report `oeis_index`.
+The named command reports `family=comma`. A367620 keeps the existing
+`family=a367620` identifier and term options. It rejects `--seed`, `--base`, `--radix`, `--start` and `--events`.
 Construction budgets are `--max-comma-states` (131,072) and `--max-comma-work`
 (1,000,000); stricter resource limits still apply.
 
@@ -839,8 +846,8 @@ an `unresolved_sequence_boundary` error if the required admission or artifact
 is unavailable or invalid. The following forms query the admitted sequence.
 
 ```sh
-number-compiler a367620 --nth 1
-number-compiler a367620 --nth 20000 --info temporal.clock
+number-compiler comma --nth 1
+number-compiler comma --nth 20000 --info temporal.clock
 number-compiler a367620 --nth 412987860 --info safety.certificate --format json
 number-compiler a367620 --nth 20000 --no-value --info safety.certificate --info metrics --format json
 ```
@@ -850,19 +857,33 @@ The safety.certificate packet distinguishes `runtime_verified` from
 global kernel release contract can authorize values; metadata or a checksum
 alone cannot. `--info metrics` alone never initiates certificate verification
 or arithmetic. Metrics remain read-only schema 9.
-Its shared `family_work` rows report `punctured_event_actions` (completed
-source events) and `punctured_event_symbols` (transitions represented by those
-events). They are omitted when uninstrumented. These counters do not imply
-source discovery was skipped or that anonymous harmonic fibers determine a
-successor.
-Its `comma` lane reports indexed reads, decoded blocks and writer work when
-the source owner publishes those measurements. The lane is omitted until the
-owner supplies counters. [Comma mathematics](research/comma.md)
+The `comma` metrics lane reports indexed reads, decoded blocks and writer
+work when the source owner publishes those measurements. The lane is omitted
+until the owner supplies counters. [Comma mathematics](research/comma.md)
 
-Provider admission retains source, generation and ledger ownership checks.
-Parsing, authority checks and source-selected execution remain budgeted.
-Certificate metrics have their own issuance scope; their presence does
-not mean the retired forest verifier ran.
+`comma-branches --nth N` and its case-insensitive A400003 alias count
+only forks, starting at 1. Both report `comma_fork_index`. At a fork, the two possible next terms have a
+smaller and a larger child. The choice that continues along the proved path
+is encoded as 0 for the smaller child and 1 for the larger child. Fork 1
+chooses 0, and the choices repeat every 314 forks. The decoder uses the
+checked entry and ordered cycle in the same source-cycle export. A branch
+request does not compute the corresponding term or replay earlier forks.
+
+```sh
+number-compiler comma-branches --nth 1
+number-compiler A400003 --nth 3 --format json
+number-compiler comma-branches --nth-power10 100 --info metrics
+```
+
+The branch commands accept `--info metrics` and `--info safety.certificate`.
+They use the same Comma state and work limits as term requests. With
+`--no-value`, the certificate reports the registered proof and leaves
+`runtime_verified` false. A value request verifies the demanded cycle block.
+
+A400003 is the current OEIS identifier. The older identifier A399179 occurs
+in historical records. The branch coordinate leaves the established A367620
+term numbering intact, including the difference at the first fork.
+[OEIS renumbering notice](https://oeis.org/wiki/Deleted_sequences) · [First-fork term indices](research/comma.md#first-fork-index-discrepancy)
 
 ### Homogeneous growth projections
 

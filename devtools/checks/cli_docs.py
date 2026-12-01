@@ -12,7 +12,7 @@ from number_compiler.api.cli_oeis import OEIS_COMMANDS
 from number_compiler.api.cli_requests import parse_request
 from number_compiler.api.family_registry import CAPABILITIES
 from number_compiler.api.observation_views import VIEW_FLAGS
-from number_compiler.api.registry_cli import family_option_groups
+from number_compiler.api.registry_cli import family_option_groups, named_term_command
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
 
 START = "<!-- cli-capabilities:start -->"
@@ -35,7 +35,15 @@ def capability_table() -> str:
         nth = ", ".join(f"`{name}`" for name in capability.nth_info)
         events = ", ".join(f"`{name}`" for name in capability.event_info) or "—"
         rows.append(
-            f"| `{family}` | `{capability.unit}` | {parameters} | {nth} | {events} |"
+            f"| `{named_term_command(family)}` | `{capability.unit}` | {parameters} | {nth} | {events} |"
+        )
+    for route in OEIS_COMMANDS.values():
+        if route.legacy_family_options:
+            continue
+        information = ", ".join(f"`{name}`" for name in route.allowed_info)
+        rows.extend(
+            f"| `{name}` | `{route.index_unit}` | — | {information} | — |"
+            for name in route.aliases
         )
     return "\n".join(rows)
 

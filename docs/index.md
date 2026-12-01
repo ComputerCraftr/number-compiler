@@ -7,8 +7,8 @@
   its state. Excluding tails starting in `[7, 7.5)` leaves a later join open.
   The standard source-seven machine question remains open. [Antihydra and Mahler](research/antihydra-mahler.md)
 - The checked Comma source cycle establishes the unique infinite stream from
-  the first surviving root and supports exact queries of its terms and
-  forks. [Comma and A367620](research/comma.md)
+  20. `comma` reads its terms, and `comma-branches` reads the 314-fork
+  period of safe choices. [Comma terms and forks](research/comma.md)
 - The seed-one `2rev10` CLI can read up to 18 residue bits beyond its
   checked entry prefix from source-issued corrections. Reverse/add and
   `5rev10` also have checked correction laws and bounded executable controls.
