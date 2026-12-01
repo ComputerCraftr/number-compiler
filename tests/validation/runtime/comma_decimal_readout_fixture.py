@@ -108,6 +108,10 @@ def checked_mixed(index: int, value: int) -> None:
                 assert owner.read_digit_band(start, 16) == reference_band(
                     value, start, 16
                 )
+            for start in range(len(text)):
+                assert owner.read_digit_band(start, 16) == reference_band(
+                    value, start, 16
+                )
             assert owner.digit(len(text) + 3) == 0
         assert owner._value is None
         assert owner.ledger.counters["comma_decimal_affine_bands"] > 0
