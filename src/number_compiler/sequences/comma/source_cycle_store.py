@@ -34,6 +34,11 @@ from number_compiler.sequences.comma.artifact_json import (
     decode_future_candidate_json,
     preflight_future_candidate,
 )
+from number_compiler.sequences.comma.cycle_entry_readout import (
+    CycleEntryCut,
+    ScaledEntryOffset,
+    source_cycle_entry_cut,
+)
 from number_compiler.sequences.comma.kernel_admission import (
     KERNEL_RELEASE_SCOPE,
     KernelInstanceAdmission,
@@ -734,7 +739,7 @@ class _IndexedSourceCycle:
             source_clock_at_entry,
         )
 
-        weight, exponent, sector = source_clock_at_entry(
+        clock = source_clock_at_entry(
             prefix_cut=lambda cut: self._cut_prefix(
                 cut, None, charge_work, charge_bits
             ),
@@ -746,6 +751,9 @@ class _IndexedSourceCycle:
             charge_work=charge_work,
             charge_bits=charge_bits,
         )
+        if len(clock) != 3:
+            raise ValueError("source-clock returned an unexpected cycle action")
+        weight, exponent, sector = clock
         return admit_rational_entry(
             index,
             exponent,
@@ -819,6 +827,18 @@ class SourceCycleLease:
     ) -> RationalEntryCut | None:
         return self._store.rational_cut_lease(
             self, index, charge_work=charge_work, charge_bits=charge_bits
+        )
+
+    def cycle_entry_cut(
+        self,
+        cycles: int,
+        offset: ScaledEntryOffset,
+        *,
+        charge_work: WorkCharger,
+        charge_bits: WorkCharger,
+    ) -> CycleEntryCut | None:
+        return source_cycle_entry_cut(
+            self, cycles, offset, charge_work=charge_work, charge_bits=charge_bits
         )
 
 

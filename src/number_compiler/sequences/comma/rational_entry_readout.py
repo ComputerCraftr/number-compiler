@@ -12,7 +12,6 @@ from number_compiler.sequences.comma.entry_decimal import (
     Charge,
     _floor_decimal,
     compact_locator_carry,
-    finish_entry_word,
     grammar_locator_carry,
 )
 from number_compiler.sequences.comma.literal_query_cut import literal_query_cut
@@ -76,18 +75,39 @@ class RationalEntryCut:
         charge_bits: Charge,
         report: Callable[[str, int], None],
     ) -> tuple[int, ...]:
+        value, width = self.packed_value(
+            start,
+            count,
+            charge_work=charge_work,
+            charge_bits=charge_bits,
+            report=report,
+        )
+        return digits_lsd(value, 10, width)
+
+    def packed_value(
+        self,
+        start: int,
+        count: int,
+        *,
+        charge_work: Charge,
+        charge_bits: Charge,
+        report: Callable[[str, int], None],
+    ) -> tuple[int, int]:
+        """Issue one numeric decimal word before its packed-tile conversion."""
         if not 0 <= start or not 1 <= count <= 16:
             raise ValueError("invalid factored Entry word request")
         charge_work(1)
         if start > self.exponent:
-            return (0,) * count
+            return 0, count
         low_count = min(count, self.exponent - start)
-        digits = (
+        value = (
             self._low_word(start, low_count, charge_work, charge_bits, report)
             if low_count
-            else ()
+            else 0
         )
-        return finish_entry_word(digits, self.coefficient, count)
+        if low_count < count:
+            value += self.coefficient * 10**low_count
+        return value, count
 
     def _low_word(
         self,
@@ -96,7 +116,7 @@ class RationalEntryCut:
         charge_work: Charge,
         charge_bits: Charge,
         report: Callable[[str, int], None],
-    ) -> tuple[int, ...]:
+    ) -> int:
         denominator = self.denominator
         source = literal_query_cut(
             self.index,
@@ -157,7 +177,7 @@ class RationalEntryCut:
             )
             report(keys.COMMA_DECIMAL_RATIONAL_GATED_WORDS, 1)
         value = (self.multiplier * (source.high - entry_high) + seam) % base
-        return digits_lsd(value, 10, count)
+        return value
 
 
 def admit_rational_entry(

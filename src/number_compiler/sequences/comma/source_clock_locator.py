@@ -70,6 +70,7 @@ def fold_round_clock(
     *,
     charge_work: Charge,
     charge_bits: Charge,
+    check_cycle: bool = False,
 ) -> tuple[Fraction, Fraction, Sector]:
     """Fold an authenticated complete round without forming its decimal scale."""
     if not callable(charge_work) or not callable(charge_bits):
@@ -80,6 +81,11 @@ def fold_round_clock(
     for step, sector in validated_descriptor_sectors(
         steps, programs, exponent, charge_work
     ):
+        if check_cycle and isinstance(sector, EntrySector):
+            period = sector.period
+            charge_work(2 + period.bit_length())
+            if pow(10, exponent, period) != pow(10, exponent + 924, period):
+                raise ValueError("source-clock decimal phase does not repeat")
         scale, constant_part = _clock_sector(sector, exponent, charge_work, charge_bits)
         charge_bits(
             coefficient.numerator.bit_length()
@@ -141,7 +147,11 @@ def source_clock_at_entry(
     rounds_for: Callable[[SourceCycleRow, Position], Iterable[Recipe]],
     charge_work: Charge,
     charge_bits: Charge,
-) -> tuple[AffineWeight, int, EntrySector]:
+    repeat_action: bool = False,
+) -> (
+    tuple[AffineWeight, int, EntrySector]
+    | tuple[AffineWeight, int, EntrySector, Fraction, Fraction]
+):
     """Issue the source-index formula at the first wrap's 1/0/3 Entry.
 
     The one-based source index is (weight.numerator_scale * 10**exponent +
@@ -195,6 +205,11 @@ def source_clock_at_entry(
     source_cycle = cycle()
     if type(source_cycle) is not SourceCycleCandidate or len(source_cycle.rows) != 314:
         raise ValueError("source-clock requires the admitted complete cycle")
+    cycle_start_coefficient = coefficient
+    cycle_start_constant = constant
+    start_weight: AffineWeight | None = None
+    start_sector: EntrySector | None = None
+    target_coefficient: Fraction | None = None
     for row in source_cycle.rows:
         if type(row) is not SourceCycleRow or row.phase != exponent % 924:
             raise ValueError("source-clock cycle phase changed")
@@ -227,13 +242,18 @@ def source_clock_at_entry(
                     + abs(offset).bit_length()
                     + denominator.bit_length()
                 )
-                return AffineWeight(numerator, offset, denominator), exponent, sector
+                start_weight = AffineWeight(numerator, offset, denominator)
+                if not repeat_action:
+                    return start_weight, exponent, sector
+                start_sector = sector
+                target_coefficient = coefficient
             scale, extra, terminal = fold_round_clock(
                 steps,
                 programs,
                 exponent,
                 charge_work=charge_work,
                 charge_bits=charge_bits,
+                check_cycle=repeat_action,
             )
             coefficient, constant = _add_round_clock(
                 coefficient, constant, scale, extra, charge_bits
@@ -255,4 +275,27 @@ def source_clock_at_entry(
                 )
         if last_number != row.crossings:
             raise ValueError("source-clock supplied too few rounds")
+    if repeat_action and start_weight is not None and start_sector is not None:
+        if source != ("Near", 1, 0, 1) or exponent != 934 or target_coefficient is None:
+            raise ValueError("source-clock complete cycle did not return to its origin")
+        # The row-zero cycle is checked once. Conjugating its clock by the
+        # already checked prefix places its anchor at the Entry inside the
+        # final row. Its phase repeats after each 924-decade source cycle.
+        phase_scale = 10**924
+        prefix_scale = 10**919
+        charge_work(2)
+        charge_bits(4 * 924 + 4 * 919)
+        cycle_coefficient = coefficient - cycle_start_coefficient / phase_scale
+        prefix_coefficient = target_coefficient - cycle_start_coefficient / prefix_scale
+        entry_coefficient = (
+            cycle_coefficient / prefix_scale
+            + prefix_coefficient * (phase_scale - 1) / phase_scale
+        )
+        return (
+            start_weight,
+            929,
+            start_sector,
+            entry_coefficient,
+            constant - cycle_start_constant,
+        )
     raise ValueError("source-clock did not reach the first wrapped Entry")
