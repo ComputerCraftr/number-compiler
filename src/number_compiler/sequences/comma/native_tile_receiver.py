@@ -133,20 +133,26 @@ def native_decimal_band(
     count: int,
     kernel: ModuleType,
 ) -> tuple[int, ...]:
-    if count == 16 and start % 16 == 0:
-        return cast(
-            "tuple[int, ...]",
-            kernel.unpack_word(native_decimal_word(self, view, start, kernel)),
-        )
-    words: list[int] = []
     position = start
     remaining = count
+    words: list[int] = []
     while remaining:
         word_start = position - position % 16
         offset = position - word_start
         take = min(remaining, 16 - offset)
         packed = native_decimal_word(self, view, word_start, kernel)
-        words.extend((packed >> (4 * (offset + i))) & 15 for i in range(take))
+        if count == 1:
+            return ((packed >> (4 * offset)) & 15,)
+        if remaining <= 16 and take < remaining:
+            following = native_decimal_word(self, view, word_start + 16, kernel)
+            packed = (
+                (packed >> (4 * offset)) | (following << (4 * (16 - offset)))
+            ) & 0xFFFFFFFFFFFFFFFF
+            received = cast("tuple[int, ...]", kernel.unpack_word(packed))
+            words.extend(received[:remaining])
+            break
+        received = cast("tuple[int, ...]", kernel.unpack_word(packed))
+        words.extend(received[offset : offset + take])
         position += take
         remaining -= take
     return tuple(words)
