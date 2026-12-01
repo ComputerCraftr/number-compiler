@@ -207,6 +207,7 @@ def test_factor_enriches_cached_primality_without_terminal_reconstruction(
         pytest.fail("factor demand repeated the cached terminal constructor")
 
     monkeypatch.setattr(theorem_query, "resolve_special_theorem", forbidden)
+    assert compiler.resolve_special_theorem(family, parameter) is base
     with monkeypatch.context() as guard:
         guard.setattr(etale_factor, "_quadratic_power_pair", forbidden)
         refused = compiler.resolve_special_theorem(
@@ -234,6 +235,9 @@ def test_factor_enriches_cached_primality_without_terminal_reconstruction(
     else:
         assert is_fermat and result.factor_query_status == "no-split"
         assert result.source_guard.failure_bit is True
+        assert result.primality is base.primality
+        assert result.primality is not None
+        assert result.primality.specialization_raw_squarings == 61
     assert base.decided is is_fermat
     assert base.factor_witness is None and base.etale_ring_multiplications == 0
     monkeypatch.setattr(etale_factor, "_quadratic_power_pair", forbidden)

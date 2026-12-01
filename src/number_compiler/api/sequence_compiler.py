@@ -524,7 +524,7 @@ class CanonicalSequenceCompiler:
 
         require_special_candidate_budget(family, parameter, max_candidate_bits)
         from number_compiler.sequences.power_numbers.theorem_query import (
-            SpecialTheoremResolution,
+            constrained_theorem_result,
             fermat_terminal,
             with_etale_factor,
         )
@@ -580,28 +580,7 @@ class CanonicalSequenceCompiler:
             if cached_factor.factor_witness == support:
                 return cached_factor
         if pulled_bit is not None:
-            from number_compiler.projection.output_quotient import SpecialSourceGuard
-
-            support = state.support_gcd
-            modulus = state.support_modulus
-            proper_support = (
-                support
-                if support is not None and modulus is not None and 1 < support < modulus
-                else None
-            )
-            method = (
-                "pulled-back-support-defect"
-                if support is not None
-                else "checked-theorem-mask"
-            )
-            guard = SpecialSourceGuard(family, parameter, pulled_bit, method)
-            result = SpecialTheoremResolution(
-                family,
-                parameter,
-                guard,
-                projection_method=method,
-                factor_witness=proper_support,
-            )
+            result = constrained_theorem_result(family, parameter, state, base)
             if collect_etale_factor:
                 result = with_etale_factor(result, max_products=max_factor_products)
                 self._theorem_cache[factor_cache_key] = result

@@ -13,6 +13,7 @@ special-form recurrences cannot complete this certificate path.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Final
 
 from number_compiler.api.sequence_types import SpecialDepthCertificateSummary
@@ -117,18 +118,13 @@ def _summary_from_terminal_pass(
         f"terminal-threshold:{probe.method}",
         shape.quotient_classes,
         max(1, (shape.quotient_classes - 1).bit_length()),
-        0,
-        0,
-        0,
-        shape.target_depth,
-        True,
-        0,
-        probe.character_queries,
-        probe.reciprocity_descents,
-        0,
-        shape.stable_image_states,
-        shape.image_depth_classes,
-        True,
+        target_depth=shape.target_depth,
+        scalable_construction=True,
+        character_queries=probe.character_queries,
+        reciprocity_descents=probe.reciprocity_descents,
+        stable_image_states=shape.stable_image_states,
+        image_depth_classes=shape.image_depth_classes,
+        moore_equals_image_depth=True,
     )
 
 
@@ -182,6 +178,25 @@ def _certificate_flags(collect_gcd_packet: bool, allow_classical_ceiling: bool) 
         raise TypeError("allow_classical_ceiling must be a Boolean")
     if allow_classical_ceiling:
         raise ValueError("classical primality recurrences are not production paths")
+
+
+def _summarize_terminal(
+    probe: SpecialTerminalThresholdResult,
+) -> SpecialDepthCertificateSummary:
+    if probe.all_pass:
+        result = _summary_from_terminal_pass(probe)
+    elif probe.proves_composite:
+        result = _summary_from_terminal_composite(probe)
+    else:
+        result = _summary_from_terminal_unknown(probe)
+    if probe.transverse_window is None:
+        return result
+    return replace(
+        result,
+        terminal_pullbacks=probe.transverse_pullbacks,
+        terminal_atom_evaluations=probe.transverse_atom_evaluations,
+        terminal_product_multiplications=probe.transverse_product_multiplications,
+    )
 
 
 def fermat_depth_certificate(
@@ -245,6 +260,7 @@ def fermat_depth_certificate(
                     "prime",
                     _BOUNDED_BOOLEAN_FULL_COVERAGE_PEPIN_METHOD,
                     scalable_construction=False,
+                    source_counter_windows=len(complete_counter.windows),
                 )
             shape = _proved_pure_clock_shape("fermat", n)
             return SpecialDepthCertificateSummary(
@@ -260,15 +276,19 @@ def fermat_depth_certificate(
                 stable_image_states=shape.stable_image_states,
                 image_depth_classes=shape.image_depth_classes,
                 moore_equals_image_depth=True,
+                source_counter_windows=len(complete_counter.windows),
             )
 
+    construction_squares = specialization_squares = 0
     if n == 4:
         from number_compiler.sequences.power_numbers.fermat_order_witness import (
             F4_BASE_THREE_SIGNED_ROTATION,
             check_fermat_signed_rotation,
         )
 
-        checked, squares = check_fermat_signed_rotation(F4_BASE_THREE_SIGNED_ROTATION)
+        checked, construction_squares = check_fermat_signed_rotation(
+            F4_BASE_THREE_SIGNED_ROTATION
+        )
         if checked:
             return SpecialDepthCertificateSummary(
                 FamilyId.FERMAT,
@@ -276,8 +296,8 @@ def fermat_depth_certificate(
                 modulus_bits,
                 "prime",
                 FERMAT_FOUR_SIGNED_ROTATION_METHOD,
-                scalable_construction=squares == 0,
-                construction_raw_squarings=squares,
+                scalable_construction=construction_squares == 0,
+                construction_raw_squarings=construction_squares,
             )
 
     if n == 5:
@@ -297,7 +317,9 @@ def fermat_depth_certificate(
             check_fermat_annihilator,
         )
 
-        checked, squares = check_fermat_annihilator(F6_BASE_THREE_ANNIHILATOR)
+        checked, specialization_squares = check_fermat_annihilator(
+            F6_BASE_THREE_ANNIHILATOR
+        )
         if checked:
             return SpecialDepthCertificateSummary(
                 FamilyId.FERMAT,
@@ -306,21 +328,24 @@ def fermat_depth_certificate(
                 "composite",
                 FERMAT_SIX_ANNIHILATOR_METHOD,
                 scalable_construction=False,
-                specialization_raw_squarings=squares,
+                specialization_raw_squarings=specialization_squares,
             )
 
     factor = fermat_shaped_factor_certificate(n) if collect_gcd_packet else None
     if factor is not None:
         return factor
 
-    threshold = terminal_threshold_probe(
-        "fermat", n, max_candidate_bits=max_candidate_bits
+    result = _summarize_terminal(
+        terminal_threshold_probe("fermat", n, max_candidate_bits=max_candidate_bits)
     )
-    if threshold.all_pass:
-        return _summary_from_terminal_pass(threshold)
-    if threshold.proves_composite:
-        return _summary_from_terminal_composite(threshold)
-    return _summary_from_terminal_unknown(threshold)
+    if not construction_squares and not specialization_squares:
+        return result
+    return replace(
+        result,
+        construction_raw_squarings=construction_squares,
+        specialization_raw_squarings=specialization_squares,
+        scalable_construction=False,
+    )
 
 
 def mersenne_depth_certificate(
@@ -405,17 +430,14 @@ def _mersenne_depth_for_prime_exponent(
         )
     if not (exponent & 1):
         raise AssertionError((exponent, "even exponent escaped factor rejection"))
-    threshold = terminal_threshold_probe(
-        "mersenne",
-        exponent,
-        max_candidate_bits=max_candidate_bits,
-        _prime_admission=admission,
+    return _summarize_terminal(
+        terminal_threshold_probe(
+            "mersenne",
+            exponent,
+            max_candidate_bits=max_candidate_bits,
+            _prime_admission=admission,
+        )
     )
-    if threshold.all_pass:
-        return _summary_from_terminal_pass(threshold)
-    if threshold.proves_composite:
-        return _summary_from_terminal_composite(threshold)
-    return _summary_from_terminal_unknown(threshold)
 
 
 __all__ = ["fermat_depth_certificate", "mersenne_depth_certificate"]

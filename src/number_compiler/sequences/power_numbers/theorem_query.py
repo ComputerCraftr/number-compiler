@@ -36,7 +36,11 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True, slots=True)
 class SpecialTheoremResolution:
-    """Result of one explicitly demanded source-theorem query."""
+    """Source-theorem evidence and the work that originally produced it.
+
+    A cached resolution retains those measurements. Reading it again does not
+    perform the certificate squarings or the recorded factor probe.
+    """
 
     family: str
     parameter: int
@@ -52,6 +56,39 @@ class SpecialTheoremResolution:
     @property
     def decided(self) -> bool:
         return self.source_guard.resolved
+
+
+def constrained_theorem_result(
+    family: str,
+    parameter: int,
+    state: SpecialGermConstraintState,
+    cached: SpecialTheoremResolution | None,
+) -> SpecialTheoremResolution:
+    """Preserve checked evidence when its own constraint bit is read back."""
+    failure = state.constraint_failure_bit
+    if failure is None:
+        raise ValueError("special theorem constraint is unresolved")
+    support, modulus = state.support_gcd, state.support_modulus
+    if (
+        support is None
+        and cached is not None
+        and cached.source_guard.family == family
+        and cached.source_guard.parameter == parameter
+        and cached.source_guard.failure_bit is failure
+    ):
+        return cached
+    method = (
+        "pulled-back-support-defect" if support is not None else "checked-theorem-mask"
+    )
+    return SpecialTheoremResolution(
+        family,
+        parameter,
+        SpecialSourceGuard(family, parameter, failure, method),
+        projection_method=method,
+        factor_witness=support
+        if support is not None and modulus is not None and 1 < support < modulus
+        else None,
+    )
 
 
 def fermat_terminal(

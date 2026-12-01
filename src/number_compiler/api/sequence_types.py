@@ -335,21 +335,25 @@ class SpecialDepthCertificateSummary:
     modulus_bits: int
     status: str
     method: str
-    quotient_classes: int = 0
-    quotient_state_bits: int = 0
-    construction_states: int = 0
+    quotient_classes: int | None = None
+    quotient_state_bits: int | None = None
+    construction_states: int | None = None  # Retired; no live producer.
     construction_raw_squarings: int = 0
     specialization_raw_squarings: int = 0
     target_depth: int | None = None
     scalable_construction: bool = False
     carrier_states_enumerated: int = 0
-    character_queries: int = 0
-    reciprocity_descents: int = 0
+    character_queries: int | None = None
+    reciprocity_descents: int | None = None
     gcd_witnesses: int = 0
-    stable_image_states: int = 0
-    image_depth_classes: int = 0
+    stable_image_states: int | None = None
+    image_depth_classes: int | None = None
     moore_equals_image_depth: bool | None = None
     factor_witness: int | None = None
+    source_counter_windows: int | None = None
+    terminal_pullbacks: int | None = None
+    terminal_atom_evaluations: int | None = None
+    terminal_product_multiplications: int | None = None
 
     def __post_init__(self) -> None:
         if self.family not in (FamilyId.FERMAT, FamilyId.MERSENNE):
@@ -370,8 +374,12 @@ class SpecialDepthCertificateSummary:
             self.gcd_witnesses,
             self.stable_image_states,
             self.image_depth_classes,
+            self.source_counter_windows,
+            self.terminal_pullbacks,
+            self.terminal_atom_evaluations,
+            self.terminal_product_multiplications,
         )
-        if any(value < 0 for value in counts):
+        if any(value is not None and value < 0 for value in counts):
             raise ValueError(counts)
         if self.scalable_construction and self.carrier_states_enumerated:
             raise ValueError("scalable certificate cannot enumerate a carrier")

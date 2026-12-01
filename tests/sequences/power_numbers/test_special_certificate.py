@@ -60,8 +60,11 @@ def test_prime_depth_metadata_is_attached_only_after_candidate_derived_target_pr
     m9 = mersenne_depth_certificate(9)
     assert f2.target_depth == 0 and f2.quotient_classes == 2
     assert f6.status == m9.status == "composite"
-    assert f6.target_depth is None and f6.quotient_classes == 0
-    assert m9.target_depth is None and m9.quotient_classes == 0
+    assert f6.target_depth is f6.quotient_classes is None
+    assert m9.target_depth is m9.quotient_classes is None
+    assert f6.construction_states is m9.construction_states is None
+    assert f2.source_counter_windows == 2
+    assert f6.source_counter_windows is None
 
 
 def test_certificate_module_has_no_reference_classifier_dependency() -> None:
