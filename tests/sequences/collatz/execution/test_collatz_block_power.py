@@ -256,7 +256,7 @@ def test_public_collatz_radices_share_the_same_physical_powered_backend() -> Non
     compiler = NumberCompiler()
     for radix in (2, 3, 6, 12):
         term = compiler.project(CollatzTermQuery(10, seed=27, radix=radix))
-        assert term.metrics.projection_work == 0
+        assert term.metrics.projection_work is None
         assert term.materialize(max_bits=10_000) == 214
 
 

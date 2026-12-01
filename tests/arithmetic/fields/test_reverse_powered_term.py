@@ -59,7 +59,7 @@ def test_huge_nth_term_construction_is_logarithmic_and_does_not_project() -> Non
 def test_number_api_keeps_reverse_add_width_exact_and_lazy() -> None:
     term = NumberCompiler().project(ReverseAddTermQuery(10**12, seed=196))
     assert isinstance(term.metrics.width, ReverseAddExtent)
-    assert term.metrics.projection_work == 0
+    assert term.metrics.projection_work is None
     assert term.metrics.construction_steps < 2 * (10**12).bit_length()
     from number_compiler.api.number_api import PoweredReverseAddTermPayload
 
