@@ -28,6 +28,7 @@ def oeis_installed_reference_cases(
         "A036447": (0, 1, 4, 8, 16),
         "A045539": (0, 1, 4, 8, 16),
         "A386792": (0, 1, 5, 16),
+        "A400003": (1, 2, 3, 314),
     }
     cases: dict[str, tuple[tuple[int, int], ...]] = {}
     for sequence, indices in selected.items():

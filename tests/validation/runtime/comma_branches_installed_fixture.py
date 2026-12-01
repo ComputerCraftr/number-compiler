@@ -23,6 +23,15 @@ def invoke(arguments: list[str]) -> tuple[int | str | None, str, str]:
 
 
 def check() -> None:
+    status, listing, error = invoke(["--list-families"])
+    assert status in (None, 0) and not error
+    names = ("comma", "comma-branches", "a367620", "a400003")
+    for command in names:
+        assert command in listing.lower().split()
+        status, output, error = invoke([command, "--help"])
+        assert status == 0 and "--nth" in output and not error
+    assert "a399179" not in listing.lower()
+
     rows = json.load(sys.stdin)
     assert [row[0] for row in rows] == list(range(1, 315))
     assert all(bit in (0, 1) for _, bit in rows)
@@ -32,7 +41,9 @@ def check() -> None:
         status, output, error = invoke(arguments)
         assert status == 0, (arguments, status, error)
         result = json.loads(output)
+        assert result["family"] == "comma-branches"
         assert result["index"] == index
+        assert result["index_unit"] == "comma_fork_index"
         assert int(result["value"]) == expected, (index, result, expected)
 
     huge = 10**100 + 23
@@ -46,6 +57,11 @@ def check() -> None:
                 output,
                 error,
             )
+
+    status, output, error = invoke(
+        ["comma-branches", "--nth-power10", "100", "--max-output-bits", "1"]
+    )
+    assert status == 0 and int(output) == rows[(10**100 - 1) % len(rows)][1], error
 
     for command in ("comma", "a367620", "A367620"):
         for index, expected in ((1, "20"), (20000, "1039404")):
@@ -69,6 +85,14 @@ def check() -> None:
                 output,
                 error,
             )
+
+        for budget in ("--max-comma-work", "--max-comma-states"):
+            status, output, error = invoke([command, "--nth", "2", budget, "1"])
+            assert status in (2, 3) and not output, (command, budget, status, error)
+        status, output, error = invoke(
+            [command, "--nth-power10", "100", "--max-index-bits", "32"]
+        )
+        assert status == 2 and not output, (command, status, error)
 
     print(json.dumps({"rows": len(rows), "first": rows[0][1], "last": rows[-1][1]}))
 

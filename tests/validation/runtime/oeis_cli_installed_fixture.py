@@ -23,6 +23,7 @@ def invoke(arguments: list[str]) -> tuple[int | str | None, str, str]:
 def check() -> None:
     cases = json.load(sys.stdin)
     for sequence, rows in cases.items():
+        index_unit = "comma_fork_index" if sequence == "A400003" else "oeis_index"
         for index, expected in rows:
             command = [sequence.lower(), "--nth", str(index), "--format", "json"]
             status, stdout, stderr = invoke(command)
@@ -30,14 +31,14 @@ def check() -> None:
             packet = json.loads(stdout)
             assert packet["family"].lower() == sequence.lower(), (command, packet)
             assert packet["index"] == index, (command, packet)
-            assert packet["index_unit"] == "oeis_index", (command, packet)
+            assert packet["index_unit"] == index_unit, (command, packet)
             assert int(packet["value"]) == expected, (command, packet)
         command = [sequence.upper(), "--nth", str(rows[0][0]), "--info", "metrics"]
         status, stdout, stderr = invoke(command)
         assert status == 0 and int(stdout) == rows[0][1], (command, stdout, stderr)
         metrics = json.loads(stderr)["metrics"]
         assert metrics["family"] == sequence.lower()
-        assert metrics["index"] == rows[0][0] and metrics["index_unit"] == "oeis_index"
+        assert metrics["index"] == rows[0][0] and metrics["index_unit"] == index_unit
 
     status, stdout, stderr = invoke(["a008884", "--nth", "112"])
     assert status == 0 and int(stdout) == 4, (status, stdout, stderr)
@@ -51,6 +52,8 @@ def check() -> None:
         (["a000351", "--nth", "3", "--max-output-bits", "7"], "125"),
         (["A000351", "--nth", "3", "--output-base", "16"], "7d"),
         (["a000351", "--nth", "256"], str(5**256)),
+        (["comma", "--nth", "1"], "20"),
+        (["comma-branches", "--nth", "315"], "0"),
     )
     for command, expected in matching:
         status, stdout, stderr = invoke(command)
@@ -86,6 +89,7 @@ def check() -> None:
         ["a000043", "--nth", "1"],
         ["a065318", "--nth", "1"],
         ["a999999", "--nth", "1"],
+        ["a399179", "--nth", "1"],
     ]
     for command in failures:
         status, stdout, stderr = invoke(command)
