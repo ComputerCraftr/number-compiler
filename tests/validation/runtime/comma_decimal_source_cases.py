@@ -42,6 +42,17 @@ CASES = (
 )
 
 
+def first_wrap_cases() -> tuple[tuple[int, int], ...]:
+    """Literal fixed-leading Entry outputs at offsets from the first wrap."""
+    cases = []
+    for offset in (1, 2, 23, 10**250 + 23):
+        periods, residual = divmod(offset, 10)
+        increment = 460 * periods
+        increment += sum(10 * ((3 + digit) % 10) + 1 for digit in range(residual))
+        cases.append((N + offset, 10**929 + 3 + increment))
+    return tuple(cases)
+
+
 def repeated_motif_case(motif: str, count: int = 120) -> tuple[int, int]:
     """Build one literal source with a bounded verified mixed decimal motif."""
     divisor = 460
