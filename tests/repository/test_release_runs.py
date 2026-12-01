@@ -130,7 +130,7 @@ def test_fresh_runs_and_manifest_completeness(tmp_path: Path) -> None:
     assert payload["cacheable"] is False
     assert payload["limits"] == {"seconds": 35}
     assert payload["schema_version"] == 2
-    assert payload["execution_metrics_schema"] == 8
+    assert payload["execution_metrics_schema"] == 9
     assert payload["tool_versions"]["python"]
     assert payload["started_at"] and payload["finished_at"]
     with pytest.raises(FileExistsError):

@@ -263,6 +263,7 @@ def _build_rows(
             resource_audit_complete=audit.resource_audit_complete,
             resource_accounting_mismatch=audit.resource_accounting_mismatch,
             resource_observed_entries=audit.resource_observed_entries,
+            representation_boundary_complete=audit.representation_boundary_complete,
             retained_unbounded_future_integers=audit.retained_unbounded_future_integers,
             forbidden_future_payloads=audit.forbidden_future_payloads,
         )

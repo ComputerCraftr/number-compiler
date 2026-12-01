@@ -60,6 +60,7 @@ def test_diamond_roles_cannot_reclassify_a_packed_history_as_an_action() -> None
         ledger.reserve(owner, entries=1, nodes=1)
         records.append(0b101101)
         report = collect_ledger_metrics(ledger)
+        assert report.forbidden_future_payloads is not None
         assert report.forbidden_future_payloads > 0
         assert report.representation_boundary_complete == 0
 
@@ -76,12 +77,11 @@ def test_runtime_image_publication_is_accounted_and_reused() -> None:
     term = PoweredCollatzTerm(27, 16)
     assert term.digit(0) == 1
     cold = term.metrics()
-    from number_compiler.resources.metric_collection import collect_ledger_metrics
-
     counters = dict(term.resource_ledger.counters)
     assert_collatz_source_publications(counters)
-    assert collect_ledger_metrics(term.resource_ledger).resource_audit_complete == 1
-    assert cold.resource_accounting_mismatch == 0
+    audit = collect_ledger_metrics(term.resource_ledger)
+    assert audit.resource_audit_complete == 1
+    assert audit.resource_accounting_mismatch == 0
     assert cold.whole_word_sweeps == cold.whole_word_symbol_visits == 0
     assert cold.proof_machine_applications == 0
 

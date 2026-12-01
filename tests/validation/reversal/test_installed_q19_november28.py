@@ -26,7 +26,7 @@ def installed_python() -> str:
 
 def _run(
     python: str, args: list[str], *, native: bool | None
-) -> tuple[dict[str, object], dict[str, int | None]]:
+) -> tuple[dict[str, object], dict[str, int]]:
     env = installed_environment()
     if native is None:
         env.pop("NUMBER_COMPILER_ENABLE_NATIVE_REVERSE", None)
@@ -45,15 +45,14 @@ def _run(
     packet: dict[str, object] = json.loads(completed.stdout)
     counters = pop_observation_counters(packet)
     work = dict(
-        cast(list[tuple[str, int]] | None, counters["reverse_quotient_work"]) or ()
+        cast(list[tuple[str, int]] | None, counters.get("reverse_quotient_work")) or ()
     )
-    return packet, {
-        **work,
-        "source_ticks": cast(int | None, counters["reverse_laurent_source_ticks"]),
-        "native_digit_visits": cast(
-            int | None, counters["reverse_laurent_native_digit_visits"]
-        ),
-    }
+    for field in ("source_ticks", "native_digit_visits"):
+        measured = counters.get("reverse_laurent_" + field)
+        if measured is not None:
+            assert type(measured) is int
+            work[field] = measured
+    return packet, work
 
 
 @pytest.mark.validation
@@ -90,11 +89,11 @@ def test_weighted_laurent_installed_dispatch(
             assert not auto_work.get("laurent_weighted_bands")
         assert native_work["laurent_weighted_bands"] == (generation + 1) // 2
         assert (native_work["laurent_weighted_tiles"] or 0) > 0
-        assert not native_work["native_digit_visits"]
+        assert not native_work.get("native_digit_visits")
     else:
         assert not auto_work.get("laurent_weighted_bands")
         assert not native_work.get("laurent_weighted_bands")
-        assert (native_work["native_digit_visits"] or 0) > 0
+        assert native_work["native_digit_visits"] > 0
 
 
 @pytest.mark.validation

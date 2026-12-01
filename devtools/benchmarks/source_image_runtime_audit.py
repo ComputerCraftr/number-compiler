@@ -61,7 +61,7 @@ def _row(
         "sequential_generation_advances": metrics.sequential_generation_advances,
         "spatial_occurrence_bindings": metrics.spatial_occurrence_bindings,
         "forbidden_future_payloads": _metric_int(audit.forbidden_future_payloads),
-        "representation_boundary_complete": metrics.representation_boundary_complete,
+        "representation_boundary_complete": audit.representation_boundary_complete,
         "runtime_image_matches_oracle": low == expected_low,
         "runtime_image_publications": first_publications,
         "runtime_image_projection_publications": first_projection_publications,

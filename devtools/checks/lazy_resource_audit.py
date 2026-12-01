@@ -272,6 +272,7 @@ def worker(family: str, steps: int, seed: int | None = None) -> dict[str, object
         audit = collect_ledger_metrics(term.resource_ledger)
         result = {name: getattr(metrics, name) for name in FIELDS}
         for name in (
+            "representation_boundary_complete",
             "resource_observed_entries",
             "resource_observed_nodes",
             "resource_audit_complete",

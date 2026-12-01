@@ -26,8 +26,14 @@ def test_query_eviction_does_not_replay_bounded_primitive_kernel(
     powered.resource_ledger.evict_query_memos()
     assert powered.digit(coordinate) == expected
     after = powered.metrics()
+    first_work = before.resource_work_counters
+    later_work = after.resource_work_counters
+    assert first_work["source_image_publications"] > 0
     assert (
-        after.bounded_application_nonlinear_branch_evaluations
-        == before.bounded_application_nonlinear_branch_evaluations
+        later_work["source_image_publications"]
+        == first_work["source_image_publications"]
+    )
+    assert later_work.get("source_image_primitive_applications") == first_work.get(
+        "source_image_primitive_applications"
     )
     assert after.temporal_parent_compositions == before.temporal_parent_compositions

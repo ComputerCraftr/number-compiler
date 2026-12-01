@@ -50,7 +50,7 @@ def test_nonbinary_public_point_queries_never_lower_binary_endpoints(
             audit = collect_ledger_metrics(payload.term.resource_ledger)
             assert audit.forbidden_future_payloads == 0
             assert audit.resource_audit_complete == 1
-            assert metrics.resource_accounting_mismatch == 0
+            assert audit.resource_accounting_mismatch == 0
             assert metrics.maximum_arithmetic_bits <= 64
 
 
@@ -90,7 +90,9 @@ def test_radix_registry_reuses_projection_and_microblocks_without_replay_state()
     term.resource_ledger.evict_query_memos()
     assert not projection.fused_action_audit_snapshot().container
     assert collatz_radix_digit(term, 3, 0) == expected
-    assert term.metrics().retained_cache_accounting_delta == 0
+    audit = collect_ledger_metrics(term.resource_ledger)
+    assert audit.resource_audit_complete == 1
+    assert audit.resource_accounting_mismatch == 0
 
 
 def test_wide_radix_point_fails_before_registry_growth_but_explicit_digits_work() -> (

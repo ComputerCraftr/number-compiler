@@ -782,7 +782,6 @@ class HashLifeProjectionMetrics(LedgerMetrics):
     high_level_tile_misses: int = 0
     retained_cache_entries: int = 0
     raw_spacetime_boundary_cache_entries: int = 0
-    retained_cache_accounting_delta: int | None = None
     spacetime_macro_cache_hits: int = 0
     spacetime_macro_cache_misses: int = 0
     spacetime_macro_cache_entries: int = 0

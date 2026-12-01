@@ -31,4 +31,5 @@ def pop_observation_counters(packet: dict[str, object]) -> dict[str, object]:
     packet["info"] = info
     metrics = object_record(info.pop("metrics"))
     execution = object_record(metrics["execution_metrics"])
-    return object_record(execution["observations"])
+    assert execution["schema_version"] == 9
+    return object_record(execution.get("observations", {}))

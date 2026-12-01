@@ -63,7 +63,7 @@ def test_installed_sparse_carry_routes(horizon: int, last_cut: int) -> None:
             dict(
                 cast(
                     list[tuple[str, int]] | None,
-                    observations["collatz_sparse_carry_work"],
+                    observations.get("collatz_sparse_carry_work"),
                 )
                 or ()
             )

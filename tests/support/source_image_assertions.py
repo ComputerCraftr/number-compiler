@@ -73,7 +73,7 @@ def assert_source_image_runtime_bridge(term: SourceImageTerm, family: str) -> No
     ):
         assert after.get(counter, 0) == before.get(counter, 0)
     assert audit.resource_audit_complete == 1
-    assert metrics.resource_accounting_mismatch == 0
+    assert audit.resource_accounting_mismatch == 0
 
 
 def assert_source_image_behavior(

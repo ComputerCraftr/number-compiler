@@ -179,7 +179,6 @@ def collect_projection_metrics(index: HashLifeBlockIndex) -> HashLifeProjectionM
         - compiler_entries
         - source_entries,
         budgeted_cache_entries=ledger.resource_ledger_entries,
-        retained_cache_accounting_delta=ledger.resource_accounting_mismatch,
         total_hashlife_retained_entries=ledger.cache_slots,
         source_index_cache_entries=source_entries,
     )
