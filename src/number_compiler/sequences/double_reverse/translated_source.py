@@ -10,6 +10,7 @@ from number_compiler.arithmetic.automata.reflected_translation import (
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.resources.metric_keys import double_reverse as keys
 from number_compiler.sequences.double_reverse.stencil_moore import DIGIT_STENCIL_MOORE
 from number_compiler.sequences.double_reverse.temporal_hashlife_borders import (
     edge_phase,
@@ -93,8 +94,8 @@ def translated_power_tile(
         return None
     # The F^steps output tile at this offset is the source interval
     # [offset, offset + 2*steps). Its complete causal halo is protected.
-    engine.ledger.bump("double_reverse_translated_whole_tile_hits")
-    engine.ledger.bump("double_reverse_translated_whole_tile_digits", 2 * steps)
+    engine.ledger.bump(keys.DOUBLE_REVERSE_TRANSLATED_WHOLE_TILE_HITS)
+    engine.ledger.bump(keys.DOUBLE_REVERSE_TRANSLATED_WHOLE_TILE_DIGITS, 2 * steps)
     return engine.part(root, offset, offset + 2 * steps)
 
 
