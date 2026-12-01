@@ -7,6 +7,7 @@ import sys
 from types import MappingProxyType
 from unittest.mock import patch
 
+from number_compiler import CommaTermQuery, NumberCompiler
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.process_cache import clear_process_cache
 from number_compiler.sequences.comma import source_cycle_store
@@ -169,6 +170,28 @@ def check_certificate_and_budget(index: int, value: int) -> None:
         limited.close()
 
 
+def check_public_projection(index: int, value: int) -> None:
+    projected = NumberCompiler(shared_cache=False).project(CommaTermQuery(index))
+    try:
+        with (
+            patch.object(
+                RankFreeCommaTerm,
+                "resolve_index",
+                side_effect=AssertionError("projection built the endpoint"),
+            ),
+            patch.object(
+                SourceCycleLease,
+                "nth",
+                side_effect=AssertionError("projection ran the endpoint writer"),
+            ),
+        ):
+            assert projected.read_digit_band(400, 16) == reference_band(value, 400, 16)
+            assert projected.digit(400) == reference_band(value, 400, 1)[0]
+        assert projected.payload.term._value is None
+    finally:
+        projected.payload.term.close()
+
+
 def main() -> None:
     data = json.load(sys.stdin)
     reports = []
@@ -176,6 +199,7 @@ def main() -> None:
         reports.append(checked_collar(int(index), int(value)))
     for index, value in data["mixed"]:
         checked_mixed(int(index), int(value))
+    check_public_projection(*(int(v) for v in data["collars"][0]))
     check_certificate_and_budget(*(int(v) for v in data["collars"][0]))
     check_revocation(*(int(v) for v in data["collars"][0]))
     print(json.dumps(reports))
