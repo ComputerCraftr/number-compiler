@@ -161,8 +161,10 @@ def test_production_cross_seed_reuse_reduces_observed_source_work() -> None:
         metrics = term.metrics()
         from number_compiler.resources.metric_collection import collect_ledger_metrics
 
-        assert collect_ledger_metrics(term.resource_ledger).resource_audit_complete
-        assert metrics.resource_accounting_mismatch == 0
+        assert metrics.resource_accounting_mismatch is None
+        audit = collect_ledger_metrics(term.resource_ledger)
+        assert audit.resource_audit_complete
+        assert audit.resource_accounting_mismatch == 0
         observations.append(term.resource_ledger.snapshot().counters)
     cold, warm = observations
     assert cold["collatz_hashlife_max_level"] >= 7
@@ -642,7 +644,12 @@ def test_public_smaller_high_fiber_uses_admitted_prefix_and_reduces_work() -> No
         counters["collatz_hashlife_primitive_steps"]
         < bypass.resource_ledger.counters["collatz_hashlife_primitive_steps"]
     )
-    assert warm.metrics().resource_accounting_mismatch == 0
+    assert warm.metrics().resource_accounting_mismatch is None
+    from number_compiler.resources.metric_collection import collect_ledger_metrics
+
+    audit = collect_ledger_metrics(warm.resource_ledger)
+    assert audit.resource_audit_complete == 1
+    assert audit.resource_accounting_mismatch == 0
     clear_process_cache()
 
 

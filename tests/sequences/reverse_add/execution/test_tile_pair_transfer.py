@@ -484,7 +484,9 @@ def test_public_reverse_uses_completed_q19_occurrence(generation: int) -> None:
     assert counters.get("reverse_q19_punctured_emitted_grammar_nodes", 0) > 0
     assert counters.get("source_image_primitive_applications", 0) == 0
     assert metrics.sequential_generation_advances == 0
-    assert metrics.resource_accounting_mismatch == 0
+    assert metrics.resource_accounting_mismatch is None
     from number_compiler.resources.metric_collection import collect_ledger_metrics
 
-    assert collect_ledger_metrics(workspace.ledger).forbidden_future_payloads == 0
+    audit = collect_ledger_metrics(workspace.ledger)
+    assert audit.forbidden_future_payloads == 0
+    assert audit.resource_accounting_mismatch == 0

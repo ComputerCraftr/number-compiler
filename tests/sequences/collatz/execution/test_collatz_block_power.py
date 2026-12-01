@@ -64,8 +64,10 @@ def test_collatz_powered_point_uses_admitted_source_image_without_replay() -> No
     assert counters["source_image_publications"] > 0
     assert counters["source_image_projection_publications"] > 0
     assert counters.get("higher_concrete_operation_evaluations", 0) == 0
-    assert collect_ledger_metrics(term.resource_ledger).resource_audit_complete
-    assert metrics.resource_accounting_mismatch == 0
+    assert metrics.resource_accounting_mismatch is None
+    audit = collect_ledger_metrics(term.resource_ledger)
+    assert audit.resource_audit_complete
+    assert audit.resource_accounting_mismatch == 0
 
 
 @pytest.mark.validation  # N=64 source-bound production contract.

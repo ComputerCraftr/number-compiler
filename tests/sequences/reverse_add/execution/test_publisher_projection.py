@@ -133,7 +133,8 @@ def test_publisher_defers_reachable_image_until_first_output_demand() -> None:
     oracle_audit = collect_ledger_metrics(term.resource_ledger)
     assert oracle_audit.resource_audit_complete == 1
     assert oracle_audit.resource_audit_unknown_payloads == 0
-    assert report.resource_accounting_mismatch == 0
+    assert report.resource_accounting_mismatch is None
+    assert oracle_audit.resource_accounting_mismatch == 0
 
     publisher.validate_execution()
     assert not publisher.audit_snapshot().image_built
@@ -466,7 +467,7 @@ def test_reference_publisher_work_remains_visible_in_runtime_metrics() -> None:
     # Runtime metrics are scalar snapshots; the explicit collector owns the
     # payload and inventory audit after the reference publisher has run.
     assert metrics.resource_audit_complete == 0
-    assert metrics.resource_accounting_mismatch == 0
+    assert metrics.resource_accounting_mismatch is None
     oracle_audit = collect_ledger_metrics(term.resource_ledger)
     assert oracle_audit.resource_audit_complete == 1
     assert oracle_audit.resource_accounting_mismatch == 0

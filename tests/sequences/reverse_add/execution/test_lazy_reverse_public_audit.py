@@ -93,6 +93,8 @@ def test_public_reverse_summary_eviction_preserves_result_and_program_identity()
     assert_q19_application_counts_unchanged(counters, q19_applications)
     assert counters.get("reverse_q19_pair_output_nodes_visited", 0) == q19_visits
     assert after.temporal_parent_compositions == before.temporal_parent_compositions
-    assert after.resource_accounting_mismatch == 0
-    assert collect_ledger_metrics(term.resource_ledger).resource_audit_complete == 1
+    assert after.resource_accounting_mismatch is None
+    audit = collect_ledger_metrics(term.resource_ledger)
+    assert audit.resource_audit_complete == 1
+    assert audit.resource_accounting_mismatch == 0
     assert term.metrics().resource_audit_complete == 1
