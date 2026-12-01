@@ -89,7 +89,7 @@ def run() -> dict[str, object]:
     return {
         "radix_literal_differentials": radix_cases,
         "sparse_digit_differentials": sparse_cases,
-        "powered_halo_source_levels": [
+        "stationary_source_spans": [
             fermat_block.span,
             mersenne_block.span,
         ],
