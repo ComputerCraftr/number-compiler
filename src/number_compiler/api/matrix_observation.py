@@ -49,6 +49,11 @@ def observe_matrix(
     )
     if name is ObservationId.TEMPORAL_MATRIX:
         packet.pop("trace", None)
+        packet["trace_status"] = "not-requested"
+    else:
+        packet["trace_status"] = (
+            "unavailable" if packet.get("status") == "unavailable" else "requested"
+        )
     packet.setdefault("status", "available")
     kind, law = MatrixKind.SOURCE_TRANSFER, capability.law
     if isinstance(request, OrderedMatrixRequest):

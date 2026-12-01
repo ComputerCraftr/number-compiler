@@ -201,6 +201,8 @@ def test_five_reverse_combined_matrix_demands_share_admission(
     info = context.information()
     assert calls == [(2, True)]
     assert "trace" not in info["temporal.matrix"]
+    assert info["temporal.matrix"]["trace_status"] == "not-requested"
+    assert info["temporal.matrix.trace"]["trace_status"] == "requested"
     trace = info["temporal.matrix.trace"]["trace"]
     assert isinstance(trace, list)
     assert len(trace) == 2
