@@ -144,3 +144,46 @@ def test_export_requires_one_exact_native_payload(tmp_path: Path) -> None:
     package.write_bytes(package.read_bytes().replace(b'"head":17', b'"head":18'))
     with pytest.raises(ValueError, match="differs"):
         verify_physical_native_export(root, package)
+
+
+@pytest.mark.parametrize(
+    ("state", "read", "instruction"),
+    (
+        (0, 0, (1, 1, 1)),
+        (0, 1, (1, 1, 0)),
+        (1, 0, (0, -1, 2)),
+        (1, 1, (1, -1, 4)),
+        (2, 0, (1, -1, 3)),
+        (2, 1, (1, -1, 2)),
+        (3, 0, (1, -1, 0)),
+        (3, 1, (0, -1, 1)),
+        (4, 0, (1, -1, 5)),
+        (4, 1, (1, 1, 4)),
+        (5, 0, None),
+        (5, 1, (0, 1, 0)),
+    ),
+)
+def test_each_runtime_instruction_matches_the_checked_table(
+    state: int, read: int, instruction: tuple[int, int, int] | None
+) -> None:
+    tape = {-4, 7} | ({0} if read else set())
+    subject = machine.LiteralMachine(state=state, ones=tape.copy())
+    event = subject.step()
+    if instruction is None:
+        assert event is None and subject.halted
+        assert (subject.state, subject.head, subject.ones, subject.time) == (
+            state,
+            0,
+            tape,
+            0,
+        )
+        return
+    written, direction, target = instruction
+    expected_tape = tape | {0} if written else tape - {0}
+    assert event is not None and event.port == 2 * state + read
+    assert (subject.state, subject.head, subject.ones, subject.time) == (
+        target,
+        direction,
+        expected_tape,
+        1,
+    )
