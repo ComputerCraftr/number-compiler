@@ -236,3 +236,83 @@ def test_reset_revokes_memoized_value_and_open_digit_stream() -> None:
         owner.close()
         clear_process_cache()
     assert owner.ledger.nodes == owner.ledger.entries == 0
+
+
+def test_fork_choices_use_one_authenticated_cycle_and_no_term_writer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.comma.arithmetic import comma_children
+
+    def forbidden(*args: object, **kwargs: object) -> int:
+        pytest.fail("fork query attempted the term writer")
+
+    monkeypatch.setattr(cycle.SourceCycleLease, "nth", forbidden)
+    owner = RankFreeCommaTerm(1, shared_cache=False)
+    try:
+        assert comma_children(19999999918) == (19999999999, 20000000000)
+        expected = {1: 0, 2: 0, 3: 1, 314: 1, 315: 0, 316: 0}
+        for fork, bit in expected.items():
+            assert owner.branch(fork) == bit
+        huge = 10**100 + 23
+        assert owner.branch(huge) == owner.branch((huge - 1) % 314 + 1)
+        counters = owner.ledger.counters
+        assert counters[keys.COMMA_INDEX_CYCLE_DECODES] == 1
+        assert counters[keys.COMMA_INDEX_BLOCK_READ_BYTES] > 0
+        assert counters[keys.COMMA_INDEX_PREFIX_DECODES] == 0
+        assert counters[keys.COMMA_INDEX_ROUND_DECODES] == 0
+        assert keys.COMMA_WRITER_COMPLETIONS not in counters
+        assert owner.certificate_status()["runtime_verified"] is True
+        assert (
+            owner.certificate_status()["proof_theorem_id"] == cycle.SOURCE_CYCLE_THEOREM
+        )
+    finally:
+        owner.close()
+    assert owner.ledger.entries == owner.ledger.nodes == 0
+
+
+@pytest.mark.parametrize("index", [0, -1, True, 1.0])
+def test_fork_rejects_bad_coordinates_without_admission(index: object) -> None:
+    owner = RankFreeCommaTerm(1, shared_cache=False)
+    try:
+        with pytest.raises((TypeError, ValueError)):
+            owner.branch(index)  # type: ignore[arg-type]
+        assert keys.COMMA_INDEX_READ_BYTES not in owner.ledger.counters
+    finally:
+        owner.close()
+
+
+def test_fork_rejects_tampered_cycle_and_revoked_owner(
+    artifact: tuple[Path, Path, SourceCycleIndex],
+) -> None:
+    raw, _, index = artifact
+    content = raw.read_bytes()
+    offset = index.cycle.offset
+    raw.write_bytes(content[:offset] + b"x" + content[offset + 1 :])
+    owner = RankFreeCommaTerm(1, shared_cache=False)
+    try:
+        with pytest.raises(PermissionError, match="proof-bound digest"):
+            owner.branch(1)
+    finally:
+        owner.close()
+    assert owner.ledger.nodes == owner.ledger.entries == 0
+
+
+def test_fork_budget_and_cache_revocation() -> None:
+    limited = RankFreeCommaTerm(1, max_work=2, shared_cache=False)
+    try:
+        with pytest.raises((ValueError, BlockContextBudgetExceeded)):
+            limited.branch(1)
+    finally:
+        limited.close()
+    assert limited.ledger.nodes == limited.ledger.entries == 0
+
+    clear_process_cache()
+    owner = RankFreeCommaTerm(1)
+    try:
+        assert owner.branch(1) == 0
+        clear_process_cache()
+        with pytest.raises(PermissionError, match="stale source-cycle"):
+            owner.branch(2)
+    finally:
+        owner.close()
+        clear_process_cache()

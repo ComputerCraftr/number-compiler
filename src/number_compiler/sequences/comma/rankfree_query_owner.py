@@ -166,6 +166,19 @@ class RankFreeCommaTerm:
         self.ledger.bump(comma_keys.COMMA_CERTIFICATE_WORK)
         self.ledger.bump(comma_keys.COMMA_GLOBAL_RELEASE_PREFIX_ADMISSIONS)
 
+    def branch(self, index: int) -> int:
+        """Read the one-based physical fork choice of the admitted source-20 path."""
+        index = require_integer(index, "comma fork index", 1)
+        with self._lock:
+            self._require_open()
+            self.require_certified_public_prefix()
+            lease = self._lease
+            if lease is None:
+                raise PermissionError("rank-free comma admission disappeared")
+            return lease.branch(
+                index, charge_work=self._charge, charge_bits=self._charge_bits
+            )
+
     def resolve_index(self, *, collect_clock: bool = False) -> int:
         with self._lock:
             self._require_open()

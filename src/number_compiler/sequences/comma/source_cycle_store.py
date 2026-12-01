@@ -619,6 +619,23 @@ class _IndexedSourceCycle:
                 self.ledger.bump(keys.COMMA_INDEX_CYCLE_DECODES)
         return self._cycle
 
+    def branch(
+        self, index: int, *, charge_work: WorkCharger, charge_bits: WorkCharger
+    ) -> int:
+        """Read the selected physical child at a one-based fork coordinate."""
+        index = require_integer(index, "comma fork index", 1)
+        cycle = self._load_cycle(charge_work)
+        charge_work(1)
+        charge_bits(index.bit_length())
+        position = (index - 1) % len(cycle.rows)
+        # The checked source-20 first fork selects the northern child at the
+        # authenticated cycle origin. Ordered adjacency ties each later
+        # selection to the next row, including the closing edge.
+        choice = (
+            cycle.rows[0].kind if position == 0 else cycle.rows[position - 1].selected
+        )
+        return 0 if choice == "N" else 1
+
     def _cut_prefix(
         self, index: int, visit: Visit | None, charge: WorkCharger, bits: WorkCharger
     ) -> int:
@@ -721,6 +738,13 @@ class SourceCycleLease:
     def require_active(self) -> None:
         self._store.require_lease(self)
 
+    def branch(
+        self, index: int, *, charge_work: WorkCharger, charge_bits: WorkCharger
+    ) -> int:
+        return self._store.branch_lease(
+            self, index, charge_work=charge_work, charge_bits=charge_bits
+        )
+
     def nth(
         self,
         index: int,
@@ -765,6 +789,21 @@ class SourceCycleStore:
     def require_lease(self, lease: SourceCycleLease) -> None:
         with self._lock:
             self._require(lease)
+
+    def branch_lease(
+        self,
+        lease: SourceCycleLease,
+        index: int,
+        *,
+        charge_work: WorkCharger,
+        charge_bits: WorkCharger,
+    ) -> int:
+        with self._lock:
+            result = self._require(lease).branch(
+                index, charge_work=charge_work, charge_bits=charge_bits
+            )
+            self._require(lease)
+            return result
 
     def evaluate_lease(
         self,
