@@ -3,6 +3,7 @@ session Antihydra in antihydra = HOL +
   sessions Shared_S_Arithmetic Shared_Carry_Dynamics
   theories
     Antihydra_Literal_TM
+    Antihydra_Machine_Encoding
     Antihydra_Mahler_Skew
     Antihydra_Source_Barrier
     Antihydra_Family_Iteration
@@ -16,4 +17,6 @@ session Antihydra in antihydra = HOL +
     Antihydra_Literal_Even_Suffix
     Antihydra_Section_Returns
     Antihydra_Return_Refinement
+    Antihydra_Physical_Summary
+    Antihydra_Physical_Release
     Antihydra_Arithmetic_Release

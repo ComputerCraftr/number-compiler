@@ -8,7 +8,11 @@ from hashlib import sha256
 from importlib.resources import files
 from pathlib import Path
 
-from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_object_list,
+    require_integer,
+    string_keyed_mapping,
+)
 from number_compiler.sequences.antihydra import machine as literal_machine
 
 PHYSICAL_RESULT_INDEX = 3
@@ -104,55 +108,67 @@ def decode_physical_contract(payload: bytes) -> PhysicalResult:
     if sha256(payload).hexdigest() != PHYSICAL_RESULT_SHA256:
         raise ValueError("Antihydra physical certificate is not the registered export")
     try:
-        packet = json.loads(payload)
+        decoded: object = json.loads(payload)
     except (ValueError, UnicodeDecodeError) as error:
         raise ValueError("Antihydra physical certificate is malformed") from error
-    expected = {
-        "version": 1,
-        "family": "antihydra",
-        "machine": _MACHINE_ENCODING,
-        "machine_sha256": _MACHINE_DIGEST,
-        "start": {"state": "A", "head": 0, "blank": True},
-        "result": {
-            "index": 3,
-            "kind": "live-section",
-            "value": 27,
-            "ledger": 6,
-            "separator": -7,
-            "state": "E",
-            "head": 17,
-            "read": 0,
-            "marked_intervals": [[-13, -8], [-6, 16]],
-            "left": 201,
-            "right": 218,
-            "ticks": 419,
-        },
-        "proof": {
-            "session": PHYSICAL_RESULT_SESSION,
-            "theorem": PHYSICAL_RESULT_THEOREM,
-        },
+    packet = string_keyed_mapping(decoded)
+    proof = {
+        "session": PHYSICAL_RESULT_SESSION,
+        "theorem": PHYSICAL_RESULT_THEOREM,
     }
-    if type(packet) is not dict or packet != expected:
+    if (
+        packet is None
+        or packet.get("version") != 1
+        or packet.get("family") != "antihydra"
+        or packet.get("machine") != _MACHINE_ENCODING
+        or packet.get("machine_sha256") != _MACHINE_DIGEST
+        or packet.get("start") != {"state": "A", "head": 0, "blank": True}
+        or packet.get("proof") != proof
+    ):
         raise ValueError("Antihydra physical certificate contract differs")
+    result = string_keyed_mapping(packet.get("result"))
+    if (
+        result is None
+        or result.get("kind") != "live-section"
+        or result.get("index") != PHYSICAL_RESULT_INDEX
+        or result.get("state") != "E"
+        or result.get("read") != 0
+    ):
+        raise ValueError("Antihydra physical certificate section differs")
+    intervals = result.get("marked_intervals")
+    if not is_object_list(intervals) or len(intervals) != 2:
+        raise ValueError("Antihydra physical certificate tape is malformed")
+    marks: list[tuple[int, int]] = []
+    for interval in intervals:
+        if not is_object_list(interval) or len(interval) != 2:
+            raise ValueError("Antihydra physical certificate interval is malformed")
+        lo = interval[0]
+        hi = interval[1]
+        if type(lo) is not int or type(hi) is not int or lo > hi:
+            raise ValueError("Antihydra physical certificate interval is invalid")
+        marks.append((lo, hi))
     _check_runtime_machine()
-    return PhysicalResult(
-        index=3,
-        value=27,
-        ledger=6,
-        separator=-7,
-        state="E",
-        head=17,
-        read=0,
-        marked_intervals=((-13, -8), (-6, 16)),
-        left=201,
-        right=218,
-        ticks=419,
-        machine=_MACHINE_ENCODING,
-        machine_sha256=_MACHINE_DIGEST,
-        certificate_sha256=PHYSICAL_RESULT_SHA256,
-        proof_session=PHYSICAL_RESULT_SESSION,
-        proof_theorem=PHYSICAL_RESULT_THEOREM,
-    )
+    try:
+        return PhysicalResult(
+            index=require_integer(result.get("index"), "index", 0),
+            value=require_integer(result.get("value"), "value", 0),
+            ledger=require_integer(result.get("ledger"), "ledger", 0),
+            separator=require_integer(result.get("separator"), "separator"),
+            state="E",
+            head=require_integer(result.get("head"), "head"),
+            read=require_integer(result.get("read"), "read", 0, 0),
+            marked_intervals=tuple(marks),
+            left=require_integer(result.get("left"), "left", 0),
+            right=require_integer(result.get("right"), "right", 0),
+            ticks=require_integer(result.get("ticks"), "ticks", 0),
+            machine=_MACHINE_ENCODING,
+            machine_sha256=_MACHINE_DIGEST,
+            certificate_sha256=PHYSICAL_RESULT_SHA256,
+            proof_session=PHYSICAL_RESULT_SESSION,
+            proof_theorem=PHYSICAL_RESULT_THEOREM,
+        )
+    except TypeError as error:
+        raise ValueError("Antihydra physical certificate field is malformed") from error
 
 
 def verify_physical_file(path: str, index: int) -> PhysicalResult:
@@ -160,8 +176,11 @@ def verify_physical_file(path: str, index: int) -> PhysicalResult:
     index = require_integer(index, "physical return index", 0)
     if type(path) is not str or not path:
         raise ValueError("physical certificate path must be nonempty")
-    with Path(path).open("rb") as stream:
-        payload = stream.read(_MAX_CERTIFICATE_BYTES + 1)
+    try:
+        with Path(path).open("rb") as stream:
+            payload = stream.read(_MAX_CERTIFICATE_BYTES + 1)
+    except OSError as error:
+        raise ValueError("cannot read Antihydra physical certificate") from error
     result = decode_physical_contract(payload)
     if result.index != index:
         raise ValueError("Antihydra physical certificate has a different index")
@@ -174,6 +193,9 @@ def registered_physical_result(index: int) -> PhysicalResult | None:
     if index != PHYSICAL_RESULT_INDEX:
         return None
     resource = files("number_compiler").joinpath(PHYSICAL_RESULT_ASSET)
-    with resource.open("rb") as stream:
-        payload = stream.read(_MAX_CERTIFICATE_BYTES + 1)
+    try:
+        with resource.open("rb") as stream:
+            payload = stream.read(_MAX_CERTIFICATE_BYTES + 1)
+    except OSError as error:
+        raise ValueError("registered Antihydra physical certificate is missing") from error
     return decode_physical_contract(payload)

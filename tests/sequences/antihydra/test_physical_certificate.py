@@ -133,6 +133,24 @@ def test_runtime_machine_table_and_code_are_both_bound(
         decode_physical_contract(payload)
 
 
+def test_registered_physical_certificate_decodes_without_literal_replay(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def no_step(_machine: machine.LiteralMachine) -> None:
+        raise AssertionError("certificate verification advanced the literal machine")
+
+    monkeypatch.setattr(machine.LiteralMachine, "step", no_step)
+    result = registered_physical_result(3)
+    assert result is not None
+    assert (result.value, result.head, result.left, result.right, result.ticks) == (
+        27,
+        17,
+        201,
+        218,
+        419,
+    )
+
+
 def test_export_requires_one_exact_native_payload(tmp_path: Path) -> None:
     root = tmp_path / "export"
     root.mkdir()

@@ -33,6 +33,7 @@ number_compiler = [
     "kernels/comma_source_cycle_v4.json",
     "kernels/comma_source_cycle_v4.idx",
     "kernels/antihydra_arithmetic_v1.json",
+    "kernels/antihydra_physical_v1.json",
     "kernels/fermat_four_source_anchor_v1.json",
     "py.typed",
 ]

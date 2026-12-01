@@ -784,31 +784,28 @@ def _run(
             )
             passed = proof_passed and passed
             if proof_passed:
+                from devtools.checks.antihydra_arithmetic_export import (
+                    antihydra_arithmetic_native_export,
+                )
+                from devtools.checks.antihydra_physical_export import (
+                    antihydra_physical_native_export,
+                )
                 from devtools.checks.installed_distribution import (
                     fermat_four_native_export,
                 )
 
-                anchor = fermat_four_native_export()
-                if not options.session or anchor.session in options.session:
-                    passed = (
-                        anchor.check(
-                            run, options.isabelle, execute, acceptance=acceptance
+                for export_receipt in (
+                    fermat_four_native_export(),
+                    antihydra_arithmetic_native_export(),
+                    antihydra_physical_native_export(),
+                ):
+                    if not options.session or export_receipt.session in options.session:
+                        passed = (
+                            export_receipt.check(
+                                run, options.isabelle, execute, acceptance=acceptance
+                            )
+                            and passed
                         )
-                        and passed
-                    )
-            if proof_passed:
-                from devtools.checks.antihydra_arithmetic_export import (
-                    antihydra_arithmetic_native_export,
-                )
-
-                arithmetic = antihydra_arithmetic_native_export()
-                if not options.session or arithmetic.session in options.session:
-                    passed = (
-                        arithmetic.check(
-                            run, options.isabelle, execute, acceptance=acceptance
-                        )
-                        and passed
-                    )
             if proof_passed and acceptance and options.suite == "all":
                 passed = comma_release_export(run, options.isabelle) and passed
         run.finish("completed" if passed else "failed")
