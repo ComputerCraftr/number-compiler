@@ -99,8 +99,9 @@ samples use a fresh query owner, and the warm samples reuse its certificate.
 The scoped Isabelle build and 539 guarded focused tests passed. Two
 installed F6 tests passed. P0 recorded 69 passes and the five existing
 Antihydra source-seven and Mersenne 11/13 failures.
-The unfiltered unit run reported 14,593 passes, 35 platform skips
-and seven failures in 86.82 seconds with a 1.31 GiB peak. All seven
+The unfiltered unit run reported 14,593 passes, seven failures and 35
+skips for optional extensions or installed-wheel configuration. It took
+86.82 seconds with a 1.31 GiB peak. All seven
 failures also reproduced on the starting revision `94ab4e4f`. Six are
 Comma stage assertions expecting the older proof root, and one is
 the Comma concrete-closure fixture. Full acceptance is still open.
