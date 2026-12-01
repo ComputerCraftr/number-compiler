@@ -456,6 +456,9 @@ class AntihydraArithmeticImageWorkspace(DyadicReturnImageWorkspace):
         delta, minimum, odd_steps = 0, 0, 0
         remaining = node.width
         if macro_selection is not None:
+            macro_selection.verify_issued()
+            if macro_selection.prefix_steps + macro_selection.extent > remaining:
+                raise ValueError("odd macro exceeds its admitted source image")
             if macro_selection.prefix_steps:
                 for (
                     prefix_width,
@@ -669,6 +672,7 @@ class AntihydraArithmeticImageWorkspace(DyadicReturnImageWorkspace):
             if selection is None:
                 self.bump_metric("temporal_odd_macro_selector_misses")
                 return None
+            selection.verify_issued()
             residual_steps = width - selection.prefix_steps - selection.extent
             if residual_steps > self.MAX_LEAF_STEPS:
                 self.bump_metric("temporal_odd_macro_partial_fallbacks")

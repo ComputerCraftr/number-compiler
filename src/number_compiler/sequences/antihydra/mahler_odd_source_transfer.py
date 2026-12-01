@@ -10,7 +10,7 @@ after a repeated source motif has actually been witnessed.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from number_compiler.arithmetic.contracts.block_effect import (
@@ -131,6 +131,7 @@ class MahlerOddMacroSelection:
     ring: MahlerMixedOddHarmonicRing
     repetitions: int
     witnessed_events: int
+    _binding: tuple[object, ...] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if type(self.prefix_steps) is not int or self.prefix_steps < 0:
@@ -151,6 +152,28 @@ class MahlerOddMacroSelection:
             raise ValueError("odd macro witness does not cover exactly two motifs")
         if self.ring.source != self.source or not self.ring.admits(self.repetitions):
             raise ValueError("odd macro selection lost its source-cylinder authority")
+        self.ring.action.verify_issued()
+        object.__setattr__(self, "_binding", self._snapshot())
+
+    def _snapshot(self) -> tuple[object, ...]:
+        return (
+            (type(self.prefix_steps), self.prefix_steps),
+            (type(self.source), self.source),
+            (type(self.repetitions), self.repetitions),
+            (type(self.witnessed_events), self.witnessed_events),
+            id(self.ring),
+            (type(self.ring.source), self.ring.source),
+            self.ring.exponents,
+            id(self.ring.action),
+            (type(self.ring.defect), self.ring.defect),
+            (type(self.ring.capacity), self.ring.capacity),
+        )
+
+    def verify_issued(self) -> None:
+        """Keep the source cylinder and ordered action bound to this selection."""
+        if self._binding != self._snapshot():
+            raise ValueError("odd macro selection changed after source admission")
+        self.ring.action.verify_issued()
 
     @property
     def extent(self) -> int:

@@ -163,6 +163,63 @@ def test_warm_parent_hit_bypasses_odd_macro_reconstruction(
         workspace.dispose()
 
 
+@pytest.mark.parametrize("field", ("source", "repetitions", "capacity", "phase"))
+def test_scheduler_refuses_changed_macro_source_before_execution(
+    monkeypatch: pytest.MonkeyPatch, field: str
+) -> None:
+    from number_compiler.sequences.antihydra import mahler_odd_source_transfer
+    from number_compiler.sequences.antihydra.mahler_border_identity import (
+        MahlerOddMotifSignature,
+    )
+
+    source_h = source_for_motif((1, 2), 128) + 1
+    width = 394
+    workspace = AntihydraArithmeticImageWorkspace(
+        ResourceLedger(), width, shared_cache=False
+    )
+    original_selector = mahler_odd_source_transfer.select_source_certified_odd_macro
+    try:
+        source = workspace.admitted_source(source_h, width)
+        selection = original_selector(
+            source_h - 1,
+            width,
+            max_extent=width,
+            max_residual_steps=workspace.MAX_LEAF_STEPS,
+        )
+        assert selection is not None
+
+        def changed(*_args: object, **_kwargs: object) -> object:
+            if field == "source":
+                object.__setattr__(selection, "source", selection.source + 2)
+            elif field == "repetitions":
+                object.__setattr__(selection, "repetitions", selection.repetitions + 1)
+            elif field == "capacity":
+                object.__setattr__(
+                    selection.ring, "capacity", selection.ring.capacity + 1
+                )
+            else:
+                object.__setattr__(
+                    selection.ring,
+                    "macro_identity",
+                    MahlerOddMotifSignature((2, 1)).identity,
+                )
+            return selection
+
+        def forbidden(*_args: object, **_kwargs: object) -> None:
+            raise AssertionError("changed macro reached its action or children")
+
+        monkeypatch.setattr(
+            mahler_odd_source_transfer, "select_source_certified_odd_macro", changed
+        )
+        monkeypatch.setattr(MahlerMixedOddHarmonicRing, "power", forbidden)
+        monkeypatch.setattr(type(workspace), "punctured_steps", forbidden)
+        monkeypatch.setattr(workspace, "complete_composite_candidate", forbidden)
+        with pytest.raises(ValueError, match="odd macro selection"):
+            _requested_summary(workspace, source)
+    finally:
+        workspace.dispose()
+
+
 def test_powered_odd_macro_preserves_negative_ledger_minimum() -> None:
     source_h = source_for_motif((4,), 128) + 1
     width = 520
