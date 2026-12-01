@@ -184,6 +184,15 @@ class CycleEntryCut:
         if not callable(charge_work) or not callable(charge_bits):
             raise TypeError("Entry word requires resource chargers")
         charge_work(1)
+        charge_bits(
+            start.bit_length()
+            + count.bit_length()
+            + self.offset.coefficient.bit_length()
+            + self.offset.exponent.bit_length()
+            + abs(self.offset.collar).bit_length()
+            + self.multiplier.bit_length()
+            + abs(self.beta).bit_length()
+        )
         if start > self.exponent:
             return 0, count
         low_count = min(count, self.exponent - start)
@@ -286,6 +295,12 @@ def source_cycle_entry_cut(
         source_clock_at_entry,
     )
 
+    cycles = require_integer(cycles, "source-cycle count", 0)
+    if cycles.bit_length() > 4096:
+        raise ValueError("source-cycle count exceeds its operand budget")
+    if type(offset) is not ScaledEntryOffset:
+        raise TypeError("compressed Entry requires a scaled offset")
+    offset.__post_init__()
     store = lease._store
     with store._lock:
         source = store._require(lease)
