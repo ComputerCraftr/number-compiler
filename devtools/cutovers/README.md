@@ -8,6 +8,12 @@ registered authority is `Comma_Source_Cycle_Release`, theorem
 to the theorem and its claims. The release carries the source cycle, checked
 round recipes and source20 prefix program used for weighted cuts.
 
+The wheel also includes `kernels/comma_source_cycle_v4.idx`. Its fixed-width
+directory binds the native export digest, exact block offsets, sizes, and
+digests. It locates the prefix, cycle routing table, and round programs without
+decoding the full export. The gate derives the directory from the actual
+Isabelle bytes and compares it to the packaged index and its pinned digest.
+
 Run the guarded release gate on a clean checkout.
 
 ```sh

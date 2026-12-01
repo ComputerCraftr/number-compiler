@@ -61,6 +61,10 @@ The export contains the checked cycle and source-20 prelude needed to answer
 queries. The compiled writer covers 314 cycle points with 1,238 checked round
 programs. Each admitted program keeps ordered children and exact elapsed steps.
 The packaged artifact is tied to the theorem through the release registry.
+On a cold query the installed writer authenticates a versioned directory and
+reads only the pieces the cut uses. A source owner retains decoded rounds for
+later cuts. The release gate regenerates the directory from the checked native
+export.
 See the [writer theorem](../../proofs/isabelle/families/comma/source_cycle/writer/comma_source_cycle_compiled_writer/Comma_Source_Cycle_Compiled_Writer.thy),
 [export contract](../../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_export_contract/Comma_Source_Cycle_Export_Contract.thy),
 and [production admission](../../src/number_compiler/sequences/comma/source_cycle_store.py).
