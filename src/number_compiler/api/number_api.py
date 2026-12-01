@@ -62,31 +62,31 @@ class ProjectionMetrics:
     descriptor_nodes: int
     descriptor_bits: int
     width: Extent | None
-    raw_squarings: int = 0
-    prime_block_compilations: int = 0
-    prime_max_block_length: int = 0
-    prime_dag_states: int = 0
-    prime_cache_hits: int = 0
-    prime_factor_stages: int = 0
-    prime_discovery_queries: int = 0
-    prime_peak_pending_frames: int = 0
-    prime_retained_entries: int = 0
-    prime_arithmetic_bit_work: int = 0
-    prime_parent_gap_positions_materialized: int = 0
-    shared_cache_hits: int = 0
-    shared_cache_misses: int = 0
-    shared_cache_entries: int = 0
-    shared_cache_bytes: int = 0
-    shared_cache_evictions: int = 0
-    shared_cache_bypasses: int = 0
-    shared_cache_publications: int = 0
-    prime_admission_work: int = 0
-    prime_request_allocations: int = 0
-    prime_scheduler_work: int = 0
-    prime_scheduler_peak_entries: int = 0
-    prime_scheduler_counters: tuple[tuple[str, int], ...] = ()
-    prime_birth_innovation_collapses: int = 0
-    prime_birth_innovation_stages: int = 0
+    raw_squarings: int | None = None
+    prime_block_compilations: int | None = None
+    prime_max_block_length: int | None = None
+    prime_dag_states: int | None = None
+    prime_cache_hits: int | None = None
+    prime_factor_stages: int | None = None
+    prime_discovery_queries: int | None = None
+    prime_peak_pending_frames: int | None = None
+    prime_retained_entries: int | None = None
+    prime_arithmetic_bit_work: int | None = None
+    prime_parent_gap_positions_materialized: int | None = None
+    shared_cache_hits: int | None = None
+    shared_cache_misses: int | None = None
+    shared_cache_entries: int | None = None
+    shared_cache_bytes: int | None = None
+    shared_cache_evictions: int | None = None
+    shared_cache_bypasses: int | None = None
+    shared_cache_publications: int | None = None
+    prime_admission_work: int | None = None
+    prime_request_allocations: int | None = None
+    prime_scheduler_work: int | None = None
+    prime_scheduler_peak_entries: int | None = None
+    prime_scheduler_counters: tuple[tuple[str, int], ...] | None = None
+    prime_birth_innovation_collapses: int | None = None
+    prime_birth_innovation_stages: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

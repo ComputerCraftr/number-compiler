@@ -162,7 +162,9 @@ def _execute(
         return value, info, context.unresolved_boundary, information_unresolved(info)
 
 
-def _prime_count(index: int, shared_cache: bool) -> int:
+def _prime_count(
+    index: int, shared_cache: bool, counters: dict[str, int] | None = None
+) -> int:
     from number_compiler.sequences.prime.select import PrimePrefixRank
 
     budgets = PrimeTermQuery(0)
@@ -173,7 +175,10 @@ def _prime_count(index: int, shared_cache: bool) -> int:
         shared_cache=shared_cache,
     )
     try:
-        return owner.count_leq(index)
+        value = owner.count_leq(index)
+        if counters is not None:
+            counters.update(owner.dag.ledger.counters)
+        return value
     finally:
         owner.close()
 
@@ -185,18 +190,39 @@ def _execute_oeis(
 ]:
     command, native = request.command, request.native
     if native is not None and command.divisor == 1:
-        return _execute(native, shared_cache)
+        rendered_value, info, boundary, unresolved = _execute(native, shared_cache)
+        if "metrics" in info:
+            info["metrics"].update(
+                {
+                    "family": command.identifier,
+                    "index": request.presentation_index,
+                    "index_unit": IndexUnit.OEIS_INDEX.value,
+                }
+            )
+        return rendered_value, info, boundary, unresolved
     ceiling = request.presentation.max_output_bits
+    ledger = None
+    direct_counters: dict[str, int] | None = None
+    if request.metrics_requested:
+        from number_compiler.resources.ledger import ResourceLedger
+
+        if command.projection is OEISProjection.COLLATZ_FIRST_ONE:
+            ledger = ResourceLedger(10_000, 20_000)
+        elif command.projection is OEISProjection.POW5_DIGITS:
+            ledger = ResourceLedger()
+        elif command.projection is OEISProjection.PRIME_COUNT:
+            direct_counters = {}
     if command.projection is OEISProjection.POW5_DIGITS:
         from number_compiler.sequences.antihydra.mahler_pow5_digit_receiver import (
             pow5_row_digits,
         )
 
         digits = pow5_row_digits(
-            request.index, max_bits=ceiling, shared_cache=shared_cache
+            request.index, max_bits=ceiling, shared_cache=shared_cache, ledger=ledger
         )
         if request.presentation.output_base == 10:
-            return digits.decode("ascii"), {}, None, False
+            info = _oeis_direct_metrics(request, ledger.counters if ledger else None)
+            return digits.decode("ascii"), info, None, False
         from number_compiler.arithmetic.fields.radix import value_from_lsd_digits
 
         value = value_from_lsd_digits((digit - 48 for digit in reversed(digits)), 10)
@@ -205,9 +231,11 @@ def _execute_oeis(
             first_collatz_one,
         )
 
-        value = first_collatz_one(request.index, max_steps=4096, max_state_bits=4096)
+        value = first_collatz_one(
+            request.index, max_steps=4096, max_state_bits=4096, ledger=ledger
+        )
     elif command.projection is OEISProjection.PRIME_COUNT:
-        value = _prime_count(request.index, shared_cache)
+        value = _prime_count(request.index, shared_cache, direct_counters)
     elif request.index == 0 and command.value_at_zero is not None:
         value = command.value_at_zero
     else:
@@ -217,7 +245,24 @@ def _execute_oeis(
 
         compiler = NumberCompiler(shared_cache=shared_cache)
         cap = ceiling + (command.divisor - 1).bit_length()
-        endpoint = compiler.nth(native.execution, max_bits=cap)
+        if request.metrics_requested:
+            from number_compiler.api.cli_context import QueryContext
+
+            with QueryContext(native, compiler) as context:
+                endpoint = context.term.materialize(max_bits=cap)
+                info = context.information()
+            metrics = info["metrics"]
+            metrics.update(
+                {
+                    "family": command.identifier,
+                    "index": request.presentation_index,
+                    "index_unit": IndexUnit.OEIS_INDEX.value,
+                    "projection_scope": "native_term_before_exact_division",
+                }
+            )
+        else:
+            endpoint = compiler.nth(native.execution, max_bits=cap)
+            info = {}
         value, remainder = divmod(endpoint, command.divisor)
         if remainder:
             raise ValueError(
@@ -225,12 +270,34 @@ def _execute_oeis(
             )
     if value.bit_length() > ceiling:
         raise ValueError(f"output exceeds --max-output-bits ({ceiling})")
+    if native is None:
+        info = _oeis_direct_metrics(
+            request, ledger.counters if ledger is not None else direct_counters
+        )
     return (
         _rendering.radix_string(value, request.presentation.output_base),
-        {},
+        info,
         None,
         False,
     )
+
+
+def _oeis_direct_metrics(
+    request: OEISRequest, counters: dict[str, int] | None
+) -> dict[str, dict[str, JsonValue]]:
+    if not request.metrics_requested:
+        return {}
+    return {
+        "metrics": {
+            "family": request.command.identifier,
+            "kind": "metrics",
+            "index": request.presentation_index,
+            "index_unit": IndexUnit.OEIS_INDEX.value,
+            "status": "available" if counters is not None else "unavailable",
+            "execution_metrics_scope": "current_query_ledger_snapshot",
+            "source_work": None if counters is None else dict(counters),
+        }
+    }
 
 
 def main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:

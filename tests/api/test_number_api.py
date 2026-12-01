@@ -61,8 +61,8 @@ def test_projection_phase_does_not_materialize_formula_terms(
     assert r.metrics.projection_work == 0
     assert z.metrics.projection_work == 0
     assert z.metrics.construction_steps <= 2 * (32).bit_length()
-    assert r.metrics.raw_squarings == 0
-    assert z.metrics.raw_squarings == 0
+    assert r.metrics.raw_squarings is None
+    assert z.metrics.raw_squarings is None
 
 
 def test_special_term_projection_is_direct_and_has_no_raw_squaring() -> None:
@@ -71,7 +71,8 @@ def test_special_term_projection_is_direct_and_has_no_raw_squaring() -> None:
     m = c.project(MersenneTermQuery(100_000))
     assert f.metrics.projection_work == 0
     assert m.metrics.projection_work == 0
-    assert f.metrics.raw_squarings == m.metrics.raw_squarings == 0
+    assert f.metrics.raw_squarings is None
+    assert m.metrics.raw_squarings is None
     assert f.metrics.descriptor_bits <= 8
     assert m.metrics.descriptor_bits <= 17
     assert f.symbolic == "2^(2^20)+1"
@@ -224,4 +225,41 @@ def test_native_binary_special_output_skips_integer_materialization(
             compiler.project(MersenneTermQuery(13)), output_base=2, max_bits=32
         )
         == "1" * 13
+    )
+
+
+def test_unavailable_projection_metrics_do_not_report_prime_work(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert (
+        cli_main(["fermat", "--nth", "6", "--format", "json", "--info", "metrics"]) == 0
+    )
+    metrics = json.loads(capsys.readouterr().out)["info"]["metrics"]
+    assert metrics["raw_squarings"] is None
+    assert metrics["prime_block_compilations"] is None
+    assert metrics["prime_scheduler_counters"] is None
+    assert metrics["construction_steps_scope"] == "projection_descriptor_construction"
+
+    assert (
+        cli_main(
+            [
+                "fermat",
+                "--nth",
+                "6",
+                "--format",
+                "json",
+                "--no-value",
+                "--info",
+                "metrics",
+                "--info",
+                "number-theory.primality",
+            ]
+        )
+        == 0
+    )
+    info = json.loads(capsys.readouterr().out)["info"]
+    assert info["metrics"]["raw_squarings"] is None
+    assert (
+        info["number-theory.primality"]["certificate"]["specialization_raw_squarings"]
+        == 61
     )

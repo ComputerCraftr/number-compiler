@@ -64,9 +64,12 @@ def metrics_json(
     # counters only to replace that copy with their JSON mapping below.
     descriptors = fields(term.metrics)
     payload = {field.name: getattr(term.metrics, field.name) for field in descriptors}
+    scheduler_counters = term.metrics.prime_scheduler_counters
     payload["descriptor_reporting"] = {
         "field_reads": len(descriptors),
-        "counter_items_copied": len(term.metrics.prime_scheduler_counters),
+        "counter_items_copied": (
+            None if scheduler_counters is None else len(scheduler_counters)
+        ),
     }
     payload["width"] = (
         None
@@ -74,7 +77,11 @@ def metrics_json(
         else extent_json_value(term.metrics.width, coordinate=coordinate)
     )
     payload["metrics_scope"] = "construction_and_projection_descriptors"
-    payload["prime_scheduler_counters"] = dict(term.metrics.prime_scheduler_counters)
+    payload["prime_scheduler_counters"] = (
+        None if scheduler_counters is None else dict(scheduler_counters)
+    )
+    payload["construction_steps_scope"] = "projection_descriptor_construction"
+    payload["raw_squarings_scope"] = "unavailable_in_projection_descriptor"
     if term.family is FamilyId.PRIME:
         payload["prime_scheduler_metrics_scope"] = "query_before_disposal"
     from number_compiler.resources.temporal_diagnostics import (

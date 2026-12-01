@@ -791,7 +791,10 @@ number-compiler A006577 --nth 27
 ```
 
 The numbered commands accept value and JSON output, `--output-base`,
-`--max-output-bits` and `--max-index-bits`. Fixed source flags shown in the
+`--max-output-bits`, `--max-index-bits`, and `--info metrics`.
+Metrics on A036447 and A045539 describe their source term before the exact
+division. The zero boundary of A000225 reports its direct source work as
+unavailable. Fixed source flags shown in the
 command's help accept their declared value. Use named families for
 family-specific observers, symbolic output and alternate seeds or radices.
 A367620 retains its existing observations and resource controls.

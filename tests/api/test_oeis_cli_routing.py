@@ -85,3 +85,76 @@ def test_reversal_projection_never_rounds_an_inconsistent_native_value(
     output = capsys.readouterr()
     assert output.out == ""
     assert "not divisible" in output.err
+
+
+@pytest.mark.parametrize(
+    ("identifier", "index", "expected"),
+    (
+        ("A000040", 1, "2"),
+        ("A000215", 0, "3"),
+        ("A000225", 0, "0"),
+        ("A000351", 3, "125"),
+        ("A000720", 20, "8"),
+        ("A006577", 27, "111"),
+        ("A006960", 0, "196"),
+        ("A008884", 0, "27"),
+        ("A036447", 0, "1"),
+        ("A045539", 0, "1"),
+        ("A367620", 1, "20"),
+        ("A386792", 0, "8"),
+    ),
+)
+def test_every_oeis_command_accepts_metrics_with_its_public_coordinate(
+    identifier: str,
+    index: int,
+    expected: str,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert (
+        main(
+            [identifier, "--nth", str(index), "--info", "metrics", "--format", "json"],
+            shared_cache=False,
+        )
+        == 0
+    )
+    packet = json.loads(capsys.readouterr().out)
+    assert packet["value"] == expected
+    metrics = packet["info"]["metrics"]
+    assert metrics["family"] == identifier.lower()
+    assert metrics["index"] == index
+    assert metrics["index_unit"] == "oeis_index"
+
+
+def test_direct_oeis_metrics_count_actual_first_hit_and_row_issuance(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert (
+        main(["A006577", "--nth", "27", "--info", "metrics", "--format", "json"]) == 0
+    )
+    collatz = json.loads(capsys.readouterr().out)["info"]["metrics"]
+    assert collatz["source_work"]["collatz_first_hit_physical_ticks"] == 111
+    assert collatz["source_work"]["collatz_first_hit_terminal_actions"] == 1
+
+    assert main(["A000351", "--nth", "3", "--info", "metrics", "--format", "json"]) == 0
+    power = json.loads(capsys.readouterr().out)["info"]["metrics"]
+    assert power["source_work"]["mahler_cf_direct_row_issuances"] == 1
+    assert "mahler_cf_direct_row_tile_hits" not in power["source_work"]
+
+
+def test_direct_oeis_metrics_text_and_unavailable_boundary(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["A000351", "--nth", "2", "--info", "metrics"]) == 0
+    result = capsys.readouterr()
+    assert result.out == "25\n"
+    assert (
+        json.loads(result.err)["metrics"]["source_work"][
+            "mahler_cf_direct_row_issuances"
+        ]
+        == 1
+    )
+
+    assert main(["A000225", "--nth", "0", "--info", "metrics", "--format", "json"]) == 0
+    metrics = json.loads(capsys.readouterr().out)["info"]["metrics"]
+    assert metrics["status"] == "unavailable"
+    assert metrics["source_work"] is None

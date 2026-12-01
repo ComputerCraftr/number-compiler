@@ -17,6 +17,7 @@ from number_compiler.api.cli_oeis import (
 )
 from number_compiler.api.cli_types import (
     IndexPresentation,
+    NoObservations,
     ObservationOptions,
     PresentationOptions,
     QueryRequest,
@@ -254,6 +255,7 @@ def _add_nth_selectors(selectors: argparse._MutuallyExclusiveGroup) -> None:
 
 
 def _add_oeis_options(command: argparse.ArgumentParser, route: OEISCommand) -> None:
+    command.add_argument("--info", action="append", choices=("metrics",), default=[])
     _add_nth_selectors(command.add_mutually_exclusive_group(required=True))
     for name, option in presentation_options().items():
         if name == "no_value":
@@ -452,10 +454,15 @@ def _oeis_request_from_args(
         native = QueryRequest(
             execution,
             replace(presentation, index=IndexPresentation()),
+            observations=(
+                spec.term_observation.options_type(info=(ObservationId.METRICS,))
+                if args.info and spec.term_observation is not None
+                else NoObservations()
+            ),
             max_index_bits=limit + max(0, route.index_shift).bit_length(),
         )
         _validate_request(native, frozenset(), spec)
-    return OEISRequest(route, index, presentation, native)
+    return OEISRequest(route, index, presentation, native, bool(args.info))
 
 
 def _nth_index(args: argparse.Namespace, limit: int) -> tuple[int, IndexPresentation]:

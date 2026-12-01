@@ -45,6 +45,7 @@ class OEISRequest:
     index: int
     presentation: PresentationOptions
     native: QueryRequest | None
+    metrics_requested: bool = False
 
     @property
     def presentation_index(self) -> IndexValue:
