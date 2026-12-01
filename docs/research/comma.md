@@ -3,6 +3,13 @@
 <a id="decimal-comma-cylinders-and-a367620"></a>
 <a id="decimal-comma-sequence-and-a367620"></a>
 
+## The operation and current result
+
+A comma step joins the last digit of the current number to the first digit of
+the next number, then adds that two-digit increment. For example, `20 → 22`
+adds `02`, and `22 → 46` adds `24`. A candidate is valid when its computed
+first digit matches the digit used in the increment.
+
 The checked **source-cycle v4** release proves the existence and uniqueness of
 the infinite decimal comma stream beginning at 20 and supplies the ordered
 writer used by `comma` and its A367620 alias. The first term has index 1, so
@@ -26,12 +33,6 @@ packaged data to `comma_source_cycle_release_checked`.
 
 ## Arithmetic and admission
 
-A comma step writes the last digit of the current number next to the first
-digit of the next number. Treat those two digits as a two-digit increment and
-add it to the current number. For example, `20 → 22` adds `02`. The next
-step is `22 → 46`, since the last digit 2 followed by the new first digit 4
-forms 24. The following step is `46 → 107`, adding 61.
-
 A candidate next number must agree with its own first digit. Write the current
 number as `k = 10m+d`, where `d` is its last digit. For each possible next
 first digit `e` from 1 through 9, compute
@@ -53,7 +54,7 @@ preserves the decimal candidate rule at small values and at sector boundaries.
 
 ## Certificates and proof scope
 
-The registered `Comma_Source_Cycle_Release` theory contains
+The registered [`Comma_Source_Cycle_Release` theory](../../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy) contains
 `comma_source_cycle_release_checked`. This theorem combines global root safety,
 the source-20 stream, ordered source-cycle
 programs, exact elapsed-step equations, and the export contract. Among the

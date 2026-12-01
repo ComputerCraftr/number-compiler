@@ -1,5 +1,16 @@
 # Antihydra arithmetic, literal machine, and Mahler action
 
+## The operations
+
+The Antihydra arithmetic starts at 8 and repeatedly adds half the current
+value, rounding down. Its first values are `8 → 12 → 18 → 27`. A separate
+ledger starts at zero, gains two when the old value is even, and loses one
+when it is odd. The associated literal machine moves a head over a tape.
+
+Mahler's question repeatedly multiplies a real number by (3/2) and asks
+whether its fractional part always stays below one half. For example, 7
+becomes 10.5 on the first multiplication, so it fails that strict condition.
+
 ## A conditional result for Z-safe orbits
 
 The ledger goes negative eventually for every finite starting balance if its
@@ -30,10 +41,8 @@ Recording the halt leaves those fields at the boundary.
 
 Every real starting in `[7, 7.5)` fails Z-safety within two ticks. The
 source-seven ledger is nonnegative through those ticks. That exclusion leaves
-open a later join. At a later Antihydra state, an all-future Z-safe real tail
-whose integer part equals the then-current `D = H - 1` would align with the
-subsequent centered orbit and force the ledger below zero from any finite
-remaining balance. A witness for the join and its entry time remain open,
+open a later join at a live state. A witness for the join and its entry time
+remain open,
 along with unconditional halting for the standard source-seven machine and
 the existence of a Z-number. Finite-prefix safety checks, all-future Z-safety,
 and literal-machine behavior are separate statements. [Separation theorem](../../proofs/isabelle/integration/antihydra_mahler/mahler_safety/Mahler_Safety_Ledger_Separation.thy)

@@ -1,5 +1,7 @@
 # Fermat and Mersenne square actions and terminal certificates
 
+## The numbers and current results
+
 Fermat numbers have the form `F_n = 2^(2^n)+1`, so `F_2 = 17`.
 Mersenne numbers have the form `M_p = 2^p-1`, so `M_5 = 31`.
 Number Compiler can request a term, a primality result, or a separately
@@ -19,7 +21,7 @@ A checked preissued annihilator proves `F_6` composite. Its primality
 result carries no factor, and a factor request is a separate operation.
 The candidate-derived compact terminal construction remains open for the
 general family. An unavailable classification reports `unknown`.
-[Fermat evidence and checks](../../tests/sequences/power_numbers/test_fermat_annihilator.py).
+[Checked composite theorem](../../proofs/isabelle/integration/etale/etale/Fermat_Annihilator_Composite.thy).
 
 ## Reading guide
 

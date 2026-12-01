@@ -1,5 +1,7 @@
 # Reflected decimal multiplication
 
+## The operations and current results
+
 A `2rev10` step writes a number's decimal digits backwards, removes any
 leading zeros, and multiplies by two. For example, `120 → 21 → 42`.
 `5rev10` uses the same reversal followed by multiplication by five, so
@@ -20,13 +22,9 @@ path. [Four-correction proof](../../proofs/isabelle/families/double_reverse/temp
 The experimental `5rev10` correction readout works backwards through
 sourced two-tick updates. It tracks width changes when reversal removes
 trailing zeros and asks for enough bits to perform the exact division.
-Literal controls cover 18-bit residues for seeds 1, 168, and 196. The
-opt-in term method tests source and work admission, then falls back to the
-exact endpoint if the correction window is insufficient. The CLI reads
-the exact endpoint by default.
-[Two-tick arithmetic proof](../../proofs/isabelle/families/five_reverse/five_reverse/Five_Reverse_Dyadic_Readout.thy),
-[implementation](../../src/number_compiler/sequences/five_reverse/dyadic_residue.py),
-[literal controls](../../tests/sequences/five_reverse/test_dyadic_residue.py).
+Its admitted scope and fallback are described with the dated validation.
+[Two-tick arithmetic proof](../../proofs/isabelle/families/five_reverse/five_reverse/Five_Reverse_Dyadic_Readout.thy) ·
+[Validation record](../sprints/week-of-2026-11-29/reversal-suffix.md)
 
 ## Reading guide
 

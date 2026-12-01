@@ -1,11 +1,16 @@
 # Prime ranks, wheel actions, and Goldbach obligations
 
+## The operation and current result
+
 A prime has exactly two positive divisors. Starting at 10, the first three
 primes are `11, 13, 17`. Rank counts admitted primes at or below a cut.
 Selection finds the prime at a requested position. For example, the prime
 count through 10 is 4, because `2, 3, 5, 7` are the primes up to that cut.
 The named `prime` command starts positions at zero, while OEIS `A000040`
 starts its prime ranks at one.
+
+Goldbach's question asks whether every even number greater than two can be
+written as the sum of two primes. For example, `10 = 3 + 7 = 5 + 5`.
 
 The finite prime source and rank/select steps have checked refinements. An
 exact, complete source prefix lets the selector count and narrow a search

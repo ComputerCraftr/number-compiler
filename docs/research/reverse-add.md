@@ -1,27 +1,29 @@
 # Reverse/add source-bound temporal construction
 
+## The operation and current result
+
 A reverse/add step reverses the digits and adds the result to the original
 number. In decimal, `196 + 691 = 887`, and the next step gives
 `887 + 788 = 1675`. The initial seed is tick zero. The OEIS command `A006960`
 uses this decimal source, so its index 1 is `887`.
 
 The Q19 pair field records the sum of each mirrored pair of source digits.
+For `196`, the outside pair gives `1 + 6 = 7`, and the center contributes
+`9 + 9 = 18`.
 The checked correction law can recover a remainder modulo a power of two
-from a bounded suffix of authenticated rows. At 18 bits, tests recover
-the residue from at most 38 issued corrections for admitted examples.
-The readout requires the width and directional reset witnesses for those
-rows. The CLI's dyadic observation uses the ordinary exact modular
-projection.
+from a bounded suffix of authenticated rows.
+It also needs the width and the carries entering from both ends. A pair
+sum of nine passes an incoming carry through unchanged. The first different
+sum fixes that carry, giving a reset that the readout can use.
 [Affine proof](../../proofs/isabelle/families/reverse_add/reverse_residuals/Reverse_Laurent_Producer_Refinement.thy),
-[implementation](../../src/number_compiler/sequences/reverse_add/carry_boundary/q19_dyadic_residue.py),
-[literal and guard controls](../../tests/sequences/reverse_add/carry_boundary/test_q19_dyadic_residue.py).
+[validation record](../sprints/week-of-2026-11-29/reversal-suffix.md).
 
 Decimal seed zero has a direct dyadic readout. Reversal and addition
 leave its single zero digit in place at every tick, so the source issues
 the residue without building future rows. Its physical width stays one.
-For nonzero seeds,
-a source-issued suffix still requires a successor-closed rule that
-tracks physical alignment, both carry directions and the first non-nine
+For nonzero seeds, a source-issued suffix still requires a rule that remains
+valid after every admitted step and tracks physical alignment, both carry
+directions and the first non-nine
 reset across width births. Padding alone cannot align the addends. For
 example, `01` and `10` have identical sums in a padded two-digit frame.
 Once normalized to physical integers, their next reverse/add values are
@@ -881,7 +883,7 @@ how to construct the next temporal SLP cheaply.
 | Primary paper | Applicable result | Integration boundary |
 | --- | --- | --- |
 | Bojańczyk–Lohrey, [Transducers on Compressed Strings, ICALP 2026](https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.ICALP.2026.170), Theorems 6 and 10 | Rational and regular string functions can be evaluated on SLP inputs with polynomial compressed construction. | Supports the fixed physical carry/output transducer on a supplied pair field, and reversal. It does not automatically cover synchronized mirror pairing or give a uniform bound for a binary-encoded number of iterations. |
-| Ganardi, [Compression by Contracting Straight-Line Programs, ESA 2021](https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.ESA.2021.45) | A size-`g` SLP can be converted in linear time to an equivalent size-`O(g)` contracting SLP with constant-length rules; each subtree has logarithmic height in its represented length. | Candidate infrastructure for slicing and alignment in `pair_slp_transducer.py`. It controls navigation depth, not the number of newly created alignment pairs or temporal effects. |
+| Ganardi, [Compression by Contracting Straight-Line Programs, ESA 2021](https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.ESA.2021.45) | A size-`g` SLP can be converted in linear time to an equivalent size-`O(g)` contracting SLP with constant-length rules; each subtree has logarithmic height in its represented length. | Candidate infrastructure for slicing and alignment in the [pair-SLP experiment](../../devtools/experiments/reverse_add/pair_slp_transducer.py). It controls navigation depth, not the number of newly created alignment pairs or temporal effects. |
 | Gawrychowski et al., [Optimal Dynamic Strings, SODA 2018](https://arxiv.org/abs/1511.02612) | Locally consistent parsing supports efficient concatenation, splitting and string queries. Update guarantees use randomized constructions. | Useful if a reachable-source theorem first bounds the number of changing boundary neighborhoods. It neither supplies mirror zip nor proves that bound; deterministic/certified naming is a separate requirement. |
 | Lifshits, [Processing Compressed Texts: A Tractability Border, 2007](https://logic.pdmi.ras.ru/~yura/papers/lifshits2007processing.pdf), Theorem 1 | Hamming distance between two independently supplied equal-length SLP strings is #P-complete. | Our inference: an unrestricted polynomial-time, polynomial-size pointwise zip constructor would allow counting unequal binary pairs by grammar dynamic programming. This is a barrier to a generic arbitrary-input zipper, **not** a counterexample to reachable 196 cylinders. |
 

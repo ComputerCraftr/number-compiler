@@ -1,5 +1,7 @@
 # Shared actions, cylinders, and resource ownership
 
+## An action in plain language
+
 An action summarizes how a source changes. For example, applying
 `x → 2x+1` and then `x → 3x+4` has the combined result
 `x → 6x+7`. Combining summaries in their physical order lets a consumer
@@ -10,6 +12,10 @@ admitted actions. For instance, the two actions in the example give 13 when
 started at 1, as does their combined action. The scheduler and ledger own
 publication and reuse. Each family supplies the source admission and
 construction bounds for its own observation. [Checked composition laws](../../proofs/isabelle/shared/arithmetic/s_arithmetic/S_Arithmetic_Skew.thy)
+
+A cylinder is a set of possible inputs that share a fixed initial part. For
+example, all integers with remainder 1 modulo 4 share the same two lowest
+binary digits. A source guard records when an action is valid for such a set.
 
 ## Reading guide
 

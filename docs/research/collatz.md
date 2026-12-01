@@ -1,5 +1,7 @@
 # Collatz physical time, events, and Hensel cylinders
 
+## The operation and current result
+
 A Collatz step halves an even number and changes an odd number to
 three times that number plus one. Starting at 27, the first two physical
 ticks are `27 → 82 → 41`. An accelerated event combines an odd step with
@@ -257,6 +259,7 @@ handles. Exact singleton cycle shortcuts retain the high fiber.
 `dyadic_high_fiber_excludes_small_states` justify branch transport and the
 stated cycle-exclusion condition for nonnegative offsets. They do not refine
 the Python cache or construct a quotient across different residue clauses.
+[Dyadic source lift theory](../../proofs/isabelle/shared/arithmetic/s_arithmetic/Dyadic_Source_Lift.thy).
 Aligned-source reuse and unmatched-source discovery have different costs.
 Here `lower_bound` bounds the numerical source orbit, not the running time of
 every possible compiler. Earlier measured costs describe their particular
@@ -398,7 +401,7 @@ support and retains its separate safety predicate.
 - Bounded adversarial tests disable scalar endpoint access, compare D4/D8/D16
   across 256 low residues and large high fibers, and verify right-half
   transport, branch labels, first-failure minima and cleanup.
-- `source_macro_correct` in `Dyadic_Source_Lift` proves finite dyadic endpoint,
+- `source_macro_correct` in the [dyadic source lift theory](../../proofs/isabelle/shared/arithmetic/s_arithmetic/Dyadic_Source_Lift.thy) proves finite dyadic endpoint,
   gain and label-word semantics for the recursive arithmetic construction.
   Python worklist publication, memo lifecycle and costs still require their
   own refinement; the theorem does not assert a finite future quotient.
@@ -550,37 +553,17 @@ prefix lengths.
 
 ### Exact arithmetic
 
-- `radial_sturmian.py` introduces the additive, powerable
-  `RadialSturmianClock` and the certified `RadialSturmianPacket`.
-- `GrowthArithmeticEvaluator.binary_log_ratio_bounds` uses the existing
-  ledger-owned, fixed-point atanh-series enclosures of logarithms. A binary
-  search compares the certified phase against `log_2(t/2**(m-1))`; uncertain
-  comparisons refine the phase and threshold *independently*. No floating
-  point is used, and no ambiguous bit is guessed.
-- A direct exact integer comparison is allowed only if **all of** `3**H`
-  fits within the requested `m` bits. This is bounded by output size, rather
-  than by the symbolic exponent. Large `H` never triggers an exponential
-  integer construction.
-- Precision and work refusal raise `BlockContextBudgetExceeded`. Evaluator
-  contexts own and close their resources, and the ordinary exponential
-  coefficients are not put into a global oracle table.
+To decide a leading bit, compare the rotation phase with the corresponding
+logarithmic threshold. Certified rational bounds can be refined until the
+comparison is decisive. This produces an exact answer without relying on a
+floating-point approximation. The [radial Sturmian implementation](../../src/number_compiler/arithmetic/fields/radial_sturmian.py)
+describes the bounded evaluator and its admission.
 
 ### Collatz integration
 
-- `CollatzClockObservers` queries the radial factor from its already
-  authenticated event root. `SArithmeticClock` carries the same port.
-- `SkewQuadraticClock.factors` already powers admitted motifs. Its new
-  radial port is **derived** from its exact `odds/steps` counters rather than
-  a separate, independently updated clock.
-- `UnifiedSkewChain.radial_leading_binary` validates the issued chain and
-  compares the radial exponent port with the quadratic clock when present.
-  It can emit `radial_sturmian` on explicit demand.
-- `CollatzTemporalRunQuotient.radial_leading_binary` uses **full physical
-  run** counts. The unified chain can be a shorter admitted prefix, so it
-  must not silently determine the rotation for later steps in the cycle.
-- Both physical and accelerated `clock` API packets now expose an eight-bit
-  homogeneous radial observation. Each clock demand shares one scoped
-  `GrowthArithmeticEvaluator` between radix-growth and radial queries.
+The physical and accelerated clock observations derive the radial factor
+from their admitted action. Their tick counts must cover the source span
+whose multiplier is being observed.
 
 For a consecutive admitted normalized odd run,
 
@@ -596,18 +579,9 @@ is not a proof of a globally Moore-minimal Collatz endpoint transducer.
 
 ### Antihydra integration
 
-- `MahlerSourceBoundSafetyAction` now exposes the same exact radial exponent
-  clock for the admitted `3**Q/2**Q` source normal form.
-- The Mahler associated-action packet demands the radial prefix from its
-  authenticated arithmetic source and shares one ledger-owned growth
-  evaluator with the existing homogeneous order readout.
-- An explicit check requires the admitted arithmetic transfer's slope to
-  equal the associated Mahler action's rational scale before observing the
-  rotation. Existing min-plus threshold, first-failure index, rooted shell,
-  and independent ledger claims remain unchanged.
-- The output is restricted to the homogeneous multiplier. The centered
-  affine offset and Antihydra Turing-machine reachability **are not**
-  determined by this high-digit clock.
+The admitted `3**Q/2**Q` action has the same radial observation. It concerns
+the multiplier. The centered affine offset and reachability of a physical
+Antihydra tape section require their own source evidence.
 
 ### Verification and remaining work
 
