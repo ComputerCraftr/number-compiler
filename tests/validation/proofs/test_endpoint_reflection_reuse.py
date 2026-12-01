@@ -41,18 +41,24 @@ def test_explicit_endpoint_preserves_semantic_reuse_between_coordinates(
 
     monkeypatch.setattr(RuntimeValueArena, "clear", forbidden_clear)
     expected: tuple[int, ...] = (7, 18, 7)
-    for _ in range(64):
+    # The 64-tick memo workload is covered by test_projection_memos_do_not_drop_exact_reusable_entries.
+    # Sixteen ticks already require multiple distinct coordinates and a shared midpoint.
+    for _ in range(16):
         expected = reference_successor(expected, 10)
     result = apply_block_power(
         power_block_effect(
             base=10,
-            exponent=64,
+            exponent=16,
             max_context_nodes=2_000_000,
             max_cache_entries=2_000_000,
         ),
         (7, 18, 7),
     )
     assert result.values == expected
-    assert result.runtime_stats["higher_concrete_apply_evaluations"] < 10_000
+    stats = result.runtime_stats
+    assert stats["tile_causal_point_parent_requests"] > 1
+    assert stats["tile_causal_interface_midpoint_publications"] > 0
+    assert stats["tile_causal_interface_midpoint_reuse"] > 0
+    assert stats["tile_causal_task_memo_evaluations"] < 10_000
     assert result.runtime_stats["explicitly_lowered_digits"] == len(expected)
     assert result.intermediate_pair_words == result.elementary_generations == 0

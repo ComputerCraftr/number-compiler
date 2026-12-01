@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Generator, Iterable
+from collections.abc import Generator, Iterable, MutableMapping
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from sys import getsizeof
@@ -24,7 +24,11 @@ from number_compiler.arithmetic.fields.ordered_matrix import (
     ordered_decimal_continuant,
 )
 from number_compiler.arithmetic.fields.radix import radix_width
-from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
+from number_compiler.resources.ledger import (
+    LedgerReservation,
+    OwnedMemo,
+    ResourceLedger,
+)
 from number_compiler.resources.lifecycle import cleanup_all, cleanup_on_error
 
 from .mahler_cf_packed_segment import PackedPow5Row, packed_pow5_segment
@@ -149,7 +153,14 @@ class Pow5OrderedBlockSource(Pow5DigitReceiver):
             self._arenas = (first, second)
         self._active = 0
         self._root = 0
-        self._values: dict[int, Matrix2] = {}
+        self._values: OwnedMemo[int, Matrix2] | None = None
+        if self._arenas is not None:
+            self._values = OwnedMemo(
+                ledger,
+                ledger.register(
+                    f"mahler-cf-products-{ledger.owner_count}", "ordered-cf-products"
+                ),
+            )
         self._arena_binding: tuple[LedgerSLPArena, int, int, SLPNode] | None = None
         self._reservation: LedgerReservation | None = None
         self._pending_reservation: LedgerReservation | None = None
@@ -192,7 +203,6 @@ class Pow5OrderedBlockSource(Pow5DigitReceiver):
         self._closed = True
         self._block = None
         self._clip = None
-        self._values.clear()
         self._arena_binding = None
         self._value = 0
         self._word = None
@@ -205,6 +215,8 @@ class Pow5OrderedBlockSource(Pow5DigitReceiver):
         self._source_binding = None
         arenas = self._arenas
         cleanups = [] if arenas is None else [arenas[0].dispose, arenas[1].dispose]
+        if self._values is not None:
+            cleanups.append(self._values.dispose)
         if self._spatial_trace is not None:
             cleanups.append(self._spatial_trace.close)
         if self._reservation is not None:
@@ -292,6 +304,7 @@ class Pow5OrderedBlockSource(Pow5DigitReceiver):
             return self._tile.product
         if self._word_product is not None:
             return self._word_product
+        assert self._values is not None
         return self._values[self._root]
 
     def checked_segment(
@@ -325,12 +338,13 @@ class Pow5OrderedBlockSource(Pow5DigitReceiver):
                 return ordered_decimal_continuant(self._word[start : start + length])
             return packed_pow5_segment(self._word, start, length)
         assert self._arenas is not None
+        assert self._values is not None
         arena = self._arenas[self._active]
         if length == 0:
             return Matrix2.identity()
         if start == 0 and length == count:
             return self._values[self._root]
-        values = self._values if self.shared_cache else {}
+        values: MutableMapping[int, Matrix2] = self._values if self.shared_cache else {}
 
         def full_value(node: int, _reverse: bool) -> Matrix2:
             value = values.get(node)
@@ -861,13 +875,15 @@ class Pow5OrderedBlockSource(Pow5DigitReceiver):
                     self._word = None
                     self._word_binding = None
                     self._word_product = None
-                    self._values.clear()
+                    if self._values is not None:
+                        self._values.clear()
                     self._arena_binding = None
                     self._value = 0
 
                 with cleanup_on_error(revoke_failed_publication):
                     self._block = None
-                    self._values.clear()
+                    if self._values is not None:
+                        self._values.clear()
                     if old_reservation is not None:
                         if old_arena is None:
                             old_reservation.close()
@@ -886,11 +902,11 @@ class Pow5OrderedBlockSource(Pow5DigitReceiver):
                         if arena is None
                         else (arena, arena.node_id_generation, root, arena.nodes[root])
                     )
-                    self._values = (
-                        values
-                        if self.shared_cache or arena is None
-                        else {root: values[root]}
-                    )
+                    if self._values is not None:
+                        if self.shared_cache:
+                            self._values.update(values)
+                        else:
+                            self._values[root] = values[root]
                     self._tile = None
                     self._tile_binding = None
                     self._macro = None

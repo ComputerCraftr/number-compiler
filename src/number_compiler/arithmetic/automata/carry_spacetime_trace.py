@@ -7,6 +7,7 @@ until replacement or close; it does not issue physical-source authority.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from types import TracebackType
 from typing import TYPE_CHECKING, Self
 
@@ -18,6 +19,7 @@ if TYPE_CHECKING:
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.owned_memo import LedgerReservation
+from number_compiler.resources.stores import LedgerDict
 
 _LANE_BITS = 24
 _STRIDE = 24
@@ -82,7 +84,12 @@ class Pow5SpatialTrace:
         self._owner = ledger.register(
             f"pow5-spatial-trace-{ledger.owner_count}", "pow5-spatial-trace"
         )
-        self._memo: dict[tuple[int, int, int, int], tuple[int, ...]] = {}
+        self._memo_owner = ledger.register(
+            f"pow5-spatial-responses-{ledger.owner_count}", "pow5-spatial-responses"
+        )
+        self._memo: LedgerDict[tuple[int, int, int, int], tuple[int, ...]] = (
+            ledger.make_dict(self._memo_owner)
+        )
         self._closed = False
         self._workspace: LedgerReservation | None = None
         self._rows: tuple[tuple[int, int], ...] = ()
@@ -105,11 +112,18 @@ class Pow5SpatialTrace:
         self._closed = True
         self._rows = ()
         self._key = None
-        self._memo.clear()
+        self._clear_responses()
         self._raw_binding = None
         if self._workspace is not None:
             self._workspace.close()
             self._workspace = None
+
+    def _clear_responses(self) -> None:
+        self._memo.clear()
+        charged, _ = self._ledger.account_usage(self._memo_owner)
+        if charged:
+            assert self._workspace is not None
+            self._workspace.transfer_from(self._memo_owner, entries=charged)
 
     def _raw_snapshot(self) -> tuple[object, ...]:
         return self._key, self._rows, tuple(self._memo.items())
@@ -147,7 +161,7 @@ class Pow5SpatialTrace:
             return False
         if self._key == (source24, width, span):
             return True
-        raw = self._memo
+        raw: Mapping[tuple[int, int, int, int], tuple[int, ...]] = self._memo
         if self._key is None or self._key[2] != span:
             raw = {}
         if previous is not None and previous.root.key[3] != span:
@@ -283,8 +297,12 @@ class Pow5SpatialTrace:
                 for row in packed
             )
             publishing = True
+            self._clear_responses()
+            if next_memo:
+                assert self._workspace is not None
+                self._workspace.transfer_to(self._memo_owner, entries=len(next_memo))
+                self._memo.update(next_memo)
             self._rows = rows
-            self._memo = next_memo
             self._key = key if self._shared_cache else None
             self._raw_binding = (
                 self._raw_snapshot()
@@ -304,6 +322,6 @@ class Pow5SpatialTrace:
                 self._closed = True
                 self._rows = ()
                 self._key = None
-                self._memo.clear()
+                self._clear_responses()
                 self._raw_binding = None
             raise

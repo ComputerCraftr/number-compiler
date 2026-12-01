@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from number_compiler.resources.metric_collection import (
     collect_ledger_metrics,
     ledger_fields_from,
+    retained_cache_partition,
 )
 from number_compiler.resources.metric_keys import (
     arithmetic_contracts as _contracts_keys,
@@ -16,7 +17,6 @@ from number_compiler.resources.metric_keys import (
     hashlife_execution as _execution_keys,
 )
 from number_compiler.resources.metric_records import HashLifeProjectionMetrics
-from number_compiler.resources.metric_registry import normalized_role as _role
 from number_compiler.resources.metric_replace import replace_metric
 
 if TYPE_CHECKING:
@@ -136,16 +136,7 @@ def collect_projection_metrics(index: HashLifeBlockIndex) -> HashLifeProjectionM
     geometry = tile_metrics(index.evaluation_root)
     tile_nodes = index_snapshot.retained_spatial_tile_nodes
     values = ledger_fields_from(ledger)
-    compiler_entries = sum(
-        item.entries
-        for item in ledger.resource_inventory
-        if _role(item.role) in ("compiled_action_program", "compiled_action_interner")
-    )
-    source_entries = sum(
-        item.entries
-        for item in ledger.resource_inventory
-        if _role(item.role) == "exact_source"
-    )
+    compiler_entries, source_entries = retained_cache_partition(ledger)
     # Compiler counts are frozen at index construction. They never inherit work
     # performed later by another index sharing an operator or a global arena.
     for item in fields(HashLifeProjectionMetrics):

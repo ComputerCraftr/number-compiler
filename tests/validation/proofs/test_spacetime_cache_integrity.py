@@ -5,7 +5,6 @@ from pathlib import Path
 
 from devtools.verification.block_composed import ComposedBlockEffect
 from number_compiler.arithmetic.contracts.block_effect import BoundarySide
-from number_compiler.arithmetic.contracts.block_kernel import FiniteBlockEffect
 from number_compiler.arithmetic.fields.dyadic_tile import (
     DyadicTile,
     join,
@@ -16,6 +15,7 @@ from number_compiler.hashlife.execution.tile_kernel import PrimitiveTileKernelAd
 from number_compiler.resources.metric_collection import collect_ledger_metrics
 from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
+from tests.support.diamond_halos import suffix_parity
 from tests.support.source_policy import module_sources
 
 
@@ -111,27 +111,17 @@ def test_lazy_range_hit_is_not_counted_on_computed_miss() -> None:
     )
 
 
-def test_public_metrics_separate_bounded_production_from_generic_spacetime_caches() -> (
-    None
-):
-    for term in (ReverseAddPoweredTerm(196, 32), PoweredCollatzTerm(27, 32)):
-        term.digit(0)
+def test_public_metrics_separate_source_images_from_generic_spacetime_caches() -> None:
+    terms = (ReverseAddPoweredTerm(196, 32), PoweredCollatzTerm(27, 32))
+    hit_counters = ("source_image_projection_hits", "microblock_hits")
+    for term, expected, hit_counter in zip(terms, (8, 0), hit_counters, strict=True):
+        assert term.digit(0) == expected
         metrics = term.metrics()
-        assert metrics.bounded_application_enabled == 1
-        assert metrics.bounded_application_quotient_builds == (
-            metrics.field_interface_publications
-        )
-        assert (
-            metrics.bounded_application_temporal_state_classes
-            == metrics.local_interface_nodes
-            > 0
-        )
-        assert (
-            metrics.bounded_application_temporal_action_classes
-            == metrics.field_action_nodes
-        )
-        assert metrics.field_action_nodes > 0
-        assert metrics.bounded_application_retained_entries > 0
+        counters = metrics.resource_work_counters
+        assert counters["source_image_application_publications"] > 0
+        assert counters["source_image_projection_publications"] == 1
+        assert counters["source_image_projection_misses"] == 1
+        assert metrics.bounded_application_enabled == 0
 
         # Production reverse/add and Collatz no longer enter the generic
         # recursive occurrence/macro-cache carrier at all.  Those compatibility
@@ -150,10 +140,16 @@ def test_public_metrics_separate_bounded_production_from_generic_spacetime_cache
         assert metrics.scalar_emit_cache_entries == 0
         assert metrics.scalar_emit_cache_hits == 0
         assert metrics.scalar_emit_cache_misses == 0
-        assert (
-            metrics.retained_cache_entries
-            >= metrics.bounded_application_retained_entries
-        )
+        assert metrics.retained_cache_entries > 0
+        assert term.digit(0) == expected
+        warm = term.metrics().resource_work_counters
+        assert warm[hit_counter] == counters.get(hit_counter, 0) + 1
+        for name in (
+            "source_image_application_publications",
+            "source_image_projection_publications",
+        ):
+            assert warm[name] == counters[name]
+        assert warm.get("source_image_cache_clears", 0) == 0
 
 
 def test_lazy_production_retains_only_registered_scoped_programs_and_summaries() -> (
@@ -168,13 +164,17 @@ def test_lazy_production_retains_only_registered_scoped_programs_and_summaries()
     assert audit.resource_audit_complete == 1
     assert audit.forbidden_future_payloads == 0
     assert audit.resource_inventory
+    retained = tuple(item for item in audit.resource_inventory if item.entries)
+    assert {item.role for item in retained} >= {
+        "source_image",
+        "source_image_application",
+        "source_image_projection",
+        "reverse_original_source",
+    }
+    assert all(item.observed_entries == item.entries for item in retained)
+    assert all(item.payloads_registered for item in retained)
     assert all(
-        item.observed_entries == item.entries for item in audit.resource_inventory
-    )
-    assert all(
-        isinstance(root, ArenaHandle)
-        for item in audit.resource_inventory
-        for root in item.roots
+        isinstance(root, ArenaHandle) for item in retained for root in item.roots
     )
 
 
@@ -221,8 +221,19 @@ def test_composed_hashlife_has_one_registered_owner_per_retained_container() -> 
         inventory = audit.resource_inventory
         assert len({item.owner for item in inventory}) == len(inventory)
         assert len({item.name for item in inventory}) == len(inventory)
-        assert all(item.accounting_delta == 0 for item in inventory)
-        assert term.metrics().bounded_application_retained_entries > 0
+        containers = tuple(
+            term.resource_ledger.account_status(item.owner).container_identity
+            for item in inventory
+        )
+        bindings = tuple(identity for identity in containers if identity is not None)
+        assert bindings and len(set(bindings)) == len(bindings)
+        for item, identity in zip(inventory, containers, strict=True):
+            if identity is None:
+                assert item.observed_entries is None
+                assert item.entries == item.nodes == 0 and not item.roots
+            else:
+                assert item.accounting_delta == 0
+                assert item.observed_nodes == item.nodes
 
 
 def test_collatz_compiler_syntax_is_separate_from_lazy_application_work() -> None:
@@ -233,10 +244,16 @@ def test_collatz_compiler_syntax_is_separate_from_lazy_application_work() -> Non
     assert metrics.scalar_emit_compiler_probes == metrics.scalar_emit_cache_entries == 0
     assert metrics.compiler_symbolic_output_row_cache_entries == 0
     assert metrics.compiler_program_nodes > 0
-    # Collatz's field action owns canonical symbolic affine/output programs in
-    # the application arena.  They are production action syntax, not a copied
-    # proof-state domain, and must be inventoried separately from compiler IR.
-    assert metrics.application_program_nodes > 0
+    # Compiler syntax owns the program. The source-image store owns the
+    # separately inventoried physical application and its requested projection.
+    work = metrics.resource_work_counters
+    assert (
+        before.resource_work_counters.get("source_image_application_publications", 0)
+        == 0
+    )
+    assert work["source_image_application_publications"] == 1
+    assert work["source_image_projection_publications"] == 1
+    assert metrics.application_program_nodes == 0
     assert metrics.action_program_nodes == (
         metrics.compiler_program_nodes + metrics.application_program_nodes
     )
@@ -268,7 +285,9 @@ def test_lazy_carrier_metrics_expose_programs_without_duplicate_finite_domains()
         metrics.first_sparse_exponent_left == metrics.first_sparse_exponent_right == 0
     )
     assert metrics.max_partition_domain_left == 0
-    assert metrics.compiler_program_nodes > 0 and metrics.application_program_nodes > 0
+    assert metrics.compiler_program_nodes > 0 and metrics.application_program_nodes == 0
+    assert metrics.resource_work_counters["source_image_application_publications"] == 1
+    assert metrics.resource_work_counters["source_image_projection_publications"] == 1
     assert metrics.action_program_nodes == (
         metrics.compiler_program_nodes + metrics.application_program_nodes
     )
@@ -327,12 +346,12 @@ def test_retained_cache_accounting_matches_independently_observed_containers() -
         assert audit.forbidden_future_payloads == 0
         assert metrics.raw_spacetime_boundary_cache_entries == 0
         assert metrics.retained_cache_accounting_delta == 0
-        entries = tuple(item.observed_entries for item in audit.resource_inventory)
-        assert all(value is not None for value in entries)
-        actual_entries = sum(value for value in entries if value is not None)
-        actual_nodes = sum(
-            item.observed_nodes or 0 for item in audit.resource_inventory
-        )
+        inventory = audit.resource_inventory
+        active = tuple(item for item in inventory if item.entries or item.nodes)
+        assert all(item.observed_entries == item.entries for item in active)
+        assert all(item.observed_nodes == item.nodes for item in active)
+        actual_entries = sum(item.observed_entries or 0 for item in inventory)
+        actual_nodes = sum(item.observed_nodes or 0 for item in inventory)
         assert (
             metrics.retained_cache_entries
             == metrics.budgeted_cache_entries
@@ -369,7 +388,7 @@ def test_metrics_do_not_attribute_other_indices_work_to_an_existing_index() -> N
         "application_program_nodes",
     ):
         assert getattr(before, name) == getattr(after, name)
-    assert other.canonical_tile_arena_nodes > 0
+    assert other.resource_work_counters["source_image_application_publications"] == 1
     assert other.canonical_tile_arena_nodes_query == 0
     assert other.compiler_retained_execution_nodes > 0
     assert other.query_retained_execution_nodes > 0
@@ -414,7 +433,6 @@ def test_hashlife_tile_budget_counts_generated_quadtree_not_only_source_roots() 
 
 
 def test_core_hashlife_semantics_do_not_trust_construction_order_tile_ids() -> None:
-    from devtools.verification.block_power import power_block_effect
     from devtools.verification.spacetime_boundary import tile_uniform_symbol
     from tests.validation.proofs.support.finite_tile_action import (
         FiniteTileActionArena,
@@ -444,48 +462,37 @@ def test_core_hashlife_semantics_do_not_trust_construction_order_tile_ids() -> N
     assert tile_uniform_symbol(same_id_one) == 1
     assert tile_uniform_symbol(same_id_two) == 2
 
-    finite = power_block_effect(base=10, exponent=2).root
-    assert isinstance(finite, FiniteBlockEffect)
+    finite = suffix_parity()
     arena = FiniteTileActionArena(finite)
-    mixed = DyadicTile(
-        10_000_004,
-        1,
-        left=left,
-        right=right,
-    )
-    start = finite.initial(BoundarySide.LEFT)
-    expected = finite.advance(
-        BoundarySide.LEFT,
-        finite.advance(BoundarySide.LEFT, start, 1),
-        2,
-    )
-    assert arena.apply(BoundarySide.LEFT, mixed, start) == expected
-
-    same_id_left = DyadicTile(10_000_005, 0, symbol=1)
-    same_id_right = DyadicTile(10_000_005, 0, symbol=2)
-    colliding_children = DyadicTile(
-        10_000_006, 1, left=same_id_left, right=same_id_right
-    )
-    assert arena.apply(BoundarySide.LEFT, colliding_children, start) == expected
+    side = BoundarySide.RIGHT
+    start = finite.initial(side)
+    first = DyadicTile(10_000_004, 1, left=left, right=right)
+    altered_left = DyadicTile(left.node_id, 0, symbol=2)
+    second = DyadicTile(first.node_id, 1, left=altered_left, right=right)
+    right_state = finite.advance(side, start, 2)
+    expected = finite.advance(side, right_state, 1)
+    altered = finite.advance(side, right_state, 2)
+    assert expected != altered
+    assert arena.apply(side, first, start) == expected
+    assert arena.apply(side, second, start) == altered
+    assert arena.apply(side, first, start) == expected
 
 
 def test_standalone_finite_tile_action_reuse_counts_real_hits() -> None:
-    from devtools.verification.block_power import power_block_effect
     from tests.validation.proofs.support.finite_tile_action import (
         FiniteTileActionArena,
     )
 
-    effect = power_block_effect(base=10, exponent=2).root
-    assert isinstance(effect, FiniteBlockEffect)
+    effect = suffix_parity()
     arena = FiniteTileActionArena(effect)
-    tile = join(join(leaf(7), leaf(18)), join(leaf(7), leaf(effect.blank)))
-    assert effect is not None
-    start = effect.initial(BoundarySide.LEFT)
-    before = arena.metrics()[0]
-    first = arena.apply(BoundarySide.LEFT, tile, start)
-    after_first = arena.metrics()[0]
-    second = arena.apply(BoundarySide.LEFT, tile, start)
-    after_second = arena.metrics()[0]
+    side = BoundarySide.RIGHT
+    tile = join(join(leaf(1), leaf(2)), join(leaf(1), leaf(effect.blank)))
+    start = effect.initial(side)
+    before = arena.metrics()[1]
+    first = arena.apply(side, tile, start)
+    after_first = arena.metrics()[1]
+    second = arena.apply(side, tile, start)
+    after_second = arena.metrics()[1]
     assert second == first
     assert after_first.tile_cache_hits == before.tile_cache_hits
     assert after_second.tile_cache_hits == after_first.tile_cache_hits + 1

@@ -783,6 +783,18 @@ def ledger_fields_from(metrics: LedgerMetrics) -> dict[str, object]:
     return {item.name: getattr(metrics, item.name) for item in fields(LedgerMetrics)}
 
 
+def retained_cache_partition(report: LedgerMetrics) -> tuple[int, int]:
+    """Return the compiler and original-source portions of the ledger."""
+    compiler_entries = source_entries = 0
+    for item in report.resource_inventory:
+        role = normalize_payload_role(item.role)
+        if role in ("compiled_action_program", "compiled_action_interner"):
+            compiler_entries += item.entries
+        elif role == "exact_source":
+            source_entries += item.entries
+    return compiler_entries, source_entries
+
+
 def collect_unindexed_metrics(ledger: ResourceLedger) -> HashLifeProjectionMetrics:
     """Collect a read-only metric snapshot for unindexed terms.
 
@@ -791,18 +803,20 @@ def collect_unindexed_metrics(ledger: ResourceLedger) -> HashLifeProjectionMetri
     """
     report = collect_ledger_metrics(ledger, audit_payloads=False)
     values = ledger_fields_from(report)
+    compiler_entries, source_entries = retained_cache_partition(report)
+    execution_nodes = report.resource_ledger_nodes - report.source_payload_nodes
     values.update(
         point_queries=report.resource_work_counters.get(
             _shared_keys.TEMPORAL_POINT_REQUESTS, 0
         ),
-        retained_execution_nodes=report.resource_ledger_nodes,
+        retained_execution_nodes=execution_nodes,
         compiler_retained_execution_nodes=report.compiler_program_nodes,
-        compiler_retained_cache_entries=sum(
-            item.entries
-            for item in report.resource_inventory
-            if normalize_payload_role(item.role)
-            in ("compiled_action_program", "compiled_action_interner")
+        query_retained_execution_nodes=execution_nodes - report.compiler_program_nodes,
+        compiler_retained_cache_entries=compiler_entries,
+        query_retained_cache_entries=(
+            report.resource_ledger_entries - compiler_entries - source_entries
         ),
+        source_index_cache_entries=source_entries,
         retained_cache_entries=report.resource_ledger_entries,
         budgeted_cache_entries=report.resource_ledger_entries,
         retained_cache_accounting_delta=report.resource_accounting_mismatch,

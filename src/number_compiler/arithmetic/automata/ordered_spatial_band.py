@@ -10,7 +10,7 @@ leaves retain digit lanes for explicit subinterval demands.
 from __future__ import annotations
 
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import NamedTuple, cast
 
 from number_compiler.arithmetic.automata import carry_spacetime_trace as packed
@@ -316,7 +316,7 @@ def has_reusable_band(
     width: int,
     span: int,
     previous: OrderedSpatialBand | None,
-    raw: dict[BandKey, tuple[int, ...]],
+    raw: Mapping[BandKey, tuple[int, ...]],
 ) -> bool:
     """Probe complete local tile keys; no physical leaf or matrix fold."""
     total = width + span

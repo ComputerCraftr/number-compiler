@@ -131,6 +131,7 @@ class MicroblockCache:
         ledger.register_container(
             self._authority_owner,
             self._validators,
+            node_count=lambda: 0,
             payloads=lambda: self._validators.keys(),
         )
         self.bind(program_owner, validate_program)
