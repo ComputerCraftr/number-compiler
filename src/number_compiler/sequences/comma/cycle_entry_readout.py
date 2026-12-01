@@ -273,11 +273,6 @@ def _admit_cycle_entry(
     charge_bits: Charge,
 ) -> CycleEntryCut | None:
     """Issue a later Entry only under its exact physical width and phase guard."""
-    cycles = require_integer(cycles, "source-cycle count", 0)
-    if cycles.bit_length() > 4096:
-        raise ValueError("source-cycle count exceeds its operand budget")
-    if type(offset) is not ScaledEntryOffset:
-        raise TypeError("compressed Entry requires a scaled offset")
     lease.require_active()
     offset.__post_init__()
     exponent = 929 + 924 * cycles

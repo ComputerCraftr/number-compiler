@@ -416,7 +416,11 @@ def test_release_audit_requires_priority_replay_to_stay_outside_production(
     violations = gate["violations"]
     assert _strings(violations)
     if reachable:
-        assert len(violations) == 1
+        assert len(violations) == 2
+        assert {item.split(":", 1)[0] for item in violations} == {
+            "Comma_Source_Cycle_Release",
+            "Comma_Source_Entry_Release",
+        }
         assert all("recursive CRT priority proof replay" in item for item in violations)
     else:
         assert not violations
