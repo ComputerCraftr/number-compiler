@@ -218,3 +218,18 @@ def test_invalid_sparse_rational_fails_closed() -> None:
         rational_low_parts(
             2, 1, 7, 4, 2, charge_work=_no_charge, charge_bits=_no_charge
         )
+
+
+def test_grammar_carry_rejects_non_boolean_remainder_authority() -> None:
+    with pytest.raises(ValueError, match="non-boolean"):
+        grammar_locator_carry(
+            9,
+            (0, 0),
+            1,
+            46,
+            -6,
+            2,
+            lambda threshold, complement: 2,  # type: ignore[arg-type,return-value]
+            charge_work=_no_charge,
+            charge_bits=_no_charge,
+        )

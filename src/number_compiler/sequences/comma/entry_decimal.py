@@ -288,11 +288,14 @@ def grammar_locator_carry(
     if places and 3 * places >= abs(low).bit_length():
         if low == 0:
             return result
-        if low < 0:
-            return result + int(remainder_ge(-low, False))
-        return result + int(remainder_ge(low, True))
-    scale = 10**places
-    remainder = low - q * scale
-    if remainder == 0:
-        return result
-    return result + int(remainder_ge(scale - remainder, False))
+        threshold, complement = (-low, False) if low < 0 else (low, True)
+    else:
+        scale = 10**places
+        remainder = low - q * scale
+        if remainder == 0:
+            return result
+        threshold, complement = scale - remainder, False
+    comparison = remainder_ge(threshold, complement)
+    if type(comparison) is not bool:
+        raise ValueError("grammar remainder authority returned a non-boolean")
+    return result + int(comparison)
