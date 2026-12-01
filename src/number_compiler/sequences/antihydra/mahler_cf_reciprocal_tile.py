@@ -95,6 +95,7 @@ class ReciprocalTile:
     retain_row_prefixes: bool = False
     defer_product: bool = False
     retained_product: Matrix2 | None = field(init=False, default=None)
+    retained_digits: bytes | None = field(init=False, default=None)
     # This bounded response belongs to the issued tile, never to a shared
     # semantic key. The owner's staging reservation covers its integer limbs.
     first_row_prefix: tuple[int, MatrixEntries] | None = field(init=False)

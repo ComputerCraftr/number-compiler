@@ -34,6 +34,7 @@ from .mahler_cf_row_planning import (
     _reciprocal_window,
     _row_prefix_words,
 )
+from .mahler_pow5_digit_receiver import Pow5DigitReceiver
 
 if TYPE_CHECKING:
     from number_compiler.arithmetic.automata.carry_spacetime_trace import (
@@ -92,7 +93,7 @@ class Pow5OrderedBlock:
         return self._owner.checked_segment(self, self._epoch, start, length)
 
 
-class Pow5OrderedBlockSource:
+class Pow5OrderedBlockSource(Pow5DigitReceiver):
     """Publish bounded ordered actions from one canonical ×5 source."""
 
     _geometric_rows = staticmethod(_geometric_rows)
@@ -141,6 +142,7 @@ class Pow5OrderedBlockSource:
                 bool,
                 tuple[MatrixEntries, ...],
                 bool,
+                bytes | None,
             ]
             | None
         ) = None
@@ -305,6 +307,7 @@ class Pow5OrderedBlockSource:
                     tile.retain_row_prefixes,
                     tile.row_prefixes,
                     tile.defer_product,
+                    tile.retained_digits,
                 )
                 != binding
             ):
@@ -600,6 +603,7 @@ class Pow5OrderedBlockSource:
                     tile.retain_row_prefixes,
                     tile.row_prefixes,
                     tile.defer_product,
+                    tile.retained_digits,
                 )
                 self._block = block
                 self._spatial_value = (
