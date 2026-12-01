@@ -7,10 +7,10 @@ from typing import Literal
 
 from devtools.checks.release import comma_release_export, execute, proofs
 from devtools.runs import EvidenceRun
-from number_compiler.sequences.comma.source_entry_receipt import SOURCE_ENTRY_SESSION
 
 Stage = Literal["source", "kernel", "export", "installed", "release"]
 _SOURCE_SESSION = "Comma_Symbolic_Source_Live_Cycle_Assembly"
+_PACKED_BAND_SESSION = "Comma_Packed_Entry_Band"
 
 
 def check_stage(run: EvidenceRun, stage: Stage, isabelle: str) -> bool:
@@ -30,7 +30,7 @@ def check_stage(run: EvidenceRun, stage: Stage, isabelle: str) -> bool:
             acceptance=True,
         ):
             return False
-        if not proofs(run, isabelle, (SOURCE_ENTRY_SESSION,), acceptance=True):
+        if not proofs(run, isabelle, (_PACKED_BAND_SESSION,), acceptance=True):
             return False
         if stage == "kernel":
             return True
