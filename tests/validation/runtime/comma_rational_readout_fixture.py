@@ -119,13 +119,13 @@ def check_case(index: int, value: int) -> dict[str, int]:
         assert owner.ledger.nodes == owner.ledger.entries == 0
 
 
-def check_revocation(index: int) -> None:
+def check_revocation(index: int, start: int = 200, count: int = 16) -> None:
     owner = RankFreeCommaTerm(index)
     try:
-        owner.read_digit_band(200, 16)
+        owner.read_digit_band(start, count)
         clear_process_cache()
         try:
-            owner.read_digit_band(200, 16)
+            owner.read_digit_band(start, count)
         except PermissionError:
             pass
         else:
@@ -289,6 +289,7 @@ def main() -> None:
     check_source_actions(
         [(int(index), int(value)) for index, value in requests["actions"]]
     )
+    check_revocation(int(requests["actions"][0][0]), 64, 64)
     print(json.dumps(results))
 
 
