@@ -208,7 +208,7 @@ The interrupted cold writer rebuild is preserved as
 historical evidence. Local receipts are under
 `comma-native-rational-cutover-20261130`.
 
-### Remaining scope
+## Remaining work
 
 Relative Entry addresses cover the fixed `1/0/3` chart at its certified wraps.
 Other charts and arbitrary compressed absolute indices have no such receipt.
