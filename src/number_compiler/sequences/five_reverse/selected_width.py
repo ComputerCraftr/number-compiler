@@ -1,0 +1,105 @@
+"""Source-owned physical width admission for a selected five-reversal pair."""
+
+from __future__ import annotations
+
+from number_compiler.arithmetic.automata.hasse_phase import (
+    LucasPhaseDemand,
+    SelectedWidth,
+    WidthChannel,
+)
+from number_compiler.arithmetic.contracts.input_validation import require_integer
+
+from .term import FiveReverseTerm
+
+
+def _selected_pair(
+    owner: FiveReverseTerm, demand: LucasPhaseDemand, channel: WidthChannel
+) -> SelectedWidth:
+    """Read the pair's ordered head, low seam and physical width from the source."""
+    owner.check_open()
+    owner._adapter.validate_source(owner._source)
+    if demand.empty or owner.seed == 0:
+        return SelectedWidth(0, 0)
+    selected_first = demand.contains(0)
+    selected_second = demand.contains(1)
+    count = sum(demand.masses(4, cap=3))
+    if count != selected_first + selected_second:
+        return SelectedWidth(
+            None, 0, reason="later selected width needs a closed source seam"
+        )
+    admitted = 2 if selected_second else 1 if selected_first else 0
+    if admitted > owner.max_steps:
+        return SelectedWidth(
+            None, 0, reason="selected physical pair exceeds the admission budget"
+        )
+    if not admitted:
+        return SelectedWidth(0, 0)
+
+    if owner.seed.bit_length() > 4096:
+        return SelectedWidth(
+            None, 0, reason="source exceeds the bounded decimal aperture"
+        )
+
+    # Every source digit is read once. Its leading pair fixes the next
+    # multiplication's low two digits, including the odd/even carry seam.
+    # Its trailing zero run and first surviving digit fix the first trim.
+    width_bound = (owner.seed.bit_length() * 30103 + 99999) // 100000 + 1
+    with owner.resource_ledger.reservation(
+        owner._scratch_owner, entries=2 * width_bound, nodes=2 * width_bound
+    ):
+        digits = str(owner.seed)
+        source_width = len(digits)
+        trimmed = digits.rstrip("0")
+        trailing = source_width - len(trimmed)
+        inlet = ord(trimmed[-1]) - 48
+        first_width = source_width - trailing + (inlet >= 2)
+        first_change = first_width - source_width
+        if (10**first_width - 1).bit_length() > owner.max_state_bits:
+            return SelectedWidth(
+                None,
+                0,
+                reason="first physical width exceeds the admission bound",
+                physical_admission_digits=source_width,
+            )
+        residue = channel.select(first_change) if selected_first else 0
+        if selected_second:
+            leading = ord(digits[0]) - 48
+            second = ord(digits[1]) - 48 if source_width > 1 else 0
+            low_pair = 5 * leading + 50 * (second % 2)
+            trim = int(low_pair % 10 == 0)
+            next_inlet = low_pair // 10 if trim else 5
+            second_change = -trim + int(next_inlet >= 2)
+            second_width = first_width + second_change
+            if (10**second_width - 1).bit_length() > owner.max_state_bits:
+                return SelectedWidth(
+                    None,
+                    0,
+                    reason="second physical width exceeds the admission bound",
+                    physical_admission_digits=source_width,
+                )
+            residue += channel.select(second_change)
+    owner.check_open()
+    owner._adapter.validate_source(owner._source)
+    return SelectedWidth(residue % 9, 0, physical_admission_digits=source_width)
+
+
+def selected_paired_width(
+    seed: int,
+    demand: LucasPhaseDemand,
+    channel: WidthChannel,
+    *,
+    max_steps: int,
+    max_state_bits: int,
+) -> SelectedWidth:
+    """Contract the selected first physical pair when every later tick is excluded."""
+    seed = require_integer(seed, "five-reversal source", 0)
+    max_steps = require_integer(max_steps, "five-reversal step budget", 0)
+    max_state_bits = require_integer(max_state_bits, "five-reversal bit budget", 1)
+    if type(demand) is not LucasPhaseDemand or type(channel) is not WidthChannel:
+        raise TypeError("five-reversal selected width needs its typed demand")
+    if seed.bit_length() > max_state_bits:
+        return SelectedWidth(None, 0, reason="source exceeds the state-bit budget")
+    with FiveReverseTerm(
+        seed, 0, max_steps=max_steps, max_state_bits=max_state_bits
+    ) as owner:
+        return _selected_pair(owner, demand, channel)
