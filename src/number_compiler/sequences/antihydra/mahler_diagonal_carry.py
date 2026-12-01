@@ -19,7 +19,10 @@ from fractions import Fraction
 from math import lcm
 from typing import TYPE_CHECKING, Final
 
-from number_compiler.arithmetic.carry.five_factor_cut import paired_five_factor_cut
+from number_compiler.arithmetic.carry.five_factor_cut import (
+    paired_five_factor_cut,
+    paired_five_factor_cut_with_unit,
+)
 from number_compiler.arithmetic.contracts.block_effect import (
     BlockContextBudgetExceeded,
 )
@@ -303,7 +306,7 @@ class DiagonalCarryTower:
                 ),
             )
         )
-        top, raw, physical = _seam(
+        top, raw, physical, raw_cut_clock, ten_phase = _seam(
             columns,
             ticks=ticks,
             source=source,
@@ -314,7 +317,6 @@ class DiagonalCarryTower:
         physical_digits = _digits(physical, columns + 1)
         parity = endpoint & 1
         floor_position = ticks
-        ten_phase: int = pow(10, ticks, top)
         next_physical = (15 * physical - 5 * parity * ten_phase) % top
         if ticks < columns and columns - ticks + 1 <= 4096:
             # The signed Laurent cut already supplies 10*H_(n+1) modulo
@@ -441,7 +443,6 @@ class DiagonalCarryTower:
             )
             for modulus in moduli
         )
-        raw_cut_clock: int = pow(15, ticks, 1000)
         return DiagonalCarryField(
             ticks,
             source,
@@ -489,14 +490,16 @@ def _seam(
     source: int,
     endpoint: int,
     correction: int,
-) -> tuple[int, int, int]:
+) -> tuple[int, int, int, int, int]:
     top: int = 10 ** (columns + 1)
     endpoint_multiplier: int = pow(10, ticks, top)
-    raw, physical = paired_five_factor_cut(ticks, columns + 1, source, correction)
+    raw, physical, unit_clock = paired_five_factor_cut_with_unit(
+        ticks, columns + 1, source, correction, 3
+    )
     expected: int = endpoint_multiplier * (endpoint % top) % top
     if physical != expected:
         raise ArithmeticError("diagonal raw/physical seam was lost")
-    return top, raw, physical
+    return top, raw, physical, unit_clock, endpoint_multiplier
 
 
 def _validate_limits(

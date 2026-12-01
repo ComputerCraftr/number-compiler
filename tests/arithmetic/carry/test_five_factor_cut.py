@@ -40,3 +40,35 @@ def test_settled_cut_uses_each_unit_phase_once_in_the_reduced_ring(
     calls.clear()
     assert cuts.five_power_cut(exponent, depth) == pow(5, exponent, modulus)
     assert calls == [(5, five_phase, 1 << depth)]
+
+
+def test_combined_cut_reuses_unit_phase_at_distinct_decimal_widths(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    original = cuts._five_factor
+    factorizations = []
+
+    def counted(exponent: int, depth: int) -> tuple[int, int, int]:
+        factorizations.append((exponent, depth))
+        return original(exponent, depth)
+
+    monkeypatch.setattr(cuts, "_five_factor", counted)
+    for depth in (1, 2, 3, 8, 21):
+        for exponent in (0, 1, depth - 1, depth, depth + 11, (1 << 300) + 17):
+            for source, correction in ((0, -1), (8, 25), (11, -6), (1, 0)):
+                modulus = 10**depth
+                unit = pow(15, exponent, modulus)
+                expected_raw = unit * source % modulus
+                expected_physical = (
+                    expected_raw - pow(5, exponent, modulus) * correction
+                ) % modulus
+                before = len(factorizations)
+                raw, physical, clock = cuts.paired_five_factor_cut_with_unit(
+                    exponent, depth, source, correction, 3
+                )
+                assert (raw, physical, clock) == (
+                    expected_raw,
+                    expected_physical,
+                    pow(15, exponent, 1000),
+                )
+                assert factorizations[before:] == [(exponent, max(depth, 3))]

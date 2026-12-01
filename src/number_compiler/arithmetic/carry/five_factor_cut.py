@@ -21,24 +21,48 @@ def five_power_cut(exponent: int, depth: int) -> int:
     return scale * gain
 
 
-def paired_five_factor_cut(
-    exponent: int, depth: int, source: int, correction: int
-) -> tuple[int, int]:
-    """Issue the raw and signed-correction suffixes from a common cut.
-
-    This is pure arithmetic. The caller must bind both input lanes to its
-    original source and independently check any claimed receiving endpoint.
-    Signed subtraction occurs in the *reduced* ring before lifting it back.
-    """
-    scale, ring, gain = _five_factor(exponent, depth)
+def _paired_five_factor_cut(
+    exponent: int, depth: int, source: int, correction: int, unit_depth: int
+) -> tuple[int, int, int]:
+    action_depth = max(depth, unit_depth)
+    scale, ring, gain = _five_factor(exponent, action_depth)
     # Once the 5-primary component is gone, 3 also has a dyadic period.
     triple_exponent = (
-        exponent % (1 << (depth - 2)) if exponent >= depth and depth >= 3 else exponent
+        exponent % (1 << (action_depth - 2))
+        if exponent >= action_depth and action_depth >= 3
+        else exponent
     )
     triple_gain: int = pow(3, triple_exponent, ring) if triple_exponent else 1
     raw = triple_gain * (source % ring) % ring
-    lifted_raw = scale * (gain * raw % ring)
-    if not correction:
-        return lifted_raw, lifted_raw
-    signed = (raw - correction) % ring
-    return lifted_raw, scale * (gain * signed % ring)
+    modulus = 10**depth
+    lifted_raw = scale * (gain * raw % ring) % modulus
+    physical = (
+        scale * (gain * ((raw - correction) % ring) % ring) % modulus
+        if correction
+        else lifted_raw
+    )
+    if unit_depth:
+        # This projects the same source-independent action, never the raw lane.
+        unit = scale * (gain * triple_gain % ring) % (10**unit_depth)
+    else:
+        unit = 0
+    return lifted_raw, physical, unit
+
+
+def paired_five_factor_cut(
+    exponent: int, depth: int, source: int, correction: int
+) -> tuple[int, int]:
+    """Issue exact raw and signed-correction suffixes from a common cut.
+
+    The caller must authenticate both inputs and independently verify any
+    claimed receiving endpoint.
+    """
+    raw, physical, _ = _paired_five_factor_cut(exponent, depth, source, correction, 0)
+    return raw, physical
+
+
+def paired_five_factor_cut_with_unit(
+    exponent: int, depth: int, source: int, correction: int, unit_depth: int
+) -> tuple[int, int, int]:
+    """Also project the same exponent's source-independent unit multiplier."""
+    return _paired_five_factor_cut(exponent, depth, source, correction, unit_depth)

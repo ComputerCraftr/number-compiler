@@ -842,3 +842,42 @@ def test_diagonal_field_keeps_bounded_fallback_above_signed_window_cap(
         assert tuple(
             field.vectors.lane_value(index, "physical_next_digit") for index in range(3)
         ) == (0, 2, 1)
+
+
+@pytest.mark.parametrize("ticks", (0, 1, 2, 3, 7, 32))
+@pytest.mark.parametrize("columns", (1, 2, 3, 12))
+def test_diagonal_unit_clock_uses_same_issued_cut(
+    ticks: int, columns: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from number_compiler.arithmetic.carry import five_factor_cut
+
+    factorizations: list[tuple[int, int]] = []
+    original = five_factor_cut._five_factor
+
+    def counted(exponent: int, depth: int) -> tuple[int, int, int]:
+        factorizations.append((exponent, depth))
+        return original(exponent, depth)
+
+    with _issued(ticks) as (_workspace, carry, scratch):
+        morphism = carry.x15_morphism(reserve_bits=scratch.require_bits)
+        monkeypatch.setattr(five_factor_cut, "_five_factor", counted)
+        field = morphism.diagonal_tower().packed_field(
+            columns,
+            max_columns=32,
+            max_observer_terms=32,
+            reserve_bits=scratch.require_bits,
+            moduli=(),
+        )
+        assert field.source_h == 8
+        assert field.raw_cut_clock_15_mod_1000 == pow(15, ticks, 1000)
+        assert (
+            field.raw_cut_clock_15_mod_1000 != ((8 * pow(15, ticks, 1000)) % 1000)
+            or ticks >= 3
+        )
+        assert factorizations == [(ticks, max(columns + 1, 3))]
+
+
+def test_diagonal_cut_rejects_mismatched_receiving_endpoint() -> None:
+    # The signed raw/correction pair must independently land on the issued endpoint.
+    with pytest.raises(ArithmeticError, match="raw/physical seam"):
+        mahler_diagonal_carry._seam(4, ticks=3, source=8, endpoint=28, correction=0)
