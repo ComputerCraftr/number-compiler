@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from dataclasses import dataclass
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
@@ -120,7 +120,7 @@ class DecimalCollar:
         packed = (packed | (packed >> 16)) & 0x00000000FFFFFFFF00000000FFFFFFFF
         return (packed | (packed >> 32)) & 0xFFFFFFFFFFFFFFFF
 
-    def iter_digits(self) -> Iterator[int]:
+    def iter_digits(self) -> Generator[int, None, None]:
         """Stream exactly the physical width, units first."""
         remaining = self.width
         low_count = min(remaining, len(self.low))

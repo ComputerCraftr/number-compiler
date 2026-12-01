@@ -8,9 +8,12 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TypeAlias
+from typing import TYPE_CHECKING, TypeAlias
 
 from number_compiler.sequences.comma.arithmetic import phase_prefix_displacement
+
+if TYPE_CHECKING:
+    from number_compiler.sequences.comma.entry_decimal import EntryOffsetCut
 
 Charge = Callable[[int], None]
 
@@ -120,12 +123,42 @@ def _table(values: tuple[int, ...], expected: int, name: str) -> None:
 
 
 Sector: TypeAlias = EntrySector | NearSector
+DecimalSourceCut: TypeAlias = "SignedSourceCut | EntryOffsetCut"
+
+
+@dataclass(frozen=True, slots=True)
+class SignedSourceCut:
+    """Exact decimal expression selected by the finite writer equations."""
+
+    coefficient: int
+    exponent: int
+    correction: int
+
+    def value(self) -> int:
+        scale: int = 10**self.exponent
+        return max(0, self.coefficient * scale + self.correction)
 
 
 def sector_duration_and_cut(
     sector: Sector, exponent: int, cut: int, *, charge_work: Charge, charge_bits: Charge
 ) -> tuple[int, int]:
     """Evaluate one bounded literal cut using natural-number subtraction."""
+    duration, result = sector_decimal_cut(
+        sector, exponent, cut, charge_work=charge_work, charge_bits=charge_bits
+    )
+    return duration, result.value()
+
+
+def sector_decimal_cut(
+    sector: Sector,
+    exponent: int,
+    cut: int,
+    *,
+    charge_work: Charge,
+    charge_bits: Charge,
+    spatial: bool = False,
+) -> tuple[int, DecimalSourceCut]:
+    """Use the same selected sector equations to issue a decimal expression."""
     if type(sector) not in (EntrySector, NearSector):
         raise TypeError("source sector must have an exact supported type")
     _nat(exponent, "exponent")
@@ -135,10 +168,11 @@ def sector_duration_and_cut(
     if isinstance(sector, EntrySector) and exponent % 924 != sector.phase:
         raise ValueError("Entry primitive phase does not match the exponent")
     charge_work(1)
-    charge_bits(4 * (exponent + sector.delta) + 1)
-    scale = 10 ** (exponent + sector.delta)
+    physical_exponent = exponent + sector.delta
+    charge_bits(4 * physical_exponent + 1)
     entry = 0
     if isinstance(sector, EntrySector):
+        scale = 10**physical_exponent
         entry = (
             _minus(_minus(scale, sector.offset), sector.headroom) // sector.period
         ) * sector.cycle_length
@@ -146,16 +180,23 @@ def sector_duration_and_cut(
     if cut > duration:
         raise ValueError("cut exceeds sector duration")
     if isinstance(sector, EntrySector) and cut <= entry:
+        if spatial:
+            from number_compiler.sequences.comma.entry_decimal import entry_offset_cut
+
+            issued = entry_offset_cut(
+                sector, exponent, cut, charge_work=charge_work, charge_bits=charge_bits
+            )
+            if issued is not None:
+                return duration, issued
         quotient, remainder = divmod(cut, sector.cycle_length)
-        value = (
-            sector.leading * scale
-            + sector.offset
+        return duration, SignedSourceCut(
+            sector.leading,
+            physical_exponent,
+            sector.offset
             + quotient * sector.period
-            + sector.entry_displacement[remainder]
+            + sector.entry_displacement[remainder],
         )
-    else:
-        displacement = sector.germ_displacement[cut - entry]
-        value = _minus(
-            (sector.leading + 1) * scale, _minus(sector.headroom, displacement)
-        )
-    return duration, value
+    displacement = sector.germ_displacement[cut - entry]
+    return duration, SignedSourceCut(
+        sector.leading + 1, physical_exponent, -_minus(sector.headroom, displacement)
+    )

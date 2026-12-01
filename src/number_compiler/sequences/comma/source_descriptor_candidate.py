@@ -20,11 +20,13 @@ from number_compiler.sequences.comma.artifact_json import (
     decode_future_candidate_json,
 )
 from number_compiler.sequences.comma.source_sector_candidate import (
+    DecimalSourceCut,
     EntrySector,
     NearSector,
     PhysicalFragment,
     Sector,
-    sector_duration_and_cut,
+    SignedSourceCut,
+    sector_decimal_cut,
 )
 
 if TYPE_CHECKING:
@@ -372,6 +374,12 @@ def parse_round_recipes_candidate(payload: bytes) -> RoundRecipeCandidate:
 def _chart_value(
     source: Position, exponent: int, charge_bits: Callable[[int], None]
 ) -> int:
+    return _chart_cut(source, exponent, charge_bits).value()
+
+
+def _chart_cut(
+    source: Position, exponent: int, charge_bits: Callable[[int], None]
+) -> SignedSourceCut:
     kind, leading, delta, offset = source
     if (
         kind not in ("Entry", "Near")
@@ -380,12 +388,9 @@ def _chart_value(
     ):
         raise ValueError("invalid descriptor chart")
     charge_bits(4 * (exponent + delta) + 1)
-    scale = int(10 ** (exponent + delta))
-    return (
-        leading * scale + offset
-        if kind == "Entry"
-        else max(0, (leading + 1) * scale - offset)
-    )
+    if kind == "Entry":
+        return SignedSourceCut(leading, exponent + delta, offset)
+    return SignedSourceCut(leading + 1, exponent + delta, -offset)
 
 
 def descriptor_duration_and_cut(
@@ -399,6 +404,29 @@ def descriptor_duration_and_cut(
     visit: Visit | None = None,
 ) -> tuple[int, int]:
     """Evaluate one bounded cut by the native Stop/Cross/Next fold equations."""
+    duration, result = descriptor_decimal_cut(
+        steps,
+        programs,
+        exponent,
+        cut,
+        charge_work=charge_work,
+        charge_bits=charge_bits,
+        visit=visit,
+    )
+    return duration, result.value()
+
+
+def descriptor_decimal_cut(
+    steps: tuple[DescriptorStep, ...],
+    programs: Mapping[SectorKey, Sector],
+    exponent: int,
+    cut: int,
+    *,
+    charge_work: Callable[[int], None],
+    charge_bits: Callable[[int], None],
+    visit: Visit | None = None,
+    spatial: bool = False,
+) -> tuple[int, DecimalSourceCut]:
     if (
         type(steps) is not tuple
         or not steps
@@ -433,7 +461,7 @@ def descriptor_duration_and_cut(
             raise ValueError("descriptor successor is inconsistent")
         if not final and step.successor != steps[index + 1].source:
             raise ValueError("descriptor successor does not match its tail")
-        _chart_value(step.source, exponent, charge_bits)
+        _chart_cut(step.source, exponent, charge_bits)
         sector = programs.get((phase, step.source))
         if type(sector) not in (EntrySector, NearSector):
             raise ValueError("descriptor has no exact sector program")
@@ -445,7 +473,7 @@ def descriptor_duration_and_cut(
         )
         if step.source != expected:
             raise ValueError("sector program does not match the chart")
-        duration, _ = sector_duration_and_cut(
+        duration, _ = sector_decimal_cut(
             sector, exponent, 0, charge_work=charge_work, charge_bits=charge_bits
         )
         durations.append(duration)
@@ -460,12 +488,13 @@ def descriptor_duration_and_cut(
             source_value = _chart_value(step.source, exponent, charge_bits)
             visit(PhysicalFragment(source_value, sector.leading, taken), taken)
         if remaining <= duration:
-            _, result = sector_duration_and_cut(
+            _, result = sector_decimal_cut(
                 sector,
                 exponent,
                 remaining,
                 charge_work=charge_work,
                 charge_bits=charge_bits,
+                spatial=spatial,
             )
             return total, result
         remaining -= duration + 1
@@ -473,7 +502,7 @@ def descriptor_duration_and_cut(
             visit(None, 1)
         if step.action == "Cross":
             assert step.successor is not None
-            return total, _chart_value(step.successor, exponent, charge_bits)
+            return total, _chart_cut(step.successor, exponent, charge_bits)
     raise AssertionError("descriptor cut did not terminate")
 
 
@@ -543,6 +572,35 @@ def _cycle_stop_observation(
     )
 
 
+def _check_selected_fork(
+    terminal: DecimalSourceCut, slot: int, selected: SignedSourceCut
+) -> None:
+    from number_compiler.sequences.comma.arithmetic import (
+        comma_children,
+        sector_child_increments,
+    )
+
+    if (
+        isinstance(terminal, SignedSourceCut)
+        and 2 <= terminal.coefficient <= 9
+        and terminal.exponent >= 2
+        and 0 < -terminal.correction
+        and (-terminal.correction).bit_length() <= 3 * terminal.exponent
+    ):
+        increments = sector_child_increments(
+            terminal.coefficient - 1, terminal.correction % 10, -terminal.correction
+        )
+        if len(increments) == 2 and selected == SignedSourceCut(
+            terminal.coefficient,
+            terminal.exponent,
+            terminal.correction + increments[slot],
+        ):
+            return
+    children = comma_children(terminal.value())
+    if len(children) != 2 or children[slot] != selected.value():
+        raise ValueError("source-cycle terminal does not match its ordered fork")
+
+
 def source20_cycle_nth_program_candidate(
     cycle: object,
     descriptors: Mapping[tuple[str, int, int], tuple[tuple[DescriptorStep, ...], ...]],
@@ -575,7 +633,7 @@ def source20_cycle_nth_program_candidate(
             raise ValueError("source-cycle has missing round recipes")
         return ((recipe, programs) for recipe in rounds)
 
-    return source20_cycle_nth_from_blocks(
+    return source20_cycle_cut_from_blocks(
         index,
         charge_work=charge_work,
         charge_bits=charge_bits,
@@ -585,10 +643,10 @@ def source20_cycle_nth_program_candidate(
         rounds_for=rounds_for,
         visit=visit,
         observe_stop=observe_stop,
-    )
+    ).value()
 
 
-def source20_cycle_nth_from_blocks(
+def source20_cycle_cut_from_blocks(
     index: int,
     *,
     charge_work: Callable[[int], None],
@@ -599,7 +657,8 @@ def source20_cycle_nth_from_blocks(
     rounds_for: Callable[[SourceCycleRow, Position], Iterable[Recipe]],
     visit: Visit | None = None,
     observe_stop: Callable[[SourceStopObservation], None] | None = None,
-) -> int:
+    spatial: bool = False,
+) -> DecimalSourceCut:
     """Evaluate the exact writer while obtaining only its visited action blocks."""
     from number_compiler.sequences.comma.arithmetic import comma_children
 
@@ -614,12 +673,12 @@ def source20_cycle_nth_from_blocks(
 
     initial_index = index
     if index <= 1939:
-        result = prefix_cut(index, visit)
+        prefix_value = prefix_cut(index, visit)
         if observe_stop is not None:
             observe_stop(
                 SourceStopObservation(20, 19999999918, 412987858, index, 5, 10, 2)
             )
-        return result
+        return SignedSourceCut(0, 0, prefix_value)
     if visit is not None:
         if prefix_cut(1939, visit) != 100003:
             raise ValueError("source20 compiled prefix has the wrong endpoint")
@@ -647,7 +706,7 @@ def source20_cycle_nth_from_blocks(
         if duration != durations[number] or endpoint != endpoints[number]:
             raise ValueError("source20 prelude round does not match the exact receipt")
         if index <= duration:
-            result = descriptor_duration_and_cut(
+            result = descriptor_decimal_cut(
                 recipe,
                 programs,
                 exponent,
@@ -655,6 +714,7 @@ def source20_cycle_nth_from_blocks(
                 charge_work=charge_work,
                 charge_bits=charge_bits,
                 visit=visit,
+                spatial=spatial,
             )[1]
             if observe_stop is not None:
                 observe_stop(
@@ -681,7 +741,7 @@ def source20_cycle_nth_from_blocks(
         visit(None, 1)
     index -= 1
     if index == 0 and observe_stop is None:
-        return children[0]
+        return SignedSourceCut(0, 0, children[0])
     exponent = 10
     cycle_rows = cycle().rows
     cycle_index = 0
@@ -705,7 +765,7 @@ def source20_cycle_nth_from_blocks(
             crossing = number < row.crossings
             if last.action != ("Cross" if crossing else "Stop"):
                 raise ValueError("source-cycle round has the wrong terminal action")
-            duration, start = descriptor_duration_and_cut(
+            duration, start = descriptor_decimal_cut(
                 recipe,
                 programs,
                 exponent,
@@ -713,12 +773,12 @@ def source20_cycle_nth_from_blocks(
                 charge_work=charge_work,
                 charge_bits=charge_bits,
             )
-            if start != _chart_value(source, exponent, charge_bits):
+            if start != _chart_cut(source, exponent, charge_bits):
                 raise ValueError(
                     "source-cycle sector starts at a different chart value"
                 )
             if index <= duration:
-                result = descriptor_duration_and_cut(
+                result = descriptor_decimal_cut(
                     recipe,
                     programs,
                     exponent,
@@ -726,6 +786,7 @@ def source20_cycle_nth_from_blocks(
                     charge_work=charge_work,
                     charge_bits=charge_bits,
                     visit=visit,
+                    spatial=spatial,
                 )[1]
                 if observe_stop is not None:
                     observe_stop(
@@ -762,7 +823,7 @@ def source20_cycle_nth_from_blocks(
                 exponent += 1
                 source = ("Entry", 1, 0, successor[3])
             else:
-                terminal = descriptor_duration_and_cut(
+                terminal = descriptor_decimal_cut(
                     recipe,
                     programs,
                     exponent,
@@ -775,16 +836,12 @@ def source20_cycle_nth_from_blocks(
                     if row.selected == "N"
                     else ("Entry", row.fork, 0, 0)
                 )
-                selected_value = _chart_value(selected, exponent, charge_bits)
-                children = comma_children(terminal)
+                selected_cut = _chart_cut(selected, exponent, charge_bits)
                 slot = 0 if row.selected == "N" else 1
-                if len(children) != 2 or children[slot] != selected_value:
-                    raise ValueError(
-                        "source-cycle terminal does not match its ordered fork"
-                    )
+                _check_selected_fork(terminal, slot, selected_cut)
                 if visit is not None:
                     visit(None, 1)
                 index -= duration + 1
                 if index == 0 and observe_stop is None:
-                    return selected_value
+                    return selected_cut
                 cycle_index = (cycle_index + 1) % len(cycle_rows)

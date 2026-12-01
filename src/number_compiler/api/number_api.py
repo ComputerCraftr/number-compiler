@@ -416,8 +416,11 @@ class ProjectedNumberTerm:
         return self._digit_source_only(index)
 
     def read_digit_band(self, start: int, count: int) -> tuple[int, ...]:
-        """Read a units-first digit band from a decimal reversal source."""
-        if isinstance(self.payload, (DoubleReverseTermPayload, FiveReverseTermPayload)):
+        """Read a units-first digit band from a supported decimal source."""
+        if isinstance(
+            self.payload,
+            (CommaTermPayload, DoubleReverseTermPayload, FiveReverseTermPayload),
+        ):
             return self.payload.term.read_digit_band(start, count)
         raise TypeError(f"{self.family} term has no digit-band projection")
 

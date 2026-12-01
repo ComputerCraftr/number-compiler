@@ -63,10 +63,11 @@ from number_compiler.sequences.comma.source_descriptor_candidate import (
     Visit,
     parse_compact_round,
     parse_compact_round_recipes,
-    source20_cycle_nth_from_blocks,
+    source20_cycle_cut_from_blocks,
     source20_cycle_nth_program_candidate,
 )
 from number_compiler.sequences.comma.source_sector_candidate import (
+    DecimalSourceCut,
     EntrySector,
     PhysicalFragment,
 )
@@ -694,17 +695,18 @@ class _IndexedSourceCycle:
                 source = ("Entry", 1, 0, successor[3])
                 phase = (phase + 1) % _PERIOD
 
-    def nth(
+    def select_cut(
         self,
         index: int,
         *,
         charge_work: WorkCharger,
         charge_bits: WorkCharger,
+        spatial: bool,
         visit: Visit | None = None,
         observe_stop: Callable[[SourceStopObservation], None] | None = None,
-    ) -> int:
+    ) -> DecimalSourceCut:
         require_integer(index, "source20 literal index", 0)
-        return source20_cycle_nth_from_blocks(
+        return source20_cycle_cut_from_blocks(
             index,
             charge_work=charge_work,
             charge_bits=charge_bits,
@@ -718,6 +720,7 @@ class _IndexedSourceCycle:
             rounds_for=lambda row, source: self._rounds_for(row, source, charge_work),
             visit=visit,
             observe_stop=observe_stop,
+            spatial=spatial,
         )
 
     def close(self) -> None:
@@ -754,13 +757,27 @@ class SourceCycleLease:
         visit: Visit | None = None,
         observe_stop: Callable[[SourceStopObservation], None] | None = None,
     ) -> int:
+        result = self._store.evaluate_lease(
+            self,
+            index,
+            charge_work=charge_work,
+            charge_bits=charge_bits,
+            spatial=False,
+            visit=visit,
+            observe_stop=observe_stop,
+        ).value()
+        self.require_active()
+        return result
+
+    def decimal_cut(
+        self, index: int, *, charge_work: WorkCharger, charge_bits: WorkCharger
+    ) -> DecimalSourceCut:
         return self._store.evaluate_lease(
             self,
             index,
             charge_work=charge_work,
             charge_bits=charge_bits,
-            visit=visit,
-            observe_stop=observe_stop,
+            spatial=True,
         )
 
 
@@ -812,14 +829,16 @@ class SourceCycleStore:
         *,
         charge_work: WorkCharger,
         charge_bits: WorkCharger,
-        visit: Visit | None,
-        observe_stop: Callable[[SourceStopObservation], None] | None,
-    ) -> int:
+        spatial: bool,
+        visit: Visit | None = None,
+        observe_stop: Callable[[SourceStopObservation], None] | None = None,
+    ) -> DecimalSourceCut:
         with self._lock:
-            result = self._require(lease).nth(
+            result = self._require(lease).select_cut(
                 index,
                 charge_work=charge_work,
                 charge_bits=charge_bits,
+                spatial=spatial,
                 visit=visit,
                 observe_stop=observe_stop,
             )

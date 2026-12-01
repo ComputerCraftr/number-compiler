@@ -274,6 +274,12 @@ class TemporalCommaWork:
     index_round_decodes: int | None = None
     writer_completions: int | None = None
     resolved_value_hits: int | None = None
+    decimal_admissions: int | None = None
+    decimal_reuses: int | None = None
+    decimal_packed_bands: int | None = None
+    decimal_affine_bands: int | None = None
+    decimal_render_digits: int | None = None
+    decimal_fallbacks: int | None = None
 
     @classmethod
     def from_counters(cls, counters: Mapping[str, int]) -> TemporalCommaWork:
@@ -311,6 +317,18 @@ class TemporalCommaWork:
             index_round_decodes=_count(counters, _comma_keys.COMMA_INDEX_ROUND_DECODES),
             writer_completions=_count(counters, _comma_keys.COMMA_WRITER_COMPLETIONS),
             resolved_value_hits=_count(counters, _comma_keys.COMMA_RESOLVED_VALUE_HITS),
+            decimal_admissions=_count(counters, _comma_keys.COMMA_DECIMAL_ADMISSIONS),
+            decimal_reuses=_count(counters, _comma_keys.COMMA_DECIMAL_REUSES),
+            decimal_packed_bands=_count(
+                counters, _comma_keys.COMMA_DECIMAL_PACKED_BANDS
+            ),
+            decimal_affine_bands=_count(
+                counters, _comma_keys.COMMA_DECIMAL_AFFINE_BANDS
+            ),
+            decimal_render_digits=_count(
+                counters, _comma_keys.COMMA_DECIMAL_RENDER_DIGITS
+            ),
+            decimal_fallbacks=_count(counters, _comma_keys.COMMA_DECIMAL_FALLBACKS),
         )
 
 

@@ -60,6 +60,12 @@ COMMA_INDEX_ROUND_HITS: Final = "comma_index_round_hits"
 COMMA_INDEX_ROUND_DECODES: Final = "comma_index_round_decodes"
 COMMA_WRITER_COMPLETIONS: Final = "comma_writer_completions"
 COMMA_RESOLVED_VALUE_HITS: Final = "comma_resolved_value_hits"
+COMMA_DECIMAL_ADMISSIONS: Final = "comma_decimal_admissions"
+COMMA_DECIMAL_REUSES: Final = "comma_decimal_reuses"
+COMMA_DECIMAL_PACKED_BANDS: Final = "comma_decimal_packed_bands"
+COMMA_DECIMAL_AFFINE_BANDS: Final = "comma_decimal_affine_bands"
+COMMA_DECIMAL_RENDER_DIGITS: Final = "comma_decimal_render_digits"
+COMMA_DECIMAL_FALLBACKS: Final = "comma_decimal_fallbacks"
 
 INDEX_WORK_COUNTERS = (
     COMMA_INDEX_READ_BYTES,

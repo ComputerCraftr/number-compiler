@@ -38,8 +38,6 @@ class CommaTermPayload:
         return self.term.materialize(max_bits=max_bits)
 
     def digit(self, index: int) -> int:
-        index = require_integer(index, "digit coordinate", 0)
-        self.require_certified()
         return self.term.digit(index)
 
     def iter_digits(self) -> Generator[int, None, None]:

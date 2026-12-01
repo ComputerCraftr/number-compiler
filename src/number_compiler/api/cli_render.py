@@ -171,6 +171,11 @@ def _render_value_body(
     )
     from number_compiler.sequences.reverse_add.execution.extent import ReverseAddExtent
 
+    if isinstance(term.payload, CommaTermPayload) and output_base == 10:
+        text = term.payload.term.render_decimal(max_bits=max_bits)
+        if text is not None:
+            return text
+
     bit_extent: Extent
     if isinstance(term.payload, PoweredReverseAddTermPayload):
         powered = term.payload.term
