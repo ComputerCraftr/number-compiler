@@ -30,6 +30,50 @@ def _unit_order(base: UnitBase, precision: int) -> int:
     return 1 << (precision - 4)
 
 
+class DyadicCoupledStride:
+    """Request-local unit powers for one dyadic ring and exponent stride."""
+
+    __slots__ = ("_width", "_stride_log", "_three", "_five", "_fifteen")
+
+    def __init__(self, width: int, stride_log: int) -> None:
+        self._width = width
+        self._stride_log = stride_log
+        self._three: int | None = None
+        self._five: int | None = None
+        self._fifteen: int | None = None
+
+    @property
+    def width(self) -> int:
+        return self._width
+
+    @property
+    def stride_log(self) -> int:
+        return self._stride_log
+
+    def multiplier(self, base: int) -> int:
+        if base == 3:
+            if self._three is None:
+                self._three = self._acquire(base)
+            return self._three
+        if base == 5:
+            if self._five is None:
+                self._five = self._acquire(base)
+            return self._five
+        if base == 15:
+            if self._fifteen is None:
+                if self._three is not None and self._five is not None:
+                    self._fifteen = self._three * self._five % (1 << self.width)
+                else:
+                    self._fifteen = self._acquire(base)
+            return self._fifteen
+        raise ValueError("unsupported coupled carry multiplier")
+
+    def _acquire(self, base: int) -> int:
+        if self.stride_log >= 1 and self.stride_log + 2 >= self.width:
+            return 1
+        return pow(base, 1 << self.stride_log, 1 << self.width)
+
+
 @dataclass(frozen=True, slots=True)
 class DyadicUnitPhase:
     """An exponent phase for ``base**n mod 2**precision``.
@@ -365,6 +409,7 @@ __all__ = [
     "DyadicBorrowFrontier",
     "DyadicCarryCut",
     "DyadicCarryFrontier",
+    "DyadicCoupledStride",
     "DyadicUnitPhase",
     "MAX_DYADIC_PHASE_PRECISION",
     "dyadic_borrow_frontier",

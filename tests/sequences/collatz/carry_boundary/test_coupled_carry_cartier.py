@@ -5,6 +5,7 @@ from random import Random
 
 import pytest
 
+from number_compiler.arithmetic.fields import dyadic_unit_phase
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.collatz.carry_boundary import centered_carry_future
 from number_compiler.sequences.collatz.carry_boundary.coupled_carry_cartier import (
@@ -193,7 +194,7 @@ def test_cartier_refusal_reuses_only_the_exact_stride_phases(
         calls.append((base, exponent, modulus))
         return pow(base, exponent, modulus)
 
-    monkeypatch.setattr(coupled_carry_cartier, "pow", checked_power, raising=False)
+    monkeypatch.setattr(dyadic_unit_phase, "pow", checked_power, raising=False)
     source, boundaries, width, stride, horizon = 53, [3, 7], 8, 4, 1024
     if not packed:
         monkeypatch.setattr(centered_carry_future, "_PACKED_CARRY_WORD_BITS", 7)
@@ -234,7 +235,10 @@ def test_carry_sections_issue_only_requested_unit_phases() -> None:
         calls.append((base, exponent, modulus))
         return pow(base, exponent, modulus)
 
-    with patch.object(coupled_carry_cartier, "pow", checked_power, create=True):
+    with (
+        patch.object(coupled_carry_cartier, "pow", checked_power, create=True),
+        patch.object(dyadic_unit_phase, "pow", checked_power, create=True),
+    ):
         coupled_carry_cartier.coupled_bits(9, ((1, 7),), 5, 2)
         assert calls == [(3, 5, 256), (3, 4, 256)]
         calls.clear()
@@ -250,13 +254,13 @@ def test_carry_sections_issue_only_requested_unit_phases() -> None:
         coupled_carry_cartier.coupled_bits(9, ((1, 7), (2, 7), (3, 7)), 5, 2)
         assert calls == [(3, 5, 256), (5, 5, 256), (3, 4, 256), (5, 4, 256)]
 
-    foreign_stride = coupled_carry_cartier._CoupledStride(9, 2)
+    foreign_stride = dyadic_unit_phase.DyadicCoupledStride(9, 2)
     with pytest.raises(ValueError, match="another ring or exponent"):
         coupled_carry_cartier.coupled_bits(9, ((3, 7),), 0, 2, stride=foreign_stride)
-    foreign_stride = coupled_carry_cartier._CoupledStride(8, 3)
+    foreign_stride = dyadic_unit_phase.DyadicCoupledStride(8, 3)
     with pytest.raises(ValueError, match="another ring or exponent"):
         coupled_carry_cartier.coupled_bits(9, ((3, 7),), 0, 2, stride=foreign_stride)
-    unit_stride = coupled_carry_cartier._CoupledStride(2, 0)
+    unit_stride = dyadic_unit_phase.DyadicCoupledStride(2, 0)
     assert (unit_stride.multiplier(3), unit_stride.multiplier(5)) == (3, 1)
 
 

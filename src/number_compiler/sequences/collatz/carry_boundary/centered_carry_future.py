@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Literal, cast
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.fields.dyadic_unit_phase import (
     MAX_DYADIC_PHASE_PRECISION,
+    DyadicCoupledStride,
     DyadicUnitPhase,
 )
 from number_compiler.kernels import native_collatz_carry_module
@@ -305,14 +306,10 @@ def _first_subgroup_even(
     bump_work: _WorkCounter | None = None,
 ) -> int | None:
     """Search the residual unit quotient with an optional affine section."""
-    from number_compiler.sequences.collatz.carry_boundary.coupled_carry_cartier import (
-        _CoupledStride,
-    )
-
     if type(stride) is not int or stride < 1 or stride & (stride - 1):
         raise ValueError("carry subgroup stride must be a positive power of two")
     exponent = stride.bit_length() - 1
-    phase_stride = _CoupledStride(width, exponent)
+    phase_stride = DyadicCoupledStride(width, exponent)
     if (
         os.environ.get("NUMBER_COMPILER_ENABLE_COLLATZ_CARTIER") == "1"
         and exponent >= 1

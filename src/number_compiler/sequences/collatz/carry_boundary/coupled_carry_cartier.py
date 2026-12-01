@@ -12,6 +12,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from itertools import combinations
 
+from number_compiler.arithmetic.fields.dyadic_unit_phase import DyadicCoupledStride
+
 
 @dataclass(frozen=True, slots=True, order=True)
 class CarryBit:
@@ -59,57 +61,13 @@ def affine_guard(width: int, stride_log: int) -> bool:
     return stride_log >= 1 and width <= 2 * (stride_log + 2)
 
 
-class _CoupledStride:
-    """Request-local unit powers for one dyadic ring and exponent stride."""
-
-    __slots__ = ("_width", "_stride_log", "_three", "_five", "_fifteen")
-
-    def __init__(self, width: int, stride_log: int) -> None:
-        self._width = width
-        self._stride_log = stride_log
-        self._three: int | None = None
-        self._five: int | None = None
-        self._fifteen: int | None = None
-
-    @property
-    def width(self) -> int:
-        return self._width
-
-    @property
-    def stride_log(self) -> int:
-        return self._stride_log
-
-    def multiplier(self, base: int) -> int:
-        if base == 3:
-            if self._three is None:
-                self._three = self._acquire(base)
-            return self._three
-        if base == 5:
-            if self._five is None:
-                self._five = self._acquire(base)
-            return self._five
-        if base == 15:
-            if self._fifteen is None:
-                if self._three is not None and self._five is not None:
-                    self._fifteen = self._three * self._five % (1 << self.width)
-                else:
-                    self._fifteen = self._acquire(base)
-            return self._fifteen
-        raise ValueError("unsupported coupled carry multiplier")
-
-    def _acquire(self, base: int) -> int:
-        if self.stride_log >= 1 and self.stride_log + 2 >= self.width:
-            return 1
-        return pow(base, 1 << self.stride_log, 1 << self.width)
-
-
 def coupled_bits(
     source: int,
     demands: tuple[tuple[int, int], ...],
     start: int,
     stride_log: int,
     *,
-    stride: _CoupledStride | None = None,
+    stride: DyadicCoupledStride | None = None,
 ) -> tuple[CarryBit, ...]:
     """Reduced odd inlet, reduced carry cuts, common exponent section.
 
@@ -125,7 +83,7 @@ def coupled_bits(
         raise ValueError("carry Cartier section is outside the affine precision guard")
     modulus = 1 << max(1, width)
     if stride is None:
-        stride = _CoupledStride(width, stride_log)
+        stride = DyadicCoupledStride(width, stride_log)
     elif stride.width != width or stride.stride_log != stride_log:
         raise ValueError("coupled stride belongs to another ring or exponent")
     active_ports = {
