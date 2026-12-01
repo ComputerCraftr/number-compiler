@@ -159,6 +159,17 @@ def test_source_admission_respects_request_budgets() -> None:
         certified_mixed_adic_packet(196, 16, max_steps=16)["physical_admission_steps"]
         == 16
     )
+    admitted_endpoint = certified_mixed_adic_packet(196, 16)
+    assert admitted_endpoint["full_endpoint_materialized"] is True
+    assert admitted_endpoint["physical_post_entry_steps"] == 0
+    value = 196
+    digits_read = 0
+    for _ in range(16):
+        digits = str(value)
+        digits_read += len(digits)
+        value = 2 * int(digits[::-1])
+    assert admitted_endpoint["physical_admission_reversal_digits"] == digits_read
+    assert admitted_endpoint["physical_residue1980"] == value % 1980
 
 
 def test_mixed_adic_cli_must_not_project_full_term(

@@ -291,8 +291,8 @@ def certified_mixed_adic_packet(
 ) -> dict[str, object]:
     """Compile the source-authorized closed quotient and 72/576 tests.
 
-    No term owner, SLP, physical endpoint or post-entry carry occurrence is
-    constructed. Source admission is exactly bounded by 64 physical steps.
+    Literal source admission is bounded by 64 physical steps. Later targets
+    use the closed quotient without constructing a term or a physical row.
     """
     require_integer(generation, "mixed-adic generation", 0)
     require_integer(max_steps, "mixed-adic step budget", 0)
@@ -309,14 +309,17 @@ def certified_mixed_adic_packet(
             edge = (*divmod(high, 10), *divmod(low, 10))
             # Closure of C0 excludes every earlier entry when the terminal misses.
             excluded = width < 5 or edge not in _EDGE_INDEX
-    entry = None if excluded else source_entry(seed, limit, max_state_bits=bit_cap)
-    if entry is None:
+    issued = (
+        None if excluded else source_entry_word(seed, limit, max_state_bits=bit_cap)
+    )
+    if issued is None:
         return {
             "status": "unavailable",
             "reason": "the source has not been admitted into the proved nine-edge cylinder",
             "source_admission_limit": limit,
             "arbitrary_physical_carry_period_certified": False,
         }
+    entry, _, admission_digits = issued
     initial = MixedAdicState(entry.phase, entry.width_parity, entry.residue99)
     target = initial.power(generation - entry.generation)
     target_mod1980 = target.residue1980
@@ -347,8 +350,9 @@ def certified_mixed_adic_packet(
         "entry_edge": list(entry.edge),
         "entry_phase": entry.phase,
         "physical_admission_steps": entry.generation,
+        "physical_admission_reversal_digits": admission_digits,
         "physical_post_entry_steps": 0,
-        "full_endpoint_materialized": False,
+        "full_endpoint_materialized": 0 < generation == entry.generation,
         "nine_edge_induction_checked": len(certified_edge_action()),
         "raw_product_state_count": 792,
         "moore_minimal_state_count": 756,
