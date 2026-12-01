@@ -264,3 +264,36 @@ def test_unavailable_projection_metrics_do_not_report_prime_work(
         info["number-theory.primality"]["certificate"]["specialization_raw_squarings"]
         == 61
     )
+
+
+def test_execution_metrics_snapshot_uses_existing_source_without_running_it() -> None:
+    from dataclasses import asdict
+
+    from number_compiler.api.cli_render import metrics_json
+    from number_compiler.api.query_types import FiveReverseTermQuery
+    from number_compiler.api.reverse_payloads import FiveReverseTermPayload
+
+    term = NumberCompiler().project(FiveReverseTermQuery(128, seed=196))
+    assert isinstance(term.payload, FiveReverseTermPayload)
+    ledger = term.payload.term.resource_ledger
+    before = dict(ledger.counters)
+    cold = term.execution_metrics()
+    assert cold is not None
+    assert dict(ledger.counters) == before
+    assert cold.construction.five_reverse_work is None
+
+    assert term.materialize(max_bits=1000) > 0
+    executed = dict(ledger.counters)
+    hot = term.execution_metrics()
+    assert hot is not None
+    assert dict(ledger.counters) == executed
+    assert hot.construction.five_reverse_work is not None
+    work = dict(hot.construction.five_reverse_work)
+    assert work["packed_executed_pairs"] > 0
+    assert work["packed_logical_digit_reads"] > 0
+    assert metrics_json(term)["execution_metrics"] == asdict(hot)
+    assert dict(ledger.counters) == executed
+
+    special = NumberCompiler().project(FermatTermQuery(6))
+    assert special.execution_metrics() is None
+    assert special.metrics.raw_squarings is None

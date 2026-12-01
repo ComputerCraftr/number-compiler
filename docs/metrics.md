@@ -501,3 +501,13 @@ interpret the old sum as either retained memory or total allocation.
 `native_pair_states` counts newly interned native automaton states, and
 `native_pair_births` counts physical width births. These measurements retain
 their distinct units.
+
+Python callers can use `ProjectedNumberTerm.execution_metrics()` for the same
+read-only owner snapshot used by CLI `execution_metrics`. It returns `None`
+when the projected term has no instrumented execution ledger. Snapshotting does
+not materialize a term or run a resource inventory. The descriptor returned by
+`term.metrics` keeps its projection-time scope.
+
+Prime request-local cache event counters are zero when no cache operation was
+performed. Retained cache entries and bytes are unavailable when there is no
+lease to inspect and are reported as null.

@@ -37,6 +37,10 @@ if TYPE_CHECKING:
     from number_compiler.arithmetic.functions.state_reduction import (
         ReverseAddGrowthState,
     )
+    from number_compiler.resources.ledger import ResourceLedger
+    from number_compiler.resources.temporal_diagnostic_records import (
+        TemporalExecutionDiagnostics,
+    )
     from number_compiler.sequences.antihydra.runtime import AntihydraArithmeticTerm, Run
     from number_compiler.sequences.collatz.execution.block_power import (
         PoweredCollatzTerm,
@@ -324,6 +328,34 @@ class ProjectedNumberTerm:
         initialize_projected(
             self, family, index, parameter, source_radix, symbolic, payload, metrics
         )
+
+    def _resource_ledger(self) -> ResourceLedger | None:
+        """Return the already-issued owner ledger without starting execution."""
+        owner = self.payload
+        if isinstance(
+            owner,
+            (
+                PoweredReverseAddTermPayload,
+                PoweredCollatzTermPayload,
+                DoubleReverseTermPayload,
+                FiveReverseTermPayload,
+            ),
+        ):
+            return owner.term.resource_ledger
+        if isinstance(owner, (AntihydraTermPayload, CommaTermPayload)):
+            return owner.term.ledger
+        return None
+
+    def execution_metrics(self) -> TemporalExecutionDiagnostics | None:
+        """Snapshot existing execution work without evaluating the source."""
+        ledger = self._resource_ledger()
+        if ledger is None:
+            return None
+        from number_compiler.resources.temporal_diagnostics import (
+            collect_temporal_diagnostics_snapshot,
+        )
+
+        return collect_temporal_diagnostics_snapshot(ledger)
 
     @property
     def symbolic(self) -> str:

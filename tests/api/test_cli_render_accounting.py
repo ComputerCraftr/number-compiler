@@ -124,7 +124,12 @@ def test_formula_render_closes_reverse_iterator_on_invalid_digit(
     monkeypatch.setattr(FormulaTermPayload, "iter_digits", digits)
     term = cast(
         ProjectedNumberTerm,
-        SimpleNamespace(payload=payload, source_radix=2, estimated_bit_length=1),
+        SimpleNamespace(
+            payload=payload,
+            source_radix=2,
+            estimated_bit_length=1,
+            _resource_ledger=lambda: None,
+        ),
     )
     with pytest.raises(IndexError):
         cli_render.render_value(term, output_base=2, max_bits=16)

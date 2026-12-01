@@ -21,37 +21,9 @@ from number_compiler.resources.output_stream_metrics import closing_output_strea
 
 if TYPE_CHECKING:
     from number_compiler.api.number_api import ProjectedNumberTerm
-    from number_compiler.resources.ledger import ResourceLedger
 
 _DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
 _DIGIT_BYTES = _DIGITS.encode("ascii")
-
-
-def _term_ledger(term: ProjectedNumberTerm) -> ResourceLedger | None:
-    """Return an existing runtime ledger without constructing an execution owner."""
-    from number_compiler.api.number_api import (
-        AntihydraTermPayload,
-        CommaTermPayload,
-        DoubleReverseTermPayload,
-        FiveReverseTermPayload,
-        PoweredCollatzTermPayload,
-        PoweredReverseAddTermPayload,
-    )
-
-    owner = term.payload
-    if isinstance(
-        owner,
-        (
-            PoweredReverseAddTermPayload,
-            PoweredCollatzTermPayload,
-            DoubleReverseTermPayload,
-            FiveReverseTermPayload,
-        ),
-    ):
-        return owner.term.resource_ledger
-    if isinstance(owner, (AntihydraTermPayload, CommaTermPayload)):
-        return owner.term.ledger
-    return None
 
 
 def metrics_json(
@@ -91,15 +63,9 @@ def metrics_json(
     payload["raw_squarings_scope"] = "unavailable_in_projection_descriptor"
     if term.family is FamilyId.PRIME:
         payload["prime_scheduler_metrics_scope"] = "query_before_disposal"
-    from number_compiler.resources.temporal_diagnostics import (
-        collect_temporal_diagnostics_snapshot,
-    )
-
-    ledger = _term_ledger(term)
-    if ledger is not None:
-        payload["execution_metrics"] = asdict(
-            collect_temporal_diagnostics_snapshot(ledger)
-        )
+    execution = term.execution_metrics()
+    if execution is not None:
+        payload["execution_metrics"] = asdict(execution)
         payload["execution_metrics_scope"] = "current_query_ledger_snapshot"
     else:
         payload["execution_metrics"] = None
@@ -177,7 +143,7 @@ def radix_string(value: int, base: int) -> str:
 def render_value(term: ProjectedNumberTerm, *, output_base: int, max_bits: int) -> str:
     output_base = _integer(output_base, "--output-base", 2, len(_DIGITS))
     max_bits = _integer(max_bits, "--max-output-bits", 1)
-    ledger = _term_ledger(term)
+    ledger = term._resource_ledger()
     if ledger is None:
         return _render_value_body(term, output_base=output_base, max_bits=max_bits)
     for name in ("emitted_digits", "failures", "integer_conversion_operand_bits"):
@@ -305,7 +271,7 @@ def _render_value_body(
             )
 
     value = term.materialize(max_bits=max_bits)
-    ledger = _term_ledger(term)
+    ledger = term._resource_ledger()
     if ledger is not None:
         ledger.bump(
             _api_metrics.CLI_RENDER_INTEGER_CONVERSION_OPERAND_BITS, value.bit_length()
