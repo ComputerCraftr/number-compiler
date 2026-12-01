@@ -10,6 +10,9 @@ from number_compiler.sequences.power_numbers.numbers import (
     FermatNumberSpec,
     MersenneNumberSpec,
 )
+from number_compiler.sequences.power_numbers.projected_character import (
+    read_certificate,
+)
 from number_compiler.sequences.power_numbers.signed_fold import (
     SignedFoldBirthWindow,
 )
@@ -28,7 +31,7 @@ def check_certificate() -> None:
         53,
     )
     assert compiler.resolve_special_theorem("mersenne", 11) is result
-    payload = mersenne_character.read_certificate(mersenne_character.ASSET, 4096)
+    payload = read_certificate(mersenne_character.ASSET, 4096)
     assert payload is not None
     with patch.object(
         mersenne_character, "read_certificate", return_value=payload + b" "

@@ -1,4 +1,4 @@
-"""A Fermat CLI matrix can demand the bounded source-owned negacyclic halo."""
+"""A Fermat CLI matrix can demand the bounded negacyclic projection."""
 
 import json
 from typing import Never
@@ -7,6 +7,7 @@ import pytest
 
 from number_compiler.api.cli import main
 from number_compiler.api.cli_requests import parse_request
+from number_compiler.api.cli_types import QueryRequest
 from number_compiler.api.matrix_contracts import NegacyclicMatrixRequest
 from number_compiler.sequences.power_numbers import (
     fermat_powered_port_matrix,
@@ -15,7 +16,7 @@ from number_compiler.sequences.power_numbers import (
 )
 from number_compiler.sequences.power_numbers.numbers import FermatNumberSpec
 
-_HALO = (
+_NEGACYCLIC = (
     "--info",
     "temporal.matrix",
     "--temporal-matrix-kind",
@@ -35,7 +36,7 @@ def _forbidden(*_args: object, **_kwargs: object) -> Never:
     ("index", "modulus", "source", "endpoint", "wrap", "high"),
     ((0, 3, 0, 0, 0, 0), (2, 17, 16, 7, 25, -3)),
 )
-def test_fermat_halo_uses_the_selected_root(
+def test_fermat_negacyclic_projection_uses_the_selected_root(
     index: int,
     modulus: int,
     source: int,
@@ -48,9 +49,10 @@ def test_fermat_halo_uses_the_selected_root(
     monkeypatch.setattr(
         FermatNumberSpec, "demand_fermat_powered_port_matrix", _forbidden
     )
-    args = ["fermat", "--nth", str(index), "--no-value", *_HALO]
+    args = ["fermat", "--nth", str(index), "--no-value", *_NEGACYCLIC]
     request = parse_request(args)
-    assert request is not None and request.matrix == NegacyclicMatrixRequest(3)
+    assert isinstance(request, QueryRequest)
+    assert request.matrix == NegacyclicMatrixRequest(3)
     assert main(args) == 0
     packet = json.loads(capsys.readouterr().out)
     matrix = packet["info"]["temporal.matrix"]
@@ -85,22 +87,20 @@ def test_negacyclic_cli_rejects_other_matrix_coordinates(
     extra: tuple[str, str],
 ) -> None:
     with pytest.raises(ValueError):
-        parse_request(["fermat", "--nth", "2", *_HALO, *extra])
+        parse_request(["fermat", "--nth", "2", *_NEGACYCLIC, *extra])
 
 
-def test_negacyclic_cli_rejects_an_admitted_matrix_index_outside_the_halo(
+def test_negacyclic_cli_rejects_an_index_outside_the_source_receipt(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    assert main(["fermat", "--nth", "9", "--no-value", *_HALO]) == 2
+    assert main(["fermat", "--nth", "9", "--no-value", *_NEGACYCLIC]) == 2
     assert "negacyclic projection" in capsys.readouterr().err
 
 
-def test_ordinary_fermat_matrix_does_not_open_the_halo(
+def test_ordinary_fermat_matrix_does_not_request_a_negacyclic_projection(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(
-        fermat_tripling_source, "issue_tripling_projection", _forbidden
-    )
+    monkeypatch.setattr(fermat_tripling_source, "issue_tripling_projection", _forbidden)
     assert (
         main(
             [
@@ -154,12 +154,10 @@ def test_ordinary_matrix_uses_the_issued_positional_bank(
     assert matrix["puncture_count"] == 9
 
 
-def test_fermat_help_and_metrics_do_not_open_the_halo(
+def test_fermat_help_and_metrics_do_not_request_a_negacyclic_projection(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(
-        fermat_tripling_source, "issue_tripling_projection", _forbidden
-    )
+    monkeypatch.setattr(fermat_tripling_source, "issue_tripling_projection", _forbidden)
     with pytest.raises(SystemExit) as completion:
         main(["fermat", "--help"])
     assert completion.value.code == 0
@@ -170,7 +168,7 @@ def test_fermat_help_and_metrics_do_not_open_the_halo(
 def test_negacyclic_cli_supports_the_full_bounded_horizon(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    args = ["fermat", "--nth", "8", "--no-value", *_HALO]
+    args = ["fermat", "--nth", "8", "--no-value", *_NEGACYCLIC]
     args[args.index("--temporal-matrix-steps") + 1] = "4096"
     assert main(args) == 0
     matrix = json.loads(capsys.readouterr().out)["info"]["temporal.matrix"]
