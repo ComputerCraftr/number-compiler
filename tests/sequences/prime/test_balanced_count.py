@@ -162,7 +162,8 @@ def test_actual_selector_both_modes(start: int, index: int, expected: int) -> No
         == pc.get("prime_balanced_candidate_slots", 0)
         == 0
     )
-    assert pc["prime_balanced_native_work"] <= pure.projection_work
+    assert pure.native_work is not None
+    assert 0 < pure.native_work <= pure.projection_work
     assert hc["prime_balanced_candidate_slots"] > 0
     assert hc["prime_balanced_basis_slots"] > 0
     assert pc["prime_balanced_profile_hits"] > 0
@@ -274,7 +275,7 @@ def test_auto_uses_budgeted_balanced_owner(
     value, metrics = nth_prime_at_or_after(start, index)
     assert value == expected
     counters = dict(metrics.scheduler_counters)
-    assert counters["prime_balanced_native_work"] > 0
+    assert metrics.native_work is not None and metrics.native_work > 0
     assert counters.get("prime_balanced_candidate_slots", 0) == 0
     assert metrics.projection_work <= 1_000_000
 

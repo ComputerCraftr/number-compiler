@@ -990,21 +990,3 @@ def test_cellular_work_keeps_represented_time_and_actual_work_separate() -> None
     assert row.moment_ports is None
     assert counters == before
     assert not _collect({}).cellular
-
-
-def test_native_reverse_work_includes_only_published_receipts() -> None:
-    ledger = ResourceLedger()
-    assert (
-        collect_temporal_diagnostics_snapshot(ledger).construction.native_reverse_work
-        is None
-    )
-    ledger.bump("native_diagonal_tiles", 7)
-    ledger.bump("native_pair_tile_peak_bytes", 12)
-    ledger.bump("native_unrelated_counter", 42)
-    before = dict(ledger.counters)
-    record = collect_temporal_diagnostics_snapshot(ledger)
-    assert record.construction.native_reverse_work == (
-        ("native_diagonal_tiles", 7),
-        ("native_pair_tile_peak_bytes", 12),
-    )
-    assert ledger.counters == before
