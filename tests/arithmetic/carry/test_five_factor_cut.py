@@ -17,6 +17,28 @@ def test_cut_across_five_primary_transient_with_signed_correction() -> None:
                 ) == (raw, (raw - 5**exponent * correction) % modulus)
 
 
+def test_narrow_settled_cuts_reduce_the_huge_exponent_before_powering(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    exponent = (1 << 4096) + 1
+    calls: list[tuple[int, int, int]] = []
+
+    def reduced_power(base: int, power: int, ring: int) -> int:
+        calls.append((base, power, ring))
+        return pow(base, power, ring)
+
+    monkeypatch.setattr(cuts, "pow", reduced_power, raising=False)
+    for depth in (0, 1, 2):
+        modulus = 10**depth
+        raw = 13 * pow(15, exponent, modulus) % modulus
+        assert cuts.five_power_cut(exponent, depth) == pow(5, exponent, modulus)
+        assert cuts.paired_five_factor_cut(exponent, depth, 13, -6) == (
+            raw,
+            (raw + 6 * pow(5, exponent, modulus)) % modulus,
+        )
+    assert calls == [(3, 1, 4)]
+
+
 def test_settled_cut_uses_each_unit_phase_once_in_the_reduced_ring(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

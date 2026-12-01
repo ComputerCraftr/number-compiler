@@ -11,7 +11,7 @@ def _five_factor(exponent: int, depth: int) -> tuple[int, int, int]:
     remaining = exponent - cancelled
     if cancelled == depth:
         remaining %= 1 << max(0, depth - 2)  # 5 has order 2^(depth-2) for depth >= 2.
-    gain: int = pow(5, remaining, ring) if remaining else 1
+    gain: int = pow(5, remaining, ring) if remaining else int(ring > 1)
     return scale, ring, gain
 
 
@@ -27,25 +27,26 @@ def _paired_five_factor_cut(
     action_depth = max(depth, unit_depth)
     scale, ring, gain = _five_factor(exponent, action_depth)
     # Once the 5-primary component is gone, 3 also has a dyadic period.
-    triple_exponent = (
-        exponent % (1 << (action_depth - 2))
-        if exponent >= action_depth and action_depth >= 3
-        else exponent
-    )
+    triple_exponent = exponent
+    if exponent >= action_depth:
+        phase_bits = max(1, action_depth - 2) if action_depth >= 2 else 0
+        triple_exponent %= 1 << phase_bits
     triple_gain: int = pow(3, triple_exponent, ring) if triple_exponent else 1
-    raw = triple_gain * (source % ring) % ring
-    modulus = 10**depth
-    lifted_raw = scale * (gain * raw % ring) % modulus
-    physical = (
-        scale * (gain * ((raw - correction) % ring) % ring) % modulus
-        if correction
-        else lifted_raw
-    )
+    raw_gain = gain * triple_gain % ring
+    raw = raw_gain * (source % ring) % ring
+    signed = (raw - gain * (correction % ring)) % ring if correction else raw
+    lifted_raw = scale * raw
+    physical = scale * signed
+    if depth < action_depth:
+        modulus = 10**depth
+        lifted_raw %= modulus
+        physical %= modulus
+    unit = 0
     if unit_depth:
         # This projects the same source-independent action, never the raw lane.
-        unit = scale * (gain * triple_gain % ring) % (10**unit_depth)
-    else:
-        unit = 0
+        unit = scale * raw_gain
+        if unit_depth < action_depth:
+            unit %= 10**unit_depth
     return lifted_raw, physical, unit
 
 
