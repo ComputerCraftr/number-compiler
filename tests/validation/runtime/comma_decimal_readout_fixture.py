@@ -158,6 +158,12 @@ def check_revocation(index: int, value: int) -> None:
             pass
         else:
             raise AssertionError("stale decimal stream survived cache generation reset")
+        try:
+            owner.read_digit_band(400, 16)
+        except PermissionError:
+            pass
+        else:
+            raise AssertionError("stale decimal band survived cache generation reset")
     finally:
         stream.close()
         owner.close()
