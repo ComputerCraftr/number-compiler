@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Mapping
 from dataclasses import asdict
 from typing import TYPE_CHECKING
@@ -28,6 +29,53 @@ from number_compiler.arithmetic.contracts.block_effect import BlockContextBudget
 if TYPE_CHECKING:
     from number_compiler.api.cli_context import QueryContext
     from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
+
+
+def _packed_stencil(
+    context: QueryContext, query: DoubleReverseTermQuery, position: int
+) -> Packet | None:
+    from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
+        C0PointedAperture,
+        C0PointedDemand,
+        C0PointedOwner,
+        packed_c0_source_demand,
+    )
+
+    incoming = C0PointedDemand(
+        query.seed, query.index, position, query.max_steps, query.max_state_bits
+    )
+    source = packed_c0_source_demand(incoming)
+    if source is None:
+        return None
+
+    point: C0PointedAperture | None = None
+    limits = context.compiler.max_context_nodes, context.compiler.max_cache_entries
+
+    def issue() -> C0PointedOwner:
+        nonlocal point
+        created = C0PointedOwner(
+            source, max_nodes=limits[0], max_cache_entries=limits[1]
+        )
+        point = created.acquire_packed(incoming)
+        return created
+
+    try:
+        owner = context.compiler.powered_term(
+            (C0PointedOwner, packed_c0_source_demand, source),
+            C0PointedOwner,
+            issue,
+            lambda checked: checked.matches(source, *limits),
+            retain=lambda checked: checked.has_result,
+        )
+        if point is None and owner.has_result:
+            point = owner.acquire_packed(incoming)
+    except BlockContextBudgetExceeded:
+        return None
+    if point is None:
+        return None
+    packet = point.packet(position)
+    packet["scope"] = "source-certified suffix point"
+    return publish_observation(context, ObservationId.SPATIAL_STENCIL, packet)
 
 
 def observe(context: QueryContext, name: ObservationId) -> Packet:
@@ -68,22 +116,31 @@ def _observe(context: QueryContext, name: ObservationId, view: View | None) -> P
     options = observation_options(context, DoubleReverseObservationOptions)
     query = context.request.execution
     source_refusal: str | None = None
-    if (
+    single_stencil = (
         name is ObservationId.SPATIAL_STENCIL
-        and isinstance(query, DoubleReverseTermQuery)
-        and query.index > query.max_steps
         and context.request.presentation.no_value
         and context.request.observations.info == (ObservationId.SPATIAL_STENCIL,)
+    )
+    retain_source = os.environ.get("NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS") == "1"
+    if (
+        single_stencil
+        and isinstance(query, DoubleReverseTermQuery)
+        and not retain_source
     ):
-        import os
+        packet = _packed_stencil(context, query, options.stencil_position)
+        if packet is not None:
+            return packet
 
+    if (
+        single_stencil
+        and isinstance(query, DoubleReverseTermQuery)
+        and query.index > query.max_steps
+    ):
         from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
             C0PointedAperture,
             C0PointedDemand,
             C0PointedOwner,
         )
-
-        retain_source = os.environ.get("NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS") == "1"
 
         demand = C0PointedDemand(
             query.seed,

@@ -254,9 +254,10 @@ def test_seed_one_cut415_requires_a_source_owned_aperture(
         timeout=25,
         env=installed_environment(),
     )
-    assert result.returncode == 2
-    assert "double-reverse generation exceeds its step budget" in result.stderr
-    assert not result.stdout
+    assert result.returncode == 0, result.stderr
+    stencil = json.loads(result.stdout)["info"]["spatial.stencil"]
+    assert stencil["digit"] == 6 and stencil["width"] == len(cut415_rows[9967])
+    assert stencil["scope"] == "source-certified suffix point"
     assert _work(result) == {
         "receiving_actions": 0,
         "selected_source_reads": 0,

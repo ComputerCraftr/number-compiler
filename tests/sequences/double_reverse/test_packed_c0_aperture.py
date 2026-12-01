@@ -55,7 +55,7 @@ def test_packed_frontier_matches_literal_growth_and_source_guards() -> None:
     for generation in sorted(generations):
         ledger = ResourceLedger(10_000, 20_000)
         result = issue_packed_c0_aperture(
-            1, generation, max_steps=4096, max_state_bits=4096, ledger=ledger
+            1, generation, max_steps=4096, max_state_bits=8192, ledger=ledger
         )
         assert result is not None
         assert result.width == len(literal[generation])
@@ -113,6 +113,8 @@ def test_first_cut_415_source_matches_literal_at_physical_tick_9967() -> None:
     assert (result.quartet_sweeps, result.quiet_pairs) == (2489, 1)
     assert result.generation == 9 + 4 * result.quartet_sweeps + 2 * result.quiet_pairs
     assert result.mask_evaluations == 4_061_774
+    assert result.charged_cells == 4_065_157
+    assert result.live_payload_bits == 3904
     assert result.frontier_payload_bytes == 472
     assert result.frontier_object_bytes >= result.frontier_payload_bytes
     assert ledger.entries == ledger.nodes == 0

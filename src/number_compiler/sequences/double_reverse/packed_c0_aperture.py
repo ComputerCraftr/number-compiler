@@ -14,6 +14,11 @@ _CELLS = 896
 _TAG_BYTES = _CELLS // 2
 _EXCEPTION_COUNT = 6
 _FRONTIER_BYTES = _TAG_BYTES + 4 * _EXCEPTION_COUNT
+_STARTUP_STEPS = 9
+_STARTUP_WIDTH = 5
+_STARTUP_PHASE = 1
+_ROLLING_MASK_BITS = 10 * 10
+_WORKSPACE_WORDS = 512
 _ALL = (1 << 10) - 1
 _ZERO = 1
 _UNKNOWN = 10
@@ -154,8 +159,10 @@ class PackedC0Aperture:
     quartet_sweeps: int
     quiet_pairs: int
     mask_evaluations: int
+    charged_cells: int
     frontier_payload_bytes: int
     frontier_object_bytes: int
+    live_payload_bits: int
 
     def digit(self, position: int) -> int:
         if type(position) is not int or not 0 <= position < self.digit_count:
@@ -179,12 +186,22 @@ def issue_packed_c0_aperture(
         raise TypeError("packed C0 aperture requires integer source and limits")
     if type(ledger) is not ResourceLedger:
         raise TypeError("packed C0 aperture requires its query ledger")
-    if seed != 1 or generation < 9 or max_steps < 0 or max_state_bits < 1:
+    if seed != 1 or generation < _STARTUP_STEPS or max_steps < _STARTUP_STEPS:
         return None
-    quartets, tail = divmod(generation - 9, 4)
-    if tail not in (0, 2) or _FRONTIER_BYTES * 8 + 100 > max_state_bits:
+    quartets, tail = divmod(generation - _STARTUP_STEPS, 4)
+    # The array's trailing byte, the startup word and the rolling masks
+    # can coexist. Python object overhead belongs to the ledger reservation.
+    startup_bits = 4 * _STARTUP_WIDTH
+    live_bits = (_FRONTIER_BYTES + 1) * 8 + _ROLLING_MASK_BITS + startup_bits
+    if tail not in (0, 2) or live_bits > max_state_bits:
         return None
-    if max_steps < 9:
+    full_quartets = min(quartets, (_CELLS - _STARTUP_WIDTH) // 2)
+    # The first quartet that crosses the retained edge is clipped. Its
+    # predecessor is the last complete physical row admitted by max_steps.
+    prefix = _STARTUP_STEPS + 4 * full_quartets
+    if tail and _STARTUP_WIDTH + 2 * quartets <= _CELLS:
+        prefix += 2
+    if prefix > max_steps:
         return None
     bounded_quartets = min(quartets, 446)
     estimated = (
@@ -194,27 +211,26 @@ def issue_packed_c0_aperture(
         + 1791 * (quartets - bounded_quartets)
         + (min(5 + 2 * quartets, _CELLS) if tail else 0)
     )
-    if estimated > _CELL_LIMIT:
-        return None
-    issued = source_entry_word(seed, 9, max_state_bits=min(4096, max_state_bits))
-    if issued is None:
-        return None
-    entry, digits, source_cells = issued
-    if entry.generation != 9 or entry.phase != 1 or len(digits) != 5:
-        return None
-    # The first quartet that crosses the retained edge is clipped. Its
-    # predecessor is the last complete physical row admitted by max_steps.
-    full_quartets = min(quartets, (_CELLS - len(digits)) // 2)
-    prefix = entry.generation + 4 * full_quartets
-    if tail and 5 + 2 * quartets <= _CELLS:
-        prefix += 2
-    if prefix > max_steps:
+    endpoint_writes = quartets + full_quartets
+    if estimated + endpoint_writes + _CELLS > _CELL_LIMIT:
         return None
     owner = ledger.register("C0-packed-frontier-workspace", "observer-scratch")
     with LedgerReservation(ledger, owner) as scratch:
         # The packed array, exception slots, rolling Python integers, issued
         # source and small result buffers all fit within this bounded envelope.
-        scratch.reserve(nodes=512, entries=1)
+        scratch.reserve(nodes=_WORKSPACE_WORDS, entries=1)
+        issued = source_entry_word(
+            seed, _STARTUP_STEPS, max_state_bits=min(4096, max_state_bits)
+        )
+        if issued is None:
+            return None
+        entry, digits, source_cells = issued
+        if (
+            entry.generation != _STARTUP_STEPS
+            or entry.phase != _STARTUP_PHASE
+            or len(digits) != _STARTUP_WIDTH
+        ):
+            return None
         frontier = bytearray(_FRONTIER_BYTES)
         for slot in range(_EXCEPTION_COUNT):
             start = _TAG_BYTES + 4 * slot
@@ -226,8 +242,6 @@ def issue_packed_c0_aperture(
         for _ in range(quartets):
             evaluations += _quartet(frontier, width)
             width += 2
-            if evaluations > _CELL_LIMIT:
-                return None
         if tail:
             evaluations += _quiet_pair(frontier, width)
         if evaluations != estimated:
@@ -245,6 +259,11 @@ def issue_packed_c0_aperture(
             frontier[packed_length - 1] &= 15
         object_bytes = getsizeof(frontier)
         del frontier[packed_length:]
+        allocation = getsizeof(frontier) - getsizeof(bytearray())
+        live_bits = max(live_bits, 8 * (allocation + packed_length) + startup_bits)
+        if live_bits > max_state_bits:
+            return None
+        scanned_cells = known + int(known < min(width, _CELLS))
         return PackedC0Aperture(
             seed,
             generation,
@@ -258,6 +277,8 @@ def issue_packed_c0_aperture(
             quartets,
             int(bool(tail)),
             evaluations,
+            evaluations + endpoint_writes + scanned_cells,
             _FRONTIER_BYTES,
             object_bytes,
+            live_bits,
         )

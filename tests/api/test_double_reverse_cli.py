@@ -66,18 +66,18 @@ def test_same_compiler_reuses_only_the_matching_c0_point(
         with QueryContext(request, compiler) as context:
             return context.information()["spatial.stencil"]
 
-    first = query(9967)
-    assert query(9967) == first
+    first = query(9965)
+    assert query(9965) == first
     assert count == 1 and compiler.powered_cache_info()["hits"] == 1
     with pytest.raises(BlockContextBudgetExceeded, match="step budget"):
-        query(9967, seed=3)
+        query(9965, seed=3)
     assert compiler.powered_cache_info()["retained_terms"] == 1
     assert compiler.powered_cache_info()["evictions"] == 0
-    assert query(9967) == first and count == 2
+    assert query(9965) == first and count == 2
     query(9969)
-    query(9967, seed=2)
+    query(9965, seed=2)
     assert count == 4 and compiler.powered_cache_info()["evictions"] == 1
-    query(9967)
+    query(9965)
     assert count == 5
     assert compiler.powered_cache_info()["retained_terms"] == 2
     compiler.clear_powered_cache()

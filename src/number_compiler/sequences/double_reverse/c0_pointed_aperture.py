@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, replace
-from typing import Protocol, cast
+from dataclasses import dataclass, fields, replace
+from typing import TYPE_CHECKING, Protocol, cast
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.kernels import reflected_multiply_module
@@ -26,8 +26,16 @@ from .temporal_alternating_carry import normalized_t_squared_suffix
 from .temporal_hashlife_borders import PHYSICAL_GROWTH_CYCLES, edge_phase
 from .temporal_mixed_adic_consumer import source_entry_word
 
+if TYPE_CHECKING:
+    from .packed_c0_aperture import PackedC0Aperture
+    from .suffix_return_miter import SuffixReturnCheck
+
 _CELL_CAP = 8 * 1024 * 1024
 _LITERAL_CAP = 4096
+_PACKED_SOURCE_TICK = 9967
+_SUFFIX_PERIOD = 576
+_SUFFIX_CUT = 417
+_SUFFIX_INLET = 425
 
 
 def _width(width: int, phase: int, ticks: int) -> int:
@@ -183,6 +191,63 @@ class C0PointedDemand:
     max_state_bits: int
 
 
+def packed_c0_source_demand(demand: C0PointedDemand) -> C0PointedDemand | None:
+    """Map an eligible physical suffix point to its common source owner."""
+    if (
+        type(demand) is not C0PointedDemand
+        or any(type(getattr(demand, field.name)) is not int for field in fields(demand))
+        or demand.seed != 1
+        or not 0 <= demand.position < _SUFFIX_CUT
+        or not _PACKED_SOURCE_TICK <= demand.generation <= 2 * _CELL_CAP
+        or (demand.generation - _PACKED_SOURCE_TICK) % _SUFFIX_PERIOD
+    ):
+        return None
+    return C0PointedDemand(
+        demand.seed, _PACKED_SOURCE_TICK, 0, demand.max_steps, demand.max_state_bits
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class _PackedC0Point:
+    aperture: PackedC0Aperture
+    returned: SuffixReturnCheck | None
+
+    def snapshot(self) -> tuple[object, ...]:
+        aperture = self.aperture
+        returned = self.returned
+        return (
+            tuple(getattr(aperture, field.name) for field in fields(aperture)),
+            None
+            if returned is None
+            else tuple(getattr(returned, field.name) for field in fields(returned)),
+        )
+
+    def point(self, demand: C0PointedDemand) -> C0PointedAperture | None:
+        aperture = self.aperture
+        offset = demand.generation - aperture.generation
+        if offset and self.returned is None:
+            return None
+        return C0PointedAperture(
+            aperture.digit(demand.position),
+            _width(aperture.width, aperture.phase, offset),
+            aperture.phase,
+            aperture.phase,
+            aperture.physical_prefix_steps,
+            (demand.generation - aperture.physical_prefix_steps) // 2,
+            aperture.source_cells,
+            aperture.mask_evaluations - aperture.source_cells,
+            False,
+        )
+
+
+def _result_snapshot(point: C0PointedAperture | _PackedC0Point) -> tuple[object, ...]:
+    if type(point) is _PackedC0Point:
+        return point.snapshot()
+    if type(point) is C0PointedAperture:
+        return _point_snapshot(point)
+    raise ValueError("foreign C0 point result")
+
+
 def _point_snapshot(point: C0PointedAperture) -> tuple[object, ...]:
     return (
         point.digit,
@@ -252,14 +317,21 @@ class C0PointedOwner:
                 demand.max_state_bits,
             )
         )
-        self._result: OwnedMemo[int, C0PointedAperture] = OwnedMemo(
-            self.ledger,
-            owner,
-            node_cost=lambda _key, value: (
+
+        def point_cost(_key: int, point: C0PointedAperture | _PackedC0Point) -> int:
+            if type(point) is _PackedC0Point:
+                # Fixed records and seals, plus the actual packed digit payload.
+                return 96 + demand_limbs + (len(point.aperture.packed_digits) + 7) // 8
+            return (
                 15
                 + demand_limbs
-                + (len(value.source_low) + len(value.source_next_low) + 7) // 8
-            ),
+                + (len(point.source_low) + len(point.source_next_low) + 7) // 8
+            )
+
+        self._result: OwnedMemo[int, C0PointedAperture | _PackedC0Point] = OwnedMemo(
+            self.ledger,
+            owner,
+            node_cost=point_cost,
         )
         self._issued: tuple[object, ...] | None = None
         self._audit_result = self._result.audit_snapshot().container
@@ -300,11 +372,7 @@ class C0PointedOwner:
         approved: list[PayloadAuditEntry] = []
         invalid: list[PayloadAuditEntry] = []
         for key, point in memo.items():
-            valid = (
-                key == 0
-                and type(point) is C0PointedAperture
-                and _point_snapshot(point) == self._issued
-            )
+            valid = key == 0 and _result_snapshot(point) == self._issued
             entries = (
                 PayloadAuditEntry(memo.owner, key),
                 PayloadAuditEntry(memo.owner, point),
@@ -312,7 +380,7 @@ class C0PointedOwner:
             (approved if valid else invalid).extend(entries)
         return PayloadAuditContribution(tuple(approved), tuple(invalid))
 
-    def _checked_cached(self) -> C0PointedAperture | None:
+    def _checked_cached(self) -> C0PointedAperture | _PackedC0Point | None:
         if self._demand_snapshot != (
             self.demand.seed,
             self.demand.generation,
@@ -322,12 +390,127 @@ class C0PointedOwner:
         ):
             raise ValueError("C0 point source binding changed")
         point = self._result.get(0)
-        if point is not None and (
-            type(point) is not C0PointedAperture
-            or _point_snapshot(point) != self._issued
-        ):
+        if point is not None and _result_snapshot(point) != self._issued:
             raise ValueError("C0 point receipt is stale or altered")
         return point
+
+    def _publish(self, point: C0PointedAperture | _PackedC0Point) -> None:
+        snapshot = _result_snapshot(point)
+        try:
+            self._result[0] = point
+        except BlockContextBudgetExceeded:
+            # The result still belongs to the exact current request.
+            return
+        self._issued = snapshot
+        self.ledger.bump(_keys.DOUBLE_REVERSE_C0_POINT_PUBLICATIONS)
+
+    def acquire_packed(self, demand: C0PointedDemand) -> C0PointedAperture | None:
+        """Read only an issued suffix point in the authenticated return chart."""
+        if packed_c0_source_demand(demand) != self.demand:
+            return None
+        cached = self._checked_cached()
+        if cached is not None:
+            if type(cached) is not _PackedC0Point:
+                raise ValueError("packed C0 point requires its source binding")
+            self.ledger.check_capacity(nodes=0, entries=0)
+            point = cached.point(demand)
+            if point is not None:
+                self.ledger.bump(_keys.DOUBLE_REVERSE_C0_POINT_CACHE_HITS)
+                if demand.generation != self.demand.generation:
+                    self.ledger.bump(_keys.DOUBLE_REVERSE_C0_SUFFIX_RETURN_HITS)
+                    self.ledger.bump(
+                        _keys.DOUBLE_REVERSE_C0_SUFFIX_TRANSPORTED_TICKS,
+                        demand.generation - self.demand.generation,
+                    )
+            return point
+
+        self.ledger.bump(_keys.DOUBLE_REVERSE_C0_POINT_ACQUISITIONS)
+        from .packed_c0_aperture import PackedC0Aperture, issue_packed_c0_aperture
+
+        aperture = issue_packed_c0_aperture(
+            self.demand.seed,
+            self.demand.generation,
+            max_steps=self.demand.max_steps,
+            max_state_bits=self.demand.max_state_bits,
+            ledger=self.ledger,
+        )
+        if aperture is None:
+            return None
+        if (
+            type(aperture) is not PackedC0Aperture
+            or aperture.seed != self.demand.seed
+            or aperture.generation != self.demand.generation
+            or aperture.source_generation != 9
+            or aperture.phase
+            != (1 + aperture.generation - aperture.source_generation) % 4
+            or aperture.width
+            != _width(5, 1, aperture.generation - aperture.source_generation)
+            or aperture.digit_count < _SUFFIX_INLET
+        ):
+            raise ValueError("packed C0 aperture lost its physical source binding")
+        ledger = self.ledger
+        ledger.bump(_keys.DOUBLE_REVERSE_C0_PACKED_PHYSICAL_SPAN, aperture.generation)
+        ledger.bump(
+            _keys.DOUBLE_REVERSE_C0_PACKED_FULL_PREFIX, aperture.physical_prefix_steps
+        )
+        ledger.bump(_keys.DOUBLE_REVERSE_C0_PACKED_QUARTETS, aperture.quartet_sweeps)
+        ledger.bump(_keys.DOUBLE_REVERSE_C0_PACKED_QUIET_PAIRS, aperture.quiet_pairs)
+        ledger.bump(
+            _keys.DOUBLE_REVERSE_C0_PACKED_CELL_EVALUATIONS, aperture.mask_evaluations
+        )
+        ledger.bump(
+            _keys.DOUBLE_REVERSE_C0_PACKED_CHARGED_CELLS, aperture.charged_cells
+        )
+        ledger.bump(
+            _keys.DOUBLE_REVERSE_C0_PACKED_LIVE_BITS, aperture.live_payload_bits
+        )
+        receipt = _PackedC0Point(aperture, self._verify_suffix_return(aperture))
+        self._publish(receipt)
+        return receipt.point(demand)
+
+    def _verify_suffix_return(
+        self, aperture: PackedC0Aperture
+    ) -> SuffixReturnCheck | None:
+        from .suffix_return_miter import SuffixReturnRefused, check_suffix_return
+
+        def charge(edges: int, pairs: int, cells: int) -> None:
+            self.ledger.bump(_keys.DOUBLE_REVERSE_C0_SUFFIX_RETURN_EDGES, edges)
+            self.ledger.bump(_keys.DOUBLE_REVERSE_C0_SUFFIX_RETURN_PAIRS, pairs)
+            self.ledger.bump(_keys.DOUBLE_REVERSE_C0_SUFFIX_RETURN_CELLS, cells)
+
+        owner = self.ledger.register("C0-suffix-inlet", "observer-scratch")
+        try:
+            with LedgerReservation(self.ledger, owner) as scratch:
+                scratch.reserve(nodes=128, entries=1)
+                inlet = bytes(
+                    aperture.digit(position) for position in range(_SUFFIX_INLET)
+                )
+                checked = check_suffix_return(
+                    self.ledger,
+                    inlet,
+                    period=_SUFFIX_PERIOD,
+                    demand=_SUFFIX_CUT,
+                    max_states=16,
+                    max_edges=16_000,
+                    max_passes=3,
+                    max_cells=_CELL_CAP - aperture.charged_cells,
+                    on_work=charge,
+                )
+                del inlet
+        except (BlockContextBudgetExceeded, SuffixReturnRefused):
+            self.ledger.bump(_keys.DOUBLE_REVERSE_C0_SUFFIX_RETURN_REFUSALS)
+            return None
+        finally:
+            self.ledger.mark_disposed(owner)
+        if (
+            checked.period != _SUFFIX_PERIOD
+            or checked.projected_digits != _SUFFIX_CUT
+            or checked.quiet_first
+            != int(PHYSICAL_GROWTH_CYCLES[aperture.phase][:2] == (0, 0))
+        ):
+            raise ValueError("C0 suffix return left its physical growth chart")
+        self.ledger.bump(_keys.DOUBLE_REVERSE_C0_SUFFIX_RETURNS_ISSUED)
+        return checked
 
     @property
     def has_result(self) -> bool:
@@ -373,6 +556,8 @@ class C0PointedOwner:
         ):
             raise ValueError("C0 point requires its original source and guards")
         point = self._checked_cached()
+        if point is not None and type(point) is not C0PointedAperture:
+            raise ValueError("physical C0 rail requires its exact point binding")
         if point is not None and (not retain_source or point.source_low):
             if (
                 self.ledger.max_nodes is not None
@@ -415,13 +600,7 @@ class C0PointedOwner:
                 raise ValueError("C0 source aperture does not match its physical guard")
             if source_width is not None and point.source_width != source_width:
                 raise ValueError("C0 source aperture does not match its physical guard")
-            try:
-                self._result[0] = point
-            except BlockContextBudgetExceeded:
-                # The exact result still belongs to the current request.
-                return point
-            self._issued = _point_snapshot(point)
-            self.ledger.bump(_keys.DOUBLE_REVERSE_C0_POINT_PUBLICATIONS)
+            self._publish(point)
         return point
 
     def paired_source_views(

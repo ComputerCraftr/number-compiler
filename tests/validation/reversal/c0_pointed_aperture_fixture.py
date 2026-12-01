@@ -432,13 +432,20 @@ def main(expect_native: bool) -> None:
         assert detail in errors.getvalue()
         assert len(owners) > before and owners[-1].ledger.counters[counter] >= 1
 
-    for position, options in (
-        ("414", ()),
-        ("414", ("--max-state-bits", "15495")),
-        ("414", ("--max-state-bits", "16384", "--max-steps", "3874")),
-        ("415", ("--max-state-bits", "16384")),
+    for position, options, legacy in (
+        ("414", ("--max-state-bits", "3903"), False),
+        ("414", ("--max-steps", "1788"), False),
+        ("417", (), False),
+        ("414", ("--max-state-bits", "15495"), True),
+        ("414", ("--max-state-bits", "16384", "--max-steps", "3874"), True),
+        ("415", ("--max-state-bits", "16384"), True),
     ):
-        with redirect_stderr(StringIO()) as errors:
+        with (
+            patch.dict(
+                os.environ, {"NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS": str(int(legacy))}
+            ),
+            redirect_stderr(StringIO()) as errors,
+        ):
             assert (
                 run(
                     [
