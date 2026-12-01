@@ -90,7 +90,7 @@ class _CoupledStride:
         raise ValueError("unsupported coupled carry multiplier")
 
     def _acquire(self, base: int) -> int:
-        if self.stride_log + 2 >= self.width:
+        if self.stride_log >= 1 and self.stride_log + 2 >= self.width:
             return 1
         return pow(base, 1 << self.stride_log, 1 << self.width)
 

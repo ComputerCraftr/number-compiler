@@ -250,6 +250,8 @@ def test_carry_sections_issue_only_requested_unit_phases() -> None:
     foreign_stride = coupled_carry_cartier._CoupledStride(8, 3)
     with pytest.raises(ValueError, match="another ring or exponent"):
         coupled_carry_cartier.coupled_bits(9, ((3, 7),), 0, 2, stride=foreign_stride)
+    unit_stride = coupled_carry_cartier._CoupledStride(2, 0)
+    assert (unit_stride.multiplier(3), unit_stride.multiplier(5)) == (3, 1)
 
 
 def test_native_sparse_fallback_receives_the_same_bounded_stride_action(
