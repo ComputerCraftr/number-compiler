@@ -571,15 +571,11 @@ class PrimePrefixRank:
         self,
     ) -> tuple[int, int, int | None, int | None, int, int, int]:
         if self._lease is None or self._cache_start is None:
-            # This owner has no lease, so it did not snapshot retained cache
-            # occupancy. Its local lookup and publication counts are zero.
             return 0, 0, None, None, 0, 0, 0
         current = self._lease.stats()
         return (
             current.hits - self._cache_start.hits,
             current.misses - self._cache_start.misses,
-            # Snapshot while this request owns its lease: payloads, partition
-            # pins, and lease authorities are all retained cache entries.
             current.entries + current.lease_partitions + current.active_leases,
             current.bytes,
             current.evictions - self._cache_start.evictions,
