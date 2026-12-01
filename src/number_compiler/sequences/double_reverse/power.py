@@ -801,6 +801,11 @@ class DoubleReverseTerm(DoubleReverseBankMixin):
         root = self.endpoint_root()
         return self._digit_at_root(root, position)
 
+    def read_digit_band(self, start: int, count: int) -> tuple[int, ...]:
+        from .translated_source import read_digit_band
+
+        return read_digit_band(self, start, count)
+
     def symbol_at(self, root: int, position: int) -> int:
         return symbol_at(self._arena, root, position)
 

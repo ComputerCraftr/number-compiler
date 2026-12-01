@@ -948,14 +948,14 @@ class FiveReverseTerm:
 
     def digit(self, index: int) -> int:
         """Return a zero-extended digit in units-first order."""
-        index = require_integer(index, "digit coordinate", 0)
+        return self.read_digit_band(index, 1)[0]
+
+    def read_digit_band(self, start: int, count: int) -> tuple[int, ...]:
+        start = require_integer(start, "digit coordinate", 0)
+        count = require_integer(count, "digit band width", 1, self.max_state_bits)
         with self._lock:
-            return self._adapter.digit(
-                self._source,
-                index,
-                self._scratch_owner,
-                self._endpoint_value,
-                use_receiver=self._endpoint is None,
+            return self._adapter.read_digit_band(
+                self._source, start, count, self._scratch_owner, self._endpoint_value
             )
 
     def dispose(self) -> None:
@@ -968,7 +968,9 @@ class FiveReverseTerm:
                     (
                         self._scheduler.dispose_source_images,
                         self._release_guarded_window,
-                        self._adapter.release_pointed_digit,
+                        lambda: self._adapter.release_pointed_digit(
+                            self._scratch_owner
+                        ),
                         lambda: self.resource_ledger.mark_disposed(self._scratch_owner),
                     )
                 )

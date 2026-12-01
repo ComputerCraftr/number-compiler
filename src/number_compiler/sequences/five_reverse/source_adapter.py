@@ -21,6 +21,7 @@ from number_compiler.resources.ledger import ResourceLedger
 
 if TYPE_CHECKING:
     from .term import FiveReverseTerm
+    from .translated_run import FiveTranslatedRun
     from .two_ended import FiveEdgeOwner
 
 
@@ -78,6 +79,8 @@ class FiveReverseSourceAdapter:
         self.issuer = issuer
         self._pointed: tuple[int, int, int] | None = None
         self._edges: FiveEdgeOwner | None = None
+        self._translation: FiveTranslatedRun | None = None
+        self._translation_checked = False
 
     def validate_source(self, source: object) -> None:
         if (
@@ -125,7 +128,10 @@ class FiveReverseSourceAdapter:
             self._pointed = position, digit, scratch_owner
         return digit
 
-    def release_pointed_digit(self) -> None:
+    def release_pointed_digit(self, scratch_owner: int) -> None:
+        if self._translation is not None:
+            self.ledger.release(scratch_owner, entries=1, nodes=5)
+            self._translation = None
         if self._pointed is not None:
             self.ledger.release(self._pointed[2], entries=1, nodes=3)
             self._pointed = None
@@ -163,37 +169,55 @@ class FiveReverseSourceAdapter:
             scratch_owner,
         )
 
-    def digit(
+    def read_digit_band(
         self,
         source: FiveReverseSource,
-        position: int,
+        start: int,
+        count: int,
         scratch_owner: int,
         endpoint: Callable[[], int],
-        *,
-        use_receiver: bool,
-    ) -> int:
-        if use_receiver:
-            pointed = self.pointed_digit(source, position, scratch_owner)
-            if pointed is not None:
-                return pointed
-            if self._edges is not None:
-                self.validate_source(source)
-                digit = self._edges.initial_digit(
-                    source,
-                    self.term.generation,
-                    self.term.max_steps,
-                    self.term.max_state_bits,
-                    scratch_owner,
-                    position,
-                )
-                if digit is not None:
-                    return digit
+    ) -> tuple[int, ...]:
+        self.term.check_open()
+        self.validate_source(source)
+        if self.term._endpoint is None:
+            if not self._translation_checked:
+                from .translated_run import issue_five_translated_run
+
+                self._translation = issue_five_translated_run(self, scratch_owner)
+                self._translation_checked = True
+            translation = self._translation
+            if translation is not None:
+                band = translation.read(start, count, self.term.generation // 2)
+                if band is not None:
+                    if count == 1:
+                        self.ledger.bump("reflected_strip_digit_hits")
+                    else:
+                        self.ledger.bump("reflected_strip_band_hits")
+                        self.ledger.bump("reflected_strip_band_digits", count)
+                    return band
+            if count == 1:
+                pointed = self.pointed_digit(source, start, scratch_owner)
+                if pointed is None and self._edges is not None:
+                    pointed = self._edges.initial_digit(
+                        source,
+                        self.term.generation,
+                        self.term.max_steps,
+                        self.term.max_state_bits,
+                        scratch_owner,
+                        start,
+                    )
+                if pointed is not None:
+                    return (pointed,)
         value = endpoint()
-        for _ in range(position):
+        for _ in range(start):
             value //= 10
             if value == 0:
-                return 0
-        return value % 10
+                break
+        digits = []
+        for _ in range(count):
+            value, digit = divmod(value, 10)
+            digits.append(digit)
+        return tuple(digits)
 
     def validate_payload(self, payload: object) -> None:
         if type(payload) is not int or payload < 0:

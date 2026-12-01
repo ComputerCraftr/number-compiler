@@ -415,6 +415,12 @@ class ProjectedNumberTerm:
             self.payload.term.prepare_recursive_source_authority()
         return self._digit_source_only(index)
 
+    def read_digit_band(self, start: int, count: int) -> tuple[int, ...]:
+        """Read a units-first digit band from a decimal reversal source."""
+        if isinstance(self.payload, (DoubleReverseTermPayload, FiveReverseTermPayload)):
+            return self.payload.term.read_digit_band(start, count)
+        raise TypeError(f"{self.family} term has no digit-band projection")
+
     @source_reads_only
     def _digit_source_only(self, index: int) -> int:
         index = require_integer(index, "digit coordinate")

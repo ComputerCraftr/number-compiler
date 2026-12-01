@@ -119,3 +119,17 @@ def admits_translating_strip(
         else "reflected_strip_guard_refusals"
     )
     return result.translates
+
+
+def translated_source_range(
+    lowest_chart: int, highest_chart: int, pairs: int, begin: int, end: int
+) -> tuple[int, int] | None:
+    """Pull an inclusive MSD chart range into the checked source interval."""
+    if lowest_chart - pairs < begin or highest_chart + pairs >= end:
+        return None
+    return lowest_chart + pairs, highest_chart + pairs + 1
+
+
+def constant_translates(multiplier: int, digit: int) -> bool:
+    """Check the only seam of a uniform repeat."""
+    return _local(multiplier, digit, digit, digit) == digit

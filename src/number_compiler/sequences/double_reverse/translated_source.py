@@ -6,8 +6,10 @@ from typing import TYPE_CHECKING
 
 from number_compiler.arithmetic.automata.reflected_translation import (
     admits_translating_strip,
+    translated_source_range,
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.sequences.double_reverse.stencil_moore import DIGIT_STENCIL_MOORE
 from number_compiler.sequences.double_reverse.temporal_hashlife_borders import (
     edge_phase,
@@ -86,3 +88,40 @@ def translated_stencil(
         digit % 5,
         DIGIT_STENCIL_MOORE["joint"].classes[digit],
     )
+
+
+def translated_band(
+    term: DoubleReverseTerm, start: int, count: int
+) -> tuple[int, ...] | None:
+    """Read a whole LSD window before any source child or output row."""
+    phase = term._source.translating_phase
+    if phase is None:
+        return None
+    half = term.generation // 2
+    source_width = len(term.source_digits)
+    left, right = growth_ports(phase, half)
+    if term._adapter.width_bits(source_width + left + right) > term.max_state_bits:
+        return None
+    chart = source_width + right - 1 - start
+    interval = translated_source_range(
+        chart - count + 1, chart, half, 4, source_width - 4
+    )
+    if interval is None:
+        return None
+    # Validate the live owner before reading the corresponding source tuple.
+    term._adapter.temporal_hashlife.scoped_handle(term._source.root)
+    lo, hi = interval
+    term._ledger.bump("reflected_strip_band_hits")
+    term._ledger.bump("reflected_strip_band_digits", count)
+    return term.source_digits[source_width - hi : source_width - lo]
+
+
+def read_digit_band(term: DoubleReverseTerm, start: int, count: int) -> tuple[int, ...]:
+    """Return the requested physical digits in units-first order."""
+    start = require_integer(start, "digit coordinate", 0)
+    count = require_integer(count, "digit band width", 1, term.max_state_bits)
+    term.validate_source_binding()
+    result = translated_band(term, start, count)
+    if result is not None:
+        return result
+    return tuple(term.digit(start + offset) for offset in range(count))
