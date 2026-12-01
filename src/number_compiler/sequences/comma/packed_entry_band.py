@@ -69,6 +69,14 @@ class PackedEntryBand(NamedTuple):
             (self.top, self.top + 1, bytes((self.leading,))),
         )
 
+    def digit(self, position: int) -> int:
+        if position < self.shift:
+            return self.low[position] if position < len(self.low) else -9 * self.carry
+        offset = position - self.shift
+        if offset < len(self.high):
+            return self.high[offset]
+        return self.leading if position == self.top else 0
+
     def read(self, start: int, count: int) -> bytes:
         stop = start + count
         if len(self.low) <= start and stop <= self.shift:
@@ -192,19 +200,21 @@ def read_entry_band(
     reservation = owner._decimal_reservation
     if reservation is None:
         raise PermissionError("packed band has no Entry reservation")
-    nodes = 8 + 2 * count
-    try:
-        reservation.reserve(nodes=nodes)
-    except BlockContextBudgetExceeded:
-        return None
+    nodes = 0 if count == 1 else 8 + 2 * count
+    if nodes:
+        try:
+            reservation.reserve(nodes=nodes)
+        except BlockContextBudgetExceeded:
+            return None
     try:
         band = issued_entry_band(owner, view)
         if band is None:
             return None
         owner._charge((count + 15) // 16)
-        result = tuple(band.read(start, count))
+        result = (band.digit(start),) if count == 1 else tuple(band.read(start, count))
         band.source.require_active()
         owner.ledger.bump(keys.COMMA_DECIMAL_ENTRY_BAND_READS)
         return result
     finally:
-        reservation.release(nodes=nodes)
+        if nodes:
+            reservation.release(nodes=nodes)
