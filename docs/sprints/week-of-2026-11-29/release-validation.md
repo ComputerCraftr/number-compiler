@@ -89,6 +89,32 @@ poison and entry-point controls. The exact-once diagnostic is in
 `release-correctness-followup-20261130/weighted-retry`. An earlier collection
 attempt in that follow-up used a stale Q19 selector and did not complete.
 
+## November 30 reporting audit
+
+Three agents worked on the shared CLI and Python schema, family telemetry,
+and matrix and proof packets. The integrated changes preserve work from its
+issuing owner and keep unavailable counters nullable. The matrix fixtures
+distinguish direct issuance, source-certified joins, sparse compositions and
+digit folds. The inventory records field units and compatibility changes.
+[Production reporting inventory](../../reporting-inventory.md)
+
+Fresh Linux x86-64 native and pure wheels from `a69c31c1` passed package and
+installed reporting controls. The installed F6 certificate reported 61
+specialization squarings. The installed prime selection at zero-based index
+10,000 returned 104743 through both backends. The native wheel recorded
+17,267 native budget units and a 508-row peak. The pure wheel recorded 200
+successor scheduler operations. These are different units. Both wheels
+preserved the requested value on the CF and OEIS controls.
+
+At `f70e1de3`, 139 guarded focused tests passed, including line cap and
+duplicate-logic checks. The unfiltered Python stage recorded exactly one
+outcome for each of 17,460 tests in 244.82 s at 3.50 GiB peak sampled Linux
+RSS plus swap. It had 17,444 passes, the same five source-seven and Mersenne
+11/13 failures, and 11 existing platform skips. The docs and proof-index
+checks passed. The tested runtime is byte-identical to the wheel revision.
+Local receipts and the static ledger-key reference index are under
+`reporting-audit-20261130`.
+
 ## Remaining work
 
 Full release acceptance remains open. The proof obligations listed above

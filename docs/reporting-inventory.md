@@ -145,3 +145,12 @@ old Fermat conditional-port declaration `matrix_join_contract`. It exposes
 CF's version-2 work record uses `matrix_joins` for matrix products and
 `digit_folds` for coefficient steps. The predictive 2rev10 packet has a single
 exact target border and identifies how each side was obtained. [Metrics reference](metrics.md)
+
+## Audit coverage
+
+The inventory groups the checked reporting surfaces by owner. Individual
+traces remain open for some nested optional packets and dynamically emitted
+or compatibility-only ledger keys. The static reference index in the dated
+validation record identifies candidates for review. A missing direct writer
+alone does not establish that a key is dead.
+[Dated reporting validation](sprints/week-of-2026-11-29/release-validation.md#november-30-reporting-audit)
