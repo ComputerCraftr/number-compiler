@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -71,14 +72,16 @@ def _join(arena: OrientedFiniteActionArena, left: _Pairs, right: _Pairs) -> _Pai
     return _Pairs(left.length + right.length, left.first, right.last, *actions)
 
 
-def _repeat(arena: OrientedFiniteActionArena, value: _Pairs, count: int) -> _Pairs:
+def _repeat(
+    join: Callable[[_Pairs, _Pairs], _Pairs], value: _Pairs, count: int
+) -> _Pairs:
     result = _EMPTY
     while count:
         if count & 1:
-            result = _join(arena, result, value)
+            result = join(result, value)
         count >>= 1
         if count:
-            value = _join(arena, value, value)
+            value = join(value, value)
     return result
 
 
@@ -157,7 +160,9 @@ def issue_defect_edge(
     grammar_work = sum(
         node.count.bit_length() for node in nodes if node.kind == "REPEAT"
     )
-    bound = 2 * len(nodes) + 2 * grammar_work + 2 * len(digits).bit_length()
+    # A range has at most two partial paths through each grammar level;
+    # full siblings and binary repeat folds account for the remaining factor.
+    bound = 8 * len(nodes) + 8 * grammar_work + 8 * len(digits).bit_length()
     try:
         with term._ledger.reservation(
             term._scratch_owner, entries=8 * bound + 1200, nodes=100 * bound + 2400
@@ -170,7 +175,7 @@ def issue_defect_edge(
                 return _join(arena, left, right)
 
             def repeat(value: _Pairs, count: int) -> _Pairs:
-                return _repeat(arena, value, count)
+                return _repeat(join, value, count)
 
             def terminal(digit: int) -> _Pairs:
                 return _Pairs(1, digit, digit, None, None)
