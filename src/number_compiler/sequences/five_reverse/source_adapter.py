@@ -130,7 +130,9 @@ class FiveReverseSourceAdapter:
 
     def release_pointed_digit(self, scratch_owner: int) -> None:
         if self._translation is not None:
-            self.ledger.release(scratch_owner, entries=1, nodes=5)
+            self.ledger.release(
+                scratch_owner, entries=1, nodes=self._translation.retained_nodes
+            )
             self._translation = None
         if self._pointed is not None:
             self.ledger.release(self._pointed[2], entries=1, nodes=3)
@@ -187,6 +189,10 @@ class FiveReverseSourceAdapter:
                 self._translation_checked = True
             translation = self._translation
             if translation is not None:
+                if translation.source is not source:
+                    raise ValueError(
+                        "five-reversal translated strip belongs to another source"
+                    )
                 band = translation.read(start, count, self.term.generation // 2)
                 if band is not None:
                     if count == 1:

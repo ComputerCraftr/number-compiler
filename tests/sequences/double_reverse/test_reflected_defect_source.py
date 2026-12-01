@@ -68,8 +68,10 @@ def test_source_defect_projects_only_edge_without_temporal_rows(
         for _ in range(2):
             assert term.digit(position) == pair % 10
             assert term.digit(position + 1) == pair // 10
+            assert term.read_digit_band(position, 2) == (pair % 10, pair // 10)
         after = term.resource_ledger.counters
         assert after["reflected_strip_defect_hits"] == 4
+        assert after["reflected_strip_defect_band_hits"] == 2
         assert (
             after["reflected_strip_defect_nodes"]
             == before["reflected_strip_defect_nodes"]

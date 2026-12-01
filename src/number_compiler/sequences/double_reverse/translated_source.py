@@ -60,51 +60,61 @@ def admit_source_strip(term: DoubleReverseTerm) -> None:
             object.__setattr__(term._source, "defect_edge", receipt)
 
 
-def translated_stencil(
-    term: DoubleReverseTerm, position: int
-) -> PointedDigitStencil | None:
-    """Read an interior demanded digit while the certified causal cone fits."""
+def _source_cut(
+    term: DoubleReverseTerm, start: int, count: int
+) -> tuple[int, int, tuple[int, ...], bool] | None:
     phase = term._source.translating_phase
     if phase is None:
         receipt = term._source.defect_edge
         if receipt is None:
             return None
         phase, low, width, pair = receipt
-        if position not in (low, low + 1):
+        offset = start - low
+        if offset < 0 or offset + count > 2:
             return None
-        digit = pair % 10 if position == low else pair // 10
-        term._ledger.bump("reflected_strip_defect_hits")
-        return PointedDigitStencil(
-            term._adapter.temporal_hashlife.scoped_handle(term._source.root),
-            term.generation // 2,
-            phase,
-            (phase + term.generation) % 4,
-            width,
-            width - position - 1,
-            digit,
-            int(digit >= 5),
-            digit % 5,
-            DIGIT_STENCIL_MOORE["joint"].classes[digit],
-        )
-    half = term.generation // 2
+        return phase, width, (pair % 10, pair // 10)[offset : offset + count], True
+
+    pairs = term.generation // 2
     source_width = len(term.source_digits)
-    left, right = growth_ports(phase, half)
+    left, right = growth_ports(phase, pairs)
     width = source_width + left + right
-    chart = source_width + right - 1 - position
-    source_index = chart + half
-    if (
-        chart - half < 4
-        or source_index >= source_width - 4
-        or term._adapter.width_bits(width) > term.max_state_bits
-    ):
+    if term._adapter.width_bits(width) > term.max_state_bits:
         return None
-    digit = term.source_digits[source_width - 1 - source_index]
-    term._ledger.bump("reflected_strip_digit_hits")
-    return PointedDigitStencil(
-        term._adapter.temporal_hashlife.scoped_handle(term._source.root),
-        half,
+    # The checked C0 growth ports locate the final physical LSD in the
+    # original MSD chart. The translated coefficient is h columns farther
+    # into the original word, providing its radius-one cone fits that strip.
+    chart = source_width + right - 1 - start
+    interval = translated_source_range(
+        chart - count + 1, chart, pairs, 4, source_width - 4
+    )
+    if interval is None:
+        return None
+    lo, hi = interval
+    return (
         phase,
-        (phase + 2 * half) % 4,
+        width,
+        term.source_digits[source_width - hi : source_width - lo],
+        False,
+    )
+
+
+def translated_stencil(
+    term: DoubleReverseTerm, position: int
+) -> PointedDigitStencil | None:
+    """Read a point while the source-issued transfer covers its physical cut."""
+    result = _source_cut(term, position, 1)
+    if result is None:
+        return None
+    phase, width, (digit,), defect = result
+    source = term._adapter.temporal_hashlife.scoped_handle(term._source.root)
+    term._ledger.bump(
+        "reflected_strip_defect_hits" if defect else "reflected_strip_digit_hits"
+    )
+    return PointedDigitStencil(
+        source,
+        term.generation // 2,
+        phase,
+        (phase + term.generation) % 4,
         width,
         width - position - 1,
         digit,
@@ -117,27 +127,17 @@ def translated_stencil(
 def translated_band(
     term: DoubleReverseTerm, start: int, count: int
 ) -> tuple[int, ...] | None:
-    """Read a whole LSD window before any source child or output row."""
-    phase = term._source.translating_phase
-    if phase is None:
+    """Read the whole demanded band ahead of child or endpoint construction."""
+    result = _source_cut(term, start, count)
+    if result is None:
         return None
-    half = term.generation // 2
-    source_width = len(term.source_digits)
-    left, right = growth_ports(phase, half)
-    if term._adapter.width_bits(source_width + left + right) > term.max_state_bits:
-        return None
-    chart = source_width + right - 1 - start
-    interval = translated_source_range(
-        chart - count + 1, chart, half, 4, source_width - 4
-    )
-    if interval is None:
-        return None
-    # Validate the live owner before reading the corresponding source tuple.
+    _, _, digits, defect = result
     term._adapter.temporal_hashlife.scoped_handle(term._source.root)
-    lo, hi = interval
-    term._ledger.bump("reflected_strip_band_hits")
+    term._ledger.bump(
+        "reflected_strip_defect_band_hits" if defect else "reflected_strip_band_hits"
+    )
     term._ledger.bump("reflected_strip_band_digits", count)
-    return term.source_digits[source_width - hi : source_width - lo]
+    return digits
 
 
 def read_digit_band(term: DoubleReverseTerm, start: int, count: int) -> tuple[int, ...]:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 from number_compiler.arithmetic.automata.reflected_translation import (
     constant_translates,
@@ -13,13 +13,16 @@ from number_compiler.arithmetic.automata.reflected_translation import (
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 
 if TYPE_CHECKING:
-    from .source_adapter import FiveReverseSourceAdapter
+    from .source_adapter import FiveReverseSource, FiveReverseSourceAdapter
 
 
 @dataclass(frozen=True, slots=True)
 class FiveTranslatedRun:
     """The closed uniform strip and its MSD chart coordinates."""
 
+    retained_nodes: ClassVar[int] = 6
+
+    source: FiveReverseSource
     width: int
     begin: int
     end: int
@@ -66,9 +69,11 @@ def issue_five_translated_run(
             begin = len(word[:middle].rstrip(marker))
             end = len(word) - len(word[middle:].lstrip(marker))
             if digit and end - begin > 2 * ticks and constant_translates(5, digit):
-                ledger.reserve(scratch_owner, entries=1, nodes=5)
+                ledger.reserve(
+                    scratch_owner, entries=1, nodes=FiveTranslatedRun.retained_nodes
+                )
                 ledger.bump("reflected_strip_guard_admissions")
-                return FiveTranslatedRun(len(word), begin, end, digit)
+                return FiveTranslatedRun(adapter.source, len(word), begin, end, digit)
     except BlockContextBudgetExceeded:
         ledger.bump("reflected_strip_guard_budget_refusals")
     ledger.bump("reflected_strip_guard_refusals")
