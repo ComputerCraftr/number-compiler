@@ -106,8 +106,16 @@ def check_supplied_fold() -> None:
 
 
 def check_unwrapped_ports() -> None:
-    with patch.object(
-        source_matrix, "source_residue", side_effect=AssertionError("source replay")
+    with (
+        patch.object(
+            source_matrix, "source_residue", side_effect=AssertionError("source replay")
+        ),
+        patch.object(
+            FermatNumberSpec, "materialize", side_effect=AssertionError("endpoint")
+        ),
+        patch.object(
+            MersenneNumberSpec, "materialize", side_effect=AssertionError("endpoint")
+        ),
     ):
         fermat = FermatNumberSpec(10**9).power_stable_unwrapped_radix_port(4, 8)
         mersenne = MersenneNumberSpec(1 << 16).power_stable_unwrapped_radix_port(2, 8)
