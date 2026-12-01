@@ -67,6 +67,7 @@ class DoubleReverseSource:
     issuer: ArenaToken
     seed: int
     root: int
+    translating_phase: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

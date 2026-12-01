@@ -42,6 +42,7 @@ class TemporalConstruction:
     five_reverse_work: tuple[tuple[str, int], ...] | None = None
     native_reverse_work: tuple[tuple[str, int], ...] | None = None
     packed_diagonal_work: tuple[tuple[str, int], ...] | None = None
+    reflected_strip_work: tuple[tuple[str, int], ...] | None = None
 
 
 @dataclass(frozen=True, slots=True)

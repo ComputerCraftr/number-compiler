@@ -1,0 +1,84 @@
+"""Source-issued translating strips with exact physical boundary alignment."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from number_compiler.arithmetic.automata.reflected_translation import (
+    admits_translating_strip,
+)
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.sequences.double_reverse.stencil_moore import DIGIT_STENCIL_MOORE
+from number_compiler.sequences.double_reverse.temporal_hashlife_borders import (
+    edge_phase,
+    growth_ports,
+)
+from number_compiler.sequences.double_reverse.temporal_hashlife_types import (
+    PointedDigitStencil,
+)
+
+if TYPE_CHECKING:
+    from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
+
+
+def admit_source_strip(term: DoubleReverseTerm) -> None:
+    """Issue a source-bound translation certificate, including grammar seams."""
+    digits = term.source_digits
+    if (
+        term.generation < 16
+        or term.generation % 2
+        or len(digits) <= term.generation + 12
+    ):
+        return
+    phase = edge_phase((digits[-1], digits[-2]), (digits[1], digits[0]))
+    if phase is None:
+        return
+    try:
+        admitted = admits_translating_strip(
+            term._arena,
+            term._source.root,
+            2,
+            3,
+            len(digits) - 3,
+            term._ledger,
+            term._scratch_owner,
+        )
+    except BlockContextBudgetExceeded:
+        return
+    if admitted:
+        object.__setattr__(term._source, "translating_phase", phase)
+
+
+def translated_stencil(
+    term: DoubleReverseTerm, position: int
+) -> PointedDigitStencil | None:
+    """Read an interior demanded digit while the certified causal cone fits."""
+    phase = term._source.translating_phase
+    if phase is None:
+        return None
+    half = term.generation // 2
+    source_width = len(term.source_digits)
+    left, right = growth_ports(phase, half)
+    width = source_width + left + right
+    chart = source_width + right - 1 - position
+    source_index = chart + half
+    if (
+        chart - half < 4
+        or source_index >= source_width - 4
+        or term._adapter.width_bits(width) > term.max_state_bits
+    ):
+        return None
+    digit = term.source_digits[source_width - 1 - source_index]
+    term._ledger.bump("reflected_strip_digit_hits")
+    return PointedDigitStencil(
+        term._adapter.temporal_hashlife.scoped_handle(term._source.root),
+        half,
+        phase,
+        (phase + 2 * half) % 4,
+        width,
+        width - position - 1,
+        digit,
+        int(digit >= 5),
+        digit % 5,
+        DIGIT_STENCIL_MOORE["joint"].classes[digit],
+    )

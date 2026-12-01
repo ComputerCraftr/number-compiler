@@ -1,0 +1,116 @@
+"""Ordered source-strip certification for the reflected decimal local rule."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from number_compiler.arithmetic.automata.slp_interval import (
+    SLPNodeArena,
+    fold_slp_dag,
+    fold_slp_interval,
+)
+from number_compiler.resources.ledger import ResourceLedger
+
+
+@dataclass(frozen=True, slots=True)
+class _Strip:
+    length: int
+    first: tuple[int, ...]
+    last: tuple[int, ...]
+    translates: bool
+
+
+_EMPTY = _Strip(0, (), (), True)
+
+
+def _local(multiplier: int, left: int, middle: int, right: int) -> int:
+    first = multiplier * middle % 10 + multiplier * left // 10
+    second = multiplier * right % 10 + multiplier * middle // 10
+    return multiplier * first % 10 + multiplier * second // 10
+
+
+def _join(multiplier: int, left: _Strip, right: _Strip) -> _Strip:
+    if not left.length:
+        return right
+    if not right.length:
+        return left
+    seam = left.last + right.first
+    start = len(left.last)
+    valid = left.translates and right.translates
+    for center in (start - 1, start):
+        if 0 < center < len(seam) - 1:
+            a, b, c = seam[center - 1 : center + 2]
+            valid = valid and _local(multiplier, a, b, c) == c
+    return _Strip(
+        left.length + right.length,
+        (left.first + right.first)[:2],
+        (left.last + right.last)[-2:],
+        valid,
+    )
+
+
+def _repeat(multiplier: int, value: _Strip, count: int) -> _Strip:
+    result = _EMPTY
+    while count:
+        if count & 1:
+            result = _join(multiplier, result, value)
+        count >>= 1
+        if count:
+            value = _join(multiplier, value, value)
+    return result
+
+
+def admits_translating_strip(
+    arena: SLPNodeArena,
+    root: int,
+    multiplier: int,
+    begin: int,
+    end: int,
+    ledger: ResourceLedger,
+    scratch_owner: int,
+) -> bool:
+    """Check all local triples, including grammar joins, in one source interval."""
+    if multiplier not in (2, 5):
+        raise ValueError("unsupported reflected multiplier")
+    length = arena.nodes[root].length
+    if not 0 <= begin < end <= length:
+        raise ValueError("source strip outside its grammar")
+    bound = len(arena.nodes) + 1
+    with ledger.reservation(scratch_owner, entries=4 * bound, nodes=12 * bound):
+
+        def join(left: _Strip, right: _Strip) -> _Strip:
+            return _join(multiplier, left, right)
+
+        def repeat(value: _Strip, count: int) -> _Strip:
+            return _repeat(multiplier, value, count)
+
+        def terminal(digit: int) -> _Strip:
+            return _Strip(1, (digit,), (digit,), True)
+
+        summaries = fold_slp_dag(
+            arena,
+            root,
+            empty_value=_EMPTY,
+            terminal_value=terminal,
+            concatenate=join,
+            repeat=repeat,
+            on_reduce=lambda _node: ledger.bump("reflected_strip_guard_nodes"),
+        )
+        result = fold_slp_interval(
+            arena,
+            root,
+            begin,
+            end,
+            identity=_EMPTY,
+            length=lambda node: arena.nodes[node].length,
+            full_value=lambda node, _reverse: summaries[node],
+            compose=join,
+            repeat=repeat,
+            on_visit=lambda: ledger.bump("reflected_strip_guard_interval_visits"),
+        )
+    ledger.bump(
+        "reflected_strip_guard_admissions"
+        if result.translates
+        else "reflected_strip_guard_refusals"
+    )
+    return result.translates

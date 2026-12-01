@@ -1,0 +1,159 @@
+"""Literal controls for source-issued translating decimal strips."""
+
+from __future__ import annotations
+
+import json
+from random import Random
+
+import pytest
+
+from number_compiler.api.cli import main
+from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
+from number_compiler.arithmetic.automata.reflected_translation import (
+    admits_translating_strip,
+)
+from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
+from number_compiler.sequences.double_reverse.source_adapter import (
+    DoubleReverseSourceAdapter,
+)
+from number_compiler.sequences.double_reverse.temporal_hashlife_borders import (
+    growth_ports,
+)
+
+
+def _source(first: str, last: str, choices: list[int]) -> str:
+    tiles = ("029703297", "029702967")
+    return first + "".join(tiles[choice] for choice in choices) + last
+
+
+def _literal(source: str, ticks: int) -> str:
+    value = int(source)
+    for _ in range(ticks):
+        value = 2 * int(str(value)[::-1])
+    return str(value)
+
+
+@pytest.mark.parametrize(
+    "edges", (("17", "42"), ("17", "68"), ("48", "42"), ("49", "88"))
+)
+@pytest.mark.parametrize("ticks", (16, 32, 64, 128))
+def test_source_strip_projects_physical_digits_without_temporal_rows(
+    edges: tuple[str, str], ticks: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rng = Random(ticks + int(edges[0] + edges[1]))
+    choices = [rng.randrange(2) for _ in range(50)]
+    assert len(set(choices)) == 2
+    source = _source(*edges, choices)
+    expected = _literal(source, ticks)
+    term = DoubleReverseTerm(int(source), ticks)
+    try:
+        assert term._source.translating_phase is not None
+        phase = term._source.translating_phase
+        half = ticks // 2
+        left, right = growth_ports(phase, half)
+        assert len(expected) == len(source) + left + right
+
+        def forbidden(*_args: object, **_kwargs: object) -> int:
+            pytest.fail("translated projection constructed a temporal row")
+
+        monkeypatch.setattr(DoubleReverseSourceAdapter, "_apply_word", forbidden)
+        chart = len(source) // 2
+        position = len(source) + right - 1 - chart
+        for p in range(position, position + 8):
+            assert term.digit(p) == int(expected[-1 - p])
+        stencil = term.pointed_stencil(position)
+        assert stencil.digit == int(expected[-1 - position])
+        assert stencil.width == len(expected)
+        assert stencil.prefix_steps == 0
+        assert term.resource_ledger.counters["reflected_strip_digit_hits"] == 9
+        assert term.resource_ledger.counters["reflected_strip_guard_admissions"] == 1
+        assert term._image is None
+    finally:
+        term.dispose()
+
+
+def test_strip_checks_slp_repeat_and_joins() -> None:
+    ledger = ResourceLedger()
+    arena = LedgerSLPArena(ledger, "test-translation", "double_reverse")
+    scratch = ledger.register("test-translation-scratch", "temporary_work")
+    try:
+        good = arena.word(tuple(map(int, "029703297")))
+        joined = arena.repeat(good, 32)
+        assert admits_translating_strip(
+            arena, joined, 2, 0, arena.nodes[joined].length, ledger, scratch
+        )
+        bad = arena.concat(good, arena.word((9, 9, 9)))
+        assert not admits_translating_strip(
+            arena, bad, 2, 0, arena.nodes[bad].length, ledger, scratch
+        )
+    finally:
+        arena.dispose()
+        ledger.mark_disposed(scratch)
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_guard_refuses_mutated_seam_and_preserves_exact_fallback() -> None:
+    source = _source("17", "42", [0, 1] * 22)
+    altered = source[:75] + "5555" + source[79:]
+    term = DoubleReverseTerm(int(altered), 32)
+    try:
+        assert term._source.translating_phase is None
+        expected = _literal(altered, 32)
+        assert term.digit(60) == int(expected[-61])
+        assert "reflected_strip_digit_hits" not in term.resource_ledger.counters
+        assert term.resource_ledger.counters["reflected_strip_guard_refusals"] == 1
+    finally:
+        term.dispose()
+
+
+def test_mutated_issued_source_is_rejected() -> None:
+    source = _source("17", "42", [0, 1] * 22)
+    term = DoubleReverseTerm(int(source), 32)
+    try:
+        assert term._source.translating_phase is not None
+        object.__setattr__(term._source, "translating_phase", 3)
+        with pytest.raises(ValueError, match="source binding"):
+            term.digit(100)
+    finally:
+        term.dispose()
+
+
+def test_cli_stencil_reports_real_source_admission(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    source = _source("17", "42", [index.bit_count() % 2 for index in range(40)])
+    expected = _literal(source, 64)
+    phase = 1
+    _left, right = growth_ports(phase, 32)
+    position = len(source) + right - 1 - len(source) // 2
+    assert (
+        main(
+            [
+                "2rev10",
+                "--seed",
+                source,
+                "--nth",
+                "64",
+                "--no-value",
+                "--info",
+                "spatial.stencil",
+                "--spatial-stencil-position",
+                str(position),
+                "--info",
+                "metrics",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
+    packet = json.loads(capsys.readouterr().out)
+    assert packet["info"]["spatial.stencil"]["digit"] == int(expected[-1 - position])
+    work = dict(
+        packet["info"]["metrics"]["execution_metrics"]["construction"][
+            "reflected_strip_work"
+        ]
+    )
+    assert work["guard_admissions"] == 1 and work["digit_hits"] == 1
+    assert work["guard_nodes"] > 0

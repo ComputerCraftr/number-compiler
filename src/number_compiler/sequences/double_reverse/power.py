@@ -196,6 +196,9 @@ class DoubleReverseTerm(DoubleReverseBankMixin):
                 self._scratch_owner,
                 self._threshold_memo,
             ) = self._create_execution(rollback)
+            from .translated_source import admit_source_strip
+
+            admit_source_strip(self)
             self._image: SourceImageID | None = None
             self._carry_safety_owner = self._ledger.register(
                 f"double-reverse-{self._ledger.owner_count}-carry-safety",
@@ -230,7 +233,12 @@ class DoubleReverseTerm(DoubleReverseBankMixin):
                 self._threshold_memo,
                 self._adapter.temporal_hashlife,
                 self._adapter.temporal_memos,
-                (self._source.issuer, self._source.seed, self._source.root),
+                (
+                    self._source.issuer,
+                    self._source.seed,
+                    self._source.root,
+                    self._source.translating_phase,
+                ),
                 self._carry_safety_owner,
                 self._carry_safety_cache,
                 self.source_digits,
@@ -449,7 +457,8 @@ class DoubleReverseTerm(DoubleReverseBankMixin):
             or self._authority[9] is not self._adapter
             or self._authority[15] is not self._adapter.temporal_hashlife
             or self._authority[16] is not self._adapter.temporal_memos
-            or self._authority[17] != (source.issuer, source.seed, source.root)
+            or self._authority[17]
+            != (source.issuer, source.seed, source.root, source.translating_phase)
             or self._authority[18] != self._carry_safety_owner
             or self._authority[19] is not self._carry_safety_cache
             or self._authority[20] != self.source_digits
@@ -548,8 +557,14 @@ class DoubleReverseTerm(DoubleReverseBankMixin):
 
     def pointed_stencil(self, position: int) -> PointedDigitStencil:
         """Resolve one LSD-first digit from its certified local temporal cone."""
-        self.check_open()
+        self.validate_source_binding()
         position = require_integer(position, "digit coordinate")
+        if self._source.translating_phase is not None:
+            from .translated_source import translated_stencil
+
+            translated = translated_stencil(self, position)
+            if translated is not None:
+                return translated
         if self.generation < 2:
             raise UncertifiedPointedStencilError(
                 "pointed stencil requires at least two generations"
@@ -770,6 +785,12 @@ class DoubleReverseTerm(DoubleReverseBankMixin):
                 low_four = seed196_low_four_digits_at_even_generation(self.generation)
                 place = (1, 10, 100, 1000)[position]
                 return (low_four // place) % 10
+        if self._source.translating_phase is not None:
+            from .translated_source import translated_stencil
+
+            translated = translated_stencil(self, position)
+            if translated is not None:
+                return translated.digit
         if self._image is not None:
             return self._digit_at_root(self.endpoint_root(), position)
         if self.generation >= 2:

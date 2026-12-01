@@ -541,6 +541,7 @@ def collect_temporal_diagnostics(
             packed_diagonal_work=_named_work(
                 counters, "double_reverse_packed_diagonal_"
             ),
+            reflected_strip_work=_named_work(counters, "reflected_strip_"),
         ),
         demand=TemporalDemand(
             point_requests=_count(counters, _shared_keys.TEMPORAL_POINT_REQUESTS),
