@@ -23,3 +23,7 @@ session Five_Reverse in five_reverse = Shared_Carry_Dynamics +
     Five_Reverse_Bounds
     Five_Reverse_Window_Consumer
     Five_Reverse_Ordered_Band
+
+session Five_Reverse_Selected_Pair_Check in selected_pair = Five_Reverse +
+  options [document = false, quick_and_dirty = false]
+  theories Five_Reverse_Selected_Pair
