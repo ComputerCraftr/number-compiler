@@ -5,7 +5,7 @@ from typing import Never
 
 import pytest
 
-from number_compiler.api.number_api import NumberCompiler
+from number_compiler.api.number_api import NumberCompiler, PoweredProjectionMetrics
 from number_compiler.api.query_types import ReverseAddTermQuery
 from number_compiler.arithmetic.fields.radix import digits_lsd, value_from_lsd_digits
 from number_compiler.sequences.reverse_add.execution.extent import ReverseAddExtent
@@ -58,7 +58,7 @@ def test_huge_nth_term_construction_is_logarithmic_and_does_not_project() -> Non
 def test_number_api_keeps_reverse_add_width_exact_and_lazy() -> None:
     term = NumberCompiler().project(ReverseAddTermQuery(10**12, seed=196))
     assert isinstance(term.metrics.width, ReverseAddExtent)
-    assert term.metrics.projection_work is None
+    assert isinstance(term.metrics, PoweredProjectionMetrics)
     steps = term.metrics.construction_steps
     assert steps is not None and steps < 2 * (10**12).bit_length()
     from number_compiler.api.number_api import PoweredReverseAddTermPayload

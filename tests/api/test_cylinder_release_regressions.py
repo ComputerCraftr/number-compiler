@@ -209,11 +209,11 @@ def test_mirror_and_supplied_root_cli(capsys: pytest.CaptureFixture[str]) -> Non
     assert row["palindrome"] is False and any(row["value"]["coefficients"])
     assert "work_counters" not in row  # Work belongs to the requested metrics packet.
     work = info["metrics"]["execution_metrics"]
-    assert work["schema_version"] == 8
+    assert work["schema_version"] == 9
     assert work["construction"]["source_image_publications"] > 0
     assert work["projection"]["publications"] > 0
     assert work["resources"]["peak_nodes"] >= work["resources"]["nodes"] > 0
-    assert work["reporting"]["inspected_inventory_rows"] == 0
+    assert work["reporting"]["captured_counter_items"] > 0
     assert (
         main(
             [

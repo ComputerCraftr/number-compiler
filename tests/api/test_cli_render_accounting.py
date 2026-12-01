@@ -30,9 +30,7 @@ def test_render_accounting_matches_actual_output_without_reporting_work(
     term = NumberCompiler().project(query)
     before = cli_render.metrics_json(term)["execution_metrics"]
     assert is_string_object_mapping(before)
-    before_rendering = before["rendering"]
-    assert is_string_object_mapping(before_rendering)
-    assert before_rendering["requests"] is None
+    assert "rendering" not in before
     result = cli_render.render_value(term, output_base=base, max_bits=1000)
     first = cli_render.metrics_json(term)
     assert cli_render.metrics_json(term) == first

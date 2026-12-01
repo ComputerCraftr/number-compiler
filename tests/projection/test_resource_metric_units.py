@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 def assert_node_partition(
     metrics: LedgerMetrics | CollatzPhysicalBlockMetrics | ReverseAddPowerMetrics,
 ) -> None:
-    assert metrics.metrics_schema_version == 8
+    assert metrics.metrics_schema_version == 9
     assert metrics.resource_observed_nodes == (
         metrics.source_payload_nodes
         + metrics.temporal_program_nodes

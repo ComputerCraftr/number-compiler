@@ -194,8 +194,10 @@ def test_cli_physical_output_cannot_rebuild_joint_table(
     result = json.loads(capsys.readouterr().out)
     assert int(result["value"]) == _reference(27, 16)[0]
     metrics = result["info"]["metrics"]["execution_metrics"]
-    assert metrics["schema_version"] == 8
-    assert metrics["action"]["publications"] > 0
+    assert metrics["schema_version"] == 9
+    (physical,) = metrics["family_work"]
+    assert physical["counter_prefix"] == "collatz_physical"
+    assert physical["action_publications"] > 0
     assert metrics["construction"]["source_image_publications"] > 0
 
 
@@ -223,12 +225,7 @@ def test_digits_and_metrics_do_not_request_homogeneous_readout(
     )
     row = json.loads(capsys.readouterr().out)
     assert int(row["value"]) == _reference(27, 16)[0]
-    assert all(
-        value is None
-        for value in row["info"]["metrics"]["execution_metrics"][
-            "growth_readout"
-        ].values()
-    )
+    assert "growth_readout" not in row["info"]["metrics"]["execution_metrics"]
 
 
 @pytest.mark.parametrize("seed,ticks", ((11, 1), (27, 8), (1, 103), (16, 3)))

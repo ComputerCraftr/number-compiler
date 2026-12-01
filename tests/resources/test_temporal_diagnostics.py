@@ -10,6 +10,7 @@ from number_compiler.resources.temporal_diagnostics import (
     TemporalExecutionDiagnostics,
     collect_temporal_diagnostics,
     collect_temporal_diagnostics_snapshot,
+    temporal_diagnostics_json,
 )
 
 
@@ -35,7 +36,7 @@ def test_finite_construction_work_is_a_detached_snapshot() -> None:
     before = dict(counters)
     record = _collect(counters)
     assert counters == before
-    assert record.schema_version == 8
+    assert record.schema_version == 9
     assert record.construction.reverse_finite_work == (
         ("failed_applications", 0),
         ("native_decimal_ticks", 17),
@@ -91,15 +92,14 @@ def test_explicit_mahler_audit_does_not_reconstruct_endpoint() -> None:
 
 def test_uninstrumented_lanes_are_unavailable_not_zero() -> None:
     record = _collect({})
-    assert record.schema_version == 8
-    assert record.action.publications is None
+    assert record.schema_version == 9
+    assert "action" not in temporal_diagnostics_json(record)
     assert record.application.exact_hits is None
     assert record.application.publications is None
     assert record.projection.publications is None
     assert record.construction.postorder_frames is None
     assert record.construction.source_image_adapter_registrations is None
     assert record.construction.arithmetic_result_publications is None
-    assert record.construction.bootstrap_admission_steps is None
     assert record.construction.reverse_successor_rows is None
     assert record.construction.reverse_successor_spatial_bits is None
     assert record.construction.reverse_successor_transport_updates is None
@@ -242,7 +242,7 @@ def test_growth_readout_keeps_exact_ratio_and_log_work_separate() -> None:
     assert report.growth_readout.log_constant_hits == 5
     assert report.growth_readout.operand_bits == 97
     assert report.growth_readout.precision_bits is None
-    assert report.action.publications is None
+    assert not report.family_work
 
 
 @pytest.mark.parametrize("prefix", ("collatz_physical", "antihydra_arithmetic"))
@@ -266,37 +266,6 @@ def test_run_measurements_share_schema_without_evaluation(prefix: str) -> None:
     assert record.run_contraction_publications == 1
     assert record.represented_cycle_repetitions is None
     assert ledger.counters == before
-
-
-def test_comma_macro_reuse_is_distinct_from_represented_steps() -> None:
-    ledger = ResourceLedger()
-    ledger.bump("comma_boundary_prefix_applications", 2)
-    ledger.bump("comma_boundary_represented_transitions", 10**12)
-    ledger.bump("comma_boundary_template_hits", 1)
-    ledger.bump("comma_relative_guard_checks", 4)
-    ledger.bump("comma_relative_cycle_rebindings", 1)
-    ledger.bump("comma_boundary_seal_checks", 9)
-    ledger.bump("comma_boundary_explicit_audit_component_checks", 12)
-    ledger.bump("comma_boundary_explicit_audit_operand_bits", 320)
-    ledger.bump("comma_boundary_seal_retained_slots", 30)
-    ledger.bump("comma_boundary_seal_retained_integer_bits", 1500)
-    before = dict(ledger.counters)
-    version = ledger.mutation_version
-    report = collect_temporal_diagnostics_snapshot(ledger)
-    assert report.comma.boundary_prefix_applications == 2
-    assert report.comma.boundary_represented_transitions == 10**12
-    assert report.comma.boundary_template_hits == 1
-    assert report.comma.relative_guard_checks == 4
-    assert report.comma.relative_cycle_rebindings == 1
-    assert report.comma.boundary_seal_checks == 9
-    assert report.comma.boundary_explicit_audit_component_checks == 12
-    assert report.comma.boundary_explicit_audit_operand_bits == 320
-    assert report.comma.boundary_seal_retained_slots == 30
-    assert report.comma.boundary_seal_retained_integer_bits == 1500
-    assert report.comma.boundary_template_retained_nodes is None
-    assert report.comma.operations is None
-    assert ledger.counters == before
-    assert ledger.mutation_version == version
 
 
 @pytest.mark.parametrize("prefix", ("collatz_physical", "antihydra_arithmetic"))
@@ -380,10 +349,12 @@ def test_source_image_lanes_preserve_distinct_reuse_and_work_units() -> None:
             "collatz_physical_macro_bounded_base_operand_bits": 99,
         }
     )
-    assert record.action.publications == 7
-    assert record.action.requests == 9
-    assert record.action.exact_hits == 2
-    assert record.action.misses == 7
+    (owner,) = record.family_work
+    assert owner.counter_prefix == "collatz_physical"
+    assert owner.action_publications == 7
+    assert owner.action_requests == 9
+    assert owner.action_hits == 2
+    assert owner.action_misses == 7
     assert record.application.exact_hits == 3
     assert record.application.transported_hits == 4
     assert record.application.publications == 7
@@ -459,7 +430,7 @@ def test_mixed_family_action_work_is_not_folded_into_one_action_count() -> None:
             "antihydra_arithmetic_action_publications": 3,
         }
     )
-    assert record.action.publications is None
+    assert "action" not in temporal_diagnostics_json(record)
     assert tuple(work.counter_prefix for work in record.family_work) == (
         "antihydra_arithmetic",
         "collatz_physical",
@@ -542,13 +513,13 @@ def test_malformed_or_unbalanced_snapshot_fails_instead_of_defaulting_to_zero() 
         )
 
 
-def test_public_collector_exposes_schema_eight_without_executing_a_query() -> None:
+def test_public_collector_exposes_schema_nine_without_executing_a_query() -> None:
     ledger = ResourceLedger()
     before = ledger.snapshot()
     report = collect_ledger_metrics(ledger)
     assert ledger.snapshot() == before
     assert (
-        report.metrics_schema_version == report.temporal_diagnostics.schema_version == 8
+        report.metrics_schema_version == report.temporal_diagnostics.schema_version == 9
     )
     assert report.temporal_diagnostics.resources.audit_complete
     assert report.temporal_diagnostics.construction.postorder_frames is None
@@ -575,11 +546,16 @@ def test_warm_source_image_requests_record_hits_without_new_publications() -> No
     )
     workspace.scheduler.source_projection(workspace, workspace.root_image, demand)
     after = collect_ledger_metrics(ledger).temporal_diagnostics
-    assert before.action.requests is not None
-    assert before.action.exact_hits is not None
-    assert after.action.requests == before.action.requests + 2
-    assert after.action.exact_hits == before.action.exact_hits + 2
-    assert after.action.publications == before.action.publications
+    (prior_work,) = before.family_work
+    (current_work,) = after.family_work
+    assert (
+        prior_work.counter_prefix == current_work.counter_prefix == "collatz_physical"
+    )
+    assert prior_work.action_requests is not None
+    assert prior_work.action_hits is not None
+    assert current_work.action_requests == prior_work.action_requests + 2
+    assert current_work.action_hits == prior_work.action_hits + 2
+    assert current_work.action_publications == prior_work.action_publications
     assert before.application.requests is not None
     assert before.application.exact_hits is not None
     assert after.application.requests == before.application.requests + 1
@@ -652,8 +628,9 @@ def test_snapshot_diagnostics_do_not_walk_inventory_or_semantic_audit(
     assert report.resources.audit_complete is False
     assert report.resources.accounting_mismatch is None
     assert report.reporting.captured_counter_items == len(before)
-    assert report.reporting.projected_counter_items == len(before)
-    assert report.reporting.inspected_inventory_rows == 0
+    wire = temporal_diagnostics_json(report)
+    assert "projected_counter_items" not in str(wire["reporting"])
+    assert "inspected_inventory_rows" not in str(wire["reporting"])
     assert report.reporting.captured_mapping_bytes is not None
     assert report.reporting.captured_mapping_bytes > 0
 
@@ -662,39 +639,20 @@ def test_comma_metrics_separate_represented_time_from_work() -> None:
     record = _collect(
         {
             "comma_work": 12,
-            "comma_represented_transitions": 10_000_000,
+            "comma_phase_prefix_transitions": 10,
             "comma_phase_cycles": 1_000_000,
-            "comma_child_candidate_checks": 9,
             "comma_operand_bit_work": 600,
             "comma_scalar_seam_steps": 1,
             "comma_certificate_work": 0,
         }
     )
     assert record.comma.operations == 12
-    assert record.comma.represented_transitions == 10_000_000
+    assert record.comma.represented_phase_prefix_transitions == 10
     assert record.comma.represented_phase_cycles == 1_000_000
-    assert record.comma.child_candidate_checks == 9
     assert record.comma.operand_bits == 600
     assert record.comma.seam_steps == 1
     assert record.comma.certificate_operations == 0
-    assert record.action.exact_hits is None
-    assert _collect({}).comma.represented_transitions is None
-
-
-def test_comma_action_reuse_uses_the_common_lane() -> None:
-    record = _collect(
-        {
-            "comma_action_requests": 4,
-            "comma_action_hits": 2,
-            "comma_action_misses": 2,
-            "comma_action_publications": 2,
-            "comma_operand_bit_work": 120,
-        }
-    )
-    assert record.action.requests == 4
-    assert record.action.exact_hits == 2
-    assert record.action.misses == record.action.publications == 2
-    assert record.family_work[0].operand_bits == (("comma_operand_bit_work", 120),)
+    assert "comma" not in temporal_diagnostics_json(_collect({}))
 
 
 @pytest.mark.parametrize("family", ("reverse", "collatz", "antihydra", "mahler"))

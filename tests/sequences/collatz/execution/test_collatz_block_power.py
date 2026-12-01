@@ -5,7 +5,7 @@ from typing import Never, cast
 
 import pytest
 
-from number_compiler.api.number_api import NumberCompiler
+from number_compiler.api.number_api import NumberCompiler, PoweredProjectionMetrics
 from number_compiler.api.query_types import CollatzTermQuery
 from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 from tests.support.report_values import object_record, text_values
@@ -256,7 +256,7 @@ def test_public_collatz_radices_share_the_same_physical_powered_backend() -> Non
     compiler = NumberCompiler()
     for radix in (2, 3, 6, 12):
         term = compiler.project(CollatzTermQuery(10, seed=27, radix=radix))
-        assert term.metrics.projection_work is None
+        assert isinstance(term.metrics, PoweredProjectionMetrics)
         assert term.materialize(max_bits=10_000) == 214
 
 
@@ -270,13 +270,13 @@ def test_collatz_temporal_release_probe_reports_measured_source_image_execution(
     monkeypatch.setattr(probe, "CONSTRUCTION_STEPS", (16, 32))
     monkeypatch.setattr(probe, "PROJECTION_STEPS", (16, 32))
     result = probe.run_probe()
-    assert result["version"] == "0.62.0-schema8-source-image-observation"
+    assert result["version"] == "0.62.0-schema9-source-image-observation"
     assert result["status"] == "GREEN"
     assert result["execution_available"] is True
     assert result["execution_status"] == "available"
     assert result["measurements_complete"] is True
     assert result["execution_rejection_type"] is None
-    assert result["schema_version"] == 8
+    assert result["schema_version"] == 9
     assert result["projection"]
     assert result["public_radix_exactness"] == {"2": 214, "3": 214, "6": 214}
     assert result["public_radix_exactness_available"] is True

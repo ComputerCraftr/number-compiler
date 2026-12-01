@@ -15,7 +15,6 @@ from number_compiler.resources.metric_keys import (
     arithmetic_functions as _functions_keys,
 )
 from number_compiler.resources.metric_keys import collatz as _collatz_keys
-from number_compiler.resources.metric_keys import comma as _comma_keys
 from number_compiler.resources.metric_keys import (
     double_reverse as _double_reverse_keys,
 )
@@ -169,8 +168,6 @@ def collect_ledger_metrics(
         _resources_keys.PAYLOAD_AUDIT_CONTRACT_DEPENDENCY_VISITS,
         _double_reverse_keys.DOUBLE_REVERSE_PAYLOAD_AUDIT_BOUNDARY_VISITS,
         _double_reverse_keys.DOUBLE_REVERSE_PAYLOAD_AUDIT_BOUNDARY_CLASSIFICATIONS,
-        _comma_keys.COMMA_BOUNDARY_EXPLICIT_AUDIT_COMPONENT_CHECKS,
-        _comma_keys.COMMA_BOUNDARY_EXPLICIT_AUDIT_OPERAND_BITS,
     }
     if audit_payloads:
         # Occurrence binding validation reaches the ordinary identity validator.

@@ -401,7 +401,7 @@ assert mahler_work.get('physical_roof_construction_requests', 0) == 0
 assert mahler_work['mahler_source_composed_image_reads'] == 1
 assert mahler_work.get('mahler_source_cylinder_compositions', 0) == 0
 mahler_metrics = arithmetic['info']['metrics']['execution_metrics']
-assert mahler_metrics['schema_version'] == 8
+assert mahler_metrics['schema_version'] == 9
 assert mahler_metrics['construction']['source_image_adapter_registrations'] == 1
 assert mahler_metrics['construction']['arithmetic_result_publications'] == 1
 assert mahler_metrics['projection']['publications'] == 1

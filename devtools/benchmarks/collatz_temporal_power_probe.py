@@ -483,8 +483,8 @@ def run_probe() -> dict[str, object]:
         blockers.append("source_image_runtime_contract_unverified")
     measured_scaling_gate = "PASS" if not blockers else "BLOCKED"
     return {
-        "version": "0.62.0-schema8-source-image-observation",
-        "schema_version": 8,
+        "version": "0.62.0-schema9-source-image-observation",
+        "schema_version": 9,
         "status": "RED" if blockers else "GREEN",
         "construction": _construction_rows(),
         "projection": projection,

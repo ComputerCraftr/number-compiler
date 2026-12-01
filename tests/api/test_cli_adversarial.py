@@ -6,7 +6,6 @@ import json
 import os
 import subprocess
 import sys
-from dataclasses import asdict
 from typing import TYPE_CHECKING, Never, TypedDict, cast
 
 import pytest
@@ -27,6 +26,7 @@ from number_compiler.arithmetic.formula.types import RadixSpec
 from number_compiler.resources.metric_collection import collect_ledger_metrics
 from number_compiler.resources.temporal_diagnostics import (
     collect_temporal_diagnostics_snapshot,
+    temporal_diagnostics_json,
 )
 
 if TYPE_CHECKING:
@@ -442,7 +442,7 @@ def test_emitted_execution_metrics_match_actual_rendered_term_ledger(
     else:
         metrics = rendered["metrics"]
     assert metrics["metrics_scope"] == "construction_and_projection_descriptors"
-    assert metrics["projection_work"] is None
+    assert "projection_work" not in metrics
     assert metrics["execution_metrics_scope"] == "current_query_ledger_snapshot"
     execution = metrics["execution_metrics"]
     term = terms[0]
@@ -451,18 +451,18 @@ def test_emitted_execution_metrics_match_actual_rendered_term_ledger(
     )
     assert execution == json.loads(
         json.dumps(
-            asdict(
+            temporal_diagnostics_json(
                 collect_temporal_diagnostics_snapshot(term.payload.term.resource_ledger)
             )
         )
     )
-    assert execution["schema_version"] == 8
+    assert execution["schema_version"] == 9
     resources = execution["resources"]
     assert resources["entries"] == term.payload.term.resource_ledger.entries > 0
     assert resources["nodes"] == term.payload.term.resource_ledger.nodes > 0
     assert resources["audit_complete"] is False
-    assert resources["accounting_mismatch"] is None
-    assert execution["reporting"]["inspected_inventory_rows"] == 0
+    assert "accounting_mismatch" not in resources
+    assert execution["reporting"]["captured_counter_items"] > 0
     # Runtime Python metrics remain a non-auditing snapshot. The separate
     # ledger collector owns semantic and inventory checks.
     monkeypatch.undo()
@@ -546,8 +546,8 @@ def test_symbolic_metrics_do_not_execute_points_or_width(
         == terms[0].payload.term.resource_ledger.entries
     )
     assert execution["resources"]["audit_complete"] is False
-    assert execution["resources"]["accounting_mismatch"] is None
-    assert execution["schema_version"] == 8
+    assert "accounting_mismatch" not in execution["resources"]
+    assert execution["schema_version"] == 9
 
 
 @pytest.mark.parametrize(
@@ -560,8 +560,8 @@ def test_families_without_runtime_ledger_report_unavailable_not_zero(
         cli.main([family, "--nth", index, "--format", "json", "--info", "metrics"]) == 0
     )
     metrics = json.loads(capsys.readouterr().out)["info"]["metrics"]
-    assert metrics["execution_metrics"] is None
-    assert metrics["execution_metrics_scope"] == "unavailable_for_this_family"
+    assert "execution_metrics" not in metrics
+    assert "execution_metrics_scope" not in metrics
     assert metrics["metrics_scope"] == "construction_and_projection_descriptors"
 
 

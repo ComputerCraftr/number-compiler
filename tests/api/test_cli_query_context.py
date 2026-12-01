@@ -213,9 +213,13 @@ def test_reverse_metrics_only_does_not_construct_reachable_image(
     row = json.loads(capture.out)
     assert row["value"] is None and capture.err == ""
     execution = row["info"]["metrics"]["execution_metrics"]
-    assert execution["schema_version"] == 8
-    assert execution["observations"]["higher_concrete_operation_evaluations"] is None
-    assert execution["observations"]["higher_action_continuation_requests"] is None
+    assert execution["schema_version"] == 9
+    assert "higher_concrete_operation_evaluations" not in execution.get(
+        "observations", {}
+    )
+    assert "higher_action_continuation_requests" not in execution.get(
+        "observations", {}
+    )
 
 
 def test_antihydra_metrics_only_do_not_audit_or_construct_endpoint(
@@ -245,9 +249,9 @@ def test_antihydra_metrics_only_do_not_audit_or_construct_endpoint(
     )
     packet = json.loads(capsys.readouterr().out)["info"]["metrics"]
     execution = packet["execution_metrics"]
-    assert execution["schema_version"] == 8
+    assert execution["schema_version"] == 9
     assert execution["resources"]["audit_complete"] is False
-    assert execution["observations"]["arithmetic_returns"] is None
+    assert "arithmetic_returns" not in execution.get("observations", {})
 
 
 def test_antihydra_metrics_after_ledger_do_not_repeat_endpoint(
@@ -575,7 +579,7 @@ def test_antihydra_value_and_ledger_do_not_build_physical_roofs(
     assert ledger["centered_odd_events"] == 7
     work = row["info"]["metrics"]["execution_metrics"]["observations"]
     assert work["arithmetic_returns"] == 10
-    assert work["physical_roof_evaluations"] is None
+    assert "physical_roof_evaluations" not in work
 
 
 def test_antihydra_output_budget_accepts_seed_exactly(

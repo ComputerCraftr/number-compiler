@@ -99,7 +99,11 @@ def main() -> None:
     assert status["index_unit"] == "oeis_index"
     assert status["value"] is None
     assert certificate["certificate_report_version"] == 3
-    assert {"certified_max_index", "global_release_registered", "requested_index"}.isdisjoint(certificate)
+    assert {
+        "certified_max_index",
+        "global_release_registered",
+        "requested_index",
+    }.isdisjoint(certificate)
     assert certificate["runtime_verified"] is False
     assert certificate["isabelle_instance_checked"] is True
     assert certificate["proof_session_id"] == SESSION
@@ -124,11 +128,9 @@ def main() -> None:
         "--nth", "1", "--no-value", "--info", "metrics", "--format", "json"
     )
     assert admission_only.returncode == 0, admission_only.stderr
-    initial_work = json.loads(admission_only.stdout)["info"]["metrics"][
-        "execution_metrics"
-    ]["comma"]
-    assert initial_work.get("index_read_bytes") is None
-    assert initial_work.get("writer_completions") is None
+    initial = json.loads(admission_only.stdout)["info"]["metrics"]
+    assert initial["schema_version"] == 9
+    assert "comma" not in initial["execution_metrics"]
     for index, decoded_rounds in ((1, 0), (20000, 2), (412987860, 6)):
         rendered = cli("--nth", str(index), "--info", "metrics")
         assert rendered.returncode == 0, rendered.stderr

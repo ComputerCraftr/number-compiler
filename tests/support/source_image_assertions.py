@@ -42,7 +42,7 @@ def assert_source_image_runtime_bridge(term: SourceImageTerm, family: str) -> No
     metrics = term.metrics()
     behavior = term.behavior_metrics()
     audit = collect_ledger_metrics(term.resource_ledger)
-    assert metrics.metrics_schema_version == 8
+    assert metrics.metrics_schema_version == 9
     counters = metrics.resource_work_counters
     if isinstance(term, PoweredCollatzTerm):
         assert metrics.temporal_parent_requests == 0

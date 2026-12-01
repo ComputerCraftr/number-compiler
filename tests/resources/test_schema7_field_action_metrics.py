@@ -18,11 +18,11 @@ if TYPE_CHECKING:
     from number_compiler.resources.ledger import LedgerSnapshot
 
 
-def test_schema_eight_does_not_report_historical_proof_sizes_as_runtime_metrics() -> (
+def test_schema_nine_does_not_report_historical_proof_sizes_as_runtime_metrics() -> (
     None
 ):
     report = collect_ledger_metrics(ResourceLedger())
-    assert report.metrics_schema_version == 8
+    assert report.metrics_schema_version == 9
     assert not hasattr(report, "collatz_c4_proof_left_state_classes")
     assert not hasattr(report, "collatz_c4_proof_right_state_classes")
     assert report.production_residual_state_classes == 0

@@ -13,7 +13,11 @@ from typing import TypedDict
 
 from devtools.paths import report_directory, repository_root
 from devtools.runs import run_reported
-from number_compiler.api.number_api import NumberCompiler
+from number_compiler.api.number_api import (
+    NumberCompiler,
+    PoweredProjectionMetrics,
+    PrimeProjectionMetrics,
+)
 from number_compiler.api.query_types import (
     CollatzTermQuery,
     FermatTermQuery,
@@ -60,10 +64,12 @@ def _series(
     previous = None
     for index in INDICES:
         term = compiler.project(query(index))
-        work = (
-            term.metrics.projection_work if prime else term.metrics.construction_steps
-        )
-        if work is None:
+        metrics = term.metrics
+        if prime and isinstance(metrics, PrimeProjectionMetrics):
+            work = metrics.projection_work
+        elif not prime and isinstance(metrics, PoweredProjectionMetrics):
+            work = metrics.construction_steps
+        else:
             raise AssertionError(("projection-work-unavailable", term.family, index))
         ratio = 0.0 if previous is None else work / previous
         rows.append(
