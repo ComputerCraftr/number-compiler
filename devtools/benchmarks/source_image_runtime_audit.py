@@ -12,6 +12,7 @@ from devtools.verification.oracles.sequence_arithmetic import (
 from devtools.verification.oracles.sequence_arithmetic import (
     reverse_add_literal as _reverse_scalar,
 )
+from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.resources.metric_collection import collect_ledger_metrics
 from number_compiler.sequences.collatz.execution.block_power import PoweredCollatzTerm
 from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
@@ -40,7 +41,8 @@ def _row(
         else expected & 1
     )
     assert low == expected_low
-    assert term.materialize(max_bits=max(1, expected.bit_length())) == expected
+    radix = term.base if isinstance(term, ReverseAddPoweredTerm) else 2
+    assert tuple(term.iter_digits()) == digits_lsd(expected, radix)
     metrics = term.metrics()
     behavior = term.behavior_metrics()
     publication_counter = "source_image_publications"
