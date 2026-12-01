@@ -34,15 +34,24 @@ def _uv_selected_width(
     source = workspace.actions.source(workspace.source)
     owner = workspace.adapter.q19_output_owner(source)
     workspace.register_source_payload_audit_contract()
+    before = workspace.ledger.counters.get(keys.REVERSE_Q19_UV_GUARD_NODES, 0)
     with source_uv_guard(owner, owner.initial) as admitted:
+        nodes = (
+            workspace.ledger.counters.get(keys.REVERSE_Q19_UV_GUARD_NODES, 0) - before
+        )
         if admitted is None:
-            return SelectedWidth(None, 0, reason="Q19 U/V source guard did not accept")
+            return SelectedWidth(
+                None,
+                0,
+                reason="Q19 U/V source guard did not accept",
+                source_guard_nodes=nodes,
+            )
         # uv_actual_three_steps and uv_protected_steps certify the physical
         # birth choices while binding the ordered reflected carries at each seam.
         selected = sum(demand.contains(tick) for tick in (0, 2, 4, 6, 8)) % 9
         workspace.check_open()
         workspace.ledger.bump(keys.REVERSE_Q19_UV_SELECTED_WIDTH_ADMISSIONS)
-        return SelectedWidth(selected, 0)
+        return SelectedWidth(selected, 0, source_guard_nodes=nodes)
 
 
 def selected_pair_width_from_source(
@@ -99,7 +108,7 @@ def selected_pair_width_from_source(
             raise ValueError("second physical width has an invalid birth")
         result += second
     workspace.check_open()
-    return SelectedWidth(result % 9, required)
+    return SelectedWidth(result % 9, 0, source_port_layers=required)
 
 
 def selected_pair_width(

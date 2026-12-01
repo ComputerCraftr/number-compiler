@@ -32,6 +32,8 @@ class SelectedWidth:
     physical_post_admission_steps: int = 0
     reason: str | None = None
     physical_admission_digits: int | None = None
+    source_port_layers: int | None = None
+    source_guard_nodes: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

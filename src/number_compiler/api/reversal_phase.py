@@ -155,6 +155,10 @@ def observe_selected_phase(context: QueryContext) -> dict[str, JsonValue]:
         packet["physical_post_admission_steps"] = response.physical_post_admission_steps
         if response.physical_admission_digits is not None:
             packet["physical_admission_digits"] = response.physical_admission_digits
+        if response.source_port_layers is not None:
+            packet["source_port_layers"] = response.source_port_layers
+        if response.source_guard_nodes is not None:
+            packet["source_guard_nodes"] = response.source_guard_nodes
         if response.residue_mod9 is None:
             packet["status"] = OutputStatus.UNAVAILABLE.value
             packet["reason"] = response.reason

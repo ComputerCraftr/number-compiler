@@ -99,7 +99,7 @@ def test_two_step_ports_keep_birth_alignment_and_retire_cleanly() -> None:
                     source, demand, WidthChannel.BIRTH, max_steps=2
                 )
             assert result.residue_mod9 == literal_births(seed, 2)[1]
-            assert result.physical_admission_steps == 2
+            assert result.source_port_layers == 2
             assert source.adapter.published_ports is not None
             assert source.adapter.published_ports.ledger is ledger
             assert source._image is None
@@ -149,7 +149,7 @@ def test_selected_width_refuses_unissued_successor_and_mutated_source() -> None:
         599, selected, WidthChannel.BIRTH, max_steps=2, max_state_bits=128
     )
     assert result.residue_mod9 == sum(literal_births(599, 2))
-    assert result.physical_admission_steps == 2
+    assert result.source_port_layers == 2
 
     ledger = ResourceLedger()
     source = ReverseSourceImageWorkspace(ledger, 599, 2)
@@ -170,7 +170,7 @@ def test_clipped_lucas_selection_uses_two_physical_ports() -> None:
         599, demand, WidthChannel.BIRTH, max_steps=2, max_state_bits=128
     )
     assert result.residue_mod9 == literal_births(599, 2)[1]
-    assert result.physical_admission_steps == 2
+    assert result.source_port_layers == 2
 
 
 @pytest.mark.parametrize("word_name", ["U", "V", "UV", "VU"])

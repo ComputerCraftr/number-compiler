@@ -77,6 +77,15 @@ def test_installed_selected_physical_widths(
             assert observation["physical_admission_digits"] == (
                 57 if index == 0 else 19
             )
+        elif index == 1:
+            assert observation["physical_admission_steps"] == 0
+            assert observation["physical_admission_digits"] == 4
+        elif index == 2:
+            assert observation["physical_admission_steps"] == 0
+            assert observation["source_port_layers"] == 2
+        elif index == 4:
+            assert observation["physical_admission_steps"] == 0
+            assert observation["source_guard_nodes"] > 0
 
 
 @pytest.mark.parametrize("mode", ("native", "pure"))
