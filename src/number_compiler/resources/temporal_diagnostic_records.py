@@ -1,4 +1,4 @@
-"""Immutable schema-eight temporal observation records."""
+"""Immutable schema-nine temporal observation records."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from number_compiler.resources.reuse_diagnostics import (
     measured_count as _count,
 )
 
-METRICS_SCHEMA_VERSION = 8
+METRICS_SCHEMA_VERSION = 9
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,7 +30,6 @@ class TemporalConstruction:
     source_image_publications: int | None = None
     source_image_adapter_registrations: int | None = None
     arithmetic_result_publications: int | None = None
-    bootstrap_admission_steps: int | None = None
     reverse_pair_steps: int | None = None
     reverse_pair_sections: int | None = None
     reverse_successor_rows: int | None = None
@@ -97,7 +96,6 @@ class TemporalObservations:
     mahler_center_matrix_candidate_transitions: int | None = None
     mahler_center_matrix_sparse_edge_visits: int | None = None
     mahler_center_matrix_row_materializations: int | None = None
-    mahler_center_matrix_dense_products: int | None = None
     mahler_center_matrix_sparse_products: int | None = None
     physical_roof_evaluations: int | None = None
     antihydra_factor_gcd_queries: int | None = None
@@ -256,48 +254,13 @@ class TemporalCommaWork:
     """Guarded comma construction; represented cycles are not executed work."""
 
     operations: int | None = None
-    binary_compositions: int | None = None
-    transfer_constructions: int | None = None
-    transfer_phase_terms: int | None = None
-    cycle_rule_evaluations: int | None = None
-    child_candidate_checks: int | None = None
-    seam_predicate_check_bound: int | None = None
     operand_bits: int | None = None
     represented_phase_cycles: int | None = None
-    powered_image_applications: int | None = None
-    represented_transitions: int | None = None
-    evaluated_transitions: int | None = None
+    represented_phase_prefix_transitions: int | None = None
     seam_steps: int | None = None
-    relative_guard_checks: int | None = None
-    relative_cycle_rebindings: int | None = None
-    boundary_template_hits: int | None = None
-    boundary_template_misses: int | None = None
-    boundary_template_publications: int | None = None
-    boundary_template_retained_nodes: int | None = None
-    boundary_seal_checks: int | None = None
-    boundary_explicit_audit_component_checks: int | None = None
-    boundary_explicit_audit_operand_bits: int | None = None
-    boundary_seal_retained_slots: int | None = None
-    boundary_seal_retained_integer_bits: int | None = None
-    boundary_prefix_applications: int | None = None
-    boundary_represented_transitions: int | None = None
-    stream_requests: int | None = None
-    stream_emitted_digits: int | None = None
     stream_workspace_peak_slots: int | None = None
     stream_workspace_peak_integer_bits: int | None = None
     certificate_operations: int | None = None
-    certificate_sector_entries: int | None = None
-    certificate_boundary_classifications: int | None = None
-    certificate_candidate_digit_trials: int | None = None
-    certificate_operand_bits: int | None = None
-    certificate_read_bytes: int | None = None
-    certificate_uncompressed_bytes: int | None = None
-    certificate_frontier_peak: int | None = None
-    certificate_local_hits: int | None = None
-    certificate_cache_hits: int | None = None
-    certificate_cache_misses: int | None = None
-    certificate_cache_bypasses: int | None = None
-    certificate_cache_publications: int | None = None
     budget_refusals: int | None = None
     certificate_budget_refusals: int | None = None
     index_read_bytes: int | None = None
@@ -314,75 +277,12 @@ class TemporalCommaWork:
     def from_counters(cls, counters: Mapping[str, int]) -> TemporalCommaWork:
         return cls(
             operations=_count(counters, _comma_keys.COMMA_WORK),
-            binary_compositions=_count(counters, "comma_binary_composition_work"),
-            transfer_constructions=_count(
-                counters, _comma_keys.COMMA_TRANSFER_CONSTRUCTIONS
-            ),
-            transfer_phase_terms=_count(
-                counters, _comma_keys.COMMA_TRANSFER_PHASE_TERMS
-            ),
-            cycle_rule_evaluations=_count(
-                counters, _comma_keys.COMMA_CYCLE_RULE_EVALUATIONS
-            ),
-            child_candidate_checks=_count(
-                counters, _comma_keys.COMMA_CHILD_CANDIDATE_CHECKS
-            ),
-            seam_predicate_check_bound=_count(
-                counters, _comma_keys.COMMA_SEAM_PREDICATE_CHECKS
-            ),
             operand_bits=_count(counters, _comma_keys.COMMA_OPERAND_BIT_WORK),
             represented_phase_cycles=_count(counters, _comma_keys.COMMA_PHASE_CYCLES),
-            powered_image_applications=_count(
-                counters, _comma_keys.COMMA_POWERED_IMAGE_APPLICATIONS
-            ),
-            represented_transitions=_count(
-                counters, _comma_keys.COMMA_REPRESENTED_TRANSITIONS
-            ),
-            evaluated_transitions=_count(
-                counters, _comma_keys.COMMA_EVALUATED_TRANSITIONS
+            represented_phase_prefix_transitions=_count(
+                counters, _comma_keys.COMMA_PHASE_PREFIX_TRANSITIONS
             ),
             seam_steps=_count(counters, _comma_keys.COMMA_SCALAR_SEAM_STEPS),
-            relative_guard_checks=_count(
-                counters, _comma_keys.COMMA_RELATIVE_GUARD_CHECKS
-            ),
-            relative_cycle_rebindings=_count(
-                counters, _comma_keys.COMMA_RELATIVE_CYCLE_REBINDINGS
-            ),
-            boundary_template_hits=_count(
-                counters, _comma_keys.COMMA_BOUNDARY_TEMPLATE_HITS
-            ),
-            boundary_template_misses=_count(
-                counters, _comma_keys.COMMA_BOUNDARY_TEMPLATE_MISSES
-            ),
-            boundary_template_publications=_count(
-                counters, _comma_keys.COMMA_BOUNDARY_TEMPLATE_PUBLICATIONS
-            ),
-            boundary_template_retained_nodes=_count(
-                counters, _comma_keys.COMMA_BOUNDARY_TEMPLATE_RETAINED_NODES
-            ),
-            boundary_seal_checks=_count(
-                counters, _comma_keys.COMMA_BOUNDARY_SEAL_CHECKS
-            ),
-            boundary_explicit_audit_component_checks=_count(
-                counters, _comma_keys.COMMA_BOUNDARY_EXPLICIT_AUDIT_COMPONENT_CHECKS
-            ),
-            boundary_explicit_audit_operand_bits=_count(
-                counters, _comma_keys.COMMA_BOUNDARY_EXPLICIT_AUDIT_OPERAND_BITS
-            ),
-            boundary_seal_retained_slots=_count(
-                counters, _comma_keys.COMMA_BOUNDARY_SEAL_RETAINED_SLOTS
-            ),
-            boundary_seal_retained_integer_bits=_count(
-                counters, _comma_keys.COMMA_BOUNDARY_SEAL_RETAINED_INTEGER_BITS
-            ),
-            boundary_prefix_applications=_count(
-                counters, _comma_keys.COMMA_BOUNDARY_PREFIX_APPLICATIONS
-            ),
-            boundary_represented_transitions=_count(
-                counters, _comma_keys.COMMA_BOUNDARY_REPRESENTED_TRANSITIONS
-            ),
-            stream_requests=_count(counters, "comma_stream_requests"),
-            stream_emitted_digits=_count(counters, "comma_stream_emitted_digits"),
             stream_workspace_peak_slots=_count(
                 counters, "comma_stream_workspace_peak_slots"
             ),
@@ -390,42 +290,6 @@ class TemporalCommaWork:
                 counters, "comma_stream_workspace_peak_integer_bits"
             ),
             certificate_operations=_count(counters, _comma_keys.COMMA_CERTIFICATE_WORK),
-            certificate_sector_entries=_count(
-                counters, _comma_keys.COMMA_CERTIFICATE_SECTOR_ENTRIES
-            ),
-            certificate_boundary_classifications=_count(
-                counters, _comma_keys.COMMA_CERTIFICATE_BOUNDARY_CLASSIFICATIONS
-            ),
-            certificate_candidate_digit_trials=_count(
-                counters, _comma_keys.COMMA_CERTIFICATE_CANDIDATE_DIGIT_TRIALS
-            ),
-            certificate_operand_bits=_count(
-                counters, _comma_keys.COMMA_CERTIFICATE_OPERAND_BIT_WORK
-            ),
-            certificate_read_bytes=_count(
-                counters, _comma_keys.COMMA_CERTIFICATE_READ_BYTES
-            ),
-            certificate_uncompressed_bytes=_count(
-                counters, _comma_keys.COMMA_CERTIFICATE_UNCOMPRESSED_BYTES
-            ),
-            certificate_frontier_peak=_count(
-                counters, _comma_keys.COMMA_CERTIFICATE_FRONTIER_PEAK
-            ),
-            certificate_local_hits=_count(
-                counters, _comma_keys.COMMA_CERTIFICATE_LOCAL_HITS
-            ),
-            certificate_cache_hits=_count(
-                counters, _comma_keys.COMMA_CERTIFICATE_CACHE_HITS
-            ),
-            certificate_cache_misses=_count(
-                counters, _comma_keys.COMMA_CERTIFICATE_CACHE_MISSES
-            ),
-            certificate_cache_bypasses=_count(
-                counters, _comma_keys.COMMA_CERTIFICATE_CACHE_BYPASSES
-            ),
-            certificate_cache_publications=_count(
-                counters, _comma_keys.COMMA_CERTIFICATE_CACHE_PUBLICATIONS
-            ),
             budget_refusals=_count(counters, _comma_keys.COMMA_BUDGET_REFUSALS),
             certificate_budget_refusals=_count(
                 counters, _comma_keys.COMMA_CERTIFICATE_BUDGET_REFUSALS
@@ -466,8 +330,6 @@ class TemporalReportingWork:
 
     captured_counter_items: int | None = None
     captured_mapping_bytes: int | None = None
-    projected_counter_items: int | None = None
-    inspected_inventory_rows: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -525,10 +387,9 @@ class TemporalAffineWidth:
 
 @dataclass(frozen=True, slots=True)
 class TemporalExecutionDiagnostics:
-    """Compact schema-eight view beside the preserved raw work counters."""
+    """Compact schema-nine view beside the preserved raw work counters."""
 
     schema_version: int = METRICS_SCHEMA_VERSION
-    action: TemporalReuseLane = field(default_factory=TemporalReuseLane)
     application: TemporalReuseLane = field(default_factory=TemporalReuseLane)
     projection: TemporalReuseLane = field(default_factory=TemporalReuseLane)
     construction: TemporalConstruction = TemporalConstruction()

@@ -145,7 +145,6 @@ MAHLER_CENTER_MATRIX_SPARSE_EDGE_VISITS: Final = (
 MAHLER_CENTER_MATRIX_ROW_MATERIALIZATIONS: Final = (
     "mahler_center_matrix_row_materializations"
 )
-MAHLER_CENTER_MATRIX_DENSE_PRODUCTS: Final = "mahler_center_matrix_dense_products"
 MAHLER_CENTER_MATRIX_SPARSE_PRODUCTS: Final = "mahler_center_matrix_sparse_products"
 
 ANTIHYDRA_WEIGHTED_CARRY_REQUESTS: Final = (

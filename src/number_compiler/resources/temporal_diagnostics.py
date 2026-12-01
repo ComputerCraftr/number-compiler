@@ -1,4 +1,4 @@
-"""Schema-eight observations of temporal construction and demand work.
+"""Schema-nine observations of temporal construction and demand work.
 
 Every nullable count has one meaning: ``None`` means its instrumented owner was
 not observed.  A measured zero is an integer zero.  The lanes deliberately do
@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Mapping
-from dataclasses import replace
+from dataclasses import asdict, replace
 
 from number_compiler.resources.cellular_diagnostics import collect_cellular_work
 from number_compiler.resources.ledger import ResourceLedger
@@ -17,7 +17,6 @@ from number_compiler.resources.metric_keys import antihydra as _antihydra_keys
 from number_compiler.resources.metric_keys import api as _api_keys
 from number_compiler.resources.metric_keys import arithmetic_fields as _fields_keys
 from number_compiler.resources.metric_keys import collatz as _collatz_keys
-from number_compiler.resources.metric_keys import comma as _comma_keys
 from number_compiler.resources.metric_keys import double_reverse as _double_reverse_keys
 from number_compiler.resources.metric_keys import five_reverse as _five_reverse_keys
 from number_compiler.resources.metric_keys import hashlife_execution as _execution_keys
@@ -51,7 +50,6 @@ _ACTION_PREFIXES = (
     "antihydra_arithmetic",
     "collatz_physical",
     "dyadic_return",
-    "comma",
 )
 
 
@@ -182,8 +180,6 @@ def _stream_demand(counters: Mapping[str, int]) -> TemporalStreamDemand:
 
 def _capacity_bypasses(counters: Mapping[str, int], family: str) -> int | None:
     """Sum refused publications from the instrumented stores, once per attempt."""
-    if family == "comma":
-        return _count(counters, _comma_keys.COMMA_HASHLIFE_CAPACITY_BYPASSES)
     kinds = (
         ("action", "source_action")
         if family == "mahler"
@@ -201,7 +197,7 @@ def _capacity_bypasses(counters: Mapping[str, int], family: str) -> int | None:
 
 def _macrocell_work(counters: Mapping[str, int]) -> tuple[TemporalMacrocellWork, ...]:
     rows: list[TemporalMacrocellWork] = []
-    for family in ("reverse", "collatz", "antihydra", "mahler", "comma"):
+    for family in ("reverse", "collatz", "antihydra", "mahler"):
         prefix = f"{family}_hashlife_"
         if not any(name.startswith(prefix) for name in counters):
             continue
@@ -212,12 +208,8 @@ def _macrocell_work(counters: Mapping[str, int]) -> tuple[TemporalMacrocellWork,
                 if family == "collatz"
                 else "reverse_add_iteration"
                 if family == "reverse"
-                else "oeis_transition"
-                if family == "comma"
                 else "macro_return",
-                cache_scope="guarded_interior_cycle_action"
-                if family == "comma"
-                else "source_occurrence_associated_action"
+                cache_scope="source_occurrence_associated_action"
                 if family == "mahler"
                 and counters.get(f"{prefix}source_action_active", 0)
                 else "complete_associated_action"
@@ -298,7 +290,7 @@ def collect_temporal_diagnostics(
     for name, value in counters.items():
         if type(value) is not int or value < 0:
             raise ValueError("temporal diagnostics require exact nonnegative counters")
-        if name.endswith("operand_bits") or name == _comma_keys.COMMA_OPERAND_BIT_WORK:
+        if name.endswith("operand_bits"):
             for prefix in _ACTION_PREFIXES:
                 if name.startswith(f"{prefix}_"):
                     operand_bits[prefix].append((name, value))
@@ -453,22 +445,8 @@ def collect_temporal_diagnostics(
             )
         )
 
-    sole_family = families[0] if len(families) == 1 else None
-    # Until the executable bootstrap checker emits this count, its scope is
-    # unavailable.  Existing bounded-base steps do not imply admissibility.
-    bootstrap = counters.get("temporal_bootstrap_admission_steps")
-    if bootstrap is not None and (type(bootstrap) is not int or bootstrap < 0):
-        raise ValueError("temporal bootstrap scope is invalid")
     return TemporalExecutionDiagnostics(
         cellular=collect_cellular_work(counters),
-        action=TemporalReuseLane(
-            requests=None if sole_family is None else sole_family.action_requests,
-            exact_hits=None if sole_family is None else sole_family.action_hits,
-            misses=None if sole_family is None else sole_family.action_misses,
-            publications=(
-                None if sole_family is None else sole_family.action_publications
-            ),
-        ),
         application=TemporalReuseLane(
             requests=_count(
                 counters, _execution_keys.SOURCE_IMAGE_APPLICATION_REQUESTS
@@ -537,7 +515,6 @@ def collect_temporal_diagnostics(
             arithmetic_result_publications=_count(
                 counters, "arithmetic_result_publications"
             ),
-            bootstrap_admission_steps=bootstrap,
             reverse_pair_steps=_count(
                 counters, _reverse_add_keys.REVERSE_Q19_PRIMITIVE_PAIR_APPLICATIONS
             ),
@@ -664,9 +641,6 @@ def collect_temporal_diagnostics(
             ),
             mahler_center_matrix_row_materializations=_count(
                 counters, _antihydra_keys.MAHLER_CENTER_MATRIX_ROW_MATERIALIZATIONS
-            ),
-            mahler_center_matrix_dense_products=_count(
-                counters, _antihydra_keys.MAHLER_CENTER_MATRIX_DENSE_PRODUCTS
             ),
             mahler_center_matrix_sparse_products=_count(
                 counters, _antihydra_keys.MAHLER_CENTER_MATRIX_SPARSE_PRODUCTS
@@ -851,7 +825,6 @@ def collect_temporal_diagnostics(
             audit_complete,
             accounting_mismatch,
         ),
-        reporting=TemporalReportingWork(projected_counter_items=len(counters)),
     )
 
 
@@ -882,10 +855,23 @@ def collect_temporal_diagnostics_snapshot(
         reporting=TemporalReportingWork(
             captured_counter_items=len(counters),
             captured_mapping_bytes=sys.getsizeof(counters),
-            projected_counter_items=len(counters),
-            inspected_inventory_rows=0,
         ),
     )
+
+
+def _present_fields(items: list[tuple[str, object]]) -> dict[str, object]:
+    return {
+        name: value
+        for name, value in items
+        if value is not None and value != {} and value != ()
+    }
+
+
+def temporal_diagnostics_json(
+    report: TemporalExecutionDiagnostics,
+) -> dict[str, object]:
+    """Encode a measured snapshot sparsely while retaining measured zero."""
+    return asdict(report, dict_factory=_present_fields)
 
 
 __all__ = [
@@ -903,4 +889,5 @@ __all__ = [
     "TemporalReportingWork",
     "TemporalResources",
     "TemporalStreamDemand",
+    "temporal_diagnostics_json",
 ]
