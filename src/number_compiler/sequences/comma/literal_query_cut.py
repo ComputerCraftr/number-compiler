@@ -168,10 +168,14 @@ def literal_query_cut(
         charge_bits(index.bit_length() + 4 * places + 1)
         scale = 10**places
         base: int = 10**count
-        if 3 * (places + count) < index.bit_length():
+        tail_bit_bound = 4 * (places + count) + 1
+        if (
+            tail_bit_bound <= max_operand_bits
+            and 3 * (places + count) < index.bit_length()
+        ):
             # Discard the unused high prefix before producing the cut quotient.
             charge_work(1)
-            charge_bits(index.bit_length() + 4 * (places + count) + 1)
+            charge_bits(index.bit_length() + tail_bit_bound)
             tail = index % (scale * base)
         else:
             tail = index

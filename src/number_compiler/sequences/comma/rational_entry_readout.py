@@ -198,7 +198,7 @@ def admit_rational_entry(
     origin_phase = (
         (numerator * pow(10, exponent, clock_modulus) + offset) % clock_modulus
     ) // denominator
-    phase = (index - origin_phase) % length
+    phase = (index % length - origin_phase) % length
     boundary_cost = multiplier * (-phase % length) + sector.offset + sector.headroom
     # Rearrange Mt + M*(-t mod L) + u + H <= 10**exponent
     # before multiplying by the fixed denominator. No integer t is formed.
