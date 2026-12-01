@@ -170,10 +170,17 @@ For example, subtracting 1858 below `322*10^900` changes the high edge to
 passes −1 to its successor. In a more general band, a carry can stabilize
 after at most two passes when the same source action repeats and preserves
 the bounded carry interval. The checked sparse representation supplies
-that repetition for its uniform spans. Literal mixed bands use a single
-requested scalar slice when native word caching is inactive. A mixed
-output alone supplies no proof that its source action repeats.
+that repetition for its uniform spans.
 [Signed packed-band proof](../../proofs/isabelle/families/comma/source_cycle/writer/comma_packed_entry_band/Comma_Packed_Entry_Band.thy)
+
+The first-wrap rational source also checks a bounded, aligned mixed
+aperture. It cuts 64 digits of the normalized input offset and tests
+whether they consist of four identical 16-digit words. It derives the
+signed multiplier inlet separately from the subtraction borrow. The
+inlet, first two words and settled carry determine the whole aperture,
+including the next carry. Requests at different positions inside the
+aperture can reuse it. A changed input word takes the usual exact route.
+[Normalized input and signed return theorems](../../proofs/isabelle/families/comma/source_cycle/writer/comma_mixed_rational_band/Comma_Mixed_Rational_Band.thy)
 
 The optional native receiver packs each eligible 16-digit word using the
 platform's SIMD instructions and shares the retained word between bands,

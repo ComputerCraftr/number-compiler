@@ -66,6 +66,23 @@ strip still needs an exact physical alignment for this readout.
 [Relative interval and physical-window theorems](../../proofs/isabelle/shared/arithmetic/carry_dynamics/Reflected_H_Cells.thy)
 and [installed digit and band controls](../../tests/validation/reversal/test_installed_reflected_strip.py).
 
+Full `2rev10` endpoints can also copy a certified interior tile before
+the cone evaluator opens its children. The physical borders supply the
+phase and growth. Each copied tile needs a complete translating source
+halo, and the unresolved ends use the exact cone. A short source such as
+seed 196 at tick 2,048 does not supply that initial long strip.
+[Whole endpoint and successor controls](../../tests/sequences/double_reverse/test_translated_endpoint.py)
+
+For `5rev10`, an admitted nonzero constant interior is represented by its
+digit and length. Multiplying the reversed word by five changes the run
+digit from $d$ to $(5d\bmod 10)+\lfloor d/2\rfloor$. Only the first
+digit of the run needs the incoming fringe carry. The receiving digit
+stays nonzero, so real leading-zero trim is confined to the computed
+fringe. The automatic endpoint action uses this property on wide sources
+with bounded fringes, a sufficient state-width budget, and at most 63
+physical steps.
+[Uniform run, receiving carry, and trim](../../proofs/isabelle/families/five_reverse/uniform_band/Five_Reverse_Uniform_Band.thy)
+
 With `NUMBER_COMPILER_ENABLE_REFLECTED_DEFECT=1`, `2rev10` can read the
 two leading digits of a single defect inside a stationary packed strip.
 The source composes the ordered ten-state carry maps and selects the

@@ -34,6 +34,12 @@ physical width and trim bridge is covered by literal controls and remains
 open in Isabelle.
 [Selected pair theory](../proofs/isabelle/families/five_reverse/selected_pair/Five_Reverse_Selected_Pair.thy)
 
+The `Five_Reverse_Uniform_Band_Check` session checks a separate full-endpoint
+action. It proves the exact receiving word for a uniform interior after
+the incoming carry, shows the receiving digit stays nonzero, and checks
+that physical high-zero trim then affects only the unresolved fringe.
+[Uniform band theory](../proofs/isabelle/families/five_reverse/uniform_band/Five_Reverse_Uniform_Band.thy)
+
 Within `Double_Reverse_Temporal_Refinement`,
 [`Double_Reverse_Point_Receiving`](../proofs/isabelle/families/double_reverse/temporal_double_reverse/Double_Reverse_Point_Receiving.thy)
 checks the physical collared suffix step and earliest feasible C0 anchor
@@ -512,6 +518,7 @@ proof dependency, native export, and installed-wheel checks.
 | [Export contract](../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_export_contract/Comma_Source_Cycle_Export_Contract.thy) | The checked representation carried by the release asset. |
 | [Repeated Entry release](../proofs/isabelle/families/comma/source_cycle/release/comma_source_entry_release/Comma_Source_Entry_Release.thy) | The unique source-20 stream reaches the Entry at exponent `929 + 924*k` for every wrap. The signed affine and carry laws give its guarded cuts. A separate receipt binds this scope to the v4 bytes. |
 | [Signed packed Entry bands](../proofs/isabelle/families/comma/source_cycle/writer/comma_packed_entry_band/Comma_Packed_Entry_Band.thy) | Ordered signed quotient and remainder composition, fixed carry for a closed repeated action, and the exact bounded-edge and uniform-span output on the admitted source-20 Entry. |
+| [Mixed rational Entry bands](../proofs/isabelle/families/comma/source_cycle/writer/comma_mixed_rational_band/Comma_Mixed_Rational_Band.thy) | Exact normalization of the signed subtraction and its carry, and composition of four identical source words through the settled carry. |
 | [Bounded decade regression](../proofs/isabelle/families/comma/bounded_decade/receipts/comma_bounded_decade_regression/Comma_Bounded_Decade_Regression.thy) and [level 2 lookups](../proofs/isabelle/families/comma/bounded_decade/joins/comma_bounded_decade_regression_level2/Comma_Bounded_Decade_Regression_Level2.thy) | Retained finite decade-occurrence checks with their stated premises. These sessions sit outside the release dependency graph. |
 
 The [research guide](research/comma.md) explains the decimal rule and weighted

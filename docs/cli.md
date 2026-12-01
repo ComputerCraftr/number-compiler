@@ -272,6 +272,11 @@ The continued-fraction band takes the starting power-of-five exponent, the
 decimal cut, the digit width, and the row count. The cut advances one place per
 row. The packet contains the exact MSD-first continuant for the ordered rows.
 An information-only band request can run independently of the Antihydra term.
+Successive requests in one process can reuse an admitted wider diagonal
+when the exponent-minus-cut offset, width, and final row agree. The
+ordered product then changes by one boundary row. The wider cache
+admission starts at exponent 64, nine rows, and 448 coefficients. The
+optional native spatial-macro flag remains explicit.
 
 ```sh
 number-compiler antihydra --nth 0 --no-value --format json \
