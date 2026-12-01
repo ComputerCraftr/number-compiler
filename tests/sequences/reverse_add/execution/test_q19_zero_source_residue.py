@@ -49,6 +49,15 @@ def test_zero_guard_rejects_mutated_source_binding() -> None:
     )
 
 
+def test_zero_guard_checks_existing_workspace_lifecycle() -> None:
+    term = ReverseAddPoweredTerm(0, 100, shared_cache=False)
+    workspace = term.source_workspace()
+    assert term.modular_residue(1 << 18) == 0
+    workspace.dispose()
+    with pytest.raises(ValueError, match="disposed reverse source workspace"):
+        term.modular_residue(1 << 18)
+
+
 @pytest.mark.parametrize(
     ("seed", "base", "modulus"), ((1, 10, 1 << 18), (0, 2, 1 << 18), (0, 10, 7))
 )
