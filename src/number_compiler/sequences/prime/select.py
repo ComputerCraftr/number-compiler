@@ -100,11 +100,13 @@ class PrimeRankSelectMetrics:
     shared_cache_bypasses: int = 0
     shared_cache_publications: int = 0
     admission_work: int = 0
-    scheduler_work: int = 0
-    scheduler_allocations: int = 0
+    scheduler_work: int | None = None
+    scheduler_allocations: int | None = None
     scheduler_counters: tuple[tuple[str, int], ...] = ()
     innovation_collapses: int = 0
     innovation_stages: int = 0
+    native_work: int | None = None
+    native_peak_rows: int | None = None
 
 
 def _validate_cached_prefix(
@@ -841,17 +843,17 @@ def _nth_prime_at_or_after(
         partial = context.partial_successor_query
         if partial is None and not short_scan and not (_weighted or _balanced):
             raise RuntimeError("prime selection did not publish its partial successor")
-        scheduler_work = dag.ledger.counters.get(
-            _prime_keys.PRIME_SUCCESSOR_SCHEDULER_WORK, 0
+        scheduler_work = (
+            dag.ledger.counters.get(_prime_keys.PRIME_SUCCESSOR_SCHEDULER_WORK, 0)
+            if partial is not None
+            else None
         )
         scheduler_allocations = (
-            partial.peak_scheduler_entries if partial is not None else 0
+            partial.peak_scheduler_entries if partial is not None else None
         )
         native = context._balanced_owner
         native_rows = native.rows if native is not None else 0
         if native is not None:
-            scheduler_work += native.work
-            scheduler_allocations = max(scheduler_allocations, native.peak_rows)
             dag.ledger.bump(_prime_keys.PRIME_BALANCED_PEAK_ROWS, native.peak_rows)
             dag.ledger.bump(
                 _prime_keys.PRIME_BALANCED_RETAINED_PROFILE_ROWS,
@@ -908,7 +910,12 @@ def _nth_prime_at_or_after(
                 sorted(
                     (name, count)
                     for name, count in dag.ledger.counters.items()
-                    if name.startswith(
+                    if name
+                    not in (
+                        _prime_keys.PRIME_BALANCED_NATIVE_WORK,
+                        _prime_keys.PRIME_BALANCED_PEAK_ROWS,
+                    )
+                    and name.startswith(
                         (
                             "source_image_",
                             "prime_partial_successor_",
@@ -927,6 +934,8 @@ def _nth_prime_at_or_after(
             innovation_stages=dag.ledger.counters.get(
                 _prime_keys.PRIME_BIRTH_INNOVATION_STAGES, 0
             ),
+            native_work=None if native is None else native.work,
+            native_peak_rows=None if native is None else native.peak_rows,
         )
 
 

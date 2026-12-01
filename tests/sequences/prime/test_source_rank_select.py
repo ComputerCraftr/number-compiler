@@ -573,3 +573,14 @@ def test_unleased_prime_selection_does_not_claim_cache_occupancy() -> None:
         assert metrics.shared_cache_entries is None
         assert metrics.shared_cache_bytes is None
         assert metrics.shared_cache_hits == metrics.shared_cache_misses == 0
+
+
+def test_portable_scheduler_and_native_work_are_separate() -> None:
+    value, metrics = nth_prime_at_or_after(2, 10, count_mode="legacy")
+    assert value == 31
+    assert metrics.scheduler_work is not None and metrics.scheduler_work > 0
+    assert (
+        metrics.scheduler_allocations is not None and metrics.scheduler_allocations > 0
+    )
+    assert metrics.native_work is None
+    assert metrics.native_peak_rows is None

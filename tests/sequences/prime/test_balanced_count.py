@@ -285,3 +285,16 @@ def test_no_fallback_after_explicit_domain_refusal() -> None:
         with pytest.raises(ValueError, match="native domain"):
             rank.count_prime_interval(10**12, 10**12 + 2)
         assert rank.dag.factor_count == 1
+
+
+@native
+def test_native_work_is_separate_from_successor_scheduler() -> None:
+    value, metrics = nth_prime_at_or_after(2, 10_000, count_mode="balanced")
+    assert value == 104743
+    counters = dict(metrics.scheduler_counters)
+    assert metrics.scheduler_work is None
+    assert metrics.scheduler_allocations is None
+    assert metrics.native_work is not None and metrics.native_work > 0
+    assert metrics.native_peak_rows is not None and metrics.native_peak_rows > 0
+    assert "prime_balanced_native_work" not in counters
+    assert "prime_balanced_peak_rows" not in counters
