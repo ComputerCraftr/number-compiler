@@ -106,14 +106,11 @@ failures also reproduced on the starting revision `94ab4e4f`. Six are
 Comma stage assertions expecting the older proof root, and one is
 the Comma concrete-closure fixture. Full acceptance is still open.
 
-The triangular carry cutover still needs a lift from the actual live
-source to the exact signed numerator and both receiving seams. The
-finite F7 control has equal five-bit scaled `G` coefficients at levels
-6 and 7 and wrapped residues of 8 and 14 modulo 32. The existing
-tripling matrix requests each canonical residue and a quotient of a
-base-3 source. The two Python halo methods also remain live, one for a
-guarded no-wrap base-3 interval and one for a supplied signed fold.
-The installed tripling control returned the same packet before and after.
+At this checkpoint, the tripling matrix still acquired its base-three
+root online. The finite F7 control had equal five-bit scaled `G`
+coefficients at levels 6 and 7 and wrapped residues of 8 and 14 modulo 32.
+The installed tripling control returned the same packet before and after
+the decision change.
 [Carry scope and counterexample](../../research/fermat-mersenne.md#production-gate)
 
 ## December 1 M11 norm-one certificate and signed carry bands
@@ -163,10 +160,57 @@ run reported 14,601 passes, 35 configured skips, and the same seven
 Comma failures as the previous run. It completed in 80.74 seconds
 with 1.33 GiB peak sampled memory.
 
+## December 1 Fermat tripling and signed carry cutover
+
+At `0d6a5786`, the live Fermat matrix requests a checked starting residue
+at each of its nine supported indices. Isabelle generates the 197-byte
+receipt from the exact base-three theorems. The packed modulus
+`F × 2^b` preserves both the canonical endpoint and the low `b` bits of
+the wrap quotient as the request composes ordinary tripling. The
+tests cover receiving seams, the canonical minus-one case, tampered
+receipts, and refusal at shifted source levels. Installed controls
+forbid source exponentiation and row expansion on admitted queries.
+[Registered theory](../../../proofs/isabelle/integration/etale/tripling_roots/Fermat_Tripling_Roots.thy) · [Installed projection controls](../../../tests/validation/runtime/test_installed_fermat_negacyclic_packet.py)
+
+At `9ab1d0d2`, Fermat and Mersenne no-wrap ports moved to the stationary
+radix source. The supplied-fold API uses the shared signed carry law,
+reads one incoming carry, and returns the exact outgoing carry and digits.
+Installed comparisons preserved the reported packets for both families.
+The three legacy modules and the old stationary method were removed.
+The F4 signed rotation, F5 factor 641, F6 joint character, and M11
+projected character retain their decision methods.
+[Supplied-fold and stationary API controls](../../../tests/validation/runtime/mersenne_character_installed_fixture.py)
+
+Alternating eight before-and-after Linux x86-64 launches per case gave
+these median times. Resident API samples include receipt authentication
+on every call. The first API call charged receipt loading and first-use
+imports and rose from 0.11–0.21 ms to 2.55–2.64 ms across the six cases.
+
+| Fermat matrix request | Pure fresh CLI | Native fresh CLI | Pure resident API | Native resident API |
+| --- | ---: | ---: | ---: | ---: |
+| F1, 4 ticks | 192.69 → 200.67 ms | 194.69 → 203.95 ms | 42.3 → 99.9 µs | 42.0 → 99.9 µs |
+| F4, 11 ticks | 192.14 → 200.00 ms | 193.49 → 203.96 ms | 44.5 → 102.7 µs | 44.4 → 101.7 µs |
+| F8, 4,096 ticks | 194.20 → 201.91 ms | 193.38 → 204.45 ms | 129.8 → 106.2 µs | 129.7 → 106.5 µs |
+
+The resident Fermat stationary port took about 10.5 µs versus 14.4 µs.
+The 64-column supplied folds were within 4 µs of the 120–122 µs baselines,
+including source and seam verification. The installed CLI also matched
+the old text output and the F4–F6 JSON decision packets through both
+entry points.
+
+The three scoped Isabelle sessions and export identity gate passed. The
+tripling session built in 187 seconds with four threads. The proof index,
+both fresh package checks, and all 595 focused tests passed. The weighted
+unfiltered run accounted for its 14,662 tests exactly once in 83.96 seconds
+with 1.35 GiB peak sampled memory. It recorded 14,626 passes, 29 configured
+skips, and the same seven Comma failures as the starting revision. P0
+recorded 71 passes and the same three M13 and Antihydra failures. The
+repository policy comparison had the same findings. Whole-repository
+typing and formatting also remain red.
+
 ## Remaining work
 
 The powers-of-five benchmark did not establish whole-tile reuse across
 independent CLI owners. Exact early source acquisition remains open for the
-general special-form terminal probes. The P0 failures at this checkpoint
-were the Antihydra source-seven certificate and four Mersenne 11/13
-candidate-bit and installed-consumer assertions.
+general special-form terminal probes and other Fermat source levels. The
+equal five-bit F7 defect still gives no exact signed lift at those levels.

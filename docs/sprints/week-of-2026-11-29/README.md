@@ -14,7 +14,7 @@ Period: 2026-11-29 through 2026-12-05 (Sunday–Saturday).
 | [NC43 native integration and hot-path consolidation](native-performance.md) | 2 |
 | [Ownership reorganization and weighted release validation](release-validation.md) | 4 |
 | [2rev10 joined boundary checks and suffix-only return](reversal-suffix.md) | 4 |
-| [OEIS routing, offline references, and special-form queries](sequence-cli.md) | 3 |
+| [OEIS routing, offline references, and special-form queries](sequence-cli.md) | 4 |
 <!-- sprint-topics:end -->
 
 ## Provenance
