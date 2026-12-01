@@ -68,6 +68,7 @@ class DoubleReverseSource:
     seed: int
     root: int
     translating_phase: int | None = None
+    defect_edge: tuple[int, int, int, int] | None = None
 
 
 @dataclass(frozen=True, slots=True)

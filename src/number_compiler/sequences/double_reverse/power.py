@@ -238,6 +238,7 @@ class DoubleReverseTerm(DoubleReverseBankMixin):
                     self._source.seed,
                     self._source.root,
                     self._source.translating_phase,
+                    self._source.defect_edge,
                 ),
                 self._carry_safety_owner,
                 self._carry_safety_cache,
@@ -458,7 +459,13 @@ class DoubleReverseTerm(DoubleReverseBankMixin):
             or self._authority[15] is not self._adapter.temporal_hashlife
             or self._authority[16] is not self._adapter.temporal_memos
             or self._authority[17]
-            != (source.issuer, source.seed, source.root, source.translating_phase)
+            != (
+                source.issuer,
+                source.seed,
+                source.root,
+                source.translating_phase,
+                source.defect_edge,
+            )
             or self._authority[18] != self._carry_safety_owner
             or self._authority[19] is not self._carry_safety_cache
             or self._authority[20] != self.source_digits
@@ -559,7 +566,10 @@ class DoubleReverseTerm(DoubleReverseBankMixin):
         """Resolve one LSD-first digit from its certified local temporal cone."""
         self.validate_source_binding()
         position = require_integer(position, "digit coordinate")
-        if self._source.translating_phase is not None:
+        if (
+            self._source.translating_phase is not None
+            or self._source.defect_edge is not None
+        ):
             from .translated_source import translated_stencil
 
             translated = translated_stencil(self, position)
@@ -785,7 +795,10 @@ class DoubleReverseTerm(DoubleReverseBankMixin):
                 low_four = seed196_low_four_digits_at_even_generation(self.generation)
                 place = (1, 10, 100, 1000)[position]
                 return (low_four // place) % 10
-        if self._source.translating_phase is not None:
+        if (
+            self._source.translating_phase is not None
+            or self._source.defect_edge is not None
+        ):
             from .translated_source import translated_stencil
 
             translated = translated_stencil(self, position)

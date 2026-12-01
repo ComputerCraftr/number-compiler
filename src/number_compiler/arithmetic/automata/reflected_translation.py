@@ -1,9 +1,4 @@
-"""Ordered source-strip certification for the reflected decimal local rule.
-
-The radius-one rule here is the fixed-MSD-coordinate form of the two-step
-source gate in Reflected_H_Cells. The source bound and its causal halo are
-checked separately by the consuming family owner.
-"""
+"""Ordered source-strip certification for the reflected decimal local rule."""
 
 from __future__ import annotations
 
@@ -23,6 +18,8 @@ class _Strip:
     first: tuple[int, ...]
     last: tuple[int, ...]
     translates: bool
+    first_bad: int | None = None
+    last_bad: int | None = None
 
 
 _EMPTY = _Strip(0, (), (), True)
@@ -41,16 +38,23 @@ def _join(multiplier: int, left: _Strip, right: _Strip) -> _Strip:
         return left
     seam = left.last + right.first
     start = len(left.last)
-    valid = left.translates and right.translates
+    bad: list[int] = []
+    if left.first_bad is not None and left.last_bad is not None:
+        bad.extend((left.first_bad, left.last_bad))
+    if right.first_bad is not None and right.last_bad is not None:
+        bad.extend((left.length + right.first_bad, left.length + right.last_bad))
     for center in (start - 1, start):
         if 0 < center < len(seam) - 1:
             a, b, c = seam[center - 1 : center + 2]
-            valid = valid and _local(multiplier, a, b, c) == c
+            if _local(multiplier, a, b, c) != c:
+                bad.append(left.length - len(left.last) + center)
     return _Strip(
         left.length + right.length,
         (left.first + right.first)[:2],
         (left.last + right.last)[-2:],
-        valid,
+        not bad,
+        min(bad) if bad else None,
+        max(bad) if bad else None,
     )
 
 
@@ -65,7 +69,7 @@ def _repeat(multiplier: int, value: _Strip, count: int) -> _Strip:
     return result
 
 
-def admits_translating_strip(
+def analyze_translating_strip(
     arena: SLPNodeArena,
     root: int,
     multiplier: int,
@@ -73,7 +77,7 @@ def admits_translating_strip(
     end: int,
     ledger: ResourceLedger,
     scratch_owner: int,
-) -> bool:
+) -> _Strip:
     """Check all local triples, including grammar joins, in one source interval."""
     if multiplier not in (2, 5):
         raise ValueError("unsupported reflected multiplier")
@@ -118,7 +122,21 @@ def admits_translating_strip(
         if result.translates
         else "reflected_strip_guard_refusals"
     )
-    return result.translates
+    return result
+
+
+def admits_translating_strip(
+    arena: SLPNodeArena,
+    root: int,
+    multiplier: int,
+    begin: int,
+    end: int,
+    ledger: ResourceLedger,
+    scratch_owner: int,
+) -> bool:
+    return analyze_translating_strip(
+        arena, root, multiplier, begin, end, ledger, scratch_owner
+    ).translates
 
 
 def translated_source_range(

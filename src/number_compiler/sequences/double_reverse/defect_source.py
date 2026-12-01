@@ -1,0 +1,212 @@
+"""Source-issued leading-edge readout for one reflected packed-pair defect."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from number_compiler.arithmetic.automata.reflected_defect_ports import (
+    edge_pair,
+    pair_port,
+    stationary_defect_arena,
+)
+from number_compiler.arithmetic.automata.reflected_translation import _local
+from number_compiler.arithmetic.automata.slp_interval import (
+    fold_slp_dag,
+    fold_slp_interval,
+)
+from number_compiler.arithmetic.automata.symmetry_powering import (
+    OrientedActionRef,
+    OrientedFiniteActionArena,
+)
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.sequences.double_reverse.temporal_hashlife_borders import (
+    growth_ports,
+)
+
+if TYPE_CHECKING:
+    from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
+
+
+@dataclass(frozen=True, slots=True)
+class _Pairs:
+    length: int
+    first: int
+    last: int
+    even: OrientedActionRef | None
+    odd: OrientedActionRef | None
+
+
+_EMPTY = _Pairs(0, 0, 0, None, None)
+
+
+def _joined_action(
+    arena: OrientedFiniteActionArena,
+    before: OrientedActionRef | None,
+    after: OrientedActionRef | None,
+) -> OrientedActionRef | None:
+    if before is None:
+        return after
+    if after is None:
+        return before
+    return arena.compose(before, after)
+
+
+def _join(arena: OrientedFiniteActionArena, left: _Pairs, right: _Pairs) -> _Pairs:
+    if not left.length:
+        return right
+    if not right.length:
+        return left
+    actions: list[OrientedActionRef | None] = []
+    for offset in (0, 1):
+        left_action = left.even if offset == 0 else left.odd
+        right_offset = (offset - left.length) % 2
+        right_action = right.even if right_offset == 0 else right.odd
+        if (left.length - 1 - offset) % 2 == 0 and left.length > offset:
+            seam = arena.leaf(10 * left.last + right.first)
+            left_action = _joined_action(arena, left_action, seam)
+        actions.append(_joined_action(arena, left_action, right_action))
+    return _Pairs(left.length + right.length, left.first, right.last, *actions)
+
+
+def _repeat(arena: OrientedFiniteActionArena, value: _Pairs, count: int) -> _Pairs:
+    result = _EMPTY
+    while count:
+        if count & 1:
+            result = _join(arena, result, value)
+        count >>= 1
+        if count:
+            value = _join(arena, value, value)
+    return result
+
+
+def _source_defect(
+    digits: tuple[int, ...], first_bad: int, last_bad: int, ledger: ResourceLedger
+) -> int | None:
+    """Find one packed cell whose replacement closes every failed triple."""
+    width = len(digits)
+    if last_bad - first_bad > 3:
+        return None
+    candidates: set[int] = set()
+    for position in range(first_bad - 1, last_bad + 2):
+        if 0 <= position < width:
+            candidates.add((width - 1 - position) // 2)
+    valid: list[int] = []
+    for cell in candidates:
+        ledger.bump("reflected_strip_defect_candidate_cells")
+        lo, hi = width - 2 - 2 * cell, width - 1 - 2 * cell
+        if lo < 3 or hi >= width - 3:
+            continue
+        if first_bad < lo - 1 or last_bad > hi + 1:
+            continue
+        for replacement in range(100):
+            ledger.bump("reflected_strip_defect_replacement_trials")
+
+            def digit(
+                position: int,
+                *,
+                lo: int = lo,
+                hi: int = hi,
+                replacement: int = replacement,
+            ) -> int:
+                if position == lo:
+                    return replacement // 10
+                if position == hi:
+                    return replacement % 10
+                return digits[width - 1 - position]
+
+            def checked(j: int) -> bool:
+                ledger.bump("reflected_strip_defect_local_checks")
+                return _local(2, digit(j - 1), digit(j), digit(j + 1)) == digit(j + 1)
+
+            if all(
+                checked(j) for j in range(max(4, lo - 1), min(width - 5, hi + 1) + 1)
+            ):
+                valid.append(cell)
+                break
+    return valid[0] if len(valid) == 1 else None
+
+
+def issue_defect_edge(
+    term: DoubleReverseTerm, phase: int, first_bad: int, last_bad: int
+) -> tuple[int, int, int, int] | None:
+    """Certify the one leading edge while admitting its original source strip."""
+    if os.environ.get("NUMBER_COMPILER_ENABLE_REFLECTED_DEFECT") != "1":
+        return None
+    digits = term.source_digits
+    cell = _source_defect(digits, first_bad, last_bad, term._ledger)
+    half = term.generation // 2
+    if cell is None:
+        term._ledger.bump("reflected_strip_defect_refusals")
+        return None
+    target = cell - half
+    left, right = growth_ports(phase, half)
+    width = len(digits) + left + right
+    if (
+        target < half + 2
+        or cell + half >= len(digits) // 2 - 2
+        or term._adapter.width_bits(width) > term.max_state_bits
+    ):
+        term._ledger.bump("reflected_strip_defect_refusals")
+        return None
+    first = len(digits) - 2 * cell
+    last = len(digits) - 2 * (target + 1)
+    nodes = term._arena.nodes
+    grammar_work = sum(
+        node.count.bit_length() for node in nodes if node.kind == "REPEAT"
+    )
+    bound = 2 * len(nodes) + 2 * grammar_work + 2 * len(digits).bit_length()
+    try:
+        with term._ledger.reservation(
+            term._scratch_owner, entries=8 * bound + 1200, nodes=100 * bound + 2400
+        ):
+            arena = stationary_defect_arena(2)
+            term._ledger.bump("reflected_strip_defect_kernel_transitions", 1000)
+
+            def join(left: _Pairs, right: _Pairs) -> _Pairs:
+                term._ledger.bump("reflected_strip_defect_joins")
+                return _join(arena, left, right)
+
+            def repeat(value: _Pairs, count: int) -> _Pairs:
+                return _repeat(arena, value, count)
+
+            def terminal(digit: int) -> _Pairs:
+                return _Pairs(1, digit, digit, None, None)
+
+            summaries = fold_slp_dag(
+                term._arena,
+                term._source.root,
+                empty_value=_EMPTY,
+                terminal_value=terminal,
+                concatenate=join,
+                repeat=repeat,
+                on_reduce=lambda _node: term._ledger.bump(
+                    "reflected_strip_defect_nodes"
+                ),
+            )
+            middle = fold_slp_interval(
+                term._arena,
+                term._source.root,
+                first,
+                last,
+                identity=_EMPTY,
+                length=lambda node: term._arena.nodes[node].length,
+                full_value=lambda node, _reverse: summaries[node],
+                compose=join,
+                repeat=repeat,
+                on_visit=lambda: term._ledger.bump(
+                    "reflected_strip_defect_interval_visits"
+                ),
+            )
+            inlet = pair_port(2, digits[2 * cell] + 10 * digits[2 * cell + 1])
+            if middle.even is not None:
+                inlet = arena.apply(middle.even, inlet)
+            pair = edge_pair(2, digits[2 * target] + 10 * digits[2 * target + 1], inlet)
+    except BlockContextBudgetExceeded:
+        term._ledger.bump("reflected_strip_defect_refusals")
+        return None
+    position = 2 * target + half + right
+    term._ledger.bump("reflected_strip_defect_admissions")
+    return phase, position, width, pair
