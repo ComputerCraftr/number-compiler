@@ -185,4 +185,12 @@ proof -
   show ?thesis using comma_source20_query_checked_live_prefix[OF path live] by blast
 qed
 
+ML \<open>
+  val checked = @{thms checked_cycle_nth_edge checked_cycle_ordered_prefix
+    concrete_cycle_shape concrete_cycle_prefix concrete_cycle_wrap concrete_cycle_repeat
+    source20_reaches_every_Z8_phase1 concrete_Z8_live source20_checked_query_reaches_Z8};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
+    then () else error "Comma ordered cycle path used an untrusted proof";
+\<close>
+
 end

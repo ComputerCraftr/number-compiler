@@ -174,8 +174,8 @@ proof -
 qed
 
 ML \<open>
+  val checked = @{thms comma_source_entry_release_checked source20_relative_entry_successor};
   val release = @{thm comma_source_entry_release_checked};
-  val checked = release :: @{thms source20_relative_entry_successor};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked) andalso
     null (Thm.prems_of release) andalso null (Thm.hyps_of release)
     then () else error "Comma Entry release theorem is not closed and trusted";
