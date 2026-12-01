@@ -27,3 +27,7 @@ session Five_Reverse in five_reverse = Shared_Carry_Dynamics +
 session Five_Reverse_Selected_Pair_Check in selected_pair = Five_Reverse +
   options [document = false, quick_and_dirty = false]
   theories Five_Reverse_Selected_Pair
+
+session Five_Reverse_Uniform_Band_Check in uniform_band = Five_Reverse +
+  options [document = false, quick_and_dirty = false]
+  theories Five_Reverse_Uniform_Band
