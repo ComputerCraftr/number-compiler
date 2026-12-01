@@ -336,7 +336,10 @@ class CyclicDefectGuard:
         self.require_steps(steps)
         _radix(radix)
         _nonnegative(precision, "diagonal precision")
-        return _rebased_defect_state(self.action, self.defect, steps, radix, precision)
+        state, _ = _rebased_defect_state(
+            self.action, self.defect, steps, radix, precision
+        )
+        return state
 
     def exact_lower_response(
         self, steps: int, cut: int, gain: int
@@ -372,11 +375,13 @@ class CyclicDefectGuard:
             self.source if cut >= self.source.bit_length() else self.source % radix**cut
         )
         physical_cut = cut - steps
-        state = _rebased_defect_state(
+        state, lifted_gain = _rebased_defect_state(
             self.action, self.action.defect(lower), steps, radix, physical_cut + width
         )
         mod: int = radix**width
-        gain: int = pow(3, self.action.odds(steps), mod)
+        # The rebase ring is a multiple of the receiving ring since
+        # physical_cut >= 0. Both use the same authenticated odd count.
+        gain = lifted_gain % mod
         if radix == 10:
             gain = gain * pow(5, steps, mod) % mod
         return AffinePortAction.reduced(mod, gain, state.band(physical_cut, width))
@@ -384,7 +389,7 @@ class CyclicDefectGuard:
 
 def _rebased_defect_state(
     action: CyclicLaurentAction, defect: int, steps: int, radix: int, precision: int
-) -> CyclicDiagonalState:
+) -> tuple[CyclicDiagonalState, int]:
     """Project an admitted Laurent defect after exact division by 2**steps."""
     if defect and (defect & -defect).bit_length() - 1 < steps:
         raise ValueError("rebased defect exceeds its physical guard")
@@ -392,9 +397,9 @@ def _rebased_defect_state(
     ring: int = radix**precision
     modulus: int = ring if radix == 2 else abs(following.delta) * ring
     seam = 1 % ring
-    residue = (
-        (pow(3, action.odds(steps), modulus) * ((defect >> steps) % modulus)) % modulus
-        if seam
-        else 0
-    )
-    return CyclicDiagonalState(following, radix, precision, modulus, residue, seam)
+    gain = residue = 0
+    if seam:
+        gain = pow(3, action.odds(steps), modulus)
+        residue = (gain * ((defect >> steps) % modulus)) % modulus
+    state = CyclicDiagonalState(following, radix, precision, modulus, residue, seam)
+    return state, gain

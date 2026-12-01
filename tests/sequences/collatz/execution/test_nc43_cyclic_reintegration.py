@@ -35,7 +35,7 @@ def test_moving_upper_response_powers_only_the_rebased_physical_ring(
         expected = (3 * expected + 1) // 2 if expected & 1 else expected // 2
 
     for radix in (2, 10):
-        moduli: list[int] = []
+        three_powers: list[tuple[int, int]] = []
 
         def bounded_power(
             base: int,
@@ -43,9 +43,10 @@ def test_moving_upper_response_powers_only_the_rebased_physical_ring(
             mod: int,
             *,
             selected_radix: int = radix,
-            seen: list[int] = moduli,
+            recorded: list[tuple[int, int]] = three_powers,
         ) -> int:
-            seen.append(mod)
+            if base == 3:
+                recorded.append((exponent, mod))
             assert mod <= abs(admission.guard.action.delta) * selected_radix**10
             return integer_pow(base, exponent, mod)
 
@@ -53,7 +54,10 @@ def test_moving_upper_response_powers_only_the_rebased_physical_ring(
         port = admission.projected_upper_action(
             4000, radix, 4002, 8, reserve_bits=lambda _: None
         )
-        assert moduli
+        assert len(three_powers) == 1
+        odds, lifted_modulus = three_powers[0]
+        assert odds == 4000 // 3
+        assert lifted_modulus % radix**8 == 0
         assert port.apply(source // radix**4002) == expected // radix**2 % radix**8
 
 
