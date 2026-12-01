@@ -158,3 +158,50 @@ def test_all_published_view_contracts_preserve_metadata_and_refusal() -> None:
                 assert details["coordinate"] == view.coordinate
                 assert details["authority_scope"] == view.authority_scope
     assert observed == expected
+
+
+@pytest.mark.parametrize("status", [None, False, "fabricated"])
+def test_query_context_rejects_malformed_cached_observation_status(
+    status: object,
+) -> None:
+    from number_compiler.api.cli_requests import parse_request
+
+    request = parse_request(
+        ["reverse-add", "--seed", "1", "--nth", "0", "--info", "temporal"]
+    )
+    assert isinstance(request, QueryRequest)
+    context = QueryContext(request, NumberCompiler())
+    packet = {
+        "family": "reverse-add",
+        "kind": "temporal",
+        "index": 0,
+        "index_unit": "iterations",
+        "status": status,
+    }
+    from number_compiler.api.json_output import json_integers
+
+    context.remember_information(ObservationId.TEMPORAL, json_integers(packet))
+    with pytest.raises((TypeError, ValueError)):
+        context.information()
+
+
+def test_query_context_rejects_foreign_cached_observation_metadata() -> None:
+    from number_compiler.api.cli_requests import parse_request
+
+    request = parse_request(
+        ["reverse-add", "--seed", "1", "--nth", "0", "--info", "temporal"]
+    )
+    assert isinstance(request, QueryRequest)
+    context = QueryContext(request, NumberCompiler())
+    context.remember_information(
+        ObservationId.TEMPORAL,
+        {
+            "family": "collatz",
+            "kind": "temporal",
+            "index": 0,
+            "index_unit": "iterations",
+            "status": "snapshot",
+        },
+    )
+    with pytest.raises(ValueError, match="metadata does not match"):
+        context.information()

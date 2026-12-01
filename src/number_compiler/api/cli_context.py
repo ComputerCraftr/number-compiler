@@ -14,6 +14,7 @@ from number_compiler.api.observation_types import (
     ObservationId,
     OutputStatus,
     SelectorId,
+    output_status,
 )
 from number_compiler.api.observation_views import ObservationView
 from number_compiler.api.output_schema import JsonValue
@@ -246,25 +247,25 @@ class QueryContext:
                         presentation_index,
                     ),
                 )
-            packet = json_integers(metrics)
-            self._info[ObservationId.METRICS] = packet
+            from number_compiler.api.observation_adapters import publish_observation
+
+            self._info[ObservationId.METRICS] = publish_observation(
+                self, ObservationId.METRICS, metrics
+            )
 
         for name, packet in self._info.items():
             raw_status = packet.get("status")
-            status = (
-                raw_status
-                if isinstance(raw_status, str)
-                else OutputStatus.AVAILABLE.value
-            )
-            packet.update(
-                {
-                    "family": self.request.family.value,
-                    "kind": name.value,
-                    "index": self.request.presentation_index,
-                    "index_unit": self.request.index_unit.value,
-                    "status": status,
-                }
-            )
+            if not isinstance(raw_status, str):
+                raise TypeError("observation status must be a declared string")
+            output_status(raw_status)
+            expected = {
+                "family": self.request.family.value,
+                "kind": name.value,
+                "index": self.request.presentation_index,
+                "index_unit": self.request.index_unit.value,
+            }
+            if any(packet.get(key) != value for key, value in expected.items()):
+                raise ValueError("observation metadata does not match its query")
         return {name.value: self._info[name] for name in requested_info}
 
     def remember_double_reverse_morphism(

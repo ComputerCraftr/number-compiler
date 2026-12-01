@@ -511,3 +511,9 @@ not materialize a term or run a resource inventory. The descriptor returned by
 Prime request-local cache event counters are zero when no cache operation was
 performed. Retained cache entries and bytes are unavailable when there is no
 lease to inspect and are reported as null.
+
+The 2rev10 packed frontier reports its live high-water as
+`double_reverse_c0_packed_peak_live_bits`. The old
+`double_reverse_c0_packed_live_bits` summed repeated readings and has been
+retired. Quartet, pair and cell counters record completed work even when a
+later guard refuses the request.
