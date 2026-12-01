@@ -135,3 +135,35 @@ def test_branch_first_fork_uses_indexed_source(
     assert work["index_cycle_decodes"] == 1
     assert work["index_round_decodes"] == 0
     assert "writer_completions" not in work
+
+
+def test_unavailable_branch_certificate_reports_failure(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
+
+    monkeypatch.setattr(
+        RankFreeCommaTerm,
+        "certificate_status",
+        lambda self: {"status": "unknown", "reason": "source proof unavailable"},
+    )
+    assert (
+        main(
+            [
+                "A400003",
+                "--nth",
+                "8",
+                "--no-value",
+                "--info",
+                "safety.certificate",
+                "--format",
+                "json",
+            ]
+        )
+        == 3
+    )
+    output = json.loads(capsys.readouterr().out)
+    assert output["value"] is None
+    certificate = output["info"]["safety.certificate"]
+    assert certificate["status"] == "unknown"
+    assert certificate["index"] == 8 and certificate["index_unit"] == "comma_fork_index"

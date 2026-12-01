@@ -303,6 +303,7 @@ def _execute_comma_branch(
 
     name = request.public_name or request.command.identifier
     info: dict[str, dict[str, JsonValue]] = {}
+    certificate_unresolved = False
     owner = None
     try:
         if not request.presentation.no_value or request.certificate_requested:
@@ -329,6 +330,7 @@ def _execute_comma_branch(
                 index_unit=IndexUnit.COMMA_FORK_INDEX.value,
             )
             info["safety.certificate"] = json_integers(packet)
+            certificate_unresolved = packet.get("status") != "available"
         if request.metrics_requested:
             metrics: dict[str, JsonValue] = {
                 "schema_version": METRICS_SCHEMA_VERSION,
@@ -347,7 +349,7 @@ def _execute_comma_branch(
                     )
                 )
             info["metrics"] = metrics
-        return value, info, None, False
+        return value, info, None, certificate_unresolved
     finally:
         if owner is not None:
             owner.close()
