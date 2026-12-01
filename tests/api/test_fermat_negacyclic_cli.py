@@ -9,8 +9,8 @@ from number_compiler.api.cli import main
 from number_compiler.api.cli_requests import parse_request
 from number_compiler.api.matrix_contracts import NegacyclicMatrixRequest
 from number_compiler.sequences.power_numbers import (
-    fermat_negacyclic_halo,
     fermat_powered_port_matrix,
+    fermat_tripling_source,
     three_power_inward_phase_bank,
 )
 from number_compiler.sequences.power_numbers.numbers import FermatNumberSpec
@@ -92,14 +92,14 @@ def test_negacyclic_cli_rejects_an_admitted_matrix_index_outside_the_halo(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     assert main(["fermat", "--nth", "9", "--no-value", *_HALO]) == 2
-    assert "negacyclic halo" in capsys.readouterr().err
+    assert "negacyclic projection" in capsys.readouterr().err
 
 
 def test_ordinary_fermat_matrix_does_not_open_the_halo(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setattr(
-        fermat_negacyclic_halo, "demand_fixed_multiplier_halo", _forbidden
+        fermat_tripling_source, "issue_tripling_projection", _forbidden
     )
     assert (
         main(
@@ -158,7 +158,7 @@ def test_fermat_help_and_metrics_do_not_open_the_halo(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setattr(
-        fermat_negacyclic_halo, "demand_fixed_multiplier_halo", _forbidden
+        fermat_tripling_source, "issue_tripling_projection", _forbidden
     )
     with pytest.raises(SystemExit) as completion:
         main(["fermat", "--help"])
