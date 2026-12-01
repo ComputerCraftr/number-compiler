@@ -845,7 +845,9 @@ def test_cli_cache_snapshot_neither_constructs_nor_changes_cache(
 
     with temporary_process_cache(None), monkeypatch.context() as no_cache:
         no_cache.setattr(process_cache, "get_process_cache", forbidden)
-        assert metrics_json(term)["process_cache"] is None
+        packet = metrics_json(term)
+        assert "process_cache" not in packet
+        assert "process_cache_scope" not in packet
 
     cache = ProcessCache(max_entries=8, max_bytes=100_000)
     with cache.acquire("snapshot-test", "1", ("source",)) as lease:

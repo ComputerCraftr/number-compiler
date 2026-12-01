@@ -47,7 +47,7 @@ def test_open_ring_is_explicit_finite_information(
         assert observation["complete_integer_certified"] is False
         assert len(observation["source_pair_domains"]) == count
         assert measured["reverse_q19_temporal_ring_constraint_cells"] > 0
-        assert measured["double_reverse_open_ring_source_ports"] is None
+        assert "double_reverse_open_ring_source_ports" not in measured
         phases = observation["joint_cyclotomic_center"]["correlated_carry_phases"]
         for frame in phases:
             for phase in frame:
@@ -63,7 +63,7 @@ def test_open_ring_is_explicit_finite_information(
         assert observation["pair_count"] == count
         assert len(observation["output_words"]["carry_xor"]) == count
         assert measured["double_reverse_open_ring_window_publications"] > 0
-        assert measured["reverse_q19_temporal_ring_constraint_cells"] is None
+        assert "reverse_q19_temporal_ring_constraint_cells" not in measured
 
 
 @pytest.mark.parametrize("family", ("2rev10", "reverse-add"))
@@ -88,10 +88,10 @@ def test_metrics_does_not_construct_harmonic_banks(
         == 0
     )
     packet = json.loads(capsys.readouterr().out)
-    observed = packet["info"]["metrics"]["execution_metrics"]["observations"]
-    assert observed["double_reverse_open_ring_source_ports"] is None
-    assert observed["double_reverse_birth_layer_source_port_reads"] is None
-    assert observed["reverse_q19_temporal_ring_constraint_cells"] is None
+    observed = packet["info"]["metrics"]["execution_metrics"].get("observations", {})
+    assert "double_reverse_open_ring_source_ports" not in observed
+    assert "double_reverse_birth_layer_source_port_reads" not in observed
+    assert "reverse_q19_temporal_ring_constraint_cells" not in observed
 
 
 def test_open_ring_lookback_budget_rejects_before_execution(

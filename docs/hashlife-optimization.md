@@ -23,7 +23,7 @@ Proofs for supplied actions do not establish cheap discovery of those actions.
 
 ## Measurements
 
-Use [metrics schema 8](metrics.md#metrics-schema-8). Report construction, discovery, observation, rendering,
+Use [metrics schema 9](metrics.md#metrics-schema-9). Report construction, discovery, observation, rendering,
 failed work, retained nodes and peak storage separately. A small final root,
 large symbolic exponent or warm cache hit does not establish a construction bound.
 

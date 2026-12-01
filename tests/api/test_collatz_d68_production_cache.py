@@ -136,7 +136,7 @@ def test_public_cli_consumes_d68_action_and_warm_hit_precedes_discovery(
         assert macrocell["mixed_action"]["admitted"] == int(warmed)
         assert macrocell["mixed_action"]["publications"] == int(not warmed)
         assert macrocell["mixed_action"]["applied_hits"] == int(warmed)
-        assert macrocell["joint_action"]["requests"] is None
+        assert "joint_action" not in macrocell
         assert macrocell["width_projection"]["requests"] == 0
         family = next(
             row
