@@ -10,6 +10,7 @@ session Shared_S_Arithmetic in "arithmetic/s_arithmetic" = HOL +
     Padic_Affine_Height_Quotient
     CRT_Predicate
     S_Arithmetic_Skew
+    Gain_Receiving
     Integer_Cylinder_Transport
     Hensel_Cylinders
     Dyadic_Source_Lift
