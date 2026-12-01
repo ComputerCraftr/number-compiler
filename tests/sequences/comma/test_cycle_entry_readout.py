@@ -2,12 +2,14 @@
 
 from dataclasses import replace
 from fractions import Fraction
+from pathlib import Path
 from random import Random
 from unittest.mock import patch
 
 import pytest
 
 from number_compiler.resources.process_cache import clear_process_cache
+from number_compiler.resources.temporal_diagnostic_records import TemporalCommaWork
 from number_compiler.sequences.comma.cycle_entry_readout import (
     CycleEntryCut,
     ScaledEntryOffset,
@@ -182,5 +184,119 @@ def test_entry_cut_refuses_invalid_or_outside_source_guard() -> None:
             )
             is None
         )
+        assert owner.ledger.counters.get("comma_index_cycle_decodes", 0) == 0
+        assert owner.ledger.counters.get("comma_index_round_decodes", 0) == 0
+        assert owner.ledger.counters.get("comma_source_clock_cache_hits", 0) == 0
     finally:
         owner.close()
+
+
+def test_source_clock_cache_reuses_only_matching_revision_and_lease(
+    tmp_path: Path,
+) -> None:
+    clear_process_cache()
+    first = RankFreeCommaTerm(1)
+    try:
+        first.require_certified_public_prefix()
+        assert first._lease is not None
+        cold = first._lease.cycle_entry_cut(
+            1,
+            ScaledEntryOffset(3, 50, -7),
+            charge_work=first._charge,
+            charge_bits=first._charge_bits,
+        )
+        assert cold is not None
+        expected = cold.word(50, 16, charge_work=ignore, charge_bits=ignore)
+        assert first.ledger.counters.get("comma_source_clock_cache_hits", 0) == 0
+        anchor = first._lease.cycle_entry_cut(
+            0,
+            ScaledEntryOffset(3, 50, -7),
+            charge_work=first._charge,
+            charge_bits=first._charge_bits,
+        )
+        assert anchor is not None
+        base = anchor.base_clock
+        origin = Fraction(
+            base.numerator_scale * 10**929 + base.numerator_offset, base.denominator
+        )
+        assert origin.denominator == 1
+        index = int(origin) + 3 * 10**50 - 7
+    finally:
+        first.close()
+
+    second = RankFreeCommaTerm(1)
+    try:
+        second.require_certified_public_prefix()
+        assert second._lease is not None
+        with patch(
+            "number_compiler.sequences.comma.source_clock_cache._fold",
+            side_effect=AssertionError("cached clock refolded source actions"),
+        ):
+            warm = second._lease.cycle_entry_cut(
+                2,
+                ScaledEntryOffset(3, 50, -7),
+                charge_work=second._charge,
+                charge_bits=second._charge_bits,
+            )
+            rational = second._lease.rational_cut(
+                index, charge_work=second._charge, charge_bits=second._charge_bits
+            )
+        assert warm is not None
+        assert warm.word(50, 16, charge_work=ignore, charge_bits=ignore) == expected
+        assert rational is not None
+        assert second.ledger.counters["comma_source_clock_cache_hits"] == 2
+        assert (
+            TemporalCommaWork.from_counters(
+                second.ledger.counters
+            ).source_clock_cache_hits
+            == 2
+        )
+        assert second.ledger.counters.get("comma_index_round_decodes", 0) == 0
+        assert second.ledger.counters.get("comma_writer_completions", 0) == 0
+        assert second._value is None
+        assert (
+            second._lease.cycle_entry_cut(
+                0,
+                ScaledEntryOffset(1, 929, 0),
+                charge_work=second._charge,
+                charge_bits=second._charge_bits,
+            )
+            is None
+        )
+        assert second.ledger.counters["comma_source_clock_cache_hits"] == 2
+        clear_process_cache()
+        with pytest.raises(PermissionError, match="stale"):
+            warm.word(50, 16, charge_work=ignore, charge_bits=ignore)
+    finally:
+        second.close()
+
+    third = RankFreeCommaTerm(1)
+    try:
+        third.require_certified_public_prefix()
+        assert third._lease is not None
+        source = third._lease._store._require(third._lease)
+        assert (
+            third._lease.cycle_entry_cut(
+                1,
+                ScaledEntryOffset(3, 50, -7),
+                charge_work=third._charge,
+                charge_bits=third._charge_bits,
+            )
+            is not None
+        )
+        new_asset = tmp_path / "source-cycle.json"
+        new_asset.write_bytes(source._asset.read_bytes())
+        source._asset = new_asset
+        with patch(
+            "number_compiler.sequences.comma.source_clock_cache._fold",
+            side_effect=AssertionError("file revision requires a fresh source fold"),
+        ):
+            with pytest.raises(AssertionError, match="file revision"):
+                third._lease.cycle_entry_cut(
+                    1,
+                    ScaledEntryOffset(3, 50, -7),
+                    charge_work=third._charge,
+                    charge_bits=third._charge_bits,
+                )
+    finally:
+        third.close()

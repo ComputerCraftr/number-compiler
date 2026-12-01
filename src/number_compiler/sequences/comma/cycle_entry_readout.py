@@ -291,8 +291,8 @@ def source_cycle_entry_cut(
     charge_bits: Charge,
 ) -> CycleEntryCut | None:
     """Check the source's complete ordered return before issuing a compact cut."""
-    from number_compiler.sequences.comma.source_clock_locator import (
-        source_clock_at_entry,
+    from number_compiler.sequences.comma.source_clock_cache import (
+        issued_source_clock,
     )
 
     cycles = require_integer(cycles, "source-cycle count", 0)
@@ -304,13 +304,23 @@ def source_cycle_entry_cut(
     store = lease._store
     with store._lock:
         source = store._require(lease)
-        clock = source_clock_at_entry(
-            prefix_cut=lambda cut: source._cut_prefix(
-                cut, None, charge_work, charge_bits
-            ),
-            prelude=lambda number, pos: source._round((5 + number, pos), charge_work),
-            cycle=lambda: source._load_cycle(charge_work),
-            rounds_for=lambda row, pos: source._rounds_for(row, pos, charge_work),
+        charge_work(1)
+        charge_bits(
+            cycles.bit_length()
+            + offset.coefficient.bit_length()
+            + offset.exponent.bit_length()
+            + abs(offset.collar).bit_length()
+        )
+        if not _at_most_scale(
+            offset.coefficient,
+            offset.exponent,
+            offset.collar + 1,
+            929 + 924 * cycles,
+            charge_bits,
+        ):
+            return None
+        clock = issued_source_clock(
+            source,
             charge_work=charge_work,
             charge_bits=charge_bits,
             repeat_action=cycles != 0,

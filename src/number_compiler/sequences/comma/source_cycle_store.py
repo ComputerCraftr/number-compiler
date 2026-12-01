@@ -735,19 +735,13 @@ class _IndexedSourceCycle:
     def select_rational_cut(
         self, index: int, *, charge_work: WorkCharger, charge_bits: WorkCharger
     ) -> RationalEntryCut | None:
-        from number_compiler.sequences.comma.source_clock_locator import (
-            source_clock_at_entry,
+        from number_compiler.sequences.comma.source_clock_cache import (
+            issued_source_clock,
         )
 
-        clock = source_clock_at_entry(
-            prefix_cut=lambda cut: self._cut_prefix(
-                cut, None, charge_work, charge_bits
-            ),
-            prelude=lambda number, source: self._round(
-                (5 + number, source), charge_work
-            ),
-            cycle=lambda: self._load_cycle(charge_work),
-            rounds_for=lambda row, source: self._rounds_for(row, source, charge_work),
+        clock = issued_source_clock(
+            self,
+            repeat_action=False,
             charge_work=charge_work,
             charge_bits=charge_bits,
         )
