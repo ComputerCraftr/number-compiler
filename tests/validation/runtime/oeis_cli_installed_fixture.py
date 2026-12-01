@@ -32,9 +32,12 @@ def check() -> None:
             assert packet["index"] == index, (command, packet)
             assert packet["index_unit"] == "oeis_index", (command, packet)
             assert int(packet["value"]) == expected, (command, packet)
-        command = [sequence.upper(), "--nth", str(rows[0][0])]
+        command = [sequence.upper(), "--nth", str(rows[0][0]), "--info", "metrics"]
         status, stdout, stderr = invoke(command)
         assert status == 0 and int(stdout) == rows[0][1], (command, stdout, stderr)
+        metrics = json.loads(stderr)["metrics"]
+        assert metrics["family"] == sequence.lower()
+        assert metrics["index"] == rows[0][0] and metrics["index_unit"] == "oeis_index"
 
     status, stdout, stderr = invoke(["a008884", "--nth", "112"])
     assert status == 0 and int(stdout) == 4, (status, stdout, stderr)

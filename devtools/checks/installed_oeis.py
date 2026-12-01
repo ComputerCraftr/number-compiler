@@ -73,10 +73,25 @@ def verify_installed_oeis(
             "2",
         ),
         ([str(console), "a000225", "--nth", "0"], "0"),
-        ([str(console), "A006577", "--nth", "27"], "111"),
+        ([str(console), "A006577", "--nth", "27", "--info", "metrics"], "111"),
         ([str(python), "-I", "-m", "number_compiler", "a006577", "--nth", "1"], "0"),
         ([str(console), "a000351", "--nth", "0"], "1"),
-        ([str(python), "-I", "-m", "number_compiler", "A000351", "--nth", "3"], "125"),
+        (
+            [
+                str(python),
+                "-I",
+                "-m",
+                "number_compiler",
+                "A000351",
+                "--nth",
+                "3",
+                "--info",
+                "metrics",
+                "--format",
+                "json",
+            ],
+            "125",
+        ),
     ):
         output = subprocess.run(
             command,
@@ -86,5 +101,17 @@ def verify_installed_oeis(
             capture_output=True,
             text=True,
         )
-        if output.stdout.strip() != expected:
+        if "--format" in command:
+            packet = json.loads(output.stdout)
+            observed = packet["value"]
+            work = packet["info"]["metrics"]["source_work"]
+            if work["mahler_cf_direct_row_issuances"] != 1:
+                raise ValueError("installed A000351 omitted source row issuance")
+        else:
+            observed = output.stdout.strip()
+            if "--info" in command:
+                work = json.loads(output.stderr)["metrics"]["source_work"]
+                if work["collatz_first_hit_physical_ticks"] != int(expected):
+                    raise ValueError("installed A006577 misreported first-hit work")
+        if observed != expected:
             raise ValueError(f"installed OEIS entry point returned {output.stdout!r}")
