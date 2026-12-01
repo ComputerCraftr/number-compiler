@@ -31,6 +31,7 @@ class SelectedWidth:
     physical_admission_steps: int
     physical_post_admission_steps: int = 0
     reason: str | None = None
+    physical_admission_digits: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
