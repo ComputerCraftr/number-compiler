@@ -115,6 +115,49 @@ checks passed. The tested runtime is byte-identical to the wheel revision.
 Local receipts and the static ledger-key reference index are under
 `reporting-audit-20261130`.
 
+## November 30 metrics schema 9
+
+The cleanup followed the reporting audit at `319fe298`. Three isolated
+agent lanes handled the CLI/API shape, the family producers, and matrix and
+proof packets. The separate Comma naming work stays in its own lane.
+The Comma changes here cover indexed measurements and the proof-report
+shape. The registered source-cycle authority and export are unchanged.
+
+Schema 9 removes unwritten counters and aliases and omits inactive wire
+lanes. Indexed HashLife and unindexed powered terms expose measurements
+from their own owners. The indexed Comma counters distinguish payload bytes,
+local decodes, shared raw-block reuse and completed writers. The special
+certificate keeps the measured F4 acquisition and F6 specialization work.
+Version-3 packets distinguish the theorem contract from actual matrix
+compositions, checked Mahler block joins and CF digit folds and products.
+No repository or installed consumer required a default legacy serializer.
+[Field inventory and migration](../../reporting-inventory.md#compatibility)
+
+Fresh pure and native Linux x86-64 wheels from `8a758b6f` passed the installed
+distribution gates. These covered the independent OEIS and indexed Comma
+checks and the checked F4 anchor. Guarded installed JSON and text controls
+covered F6's 61 specialization squarings, native and pure prime telemetry,
+the direct A000351 row counter and the A000225 zero boundary. The focused
+consumer recheck passed 53 cases. The documentation and proof-index audits
+passed. ARM64 wheel-specific checks remain subject to their existing host
+selection.
+
+The guarded unfiltered Python stage at `8a758b6f` recorded exactly one
+outcome for each of 17,470 tests. It finished in 249.53 s at
+3.96 GiB peak sampled Linux RSS plus swap. It recorded 17,454 passes,
+11 established platform skips and the same five failures as the prior
+audit. One is the Antihydra source-seven certificate check and four are
+the Mersenne 11/13 candidate and CLI checks. The unfiltered stage remains
+red. Its acceptance budgets and proof requirements are unchanged. The
+follow-up developer-only audit passed all ten exact streamed-output controls.
+
+The older developer resource probe still requires an indexed bimachine
+composition proof for a current unindexed Collatz worker. Its seed-27,
+16-tick reproduction remains blocked at that requirement after the explicit
+resource audit. The prior revision stopped earlier on missing audit evidence.
+The probe still requires its existing certificate and resource checks.
+Local receipts are in `report-schema9-20261130`.
+
 ## Remaining work
 
 Full release acceptance remains open. The proof obligations listed above

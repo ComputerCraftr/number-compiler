@@ -176,4 +176,4 @@ found in this audit. [Metrics reference](metrics.md)
 The inventory groups the active reporting surfaces by producer. The dated
 validation record tracks the static and live checks. Dynamic counter names
 require producer and consumer tracing before retirement.
-[Dated reporting validation](sprints/week-of-2026-11-29/release-validation.md#november-30-reporting-audit)
+[Dated reporting validation](sprints/week-of-2026-11-29/release-validation.md#november-30-metrics-schema-9)
