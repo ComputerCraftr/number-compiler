@@ -34,7 +34,7 @@ The registered controls below accompany the selectors and `--info` on the
 | Output and presentation | `--format`, `--output-base`, `--no-value` |
 | Resource limits | `--max-output-bits`, `--max-index-bits`, `--max-steps`, `--max-state-bits` |
 | Observation options | `--spatial-pair-bank-position`, `--spatial-bank-morphism-count`, `--temporal-grammar-period`, `--arithmetic-radix-places` |
-| Arithmetic observation options | `--arithmetic-modular-kind`, `--arithmetic-dyadic-bits` |
+| Arithmetic observation options | `--arithmetic-modular-kind`, `--hasse-mask`, `--cartier-forbidden`, `--hasse-channel`, `--arithmetic-dyadic-bits` |
 | Temporal observation options | `--temporal-clock-detail`, `--temporal-accumulator-kind`, `--temporal-closed-form-kind`, `--temporal-matrix-kind`, `--temporal-matrix-steps`, `--temporal-matrix-pair-depth`, `--temporal-matrix-band-width`, `--temporal-matrix-coefficients`, `--temporal-matrix-modulus`, `--temporal-prefix-horizon`, `--temporal-period-samples`, `--temporal-defect-digits`, `--temporal-period-stride`, `--temporal-period-depth`, `--temporal-period-max-lag`, `--temporal-period-drivers`, `--temporal-closed-form-modulus`, `--temporal-open-ring-lookback`, `--temporal-grammar-position`, `--temporal-walsh-start` |
 | Spatial observation options | `--spatial-stencil-position` |
 <!-- cli-2rev10-groups:end -->
@@ -117,6 +117,29 @@ and their carry masks, subject to the source and moving-cut budgets.
 number-compiler 5rev10 --seed 196 --nth-power10 60 --no-value --info arithmetic.modular --arithmetic-modular-kind digit-field --format json
 number-compiler 5rev10 --seed 196 --nth 209 --no-value --info temporal.closed-form --temporal-closed-form-digits 4 --format json
 ```
+
+For `2rev10`, `5rev10`, and decimal `reverse-add`,
+`--info arithmetic.hasse` selects physical transitions before the requested
+index. `--hasse-mask` sets required binary tick bits and `--cartier-forbidden`
+sets bits that must be zero. Both default to zero, which selects every tick.
+The masks must be disjoint. The `width`, `birth`, and `shrink` channels sum
+net width change, positive change, or the size of negative change modulo nine.
+The `harmonic` channel returns a weighted Hermite coefficient in
+`GF(2)[z]/(z^6+z^3+1)`.
+
+```sh
+number-compiler 2rev10 --seed 196 --nth 4096 --no-value --info arithmetic.hasse --hasse-channel birth --hasse-mask 5 --cartier-forbidden 16 --format json
+number-compiler 5rev10 --seed 1000 --nth 2 --no-value --info arithmetic.hasse --format json
+```
+
+Use `--no-value` to ask only for the observation. When the source cannot
+determine the selected change within its guard, the packet reports
+`unavailable` and an observation-only request exits with status 3.
+The same demand is available through `NumberCompiler.project_reversal_phase`.
+Physical startup steps and examined source digits describe the entry work.
+The decimal reverse/add response reports any ordered source-port layers or
+U/V guard nodes separately.
+[Source scope and coefficient definitions](research/rev10.md#selected-physical-width-and-weighted-coefficients)
 
 The reversal families use `temporal.matrix` for demanded ordered outputs as
 well as source transfer. `--temporal-matrix-kind digit-band` uses
@@ -511,9 +534,9 @@ The ordinary `temporal.open-ring` demand retains its 32-F-step limit.
 <!-- cli-capabilities:start -->
 | Family | Index unit | Parameters | Term information | Event information |
 | --- | --- | --- | --- | --- |
-| `reverse-add` | `iterations` | `--seed`, `--base` | `temporal`, `metrics`, `spatial.mirror`, `spatial.carry-gram`, `temporal.macro`, `temporal.matrix`, `arithmetic.modular`, `temporal.accumulator`, `temporal.mirrored-diagonal`, `temporal.open-ring`, `temporal.closed-form`, `temporal.stencil`, `spatial.bank-morphism`, `temporal.matrix.trace` | — |
-| `2rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.matrix`, `temporal.closed-form`, `arithmetic.modular`, `temporal.accumulator`, `temporal.clock`, `temporal.carry-safety`, `spatial.stencil`, `temporal.bank`, `temporal.open-ring`, `temporal.birth-layers`, `spatial.pair-bank`, `spatial.bank-morphism`, `spatial.bank-window`, `temporal.grammar`, `temporal.radix-walsh`, `arithmetic.radix25-shift`, `temporal.matrix.trace` | — |
-| `5rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.bank`, `arithmetic.modular`, `temporal.closed-form`, `temporal.matrix`, `temporal.matrix.trace` | — |
+| `reverse-add` | `iterations` | `--seed`, `--base` | `temporal`, `metrics`, `spatial.mirror`, `spatial.carry-gram`, `temporal.macro`, `temporal.matrix`, `arithmetic.hasse`, `arithmetic.modular`, `temporal.accumulator`, `temporal.mirrored-diagonal`, `temporal.open-ring`, `temporal.closed-form`, `temporal.stencil`, `spatial.bank-morphism`, `temporal.matrix.trace` | — |
+| `2rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.matrix`, `temporal.closed-form`, `arithmetic.hasse`, `arithmetic.modular`, `temporal.accumulator`, `temporal.clock`, `temporal.carry-safety`, `spatial.stencil`, `temporal.bank`, `temporal.open-ring`, `temporal.birth-layers`, `spatial.pair-bank`, `spatial.bank-morphism`, `spatial.bank-window`, `temporal.grammar`, `temporal.radix-walsh`, `arithmetic.radix25-shift`, `temporal.matrix.trace` | — |
+| `5rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.bank`, `arithmetic.modular`, `arithmetic.hasse`, `temporal.closed-form`, `temporal.matrix`, `temporal.matrix.trace` | — |
 | `collatz` | `physical_iterations` | `--seed`, `--radix` | `temporal`, `metrics`, `temporal.matrix`, `temporal.clock`, `temporal.accumulator`, `temporal.diagonal-carry`, `temporal.carry-bellman`, `temporal.macro`, `temporal.innovation-borrow`, `arithmetic.normalized-residue`, `temporal.matrix.trace` | `temporal`, `temporal.clock`, `arithmetic.modular`, `arithmetic.twisted`, `arithmetic.hasse`, `arithmetic.hensel`, `arithmetic.tropical`, `arithmetic.factor`, `safety.execution` |
 | `antihydra` | `macro_returns_after_startup` | — | `temporal`, `metrics`, `temporal.matrix`, `safety.ledger`, `safety.certificate`, `temporal.clock`, `arithmetic.modular`, `spatial.tape`, `arithmetic.twisted`, `temporal.spacetime`, `temporal.diagonal-carry`, `arithmetic.hasse`, `arithmetic.gain-hasse`, `arithmetic.normalized-residue`, `arithmetic.hensel`, `arithmetic.mahler`, `arithmetic.continued-fraction`, `temporal.macro`, `arithmetic.tropical`, `arithmetic.factor`, `temporal.matrix.trace` | — |
 | `comma` | `oeis_index` | — | `temporal`, `metrics`, `temporal.clock`, `arithmetic.tropical`, `safety.certificate` | — |

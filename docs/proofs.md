@@ -16,6 +16,11 @@ normalization, block construction, emission and endpoints. Its endpoint theory
 derives odd and even physical values for `2rev10` and `5rev10` from admitted
 decimal inputs. [Session registration](../proofs/isabelle/families/double_reverse/ROOT) · [Endpoint theory](../proofs/isabelle/families/double_reverse/temporal_double_reverse/Double_Reverse_Reflected_SLP_Endpoint.thy)
 
+The `Double_Reverse_Selected_Width_Check` session derives the next physical
+width and phase from an admitted C0 border. It checks agreement for the two
+possible inward carries and composition of ordered selected width responses.
+[Session registration](../proofs/isabelle/families/double_reverse/ROOT) · [Selected width theorems](../proofs/isabelle/families/double_reverse/selected_width/Double_Reverse_Selected_Width.thy)
+
 The `Five_Reverse` session includes packed-word and budget consumers for the
 two-step action, BCD validity, width bounds and first refusal. The executable
 lexicographic prefix comparison has differential coverage. A direct refinement

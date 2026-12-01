@@ -122,6 +122,21 @@ copies of 2 and $(4,5,4,8)$. A single center of 12 separates this half
 from its reflection. These formulas include the changing physical width
 and require both ordered collars.
 
+The selected-width query can read the first two births directly from
+the physical carry ports. For the checked U/V source above, it can read
+all nine birth decisions from the source guard. The widths grow on ticks
+0, 2, 4, 6, and 8. Selecting a later tick requires another source
+certificate. The arithmetic shrink count is always zero since reverse/add
+cannot decrease width.
+[Nine-tick source and carry theorems](../../proofs/isabelle/families/reverse_add/reverse_residuals/Reverse_Q19_UV_Nine_Refinement.thy)
+
+The matching current carry correlations alone cannot choose the next
+action. For example, 40 and 50 have the same width and current ordered
+Gram response. They step to 44 and 55, where the next pair sums fall on
+opposite sides of the carry reset. Similarly, treating a padded `01` as
+a two-digit source would give 11 instead of the physical step from 1 to 2.
+[Literal and mutated-source controls](../../tests/sequences/reverse_add/execution/test_selected_pair_width.py)
+
 ## Width and carry ports
 
 ### Periods conditioned on width and carry ports

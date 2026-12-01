@@ -33,6 +33,8 @@ the exact endpoint by default.
 - The examples above define one physical tick, including zero normalization.
 - [Source-issued digit bands](#source-issued-digit-bands) explains when
   the digit and band queries can read straight from the starting word.
+- [Selected physical width and weighted coefficients](#selected-physical-width-and-weighted-coefficients)
+  explains observations that select ticks by their binary digits.
 - [C0 pointed aperture](#periodic-c0-pointed-aperture) describes the checked
   seed-1 source and bounded digit readout. The 18-bit residue cycle has a
   separate source certificate and does not establish a 19-bit cycle.
@@ -70,6 +72,39 @@ The source composes the ordered ten-state carry maps and selects the
 final response from the admitted inlet. Requests for the coupled wake,
 a wider band or the whole word continue through the exact evaluator.
 [Single-defect controls](../../tests/sequences/double_reverse/test_reflected_defect_source.py).
+
+## Selected physical width and weighted coefficients
+
+Selecting tick 0 of seed 1000 in `5rev10` measures the first width change.
+The first step gives 5, so the change is −3 and its residue modulo nine is 6.
+Selecting both ticks 0 and 1 includes the next step to 25, for net change −2.
+In general, a tick is selected when it contains every required binary bit and
+none of the forbidden bits. The width channel sums the signed changes.
+The birth and shrink channels count their positive and negative parts separately.
+
+For `2rev10`, the admitted C0 border fixes both the width response and
+the next phase for either inward carry. The four-phase action can sum the
+chosen ticks by phase after the bounded entry, without constructing later
+rows. For seed 196, required mask 5 and forbidden mask 16 select births
+with residue 3 through 4,096 ticks.
+The paired `5rev10` readout derives the two widths from the actual trimmed
+end and ordered leading-pair carry, with no intermediate row. It requires
+the selection to exclude any later, uncertified ticks. The ordered seam
+and the normalized physical width matter even when padded interiors agree.
+Seeds 347001495410 and 347058935410 share the same four outer digits at both
+ends and the same first six width changes. Only the second seed grows on
+the seventh tick. Those equal padded borders cannot certify a later action.
+[C0 width and composition theorem](../../proofs/isabelle/families/double_reverse/selected_width/Double_Reverse_Selected_Width.thy)
+[Paired-width literal and seam controls](../../tests/sequences/five_reverse/test_selected_width.py)
+
+The harmonic channel instead sums the weights
+$z^{t-r+(x_t\bmod 9)}$ over the selected ticks in
+$\mathbf F_2[z]/(z^6+z^3+1)$, where $r$ is the required-bit mask.
+Reversal preserves the residue modulo nine. The physical gains modulo nine
+are 2 for `2rev10` and `reverse-add`, and 5 for `5rev10`. Their unit
+periods and the order-nine root give an 18-phase contraction of this
+weighted coefficient. Ordinary digit projections still use the physical
+source charts. [CLI examples](../cli.md) · [Literal polynomial controls](../../tests/api/test_reversal_phase.py)
 
 ## Cyclic relative returns for reflected multiplication
 
