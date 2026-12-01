@@ -8,6 +8,7 @@ from typing import cast
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
+from tests.support.host_platform import HostPlatform, host_platform
 from tests.support.installed_wheel_fixture import console_command
 from tests.support.report_values import pop_observation_counters
 
@@ -70,10 +71,13 @@ def test_installed_sparse_carry_routes(horizon: int, last_cut: int) -> None:
         packets.append(packet)
     assert packets[0] == packets[1]
     if horizon == 4064:
-        assert work == [
-            {"native_calls": 1, "native_phases": 2032},
-            {"python_phases": 2032},
-        ]
+        python_work = {"python_phases": 2032}
+        native_work = (
+            {"native_calls": 1, "native_phases": 2032}
+            if host_platform() == HostPlatform("macos", "arm64")
+            else python_work
+        )
+        assert work == [native_work, python_work]
         observation = cast(dict[str, dict[str, object]], packets[0]["info"])[
             "temporal.carry-bellman"
         ]

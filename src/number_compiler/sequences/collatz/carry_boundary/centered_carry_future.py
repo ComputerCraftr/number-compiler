@@ -386,14 +386,17 @@ def _first_packed_phase(
 ) -> int | None:
     """Use the source bits at the residual cuts for all three odd gains."""
     required = source & cuts
-    m3 = m5 = 1
+    # Advance the first product directly. The 5 multiplier is also the
+    # relative action from the 3 row to the 15 row at each phase.
+    row3 = source
+    m5 = 1
     for phase in range(1, limit + 1):
-        m3 = m3 * step3 & mask
+        row3 = row3 * step3 & mask
         m5 = m5 * step5 & mask
         if (
-            (m3 * source) & cuts == required
+            row3 & cuts == required
             and (m5 * source) & cuts == required
-            and (m3 * m5 * source) & cuts == required
+            and (row3 * m5) & cuts == required
         ):
             return phase
     return None
