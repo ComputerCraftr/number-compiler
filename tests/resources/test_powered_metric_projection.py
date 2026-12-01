@@ -49,11 +49,6 @@ def test_every_shared_metric_is_forwarded_without_positional_zeros(
         if hasattr(report, name):
             assert getattr(report, name) == getattr(point, name), name
     assert report.resource_work_counters is point.resource_work_counters
-    if kind is ReverseAddPowerMetrics:
-        assert isinstance(report, ReverseAddPowerMetrics)
-        assert report.canonical_tile_roots == point.canonical_tile_roots
-        assert report.leaf_word_cache_entries == point.leaf_word_cache_entries
-        assert report.section_cache_hits == point.section_cache_hits
 
 
 def test_unknown_powered_metadata_is_not_silently_dropped() -> None:
@@ -92,4 +87,6 @@ def test_retired_powered_counters_are_absent_without_running_queries() -> None:
     assert not hasattr(report, "run_action_cache_entries")
     assert not hasattr(report, "spacetime_primitive_field_steps")
     assert report.point_queries == 0
+    assert not hasattr(report, "canonical_tile_roots")
+    assert not hasattr(report, "section_cache_entries")
     assert dict(term.resource_ledger.counters) == before

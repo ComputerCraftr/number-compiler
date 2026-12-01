@@ -121,25 +121,7 @@ def test_public_metrics_separate_source_images_from_generic_spacetime_caches() -
         assert counters["source_image_application_publications"] > 0
         assert counters["source_image_projection_publications"] == 1
         assert counters["source_image_projection_misses"] == 1
-        assert metrics.bounded_application_enabled == 0
 
-        # Production reverse/add and Collatz no longer enter the generic
-        # recursive occurrence/macro-cache carrier at all.  Those compatibility
-        # families stay visible specifically so a regression is a nonzero value.
-        family_entries = (
-            metrics.spacetime_tile_advance_cache_entries
-            + metrics.spacetime_boundary_advance_cache_entries
-            + metrics.spacetime_reverse_boundary_advance_cache_entries
-            + metrics.spacetime_tile_output_entries
-            + metrics.spacetime_boundary_output_cache_entries
-            + metrics.spacetime_sparse_transition_cache_entries
-        )
-        assert metrics.spacetime_macro_cache_entries == family_entries == 0
-        assert metrics.spacetime_macro_cache_hits == 0
-        assert metrics.spacetime_macro_cache_misses == 0
-        assert metrics.scalar_emit_cache_entries == 0
-        assert metrics.scalar_emit_cache_hits == 0
-        assert metrics.scalar_emit_cache_misses == 0
         assert metrics.retained_cache_entries > 0
         assert term.digit(0) == expected
         warm = term.metrics().resource_work_counters
@@ -241,8 +223,6 @@ def test_collatz_compiler_syntax_is_separate_from_lazy_application_work() -> Non
     before = term.metrics()
     term.digit(0)
     metrics = term.metrics()
-    assert metrics.scalar_emit_compiler_probes == metrics.scalar_emit_cache_entries == 0
-    assert metrics.compiler_symbolic_output_row_cache_entries == 0
     assert metrics.compiler_program_nodes > 0
     # Compiler syntax owns the program. The source-image store owns the
     # separately inventoried physical application and its requested projection.
@@ -267,24 +247,6 @@ def test_lazy_carrier_metrics_expose_programs_without_duplicate_finite_domains()
     term = PoweredCollatzTerm(27, 32)
     term.digit(0)
     metrics = term.metrics()
-    assert metrics.mixed_finite_carrier_layers == 0
-    assert (
-        metrics.functional_carrier_layers_left
-        == metrics.partition_carrier_layers_left
-        == 0
-    )
-    assert (
-        metrics.recursive_carrier_layers_left
-        == metrics.first_recursive_exponent_left
-        == 0
-    )
-    assert (
-        metrics.sparse_carrier_layers_left == metrics.sparse_carrier_layers_right == 0
-    )
-    assert (
-        metrics.first_sparse_exponent_left == metrics.first_sparse_exponent_right == 0
-    )
-    assert metrics.max_partition_domain_left == 0
     assert metrics.compiler_program_nodes > 0 and metrics.application_program_nodes == 0
     assert metrics.resource_work_counters["source_image_application_publications"] == 1
     assert metrics.resource_work_counters["source_image_projection_publications"] == 1
@@ -344,7 +306,6 @@ def test_retained_cache_accounting_matches_independently_observed_containers() -
         audit = collect_ledger_metrics(term.resource_ledger)
         assert audit.resource_audit_complete == 1
         assert audit.forbidden_future_payloads == 0
-        assert metrics.raw_spacetime_boundary_cache_entries == 0
         assert metrics.retained_cache_accounting_delta == 0
         inventory = audit.resource_inventory
         active = tuple(item for item in inventory if item.entries or item.nodes)
@@ -382,28 +343,33 @@ def test_metrics_do_not_attribute_other_indices_work_to_an_existing_index() -> N
         "resource_ledger_entries",
         "resource_ledger_nodes",
         "resource_work_counters",
-        "canonical_tile_arena_nodes_query",
-        "canonical_tile_intern_misses_query",
         "compiler_program_nodes",
         "application_program_nodes",
     ):
         assert getattr(before, name) == getattr(after, name)
     assert other.resource_work_counters["source_image_application_publications"] == 1
-    assert other.canonical_tile_arena_nodes_query == 0
     assert other.compiler_retained_execution_nodes > 0
     assert other.query_retained_execution_nodes > 0
     assert other.resource_accounting_mismatch == 0
     assert collect_ledger_metrics(collatz.resource_ledger).resource_audit_complete == 1
 
 
-def test_cold_miss_counters_match_new_entries_without_late_reinsertion() -> None:
+def test_warm_point_keeps_source_publications_stable() -> None:
     for term in (ReverseAddPoweredTerm(196, 64), PoweredCollatzTerm(27, 64)):
-        term.digit(0)
-        metrics = term.metrics()
-        assert metrics.spacetime_tile_advance_repeated_cold_misses == 0
-        assert metrics.spacetime_tile_output_repeated_cold_misses == 0
-        assert metrics.scalar_emit_repeated_cold_misses == 0
-        assert metrics.recursive_value_repeated_cold_misses == 0
+        first = term.digit(0)
+        before = dict(term.metrics().resource_work_counters)
+        assert before["source_image_application_publications"] > 0
+        assert before["source_image_projection_publications"] > 0
+        assert term.digit(0) == first
+        after = term.metrics().resource_work_counters
+        assert (
+            after["source_image_application_publications"]
+            == before["source_image_application_publications"]
+        )
+        assert (
+            after["source_image_projection_publications"]
+            == before["source_image_projection_publications"]
+        )
 
 
 def test_hashlife_tile_budget_counts_generated_quadtree_not_only_source_roots() -> None:

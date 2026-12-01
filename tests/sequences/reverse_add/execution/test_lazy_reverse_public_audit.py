@@ -64,10 +64,6 @@ def test_unrelated_public_reverse_query_cannot_change_existing_inventory_or_work
     assert after.resource_ledger_entries == before.resource_ledger_entries
     assert after.resource_ledger_nodes == before.resource_ledger_nodes
     assert after.resource_inventory == before.resource_inventory
-    assert (
-        after.bounded_application_query_requests
-        == before.bounded_application_query_requests
-    )
 
 
 def test_public_reverse_summary_eviction_preserves_result_and_program_identity() -> (
@@ -90,10 +86,6 @@ def test_public_reverse_summary_eviction_preserves_result_and_program_identity()
     assert after.action_program_nodes == before.action_program_nodes
     # Query summaries are evictable, while the authenticated Q19 occurrence
     # remains the output authority. Re-answering it must not reapply a pair step.
-    assert (
-        after.bounded_application_nonlinear_branch_evaluations
-        == before.bounded_application_nonlinear_branch_evaluations
-    )
     counters = term.resource_ledger.counters
     retained_workspace, retained_occurrence = assert_q19_output_authority(term)
     assert retained_workspace is workspace

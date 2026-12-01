@@ -277,31 +277,7 @@ def projection_rows() -> list[dict[str, object]]:
                 "operator_nodes": metrics.operator_nodes,
                 "direct_powered_point_queries": metrics.direct_powered_point_queries,
                 "retained_spacetime_nodes": metrics.retained_execution_nodes,
-                "canonical_history_word_roots": metrics.canonical_program_word_roots,
-                "canonical_spacetime_macrocell_roots": metrics.canonical_spacetime_macrocell_roots,
-                "recursive_action_left_nodes": metrics.recursive_action_left_nodes,
-                "recursive_action_right_nodes": metrics.recursive_action_right_nodes,
-                "recursive_value_cache_entries": metrics.recursive_value_cache_entries,
-                "spacetime_macro_cache_hits": metrics.spacetime_macro_cache_hits,
-                "spacetime_macro_cache_misses": metrics.spacetime_macro_cache_misses,
-                "spacetime_macro_cache_entries": metrics.spacetime_macro_cache_entries,
-                "raw_spacetime_boundary_cache_entries": metrics.raw_spacetime_boundary_cache_entries,
                 "retained_cache_accounting_delta": metrics.retained_cache_accounting_delta,
-                "sparse_carrier_layers_left": metrics.sparse_carrier_layers_left,
-                "sparse_carrier_layers_right": metrics.sparse_carrier_layers_right,
-                "spacetime_tile_output_entries": metrics.spacetime_tile_output_entries,
-                "spacetime_tile_output_max_level": metrics.spacetime_tile_output_max_level,
-                "spacetime_temporal_absorption_max": metrics.spacetime_temporal_absorption_max,
-                "left_boundary_residuals": metrics.left_boundary_residuals,
-                "right_boundary_residuals": metrics.right_boundary_residuals,
-                "bounded_application_enabled": metrics.bounded_application_enabled,
-                "bounded_temporal_state_classes": metrics.bounded_application_temporal_state_classes,
-                "bounded_temporal_action_classes": metrics.bounded_application_temporal_action_classes,
-                "bounded_exact_spatial_occurrences": metrics.bounded_application_exact_spatial_occurrences,
-                "bounded_symbolic_action_nodes": metrics.bounded_application_symbolic_action_nodes,
-                "bounded_jump_entries": metrics.bounded_application_jump_entries,
-                "bounded_primitive_step_evaluations": metrics.bounded_application_primitive_step_evaluations,
-                "bounded_residual_physical_steps": metrics.bounded_application_residual_physical_steps,
                 "temporal_parent_requests": metrics.temporal_parent_requests,
                 "temporal_parent_early_hits": metrics.temporal_parent_early_hits,
                 "temporal_parent_compositions": metrics.temporal_parent_compositions,
@@ -416,7 +392,6 @@ def run_probe() -> dict[str, object]:
         and bool(row["resource_accounting_exact"])
         and _metric_int(row["source_image_publications"]) > 0
         and _metric_int(row["sequential_generation_advances"]) == 0
-        and _metric_int(row["recursive_value_cache_entries"]) == 0
         for row in projection
     )
     work_envelope = True

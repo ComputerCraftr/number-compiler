@@ -34,7 +34,6 @@ def test_collatz_powered_point_uses_admitted_source_image_without_replay() -> No
     term = PoweredCollatzTerm(27, 256)
     assert term.digit(0) == 0
     metrics = term.metrics()
-    assert metrics.temporal_leaf_applications == 0
     assert metrics.direct_powered_point_queries == 1
     assert metrics.operator_nodes == 0
     assert metrics.compose_operations == 0

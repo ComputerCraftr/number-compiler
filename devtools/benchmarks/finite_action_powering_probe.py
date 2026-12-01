@@ -50,14 +50,11 @@ def _reverse_rows() -> list[dict[str, int | bool | str | None]]:
         if digit != want:
             raise AssertionError((generation, position, digit, want))
         metrics = term.metrics()
-        if metrics.temporal_leaf_applications:
-            raise AssertionError(("production-replayed-t2", generation))
         rows.append(
             {
                 "generation": generation,
                 "position": position,
                 "digit": digit,
-                "t2_leaf_applications": metrics.temporal_leaf_applications,
                 "retained_normalized_action_nodes": metrics.retained_execution_nodes,
             }
         )

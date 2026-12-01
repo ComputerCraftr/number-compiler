@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
 from dataclasses import fields, replace
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 from number_compiler.arithmetic.contracts.input_validation import object_mapping
 from number_compiler.arithmetic.contracts.scoped_handles import ExactSource
@@ -28,10 +28,7 @@ from number_compiler.resources.metric_keys import projection as _projection_keys
 from number_compiler.resources.metric_keys import resources as _resources_keys
 from number_compiler.resources.metric_keys import reverse_add as _reverse_add_keys
 from number_compiler.resources.metric_keys import shared as _shared_keys
-from number_compiler.resources.metric_records import (
-    HashLifeProjectionMetrics,
-    LedgerMetrics,
-)
+from number_compiler.resources.metric_records import LedgerMetrics
 from number_compiler.resources.metric_registry import (
     ALGEBRAIC_FIELD_WORK_COUNTERS,
     DIAMOND_MEMO_ROLES,
@@ -53,6 +50,9 @@ from number_compiler.resources.semantic_metric_registry import (
 from number_compiler.resources.temporal_diagnostics import (
     collect_temporal_diagnostics,
 )
+
+if TYPE_CHECKING:
+    from number_compiler.resources.unindexed_metrics import UnindexedMetrics
 
 
 def _container_payload_values(container: object) -> Iterator[object]:
@@ -798,12 +798,14 @@ def retained_cache_partition(report: LedgerMetrics) -> tuple[int, int]:
     return compiler_entries, source_entries
 
 
-def collect_unindexed_metrics(ledger: ResourceLedger) -> HashLifeProjectionMetrics:
+def collect_unindexed_metrics(ledger: ResourceLedger) -> UnindexedMetrics:
     """Collect a read-only metric snapshot for unindexed terms.
 
     Call :func:`collect_ledger_metrics` directly when a payload and ownership
     audit is required. Runtime reporting must not run those deep audits.
     """
+    from number_compiler.resources.unindexed_metrics import UnindexedMetrics
+
     report = collect_ledger_metrics(ledger, audit_payloads=False)
     values = ledger_fields_from(report)
     compiler_entries, source_entries = retained_cache_partition(report)
@@ -828,4 +830,4 @@ def collect_unindexed_metrics(ledger: ResourceLedger) -> HashLifeProjectionMetri
             _collatz_keys.DIRECT_POWERED_POINT_QUERIES, 0
         ),
     )
-    return replace_metric(HashLifeProjectionMetrics(*([0] * 15)), values)
+    return replace_metric(UnindexedMetrics(), values)

@@ -7,16 +7,15 @@ from dataclasses import fields
 from typing import TypeVar, cast
 
 from number_compiler.resources.metric_keys import collatz as _collatz_keys
-from number_compiler.resources.metric_records import (
-    HashLifeProjectionMetrics,
-    LedgerMetrics,
-)
+from number_compiler.resources.metric_records import LedgerMetrics
+from number_compiler.resources.unindexed_metrics import UnindexedMetrics
 
 _MetricT = TypeVar("_MetricT", bound=LedgerMetrics)
 
+
 def project_powered_metrics(
     kind: type[_MetricT],
-    point: HashLifeProjectionMetrics,
+    point: UnindexedMetrics,
     **metadata: object,
 ) -> _MetricT:
     """Forward all engine fields once, without positional placeholders/audits."""

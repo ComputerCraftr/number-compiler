@@ -107,11 +107,6 @@ def test_reverse_q19_completed_occurrence_reuses_public_projection() -> None:
     assert grammar.nodes == len(q19_owner.arena.nodes)
     summary = q19_owner.published_word_summary(occurrence.root)
     assert summary.symbols == (occurrence.pair_width + 1) // 2
-    assert (
-        metrics.boundary_cache_entries <= 4 * term.maximum_width.bit_length()
-    )
-    assert metrics.section_cache_entries == 0
-    assert metrics.leaf_word_cache_entries == 0
     assert workspace is term.published_workspace
 
 

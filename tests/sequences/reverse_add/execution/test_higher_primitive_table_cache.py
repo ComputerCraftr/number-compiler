@@ -5,16 +5,20 @@ import pytest
 from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 
 
-@pytest.mark.validation  # Cold N=32/64 primitive-work doubling envelope.
-def test_reverse_primitive_work_does_not_follow_temporal_square_area() -> None:
-    counts: list[int] = []
+@pytest.mark.validation  # Independent literal endpoints and real Q19 work.
+def test_reverse_source_work_is_recorded_for_independent_endpoints() -> None:
     for steps in (32, 64):
         term = ReverseAddPoweredTerm(196, steps)
-        term.digit(0)
-        counts.append(term.metrics().bounded_application_nonlinear_branch_evaluations)
-    # A new temporal square may expose a few new primitive truth-table cells;
-    # it cannot replay every occurrence in the recursively composed state.
-    assert counts[1] <= counts[0] + 160
+        literal = 196
+        for _ in range(steps):
+            literal += int(str(literal)[::-1])
+        assert term.digit(0) == literal % 10
+        counters = term.metrics().resource_work_counters
+        assert counters.get("source_image_publications", 0) > 0
+        assert (
+            counters.get("reverse_q19_punctured_input_grammar_nodes_visited", 0) > 0
+            or counters.get("reverse_q19_broadword_endpoint_publications", 0) > 0
+        )
 
 
 @pytest.mark.validation  # N=64 production temporal-prefix poison/counter gate.

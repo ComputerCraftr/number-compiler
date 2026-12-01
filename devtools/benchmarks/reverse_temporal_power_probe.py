@@ -175,7 +175,6 @@ def production_projection_rows() -> list[dict[str, object]]:
                 "explicit_resource_audit_seconds": audit_seconds,
                 "explicit_resource_audit_work_counters": audit_work,
                 "projection_seconds": elapsed,
-                "recursive_value_cache_entries": metrics.recursive_value_cache_entries,
                 "whole_word_sweeps": metrics.whole_word_sweeps,
                 "whole_word_symbol_visits": metrics.whole_word_symbol_visits,
                 "proof_machine_applications": metrics.proof_machine_applications,
