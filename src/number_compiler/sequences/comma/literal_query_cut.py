@@ -113,6 +113,7 @@ class LiteralQueryCut:
         self.quotient()
         product = self._product
         assert product is not None
+        self._check(max(product.bit_length(), threshold.bit_length()))
         scale = self._scale
         if scale is None:
             # quotient() proved product < 10**places without building the scale.
