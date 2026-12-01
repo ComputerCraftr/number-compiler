@@ -14,7 +14,13 @@ from number_compiler.sequences.antihydra import mahler_cf_temporal_band as tempo
 
 
 def literal(
-    exponent: int, cut: int, width: int, rows: int, modulus: int
+    exponent: int,
+    cut: int,
+    width: int,
+    rows: int,
+    modulus: int,
+    *,
+    diagonal: bool = False,
 ) -> list[list[int]]:
     a, b, c, d = 1, 0, 0, 1
     decimal_modulus = int(10**cut)
@@ -29,6 +35,9 @@ def literal(
                 (c * coefficient + d) % modulus,
                 c,
             )
+        if diagonal:
+            decimal_modulus *= 10
+            scale *= 10
     return [[a, b], [c, d]]
 
 
@@ -158,7 +167,9 @@ def check_ordered_diagonal() -> None:
             assert run(args) == 0
         packet = json.loads(output.getvalue())["info"]["arithmetic.continued-fraction"]
         # This modulus exceeds the entire literal product.
-        assert packet["matrix"] == literal(*band, 10 ** (2 * band[2] * band[3]))
+        assert packet["matrix"] == literal(
+            *band, 10 ** (2 * band[2] * band[3]), diagonal=True
+        )
 
     try:
         with temporary_process_cache(cache):
