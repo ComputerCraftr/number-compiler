@@ -107,3 +107,54 @@ def test_late_reset_work_control() -> None:
             ) % (1 << 18) == target % (1 << 18)
             source = y
     assert (reads, sweep_cells) == (91408, 1479008)
+
+
+def test_padded_digits_do_not_authenticate_physical_q19_width() -> None:
+    from number_compiler.sequences.reverse_add.execution.q19_broadword_publisher import (
+        PackedQ19,
+    )
+
+    # In a two-column frame, the digits 01 and 10 have the same mirrored
+    # pair sum. The leading zero in 01 is outside the physical source 1.
+    padded_one = (1, 0)
+    physical_ten = (0, 1)
+    assert sum(padded_one) == sum(physical_ten) == 1
+    with pytest.raises(ValueError, match="leading zero"):
+        PackedQ19.from_digits(padded_one)
+    assert PackedQ19.from_digits((1,)).width == 1
+    assert PackedQ19.from_digits(physical_ten).width == 2
+
+    ledger = ResourceLedger()
+    first = ReversePairQ19OutputOwner(ledger, (1,), base=10)
+    second = ReversePairQ19OutputOwner(ledger, physical_ten, base=10)
+    try:
+        assert (first.initial.pair_width, second.initial.pair_width) == (1, 2)
+        assert tuple(first.iter_digits(first.initial)) == (2,)
+        assert tuple(second.iter_digits(second.initial)) == (1, 1)
+    finally:
+        first.dispose()
+        second.dispose()
+    assert ledger.entries == ledger.nodes == 0
+
+
+def test_same_carry_chamber_does_not_issue_an_unbounded_q19_return() -> None:
+    from number_compiler.sequences.reverse_add.admission.source_chamber import (
+        SameCarryChamberRejected,
+        validate_same_carry_chamber,
+    )
+    from number_compiler.sequences.reverse_add.execution.power import (
+        ReverseAddPoweredTerm,
+    )
+
+    # Seed 10 stays in this no-growth chamber through four ticks, then its
+    # source width grows. A finite certificate cannot supply a late suffix.
+    term = ReverseAddPoweredTerm(10, 5, shared_cache=False)
+    workspace = term.source_workspace()
+    source = workspace.actions.source(workspace.source)
+    try:
+        certificate = validate_same_carry_chamber(source, 4, workspace.ledger)
+        assert certificate.width == 2 and not certificate.all_slopes_zero
+        with pytest.raises(SameCarryChamberRejected):
+            validate_same_carry_chamber(source, 5, workspace.ledger)
+    finally:
+        workspace.dispose()
