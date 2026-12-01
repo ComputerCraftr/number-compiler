@@ -153,10 +153,15 @@ The first-wrap absolute-index readout remains opt-in. The source owner can
 also issue an index as an offset from the same authenticated Entry at a later
 wrap. A request such as `--entry-cut 1,7,900,-41` selects an offset
 `7*10^900-41` from wrap one. The common origin cancels before evaluating
-the word, so the query expands neither the absolute index nor the offset.
+the word, so admission reads five authenticated round blocks and leaves the
+absolute elapsed clock unevaluated. The checked Entry release proves that
+the unique source-20 stream reaches the same Entry chart every 924 decade
+crossings. It proves the first hit and exact offset law for the guarded
+physical prefix, including `L=10`, `M=46`, `u=3` and `H=177` for this chart.
 The four-component form covers sparse offsets with a bounded coefficient
 and signed collar. The absolute-index path retains its gated carry test.
-Near and germ cuts outside the guard use the ordinary integer query path.
+Ordinary integer queries still handle Near and germ cuts outside this guard.
+[Checked Entry release](../../proofs/isabelle/families/comma/source_cycle/release/comma_source_entry_release/Comma_Source_Entry_Release.thy)
 
 The optional native receiver packs each eligible 16-digit word using the
 platform's SIMD instructions and shares the retained word between bands,

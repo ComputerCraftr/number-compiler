@@ -10,7 +10,7 @@ Period: 2026-11-29 through 2026-12-05 (Sunday–Saturday).
 | Topic | Records |
 | --- | ---: |
 | [Antihydra literal returns and the conditional halt](antihydra-literal.md) | 3 |
-| [Comma source-cycle release and indexed admission](comma-release.md) | 3 |
+| [Comma source-cycle release and indexed admission](comma-release.md) | 4 |
 | [NC43 native integration and hot-path consolidation](native-performance.md) | 1 |
 | [Ownership reorganization and weighted release validation](release-validation.md) | 3 |
 | [2rev10 joined boundary checks and suffix-only return](reversal-suffix.md) | 2 |

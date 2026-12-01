@@ -156,9 +156,63 @@ rebuild was stopped while compiling the writer heaps. This tranche
 changes runtime consumers and leaves the registered theories intact.
 Local receipts are under `comma-decimal-readout-20261130`.
 
-## Remaining work
+## November 30 SIMD words and repeated Entry cuts
 
-The indexed tranche stopped a detached cold rebuild after it started
-rebuilding the 181-session inventory. Its proof binding was checked by
-re-export from the previously checked heap. A fresh full release build on the
-indexed revision was outside that verification.
+The native receiver executes SSE2 on the Linux x86-64 wheel. It packs one
+16-digit word before endpoint construction and reuses that word for point,
+band, stream and render reads. The acceptance checks exercised real mixed
+Cartier terms, signed seams, zero and nine runs, clipped words, scratch
+refusal, and lease revocation. They forbid endpoint and child evaluation on
+the admitted queries. The pure wheel uses the exact scalar receiver.
+
+The checked later-wrap Entry is reached at exponent `929 + 924*k`. The
+ordered-cycle and crossing-prefix proofs establish its unique first hit on
+the source-20 stream. The Entry theorem certifies the guarded physical cut,
+and its receipt names the exact v4 export digest. Relative cuts cancel the
+common origin, so the query does not evaluate the absolute elapsed clock.
+The installed cases cover wrap one, a genuinely compressed wrap count
+`10^100`, signed low and high seams, and out-of-Entry refusal.
+[Registered Entry release](../../../proofs/isabelle/families/comma/source_cycle/release/comma_source_entry_release/Comma_Source_Entry_Release.thy)
+
+Matched installed medians on `3284e2a6`, including admission for every cold
+API request and process startup for each CLI render. The earlier compact
+receiver in this tranche folded the ordered cycle before reading the word.
+
+| Compact demand | Native wheel before → after | Pure wheel before → after |
+| --- | ---: | ---: |
+| Cold first Entry band, ms | 209.12 → 2.50 | 209.34 → 2.45 |
+| Cold later Entry, three bands, ms | 217.02 → 2.61 | 220.18 → 2.57 |
+| Later Entry decimal CLI render, ms | 497.33 → 199.20 | 495.93 → 178.98 |
+| Later Entry, fresh owner with warm process cache, ms | 0.64 → 2.94 | 0.60 → 2.89 |
+
+Cold admission reads 25,341 action-block bytes and the 379-byte proof receipt.
+It decodes five rounds where the previous receiver decoded 1,238. The warm
+process cache reuses all six authenticated block payloads and still parses
+the five demanded rounds. Repeated reads on one owner retain its words.
+
+On the native wheel, with otherwise identical requests, the fresh mixed
+word measured 49.95 µs scalar and 41.06 µs SSE2. A retained aligned mixed
+word measured 7.68 and 6.49 µs. All 101 repeated native requests hit the
+same tile. The unaligned compact band measured about 23.4 µs SSE2 and
+11.2 µs on the pure receiver. Ordinary cold CLI renders showed no repeatable
+native win. SIMD remains opt-in. The old absolute first-wrap rational
+option also remains opt-in. An out-of-window literal request measured
+276 ms with that option and 194 ms on the ordinary native-wheel path.
+
+The guarded selection passed 66 tests and the Comma P0 selection passed four.
+Both wheel package gates passed. Linux x86-64 exercised SSE2 and the pure
+fallback. ARM64 was outside the installed validation. The scoped kernel
+build took 50.15 seconds under the 60-second guard. It used the retained
+checked v4 heap and regenerated both packaged exports byte for byte.
+The interrupted cold writer rebuild is preserved as
+historical evidence. Local receipts are under
+`comma-native-rational-cutover-20261130`.
+
+### Remaining scope
+
+Relative Entry addresses cover the fixed `1/0/3` chart at its certified wraps.
+Other charts and arbitrary compressed absolute indices have no such receipt.
+The old integer locator keeps the exact fallback. Its concrete affine
+elapsed-clock coefficients across the rotated 314-row cycle have runtime
+parity checks and a separate checked sector-duration identity. Their equality
+to the kernel's full elapsed fold remains open.

@@ -15,14 +15,21 @@ digests. It locates the prefix, cycle routing table, and round programs without
 decoding the full export. The gate derives the directory from the actual
 Isabelle bytes and compares it to the packaged index and its pinned digest.
 
+The `Comma_Source_Entry_Release` session extends those checks to relative
+decimal cuts at each certified phase wrap. It proves that the source-20
+stream reaches the Entry and that guarded offsets follow the same physical
+path. Its `comma/source-entry-v1.json` receipt carries the v4 digest and
+the chart coordinates used by the five-block locator.
+[Registered Entry theorem](../../proofs/isabelle/families/comma/source_cycle/release/comma_source_entry_release/Comma_Source_Entry_Release.thy)
+
 Run the guarded release gate on a clean checkout.
 
 ```sh
 python -m devtools.checks.release --comma-stage release
 ```
 
-The gate audits the proof dependencies, builds the registered native session,
-compares its export with the packaged asset and tests a freshly installed wheel.
+The gate audits the proof dependencies, builds the registered native sessions,
+compares both exports with the packaged assets and tests a freshly installed wheel.
 The installed checks verify exact values against independent references and
 exercise fail-closed cases. The proof build uses the existing session timing
 limits.

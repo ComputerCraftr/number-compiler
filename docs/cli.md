@@ -945,15 +945,20 @@ number-compiler comma --entry-cut 1,7,900,-41 --entry-band 893,16 --info metrics
 The band uses units-first decimal positions. A JSON response retains the
 compressed Entry address as its index. Omit the band to render a feasible full
 decimal result under the output cap. The source owner checks the Entry phase,
-offset, and headroom. An address that crosses into the germ reports
+offset, and headroom against the checked Entry receipt. It authenticates the
+five demanded round blocks without folding the absolute elapsed clock.
+An address that crosses into the germ reports
 `unknown` and exits 3. The regular `--nth` selector continues to accept
 ordinary absolute indices and their exact fallbacks.
+[Checked Entry result](../proofs/isabelle/families/comma/source_cycle/release/comma_source_entry_release/Comma_Source_Entry_Release.thy)
 
 On a wheel built with `NUMBER_COMPILER_BUILD_NATIVE_COMMA=1`,
 `NUMBER_COMPILER_ENABLE_NATIVE_COMMA=1` selects the native decimal tile
 receiver. Eligible mixed words and seams use packed SIMD on x86-64 and ARM64.
-Homogeneous zero or nine runs can be emitted directly. Existing work and
-state limits apply to both native and scalar receivers.
+Homogeneous zero or nine runs can be emitted directly. An admitted mixed
+word serves digit, band, stream and render demands through the same
+revocable source lease. Existing work and state limits apply to both native
+and scalar receivers.
 
 ### Fork choices
 
