@@ -517,3 +517,12 @@ The 2rev10 packed frontier reports its live high-water as
 `double_reverse_c0_packed_live_bits` summed repeated readings and has been
 retired. Quartet, pair and cell counters record completed work even when a
 later guard refuses the request.
+
+The 5rev10 source separates `five_reverse_portable_attempted_ticks`, which
+counts attempted physical ticks in the portable scalar and packed paths,
+from `five_reverse_native_represented_ticks`, which counts the physical span
+of successful native actions. The former `five_reverse_exact_steps` mixed
+these units and has been retired. The `construction.native_reverse_work`
+snapshot reports the published native diagonal, dense, pair, macro and
+Cartier work counters under their source-owned names. An absent counter
+means that its owner did not publish a measurement.
