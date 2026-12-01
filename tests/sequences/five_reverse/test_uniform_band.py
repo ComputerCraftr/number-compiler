@@ -75,6 +75,15 @@ def test_same_source_core_supports_distinct_contexts_and_successor() -> None:
             assert second.materialize(max_bits=4096) == _literal(source, 33)
 
 
+@pytest.mark.parametrize("digit", "123456789")
+def test_full_uniform_source_preserves_physical_edges(digit: str) -> None:
+    source = _source("", digit, 800, "")
+    expected = _literal(source, 32)
+    with FiveReverseTerm(source, 32, max_steps=32, max_state_bits=4096) as term:
+        assert term.materialize(max_bits=4096) == expected
+        assert term.resource_ledger.counters["five_reverse_uniform_band_actions"] == 1
+
+
 def test_invalid_source_and_budget_use_the_exact_fallback() -> None:
     source_text = "2" + "6" * 380 + "3" + "6" * 419 + "8"
     source = int(Decimal(source_text))
