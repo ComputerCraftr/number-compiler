@@ -41,7 +41,14 @@ def test_stale_refusal_counter_does_not_label_a_new_fallback(
         del self, demand, retain_source, source_width
         return None
 
+    def decline_packed(
+        self: C0PointedOwner, demand: C0PointedDemand
+    ) -> C0PointedAperture | None:
+        del self, demand
+        return None
+
     monkeypatch.setattr(C0PointedOwner, "__init__", initialize)
+    monkeypatch.setattr(C0PointedOwner, "acquire_packed", decline_packed)
     monkeypatch.setattr(C0PointedOwner, "acquire", decline)
     assert (
         main(
