@@ -10,9 +10,12 @@ from typing import Never
 import pytest
 
 from number_compiler.api import cli, cli_context, cli_render, cli_requests
+from number_compiler.api.cli_types import QueryRequest
 from number_compiler.api.family_registry import CAPABILITIES, family_spec
 from number_compiler.api.json_output import is_string_object_mapping
 from number_compiler.api.number_api import NumberCompiler
+from number_compiler.api.observation_types import ObservationId
+from number_compiler.api.output_schema import JsonValue
 from number_compiler.api.query_types import FermatTermQuery, TermQuery
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
 from number_compiler.arithmetic.contracts.unresolved_term import UnresolvedSequenceTerm
@@ -50,7 +53,7 @@ def test_compact_selector_is_an_exact_family_integer(
             "symbolic",
         ]
     )
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     assert request.selector == "nth" and type(request.index) is int
     assert request.index == 10**exponent
     assert request.index_unit == CAPABILITIES[family].unit
@@ -546,16 +549,20 @@ def test_compact_queries_preserve_family_admission(
     assert message in capsys.readouterr().err
 
 
-def test_compact_info_metadata_is_centralized_in_query_context(
+def test_compact_info_metadata_is_published_at_the_common_owner(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     request = cli_requests.parse_request(
         ["antihydra", "--nth-power10", "1", "--no-value", "--info", "safety.ledger"]
     )
-    assert request is not None
+    assert isinstance(request, QueryRequest)
 
-    def observation(self: cli_context.QueryContext, name: str) -> dict[str, object]:
-        return {"requested_returns": 10, "value": 10}
+    def observation(
+        self: cli_context.QueryContext, name: ObservationId
+    ) -> dict[str, JsonValue]:
+        from number_compiler.api.observation_adapters import publish_observation
+
+        return publish_observation(self, name, {"requested_returns": 10, "value": 10})
 
     monkeypatch.setattr(cli_context.QueryContext, "_observe", observation)
     packet = cli_context.QueryContext(request, NumberCompiler()).information()[
