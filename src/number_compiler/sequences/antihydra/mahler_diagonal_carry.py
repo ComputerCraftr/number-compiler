@@ -19,6 +19,7 @@ from fractions import Fraction
 from math import lcm
 from typing import TYPE_CHECKING, Final
 
+from number_compiler.arithmetic.carry.five_factor_cut import paired_five_factor_cut
 from number_compiler.arithmetic.contracts.block_effect import (
     BlockContextBudgetExceeded,
 )
@@ -226,9 +227,9 @@ class DiagonalCarryTower:
             return Fraction((action.endpoint + 1) % denominator, denominator)
 
         denominator = 10**cut
-        raw_multiplier: int = pow(15, ticks, denominator)
+        raw, _ = paired_five_factor_cut(ticks, cut, action.source + 1, 0)
         return Fraction(
-            raw_multiplier * ((action.source + 1) % denominator) % denominator,
+            raw,
             denominator,
         )
 
@@ -490,11 +491,8 @@ def _seam(
     correction: int,
 ) -> tuple[int, int, int]:
     top: int = 10 ** (columns + 1)
-    raw_multiplier: int = pow(15, ticks, top)
-    correction_multiplier: int = pow(5, ticks, top)
     endpoint_multiplier: int = pow(10, ticks, top)
-    raw: int = raw_multiplier * (source % top) % top
-    physical: int = (raw - correction_multiplier * (correction % top)) % top
+    raw, physical = paired_five_factor_cut(ticks, columns + 1, source, correction)
     expected: int = endpoint_multiplier * (endpoint % top) % top
     if physical != expected:
         raise ArithmeticError("diagonal raw/physical seam was lost")

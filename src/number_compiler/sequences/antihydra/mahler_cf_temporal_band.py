@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from number_compiler.arithmetic.carry.five_factor_cut import five_power_cut
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.hashlife.execution.dyadic_return_runs import RunArithmeticWorkspace
@@ -21,7 +22,7 @@ def _fold_rows(
     start: int, cut: int, width: int, modulus: int, rows: int, prefix_rows: int
 ) -> tuple[MatrixEntries, MatrixEntries]:
     radix: int = 10**cut
-    residue: int = pow(5, start, radix)
+    residue = five_power_cut(start, cut)
     discard = 10 ** (cut - width)
     first_place = 10 ** (width - 1)
     prefix = (1, 0, 0, 1)

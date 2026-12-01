@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.automata.periodic_slp import periodic_word
+from number_compiler.arithmetic.carry.five_factor_cut import five_power_cut
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.lifecycle import cleanup_on_error
 
@@ -54,7 +55,7 @@ def five_power_column_word(
     ):
         modulus: int = 10**width
         divisor: int = 10**column
-        residue: int = pow(5, exponent, modulus)
+        residue = five_power_cut(exponent, width)
         digits: list[int] = []
         for _ in range(sampled):
             digits.append(residue // divisor)

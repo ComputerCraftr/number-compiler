@@ -1,0 +1,42 @@
+"""Check shared raw/correction cuts against independent exact products."""
+
+import pytest
+
+from number_compiler.arithmetic.carry import five_factor_cut as cuts
+
+
+def test_cut_across_five_primary_transient_with_signed_correction() -> None:
+    for depth in range(1, 12):
+        modulus = 10**depth
+        for exponent in (0, depth - 1, depth, depth + 1, depth + 25):
+            assert cuts.five_power_cut(exponent, depth) == 5**exponent % modulus
+            for source, correction in ((0, 1), (13, -6), (1, 150), (-3, 8), (21, 0)):
+                raw = 15**exponent * source % modulus
+                assert cuts.paired_five_factor_cut(
+                    exponent, depth, source, correction
+                ) == (raw, (raw - 5**exponent * correction) % modulus)
+
+
+def test_settled_cut_uses_each_unit_phase_once_in_the_reduced_ring(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    exponent, depth = (1 << 4096) + 57, 127
+    modulus = 10**depth
+    expected_raw = 33 * pow(15, exponent, modulus) % modulus
+    expected = (
+        expected_raw,
+        (expected_raw - 251 * pow(5, exponent, modulus)) % modulus,
+    )
+    calls = []
+
+    def reduced_power(base: int, power: int, ring: int) -> int:
+        calls.append((base, power, ring))
+        return pow(base, power, ring)
+
+    monkeypatch.setattr(cuts, "pow", reduced_power, raising=False)
+    assert cuts.paired_five_factor_cut(exponent, depth, 33, 251) == expected
+    five_phase = (exponent - depth) % (1 << (depth - 2))
+    assert calls == [(5, five_phase, 1 << depth), (3, 57, 1 << depth)]
+    calls.clear()
+    assert cuts.five_power_cut(exponent, depth) == pow(5, exponent, modulus)
+    assert calls == [(5, five_phase, 1 << depth)]
