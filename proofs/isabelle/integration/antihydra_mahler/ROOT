@@ -41,3 +41,7 @@ session Mahler_Source_Transport in mahler_transport = Mahler_Safety_Cylinders +
     Mahler_CF_Fractional_Guard_Compiler
     Mahler_CF_Spatial_Intermediate_Rows
     Mahler_CF_Spatial_Consumer
+
+session Mahler_Odd_Return_Algebra_Check in return_algebra = HOL +
+  options [document = false, quick_and_dirty = false]
+  theories Mahler_Odd_Return_Algebra

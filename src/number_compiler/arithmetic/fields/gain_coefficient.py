@@ -218,3 +218,48 @@ def gain_prefix_extent(horizon: int, order: int, precision: int) -> int:
     if horizon.bit_length() > 4097 or order.bit_length() > 4097:
         raise ValueError("gain index exceeds bit budget")
     return min(horizon, precision, max(0, horizon - order))
+
+
+def centered_odd_return_coefficient(
+    source_coefficients: tuple[int, ...],
+    *,
+    exponent: int,
+    source_scale: int,
+    precision: int,
+    work: GainWork,
+) -> int:
+    """Transport one Hasse coefficient through an admitted odd return.
+
+    The caller supplies coefficients through the selected order and the
+    current dyadic scale. This contracts the polynomial action
+    P -> X**exponent * P + source_scale * X**(exponent-1) at X=3+z.
+    """
+    if type(source_coefficients) is not tuple or not source_coefficients:
+        raise TypeError("return coefficient requires ordered source coefficients")
+    if any(type(value) is not int for value in source_coefficients):
+        raise TypeError("return source coefficients must be exact integers")
+    if any(type(value) is not int for value in (exponent, source_scale, precision)):
+        raise TypeError("return coefficient coordinates must be exact integers")
+    order = len(source_coefficients) - 1
+    if not 1 <= exponent <= 4096 or not 1 <= precision <= 128 or order > 128:
+        raise ValueError("return coefficient exceeds its arithmetic bounds")
+    if type(work) is not GainWork:
+        raise TypeError("return coefficient requires a work budget")
+    work.charge((order + 1) * (min(exponent, order) + 1))
+    modulus = 1 << precision
+    result = 0
+    for index, coefficient in enumerate(source_coefficients):
+        degree = order - index
+        if degree <= exponent:
+            result += (
+                coefficient
+                * comb(exponent, degree)
+                * pow(3, exponent - degree, modulus)
+            )
+    if order < exponent:
+        result += (
+            source_scale
+            * comb(exponent - 1, order)
+            * pow(3, exponent - 1 - order, modulus)
+        )
+    return result % modulus
