@@ -195,6 +195,7 @@ class RankFreeCommaTerm:
                 return None
             if type(cut) is not CycleEntryCut:
                 raise PermissionError("compressed Entry issuer returned a foreign cut")
+            reservation.reserve(nodes=(cut.operand_bits + 63) // 64)
             cut.require_active()
             owner._decimal_cut = owner._decimal_view = cut
             owner._cycle_entry = True
