@@ -13,7 +13,7 @@ grammar separately.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from number_compiler.arithmetic.automata.slp import SLPArena
@@ -22,6 +22,28 @@ from number_compiler.arithmetic.contracts.input_validation import is_runtime_ins
 
 MAX_SIGNED_CARRY_WIDTH = 65_536
 MAX_SIGNED_WEIGHTED_BITS = 262_144
+
+
+def normalize_carry_band(
+    coefficients: Iterable[int],
+    incoming: int,
+    *,
+    radix: int = 2,
+    signed_minus_one: bool = False,
+) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    """Return digits and all boundaries from a supplied inlet, LSD first."""
+    digits: list[int] = []
+    carries = [incoming]
+    for index, coefficient in enumerate(coefficients):
+        total = coefficient + incoming
+        if index == 0 and signed_minus_one:
+            digit = -1
+            incoming = (total + 1) // radix
+        else:
+            incoming, digit = divmod(total, radix)
+        digits.append(digit)
+        carries.append(incoming)
+    return tuple(digits), tuple(carries)
 
 
 class SignedCarryBudgetExceeded(ValueError):
@@ -724,6 +746,27 @@ class WideSignedCarryAction:
             results.append((position, digit, carry))
         return tuple(results)
 
+    def checked_band(
+        self, start: int, length: int
+    ) -> tuple[tuple[int, ...], tuple[int, ...]]:
+        """Admit the source then propagate an exact interval from one prefix."""
+        if type(start) is not int or type(length) is not int:
+            raise TypeError("signed-fold demand geometry must be exact integers")
+        if not 0 <= start < self.width or not 1 <= length <= 64:
+            raise ValueError("invalid signed-fold window geometry")
+        if start + length > self.width:
+            raise ValueError("signed-fold window exceeds authenticated fold width")
+        if not self.verify_cochain():
+            raise ArithmeticError("signed-fold cochain or seam verification failed")
+        return normalize_carry_band(
+            (
+                self._coefficient_at(position)
+                for position in range(start, start + length)
+            ),
+            self.carry_at(start),
+            signed_minus_one=self.signed_minus_one and start == 0,
+        )
+
 
 __all__ = [
     "MAX_SIGNED_CARRY_WIDTH",
@@ -731,4 +774,5 @@ __all__ = [
     "SignedCarryBudgetExceeded",
     "WeightedCarryBlock",
     "WideSignedCarryAction",
+    "normalize_carry_band",
 ]

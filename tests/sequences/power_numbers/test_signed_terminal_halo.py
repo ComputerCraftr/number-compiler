@@ -87,15 +87,22 @@ def test_mersenne_cyclic_signed_birth_h5_and_seam() -> None:
         )
 
 
-def test_signed_birth_window_uses_one_prefix_per_demanded_position(
+@pytest.mark.parametrize("sign,start,length", [(1, 0, 64), (-1, 1, 63)])
+def test_signed_birth_window_uses_one_prefix_per_band(
     monkeypatch: pytest.MonkeyPatch,
+    sign: int,
+    start: int,
+    length: int,
 ) -> None:
-    action = _carry_action_from_coefficients((3, 1, -2, 0, 4, 2, 0, 0), sign=-1)
-    start, length = 1, 6
+    action = _carry_action_from_coefficients((3, 1, -2, 0, 4, 2, 0, 0) * 8, sign=sign)
     expected_carries = tuple(
         action.carry_at(i) for i in range(start, start + length + 1)
     )
     expected_digits = tuple(action.digit_at(i) for i in range(start, start + length))
+    left = demand_signed_birth_window(action, start=start, length=length // 2)
+    right = demand_signed_birth_window(
+        action, start=start + length // 2, length=length - length // 2
+    )
     prefix_queries: list[int] = []
     original_carry_at = action.carry_at
 
@@ -110,9 +117,12 @@ def test_signed_birth_window_uses_one_prefix_per_demanded_position(
     monkeypatch.setattr(action, "digit_at", reject_digit_at)
     window = demand_signed_birth_window(action, start=start, length=length)
 
-    assert prefix_queries == list(range(start, start + length + 1))
+    assert prefix_queries == [start]
     assert window.carries == expected_carries
     assert window.digits == expected_digits
+    assert window.carries == left.carries[:-1] + right.carries
+    assert window.digits == left.digits + right.digits
+    assert window.births == left.births + right.births
 
 
 def test_walsh_birth_is_not_a_source_or_prime_certificate() -> None:

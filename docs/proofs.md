@@ -83,6 +83,12 @@ checks the F4 joint anchor and the F5 and F6 projected root identities.
 The compositeness proof raises the identity to kill the signed rotation
 and applies the quadratic character of 5 under the prime hypothesis.
 
+[`Mersenne_Eleven_Character`](../proofs/isabelle/integration/etale/mersenne_character/Mersenne_Eleven_Character.thy)
+constructs the quadratic ring modulo 2047 and proves the conditional
+Frobenius and norm laws. Its projected-root identity contradicts the
+prime hypothesis. The same theory checks the local binary carry equations
+used by the supplied-fold API.
+
 The common forward-carry append law is owned by
 [`Reverse_Residuals`](../proofs/isabelle/families/reverse_add/reverse_residuals/Reverse_Residuals.thy), beside `carry_out`.
 Publisher and two-port proofs reuse it; the harmonic port folds reuse HOL's

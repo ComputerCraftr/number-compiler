@@ -107,6 +107,23 @@ fallback evidence for `F_6`.
 [Joint proof](../../proofs/isabelle/integration/etale/joint_character/Fermat_Joint_Character.thy) ·
 [Annihilator proof](../../proofs/isabelle/integration/etale/etale/Fermat_Annihilator_Composite.thy)
 
+For `M_11 = 2047`, the compiler checks equations for pairs of integers
+`a + b u`, with `u² = 3`. The norm multiplies a pair by its conjugate,
+so `a + b u` and `a − b u` give `a² − 3b²`. After checking that this
+number is invertible modulo 2047, the verifier can divide the pair by
+its conjugate to get an element of norm one. If 2047 were prime, these
+elements would have a power-of-two clock. The checked relations force
+the same clock coordinate to be both 0 and 2 modulo 4. This proves
+compositeness and leaves a separate factor request available.
+[M11 proof](../../proofs/isabelle/integration/etale/mersenne_character/Mersenne_Eleven_Character.thy)
+
+The supplied-fold API asks for an exact span of output bits and carries.
+It checks the original coefficient source and reads the carry entering
+the first column. Each column then emits its bit and passes the next
+carry forward. The closed cyclic seam and the exceptional negacyclic
+minus-one digit retain their own conventions.
+[Signed carry owner](../../src/number_compiler/arithmetic/carry/signed_weighted_carry.py)
+
 The triangular carry projection requires an exact source lift and signed
 carries at its cuts. For `F_7`, the scaled `G` defect has the same five-bit
 coefficients at levels 6 and 7, but the corresponding wrapped residues

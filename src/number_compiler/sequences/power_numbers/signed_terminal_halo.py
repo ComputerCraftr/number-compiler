@@ -90,19 +90,7 @@ def demand_signed_birth_window(
     """
     if type(action) is not WideSignedCarryAction:
         raise TypeError("signed-fold demand requires the exact carry action")
-    if type(start) is not int or type(length) is not int:
-        raise TypeError("signed-fold demand geometry must be exact integers")
-    if not 0 <= start < action.width or not 1 <= length <= 64:
-        raise ValueError("invalid signed-fold window geometry")
-    if start + length > action.width:
-        raise ValueError("signed-fold window exceeds authenticated fold width")
-    if not action.verify_cochain():
-        raise ArithmeticError("signed-fold cochain or seam verification failed")
-    demanded = action.demand(tuple(range(start, start + length)))
-    carries = tuple(carry for _position, _digit, carry in demanded) + (
-        action.carry_at(start + length),
-    )
-    digits = tuple(digit for _position, digit, _carry in demanded)
+    digits, carries = action.checked_band(start, length)
     births = tuple(carries[i] - 2 * carries[i + 1] for i in range(length))
     mask = sum((birth & 1) << i for i, birth in enumerate(births))
     return SignedFoldBirthWindow(
@@ -110,7 +98,7 @@ def demand_signed_birth_window(
         action.width,
         start,
         mask,
-        sum((carry & 1) << i for i, carry in enumerate(carries[:-1])),
+        mask,
         carries,
         digits,
         births,

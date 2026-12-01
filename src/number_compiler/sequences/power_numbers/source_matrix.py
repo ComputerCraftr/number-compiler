@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from weakref import ReferenceType, ref
 
+from number_compiler.arithmetic.carry.signed_weighted_carry import normalize_carry_band
 from number_compiler.arithmetic.fields.digit_formula import (
     FunctionMonoid,
     synthesize_function_monoid,
@@ -816,23 +817,9 @@ def radix_port_from_source_residue(
 ) -> UnwrappedInnerRadixPort:
     modulus = _bounded_radix_power(base, 6)
     target = (source * source - (2 if family == "mersenne" else 0)) % modulus
-    digits: list[int] = []
-    probe = source
-    for _ in range(6):
-        digits.append(probe % base)
-        probe //= base
-    coefficients = [0] * 6
-    if family == "mersenne":
-        coefficients[0] = -2
-    for index, left in enumerate(digits):
-        for other, right in enumerate(digits[: 6 - index]):
-            coefficients[index + other] += left * right
-    carries: list[int] = []
-    incoming = 0
-    for coefficient in coefficients:
-        incoming = (coefficient + incoming) // base
-        carries.append(incoming)
-    selected = tuple(carries[boundary - 1] for boundary in PORT_BOUNDARIES)
+    coefficients = _raw_square_prefix(source, base, family == "mersenne")
+    _, carries = normalize_carry_band(coefficients, 0, radix=base)
+    selected = tuple(carries[boundary] for boundary in PORT_BOUNDARIES)
     borrows = tuple(
         int(target % (base**boundary) < source % (base**boundary))
         for boundary in PORT_BOUNDARIES
@@ -854,6 +841,20 @@ def radix_port_from_source_residue(
         xor,
         work,
     )
+
+
+def _raw_square_prefix(source: int, base: int, norm_one: bool) -> tuple[int, ...]:
+    if norm_one and base == source == 2:
+        return (-2, 0, 1, 0, 0, 0)  # Square the single occupied binary column.
+    digits: list[int] = []
+    for _ in range(6):
+        source, digit = divmod(source, base)
+        digits.append(digit)
+    coefficients = [-2 if norm_one else 0, 0, 0, 0, 0, 0]
+    for index, left in enumerate(digits):
+        for other, right in enumerate(digits[: 6 - index]):
+            coefficients[index + other] += left * right
+    return tuple(coefficients)
 
 
 def demand_unwrapped_inner_radix_port(

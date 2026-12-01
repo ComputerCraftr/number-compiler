@@ -606,6 +606,13 @@ ring. The separate base-3 annihilator is available if the joint receipt
 fails validation. Both certificates make a decision without supplying
 a factor. [Joint-character proof](../proofs/isabelle/integration/etale/joint_character/Fermat_Joint_Character.thy)
 
+`number-compiler mersenne --nth 11 --no-value --info number-theory.primality --format json`
+reports `composite` with method `mersenne-norm-one-character`. The
+certificate's `character_replay` reports the checked relations, source norms,
+quadratic products and Jacobi signs. That work belongs to the certificate
+issuance, with a separate budget and status for an explicit factor request.
+[M11 character proof](../proofs/isabelle/integration/etale/mersenne_character/Mersenne_Eleven_Character.thy)
+
 ### Collatz finite execution safety
 
 Collatz `safety.execution` asks whether any event in the admitted finite prefix fell
