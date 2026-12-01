@@ -52,6 +52,14 @@ def test_cached_source_row_is_authenticated_and_never_constructs_matrix(
     assert ledger.nodes == ledger.entries == 0
 
 
+def test_whole_row_refuses_a_missing_tile_binding() -> None:
+    with Pow5OrderedBlockSource(ResourceLedger(), reciprocal=True) as source:
+        assert source.row_digits(3, max_bits=7) == b"125"
+        object.__setattr__(source, "_tile_binding", None)
+        with pytest.raises(ValueError, match="binding changed"):
+            source.row_digits(3, max_bits=7)
+
+
 def test_maximum_source_exponent_ignores_python_integer_string_limit() -> None:
     value = 5**4096
     expected = format(Decimal(value), "f").encode("ascii")
@@ -71,8 +79,10 @@ def test_direct_row_can_continue_in_existing_ordered_source() -> None:
         assert block.product == literal_product("625")
 
 
-def test_existing_deferred_cf_tile_supplies_digits_and_reuses_them(
+@pytest.mark.parametrize("prefix_limit", (None, 1))
+def test_existing_cf_tile_supplies_digits_and_reuses_them(
     monkeypatch: pytest.MonkeyPatch,
+    prefix_limit: int | None,
 ) -> None:
     def forbid(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("a whole source tile should not descend or multiply")
@@ -80,7 +90,7 @@ def test_existing_deferred_cf_tile_supplies_digits_and_reuses_them(
     ledger = ResourceLedger()
     with Pow5OrderedBlockSource(ledger, reciprocal=True) as source:
         source.next_block(1, 1)
-        block = source.next_block(1, 3, prefix_limit=1)
+        block = source.next_block(1, 3, prefix_limit=prefix_limit)
         monkeypatch.setattr(ReciprocalTile, "segment", forbid)
         first = source.row_digits(2, max_bits=5)
         assert first == b"25"

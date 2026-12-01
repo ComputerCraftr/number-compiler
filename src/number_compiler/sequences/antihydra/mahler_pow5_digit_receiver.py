@@ -128,20 +128,21 @@ class Pow5DigitReceiver:
         if 2 * exponent >= max_bits:
             raise ValueError(f"output exceeds --max-output-bits ({max_bits})")
         tile, block = self._tile, self._block
-        if block is not None and self._tile_binding is not None:
+        if block is not None:
             self._authenticate(block, self._epoch)
-            if (
-                self._value,
-                self._exponent,
-                self._offset,
-                self._width,
-                self._threshold,
-            ) != self._source_binding:
-                raise ValueError("reciprocal CF source cursor binding changed")
+        elif tile is not None or self._tile_binding is not None:
+            raise ValueError("reciprocal CF block source binding changed")
+        if (
+            self._value,
+            self._exponent,
+            self._offset,
+            self._width,
+            self._threshold,
+        ) != self._source_binding:
+            raise ValueError("reciprocal CF source cursor binding changed")
         if self.shared_cache and tile is not None and block is not None:
             if (
                 tile.first_exponent == exponent
-                and tile.defer_product
                 and tile.start == 0
                 and len(tile.widths) == 1
                 and tile.length == tile.widths[0]
