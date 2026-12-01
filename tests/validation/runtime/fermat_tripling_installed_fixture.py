@@ -12,10 +12,13 @@ def check_source() -> None:
     width = 1 << index
     modulus = (1 << width) + 1
     original_pow = pow
+    modular_powers = 0
     source = original_pow(3, 1 << level, modulus)
 
     def reject_source_replay(base: int, exponent: int, modulus: int) -> int:
-        if exponent == 1 << level:
+        nonlocal modular_powers
+        modular_powers += 1
+        if exponent > 4096:
             raise AssertionError("source exponent replay")
         return original_pow(base, exponent, modulus)
 
@@ -37,6 +40,8 @@ def check_source() -> None:
             assert issued.source_residue == source
             assert issued.endpoint_residue == product % modulus
             assert issued.canonical_source_wrap == (product // modulus) % (1 << 32)
+
+    assert modular_powers <= 64
 
     with patch.object(fermat_tripling_source, "read_certificate", return_value=b"{}"):
         try:
