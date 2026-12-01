@@ -10,7 +10,10 @@ from unittest.mock import patch
 
 from number_compiler.hashlife.tiles.tiles import TileArena
 from number_compiler.resources.process_cache import clear_process_cache
-from number_compiler.sequences.comma.cycle_entry_readout import ScaledEntryOffset
+from number_compiler.sequences.comma.cycle_entry_readout import (
+    CycleEntryCut,
+    ScaledEntryOffset,
+)
 from number_compiler.sequences.comma.entry_decimal import EntryOffsetCut
 from number_compiler.sequences.comma.native_tile_receiver import native_decimal_kernel
 from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
@@ -96,11 +99,21 @@ def check_compressed(native: bool) -> None:
     owner = RankFreeCommaTerm.from_cycle_entry(1, ScaledEntryOffset(7, 900, -41))
     assert owner is not None
     try:
-        with forbid_endpoint(native):
-            for start in (0, 16, 450, 893, 902, 1848, 1854):
+        with (
+            forbid_endpoint(native),
+            patch.object(
+                CycleEntryCut,
+                "packed_value",
+                side_effect=AssertionError("opened a legacy word"),
+            ),
+        ):
+            for start in range(16, 885, 16):
+                assert owner.read_digit_band(start, 16) == (9,) * 16
+            for start in (0, 450, 893, 902, 1848, 1854):
                 assert owner.read_digit_band(start, 16) == text_band(
                     expected, start, 16
                 )
+            assert owner.digit(900) == 1
             stream = owner.iter_digits()
             try:
                 assert tuple(islice(stream, 23)) == text_band(expected, 0, 23)
@@ -108,9 +121,10 @@ def check_compressed(native: bool) -> None:
                 stream.close()
             assert owner.render_decimal(max_bits=7000) == expected
             assert owner.ledger.counters.get("comma_writer_completions", 0) == 0
-            if native:
-                assert owner.ledger.counters["comma_decimal_native_tile_builds"] > 0
-                assert owner.ledger.counters["comma_decimal_native_tile_hits"] > 0
+            assert owner.ledger.counters["comma_decimal_entry_band_builds"] == 1
+            assert owner.ledger.counters["comma_decimal_entry_band_reads"] == 62
+            assert "comma_decimal_native_tile_builds" not in owner.ledger.counters
+            assert "comma_decimal_affine_tile_hits" not in owner.ledger.counters
             clear_process_cache()
             try:
                 owner.digit(0)

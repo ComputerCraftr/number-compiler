@@ -8,6 +8,7 @@ from number_compiler.arithmetic.contracts.block_effect import BlockContextBudget
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 
 Charge = Callable[[int], None]
+MAX_RATIONAL_BAND_DIGITS = 64
 
 
 class LiteralQueryCut:
@@ -149,7 +150,7 @@ def literal_query_cut(
     """Split an authenticated literal query at one demanded decimal cut."""
     index = require_integer(index, "query index", 0)
     places = require_integer(places, "decimal cut", 0)
-    count = require_integer(count, "decimal band width", 1, 16)
+    count = require_integer(count, "decimal band width", 1, MAX_RATIONAL_BAND_DIGITS)
     denominator = require_integer(denominator, "locator denominator", 1)
     multiplier = require_integer(multiplier, "locator multiplier", 0)
     max_operand_bits = require_integer(max_operand_bits, "operand bit budget", 1)

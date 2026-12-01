@@ -14,7 +14,10 @@ from number_compiler.sequences.comma.entry_decimal import (
     compact_locator_carry,
     grammar_locator_carry,
 )
-from number_compiler.sequences.comma.literal_query_cut import literal_query_cut
+from number_compiler.sequences.comma.literal_query_cut import (
+    MAX_RATIONAL_BAND_DIGITS,
+    literal_query_cut,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -93,9 +96,9 @@ class RationalEntryCut:
         charge_bits: Charge,
         report: Callable[[str, int], None],
     ) -> tuple[int, int]:
-        """Issue one numeric decimal word before its packed-tile conversion."""
-        if not 0 <= start or not 1 <= count <= 16:
-            raise ValueError("invalid factored Entry word request")
+        """Issue one bounded decimal band after resolving only its inlet seam."""
+        if not 0 <= start or not 1 <= count <= MAX_RATIONAL_BAND_DIGITS:
+            raise ValueError("invalid factored Entry band request")
         charge_work(1)
         if start > self.exponent:
             return 0, count
@@ -156,7 +159,8 @@ class RationalEntryCut:
                 charge_work=charge_work,
                 charge_bits=charge_bits,
             )
-            report(keys.COMMA_DECIMAL_RATIONAL_COMPACT_WORDS, 1)
+            if count <= 16:
+                report(keys.COMMA_DECIMAL_RATIONAL_COMPACT_WORDS, 1)
         else:
 
             def threshold(value: int, complement: bool) -> bool:
@@ -175,7 +179,8 @@ class RationalEntryCut:
                 charge_work=charge_work,
                 charge_bits=charge_bits,
             )
-            report(keys.COMMA_DECIMAL_RATIONAL_GATED_WORDS, 1)
+            if count <= 16:
+                report(keys.COMMA_DECIMAL_RATIONAL_GATED_WORDS, 1)
         value = (self.multiplier * (source.high - entry_high) + seam) % base
         return value
 

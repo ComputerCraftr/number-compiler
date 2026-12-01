@@ -109,9 +109,10 @@ def test_installed_astronomical_address_never_expands(
         assert counters["source_entry_receipt_admissions"] == 1
         assert counters["source_entry_receipt_read_bytes"] == 379
         assert counters["index_round_decodes"] == 5
+        assert counters["decimal_entry_band_builds"] == 1
+        assert counters["decimal_entry_band_reads"] == 1
         assert counters.get("writer_completions", 0) == 0
-        if mode == "native" and start in (0, scale - 7, exponent - 5):
-            assert counters["decimal_native_tile_builds"] > 0
+        assert "decimal_native_tile_builds" not in counters
 
 
 @pytest.mark.parametrize("mode", ("native", "pure"))

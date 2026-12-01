@@ -39,6 +39,11 @@ from number_compiler.sequences.comma.native_tile_receiver import (
     native_decimal_kernel,
     native_decimal_word,
 )
+from number_compiler.sequences.comma.packed_entry_band import (
+    PackedEntryBand,
+    issued_entry_band,
+    read_entry_band,
+)
 from number_compiler.sequences.comma.rational_entry_readout import RationalEntryCut
 from number_compiler.sequences.comma.source_cycle_store import (
     SourceCycleLease,
@@ -153,6 +158,7 @@ class RankFreeCommaTerm:
         self._decimal_view: DecimalView | None = None
         self._decimal_authority: tuple[object, ...] | None = None
         self._affine_tiles: OwnedMemo[int, int] | None = None
+        self._entry_band: PackedEntryBand | None = None
         self._closed = False
         self._active_streams = 0
 
@@ -601,6 +607,9 @@ class RankFreeCommaTerm:
         )
         with self._lock:
             view = self._decimal_readout(rational=True)
+            packed = read_entry_band(self, view, start, count)
+            if packed is not None:
+                return packed
             kernel = native_decimal_kernel() if view is not None else None
             if kernel is not None and view is not None:
                 if count == 16 and start % 16 == 0:
@@ -764,7 +773,10 @@ class RankFreeCommaTerm:
                 return None
             try:
                 self._charge((width + 15) // 16)
-                if isinstance(view, DecimalCollar):
+                band = issued_entry_band(self, view)
+                if band is not None:
+                    result = band.render()
+                elif isinstance(view, DecimalCollar):
                     result = view.decimal_bytes(max_digits=width).decode("ascii")
                 else:
                     if kernel is None:
@@ -854,8 +866,15 @@ class RankFreeCommaTerm:
                         if current > peak:
                             self.ledger.bump(name, current - peak)
 
-                kernel = native_decimal_kernel() if view is not None else None
-                if kernel is not None and view is not None:
+                band = issued_entry_band(self, view)
+                kernel = (
+                    native_decimal_kernel()
+                    if view is not None and band is None
+                    else None
+                )
+                if band is not None:
+                    stream = band.stream(self._charge)
+                elif kernel is not None and view is not None:
 
                     def native_stream() -> Generator[int, None, None]:
                         width = (
@@ -945,6 +964,7 @@ class RankFreeCommaTerm:
             self._clock_stats = None
             self._clock_stop = None
             self._decimal_view = self._decimal_cut = self._decimal_authority = None
+            self._entry_band = None
             if self._affine_tiles is not None:
                 self._affine_tiles.dispose()
                 self._affine_tiles = None

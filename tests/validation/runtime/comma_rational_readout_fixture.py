@@ -90,6 +90,24 @@ def check_case(index: int, value: int) -> dict[str, int]:
             gated = owner.ledger.counters["comma_decimal_rational_gated_words"]
             assert owner.read_digit_band(400, 16) == literal_band(value, 400, 16)
             assert owner.ledger.counters["comma_decimal_rational_gated_words"] == gated
+            with (
+                patch.dict(os.environ, {"NUMBER_COMPILER_ENABLE_NATIVE_COMMA": "1"}),
+                patch.object(
+                    owner,
+                    "_affine_word",
+                    side_effect=AssertionError("split the wide band into words"),
+                ),
+                patch(
+                    "number_compiler.sequences.comma.rankfree_query_owner.native_decimal_kernel",
+                    side_effect=AssertionError("wide band dispatched a native tile"),
+                ),
+            ):
+                for position in (0, 33, 401, 907):
+                    assert owner.read_digit_band(position, 64) == literal_band(
+                        value, position, 64
+                    )
+            assert owner.ledger.counters["comma_decimal_rational_band_reads"] == 4
+            assert "comma_decimal_entry_band_builds" not in owner.ledger.counters
         counters = dict(owner.ledger.counters)
         assert counters["comma_decimal_rational_admissions"] == 1
         assert counters["comma_decimal_rational_compact_words"] > 0
