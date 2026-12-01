@@ -104,14 +104,14 @@ def verify_installed_oeis(
         if "--format" in command:
             packet = json.loads(output.stdout)
             observed = packet["value"]
-            work = packet["info"]["metrics"]["source_work"]
-            if work["mahler_cf_direct_row_issuances"] != 1:
+            source_work = packet["info"]["metrics"]["source_work"]
+            if source_work["mahler_cf_direct_row_issuances"] != 1:
                 raise ValueError("installed A000351 omitted source row issuance")
         else:
             observed = output.stdout.strip()
             if "--info" in command:
-                work = json.loads(output.stderr)["metrics"]["source_work"]
-                if work["collatz_first_hit_physical_ticks"] != int(expected):
+                source_work = json.loads(output.stderr)["metrics"]["source_work"]
+                if source_work["collatz_first_hit_physical_ticks"] != int(expected):
                     raise ValueError("installed A006577 misreported first-hit work")
         if observed != expected:
             raise ValueError(f"installed OEIS entry point returned {output.stdout!r}")
