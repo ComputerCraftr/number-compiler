@@ -39,3 +39,11 @@ def reverse_add_literal(seed: int, steps: int) -> int:
     for _ in range(steps):
         value += int(str(value)[::-1])
     return value
+
+
+def reverse_multiply_literal(seed: int, steps: int, multiplier: int) -> int:
+    """Apply the literal multiply-after-reversal rule to a bounded decimal orbit."""
+    value = seed
+    for _ in range(steps):
+        value = multiplier * int(str(value)[::-1])
+    return value

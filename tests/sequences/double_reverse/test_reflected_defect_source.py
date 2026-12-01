@@ -4,6 +4,7 @@ from random import Random
 
 import pytest
 
+from devtools.verification.oracles.sequence_arithmetic import reverse_multiply_literal
 from number_compiler.arithmetic.automata.reflected_translation import _local
 from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
 from number_compiler.sequences.double_reverse.source_adapter import (
@@ -26,13 +27,6 @@ def _source(first: str, last: str, pairs: int) -> str:
     return first + "".join(f"{cell:02d}" for cell in reversed(cells)) + last
 
 
-def _literal(source: str, ticks: int) -> str:
-    value = int(source)
-    for _ in range(ticks):
-        value = 2 * int(str(value)[::-1])
-    return str(value)
-
-
 @pytest.mark.parametrize(
     "edges", (("17", "42"), ("17", "68"), ("48", "42"), ("49", "88"))
 )
@@ -42,7 +36,7 @@ def test_source_defect_projects_only_edge_without_temporal_rows(
 ) -> None:
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_REFLECTED_DEFECT", "1")
     source = _source(*edges, pairs)
-    expected = _literal(source, 2 * pairs)
+    expected = str(reverse_multiply_literal(int(source), 2 * pairs, 2))
     term = DoubleReverseTerm(int(source), 2 * pairs)
     try:
         receipt = term._source.defect_edge
@@ -97,7 +91,7 @@ def test_source_refuses_unrelated_defects_and_falls_back_exactly(
     term = DoubleReverseTerm(int(altered), 32)
     try:
         assert term._source.defect_edge is None
-        expected = _literal(altered, 32)
+        expected = str(reverse_multiply_literal(int(altered), 32, 2))
         assert term.digit(60) == int(expected[-61])
         assert "reflected_strip_defect_hits" not in term.resource_ledger.counters
     finally:
@@ -125,7 +119,7 @@ def test_disabled_opt_in_and_tight_budget_retain_exact_result(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     source = _source("17", "68", 8)
-    expected = _literal(source, 16)
+    expected = str(reverse_multiply_literal(int(source), 16, 2))
     monkeypatch.delenv("NUMBER_COMPILER_ENABLE_REFLECTED_DEFECT", raising=False)
     disabled = DoubleReverseTerm(int(source), 16)
     try:
@@ -162,7 +156,7 @@ def test_off_edge_and_zero_suffix_preserve_exact_fallback(
         receipt = term._source.defect_edge
         assert receipt is not None
         position = receipt[1] + 3
-        expected = _literal(source, 32)
+        expected = str(reverse_multiply_literal(int(source), 32, 2))
         assert term.digit(position) == int(expected[-position - 1])
         assert "reflected_strip_defect_hits" not in term.resource_ledger.counters
     finally:
@@ -171,7 +165,7 @@ def test_off_edge_and_zero_suffix_preserve_exact_fallback(
     fallback = DoubleReverseTerm(int(ending_in_zero), 32)
     try:
         assert fallback._source.defect_edge is None
-        expected = _literal(ending_in_zero, 32)
+        expected = str(reverse_multiply_literal(int(ending_in_zero), 32, 2))
         assert fallback.digit(5) == int(expected[-6])
     finally:
         fallback.dispose()

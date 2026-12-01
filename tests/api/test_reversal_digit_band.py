@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from devtools.verification.oracles.sequence_arithmetic import reverse_multiply_literal
 from number_compiler import DoubleReverseTermQuery, FiveReverseTermQuery, NumberCompiler
 from number_compiler.sequences.double_reverse.source_adapter import (
     DoubleReverseSourceAdapter,
@@ -14,9 +15,8 @@ from number_compiler.sequences.five_reverse.term import FiveReverseTerm
 def _literal_band(
     seed: int, multiplier: int, ticks: int, start: int, count: int
 ) -> tuple[int, ...]:
-    for _ in range(ticks):
-        seed = multiplier * int(str(seed)[::-1])
-    return tuple(int(digit) for digit in str(seed)[::-1][start : start + count])
+    word = str(reverse_multiply_literal(seed, ticks, multiplier))
+    return tuple(int(digit) for digit in word[::-1][start : start + count])
 
 
 def _work(

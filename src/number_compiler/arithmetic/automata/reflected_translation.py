@@ -125,20 +125,6 @@ def analyze_translating_strip(
     return result
 
 
-def admits_translating_strip(
-    arena: SLPNodeArena,
-    root: int,
-    multiplier: int,
-    begin: int,
-    end: int,
-    ledger: ResourceLedger,
-    scratch_owner: int,
-) -> bool:
-    return analyze_translating_strip(
-        arena, root, multiplier, begin, end, ledger, scratch_owner
-    ).translates
-
-
 def translated_source_range(
     lowest_chart: int, highest_chart: int, pairs: int, begin: int, end: int
 ) -> tuple[int, int] | None:

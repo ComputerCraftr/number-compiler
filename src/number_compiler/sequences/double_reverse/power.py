@@ -60,7 +60,6 @@ from number_compiler.sequences.double_reverse.radix25_temporal_bank import (
 )
 from number_compiler.sequences.double_reverse.source_adapter import (
     DoubleReverseAction,
-    DoubleReverseMachine,
     DoubleReverseSource,
     DoubleReverseSourceAdapter,
     decimal_digits_lsd,
@@ -113,6 +112,7 @@ from number_compiler.sequences.double_reverse.temporal_ports import (
 from number_compiler.sequences.double_reverse.temporal_square import (
     attach_projector_memos,
 )
+from number_compiler.sequences.double_reverse.word_machine import DoubleReverseMachine
 
 
 class DoubleReverseTerm(DoubleReverseBankMixin):
