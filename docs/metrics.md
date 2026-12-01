@@ -492,3 +492,12 @@ closure or process-cache reuse.
 pointed pair by the adjacent guarded-port join after authority and source checks.
 It measures an avoided second pointed-certificate construction, not a new macro
 application or a claim that a larger successor action was cached.
+
+The Q19 native receipt uses `native_pair_table_peak_bytes` and
+`native_pair_tile_peak_bytes` for the maximum reported footprint across
+native calls. The earlier `native_pair_table_bytes` summed per-call peaks
+and has been retired. Consumers should migrate to the peak field rather than
+interpret the old sum as either retained memory or total allocation.
+`native_pair_states` counts newly interned native automaton states, and
+`native_pair_births` counts physical width births. These measurements retain
+their distinct units.
