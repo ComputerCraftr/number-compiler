@@ -674,9 +674,9 @@ class LedgerMetrics:
     # never an endpoint tape, quadtree payload, or canonical transfer action.
     retained_point_response_scalars: int = 0
     lowering_cache_entries: int = 0
-    forbidden_future_payloads: int = 0
-    retained_unbounded_future_integers: int = 0
-    resource_audit_unknown_payloads: int = 0
+    forbidden_future_payloads: int | None = None
+    retained_unbounded_future_integers: int | None = None
+    resource_audit_unknown_payloads: int | None = None
     resource_audit_complete: int = 0
     collatz_mul3_summary_requests: int = 0
     collatz_mul3_summary_cache_hits: int = 0

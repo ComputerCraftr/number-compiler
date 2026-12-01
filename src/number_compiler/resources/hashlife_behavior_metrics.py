@@ -52,22 +52,21 @@ class HashLifeBehaviorMetrics(LedgerMetrics):
     spatial_occurrence_action_nodes: int
     spatial_occurrence_recursive_state_action_shared_nodes: int
     spatial_occurrence_description_nodes: int
-    # Compatibility counters for the generic recursive carrier.  Production
-    # reverse/add and Collatz bounded applications require all three to remain
-    # zero; nonzero values therefore expose a cutover regression directly.
-    unquotiented_recursive_application_state_nodes: int
-    unquotiented_recursive_application_action_nodes: int
-    unquotiented_recursive_application_description_nodes: int
+    # These legacy category counts are unavailable until a source audit
+    # classifies individual retained payloads into the named categories.
+    unquotiented_recursive_application_state_nodes: int | None
+    unquotiented_recursive_application_action_nodes: int | None
+    unquotiented_recursive_application_description_nodes: int | None
     execution_memo_entries: int
     retained_effect_memo_entries: int
     recursive_spatial_residual_max_extent: int
     recursive_spatial_residual_max_depth: int
-    recursive_boundary_wrapper_nodes: int
+    recursive_boundary_wrapper_nodes: int | None
     spatial_occurrence_accounting_delta: int
-    raw_temporal_scalar_length_fields: int
-    raw_temporal_span_fields: int
-    raw_spatial_occurrence_scalar_extent_fields: int
-    eager_spatial_observer_fields: int
+    raw_temporal_scalar_length_fields: int | None
+    raw_temporal_span_fields: int | None
+    raw_spatial_occurrence_scalar_extent_fields: int | None
+    eager_spatial_observer_fields: int | None
     carry_port_function_class_bound: int = 0
     spatial_interval_action_classes: int = 0
     spatial_interval_action_class_bound: int = 0

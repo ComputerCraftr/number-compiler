@@ -110,3 +110,18 @@ def test_callback_cannot_hide_named_future_integer_payloads(payload_name: str) -
     holder = _CallbackHolder(_future_payload_callback(payload_name))
     ledger.register_execution_root(holder)
     assert collect_ledger_metrics(ledger).forbidden_future_payloads > 0
+
+
+def test_runtime_snapshot_does_not_invent_payload_audit_counts() -> None:
+    ledger = ResourceLedger()
+    snapshot = collect_ledger_metrics(ledger, audit_payloads=False)
+    assert snapshot.resource_audit_complete == 0
+    assert snapshot.forbidden_future_payloads is None
+    assert snapshot.retained_unbounded_future_integers is None
+    assert snapshot.resource_audit_unknown_payloads is None
+
+    audited = collect_ledger_metrics(ledger)
+    assert audited.resource_audit_complete == 1
+    assert audited.forbidden_future_payloads == 0
+    assert audited.retained_unbounded_future_integers == 0
+    assert audited.resource_audit_unknown_payloads == 0

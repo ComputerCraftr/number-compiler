@@ -94,19 +94,19 @@ def collect_behavior_metrics(index: HashLifeBlockIndex) -> HashLifeBehaviorMetri
             + report.spatial_action_program_nodes
             + report.diamond_cell_nodes
         ),
-        unquotiented_recursive_application_state_nodes=0,
-        unquotiented_recursive_application_action_nodes=0,
-        unquotiented_recursive_application_description_nodes=0,
+        unquotiented_recursive_application_state_nodes=None,
+        unquotiented_recursive_application_action_nodes=None,
+        unquotiented_recursive_application_description_nodes=None,
         execution_memo_entries=report.resource_ledger_entries,
         retained_effect_memo_entries=baseline.get("retained_cache_entries", 0),
         recursive_spatial_residual_max_extent=0,
         recursive_spatial_residual_max_depth=0,
-        recursive_boundary_wrapper_nodes=0,
+        recursive_boundary_wrapper_nodes=None,
         spatial_occurrence_accounting_delta=report.resource_accounting_mismatch,
-        raw_temporal_scalar_length_fields=0,  # Coordinates are permitted geometry.
-        raw_temporal_span_fields=report.forbidden_future_payloads,
-        raw_spatial_occurrence_scalar_extent_fields=0,
-        eager_spatial_observer_fields=report.forbidden_future_payloads,
+        raw_temporal_scalar_length_fields=None,
+        raw_temporal_span_fields=None,
+        raw_spatial_occurrence_scalar_extent_fields=None,
+        eager_spatial_observer_fields=None,
     )
     values = ledger_fields_from(report)
     for name in (
