@@ -7,6 +7,7 @@ from random import Random
 
 import pytest
 
+from number_compiler.sequences.antihydra import mahler_finite_safety as safety_owner
 from number_compiler.sequences.antihydra.mahler_finite_safety import (
     certify_finite_safety,
     finite_safety,
@@ -87,6 +88,7 @@ def test_authenticated_repeated_odd_run_powers_before_discovery(
     source, modulus = MahlerFixedOddHarmonicRing.source_cylinder(3, 80)
     source = source or modulus
     count = 0
+    work: dict[str, int] = {}
     original = MahlerJointFutureAction.then
 
     def counted(
@@ -97,15 +99,82 @@ def test_authenticated_repeated_odd_run_powers_before_discovery(
         return original(first, following)
 
     monkeypatch.setattr(MahlerJointFutureAction, "then", counted)
+    monkeypatch.setattr(
+        MahlerJointFutureAction,
+        "from_source_prefix",
+        lambda *_: pytest.fail("replayed source parity"),
+    )
+    monkeypatch.setattr(
+        MahlerJointFutureAction,
+        "apply",
+        lambda *_: pytest.fail("verified return used the unjoined dispatcher"),
+    )
     expected_failure, endpoint, tail = _literal(source, Fraction(9, 19), 240)
     packet = certify_finite_safety(
-        source, Fraction(9, 19), 240, reserve_bits=lambda _: None
+        source,
+        Fraction(9, 19),
+        240,
+        reserve_bits=lambda _: None,
+        count=work.__setitem__,
     )
     assert expected_failure is None
     assert packet["disposition"] == "safe-prefix"
     assert packet["integer_endpoint"] == endpoint
     assert packet["fractional_endpoint"] == str(tail)
+    assert work == {
+        "mahler_finite_prime_seam_checks": 1,
+        "mahler_finite_verified_macro_applications": 1,
+        "mahler_finite_verified_macro_ticks": 240,
+    }
     assert count < 40
+
+
+def test_live_receiving_odd_boundary_is_half_open() -> None:
+    result = AntihydraArithmeticTerm(2, shared_cache=False).result()
+    lower = Fraction(13, 27)
+    joined = finite_safety(result, lower, 2)
+    assert joined["integer_endpoint"] == 39
+    assert joined["fractional_endpoint"] == "1/3"
+    assert joined["first_unsafe_tick"] is None
+
+    below = lower - Fraction(1, 10_000)
+    finite = finite_safety(result, below, 2)
+    assert finite["integer_endpoint"] == joined["integer_endpoint"]
+    assert finite["first_unsafe_tick"] is None
+    first_failure = finite_safety(result, below, 3)
+    assert first_failure["first_unsafe_tick"] == 3
+    assert first_failure["completed_ticks"] == 2
+
+
+@pytest.mark.parametrize("mutation", ["clock", "receiving-port", "source"])
+def test_joined_return_refuses_before_endpoint(
+    mutation: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    term = AntihydraArithmeticTerm(2, shared_cache=False)
+    result = term.result()
+
+    def forbidden(_action: MahlerJointFutureAction, _source: int) -> int:
+        pytest.fail("a refused macro reached endpoint execution")
+
+    monkeypatch.setattr(MahlerJointFutureAction, "endpoint", forbidden)
+    if mutation == "clock":
+        monkeypatch.setattr(safety_owner, "odd_return_clock", lambda *_, **__: 3)
+    elif mutation == "receiving-port":
+        original = MahlerFixedOddHarmonicRing.odd_modulus_residue
+
+        def changed(ring: MahlerFixedOddHarmonicRing, modulus: int, copies: int) -> int:
+            return (original(ring, modulus, copies) + 1) % modulus
+
+        monkeypatch.setattr(MahlerFixedOddHarmonicRing, "odd_modulus_residue", changed)
+    else:
+        original_factory = MahlerFixedOddHarmonicRing.from_source
+        monkeypatch.setattr(
+            MahlerFixedOddHarmonicRing,
+            "from_source",
+            lambda source: original_factory(source + 8),
+        )
+    with pytest.raises(ValueError, match="disagree|lost its source"):
+        finite_safety(result, Fraction(53, 108), 2)
 
 
 def test_reservation_and_source_validation() -> None:

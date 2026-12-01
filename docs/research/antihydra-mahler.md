@@ -195,6 +195,15 @@ high-fiber invariance, and the exact half-open even-run guard. The integer
 failure predicate is `2*num*3^k ≥ den*2^k`; equality fails the guard. The current
 runtime selects runs by exact valuations, without floating logarithms.
 
+For a complete odd return whose receiving fraction lies in the next odd
+cell, the finite safety query checks the exact dyadic word, the pulled-back
+intermediate cuts and a modulo-7 receiving port. The integer source issues
+that port before the fractional clock selects its candidate. The quadratic
+character can reject a candidate, and the exact residue comparison retains
+distinctions the character can miss. A finite request can also end before a
+failed next guard. In that case the safe prefix still has its exact endpoint.
+[Odd-return chart, conjugacy and polynomial law](../../proofs/isabelle/integration/antihydra_mahler/return_algebra/Mahler_Odd_Return_Algebra.thy)
+
 **Proof scope:** finite associated-action laws are checked in
 [`Associated_Action_Core`](../../proofs/isabelle/integration/associated_actions/ROOT) and [`Antihydra_Mahler_Integration`](../../proofs/isabelle/integration/antihydra_mahler/ROOT). The downstream
 [`Balanced_Dyadic_Integration`](../../proofs/isabelle/integration/dyadic/ROOT) connects the shared numerical worklist to actual

@@ -269,7 +269,17 @@ class MahlerFixedOddHarmonicRing:
         return residue, modulus
 
     def admits(self, repetitions: int) -> bool:
+        self._require_source()
         return type(repetitions) is int and 0 <= repetitions <= self.capacity
+
+    def _require_source(self) -> None:
+        if self._source_seal != (
+            self.source,
+            self.exponent,
+            self.capacity,
+            self.defect,
+        ):
+            raise ValueError("Mahler cyclic source certificate was changed")
 
     def demand_count(
         self, *, max_events: int, max_steps: int, balance: int | None = None
@@ -324,13 +334,7 @@ class MahlerFixedOddHarmonicRing:
 
     def binary_residue_at(self, bits: int, steps: int) -> int:
         """Receive centered Mahler D after source-admitted physical steps."""
-        if self._source_seal != (
-            self.source,
-            self.exponent,
-            self.capacity,
-            self.defect,
-        ):
-            raise ValueError("Mahler cyclic source certificate was changed")
+        self._require_source()
         if type(steps) is not int or steps < 0:
             raise ValueError("physical steps must be a nonnegative integer")
         if type(bits) is not int or not 0 <= bits <= 4096:

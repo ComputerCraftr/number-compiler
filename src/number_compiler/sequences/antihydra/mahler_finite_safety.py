@@ -6,6 +6,7 @@ from collections.abc import Callable
 from fractions import Fraction
 from typing import TYPE_CHECKING, TypedDict
 
+from number_compiler.arithmetic.fields.branch_quotients import verify_mahler_prime_lanes
 from number_compiler.arithmetic.fields.consumer_pullback import ExactRational
 from number_compiler.arithmetic.fields.two_adic import v2_positive
 from number_compiler.hashlife.execution.dyadic_return_runs import RunArithmeticWorkspace
@@ -15,12 +16,17 @@ from number_compiler.sequences.antihydra.mahler_harmonic_ring import (
 from number_compiler.sequences.antihydra.mahler_joint_future import (
     MahlerJointFutureAction,
 )
+from number_compiler.sequences.antihydra.mahler_odd_macro import MahlerOddToOddAction
+from number_compiler.sequences.antihydra.mahler_return_laws import odd_return_clock
 from number_compiler.sequences.antihydra.mahler_source_actions import (
     MAX_MAHLER_SOURCE_EXTENT,
 )
 
 if TYPE_CHECKING:
     from number_compiler.sequences.antihydra.runtime import ArithmeticResult
+
+_ODD_LOWER = ExactRational(1, 3)
+_PRIME_SEAM = 7
 
 
 class FiniteSafetyPacket(TypedDict):
@@ -45,6 +51,60 @@ def _advance(
     endpoint, tail = action.apply(
         source, ExactRational(fraction.numerator, fraction.denominator)
     )
+    return endpoint, Fraction(tail.numerator, tail.denominator)
+
+
+def _apply_odd_return(
+    ring: MahlerFixedOddHarmonicRing,
+    action: MahlerOddToOddAction,
+    source: int,
+    fraction: Fraction,
+    copies: int,
+    count: Callable[[str, int], None] | None,
+) -> tuple[int, Fraction]:
+    """Verify the finite next-odd seam before publishing the powered return."""
+    joint = action.joint
+    inlet = ExactRational(fraction.numerator, fraction.denominator)
+    if (
+        source != ring.source
+        or not ring.admits(copies)
+        or not action.integer_admits(source)
+        or action.odd_events != copies
+        or joint.extent != ring.exponent * copies
+        or not joint.admits(source, inlet)
+    ):
+        raise ValueError("finite odd return lost its source or intermediate guard")
+    tail = joint.fraction_endpoint(inlet)
+    # A finite result can end before the receiving odd cell becomes unsafe.
+    # In that case it has no joined next-odd claim.
+    if tail < _ODD_LOWER:
+        return joint.endpoint(source), Fraction(tail.numerator, tail.denominator)
+
+    # The integer source ring supplies the receiving residues using its exact
+    # dyadic word, before the fractional clock proposes a candidate exponent.
+    prime = _PRIME_SEAM
+    first = ring.odd_modulus_residue(prime, 1)
+    last = first if copies == 1 else ring.odd_modulus_residue(prime, copies)
+    q = odd_return_clock(inlet, max_extent=joint.extent)
+    if q is None:
+        raise ValueError("finite odd return lost its fractional clock")
+    check = verify_mahler_prime_lanes(
+        q, ((prime, (-3 * source - 1) % prime, (-3 * first - 1) % prime),)
+    )
+    if count is not None:
+        count("mahler_finite_prime_seam_checks", 1)
+    if check.status != "consistent" or q != ring.exponent:
+        raise ValueError("fractional clock and source-issued odd return disagree")
+    # The degree-zero centered Laurent action supplies the affine numerator.
+    # Compare its ordered receiving port before materializing the endpoint.
+    if (
+        joint.gain * (source % prime) + joint.innovation - joint.source_modulus * last
+    ) % prime:
+        raise ValueError("powered odd return changed its receiving prime seam")
+    endpoint = joint.endpoint(source)
+    if count is not None:
+        count("mahler_finite_verified_macro_applications", 1)
+        count("mahler_finite_verified_macro_ticks", joint.extent)
     return endpoint, Fraction(tail.numerator, tail.denominator)
 
 
@@ -88,6 +148,7 @@ def certify_finite_safety(
     horizon: int,
     *,
     reserve_bits: Callable[[int], None],
+    count: Callable[[str, int], None] | None = None,
 ) -> FiniteSafetyPacket:
     """Evaluate an exact finite rational inlet and retain only its safe endpoint.
 
@@ -117,6 +178,7 @@ def certify_finite_safety(
             )
         )
         ring: MahlerFixedOddHarmonicRing | None = None
+        odd_action: MahlerOddToOddAction | None = None
         copies = 0
         if current & 1:
             if fraction < Fraction(1, 3):
@@ -125,10 +187,13 @@ def certify_finite_safety(
             exponent = v2_positive(3 * current + 1)
             if exponent <= remaining:
                 ring = MahlerFixedOddHarmonicRing.from_source(current)
+                if ring.source != current or ring.exponent != exponent:
+                    raise ValueError("finite odd return lost its source or phase")
                 copies = min(ring.capacity, remaining // exponent)
                 if copies < 1:
                     raise ArithmeticError("odd source has no admitted return")
-                action = ring.action(copies).joint
+                odd_action = ring.action(copies)
+                action = odd_action.joint
             else:
                 action = MahlerJointFutureAction.bit(1).then(
                     MahlerJointFutureAction.zero_run(remaining - 1)
@@ -140,7 +205,12 @@ def certify_finite_safety(
         if not action.integer_admits(current):
             raise ArithmeticError("finite action has another source cylinder")
         if _admitted(current, fraction, action):
-            current, fraction = _advance(current, fraction, action)
+            if ring is not None and odd_action is not None:
+                current, fraction = _apply_odd_return(
+                    ring, odd_action, current, fraction, copies, count
+                )
+            else:
+                current, fraction = _advance(current, fraction, action)
             completed += action.extent
             continue
         if ring is None:
@@ -152,8 +222,10 @@ def certify_finite_safety(
         else:
             safe_returns = _admitted_odd_returns(ring, current, fraction, copies)
             if safe_returns:
-                prior = ring.action(safe_returns).joint
-                current, fraction = _advance(current, fraction, prior)
+                prior = ring.action(safe_returns)
+                current, fraction = _apply_odd_return(
+                    ring, prior, current, fraction, safe_returns, count
+                )
                 completed += prior.extent
             failure_in_action = _first_odd_failure(fraction, ring.exponent)
         safe_steps = failure_in_action - 1
@@ -191,5 +263,9 @@ def finite_safety(
     scratch = RunArithmeticWorkspace.for_ledger(result.ledger, "mahler_finite_safety")
     with scratch.scope():
         return certify_finite_safety(
-            result.h - 1, tail, horizon, reserve_bits=scratch.require_bits
+            result.h - 1,
+            tail,
+            horizon,
+            reserve_bits=scratch.require_bits,
+            count=result.source_term.engine.count,
         )

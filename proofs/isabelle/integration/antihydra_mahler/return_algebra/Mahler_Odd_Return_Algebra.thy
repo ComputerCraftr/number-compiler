@@ -20,6 +20,13 @@ lemma odd_return_fixed_point:
     (f = innovation / (gain-denominator))"
   using assms by (simp add: field_simps; linarith)
 
+lemma odd_return_conjugacy:
+  fixes source endpoint gain forcing denominator :: rat
+  assumes "denominator \<noteq> 0" "gain = 3*forcing"
+    "endpoint = (gain*source + forcing)/denominator"
+  shows "-3*endpoint-1 = (gain/denominator)*(-3*source-1)-1"
+  using assms by (simp add: field_simps; linarith)
+
 fun odd_return_polynomial :: "nat \<Rightarrow> int \<Rightarrow> int \<Rightarrow> int \<Rightarrow> int" where
   "odd_return_polynomial 0 x scale p = p"
 | "odd_return_polynomial (Suc n) x scale p =
@@ -52,7 +59,7 @@ qed
 
 ML \<open>
   val checked = @{thms odd_return_chart_equivalence odd_return_fixed_point
-    odd_return_polynomial_closed};
+    odd_return_polynomial_closed odd_return_conjugacy};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Mahler odd return algebra has an oracle";
   val _ = if Thm_Deps.has_skip_proof checked then error "skipped proof" else ();

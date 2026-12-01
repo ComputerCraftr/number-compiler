@@ -281,6 +281,13 @@ physical ticks. The graph view covers the certified 60/40 row and its
 rotation, up to 2,048 copies.
 [How finite checks relate to the conditional halt theorem](research/antihydra-mahler.md#a-conditional-result-for-z-safe-orbits)
 
+For example, at index 2 the centered integer is 17. With a supplied
+fraction of `53/108`, a two-tick finite safety request reaches integer 39
+and fraction `17/48`. The integer source and the fraction independently
+select the two-tick return. The verifier checks the intermediate cuts and
+the receiving odd guard. The result describes only the supplied finite
+tail. [Checked odd-return equations](../proofs/isabelle/integration/antihydra_mahler/return_algebra/Mahler_Odd_Return_Algebra.thy)
+
 ```sh
 number-compiler antihydra --nth 254 --no-value --format json \
   --info safety.ledger --safety-ledger-detail finite-safety --safety-horizon 4 \
