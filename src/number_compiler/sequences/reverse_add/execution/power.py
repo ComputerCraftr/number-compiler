@@ -887,6 +887,11 @@ class ReverseAddPoweredTerm:
         """Exact source-owned residue; certified binary phases power directly."""
         self.validate_source_binding()
         modulus = require_integer(modulus, "output modulus", 1)
+        if self.base == 10 and self.seed == 0 and modulus & (modulus - 1) == 0:
+            # The canonical zero source is a width-one fixed point. Both
+            # reflected carries and the width-birth bit are zero forever.
+            self._ledger.bump(_reverse_add_keys.REVERSE_Q19_DYADIC_ZERO_SOURCE_READS)
+            return 0
         self.prepare_recursive_source_authority()
         return self.source_workspace().modular_residue(modulus)
 

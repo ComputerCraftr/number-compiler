@@ -128,6 +128,7 @@ class TemporalObservations:
     reverse_laurent_source_ticks: int | None = None
     reverse_laurent_native_ticks: int | None = None
     reverse_laurent_native_digit_visits: int | None = None
+    reverse_q19_dyadic_zero_source_reads: int | None = None
     reverse_quotient_work: tuple[tuple[str, int], ...] | None = None
     collatz_sparse_carry_work: tuple[tuple[str, int], ...] | None = None
     reverse_center11_work: tuple[tuple[str, int], ...] | None = None

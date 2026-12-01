@@ -205,6 +205,7 @@ REVERSE_Q19_PERIODIC_GUARD_REGION_VISITS: Final = (
 REVERSE_Q19_PERIODIC_GUARD_SLP_NODE_VISITS: Final = (
     "reverse_q19_periodic_guard_slp_node_visits"
 )
+REVERSE_Q19_DYADIC_ZERO_SOURCE_READS: Final = "reverse_q19_dyadic_zero_source_reads"
 REVERSE_Q19_DYADIC_PAIR_READS: Final = "reverse_q19_dyadic_pair_reads"
 REVERSE_Q19_DYADIC_CORRECTIONS: Final = "reverse_q19_dyadic_corrections"
 REVERSE_Q19_POINT_REGION_VISITS: Final = "reverse_q19_point_region_visits"

@@ -730,6 +730,9 @@ def collect_temporal_diagnostics(
             reverse_laurent_native_digit_visits=_count(
                 counters, _reverse_add_keys.REVERSE_LAURENT_NATIVE_DIGIT_VISITS
             ),
+            reverse_q19_dyadic_zero_source_reads=_count(
+                counters, _reverse_add_keys.REVERSE_Q19_DYADIC_ZERO_SOURCE_READS
+            ),
             reverse_quotient_work=_named_work(counters, "reverse_quotient_"),
             collatz_sparse_carry_work=_named_work(
                 counters, _collatz_keys.SPARSE_CARRY_PREFIX
