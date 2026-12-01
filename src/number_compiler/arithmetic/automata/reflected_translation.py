@@ -1,4 +1,9 @@
-"""Ordered source-strip certification for the reflected decimal local rule."""
+"""Ordered source-strip certification for the reflected decimal local rule.
+
+The radius-one rule here is the fixed-MSD-coordinate form of the two-step
+source gate in Reflected_H_Cells. The source bound and its causal halo are
+checked separately by the consuming family owner.
+"""
 
 from __future__ import annotations
 

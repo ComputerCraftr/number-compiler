@@ -62,6 +62,9 @@ def translated_stencil(
     left, right = growth_ports(phase, half)
     width = source_width + left + right
     chart = source_width + right - 1 - position
+    # In the fixed MSD chart, each certified two-tick action takes the
+    # source digit one position to the right. The left/right birth clock
+    # converts the physical LSD coordinate to that chart without a row.
     source_index = chart + half
     if (
         chart - half < 4
