@@ -71,6 +71,50 @@ skips in either set. Fresh native and pure wheels passed pinned and literal
 controls through both entry points. P0 at that revision had 69 passes and
 five failures.
 
+## December 1 Fermat joint character
+
+At `b611b9d1`, the F6 primality demand checks a preissued relation for
+9 divided by 5. The weighted source rows reduce to `0 = 256 mod 512`
+under the prime hypothesis. The verifier admits the relation through a
+single projected root equality. The independent row controls check the
+signed products, the denominators and the weighted coordinates before
+contracting the receipt. The F5 eight-bit receipt also verifies, and the
+public F5 query retains the factor 641. F4 retains its base-3 receipt.
+Its alternate joint rotation verifies the 11-squaring source anchor
+when needed. F7 and F8 remain unknown.
+[Checked character theory](../../../proofs/isabelle/integration/etale/joint_character/Fermat_Joint_Character.thy) · [Independent weighted-row tests](../../../tests/sequences/power_numbers/test_fermat_joint_character.py)
+
+Linux x86-64 pure and native wheels passed package and installed checks.
+Compared with the prior base-3 annihilator, the F6 decision requires
+17 rather than 61 modular squarings. Twelve alternating fresh console
+samples per wheel and revision include interpreter startup. The cold API
+samples use a fresh query owner, and the warm samples reuse its certificate.
+
+| F6 primality demand | Pure before → after | Native before → after |
+| --- | ---: | ---: |
+| Fresh CLI | 232.77 → 233.46 ms | 232.81 → 233.83 ms |
+| Cold API | 42.54 → 31.80 µs | 42.44 → 31.82 µs |
+| Warm API | 5.16 → 5.01 µs | 5.17 → 5.06 µs |
+
+The scoped Isabelle build and 539 guarded focused tests passed. Two
+installed F6 tests passed. P0 recorded 69 passes and the five existing
+Antihydra source-seven and Mersenne 11/13 failures.
+The unfiltered unit run reported 14,593 passes, 35 platform skips
+and seven failures in 86.82 seconds with a 1.31 GiB peak. All seven
+failures also reproduced on the starting revision `94ab4e4f`. Six are
+Comma stage assertions expecting the older proof root, and one is
+the Comma concrete-closure fixture. Full acceptance is still open.
+
+The triangular carry cutover still needs a lift from the actual live
+source to the exact signed numerator and both receiving seams. The
+finite F7 control has equal five-bit scaled `G` coefficients at levels
+6 and 7 and wrapped residues of 8 and 14 modulo 32. The existing
+tripling matrix requests each canonical residue and a quotient of a
+base-3 source. The two Python halo methods also remain live, one for a
+guarded no-wrap base-3 interval and one for a supplied signed fold.
+The installed tripling control returned the same packet before and after.
+[Carry scope and counterexample](../../research/fermat-mersenne.md#production-gate)
+
 ## Remaining work
 
 The powers-of-five benchmark did not establish whole-tile reuse across
