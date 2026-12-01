@@ -66,9 +66,10 @@ def _response_packet(
     boundary: UnresolvedSequenceTerm | None,
 ) -> QueryResult:
     if isinstance(request, OEISRequest):
-        name, unit = request.command.identifier, IndexUnit.OEIS_INDEX
+        name = request.public_name or request.command.identifier
+        unit = request.command.index_unit
     else:
-        name, unit = request.family.value, request.index_unit
+        name, unit = request.public_name or request.family.value, request.index_unit
     return query_result(
         family=name,
         index=request.presentation_index,
@@ -189,6 +190,8 @@ def _execute_oeis(
     str | None, dict[str, dict[str, JsonValue]], UnresolvedSequenceTerm | None, bool
 ]:
     command, native = request.command, request.native
+    if command.projection is OEISProjection.COMMA_BRANCH:
+        return _execute_comma_branch(request, shared_cache)
     if native is not None and command.divisor == 1:
         rendered_value, info, boundary, unresolved = _execute(native, shared_cache)
         if "metrics" in info:
@@ -282,6 +285,74 @@ def _execute_oeis(
     )
 
 
+def _execute_comma_branch(
+    request: OEISRequest, shared_cache: bool
+) -> tuple[
+    str | None, dict[str, dict[str, JsonValue]], UnresolvedSequenceTerm | None, bool
+]:
+    """Read one source-bound fork without constructing a term endpoint."""
+    from number_compiler.api.json_output import json_integers
+    from number_compiler.resources.temporal_diagnostic_records import (
+        METRICS_SCHEMA_VERSION,
+    )
+    from number_compiler.resources.temporal_diagnostics import (
+        collect_temporal_diagnostics_snapshot,
+        temporal_diagnostics_json,
+    )
+    from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
+
+    name = request.public_name or request.command.identifier
+    info: dict[str, dict[str, JsonValue]] = {}
+    owner = None
+    try:
+        if not request.presentation.no_value or request.certificate_requested:
+            owner = RankFreeCommaTerm(
+                1,
+                max_states=request.max_comma_states,
+                max_work=request.max_comma_work,
+                shared_cache=shared_cache,
+            )
+        if request.presentation.no_value:
+            value = None
+        else:
+            if owner is None:
+                raise AssertionError("branch owner unavailable")
+            bit = owner.branch(request.index)
+            value = _rendering.radix_string(bit, request.presentation.output_base)
+        if request.certificate_requested:
+            if owner is None:
+                raise AssertionError("branch certificate owner unavailable")
+            packet = owner.certificate_status()
+            packet.update(
+                kind="safety.certificate",
+                index=request.presentation_index,
+                index_unit=IndexUnit.COMMA_FORK_INDEX.value,
+            )
+            info["safety.certificate"] = json_integers(packet)
+        if request.metrics_requested:
+            metrics: dict[str, JsonValue] = {
+                "schema_version": METRICS_SCHEMA_VERSION,
+                "family": name,
+                "kind": "metrics",
+                "index": request.presentation_index,
+                "index_unit": IndexUnit.COMMA_FORK_INDEX.value,
+            }
+            if owner is None or request.presentation.no_value:
+                metrics["execution_metrics_scope"] = "not_requested"
+            else:
+                metrics["execution_metrics_scope"] = "current_query_ledger_snapshot"
+                metrics["execution_metrics"] = json_integers(
+                    temporal_diagnostics_json(
+                        collect_temporal_diagnostics_snapshot(owner.ledger)
+                    )
+                )
+            info["metrics"] = metrics
+        return value, info, None, False
+    finally:
+        if owner is not None:
+            owner.close()
+
+
 def _oeis_direct_metrics(
     request: OEISRequest, counters: dict[str, int] | None
 ) -> dict[str, dict[str, JsonValue]]:
@@ -330,6 +401,8 @@ def main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
             value, info, boundary, info_refusal = _execute_oeis(request, shared_cache)
         else:
             value, info, boundary, info_refusal = _execute(request, shared_cache)
+            if request.public_name and "metrics" in info:
+                info["metrics"]["family"] = request.public_name
         if request.presentation.format is OutputFormat.JSON:
             print(
                 json.dumps(
@@ -371,6 +444,7 @@ def main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
         IndexError,
         OverflowError,
         BlockContextBudgetExceeded,
+        PermissionError,
     ) as exc:
         print(f"number-compiler: {exc}", file=sys.stderr)
         return 2

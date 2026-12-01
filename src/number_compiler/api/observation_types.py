@@ -25,6 +25,7 @@ class IndexUnit(StrEnum):
     PHYSICAL_ITERATIONS = "physical_iterations"
     MACRO_RETURNS_AFTER_STARTUP = "macro_returns_after_startup"
     OEIS_INDEX = "oeis_index"
+    COMMA_FORK_INDEX = "comma_fork_index"
     PRIME_INDEX = "prime_index"
     FERMAT_INDEX = "fermat_index"
     MERSENNE_EXPONENT = "mersenne_exponent"

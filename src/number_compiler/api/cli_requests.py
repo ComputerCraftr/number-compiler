@@ -228,6 +228,7 @@ def parser(
         spec = capabilities[route.family]
         oeis_parser = families.add_parser(
             route.identifier,
+            aliases=list(route.aliases),
             help=f"{route.identifier.upper()}: {route.description}",
             description=(
                 f"{route.identifier.upper()}: {route.description} "
@@ -239,7 +240,7 @@ def parser(
         if route.legacy_family_options:
             _add_family_options(oeis_parser, spec)
         else:
-            _add_oeis_options(oeis_parser, route)
+            _add_oeis_options(oeis_parser, route, spec)
     return command
 
 
@@ -254,17 +255,24 @@ def _add_nth_selectors(selectors: argparse._MutuallyExclusiveGroup) -> None:
     )
 
 
-def _add_oeis_options(command: argparse.ArgumentParser, route: OEISCommand) -> None:
-    command.add_argument("--info", action="append", choices=("metrics",), default=[])
+def _add_oeis_options(
+    command: argparse.ArgumentParser, route: OEISCommand, spec: FamilySpec
+) -> None:
+    command.add_argument(
+        "--info", action="append", choices=route.allowed_info, default=[]
+    )
     _add_nth_selectors(command.add_mutually_exclusive_group(required=True))
     for name, option in presentation_options().items():
-        if name == "no_value":
+        if name == "no_value" and not route.supports_no_value:
             continue
         if name == "format":
             option = replace(
                 option, choices=(OutputFormatId.VALUE.value, OutputFormatId.JSON.value)
             )
         _add_option(command.add_argument, option)
+    if route.comma_limits:
+        for name in ("max_comma_states", "max_comma_work"):
+            _add_option(command.add_argument, spec.parser_options()[name])
     for name, value in route.fixed_options:
         _add_option(
             command.add_argument,
@@ -389,6 +397,7 @@ def parse_request(
     registry: Mapping[FamilyId, FamilySpec] | None = None,
 ) -> QueryRequest | OEISRequest | None:
     capabilities = _CAPABILITIES if registry is None else registry
+    public_name = argv[0].lower() if argv else None
     route = oeis_command(argv[0]) if argv and registry is None else None
     if route is not None and route.identifier != argv[0]:
         argv = [route.identifier, *argv[1:]]
@@ -420,8 +429,12 @@ def parse_request(
             "choose a family and --nth N; use --list-families for available families"
         )
     if route is not None and not route.legacy_family_options:
-        return _oeis_request_from_args(args, route, capabilities[route.family])
-    return _request_from_args(args, capabilities)
+        oeis_request = _oeis_request_from_args(args, route, capabilities[route.family])
+        return replace(oeis_request, public_name=public_name)
+    request = _request_from_args(args, capabilities)
+    if public_name == "comma":
+        return replace(request, public_name=public_name)
+    return request
 
 
 def _oeis_request_from_args(
@@ -445,6 +458,7 @@ def _oeis_request_from_args(
         format=OutputFormatId(args.format),
         output_base=args.output_base,
         max_output_bits=args.max_output_bits,
+        no_value=getattr(args, "no_value", False),
     )
     native = None
     if route.projection is OEISProjection.TERM and (
@@ -462,7 +476,20 @@ def _oeis_request_from_args(
             max_index_bits=limit + max(0, route.index_shift).bit_length(),
         )
         _validate_request(native, frozenset(), spec)
-    return OEISRequest(route, index, presentation, native, bool(args.info))
+    return OEISRequest(
+        route,
+        index,
+        presentation,
+        native,
+        "metrics" in args.info,
+        certificate_requested="safety.certificate" in args.info,
+        max_comma_states=require_integer(
+            getattr(args, "max_comma_states", 131_072), "--max-comma-states", 1
+        ),
+        max_comma_work=require_integer(
+            getattr(args, "max_comma_work", 1_000_000), "--max-comma-work", 1
+        ),
+    )
 
 
 def _nth_index(args: argparse.Namespace, limit: int) -> tuple[int, IndexPresentation]:

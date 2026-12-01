@@ -491,6 +491,7 @@ class QueryRequest:
     max_index_bits: int = 1_000_000
     matrix: MatrixRequest | None = None
     views: tuple[ObservationView, ...] = ()
+    public_name: str | None = None
 
     def __post_init__(self) -> None:
         if type(self.presentation) is not PresentationOptions:

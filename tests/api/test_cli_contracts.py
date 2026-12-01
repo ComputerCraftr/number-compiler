@@ -55,8 +55,9 @@ def test_list_families_has_registry_units_and_no_term_execution(
     assert "--events E (accelerated_odd_events)" in captured.out
     assert "--verify-nonhalting PATH" in captured.out
     for line, (name, capability) in zip(lines, CAPABILITIES.items(), strict=True):
+        public_name = "comma" if name.value == "a367620" else name
         assert line == (
-            f"{name}: --nth N ({capability.unit}); "
+            f"{public_name}: --nth N ({capability.unit}); "
             f"info: {', '.join(capability.nth_info)}"
         )
 

@@ -7,6 +7,7 @@ from enum import StrEnum
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
+from number_compiler.api.observation_types import IndexUnit
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
 
 if TYPE_CHECKING:
@@ -19,6 +20,7 @@ class OEISProjection(StrEnum):
     PRIME_COUNT = "prime_count"
     COLLATZ_FIRST_ONE = "collatz_first_one"
     POW5_DIGITS = "pow5_digits"
+    COMMA_BRANCH = "comma_branch"
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +37,11 @@ class OEISCommand:
     value_at_zero: int | None = None
     projection: OEISProjection = OEISProjection.TERM
     legacy_family_options: bool = False
+    aliases: tuple[str, ...] = ()
+    index_unit: IndexUnit = IndexUnit.OEIS_INDEX
+    allowed_info: tuple[str, ...] = ("metrics",)
+    supports_no_value: bool = False
+    comma_limits: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,6 +53,10 @@ class OEISRequest:
     presentation: PresentationOptions
     native: QueryRequest | None
     metrics_requested: bool = False
+    public_name: str | None = None
+    certificate_requested: bool = False
+    max_comma_states: int = 131_072
+    max_comma_work: int = 1_000_000
 
     @property
     def presentation_index(self) -> IndexValue:
@@ -156,6 +167,22 @@ _COMMANDS = (
         (),
         "One-based Comma sequence, starting from 20.",
         legacy_family_options=True,
+        aliases=("comma",),
+    ),
+    OEISCommand(
+        "a400003",
+        FamilyId.A367620,
+        1,
+        0,
+        1,
+        (),
+        "One-based smaller/larger fork choices on the source-20 safe path.",
+        projection=OEISProjection.COMMA_BRANCH,
+        aliases=("comma-branches",),
+        index_unit=IndexUnit.COMMA_FORK_INDEX,
+        allowed_info=("metrics", "safety.certificate"),
+        supports_no_value=True,
+        comma_limits=True,
     ),
     OEISCommand(
         "a386792",
@@ -173,4 +200,8 @@ OEIS_COMMANDS = MappingProxyType({command.identifier: command for command in _CO
 
 def oeis_command(name: str) -> OEISCommand | None:
     """Find a command by case-insensitive identifier."""
-    return OEIS_COMMANDS.get(name.lower())
+    normalized = name.lower()
+    direct = OEIS_COMMANDS.get(normalized)
+    if direct is not None:
+        return direct
+    return next((route for route in _COMMANDS if normalized in route.aliases), None)

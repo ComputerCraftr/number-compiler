@@ -23,8 +23,17 @@ def family_listing() -> tuple[str, ...]:
     """Return the canonical `--list-families` lines from registered metadata."""
     lines: list[str] = []
     for family, spec in CAPABILITIES.items():
+        route = next(
+            (
+                item
+                for item in OEIS_COMMANDS.values()
+                if item.family == family and item.legacy_family_options
+            ),
+            None,
+        )
+        family_name = route.aliases[0] if route and route.aliases else str(family)
         lines.append(
-            f"{family}: --nth N ({spec.unit}); info: {', '.join(spec.nth_info)}"
+            f"{family_name}: --nth N ({spec.unit}); info: {', '.join(spec.nth_info)}"
         )
         for option in spec.view_options().values():
             lines.append(f"  {option.flag} {'|'.join(option.choices)}")
@@ -42,7 +51,8 @@ def family_listing() -> tuple[str, ...]:
             lines.append(f"  --{spec.verify_flag.replace('_', '-')} PATH")
     lines.append("  OEIS commands (case-insensitive):")
     for route in OEIS_COMMANDS.values():
-        lines.append(f"  {route.identifier.upper()}: {route.description}")
+        aliases = f" ({', '.join(route.aliases)})" if route.aliases else ""
+        lines.append(f"  {route.identifier.upper()}{aliases}: {route.description}")
     return tuple(lines)
 
 
