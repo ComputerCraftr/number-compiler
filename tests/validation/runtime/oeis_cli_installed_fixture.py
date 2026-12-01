@@ -8,9 +8,10 @@ import sys
 from number_compiler.api.cli import main
 
 
-def invoke(arguments: list[str]) -> tuple[int | None, str, str]:
+def invoke(arguments: list[str]) -> tuple[int | str | None, str, str]:
     stdout = io.StringIO()
     stderr = io.StringIO()
+    status: int | str | None
     try:
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
             status = main(arguments)
