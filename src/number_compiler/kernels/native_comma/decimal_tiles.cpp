@@ -66,6 +66,11 @@ PyObject *pack_collar(PyObject *, PyObject *args) {
             return nullptr;
         }
     }
+    // The canonical all-zero collar has logical width one with no stored
+    // edge or run. Its only digit is implicit, so no source byte exists.
+    if (low_size == 0 && run == 0 && high_size == 0) {
+        return PyLong_FromLong(0);
+    }
     alignas(16) std::uint8_t digits[16] = {};
     if (start < width) {
         const Py_ssize_t available = std::min<Py_ssize_t>(16, width - start);
