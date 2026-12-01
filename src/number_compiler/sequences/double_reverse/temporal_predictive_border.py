@@ -442,7 +442,7 @@ def predictive_source_transfer(
             "exact_completed_children_joined": False,
             "inner_pair_period_certified": False,
             "execution_authority": False,
-            "projection_engine": "guarded_macro_first_packed_digit_affine_carry_ring",
+            "projection_engine": "guarded-macro-first-source-endpoint",
             "matrix_report_version": 2,
             "target_border_projection_modes": projection_modes_by_side,
             "source_port_puncture": {
