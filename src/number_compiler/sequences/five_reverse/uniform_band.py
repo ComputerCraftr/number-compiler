@@ -32,12 +32,11 @@ def uniform_band_endpoint(
     conversion_limit = sys.get_int_max_str_digits()
     minimum_width = ((source.bit_length() - 1) * 30102) // 100000 + 1
     if (
-        conversion_limit == 0
-        or minimum_width <= conversion_limit
+        (steps < 8 and (conversion_limit == 0 or minimum_width <= conversion_limit))
         or source != adapter.source.seed
         or source == 0
         or not 1 <= steps <= 63
-        or source.bit_length() < 850
+        or source.bit_length() < 2600
         or adapter.ledger.max_nodes is not None
         or adapter.ledger.max_cache_entries is not None
     ):
