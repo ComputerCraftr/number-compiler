@@ -191,7 +191,7 @@ def test_sparse_source_transfer_avoids_dense_matrix_products(
     assert work.sparse_joined_target_edges >= work.sparse_row_joins
     assert work.sparse_compositions == transfer.steps - 1
     assert work.full_row_products_avoided == transfer.steps
-    assert work.full_row_products_performed == 0
+    assert not hasattr(work, "full_row_products_performed")
     assert work.canonical_rows_materialized == 100
 
 
@@ -222,7 +222,7 @@ def test_powered_source_reuses_admitted_pointed_successor_actions(
     assert certificate.packet()["source_authority"] == "source-finite-trace"
     work = certificate.relation_work
     assert work.full_row_products_avoided == certificate.steps + 1
-    assert work.full_row_products_performed == 0
+    assert not hasattr(work, "full_row_products_performed")
     assert work.sparse_compositions == certificate.steps - 1
 
 

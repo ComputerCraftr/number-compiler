@@ -156,7 +156,6 @@ def compose_source_conditional_relation(
         sparse_composed_edges=sparse_composed_edges,
         sparse_compositions=sparse_compositions,
         full_row_products_avoided=full_row_products_avoided,
-        full_row_products_performed=0,
         canonical_rows_materialized=len(canonical_rows),
     )
     return canonical_rows, work

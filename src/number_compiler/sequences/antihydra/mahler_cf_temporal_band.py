@@ -107,7 +107,7 @@ def temporal_band(
         "modulus": modulus,
         "orientation": "msd-first-right-product",
         "authority_scope": "fixed-width-padded-temporal-band-modular",
-        "work_schema_version": 2,
+        "work_schema_version": 3,
     }
     opened_rows = 0
     digit_work = 0

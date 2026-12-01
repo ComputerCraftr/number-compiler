@@ -320,7 +320,7 @@ class FermatPoweredPortMatrix:
                 else "not-issued; low source only"
             ),
             "physical_clock_status": "closed at every puncture",
-            "matrix_report_version": 2,
+            "matrix_report_version": 3,
             "matrix_join_contract": "conditional lower/upper ports successor closed",
             "summary_construction_mode": (
                 "joined-issued-actions"

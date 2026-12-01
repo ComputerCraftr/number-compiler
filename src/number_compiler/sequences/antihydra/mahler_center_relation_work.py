@@ -44,7 +44,6 @@ class MahlerCenterRelationWork:
     sparse_composed_edges: int = 0
     sparse_compositions: int = 0
     full_row_products_avoided: int = 0
-    full_row_products_performed: int = 0
     canonical_rows_materialized: int = 0
 
     def __post_init__(self) -> None:
@@ -59,7 +58,6 @@ class MahlerCenterRelationWork:
             self.sparse_composed_edges,
             self.sparse_compositions,
             self.full_row_products_avoided,
-            self.full_row_products_performed,
             self.canonical_rows_materialized,
         )
         for value in values:
@@ -120,9 +118,6 @@ class MahlerCenterRelationWork:
             ),
             full_row_products_avoided=(
                 self.full_row_products_avoided + other.full_row_products_avoided + 1
-            ),
-            full_row_products_performed=(
-                self.full_row_products_performed + other.full_row_products_performed
             ),
             canonical_rows_materialized=(
                 self.canonical_rows_materialized

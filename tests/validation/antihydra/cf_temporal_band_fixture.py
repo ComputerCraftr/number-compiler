@@ -35,6 +35,7 @@ def _matrix_and_work(output: str) -> tuple[object, dict[str, int]]:
     response = cast(dict[str, object], json.loads(output))
     info = cast(dict[str, object], response["info"])
     packet = cast(dict[str, object], info["arithmetic.continued-fraction"])
+    assert packet["work_schema_version"] == 3
     return packet["matrix"], cast(dict[str, int], packet["work"])
 
 

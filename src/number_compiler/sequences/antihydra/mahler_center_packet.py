@@ -42,7 +42,7 @@ def center_transfer_packet(
             if transfer.composition_joins
             else "direct-source-issuance"
         ),
-        "matrix_report_version": 2,
+        "matrix_report_version": 3,
         "join_counts_scope": "certified source-fiber summary composition",
         "composition_joins": transfer.composition_joins,
         "equal_span_joins": transfer.equal_span_joins,

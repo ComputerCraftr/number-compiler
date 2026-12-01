@@ -111,7 +111,7 @@ def test_double_reverse_transfer_reuses_a_warm_query_endpoint(
         assert packet["source_root_local_diagnostic"] == endpoint_root
         assert packet["chronological_future_roots_constructed"] is False
         assert packet["inner_pair_matrix_computed"] is False
-        assert packet["matrix_report_version"] == 2
+        assert packet["matrix_report_version"] == 3
         modes = cast(dict[str, str], packet["target_border_projection_modes"])
         assert set(modes) == {"left", "right"}
         assert set(modes.values()) <= {

@@ -443,7 +443,7 @@ def predictive_source_transfer(
             "inner_pair_period_certified": False,
             "execution_authority": False,
             "projection_engine": "guarded-macro-first-source-endpoint",
-            "matrix_report_version": 2,
+            "matrix_report_version": 3,
             "target_border_projection_modes": projection_modes_by_side,
             "source_port_puncture": {
                 "leading_two_admissible": tuple(sorted(leading_domains)),

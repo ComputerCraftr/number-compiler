@@ -480,7 +480,7 @@ class MersennePoweredTraceMatrix:
             ),
             "modular_clocks_successor_closed": True,
             "conditional_ports_successor_closed": True,
-            "matrix_report_version": 2,
+            "matrix_report_version": 3,
             "summary_construction_mode": (
                 "joined-issued-actions"
                 if self.joined_from_actions

@@ -265,7 +265,7 @@ def test_temporal_band_counts_digit_folds_and_matrix_products_separately(
         == 0
     )
     packet = _packet(capsys.readouterr().out)
-    assert packet["work_schema_version"] == 2
+    assert packet["work_schema_version"] == 3
     assert packet["work"] == {
         "rows": 4,
         "digits": 8,

@@ -277,7 +277,7 @@ def test_fermat_matrix_reports_direct_construction_and_join_contract(
         == 0
     )
     packet = json.loads(capsys.readouterr().out)["info"]["temporal.matrix"]
-    assert packet["matrix_report_version"] == 2
+    assert packet["matrix_report_version"] == 3
     assert (
         packet["matrix_join_contract"]
         == "conditional lower/upper ports successor closed"
