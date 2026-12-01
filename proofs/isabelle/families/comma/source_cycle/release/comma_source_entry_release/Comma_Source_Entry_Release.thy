@@ -160,10 +160,24 @@ theorem comma_source_entry_release_checked:
   using comma_source_cycle_release_checked source20_relative_entry_clock_exact
     source20_relative_entry_guarded_cut by blast
 
+lemma source20_relative_entry_successor:
+  assumes guard: "46*j+46*((10-j mod 10) mod 10)+180 \<le> 10^(929+924*k)"
+    and following: "46*Suc j+46*((10-Suc j mod 10) mod 10)+180 \<le> 10^(929+924*k)"
+  shows "comma_child (comma_symbolic_entry_cut 1 (929+924*k) 0 3 j)
+    (comma_symbolic_entry_cut 1 (929+924*k) 0 3 (Suc j))"
+proof -
+  have edge: "comma_child (comma_source20_exact_query (source20_relative_entry_clock k+j))
+      (comma_source20_exact_query (source20_relative_entry_clock k+Suc j))"
+    using comma_source20_exact_query_is_stream unfolding comma_source20_stream_def by simp
+  show ?thesis using edge source20_relative_entry_guarded_cut[OF guard]
+    source20_relative_entry_guarded_cut[OF following] by simp
+qed
+
 ML \<open>
-  val checked = @{thms comma_source_entry_release_checked};
+  val release = @{thm comma_source_entry_release_checked};
+  val checked = release :: @{thms source20_relative_entry_successor};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked) andalso
-    forall (fn thm => null (Thm.prems_of thm) andalso null (Thm.hyps_of thm)) checked
+    null (Thm.prems_of release) andalso null (Thm.hyps_of release)
     then () else error "Comma Entry release theorem is not closed and trusted";
   val receipt =
     "{\"schema\":\"comma-source-entry-v1\",\"source_cycle_sha256\":\"3729d457bd0e07952f1bee8d5366bb21bbcc33560b224f71f075445fac4722dc\"," ^

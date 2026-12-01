@@ -323,7 +323,12 @@ def comma_release_owner_audit(
     violations: list[str] = []
     violations.extend(_retired_runtime_findings(repository))
     root_reports: list[dict[str, object]] = []
-    roots = (_COMMA_RELEASE_SESSION_ROOT,)
+    from number_compiler.sequences.comma.source_entry_receipt import (
+        SOURCE_ENTRY_SESSION,
+        SOURCE_ENTRY_THEOREM,
+    )
+
+    roots = (_COMMA_RELEASE_SESSION_ROOT, SOURCE_ENTRY_SESSION)
     missing_roots = [name for name in roots if name not in by_name]
     if missing_roots:
         violations.extend(
@@ -397,7 +402,11 @@ def comma_release_owner_audit(
                 root_findings.append(
                     {"resource": relative_resource, "finding": finding}
                 )
-        for name, (owner, session) in _COMMA_RELEASE_AUTHORITIES.items():
+        authorities = dict(_COMMA_RELEASE_AUTHORITIES)
+        if root_name == SOURCE_ENTRY_SESSION:
+            owner, _, theorem = SOURCE_ENTRY_THEOREM.rpartition(".")
+            authorities[theorem] = (owner, SOURCE_ENTRY_SESSION)
+        for name, (owner, session) in authorities.items():
             owned = owner in theorem_owners.get(name, ()) or name in notes_by_owner.get(
                 owner, ()
             )

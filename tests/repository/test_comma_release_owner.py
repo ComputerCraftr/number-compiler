@@ -45,8 +45,9 @@ def _release_owner_fixture(
     comma = proof_root / "families" / "comma"
     b1 = comma / "b1"
     future = comma / "future"
+    entry = comma / "entry"
     audit = comma / "audit"
-    for directory in (b1, future, audit):
+    for directory in (b1, future, entry, audit):
         directory.mkdir(parents=True)
     (proof_root / "ROOTS").write_text("families/comma\n")
     (comma / "ROOT").write_text(
@@ -54,6 +55,8 @@ def _release_owner_fixture(
         "  theories\n    Bridge B1\n"
         "session Comma_Source_Cycle_Release in future = Comma_Fixture_Parent +\n"
         "  theories\n    Future\n"
+        "session Comma_Source_Entry_Release in entry = Comma_Source_Cycle_Release +\n"
+        "  theories\n    Comma_Source_Entry_Release\n"
         "session Comma_Audit_Only in audit = HOL +\n"
         "  theories\n    Audit\n"
     )
@@ -84,6 +87,13 @@ def _release_owner_fixture(
     )
     (future / "Future.thy").write_text(
         audited_theory("Future", future_imports, future_body)
+    )
+    (entry / "Comma_Source_Entry_Release.thy").write_text(
+        audited_theory(
+            "Comma_Source_Entry_Release",
+            "Future",
+            'theorem comma_source_entry_release_checked: "True" by simp\n',
+        )
     )
     audit_ml_file = 'ML_file "audit_action_resource.ML"\n' if audit_compiler else ""
     (audit / "Audit.thy").write_text(
@@ -176,6 +186,28 @@ def test_future_release_audit_includes_resources_from_parent_session(
     resources = future["ml_resources"]
     assert _strings(resources)
     assert any(item.endswith("renamed_action_resource.ML") for item in resources)
+
+
+def test_release_audit_requires_the_scoped_entry_authority(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _release_owner_fixture(
+        tmp_path, monkeypatch, production_compiler=False, audit_compiler=False
+    )
+    theory = (
+        isabelle_root(tmp_path) / "families/comma/entry/Comma_Source_Entry_Release.thy"
+    )
+    theory.write_text(
+        theory.read_text().replace("comma_source_entry_release_checked", "foreign")
+    )
+    gate = string_keyed_mapping(index.build_index()["comma_release_owner"])
+    assert gate is not None and gate["status"] == "FAIL"
+    violations = gate["violations"]
+    assert _strings(violations)
+    assert any(
+        "comma_source_entry_release_checked: missing concrete authority" in row
+        for row in violations
+    )
 
 
 def test_release_audit_allows_the_same_compiler_in_unreached_audit_session(
