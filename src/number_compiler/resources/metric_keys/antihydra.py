@@ -184,3 +184,7 @@ ANTIHYDRA_ARITHMETIC_DIAGONAL_OPERAND_BITS: Final = (
 )
 
 MAHLER_CF_NATIVE_GUARD_CALLS: Final = "mahler_cf_native_guard_calls"
+
+MAHLER_CF_BAND_WHOLE_HITS: Final = "mahler_cf_band_whole_hits"
+MAHLER_CF_BAND_SUCCESSOR_HITS: Final = "mahler_cf_band_successor_hits"
+MAHLER_CF_BAND_PREDECESSOR_HITS: Final = "mahler_cf_band_predecessor_hits"

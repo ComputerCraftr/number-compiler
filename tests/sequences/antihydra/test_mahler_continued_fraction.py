@@ -413,3 +413,83 @@ def test_equal_low_phases_do_not_authorize_different_source_widths() -> None:
     assert earlier["status"] == "unavailable"
     assert later["status"] == "available"
     assert later["matrix"] == literal_band_matrix(48, 32, 1, 1)
+
+
+def test_medium_band_reuses_guarded_interior_on_neighboring_cuts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import number_compiler.sequences.antihydra.mahler_continued_fraction as cf
+    from number_compiler.resources.metric_keys import antihydra as keys
+
+    first = (256, 64, 32, 16)
+    following = (257, 65, 32, 15)
+    expected_first = literal_band_matrix(*first)
+    expected_next = literal_band_matrix(*following)
+    cache = ProcessCache()
+    ledger = ResourceLedger()
+
+    def forbidden(*_args: object, **_kwargs: object) -> None:
+        pytest.fail("cached interior opened its source lift or ordered children")
+
+    with temporary_process_cache(cache):
+        issued = continued_fraction_band(*first, ledger=ledger)
+        assert issued["matrix"] == expected_first
+        monkeypatch.setattr(cf, "pow", forbidden, raising=False)
+        monkeypatch.setattr(cf, "compile_dyadic_ordered_band", forbidden)
+        next_band = continued_fraction_band(*following, ledger=ledger)
+        assert next_band["matrix"] == expected_next
+        assert ledger.counters[keys.MAHLER_CF_BAND_SUCCESSOR_HITS] == 1
+        assert continued_fraction_band(*following, ledger=ledger) == next_band
+        assert ledger.counters[keys.MAHLER_CF_BAND_WHOLE_HITS] == 1
+    cache.reset()
+    assert ledger.entries == ledger.nodes == 0
+
+
+def test_medium_band_rechecks_phase_width_and_lift_before_reuse(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import number_compiler.sequences.antihydra.mahler_continued_fraction as cf
+
+    issued = (256, 64, 32, 16)
+    different = ((258, 65, 32, 15), (257, 65, 31, 15), (257, 65, 32, 16))
+    calls: list[tuple[int, int]] = []
+    direct_pow = pow
+
+    def observe(base: int, exponent: int) -> int:
+        calls.append((base, exponent))
+        return direct_pow(base, exponent)
+
+    cache = ProcessCache()
+    with temporary_process_cache(cache):
+        continued_fraction_band(*issued, ledger=ResourceLedger())
+        monkeypatch.setattr(cf, "pow", observe, raising=False)
+        for request in different:
+            actual = continued_fraction_band(*request, ledger=ResourceLedger())
+            assert actual["matrix"] == literal_band_matrix(*request)
+        assert len(calls) == len(different)
+    cache.reset()
+
+
+def test_medium_band_reconstructs_predecessor_with_only_the_new_first_row(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import number_compiler.sequences.antihydra.mahler_continued_fraction as cf
+    from number_compiler.resources.metric_keys import antihydra as keys
+
+    first = (256, 64, 32, 16)
+    following = (257, 65, 32, 15)
+    expected = literal_band_matrix(*first)
+    cache = ProcessCache()
+    ledger = ResourceLedger()
+
+    def forbidden(*_args: object, **_kwargs: object) -> None:
+        pytest.fail("cached interior opened its full source or ordered children")
+
+    with temporary_process_cache(cache):
+        continued_fraction_band(*following, ledger=ledger)
+        monkeypatch.setattr(cf, "pow", forbidden, raising=False)
+        monkeypatch.setattr(cf, "compile_dyadic_ordered_band", forbidden)
+        assert continued_fraction_band(*first, ledger=ledger)["matrix"] == expected
+        assert ledger.counters[keys.MAHLER_CF_BAND_PREDECESSOR_HITS] == 1
+    cache.reset()
+    assert ledger.entries == ledger.nodes == 0

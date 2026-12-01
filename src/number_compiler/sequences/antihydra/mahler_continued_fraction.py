@@ -25,6 +25,7 @@ from number_compiler.arithmetic.fields.ordered_matrix import (
 )
 from number_compiler.hashlife.execution.dyadic_return_runs import RunArithmeticWorkspace
 from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.resources.metric_keys import antihydra as _keys
 
 if TYPE_CHECKING:
     from number_compiler.resources.process_cache import CacheLease
@@ -87,7 +88,10 @@ def continued_fraction_band(
         raise ValueError("continued-fraction band exceeds its finite source budget")
     scratch = RunArithmeticWorkspace.for_ledger(ledger, "mahler-cf-band")
     scope: AbstractContextManager[CacheLease | None] = nullcontext()
-    if shared_cache and exponent >= 1024 and rows >= 6 and rows * width >= 1024:
+    if shared_cache and (
+        (exponent >= 1024 and rows >= 6 and rows * width >= 1024)
+        or (exponent >= 64 and rows >= 9 and rows * width >= 448)
+    ):
         from number_compiler.resources.process_cache import get_process_cache
 
         cache = get_process_cache()
@@ -168,11 +172,14 @@ def _band_action(
                 pass
             else:
                 if same is not None:
+                    scratch.ledger.bump(_keys.MAHLER_CF_BAND_WHOLE_HITS)
                     return same[0], same[1], True
                 if previous is not None:
                     q, action = previous
                     _, receiving = DyadicCut.split(q, 1)
-                    return receiving, _drop_first_band_row(q, width, action), False
+                    result = _drop_first_band_row(q, width, action)
+                    scratch.ledger.bump(_keys.MAHLER_CF_BAND_SUCCESSOR_HITS)
+                    return receiving, result, False
                 assert following is not None
                 q, action = following
                 # The cached band begins one row later at the same endpoint.
@@ -185,7 +192,9 @@ def _band_action(
                     10 ** (width - 1),
                     Matrix2.identity(),
                 )
-                return quotient, first.multiply(action), False
+                result = first.multiply(action)
+                scratch.ledger.bump(_keys.MAHLER_CF_BAND_PREDECESSOR_HITS)
+                return quotient, result, False
 
     # Significant-width admission is invariant on the same ended diagonal.
     if pow(5, exponent - cut + 1) < 1 << (cut + rows - 2):
