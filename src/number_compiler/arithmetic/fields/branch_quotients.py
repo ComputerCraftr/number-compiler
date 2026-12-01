@@ -110,6 +110,58 @@ def prime_lane_after(family: PhaseFamily, prime: int, before: int, q: int) -> in
     return (phase * before - 1) % prime
 
 
+@dataclass(frozen=True, slots=True)
+class PrimeLaneVerification:
+    """Consistency of supplied prime ports, without source or safety authority."""
+
+    status: Literal["consistent", "unavailable", "character", "successor"]
+    prime: int | None = None
+
+
+def verify_mahler_prime_lanes(
+    q: int, lanes: tuple[tuple[int, int, int], ...]
+) -> PrimeLaneVerification:
+    """Compare independent inlet and outlet residues against one proposed return.
+
+    Lanes contain ``(prime, U mod prime, U' mod prime)``. Their issuer must
+    independently bind both ends to the same source action before this
+    arithmetic check is called. A consistent result alone does not establish
+    source admission, a safe return, or an indefinitely repeated action.
+    """
+    if type(q) is not int or q < 1:
+        raise ValueError("positive common event exponent required")
+    if type(lanes) is not tuple or len(lanes) > len(PRIME_BANK):
+        raise ValueError("prime lanes must be a bounded immutable tuple")
+    seen: set[int] = set()
+    for lane in lanes:
+        if type(lane) is not tuple or len(lane) != 3:
+            raise ValueError("prime lane requires inlet and outlet residues")
+        prime, before, after = lane
+        _validate_lane("mahler", prime)
+        if prime in seen:
+            raise ValueError("duplicate prime lane")
+        seen.add(prime)
+        if (
+            type(before) is not int
+            or type(after) is not int
+            or not 0 <= before < prime
+            or not 0 <= after < prime
+        ):
+            raise ValueError("prime residues must be canonical integers")
+        character_before = pow(before, (prime - 1) // 2, prime)
+        character_after = pow((after + 1) % prime, (prime - 1) // 2, prime)
+        phase_character = (
+            pow(3 * pow(2, -1, prime) % prime, (prime - 1) // 2, prime)
+            if q & 1 and character_before
+            else 1
+        )
+        if character_after != character_before * phase_character % prime:
+            return PrimeLaneVerification("character", prime)
+        if after != prime_lane_after("mahler", prime, before, q):
+            return PrimeLaneVerification("successor", prime)
+    return PrimeLaneVerification("consistent" if lanes else "unavailable")
+
+
 def possibility_partition(
     family: PhaseFamily,
     prime: int,
