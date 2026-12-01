@@ -33,10 +33,10 @@ def test_cli_reuses_wide_diagonal_before_opening_native_or_children(
         "--continued-fraction-band",
     ]
     with temporary_process_cache(cache):
-        assert main([*prefix, "256,64,32,16"]) == 0
+        assert main([*prefix, "256,64,32,32"]) == 0
         first = json.loads(capsys.readouterr().out)
         assert first["info"]["arithmetic.continued-fraction"]["matrix"] == [
-            list(row) for row in literal_band_matrix(256, 64, 32, 16)
+            list(row) for row in literal_band_matrix(256, 64, 32, 32)
         ]
 
         def forbidden(*_args: object, **_kwargs: object) -> None:
@@ -44,10 +44,10 @@ def test_cli_reuses_wide_diagonal_before_opening_native_or_children(
 
         monkeypatch.setattr(cf, "pow", forbidden, raising=False)
         monkeypatch.setattr(cf, "compile_dyadic_ordered_band", forbidden)
-        assert main([*prefix, "257,65,32,15"]) == 0
+        assert main([*prefix, "257,65,32,31"]) == 0
         following = json.loads(capsys.readouterr().out)
         assert following["info"]["arithmetic.continued-fraction"]["matrix"] == [
-            list(row) for row in literal_band_matrix(257, 65, 32, 15)
+            list(row) for row in literal_band_matrix(257, 65, 32, 31)
         ]
         assert cache.stats().hits >= 1
     cache.reset()

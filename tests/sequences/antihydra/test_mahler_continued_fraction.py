@@ -421,8 +421,8 @@ def test_medium_band_reuses_guarded_interior_on_neighboring_cuts(
     import number_compiler.sequences.antihydra.mahler_continued_fraction as cf
     from number_compiler.resources.metric_keys import antihydra as keys
 
-    first = (256, 64, 32, 16)
-    following = (257, 65, 32, 15)
+    first = (256, 64, 32, 32)
+    following = (257, 65, 32, 31)
     expected_first = literal_band_matrix(*first)
     expected_next = literal_band_matrix(*following)
     cache = ProcessCache()
@@ -450,8 +450,8 @@ def test_medium_band_rechecks_phase_width_and_lift_before_reuse(
 ) -> None:
     import number_compiler.sequences.antihydra.mahler_continued_fraction as cf
 
-    issued = (256, 64, 32, 16)
-    different = ((258, 65, 32, 15), (257, 65, 31, 15), (257, 65, 32, 16))
+    issued = (256, 64, 32, 32)
+    different = ((258, 65, 32, 31), (257, 65, 31, 31), (257, 65, 32, 32))
     calls: list[tuple[int, int]] = []
     direct_pow = pow
 
@@ -476,8 +476,8 @@ def test_medium_band_reconstructs_predecessor_with_only_the_new_first_row(
     import number_compiler.sequences.antihydra.mahler_continued_fraction as cf
     from number_compiler.resources.metric_keys import antihydra as keys
 
-    first = (256, 64, 32, 16)
-    following = (257, 65, 32, 15)
+    first = (256, 64, 32, 32)
+    following = (257, 65, 32, 31)
     expected = literal_band_matrix(*first)
     cache = ProcessCache()
     ledger = ResourceLedger()

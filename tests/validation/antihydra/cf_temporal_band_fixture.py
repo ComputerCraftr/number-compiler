@@ -146,7 +146,7 @@ def check_ordered_diagonal() -> None:
         group="console_scripts", name="number-compiler"
     )
     run = entry.load()
-    first, following = (256, 64, 32, 16), (257, 65, 32, 15)
+    first, following = (256, 64, 32, 32), (257, 65, 32, 31)
     cache = ProcessCache()
 
     def demand(band: tuple[int, int, int, int]) -> None:
@@ -189,7 +189,7 @@ def check_ordered_diagonal() -> None:
             ):
                 demand(following)
             assert cache.stats().hits >= 1
-            demand((257, 65, 31, 15))
+            demand((257, 65, 31, 31))
     finally:
         cache.reset()
 

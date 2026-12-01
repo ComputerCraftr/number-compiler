@@ -90,7 +90,7 @@ def continued_fraction_band(
     scope: AbstractContextManager[CacheLease | None] = nullcontext()
     if shared_cache and (
         (exponent >= 1024 and rows >= 6 and rows * width >= 1024)
-        or (exponent >= 64 and rows >= 9 and rows * width >= 448)
+        or (exponent >= 64 and rows >= 9 and rows * width >= 992)
     ):
         from number_compiler.resources.process_cache import get_process_cache
 

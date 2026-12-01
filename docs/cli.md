@@ -275,7 +275,7 @@ An information-only band request can run independently of the Antihydra term.
 Successive requests in one process can reuse an admitted wider diagonal
 when the exponent-minus-cut offset, width, and final row agree. The
 ordered product then changes by one boundary row. The wider cache
-admission starts at exponent 64, nine rows, and 448 coefficients. The
+admission starts at exponent 64, nine rows, and 992 coefficients. The
 optional native spatial-macro flag remains explicit.
 
 ```sh
