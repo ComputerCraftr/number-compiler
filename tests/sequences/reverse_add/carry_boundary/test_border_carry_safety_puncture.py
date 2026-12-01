@@ -4,18 +4,14 @@ from __future__ import annotations
 
 from dataclasses import replace
 from random import Random
-from typing import Protocol
 
 import pytest
 
 from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.reverse_add.admission import q19_border_control
-from number_compiler.sequences.reverse_add.admission.q19_border_control import (
+from number_compiler.sequences.reverse_add.admission.q19_source_carry import (
     BoundaryControlNotAuthorized,
-)
-from number_compiler.sequences.reverse_add.admission.q19_occurrence import (
-    ReversePairOutputOccurrence,
+    source_inner_carry,
 )
 from number_compiler.sequences.reverse_add.carry_boundary.border_carry_safety import (
     BorderTile,
@@ -29,23 +25,6 @@ from number_compiler.sequences.reverse_add.carry_boundary.border_carry_safety im
 )
 from number_compiler.sequences.reverse_add.execution.q19_output import (
     ReversePairQ19OutputOwner,
-)
-
-
-class _SourceInnerCarry(Protocol):
-    def __call__(
-        self,
-        owner: ReversePairQ19OutputOwner,
-        source: ReversePairOutputOccurrence,
-        *,
-        width: int,
-        k: int,
-        max_states: int,
-    ) -> tuple[int, int]: ...
-
-
-source_inner_carry: _SourceInnerCarry = object.__getattribute__(
-    q19_border_control, "_source_inner_carry"
 )
 
 
