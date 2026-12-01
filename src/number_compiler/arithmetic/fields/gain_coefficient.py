@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from functools import lru_cache
 from math import comb
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
@@ -57,11 +56,14 @@ class DyadicBinomial:
                 & self.mask
                 for k in range(min(degree + 1, len(left) + len(right) - 1))
             )
-        self._odd_prefix = lru_cache(maxsize=128)(self._odd_prefix_uncached)
+        self.prefix_memo: dict[int, int] = {}
         self.factorial_steps = 0
         self.block_reads = 0
 
-    def _odd_prefix_uncached(self, remainder: int) -> int:
+    def _odd_prefix(self, remainder: int) -> int:
+        cached = self.prefix_memo.get(remainder)
+        if cached is not None:
+            return cached
         end, start, result = remainder + 1, 0, 1
         while end > start:
             size = (end - start).bit_length() - 1
@@ -76,6 +78,8 @@ class DyadicBinomial:
             result = (result * value) & self.mask
             start += 1 << size
             self.block_reads += 1
+        if len(self.prefix_memo) < 128:
+            self.prefix_memo[remainder] = result
         return result
 
     def _odd_factorial(self, value: int) -> int:
@@ -101,38 +105,12 @@ class DyadicBinomial:
         if order > n:
             return [0] * length
         unit, valuation = self.unit_binomial(n, order)
-        self.work.charge((n - order).bit_length() + length)
-        gain = pow(3, n - order, self.modulus)
-        inverse_three = pow(3, -1, self.modulus)
-        result: list[int] = []
-        for offset in range(length):
-            exponent = n - offset
-            if exponent < order:
-                result.append(0)
-                continue
-            result.append(
-                0
-                if valuation >= self.precision
-                else (gain * unit << valuation) & self.mask
-            )
-            if exponent == order or offset + 1 == length:
-                continue
-            gain = gain * inverse_three & self.mask
-            numerator, denominator = exponent - order, exponent
-            numerator_v, denominator_v = _valuation(numerator), _valuation(denominator)
-            unit = (
-                unit
-                * (numerator >> numerator_v)
-                * pow((denominator >> denominator_v) & self.mask, -1, self.modulus)
-                & self.mask
-            )
-            valuation += numerator_v - denominator_v
-            if valuation < 0:
-                raise ArithmeticError("negative binomial valuation")
-        return result
+        return _descending_coefficients(
+            n, order, length, self.precision, unit, valuation, self.work
+        )
 
 
-def _small_binomial(n: int, k: int, modulus: int) -> int:
+def _small_unit_binomial(n: int, k: int, modulus: int) -> tuple[int, int]:
     """Compute a short binomial with separate odd units and two-adic order."""
     k = min(k, n - k)
     numerator, denominator, valuation = 1, 1, 0
@@ -143,9 +121,53 @@ def _small_binomial(n: int, k: int, modulus: int) -> int:
         numerator = numerator * (top >> top_v) & mask
         denominator = denominator * (i >> bottom_v) & mask
         valuation += top_v - bottom_v
-    if valuation >= modulus.bit_length() - 1:
-        return 0
-    return (numerator * pow(denominator, -1, modulus) << valuation) & mask
+    return (numerator * pow(denominator, -1, modulus)) & mask, valuation
+
+
+def _descending_coefficients(
+    n: int,
+    order: int,
+    length: int,
+    precision: int,
+    unit: int,
+    valuation: int,
+    work: GainWork,
+) -> list[int]:
+    """Transfer neighboring coefficients without losing vanished odd units."""
+    work.charge((n - order).bit_length() + length)
+    modulus = 1 << precision
+    mask = modulus - 1
+    gain = pow(3, n - order, modulus)
+    inverse_three = pow(3, -1, modulus)
+    result: list[int] = []
+    for offset in range(length):
+        exponent = n - offset
+        if exponent < order:
+            result.append(0)
+            continue
+        result.append(
+            0 if valuation >= precision else (gain * unit << valuation) & mask
+        )
+        if exponent == order or offset + 1 == length:
+            continue
+        gain = gain * inverse_three & mask
+        numerator = exponent - order
+        numerator_v, denominator_v = _valuation(numerator), _valuation(exponent)
+        unit = (
+            unit
+            * (numerator >> numerator_v)
+            * pow((exponent >> denominator_v) & mask, -1, modulus)
+            & mask
+        )
+        valuation += numerator_v - denominator_v
+        if valuation < 0:
+            raise ArithmeticError("negative binomial valuation")
+    return result
+
+
+def uses_short_gain_binomial(horizon: int, order: int, precision: int) -> bool:
+    """Use the short odd-unit product at a low or top-near order."""
+    return min(order, horizon - order) <= min(96, 2 * horizon.bit_length() + precision)
 
 
 def contract_gain_coefficient(
@@ -169,21 +191,18 @@ def contract_gain_coefficient(
     mask = modulus - 1
     if order > horizon:
         return 0, 0, 0, "zero"
-    edge_distance = min(order, horizon - order)
-    if edge_distance <= 16:
-        value = 0
-        for offset, coefficient in enumerate(prefix):
-            exponent = horizon - offset
-            if exponent >= order:
-                work.charge(
-                    min(order, exponent - order) + (exponent - order).bit_length() + 1
-                )
-                value += (
-                    coefficient
-                    * _small_binomial(exponent, order, modulus)
-                    * pow(3, exponent - order, modulus)
-                )
-        return value & mask, 0, 0, "edge"
+    if uses_short_gain_binomial(horizon, order, precision):
+        work.charge(min(order, horizon - order) + 1)
+        unit, valuation = _small_unit_binomial(horizon, order, modulus)
+        coefficients = _descending_coefficients(
+            horizon, order, len(prefix), precision, unit, valuation, work
+        )
+        return (
+            sum(a * b for a, b in zip(prefix, coefficients, strict=True)) & mask,
+            0,
+            0,
+            "edge",
+        )
     binomial = DyadicBinomial(precision, work)
     coefficients = binomial.descending_coefficients(horizon, order, len(prefix))
     value = sum(a * b for a, b in zip(prefix, coefficients, strict=True)) & mask

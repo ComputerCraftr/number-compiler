@@ -43,7 +43,10 @@ def test_source_coefficients_against_independent_literal_jets() -> None:
             got = source.gain_coefficient(horizon, order, precision, shifted=shifted)
             assert got.value == literal_gain(horizon, order, precision, shifted)
             assert got.prefix_steps == min(horizon, precision, max(0, horizon - order))
-            assert got.coefficient_terms == got.prefix_steps + 1
+            if order > horizon:
+                assert got.coefficient_terms == got.work_units == 0
+            else:
+                assert got.coefficient_terms == got.prefix_steps + 1
         assert source.published_result is None
         assert not source.physical_run_published
 
