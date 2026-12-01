@@ -438,7 +438,6 @@ def main(expect_native: bool) -> None:
         ("417", (), False),
         ("414", ("--max-state-bits", "15495"), True),
         ("414", ("--max-state-bits", "16384", "--max-steps", "3874"), True),
-        ("415", ("--max-state-bits", "16384"), True),
     ):
         with (
             patch.dict(
@@ -460,6 +459,20 @@ def main(expect_native: bool) -> None:
                 == 2
             )
         assert "step budget" in errors.getvalue()
+
+    # The one-rail responses can disagree at position 415. A checked source
+    # aperture may still resolve the public observation at that position.
+    assert (
+        route(
+            seed,
+            9967,
+            415,
+            max_steps=4096,
+            max_state_bits=16384,
+            ledger=ResourceLedger(),
+        )
+        is None
+    )
 
     ledger = ResourceLedger(max_nodes=1024)
     with patch.object(c0_pointed_aperture, "_native", forbidden):
