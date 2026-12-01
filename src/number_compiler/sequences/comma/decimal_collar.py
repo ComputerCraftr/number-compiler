@@ -112,10 +112,13 @@ class DecimalCollar:
             len(self.low) + self.run_length, self.width
         ):
             return 0x9999999999999999 if self.run_digit else 0
-        result = 0
-        for offset in range(16):
-            result |= self.digit(start + offset) << (4 * offset)
-        return result
+        # Pack the admitted bytes using a bounded word-RAM shuffle. The
+        # following masks compact the low nibble of each byte in place.
+        packed = int.from_bytes(bytes(self.band(start, 16)), "little")
+        packed = (packed | (packed >> 4)) & 0x00FF00FF00FF00FF00FF00FF00FF00FF
+        packed = (packed | (packed >> 8)) & 0x0000FFFF0000FFFF0000FFFF0000FFFF
+        packed = (packed | (packed >> 16)) & 0x00000000FFFFFFFF00000000FFFFFFFF
+        return (packed | (packed >> 32)) & 0xFFFFFFFFFFFFFFFF
 
     def iter_digits(self) -> Iterator[int]:
         """Stream exactly the physical width, units first."""
