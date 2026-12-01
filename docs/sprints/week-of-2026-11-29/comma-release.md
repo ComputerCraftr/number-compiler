@@ -102,6 +102,60 @@ The line cap, ownership, recursion and clone checks also passed.
 This verification reused the checked heap. The branch feature changes no
 Isabelle source. Local receipts are under `comma-branches-20261130`.
 
+## November 30 source-owned decimal words
+
+The indexed writer issues a signed collar or a fixed-leading Entry cut
+before it constructs the requested endpoint. The collar handles
+borrowing, stripped leading zeros, seams, and direct decimal run
+emission. The term owner retains up to 32 demanded affine words as
+64-bit packed digits. A cache hit stays within the same revocable
+source lease. Other bases and mixed full renders keep exact scalar
+conversion.
+[Decimal readout scope](../../research/comma.md#decimal-digits-from-a-checked-cut)
+
+The opt-in factored locator folds the authenticated entry clock through
+the first phase wrap. At exponent 929 its denominator occupies 934
+decimal digits. An exact integer query supplies one word's high band
+and signed low carry; small cuts use the collapsed divide, and deeper
+cuts evaluate the remainder gate. Seven installed integer cases,
+including both 120-copy motifs and the 256-block Cartier fixture,
+each measured one rational admission, four compact reads, five gated
+words and one retained word hit. These cases issued no endpoint
+or threshold comparison. The separate installed equality control
+requested one comparison to return 4. Tests also checked lower
+and upper Entry refusal and cache revocation.
+
+Fresh pure and native Linux x86-64 wheels compared `e536c76a` with
+`5e6e36c7`. The baseline band used the already available scalar owner
+and one division and residue extraction. Cold API samples include
+creation and authenticated source selection.
+
+| Demand | Pure before → after | Native wheel before → after |
+| --- | ---: | ---: |
+| Cold signed collar band, ms | 204.47 → 196.51 | 205.15 → 195.24 |
+| Warm signed collar band, µs | 21.73 → 11.06 | 21.88 → 10.55 |
+| Cold mixed band, ms | 205.90 → 191.99 | 204.59 → 191.23 |
+| Warm mixed band, µs | 21.07 → 15.18 | 21.10 → 14.94 |
+| Cold signed decimal CLI, ms | 494.07 → 472.31 | 465.32 → 455.15 |
+
+The factored mixed case cost 212.11 ms cold on the pure wheel and
+205.64 ms on the native wheel, against 198.57 and 196.55 ms for the
+ordinary affine readout. The warm cached word took about 14 µs on
+both wheels. A new native-wheel cut took about 94 µs with the factored
+option and 51 µs with the ordinary affine path. A refused factored
+native-wheel request took 269.59 ms against 192.34 ms with the
+option disabled. The modular powers in the instrumented first mixed
+request took 3.86 µs for the guard and 2.50 µs for the word. The retained
+word hit issued neither. These results keep the factored path opt-in.
+
+The 128 guarded targeted checks, both wheel package verifications and
+52 guarded documentation and policy checks passed.
+The proof-index audit passed and a guarded export from the retained
+checked heap matched the packaged v4 artifact. The optional cold
+rebuild was stopped while compiling the writer heaps. This tranche
+changes runtime consumers and leaves the registered theories intact.
+Local receipts are under `comma-decimal-readout-20261130`.
+
 ## Remaining work
 
 The indexed tranche stopped a detached cold rebuild after it started

@@ -1019,6 +1019,15 @@ through `--info spatial.stencil --spatial-stencil-position`.
 [Source-issued digit bands](research/rev10.md#source-issued-digit-bands)
 describes when these queries can avoid building the output word.
 
+Projected Comma terms also accept `read_digit_band(start, count)` in
+units-first order. A band extends with zeros beyond the term's width.
+The ordinary decimal CLI uses a source-issued run where available.
+Other bases use the exact conversion. To enable the factored first-wrap
+readout for ordinary integer digit and band requests, set
+`NUMBER_COMPILER_ENABLE_COMMA_RATIONAL=1` before using the Python term
+owner.
+[Decimal readout scope and guards](research/comma.md#decimal-digits-from-a-checked-cut).
+
 The family registry supplies parser options, capability documentation and lazy
 execution/observation adapters. Help does not import family engines. Query
 constructors reject invalid external integers, including Booleans; cache admission

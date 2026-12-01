@@ -78,6 +78,13 @@ probes; its `metrics_schema_version` is also 9.
   `packed_logical_digit_reads`. The last count describes represented decimal
   digit reads, while packed pairs are executed word operations. Missing
   counters are omitted from the work list.
+- `comma.decimal_*` separates a checked readout admission, reuse of its
+  lease-bound layout, packed collar reads, newly evaluated affine bands,
+  retained affine word hits, and digits emitted by the decimal renderer.
+  The factored Entry counters distinguish admission, compact words,
+  words evaluated with the carry gate, actual remainder comparisons,
+  and sector refusals. A cache hit issues no new cut or modular phase.
+  `comma.writer_completions` remains the scalar endpoint work counter.
 - `construction.reflected_strip_work` separates source admission
   (`guard_nodes`, `guard_interval_visits` or `guard_source_digits`)
   from fulfilled `digit_hits` and `band_hits`. `band_digits` counts

@@ -15,6 +15,8 @@ packaged data to `comma_source_cycle_release_checked`.
 - Start with [the decimal rule](#arithmetic-and-admission) for a small example.
 - Read [the global stream and writer](#certificates-and-proof-scope) for the
   source-cycle result, ordered forks, and weighted prefix queries.
+- [Decimal digits from a checked cut](#decimal-digits-from-a-checked-cut)
+  explains how a band can read a run of digits before the term is built.
 - See [the sector arithmetic](#carry-normalization-and-source-action-authority),
   and [bounded decade regression](#bounded-decade-regression) for the local
   arithmetic and the scope of the finite checks.
@@ -124,6 +126,37 @@ source-cycle release.
 <a id="normalized-interior-cycle-return"></a>
 <a id="executable-future-observer-audit"></a>
 <a id="first-crossing-global-root-reduction"></a>
+
+## Decimal digits from a checked cut
+
+For example, `2 × 10^5 − 18` is `199982`. The borrow changes the
+leading 2 to 1, leaves a run of nines, and puts `82` at the units end.
+The source-cycle writer can issue that kind of signed decimal expression
+before constructing the integer. A digit, band, or stream can read the
+two edges and the intervening run directly. A decimal render can emit
+the run in one byte operation. Mixed Entry offsets can issue individual
+16-digit words using the fixed-leading affine action. A repeated word
+read uses the retained, source-bound packed word.
+
+At the first complete phase wrap, the authenticated clock can also
+issue the Entry index as `I = (a × 10^p + f)/d` with `p = 929`. Let
+`t = n − I`, let `L` be the complete-period length, and let `M` be
+its displacement per tick. The exact Entry guard is
+`M*t + M*((-t)%L) + u + H <= 10^p`, where `u` is the Entry offset
+and `H` its checked headroom. The comparison can be made without
+assembling `I` or `t`. A single requested decimal word combines the
+index cut, the modular phase of the factored locator, and the signed
+carry. The larger cut asks for a discarded product remainder only
+when it can change the carry.
+
+The factored path is an opt-in for Python digit and band requests from
+ordinary integer indices in that checked Entry. The production API
+still takes integer indices. The 120-copy and 256-block literal inputs
+exercise the cut on mixed words. A separately authenticated compressed
+index would need its own issued cut. Near and germ cuts outside the
+guard keep the other exact readout.
+[Registered release theorem](../../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy) ·
+[Installed rational controls](../../tests/validation/runtime/test_installed_comma_rational_readout.py).
 
 ## Bounded decade regression
 
