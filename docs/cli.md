@@ -515,7 +515,7 @@ The ordinary `temporal.open-ring` demand retains its 32-F-step limit.
 | `2rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.matrix`, `temporal.closed-form`, `arithmetic.modular`, `temporal.accumulator`, `temporal.clock`, `temporal.carry-safety`, `spatial.stencil`, `temporal.bank`, `temporal.open-ring`, `temporal.birth-layers`, `spatial.pair-bank`, `spatial.bank-morphism`, `spatial.bank-window`, `temporal.grammar`, `temporal.radix-walsh`, `arithmetic.radix25-shift`, `temporal.matrix.trace` | — |
 | `5rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.bank`, `arithmetic.modular`, `temporal.closed-form`, `temporal.matrix`, `temporal.matrix.trace` | — |
 | `collatz` | `physical_iterations` | `--seed`, `--radix` | `temporal`, `metrics`, `temporal.matrix`, `temporal.clock`, `temporal.accumulator`, `temporal.diagonal-carry`, `temporal.carry-bellman`, `temporal.macro`, `temporal.innovation-borrow`, `temporal.matrix.trace` | `temporal`, `temporal.clock`, `arithmetic.modular`, `arithmetic.twisted`, `arithmetic.hasse`, `arithmetic.hensel`, `arithmetic.tropical`, `arithmetic.factor`, `safety.execution` |
-| `antihydra` | `macro_returns_after_startup` | — | `temporal`, `metrics`, `temporal.matrix`, `safety.ledger`, `temporal.clock`, `arithmetic.modular`, `spatial.tape`, `arithmetic.twisted`, `temporal.spacetime`, `temporal.diagonal-carry`, `arithmetic.hasse`, `arithmetic.hensel`, `arithmetic.mahler`, `arithmetic.continued-fraction`, `temporal.macro`, `arithmetic.tropical`, `arithmetic.factor`, `temporal.matrix.trace` | — |
+| `antihydra` | `macro_returns_after_startup` | — | `temporal`, `metrics`, `temporal.matrix`, `safety.ledger`, `safety.certificate`, `temporal.clock`, `arithmetic.modular`, `spatial.tape`, `arithmetic.twisted`, `temporal.spacetime`, `temporal.diagonal-carry`, `arithmetic.hasse`, `arithmetic.hensel`, `arithmetic.mahler`, `arithmetic.continued-fraction`, `temporal.macro`, `arithmetic.tropical`, `arithmetic.factor`, `temporal.matrix.trace` | — |
 | `comma` | `oeis_index` | — | `temporal`, `metrics`, `temporal.clock`, `arithmetic.tropical`, `safety.certificate` | — |
 | `prime` | `prime_index` | `--start` | `metrics` | — |
 | `fermat` | `fermat_index` | — | `temporal`, `metrics`, `temporal.matrix`, `number-theory.primality`, `number-theory.factor`, `number-theory.root`, `temporal.matrix.trace` | — |
@@ -643,6 +643,25 @@ registered Isabelle export byte for byte. It then checks the ordinary values
 and index label through both installed entry points. The CLI computes those
 values through its existing arithmetic owner. [Arithmetic release theory](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Arithmetic_Release.thy)
 
+The physical receipt covers the third live return from blank tape.
+
+```sh
+number-compiler antihydra --nth 3 --no-value --info safety.certificate --format json
+```
+
+The result has `H=27` and ledger 6 at state E reading a blank. The
+head is at cell 17, and the marked cells are the inclusive ranges
+`[-13,-8]` and `[-6,16]`. Coordinates measure distance from the initial
+head, with right positive. The clock records 201 left moves and 218
+right moves, for 419 physical ticks including startup.
+
+Use `--physical-certificate PATH` with the same observation to verify a
+copy of the receipt. It must match the requested index and checked
+release, including its machine and proof identity. A changed file exits
+with code 2. An index with no packaged receipt reports `unknown` and
+exits with code 3. The receipt concerns one finite live execution.
+[Physical release theory](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Physical_Release.thy)
+
 `--info temporal.diagonal-carry` projects the raw multiplication and corrected
 physical carry fields from that same authenticated arithmetic endpoint.
 `--spatial-width 0` requests every significant column; a positive width requests
@@ -668,8 +687,10 @@ both entry points. [Blank-run refinement](../proofs/isabelle/families/antihydra/
 Value and information share a query owner. Bounded arithmetic blocks retain
 their chronological branch words; demanded physical roofs reuse those words.
 This removes repeated branch discovery for the roof, but source discovery and
-roof arithmetic still cost work and are charged. Spacetime and other projection
-refinement obligations remain separately tracked.
+roof arithmetic still cost work and are charged. Isabelle checks the
+clock polynomial and ordered addition laws for safe, admitted blocks. The
+installed tests exercise their Python use, including the clocks at the certified
+third return. [Quotient-clock theorem](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Physical_Cylinder.thy)
 
 The compatibility `run()` and `CylinderEngine.execute()` Python entry points
 also use this owner. Physical results carry a charged issuance record so a

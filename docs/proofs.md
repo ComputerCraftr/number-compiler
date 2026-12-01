@@ -310,6 +310,27 @@ and live odd branches, with no intervening section. For blank startup,
 the first F/0 without a move, overwrite, or clock tick.
 [Section return theorems](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Section_Returns.thy) ·
 [Blank-run refinement](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Return_Refinement.thy)
+For every safe blank-derived index, `antihydra_blank_physical_summary`
+gives the tape section and absolute head, with the sum and difference of
+the directional clocks equal to the elapsed ticks and head displacement.
+[Physical summary theorem](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Physical_Summary.thy)
+
+The quotient-clock theorem checks the polynomial accumulated from the admitted
+parity word. The ordered time law adds the next block at the transported value
+and ledger. For a first failed return, the physical clock theory identifies
+the last live value and the exact terminal head, tape and clocks.
+[Quotient-clock theorem](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Physical_Cylinder.thy) ·
+[First-failure and time composition](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Physical_Clock.thy)
+
+The compact machine theorem encodes every literal table entry. The
+first-visit normal form fixes symbols, state order and tape orientation
+from the blank-start trace. The physical release export binds the
+checked code and one complete finite result at return three, with
+directional clocks and absolute tape coordinates. The release runner compares
+the wheel file with the kernel export byte for byte. The installed verifier
+checks the supplied file and its index without executing a run.
+[Machine encoding](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Machine_Encoding.thy) ·
+[Physical release](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Physical_Release.thy)
 
 `Mahler_Safety_Cylinders` extends `Antihydra` with real fractional safety,
 64 exact six-step interval certificates, and explicit separation from ledger
@@ -357,8 +378,9 @@ The finite-prefix safety bound and centered orbit equations establish this
 alignment. The negative-ledger theorem then applies to the remaining balance.
 `antihydra_z_safe_later_join_first_failure` states that result from a
 safe startup prefix, using the ledger actually remaining at the join.
-`antihydra_z_safe_live_join_literal_halt` takes that first failure to the
-literal F/0 boundary. A witness for the join and its entry time remain open.
+`antihydra_z_safe_live_join_terminal_shape` identifies the reachable section
+at the join and the exact head, tape, and clocks at the first literal F/0.
+A witness for the join and its entry time remain open.
 [Safe-prefix bounds](../proofs/isabelle/integration/antihydra_mahler/mahler_safety/Mahler_Safety_Cylinders.thy) ·
 [Conditional literal halt](../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Literal_Halt.thy)
 

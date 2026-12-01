@@ -22,9 +22,10 @@ original arithmetic sequence indexed from startup.
 [Centered Antihydra orbit](../../proofs/isabelle/families/antihydra/antihydra/Antihydra_Family_Iteration.thy)
 
 At a live return, such a join would make the machine halt. Isabelle's
-`antihydra_z_safe_live_join_literal_halt` connects the first negative
-arithmetic entry to the first literal F/0. The machine records the halt
-with the head, tape, and clocks still at that boundary.
+`antihydra_z_safe_live_join_terminal_shape` uses the actual remaining ledger
+at the reachable tape section. It connects the first negative arithmetic entry
+to the first literal F/0 and gives the head, marked cells, and both clocks.
+Recording the halt leaves those fields at the boundary.
 [Conditional literal halt](../../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Literal_Halt.thy)
 
 Every real starting in `[7, 7.5)` fails Z-safety within two ticks. The
@@ -41,6 +42,8 @@ and literal-machine behavior are separate statements. [Separation theorem](../..
 
 - Start with the [arithmetic and ledger example](#arithmetic-and-ledger-example)
   and the [prime-bucket example](#how-prime-buckets-group-residues).
+- [The compact machine and physical receipt](#the-compact-machine-and-physical-receipt)
+  shows how to read a state, head position and tape from the checked result.
 - For the conditional theorem's premises and the relation to finite
   cylinders, read [all-shift fractional intervals](#all-shift-fractional-intervals).
 - For derivations and checked source transport, follow
@@ -79,6 +82,34 @@ The arithmetic recurrence continues as a total sequence. The literal
 machine has a first-failure boundary at the undefined F/0 instruction.
 Finite arithmetic composition and minimum-prefix ledger guards have checked
 source-bound laws.
+
+## The compact machine and physical receipt
+
+The compact code is
+`1RB1RA_0LC1LE_1LD1LC_1LA0LB_1LF1RE_---0RA`. Each underscore
+separates one state row, from A through F. The two entries in a row
+are for reading 0 and 1. For example, at the blank start, `1RB`
+writes a 1 at cell 0, moves right to cell 1, and enters state B.
+`---` at F/0 ends the run with the head and tape at that boundary,
+and adds no physical move.
+
+The binary first-visit tree normal form fixes blank as 0 and the
+first written nonblank symbol as 1. The first move points right.
+States receive their letters in first-visit order. The checked trace
+first visits A, B, C, D, E, and F at physical ticks 0, 1, 2, 4, 7,
+and 12. This determines the naming and orientation under state
+relabelling and reflection of the tape.
+[Machine encoding and normal form](../../proofs/isabelle/families/antihydra/antihydra/Antihydra_Machine_Encoding.thy) ·
+[Blank-start enumeration conventions](https://bbchallenge.org/method)
+
+At the third return the head reads a blank in state E at cell 17.
+The marks occupy cells `-13` through `-8` and `-6` through `16`.
+The blank cell at `-7` separates the runs. The left run has length six,
+which is the remaining ledger, and the right run has length 23, so
+`H = 23 + 4 = 27`. The receipt binds those fields and the 419 physical
+ticks to the blank-start machine. The possible later all-future Z-safe
+join remains a separate conditional result.
+[Checked finite receipt](../../proofs/isabelle/families/antihydra/antihydra/Antihydra_Physical_Release.thy)
 
 ## How prime buckets group residues
 
