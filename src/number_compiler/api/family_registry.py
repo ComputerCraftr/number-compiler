@@ -784,9 +784,9 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
         _observation("prepare_noop", "admit_comma", "observe_comma"),
         term_observation=ObservationValueBinding(CommaObservationOptions),
         description=(
-            "a367620: one-based OEIS index; fixed decimal source 20. "
+            "comma: one-based OEIS index; fixed decimal source 20. "
             "Exact values require a checked infinite-path prefix. "
-            "Use --no-value --info certificate to inspect availability."
+            "Use --no-value --info safety.certificate to inspect availability."
         ),
     ),
     FamilyId.PRIME: FamilySpec(

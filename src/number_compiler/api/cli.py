@@ -9,6 +9,7 @@ from number_compiler.api import cli_render as _rendering
 from number_compiler.api.cli_oeis import OEISProjection, OEISRequest
 from number_compiler.api.cli_requests import parse_request
 from number_compiler.api.cli_types import QueryRequest
+from number_compiler.api.comma_entry_cli import CommaEntryRequest, execute_comma_entry
 from number_compiler.api.observation_types import IndexUnit, OutputFormat, SelectorId
 from number_compiler.api.output_schema import (
     JsonValue,
@@ -391,12 +392,14 @@ def main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
     ):
         print("number-compiler: argv must be a list of strings", file=sys.stderr)
         return 2
-    request: QueryRequest | OEISRequest | None = None
+    request: QueryRequest | OEISRequest | CommaEntryRequest | None = None
     try:
         request = parse_request(list(sys.argv[1:]) if argv is None else argv)
         if request is None:
             print("\n".join(family_listing()))
             return 0
+        if isinstance(request, CommaEntryRequest):
+            return execute_comma_entry(request, shared_cache=shared_cache)
         if isinstance(request, QueryRequest) and request.selector is SelectorId.VERIFY:
             return _verify(request)
         from number_compiler.api.json_output import json_integers
@@ -426,7 +429,10 @@ def main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
         return 3 if info_refusal else 0
     except UnresolvedSequenceTerm as exc:
         # No endpoint or symbolic value is published across an unproved boundary.
-        if request is not None and request.presentation.format is OutputFormat.JSON:
+        if (
+            isinstance(request, (QueryRequest, OEISRequest))
+            and request.presentation.format is OutputFormat.JSON
+        ):
             from number_compiler.api.json_output import json_integers
 
             print(

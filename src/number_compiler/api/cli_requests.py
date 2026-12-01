@@ -22,6 +22,7 @@ from number_compiler.api.cli_types import (
     PresentationOptions,
     QueryRequest,
 )
+from number_compiler.api.comma_entry_cli import CommaEntryRequest
 from number_compiler.api.family_registry import (
     CAPABILITIES as _CAPABILITIES,
 )
@@ -223,7 +224,7 @@ def parser(
         )
         if selected_family is not None and family_name != selected_family:
             continue
-        _add_family_options(family_parser, spec)
+        _add_family_options(family_parser, spec, comma_entry=family is FamilyId.A367620)
     for route in routes.values():
         spec = capabilities[route.family]
         names = (*route.aliases, route.identifier)
@@ -239,7 +240,9 @@ def parser(
         if selected_family is not None and route.identifier != selected_family:
             continue
         if route.legacy_family_options:
-            _add_family_options(oeis_parser, spec)
+            _add_family_options(
+                oeis_parser, spec, comma_entry=route.family is FamilyId.A367620
+            )
         else:
             _add_oeis_options(oeis_parser, route, spec)
     return command
@@ -281,13 +284,28 @@ def _add_oeis_options(
         )
 
 
-def _add_family_options(command: argparse.ArgumentParser, spec: FamilySpec) -> None:
+def _add_family_options(
+    command: argparse.ArgumentParser, spec: FamilySpec, *, comma_entry: bool = False
+) -> None:
     options = family_option_groups(spec)
     groups = {heading: command.add_argument_group(heading) for heading in options}
     selectors = groups[OptionGroup.SELECTION].add_mutually_exclusive_group(
         required=True
     )
     _add_nth_selectors(selectors)
+    if comma_entry:
+        selectors.add_argument(
+            "--entry-cut",
+            action=UniqueValue,
+            metavar="WRAPS,OFFSET",
+            help="certified phase-wrap Entry and offset, or WRAPS,COEFFICIENT,EXPONENT,COLLAR",
+        )
+        groups[OptionGroup.OBSERVATIONS].add_argument(
+            "--entry-band",
+            action=UniqueValue,
+            metavar="START,COUNT",
+            help="read one units-first decimal band from the certified Entry",
+        )
     if spec.palindrome_search:
         selectors.add_argument(
             f"--{SelectorId.FIRST_PALINDROME.value}",
@@ -397,7 +415,7 @@ def parse_request(
     argv: list[str],
     *,
     registry: Mapping[FamilyId, FamilySpec] | None = None,
-) -> QueryRequest | OEISRequest | None:
+) -> QueryRequest | OEISRequest | CommaEntryRequest | None:
     capabilities = _CAPABILITIES if registry is None else registry
     public_name = argv[0].lower() if argv else None
     route = oeis_command(argv[0]) if argv and registry is None else None
@@ -430,6 +448,10 @@ def parse_request(
         command.error(
             "choose a family and --nth N; use --list-families for available families"
         )
+    if getattr(args, "entry_cut", None) is not None:
+        return _comma_entry_request(args)
+    if getattr(args, "entry_band", None) is not None:
+        raise ValueError("--entry-band requires --entry-cut")
     if route is not None and not route.legacy_family_options:
         oeis_request = _oeis_request_from_args(args, route, capabilities[route.family])
         return replace(oeis_request, public_name=public_name)
@@ -437,6 +459,51 @@ def parse_request(
     if route is not None and public_name in route.aliases:
         return replace(request, public_name=public_name)
     return request
+
+
+def _entry_coordinates(
+    text: str, max_bits: int, sizes: tuple[int, ...]
+) -> tuple[int, ...]:
+    coordinates = text.split(",")
+    if len(coordinates) not in sizes:
+        raise ValueError("invalid number of Comma Entry coordinates")
+    try:
+        return tuple(
+            bounded_index(cli_index_token(coordinate), max_bits)
+            for coordinate in coordinates
+        )
+    except argparse.ArgumentTypeError as error:
+        raise ValueError("Comma Entry coordinates require ASCII integers") from error
+
+
+def _comma_entry_request(args: argparse.Namespace) -> CommaEntryRequest:
+    limit = require_integer(args.max_index_bits, "--max-index-bits", 1)
+    coordinates = _entry_coordinates(args.entry_cut, limit, (2, 4))
+    if any(name != ObservationId.METRICS for name in args.info):
+        raise ValueError("--entry-cut supports --info metrics and --entry-band")
+    offset: int | tuple[int, int, int] = (
+        coordinates[1]
+        if len(coordinates) == 2
+        else (coordinates[1], coordinates[2], coordinates[3])
+    )
+    band = None
+    if args.entry_band is not None:
+        first, count = _entry_coordinates(args.entry_band, limit, (2,))
+        band = (first, count)
+    return CommaEntryRequest(
+        coordinates[0],
+        offset,
+        band,
+        PresentationOptions(
+            format=OutputFormatId(args.format),
+            output_base=args.output_base,
+            max_output_bits=args.max_output_bits,
+            no_value=args.no_value,
+        ),
+        args.max_comma_states,
+        args.max_comma_work,
+        bool(args.info),
+    )
 
 
 def _oeis_request_from_args(
