@@ -81,7 +81,7 @@ refinement, a uniform temporal construction bound, or all-time safety.
 
 ## Radix-four cursor safety review
 
-**2026-09-27. Input review.** `MAHLER_RADIX4_CURSOR_SAFETY_FIX.md` describes
+**2026-09-27. Input review.** mahler radix4 cursor safety fix report describes
 the four low re-entry ports and nine high-fiber carries as distinct objects.
 Its archive adds research classifiers and a recursive compiler; it does not
 provide a completed installed CLI constructor. Independent inspection found
@@ -125,11 +125,11 @@ bound follows from eliminating suffix rebuilding.
 
 | Input | SHA-256 |
 | --- | --- |
-| `MAHLER_RADIX4_CURSOR_SAFETY_FIX.md` | `b69d4b474db33d121aaad0c91f4ece8459d0289a40d32b5070cec12f6935b6d0` |
-| `mahler_radix4_cursor_safety_fix.patch` | `bbdebd59bf8b487d3a3fcffc36baf756f4016f471d02fcdf4f83b7bb478f21e7` |
-| `number-compiler-main4-mahler-radix4-cursor-safety-fix.zip` | `f912bf85869d3f868eeac1d380f52fa4eb85dfe7ebf5f78ea9491ef4bf6f4c7e` |
-| `MAHLER_RADIX4_CLASSIFIER_COMPOSITION_FIX.md` | `92e435e2a71a3ecc5009ebbb7c0b1d0c9e9bc82873050213ade93cfde26a67c2` |
-| `collatz_compiler4_persistent_radix4_cursor_fix_report.md` | `c8cc1351b9c2460bceebdcbac3196400d88d99a9efd295cd82435e0f44532a1b` |
+| mahler radix4 cursor safety fix report | `b69d4b474db33d121aaad0c91f4ece8459d0289a40d32b5070cec12f6935b6d0` |
+| mahler radix4 cursor safety fix patch | `bbdebd59bf8b487d3a3fcffc36baf756f4016f471d02fcdf4f83b7bb478f21e7` |
+| main4 mahler radix4 cursor safety fix archive | `f912bf85869d3f868eeac1d380f52fa4eb85dfe7ebf5f78ea9491ef4bf6f4c7e` |
+| mahler radix4 classifier composition fix report | `92e435e2a71a3ecc5009ebbb7c0b1d0c9e9bc82873050213ade93cfde26a67c2` |
+| collatz compiler4 persistent radix4 cursor fix report | `c8cc1351b9c2460bceebdcbac3196400d88d99a9efd295cd82435e0f44532a1b` |
 
 ## Signed Mahler current-tail boundary
 
@@ -214,9 +214,9 @@ families' release blockers or the global Mahler/Antihydra obligations.
 
 ## Mahler recursive source pullback review
 
-Date: 2026-09-27. Reviewed supplied `MAHLER_RECURSIVE_SOURCE_PULLBACK_FIX.md`,
-`mahler_recursive_pullback_fix.patch` and
-`number-compiler-main4-mahler-recursive-source-pullback-fix.zip` from Downloads.
+Date: 2026-09-27. Reviewed supplied mahler recursive source pullback fix report,
+mahler recursive pullback fix patch and
+main4 mahler recursive source pullback fix archive from Downloads.
 Archive SHA-256:
 `96d21c4360e2b074b277aa1a36d48c4986e55363e7e521c803c3b5a70b46409b`.
 The archive was tested in isolation; its older repository contents did not

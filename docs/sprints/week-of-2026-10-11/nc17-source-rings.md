@@ -158,7 +158,7 @@ previous release holds.
 
 ## October 17 research archive integration
 
-The `research.zip` input had SHA-256
+The research archive input had SHA-256
 `04295138642b7a6dc7fc8f77bb3aac28745fce6d544589b969ea43b6e72a31ae`.
 It supplied Python patches and mathematical notes. The guarded integration
 evidence uses the development tree based on `f31261a6`.

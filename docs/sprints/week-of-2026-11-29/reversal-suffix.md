@@ -55,7 +55,7 @@ inward-context checks.
 
 ## Validation provenance
 
-The joined tranche's registered `Double_Reverse_Temporal_Refinement` build
+The joined tranche's registered [`Double_Reverse_Temporal_Refinement` session](../../../proofs/isabelle/families/double_reverse/ROOT) build
 and fresh installed guard passed. The packed follow-up passed the registered
 session selection, proof index, and 85 final targeted guarded tests, with
 separate installed native and pure checks on Linux x86-64. Evidence is in
@@ -120,13 +120,12 @@ fallback and image counts on both revisions.
 [Nonzero suffix obligation](../../research/reverse-add.md)
 
 The registered `Double_Reverse_Temporal_Refinement` and
-`Reverse_Residuals` sessions passed within their existing limits.
+[`Reverse_Residuals`](../../../proofs/isabelle/families/reverse_add/ROOT) sessions passed within their existing limits.
 The repository policy follow-up at `e536c76a` moved the single-tick word
 machine beside its caller and consolidated the literal test oracle.
 Both wheel verification runs, 428 targeted guarded tests, 41 selected
 P0 checks and 24 documentation and policy checks passed.
-Raw evidence is recorded locally in
-`results/runs/reversal-source-action-20261130`.
+The source-action evidence was recorded with the November 30 validation run.
 
 ## December 1 selected reversal quotients
 
@@ -184,8 +183,7 @@ pure and native CLI and API controls, independent references, and
 mutation and refusal. Installed API instrumentation observed no opened
 endpoint, 5rev10 physical row, Q19 child image, or Q19 native segment for
 the admitted test cases. Both wheel content and smoke checks passed.
-Runtime revision `2c32cca2` and raw timings are recorded in
-`results/runs/reversal-selected-20261201`.
+The timed runtime revision was `2c32cca2`.
 
 The registered 2rev10 child checked the exact physical successor, inward
 carry agreement and selected-response composition. The registered 5rev10

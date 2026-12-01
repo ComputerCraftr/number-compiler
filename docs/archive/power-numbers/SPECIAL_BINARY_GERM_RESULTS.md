@@ -6,7 +6,7 @@ one support-sensitive observer.
 
 ## Implemented production algebra
 
-`src/number_compiler/special_germ.py` adds two production-safe objects:
+The historical special-binary germ added two objects:
 
 ```text
 SpecialGermTransfer

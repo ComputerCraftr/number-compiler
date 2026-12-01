@@ -1,4 +1,4 @@
-> **v0.53.8 note:** the historical fixed-height carry-slab backend described below has been removed. Current 196 spatial carry/digit projection uses the exact finite threshold-defect state and shared logarithmic prefix monoid in `reverse_domain.py` / `prefix_monoid.py`. Historical measurements are retained only as research evidence.
+> **v0.53.8 note:** the historical fixed-height carry-slab backend described below has been removed. The [reverse/add synthesis](../../research/reverse-add.md) describes the current spatial carry and digit projections. Historical measurements are retained only as research evidence.
 
 # Generalized reverse-add power results
 

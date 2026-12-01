@@ -54,13 +54,13 @@ acts by the already-known inversion rather than local split/nonsplit Frobenius.
 
 ## Production integration
 
-`special_terminal_threshold.py` now owns the one canonical release choke point:
+The historical special-number terminal threshold was the release decision point:
 
 ```text
 ALL_PASS | ALL_FAIL | SPLIT(g,N/g) | UNKNOWN
 ```
 
-`special_certificate.py` queries it as the sole number-level production certificate.
+The historical number-level certificate queried that threshold.
 A terminal PASS promotes directly to the closed pure filtration. A terminal
 FAIL/SPLIT is a scalable composite result. `UNKNOWN` is terminal and never
 falls through to the bounded carrier or recurrence/reference classifiers.

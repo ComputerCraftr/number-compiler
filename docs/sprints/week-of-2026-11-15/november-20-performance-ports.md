@@ -2752,7 +2752,7 @@ examples.
 ### NC43 binary and ternary reverse/add production report
 
 The November 27 port starts at `9719a2c2`. It integrates
-`NC43_binary_ternary_production.patch` (SHA-256 prefix `1275f7519545`)
+NC43 binary ternary production patch (SHA-256 prefix `1275f7519545`)
 and the [archived donor report](../../archive/reverse-add/NC43_binary_ternary_production_report.md)
 (`cc9e37ba195a`). The three conflicting hunks affected the metric
 registry, extension dependencies, and Python extension method table.

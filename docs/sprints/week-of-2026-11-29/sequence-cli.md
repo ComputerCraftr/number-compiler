@@ -64,13 +64,12 @@ differential checks.
 
 ## Validation provenance
 
-The F4 tranche passed the registered `Etale_Primary_Carry` target, the
+The F4 tranche passed the registered [`Etale_Primary_Carry` session](../../../proofs/isabelle/integration/etale/ROOT), the
 installed primality control and 92 focused guarded tests. At the direct OEIS
 follow-up, 275 selected tests and 14,275 default unit tests passed, with no
 skips in either set. Fresh native and pure wheels passed pinned and literal
 controls through both entry points. P0 at that revision had 69 passes and
-five failures. Local receipts are in `fermat-f4-cutover-20261130`,
-`pepin-ll-20261130` and `oeis-direct-20261130`.
+five failures.
 
 ## Remaining work
 

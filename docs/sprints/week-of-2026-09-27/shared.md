@@ -98,9 +98,9 @@ research inputs, not passing build evidence):
 
 | Patch | SHA-256 |
 | --- | --- |
-| `196_punctured_harmonic_port_fix.patch` | `80d65c5b9ee382e6a74545e181d6ca5cad96bc00bb73d11da85a10e6061187f8` |
-| `collatz_compiler4_punctured_harmonic_vieta_cli.patch` | `4d8c5fabf7c77eaa59071ac2a36f1e042816dfe5a7e763f39c47cd5e3dcfe21a` |
-| `mahler_production_cli_puncture_fix.patch` | `68edfcfe19ebd359ff2b4c8ec70c5530916f01ed06a534cdc2a0bd672aa16edc` |
+| 196 punctured harmonic port fix patch | `80d65c5b9ee382e6a74545e181d6ca5cad96bc00bb73d11da85a10e6061187f8` |
+| collatz compiler4 punctured harmonic vieta cli patch | `4d8c5fabf7c77eaa59071ac2a36f1e042816dfe5a7e763f39c47cd5e3dcfe21a` |
+| mahler production cli puncture fix patch | `68edfcfe19ebd359ff2b4c8ec70c5530916f01ed06a534cdc2a0bd672aa16edc` |
 
 **Remaining work.** Reverse temporal returned-source construction, Collatz
 selected-suffix powering, the compact special-number unit evaluator and global
@@ -235,8 +235,8 @@ failed publication, cap saturation, eviction and exact reservation cleanup.
 
 | Input | SHA-256 | Disposition |
 | --- | --- | --- |
-| `number-compiler-main3-collatz-production-cli-block-quotient.zip` | `7357eb5b9f6e991255203b99cdeb6fe3b42da6496b3d0742e2db738aef67c07a` | Local reference only; alternate executor not imported |
-| `collatz_compiler3_production_cli_block_quotient.patch` | `aa93637d0902f7e6f9ad64ebc051bb9ce99c24fb3e5cb5d35e5d839f9af98055` | Finite-block idea selectively integrated into shared owner |
+| main3 collatz production cli block quotient archive | `7357eb5b9f6e991255203b99cdeb6fe3b42da6496b3d0742e2db738aef67c07a` | Local reference only; alternate executor not imported |
+| collatz compiler3 production cli block quotient patch | `aa93637d0902f7e6f9ad64ebc051bb9ce99c24fb3e5cb5d35e5d839f9af98055` | Finite-block idea selectively integrated into shared owner |
 
 Five-trial medians below call the actual CLI parser/executor in a warm Python
 interpreter, clearing the process cache before each query. They include JSON
@@ -273,7 +273,7 @@ remain separate obligations.
 The old `.gitignore` re-included every Markdown and Python file anywhere below
 `results/`. Replaced those broad exceptions with the policy README and weekly
 weekly summaries only. Git had one tracked local
-benchmark, `point-germ-bench.py`; it was removed from the index while preserving
+benchmark, point germ bench script; it was removed from the index while preserving
 its existing working copy and edits. No history rewrite, commit, push or upload
 was performed. `git ls-files results` now contains only four reviewed documents.
 `git check-ignore --no-index` verifies local Markdown, Python and JSON stay
@@ -287,7 +287,7 @@ frozen historical result does not establish release acceptance.
 
 ## Maximal-run contractions and shared saturated support
 
-The selectively ported `collatz_compiler4_production_mahler_root_temporal_quotient.patch`
+The selectively ported collatz compiler4 production mahler root temporal quotient patch
 has SHA-256 `ed320d26ab6f988a1e57c69abe7de7bf2572267462463f98d899cd6f390b55f8`.
 
 **Objective (September 27).** Integrate the compiler4 run/root patch through
@@ -356,9 +356,9 @@ the current tree.
 
 | Input | SHA256 | Reviewed scope |
 | --- | --- | --- |
-| `collatz_compiler4_recursive_dyadic_temporal_quotient.patch` | `98e75f9d6a5681a31325ecbb58c0b1c0b38cb7fcc40fae3bddc5e91b48dbfeee` | Finite D8 source-section action; supplied-word dihedral/XOR representation; hot measurements |
-| `196_pattern_temporal_quotient.patch` | `edc3f7fad42692181cd136d93a882bb0c96eff8220173bdcedbff6fe413ca3c1` | Recursive occurrence reuse after complete interface publication; cold compilation still required |
-| `mahler_predicate_right_congruence_fix.patch` | `fd666b23d2bcf06a4247984f7c86e61a07feffb5cab5bf83333a188620dc8abb` | Exact safety-margin residual, distinct from occurrence ports; no all-time source theorem |
+| collatz compiler4 recursive dyadic temporal quotient patch | `98e75f9d6a5681a31325ecbb58c0b1c0b38cb7fcc40fae3bddc5e91b48dbfeee` | Finite D8 source-section action; supplied-word dihedral/XOR representation; hot measurements |
+| 196 pattern temporal quotient patch | `edc3f7fad42692181cd136d93a882bb0c96eff8220173bdcedbff6fe413ca3c1` | Recursive occurrence reuse after complete interface publication; cold compilation still required |
+| mahler predicate right congruence fix patch | `fd666b23d2bcf06a4247984f7c86e61a07feffb5cab5bf83333a188620dc8abb` | Exact safety-margin residual, distinct from occurrence ports; no all-time source theorem |
 
 **Changes:** selectively port the Collatz D8 affine row to the live physical
 run owner. Preserve its wide-source balanced routing, homogeneous runs, exact
@@ -540,9 +540,9 @@ Record date: exact day not recorded; retained in its documented weekly context.
 identity demonstrations; remove repeated work without replacing missing
 constructors with replay or weakening positive cutover tests.
 
-**Pinned input:** `196_centered_actionid_fix.patch`, SHA-256
+**Pinned input:** 196 centered actionid fix patch, SHA-256
 `e60bf63659243780187ee8c3950fdc6c8255b0bb8fc8c757123d24a6d3b0e54e`, and
-`number-compiler-main4-196-centered-actionid-fix.zip`, SHA-256
+main4 196 centered actionid fix archive, SHA-256
 `969af5174ea3824e0a684b9a3b2f407bda0cac2c318bb169c7c9497894de7db5`.
 The archive splits radial `(q,r)` identity from occurrence identity. Its
 recursive publisher still powers a fixed `growth=0` primitive; the archive's
@@ -637,7 +637,7 @@ scope; the production release remains blocked.
 Date: 2026-09-27. The supplied powered-physical/Vieta patch was reviewed against
 this tree rather than applied to its different baseline.
 
-- **Input provenance:** `collatz_compiler4_powered_vieta_physical_cli_fix.patch`,
+- **Input provenance:** collatz compiler4 powered vieta physical cli fix patch,
   SHA-256 `43892d14689c8f6e1012d5035847ed9ed4353778b6fab69b270e7dace4cc52e9`.
   Its report records a roughly fourteenfold cold-latency regression and an open
   source-universal theorem. Its counters do not establish a completed cutover.
@@ -725,9 +725,9 @@ proof paths, schema-nine diagnostics and global caches were not imported.
 
 | Archive | SHA-256 |
 | --- | --- |
-| `number-compiler-main4-196-all-level-q11-hashlife.zip` | `df1ea38b71e5a292e4bc37eb8b62494886700233c09967b9ed12d7a2244d3ee4` |
-| `number-compiler-main4-collatz-all-level-q17-hashlife-cli.zip` | `bc56c3262f4f5fefc9cb15dd9aa5135d6926363dd3f596edbd317c96c2ce7113` |
-| `number-compiler-main4-mahler-antihydra-0637-all-level-hashlife-rebase.zip` | `e2443c5661285c4de713c02994b36246704c3f359316f599eed07efc596242a5` |
+| main4 196 all level q11 hashlife archive | `df1ea38b71e5a292e4bc37eb8b62494886700233c09967b9ed12d7a2244d3ee4` |
+| main4 collatz all level q17 hashlife cli archive | `bc56c3262f4f5fefc9cb15dd9aa5135d6926363dd3f596edbd317c96c2ce7113` |
+| main4 mahler antihydra 0637 all level hashlife rebase archive | `e2443c5661285c4de713c02994b36246704c3f359316f599eed07efc596242a5` |
 
 **Changes and established scope.** Collatz reuses complete low-source cylinder
 transfers through the bounded process cache. The receiving high fiber is
@@ -881,7 +881,7 @@ claimed general cold bound remain open. Complete-root warm reuse is a measured
 improvement, not completion of the full plan. Special-number recovery, comma
 cutover and global non-halting remain separate release holds.
 
-The subsequently supplied `196_bounded_hashlife_lifetime_width_fix.patch`
+The subsequently supplied 196 bounded hashlife lifetime width fix patch
 (SHA-256 `c8b8ad2b0dbf7488f5ae0a334c3ef55e68e9cd00a887ec49dea7f14941ff3f08`)
 remains an integration input. Independent review found useful epoch-wide
 reclamation and a finite width/carry audit. Its archived owner still uses a

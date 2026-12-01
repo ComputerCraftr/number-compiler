@@ -343,7 +343,7 @@ integer cost or an ordinary CLI speedup. Changed-file strict Pyright and
 whole-tree mypy/Ruff pass; the full-suite checkpoint below includes the final verifier and forged-field
 regressions.
 
-The archived `mahler_seed_moore.py` evaluator is absent from the current tree;
+The archived mahler seed moore script evaluator is absent from the current tree;
 its timing claims do not describe the current CLI. The bounded direct
 `MahlerJointFutureAction.from_source_prefix` API did have a growing left fold.
 It now uses the existing shared `balanced_fold` over the same source-selected

@@ -48,12 +48,13 @@ the implementation's tape and clock behavior.
 ## Validation provenance
 
 At `2773561f`, the registered Antihydra, Antihydra Mahler Integration and
-Mahler Source Transport selections passed. The native arithmetic export
+Mahler Source Transport selections passed.
+[Antihydra session](../../../proofs/isabelle/families/antihydra/ROOT) ·
+[Mahler integration sessions](../../../proofs/isabelle/integration/antihydra_mahler/ROOT) The native arithmetic export
 matched the packaged contract. The guarded selection passed 288 tests.
 Fresh installed checks exercised both entry points, the first four
 arithmetic values, startup and both parity branches. Independent literal
-controls covered the exact F/0 time and tape. Local receipts are in
-`antihydra-literal-bridge-20261130`.
+controls covered the exact F/0 time and tape.
 
 ## November 30 physical receipt and conditional terminal shape
 
@@ -83,11 +84,11 @@ wheel gates passed, including both CLI entry points and refusal of altered
 machine, index, value, head, clock or proof fields. The targeted Antihydra
 P0 selection passed two checks and failed the existing source-seven
 non-halting certificate check. The finite receipt leaves the all-time gate
-open. Local evidence is in `antihydra-physical-release-20261130`.
+open.
 
 ## November 30 gain coefficients and normalized cyclic cuts
 
-The donor ZIP's README matches `antihydra2.md`. The gain observer issues one coefficient of the scaled Antihydra numerator
+The gain observer issues one coefficient of the scaled Antihydra numerator
 from the existing arithmetic prefix. At precision `2^w`, forcing after
 step `w` contributes zero at every order. A top-near order can require an
 even shorter prefix. The short odd-unit binomial and dyadic block paths
@@ -129,7 +130,7 @@ non-halting certificate check. Independent exact comparisons cover
 moderate middle orders and astronomical edge orders. The independent
 astronomical middle control checks the low eight bits. Formal refinement of
 the dyadic binomial block implementation and source-owner issuance remains
-open. Local evidence is in `nc43-gain-receiving-20261130`.
+open.
 
 ## Remaining work
 

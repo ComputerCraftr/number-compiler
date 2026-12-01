@@ -32,7 +32,7 @@ Implemented exact arithmetic generators:
 - `x -> m*x+c` via an LSD-first finite carry monoid;
 - exact `x/d` via an MSD-first finite remainder monoid.
 
-`reverse_digits.py` constructs every output digit of any reverse-and-add orbit from the pair
+The historical digit constructor produced every output digit of a reverse-and-add orbit from the pair
 FormulaRoot and its derived carry formula.  No seed-196 assumption is present.
 
 ## Collatz

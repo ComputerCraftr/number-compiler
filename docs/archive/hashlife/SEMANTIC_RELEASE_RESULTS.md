@@ -24,7 +24,7 @@ reverse/add implementation.
 ## Verified metrics
 
 - Tests: 32 passing.
-- `selftest.py`: pass.
+- The historical self-test passed.
 - `compileall`: pass.
 - Runtime/compiler source: 17 modules, 3,685 lines; largest file 619 lines.
 - Exact T1: 86/12 -> 50/6 left/right states.

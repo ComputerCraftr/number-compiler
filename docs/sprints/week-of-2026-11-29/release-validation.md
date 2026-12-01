@@ -78,16 +78,10 @@ resource use.
 
 ## Validation provenance
 
-The ownership integration landed through `cda64097`.
-`comma-branch-audit-20261130` holds the restorable archive manifest and the
-branch-by-branch decisions. The maintained proof-link and mathematical-scope
-audit landed through `1232300f` and passed 161 guarded checks and 17 installed
-examples. Its evidence is in `docs-proof-scope-20261130`.
-`parallel-release-tranche-20261130` holds matched scheduler, serial
-reproduction and wheel evidence. `installed-isolation-20261130` holds the
-poison and entry-point controls. The exact-once diagnostic is in
-`release-correctness-followup-20261130/weighted-retry`. An earlier collection
-attempt in that follow-up used a stale Q19 selector and did not complete.
+The ownership integration landed through `cda64097`. The maintained proof-link
+and mathematical-scope audit landed through `1232300f` and passed 161 guarded
+checks and 17 installed examples. An earlier collection attempt in the release
+follow-up used a stale Q19 selector and did not complete.
 
 ## November 30 reporting audit
 
@@ -112,8 +106,7 @@ outcome for each of 17,460 tests in 244.82 s at 3.50 GiB peak sampled Linux
 RSS plus swap. It had 17,444 passes, the same five source-seven and Mersenne
 11/13 failures, and 11 existing platform skips. The docs and proof-index
 checks passed. The tested runtime is byte-identical to the wheel revision.
-Local receipts and the static ledger-key reference index are under
-`reporting-audit-20261130`.
+
 
 ## November 30 metrics schema 9
 
@@ -156,7 +149,7 @@ composition proof for a current unindexed Collatz worker. Its seed-27,
 16-tick reproduction remains blocked at that requirement after the explicit
 resource audit. The prior revision stopped earlier on missing audit evidence.
 The probe still requires its existing certificate and resource checks.
-Local receipts are in `report-schema9-20261130`.
+
 
 ## Remaining work
 

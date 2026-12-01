@@ -94,7 +94,7 @@ The paired probe was a bounded research measurement. Aggregate release gates
 were not rerun.
 
 **Research-input correction.** The newly downloaded
-`collatz_compiler4_mahler_run_complexity_audit_fix_report.md` explicitly states
+collatz compiler4 mahler run complexity audit fix report explicitly states
 that maximal-run pumping has only `R <= N <= T` uniformly, and alternating
 normalized words have `2k` runs in `3k` physical ticks. Its included theory
 source was not built by that report's author. It cannot be cited as a proved
@@ -114,9 +114,9 @@ none of its positive release assertions were weakened.
 restore bounded decimal CLI output and preserve genuine constructor assertions.
 
 **Inputs and provenance.** The patch
-`196_completed_child_parent_join_fix.patch` has SHA-256
+196 completed child parent join fix patch has SHA-256
 `62eba9b8dcd19ece2f94f244758af70ebb1726044e61db9c74d2d9cabbfe5545`;
-archive `number-compiler-main5-196-completed-child-parent-join.zip` has SHA-256
+main5 196 completed child parent join archive has SHA-256
 `998240360f5af4b7e240084debaf18ac98acceb6307f6c2e47fda8bd2d0ea380`.
 Both are external integration inputs, not current release evidence.
 
@@ -260,9 +260,9 @@ speedup for fresh reverse query contexts.
 occurrence contract before replacing production width and digit demands.
 
 **Inputs and provenance.** Patch
-`number-compiler-5-196-all-level-terminal-observer.patch`, SHA-256
+5 196 all level terminal observer patch, SHA-256
 `8d05bf3497db06b7e3cf4a67a242621147969b8e4ad2217b67e03c94ae1358b5`;
-archive `number-compiler-main5-196-all-level-terminal-observer.zip`, SHA-256
+main5 196 all level terminal observer archive, SHA-256
 `ed24de053f16ce670707612db86c8bcf6a7af63ff00cdc89f760fda6f23ff52b`.
 Only text source was extracted into a temporary comparison directory. The
 patch also contains pytest cache files and binary cache differences; none was
@@ -327,11 +327,11 @@ blank residual are sufficient to promote the current production EXIT path and
 enable arbitrary-horizon decimal CLI queries.
 
 **Inputs and provenance.** The NC6 report
-`REVERSE196_T191_NC6_REPORT.md` has SHA-256
+reverse196 t191 nc6 report has SHA-256
 `eba903104d5168ac5b79aa284327f06c6540888c78169c734b0bd08e1f44e6a3`;
-patch `number-compiler-6-t191-leaf-hashlife.patch` has SHA-256
+6 t191 leaf hashlife patch has SHA-256
 `14ad8b9161f7b47b3f189a673212d4f926837ba67373a40098731eadf66cbf4a`; archive
-`number-compiler-main6-t191-leaf-hashlife.zip` has SHA-256
+main6 t191 leaf hashlife archive has SHA-256
 `5759bf19da2030b067087cba51dbea76bcb7f605f0079482dbfdd2e32ec94cb6`.
 The starting checkout was `ef38d27a90baef32c31883330696af8d64142049`.
 The imported patch adds a D5 census, quotient tables, a ledger-owned leaf

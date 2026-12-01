@@ -96,7 +96,7 @@ A valid identity `FiniteBlockEffect` followed by `DigitNormalizeBlockEffect` sho
 
 Both `build_bounded_application` and `temporal_key` assume that any composite ending in digit normalization is a reverse/add power. Thus this identity composition also receives the same temporal key as genuine reverse/add followed by normalization, despite distinct operator keys.
 
-Resolved: certified routing validates through the family executor, generic temporal identity uses the admitted compiler action, and the duplicate `_hashlife_cache_identity.py` helper has been deleted.
+Resolved: certified routing validates through the family executor, generic temporal identity uses the admitted compiler action, and the duplicate cache-identity helper had been deleted.
 
 **Required correction:** require a verified arithmetic-family identity for the entire input operator before selecting the family-specific engine or reducing its cache key to base and exponent. The generic supported block API must remain exact.
 

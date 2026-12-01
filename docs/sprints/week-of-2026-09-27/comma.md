@@ -910,7 +910,7 @@ all future branch choices.
 - Rank-free residual ownership remains enforced by the AST dependency checks.
   No rank instance became an admission premise for the new local theorems.
 
-**Review input.** The supplied `A367620_nine_action_weighted_locator_refinement.patch`
+**Review input.** The supplied A367620 nine action weighted locator refinement patch
 has SHA-256 `05d12ab3f50b665247f7bfbe59b62322ec0100fdddcf4f003d5f4649f7dd17ab`.
 Its original final target still called the old Near evaluator. The integrated
 version reuses `comma_entry_weighted_target` and has no such call in the result.
@@ -1249,8 +1249,8 @@ The local inputs are research/planning evidence, not passing release evidence:
 
 | Local input | SHA-256 |
 | --- | --- |
-| `A367620_NC5_CLI_ISABELLE_CUTOVER_PLAN.md` | `7b3e70a28048eac50112ef957d6fefa297f756431f321282a029c28b0dc9a6ea` |
-| `A367620_number_compiler5_cli_isabelle_plan.patch` | `1d8e315c1217e083c76c9dc87d14773be82307bc1279f700ea4db66cf9e95996` |
+| a367620 nc5 cli isabelle cutover plan report | `7b3e70a28048eac50112ef957d6fefa297f756431f321282a029c28b0dc9a6ea` |
+| A367620 number compiler5 cli isabelle plan patch | `1d8e315c1217e083c76c9dc87d14773be82307bc1279f700ea4db66cf9e95996` |
 
 Neither input is tracked here. The names and hashes identify the historical
 inputs without assuming access to a local checkout or download directory.
@@ -1373,8 +1373,8 @@ or earlier-root exclusion obligations.
 
 | Input | SHA-256 | Disposition |
 | --- | --- | --- |
-| `A367620_NC5_executable_quotients.patch` | `69cd133f53d085a1e15b078244e00b9053f96ad263932fd7a62405daf14fc7eb` | Selective arithmetic/audit port; no production future authority |
-| `A367620_NC5_GLOBAL_FUTURE_SAFETY.patch` | `f5890eb73cfa1581e85738ad1f662c9d53d402d6a44492abbb88280223a11e69` | Theorem layer registered; concrete prerequisite remains a release gate |
+| A367620 NC5 executable quotients patch | `69cd133f53d085a1e15b078244e00b9053f96ad263932fd7a62405daf14fc7eb` | Selective arithmetic/audit port; no production future authority |
+| A367620 NC5 global future safety patch | `f5890eb73cfa1581e85738ad1f662c9d53d402d6a44492abbb88280223a11e69` | Theorem layer registered; concrete prerequisite remains a release gate |
 
 Source fingerprint for the following scoped results: `c581c215be2da8bfcbedfaa12d2823e3c38dc33ee65397f3f52d65cef0b43480`.
 
@@ -1402,10 +1402,10 @@ first-`10^5` entry boundary, while requiring checked theorem authority before
 changing production admission.
 
 **Inputs and provenance.** The downloaded report is
-`A367620_NC5_GLOBAL_ROOT_FOREST_DELETION_REPORT.md`. Incremental patch
-`A367620_NC5_GLOBAL_ROOT_AND_PRODUCTION_FOREST_DELETION.patch` has SHA-256
+a367620 nc5 global root forest deletion report. Incremental patch
+A367620 NC5 global root and production forest deletion patch has SHA-256
 `a5ffbf3cc3dafa940640faa3ed7361750a684e899360d6a413750425de7b64dc`;
-archive `number-compiler-main5-a367620-global-root-forest-free.zip` has SHA-256
+main5 a367620 global root forest free archive has SHA-256
 `bd635fb74ff01c484c4426d661a0037c0458644cfceaa2939603dbc20cd8313d`.
 The author explicitly did not have Isabelle and did not claim a kernel build.
 
@@ -1465,7 +1465,7 @@ lifting and extend the bounded prefix only after its consumer gates pass.
 **Objective.** Integrate the complete downloaded structural checker, audit proof
 ownership, and retain forest admission until the concrete safety gate passes.
 
-**Input provenance.** `A367620_NC5_STRUCTURAL_FUTURE_CHECK_COMPLETE.patch`, SHA-256
+**Input provenance.** A367620 NC5 structural future check complete patch, SHA-256
 `0e743d14811c2b0790932d54fc474bf68205263a975cc12deafee61a4553425c`.
 The earlier test-only patch omitted three prerequisite theories and the summary
 kernel. These files were absent from this checkout, not orphaned live proofs.
@@ -2071,7 +2071,7 @@ until native constructor totality, exact literal reconstruction and global
 future safety are checked together.
 
 **Validation/provenance.** Classifier-interface input:
-`A367620_NC5_COMPACT_CLASSIFIER_INTERFACE.patch`, SHA-256
+A367620 NC5 compact classifier interface patch, SHA-256
 `22382677831e63d6ae96652591b6dbb2a377164b7be1c146d3f416efd8d3d51a`.
 The attachment explicitly leaves native one-decade refinement and totality
 unproved. The preceding representation review has SHA-256
@@ -2351,11 +2351,11 @@ Moore experiment
 `fb083ea141c87a687e649f9e40f40a165e60e852cf26729cf189d7dd2ea7d6d7`.
 Downloaded inputs: `comma_borrow_vieta_audit.py`
 `ef13084c1cb5d3b8c6582b70cc88e5972efc2f8367c8b07f7de66b8391dc126c`;
-`comma_pointed_vieta_audit.py`
+comma pointed vieta audit script
 `b02f6451078b956ba2177f321eddc081e1023a3bf922b634ffee334717df04ec`;
-`A367620_COMMA_BORROW_POINTED_VIETA_AUDITS.patch`
+A367620 COMMA BORROW POINTED VIETA AUDITS patch
 `a488dfe3275a201717120a59a189fad5098f902be99b44f6f56193cb2c094a29`;
-`A367620_vieta.md`
+A367620 vieta report
 `5abd1045adda1b01a090bb21c9057170938b9685057664806710a7a75a6e0796`.
 The original-script reproduction predates the later audit repairs and final
 source freeze.
@@ -2517,7 +2517,7 @@ all 84,084 admitted states, with zero mismatches; the old rank data is used
 only afterward as a height differential oracle. This is external executable
 corroboration, not an Isabelle certificate or a production consumer.
 
-Input provenance: `test_sparse_b32_gate.py` SHA-256
+Input provenance: test sparse b32 gate script SHA-256
 `4a0e94805fcee830481bbacc880d59fc3f14477ff77cd3012b46a41a8d0131fa`;
 review SHA-256
 `c0b5e0013062b65431ea505267bebc84a7927045706ebf5f01819502450bcd06`.
@@ -3140,7 +3140,7 @@ have regression coverage. Independent review found no arithmetic or authority
 defect in this local owner. Build and final test outcomes are recorded below.
 
 **Downloaded evidence and rejected approaches.** The newly supplied
-`t50_m204_m111_reconstruction.zip` includes 84,084 source rows, class maps and a
+t50 m204 m111 reconstruction archive includes 84,084 source rows, class maps and a
 script. The script reads candidate rank/terminal tables before assigning the
 50/204/111 summary classes. Its fixed-point transition decrements supplied
 height; its radial payload is computed from the already-known fork coefficient

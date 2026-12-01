@@ -46,6 +46,8 @@ admitted blocks and exclude process startup and fresh admission.
 The registered release, native export and installed gate passed after proof
 relocation. Both `Comma_Bounded_Decade_Regression` and
 `Comma_Bounded_Decade_Regression_Level2` passed their registered builds.
+[Bounded session registrations](../../../proofs/isabelle/families/comma/bounded_decade/ROOT)
+
 The indexed path passed old-path parity, tight-budget and cache-generation
 controls, including revocation of an open digit stream. An invalid index or
 demanded block fails closed. An untouched block is left undecoded.
@@ -65,8 +67,7 @@ The relocation proof gate ran at `2b623a92`. The cold comparison used
 89 targeted guarded tests passed. Both wheels passed installed entry point,
 reference prefix, deep-fork, clock and invalid-artifact checks. The proof-index
 audit passed. An export from the retained kernel-checked heap regenerated the
-shipped index byte for byte. Local receipts are under
-`ownership-reorganization-20261130` and `comma-indexed-admission-20261130`.
+shipped index byte for byte.
 
 ## November 30 public Comma commands and fork choices
 
@@ -100,7 +101,7 @@ block. The proof index passed and a re-export from the retained
 kernel-checked Isabelle heap reproduced the packaged v4 bytes and index.
 The line cap, ownership, recursion and clone checks also passed.
 This verification reused the checked heap. The branch feature changes no
-Isabelle source. Local receipts are under `comma-branches-20261130`.
+Isabelle source.
 
 ## November 30 source-owned decimal words
 
@@ -154,7 +155,7 @@ The proof-index audit passed and a guarded export from the retained
 checked heap matched the packaged v4 artifact. The optional cold
 rebuild was stopped while compiling the writer heaps. This tranche
 changes runtime consumers and leaves the registered theories intact.
-Local receipts are under `comma-decimal-readout-20261130`.
+
 
 ## November 30 SIMD words and repeated Entry cuts
 
@@ -207,7 +208,7 @@ exercised SSE2 and the pure fallback. ARM64 was outside the installed
 validation. The audited kernel build took 46.55 seconds under the 60-second
 guard, reusing the retained checked v4 heap. Both exports matched the packaged
 bytes. The interrupted cold writer rebuild is preserved as historical
-evidence. Local receipts are under `comma-native-rational-cutover-20261130`.
+evidence.
 
 ## December 1 signed packed-band reuse
 
@@ -262,8 +263,7 @@ The scoped kernel check took 29.13 seconds using the retained source-cycle
 and Entry heaps. Both fresh wheels passed their package and export checks.
 The guarded selections passed 54 targeted tests, four selected Comma P0
 tests, and 53 repository and documentation tests. Linux x86-64 covered the
-native dispatch and pure scalar path. Local receipts are under
-`comma-packed-band-20261201`.
+native dispatch and pure scalar path.
 
 ## Remaining work
 

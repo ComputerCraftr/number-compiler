@@ -1,12 +1,12 @@
-> **Historical pre-bounded-cutover report.** The generic macro/residual counts below document earlier bugs and optimizations. Current production reverse/add/Collatz bypass that carrier; use `HASHLIFE_STATE_ACTION_GROWTH_RESULTS.md` and `HASHLIFE_METRICS_INTEGRITY_RESULTS.md` for current metrics.
+> **Historical pre-bounded-cutover report.** The generic macro/residual counts below document earlier bugs and optimizations. The [state and action growth report](HASHLIFE_STATE_ACTION_GROWTH_RESULTS.md) and [metrics integrity report](HASHLIFE_METRICS_INTEGRITY_RESULTS.md) describe later measurements.
 
 # HashLife semantic-action follow-up — v0.59.9
 
-This report records the semantic-action changes made after
-`number_compiler_v0.59.9_hashlife_recursive_finished.zip`. The subsequent
+This report records the semantic-action changes made after the v0.59.9
+recursive HashLife checkpoint. The subsequent
 metrics-integrity audit found additional reporting/accounting defects; therefore
 **macro request/miss comparisons below remain valid, while the old total
-retained-cache figures are superseded by `HASHLIFE_METRICS_INTEGRITY_RESULTS.md`.**
+retained-cache figures are superseded by the [metrics integrity report](HASHLIFE_METRICS_INTEGRITY_RESULTS.md).**
 
 ## Changes
 

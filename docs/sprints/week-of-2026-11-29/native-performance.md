@@ -145,5 +145,4 @@ selected P0 checks. Both installed wheels passed package validation, and
 the documentation and repository policy selection passed 30 cases. The
 broader selection recorded six existing ARM64-only skips and its evidence
 was rejected under the current validator. There was no standalone pow5
-checkout to test separately. Run manifests, raw counters and timings
-are in `results/runs/whole-action-20261201`.
+checkout to test separately. The benchmark table records the measured medians from this run.

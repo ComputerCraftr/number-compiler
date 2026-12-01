@@ -541,7 +541,7 @@ or non-halting certificate is inferred for the Antihydra source. See the
 
 The external Mahler release contains executable suffix code, not only the
 standalone tree-address experiment: `outputs/antihydra_mahler_joint/src/mahler_branch_suffix_observer.hpp`
-and `BRANCH_OBSERVER.md` in the supplied September 20 conversation repository.
+and branch observer report in the supplied September 20 conversation repository.
 Its exact observer is now ported as `BranchChoiceSuffix` in
 [source_observers.py](../../../devtools/experiments/antihydra/source_observers.py).
 

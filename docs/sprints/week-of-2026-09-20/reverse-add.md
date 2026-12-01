@@ -298,7 +298,7 @@ Record period: 2026-09-21.
 <details>
 <summary>Implementation, validation and remaining work</summary>
 
-Integration date: 2026-09-21. The supplied `196_f5f2_carrier_summary.md`
+Integration date: 2026-09-21. The supplied 196 f5f2 carrier summary report
 identifies an independent coordinate that can be removed: for an admitted
 block of at least four steps, the homogeneous parity transport is zero and
 `F2_block = epsilon_out`. Output parity itself remains part of the complete
@@ -389,7 +389,7 @@ shift/add pairs share prior roots, even though the expanded support has
 source-bound region evaluation.
 
 The baseline archive was located on 2026-09-21 as
-`number-compiler-main-powered-f5f2-carrier.zip` in the supplied Downloads
+main powered f5f2 carrier archive in the supplied Downloads
 directory, SHA-256
 `780e37ea4abff740976dff4db37ddbe075ad15691b1120b14bbcba33bd140c7e`.
 Its `devtools/experiments/reverse_add/powered_f5f2_carrier.py` checks affine
@@ -400,7 +400,7 @@ target. These are finite algebra checks, not source-derived construction
 measurements. The archive itself identifies spatial region quotienting as
 remaining work.
 
-The later `powered_class190_regions.py` fragment was supplied separately on
+The later powered class190 regions script fragment was supplied separately on
 2026-09-21. It composes **supplied** adjacent block observations: transport
 left forcing, add right forcing, and retain the right output carrier. Its
 shift/add passes scan the entire word, so it establishes the local rule
@@ -409,7 +409,7 @@ subquadratic temporal construction.
 
 #### Carry-free alphabet and output-residue threshold integration
 
-The September 22 supplied `README(20260922-065353).md` corrects the
+The September 22 supplied readme(20260922 065353) report corrects the
 alphabet to **95 = 19 pair symbols × 5 forcing values**. Incoming carry is
 the prefix action of the threshold field at carry zero, so including it again
 in a local symbol is redundant. The maintained
@@ -450,8 +450,8 @@ The historical 190-class counts below remain historical measurements.
 
 #### Reachable operator catalog versus the source-only macro
 
-The subsequently supplied `196_powered_reachable_grammar_closure.md` and
-`number_compiler_powered_reachable_grammar.patch` describe a fixed catalog of
+The subsequently supplied 196 powered reachable grammar closure report and
+powered reachable grammar patch describe a fixed catalog of
 95 symbols, 25 F5 additions, 20 scales, 19 threshold rules and 9 carry
 compositions. Their larger radix-5 strides reuse the existing Frobenius law.
 The reported D8192 saturation is a finite experiment, not a size bound for
@@ -775,10 +775,10 @@ Frozen authored source:
 
 | Downloaded input | SHA-256 |
 | --- | --- |
-| `number_compiler_196_f5_lift_frobenius_release.patch` | `3b00788b2e3166bfe5fa6278a8383cdb2652cdde1f8aa318ad198bb649acac26` |
-| `196_f5_lift_frobenius_release_table.md` | `b9f5ea4ce8a29e94f79321bf861a58918c5e06fa6483143d747279ab2b4fc8df` |
-| `196_corrected_semantic_innovation_table.md` | `929e48a4975fa3b5739bf38d91d30c99e6e7d46000064c27ee425fae0799a0e0` |
-| `196_release_semantic_only_table.md` | `29a2ad710246704afee53cace0e8c0a650b97ae6ebe1fa87274beff2c39415f9` |
+| 196 f5 lift frobenius release patch | `3b00788b2e3166bfe5fa6278a8383cdb2652cdde1f8aa318ad198bb649acac26` |
+| 196 f5 lift frobenius release table report | `b9f5ea4ce8a29e94f79321bf861a58918c5e06fa6483143d747279ab2b4fc8df` |
+| 196 corrected semantic innovation table report | `929e48a4975fa3b5739bf38d91d30c99e6e7d46000064c27ee425fae0799a0e0` |
+| 196 release semantic only table report | `29a2ad710246704afee53cace0e8c0a650b97ae6ebe1fa87274beff2c39415f9` |
 
 Final serial validation on that fingerprint: **6,446 unit PASS / 42 FAIL**,
 with exactly the same failing node IDs as the preceding sprint run; no skips

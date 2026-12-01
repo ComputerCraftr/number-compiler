@@ -238,9 +238,9 @@ Record period: 2026-09-21.
 <details>
 <summary>Implementation, validation and remaining work</summary>
 
-The subsequently supplied `collatz_radix5_future_grammar.patch` (SHA-256
+The subsequently supplied collatz radix5 future grammar patch (SHA-256
 `775ecdcf23730b2a354af17c9c12137eec5a664d45826f139edc2730c3e121c7`)
-and `collatz_radix5_future_grammar_report.md` (SHA-256
+and collatz radix5 future grammar report (SHA-256
 `e9aad67d05b8e48ca843050c7eefeeb4d1d9c191e778c5e03f5fb3790c310537`)
 add a spatial observer semigroup. The local port refinement above and this
 spatial concatenation law are distinct operations.
@@ -357,7 +357,7 @@ Record period: 2026-09-22.
 <details>
 <summary>Implementation, validation and remaining work</summary>
 
-The downloaded `collatz_final_quotient_powered_integration.patch` supplies
+The downloaded collatz final quotient powered integration patch supplies
 two changes now integrated through existing owners:
 
 - **Production:** `DyadicReturnImageWorkspace.saturated_summary()` projects

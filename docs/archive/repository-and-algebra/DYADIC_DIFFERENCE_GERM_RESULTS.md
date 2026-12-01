@@ -20,6 +20,5 @@
 
 ## Evidence
 
-- Research implementation: `research/dyadic_difference_germ*.py`.
-- Regression tests: `tests/test_dyadic_difference_germ*.py` and neighboring two-primary/special-number tests.
+- Independent [dyadic difference germ controls](../../../tests/validation/research/algebra/test_dyadic_difference_germ.py) and neighboring two-primary and special-number tests cover the research.
 - Production behavior remains fail-closed; no research-only support oracle is reachable from the sequence compiler.

@@ -281,7 +281,7 @@ now expects an unverified metadata snapshot and poisons asset access, hashing
 and verification. Budget-refusal checks invoke value admission rather than the
 read-only reporter. Phase-enumeration counters were replaced by charged closed
 cycle-rule evaluations. Two poison hooks moved to their canonical owner in
-`action_arena.py`; their assertions remain unchanged. The rejected-prefix test
+action arena script; their assertions remain unchanged. The rejected-prefix test
 charges its one performed admission operation rather than an absent second
 verification call.
 

@@ -225,11 +225,11 @@ Input SHA-256 checksums (artifact integrity only; source identity uses Git):
 
 | Download | SHA-256 |
 | --- | --- |
-| `number-compiler-main8-collatz-joint-hashlife-cache-repair.patch` | `42231dc7f5b74f3ebccbe06ad2d9e08b983335529701a52fee7ca331a51c25c9` |
-| `number-compiler-main8-collatz-joint-hashlife-cache-repair.zip` | `0c3c0a90d307cb4a70f1aaeb0f19f7f42d52a4b0589895301c38fedeae927769` |
-| `number-compiler-q19-global-moore-macro-cells.patch` | `5052a695dd01403fb0dfec7689213f8e8986e92a15573ee5e756fcaf06c8fe65` |
-| `number-compiler-q19-global-moore-macro-cells.zip` | `8016207f61cbec344a15dce06a9296a376dc9033c71297132fe658bd66c74b6c` |
-| `number-compiler-reverse196-shared-window-hashlife.patch` | `f7cce1d8140f4b988ea19756f3d584d2c931ed70f9703cf076a28243cb54d090` |
+| main8 collatz joint hashlife cache repair patch | `42231dc7f5b74f3ebccbe06ad2d9e08b983335529701a52fee7ca331a51c25c9` |
+| main8 collatz joint hashlife cache repair archive | `0c3c0a90d307cb4a70f1aaeb0f19f7f42d52a4b0589895301c38fedeae927769` |
+| q19 global moore macro cells patch | `5052a695dd01403fb0dfec7689213f8e8986e92a15573ee5e756fcaf06c8fe65` |
+| q19 global moore macro cells archive | `8016207f61cbec344a15dce06a9296a376dc9033c71297132fe658bd66c74b6c` |
+| reverse196 shared window hashlife patch | `f7cce1d8140f4b988ea19756f3d584d2c931ed70f9703cf076a28243cb54d090` |
 
 
 Additional integration inputs retained by the dated milestones above are
@@ -270,11 +270,11 @@ Artifact-integrity pins:
 
 | Input | SHA-256 |
 | --- | --- |
-| `number-compiler-10-collatz-guarded-future-moore.zip` | `9319a6b40710b46b2eb8c5b14d55aa0364d8a60059d723719c511c32bc125ace` |
-| `number-compiler10-global-eq9-moore4.zip` | `3e68c050bf72cb5cfea4e06560e3fc62d26a74de45b54efa83481478e14c4715` |
-| `number-compiler10-original-to-global-eq9-moore4.patch` | `8f779ab6e339f07bfc457f38dd89fe7ca9b9c2694152783735334178c980f6d9` |
-| `number-compiler-10-collatz-boundary-innovation-hashlife.patch` | `657c2ebf2782a73c04f446ec2990973a79c2cccd48060a9eccce258162074b00` |
-| `number-compiler-10-collatz-guarded-future-moore.incremental.patch` | `b6660b57194e5f3e7c95e309b4e492601981f4df8999469cde9486aa6d047230` |
+| 10 collatz guarded future moore archive | `9319a6b40710b46b2eb8c5b14d55aa0364d8a60059d723719c511c32bc125ace` |
+| 10 global eq9 moore4 archive | `3e68c050bf72cb5cfea4e06560e3fc62d26a74de45b54efa83481478e14c4715` |
+| 10 original to global eq9 moore4 patch | `8f779ab6e339f07bfc457f38dd89fe7ca9b9c2694152783735334178c980f6d9` |
+| 10 collatz boundary innovation hashlife patch | `657c2ebf2782a73c04f446ec2990973a79c2cccd48060a9eccce258162074b00` |
+| 10 collatz guarded future moore incremental patch | `b6660b57194e5f3e7c95e309b4e492601981f4df8999469cde9486aa6d047230` |
 
 ### Complete boundary inputs and punctured temporal squares
 
@@ -298,10 +298,10 @@ Artifact integrity pins (SHA-256; these identify inputs, not tested source):
 
 | Patch | SHA-256 |
 | --- | --- |
-| `number-compiler-10-complete-boundary-innovation-grammar.patch` | `c8da6cb46542100728eb887ce8fd993025fe9922cf70354446e0c35e664e2a68` |
-| `number-compiler-10-global-punctured-port-moore.incremental.patch` | `089678e15269ddfcf0b3afe9448355f33621ea0a5062a0018187a37b5bc63a36` |
-| `number-compiler10-punctured-moore-temporal-square.patch` | `2d44a54d038b02320cc1111f3d50566a771c142c035f663689e860928edeec35` |
-| `number-compiler10-lt-borrow-to-joint-carry-f5-t2.patch` | `15079ef35699fc13fa856190e3b96c2a271ec56abfeb5608db0e93cfbb502b18` |
+| 10 complete boundary innovation grammar patch | `c8da6cb46542100728eb887ce8fd993025fe9922cf70354446e0c35e664e2a68` |
+| 10 global punctured port moore incremental patch | `089678e15269ddfcf0b3afe9448355f33621ea0a5062a0018187a37b5bc63a36` |
+| 10 punctured moore temporal square patch | `2d44a54d038b02320cc1111f3d50566a771c142c035f663689e860928edeec35` |
+| 10 lt borrow to joint carry f5 t2 patch | `15079ef35699fc13fa856190e3b96c2a271ec56abfeb5608db0e93cfbb502b18` |
 
 ### Divergent-path audit, October 12
 

@@ -118,7 +118,7 @@ the continuation and algebra owners then reviewed each other's changes.
 
 | Component | Disposition | Verification scope |
 | --- | --- | --- |
-| `virtual_field_provider.py` | Deleted its 154-line unreferenced implementation | No repository imports, dynamic names, facade exports, tests or proof consumers; absence added to the existing retired-module test |
+| virtual field provider script | Deleted its 154-line unreferenced implementation | No repository imports, dynamic names, facade exports, tests or proof consumers; absence added to the existing retired-module test |
 | Antihydra total/guarded cylinder joins | One CRT/source-chart/skew helper | Both consumers retain their own semantics; high-fiber composition, ledger threshold and physical identity regressions |
 | Arithmetic-only Antihydra queries | Physical roof translation remains lazy | Independent review caught and removed an extra bigint calculation introduced during consolidation |
 | Private Collatz compiler forwarding method | Removed; dispatcher calls the canonical implementation directly | Public compilation API and explicit orbit semantics unchanged |

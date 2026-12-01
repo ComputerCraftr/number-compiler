@@ -308,7 +308,7 @@ not a production cutover or a minimality certificate.
 <summary>Candidate, exact counterexamples, measured work and proof scope</summary>
 
 **Input provenance.** The historical input
-`196_temporal_boundary_frobenius_candidate.md` (not tracked here) has SHA-256
+196 temporal boundary frobenius candidate report (not tracked here) has SHA-256
 `17751bcf4045ee8a77c8b334559fe5ea3a35da435b12e28e2392ac8281c36cfc`.
 It supplies a candidate and finite doubled-clock evidence, not an executable
 complete-transformer patch or a universal closure proof.
@@ -768,8 +768,8 @@ to Antihydra/Mahler while preserving their distinct retained consumers.
 | Input | SHA256 / scope |
 | --- | --- |
 | Baseline commit | `fda53bddbc2167c651fe7f88059e0d6cfc1193ed` |
-| `collatz_generic_temporal_cutover_fix.patch` | `760bebe8228656e2eca54a2420ea5bc83834fac337c21772b607ad9602938529` |
-| `collatz_digit_temporal_performance_fix.patch` | `2856a962c6ab4cd880e1e9325677afab7c4c042db05a0d59786edca879bee1ed` |
+| collatz generic temporal cutover fix patch | `760bebe8228656e2eca54a2420ea5bc83834fac337c21772b607ad9602938529` |
+| collatz digit temporal performance fix patch | `2856a962c6ab4cd880e1e9325677afab7c4c042db05a0d59786edca879bee1ed` |
 
 Downloaded reports are research inputs, not evidence for the live tree.
 The performance delta targets the generic patch's left-deep affine accumulation.
@@ -951,11 +951,11 @@ No current-output equivalence is used as successor authority or a safety proof.
 
 | Downloaded input | SHA-256 | Disposition |
 | --- | --- | --- |
-| `number-compiler-main-collatz-future-demand-research.zip` | `5300828f44a744befb607efc10bc424ee406faac9d6527dd34eb2ad26cccc156` | Selected point-germ arithmetic ported to the shared arithmetic owner. The independent scalar cold cursor and alphabet enumerators are not production executors. |
-| `collatz_cold_cursor_minimal_germ.patch` | `cdee2da67405252825698c17cf5e644a31df2355537f1d02976daf7912d70c5c` | Reference for the periodic bit/blank semantics. Existing scheduler source admission is retained. |
-| `collatz_future_demand_quotient.patch` | `08f1ab3d429c77040e51916185bf924756184d37dbc092e6d68a49e168ac1ade` | Flat future-reader compilation is not imported as a performance optimization. Current-point collision retained as a regression. |
-| `196_future_response_quotient_search.zip` | `32be2736cf37244103f204384b78865d6e37a61ffae9fb75e8736be2758b85e0` | Bounded future-response reference. Its D4 interior reader has 45,592 minimized states; it does not supply the missing compact source-relative recursive constructor. |
-| `196_future_response_quotient_search.patch` | `dbcf30e87362610c4ab071f5d4cf28602c66b43c1fb60f18ba3ab01d2b3910f2` | No production cutover or weakening of reverse positive assertions. |
+| main collatz future demand research archive | `5300828f44a744befb607efc10bc424ee406faac9d6527dd34eb2ad26cccc156` | Selected point-germ arithmetic ported to the shared arithmetic owner. The independent scalar cold cursor and alphabet enumerators are not production executors. |
+| collatz cold cursor minimal germ patch | `cdee2da67405252825698c17cf5e644a31df2355537f1d02976daf7912d70c5c` | Reference for the periodic bit/blank semantics. Existing scheduler source admission is retained. |
+| collatz future demand quotient patch | `08f1ab3d429c77040e51916185bf924756184d37dbc092e6d68a49e168ac1ade` | Flat future-reader compilation is not imported as a performance optimization. Current-point collision retained as a regression. |
+| 196 future response quotient search archive | `32be2736cf37244103f204384b78865d6e37a61ffae9fb75e8736be2758b85e0` | Bounded future-response reference. Its D4 interior reader has 45,592 minimized states; it does not supply the missing compact source-relative recursive constructor. |
+| 196 future response quotient search patch | `dbcf30e87362610c4ab071f5d4cf28602c66b43c1fb60f18ba3ab01d2b3910f2` | No production cutover or weakening of reverse positive assertions. |
 
 The two pasted corrections propose recursive affine/branch residuals and
 source-relative reverse responses. Neither includes a completed closure or
@@ -1001,10 +1001,10 @@ of a new cold temporal bound or faster full-output conversion. Final frozen-sour
 
 ### New recursive archive audit
 
-During integration, `number-compiler-main-collatz-recursive-future-quotient.zip`
+During integration, main collatz recursive future quotient archive
 arrived with SHA-256
 `5bd6d2a95cabac66d480173752ceda7c99fa0eacd8dacf112d96dcb4931e3bf1`.
-Its `future_recursive.py` has no flat source DFA. The valid local affine
+Its future recursive script has no flat source DFA. The valid local affine
 pullback is already represented by the shared `AffinePointGerm.pullback` port.
 The complete proposed CLI replacement was not accepted:
 
@@ -1209,10 +1209,10 @@ is now explicitly the signed `radicand_offset` in `A*r²+B`.
 
 | Download | SHA-256 |
 | --- | --- |
-| `collatz_compiler3_moore_quotient.patch` | `0d8d2d6acba595cf625c618f29da8638bf219dfa066a644cac7bf6f2890b995e` |
-| `collatz_compiler3_hensel_temporal_quotient.patch` | `de75fd3781ce76c2fbd446d104810d7415b42e0edff9727c2907cb13c9e1c31a` |
-| `collatz_compiler3_frobenius_occurrence_fix.patch` | `d0c1f18c37509dfa9c0e97a3ea09c887a9ad162da9fe9efbd0b9b64d6a3f8139` |
-| `collatz_compiler3_moore_quotient_report.md` | `c4d48c6bbc7ec1e2b545addaa5b8ab6676cae514b289778db94344bf2f22f30d` |
+| collatz compiler3 moore quotient patch | `0d8d2d6acba595cf625c618f29da8638bf219dfa066a644cac7bf6f2890b995e` |
+| collatz compiler3 hensel temporal quotient patch | `de75fd3781ce76c2fbd446d104810d7415b42e0edff9727c2907cb13c9e1c31a` |
+| collatz compiler3 frobenius occurrence fix patch | `d0c1f18c37509dfa9c0e97a3ea09c887a9ad162da9fe9efbd0b9b64d6a3f8139` |
+| collatz compiler3 moore quotient report | `c4d48c6bbc7ec1e2b545addaa5b8ab6676cae514b289778db94344bf2f22f30d` |
 
 **Remaining obligation.** Root/Vieta/tropical projection has not supplied an
 algebraic source constructor with a proved construction bound. The full Hensel
