@@ -93,8 +93,8 @@ class PrimeRankSelectMetrics:
     parent_gap_positions_materialized: int = 0
     shared_cache_hits: int = 0
     shared_cache_misses: int = 0
-    shared_cache_entries: int = 0
-    shared_cache_bytes: int = 0
+    shared_cache_entries: int | None = None
+    shared_cache_bytes: int | None = None
     request_allocations: int = 0
     shared_cache_evictions: int = 0
     shared_cache_bypasses: int = 0
@@ -567,9 +567,13 @@ class PrimePrefixRank:
             _PRIME_CACHE_RECORD_ISSUER,
         )
 
-    def shared_metrics(self) -> tuple[int, int, int, int, int, int, int]:
+    def shared_metrics(
+        self,
+    ) -> tuple[int, int, int | None, int | None, int, int, int]:
         if self._lease is None or self._cache_start is None:
-            return 0, 0, 0, 0, 0, 0, 0
+            # This owner has no lease, so it did not snapshot retained cache
+            # occupancy. Its local lookup and publication counts are zero.
+            return 0, 0, None, None, 0, 0, 0
         current = self._lease.stats()
         return (
             current.hits - self._cache_start.hits,

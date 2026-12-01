@@ -564,3 +564,12 @@ def test_cached_prefix_cursor_rejects_a_newly_reached_forged_entry(
     finally:
         owner.close()
         clear_process_cache()
+
+
+def test_unleased_prime_selection_does_not_claim_cache_occupancy() -> None:
+    for start, index in ((2, 0), (100, 3)):
+        value, metrics = nth_prime_at_or_after(start, index, shared_cache=False)
+        assert value == (2 if index == 0 else 109)
+        assert metrics.shared_cache_entries is None
+        assert metrics.shared_cache_bytes is None
+        assert metrics.shared_cache_hits == metrics.shared_cache_misses == 0
