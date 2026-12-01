@@ -29,8 +29,9 @@ from number_compiler.sequences.comma.source_cycle_index import (
     SourceCycleIndex,
     decode_source_cycle_index,
 )
+from number_compiler.sequences.comma.source_descriptor_candidate import SectorKey
 
-_START_ROUND = (5, ("Entry", 1, 0, 3))
+_START_ROUND: SectorKey = (5, ("Entry", 1, 0, 3))
 _DIGEST = "3729d457bd0e07952f1bee8d5366bb21bbcc33560b224f71f075445fac4722dc"
 
 

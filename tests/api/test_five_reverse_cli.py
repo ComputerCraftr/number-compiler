@@ -9,6 +9,7 @@ import pytest
 from number_compiler.api.cli import main
 from number_compiler.api.cli_context import QueryContext
 from number_compiler.api.cli_requests import parse_request
+from number_compiler.api.cli_types import QueryRequest
 from number_compiler.api.number_api import NumberCompiler
 from number_compiler.api.query_types import FiveReverseTermQuery
 from tests.support.observation_views import view_value
@@ -52,7 +53,7 @@ def test_five_reverse_modular_only_has_no_execution_owner(
             "arithmetic.modular",
         ]
     )
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     context = QueryContext(request, NumberCompiler())
     packet = view_value(context.information()["arithmetic.modular"], "endpoint")
     assert packet["modulus"] == 45
@@ -106,7 +107,7 @@ def test_five_reverse_reflected_projection_uses_the_moving_cut(
             "3",
         ]
     )
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     with QueryContext(request, NumberCompiler()) as context:
         info = context.information()
     form = view_value(info["temporal.closed-form"], "endpoint")
@@ -155,7 +156,7 @@ def test_five_reverse_window_field_skips_physical_suffix(
             "3",
         ]
     )
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     with QueryContext(request, NumberCompiler()) as context:
         field = view_value(context.information()["arithmetic.modular"], "digit-field")
     value = 196
@@ -196,7 +197,7 @@ def test_five_reverse_combined_matrix_demands_share_admission(
             "2",
         ]
     )
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     context = QueryContext(request, NumberCompiler())
     info = context.information()
     assert calls == [(2, True)]

@@ -27,6 +27,7 @@ from devtools.paths import report_directory, repository_root
 from devtools.runs import run_reported
 from number_compiler.api.cli_context import QueryContext
 from number_compiler.api.cli_requests import parse_request
+from number_compiler.api.cli_types import QueryRequest
 from number_compiler.api.number_api import (
     AntihydraTermPayload,
     NumberCompiler,
@@ -554,7 +555,7 @@ def balanced_scaling(
             if mahler:
                 arguments += ["--info", "arithmetic.mahler"]
         request = parse_request(arguments)
-        assert request is not None
+        assert isinstance(request, QueryRequest)
         if mode == "process-warm":
             NumberCompiler.clear_shared_cache()
         retained = NumberCompiler()

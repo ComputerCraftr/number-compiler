@@ -36,7 +36,8 @@ def test_callback_captured_future_tail_is_forbidden() -> None:
 
     holder = _CallbackHolder(retained_callback)
     ledger.register_execution_root(holder)
-    assert collect_ledger_metrics(ledger).forbidden_future_payloads > 0
+    forbidden = collect_ledger_metrics(ledger).forbidden_future_payloads
+    assert forbidden is not None and forbidden > 0
 
 
 def test_callback_captured_immutable_source_is_permitted() -> None:
@@ -109,7 +110,8 @@ def test_callback_cannot_hide_named_future_integer_payloads(payload_name: str) -
     ledger = ResourceLedger()
     holder = _CallbackHolder(_future_payload_callback(payload_name))
     ledger.register_execution_root(holder)
-    assert collect_ledger_metrics(ledger).forbidden_future_payloads > 0
+    forbidden = collect_ledger_metrics(ledger).forbidden_future_payloads
+    assert forbidden is not None and forbidden > 0
 
 
 def test_runtime_snapshot_does_not_invent_payload_audit_counts() -> None:

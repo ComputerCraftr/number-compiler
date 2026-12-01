@@ -63,10 +63,11 @@ def test_centered_observation_work_preserves_missing_and_detached_counts() -> No
 def test_explicit_mahler_audit_does_not_reconstruct_endpoint() -> None:
     from number_compiler.api.cli_context import QueryContext
     from number_compiler.api.cli_requests import parse_request
+    from number_compiler.api.cli_types import QueryRequest
     from number_compiler.api.number_api import AntihydraTermPayload, NumberCompiler
 
     request = parse_request(["antihydra", "--nth", "65", "--info", "arithmetic.mahler"])
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     query = QueryContext(request, NumberCompiler())
     query.information()
     payload = query.term.payload
