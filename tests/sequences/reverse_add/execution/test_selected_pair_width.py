@@ -191,7 +191,7 @@ def test_uv_guarded_nine_tick_width_matches_literal(word_name: str) -> None:
                 side_effect=AssertionError("physical image opened"),
             ):
                 result = selected_pair_width(
-                    seed, demand, WidthChannel.BIRTH, max_steps=2, max_state_bits=2048
+                    seed, demand, WidthChannel.BIRTH, max_steps=9, max_state_bits=2048
                 )
             assert result.residue_mod9 == expected
             assert result.physical_post_admission_steps == 0
@@ -202,7 +202,7 @@ def test_uv_guarded_nine_tick_width_matches_literal(word_name: str) -> None:
             seed,
             LucasPhaseDemand(10),
             WidthChannel.BIRTH,
-            max_steps=2,
+            max_steps=9,
             max_state_bits=2048,
         ).residue_mod9
         is None
@@ -213,7 +213,7 @@ def test_uv_guarded_nine_tick_width_matches_literal(word_name: str) -> None:
         seed,
         LucasPhaseDemand(huge, forbidden=forbidden),
         WidthChannel.BIRTH,
-        max_steps=2,
+        max_steps=9,
         max_state_bits=2048,
     )
     assert result.residue_mod9 == 4
@@ -228,7 +228,27 @@ def test_uv_selected_width_rejects_changed_source() -> None:
         int(changed),
         LucasPhaseDemand(9),
         WidthChannel.BIRTH,
-        max_steps=0,
+        max_steps=9,
         max_state_bits=2048,
     )
     assert result.residue_mod9 is None
+
+
+def test_uv_selected_width_keeps_action_and_step_budget() -> None:
+    from tests.sequences.reverse_add.support.q19_tiles import U, physical_seed
+
+    seed = int(physical_seed(U))
+    demand = LucasPhaseDemand(9)
+    blocked = selected_pair_width(
+        seed, demand, WidthChannel.BIRTH, max_steps=8, max_state_bits=2048
+    )
+    assert blocked.residue_mod9 is None
+    assert blocked.reason == "source width action exceeds its step budget"
+    source = ReverseSourceImageWorkspace(ResourceLedger(), seed, 8)
+    try:
+        with pytest.raises(ValueError, match="exceeds its source action"):
+            selected_pair_width_from_source(
+                source, demand, WidthChannel.BIRTH, max_steps=9
+            )
+    finally:
+        source.dispose()

@@ -23,14 +23,6 @@ def _only_prefix(demand: LucasPhaseDemand, extent: int) -> bool:
     return demand.masses(1, cap=extent + 1)[0] == selected
 
 
-def _only_first_two(demand: LucasPhaseDemand) -> bool:
-    return _only_prefix(demand, 2)
-
-
-def _only_first_nine(demand: LucasPhaseDemand) -> bool:
-    return _only_prefix(demand, 9)
-
-
 def _uv_selected_width(
     workspace: ReverseSourceImageWorkspace, demand: LucasPhaseDemand
 ) -> SelectedWidth:
@@ -60,7 +52,7 @@ def selected_pair_width_from_source(
     *,
     max_steps: int,
 ) -> SelectedWidth:
-    """Select at most two physical width changes from the source carry ports.
+    """Select physical width changes from the carry ports or checked U/V source.
 
     The first and second carry terminals bind their respective widths, including
     the first growth's reflected-coordinate shift. No successor row is issued.
@@ -75,12 +67,18 @@ def selected_pair_width_from_source(
         raise ValueError("selected width demand requires a decimal source")
     if demand.empty or channel is WidthChannel.SHRINK:
         return SelectedWidth(0, 0)
-    if not _only_first_two(demand) and _only_first_nine(demand):
+    if not _only_prefix(demand, 2):
+        if not _only_prefix(demand, 9):
+            return SelectedWidth(
+                None, 0, reason="selected Q19 source closure is not issued"
+            )
+        if workspace.steps < 9 and not _only_prefix(demand, workspace.steps):
+            raise ValueError("selected width exceeds its source action")
+        if max_steps < 9 and not _only_prefix(demand, max_steps):
+            return SelectedWidth(
+                None, 0, reason="source width action exceeds its step budget"
+            )
         return _uv_selected_width(workspace, demand)
-    if not _only_first_two(demand):
-        return SelectedWidth(
-            None, 0, reason="Q19 temporal source closure beyond two steps is not issued"
-        )
     selected_first, selected_second = demand.contains(0), demand.contains(1)
     required = 2 if selected_second else 1 if selected_first else 0
     if workspace.steps < required:
@@ -126,9 +124,9 @@ def selected_pair_width(
     max_steps = require_integer(max_steps, "source step budget", 0)
     if demand.empty or channel is WidthChannel.SHRINK:
         return SelectedWidth(0, 0)
-    if not _only_first_two(demand) and not _only_first_nine(demand):
+    if not _only_prefix(demand, 9):
         return SelectedWidth(
-            None, 0, reason="Q19 temporal source closure beyond two steps is not issued"
+            None, 0, reason="selected Q19 source closure is not issued"
         )
     ledger = ResourceLedger()
     workspace = ReverseSourceImageWorkspace(
