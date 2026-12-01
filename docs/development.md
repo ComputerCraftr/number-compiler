@@ -1,7 +1,9 @@
 # Development
 
+## Environment and native execution
+
 Create and activate a virtual environment in `.venv`, then install the development tools
-from `pyproject.toml`. The reproducible validation environment targets CPython
+from [pyproject.toml](../pyproject.toml). The reproducible validation environment targets CPython
 3.14 on macOS arm64 or Linux aarch64:
 
 ```bash
@@ -203,7 +205,7 @@ checks declarations, shadows, duplicated branches, format bounds, and
 string operations. The checker detects the compiler from its predefined
 macros and reports unavailable options. After installing the native wheel,
 run the guarded
-`tests/validation/reversal/test_native_reverse.py` selection against it.
+[native reversal validation](../tests/validation/reversal/test_native_reverse.py) selection against it.
 Native endpoint selection follows the proof and timing gates recorded in
 the sprint.
 
@@ -433,11 +435,11 @@ using Isabelle’s native graph including installed session dependencies; it nev
 `--session SESSION`, or omit them for the aggregate build. Reused heaps are reported
 separately from rebuilt sessions and do not demonstrate cold-build performance.
 
-The `Comma_Source_Cycle_Release` Isabelle session registers a theory of the
-same name. Its theorem `comma_source_cycle_release_checked` establishes the
-unique source-20 stream, global safety and the writer contract. The theory's
-source-cycle v4 export supplies the production certificate.
-[Session registration](../proofs/isabelle/families/comma/source_cycle/ROOT) · [Release theory](../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy)
+The [Comma_Source_Cycle_Release session](../proofs/isabelle/families/comma/source_cycle/ROOT)
+registers the [theory of the same name](../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy).
+Its theorem `comma_source_cycle_release_checked` establishes the unique
+source-20 stream, global safety and writer contract. The source-cycle v4
+export supplies the production certificate.
 
 Run the proof, export comparison and installed-wheel checks with
 `python -m devtools.checks.release --comma-stage release`, as described in the
@@ -695,7 +697,7 @@ and ignored run artifacts for detailed diagnostics. Removing a superseded
 summary does not require creating another history page or deleting raw evidence.
 Externally supplied archived documents retain their original text.
 
-Register maintained pages in `docs/catalog.toml`. Check links and headings with
+Register maintained pages in [docs/catalog.toml](catalog.toml). Check links and headings with
 `devtools.checks.docs_index` through the guarded validation runner after edits.
 A documentation change cannot close a failing execution or proof gate.
 

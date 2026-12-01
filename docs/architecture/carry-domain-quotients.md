@@ -1,5 +1,9 @@
 # Carry-domain quotients
 
+When adding decimal digits, 8 + 7 gives 5 and carries 1 to the next column.
+A carry summary records how a group of columns responds to an incoming carry.
+It lets a caller combine adjacent groups while preserving their order.
+
 The reverse-add and Collatz carry summaries use small spatial actions rather
 than materialized carry rows. This document records which reductions are exact,
 which are projections, and which hypotheses consumers must authenticate.
@@ -109,7 +113,7 @@ Two supplied fixed-width witnesses are now executable regression cases:
 | `(10,0,0,10)` and `(10,9,9,10)` | `(1,1,0,1,1)` |
 | `(0,9,9,10,10,9,9,0)` and `(0,14,14,0,0,14,14,0)` | `(1,9,9,1,1,9,9,1)` |
 
-`test_transport_birth_aliases.py` verifies equal exact TileIDs and a subsequent
+[`test_transport_birth_aliases.py`](../../tests/sequences/reverse_add/carry_boundary/test_transport_birth_aliases.py) verifies equal exact TileIDs and a subsequent
 powered-consumer hit with child construction poisoned. This establishes reuse
 for the witnesses, not a bound on cold macrocell population.
 

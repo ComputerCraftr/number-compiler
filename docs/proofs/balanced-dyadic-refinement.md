@@ -1,5 +1,9 @@
 # Balanced dyadic return: executable refinement map
 
+A dyadic step divides an integer expression by two. For example, the Collatz
+continuation maps 3 to (3 × 3 + 1) / 2 = 5 after combining its odd step with
+one halving. These notes trace the checked arithmetic and its executable owners.
+
 This map identifies the production objects modeled by the shared dyadic source,
 skew, worklist and prefix-safety theories. Build evidence and its Git provenance
 belong in the weekly record. A checked executable Isabelle model
@@ -137,13 +141,13 @@ separate.
 
 ## Shifted parity arithmetic and its integration boundary
 
-`Collatz_Parity_Shift_Germ` models normalized `H`, finite source Q-prefixes
+[`Collatz_Parity_Shift_Germ`](../../proofs/isabelle/integration/source_cache/integration_cache/Collatz_Parity_Shift_Germ.thy) models normalized `H`, finite source Q-prefixes
 and the two-phase physical suspension. Its semantic inverse is defined by
 the unique residue with that prefix. This mathematical inverse alone is not
 the executable loop in Python. `collatz_qprefix_bit_minimal_explicit` and
 `collatz_phase1_positive_bit_minimal` state the differing-bit witnesses;
 phase one's least significant bit is separately forced zero.
-`Dyadic_Parity_Inverse_Arithmetic` separately
+[`Dyadic_Parity_Inverse_Arithmetic`](../../proofs/isabelle/integration/dyadic/integration_dyadic/Dyadic_Parity_Inverse_Arithmetic.thy) separately
 models that loop's modular unit product and accumulated residue, with branch
 gains/offsets as parameters. `dyadic_generated_word_forward_equation` derives
 the affine equation from the actual source itinerary, rather than assuming a
@@ -183,7 +187,7 @@ into the affine chart. These rules specify arithmetic after a branch has
 been admitted; they do not construct the branch classifier or prove that
 arbitrary temporal squares need bounded discovery.
 
-`Mahler_Spatial_Carry_Pump` reuses the same radix-block conservation owner
+[`Mahler_Spatial_Carry_Pump`](../../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Spatial_Carry_Pump.thy) reuses the same radix-block conservation owner
 for the nine carries of `9*M+c`. `radix_four_root_derivative_finite_port`
 connects a matching root digit of `27*M+3*c+1` to that carry,
 `radix_four_one_two_reset` proves the two-digit sentinel reset, and
@@ -206,7 +210,7 @@ the suffix alone. This is not yet a refinement of Python's run leaves,
 authenticated cursor covers, memo lifecycle or resource ledger.
 
 The positive odd-event consumer uses `mahler_maximal_odd_event_closed_scale`
-in `Antihydra_Mahler_Associated_Action`: the word `1 0^(q-1)` has scale
+in [`Antihydra_Mahler_Associated_Action`](../../proofs/isabelle/integration/antihydra_mahler/integration_mahler/Antihydra_Mahler_Associated_Action.thy): the word `1 0^(q-1)` has scale
 `(3/2)^q`, offset minus that scale, and cap `min(9/4, scale/2)`. The
 research `SourceSafetyWorkspace.odd_zero_observer` obtains `q` from the
 shared source-root classifier before applying this observer formula. This
@@ -215,9 +219,9 @@ safety event: at `D=1` its exponent is 2, while `source_event` selects 1.
 Raw-source `-1/3` selection and transformed `9*M+c` selection remain distinct; neither
 the formula nor the tree theorem authenticates arbitrary higher-half sources.
 
-Run algebra has shared ownership: `Prefix_Effect` and
-`Dyadic_Prefix_Summary` handle signed prefix totals for the dyadic families;
-`Associated_Action_Pullback` handles chronological saturated affine actions.
+Run algebra has shared ownership: [`Prefix_Effect`](../../proofs/isabelle/shared/prefix_effect/core/Prefix_Effect.thy) and
+[`Dyadic_Prefix_Summary`](../../proofs/isabelle/shared/arithmetic/s_arithmetic/Dyadic_Prefix_Summary.thy) handle signed prefix totals for the dyadic families;
+[`Associated_Action_Pullback`](../../proofs/isabelle/integration/associated_actions/integration/Associated_Action_Pullback.thy) handles chronological saturated affine actions.
 Its `associated_action_dilation_tail` now supplies Mahler's expanding run law
 under scale at least one and nonnegative cap. Comma's translation guard uses
 the existing `repeated_prefix_minimum_closed` in that same theory. The
@@ -229,7 +233,7 @@ root crossings. The current source-cycle release establishes global branch
 safety and weighted queries for the source-20 stream in a separate proof.
 [Local root and row-port laws](../../proofs/isabelle/families/comma/shared/arithmetic/comma_vieta_root/Comma_Vieta_Root_Frame.thy) · [Source-cycle release theorem](../../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy)
 
-`Collatz_Reduced_Precision` additionally proves an upward high-fiber identity:
+[`Collatz_Reduced_Precision`](../../proofs/isabelle/integration/dyadic/integration_dyadic/Collatz_Reduced_Precision.thy) additionally proves an upward high-fiber identity:
 `source + 2^min(n,even_count(n,source)+1) * high` has the same complete finite
 branch/effect as `source`. Its exported safety corollaries reuse that equality.
 This theorem does not change Python's exact `(span,residue)` memo, prove an

@@ -1,5 +1,11 @@
 # Architecture and ownership
 
+A sequence query starts with a source, such as seed 120 for `2rev10`. Its
+first step reverses the digits to 21 and doubles them to 42. The source owner
+checks which exact shortcuts apply before a requested value or digit is read.
+
+## Package responsibilities
+
 The supported entry points live in `number_compiler.api`. Package-level exports
 are intentional API declarations, not compatibility dispatchers.
 
@@ -26,11 +32,15 @@ the exact source, applicable action, and scope of that reuse. See
 [release status](release-status.md) for the remaining construction and
 performance obligations.
 
+## Query reuse
+
 Each `NumberCompiler` instance can retain up to eight recent powered term
 owners by default. Repeated requests and compatible Collatz radix views can
 reuse those owners. Set `max_cached_terms=0` to disable this per-instance
 cache. DAG memory and shared process caches have separate accounting. Each
 standalone CLI invocation starts a new process. [Metrics reference](metrics.md)
+
+## Development and ownership checks
 
 Developer checks, independent proof construction, benchmarks and experiments
 live in regular `devtools` packages outside the production distribution.

@@ -1,5 +1,9 @@
 # Executable local reverse/add morphisms
 
+Reverse/add writes a number backward and adds it to the original. For example,
+12 becomes 33. A local morphism describes how a group of source digits changes
+the output and carry at a declared position.
+
 This note records a bounded local research design and the primitive carry
 projection it supports. The [reverse/add synthesis](../research/reverse-add.md)
 describes the current source-bound constructor and the remaining temporal
@@ -18,7 +22,7 @@ not discharge the whole-profile scheduler obligations listed below.
 
 ## Ownership and equality
 
-`ReverseActiveOutputArena` in `sequences/reverse_add/execution/active_output.py` owns
+`ReverseActiveOutputArena` in [`active_output.py`](../../src/number_compiler/sequences/reverse_add/execution/active_output.py) owns
 `CoordinateOutputMorphismID` values backed by reduced finite output functions.
 The output at one coordinate is a function into pair symbols `0..18`; its
 alpha, beta and nu projections are executable functions, as is its next

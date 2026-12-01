@@ -11,6 +11,8 @@ session building at a time under an aggregate 6-GiB process-tree guard; see [the
 Dated build results and historical validation limits are recorded in the
 [sprint records](index.md#sprint-history-and-provenance).
 
+## Reversal session scope
+
 The `Double_Reverse_Temporal_Refinement` session checks reflected SLP seams,
 normalization, block construction, emission and endpoints. Its endpoint theory
 derives odd and even physical values for `2rev10` and `5rev10` from admitted
@@ -93,7 +95,7 @@ production authority is the checked source-cycle release.
 
 `Associated_Action_Core` now depends directly on HOL. Its scalar algebra never
 needed the decimal temporal constructor. The optional
-`Source_Chart_Selector_Fusion` theory remains registered in
+[`Source_Chart_Selector_Fusion`](../proofs/isabelle/integration/decimal_reverse_add/integration_decimal/Source_Chart_Selector_Fusion.thy) theory remains registered in
 `Decimal_196_Integration`, with its original temporal dependencies. No theorem
 or aggregate acceptance target was removed.
 
@@ -184,13 +186,13 @@ The generator-macro continuation additionally checks
 `nonempty_generators_idempotent`, `f5_spatial_length_transport`,
 `f5_spatial_alphabet_card`, `f5_spatial_macros_closed`, and
 `f5_spatial_repeat_closed_form` in [Collatz_Harmonic_Ports](../proofs/isabelle/families/collatz/temporal_collatz/Collatz_Harmonic_Ports.thy). These use the
-shared `carry_then_apply` law, moved from `Reverse_196_Two_Port_Refinement`
+shared `carry_then_apply` law, moved from [`Reverse_196_Two_Port_Refinement`](../proofs/isabelle/families/reverse_add/reverse_residuals/Reverse_196_Two_Port_Refinement.thy)
 into `Reverse_Residuals` without changing its statement. Length-phase
 transport is part of the spatial macro contract; 17 effects at different
 lengths need not be the same set. Exact recursive occurrence minimization
 and temporal source-only construction are not consequences of these laws.
 
-Within `Reverse_Residuals`, `Reverse_Uniform_Runs` now proves demanded spatial
+Within `Reverse_Residuals`, [`Reverse_Uniform_Runs`](../proofs/isabelle/families/reverse_add/reverse_residuals/Reverse_Uniform_Runs.thy) now proves demanded spatial
 carry-run output/exit, chronological spatial joins and digit-emission refinement.
 The mapped implementation is the research Q95 plane evaluator. It does not
 prove the missing reverse temporal normalizer or authorize CLI admission.
@@ -203,7 +205,7 @@ suite:
   admission.
 - `Cylinder_Forcing_Automata` proves the local decimal forcing alphabet and
   residue-carry scan laws, plus the carry-SLP polynomial append/repetition
-  laws. `Reverse_Centered_Future_Grammar` also proves constant-run reset
+  laws. [`Reverse_Centered_Future_Grammar`](../proofs/isabelle/integration/temporal_cylinders/temporal_forcing/Reverse_Centered_Future_Grammar.thy) also proves constant-run reset
   idempotence, first-reset emission, signed-reset telescoping and the exact
   `(z-10)Q` correction, supporting direct recovery from residue boundaries.
   These statements concern supplied spatial runs; they do not prove the
@@ -222,7 +224,7 @@ suite:
 
 - `Collatz_Cylinder_Refinement` contains the finite cylinder, physical lift,
   cycle, source Hensel and inverse-three branches without the decimal temporal
-  constructor dependency. `Hensel_Cylinders` belongs to `Shared_S_Arithmetic`;
+  constructor dependency. [`Hensel_Cylinders`](../proofs/isabelle/shared/arithmetic/s_arithmetic/Hensel_Cylinders.thy) belongs to `Shared_S_Arithmetic`;
   Collatz no longer inherits `Reverse_Residuals` just to access that generic
   theory. Its source/admission assumptions remain unchanged.
 
@@ -233,7 +235,7 @@ session keeps `quick_and_dirty = false`, and theorem-level oracle audits remain
 part of the theory sources.
 
 Python reference code under `devtools` is independent evidence. The production
-import firewall in `tests/repository/test_proof_production_boundary.py` prevents
+[import firewall](../tests/repository/test_proof_production_boundary.py) prevents
 those references from becoming runtime dependencies. Failed powered-construction
 and cutover tests remain release blockers; the proof index does not reinterpret
 an arithmetic lemma as successful construction.
@@ -246,7 +248,7 @@ obligations it does not discharge. Its downstream family session is
 `Balanced_Dyadic_Integration`; validation evidence is recorded by source
 fingerprint in the weekly sprint.
 
-`Maximal_Run_Arithmetic` adds exact homogeneous Collatz and Antihydra run
+[`Maximal_Run_Arithmetic`](../proofs/isabelle/integration/dyadic/integration_dyadic/Maximal_Run_Arithmetic.thy) adds exact homogeneous Collatz and Antihydra run
 endpoints, source parity words and finite ledger guards to that session. The
 named zero-to-one event lemmas contract a run and its terminating branch with
 the exact endpoint and minimum prefix; no anonymous fiber supplies the source.
@@ -361,7 +363,7 @@ checks the supplied file and its index without executing a run.
 [Machine encoding](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Machine_Encoding.thy) ·
 [Physical release](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Physical_Release.thy)
 
-`Mahler_Safety_Cylinders` extends `Antihydra` with real fractional safety,
+[`Mahler_Safety_Cylinders`](../proofs/isabelle/integration/antihydra_mahler/mahler_safety/Mahler_Safety_Cylinders.thy) extends `Antihydra` with real fractional safety,
 64 exact six-step interval certificates, and explicit separation from ledger
 safety. Its integer orbit is the existing Antihydra source owner. It proves
 finite exclusions and necessary all-time conditions. The
@@ -397,26 +399,14 @@ transported high fiber. This theorem does not identify fractional safety with
 TM ledger safety. Python uses the shared production skew algebra, but full
 research-worklist/scheduler refinement remains open.
 
-[`Mahler_Conditional_Halt`](../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Conditional_Halt.thy)
-proves `mahler_z_safe_first_negative_ledger`. For a positive centered integer
-source `D` and a tail `0 ≤ t < 1/2`, all-time Z-safety of `D+t` implies a
-first negative ledger tick on that orbit from any finite initial balance. At a
-later Antihydra state with centered value `D = H−1`, an all-future Z-safe
-tail with integer part `D` has the same subsequent centered integer orbit.
-The finite-prefix safety bound and centered orbit equations establish this
-alignment. The negative-ledger theorem then applies to the remaining balance.
-`antihydra_z_safe_later_join_first_failure` states that result from a
-safe startup prefix, using the ledger actually remaining at the join.
-`antihydra_z_safe_live_join_terminal_shape` identifies the reachable section
-at the join and the exact head, tape, and clocks at the first literal F/0.
-A witness for the join and its entry time remain open.
-[Safe-prefix bounds](../proofs/isabelle/integration/antihydra_mahler/mahler_safety/Mahler_Safety_Cylinders.thy) ·
-[Conditional literal halt](../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Literal_Halt.thy)
-
-`mahler_bounded_gap_two_control` checks the finite example with `D=9`,
-`t=53/108`, and first negative tick 8 when the initial balance is 1.
-Z-number existence and the standard source-seven machine question remain
-open. [Research explanation](research/antihydra-mahler.md)
+The [Mahler_Conditional_Halt theory](../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Conditional_Halt.thy)
+proves `mahler_z_safe_first_negative_ledger` for a positive centered orbit,
+a finite initial balance and an all-future Z-safe real tail.
+The [literal halt theory](../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Literal_Halt.thy)
+connects a compatible live join to the first machine halt. The
+[research guide](research/antihydra-mahler.md#a-conditional-result-for-z-safe-orbits)
+explains the hypotheses, their connection to the machine, and the open
+source-seven question.
 
 The same session's `mahler_spatial_low_block_transport` and
 `antihydra_centered_spatial_low_block_transport` connect spatial multiply-by-three
@@ -503,10 +493,10 @@ controls. [CLI dispatch](cli.md#dyadic-residue-queries)
 
 ## Comma arithmetic and source-cycle release
 
-The `comma_source_cycle_release_checked` theorem checks the global root,
+The [`comma_source_cycle_release_checked` theorem](../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy) checks the global root,
 the unique source-20 stream, the ordered live cycle, the compiled writer, and
 the exact weighted cut and elapsed-step equations.
-[Release theory](../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy) · [Session registration](../proofs/isabelle/families/comma/source_cycle/ROOT)
+[Session registration](../proofs/isabelle/families/comma/source_cycle/ROOT)
 The registry binds the native export to its packaged source-cycle v4 artifact.
 The [Comma release gate](../devtools/cutovers/README.md) describes the guarded
 proof dependency, native export, and installed-wheel checks.

@@ -1,5 +1,9 @@
 # Shared arithmetic square tiles
 
+Fermat and Mersenne primality checks repeatedly square a number and keep a
+remainder. For instance, squaring 3 modulo 17 gives 9. A tile groups digits
+that can be processed together while retaining the carry at each boundary.
+
 Fermat and Mersenne folded square arithmetic shares one
 `ArithmeticTile`.  The tile stores one canonical `CyclotomicDigitBlock` in the
 full boundary quotient `X**w-sign`; family and width are its only independent

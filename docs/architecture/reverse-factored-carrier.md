@@ -1,5 +1,9 @@
 # Exact reverse/add carrier in three planes
 
+Reverse/add writes a number backward and adds it to the original. For example,
+12 becomes 33. This historical design stores each local pair sum in three
+smaller coordinated pieces so the next step can update those pieces together.
+
 Scope: **retained bounded research design, not the current production constructor**. Its algebra and experiments remain useful; descriptions of execution below refer to that historical prototype. The current [reverse/add synthesis](../research/reverse-add.md) identifies the implemented owner and unresolved temporal grammar.
 
 `FactoredReverseCarrier` stores a `TemporalCell` as three separately typed,
@@ -7,7 +11,7 @@ canonical grammar roots: domain, F5 value, and Boolean half. Source admission
 may import pair coefficients. Successor execution uses only the three small
 alphabets and never reconstructs a digit word or a 19-symbol pair field.
 
-The scalar laws have one owner in `decimal_pair_coordinates.py`. For
+The scalar laws have one owner in [`decimal_pair_coordinates.py`](../../src/number_compiler/arithmetic/formula/decimal_pair_coordinates.py). For
 `S = alpha + 5 beta + 10 nu`, the domain determines `nu`; EQ admits only
 `(alpha,beta)=(4,1)`, and LT/GT exclude that combination. Source fields must
 be symmetric and have an even middle coefficient when their width is odd.

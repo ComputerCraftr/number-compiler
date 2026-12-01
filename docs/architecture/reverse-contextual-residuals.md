@@ -1,5 +1,9 @@
 # Contextual reverse/add residuals
 
+Reverse/add writes a number backward and adds it to the original. For example,
+12 becomes 33. A residual groups local input values only when they give the same
+response for the observations and neighboring carries the consumer asks for.
+
 `ReverseContextualResidualArena` constructs consumer-relative residual functions
 from the exact local reverse/add morphism. Carries are derived by composing
 the existing domain actions with incoming carry zero. No independent carry
@@ -104,7 +108,7 @@ carry actions without expanding runs. Independent bounded checks agree with
 the literal pair step. The representation stays in the diagnostic oracle
 scope, and ordinary runs can still fragment.
 
-`Reverse_Uniform_Runs.thy` proves, for every positive length L,
+[`Reverse_Uniform_Runs.thy`](../../proofs/isabelle/families/reverse_add/reverse_residuals/Reverse_Uniform_Runs.thy) proves, for every positive length L,
 `2^L -> 4^L -> 8^L -> 16^L -> 7 14^(L-1) 7`, where powers denote counted
 pair coefficients. The domains are LT, LT, LT, GT. In particular decimal
 digit 8 has pair coefficient 16, so it is GT. The theorem includes the
@@ -121,7 +125,7 @@ This helper rejects successor indices outside the supplied universe. It does
 not certify that a caller supplied every arithmetic state or labeled forbidden
 ports correctly. `compile_chain` retains its finite-continuation contract; it
 does not silently gain an unbounded certificate from this helper.
-`Reverse_Contextual_Fixed_Point.thy` proves that equality of stable signatures
+[`Reverse_Contextual_Fixed_Point.thy`](../../proofs/isabelle/families/reverse_add/reverse_residuals/Reverse_Contextual_Fixed_Point.thy) proves that equality of stable signatures
 preserves all finite admitted continuation observations, including next-context
 and next-residual classes. The complete 196 graph and its stability premise
 remain to be constructed and discharged.

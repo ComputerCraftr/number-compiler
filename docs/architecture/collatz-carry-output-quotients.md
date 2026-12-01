@@ -1,5 +1,9 @@
 # Collatz radix-64 carry/output quotients
 
+A Collatz step halves an even number and replaces an odd number by three times
+it plus one. For example, 3 goes to 10, then 5. This note describes how groups
+of base-64 digits carry the intermediate arithmetic across column boundaries.
+
 The radix-64 sentinel evaluator derives multiplication carry from the five
 carry domains, then exposes separate directional value views. Symbolic output
 functions compose through the existing reduced finite-function arena. The
@@ -18,8 +22,8 @@ o  = 3*d + epsilon
 epsilon = c - 64*c'
 ```
 
-`collatz_output_quotient.py` uses the generic ternary digit carry law in
-`collatz_carry_wires.py` as the canonical owner of dyadic action tables.
+[`collatz_output_quotient.py`](../../src/number_compiler/arithmetic/carry/collatz_output_quotient.py) uses the generic ternary digit carry law in
+[`collatz_carry_wires.py`](../../src/number_compiler/arithmetic/carry/collatz_carry_wires.py) as the canonical owner of dyadic action tables.
 At radix64 this agrees with the existing two-wire factorization. Fixed
 primitive tables contain no source bindings or temporal state. The nine
 corrections are `-128,-127,-126,-64,-63,-62,0,1,2`.
