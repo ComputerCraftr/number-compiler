@@ -17,7 +17,13 @@ from number_compiler.sequences.collatz.carry_boundary.terminal_preimage import (
 )
 
 
-def first_collatz_one(seed: int, *, max_steps: int, max_state_bits: int) -> int:
+def first_collatz_one(
+    seed: int,
+    *,
+    max_steps: int,
+    max_state_bits: int,
+    ledger: ResourceLedger | None = None,
+) -> int:
     """Return the first physical tick reaching one, or refuse outside the budget.
 
     The arithmetic state, physical clock and bounded action workspace are the
@@ -29,10 +35,18 @@ def first_collatz_one(seed: int, *, max_steps: int, max_state_bits: int) -> int:
     width_limit = require_integer(max_state_bits, "--max-state-bits", 1)
     if current.bit_length() > width_limit:
         raise ValueError("Collatz source exceeds --max-state-bits")
+    if ledger is None:
+        ledger = ResourceLedger(10_000, 20_000)
+    elif (
+        ledger.max_nodes is None
+        or ledger.max_nodes > 10_000
+        or ledger.max_cache_entries is None
+        or ledger.max_cache_entries > 20_000
+    ):
+        raise ValueError("Collatz first-hit ledger exceeds its resource limits")
     if current == 1:
+        ledger.bump("collatz_first_hit_physical_ticks", 0)
         return 0
-
-    ledger = ResourceLedger(10_000, 20_000)
     scratch = RunArithmeticWorkspace.for_ledger(ledger, "collatz_first_hit")
     ticks = 0
     with scratch.scope(), BoundaryActionTemplateMemo(ledger) as templates:
@@ -57,11 +71,17 @@ def first_collatz_one(seed: int, *, max_steps: int, max_state_bits: int) -> int:
                         > width_limit
                     ):
                         raise ValueError("Collatz state exceeds --max-state-bits")
+                    ledger.bump("collatz_first_hit_terminal_actions")
+                    ledger.bump(
+                        "collatz_first_hit_physical_ticks", terminal.physical_ticks
+                    )
                     return ticks + terminal.physical_ticks
             else:
                 divisions = min(v2_positive(current), remaining)
                 current >>= divisions
                 ticks += divisions
+                ledger.bump("collatz_first_hit_halving_actions")
+                ledger.bump("collatz_first_hit_physical_ticks", divisions)
                 continue
 
             def preflight(steps: int, source_width: int = current.bit_length()) -> None:
@@ -79,6 +99,8 @@ def first_collatz_one(seed: int, *, max_steps: int, max_state_bits: int) -> int:
                 if endpoint > 4 and current.bit_length() + width.maximum <= width_limit:
                     current = endpoint
                     ticks += elapsed
+                    ledger.bump("collatz_first_hit_segment_actions")
+                    ledger.bump("collatz_first_hit_physical_ticks", elapsed)
                     continue
 
             # One physical odd step is exact and cannot visit one for current > 1.
@@ -87,4 +109,6 @@ def first_collatz_one(seed: int, *, max_steps: int, max_state_bits: int) -> int:
                 raise ValueError("Collatz state exceeds --max-state-bits")
             current = raw
             ticks += 1
+            ledger.bump("collatz_first_hit_odd_actions")
+            ledger.bump("collatz_first_hit_physical_ticks")
     return ticks

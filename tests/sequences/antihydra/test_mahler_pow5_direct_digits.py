@@ -117,3 +117,13 @@ def test_source_limit_and_budget_are_checked() -> None:
         with pytest.raises(BlockContextBudgetExceeded, match="node budget"):
             source.row_digits(10, max_bits=100)
     assert ledger.nodes == ledger.entries == 0
+
+
+def test_direct_helper_exposes_issuance_on_supplied_ledger() -> None:
+    ledger = ResourceLedger()
+    assert pow5_row_digits(13, max_bits=40, ledger=ledger) == b"1220703125"
+    assert ledger.counters["mahler_cf_direct_row_issuances"] == 1
+    assert ledger.counters.get("mahler_cf_direct_row_tile_hits", 0) == 0
+    assert ledger.nodes == ledger.entries == 0
+    with pytest.raises(BlockContextBudgetExceeded):
+        pow5_row_digits(13, max_bits=40, ledger=ResourceLedger(max_nodes=0))

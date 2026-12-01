@@ -196,7 +196,11 @@ class Pow5DigitReceiver:
 
 
 def pow5_row_digits(
-    exponent: int, *, max_bits: int, shared_cache: bool = True
+    exponent: int,
+    *,
+    max_bits: int,
+    shared_cache: bool = True,
+    ledger: ResourceLedger | None = None,
 ) -> bytes:
     """Project one bounded row through the ordered source's digit receiver."""
     from number_compiler.sequences.antihydra.mahler_pow5_ordered_blocks import (
@@ -204,6 +208,8 @@ def pow5_row_digits(
     )
 
     with Pow5OrderedBlockSource(
-        ResourceLedger(), reciprocal=True, shared_cache=shared_cache
+        ResourceLedger() if ledger is None else ledger,
+        reciprocal=True,
+        shared_cache=shared_cache,
     ) as source:
         return source.row_digits(exponent, max_bits=max_bits)
