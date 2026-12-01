@@ -91,6 +91,8 @@ class ProjectionMetrics:
     prime_scheduler_counters: tuple[tuple[str, int], ...] | None = None
     prime_birth_innovation_collapses: int | None = None
     prime_birth_innovation_stages: int | None = None
+    prime_native_work: int | None = None
+    prime_native_peak_rows: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

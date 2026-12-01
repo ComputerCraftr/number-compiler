@@ -220,6 +220,18 @@ class BalancedCountOwner:
             self.close()
             raise
 
+    def record_retention(self) -> None:
+        """Publish request-end native occupancy and basis high water."""
+        ledger = self._dag.ledger
+        ledger.bump(
+            _prime_keys.PRIME_BALANCED_RETAINED_PROFILE_ROWS,
+            self.rows - self.cache_rows,
+        )
+        ledger.bump(_prime_keys.PRIME_BALANCED_RETAINED_TERMINAL_ROWS, self.cache_rows)
+        ledger.bump(
+            _prime_keys.PRIME_BALANCED_PEAK_BASIS_PRIMES, self.peak_basis_primes
+        )
+
     def close(self) -> None:
         if self._session is None:
             return

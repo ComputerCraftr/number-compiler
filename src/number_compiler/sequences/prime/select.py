@@ -95,7 +95,7 @@ class PrimeRankSelectMetrics:
     shared_cache_misses: int = 0
     shared_cache_entries: int | None = None
     shared_cache_bytes: int | None = None
-    request_allocations: int = 0
+    request_allocations: int | None = None  # No cumulative allocation instrument.
     shared_cache_evictions: int = 0
     shared_cache_bypasses: int = 0
     shared_cache_publications: int = 0
@@ -854,17 +854,7 @@ def _nth_prime_at_or_after(
         native = context._balanced_owner
         native_rows = native.rows if native is not None else 0
         if native is not None:
-            dag.ledger.bump(_prime_keys.PRIME_BALANCED_PEAK_ROWS, native.peak_rows)
-            dag.ledger.bump(
-                _prime_keys.PRIME_BALANCED_RETAINED_PROFILE_ROWS,
-                native.rows - native.cache_rows,
-            )
-            dag.ledger.bump(
-                _prime_keys.PRIME_BALANCED_RETAINED_TERMINAL_ROWS, native.cache_rows
-            )
-            dag.ledger.bump(
-                _prime_keys.PRIME_BALANCED_PEAK_BASIS_PRIMES, native.peak_basis_primes
-            )
+            native.record_retention()
         context.publish()
         (
             shared_hits,
@@ -884,12 +874,7 @@ def _nth_prime_at_or_after(
             descents,
             len(dag.memo),
             dag.cache_hits,
-            max(
-                dag.factor_count,
-                max(native.peak_basis_primes, native.fixed_stages)
-                if native is not None
-                else 0,
-            ),
+            dag.factor_count,
             context.discovery_queries,
             dag.peak_pending_frames,
             len(dag.memo) + len(dag.progression_memo) + dag.factor_count + native_rows,
@@ -899,7 +884,7 @@ def _nth_prime_at_or_after(
             shared_misses,
             shared_entries,
             shared_bytes,
-            len(dag.memo) + len(dag.progression_memo) + dag.factor_count + native_rows,
+            None,
             shared_evictions,
             shared_bypasses,
             shared_publications,

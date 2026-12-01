@@ -59,5 +59,7 @@ def project(compiler: NumberCompiler, query: PrimeTermQuery) -> ProjectedNumberT
             prime_scheduler_counters=metrics.scheduler_counters,
             prime_birth_innovation_collapses=metrics.innovation_collapses,
             prime_birth_innovation_stages=metrics.innovation_stages,
+            prime_native_work=metrics.native_work,
+            prime_native_peak_rows=metrics.native_peak_rows,
         ),
     )
