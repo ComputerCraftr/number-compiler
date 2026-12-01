@@ -1,0 +1,164 @@
+"""Selected width changes from ordered source ports and literal decimal controls."""
+
+from __future__ import annotations
+
+from random import Random
+from unittest.mock import patch
+
+import pytest
+
+from number_compiler.arithmetic.automata.hasse_phase import (
+    LucasPhaseDemand,
+    WidthChannel,
+)
+from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.sequences.reverse_add.admission.source_workspace import (
+    ReverseSourceImageWorkspace,
+)
+from number_compiler.sequences.reverse_add.carry_boundary.q19_ordered_gram import (
+    Q19OrderedGramAction,
+)
+from number_compiler.sequences.reverse_add.execution.selected_pair_width import (
+    selected_pair_width,
+    selected_pair_width_from_source,
+)
+
+
+def literal_births(seed: int, horizon: int) -> tuple[int, ...]:
+    births = []
+    for _ in range(horizon):
+        source_width = len(str(seed))
+        seed += int(str(seed)[::-1])
+        births.append(len(str(seed)) - source_width)
+    return tuple(births)
+
+
+def gram_pair(symbol: int) -> Q19OrderedGramAction:
+    atom = Q19OrderedGramAction.atom(symbol, 1, 1_000_000_007, 3)
+    return atom.then(atom)
+
+
+def test_equal_current_gram_does_not_authenticate_successor() -> None:
+    # Both source pair fields are LT/LT, with the same ordered inlet and
+    # outlet action. Their exact next pair fields land on opposite reset sides.
+    assert gram_pair(4) == gram_pair(5)
+    assert 40 + int(str(40)[::-1]) == 44
+    assert 50 + int(str(50)[::-1]) == 55
+    assert gram_pair(8) != gram_pair(10)
+    assert (1 + int("01"[::-1])) == 11
+    assert (1 + int(str(1)[::-1])) == 2
+
+
+@pytest.mark.parametrize("seed", [0, 1, 10, 19, 40, 50, 59, 196, 599, 999, 10001])
+def test_two_step_selected_births_match_literal_without_images(seed: int) -> None:
+    births = literal_births(seed, 2)
+    for horizon in range(3):
+        for required in range(4):
+            for forbidden in range(4):
+                if required & forbidden:
+                    continue
+                demand = LucasPhaseDemand(horizon, required, forbidden)
+                expected = (
+                    sum(births[t] for t in range(horizon) if demand.contains(t)) % 9
+                )
+                for channel in WidthChannel:
+                    with patch.object(
+                        ReverseSourceImageWorkspace,
+                        "_demanded_image",
+                        side_effect=AssertionError(
+                            "selected width opened a child image"
+                        ),
+                    ):
+                        got = selected_pair_width(
+                            seed,
+                            demand,
+                            channel,
+                            max_steps=2,
+                            max_state_bits=1024,
+                        )
+                    assert got.residue_mod9 == (
+                        0 if channel is WidthChannel.SHRINK else expected
+                    )
+                    assert got.physical_post_admission_steps == 0
+
+
+def test_two_step_ports_keep_birth_alignment_and_retire_cleanly() -> None:
+    rng = Random(1902)
+    for _ in range(120):
+        seed = rng.randrange(10**12)
+        demand = LucasPhaseDemand(2, 1, 0)
+        ledger = ResourceLedger()
+        source = ReverseSourceImageWorkspace(ledger, seed, 2)
+        try:
+            with patch.object(
+                ReverseSourceImageWorkspace,
+                "_demanded_image",
+                side_effect=AssertionError("opened a child image"),
+            ):
+                result = selected_pair_width_from_source(
+                    source, demand, WidthChannel.BIRTH, max_steps=2
+                )
+            assert result.residue_mod9 == literal_births(seed, 2)[1]
+            assert result.physical_admission_steps == 2
+            assert source.adapter.published_ports is not None
+            assert source.adapter.published_ports.ledger is ledger
+            assert source._image is None
+        finally:
+            source.dispose()
+        assert ledger.entries == ledger.nodes == 0
+
+
+def test_selected_width_refuses_unissued_successor_and_mutated_source() -> None:
+    demand = LucasPhaseDemand(3, 0, 0)
+    assert (
+        selected_pair_width(
+            196, demand, WidthChannel.BIRTH, max_steps=8, max_state_bits=128
+        ).residue_mod9
+        is None
+    )
+    assert (
+        selected_pair_width(
+            196,
+            LucasPhaseDemand(2),
+            WidthChannel.BIRTH,
+            max_steps=1,
+            max_state_bits=128,
+        ).residue_mod9
+        is None
+    )
+    assert (
+        selected_pair_width(
+            196, LucasPhaseDemand(1), WidthChannel.BIRTH, max_steps=2, max_state_bits=2
+        ).residue_mod9
+        is None
+    )
+    assert (
+        selected_pair_width(
+            196,
+            LucasPhaseDemand(10**100, 5, 16),
+            WidthChannel.SHRINK,
+            max_steps=0,
+            max_state_bits=128,
+        ).residue_mod9
+        == 0
+    )
+    horizon = 10**100
+    forbidden_high = ((1 << (horizon - 1).bit_length()) - 1) & ~1
+    selected = LucasPhaseDemand(horizon, 0, forbidden_high)
+    result = selected_pair_width(
+        599, selected, WidthChannel.BIRTH, max_steps=2, max_state_bits=128
+    )
+    assert result.residue_mod9 == sum(literal_births(599, 2))
+    assert result.physical_admission_steps == 2
+
+    ledger = ResourceLedger()
+    source = ReverseSourceImageWorkspace(ledger, 599, 2)
+    try:
+        source.steps = 1
+        with pytest.raises(ValueError, match="binding"):
+            selected_pair_width_from_source(
+                source, LucasPhaseDemand(2), WidthChannel.BIRTH, max_steps=2
+            )
+        source.steps = 2
+    finally:
+        source.dispose()
