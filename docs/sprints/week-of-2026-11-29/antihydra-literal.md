@@ -55,6 +55,36 @@ arithmetic values, startup and both parity branches. Independent literal
 controls covered the exact F/0 time and tape. Local receipts are in
 `antihydra-literal-bridge-20261130`.
 
+## November 30 physical receipt and conditional terminal shape
+
+Isabelle checks all twelve compact instructions and the first-visit state
+labels and rightward orientation. The quotient-clock proof makes the
+admitted parity word's polynomial agree with literal return time. The
+terminal theorem gives the first F/0 head, tape and clocks, including
+when a compatible all-future Z-safe tail joins a reachable section and
+the actual remaining ledger subsequently goes negative.
+[Machine convention](../../../proofs/isabelle/families/antihydra/antihydra/Antihydra_Machine_Encoding.thy) ·
+[Quotient-clock proof](../../../proofs/isabelle/families/antihydra/antihydra/Antihydra_Physical_Cylinder.thy) ·
+[Conditional terminal theorem](../../../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Literal_Halt.thy)
+
+The new physical-v1 export covers blank-start return three. The head is at
+cell 17 in state E reading a blank after 201 left and 218 right moves.
+The ledger is 6 and the value is 27. The verifier checks the machine,
+proof and requested index against the exact kernel export without running
+the machine. The existing arithmetic-v1 export continues to cover the
+total arithmetic sequence.
+[Physical release theorem](../../../proofs/isabelle/families/antihydra/antihydra/Antihydra_Physical_Release.thy) ·
+[Installed CLI contract](../../cli.md#antihydra-arithmetic-and-physical-observations)
+
+At `c9062444`, the registered Antihydra and Mahler selection and proof-index
+audit passed. The arithmetic and physical exports matched the packaged bytes.
+The guarded selection passed 280 tests. Fresh Linux x86-64 native and pure
+wheel gates passed, including both CLI entry points and refusal of altered
+machine, index, value, head, clock or proof fields. The targeted Antihydra
+P0 selection passed two checks and failed the existing source-seven
+non-halting certificate check. The finite receipt leaves the all-time gate
+open. Local evidence is in `antihydra-physical-release-20261130`.
+
 ## Remaining work
 
 Existence and timing of a live all-future Z-safe join, existence of a
