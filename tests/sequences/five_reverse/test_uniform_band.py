@@ -71,8 +71,12 @@ def test_same_source_core_supports_distinct_contexts_and_successor() -> None:
                 first.resource_ledger.counters["five_reverse_uniform_band_symbols"]
                 >= 768
             )
-        with FiveReverseTerm(target, 1, max_steps=1, max_state_bits=4096) as second:
-            assert second.materialize(max_bits=4096) == _literal(source, 33)
+        with FiveReverseTerm(target, 8, max_steps=8, max_state_bits=4096) as second:
+            assert second.materialize(max_bits=4096) == _literal(source, 40)
+            assert (
+                second.resource_ledger.counters["five_reverse_uniform_band_actions"]
+                == 1
+            )
 
 
 @pytest.mark.parametrize("digit", "123456789")

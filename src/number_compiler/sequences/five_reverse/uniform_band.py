@@ -47,7 +47,7 @@ def uniform_band_endpoint(
     # physical width after reversal drops low zeros. Tighter budgets fall back.
     if (3322 * (width_bound + steps + 1) + 999) // 1000 > term.max_state_bits:
         return None
-    sample = f"{source % 10**40:040d}"[:24]
+    sample = f"{source % 10**96:096d}"[:24]
     if sample[0] == "0" or sample != sample[0] * len(sample):
         return None
 
@@ -62,7 +62,7 @@ def uniform_band_endpoint(
                 return None
             begin = len(digits[:middle].rstrip(marker))
             end = len(digits) - len(digits[middle:].lstrip(marker))
-            if begin > 8 or len(digits) - end > 8 or end - begin <= steps + 4:
+            if begin > 64 or len(digits) - end > 64 or end - begin <= steps + 4:
                 return None
             high, low = digits[:begin], digits[end:]
             value = ord(marker) - 48
