@@ -273,6 +273,8 @@ class TemporalCommaWork:
     index_round_hits: int | None = None
     index_round_decodes: int | None = None
     source_clock_cache_hits: int | None = None
+    source_entry_receipt_read_bytes: int | None = None
+    source_entry_receipt_admissions: int | None = None
     writer_completions: int | None = None
     resolved_value_hits: int | None = None
     decimal_admissions: int | None = None
@@ -327,6 +329,12 @@ class TemporalCommaWork:
             index_round_decodes=_count(counters, _comma_keys.COMMA_INDEX_ROUND_DECODES),
             source_clock_cache_hits=_count(
                 counters, _comma_keys.COMMA_SOURCE_CLOCK_CACHE_HITS
+            ),
+            source_entry_receipt_read_bytes=_count(
+                counters, _comma_keys.COMMA_SOURCE_ENTRY_RECEIPT_READ_BYTES
+            ),
+            source_entry_receipt_admissions=_count(
+                counters, _comma_keys.COMMA_SOURCE_ENTRY_RECEIPT_ADMISSIONS
             ),
             writer_completions=_count(counters, _comma_keys.COMMA_WRITER_COMPLETIONS),
             resolved_value_hits=_count(counters, _comma_keys.COMMA_RESOLVED_VALUE_HITS),

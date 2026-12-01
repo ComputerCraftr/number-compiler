@@ -356,7 +356,7 @@ def source_cycle_entry_cut(
             charge_bits,
         ):
             return None
-        if _checked_scoped_entry_release():
+        if _checked_scoped_entry_release(source, charge_work, charge_bits):
             sector = _scoped_entry_sector(source, charge_work)
             origin, scale, constant = None, None, None
         else:
@@ -388,14 +388,17 @@ def source_cycle_entry_cut(
         return result
 
 
-def _checked_scoped_entry_release() -> bool:
-    """Use the scoped source action only when the release owns its proof."""
-    from number_compiler.sequences.comma.source_cycle_store import (
-        registered_source_cycle_release,
+def _checked_scoped_entry_release(
+    source: _IndexedSourceCycle, charge_work: Charge, charge_bits: Charge
+) -> bool:
+    """Require the separate scoped theorem receipt under this source lease."""
+    from number_compiler.sequences.comma.source_entry_receipt import (
+        issued_source_entry_receipt,
     )
 
-    admission = registered_source_cycle_release()
-    return admission is not None and "scoped_entry_return_v1" in admission.claims
+    return issued_source_entry_receipt(
+        source, charge_work=charge_work, charge_bits=charge_bits
+    )
 
 
 def _scoped_entry_sector(

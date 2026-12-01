@@ -1,0 +1,120 @@
+"""Fail-closed scoped Entry receipt checks at the source lease boundary."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+
+from devtools.checks.comma_source_entry_export import verify_entry_native_export
+from number_compiler.sequences.comma.cycle_entry_readout import ScaledEntryOffset
+from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
+from number_compiler.sequences.comma.source_entry_receipt import (
+    SOURCE_ENTRY_SHA256,
+    issued_source_entry_receipt,
+    verify_source_entry_receipt,
+)
+
+SOURCE = "3729d457bd0e07952f1bee8d5366bb21bbcc33560b224f71f075445fac4722dc"
+
+
+def _receipt() -> bytes:
+    packet = {
+        "schema": "comma-source-entry-v1",
+        "source_cycle_sha256": SOURCE,
+        "cycle_origin": ["N", 2, 10],
+        "row": ["Z", 8, 1],
+        "row_crossings": 9,
+        "crossing": 4,
+        "entry": ["Entry", 1, 0, 3],
+        "exponent": 929,
+        "cycle_decades": 924,
+        "proof": {
+            "session": "Comma_Source_Entry_Release",
+            "theorem": "Comma_Source_Entry_Release.comma_source_entry_release_checked",
+        },
+    }
+    return (json.dumps(packet, separators=(",", ":")) + "\n").encode("ascii")
+
+
+def test_receipt_rejects_foreign_source_and_mutated_fields() -> None:
+    payload = _receipt()
+    verify_source_entry_receipt(payload, SOURCE)
+    with pytest.raises(PermissionError, match="source or theorem"):
+        verify_source_entry_receipt(payload, "0" * 64)
+    for old, new in (
+        (b'"crossing":4', b'"crossing":5'),
+        (b'"exponent":929', b'"exponent":928'),
+        (b'"cycle_decades":924', b'"cycle_decades":923'),
+        (b'"Z",8,1', b'"N",8,1'),
+        (b"comma_source_entry_release_checked", b"foreign_theorem"),
+    ):
+        assert old in payload
+        with pytest.raises(PermissionError, match="native export"):
+            verify_source_entry_receipt(payload.replace(old, new), SOURCE)
+    with pytest.raises(PermissionError, match="resource bound"):
+        verify_source_entry_receipt(payload + b" " * 4096, SOURCE)
+
+
+def test_receipt_gates_five_block_cut_and_fails_closed(tmp_path: Path) -> None:
+    owner = RankFreeCommaTerm(1, shared_cache=False)
+    try:
+        owner.require_certified_public_prefix()
+        assert owner._lease is not None
+        source = owner._lease._store._require(owner._lease)
+        root = tmp_path / "root"
+        asset = root / "kernels" / "comma_source_entry_v1.json"
+        asset.parent.mkdir(parents=True)
+        with patch(
+            "number_compiler.sequences.comma.source_entry_receipt.files",
+            return_value=root,
+        ):
+            assert not issued_source_entry_receipt(
+                source, charge_work=owner._charge, charge_bits=owner._charge_bits
+            )
+            assert "comma_source_entry_receipt_admissions" not in owner.ledger.counters
+            asset.write_bytes(_receipt())
+            assert not issued_source_entry_receipt(
+                source, charge_work=owner._charge, charge_bits=owner._charge_bits
+            )
+            with patch(
+                "number_compiler.sequences.comma.source_entry_receipt._REGISTERED_SOURCE_ENTRY_RECEIPTS",
+                frozenset({SOURCE_ENTRY_SHA256}),
+            ):
+                cut = owner._lease.cycle_entry_cut(
+                    2,
+                    ScaledEntryOffset(3, 50, -7),
+                    charge_work=owner._charge,
+                    charge_bits=owner._charge_bits,
+                )
+            assert cut is not None and cut.base_clock is None
+            assert owner.ledger.counters["comma_source_entry_receipt_admissions"] == 1
+            assert owner.ledger.counters["comma_source_entry_receipt_read_bytes"] == 758
+            assert owner.ledger.counters["comma_index_round_decodes"] == 5
+            assert owner.ledger.counters["comma_work"] < 10_000
+            asset.write_bytes(_receipt().replace(b'"crossing":4', b'"crossing":5'))
+            with pytest.raises(PermissionError, match="native export"):
+                owner._lease.cycle_entry_cut(
+                    3,
+                    ScaledEntryOffset(3, 50, -7),
+                    charge_work=owner._charge,
+                    charge_bits=owner._charge_bits,
+                )
+    finally:
+        owner.close()
+
+
+def test_native_export_and_package_must_match(tmp_path: Path) -> None:
+    native = tmp_path / "native" / "comma" / "source-entry-v1.json"
+    native.parent.mkdir(parents=True)
+    package = tmp_path / "package.json"
+    native.write_bytes(_receipt())
+    package.write_bytes(native.read_bytes())
+    assert (
+        verify_entry_native_export(tmp_path / "native", package) == SOURCE_ENTRY_SHA256
+    )
+    package.write_bytes(_receipt().replace(b'"exponent":929', b'"exponent":928'))
+    with pytest.raises(ValueError, match="differs"):
+        verify_entry_native_export(tmp_path / "native", package)
