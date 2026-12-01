@@ -78,6 +78,13 @@ terminal. The session exports the checked source and phase values. The
 release runner compares the native export with the packaged receipt, and
 the installed gate checks the signed specialization and its work counters.
 
+The [Fermat tripling root theory](../proofs/isabelle/integration/etale/tripling_roots/Fermat_Tripling_Roots.thy)
+checks the exact base-three starting residue at each admitted matrix index.
+The release gate compares the checked export with the wheel resource. The
+bounded matrix query then powers ordinary tripling and reports the canonical
+endpoint and requested low wrap quotient. The root receipt concerns the
+matrix source, and the primality receipts have separate owners.
+
 [`Fermat_Joint_Character`](../proofs/isabelle/integration/etale/joint_character/Fermat_Joint_Character.thy)
 checks the F4 joint anchor and the F5 and F6 projected root identities.
 The compositeness proof raises the identity to kill the signed rotation

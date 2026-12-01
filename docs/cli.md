@@ -544,17 +544,20 @@ primality certificate. Both support bounded horizons through 4,096 steps.
 For Fermat indices 0–8, `--temporal-matrix-kind negacyclic` projects the
 selected source through up to 4,096 ordinary tripling ticks in the ring
 modulo `2^W + 1`, where `W = 2^index`. The source fixes the width, so this
-view takes no digit-position option and has no chronological trace.
+view takes no digit-position option and has no chronological trace. The
+installed package reads the checked base-three starting residue for the
+selected index from the [root proof export](../proofs/isabelle/integration/etale/tripling_roots/Fermat_Tripling_Roots.thy).
 
 ```sh
 number-compiler fermat --nth 2 --no-value --info temporal.matrix \
   --temporal-matrix-kind negacyclic --temporal-matrix-steps 3 --format json
 ```
 
-The packet includes the canonical endpoint and the low 32 bits of the wrap
-quotient calculated from the canonical tick-zero residue. It also includes
-the initial signed inlet split. Raw carry from the unreduced integer is
-reported as null, and the packet carries no primality authority.
+The packet gives the canonical endpoint, the low 32 bits of the wrap
+quotient measured from the tick-zero residue, and the signed inlet split.
+At index 2 the starting residue is 16. After three triplings, dividing
+`16 × 27` by 17 gives quotient 25 and endpoint 7. The packet's proof scope
+is this arithmetic observation. Primality uses separate evidence.
 
 `fermat --info number-theory.primality --ordered-carry-windows` adds fixed,
 ordered carry samples from the terminal physical-tripling source for Fermat

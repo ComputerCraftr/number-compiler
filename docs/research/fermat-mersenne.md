@@ -120,17 +120,27 @@ compositeness and leaves a separate factor request available.
 The supplied-fold API asks for an exact span of output bits and carries.
 It checks the original coefficient source and reads the carry entering
 the first column. Each column then emits its bit and passes the next
-carry forward. The closed cyclic seam and the exceptional negacyclic
-minus-one digit retain their own conventions.
-[Signed carry owner](../../src/number_compiler/arithmetic/carry/signed_weighted_carry.py)
+carry forward. In a Mersenne fold the outgoing carry equals the inlet.
+In a Fermat fold it equals the negative inlet, and the exceptional
+minus-one digit appears at the first column.
+[Supplied-fold projection](../../src/number_compiler/sequences/power_numbers/signed_fold.py) · [Signed carry law](../../src/number_compiler/arithmetic/carry/signed_weighted_carry.py)
 
-The triangular carry projection requires an exact source lift and signed
-carries at its cuts. For `F_7`, the scaled `G` defect has the same five-bit
-coefficients at levels 6 and 7, but the corresponding wrapped residues
-have low bits 8 and 14. This finite coincidence cannot supply the
-receiving seam. The existing tripling matrix starts from a different
-source, a power of 3, and returns the exact canonical residues and quotient.
-[Literal counterexample](../../tests/sequences/power_numbers/test_fermat_joint_character.py)
+The Python method `power_stable_unwrapped_radix_port` returns a constant
+six-bit output over a guarded interval. The Fermat source is 1 modulo 64
+from level four. The Mersenne source is 2 modulo 64 from level two. For
+example, the Mersenne low square starts with the coefficients `−2, 0, 1`.
+The first two columns each pass a carry of −1. The interval must stay
+below the candidate's wrap boundary throughout.
+[Stationary radix owner](../../src/number_compiler/sequences/power_numbers/source_matrix.py)
+
+The bounded Fermat tripling matrix starts from a checked power of 3 modulo
+the candidate. It multiplies the source by 3 for the requested number of
+ticks, then reports the canonical endpoint and low bits of the quotient.
+The receipt covers indices 0–8. At other source levels an exact carry lift
+still needs its own evidence. For `F_7`, the scaled `G` defect has the same
+five-bit coefficients at levels 6 and 7, while the corresponding wrapped
+residues have low bits 8 and 14. This difference affects the carry at a cut.
+[Checked roots](../../proofs/isabelle/integration/etale/tripling_roots/Fermat_Tripling_Roots.thy) · [Literal counterexample](../../tests/sequences/power_numbers/test_fermat_joint_character.py)
 
 A general compact evaluator still needs candidate-derived, source-clock-bound
 transverse information, equality to the indexed criterion, and a construction
