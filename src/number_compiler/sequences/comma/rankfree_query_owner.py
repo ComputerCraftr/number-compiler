@@ -9,7 +9,11 @@ from number_compiler.arithmetic.contracts.block_effect import BlockContextBudget
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.contracts.unresolved_term import UnresolvedSequenceTerm
 from number_compiler.arithmetic.fields.radix import iter_digits_lsd
-from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
+from number_compiler.resources.ledger import (
+    LedgerReservation,
+    OwnedMemo,
+    ResourceLedger,
+)
 from number_compiler.resources.metric_keys import comma as comma_keys
 from number_compiler.resources.output_stream_metrics import (
     initialize_output_stream_metrics,
@@ -43,6 +47,15 @@ _COLLAR_BITS = 256
 _ZERO_WORD = (0,) * 16
 _NINE_WORD = (9,) * 16
 _MIN_SPATIAL_INDEX_BITS = 192
+_AFFINE_TILE_CAPACITY = 32
+
+
+def _unpack_decimal_word(word: int) -> tuple[int, ...]:
+    if word == 0:
+        return _ZERO_WORD
+    if word == 0x9999999999999999:
+        return _NINE_WORD
+    return tuple((word >> (4 * offset)) & 15 for offset in range(16))
 
 
 def _decimal_coordinates(
@@ -108,6 +121,7 @@ class RankFreeCommaTerm:
         self._decimal_cut: DecimalSourceCut | None = None
         self._decimal_view: DecimalCollar | EntryOffsetCut | None = None
         self._decimal_authority: tuple[object, ...] | None = None
+        self._affine_tiles: OwnedMemo[int, int] | None = None
         self._closed = False
         self._active_streams = 0
 
@@ -467,11 +481,7 @@ class RankFreeCommaTerm:
                 if count == 16:
                     word = view.packed16(start)
                     self.ledger.bump(comma_keys.COMMA_DECIMAL_PACKED_BANDS)
-                    if word == 0:
-                        return _ZERO_WORD
-                    if word == 0x9999999999999999:
-                        return _NINE_WORD
-                    return tuple((word >> (4 * offset)) & 15 for offset in range(16))
+                    return _unpack_decimal_word(word)
                 if count < 16:
                     return view.band(start, count)
                 reservation = self._decimal_reservation
@@ -484,27 +494,7 @@ class RankFreeCommaTerm:
                 finally:
                     reservation.release(nodes=3 * count)
             if isinstance(view, EntryOffsetCut):
-                reservation = self._decimal_reservation
-                if reservation is None:
-                    raise PermissionError("comma decimal affine cut has no reservation")
-                work_nodes = 8 + 4 * ((view.cut.bit_length() + 63) // 64) + count
-                reservation.reserve(nodes=work_nodes)
-                try:
-                    result = tuple(
-                        digit
-                        for offset in range(0, count, 16)
-                        for digit in view.word(
-                            start + offset,
-                            min(16, count - offset),
-                            charge_work=self._charge,
-                            charge_bits=self._charge_bits,
-                        )
-                    )
-                finally:
-                    reservation.release(nodes=work_nodes)
-                self._validate_decimal_cut()
-                self.ledger.bump(comma_keys.COMMA_DECIMAL_AFFINE_BANDS)
-                return result
+                return self._read_affine_band(view, start, count)
             if self._decimal_cut is not None:
                 self.ledger.bump(comma_keys.COMMA_DECIMAL_FALLBACKS)
             value = self.resolve_index()
@@ -515,6 +505,58 @@ class RankFreeCommaTerm:
             tail = value // 10**start % 10**available
             digits = tuple(iter_digits_lsd(tail, 10))
             return digits + (0,) * (count - len(digits))
+
+    def _read_affine_band(
+        self, view: EntryOffsetCut, start: int, count: int
+    ) -> tuple[int, ...]:
+        tiles = self._affine_tiles if count == 16 else None
+        if count == 16 and tiles is None:
+            owner = self.ledger.register(
+                "comma-affine-decimal-tiles", "comma_decimal_tiles"
+            )
+            tiles = self._affine_tiles = OwnedMemo(self.ledger, owner)
+        if tiles is not None:
+            cached = tiles.get(start)
+            if cached is not None:
+                self.ledger.bump(comma_keys.COMMA_DECIMAL_AFFINE_TILE_HITS)
+                return _unpack_decimal_word(cached)
+        reservation = self._decimal_reservation
+        if reservation is None:
+            raise PermissionError("comma decimal affine cut has no reservation")
+        work_nodes = 8 + 4 * ((view.cut.bit_length() + 63) // 64) + count
+        reservation.reserve(nodes=work_nodes)
+        try:
+            if tiles is not None:
+                word = view.packed16(
+                    start, charge_work=self._charge, charge_bits=self._charge_bits
+                )
+                result = _unpack_decimal_word(word)
+            else:
+                result = tuple(
+                    digit
+                    for offset in range(0, count, 16)
+                    for digit in view.word(
+                        start + offset,
+                        min(16, count - offset),
+                        charge_work=self._charge,
+                        charge_bits=self._charge_bits,
+                    )
+                )
+                word = 0
+        finally:
+            reservation.release(nodes=work_nodes)
+        self._validate_decimal_cut()
+        self.ledger.bump(comma_keys.COMMA_DECIMAL_AFFINE_BANDS)
+        if (
+            tiles is not None
+            and len(tiles) < _AFFINE_TILE_CAPACITY
+            and start <= view.exponent
+        ):
+            try:
+                tiles[start] = word
+            except BlockContextBudgetExceeded:
+                pass
+        return result
 
     def render_decimal(self, *, max_bits: int) -> str | None:
         """Bulk-render an admitted run when its output bound is decisive."""
@@ -667,6 +709,9 @@ class RankFreeCommaTerm:
             self._clock_stats = None
             self._clock_stop = None
             self._decimal_view = self._decimal_cut = self._decimal_authority = None
+            if self._affine_tiles is not None:
+                self._affine_tiles.dispose()
+                self._affine_tiles = None
             if self._decimal_reservation is not None:
                 self._decimal_reservation.close()
                 self._decimal_reservation = None

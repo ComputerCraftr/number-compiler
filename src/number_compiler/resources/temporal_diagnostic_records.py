@@ -278,6 +278,7 @@ class TemporalCommaWork:
     decimal_reuses: int | None = None
     decimal_packed_bands: int | None = None
     decimal_affine_bands: int | None = None
+    decimal_affine_tile_hits: int | None = None
     decimal_render_digits: int | None = None
     decimal_fallbacks: int | None = None
 

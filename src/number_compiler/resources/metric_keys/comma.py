@@ -64,6 +64,7 @@ COMMA_DECIMAL_ADMISSIONS: Final = "comma_decimal_admissions"
 COMMA_DECIMAL_REUSES: Final = "comma_decimal_reuses"
 COMMA_DECIMAL_PACKED_BANDS: Final = "comma_decimal_packed_bands"
 COMMA_DECIMAL_AFFINE_BANDS: Final = "comma_decimal_affine_bands"
+COMMA_DECIMAL_AFFINE_TILE_HITS: Final = "comma_decimal_affine_tile_hits"
 COMMA_DECIMAL_RENDER_DIGITS: Final = "comma_decimal_render_digits"
 COMMA_DECIMAL_FALLBACKS: Final = "comma_decimal_fallbacks"
 
