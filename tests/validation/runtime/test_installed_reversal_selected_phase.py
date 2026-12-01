@@ -13,11 +13,29 @@ from devtools.checks.installed_environment import installed_environment
 from tests.sequences.reverse_add.support.q19_tiles import U, V, physical_seed
 from tests.support.installed_wheel_fixture import (
     console_command,
+    fixture_command,
     installed_interpreter,
     module_command,
 )
 
 pytestmark = pytest.mark.validation
+
+
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_selected_api_avoids_endpoint_and_tiles(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    python = installed_interpreter(mode)
+    fixture = Path(__file__).with_name("reversal_selected_phase_fixture.py")
+    subprocess.run(
+        fixture_command(python, fixture, physical_seed(U + V)),
+        cwd=tmp_path,
+        env=installed_environment(),
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=True,
+    )
 
 
 @pytest.mark.parametrize("mode", ("native", "pure"))
