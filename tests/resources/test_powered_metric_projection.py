@@ -89,4 +89,7 @@ def test_retired_powered_counters_are_absent_without_running_queries() -> None:
     assert report.point_queries == 0
     assert not hasattr(report, "canonical_tile_roots")
     assert not hasattr(report, "section_cache_entries")
+    assert report.resource_accounting_mismatch is None
+    behavior = term.behavior_metrics()
+    assert not hasattr(behavior, "bounded_application_jump_entries")
     assert dict(term.resource_ledger.counters) == before

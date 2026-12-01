@@ -64,16 +64,6 @@ class GrowthRow(LedgerMetrics):
     runtime_completed_result_publications: int
     execution_memo_entries: int
     retained_effect_memo_entries: int
-    spatial_occurrence_accounting_delta: int
-    bounded_application_exact_spatial_occurrences: int
-    bounded_application_symbolic_action_nodes: int
-    bounded_application_jump_entries: int
-    bounded_application_primitive_step_evaluations: int
-    bounded_application_action_compositions: int
-    bounded_application_action_applications: int
-    bounded_application_nonlinear_branch_evaluations: int
-    bounded_application_exact_endpoint_entries: int
-    bounded_application_residual_physical_steps: int
     temporal_nodes_per_log2_generation: float
     seed_application_temporal_nodes_per_generation: float
     spatial_occurrence_nodes_per_generation: float
@@ -82,7 +72,6 @@ class GrowthRow(LedgerMetrics):
     seed_application_temporal_local_exponent: float | None
     spatial_occurrence_local_exponent: float | None
     spatial_tile_local_exponent: float | None
-    primitive_step_local_exponent: float | None
     memo_local_exponent: float | None
 
 
@@ -226,16 +215,6 @@ def _build_rows(
             runtime_completed_result_publications=m.completed_result_publications,
             execution_memo_entries=m.execution_memo_entries,
             retained_effect_memo_entries=m.retained_effect_memo_entries,
-            spatial_occurrence_accounting_delta=m.spatial_occurrence_accounting_delta,
-            bounded_application_exact_spatial_occurrences=m.bounded_application_exact_spatial_occurrences,
-            bounded_application_symbolic_action_nodes=m.bounded_application_symbolic_action_nodes,
-            bounded_application_jump_entries=m.bounded_application_jump_entries,
-            bounded_application_primitive_step_evaluations=m.bounded_application_primitive_step_evaluations,
-            bounded_application_action_compositions=m.bounded_application_action_compositions,
-            bounded_application_action_applications=m.bounded_application_action_applications,
-            bounded_application_nonlinear_branch_evaluations=m.bounded_application_nonlinear_branch_evaluations,
-            bounded_application_exact_endpoint_entries=m.bounded_application_exact_endpoint_entries,
-            bounded_application_residual_physical_steps=m.bounded_application_residual_physical_steps,
             temporal_nodes_per_log2_generation=(
                 m.temporal_description_nodes / max(1.0, log2(generation))
             ),
@@ -275,14 +254,6 @@ def _build_rows(
                 previous.application_spatial_tile_nodes,
                 generation,
                 m.application_spatial_tile_nodes,
-            ),
-            primitive_step_local_exponent=None
-            if previous is None
-            else _local_exponent(
-                previous.generation,
-                previous.bounded_application_primitive_step_evaluations,
-                generation,
-                m.bounded_application_primitive_step_evaluations,
             ),
             memo_local_exponent=None
             if previous is None
@@ -360,11 +331,6 @@ def main() -> None:
                 and r.seed_application_temporal_description_nodes
                 == r.application_program_nodes
                 and r.cache_slots == r.resource_observed_entries
-                for r in rows
-            ),
-            "primitive_branch_work_is_reported_separately": all(
-                r.bounded_application_primitive_step_evaluations
-                >= r.bounded_application_nonlinear_branch_evaluations
                 for r in rows
             ),
             "runtime_image_publication_contract_passes": all(

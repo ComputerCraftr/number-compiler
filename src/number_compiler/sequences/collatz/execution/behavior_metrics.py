@@ -59,6 +59,8 @@ def collatz_behavior_metrics(term: PoweredCollatzTerm) -> HashLifeBehaviorMetric
         spatial_occurrence_description_nodes=0,
         execution_memo_entries=report.resource_ledger_entries,
         retained_effect_memo_entries=0,
-        spatial_occurrence_accounting_delta=report.resource_accounting_mismatch,
     )
-    return replace_metric(result, ledger_fields_from(report))
+    values = ledger_fields_from(report)
+    if not report.resource_audit_complete:
+        values["resource_accounting_mismatch"] = None
+    return replace_metric(result, values)

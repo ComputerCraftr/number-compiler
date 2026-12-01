@@ -811,6 +811,11 @@ def collect_unindexed_metrics(ledger: ResourceLedger) -> UnindexedMetrics:
     compiler_entries, source_entries = retained_cache_partition(report)
     execution_nodes = report.resource_ledger_nodes - report.source_payload_nodes
     values.update(
+        resource_accounting_mismatch=(
+            report.resource_accounting_mismatch
+            if report.resource_audit_complete
+            else None
+        ),
         point_queries=report.resource_work_counters.get(
             _shared_keys.TEMPORAL_POINT_REQUESTS, 0
         ),
@@ -824,7 +829,6 @@ def collect_unindexed_metrics(ledger: ResourceLedger) -> UnindexedMetrics:
         source_index_cache_entries=source_entries,
         retained_cache_entries=report.resource_ledger_entries,
         budgeted_cache_entries=report.resource_ledger_entries,
-        retained_cache_accounting_delta=report.resource_accounting_mismatch,
         total_hashlife_retained_entries=report.cache_slots,
         direct_powered_point_queries=report.resource_work_counters.get(
             _collatz_keys.DIRECT_POWERED_POINT_QUERIES, 0

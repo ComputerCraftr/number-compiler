@@ -277,7 +277,6 @@ def projection_rows() -> list[dict[str, object]]:
                 "operator_nodes": metrics.operator_nodes,
                 "direct_powered_point_queries": metrics.direct_powered_point_queries,
                 "retained_spacetime_nodes": metrics.retained_execution_nodes,
-                "retained_cache_accounting_delta": metrics.retained_cache_accounting_delta,
                 "temporal_parent_requests": metrics.temporal_parent_requests,
                 "temporal_parent_early_hits": metrics.temporal_parent_early_hits,
                 "temporal_parent_compositions": metrics.temporal_parent_compositions,

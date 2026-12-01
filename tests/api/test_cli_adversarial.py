@@ -468,7 +468,7 @@ def test_emitted_execution_metrics_match_actual_rendered_term_ledger(
     monkeypatch.undo()
     runtime = term.payload.power_metrics()
     assert runtime.resource_audit_complete == 0
-    assert runtime.resource_accounting_mismatch == 0
+    assert runtime.resource_accounting_mismatch is None
     full_audit = collect_ledger_metrics(term.payload.term.resource_ledger)
     assert full_audit.resource_audit_complete == 1
     assert full_audit.resource_accounting_mismatch == 0

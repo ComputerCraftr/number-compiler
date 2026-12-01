@@ -18,6 +18,5 @@ class UnindexedMetrics(LedgerMetrics):
     source_index_cache_entries: int = 0
     retained_cache_entries: int = 0
     budgeted_cache_entries: int = 0
-    retained_cache_accounting_delta: int = 0
     total_hashlife_retained_entries: int = 0
     direct_powered_point_queries: int = 0

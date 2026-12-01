@@ -49,10 +49,15 @@ class HashLifeBehaviorMetrics(LedgerMetrics):
     spatial_occurrence_description_nodes: int
     execution_memo_entries: int
     retained_effect_memo_entries: int
-    spatial_occurrence_accounting_delta: int
     carry_port_function_class_bound: int = 0
     spatial_interval_action_classes: int = 0
     spatial_interval_action_class_bound: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class IndexedHashLifeBehaviorMetrics(HashLifeBehaviorMetrics):
+    """Work counters available from a registered indexed tile application."""
+
     bounded_application_exact_spatial_occurrences: int = 0
     bounded_application_symbolic_action_nodes: int = 0
     bounded_application_jump_entries: int = 0
@@ -66,4 +71,4 @@ class HashLifeBehaviorMetrics(LedgerMetrics):
     bounded_application_residual_physical_steps: int = 0
 
 
-__all__ = ["HashLifeBehaviorMetrics"]
+__all__ = ["HashLifeBehaviorMetrics", "IndexedHashLifeBehaviorMetrics"]

@@ -88,7 +88,8 @@ def assert_source_image_behavior(
     assert before.field_action_nodes == 0
     assert before.temporal_quotient_family == family
     assert before_audit.resource_audit_complete == 1
-    assert before.resource_accounting_mismatch == 0
+    assert before.resource_accounting_mismatch is None
+    assert before_audit.resource_accounting_mismatch == 0
     assert before_audit.representation_boundary_complete == 1
     assert before.seed_payload_tile_nodes == 0
     term.digit(0)
@@ -96,7 +97,8 @@ def assert_source_image_behavior(
     runtime = term.metrics()
     after_audit = collect_ledger_metrics(term.resource_ledger)
     assert after_audit.resource_audit_complete == 1
-    assert after.resource_accounting_mismatch == 0
+    assert after.resource_accounting_mismatch is None
+    assert after_audit.resource_accounting_mismatch == 0
     assert after.field_action_nodes == 0
     assert after.temporal_quotient_family == family
     assert (

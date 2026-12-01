@@ -306,7 +306,7 @@ def test_retained_cache_accounting_matches_independently_observed_containers() -
         audit = collect_ledger_metrics(term.resource_ledger)
         assert audit.resource_audit_complete == 1
         assert audit.forbidden_future_payloads == 0
-        assert metrics.retained_cache_accounting_delta == 0
+        assert audit.resource_accounting_mismatch == 0
         inventory = audit.resource_inventory
         active = tuple(item for item in inventory if item.entries or item.nodes)
         assert all(item.observed_entries == item.entries for item in active)
@@ -350,8 +350,10 @@ def test_metrics_do_not_attribute_other_indices_work_to_an_existing_index() -> N
     assert other.resource_work_counters["source_image_application_publications"] == 1
     assert other.compiler_retained_execution_nodes > 0
     assert other.query_retained_execution_nodes > 0
-    assert other.resource_accounting_mismatch == 0
-    assert collect_ledger_metrics(collatz.resource_ledger).resource_audit_complete == 1
+    assert other.resource_accounting_mismatch is None
+    audited = collect_ledger_metrics(collatz.resource_ledger)
+    assert audited.resource_audit_complete == 1
+    assert audited.resource_accounting_mismatch == 0
 
 
 def test_warm_point_keeps_source_publications_stable() -> None:

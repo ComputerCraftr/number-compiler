@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from number_compiler.resources.hashlife_behavior_metrics import HashLifeBehaviorMetrics
+from number_compiler.resources.hashlife_behavior_metrics import (
+    IndexedHashLifeBehaviorMetrics,
+)
 from number_compiler.resources.metric_collection import ledger_fields_from
 from number_compiler.resources.metric_keys import reverse_add as _reverse_add_keys
 from number_compiler.resources.metric_replace import replace_metric
@@ -15,7 +17,9 @@ if TYPE_CHECKING:
     )
 
 
-def collect_behavior_metrics(index: HashLifeBlockIndex) -> HashLifeBehaviorMetrics:
+def collect_behavior_metrics(
+    index: HashLifeBlockIndex,
+) -> IndexedHashLifeBehaviorMetrics:
     report = index.metrics()
     index_snapshot = index.audit_snapshot()
     baseline = dict(index_snapshot.effect_metric_baseline)
@@ -45,7 +49,7 @@ def collect_behavior_metrics(index: HashLifeBlockIndex) -> HashLifeBehaviorMetri
         else:
             bits, local_bound = 2, 3
             symbolic_exponents, cocycle_fields = 2, 1
-    result = HashLifeBehaviorMetrics(
+    result = IndexedHashLifeBehaviorMetrics(
         effect_exponent=int(index.effect.exponent),
         logical_width_bound=index.logical_length,
         seed_payload_tile_nodes=index_snapshot.seed_payload_tile_nodes,
@@ -89,7 +93,6 @@ def collect_behavior_metrics(index: HashLifeBlockIndex) -> HashLifeBehaviorMetri
         ),
         execution_memo_entries=report.resource_ledger_entries,
         retained_effect_memo_entries=baseline.get("retained_cache_entries", 0),
-        spatial_occurrence_accounting_delta=report.resource_accounting_mismatch,
     )
     values = ledger_fields_from(report)
     for name in (
