@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import re
 import sys
 
 from number_compiler.api.cli import main
@@ -26,8 +27,9 @@ def check() -> None:
     status, listing, error = invoke(["--list-families"])
     assert status in (None, 0) and not error
     names = ("comma", "comma-branches", "a367620", "a400003")
+    listed = re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)*", listing.lower())
     for command in names:
-        assert command in listing.lower().split()
+        assert command in listed
         status, output, error = invoke([command, "--help"])
         assert status == 0 and "--nth" in output and not error
     assert "a399179" not in listing.lower()

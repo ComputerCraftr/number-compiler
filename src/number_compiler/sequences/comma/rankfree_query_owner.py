@@ -128,6 +128,9 @@ class RankFreeCommaTerm:
             }
 
     def require_certified_public_prefix(self) -> None:
+        self._require_certified_query(self.index)
+
+    def _require_certified_query(self, index: int) -> None:
         with self._lock:
             self._require_open()
             if self._lease is not None:
@@ -136,7 +139,7 @@ class RankFreeCommaTerm:
                 return
             if registered_source_cycle_release() is None:
                 raise UnresolvedSequenceTerm(
-                    self.index,
+                    index,
                     0,
                     "rank-free-release-unregistered",
                     "no kernel-admitted global comma future is registered",
@@ -170,8 +173,7 @@ class RankFreeCommaTerm:
         """Read the one-based physical fork choice of the admitted source-20 path."""
         index = require_integer(index, "comma fork index", 1)
         with self._lock:
-            self._require_open()
-            self.require_certified_public_prefix()
+            self._require_certified_query(index)
             lease = self._lease
             if lease is None:
                 raise PermissionError("rank-free comma admission disappeared")

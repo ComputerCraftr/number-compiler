@@ -170,6 +170,15 @@ _COMMANDS = (
         aliases=("comma",),
     ),
     OEISCommand(
+        "a386792",
+        FamilyId.ANTIHYDRA,
+        0,
+        0,
+        1,
+        (),
+        "Antihydra arithmetic state from 8, indexed by arithmetic returns.",
+    ),
+    OEISCommand(
         "a400003",
         FamilyId.A367620,
         1,
@@ -183,15 +192,6 @@ _COMMANDS = (
         allowed_info=("metrics", "safety.certificate"),
         supports_no_value=True,
         comma_limits=True,
-    ),
-    OEISCommand(
-        "a386792",
-        FamilyId.ANTIHYDRA,
-        0,
-        0,
-        1,
-        (),
-        "Antihydra arithmetic state from 8, indexed by arithmetic returns.",
     ),
 )
 

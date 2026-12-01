@@ -16,36 +16,33 @@ from number_compiler.sequences.comma.source_cycle_index import (
 )
 
 
-def query() -> tuple[int, str]:
-    stdout = io.StringIO()
-    with contextlib.redirect_stdout(stdout):
+def query() -> tuple[int, str, str]:
+    stdout, stderr = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
         status = main(
             ["comma-branches", "--nth", "2", "--info", "metrics", "--format", "json"],
             shared_cache=False,
         )
-    return status, stdout.getvalue()
+    return status, stdout.getvalue(), stderr.getvalue()
 
 
 def reject_mutation(root: Path, message: str) -> None:
     with patch.object(store, "files", return_value=root):
-        try:
-            status, output = query()
-        except PermissionError as error:
-            assert message in str(error), str(error)
-        else:
-            assert status != 0 and not output, (status, output)
+        status, output, error = query()
+        assert status == 2 and not output and message in error, (status, output, error)
 
 
 def check() -> None:
-    status, output = query()
-    assert status == 0
+    status, output, error = query()
+    assert status == 0 and not error
     packet = json.loads(output)
     assert packet["value"] == "0"
     work = packet["info"]["metrics"]["execution_metrics"]["comma"]
     assert work["index_read_bytes"] > 0
     assert work["index_block_read_bytes"] > 0
     assert work["index_cycle_decodes"] == 1
-    assert work["index_round_decodes"] == 0
+    assert work["index_prefix_decodes"] == work["index_round_decodes"] == 0
+    assert "writer_completions" not in work
 
     package = files("number_compiler")
     index_data = package.joinpath(INDEX_ASSET).read_bytes()

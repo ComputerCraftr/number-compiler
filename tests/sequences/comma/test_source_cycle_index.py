@@ -13,6 +13,7 @@ from devtools.checks.comma_source_cycle_index import (
     verify_source_cycle_native_export,
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.arithmetic.contracts.unresolved_term import UnresolvedSequenceTerm
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import comma as keys
 from number_compiler.resources.process_cache import clear_process_cache
@@ -316,3 +317,21 @@ def test_fork_budget_and_cache_revocation() -> None:
     finally:
         owner.close()
         clear_process_cache()
+
+
+def test_unregistered_source_refuses_at_the_requested_fork(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.comma import rankfree_query_owner
+
+    monkeypatch.setattr(
+        rankfree_query_owner, "registered_source_cycle_release", lambda: None
+    )
+    owner = RankFreeCommaTerm(1, shared_cache=False)
+    try:
+        with pytest.raises(UnresolvedSequenceTerm) as refusal:
+            owner.branch(316)
+        assert refusal.value.index == 316
+        assert not owner.ledger.counters
+    finally:
+        owner.close()

@@ -327,7 +327,7 @@ def _execute_comma_branch(
             packet.update(
                 kind="safety.certificate",
                 index=request.presentation_index,
-                index_unit=IndexUnit.COMMA_FORK_INDEX.value,
+                index_unit=request.command.index_unit.value,
             )
             info["safety.certificate"] = json_integers(packet)
             certificate_unresolved = packet.get("status") != "available"
@@ -337,7 +337,7 @@ def _execute_comma_branch(
                 "family": name,
                 "kind": "metrics",
                 "index": request.presentation_index,
-                "index_unit": IndexUnit.COMMA_FORK_INDEX.value,
+                "index_unit": request.command.index_unit.value,
             }
             if owner is None or request.presentation.no_value:
                 metrics["execution_metrics_scope"] = "not_requested"
@@ -350,6 +350,8 @@ def _execute_comma_branch(
                 )
             info["metrics"] = metrics
         return value, info, None, certificate_unresolved
+    except PermissionError as error:
+        raise ValueError(str(error)) from error
     finally:
         if owner is not None:
             owner.close()
@@ -446,7 +448,6 @@ def main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
         IndexError,
         OverflowError,
         BlockContextBudgetExceeded,
-        PermissionError,
     ) as exc:
         print(f"number-compiler: {exc}", file=sys.stderr)
         return 2

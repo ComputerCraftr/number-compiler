@@ -16,22 +16,22 @@ from number_compiler.api.observation_types import (
     SelectorId,
     option_default,
 )
+from number_compiler.arithmetic.contracts.family_identity import FamilyId
 from number_compiler.arithmetic.contracts.input_validation import is_exact_integer_tuple
+
+
+def named_term_command(family: FamilyId) -> str:
+    for route in OEIS_COMMANDS.values():
+        if route.family is family and route.legacy_family_options and route.aliases:
+            return route.aliases[0]
+    return family.value
 
 
 def family_listing() -> tuple[str, ...]:
     """Return the canonical `--list-families` lines from registered metadata."""
     lines: list[str] = []
     for family, spec in CAPABILITIES.items():
-        route = next(
-            (
-                item
-                for item in OEIS_COMMANDS.values()
-                if item.family == family and item.legacy_family_options
-            ),
-            None,
-        )
-        family_name = route.aliases[0] if route and route.aliases else str(family)
+        family_name = named_term_command(family)
         lines.append(
             f"{family_name}: --nth N ({spec.unit}); info: {', '.join(spec.nth_info)}"
         )

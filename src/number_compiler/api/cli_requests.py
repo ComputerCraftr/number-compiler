@@ -226,9 +226,10 @@ def parser(
         _add_family_options(family_parser, spec)
     for route in routes.values():
         spec = capabilities[route.family]
+        names = (*route.aliases, route.identifier)
         oeis_parser = families.add_parser(
-            route.identifier,
-            aliases=list(route.aliases),
+            names[0],
+            aliases=names[1:],
             help=f"{route.identifier.upper()}: {route.description}",
             description=(
                 f"{route.identifier.upper()}: {route.description} "
@@ -432,7 +433,7 @@ def parse_request(
         oeis_request = _oeis_request_from_args(args, route, capabilities[route.family])
         return replace(oeis_request, public_name=public_name)
     request = _request_from_args(args, capabilities)
-    if public_name == "comma":
+    if route is not None and public_name in route.aliases:
         return replace(request, public_name=public_name)
     return request
 
