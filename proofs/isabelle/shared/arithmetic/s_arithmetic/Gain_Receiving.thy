@@ -119,6 +119,54 @@ theorem gain_descending_source_coefficients:
   unfolding issued_gain_jet_expansion
   by (simp add: coeff_sum gain_binomial_power algebra_simps)
 
+theorem gain_descending_prefix_cut:
+  "coeff (issued_gain_jet x a n) j mod 2^w =
+    (x*(int (n choose j)*3^(n-j)) +
+      (\<Sum>t<min n (min w (n-j)). (2::int)^t*a t *
+        (int ((n-Suc t) choose j)*3^(n-Suc t-j)))) mod 2^w"
+proof -
+  let ?L = "min n (min w (n-j))"
+  let ?f = "\<lambda>t. (2::int)^t*a t *
+    (int ((n-Suc t) choose j)*3^(n-Suc t-j))"
+  let ?M = "(2::int)^w"
+  have vanished: "?f t mod ?M = 0" if "t<n" "?L \<le> t" for t
+  proof (cases "w \<le> t")
+    case True
+    have dvd: "?M dvd (2::int)^t * a t"
+      using gain_forcing_divides[OF True, of "a t"] by (simp add: dvd_eq_mod_eq_0)
+    then show ?thesis by (simp add: dvd_eq_mod_eq_0[symmetric])
+  next
+    case False
+    have "n-Suc t < j" using that False by arith
+    then show ?thesis by (simp add: binomial_eq_0)
+  qed
+  have subset: "{..<?L} \<subseteq> {..<n}" by auto
+  have reduced: "(\<Sum>t<n. ?f t mod ?M) = (\<Sum>t<?L. ?f t mod ?M)"
+  proof (rule sum.mono_neutral_right[OF finite_lessThan subset], rule ballI)
+    fix i
+    assume member: "i \<in> {..<n} - {..<?L}"
+    have "i<n" "?L \<le> i" using member by auto
+    then show "?f i mod ?M = 0" by (rule vanished)
+  qed
+  have sums: "(\<Sum>t<n. ?f t) mod ?M = (\<Sum>t<?L. ?f t) mod ?M"
+  proof -
+    have "(\<Sum>t<n. ?f t) mod ?M = (\<Sum>t<n. ?f t mod ?M) mod ?M"
+      by (rule mod_sum_eq[symmetric])
+    also have "... = (\<Sum>t<?L. ?f t mod ?M) mod ?M"
+      by (simp only: reduced)
+    also have "... = (\<Sum>t<?L. ?f t) mod ?M"
+      by (rule mod_sum_eq)
+    finally show ?thesis .
+  qed
+  have con: "[(\<Sum>t<n. ?f t) = (\<Sum>t<?L. ?f t)] (mod ?M)"
+    using sums by (simp only: cong_def)
+  have "[x*(int (n choose j)*3^(n-j)) + (\<Sum>t<n. ?f t) =
+    x*(int (n choose j)*3^(n-j)) + (\<Sum>t<?L. ?f t)] (mod ?M)"
+    by (rule cong_add[OF cong_refl con])
+  then show ?thesis
+    by (simp only: gain_descending_source_coefficients cong_def)
+qed
+
 theorem gain_selected_coefficient:
   "coeff (issued_gain_jet x a (w+k)) j mod 2^w =
     (\<Sum>i\<le>j. coeff (issued_gain_jet x a w) i *
@@ -221,7 +269,7 @@ qed
 
 ML \<open>
   val checked = @{thms issued_gain_jet_expansion gain_forcing_cutoff gain_descending_source_coefficients
-    gain_selected_coefficient cyclic_rotation_signed_offset cyclic_segment_rotation
+    gain_selected_coefficient gain_descending_prefix_cut cyclic_rotation_signed_offset cyclic_segment_rotation
     cyclic_defect_transport cyclic_normalized_exact cyclic_normalized_modular
     cyclic_positive_defect_modular};
   val _ = if null (Thm_Deps.all_oracles checked) andalso
