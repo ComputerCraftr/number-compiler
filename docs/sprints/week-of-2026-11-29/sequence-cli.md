@@ -116,6 +116,53 @@ guarded no-wrap base-3 interval and one for a supplied signed fold.
 The installed tripling control returned the same packet before and after.
 [Carry scope and counterexample](../../research/fermat-mersenne.md#production-gate)
 
+## December 1 M11 norm-one certificate and signed carry bands
+
+At `289c0ea1` the ordinary Mersenne API and CLI classify 2047 as
+composite. The prepared relation implies `0 = 2 mod 4` under the
+prime hypothesis. The installed verifier admits unit norms and checks
+each signed quadratic product before adding the weighted rows. The
+kernel checks the contracted root in the quadratic ring modulo 2047,
+including the conditional Frobenius and norm-character laws. The
+independent row fixture reconstructs that root from the installed
+receipt. The CLI reports no factor unless a separate factor query
+supplies evidence.
+[M11 theory](../../../proofs/isabelle/integration/etale/mersenne_character/Mersenne_Eleven_Character.thy) · [Independent receipt controls](../../../tests/sequences/power_numbers/test_mersenne_character.py)
+
+The selected witness adds two Jacobi parity rows to 28 multiplicative
+rows and one source normalization. It packages 1,260 bytes and costs
+32 norm checks, 53 quadratic products and three Jacobi checks. The
+plain control has 1,549 bytes, 36 multiplicative rows, 43 norm checks,
+68 products and one source Jacobi check. Both use the same verifier.
+The installed verifier medians were 215 µs for the plain witness and
+175 µs for the selected witness, measured on resident payloads.
+Fermat retains the compact projected-root check and its existing
+squaring counters. Adjacent Mersenne candidates retain their existing
+decision paths.
+
+At `f762432d`, an existing supplied-fold demand authenticates its source
+and seam, opens one prefix to obtain the inlet, and propagates the
+requested carry band. The guarded stationary binary port also uses
+the same column law with its six known raw coefficients. Independent
+controls matched 1,446 trace windows, 1,374 split joins and 602 signed
+cases. The 64-column installed API band over a 1,024-column supplied fold
+returned the same packet on both revisions, using one prefix lookup
+in place of 65. On Linux x86-64 the 500-call medians were
+897 → 127 µs on the pure wheel and 891 → 127 µs on the native wheel.
+The samples include cochain revalidation and exclude construction of
+the supplied fold.
+[Installed carry and decision controls](../../../tests/validation/runtime/test_installed_mersenne_character.py)
+
+The scoped Mersenne and Fermat proof selections, 526 focused tests,
+four installed tests and both fresh wheel checks passed. Repository
+policy reported zero duplicate bodies. All reported policy findings
+were confined to unchanged semantic names and a validation entry point.
+P0 reported 71 passes and three existing failures, two for M13 and
+one for the Antihydra source-seven certificate. The unfiltered unit
+run reported 14,601 passes, 35 configured skips, and the same seven
+Comma failures as the previous run. It completed in 80.74 seconds
+with 1.33 GiB peak sampled memory.
+
 ## Remaining work
 
 The powers-of-five benchmark did not establish whole-tile reuse across
