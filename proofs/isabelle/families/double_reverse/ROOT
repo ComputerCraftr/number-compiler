@@ -58,6 +58,6 @@ session Double_Reverse_Temporal_Refinement in temporal_double_reverse = Shared_C
     Double_Reverse_C0_Physical_Palindrome
     Double_Reverse_C0_Mixed_Mask
 
-session Double_Reverse_Selected_Width_Check in temporal_double_reverse = Double_Reverse_Temporal_Refinement +
+session Double_Reverse_Selected_Width_Check in selected_width = Double_Reverse_Temporal_Refinement +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Selected_Width
