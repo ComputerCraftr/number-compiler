@@ -58,6 +58,7 @@ def test_source_strip_projects_physical_digits_without_temporal_rows(
             pytest.fail("translated projection constructed a temporal row")
 
         monkeypatch.setattr(DoubleReverseSourceAdapter, "_apply_word", forbidden)
+        monkeypatch.setattr(DoubleReverseTemporalHashlife, "pointed_stencil", forbidden)
         chart = len(source) // 2
         position = len(source) + right - 1 - chart
         for p in range(position, position + 8):
@@ -157,3 +158,32 @@ def test_cli_stencil_reports_real_source_admission(
     )
     assert work["guard_admissions"] == 1 and work["digit_hits"] == 1
     assert work["guard_nodes"] > 0
+
+
+def test_tight_strip_budget_uses_the_existing_exact_fallback() -> None:
+    source = _source("17", "42", [index.bit_count() % 2 for index in range(30)])
+    term = DoubleReverseTerm(
+        int(source), 32, max_context_nodes=600, max_cache_entries=600
+    )
+    try:
+        assert term._source.translating_phase is None
+        assert (
+            term.resource_ledger.counters["reflected_strip_guard_budget_refusals"] == 1
+        )
+        position = len(source) + 8 - 1 - len(source) // 2
+        assert term.digit(position) == int(_literal(source, 32)[-1 - position])
+        assert "reflected_strip_digit_hits" not in term.resource_ledger.counters
+    finally:
+        term.dispose()
+
+
+def test_outside_certified_cone_uses_the_existing_exact_fallback() -> None:
+    source = _source("17", "42", [index.bit_count() % 2 for index in range(30)])
+    term = DoubleReverseTerm(int(source), 32)
+    try:
+        assert term._source.translating_phase is not None
+        expected = _literal(source, 32)
+        assert term.digit(0) == int(expected[-1])
+        assert "reflected_strip_digit_hits" not in term.resource_ledger.counters
+    finally:
+        term.dispose()

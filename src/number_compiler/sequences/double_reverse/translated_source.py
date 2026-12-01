@@ -44,6 +44,7 @@ def admit_source_strip(term: DoubleReverseTerm) -> None:
             term._scratch_owner,
         )
     except BlockContextBudgetExceeded:
+        term._ledger.bump("reflected_strip_guard_budget_refusals")
         return
     if admitted:
         object.__setattr__(term._source, "translating_phase", phase)
