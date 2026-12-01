@@ -28,6 +28,8 @@ def test_installed_fermat_six_primality(variable: str) -> None:
             "--no-value",
             "--info",
             "number-theory.primality",
+            "--info",
+            "metrics",
             "--format",
             "json",
         ),
@@ -37,7 +39,29 @@ def test_installed_fermat_six_primality(variable: str) -> None:
         check=True,
         timeout=30,
     )
-    packet = json.loads(result.stdout)["info"]["number-theory.primality"]
+    report = json.loads(result.stdout)
+    assert report["value"] is None
+    descriptors = report["info"]["metrics"]
+    assert descriptors["schema_version"] == 9
+    for obsolete in (
+        "raw_squarings",
+        "raw_squarings_scope",
+        "construction_steps",
+        "execution_metrics",
+    ):
+        assert obsolete not in descriptors
+    packet = report["info"]["number-theory.primality"]
+    assert packet["theorem_report_version"] == 3
+    assert "etale_ring_multiplications" not in packet
+    certificate = packet["certificate"]
+    assert certificate["certificate_report_version"] == 3
+    assert certificate["specialization_raw_squarings"] == 61
+    for retired in (
+        "construction_states",
+        "carrier_states_enumerated",
+        "character_queries",
+    ):
+        assert retired not in certificate
     assert packet["status"] == "composite"
     assert packet["method"] == "fermat-preissued-annihilator-contradiction"
     assert packet["factor_witness"] is None

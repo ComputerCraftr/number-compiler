@@ -283,7 +283,7 @@ def compare(
             "the named-only mode ablates 6305 selection; the full fallback mode "
             "also ablates conditional and mixed-clock selection. Exact fallback execution is kept, "
             "and consumed mixed-action and border-action work comes from "
-            "schema-eight execution metrics; "
+            "schema-nine execution metrics; "
             "timings include output"
         ),
         "source": source,
@@ -348,7 +348,7 @@ def main() -> int:
     scope = (
         "same-source public CLI query; exact literal physical endpoint reference; "
         "named-only and all-selector ablations retain exact fallback; consumed "
-        "actions are recorded in schema-eight execution metrics"
+        "actions are recorded in schema-nine execution metrics"
     )
     configuration: dict[str, object] = {
         "motif": motif,

@@ -91,7 +91,7 @@ def cli_sample(
 
 
 def named_counter_lane(value: object, label: str) -> dict[str, int] | None:
-    """Parse a nullable schema-eight named-work lane without inventing zeros."""
+    """Parse an optional named-work lane without inventing zeros."""
     if value is None:
         return None
     if not is_object_sequence(value) or type(value) is not list:

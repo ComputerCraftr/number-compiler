@@ -151,7 +151,9 @@ The ordinary response envelope keeps its query coordinates and result format.
 - The external names of supported reverse/add queries remain the same.
   Read cache and action measurements by their canonical Python attributes.
   Permanently unwritten spacetime fields and the historical `hashlife_*`
-  attribute aliases are gone.
+  attribute aliases are gone. Powered Collatz and reverse/add use
+  `UnindexedMetrics` and omit indexed-tile measurements. The indexed
+  collector keeps the fields measured by its own scheduler.
 - Use version-3 matrix packets for source witness scope and issuer work.
   Mahler sparse relation work, certified block joins and CF coefficient
   folds/products use their own units. The former unwritten Mahler dense
@@ -159,7 +161,8 @@ The ordinary response envelope keeps its query coordinates and result format.
   border and identifies how each side was obtained.
 - Use `work_schema_version` 3 to read the CF temporal band work object and
   `certificate_report_version` 3 for the changed special and Comma evidence
-  packets. Proof metadata is a contract. A certificate work count belongs
+  packets. The outer special-number observation has `theorem_report_version`
+  3 and exposes ring products only for a performed factor probe. Proof metadata is a contract. A certificate work count belongs
   to the issuance that recorded it.
 - Inactive wire lanes are absent. An active measurement can explicitly
   report that it is unavailable. A measured zero remains zero.

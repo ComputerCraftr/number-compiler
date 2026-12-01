@@ -30,7 +30,7 @@ MICROBLOCK_REPRESENTATION_POLICY: Final[str] = (
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class LedgerMetrics:
-    """Schema-eight accounting with a typed temporal diagnostic view."""
+    """Schema-nine accounting with a typed temporal diagnostic view."""
 
     metrics_schema_version: int = METRICS_SCHEMA_VERSION
     temporal_diagnostics: TemporalExecutionDiagnostics = field(

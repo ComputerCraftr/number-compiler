@@ -3,7 +3,7 @@
 The public family is pinned to source 8, so this benchmark intentionally has
 no seed argument. It uses the production CLI for both total arithmetic and the
 information-only Mahler consumer, disables only the odd-macro candidate owner
-for the comparison route, and reads actual work from schema-eight metrics.
+for the comparison route, and reads actual work from schema-nine metrics.
 """
 
 from __future__ import annotations
