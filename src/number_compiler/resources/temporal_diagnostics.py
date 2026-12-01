@@ -672,6 +672,14 @@ def collect_temporal_diagnostics(
                 counters, _antihydra_keys.MAHLER_CENTER_MATRIX_SPARSE_PRODUCTS
             ),
             physical_roof_evaluations=_count(counters, "physical_roof_evaluations"),
+            antihydra_factor_gcd_queries=_count(counters, _api_keys.FACTOR_GCD_QUERIES),
+            antihydra_tape_projection_cells=_count(
+                counters, _antihydra_keys.TAPE_PROJECTION_CELLS
+            ),
+            antihydra_tape_hasse_terms=_count(counters, _api_keys.TAPE_HASSE_TERMS),
+            antihydra_directional_polynomial_samples=_count(
+                counters, _antihydra_keys.DIRECTIONAL_POLYNOMIAL_SAMPLES
+            ),
             query_observer_reuses=_count(counters, _api_keys.QUERY_OBSERVER_REUSES),
             higher_concrete_operation_evaluations=_count(
                 counters,

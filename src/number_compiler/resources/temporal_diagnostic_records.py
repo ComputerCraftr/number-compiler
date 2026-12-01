@@ -100,6 +100,10 @@ class TemporalObservations:
     mahler_center_matrix_dense_products: int | None = None
     mahler_center_matrix_sparse_products: int | None = None
     physical_roof_evaluations: int | None = None
+    antihydra_factor_gcd_queries: int | None = None
+    antihydra_tape_projection_cells: int | None = None
+    antihydra_tape_hasse_terms: int | None = None
+    antihydra_directional_polynomial_samples: int | None = None
     query_observer_reuses: int | None = None
     higher_concrete_operation_evaluations: int | None = None
     higher_action_continuation_requests: int | None = None

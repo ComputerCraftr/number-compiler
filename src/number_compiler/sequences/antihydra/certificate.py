@@ -150,7 +150,7 @@ def verify(data: object) -> dict[str, object]:
         "charts": len(charts),
         "inequality_checks": checks,
         "nonhalting_certified": False,
-        "missing_proof_bridge": "literal_TM_to_all_admitted_macro_returns",
+        "missing_proof_bridge": "checked_chart_to_literal_nonhalting_certificate",
     }
 
 
