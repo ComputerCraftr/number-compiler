@@ -199,14 +199,15 @@ native win. SIMD remains opt-in. The old absolute first-wrap rational
 option also remains opt-in. An out-of-window literal request measured
 276 ms with that option and 194 ms on the ordinary native-wheel path.
 
-The guarded selection passed 66 tests and the Comma P0 selection passed four.
-Both wheel package gates passed. Linux x86-64 exercised SSE2 and the pure
-fallback. ARM64 was outside the installed validation. The scoped kernel
-build took 50.15 seconds under the 60-second guard. It used the retained
-checked v4 heap and regenerated both packaged exports byte for byte.
-The interrupted cold writer rebuild is preserved as
-historical evidence. Local receipts are under
-`comma-native-rational-cutover-20261130`.
+The December 1 recheck at `e78e7db9` passed 66 guarded targeted tests, four
+selected Comma P0 tests, 53 repository and documentation tests, and both wheel
+package gates. It repeated the later Entry cold API median at 2.63 ms on both
+wheels and the CLI render at 183.84 ms native and 178.10 ms pure. Linux x86-64
+exercised SSE2 and the pure fallback. ARM64 was outside the installed
+validation. The audited kernel build took 46.55 seconds under the 60-second
+guard, reusing the retained checked v4 heap. Both exports matched the packaged
+bytes. The interrupted cold writer rebuild is preserved as historical
+evidence. Local receipts are under `comma-native-rational-cutover-20261130`.
 
 ## Remaining work
 
