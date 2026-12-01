@@ -43,6 +43,11 @@ NUMBER_COMPILER_BUILD_NATIVE_REVERSE=1 NUMBER_COMPILER_BUILD_CF_CONTINUANT=1 pyt
 kernel. An installed macOS ARM64 wheel uses it for eligible sparse
 subgroups. Set `NUMBER_COMPILER_ENABLE_COLLATZ_CARRY=0` to select Python.
 
+`NUMBER_COMPILER_BUILD_NATIVE_COMMA=1` adds the Comma decimal tile extension.
+Set `NUMBER_COMPILER_ENABLE_NATIVE_COMMA=1` to exercise it in the installed
+wheel. SIMD packing is selected at compile time for SSE2 or NEON. A portable
+build retains the same cut and output guards.
+
 After installing the wheel, workload-specific dispatch uses the eligible
 native routes. A refused request uses the existing exact route within its
 budget. These overrides exercise additional bounded routes for diagnosis.

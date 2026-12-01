@@ -928,6 +928,35 @@ The `comma` metrics lane reports indexed reads, decoded blocks and writer
 work when the source owner publishes those measurements. The lane is omitted
 until the owner supplies counters. [Comma mathematics](research/comma.md)
 
+### Compressed Entry cuts
+
+`--entry-cut WRAPS,OFFSET` selects the term at an offset from the checked
+Entry at exponent `929 + 924*WRAPS`. Wrap zero selects the first such Entry.
+The four-component form `WRAPS,COEFFICIENT,EXPONENT,COLLAR` gives the exact
+offset `COEFFICIENT*10^EXPONENT + COLLAR` with a signed collar. The coefficient
+and collar magnitudes fit 128 bits. The wrap count and offset exponent fit
+4,096 bits, subject to the supplied `--max-index-bits` limit on the transmitted
+coordinates.
+
+```sh
+number-compiler comma --entry-cut 1,7,900,-41 --entry-band 893,16 --info metrics --format json
+```
+
+The band uses units-first decimal positions. A JSON response retains the
+compressed Entry address as its index. Omit the band to render a feasible full
+decimal result under the output cap. The source owner checks the Entry phase,
+offset, and headroom. An address that crosses into the germ reports
+`unknown` and exits 3. The regular `--nth` selector continues to accept
+ordinary absolute indices and their exact fallbacks.
+
+On a wheel built with `NUMBER_COMPILER_BUILD_NATIVE_COMMA=1`,
+`NUMBER_COMPILER_ENABLE_NATIVE_COMMA=1` selects the native decimal tile
+receiver. Eligible mixed words and seams use packed SIMD on x86-64 and ARM64.
+Homogeneous zero or nine runs can be emitted directly. Existing work and
+state limits apply to both native and scalar receivers.
+
+### Fork choices
+
 `comma-branches --nth N` and its case-insensitive A400003 alias count
 only forks, starting at 1. Both report `comma_fork_index`. At a fork, the two possible next terms have a
 smaller and a larger child. The choice that continues along the proved path

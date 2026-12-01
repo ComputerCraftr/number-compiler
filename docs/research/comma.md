@@ -149,13 +149,21 @@ index cut, the modular phase of the factored locator, and the signed
 carry. The larger cut asks for a discarded product remainder only
 when it can change the carry.
 
-The factored path is an opt-in for Python digit and band requests from
-ordinary integer indices in that checked Entry. The production API
-still takes integer indices. The 120-copy and 256-block literal inputs
-exercise the cut on mixed words. A separately authenticated compressed
-index would need its own issued cut. Near and germ cuts outside the
-guard keep the other exact readout.
+The first-wrap absolute-index readout remains opt-in. The source owner can
+also issue an index as an offset from the same authenticated Entry at a later
+wrap. A request such as `--entry-cut 1,7,900,-41` selects an offset
+`7*10^900-41` from wrap one. The common origin cancels before evaluating
+the word, so the query expands neither the absolute index nor the offset.
+The four-component form covers sparse offsets with a bounded coefficient
+and signed collar. The absolute-index path retains its gated carry test.
+Near and germ cuts outside the guard use the ordinary integer query path.
+
+The optional native receiver packs each eligible 16-digit word using the
+platform's SIMD instructions and shares the retained word between bands,
+digit reads, streams, and decimal rendering. The scalar receiver admits
+the same compact Entry addresses.
 [Registered release theorem](../../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy) ·
+[Compact CLI contract](../cli.md#compressed-entry-cuts) ·
 [Installed rational controls](../../tests/validation/runtime/test_installed_comma_rational_readout.py).
 
 ## Bounded decade regression
