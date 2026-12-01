@@ -83,6 +83,12 @@ def test_selected_api_precedes_endpoint_projection(
     monkeypatch.setattr(NumberCompiler, "project", reject)
     compiler = NumberCompiler()
     horizon = 10**100
+    seed_one = 1
+    for _ in range(12):
+        seed_one = 2 * int(str(seed_one)[::-1])
+    # The checked C0 four-phase cycle grows by two through every full
+    # rotation. This sums whole cycles with ordinary division.
+    seed_one_change = (len(str(seed_one)) - 1 + 2 * ((horizon - 12) // 4)) % 9
     # Only ticks 0 and 1 are selected despite the large horizon.
     first_pair = LucasPhaseDemand(horizon, forbidden=((1 << horizon.bit_length()) - 2))
     for query, demand, channel, expected in (
@@ -90,7 +96,7 @@ def test_selected_api_precedes_endpoint_projection(
             DoubleReverseTermQuery(horizon, seed=1),
             LucasPhaseDemand(horizon),
             WidthChannel.WIDTH,
-            4,
+            seed_one_change,
         ),
         (FiveReverseTermQuery(horizon, seed=1000), first_pair, WidthChannel.WIDTH, 7),
         (ReverseAddTermQuery(horizon, seed=599), first_pair, WidthChannel.BIRTH, 1),
