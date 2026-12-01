@@ -33,6 +33,7 @@ def test_decimal_collar_windows_match_integer(
     expected = tuple(int(char) for char in reversed(str(value)))
     assert collar.width == len(expected)
     assert tuple(collar.iter_digits()) == expected
+    assert collar.decimal_bytes(max_digits=collar.width) == str(value).encode()
     for start in range(len(expected) + 3):
         digits = tuple((expected + (0,) * 32)[start : start + 16])
         assert collar.band(start, 16) == digits
@@ -55,6 +56,9 @@ def test_random_signed_collars_and_all_seams() -> None:
             int(char) for char in reversed(str(coefficient * 10**exponent + correction))
         )
         assert tuple(collar.iter_digits()) == expected
+        assert collar.decimal_bytes(max_digits=collar.width) == bytes(
+            digit + 48 for digit in reversed(expected)
+        )
         for start in (0, len(collar.low), exponent - 1, exponent, collar.width + 1):
             digits = (expected + (0,) * 32)[start : start + 16]
             assert collar.band(start, 16) == digits
@@ -66,6 +70,8 @@ def test_huge_uniform_run_has_no_endpoint() -> None:
     assert collar.width == 10**30 + 1
     assert collar.packed16(100) == 0x9999999999999999
     assert collar.band(10**30 - 1, 4) == (9, 2, 0, 0)
+    with pytest.raises(ValueError, match="digit budget"):
+        collar.decimal_bytes(max_digits=1000)
     stream = collar.iter_digits()
     assert tuple(next(stream) for _ in range(4)) == (8, 9, 9, 9)
     stream.close()

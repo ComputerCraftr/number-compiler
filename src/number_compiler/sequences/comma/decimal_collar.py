@@ -128,3 +128,17 @@ class DecimalCollar:
         yield from self.high[:remaining]
         if remaining and not self.high:
             yield 0
+
+    def decimal_bytes(self, *, max_digits: int) -> bytes:
+        """Render the physical word in decimal after the output-width guard."""
+        max_digits = require_integer(max_digits, "decimal output digit budget", 0)
+        if self.width > max_digits:
+            raise ValueError("decimal output exceeds its digit budget")
+        low_count = min(self.width, len(self.low))
+        run_count = min(self.width - low_count, self.run_length)
+        high_count = self.width - low_count - run_count
+        low = bytes(digit + 48 for digit in reversed(self.low[:low_count]))
+        high = bytes(digit + 48 for digit in reversed(self.high[:high_count]))
+        if self.width == 1 and not low and not high and not run_count:
+            return b"0"
+        return b"".join((high, bytes((48 + self.run_digit,)) * run_count, low))
