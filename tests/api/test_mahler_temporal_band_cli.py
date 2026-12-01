@@ -23,7 +23,12 @@ def _packet(output: str) -> Mapping[object, object]:
 def _assert_refusal(output: str) -> None:
     packet = _packet(output)
     assert packet["status"] == "unavailable"
-    assert packet["work"] == {"rows": 0, "digits": 0, "matrix_joins": 0}
+    assert packet["work"] == {
+        "rows": 0,
+        "digits": 0,
+        "digit_folds": 0,
+        "matrix_joins": 0,
+    }
 
 
 @pytest.mark.parametrize("modulus,group_exponent", [(5, 60), (25, 300)])
@@ -59,7 +64,12 @@ def test_temporal_band_identity_is_public_and_source_independent(
     packet = _packet(capsys.readouterr().out)
     assert packet["matrix"] == [[1, 0], [0, 1]]
     assert packet["rows"] == rows
-    assert packet["work"] == {"rows": 0, "digits": 0, "matrix_joins": 0}
+    assert packet["work"] == {
+        "rows": 0,
+        "digits": 0,
+        "digit_folds": 0,
+        "matrix_joins": 0,
+    }
     assert packet["authority_scope"] == "fixed-width-padded-temporal-band-modular"
 
 
@@ -78,7 +88,12 @@ def test_temporal_band_preserves_padded_digits_and_refuses_before_work(
     assert main([*flags, "4"]) == 0
     packet = _packet(capsys.readouterr().out)
     assert packet["matrix"] == [[24, 8], [15, 4]]
-    assert packet["work"] == {"rows": 2, "digits": 4, "matrix_joins": 4}
+    assert packet["work"] == {
+        "rows": 2,
+        "digits": 4,
+        "digit_folds": 4,
+        "matrix_joins": 0,
+    }
     assert main([*flags, "3"]) == 3
     _assert_refusal(capsys.readouterr().out)
 
@@ -225,4 +240,35 @@ def test_temporal_band_mod5_cut18_refusal_and_inverse_suffix(
     packet = _packet(capsys.readouterr().out)
     digit = pow(5, exponent + span - 1, 10**cut) // 10 ** (cut - 1)
     assert packet["matrix"] == [[0, 1], [1, (-(digit + 1)) % 5]]
-    assert packet["work"] == {"rows": 1, "digits": 1, "matrix_joins": 1}
+    assert packet["work"] == {
+        "rows": 1,
+        "digits": 1,
+        "digit_folds": 1,
+        "matrix_joins": 0,
+    }
+
+
+def test_temporal_band_counts_digit_folds_and_matrix_products_separately(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert (
+        main(
+            [
+                *_BASE,
+                *_CF,
+                "--continued-fraction-temporal-band",
+                "4,4,2,19",
+                "--modulus",
+                "25",
+            ]
+        )
+        == 0
+    )
+    packet = _packet(capsys.readouterr().out)
+    assert packet["work_schema_version"] == 2
+    assert packet["work"] == {
+        "rows": 4,
+        "digits": 8,
+        "digit_folds": 8,
+        "matrix_joins": 4,
+    }

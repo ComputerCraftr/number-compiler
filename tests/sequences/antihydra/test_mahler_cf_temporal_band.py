@@ -135,7 +135,8 @@ def test_period_compiles_once_with_ordered_tail_and_budget_fallback(
     assert packet["work"] == {
         "rows": period,
         "digits": period * width,
-        "matrix_joins": 46 if modulus == 5 else 85,
+        "digit_folds": period * width,
+        "matrix_joins": 6 if modulus == 5 else 5,
     }
     assert ledger.nodes == 0
 
@@ -154,7 +155,8 @@ def test_period_compiles_once_with_ordered_tail_and_budget_fallback(
     assert fallback["work"] == {
         "rows": residual,
         "digits": residual * width,
-        "matrix_joins": residual * width,
+        "digit_folds": residual * width,
+        "matrix_joins": 0,
     }
     assert tight.nodes == 0
 

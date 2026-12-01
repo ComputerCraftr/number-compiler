@@ -129,6 +129,7 @@ MAHLER_RADIX_PORT_DEMANDS: Final = "mahler_radix_port_demands"
 MAHLER_CF_TEMPORAL_IDENTITY_HITS: Final = "mahler_cf_temporal_identity_hits"
 MAHLER_CF_TEMPORAL_OPENED_ROWS: Final = "mahler_cf_temporal_opened_rows"
 MAHLER_CF_TEMPORAL_OPENED_DIGITS: Final = "mahler_cf_temporal_opened_digits"
+MAHLER_CF_TEMPORAL_DIGIT_FOLDS: Final = "mahler_cf_temporal_digit_folds"
 MAHLER_CF_TEMPORAL_MATRIX_JOINS: Final = "mahler_cf_temporal_matrix_joins"
 MAHLER_CF_TEMPORAL_INVERSE_SUFFIXES: Final = "mahler_cf_temporal_inverse_suffixes"
 

@@ -107,6 +107,7 @@ def temporal_band(
         "modulus": modulus,
         "orientation": "msd-first-right-product",
         "authority_scope": "fixed-width-padded-temporal-band-modular",
+        "work_schema_version": 2,
     }
     opened_rows = 0
     digit_work = 0
@@ -147,13 +148,17 @@ def temporal_band(
                     "status": "unavailable",
                     "reason": "temporal remainder exceeds the bounded work budget",
                     **packet,
-                    "work": {"rows": 0, "digits": 0, "matrix_joins": 0},
+                    "work": {
+                        "rows": 0,
+                        "digits": 0,
+                        "digit_folds": 0,
+                        "matrix_joins": 0,
+                    },
                 }
             start = exponent + (remainder % full_period if inverse else 0)
             matrix, tail = _fold_rows(
                 start, cut, width, modulus, opened_rows, tail_rows if use_period else 0
             )
-            matrix_joins = digit_work
             if use_period:
                 from number_compiler.arithmetic.fields.ordered_matrix import Matrix2
 
@@ -166,6 +171,7 @@ def temporal_band(
             a, b, c, d = matrix
             ledger.bump(_keys.MAHLER_CF_TEMPORAL_OPENED_ROWS, opened_rows)
             ledger.bump(_keys.MAHLER_CF_TEMPORAL_OPENED_DIGITS, digit_work)
+            ledger.bump(_keys.MAHLER_CF_TEMPORAL_DIGIT_FOLDS, digit_work)
             ledger.bump(_keys.MAHLER_CF_TEMPORAL_MATRIX_JOINS, matrix_joins)
             if inverse:
                 determinant = (a * d - b * c) % modulus
@@ -188,6 +194,7 @@ def temporal_band(
         "work": {
             "rows": opened_rows,
             "digits": digit_work,
+            "digit_folds": digit_work,
             "matrix_joins": matrix_joins,
         },
     }

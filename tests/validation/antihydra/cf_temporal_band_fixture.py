@@ -88,10 +88,37 @@ def main() -> None:
                 matrix, work = _matrix_and_work(output.getvalue())
                 assert matrix == literal(11, 4, width, rows, modulus)
                 if rows in (0, period):
-                    assert work == {"rows": 0, "digits": 0, "matrix_joins": 0}
+                    assert work == {
+                        "rows": 0,
+                        "digits": 0,
+                        "digit_folds": 0,
+                        "matrix_joins": 0,
+                    }
                 elif rows in (period - 2, period - 1):
                     assert work["rows"] == period - rows
                     assert work["digits"] == (period - rows) * width
+
+    args = [
+        "antihydra",
+        "--nth",
+        "0",
+        "--no-value",
+        "--format",
+        "json",
+        "--info",
+        "arithmetic.continued-fraction",
+        "--continued-fraction-temporal-band",
+        "4,4,2,19",
+        "--modulus",
+        "25",
+    ]
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+        code = run(args, shared_cache=False)
+    assert code == 0
+    matrix, work = _matrix_and_work(output.getvalue())
+    assert matrix == literal(4, 4, 2, 19, 25)
+    assert work == {"rows": 4, "digits": 8, "digit_folds": 8, "matrix_joins": 4}
 
     # One real public request crosses the half period but not the full period.
     # Literal folding remains independent of either periodic implementation.
