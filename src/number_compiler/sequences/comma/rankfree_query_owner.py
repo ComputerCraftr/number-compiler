@@ -44,7 +44,10 @@ from number_compiler.sequences.comma.packed_entry_band import (
     issued_entry_band,
     read_entry_band,
 )
-from number_compiler.sequences.comma.rational_entry_readout import RationalEntryCut
+from number_compiler.sequences.comma.rational_entry_readout import (
+    RationalEntryCut,
+    read_wide_rational_band,
+)
 from number_compiler.sequences.comma.source_cycle_store import (
     SourceCycleLease,
     SourceCycleStore,
@@ -611,6 +614,10 @@ class RankFreeCommaTerm:
             if packed is not None:
                 return packed
             kernel = native_decimal_kernel() if view is not None else None
+            if kernel is None and isinstance(view, RationalEntryCut):
+                wide = read_wide_rational_band(self, view, start, count)
+                if wide is not None:
+                    return wide
             if kernel is not None and view is not None:
                 if count == 16 and start % 16 == 0:
                     try:

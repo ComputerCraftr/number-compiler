@@ -9,8 +9,6 @@ from number_compiler.arithmetic.contracts.block_effect import BlockContextBudget
 from number_compiler.resources.metric_keys import comma as keys
 from number_compiler.sequences.comma.cycle_entry_readout import CycleEntryCut
 from number_compiler.sequences.comma.decimal_collar import _DECIMAL_ASCII
-from number_compiler.sequences.comma.literal_query_cut import MAX_RATIONAL_BAND_DIGITS
-from number_compiler.sequences.comma.rational_entry_readout import RationalEntryCut
 
 if TYPE_CHECKING:
     from number_compiler.sequences.comma.entry_decimal import Charge
@@ -189,33 +187,17 @@ def issued_entry_band(
 def read_entry_band(
     owner: RankFreeCommaTerm, view: DecimalView | None, start: int, count: int
 ) -> tuple[int, ...] | None:
-    rational = view if isinstance(view, RationalEntryCut) else None
-    if not isinstance(view, CycleEntryCut) and not (
-        rational is not None and 16 < count <= MAX_RATIONAL_BAND_DIGITS
-    ):
+    if not isinstance(view, CycleEntryCut):
         return None
     reservation = owner._decimal_reservation
     if reservation is None:
         raise PermissionError("packed band has no Entry reservation")
     nodes = 8 + 2 * count
-    if rational is not None:
-        nodes += 8 * ((rational.operand_bits + 63) // 64)
     try:
         reservation.reserve(nodes=nodes)
     except BlockContextBudgetExceeded:
         return None
     try:
-        if rational is not None:
-            result = rational.word(
-                start,
-                count,
-                charge_work=owner._charge,
-                charge_bits=owner._charge_bits,
-                report=owner.ledger.bump,
-            )
-            owner._validate_decimal_cut()
-            owner.ledger.bump(keys.COMMA_DECIMAL_RATIONAL_BAND_READS)
-            return result
         band = issued_entry_band(owner, view)
         if band is None:
             return None

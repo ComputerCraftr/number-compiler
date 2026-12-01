@@ -11,6 +11,7 @@ from number_compiler.hashlife.tiles.tiles import TileArena
 from number_compiler.resources.process_cache import clear_process_cache
 from number_compiler.sequences.comma.entry_decimal import grammar_locator_carry
 from number_compiler.sequences.comma.literal_query_cut import literal_query_cut
+from number_compiler.sequences.comma.native_tile_receiver import native_decimal_kernel
 from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
 from number_compiler.sequences.comma.source_cycle_store import SourceCycleLease
 
@@ -91,15 +92,11 @@ def check_case(index: int, value: int) -> dict[str, int]:
             assert owner.read_digit_band(400, 16) == literal_band(value, 400, 16)
             assert owner.ledger.counters["comma_decimal_rational_gated_words"] == gated
             with (
-                patch.dict(os.environ, {"NUMBER_COMPILER_ENABLE_NATIVE_COMMA": "1"}),
+                patch.dict(os.environ, {"NUMBER_COMPILER_ENABLE_NATIVE_COMMA": "0"}),
                 patch.object(
                     owner,
                     "_affine_word",
                     side_effect=AssertionError("split the wide band into words"),
-                ),
-                patch(
-                    "number_compiler.sequences.comma.rankfree_query_owner.native_decimal_kernel",
-                    side_effect=AssertionError("wide band dispatched a native tile"),
                 ),
             ):
                 for position in (0, 33, 401, 907):
@@ -135,6 +132,23 @@ def check_revocation(index: int) -> None:
             raise AssertionError("rational cut survived cache generation reset")
     finally:
         owner.close()
+
+
+def check_native_rational_reuse(index: int, value: int) -> None:
+    with patch.dict(os.environ, {"NUMBER_COMPILER_ENABLE_NATIVE_COMMA": "1"}):
+        if native_decimal_kernel() is None:
+            return
+        owner = RankFreeCommaTerm(index, shared_cache=False)
+        try:
+            expected = literal_band(value, 401, 64)
+            assert owner.read_digit_band(401, 64) == expected
+            builds = owner.ledger.counters["comma_decimal_native_tile_builds"]
+            assert owner.read_digit_band(401, 64) == expected
+            assert owner.ledger.counters["comma_decimal_native_tile_builds"] == builds
+            assert owner.ledger.counters["comma_decimal_native_tile_hits"] > 0
+            assert "comma_decimal_rational_band_reads" not in owner.ledger.counters
+        finally:
+            owner.close()
 
 
 def check_scope(boundary: int) -> None:
@@ -181,6 +195,8 @@ def main() -> None:
     cases = json.load(sys.stdin)
     independent_tie()
     results = [check_case(int(index), int(value)) for index, value in cases]
+    mixed_index, mixed_value = cases[-1]
+    check_native_rational_reuse(int(mixed_index), int(mixed_value))
     check_revocation(int(cases[0][0]))
     boundary = int(cases[0][0]) - 1
     check_scope(boundary)
