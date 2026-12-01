@@ -15,6 +15,7 @@ lemma double_reverse_selected_width_physical_step:
   obtains successor inward where
     "inward < 2"
     "double_reverse_canonical_source successor"
+    "double_reverse_msf_value successor = double_reverse_T (double_reverse_msf_value source)"
     "double_reverse_word_border successor =
       double_reverse_border_target (double_reverse_word_border source) inward"
     "double_reverse_word_border successor \<in> double_reverse_closed_border"
@@ -49,7 +50,7 @@ proof -
         double_reverse_outer_growth (double_reverse_border_phase (double_reverse_word_border source))"
     using double_reverse_canonical_source_step_width[OF canonical]
       double_reverse_canonical_source_word_width[OF canonical] admitted(3) border last growth by simp
-  show thesis using that[OF admitted(1,2) _ closed phase width] admitted(4) border by simp
+  show thesis using that[OF admitted(1,2,3) _ closed phase width] admitted(4) border by simp
 qed
 
 lemma double_reverse_selected_width_bisimulation:
