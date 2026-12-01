@@ -38,20 +38,6 @@ proof -
     using macro_grammar_clock_roofs(4)[OF assms] .
 qed
 
-lemma physical_roof_even_coefficient_update:
-  fixes Q L C K slope q u a delta :: int
-  shows "(Q+3*slope^2)*u^2 + (L+6*slope*q)*u + (C+8)*a +
-      (K+3*q^2-4+8*delta) =
-    Q*u^2 + L*u + C*a + K + 3*(q+slope*u)^2 + 8*(a+delta) - 4"
-  by (simp add: power2_eq_square algebra_simps)
-
-lemma physical_roof_odd_coefficient_update:
-  fixes Q L C K slope q u a :: int
-  shows "(Q+3*slope^2)*u^2 + (L+6*slope*(q-1))*u + C*a +
-      (K+3*q^2-6*q-25) =
-    Q*u^2 + L*u + C*a + K + 3*(q+slope*u)^2 - 6*(q+slope*u) - 25"
-  by (simp add: power2_eq_square algebra_simps)
-
 lemma continuing_has_no_internal_section:
   assumes sec: "ah_section s a b c" and width: "3 \<le> b"
     and guard: "even b \<or> 0 < a"
@@ -159,8 +145,7 @@ qed
 
 ML \<open>
   val checked = @{thms antihydra_even_return_roof antihydra_odd_return_roof
-    antihydra_terminal_roof physical_roof_even_coefficient_update
-    physical_roof_odd_coefficient_update continuing_has_no_internal_section
+    antihydra_terminal_roof continuing_has_no_internal_section
     literal_return_time_append
     antihydra_blank_failed_terminal_shape};
   val _ = if null (Thm_Deps.all_oracles checked) andalso

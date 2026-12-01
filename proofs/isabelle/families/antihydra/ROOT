@@ -18,5 +18,7 @@ session Antihydra in antihydra = HOL +
     Antihydra_Section_Returns
     Antihydra_Return_Refinement
     Antihydra_Physical_Summary
+    Antihydra_Physical_Clock
+    Antihydra_Physical_Cylinder
     Antihydra_Physical_Release
     Antihydra_Arithmetic_Release
