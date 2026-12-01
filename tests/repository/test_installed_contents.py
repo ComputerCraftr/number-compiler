@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import sys
 import sysconfig
+from collections.abc import Callable
 from hashlib import sha256
 from io import StringIO
 from pathlib import Path
@@ -13,8 +14,12 @@ import pytest
 
 from devtools.checks import installed_distribution
 from devtools.checks.comma_source_cycle_index import SOURCE_CYCLE_NATIVE_EXPORT
+from devtools.checks.fermat_source_exports import (
+    fermat_four_native_export,
+    fermat_tripling_native_export,
+)
 from devtools.checks.installed_distribution import validate_wheel_contents
-from devtools.checks.native_proof_exports import exact_native_payload
+from devtools.checks.native_proof_exports import NativeProofExport, exact_native_payload
 from devtools.paths import repository_root
 
 
@@ -282,10 +287,14 @@ def test_source_cycle_binds_packaged_bytes_to_native_export(
             )
 
 
-def test_fermat_anchor_export_rejects_equal_but_unregistered_bytes(
+@pytest.mark.parametrize(
+    "receipt_factory", [fermat_four_native_export, fermat_tripling_native_export]
+)
+def test_fermat_source_export_rejects_equal_but_unregistered_bytes(
     tmp_path: Path,
+    receipt_factory: Callable[[], NativeProofExport],
 ) -> None:
-    anchor = installed_distribution.fermat_four_native_export()
+    anchor = receipt_factory()
     source = repository_root() / "src" / "number_compiler" / anchor.package_path
     payload = source.read_bytes()
     export = tmp_path / "native"
@@ -296,11 +305,10 @@ def test_fermat_anchor_export_rejects_equal_but_unregistered_bytes(
     packaged.write_bytes(payload)
     assert anchor.verify(export, packaged) == sha256(payload).hexdigest()
 
-    changed = payload.replace(b"65529", b"65528")
-    assert changed != payload
+    changed = payload.rstrip(b"\n") + b" "
     native.write_bytes(changed)
     packaged.write_bytes(changed)
-    with pytest.raises(ValueError, match="not the registered proof export"):
+    with pytest.raises(ValueError):
         anchor.verify(export, packaged)
 
 

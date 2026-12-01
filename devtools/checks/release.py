@@ -801,12 +801,14 @@ def _run(
                 from devtools.checks.comma_source_entry_export import (
                     comma_source_entry_native_export,
                 )
-                from devtools.checks.installed_distribution import (
+                from devtools.checks.fermat_source_exports import (
                     fermat_four_native_export,
+                    fermat_tripling_native_export,
                 )
 
                 for export_receipt in (
                     fermat_four_native_export(),
+                    fermat_tripling_native_export(),
                     antihydra_arithmetic_native_export(),
                     antihydra_physical_native_export(),
                 ):

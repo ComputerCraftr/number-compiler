@@ -15,8 +15,11 @@ from hashlib import sha256
 from pathlib import Path
 from time import perf_counter
 
+from devtools.checks.fermat_source_exports import (
+    fermat_four_native_export,
+    fermat_tripling_native_export,
+)
 from devtools.checks.installed_environment import installed_environment
-from devtools.checks.native_proof_exports import NativeProofExport, exact_native_payload
 from devtools.checks.package_contracts import DEVELOPER_ROOTS
 from number_compiler.api.family_registry import family_spec
 from number_compiler.arithmetic.contracts.family_identity import family_id
@@ -50,36 +53,6 @@ def comma_installed_reference_cases(root: Path) -> tuple[tuple[int, int], ...]:
 
 
 SOURCE_CYCLE_RELEASE_ASSET = "comma_source_cycle_v4.json"
-_FERMAT_FOUR_NATIVE_EXPORT = "fermat-four-source-anchor-v1.json"
-
-
-def _verify_fermat_four_native_export(export_root: Path, packaged_asset: Path) -> str:
-    from number_compiler.sequences.power_numbers.fermat_order_witness import (
-        decode_fermat_four_anchor,
-    )
-
-    native, digest = exact_native_payload(
-        export_root, packaged_asset, _FERMAT_FOUR_NATIVE_EXPORT, "Fermat anchor"
-    )
-    decode_fermat_four_anchor(native)
-    return digest
-
-
-def fermat_four_native_export() -> NativeProofExport:
-    from number_compiler.sequences.power_numbers.fermat_order_witness import (
-        FERMAT_FOUR_ANCHOR_ASSET,
-        FERMAT_FOUR_ANCHOR_SESSION,
-        FERMAT_FOUR_ANCHOR_THEOREM,
-    )
-
-    return NativeProofExport(
-        "fermat-four",
-        FERMAT_FOUR_ANCHOR_SESSION,
-        FERMAT_FOUR_ANCHOR_THEOREM,
-        _FERMAT_FOUR_NATIVE_EXPORT,
-        FERMAT_FOUR_ANCHOR_ASSET,
-        _verify_fermat_four_native_export,
-    )
 
 
 def _verify_fermat_four_cli(stdout: str) -> None:
@@ -214,9 +187,6 @@ def verify_wheel(
     from number_compiler.sequences.comma.source_entry_receipt import SOURCE_ENTRY_ASSET
 
     required_cycle_asset = f"number_compiler/kernels/{SOURCE_CYCLE_RELEASE_ASSET}"
-    required_fermat_anchor = (
-        f"number_compiler/{fermat_four_native_export().package_path}"
-    )
     required_comma_assets = {
         required_cycle_asset,
         f"number_compiler/{INDEX_ASSET}",
@@ -226,8 +196,12 @@ def verify_wheel(
         raise ValueError(
             "installed distribution lacks the admitted source-cycle artifact"
         )
-    if required_fermat_anchor not in members:
-        raise ValueError("installed distribution lacks the F4 source anchor")
+    required_fermat_assets = {
+        f"number_compiler/{receipt.package_path}"
+        for receipt in (fermat_four_native_export(), fermat_tripling_native_export())
+    }
+    if not required_fermat_assets <= set(members):
+        raise ValueError("installed distribution lacks a Fermat source receipt")
     from number_compiler.sequences.power_numbers.mersenne_character import (
         ASSET as mersenne_asset,
     )
@@ -370,6 +344,9 @@ for removed in (
     'sequences.reverse_add.local_interface',
     'sequences.reverse_add.frobenius_sectors',
     'sequences.reverse_add.tile_sector_observation',
+    'sequences.power_numbers.fermat_negacyclic_halo',
+    'sequences.power_numbers.signed_terminal_halo',
+    'sequences.power_numbers.source_halo',
     'resources.cocycle_temporal_payload_audit',
 ):
     assert find_spec('number_compiler.' + removed) is None
@@ -950,7 +927,7 @@ print(json.dumps({'python_version': list(sys.version_info[:3]), 'public_exports'
             "wheel": wheel.name,
             "kernel_resources": [
                 required_cycle_asset,
-                required_fermat_anchor,
+                *sorted(required_fermat_assets),
                 required_mersenne_certificate,
             ],
             "smoke": json.loads(smoke.stdout),
