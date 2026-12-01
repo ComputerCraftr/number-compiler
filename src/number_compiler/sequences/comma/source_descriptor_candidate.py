@@ -377,9 +377,7 @@ def _chart_value(
     return _chart_cut(source, exponent, charge_bits).value()
 
 
-def _chart_cut(
-    source: Position, exponent: int, charge_bits: Callable[[int], None]
-) -> SignedSourceCut:
+def _validate_chart(source: Position) -> None:
     kind, leading, delta, offset = source
     if (
         kind not in ("Entry", "Near")
@@ -387,6 +385,13 @@ def _chart_cut(
         or not 1 <= leading <= 9
     ):
         raise ValueError("invalid descriptor chart")
+
+
+def _chart_cut(
+    source: Position, exponent: int, charge_bits: Callable[[int], None]
+) -> SignedSourceCut:
+    _validate_chart(source)
+    kind, leading, delta, offset = source
     charge_bits(4 * (exponent + delta) + 1)
     if kind == "Entry":
         return SignedSourceCut(leading, exponent + delta, offset)
@@ -416,34 +421,22 @@ def descriptor_duration_and_cut(
     return duration, result.value()
 
 
-def descriptor_decimal_cut(
+def validated_descriptor_sectors(
     steps: tuple[DescriptorStep, ...],
     programs: Mapping[SectorKey, Sector],
     exponent: int,
-    cut: int,
-    *,
     charge_work: Callable[[int], None],
-    charge_bits: Callable[[int], None],
-    visit: Visit | None = None,
-    spatial: bool = False,
-) -> tuple[int, DecimalSourceCut]:
+) -> Iterable[tuple[DescriptorStep, Sector]]:
+    """Check ordered joins and bind each descriptor node to its source chart."""
     if (
         type(steps) is not tuple
         or not steps
         or len(steps) > 4096
         or type(exponent) is not int
         or exponent < 5
-        or type(cut) is not int
-        or cut < 0
     ):
         raise ValueError("invalid bounded descriptor request")
-    if not callable(charge_work) or not callable(charge_bits):
-        raise TypeError("descriptor request requires resource chargers")
-    if visit is not None and not callable(visit):
-        raise TypeError("descriptor visitor must be callable")
     phase = exponent % 924
-    durations: list[int] = []
-    sectors: list[Sector] = []
     for index, step in enumerate(steps):
         charge_work(1)
         if type(step) is not DescriptorStep or step.action not in (
@@ -461,7 +454,7 @@ def descriptor_decimal_cut(
             raise ValueError("descriptor successor is inconsistent")
         if not final and step.successor != steps[index + 1].source:
             raise ValueError("descriptor successor does not match its tail")
-        _chart_cut(step.source, exponent, charge_bits)
+        _validate_chart(step.source)
         sector = programs.get((phase, step.source))
         if type(sector) not in (EntrySector, NearSector):
             raise ValueError("descriptor has no exact sector program")
@@ -473,6 +466,31 @@ def descriptor_decimal_cut(
         )
         if step.source != expected:
             raise ValueError("sector program does not match the chart")
+        yield step, sector
+
+
+def descriptor_decimal_cut(
+    steps: tuple[DescriptorStep, ...],
+    programs: Mapping[SectorKey, Sector],
+    exponent: int,
+    cut: int,
+    *,
+    charge_work: Callable[[int], None],
+    charge_bits: Callable[[int], None],
+    visit: Visit | None = None,
+    spatial: bool = False,
+) -> tuple[int, DecimalSourceCut]:
+    if type(cut) is not int or cut < 0:
+        raise ValueError("invalid bounded descriptor request")
+    if not callable(charge_work) or not callable(charge_bits):
+        raise TypeError("descriptor request requires resource chargers")
+    if visit is not None and not callable(visit):
+        raise TypeError("descriptor visitor must be callable")
+    durations: list[int] = []
+    sectors: list[Sector] = []
+    for _, sector in validated_descriptor_sectors(
+        steps, programs, exponent, charge_work
+    ):
         duration, _ = sector_decimal_cut(
             sector, exponent, 0, charge_work=charge_work, charge_bits=charge_bits
         )

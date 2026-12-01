@@ -1,0 +1,222 @@
+"""Demanded decimal words from an authenticated factored Entry locator."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.resources.metric_keys import comma as keys
+from number_compiler.sequences.comma.entry_decimal import (
+    Charge,
+    _floor_decimal,
+    compact_locator_carry,
+    grammar_locator_carry,
+)
+from number_compiler.sequences.comma.literal_query_cut import literal_query_cut
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from number_compiler.sequences.comma.source_sector_candidate import EntrySector
+
+
+def _at_most_scaled(
+    value: int, coefficient: int, places: int, charge_bits: Charge
+) -> bool:
+    high = _floor_decimal(value, places, charge_bits)
+    if high != coefficient:
+        return high < coefficient
+    charge_bits(abs(value).bit_length() + 4 * places + 1)
+    scale: int = 10**places
+    return value % scale == 0
+
+
+@dataclass(frozen=True, slots=True)
+class RationalEntryCut:
+    """A checked physical cut bound to an existing integer query and its clock."""
+
+    index: int
+    coefficient: int
+    exponent: int
+    multiplier: int
+    beta: int
+    numerator: int
+    offset: int
+    denominator: int
+
+    @property
+    def operand_bits(self) -> int:
+        return (
+            self.index.bit_length()
+            + self.denominator.bit_length()
+            + abs(self.offset).bit_length()
+            + abs(self.numerator).bit_length()
+            + 64
+        )
+
+    def value(self) -> int:
+        """Construct the endpoint only for an explicit scalar fallback."""
+        scale: int = 10**self.exponent
+        origin = (self.numerator * scale + self.offset) // self.denominator
+        return (
+            self.coefficient * scale
+            + self.multiplier * (self.index - origin)
+            + self.beta
+        )
+
+    def word(
+        self,
+        start: int,
+        count: int,
+        *,
+        charge_work: Charge,
+        charge_bits: Charge,
+        report: Callable[[str, int], None],
+    ) -> tuple[int, ...]:
+        if not 0 <= start or not 1 <= count <= 16:
+            raise ValueError("invalid factored Entry word request")
+        charge_work(1)
+        if start > self.exponent:
+            return (0,) * count
+        low_count = min(count, self.exponent - start)
+        digits: list[int] = []
+        if low_count:
+            digits.extend(
+                self._low_word(start, low_count, charge_work, charge_bits, report)
+            )
+        if low_count < count:
+            digits.append(self.coefficient)
+        digits.extend([0] * (count - len(digits)))
+        return tuple(digits)
+
+    def _low_word(
+        self,
+        start: int,
+        count: int,
+        charge_work: Charge,
+        charge_bits: Charge,
+        report: Callable[[str, int], None],
+    ) -> tuple[int, ...]:
+        denominator = self.denominator
+        source = literal_query_cut(
+            self.index,
+            start,
+            count,
+            denominator,
+            self.multiplier,
+            max_operand_bits=self.operand_bits,
+            charge_work=charge_work,
+            charge_bits=charge_bits,
+        )
+        if source is None:
+            raise BlockContextBudgetExceeded(
+                "comma rational input cut exceeds its operand bound"
+            )
+        base: int = 10**count
+        modulus = denominator * base
+        power = self.exponent - start
+        offset_quotient = _floor_decimal(self.offset, start, charge_bits)
+        charge_work(1 + power.bit_length())
+        charge_bits(
+            2 * modulus.bit_length() * max(1, power.bit_length())
+            + abs(self.numerator).bit_length()
+            + abs(offset_quotient).bit_length()
+        )
+        phase = (self.numerator * pow(10, power, modulus) + offset_quotient) % modulus
+        entry_high, entry_phase = divmod(phase, denominator)
+        entry_low = (entry_phase - offset_quotient, self.offset)
+        if start <= 32:
+            seam = compact_locator_carry(
+                source.compact_low(),
+                entry_low,
+                start,
+                self.multiplier,
+                self.beta,
+                denominator,
+                charge_work=charge_work,
+                charge_bits=charge_bits,
+            )
+            report(keys.COMMA_DECIMAL_RATIONAL_COMPACT_WORDS, 1)
+        else:
+
+            def threshold(value: int, complement: bool) -> bool:
+                result = source.remainder_ge(value, complement)
+                report(keys.COMMA_DECIMAL_RATIONAL_THRESHOLD_READS, 1)
+                return result
+
+            seam = grammar_locator_carry(
+                source.quotient(),
+                entry_low,
+                start,
+                self.multiplier,
+                self.beta,
+                denominator,
+                threshold,
+                charge_work=charge_work,
+                charge_bits=charge_bits,
+            )
+            report(keys.COMMA_DECIMAL_RATIONAL_GATED_WORDS, 1)
+        value = (self.multiplier * (source.high - entry_high) + seam) % base
+        digits = []
+        for _ in range(count):
+            value, digit = divmod(value, 10)
+            digits.append(digit)
+        return tuple(digits)
+
+
+def admit_rational_entry(
+    index: int,
+    exponent: int,
+    sector: EntrySector,
+    numerator: int,
+    offset: int,
+    denominator: int,
+    *,
+    charge_work: Charge,
+    charge_bits: Charge,
+) -> RationalEntryCut | None:
+    """Select a finite Entry prefix without resolving its origin or offset t."""
+    length = sector.cycle_length
+    multiplier, remainder = divmod(sector.period, length)
+    if remainder or exponent % 924 != sector.phase or sector.delta != 0:
+        return None
+    charge_work(2 + exponent.bit_length())
+    charge_bits(
+        index.bit_length()
+        + denominator.bit_length() * (2 + exponent.bit_length())
+        + abs(numerator).bit_length()
+        + abs(offset).bit_length()
+        + 32
+    )
+    scaled_index = denominator * index
+    if _floor_decimal(scaled_index - offset, exponent, charge_bits) < numerator:
+        return None
+    # Reduce the factored origin modulo the carry clock. Its integrality
+    # follows from the authenticated duration fold, before this call.
+    clock_modulus = denominator * length
+    origin_phase = (
+        (numerator * pow(10, exponent, clock_modulus) + offset) % clock_modulus
+    ) // denominator
+    phase = (index - origin_phase) % length
+    boundary_cost = multiplier * (-phase % length) + sector.offset + sector.headroom
+    # Rearrange Mt + M*(-t mod L) + u + H <= 10**exponent
+    # before multiplying by the fixed denominator. No integer t is formed.
+    if not _at_most_scaled(
+        multiplier * (scaled_index - offset) + denominator * boundary_cost,
+        multiplier * numerator + denominator,
+        exponent,
+        charge_bits,
+    ):
+        return None
+    beta = sector.offset + sector.entry_displacement[phase] - multiplier * phase
+    return RationalEntryCut(
+        index,
+        sector.leading,
+        exponent,
+        multiplier,
+        beta,
+        numerator,
+        offset,
+        denominator,
+    )

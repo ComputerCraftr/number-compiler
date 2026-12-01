@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Generator
+from os import environ
 from threading import RLock
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
@@ -27,6 +28,7 @@ from number_compiler.sequences.comma.arithmetic import (
 )
 from number_compiler.sequences.comma.decimal_collar import DecimalCollar
 from number_compiler.sequences.comma.entry_decimal import EntryOffsetCut
+from number_compiler.sequences.comma.rational_entry_readout import RationalEntryCut
 from number_compiler.sequences.comma.source_cycle_store import (
     SourceCycleLease,
     SourceCycleStore,
@@ -48,6 +50,10 @@ _ZERO_WORD = (0,) * 16
 _NINE_WORD = (9,) * 16
 _MIN_SPATIAL_INDEX_BITS = 192
 _AFFINE_TILE_CAPACITY = 32
+# Cheap prefilter for the first 924-decade phase wrap. The locator still
+# checks the exact lower and upper cut boundaries before issuing anything.
+_RATIONAL_ENTRY_INDEX_BITS = (3081, 3082)
+DecimalView = DecimalCollar | EntryOffsetCut | RationalEntryCut
 
 
 def _unpack_decimal_word(word: int) -> tuple[int, ...]:
@@ -71,6 +77,17 @@ def _decimal_coordinates(
         )
     if isinstance(receipt, SignedSourceCut):
         return receipt.coefficient, receipt.exponent, receipt.correction
+    if isinstance(receipt, RationalEntryCut):
+        return (
+            receipt.index,
+            receipt.coefficient,
+            receipt.exponent,
+            receipt.multiplier,
+            receipt.beta,
+            receipt.numerator,
+            receipt.offset,
+            receipt.denominator,
+        )
     return (
         receipt.coefficient,
         receipt.exponent,
@@ -119,7 +136,7 @@ class RankFreeCommaTerm:
         self._value_reservation: LedgerReservation | None = None
         self._decimal_reservation: LedgerReservation | None = None
         self._decimal_cut: DecimalSourceCut | None = None
-        self._decimal_view: DecimalCollar | EntryOffsetCut | None = None
+        self._decimal_view: DecimalView | None = None
         self._decimal_authority: tuple[object, ...] | None = None
         self._affine_tiles: OwnedMemo[int, int] | None = None
         self._closed = False
@@ -167,7 +184,7 @@ class RankFreeCommaTerm:
             raise PermissionError("comma decimal cut lost its source binding")
         lease.require_active()
 
-    def _decimal_readout(self) -> DecimalCollar | EntryOffsetCut | None:
+    def _decimal_readout(self, *, rational: bool = False) -> DecimalView | None:
         """Retain one source-checked cut and its compact spatial receipt."""
         self._require_open()
         if self._decimal_cut is not None:
@@ -197,11 +214,29 @@ class RankFreeCommaTerm:
             reservation.close()
             return None
         try:
-            cut = lease.decimal_cut(
-                self.index - 1, charge_work=self._charge, charge_bits=self._charge_bits
-            )
-            view: DecimalCollar | EntryOffsetCut | None
-            if isinstance(cut, EntryOffsetCut):
+            cut: DecimalSourceCut | None = None
+            if (
+                rational
+                and environ.get("NUMBER_COMPILER_ENABLE_COMMA_RATIONAL") == "1"
+                and self.index.bit_length() in _RATIONAL_ENTRY_INDEX_BITS
+                and self.max_work >= 500_000
+            ):
+                cut = lease.rational_cut(
+                    self.index, charge_work=self._charge, charge_bits=self._charge_bits
+                )
+                if cut is None:
+                    self.ledger.bump(comma_keys.COMMA_DECIMAL_RATIONAL_REFUSALS)
+            if cut is None:
+                cut = lease.decimal_cut(
+                    self.index - 1,
+                    charge_work=self._charge,
+                    charge_bits=self._charge_bits,
+                )
+            view: DecimalView | None
+            if isinstance(cut, RationalEntryCut):
+                view = cut
+                reservation.reserve(nodes=(cut.operand_bits + 63) // 64)
+            elif isinstance(cut, EntryOffsetCut):
                 view = cut
                 if cut.cut.bit_length() + cut.multiplier.bit_length() <= _COLLAR_BITS:
                     self._charge()
@@ -247,6 +282,8 @@ class RankFreeCommaTerm:
         )
         if view is not None:
             self.ledger.bump(comma_keys.COMMA_DECIMAL_ADMISSIONS)
+        if isinstance(view, RationalEntryCut):
+            self.ledger.bump(comma_keys.COMMA_DECIMAL_RATIONAL_ADMISSIONS)
         return view
 
     def certificate_status(self) -> dict[str, object]:
@@ -455,10 +492,10 @@ class RankFreeCommaTerm:
 
     def width(self) -> int:
         with self._lock:
-            view = self._decimal_readout()
+            view = self._decimal_readout(rational=True)
             if isinstance(view, DecimalCollar):
                 return view.width
-            if isinstance(view, EntryOffsetCut):
+            if isinstance(view, (EntryOffsetCut, RationalEntryCut)):
                 return view.exponent + 1
             value = self.resolve_index()
             self._charge_bits(3 * value.bit_length())
@@ -474,7 +511,7 @@ class RankFreeCommaTerm:
             count, "decimal band width", 1, self.ledger.max_nodes or self.max_states
         )
         with self._lock:
-            view = self._decimal_readout()
+            view = self._decimal_readout(rational=True)
             if isinstance(view, DecimalCollar):
                 if count == 1:
                     return (view.digit(start),)
@@ -493,7 +530,7 @@ class RankFreeCommaTerm:
                     return view.band(start, count)
                 finally:
                     reservation.release(nodes=3 * count)
-            if isinstance(view, EntryOffsetCut):
+            if isinstance(view, (EntryOffsetCut, RationalEntryCut)):
                 return self._read_affine_band(view, start, count)
             if self._decimal_cut is not None:
                 self.ledger.bump(comma_keys.COMMA_DECIMAL_FALLBACKS)
@@ -507,7 +544,7 @@ class RankFreeCommaTerm:
             return digits + (0,) * (count - len(digits))
 
     def _read_affine_band(
-        self, view: EntryOffsetCut, start: int, count: int
+        self, view: EntryOffsetCut | RationalEntryCut, start: int, count: int
     ) -> tuple[int, ...]:
         tiles = self._affine_tiles if count == 16 else None
         if count == 16 and tiles is None:
@@ -523,40 +560,52 @@ class RankFreeCommaTerm:
         reservation = self._decimal_reservation
         if reservation is None:
             raise PermissionError("comma decimal affine cut has no reservation")
-        work_nodes = 8 + 4 * ((view.cut.bit_length() + 63) // 64) + count
+        bits = (
+            view.cut.bit_length()
+            if isinstance(view, EntryOffsetCut)
+            else view.operand_bits
+        )
+        work_nodes = 8 + 4 * ((bits + 63) // 64) + count
         reservation.reserve(nodes=work_nodes)
         try:
-            if tiles is not None:
-                word = view.packed16(
-                    start, charge_work=self._charge, charge_bits=self._charge_bits
+            result = tuple(
+                digit
+                for offset in range(0, count, 16)
+                for digit in self._affine_word(
+                    view, start + offset, min(16, count - offset)
                 )
-                result = _unpack_decimal_word(word)
-            else:
-                result = tuple(
-                    digit
-                    for offset in range(0, count, 16)
-                    for digit in view.word(
-                        start + offset,
-                        min(16, count - offset),
-                        charge_work=self._charge,
-                        charge_bits=self._charge_bits,
-                    )
-                )
-                word = 0
+            )
+
         finally:
             reservation.release(nodes=work_nodes)
         self._validate_decimal_cut()
-        self.ledger.bump(comma_keys.COMMA_DECIMAL_AFFINE_BANDS)
+        if isinstance(view, EntryOffsetCut):
+            self.ledger.bump(comma_keys.COMMA_DECIMAL_AFFINE_BANDS)
         if (
             tiles is not None
             and len(tiles) < _AFFINE_TILE_CAPACITY
             and start <= view.exponent
         ):
             try:
-                tiles[start] = word
+                tiles[start] = sum(digit << (4 * i) for i, digit in enumerate(result))
             except BlockContextBudgetExceeded:
                 pass
         return result
+
+    def _affine_word(
+        self, view: EntryOffsetCut | RationalEntryCut, start: int, count: int
+    ) -> tuple[int, ...]:
+        if isinstance(view, RationalEntryCut):
+            return view.word(
+                start,
+                count,
+                charge_work=self._charge,
+                charge_bits=self._charge_bits,
+                report=self.ledger.bump,
+            )
+        return view.word(
+            start, count, charge_work=self._charge, charge_bits=self._charge_bits
+        )
 
     def render_decimal(self, *, max_bits: int) -> str | None:
         """Bulk-render an admitted run when its output bound is decisive."""

@@ -20,6 +20,7 @@ from number_compiler.sequences.comma.source_descriptor_candidate import (
     Position,
     Recipe,
     SectorKey,
+    validated_descriptor_sectors,
 )
 from number_compiler.sequences.comma.source_sector_candidate import (
     EntrySector,
@@ -71,40 +72,14 @@ def fold_round_clock(
     charge_bits: Charge,
 ) -> tuple[Fraction, Fraction, Sector]:
     """Fold an authenticated complete round without forming its decimal scale."""
-    if (
-        type(steps) is not tuple
-        or not steps
-        or len(steps) > 4096
-        or type(exponent) is not int
-        or exponent < 5
-        or not callable(charge_work)
-        or not callable(charge_bits)
-    ):
-        raise ValueError("invalid source-clock round")
+    if not callable(charge_work) or not callable(charge_bits):
+        raise TypeError("source-clock round requires resource chargers")
     coefficient = Fraction(0)
     constant = Fraction(0)
     terminal: Sector | None = None
-    for index, step in enumerate(steps):
-        if type(step) is not DescriptorStep:
-            raise ValueError("source-clock has a foreign descriptor node")
-        last = index == len(steps) - 1
-        if (last and step.action not in ("Stop", "Cross")) or (
-            not last and step.action != "Next"
-        ):
-            raise ValueError("source-clock descriptor order changed")
-        if (step.action == "Stop") != (step.successor is None):
-            raise ValueError("source-clock descriptor successor changed")
-        if not last and step.successor != steps[index + 1].source:
-            raise ValueError("source-clock descriptor join changed")
-        sector = programs.get((exponent % 924, step.source))
-        if type(sector) is EntrySector:
-            expected: Position = ("Entry", sector.leading, sector.delta, sector.offset)
-        elif type(sector) is NearSector:
-            expected = ("Near", sector.leading, sector.delta, sector.headroom)
-        else:
-            raise ValueError("source-clock descriptor has no sector")
-        if expected != step.source:
-            raise ValueError("source-clock sector differs from its chart")
+    for step, sector in validated_descriptor_sectors(
+        steps, programs, exponent, charge_work
+    ):
         scale, constant_part = _clock_sector(sector, exponent, charge_work, charge_bits)
         charge_bits(
             coefficient.numerator.bit_length()

@@ -280,6 +280,11 @@ class TemporalCommaWork:
     decimal_affine_bands: int | None = None
     decimal_affine_tile_hits: int | None = None
     decimal_render_digits: int | None = None
+    decimal_rational_admissions: int | None = None
+    decimal_rational_compact_words: int | None = None
+    decimal_rational_gated_words: int | None = None
+    decimal_rational_threshold_reads: int | None = None
+    decimal_rational_refusals: int | None = None
     decimal_fallbacks: int | None = None
 
     @classmethod
@@ -328,6 +333,21 @@ class TemporalCommaWork:
             ),
             decimal_render_digits=_count(
                 counters, _comma_keys.COMMA_DECIMAL_RENDER_DIGITS
+            ),
+            decimal_rational_admissions=_count(
+                counters, _comma_keys.COMMA_DECIMAL_RATIONAL_ADMISSIONS
+            ),
+            decimal_rational_compact_words=_count(
+                counters, _comma_keys.COMMA_DECIMAL_RATIONAL_COMPACT_WORDS
+            ),
+            decimal_rational_gated_words=_count(
+                counters, _comma_keys.COMMA_DECIMAL_RATIONAL_GATED_WORDS
+            ),
+            decimal_rational_threshold_reads=_count(
+                counters, _comma_keys.COMMA_DECIMAL_RATIONAL_THRESHOLD_READS
+            ),
+            decimal_rational_refusals=_count(
+                counters, _comma_keys.COMMA_DECIMAL_RATIONAL_REFUSALS
             ),
             decimal_fallbacks=_count(counters, _comma_keys.COMMA_DECIMAL_FALLBACKS),
         )

@@ -39,6 +39,11 @@ from number_compiler.sequences.comma.kernel_admission import (
     KernelInstanceAdmission,
     valid_artifact_digest,
 )
+from number_compiler.sequences.comma.rational_entry_readout import (
+    RationalEntryCut,
+    admit_rational_entry,
+)
+from number_compiler.sequences.comma.source_clock_locator import source_clock_at_entry
 from number_compiler.sequences.comma.source_cycle_candidate import (
     SourceCycleCandidate,
     SourceCycleRow,
@@ -723,6 +728,32 @@ class _IndexedSourceCycle:
             spatial=spatial,
         )
 
+    def select_rational_cut(
+        self, index: int, *, charge_work: WorkCharger, charge_bits: WorkCharger
+    ) -> RationalEntryCut | None:
+        weight, exponent, sector = source_clock_at_entry(
+            prefix_cut=lambda cut: self._cut_prefix(
+                cut, None, charge_work, charge_bits
+            ),
+            prelude=lambda number, source: self._round(
+                (5 + number, source), charge_work
+            ),
+            cycle=lambda: self._load_cycle(charge_work),
+            rounds_for=lambda row, source: self._rounds_for(row, source, charge_work),
+            charge_work=charge_work,
+            charge_bits=charge_bits,
+        )
+        return admit_rational_entry(
+            index,
+            exponent,
+            sector,
+            weight.numerator_scale,
+            weight.numerator_offset,
+            weight.denominator,
+            charge_work=charge_work,
+            charge_bits=charge_bits,
+        )
+
     def close(self) -> None:
         if self._closed:
             return
@@ -778,6 +809,13 @@ class SourceCycleLease:
             charge_work=charge_work,
             charge_bits=charge_bits,
             spatial=True,
+        )
+
+    def rational_cut(
+        self, index: int, *, charge_work: WorkCharger, charge_bits: WorkCharger
+    ) -> RationalEntryCut | None:
+        return self._store.rational_cut_lease(
+            self, index, charge_work=charge_work, charge_bits=charge_bits
         )
 
 
@@ -841,6 +879,21 @@ class SourceCycleStore:
                 spatial=spatial,
                 visit=visit,
                 observe_stop=observe_stop,
+            )
+            self._require(lease)
+            return result
+
+    def rational_cut_lease(
+        self,
+        lease: SourceCycleLease,
+        index: int,
+        *,
+        charge_work: WorkCharger,
+        charge_bits: WorkCharger,
+    ) -> RationalEntryCut | None:
+        with self._lock:
+            result = self._require(lease).select_rational_cut(
+                index, charge_work=charge_work, charge_bits=charge_bits
             )
             self._require(lease)
             return result

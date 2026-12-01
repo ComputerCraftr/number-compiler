@@ -77,3 +77,9 @@ INDEX_WORK_COUNTERS = (
     COMMA_INDEX_ROUND_HITS,
     COMMA_INDEX_ROUND_DECODES,
 )
+
+COMMA_DECIMAL_RATIONAL_ADMISSIONS: Final = "comma_decimal_rational_admissions"
+COMMA_DECIMAL_RATIONAL_COMPACT_WORDS: Final = "comma_decimal_rational_compact_words"
+COMMA_DECIMAL_RATIONAL_GATED_WORDS: Final = "comma_decimal_rational_gated_words"
+COMMA_DECIMAL_RATIONAL_THRESHOLD_READS: Final = "comma_decimal_rational_threshold_reads"
+COMMA_DECIMAL_RATIONAL_REFUSALS: Final = "comma_decimal_rational_refusals"

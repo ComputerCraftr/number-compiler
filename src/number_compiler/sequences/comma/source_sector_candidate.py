@@ -14,6 +14,7 @@ from number_compiler.sequences.comma.arithmetic import phase_prefix_displacement
 
 if TYPE_CHECKING:
     from number_compiler.sequences.comma.entry_decimal import EntryOffsetCut
+    from number_compiler.sequences.comma.rational_entry_readout import RationalEntryCut
 
 Charge = Callable[[int], None]
 
@@ -123,7 +124,7 @@ def _table(values: tuple[int, ...], expected: int, name: str) -> None:
 
 
 Sector: TypeAlias = EntrySector | NearSector
-DecimalSourceCut: TypeAlias = "SignedSourceCut | EntryOffsetCut"
+DecimalSourceCut: TypeAlias = "SignedSourceCut | EntryOffsetCut | RationalEntryCut"
 
 
 @dataclass(frozen=True, slots=True)

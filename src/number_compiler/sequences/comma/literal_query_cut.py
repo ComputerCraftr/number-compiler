@@ -167,8 +167,16 @@ def literal_query_cut(
         charge_work(1)
         charge_bits(index.bit_length() + 4 * places + 1)
         scale = 10**places
-        high, low = divmod(index, scale)
-        high %= 10**count
+        base: int = 10**count
+        if 3 * (places + count) < index.bit_length():
+            # Discard the unused high prefix before producing the cut quotient.
+            charge_work(1)
+            charge_bits(index.bit_length() + 4 * (places + count) + 1)
+            tail = index % (scale * base)
+        else:
+            tail = index
+        high, low = divmod(tail, scale)
+        high %= base
     return LiteralQueryCut(
         index,
         places,
