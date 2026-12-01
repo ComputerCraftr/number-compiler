@@ -77,6 +77,7 @@ class FermatNegacyclicHalo:
         if not self.producer_verified:
             raise ValueError("unissued negacyclic halo")
         return {
+            "matrix_report_version": 3,
             "source_authority": "issued exact Fermat exponent root",
             "source_level": self.source.level,
             "width_bits": self.width,
@@ -88,7 +89,6 @@ class FermatNegacyclicHalo:
             "canonical_source_wrap": self.canonical_source_wrap,
             "canonical_inlet_low": self.inlet_low,
             "canonical_inlet_high_correction": self.inlet_high_correction,
-            "raw_source_carry": None,
             "primality_authority": False,
         }
 

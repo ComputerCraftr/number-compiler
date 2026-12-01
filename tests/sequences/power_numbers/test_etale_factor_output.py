@@ -73,7 +73,7 @@ def test_unrequested_factor_probe_never_runs_for_unknown(
         "mersenne", 13, use_terminal_certificate=False, allow_classical_ceiling=False
     )
     assert not result.decided
-    assert result.factor_witness is None and result.etale_ring_multiplications == 0
+    assert result.factor_witness is None and result.etale_ring_multiplications is None
 
 
 def test_prime_controls_and_fermat_composites() -> None:
@@ -93,7 +93,7 @@ def test_composite_exponent_factor_survives_constraint_only_result() -> None:
     result = compiler.resolve_special_theorem("mersenne", 12, collect_etale_factor=True)
     assert result.composite_exponent_factor is not None
     assert result.composite_exponent_factor.exponent == 2
-    assert result.etale_ring_multiplications == 0
+    assert result.etale_ring_multiplications is None
 
 
 @pytest.mark.usefixtures("unavailable_mersenne_terminal")
@@ -217,7 +217,7 @@ def test_factor_enriches_cached_primality_without_terminal_reconstruction(
             max_factor_products=0,
         )
     assert refused.source_guard.failure_bit is base.source_guard.failure_bit
-    assert refused.factor_witness is None and refused.etale_ring_multiplications == 0
+    assert refused.factor_witness is None and refused.etale_ring_multiplications is None
     assert refused.factor_query_status == "product-budget-exceeded"
     result = compiler.resolve_special_theorem(
         family, parameter, collect_etale_factor=True
@@ -239,7 +239,7 @@ def test_factor_enriches_cached_primality_without_terminal_reconstruction(
         assert result.primality is not None
         assert result.primality.specialization_raw_squarings == 61
     assert base.decided is is_fermat
-    assert base.factor_witness is None and base.etale_ring_multiplications == 0
+    assert base.factor_witness is None and base.etale_ring_multiplications is None
     monkeypatch.setattr(etale_factor, "_quadratic_power_pair", forbidden)
     assert (
         compiler.resolve_special_theorem(
@@ -306,7 +306,7 @@ def test_signed_fermat_factor_retains_authority_across_demands(
     assert witness == 641 and plain.factor_witness == witness
     assert plain.factor_query_status == "not-requested"
     assert factor.factor_query_status == "available"
-    assert factor.etale_ring_multiplications == 0
+    assert factor.etale_ring_multiplications is None
     assert ((1 << 32) + 1) % witness == 0
 
 

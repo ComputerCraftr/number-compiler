@@ -767,13 +767,16 @@ def observe_special(context: QueryContext, name: ObservationId) -> Packet:
         return {
             "family": request.family.value,
             "index": request.index,
+            "theorem_report_version": 3,
             "status": status,
             "decided": resolution.decided,
             "method": resolution.projection_method,
             "factor_query_status": resolution.factor_query_status,
             "certificate": None if certificate is None else asdict(certificate),
-            "certificate_work_scope": (
-                None if certificate is None else "certificate_issuance"
+            **(
+                {"certificate_work_scope": "certificate_issuance"}
+                if certificate is not None
+                else {}
             ),
             "factor_witness": resolution.factor_witness,
             "factor_target": {
@@ -786,8 +789,14 @@ def observe_special(context: QueryContext, name: ObservationId) -> Packet:
                 if resolution.composite_exponent_factor is None
                 else f"2^{resolution.composite_exponent_factor.exponent}-1"
             ),
-            "etale_ring_multiplications": resolution.etale_ring_multiplications,
-            "etale_ring_multiplications_scope": "factor_probe_issuance",
+            **(
+                {
+                    "etale_ring_multiplications": resolution.etale_ring_multiplications,
+                    "etale_ring_multiplications_scope": "factor_probe_issuance",
+                }
+                if resolution.etale_ring_multiplications is not None
+                else {}
+            ),
         }
 
     special_packet = context.cached_special_packet(resolve_special_packet)

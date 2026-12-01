@@ -98,7 +98,9 @@ def _verify_fermat_four_cli(stdout: str) -> None:
         or packet["value"] is not None
         or primality.get("status") != "prime"
         or primality.get("decided") is not True
-        or primality.get("etale_ring_multiplications") != 0
+        or primality.get("theorem_report_version") != 3
+        or "etale_ring_multiplications" in primality
+        or "etale_ring_multiplications_scope" in primality
         or certificate.get("family") != "fermat"
         or certificate.get("parameter") != 4
         or certificate.get("modulus_bits") != 17

@@ -159,7 +159,7 @@ def test_f4_warm_theorem_retains_issued_certificate_and_rejects_mutation(
     enriched = compiler.resolve_special_theorem("fermat", 4, collect_etale_factor=True)
     assert enriched.primality == first.primality
     assert enriched.factor_query_status == "not-applicable"
-    assert enriched.etale_ring_multiplications == 0
+    assert enriched.etale_ring_multiplications is None
     with pytest.raises(ValueError):
         compiler._refine_special_constraint_mask("fermat", 4, SpecialBranchMask(0b10))
     key = ("fermat", 4, 0, False, True, False, 0)

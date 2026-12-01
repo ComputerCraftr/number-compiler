@@ -66,7 +66,8 @@ def test_fermat_halo_uses_the_selected_root(
     assert matrix["canonical_source_wrap"] == wrap
     assert matrix["canonical_inlet_low"] == 0
     assert matrix["canonical_inlet_high_correction"] == high
-    assert matrix["raw_source_carry"] is None
+    assert matrix["matrix_report_version"] == 3
+    assert "raw_source_carry" not in matrix
     assert (
         matrix["execution_authority"] is False
         and matrix["primality_authority"] is False

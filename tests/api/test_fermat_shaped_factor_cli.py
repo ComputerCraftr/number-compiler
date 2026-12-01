@@ -55,7 +55,7 @@ def test_bounded_factor_reaches_primality_and_factor_demands(
         info["number-theory.factor"]["factor_proof"]
         == certificate.FERMAT_SHAPED_FACTOR_METHOD
     )
-    assert info["number-theory.factor"]["etale_ring_multiplications"] == 0
+    assert "etale_ring_multiplications" not in info["number-theory.factor"]
 
 
 @pytest.mark.parametrize("index", [7, 8, 10, 13, 14])
@@ -155,7 +155,7 @@ def test_compiler_enriches_the_same_source_in_both_demand_orders(
     assert found.factor_witness == 2424833
     assert found.primality is not None and found.primality.status == "composite"
     assert found.factor_query_status == "available"
-    assert found.etale_ring_multiplications == 0
+    assert found.etale_ring_multiplications is None
     assert compiler.resolve_special_theorem("fermat", 9).decided
 
 

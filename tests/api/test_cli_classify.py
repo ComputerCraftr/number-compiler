@@ -193,7 +193,9 @@ def test_factor_output_and_extra_work_are_explicit(
     )
     row = json.loads(capsys.readouterr().out)["info"]["number-theory.primality"]
     assert row["factor_witness"] == 263
+    assert row["theorem_report_version"] == 3
     assert row["etale_ring_multiplications"] == 261
+    assert row["etale_ring_multiplications_scope"] == "factor_probe_issuance"
     assert row["certificate"]["specialization_raw_squarings"] == 0
     assert (
         main(
@@ -234,6 +236,8 @@ def test_factor_output_and_extra_work_are_explicit(
     )
     info = json.loads(capsys.readouterr().out)["info"]
     assert info["number-theory.primality"]["status"] == "composite"
+    assert info["number-theory.primality"]["certificate"] is None
+    assert "certificate_work_scope" not in info["number-theory.primality"]
     assert info["number-theory.factor"]["factor_expression"] == "2^2-1"
 
 
@@ -258,7 +262,9 @@ def test_no_factor_request_does_not_run_factor_probe(
     )
     row = json.loads(capsys.readouterr().out)["info"]["number-theory.primality"]
     assert exit_status == (0 if row["decided"] else 3)
-    assert row["etale_ring_multiplications"] == 0
+    assert row["theorem_report_version"] == 3
+    assert "etale_ring_multiplications" not in row
+    assert "etale_ring_multiplications_scope" not in row
 
 
 def test_factor_prime_control_does_not_become_a_prime_certificate(

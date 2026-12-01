@@ -50,7 +50,7 @@ class SpecialTheoremResolution:
     factor_witness: int | None = None
     composite_exponent_factor: MersenneNumberSpec | None = None
     factored_projection: FactoredRadixProjection | None = None
-    etale_ring_multiplications: int = 0
+    etale_ring_multiplications: int | None = None
     factor_query_status: str = "not-requested"
 
     @property
@@ -156,7 +156,7 @@ def fermat_terminal(
             )
             or certificate.factor_witness is not None
             or result.factor_witness is not None
-            or result.etale_ring_multiplications != 0
+            or result.etale_ring_multiplications is not None
             or result.factor_query_status not in ("not-requested", "not-applicable")
             or guard.family != family
             or guard.parameter != parameter
@@ -184,7 +184,7 @@ def fermat_terminal(
         or result.factor_witness != factor
         or result.family != family
         or result.parameter != parameter
-        or result.etale_ring_multiplications != 0
+        or result.etale_ring_multiplications is not None
         or certificate.parameter != parameter
         or certificate.family.value != family
         or certificate.modulus_bits != (1 << parameter) + 1

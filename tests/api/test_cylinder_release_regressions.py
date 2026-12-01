@@ -66,7 +66,7 @@ def test_factor_budget_prevents_power_and_cache_can_retry(
             not result.decided
             and result.factor_query_status == "product-budget-exceeded"
         )
-        assert result.etale_ring_multiplications == 0
+        assert result.etale_ring_multiplications is None
     result = compiler.resolve_special_theorem(
         "mersenne", 131, collect_etale_factor=True, max_factor_products=261
     )

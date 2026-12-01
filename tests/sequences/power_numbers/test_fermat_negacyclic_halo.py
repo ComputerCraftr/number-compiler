@@ -26,7 +26,8 @@ def test_source_halo_matches_independent_integer_arithmetic(
     high, low = divmod(3 * root, modulus - 1)
     assert (halo.inlet_low, halo.inlet_high_correction) == (low, -high)
     assert (low - high) % modulus == (3 * root) % modulus
-    assert halo.packet()["raw_source_carry"] is None
+    assert halo.packet()["matrix_report_version"] == 3
+    assert "raw_source_carry" not in halo.packet()
     assert halo.packet()["primality_authority"] is False
 
 
