@@ -46,18 +46,19 @@ def test_compressed_entry_matches_normal_absolute_queries() -> None:
             charge_work=owner._charge,
             charge_bits=owner._charge_bits,
         )
-        assert cut is not None and cut.cycle_scale is not None
-        assert cut.cycle_constant is not None
-        base = cut.base_clock
+        assert cut is not None
+        clock = cut.clock_receipt(
+            charge_work=owner._charge, charge_bits=owner._charge_bits
+        )
+        assert len(clock) == 5
+        base, _, _, scale, constant = clock
         origin = Fraction(
             base.numerator_scale * 10**929 + base.numerator_offset,
             base.denominator,
         )
         for cycles in range(3):
             if cycles:
-                origin += (
-                    cut.cycle_scale * 10 ** (929 + 924 * cycles) + cut.cycle_constant
-                )
+                origin += scale * 10 ** (929 + 924 * cycles) + constant
             assert origin.denominator == 1
             expected_owner = RankFreeCommaTerm(
                 int(origin) + 3 * 10**50 - 7, shared_cache=False
@@ -193,7 +194,12 @@ def test_entry_cut_refuses_invalid_or_outside_source_guard() -> None:
 
 def test_source_clock_cache_reuses_only_matching_revision_and_lease(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(
+        "number_compiler.sequences.comma.cycle_entry_readout._checked_scoped_entry_release",
+        lambda *_args, **_kwargs: False,
+    )
     clear_process_cache()
     first = RankFreeCommaTerm(1)
     try:

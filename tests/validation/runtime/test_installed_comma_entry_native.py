@@ -106,6 +106,9 @@ def test_installed_astronomical_address_never_expands(
         result = packet["info"]["spatial.decimal-band"]
         assert result["digits"] == [int(d) for d in f"{expected:016d}"[::-1]]
         counters = packet["info"]["metrics"]["execution_metrics"]["comma"]
+        assert counters["source_entry_receipt_admissions"] == 1
+        assert counters["source_entry_receipt_read_bytes"] == 379
+        assert counters["index_round_decodes"] == 5
         assert counters.get("writer_completions", 0) == 0
         if mode == "native" and start in (0, scale - 7, exponent - 5):
             assert counters["decimal_native_tile_builds"] > 0

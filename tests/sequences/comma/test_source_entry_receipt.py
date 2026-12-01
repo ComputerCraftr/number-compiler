@@ -76,9 +76,13 @@ def test_receipt_gates_five_block_cut_and_fails_closed(tmp_path: Path) -> None:
             )
             assert "comma_source_entry_receipt_admissions" not in owner.ledger.counters
             asset.write_bytes(_receipt())
-            assert not issued_source_entry_receipt(
-                source, charge_work=owner._charge, charge_bits=owner._charge_bits
-            )
+            with patch(
+                "number_compiler.sequences.comma.source_entry_receipt._REGISTERED_SOURCE_ENTRY_RECEIPTS",
+                frozenset(),
+            ):
+                assert not issued_source_entry_receipt(
+                    source, charge_work=owner._charge, charge_bits=owner._charge_bits
+                )
             with patch(
                 "number_compiler.sequences.comma.source_entry_receipt._REGISTERED_SOURCE_ENTRY_RECEIPTS",
                 frozenset({SOURCE_ENTRY_SHA256}),

@@ -211,12 +211,18 @@ def verify_wheel(
     if any(name.startswith("number_compiler/kernels/base10_t2_") for name in members):
         raise ValueError("retired reverse/add proof-machine resource was packaged")
     from number_compiler.sequences.comma.source_cycle_index import INDEX_ASSET
+    from number_compiler.sequences.comma.source_entry_receipt import SOURCE_ENTRY_ASSET
 
     required_cycle_asset = f"number_compiler/kernels/{SOURCE_CYCLE_RELEASE_ASSET}"
     required_fermat_anchor = (
         f"number_compiler/{fermat_four_native_export().package_path}"
     )
-    if not {required_cycle_asset, f"number_compiler/{INDEX_ASSET}"} <= set(members):
+    required_comma_assets = {
+        required_cycle_asset,
+        f"number_compiler/{INDEX_ASSET}",
+        f"number_compiler/{SOURCE_ENTRY_ASSET}",
+    }
+    if not required_comma_assets <= set(members):
         raise ValueError(
             "installed distribution lacks the admitted source-cycle artifact"
         )

@@ -696,10 +696,13 @@ def proofs(
 
 
 def comma_release_export(run: EvidenceRun, executable: str) -> bool:
-    """Compare guarded source-cycle native bytes with the admitted package asset."""
+    """Compare both checked Comma exports against their packaged bytes."""
     from devtools.checks.comma_source_cycle_index import (
         SOURCE_CYCLE_NATIVE_EXPORT,
         verify_source_cycle_native_export,
+    )
+    from devtools.checks.comma_source_entry_export import (
+        comma_source_entry_native_export,
     )
     from number_compiler.sequences.comma.source_cycle_store import (
         SOURCE_CYCLE_ASSET,
@@ -707,14 +710,19 @@ def comma_release_export(run: EvidenceRun, executable: str) -> bool:
         SOURCE_CYCLE_THEOREM,
     )
 
-    return NativeProofExport(
+    source = NativeProofExport(
         "comma",
         SOURCE_CYCLE_SESSION,
         SOURCE_CYCLE_THEOREM,
         SOURCE_CYCLE_NATIVE_EXPORT,
         SOURCE_CYCLE_ASSET,
         verify_source_cycle_native_export,
-    ).check(run, executable, execute, acceptance=True)
+    )
+    return source.check(
+        run, executable, execute, acceptance=True
+    ) and comma_source_entry_native_export().check(
+        run, executable, execute, acceptance=True
+    )
 
 
 def _run(
@@ -790,6 +798,9 @@ def _run(
                 from devtools.checks.antihydra_physical_export import (
                     antihydra_physical_native_export,
                 )
+                from devtools.checks.comma_source_entry_export import (
+                    comma_source_entry_native_export,
+                )
                 from devtools.checks.installed_distribution import (
                     fermat_four_native_export,
                 )
@@ -806,6 +817,14 @@ def _run(
                             )
                             and passed
                         )
+                entry = comma_source_entry_native_export()
+                if options.session and entry.session in options.session:
+                    passed = (
+                        entry.check(
+                            run, options.isabelle, execute, acceptance=acceptance
+                        )
+                        and passed
+                    )
             if proof_passed and acceptance and options.suite == "all":
                 passed = comma_release_export(run, options.isabelle) and passed
         run.finish("completed" if passed else "failed")

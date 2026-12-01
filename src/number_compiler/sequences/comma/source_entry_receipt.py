@@ -20,8 +20,7 @@ SOURCE_ENTRY_SESSION = "Comma_Source_Entry_Release"
 SOURCE_ENTRY_THEOREM = "Comma_Source_Entry_Release.comma_source_entry_release_checked"
 SOURCE_ENTRY_SHA256 = "e42e35c3dabb0cfa0b2309b392773451939d49734a1c3326ac9fed438818e369"
 _SOURCE_ENTRY_MAX_BYTES = 4096
-# Populated only after the exact native theorem export is accepted.
-_REGISTERED_SOURCE_ENTRY_RECEIPTS: frozenset[str] = frozenset()
+_REGISTERED_SOURCE_ENTRY_RECEIPTS = frozenset({SOURCE_ENTRY_SHA256})
 
 
 def verify_source_entry_receipt(payload: bytes, source_digest: str) -> None:
