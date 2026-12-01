@@ -190,9 +190,94 @@ def check_entry_upper_edge(boundary: int) -> None:
         germ.close()
 
 
+def check_source_actions(cases: list[tuple[int, int]]) -> None:
+    with patch.dict(os.environ, {"NUMBER_COMPILER_ENABLE_NATIVE_COMMA": "1"}):
+        for ordinal, (index, expected) in enumerate(cases):
+            owner = RankFreeCommaTerm(index, shared_cache=False)
+            with (
+                patch.object(
+                    RankFreeCommaTerm,
+                    "resolve_index",
+                    side_effect=AssertionError("built endpoint"),
+                ),
+                patch.object(
+                    TileArena, "point", side_effect=AssertionError("opened child")
+                ),
+                patch.object(
+                    TileArena, "join", side_effect=AssertionError("joined child")
+                ),
+            ):
+                try:
+                    assert owner.read_digit_band(64, 64) == literal_band(
+                        expected, 64, 64
+                    )
+                    if ordinal == 1:
+                        assert owner._rational_band is None
+                        assert (
+                            owner.ledger.counters[
+                                "comma_decimal_rational_action_checks"
+                            ]
+                            == 1
+                        )
+                        assert owner.read_digit_band(64, 64) == literal_band(
+                            expected, 64, 64
+                        )
+                        assert (
+                            owner.ledger.counters[
+                                "comma_decimal_rational_action_checks"
+                            ]
+                            == 1
+                        )
+                        continue
+                    action = owner._rational_band
+                    assert action is not None
+                    assert action.transfer == 46 * 9876543212345678
+                    assert tuple(action.read(64, 64)) == literal_band(expected, 64, 64)
+                    with (
+                        patch.object(
+                            RankFreeCommaTerm,
+                            "_affine_word",
+                            side_effect=AssertionError("split action into words"),
+                        ),
+                        patch(
+                            "number_compiler.sequences.comma.rankfree_query_owner.native_decimal_kernel",
+                            side_effect=AssertionError(
+                                "reused interior examined native dispatch"
+                            ),
+                        ),
+                    ):
+                        for start, count in ((80, 16), (96, 16), (111, 12), (77, 1)):
+                            assert owner.read_digit_band(start, count) == literal_band(
+                                expected, start, count
+                            )
+                    assert (
+                        owner.ledger.counters["comma_decimal_rational_action_hits"] == 4
+                    )
+                    assert action.inlet == (23 if ordinal == 0 else 4)
+                    assert action.settled == 45
+                    assert owner.render_decimal(max_bits=4096) == str(expected)
+                    assert tuple(owner.iter_digits()) == literal_band(
+                        expected, 0, len(str(expected))
+                    )
+                    view = action.source
+                    object.__setattr__(view, "beta", view.beta + 1)
+                    try:
+                        owner.digit(80)
+                    except PermissionError:
+                        pass
+                    else:
+                        raise AssertionError(
+                            "mutated rational source survived the action guard"
+                        )
+                finally:
+                    owner.close()
+                    assert owner.ledger.nodes == owner.ledger.entries == 0
+
+
 def main() -> None:
     assert os.environ.get("NUMBER_COMPILER_ENABLE_COMMA_RATIONAL") == "1"
-    cases = json.load(sys.stdin)
+    requests = json.load(sys.stdin)
+    cases = requests["cases"]
     independent_tie()
     results = [check_case(int(index), int(value)) for index, value in cases]
     mixed_index, mixed_value = cases[-1]
@@ -201,6 +286,9 @@ def main() -> None:
     boundary = int(cases[0][0]) - 1
     check_scope(boundary)
     check_entry_upper_edge(boundary)
+    check_source_actions(
+        [(int(index), int(value)) for index, value in requests["actions"]]
+    )
     print(json.dumps(results))
 
 

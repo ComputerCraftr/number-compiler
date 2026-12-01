@@ -23,6 +23,18 @@ if TYPE_CHECKING:
 _AFFINE_TILE_CAPACITY = 32
 
 
+_ZERO_WORD = (0,) * 16
+_NINE_WORD = (9,) * 16
+
+
+def unpack_decimal_word(word: int) -> tuple[int, ...]:
+    if word == 0:
+        return _ZERO_WORD
+    if word == 0x9999999999999999:
+        return _NINE_WORD
+    return tuple((word >> (4 * offset)) & 15 for offset in range(16))
+
+
 class NativeTileScratchRefusal(BlockContextBudgetExceeded):
     """An optional tile scratch allocation did not fit its owner's limit."""
 

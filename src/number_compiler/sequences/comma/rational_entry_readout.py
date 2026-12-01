@@ -16,6 +16,7 @@ from number_compiler.sequences.comma.entry_decimal import (
 )
 from number_compiler.sequences.comma.literal_query_cut import (
     MAX_RATIONAL_BAND_DIGITS,
+    LiteralQueryCut,
     literal_query_cut,
 )
 
@@ -121,6 +122,29 @@ class RationalEntryCut:
         charge_bits: Charge,
         report: Callable[[str, int], None],
     ) -> int:
+        source, entry_high, entry_low = self._operands(
+            start, count, charge_work, charge_bits
+        )
+        seam = self._seam(
+            source, entry_low, self.beta, charge_work, charge_bits, report
+        )
+        if count <= 16:
+            key = (
+                keys.COMMA_DECIMAL_RATIONAL_COMPACT_WORDS
+                if start <= 32
+                else keys.COMMA_DECIMAL_RATIONAL_GATED_WORDS
+            )
+            report(key, 1)
+        radix: int = 10**count
+        return (self.multiplier * (source.high - entry_high) + seam) % radix
+
+    def _operands(
+        self,
+        start: int,
+        count: int,
+        charge_work: Charge,
+        charge_bits: Charge,
+    ) -> tuple[LiteralQueryCut, int, tuple[int, int]]:
         denominator = self.denominator
         source = literal_query_cut(
             self.index,
@@ -148,42 +172,71 @@ class RationalEntryCut:
         )
         phase = (self.numerator * pow(10, power, modulus) + offset_quotient) % modulus
         entry_high, entry_phase = divmod(phase, denominator)
-        entry_low = (entry_phase - offset_quotient, self.offset)
-        if start <= 32:
-            seam = compact_locator_carry(
+        return source, entry_high, (entry_phase - offset_quotient, self.offset)
+
+    def _seam(
+        self,
+        source: LiteralQueryCut,
+        entry_low: tuple[int, int],
+        beta: int,
+        charge_work: Charge,
+        charge_bits: Charge,
+        report: Callable[[str, int], None],
+    ) -> int:
+        if source.places <= 32:
+            return compact_locator_carry(
                 source.compact_low(),
                 entry_low,
-                start,
-                self.multiplier,
-                self.beta,
-                denominator,
+                source.places,
+                source.multiplier,
+                beta,
+                self.denominator,
                 charge_work=charge_work,
                 charge_bits=charge_bits,
             )
-            if count <= 16:
-                report(keys.COMMA_DECIMAL_RATIONAL_COMPACT_WORDS, 1)
-        else:
 
-            def threshold(value: int, complement: bool) -> bool:
-                result = source.remainder_ge(value, complement)
-                report(keys.COMMA_DECIMAL_RATIONAL_THRESHOLD_READS, 1)
-                return result
+        def threshold(value: int, complement: bool) -> bool:
+            result = source.remainder_ge(value, complement)
+            report(keys.COMMA_DECIMAL_RATIONAL_THRESHOLD_READS, 1)
+            return result
 
-            seam = grammar_locator_carry(
-                source.quotient(),
-                entry_low,
-                start,
-                self.multiplier,
-                self.beta,
-                denominator,
-                threshold,
-                charge_work=charge_work,
-                charge_bits=charge_bits,
-            )
-            if count <= 16:
-                report(keys.COMMA_DECIMAL_RATIONAL_GATED_WORDS, 1)
-        value = (self.multiplier * (source.high - entry_high) + seam) % base
-        return value
+        return grammar_locator_carry(
+            source.quotient(),
+            entry_low,
+            source.places,
+            source.multiplier,
+            beta,
+            self.denominator,
+            threshold,
+            charge_work=charge_work,
+            charge_bits=charge_bits,
+        )
+
+    def normalized_operand(
+        self,
+        start: int,
+        count: int,
+        *,
+        charge_work: Charge,
+        charge_bits: Charge,
+        report: Callable[[str, int], None],
+    ) -> tuple[int, int] | None:
+        """Issue the offset band and its signed multiplier inlet, never the endpoint."""
+        if start + count > self.exponent:
+            return None
+        source, entry_high, entry_low = self._operands(
+            start, count, charge_work, charge_bits
+        )
+        borrow = self._seam(
+            source.with_multiplier(1), entry_low, 0, charge_work, charge_bits, report
+        )
+        if borrow not in (-1, 0):
+            raise AssertionError("normalized Entry offset has an invalid borrow")
+        offset_band = (source.high - entry_high + borrow) % 10**count
+        inlet = self._seam(
+            source, entry_low, self.beta, charge_work, charge_bits, report
+        )
+        return offset_band, inlet - self.multiplier * borrow
 
 
 def read_wide_rational_band(

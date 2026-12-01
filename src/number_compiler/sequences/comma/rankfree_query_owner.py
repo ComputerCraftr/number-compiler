@@ -38,11 +38,15 @@ from number_compiler.sequences.comma.native_tile_receiver import (
     native_decimal_band,
     native_decimal_kernel,
     native_decimal_word,
+    unpack_decimal_word,
 )
 from number_compiler.sequences.comma.packed_entry_band import (
     PackedEntryBand,
+    RationalBandAction,
     issued_entry_band,
+    rational_action_digits,
     read_entry_band,
+    read_rational_action,
 )
 from number_compiler.sequences.comma.rational_entry_readout import (
     RationalEntryCut,
@@ -65,22 +69,12 @@ from number_compiler.sequences.comma.source_sector_candidate import (
 __all__ = ["RankFreeCommaTerm"]
 
 _COLLAR_BITS = 256
-_ZERO_WORD = (0,) * 16
-_NINE_WORD = (9,) * 16
 _MIN_SPATIAL_INDEX_BITS = 192
 _AFFINE_TILE_CAPACITY = 32
 # Cheap prefilter for the first 924-decade phase wrap. The locator still
 # checks the exact lower and upper cut boundaries before issuing anything.
 _RATIONAL_ENTRY_INDEX_BITS = (3081, 3082)
 DecimalView = DecimalCollar | EntryOffsetCut | RationalEntryCut | CycleEntryCut
-
-
-def _unpack_decimal_word(word: int) -> tuple[int, ...]:
-    if word == 0:
-        return _ZERO_WORD
-    if word == 0x9999999999999999:
-        return _NINE_WORD
-    return tuple((word >> (4 * offset)) & 15 for offset in range(16))
 
 
 def _decimal_coordinates(
@@ -162,6 +156,8 @@ class RankFreeCommaTerm:
         self._decimal_authority: tuple[object, ...] | None = None
         self._affine_tiles: OwnedMemo[int, int] | None = None
         self._entry_band: PackedEntryBand | None = None
+        self._rational_band: RationalBandAction | None = None
+        self._rational_refusal: int | None = None
         self._closed = False
         self._active_streams = 0
 
@@ -610,7 +606,11 @@ class RankFreeCommaTerm:
         )
         with self._lock:
             view = self._decimal_readout(rational=True)
-            packed = read_entry_band(self, view, start, count)
+            packed = (
+                read_rational_action(self, view, start, count)
+                if isinstance(view, RationalEntryCut)
+                else read_entry_band(self, view, start, count)
+            )
             if packed is not None:
                 return packed
             kernel = native_decimal_kernel() if view is not None else None
@@ -653,7 +653,7 @@ class RankFreeCommaTerm:
                 if count == 16:
                     word = view.packed16(start)
                     self.ledger.bump(comma_keys.COMMA_DECIMAL_PACKED_BANDS)
-                    return _unpack_decimal_word(word)
+                    return unpack_decimal_word(word)
                 if count < 16:
                     return view.band(start, count)
                 reservation = self._decimal_reservation
@@ -694,7 +694,7 @@ class RankFreeCommaTerm:
             cached = tiles.get(start)
             if cached is not None:
                 self.ledger.bump(comma_keys.COMMA_DECIMAL_AFFINE_TILE_HITS)
-                return _unpack_decimal_word(cached)
+                return unpack_decimal_word(cached)
         reservation = self._decimal_reservation
         if reservation is None:
             raise PermissionError("comma decimal affine cut has no reservation")
@@ -765,7 +765,8 @@ class RankFreeCommaTerm:
                 raise ValueError(f"output exceeds --max-output-bits ({max_bits})")
             kernel = native_decimal_kernel()
             if (
-                not isinstance(view, (DecimalCollar, CycleEntryCut)) and kernel is None
+                not isinstance(view, (DecimalCollar, CycleEntryCut, RationalEntryCut))
+                and kernel is None
             ) or width * 332193 // 100000 + 1 > max_bits:
                 self.ledger.bump(comma_keys.COMMA_DECIMAL_FALLBACKS)
                 return None
@@ -783,6 +784,10 @@ class RankFreeCommaTerm:
                 band = issued_entry_band(self, view)
                 if band is not None:
                     result = band.render()
+                elif isinstance(view, RationalEntryCut):
+                    result = bytes(
+                        48 + digit for digit in rational_action_digits(self, width)
+                    )[::-1].decode("ascii")
                 elif isinstance(view, DecimalCollar):
                     result = view.decimal_bytes(max_digits=width).decode("ascii")
                 else:
@@ -881,6 +886,8 @@ class RankFreeCommaTerm:
                 )
                 if band is not None:
                     stream = band.stream(self._charge)
+                elif isinstance(view, RationalEntryCut):
+                    stream = rational_action_digits(self, view.exponent + 1)
                 elif kernel is not None and view is not None:
 
                     def native_stream() -> Generator[int, None, None]:
@@ -940,7 +947,9 @@ class RankFreeCommaTerm:
                                 "stale comma stream admission after cache reset"
                             )
                         if (
-                            isinstance(view, (DecimalCollar, CycleEntryCut))
+                            isinstance(
+                                view, (DecimalCollar, CycleEntryCut, RationalEntryCut)
+                            )
                             or kernel is not None
                         ):
                             self._validate_decimal_cut()
@@ -972,6 +981,7 @@ class RankFreeCommaTerm:
             self._clock_stop = None
             self._decimal_view = self._decimal_cut = self._decimal_authority = None
             self._entry_band = None
+            self._rational_band = self._rational_refusal = None
             if self._affine_tiles is not None:
                 self._affine_tiles.dispose()
                 self._affine_tiles = None

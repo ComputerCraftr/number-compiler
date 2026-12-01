@@ -9,6 +9,7 @@ from number_compiler.arithmetic.contracts.block_effect import BlockContextBudget
 from number_compiler.resources.metric_keys import comma as keys
 from number_compiler.sequences.comma.cycle_entry_readout import CycleEntryCut
 from number_compiler.sequences.comma.decimal_collar import _DECIMAL_ASCII
+from number_compiler.sequences.comma.rational_entry_readout import RationalEntryCut
 
 if TYPE_CHECKING:
     from number_compiler.sequences.comma.entry_decimal import Charge
@@ -20,6 +21,10 @@ if TYPE_CHECKING:
 _MAX_EDGE_BITS = 144
 _SMALL_SHIFT = 48
 _FROM_ASCII = bytes.maketrans(b"0123456789", bytes(range(10)))
+_WORD_DIGITS = 16
+_WORD_RADIX = 10**_WORD_DIGITS
+_APERTURE = 4 * _WORD_DIGITS
+_REPEAT = (_WORD_RADIX**4 - 1) // (_WORD_RADIX - 1)
 
 
 def fixed_motif_carry(
@@ -220,3 +225,138 @@ def read_entry_band(
     finally:
         if nodes:
             reservation.release(nodes=nodes)
+
+
+class RationalBandAction(NamedTuple):
+    """One checked normalized operand and its ordered signed carry action."""
+
+    source: RationalEntryCut
+    start: int
+    transfer: int
+    inlet: int
+    settled: int
+    first: bytes
+    second: bytes
+    steady: bytes
+
+    def covers(self, start: int, count: int) -> bool:
+        return self.start <= start and start + count <= self.start + _APERTURE
+
+    def read(self, start: int, count: int) -> bytes:
+        offset = start - self.start
+        word, digit = divmod(offset, _WORD_DIGITS)
+        if digit + count <= _WORD_DIGITS:
+            source = (
+                self.first if word == 0 else self.second if word == 1 else self.steady
+            )
+            return source[digit : digit + count]
+        return (self.first + self.second + self.steady * 2)[offset : offset + count]
+
+
+def _rational_action(
+    owner: RankFreeCommaTerm, view: RationalEntryCut, start: int
+) -> RationalBandAction | None:
+    issued = view.normalized_operand(
+        start,
+        _APERTURE,
+        charge_work=owner._charge,
+        charge_bits=owner._charge_bits,
+        report=owner.ledger.bump,
+    )
+    if issued is None:
+        return None
+    operand, inlet = issued
+    motif, remainder = divmod(operand, _REPEAT)
+    if remainder or not 0 < motif < _WORD_RADIX - 1:
+        return None
+    # Periodicity is checked on the normalized input, before multiplication.
+    # The published successor is the composition of four identical transfers.
+    transfer = view.multiplier * motif
+    bound = view.multiplier + 1
+    settled = fixed_motif_carry(transfer, _WORD_RADIX, inlet, -bound, bound)
+    if settled is None:
+        return None
+    next_carry, first = divmod(transfer + inlet, _WORD_RADIX)
+    second_carry, second = divmod(transfer + next_carry, _WORD_RADIX)
+    outlet, steady = divmod(transfer + second_carry, _WORD_RADIX)
+    if second_carry != settled or outlet != settled:
+        return None
+    owner._charge(1)
+    owner._charge_bits(operand.bit_length() + 4 * transfer.bit_length())
+    return RationalBandAction(
+        view,
+        start,
+        transfer,
+        inlet,
+        settled,
+        *(_edge(word, _WORD_DIGITS) for word in (first, second, steady)),
+    )
+
+
+def read_rational_action(
+    owner: RankFreeCommaTerm, view: DecimalView | None, start: int, count: int
+) -> tuple[int, ...] | None:
+    """Reuse a certified source strip before opening per-word actions."""
+    if not isinstance(view, RationalEntryCut):
+        return None
+    if owner._decimal_view is not view:
+        raise PermissionError("packed action has a foreign rational source")
+    retained = owner._rational_band
+    hit = retained is not None and retained.covers(start, count)
+    if not hit and (
+        not 32 <= count <= _APERTURE
+        or start % _WORD_DIGITS
+        or start + _APERTURE > view.exponent
+        or owner._rational_refusal == start
+    ):
+        return None
+    reservation = owner._decimal_reservation
+    if reservation is None:
+        raise PermissionError("rational band has no Entry reservation")
+    try:
+        reservation.reserve(nodes=2 * count + 8)
+    except BlockContextBudgetExceeded:
+        return None
+    try:
+        if not hit:
+            scratch = 48 + 12 * ((view.operand_bits + 63) // 64)
+            try:
+                reservation.reserve(nodes=scratch + 24, entries=1)
+            except BlockContextBudgetExceeded:
+                return None
+            compiled = None
+            try:
+                owner.ledger.bump(keys.COMMA_DECIMAL_RATIONAL_ACTION_CHECKS)
+                candidate = _rational_action(owner, view, start)
+                owner._validate_decimal_cut()
+                compiled = candidate
+            finally:
+                reservation.release(
+                    nodes=scratch + (24 if compiled is None else 0),
+                    entries=int(compiled is None),
+                )
+            if compiled is None:
+                owner._rational_refusal = start
+                return None
+            if retained is not None:
+                reservation.release(nodes=24, entries=1)
+            retained = owner._rational_band = compiled
+            owner.ledger.bump(keys.COMMA_DECIMAL_RATIONAL_ACTION_BUILDS)
+        if retained is None or retained.source is not view:
+            raise PermissionError("packed action has a foreign rational source")
+        owner._charge((count + _WORD_DIGITS - 1) // _WORD_DIGITS)
+        result = tuple(retained.read(start, count))
+        owner._validate_decimal_cut()
+        if hit:
+            owner.ledger.bump(keys.COMMA_DECIMAL_RATIONAL_ACTION_HITS)
+        return result
+    finally:
+        reservation.release(nodes=2 * count + 8)
+
+
+def rational_action_digits(
+    owner: RankFreeCommaTerm, width: int
+) -> Generator[int, None, None]:
+    """Traverse admitted apertures as units-first bands, with the usual miss path."""
+    for start in range(0, width, _APERTURE):
+        yield from owner.read_digit_band(start, min(_APERTURE, width - start))

@@ -96,3 +96,13 @@ def cartier_case(count: int = 256) -> tuple[int, int]:
     expected = 10**929 + 3 + 460 * source
     assert expected < 2 * 10**929 - 100
     return N + 10 * source, expected
+
+
+def rational_operand_motif(
+    *, changed: bool = False, low_digit: int = 5
+) -> tuple[int, int]:
+    """A real Entry with four equal input words at the 64-digit aperture."""
+    offset = int("9876543212345678" * 4) * 10**64 + low_digit * 10**63 + 1000
+    if changed:
+        offset += 10**95
+    return N + offset, 10**929 + 46 * offset + 3

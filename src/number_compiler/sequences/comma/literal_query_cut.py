@@ -84,6 +84,22 @@ class LiteralQueryCut:
         self._check(self._low.bit_length() + self.denominator.bit_length())
         return 0, self.denominator * self._low
 
+    def with_multiplier(self, multiplier: int) -> LiteralQueryCut:
+        """Use the same authenticated decimal partition for another carry scale."""
+        return LiteralQueryCut(
+            self.index,
+            self.places,
+            self.count,
+            self.denominator,
+            require_integer(multiplier, "locator multiplier", 0),
+            self.high,
+            self._low,
+            self._scale,
+            self._limit,
+            self._work,
+            self._bits,
+        )
+
     def quotient(self) -> int:
         """Issue U in d*M*n_low = U*10**places + v."""
         if self._quotient is not None:

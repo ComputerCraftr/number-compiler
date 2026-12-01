@@ -654,3 +654,7 @@ session Comma_Source_Entry_Release in "release/comma_source_entry_release" = Com
 session Comma_Packed_Entry_Band in "writer/comma_packed_entry_band" = Comma_Source_Entry_Release +
   options [document = false, quick_and_dirty = false]
   theories Comma_Packed_Entry_Band
+
+session Comma_Mixed_Rational_Band in "writer/comma_mixed_rational_band" = Comma_Packed_Entry_Band +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Mixed_Rational_Band

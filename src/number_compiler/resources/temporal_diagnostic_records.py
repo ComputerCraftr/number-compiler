@@ -283,6 +283,9 @@ class TemporalCommaWork:
     decimal_entry_band_builds: int | None = None
     decimal_entry_band_reads: int | None = None
     decimal_rational_band_reads: int | None = None
+    decimal_rational_action_checks: int | None = None
+    decimal_rational_action_builds: int | None = None
+    decimal_rational_action_hits: int | None = None
     decimal_affine_bands: int | None = None
     decimal_affine_tile_hits: int | None = None
     decimal_native_tile_builds: int | None = None
@@ -354,6 +357,15 @@ class TemporalCommaWork:
             ),
             decimal_rational_band_reads=_count(
                 counters, _comma_keys.COMMA_DECIMAL_RATIONAL_BAND_READS
+            ),
+            decimal_rational_action_checks=_count(
+                counters, _comma_keys.COMMA_DECIMAL_RATIONAL_ACTION_CHECKS
+            ),
+            decimal_rational_action_builds=_count(
+                counters, _comma_keys.COMMA_DECIMAL_RATIONAL_ACTION_BUILDS
+            ),
+            decimal_rational_action_hits=_count(
+                counters, _comma_keys.COMMA_DECIMAL_RATIONAL_ACTION_HITS
             ),
             decimal_affine_bands=_count(
                 counters, _comma_keys.COMMA_DECIMAL_AFFINE_BANDS
