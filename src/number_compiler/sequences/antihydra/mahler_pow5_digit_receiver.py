@@ -1,4 +1,4 @@
-"""Bounded full-row digit projection for the ordered powers-of-five self."""
+"""Bounded full-row digit projection for the ordered powers-of-five source."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ if TYPE_CHECKING:
         Pow5OrderedBlockSource,
     )
 
-_MAX_EXPONENT = 4096
+MAX_POW5_EXPONENT = 4096
 
 
 class Pow5DigitReceiver:
@@ -27,6 +27,7 @@ class Pow5DigitReceiver:
 
     _closed: bool
     _reciprocal: bool
+    _spatial_value: bool
     _epoch: int
     _exponent: int
     _offset: int
@@ -51,16 +52,74 @@ class Pow5DigitReceiver:
     ) -> AbstractContextManager[LedgerReservation]:
         raise NotImplementedError
 
+    @staticmethod
+    def _reciprocal_snapshot(tile: ReciprocalTile) -> tuple[object, ...]:
+        product = tile.retained_product
+        return (
+            tile,
+            tile.quotient,
+            tile.widths,
+            tile.start,
+            tile.length,
+            None if product is None else product.entries,
+            None if product is None else product.modulus,
+            tile.first_exponent,
+            tile.first_row_prefix,
+            tile.index_last,
+            tile.last_prefixes,
+            tile.retain_row_prefixes,
+            tile.row_prefixes,
+            tile.defer_product,
+            tile.retained_digits,
+        )
+
+    def _publish_reciprocal(
+        self,
+        tile: ReciprocalTile,
+        reservation: LedgerReservation,
+        state: tuple[int, int, int, int, int],
+        *,
+        spatial_value: bool,
+    ) -> Pow5OrderedBlock:
+        from number_compiler.sequences.antihydra.mahler_pow5_ordered_blocks import (
+            Pow5OrderedBlock,
+        )
+
+        block = Pow5OrderedBlock(cast("Pow5OrderedBlockSource", self), self._epoch + 1)
+
+        def revoke() -> None:
+            self._closed = True
+            self._block = None
+            self._tile = None
+            self._tile_binding = None
+            self._source_binding = None
+            self._value = 0
+
+        with cleanup_on_error(revoke):
+            self._block = None
+            self._clip = None
+            if self._reservation is not None:
+                self._reservation.close()
+            self._reservation = reservation
+            self._pending_reservation = None
+            self._tile = tile
+            self._tile_binding = self._reciprocal_snapshot(tile)
+            self._block = block
+            self._spatial_value = spatial_value
+            self._value, self._exponent, self._offset, self._width, self._threshold = (
+                state
+            )
+            self._source_binding = state
+            self._epoch += 1
+        return block
+
     def row_digits(self, exponent: int, *, max_bits: int) -> bytes:
         """Issue one full MSD-first decimal row from its exact source action."""
         from number_compiler.sequences.antihydra.mahler_cf_reciprocal_tile import (
             ReciprocalTile,
         )
-        from number_compiler.sequences.antihydra.mahler_pow5_ordered_blocks import (
-            Pow5OrderedBlock,
-        )
 
-        require_integer(exponent, "power-of-five exponent", 0, _MAX_EXPONENT)
+        require_integer(exponent, "power-of-five exponent", 0, MAX_POW5_EXPONENT)
         require_integer(max_bits, "max output bits", 1)
         if self._closed:
             raise RuntimeError("ordered CF source is closed")
@@ -91,7 +150,23 @@ class Pow5DigitReceiver:
                     raise ValueError(f"output exceeds --max-output-bits ({max_bits})")
                 digits = tile.retained_digits
                 if digits is None:
-                    raise ValueError("direct decimal tile lost its digit payload")
+                    reservation = self._reservation
+                    if reservation is None:
+                        raise ValueError(
+                            "reciprocal CF tile lost its resource reservation"
+                        )
+                    active_reservation = reservation
+                    words = 8 + (tile.length + 7) // 8
+                    active_reservation.reserve(nodes=words)
+                    with cleanup_on_error(
+                        lambda: active_reservation.release(nodes=words)
+                    ):
+                        digits = format(Decimal(tile.quotient), "f").encode("ascii")
+                        if len(digits) != tile.length:
+                            raise ValueError("reciprocal CF source width changed")
+                        object.__setattr__(tile, "retained_digits", digits)
+                        self._tile_binding = self._reciprocal_snapshot(tile)
+                    self.ledger.bump("mahler_cf_direct_row_source_reads")
                 self.ledger.bump("mahler_cf_direct_row_tile_hits")
                 return digits
 
@@ -109,51 +184,13 @@ class Pow5DigitReceiver:
                 value, (width,), 0, width, exponent, defer_product=True
             )
             object.__setattr__(candidate, "retained_digits", digits)
-            next_block = Pow5OrderedBlock(
-                cast("Pow5OrderedBlockSource", self), self._epoch + 1
+            self._publish_reciprocal(
+                candidate,
+                reservation,
+                (value, exponent, 0, width, 10**width),
+                spatial_value=False,
             )
-
-            def revoke() -> None:
-                self._closed = True
-                self._block = None
-                self._tile = None
-                self._tile_binding = None
-                self._source_binding = None
-                self._value = 0
-
-            with cleanup_on_error(revoke):
-                if self._reservation is not None:
-                    self._reservation.close()
-                self._reservation = reservation
-                self._pending_reservation = None
-                self._tile = candidate
-                self._tile_binding = (
-                    candidate,
-                    candidate.quotient,
-                    candidate.widths,
-                    candidate.start,
-                    candidate.length,
-                    None,
-                    None,
-                    candidate.first_exponent,
-                    candidate.first_row_prefix,
-                    candidate.index_last,
-                    candidate.last_prefixes,
-                    candidate.retain_row_prefixes,
-                    candidate.row_prefixes,
-                    candidate.defer_product,
-                    candidate.retained_digits,
-                )
-                self._block = next_block
-                self._clip = None
-                self._value = value
-                self._exponent = exponent
-                self._offset = 0
-                self._width = width
-                self._threshold = 10**width
-                self._source_binding = (value, exponent, 0, width, self._threshold)
-                self._epoch += 1
-                self.ledger.bump("mahler_cf_direct_row_issuances")
+            self.ledger.bump("mahler_cf_direct_row_issuances")
             return digits
 
 

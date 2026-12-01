@@ -71,6 +71,27 @@ def test_direct_row_can_continue_in_existing_ordered_source() -> None:
         assert block.product == literal_product("625")
 
 
+def test_existing_deferred_cf_tile_supplies_digits_and_reuses_them(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def forbid(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("a whole source tile should not descend or multiply")
+
+    ledger = ResourceLedger()
+    with Pow5OrderedBlockSource(ledger, reciprocal=True) as source:
+        source.next_block(1, 1)
+        block = source.next_block(1, 3, prefix_limit=1)
+        monkeypatch.setattr(ReciprocalTile, "segment", forbid)
+        first = source.row_digits(2, max_bits=5)
+        assert first == b"25"
+        assert source.row_digits(2, max_bits=5) is first
+        assert block.coefficient_count == 2
+        assert ledger.counters.get("mahler_cf_direct_row_issuances", 0) == 0
+        assert ledger.counters["mahler_cf_direct_row_source_reads"] == 1
+        assert ledger.counters["mahler_cf_direct_row_tile_hits"] == 2
+    assert ledger.nodes == ledger.entries == 0
+
+
 def literal_product(digits: str) -> Matrix2:
     matrix = Matrix2.identity()
     for digit in digits:

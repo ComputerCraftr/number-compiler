@@ -34,6 +34,7 @@ from .mahler_cf_row_planning import (
     _reciprocal_window,
     _row_prefix_words,
 )
+from .mahler_pow5_digit_receiver import MAX_POW5_EXPONENT as _MAX_EXPONENT
 from .mahler_pow5_digit_receiver import Pow5DigitReceiver
 
 if TYPE_CHECKING:
@@ -47,7 +48,6 @@ if TYPE_CHECKING:
         ReciprocalTile,
     )
 
-_MAX_EXPONENT = 4096
 _MAX_BLOCK_ROWS = 64
 _MAX_SPATIAL_WIDTH = 32
 _MAX_ORDERED_SPATIAL_WIDTH = 64
@@ -126,26 +126,7 @@ class Pow5OrderedBlockSource(Pow5DigitReceiver):
         self._tile: ReciprocalTile | None = None
         self._macro: OrderedSpatialBand | None = None
         self._macro_binding: tuple[object, ...] | None = None
-        self._tile_binding: (
-            tuple[
-                ReciprocalTile,
-                int,
-                tuple[int, ...],
-                int,
-                int,
-                tuple[int, int, int, int] | None,
-                int | None,
-                int | None,
-                tuple[int, tuple[int, int, int, int]] | None,
-                bool,
-                bytes | None,
-                bool,
-                tuple[MatrixEntries, ...],
-                bool,
-                bytes | None,
-            ]
-            | None
-        ) = None
+        self._tile_binding: tuple[object, ...] | None = None
         self._owner = ledger.register(
             f"mahler-cf-ordered-{ledger.owner_count}", "ordered-cf-source"
         )
@@ -288,28 +269,7 @@ class Pow5OrderedBlockSource(Pow5DigitReceiver):
                 or binding is None
                 or tile is not binding[0]
                 or not tile.sealed
-                or (
-                    tile,
-                    tile.quotient,
-                    tile.widths,
-                    tile.start,
-                    tile.length,
-                    None
-                    if tile.retained_product is None
-                    else tile.retained_product.entries,
-                    None
-                    if tile.retained_product is None
-                    else tile.retained_product.modulus,
-                    tile.first_exponent,
-                    tile.first_row_prefix,
-                    tile.index_last,
-                    tile.last_prefixes,
-                    tile.retain_row_prefixes,
-                    tile.row_prefixes,
-                    tile.defer_product,
-                    tile.retained_digits,
-                )
-                != binding
+                or self._reciprocal_snapshot(tile) != binding
             ):
                 raise ValueError("reciprocal CF block source binding changed")
 
@@ -566,60 +526,18 @@ class Pow5OrderedBlockSource(Pow5DigitReceiver):
                 retain_rows,
                 defer_product=deferred,
             )
-            block = Pow5OrderedBlock(self, self._epoch + 1)
-
-            def revoke() -> None:
-                self._closed = True
-                self._block = None
-                self._tile = None
-                self._tile_binding = None
-                self._source_binding = None
-                self._value = 0
-
-            with cleanup_on_error(revoke):
-                self._block = None
-                self._clip = None
-                if self._reservation is not None:
-                    self._reservation.close()
-                self._reservation = reservation
-                self._pending_reservation = None
-                self._tile = tile
-                self._tile_binding = (
-                    tile,
-                    tile.quotient,
-                    tile.widths,
-                    tile.start,
-                    tile.length,
-                    None
-                    if tile.retained_product is None
-                    else tile.retained_product.entries,
-                    None
-                    if tile.retained_product is None
-                    else tile.retained_product.modulus,
-                    tile.first_exponent,
-                    tile.first_row_prefix,
-                    tile.index_last,
-                    tile.last_prefixes,
-                    tile.retain_row_prefixes,
-                    tile.row_prefixes,
-                    tile.defer_product,
-                    tile.retained_digits,
-                )
-                self._block = block
-                self._spatial_value = (
-                    self._spatial_trace is not None
-                    and last == _SETTLED_SPATIAL_END
-                    and offset == 0
-                )
-                self._value = (
-                    _pack_settled_decimal(value) if self._spatial_value else value
-                )
-                self._exponent = last
-                self._offset = offset
-                self._width = width
-                self._threshold = threshold
-                self._source_binding = (self._value, last, offset, width, threshold)
-                self._epoch += 1
+            spatial_value = (
+                self._spatial_trace is not None
+                and last == _SETTLED_SPATIAL_END
+                and offset == 0
+            )
+            stored_value = _pack_settled_decimal(value) if spatial_value else value
+            block = self._publish_reciprocal(
+                tile,
+                reservation,
+                (stored_value, last, offset, width, threshold),
+                spatial_value=spatial_value,
+            )
         return block
 
     @staticmethod
