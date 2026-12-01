@@ -411,6 +411,7 @@ def _scoped_entry_sector(
     row = cycle.rows[-1]
     if (row.kind, row.digit, row.phase, row.crossings) != ("Z", 8, 1, 9):
         raise PermissionError("checked source-cycle wrap has a different entry row")
+    charge_work(len(cycle.rows))
     exponent = 10 + sum(item.crossings for item in cycle.rows[:-1])
     if exponent != 925:
         raise PermissionError("checked source-cycle wrap has a different exponent")
