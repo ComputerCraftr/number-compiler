@@ -309,7 +309,7 @@ def _first_subgroup_even(
     if type(stride) is not int or stride < 1 or stride & (stride - 1):
         raise ValueError("carry subgroup stride must be a positive power of two")
     exponent = stride.bit_length() - 1
-    phase_stride = DyadicCoupledStride(width, exponent)
+    phase_stride: DyadicCoupledStride | None = None
     if (
         os.environ.get("NUMBER_COMPILER_ENABLE_COLLATZ_CARTIER") == "1"
         and exponent >= 1
@@ -324,6 +324,7 @@ def _first_subgroup_even(
         try:
             reserve_bits(base_scratch)
             demands = tuple((port, cut) for port in (1, 2, 3) for cut in boundaries)
+            phase_stride = DyadicCoupledStride(width, exponent)
             actions = coupled_bits(source, demands, 0, exponent, stride=phase_stride)
             result = first_positive_zero(
                 actions,
@@ -344,8 +345,10 @@ def _first_subgroup_even(
 
     modulus = 1 << width
     mask = modulus - 1
-    step3 = phase_stride.multiplier(3)
-    step5 = phase_stride.multiplier(5)
+    if phase_stride is None:
+        step3, step5 = pow(3, stride, modulus), pow(5, stride, modulus)
+    else:
+        step3, step5 = phase_stride.multiplier(3), phase_stride.multiplier(5)
     extent = min(horizon, period) // stride
     limit = min(extent, budget)
     if width <= _PACKED_CARRY_WORD_BITS and len(boundaries) >= 2 and limit >= 128:
