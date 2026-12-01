@@ -64,7 +64,6 @@ class RankFreeCommaTerm:
             max_nodes=min(max_states, max_context_nodes or max_states),
             max_cache_entries=min(max_states, max_cache_entries or max_states),
         )
-        initialize_output_stream_metrics(self.ledger, "comma_stream")
         self._lock = RLock()
         self._store: SourceCycleStore | None = None
         self._lease: SourceCycleLease | None = None
@@ -362,6 +361,7 @@ class RankFreeCommaTerm:
         def source() -> Generator[int, None, None]:
             with self._lock:
                 self._require_open()
+                initialize_output_stream_metrics(self.ledger, "comma_stream")
                 value = self.resolve_index()
                 cache = get_process_cache() if self.shared_cache else None
                 generation = cache.generation if cache is not None else None

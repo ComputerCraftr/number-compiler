@@ -37,7 +37,9 @@ def check() -> None:
     assert status == 0 and not error
     packet = json.loads(output)
     assert packet["value"] == "0"
-    work = packet["info"]["metrics"]["execution_metrics"]["comma"]
+    execution = packet["info"]["metrics"]["execution_metrics"]
+    assert "stream" not in execution
+    work = execution["comma"]
     assert work["index_read_bytes"] > 0
     assert work["index_block_read_bytes"] > 0
     assert work["index_cycle_decodes"] == 1
