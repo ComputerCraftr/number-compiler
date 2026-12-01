@@ -419,7 +419,6 @@ class CanonicalSequenceCompiler:
         growth_state_max_bits = max(
             (state.description_bits for state in growth_states), default=0
         )
-        carry_reset_max_bits = 0
         if tuple(state.growth for state in growth_states[:-1]) != growths:
             raise AssertionError("boundary growth observer disagrees with pair widths")
         # Lossless carry-history diagnostics are an explicit proof operation.
@@ -480,8 +479,7 @@ class CanonicalSequenceCompiler:
             radial_modes,
             growth_state_classes,
             growth_state_max_bits,
-            carry_reset_max_bits,
-            symmetry_modes,
+            symmetry_frame_modes=symmetry_modes,
         )
 
     def resolve_special_theorem(

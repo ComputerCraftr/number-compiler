@@ -122,7 +122,7 @@ def formula_term(
         int(index),
         int(radix),
         int(formula_root.width),
-        0,
+        None,
         0,
         0,
         int(fm["nodes"]),

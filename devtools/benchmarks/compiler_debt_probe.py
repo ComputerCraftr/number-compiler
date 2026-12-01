@@ -245,7 +245,7 @@ def main() -> None:
         f"| primes | residual-divisor decision/summary | cyclotomic wheel ({p['diagnostic_cyclotomic_groups']} field groups / {p['diagnostic_cyclotomic_state_bits']} live bits), packed comparison and sensitivity; Boolean primary jet stays opt-in |",
         "| Fermat/Mersenne | compact primality work summary + one `SpecialBinaryJumpProgram` / private group-depth theorem path | terminal modular residue/trace, deleted order-character classifier stack, and default alternate-radix theorem channels |",
         "",
-        f"Reverse semantic materialized values/jets are **{r['semantic_materialized_values']}/{r['semantic_primary_jets']}** and its carry-reset diagnostic charge is **{r['semantic_carry_reset_max_bits']}**.  Prime semantic primary-jet compositions are **{p['semantic_primary_jet_compositions']}**.  Collatz has no retained branch string and no replayable `valuation_symbols` compilation property.",
+        f"Reverse semantic materialized values/jets are **{r['semantic_materialized_values']}/{r['semantic_primary_jets']}**. Carry-reset proof metrics belong to the explicit developer diagnostic. Prime semantic primary-jet compositions are **{p['semantic_primary_jet_compositions']}**. The Collatz diagnostic reports its accelerated valuation states separately.",
         "",
         "## Canonical shared compiler infrastructure",
         "",

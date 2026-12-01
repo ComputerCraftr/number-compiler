@@ -216,7 +216,7 @@ class RadixTermMetrics:
     index: int
     radix: int
     width: Extent
-    runs: int
+    runs: int | None
     word_nodes: int
     word_description_bits: int
     formula_nodes: int = 0
@@ -237,7 +237,7 @@ class ReverseAddCompilation:
     cyclotomic_radial_modes: tuple[PowerTwoCyclotomicRadialQuotient, ...] = ()
     growth_state_classes: int = 0
     growth_state_max_bits: int = 0
-    carry_reset_max_bits: int = 0
+    carry_reset_max_bits: int | None = None
     symmetry_frame_modes: tuple[ReverseAddSymmetryLinearAction, ...] = ()
 
     @property

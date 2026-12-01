@@ -558,14 +558,15 @@ def _assert_reduced_growth_and_valuation_storage(
         ReverseAddSequenceSpec(reverse_seed, 10, reverse_steps)
     )
     assert "growths" not in ReverseAddCompilation.__dataclass_fields__
-    assert reverse.carry_reset_max_bits == 0
+    assert reverse.carry_reset_max_bits is None
     from devtools.verification import exact_oracle
     from devtools.verification.sequence_diagnostics import with_carry_diagnostics
 
     with exact_oracle():
         proof = with_carry_diagnostics(reverse)
+    assert proof.carry_reset_max_bits is not None
     assert reverse.growth_state_max_bits < proof.carry_reset_max_bits
-    assert reverse.carry_reset_max_bits == 0
+    assert reverse.carry_reset_max_bits is None
     assert len(reverse.growths) == reverse_steps
 
     collatz = CanonicalSequenceCompiler().compile_diagnostic(
@@ -607,19 +608,19 @@ def test_default_semantic_compile_omits_diagnostic_parallel_views() -> None:
 
     reverse = compiler.compile(ReverseAddSequenceSpec(196, 10, 16))
     assert all(
-        term.value is None and term.primary_jet is None and term.runs == 0
+        term.value is None and term.primary_jet is None and term.runs is None
         for term in reverse.terms
     )
     assert reverse.live_rows_average is None
     assert reverse.live_rows_max is None
     assert reverse.live_carry_bits_ratio is None
-    assert reverse.carry_reset_max_bits == 0
+    assert reverse.carry_reset_max_bits is None
     assert not reverse.cyclotomic_memory_max
     assert not reverse.cyclotomic_radial_modes
 
     collatz = compiler.compile(CollatzSequenceSpec(27, 6, 200))
     assert all(
-        term.value is None and term.primary_jet is None and term.runs == 0
+        term.value is None and term.primary_jet is None and term.runs is None
         for term in collatz.terms
     )
     assert collatz.branches == ()

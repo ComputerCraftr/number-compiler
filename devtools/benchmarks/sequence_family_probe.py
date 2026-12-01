@@ -85,7 +85,7 @@ def _collatz_worker() -> WorkerReport:
                     "radix": radix,
                     "physical_terms": len(result.terms),
                     "valuation_symbols": (
-                        0
+                        None
                         if result.raw_field_quotient is None
                         else result.raw_field_quotient.odd_steps
                     ),
@@ -229,10 +229,10 @@ def main() -> None:
             "radix_description_bits": t.radix_word.word_description_bits,
             "projection_method": t.projection_method,
             "factor_witness": t.factor_witness,
-            "pepin_squarings": None
+            "specialization_raw_squarings": None
             if t.primality is None
             else t.primality.specialization_raw_squarings,
-            "pepin_passes": None if t.primality is None else t.primality.passes,
+            "primality_status": None if t.primality is None else t.primality.status,
         }
         for t in fermat.terms
     ]
@@ -254,10 +254,10 @@ def main() -> None:
             ),
             "projection_method": t.projection_method,
             "factor_witness": t.factor_witness,
-            "lucas_lehmer_iterations": None
+            "specialization_raw_squarings": None
             if t.primality is None
             else t.primality.specialization_raw_squarings,
-            "lucas_lehmer_passes": None if t.primality is None else t.primality.passes,
+            "primality_status": None if t.primality is None else t.primality.status,
         }
         for t in mersenne.terms
     ]
@@ -289,6 +289,7 @@ def main() -> None:
     )
 
     live = [r for r in reverse_rows if r["live_rows_average"] is not None]
+    reset_rows = [r for r in reverse_rows if r["carry_reset_max_bits"] is not None]
     md = [
         "# Cross-family canonical sequence compiler results",
         "",
@@ -300,11 +301,11 @@ def main() -> None:
         f"Live carry suffix average range: {min(_number(r, 'live_rows_average') for r in live):.3f}..{max(_number(r, 'live_rows_average') for r in live):.3f} rows.",
         f"Live carry suffix maximum across the matrix: {max(_number(r, 'live_rows_max') for r in live)} rows.",
         f"Charged live/fixed-H carry-bit ratio range: {min(_number(r, 'live_carry_bits_ratio') for r in live):.4f}..{max(_number(r, 'live_carry_bits_ratio') for r in live):.4f}.",
-        f"Exact current-growth observer class range: {min(_number(r, 'growth_state_classes') for r in reverse_rows)}..{max(_number(r, 'growth_state_classes') for r in reverse_rows)} classes; maximum charged observer size {max(_number(r, 'growth_state_max_bits') for r in reverse_rows)} bits versus reset-signature {max(_number(r, 'carry_reset_max_bits') for r in reverse_rows)} bits.",
+        f"Exact current-growth observers cover {min(_number(r, 'growth_state_classes') for r in reverse_rows)}–{max(_number(r, 'growth_state_classes') for r in reverse_rows)} classes. Their maximum description is {max(_number(r, 'growth_state_max_bits') for r in reverse_rows)} bits. The independent reset diagnostic reports up to {max(_number(r, 'carry_reset_max_bits') for r in reset_rows)} bits for admitted radices.",
         "",
         "## Collatz raw-field theorem interface",
         "",
-        "Every Collatz compilation now carries one fixed radix-4 sentinel theorem summary as derived metadata.",
+        "The explicit Collatz diagnostic carries a radix-4 sentinel summary as derived metadata.",
         "It synthesizes accelerated valuation and growth/nonincrease phase from the digit word and charges only",
         "first-hole checks plus residual target-digit work; source/raw/normalized/carry vectors are not retained.",
         f"The retained accelerated projection sees at most {max(_number(r, 'valuation_state_classes') for r in collatz_rows)} distinct valuation-action states in this suite, with maximum charged state size {max(_number(r, 'valuation_state_max_bits') for r in collatz_rows)} bits; the explicit valuation symbol itinerary is an on-demand view only.",
@@ -318,10 +319,9 @@ def main() -> None:
         "",
         "## Special binary families",
         "",
-        "Fermat radix programs have at most three runs; Mersenne radix programs have one run.  Their retained radix descriptions therefore grow logarithmically in represented bit length.  The factored digit observer now short-circuits a long primality projection when it already proves a proper factor; otherwise Pepin/Lucas-Lehmer iteration counts remain separately charged.",
-        "After a prime projection succeeds in the bounded theorem range, the modular residue is replaced by the exact closed order-depth Moore state; failed/composite projections do not receive that prime-group state.",
+        "Fermat radix programs have at most three runs. Mersenne radix programs have one run. Their retained radix descriptions grow logarithmically in represented bit length. The table reports factor evidence or candidate-residue squarings measured during certificate specialization.",
         "",
-        "| family term | represented bits | radix runs | radix description bits | primality iterations |",
+        "| family term | represented bits | radix runs | radix description bits | factor evidence or certificate squarings |",
         "|---|---:|---:|---:|---:|",
     ]
     for t in fermat.terms:
