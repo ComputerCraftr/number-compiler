@@ -7,102 +7,128 @@ import pytest
 from devtools.checks import isabelle_proof_index as index
 from devtools.checks.isabelle_syntax import Session
 
+_CYCLE_ROOT = "Comma_Source_Cycle_Release"
+_ENTRY_ROOT = "Comma_Source_Entry_Release"
+_GLOBAL_ROOT = "Comma_P5_Global_Root"
+_COMPILED_WRITER = "Comma_Source_Cycle_Compiled_Writer"
 
-def _audit(
-    tmp_path: Path,
-    *,
-    excluded: bool = False,
-    b32: bool = False,
-    retired: bool = False,
-    foreign_owner: bool = False,
-    omit_global: bool = False,
-    omit_compiled_writer: bool = False,
-    wrong_writer_session: bool = False,
-) -> dict[str, object]:
+
+def _audit(tmp_path: Path, fault: str = "") -> dict[str, object]:
     directory = tmp_path / "comma"
-    authorities = dict(index._COMMA_RELEASE_AUTHORITIES)
-    if foreign_owner:
-        authorities["comma_source20_global_decimal_root"] = (
-            "WrongOwner",
-            "Comma_P5_Global_Root",
-        )
     registered = {
         owner: session for owner, session in index._COMMA_RELEASE_AUTHORITIES.values()
     }
-    dependencies = sorted(
-        set(registered.values()) - {index._COMMA_RELEASE_SESSION_ROOT}
-    )
-    if omit_global:
-        dependencies.remove("Comma_P5_Global_Root")
-    if omit_compiled_writer:
-        dependencies.remove("Comma_Source_Cycle_Compiled_Writer")
-    if wrong_writer_session:
+    theorem_owners = {
+        name: [owner] for name, (owner, _) in index._COMMA_RELEASE_AUTHORITIES.items()
+    }
+    dependencies = set(registered.values()) - {_CYCLE_ROOT}
+    omitted = {"global-closure": _GLOBAL_ROOT, "compiled-writer": _COMPILED_WRITER}
+    excluded = {
+        "bounded-regression": "Comma_Bounded_Decade_Regression_Level2",
+        "b32": "Comma_Symbolic_B32_Row",
+    }
+    if fault in omitted:
+        dependencies.remove(omitted[fault])
+    if fault in excluded:
+        dependencies.add(excluded[fault])
+    if fault == "foreign-theory":
+        registered["WrongOwner"] = _GLOBAL_ROOT
+        theorem_owners["comma_source20_global_decimal_root"] = ["WrongOwner"]
+    if fault == "foreign-writer-session":
         registered["Comma_Source_Round_Writer"] = "Foreign_Writer_Session"
-    if excluded:
-        dependencies.append("Comma_Bounded_Decade_Regression_Level2")
-    if b32:
-        dependencies.append("Comma_Symbolic_B32_Row")
-    sessions = [Session(name, directory, "HOL", (), ()) for name in dependencies]
+        dependencies.add("Foreign_Writer_Session")
+
+    sessions = [
+        Session(name, directory, "HOL", (), ()) for name in sorted(dependencies)
+    ]
     sessions.append(
-        Session(
-            index._COMMA_RELEASE_SESSION_ROOT, directory, "HOL", tuple(dependencies), ()
-        )
+        Session(_CYCLE_ROOT, directory, "HOL", tuple(sorted(dependencies)), ())
     )
+    if fault != "entry-root":
+        sessions.append(
+            Session(_ENTRY_ROOT, directory, _CYCLE_ROOT, (), (_ENTRY_ROOT,))
+        )
+        registered[_ENTRY_ROOT] = _ENTRY_ROOT
+        theorem_owners["comma_source_entry_release_checked"] = [_ENTRY_ROOT]
+
     return index.comma_release_owner_audit(
         sessions=tuple(sessions),
         registered=registered,
         imports_by_theory={name: () for name in registered},
         ml_references={},
         ml_sources={},
-        theory_sources={"Comma_Source_Cycle_Release": "lemma comma_finite_macro: True"}
-        if retired
+        theory_sources={_CYCLE_ROOT: "lemma comma_finite_macro: True"}
+        if fault == "retired-theorem"
         else {},
-        theorem_owners={
-            name: [owner] for name, (owner, _session) in authorities.items()
-        },
+        theorem_owners=theorem_owners,
         repository=tmp_path,
     )
 
 
 def test_cycle_candidate_requires_complete_concrete_closure(tmp_path: Path) -> None:
-    assert _audit(tmp_path)["status"] == "PASS"
-    missing = _audit(tmp_path, omit_global=True)
-    assert missing["status"] == "FAIL"
-    assert "comma_source20_global_decimal_root" in str(missing["violations"])
-    assert "comma_source20_least_positive_unbounded" in str(missing["violations"])
+    result = _audit(tmp_path)
+    assert result["status"] == "PASS"
+    assert not result["violations"]
 
 
-def test_cycle_candidate_rejects_other_owner_and_bounded_fixture(
-    tmp_path: Path,
+@pytest.mark.parametrize(
+    ("fault", "findings"),
+    (
+        (
+            "entry-root",
+            (
+                "required production session is not registered: Comma_Source_Entry_Release",
+            ),
+        ),
+        (
+            "global-closure",
+            (
+                "comma_source20_global_decimal_root: missing concrete authority in Comma_P5_Global_Root",
+                "comma_source20_least_positive_unbounded: missing concrete authority in Comma_P5_Global_Root",
+            ),
+        ),
+        (
+            "compiled-writer",
+            (
+                "comma_source_cycle_compiled_writer_checked: missing concrete authority in Comma_Source_Cycle_Compiled_Writer",
+            ),
+        ),
+        (
+            "foreign-theory",
+            (
+                "comma_source20_global_decimal_root: missing concrete authority in Comma_P5_Global_Root",
+            ),
+        ),
+        (
+            "foreign-writer-session",
+            (
+                "comma_source_round_writer_sound: missing concrete authority in Comma_Source_Round_Writer",
+            ),
+        ),
+        (
+            "bounded-regression",
+            (
+                "Comma_Bounded_Decade_Regression_Level2: retired or bounded proof session in release ancestry",
+            ),
+        ),
+        (
+            "b32",
+            (
+                "Comma_Symbolic_B32_Row: retired or bounded proof session in release ancestry",
+            ),
+        ),
+        ("retired-theorem", ("retired release authority: comma_finite_macro",)),
+    ),
+)
+def test_cycle_candidate_rejects_incomplete_or_foreign_authority(
+    tmp_path: Path, fault: str, findings: tuple[str, ...]
 ) -> None:
-    wrong = _audit(tmp_path, foreign_owner=True)
-    assert wrong["status"] == "FAIL"
-    assert "missing concrete authority in Comma_P5_Global_Root" in str(
-        wrong["violations"]
-    )
-    excluded = _audit(tmp_path, excluded=True)
-    assert excluded["status"] == "FAIL"
-    assert "Comma_Bounded_Decade_Regression_Level2" in str(excluded["violations"])
-
-
-def test_cycle_candidate_retains_legacy_bans(tmp_path: Path) -> None:
-    b32 = _audit(tmp_path, b32=True)
-    assert b32["status"] == "FAIL"
-    assert "Comma_Symbolic_B32_Row" in str(b32["violations"])
-    retired = _audit(tmp_path, retired=True)
-    assert retired["status"] == "FAIL"
-    assert "comma_finite_macro" in str(retired["violations"])
-
-
-def test_cycle_candidate_needs_concrete_writer_and_registered_owner(
-    tmp_path: Path,
-) -> None:
-    missing = _audit(tmp_path, omit_compiled_writer=True)
-    assert missing["status"] == "FAIL"
-    assert "comma_source_cycle_compiled_writer_checked" in str(missing["violations"])
-    wrong = _audit(tmp_path, wrong_writer_session=True)
-    assert wrong["status"] == "FAIL"
-    assert "comma_source_round_writer_sound" in str(wrong["violations"])
+    result = _audit(tmp_path, fault)
+    assert result["status"] == "FAIL"
+    violations = result["violations"]
+    assert isinstance(violations, tuple)
+    for finding in findings:
+        assert any(finding in row for row in violations)
 
 
 def test_release_cli_reports_and_enforces_cycle_owner(

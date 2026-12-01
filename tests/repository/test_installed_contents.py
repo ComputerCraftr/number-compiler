@@ -260,12 +260,13 @@ def test_source_cycle_binds_packaged_bytes_to_native_export(
     asset = tmp_path / installed_distribution.SOURCE_CYCLE_RELEASE_ASSET
     payload = b"checked native bytes"
     asset.write_bytes(b"stale wheel data" if fault == "stale" else payload)
+    export_path = Path("comma/source-cycle-v4.json")
     if fault != "missing":
-        native = export / SOURCE_CYCLE_NATIVE_EXPORT
+        native = export / export_path
         native.parent.mkdir(parents=True)
         native.write_bytes(payload)
     if fault == "duplicate":
-        other = export / "second-theory" / SOURCE_CYCLE_NATIVE_EXPORT
+        other = export / "second-theory" / export_path
         other.parent.mkdir(parents=True)
         other.write_bytes(payload)
     if fault == "identical":
@@ -312,16 +313,6 @@ def test_fermat_source_export_rejects_equal_but_unregistered_bytes(
         anchor.verify(export, packaged)
 
 
-def test_source_cycle_filename_is_shared_by_runtime_and_native_checks() -> None:
-    from number_compiler.sequences.comma.source_cycle_store import SOURCE_CYCLE_ASSET
-
-    assert (
-        SOURCE_CYCLE_ASSET
-        == "kernels/" + installed_distribution.SOURCE_CYCLE_RELEASE_ASSET
-    )
-    assert SOURCE_CYCLE_NATIVE_EXPORT == "comma/source-cycle-v4.json"
-
-
 def test_comma_installed_reference_cases_use_pinned_oeis_data(tmp_path: Path) -> None:
     cases = installed_distribution.comma_installed_reference_cases(repository_root())
     assert cases[0] == (1, 20)
@@ -340,6 +331,7 @@ def test_wheel_packages_the_reviewed_comma_name_from_project_metadata(
 ) -> None:
     """Exercise setuptools with the native export and its navigation asset."""
     from number_compiler.sequences.comma.source_cycle_index import INDEX_ASSET
+    from number_compiler.sequences.comma.source_cycle_store import SOURCE_CYCLE_ASSET
 
     source = repository_root()
     stage = tmp_path / "source"
@@ -384,12 +376,7 @@ def test_wheel_packages_the_reviewed_comma_name_from_project_metadata(
     )
     (built,) = wheels.glob("*.whl")
     with ZipFile(built) as archive:
-        assert (
-            archive.read(
-                f"number_compiler/kernels/{installed_distribution.SOURCE_CYCLE_RELEASE_ASSET}"
-            )
-            == expected
-        )
+        assert archive.read(f"number_compiler/{SOURCE_CYCLE_ASSET}") == expected
         assert archive.read(f"number_compiler/{INDEX_ASSET}") == b"navigation index"
         assert not {f"number_compiler/kernels/{name}" for name in retired}.intersection(
             archive.namelist()
