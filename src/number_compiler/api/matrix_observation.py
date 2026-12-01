@@ -260,11 +260,11 @@ def fermat_transfer(context: QueryContext, request: MatrixRequest) -> dict[str, 
         raise ValueError("Fermat matrix source index exceeds the admitted bound 16")
     level = (1 << context.request.index) - 1
     if isinstance(request, NegacyclicMatrixRequest):
-        from number_compiler.sequences.power_numbers.fermat_negacyclic_halo import (
-            demand_fixed_multiplier_halo,
+        from number_compiler.sequences.power_numbers.fermat_tripling_source import (
+            issue_tripling_projection,
         )
 
-        return demand_fixed_multiplier_halo(
+        return issue_tripling_projection(
             payload.spec.index, level, request.steps
         ).packet()
     demand = source_request(request)

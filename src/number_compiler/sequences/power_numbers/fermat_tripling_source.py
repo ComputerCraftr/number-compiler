@@ -1,4 +1,4 @@
-"""Source-issued fixed-tripling projection in a bounded Fermat ring.
+"""Proof-issued fixed-tripling projection in a bounded Fermat ring.
 
 The quotient is relative to the canonical residue at the selected source
 seam. It is not a raw integer carry or a certificate for a squaring orbit.
@@ -7,9 +7,11 @@ seam. It is not a raw integer carry or a certificate for a squaring orbit.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from hashlib import sha256
+from typing import Final
 
 from number_compiler.arithmetic.automata.affine_port_action import AffinePortAction
-from number_compiler.arithmetic.fields.dyadic_cut import DyadicCut
+from number_compiler.arithmetic.carry.signed_weighted_carry import WeightedCarryBlock
 from number_compiler.sequences.power_numbers._harmonic_authority import (
     harmonic_verified,
     issue_harmonic,
@@ -19,14 +21,52 @@ from number_compiler.sequences.power_numbers.fermat_boundary_macros import (
     FermatAlgebraicRoot,
     issue_algebraic_root,
 )
+from number_compiler.sequences.power_numbers.projected_character import (
+    decode_certificate,
+    read_certificate,
+)
 
-MAX_HALO_INDEX = 8
-MAX_HALO_WRAP_BITS = 256
-MAX_HALO_STEPS = 4096
+ROOT_RECEIPT_ASSET: Final = "kernels/fermat_tripling_roots_v1.json"
+ROOT_RECEIPT_EXPORT: Final = "fermat-tripling-roots-v1.json"
+ROOT_RECEIPT_SESSION: Final = "Fermat_Tripling_Roots"
+ROOT_RECEIPT_THEOREM: Final = "Fermat_Tripling_Roots.fermat_tripling_roots"
+_ROOT_RECEIPT_SHA256: Final = (
+    "4fb32cfb2884a1670bbd553ab086eba76aa3635314603e8515762d3bf5ddd9ff"
+)
+_ROOT_RECEIPT_SIZE: Final = 197
+MAX_PROJECTION_INDEX = 8
+MAX_PROJECTION_WRAP_BITS = 256
+MAX_PROJECTION_STEPS = 4096
+
+
+def decode_tripling_roots(payload: bytes) -> tuple[int, ...]:
+    """Admit only the registered export proving each actual base-three root."""
+    if (
+        type(payload) is not bytes
+        or len(payload) != _ROOT_RECEIPT_SIZE
+        or sha256(payload).hexdigest() != _ROOT_RECEIPT_SHA256
+    ):
+        raise ValueError("tripling roots are not the registered proof export")
+    record = decode_certificate(
+        payload, max_bytes=_ROOT_RECEIPT_SIZE, keys={"version", "base", "roots"}
+    )
+    roots = record["roots"]
+    if (
+        type(record["version"]) is not int
+        or record["version"] != 1
+        or type(record["base"]) is not int
+        or record["base"] != 3
+        or type(roots) is not list
+        or len(roots) != MAX_PROJECTION_INDEX + 1
+        or any(type(root) is not int for root in roots)
+        or any(not 0 <= root <= (1 << (1 << index)) for index, root in enumerate(roots))
+    ):
+        raise ValueError("tripling root export has invalid source coordinates")
+    return tuple(roots)
 
 
 @dataclass(frozen=True, slots=True, weakref_slot=True)
-class FermatNegacyclicHalo:
+class FermatTriplingProjection:
     """Issued bounded projection of the exact source under ordinary tripling."""
 
     source: FermatAlgebraicRoot = field(repr=False)
@@ -55,7 +95,10 @@ class FermatNegacyclicHalo:
     @property
     def producer_verified(self) -> bool:
         return self.source.producer_verified and harmonic_verified(
-            self, self.issuer_payload(), issuer=_HALO_ISSUER, children=(self.source,)
+            self,
+            self.issuer_payload(),
+            issuer=_PROJECTION_ISSUER,
+            children=(self.source,),
         )
 
     @property
@@ -65,17 +108,19 @@ class FermatNegacyclicHalo:
     def endpoint_bits(self, positions: tuple[int, ...]) -> tuple[int, ...]:
         """Read canonical residue bits, including the exceptional minus one."""
         if not self.producer_verified:
-            raise ValueError("unissued negacyclic halo")
+            raise ValueError("unissued negacyclic projection")
         if type(positions) is not tuple or any(
             type(position) is not int or not 0 <= position <= self.width
             for position in positions
         ):
-            raise ValueError("halo positions must lie within the canonical residue")
+            raise ValueError(
+                "projection positions must lie within the canonical residue"
+            )
         return tuple((self.endpoint_residue >> position) & 1 for position in positions)
 
     def packet(self) -> dict[str, object]:
         if not self.producer_verified:
-            raise ValueError("unissued negacyclic halo")
+            raise ValueError("unissued negacyclic projection")
         return {
             "matrix_report_version": 3,
             "source_authority": "issued exact Fermat exponent root",
@@ -93,36 +138,44 @@ class FermatNegacyclicHalo:
         }
 
 
-_HALO_ISSUER = new_harmonic_issuer(FermatNegacyclicHalo)
+_PROJECTION_ISSUER = new_harmonic_issuer(FermatTriplingProjection)
 
 
-def demand_fixed_multiplier_halo(
+def issue_tripling_projection(
     index: int, level: int, physical_steps: int, *, wrap_bits: int = 32
-) -> FermatNegacyclicHalo:
+) -> FermatTriplingProjection:
     """Power the source-issued ordinary ×3 action; retain demanded wrap bits."""
     if (
         type(index) is not int
-        or not 0 <= index <= MAX_HALO_INDEX
+        or not 0 <= index <= MAX_PROJECTION_INDEX
         or type(level) is not int
         or level != (1 << index) - 1
         or type(physical_steps) is not int
-        or not 1 <= physical_steps <= MAX_HALO_STEPS
+        or not 1 <= physical_steps <= MAX_PROJECTION_STEPS
         or type(wrap_bits) is not int
-        or not 0 <= wrap_bits <= MAX_HALO_WRAP_BITS
+        or not 0 <= wrap_bits <= MAX_PROJECTION_WRAP_BITS
     ):
-        raise ValueError("negacyclic halo exceeds its admitted source or work bound")
+        raise ValueError(
+            "negacyclic projection exceeds its admitted source or work bound"
+        )
     source_owner = issue_algebraic_root(index, level)
     if not source_owner.producer_verified:
         raise ValueError("unissued exact Fermat exponent root")
     width = 1 << index
     modulus = (1 << width) + 1
-    # Do not reduce this exponent by an assumed Euler period: 3 may divide M.
-    source = pow(3, 1 << level, modulus)
-    inlet, high = DyadicCut.split(3 * source, width)
+    payload = read_certificate(ROOT_RECEIPT_ASSET, _ROOT_RECEIPT_SIZE)
+    if payload is None:
+        raise ValueError("tripling root proof export is unavailable")
+    source = decode_tripling_roots(payload)[index]
+    # The weighted action transports the signed cut in one block. The
+    # high correction is negated by the relation 2^width = -1 modulo F.
+    block = WeightedCarryBlock(width, 3 * source)
+    high = block.apply(0)
+    inlet = block.value - (high << width)
     packed_modulus = modulus << wrap_bits
     action = AffinePortAction.reduced(packed_modulus, 3, 0).power(physical_steps)
     wrap, endpoint = divmod(action.apply(source), modulus)
-    result = FermatNegacyclicHalo(
+    result = FermatTriplingProjection(
         source_owner,
         width,
         physical_steps,
@@ -130,12 +183,15 @@ def demand_fixed_multiplier_halo(
         source,
         endpoint,
         wrap if wrap_bits else None,
-        inlet.defect,
+        inlet,
         -high,
     )
     issue_harmonic(
-        result, result.issuer_payload(), issuer=_HALO_ISSUER, children=(source_owner,)
+        result,
+        result.issuer_payload(),
+        issuer=_PROJECTION_ISSUER,
+        children=(source_owner,),
     )
     if not result.producer_verified:
-        raise ArithmeticError("negacyclic halo publication failed")
+        raise ArithmeticError("negacyclic projection publication failed")
     return result

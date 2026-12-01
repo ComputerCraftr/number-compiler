@@ -33,3 +33,8 @@ session Mersenne_Eleven_Character_Check in mersenne_character = "HOL-Number_Theo
   options [document = false, quick_and_dirty = false]
   theories
     Mersenne_Eleven_Character
+
+session Fermat_Tripling_Roots in tripling_roots = "HOL-Number_Theory" +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Fermat_Tripling_Roots
