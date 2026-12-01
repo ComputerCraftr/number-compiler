@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import sys
 from importlib.metadata import distribution
 from typing import cast
 from unittest.mock import patch
@@ -125,5 +126,65 @@ def main() -> None:
     assert work["digits"] == 1024
 
 
+def check_ordered_diagonal() -> None:
+    from number_compiler.resources.process_cache import (
+        ProcessCache,
+        temporary_process_cache,
+    )
+    from number_compiler.sequences.antihydra import mahler_continued_fraction as cf
+
+    (entry,) = distribution("number-compiler").entry_points.select(
+        group="console_scripts", name="number-compiler"
+    )
+    run = entry.load()
+    first, following = (256, 64, 32, 16), (257, 65, 32, 15)
+    cache = ProcessCache()
+
+    def demand(band: tuple[int, int, int, int]) -> None:
+        output = io.StringIO()
+        args = [
+            "antihydra",
+            "--nth",
+            "0",
+            "--no-value",
+            "--format",
+            "json",
+            "--info",
+            "arithmetic.continued-fraction",
+            "--continued-fraction-band",
+            ",".join(map(str, band)),
+        ]
+        with contextlib.redirect_stdout(output):
+            assert run(args) == 0
+        packet = json.loads(output.getvalue())["info"]["arithmetic.continued-fraction"]
+        # This modulus exceeds the entire literal product.
+        assert packet["matrix"] == literal(*band, 10 ** (2 * band[2] * band[3]))
+
+    try:
+        with temporary_process_cache(cache):
+            demand(first)
+            with (
+                patch.object(
+                    cf,
+                    "pow",
+                    side_effect=AssertionError("opened full source"),
+                    create=True,
+                ),
+                patch.object(
+                    cf,
+                    "compile_dyadic_ordered_band",
+                    side_effect=AssertionError("opened child or native product"),
+                ),
+            ):
+                demand(following)
+            assert cache.stats().hits >= 1
+            demand((257, 65, 31, 15))
+    finally:
+        cache.reset()
+
+
 if __name__ == "__main__":
-    main()
+    if sys.argv[2:] == ["diagonal"]:
+        check_ordered_diagonal()
+    else:
+        main()
