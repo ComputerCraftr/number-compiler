@@ -6,9 +6,11 @@ They retain no request, tile, digit, or source payload.
 
 from __future__ import annotations
 
+import sys
 from contextlib import suppress
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.arithmetic.contracts.input_validation import is_exact_object_tuple
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import resources as _resources_keys
 from number_compiler.resources.stores import LedgerDict
@@ -16,6 +18,23 @@ from number_compiler.resources.stores import LedgerDict
 _KINDS = frozenset(("tile", "result", "interface", "behavior", "symmetry"))
 _OUTCOMES = frozenset(("early_hit", "miss", "publication", "late_duplicate"))
 MAX_CACHE_EVENT_BUCKETS = 1_024
+
+
+def immutable_cache_size(value: object) -> int:
+    """Charge an immutable wire value or an internal cache authority record."""
+    total = 0
+    pending = [value]
+    seen: set[int] = set()
+    while pending:
+        current = pending.pop()
+        identity = id(current)
+        if identity in seen:
+            continue
+        seen.add(identity)
+        total += sys.getsizeof(current)
+        if is_exact_object_tuple(current):
+            pending.extend(current)
+    return total
 
 
 class CacheEventMetrics:
@@ -281,6 +300,7 @@ def cache_event_owner_audit(
 __all__ = [
     "MAX_CACHE_EVENT_BUCKETS",
     "CacheEventMetrics",
+    "immutable_cache_size",
     "cache_event_histograms",
     "cache_event_owner_audit",
     "prepare_execution_cache_event",

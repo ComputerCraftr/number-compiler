@@ -8,7 +8,6 @@ Complete endpoints and expanded histories are not cache payloads.
 
 from __future__ import annotations
 
-import sys
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -19,6 +18,9 @@ from number_compiler.arithmetic.contracts.block_effect import (
     BlockContextBudgetExceeded,
 )
 from number_compiler.arithmetic.contracts.input_validation import is_exact_object_tuple
+from number_compiler.resources.cache_gc_metrics import (
+    immutable_cache_size as _deep_size,
+)
 from number_compiler.resources.ledger import OwnedMemo, ResourceLedger, ResourceScope
 from number_compiler.resources.lifecycle import cleanup_all
 
@@ -54,6 +56,8 @@ IssuedKeep = Callable[
 
 @dataclass(frozen=True, slots=True)
 class CacheStats:
+    """One atomic process-cache snapshot, including all retained authorities."""
+
     hits: int
     misses: int
     puts: int
@@ -67,6 +71,24 @@ class CacheStats:
     max_entries: int
     max_bytes: int
     enabled: bool
+
+    def metrics_since(
+        self, start: CacheStats
+    ) -> tuple[int, int, int, int, int, int, int]:
+        """Report interval events and current occupancy while the lease is held.
+
+        Payloads, partition pins and lease authorities are retained entries.
+        Byte usage includes their accounted storage at this same snapshot.
+        """
+        return (
+            self.hits - start.hits,
+            self.misses - start.misses,
+            self.entries + self.lease_partitions + self.active_leases,
+            self.bytes,
+            self.evictions - start.evictions,
+            self.bypasses - start.bypasses,
+            self.puts - start.puts,
+        )
 
 
 CacheRecord = tuple[PartitionKey, ImmutableValue, int, int, object | None, int]
@@ -111,23 +133,6 @@ def _validate_immutable(
             )
     # Every nested member has passed the exact immutable wire-domain check.
     return cast(ImmutableValue, value)
-
-
-def _deep_size(value: object) -> int:
-    """Charge an immutable wire value or an internal authority record."""
-    total = 0
-    pending = [value]
-    seen: set[int] = set()
-    while pending:
-        current = pending.pop()
-        identity = id(current)
-        if identity in seen:
-            continue
-        seen.add(identity)
-        total += sys.getsizeof(current)
-        if is_exact_object_tuple(current):
-            pending.extend(current)
-    return total
 
 
 class CacheLease:
@@ -438,7 +443,7 @@ class ProcessCache:
             provisional = CacheLease(self, partition, generation, _token=token)
             authority_cost = (
                 _deep_size((token, id(provisional), partition, generation, provisional))
-                + sys.getsizeof(vars(provisional))
+                + _deep_size(vars(provisional))
                 + _LEASE_OVERHEAD
             )
             extra_entries = 1 + int(pinned is None)

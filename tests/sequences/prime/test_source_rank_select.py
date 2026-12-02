@@ -577,6 +577,35 @@ def test_unleased_prime_selection_does_not_claim_cache_occupancy() -> None:
         assert metrics.shared_cache_hits == metrics.shared_cache_misses == 0
 
 
+def test_prime_cache_snapshot_tracks_live_entries_and_request_deltas() -> None:
+    clear_process_cache()
+    owner = PrimePrefixRank(
+        max_states=10_000, max_work=100_000, max_stages=100, shared_cache=True
+    )
+    try:
+        owner.cover(25)
+        owner.publish()
+        assert owner._lease is not None and owner._cache_start is not None
+        current = owner._lease.stats()
+        hits, misses, entries, size, evictions, bypasses, publications = (
+            owner.shared_metrics()
+        )
+        assert (
+            entries
+            == current.entries + current.lease_partitions + current.active_leases
+        )
+        assert size == current.bytes
+        assert hits == current.hits - owner._cache_start.hits
+        assert misses == current.misses - owner._cache_start.misses
+        assert evictions == current.evictions - owner._cache_start.evictions
+        assert bypasses == current.bypasses - owner._cache_start.bypasses
+        assert publications == current.puts - owner._cache_start.puts
+        assert publications > 0 and entries > 0 and size > 0
+    finally:
+        owner.close()
+        clear_process_cache()
+
+
 def test_portable_scheduler_and_native_work_are_separate() -> None:
     value, metrics = nth_prime_at_or_after(2, 10, count_mode="legacy")
     assert value == 31

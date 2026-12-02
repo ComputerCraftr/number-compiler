@@ -572,17 +572,10 @@ class PrimePrefixRank:
         self,
     ) -> tuple[int, int, int | None, int | None, int, int, int]:
         if self._lease is None or self._cache_start is None:
+            # An unleased owner has no occupancy snapshot or cache work.
             return 0, 0, None, None, 0, 0, 0
-        current = self._lease.stats()
-        return (
-            current.hits - self._cache_start.hits,
-            current.misses - self._cache_start.misses,
-            current.entries + current.lease_partitions + current.active_leases,
-            current.bytes,
-            current.evictions - self._cache_start.evictions,
-            current.bypasses - self._cache_start.bypasses,
-            current.puts - self._cache_start.puts,
-        )
+        # Take the snapshot before releasing the lease and its partition pin.
+        return self._lease.stats().metrics_since(self._cache_start)
 
 
 def _select_by_certified_short_wheel(
