@@ -816,6 +816,24 @@ def observe_special(context: QueryContext, name: ObservationId) -> Packet:
                 and certificate.gcd_witnesses == 0
             ):
                 factor_proof = certificate.method
+        quotient = resolution.quotient_factor
+        quotient_packet: dict[str, object] | None = None
+        if quotient is not None:
+            quotient_packet = {
+                "version": quotient.version,
+                "family": quotient.family,
+                "parameter": quotient.parameter,
+                "source": quotient.source,
+                "source_kind": quotient.source_kind,
+                "factor": quotient.factor,
+                "cofactor": quotient.cofactor,
+                "products": quotient.products,
+                ("norm_levels" if quotient.family == "fermat" else "pivots"): (
+                    quotient.norm_levels
+                    if quotient.family == "fermat"
+                    else quotient.pivots
+                ),
+            }
         return {
             "family": request.family.value,
             "index": request.index,
@@ -840,6 +858,11 @@ def observe_special(context: QueryContext, name: ObservationId) -> Packet:
                 None
                 if resolution.composite_exponent_factor is None
                 else f"2^{resolution.composite_exponent_factor.exponent}-1"
+            ),
+            **(
+                {"factored_quotient": quotient_packet}
+                if quotient_packet is not None
+                else {}
             ),
             **(
                 {

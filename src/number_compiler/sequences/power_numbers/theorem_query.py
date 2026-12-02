@@ -31,6 +31,9 @@ if TYPE_CHECKING:
     from number_compiler.sequences.power_numbers.admission import (
         _PrimeExponent,
     )
+    from number_compiler.sequences.power_numbers.factored_quotient import (
+        FactoredQuotient,
+    )
     from number_compiler.sequences.power_numbers.germ import SpecialGermConstraintState
 
 
@@ -52,6 +55,7 @@ class SpecialTheoremResolution:
     factored_projection: FactoredRadixProjection | None = None
     etale_ring_multiplications: int | None = None
     factor_query_status: str = "not-requested"
+    quotient_factor: FactoredQuotient | None = None
 
     @property
     def decided(self) -> bool:
@@ -230,6 +234,60 @@ def _factored_projection(
     return factored_word_projection(word, 2, automaton)
 
 
+def _registered_quotient_factor(
+    family: str,
+    parameter: int,
+    *,
+    include_factor: bool,
+    max_candidate_bits: int,
+    max_factor_products: int,
+) -> SpecialTheoremResolution | None:
+    # Use the bounded catalogue on the checked source domain. Small-source
+    # decisions keep their existing authority and other sources skip this work.
+    admitted = (11, 12) if family == "fermat" else (23, 47, 79, 113, 131)
+    if parameter not in admitted:
+        return None
+    from number_compiler.api.sequence_types import SpecialDepthCertificateSummary
+    from number_compiler.sequences.power_numbers.factored_quotient import (
+        fermat_factored_quotient,
+        mersenne_factored_quotient,
+    )
+
+    resolve = (
+        fermat_factored_quotient if family == "fermat" else mersenne_factored_quotient
+    )
+    evidence = resolve(
+        parameter,
+        max_candidate_bits=max_candidate_bits,
+        **({"max_products": max_factor_products} if include_factor else {}),
+    )
+    if evidence is None:
+        return None
+    if evidence.family != family or evidence.parameter != parameter:
+        raise ArithmeticError("factored quotient returned evidence for another source")
+    method = f"{family}-factored-quotient"
+    certificate = SpecialDepthCertificateSummary(
+        family_id(family),
+        parameter,
+        (1 << parameter) + 1 if family == "fermat" else parameter,
+        "composite",
+        method,
+        factor_witness=evidence.factor,
+    )
+    return SpecialTheoremResolution(
+        family,
+        parameter,
+        SpecialSourceGuard.from_certificate_status(
+            family, parameter, "composite", method
+        ),
+        primality=certificate,
+        projection_method=method,
+        factor_witness=evidence.factor,
+        factor_query_status="available" if include_factor else "not-requested",
+        quotient_factor=evidence,
+    )
+
+
 def resolve_special_theorem(
     family: str,
     parameter: int,
@@ -361,6 +419,20 @@ def resolve_special_theorem(
             factor_witness=proper_witness,
             composite_exponent_factor=exponent_factor,
             factored_projection=projection,
+        )
+
+    quotient = _registered_quotient_factor(
+        family,
+        parameter,
+        include_factor=collect_etale_factor,
+        max_candidate_bits=max_candidate_bits,
+        max_factor_products=max_factor_products,
+    )
+    if quotient is not None:
+        return (
+            quotient
+            if projection is None
+            else replace(quotient, factored_projection=projection)
         )
 
     from number_compiler.sequences.power_numbers.certificate import (

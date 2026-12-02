@@ -8,6 +8,7 @@ it is an exact by-product of the compiled representation.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING, overload
 
 from number_compiler.api.sequence_types import (
@@ -613,6 +614,10 @@ class CanonicalSequenceCompiler:
             if terminal is not None:
                 self._theorem_cache[base_result_key] = terminal
             else:
+                if out.quotient_factor is not None:
+                    self._theorem_cache[base_result_key] = replace(
+                        out, factor_query_status="not-requested"
+                    )
                 self._theorem_cache[factor_cache_key] = out
                 if out.factor_witness is not None:
                     self._theorem_cache[factor_witness_key] = out

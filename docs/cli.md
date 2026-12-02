@@ -271,6 +271,16 @@ one source preparation. Each value retains its own precision and coverage.
 | `temporal.macro` | `--temporal-macro-kind` | `executed` (collatz), `graph-action` (antihydra) |
 <!-- cli-views:end -->
 
+### Factored Fermat and Mersenne candidates
+
+For a supported candidate, the compiler can multiply in a small polynomial
+quotient and check whether a coefficient shares a proper divisor with the
+candidate. For example, `mersenne --nth 47 --info number-theory.factor`
+finds `2351` and reports its exact cofactor. The packet identifies the
+polynomial and counts the modular coefficient products used to obtain the
+result. A quotient that finds no divisor leaves any other decision method
+in control. [Proper-factor theorem and quotient laws](../proofs/isabelle/integration/etale/factored_quotient/Special_Factored_Quotient.thy)
+
 ### Antihydra finite safety and ledger
 
 Ask the ledger view for the balance, its lowest point, and the first
