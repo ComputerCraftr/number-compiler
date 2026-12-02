@@ -16,6 +16,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from devtools.paths import repository_root
+from number_compiler.arithmetic.contracts.input_validation import string_keyed_mapping
 
 _BYTECODE = re.compile(r"(.+)\.cpython-[0-9]+(?:\.opt-[012])?\.pyc\Z")
 
@@ -60,10 +61,12 @@ def _running_manifest(path: Path, run: Path) -> bool:
             return True
         if manifest.is_file():
             try:
-                record = json.loads(manifest.read_text(encoding="utf-8"))
+                record = string_keyed_mapping(
+                    json.loads(manifest.read_text(encoding="utf-8"))
+                )
             except (OSError, ValueError):
                 return True
-            if not isinstance(record, dict) or record.get("outcome") in (
+            if record is None or record.get("outcome") in (
                 None,
                 "running",
             ):
@@ -184,9 +187,11 @@ def main() -> int:
     candidates = bytecode_candidates(run)
     removed = 0
     if options.apply:
-        plan = json.loads(Path(options.apply).read_text(encoding="utf-8"))
+        plan = string_keyed_mapping(
+            json.loads(Path(options.apply).read_text(encoding="utf-8"))
+        )
         if (
-            not isinstance(plan, dict)
+            plan is None
             or plan.get("mode") != "dry-run"
             or plan.get("run") != str(run)
             or plan.get("candidates") != [asdict(candidate) for candidate in candidates]
