@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+from typing import cast
 
 import pytest
 
@@ -49,6 +50,52 @@ def test_fixed_cut_temporal_matches_literal_and_releases_scratch() -> None:
             assert packet["status"] == "available"
             assert packet["matrix"] == _literal(exponent, cut, width, rows, modulus)
             assert ledger.nodes == 0
+
+
+@pytest.mark.parametrize("cut,width", ((8, 1), (8, 8), (9, 4), (10, 10)))
+def test_mod25_half_period_transports_both_signed_leading_flips(
+    cut: int, width: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    exponent = cut + 3
+    period = 1 << (cut - 2)
+    half = period // 2
+    rows = 3 * period + half + 1
+    expected = _literal(exponent, cut, width, rows, 25)
+    source = [pow(5, exponent + offset, 10**cut) for offset in range(half)]
+    assert any(value // 10 ** (cut - 1) < 5 for value in source)
+    assert any(value // 10 ** (cut - 1) >= 5 for value in source)
+
+    def forbidden(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("the admitted lifted period opened the old row fold")
+
+    monkeypatch.setattr(temporal, "_fold_rows", forbidden)
+    ledger = ResourceLedger()
+    packet = temporal.temporal_band(
+        exponent, cut, width, rows, 25, ledger=ledger, max_observer_terms=4096
+    )
+    assert packet["matrix"] == expected
+    work = cast(dict[str, int], packet["work"])
+    assert work["rows"] == half
+    assert work["digits"] == half * width
+    assert ledger.nodes == 0
+
+
+def test_settled_mod25_source_cuts_and_guard() -> None:
+    from number_compiler.sequences.antihydra.mahler_pow5_digit_receiver import (
+        Pow5DigitReceiver,
+    )
+
+    cut, width, exponent = 8, 7, 11
+    period = 1 << (cut - 2)
+    for prefix in range(period + 1):
+        complete, partial, _joins = Pow5DigitReceiver.settled_mod25_period(
+            exponent, cut, width, prefix
+        )
+        assert complete == tuple(sum(_literal(exponent, cut, width, period, 25), ()))
+        assert partial == tuple(sum(_literal(exponent, cut, width, prefix, 25), ()))
+    for arguments in ((7, 8, 1, 0), (8, 8, 9, 0), (8, 8, 1, period + 1)):
+        with pytest.raises(ValueError):
+            Pow5DigitReceiver.settled_mod25_period(*arguments)
 
 
 @pytest.mark.parametrize("modulus,group_exponent", [(5, 60), (25, 300)])

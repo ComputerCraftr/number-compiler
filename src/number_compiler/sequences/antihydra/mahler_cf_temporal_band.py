@@ -157,9 +157,29 @@ def temporal_band(
                     },
                 }
             start = exponent + (remainder % full_period if inverse else 0)
-            matrix, tail = _fold_rows(
-                start, cut, width, modulus, opened_rows, tail_rows if use_period else 0
-            )
+            if use_period and modulus == 25 and cut >= 8:
+                # A settled half-period preserves every lower digit and
+                # changes the leading digit by five. The source contracts
+                # those signed changes through the ordered prefix action.
+                from number_compiler.sequences.antihydra.mahler_pow5_digit_receiver import (
+                    Pow5DigitReceiver,
+                )
+
+                matrix, tail, lift_joins = Pow5DigitReceiver.settled_mod25_period(
+                    start, cut, width, tail_rows
+                )
+                opened_rows //= 2
+                digit_work = opened_rows * width
+                matrix_joins += lift_joins
+            else:
+                matrix, tail = _fold_rows(
+                    start,
+                    cut,
+                    width,
+                    modulus,
+                    opened_rows,
+                    tail_rows if use_period else 0,
+                )
             if use_period:
                 from number_compiler.arithmetic.fields.ordered_matrix import Matrix2
 

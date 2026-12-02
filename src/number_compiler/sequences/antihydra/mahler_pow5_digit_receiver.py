@@ -12,6 +12,7 @@ from number_compiler.resources.lifecycle import cleanup_on_error
 from number_compiler.resources.metric_keys import antihydra as _policy_keys
 
 if TYPE_CHECKING:
+    from number_compiler.arithmetic.fields.ordered_matrix import MatrixEntries
     from number_compiler.sequences.antihydra.mahler_cf_reciprocal_tile import (
         ReciprocalTile,
     )
@@ -44,6 +45,95 @@ class Pow5DigitReceiver:
     _pending_reservation: LedgerReservation | None
     shared_cache: bool
     ledger: ResourceLedger
+
+    @staticmethod
+    def settled_mod25_period(
+        exponent: int, cut: int, width: int, prefix_rows: int
+    ) -> tuple[MatrixEntries, MatrixEntries, int]:
+        """Fold one settled period using its signed leading-digit half flip.
+
+        The second half has the same lower decimal digits as the first half.
+        Each leading digit changes by +5 or -5, selecting the signed elementary
+        jet at the receiving row. Ordered prefix conjugation transports the jet.
+        """
+        from number_compiler.arithmetic.carry.five_factor_cut import five_power_cut
+
+        require_integer(cut, "decimal cut", 4, 18)
+        require_integer(exponent, "source exponent", cut)
+        require_integer(width, "band width", 1, cut)
+        period = 1 << (cut - 2)
+        require_integer(prefix_rows, "period prefix rows", 0, period)
+        half = period // 2
+        modulus = 10**cut
+        residue = five_power_cut(exponent, cut)
+        discard = 10 ** (cut - width)
+        initial_place = 10 ** (width - 1)
+        full = (1, 0, 0, 1)
+        prefix = full
+        jet = (0, 0, 0)
+        prefix_jet = jet
+        target = prefix_rows if prefix_rows <= half else prefix_rows - half
+        determinant = 1
+        for row in range(half):
+            if row == target:
+                prefix, prefix_jet = full, jet
+            a, b, c, d = full
+            x, y, z = jet
+            sign = 1 if residue // (modulus // 10) < 5 else -1
+            weight = sign * determinant
+            jet = (
+                (x - weight * a * c) % 5,
+                (y + weight * a * a) % 5,
+                (z - weight * c * c) % 5,
+            )
+            digit = residue // discard
+            place = initial_place
+            while place:
+                coefficient, digit = divmod(digit, place)
+                coefficient += 1
+                a, b, c, d = (
+                    (a * coefficient + b) % 25,
+                    a,
+                    (c * coefficient + d) % 25,
+                    c,
+                )
+                place //= 10
+            full = (a, b, c, d)
+            if width & 1:
+                determinant = -determinant
+            residue = residue * 5 % modulus
+        if target == half:
+            prefix, prefix_jet = full, jet
+
+        def change(
+            matrix: MatrixEntries, summary: tuple[int, int, int]
+        ) -> MatrixEntries:
+            a, b, c, d = matrix
+            x, y, z = summary
+            return (
+                (a + 5 * (x * a + y * c)) % 25,
+                (b + 5 * (x * b + y * d)) % 25,
+                (c + 5 * (z * a - x * c)) % 25,
+                (d + 5 * (z * b - x * d)) % 25,
+            )
+
+        def join(left: MatrixEntries, right: MatrixEntries) -> MatrixEntries:
+            a, b, c, d = left
+            e, f, g, h = right
+            return (
+                (a * e + b * g) % 25,
+                (a * f + b * h) % 25,
+                (c * e + d * g) % 25,
+                (c * f + d * h) % 25,
+            )
+
+        result = join(full, change(full, jet))
+        if prefix_rows > half:
+            prefix = join(full, change(prefix, prefix_jet))
+            joins = 4
+        else:
+            joins = 2
+        return result, prefix, joins
 
     def _authenticate(self, block: Pow5OrderedBlock, epoch: int) -> None:
         raise NotImplementedError

@@ -129,6 +129,11 @@ def main() -> None:
     work = demand_band((4, 4, 2, 19), 25, max_terms=4096)
     assert work == {"rows": 4, "digits": 8, "digit_folds": 8, "matrix_joins": 4}
 
+    # The second half of this actual 5^n suffix period is an authenticated
+    # ±5 leading lift. The consumer should fold only the first half.
+    work = demand_band((11, 8, 8, 289), 25, max_terms=4096)
+    assert work == {"rows": 32, "digits": 256, "digit_folds": 256, "matrix_joins": 8}
+
     # This request crosses the half period but stays below the full period.
     work = demand_band((13, 13, 1, 3000), 5, max_terms=3000)
     assert work["rows"] == 1024
