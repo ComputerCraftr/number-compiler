@@ -141,3 +141,23 @@ def test_repeat_certificate_is_not_a_future_source_period() -> None:
     assert action.same_lsd == 0b10
     # Different next-source masks are not evidence of a repeating action.
     assert state.frame != future.frame
+
+
+def test_equal_current_carry_and_repeat_masks_do_not_bind_next_width() -> None:
+    # Both actions have the same width, incoming carries and repeated-digit
+    # mask, and neither grows. Their emitted source frames differ, so the
+    # second action has a different carry and one of the words grows.
+    first = Q19RepeatPortState.from_digits((1, 0, 1))
+    second = Q19RepeatPortState.from_digits((4, 0, 1))
+    first_next, first_action, first_digits = first.advance(emit_digits=True)
+    second_next, second_action, second_digits = second.advance(emit_digits=True)
+    assert (first_action.same_lsd, first_action.carry_in_lsd) == (0b010, 0)
+    assert (second_action.same_lsd, second_action.carry_in_lsd) == (0b010, 0)
+    assert first_digits == (2, 0, 2) and second_digits == (5, 0, 5)
+    assert first_next.frame.width == second_next.frame.width == 3
+
+    first_exit, first_receipt, first_output = first_next.advance(emit_digits=True)
+    second_exit, second_receipt, second_output = second_next.advance(emit_digits=True)
+    assert first_output == (4, 0, 4) and second_output == (0, 1, 0, 1)
+    assert (first_receipt.carry_in_lsd, first_exit.frame.width) == (0, 3)
+    assert (second_receipt.carry_in_lsd, second_exit.frame.width) == (0b010, 4)
