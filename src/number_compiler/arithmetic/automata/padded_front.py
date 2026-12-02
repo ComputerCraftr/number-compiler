@@ -1,7 +1,8 @@
-"""A bounded leading front crossing two authenticated stationary packets."""
+"""A bounded leading front crossing authenticated stationary packets."""
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import NamedTuple
@@ -23,6 +24,7 @@ _STAIRCASE = digit_word("9876543210")
 _WIDTH = len(_STAIRCASE)
 _QUIET_PORT = CLEAR * 2
 _RETURN_CHECK = 16
+_MAX_STATIONS = 4
 
 
 class _FrontLeg(NamedTuple):
@@ -39,7 +41,7 @@ class PaddedFront:
     """The ordered spatial portals and their composed front transfers."""
 
     begin: int
-    stations: tuple[int, int]
+    stations: tuple[int, ...]
     legs: tuple[_FrontLeg, ...]
 
 
@@ -94,7 +96,7 @@ class PaddedFrontLaw:
     def issue(
         self, digits: Sequence[int], begin: int, end: int, ledger: ResourceLedger
     ) -> PaddedFront | None:
-        """Authenticate the staircase, two stations, and every clear join."""
+        """Authenticate the staircase, stations, and every clear join."""
         if begin + _WIDTH >= end:
             return None
         word = bytes(digits[begin : begin + _WIDTH])
@@ -108,14 +110,16 @@ class PaddedFrontLaw:
             word = CLEAR + word[:-1]
         first = background_end(digits, begin + _WIDTH, end)
         station_width = len(self.station)
-        if not matches(digits, first, self.station, end):
-            return None
-        second = background_end(digits, first + station_width, end)
-        if (
-            second - first < station_width + 4
-            or not matches(digits, second, self.station, end)
-            or background_end(digits, second + station_width, end) != end
-        ):
+        stations: list[int] = []
+        station = first
+        while station < end and len(stations) < _MAX_STATIONS:
+            if not matches(digits, station, self.station, end):
+                return None
+            if stations and station - stations[-1] < station_width + 4:
+                return None
+            stations.append(station)
+            station = background_end(digits, station + station_width, end)
+        if station != end or len(stations) < 2:
             return None
         ledger.bump(keys.REFLECTED_STRIP_FRONT_SOURCE_DIGITS, end - begin)
         # No staircase signal can reach raw columns beyond begin + 2*t + 9
@@ -126,7 +130,7 @@ class PaddedFrontLaw:
         )
         legs: list[_FrontLeg] = []
         cursor = 0
-        for station in (first, second):
+        for station in stations:
             offset = station - begin - _WIDTH
             enters, leaves = offset // 2, (offset + station_width + 1) // 2
             quiet = self._leg(begin, cursor, enters, None, word, ledger)
@@ -140,7 +144,7 @@ class PaddedFrontLaw:
         if tail is None:
             return None
         legs.append(tail)
-        return PaddedFront(begin, (first, second), tuple(legs))
+        return PaddedFront(begin, tuple(stations), tuple(legs))
 
     def read(
         self,
@@ -166,12 +170,11 @@ class PaddedFrontLaw:
             for pair in range(leg.begin, pairs):
                 port = self._port(source.begin, pair, leg.station)
                 frame = self._step(frame, port, ledger)
-        first, second = source.stations
 
         def digit(column: int) -> int:
             if column < front + _WIDTH:
                 return frame[column - front]
-            station = first if column < second else second
+            station = source.stations[max(0, bisect_right(source.stations, column) - 1)]
             return piece(self.station, column - station)
 
         return tuple(digit(column) for column in range(raw_start, raw_start + count))

@@ -1,9 +1,8 @@
-"""The open staircase joined to two authenticated double-reversal stations."""
+"""The open staircase joined to authenticated double-reversal stations."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import ClassVar
 
 from number_compiler.arithmetic.automata.padded_contacts import digit_word
 from number_compiler.arithmetic.automata.padded_front import (
@@ -21,9 +20,12 @@ _LAW = PaddedFrontLaw(_g, digit_word("51666648"))
 class DoubleOpenStaircase:
     """A checked front with the physical C0 alignment of its source."""
 
-    retained_nodes: ClassVar[int] = 128
     phase: int
     front: PaddedFront
+
+    @property
+    def retained_nodes(self) -> int:
+        return 32 + 48 * len(self.front.stations)
 
     def read(
         self, pairs: int, raw: int, count: int, ledger: ResourceLedger

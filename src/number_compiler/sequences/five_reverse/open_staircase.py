@@ -26,12 +26,15 @@ _FRONT = PaddedFrontLaw(five_padded_cell, bytes((8, 4, 6, 1, 5)))
 class FivePaddedFront:
     """A front receipt attached to one literal source and its physical frame."""
 
-    retained_nodes: ClassVar[int] = 128
     digit_counter: ClassVar[str] = keys.REFLECTED_STRIP_FRONT_DIGIT_HITS
     band_counter: ClassVar[str] = keys.REFLECTED_STRIP_FRONT_BAND_HITS
     source: FiveReverseSource
     width: int
     front: PaddedFront
+
+    @property
+    def retained_nodes(self) -> int:
+        return 32 + 48 * len(self.front.stations)
 
     def binding(self) -> tuple[object, ...]:
         return (
@@ -69,7 +72,7 @@ def issue_five_open_staircase(
     end: int,
     ledger: ResourceLedger,
 ) -> FivePaddedFront | None:
-    """Check the ordered staircase, both stations and all clear joins."""
+    """Check the ordered staircase, stations and all clear joins."""
     front = _FRONT.issue(digits, begin, end, ledger)
     if front is None:
         return None
