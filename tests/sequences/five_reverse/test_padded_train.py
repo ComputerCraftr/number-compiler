@@ -1,0 +1,120 @@
+"""Physical checks for the two admitted phases of the five-reversal train."""
+
+from dataclasses import replace
+from typing import Never
+
+import pytest
+
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.sequences.five_reverse.term import FiveReverseTerm
+
+
+def _source(gap: int = 0, pitch: int = 259, high: str = "1") -> str:
+    return (
+        "512966670"
+        + "3" * 691
+        + "2970"
+        + "3" * gap
+        + ("84615" + "3" * (pitch - 5)) * 2
+        + "84615"
+        + "3" * 200
+        + high
+    )
+
+
+def _literal(seed: int, ticks: int) -> tuple[tuple[int, ...], int]:
+    origin = 0
+    for _ in range(ticks // 2):
+        odd = 5 * int(str(seed)[::-1])
+        origin += len(str(seed)) + 1 - len(str(odd))
+        seed = 5 * int(str(odd)[::-1])
+    return tuple(map(int, str(seed)[::-1])), origin
+
+
+def _forbid(*args: object, **kwargs: object) -> Never:
+    pytest.fail("the protected band executed a full row")
+
+
+@pytest.mark.parametrize(("gap", "high"), ((0, "1"), (2, "8")))
+def test_physical_train_preserves_the_trim_and_second_contact(
+    gap: int, high: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seed = int(_source(gap, high=high)[::-1])
+    first = 704 + gap
+    second = first + 259
+    monkeypatch.setattr(FiveReverseTerm, "_endpoint_value", _forbid)
+    monkeypatch.setattr(FiveReverseTerm, "packed_value", _forbid)
+    for block, raw in (
+        (4, first - 5),
+        (6, first - 5),
+        (65 + gap // 2, second - 6),
+        (71 + gap // 2, second - 6),
+        (137, second + 253),
+    ):
+        # Test full four-tick blocks and their intervening two-tick trim.
+        for ticks in (4 * block, 4 * block + 2):
+            digits, origin = _literal(seed, ticks)
+            start = raw - origin
+            with FiveReverseTerm(seed, ticks, max_state_bits=8000) as term:
+                assert term.read_digit_band(start, 32) == digits[start : start + 32]
+                assert term.digit(start + 8) == digits[start + 8]
+                work = term.resource_ledger.counters
+                assert work["reflected_strip_contact_admissions"] == 1
+                assert work["reflected_strip_contact_band_hits"] == 1
+                assert work["reflected_strip_contact_digit_hits"] == 1
+
+
+@pytest.mark.parametrize(
+    "word",
+    (
+        _source(1),
+        _source(3),
+        _source(pitch=258),
+        "6" + _source()[1:],
+        _source().replace("2970", "2960", 1),
+        _source().replace("84615", "8415", 1),
+        _source()[:-2] + "91",
+    ),
+    ids=("gap-1", "gap-3", "pitch", "trim", "mover", "bare-emitter", "tail"),
+)
+def test_nonclosing_train_seams_use_literal_fallback(word: str) -> None:
+    seed = int(word[::-1])
+    digits, origin = _literal(seed, 24)
+    start = 700 - origin
+    with FiveReverseTerm(seed, 24, max_state_bits=8000) as term:
+        assert term.read_digit_band(start, 32) == digits[start : start + 32]
+        assert not term.resource_ledger.counters.get(
+            "reflected_strip_contact_admissions"
+        )
+
+
+def test_receiving_cone_and_foreign_train_are_rejected() -> None:
+    seed = int(_source()[::-1])
+    digits, _ = _literal(seed, 24)
+    with (
+        FiveReverseTerm(seed, 24, max_state_bits=8000) as term,
+        FiveReverseTerm(seed, 24, max_state_bits=8000) as foreign,
+    ):
+        assert term.read_digit_band(0, 4) == digits[:4]
+        assert not term.resource_ledger.counters.get(
+            "reflected_strip_contact_band_hits"
+        )
+        assert foreign.read_digit_band(700, 8) == digits[700:708]
+        receipt = foreign._adapter._train
+        assert receipt is not None
+        foreign._adapter._train = replace(receipt, source=term._source)
+        try:
+            with pytest.raises(ValueError, match="another source"):
+                foreign.read_digit_band(701, 7)
+        finally:
+            foreign._adapter._train = receipt
+
+
+def test_physical_bit_limit_is_checked_before_the_band_is_issued() -> None:
+    seed = int(_source()[::-1])
+    with FiveReverseTerm(seed, 24, max_state_bits=seed.bit_length()) as term:
+        with pytest.raises(BlockContextBudgetExceeded, match="next state"):
+            term.read_digit_band(700, 32)
+        assert not term.resource_ledger.counters.get(
+            "reflected_strip_contact_admissions"
+        )

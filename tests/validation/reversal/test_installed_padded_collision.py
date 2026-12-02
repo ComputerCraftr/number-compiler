@@ -18,13 +18,14 @@ from tests.support.installed_wheel_fixture import (
 
 @pytest.mark.validation
 @pytest.mark.parametrize("mode", ("native", "pure"))
+@pytest.mark.parametrize("family", ("double", "five"))
 def test_installed_padded_contacts(
-    mode: Literal["native", "pure"], tmp_path: Path
+    mode: Literal["native", "pure"], family: Literal["double", "five"], tmp_path: Path
 ) -> None:
     interpreter = installed_interpreter(mode)
     fixture = Path(__file__).with_name("padded_collision_installed_fixture.py")
     evidence = subprocess.run(
-        fixture_command(interpreter, fixture, mode),
+        fixture_command(interpreter, fixture, mode, family),
         cwd=tmp_path,
         env=installed_environment(),
         capture_output=True,
@@ -34,6 +35,9 @@ def test_installed_padded_contacts(
     )
     report = json.loads(evidence.stdout)
     assert report["ticks"] == 1_000_284
+    if family == "five":
+        assert report["digits"] == "33333846153333333297033333"
+        return
     assert report["digits"] == "514851485148330792"
 
     inlet = "2433" + "3" * 120 + "079251666648" + "3" * 104 + "3371"

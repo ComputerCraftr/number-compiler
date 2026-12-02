@@ -71,6 +71,7 @@ REFLECTED_STRIP_CONTACT_BAND_HITS: Final = "reflected_strip_contact_band_hits"
 REFLECTED_STRIP_CONTACT_DIGIT_HITS: Final = "reflected_strip_contact_digit_hits"
 REFLECTED_STRIP_CONTACT_LOCAL_CELLS: Final = "reflected_strip_contact_local_cells"
 REFLECTED_STRIP_CONTACT_SOURCE_DIGITS: Final = "reflected_strip_contact_source_digits"
+REFLECTED_STRIP_CONTACT_PACKED_DIGITS: Final = "reflected_strip_contact_packed_digits"
 
 REFLECTED_STRIP_STAIRCASE_ADMISSIONS: Final = "reflected_strip_staircase_admissions"
 REFLECTED_STRIP_STAIRCASE_BAND_HITS: Final = "reflected_strip_staircase_band_hits"

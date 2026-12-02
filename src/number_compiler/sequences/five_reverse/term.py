@@ -968,9 +968,7 @@ class FiveReverseTerm:
                     (
                         self._scheduler.dispose_source_images,
                         self._release_guarded_window,
-                        lambda: self._adapter.release_pointed_digit(
-                            self._scratch_owner
-                        ),
+                        lambda: self._adapter.release_readouts(self._scratch_owner),
                         lambda: self.resource_ledger.mark_disposed(self._scratch_owner),
                     )
                 )

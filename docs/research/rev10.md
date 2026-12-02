@@ -90,14 +90,26 @@ a wider band or the whole word continue through the exact evaluator.
 
 ### Padded packet contacts and staircase cuts
 
-In a long run of threes, the digit packet `0792` moves four columns in
-four ticks while `51666648` stays in place. An isolated contact turns the
+In the padded, units-first drawing for `2rev10`, the digit packet `0792`
+moves four columns in four ticks while `51666648` stays in place. A contact turns the
 stationary packet into `514851485148` and sends the moving packet on
 toward the next station. On a checked source with stations 258 columns
 apart, the two approach gaps alternate, giving 65 and 66 four-tick blocks
 between contacts. The band reader can jump directly to the requested
 contact. A separate checked contact with `5148` grows repeated runs on
 both sides of its changing middle.
+
+The `5rev10` train uses `2970` as the mover and `84615` as the
+station. A contact moves the station three columns and sends the mover
+toward the next station. With spacing 259, the two admitted gaps again
+alternate at 65 and 66 four-tick blocks. There is a separate check for
+where the units digit lands, since dropping zeros during reversal can
+shift it. On the checked left edge, six pairs advance that edge exactly
+four columns in the padded drawing. The band reader checks that the
+influence of the requested digits stays inside the source and that the
+train cannot change that edge clock. Gaps of one or three columns can
+produce extra movers and use the exact fallback.
+[Five-reversal trim and contact controls](../../tests/sequences/five_reverse/test_padded_train.py)
 
 The source checks the actual decimal borders, ordered packets, and gaps.
 A read uses the shortcut only when every input that can influence the

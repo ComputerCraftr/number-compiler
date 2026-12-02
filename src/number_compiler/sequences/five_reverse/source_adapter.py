@@ -21,6 +21,7 @@ from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import arithmetic_automata as _policy_keys
 
 if TYPE_CHECKING:
+    from .padded_train import FivePaddedTrain
     from .term import FiveReverseTerm
     from .translated_run import FiveTranslatedRun
     from .two_ended import FiveEdgeOwner
@@ -82,6 +83,8 @@ class FiveReverseSourceAdapter:
         self._edges: FiveEdgeOwner | None = None
         self._translation: FiveTranslatedRun | None = None
         self._translation_checked = False
+        self._train: FivePaddedTrain | None = None
+        self._train_checked = False
 
     def validate_source(self, source: object) -> None:
         if (
@@ -129,7 +132,12 @@ class FiveReverseSourceAdapter:
             self._pointed = position, digit, scratch_owner
         return digit
 
-    def release_pointed_digit(self, scratch_owner: int) -> None:
+    def release_readouts(self, scratch_owner: int) -> None:
+        if self._train is not None:
+            self.ledger.release(
+                scratch_owner, entries=1, nodes=self._train.retained_nodes
+            )
+            self._train = None
         if self._translation is not None:
             self.ledger.release(
                 scratch_owner, entries=1, nodes=self._translation.retained_nodes
@@ -183,6 +191,9 @@ class FiveReverseSourceAdapter:
         self.term.check_open()
         self.validate_source(source)
         if self.term._endpoint is None:
+            train = self._protected_train_band(source, start, count, scratch_owner)
+            if train is not None:
+                return train
             if not self._translation_checked:
                 from .translated_run import issue_five_translated_run
 
@@ -227,6 +238,30 @@ class FiveReverseSourceAdapter:
             value, digit = divmod(value, 10)
             digits.append(digit)
         return tuple(digits)
+
+    def _protected_train_band(
+        self, source: FiveReverseSource, start: int, count: int, scratch_owner: int
+    ) -> tuple[int, ...] | None:
+        if not self._train_checked:
+            from .padded_train import issue_five_padded_train
+
+            self._train = issue_five_padded_train(self, scratch_owner)
+            self._train_checked = True
+        train = self._train
+        if train is None:
+            return None
+        if train.source is not source:
+            raise ValueError("five-reversal train belongs to another source")
+        result = train.read(
+            start, count, self.term.generation // 2, self.ledger, scratch_owner
+        )
+        if result is not None:
+            if count == 1:
+                self.ledger.bump(_policy_keys.REFLECTED_STRIP_CONTACT_DIGIT_HITS)
+            else:
+                self.ledger.bump(_policy_keys.REFLECTED_STRIP_CONTACT_BAND_HITS)
+                self.ledger.bump(_policy_keys.REFLECTED_STRIP_BAND_DIGITS, count)
+        return result
 
     def validate_payload(self, payload: object) -> None:
         if type(payload) is not int or payload < 0:
