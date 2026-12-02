@@ -1,9 +1,4 @@
-"""Antihydra's return law and physical projection of shared dyadic images.
-
-Source admission, precision transport, composition, and failure descent belong
-to the shared scheduler engine.  This adapter only supplies the arithmetic law
-and converts demanded bounded leaves to the existing guarded roof consumer.
-"""
+"""Antihydra's arithmetic return law and demand-driven physical projection."""
 
 from __future__ import annotations
 
