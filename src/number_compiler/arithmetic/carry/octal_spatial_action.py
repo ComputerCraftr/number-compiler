@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
+from number_compiler.arithmetic.automata.slp import SLPNode
 from number_compiler.resources.ledger import OwnedMemo
 from number_compiler.resources.lifecycle import cleanup_all
 from number_compiler.resources.owned_memo import LedgerReservation
@@ -35,6 +37,15 @@ class OctalReflectedResult:
 
 
 _Summary = tuple[OctalBlockResult, ...]
+
+
+def _schedule_children(node: SLPNode, schedule: Callable[[int, bool], None]) -> None:
+    """Schedule source children in their original low-to-high order."""
+    if node.kind == "CONCAT":
+        schedule(node.right, False)
+        schedule(node.left, False)
+    else:
+        schedule(node.child, False)
 
 
 class OctalSpatialAction:
@@ -208,11 +219,7 @@ class OctalSpatialAction:
                 node = self.arena.nodes[node_id]
                 if not ready and node.kind in ("CONCAT", "REPEAT"):
                     schedule(node_id, True)
-                    if node.kind == "CONCAT":
-                        schedule(node.right, False)
-                        schedule(node.left, False)
-                    else:
-                        schedule(node.child, False)
+                    _schedule_children(node, schedule)
                     continue
                 if node.kind == "EMPTY":
                     summary = self._identity()
@@ -267,11 +274,7 @@ class OctalSpatialAction:
                 node = self.arena.nodes[node_id]
                 if not ready and node.kind in ("CONCAT", "REPEAT"):
                     schedule(node_id, True)
-                    if node.kind == "CONCAT":
-                        schedule(node.right, False)
-                        schedule(node.left, False)
-                    else:
-                        schedule(node.child, False)
+                    _schedule_children(node, schedule)
                     continue
                 if node.kind == "EMPTY":
                     result = self.arena.empty()
