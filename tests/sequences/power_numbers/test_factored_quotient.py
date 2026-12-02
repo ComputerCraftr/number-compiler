@@ -116,3 +116,11 @@ def test_fraction_free_division_does_not_invert_euclidean_pivots(
     result = mersenne_polynomial_quotient(47, (-2, 0, -2, 1))
     assert result is not None and result.factor == 2351 and result.pivots > 1
     assert inverse_calls == [(1, (1 << 47) - 1)]
+
+
+def test_scalar_full_and_unit_outputs_do_not_authorize_a_factor() -> None:
+    assert mersenne_polynomial_quotient(11, (-1, 1)) is None
+    assert mersenne_polynomial_quotient(11, (0, 1)) is None
+    assert mersenne_factored_quotient(7) is None
+    assert mersenne_factored_quotient(13) is None
+    assert fermat_factored_quotient(4) is None
