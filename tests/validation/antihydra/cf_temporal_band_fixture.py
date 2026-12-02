@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import sys
 from importlib.metadata import distribution
 from typing import cast
@@ -131,7 +132,15 @@ def main() -> None:
 
     # The second half of this actual 5^n suffix period is an authenticated
     # ±5 leading lift. The consumer should fold only the first half.
-    work = demand_band((11, 8, 8, 289), 25, max_terms=4096)
+    old = os.environ.get("NUMBER_COMPILER_ENABLE_CF_TEMPORAL_LIFT")
+    os.environ["NUMBER_COMPILER_ENABLE_CF_TEMPORAL_LIFT"] = "1"
+    try:
+        work = demand_band((11, 8, 8, 289), 25, max_terms=4096)
+    finally:
+        if old is None:
+            del os.environ["NUMBER_COMPILER_ENABLE_CF_TEMPORAL_LIFT"]
+        else:
+            os.environ["NUMBER_COMPILER_ENABLE_CF_TEMPORAL_LIFT"] = old
     assert work == {"rows": 32, "digits": 256, "digit_folds": 256, "matrix_joins": 8}
 
     # This request crosses the half period but stays below the full period.

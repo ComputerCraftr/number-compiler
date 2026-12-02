@@ -64,6 +64,7 @@ def test_mod25_half_period_transports_both_signed_leading_flips(
     source = [pow(5, exponent + offset, 10**cut) for offset in range(half)]
     assert any(value // 10 ** (cut - 1) < 5 for value in source)
     assert any(value // 10 ** (cut - 1) >= 5 for value in source)
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_TEMPORAL_LIFT", "1")
 
     def forbidden(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("the admitted lifted period opened the old row fold")

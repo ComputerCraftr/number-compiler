@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from os import environ
 from typing import TYPE_CHECKING
 
 from number_compiler.arithmetic.carry.five_factor_cut import five_power_cut
@@ -157,7 +158,12 @@ def temporal_band(
                     },
                 }
             start = exponent + (remainder % full_period if inverse else 0)
-            if use_period and modulus == 25 and cut >= 8:
+            if (
+                use_period
+                and modulus == 25
+                and cut >= 8
+                and environ.get("NUMBER_COMPILER_ENABLE_CF_TEMPORAL_LIFT") == "1"
+            ):
                 # A settled half-period preserves every lower digit and
                 # changes the leading digit by five. The source contracts
                 # those signed changes through the ordered prefix action.
