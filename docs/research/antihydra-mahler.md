@@ -387,6 +387,17 @@ prove this complete low-block/high-boundary transport; radix 64 uses `b=32`.
 Supplied repeated spatial blocks admit powering. This does not select future
 source events or prove the Python F5 tables' complete temporal refinement.
 
+At a moving binary cut, the boundary shifts down by one bit per tick.
+For example, start with `D=139`, whose upper part at bit 6 is `2` and
+lower part is `11`. Two ticks give `314`, whose upper part at bit 4 is
+`19`. The upper contribution is `3² × 2 = 18`, and the evolved lower
+part contributes the remaining `1`. `mahler_moving_cut_carry` proves
+this split and the strict upper carry bound. Equal full upper quotients
+at the two possible carry extremes fix the intervening reads. The
+signed physical decimal field needs its correction before discarding
+the low bits, as shown by `antihydra_signed_moving_cut`.
+[Moving cut and signed correction proofs](../../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Spatial_Carry_Pump.thy)
+
 The bounded Mahler source observer now folds its column maps through this same
 carry/F5 owner. Temporal jet forgetting also holds before further shared
 continuations; ordered safety remains a separate consumer. See the

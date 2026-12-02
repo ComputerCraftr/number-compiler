@@ -59,6 +59,19 @@ proof -
   finally show ?thesis .
 qed
 
+lemma mahler_cf_digit_residue_lanes:
+  fixes d c :: nat
+  assumes "d < 10" "c < 5"
+  shows "(5 * d + c) mod 10 = 5 * ((d div 5 + d mod 5) mod 2) + c"
+proof -
+  have digits: "d = 0 \<or> d = 1 \<or> d = 2 \<or> d = 3 \<or> d = 4 \<or>
+    d = 5 \<or> d = 6 \<or> d = 7 \<or> d = 8 \<or> d = 9"
+    using assms by arith
+  have carries: "c = 0 \<or> c = 1 \<or> c = 2 \<or> c = 3 \<or> c = 4"
+    using assms by arith
+  show ?thesis using digits carries by (elim disjE; simp)
+qed
+
 lemma mahler_cf_nonempty_exit:
   assumes decimal: "list_all (\<lambda>d. d < 10) tile"
       and nonempty: "tile \<noteq> []" and inlet: "c < 5"
@@ -161,7 +174,8 @@ qed
 
 ML \<open>
   val checked = @{thms mahler_cf_mul5_word_value mahler_cf_mul5_word_digits
-    mahler_cf_pow5_word_consumer mahler_cf_digit_carry mahler_cf_nonempty_exit
+    mahler_cf_pow5_word_consumer mahler_cf_digit_carry mahler_cf_digit_residue_lanes
+    mahler_cf_nonempty_exit
     mahler_cf_selected_concat mahler_cf_selected_repeat
     mahler_cf_pointed_response_exact mahler_cf_pointed_publisher};
   val _ = if null (Thm_Deps.all_oracles checked) then ()

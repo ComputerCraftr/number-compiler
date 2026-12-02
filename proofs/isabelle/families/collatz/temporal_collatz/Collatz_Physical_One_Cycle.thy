@@ -447,6 +447,22 @@ that prefix and the exact source equality remain executable refinement
 obligations.  These finite identities do not prove Collatz convergence or
 authorize cycle admission from a truncated residue.\<close>
 
+theorem physical_collatz_endpoint_excludes_earlier_one:
+  assumes endpoint: "4 < (physical_collatz ^^ ticks) source" and "prior \<le> ticks"
+  shows "(physical_collatz ^^ prior) source \<noteq> 1"
+proof
+  assume reached: "(physical_collatz ^^ prior) source = 1"
+  have span: "ticks - prior + prior = ticks" using assms(2) by simp
+  have "(physical_collatz ^^ ticks) source =
+      (physical_collatz ^^ (ticks - prior + prior)) source"
+    by (simp only: span)
+  also have "... = (physical_collatz ^^ (ticks - prior)) 1"
+    by (simp only: funpow_add comp_apply reached)
+  finally have "(physical_collatz ^^ ticks) source \<le> 4"
+    by (simp add: physical_collatz_one_cycle_phase collatz_one_cycle_phase_def)
+  then show False using endpoint by simp
+qed
+
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
     @{thms physical_collatz_one_cycle_values
@@ -460,7 +476,8 @@ ML \<open>
       collatz_cycle_three_steps collatz_cycle_chunks
       collatz_cycle_literal_odd_counts
       collatz_cycle_chunk_odd_count collatz_physical_cycle_odd_count
-      collatz_one_cycle_low_residue_is_not_admission})
+      collatz_one_cycle_low_residue_is_not_admission
+      physical_collatz_endpoint_excludes_earlier_one})
     then () else error "Physical Collatz one-cycle proof depends on an oracle";
 \<close>
 

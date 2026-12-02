@@ -117,6 +117,61 @@ lemma spatial_block_carry_monotone:
   unfolding spatial_block_carry_def
   by (rule div_le_mono) (use assms in arith)
 
+lemma spatial_block_carry_constant_between:
+  assumes "lo \<le> c" "c \<le> hi"
+    and "spatial_block_carry b g u lo = spatial_block_carry b g u hi"
+  shows "spatial_block_carry b g u c = spatial_block_carry b g u lo"
+  using spatial_block_carry_monotone[OF assms(1), of b g u]
+    spatial_block_carry_monotone[OF assms(2), of b g u] assms(3) by arith
+
+lemma mahler_orbit_strict:
+  assumes "x < y"
+  shows "mahler_orbit x h < mahler_orbit y h"
+  using assms
+proof (induction h)
+  case 0 then show ?case by simp
+next
+  case (Suc h)
+  have "(3 * mahler_orbit x h + 1 + 2) div 2 \<le> (3 * mahler_orbit y h + 1) div 2"
+    by (rule div_le_mono) (use Suc in arith)
+  then show ?case by (simp add: mahler_D_step_def)
+qed
+
+theorem mahler_moving_cut_carry:
+  assumes span: "h \<le> k" and low: "L < 2^k"
+  shows "mahler_orbit (L + U * 2^k) h div 2^(k-h) =
+    3^h * U + mahler_orbit L h div 2^(k-h)"
+    and "mahler_orbit L h div 2^(k-h) < 3^h"
+proof -
+  have shifted: "mahler_orbit (L + U * 2^k) h =
+      mahler_orbit L h + (3^h * U) * 2^(k-h)"
+    using moving_source_cylinder[OF span, of L U] by (simp add: mult_ac)
+  show "mahler_orbit (L + U * 2^k) h div 2^(k-h) =
+    3^h * U + mahler_orbit L h div 2^(k-h)"
+    unfolding shifted by (rule div_mult_self1) simp
+  have zero: "mahler_orbit 0 h = 0" by (induction h) (simp_all add: mahler_D_step_def)
+  have upper: "mahler_orbit (2^k) h = 2^(k-h) * 3^h"
+    using moving_source_cylinder[OF span, of 0 1] by (simp add: zero)
+  show "mahler_orbit L h div 2^(k-h) < 3^h"
+    using mahler_orbit_strict[OF low, of h] unfolding upper
+    by (simp add: div_less_iff_less_mult mult.commute)
+qed
+
+theorem antihydra_signed_moving_cut:
+  assumes span: "h \<le> k"
+  shows "((15::int)^h * int L - 5^h * antihydra_physical_correction h L) div 2^k =
+    (5^h * int (antihydra_h_iterate h L)) div 2^(k-h)"
+proof -
+  have split: "(2::int)^k = 2^h * 2^(k-h)"
+    using span by (simp flip: power_add)
+  have scale: "(15::int)^h = 5^h * 3^h"
+    using power_mult_distrib[of "5::int" 3 h] by simp
+  have exact: "(15::int)^h * int L - 5^h * antihydra_physical_correction h L =
+    2^h * (5^h * int (antihydra_h_iterate h L))"
+    by (simp only: scale antihydra_physical_correction_def; ring)
+  show ?thesis unfolding split exact by simp
+qed
+
 
 text \<open>
   Two centered Mahler steps expose a radix-four source fiber. The multiplier
@@ -557,7 +612,8 @@ ML \<open>
       mahler_spatial_low_block_transport
       antihydra_centered_spatial_low_block_transport
       spatial_fixed_carry_repeat_conservation spatial_fixed_carry_repeat_complete
-      spatial_block_carry_monotone radix_four_nine_carry_closed
+      spatial_block_carry_monotone spatial_block_carry_constant_between
+      mahler_moving_cut_carry antihydra_signed_moving_cut radix_four_nine_carry_closed
       radix_four_root_derivative_carry radix_four_root_derivative_finite_port
       radix_four_one_two_reset radix_four_one_reset_fixed
       radix_four_one_two_conservation radix_four_one_run_conservation
