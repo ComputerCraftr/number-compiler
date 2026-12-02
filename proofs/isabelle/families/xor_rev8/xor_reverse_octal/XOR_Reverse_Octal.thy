@@ -164,11 +164,218 @@ proof -
     using carries by (elim disjE; simp add: xor_oct_carry3_def)
 qed
 
+
+text \<open>
+The following ordered block law uses units-first lists. Each source pair
+contains a physical source digit and the aligned digit of its reversal.
+The multiplication product is emitted before the XOR, so a high carry is
+available to be appended before the next physical reflection.
+\<close>
+
+fun xor_oct_value :: "nat list \<Rightarrow> nat" where
+  "xor_oct_value [] = 0"
+| "xor_oct_value (d # ds) = d + 8 * xor_oct_value ds"
+
+fun xor_oct_mul_block :: "nat \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<times> nat list" where
+  "xor_oct_mul_block m [] c = (c, [])"
+| "xor_oct_mul_block m (d # ds) c =
+     (case xor_oct_mul_block m ds ((m * d + c) div 8) of (out, rest) \<Rightarrow>
+       (out, ((m * d + c) mod 8) # rest))"
+
+definition xor_oct_block ::
+  "nat \<Rightarrow> (nat \<times> nat) list \<Rightarrow> nat \<Rightarrow> nat \<times> nat list" where
+  "xor_oct_block m pairs c =
+    (case xor_oct_mul_block m (map snd pairs) c of (out, product) \<Rightarrow>
+      (out, map (\<lambda>(x, d). x XOR d) (zip (map fst pairs) product)))"
+
+lemma xor_oct_mul_length:
+  "length (snd (xor_oct_mul_block m ds c)) = length ds"
+proof (induction ds arbitrary: c)
+  case Nil then show ?case by simp
+next
+  case (Cons d ds)
+  obtain out rest where result: "xor_oct_mul_block m ds ((m * d + c) div 8) = (out, rest)"
+    by (cases "xor_oct_mul_block m ds ((m * d + c) div 8)") auto
+  have "length rest = length ds" using Cons.IH[of "(m * d + c) div 8"] result by simp
+  then show ?case by (simp add: result)
+qed
+
+lemma xor_oct_mul_append:
+  "xor_oct_mul_block m (xs @ ys) c =
+    (case xor_oct_mul_block m xs c of (mid, lo) \<Rightarrow>
+      case xor_oct_mul_block m ys mid of (out, hi) \<Rightarrow> (out, lo @ hi))"
+  by (induction xs arbitrary: c) (auto split: prod.splits)
+
+lemma xor_oct_block_append:
+  "xor_oct_block m (xs @ ys) c =
+    (case xor_oct_block m xs c of (mid, lo) \<Rightarrow>
+      case xor_oct_block m ys mid of (out, hi) \<Rightarrow> (out, lo @ hi))"
+proof -
+  obtain mid lo where left: "xor_oct_mul_block m (map snd xs) c = (mid, lo)"
+    by (cases "xor_oct_mul_block m (map snd xs) c") auto
+  obtain out hi where right: "xor_oct_mul_block m (map snd ys) mid = (out, hi)"
+    by (cases "xor_oct_mul_block m (map snd ys) mid") auto
+  have length: "length (map fst xs) = length lo"
+    using xor_oct_mul_length[of m "map snd xs" c] left by simp
+  show ?thesis
+    by (simp add: xor_oct_block_def xor_oct_mul_append left right zip_append[OF length])
+qed
+
+
+definition xor_oct_pair_block ::
+  "nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<times> nat \<times> nat list" where
+  "xor_oct_pair_block ds c9 c3 =
+    (case xor_oct_mul_block 9 ds c9 of (out9, word9) \<Rightarrow>
+     case xor_oct_mul_block 3 ds c3 of (out3, word3) \<Rightarrow>
+      (out9, out3, map (\<lambda>(x, y). x XOR y) (zip word9 word3)))"
+
+lemma xor_oct_pair_block_append:
+  "xor_oct_pair_block (xs @ ys) c9 c3 =
+    (case xor_oct_pair_block xs c9 c3 of (mid9, mid3, lo) \<Rightarrow>
+     case xor_oct_pair_block ys mid9 mid3 of (out9, out3, hi) \<Rightarrow>
+      (out9, out3, lo @ hi))"
+proof -
+  obtain m9 lo9 where a: "xor_oct_mul_block 9 xs c9 = (m9, lo9)"
+    by (cases "xor_oct_mul_block 9 xs c9") auto
+  obtain m3 lo3 where b: "xor_oct_mul_block 3 xs c3 = (m3, lo3)"
+    by (cases "xor_oct_mul_block 3 xs c3") auto
+  obtain o9 hi9 where c: "xor_oct_mul_block 9 ys m9 = (o9, hi9)"
+    by (cases "xor_oct_mul_block 9 ys m9") auto
+  obtain o3 hi3 where d: "xor_oct_mul_block 3 ys m3 = (o3, hi3)"
+    by (cases "xor_oct_mul_block 3 ys m3") auto
+  have length: "length lo9 = length lo3"
+    using xor_oct_mul_length[of 9 xs c9] xor_oct_mul_length[of 3 xs c3] a b by simp
+  show ?thesis
+    by (simp add: xor_oct_pair_block_def xor_oct_mul_append a b c d zip_append[OF length])
+qed
+
+lemma xor_oct_product_cell_exact:
+  fixes m d c :: nat
+  shows "m * d + c = ((m * d + c) mod 8) + 8 * ((m * d + c) div 8)"
+  by simp
+
+
+lemma xor_oct_mul_exact:
+  "m * xor_oct_value ds + c =
+    xor_oct_value (snd (xor_oct_mul_block m ds c)) +
+      8 ^ length ds * fst (xor_oct_mul_block m ds c)"
+proof (induction ds arbitrary: c)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons d ds)
+  obtain out rest where result:
+    "xor_oct_mul_block m ds ((m * d + c) div 8) = (out, rest)"
+    by (cases "xor_oct_mul_block m ds ((m * d + c) div 8)") auto
+  have ih: "m * xor_oct_value ds + (m * d + c) div 8 =
+    xor_oct_value rest + 8 ^ length ds * out"
+    using Cons.IH[of "(m * d + c) div 8"] result by simp
+  have divide: "(m * d + c) mod 8 + 8 * ((m * d + c) div 8) = m * d + c"
+    by simp
+  have step: "m * (d + 8 * xor_oct_value ds) + c =
+      (m * d + c) mod 8 + 8 * (m * xor_oct_value ds + (m * d + c) div 8)"
+    using divide by (simp add: algebra_simps)
+  show ?case using step ih
+    by (simp only: xor_oct_value.simps xor_oct_mul_block.simps result case_prod_conv
+        snd_conv fst_conv length_Cons power_Suc; simp add: algebra_simps)
+qed
+
+lemma xor_oct_product_carry_bound:
+  fixes m d c :: nat
+  assumes "m = 2 \<or> m = 3 \<or> m = 9" "d < 8" "c < m"
+  shows "(m * d + c) div 8 < m"
+  using assms by (auto simp: div_less_iff_less_mult; presburger)
+
+lemma xor_oct_value_append:
+  "xor_oct_value (xs @ ys) = xor_oct_value xs + 8 ^ length xs * xor_oct_value ys"
+  by (induction xs) (simp_all add: algebra_simps)
+
+lemma xor_oct_two_carry_digits:
+  "xor_oct_value (ds @ [c mod 8, c div 8]) =
+    xor_oct_value ds + 8 ^ length ds * c"
+  by (simp add: xor_oct_value_append)
+
+text \<open>
+High zeroes are discarded only after output digits and the high carry digits
+have been combined. The physical next source is reflected at the resulting
+width, with no zero extension inside that width.
+\<close>
+
+definition xor_oct_trim :: "nat list \<Rightarrow> nat list" where
+  "xor_oct_trim ds = rev (dropWhile ((=) 0) (rev ds))"
+
+definition xor_oct_next_reflection :: "nat list \<Rightarrow> nat list" where
+  "xor_oct_next_reflection ds = rev (xor_oct_trim ds)"
+
+lemma xor_oct_next_reflection_exact:
+  "xor_oct_next_reflection ds = dropWhile ((=) 0) (rev ds)"
+  by (simp add: xor_oct_next_reflection_def xor_oct_trim_def)
+
+lemma xor_oct_trim_append:
+  "xor_oct_trim (xs @ ys) =
+    (if \<forall>y \<in> set ys. y = 0
+     then xor_oct_trim xs else xs @ xor_oct_trim ys)"
+  by (auto simp: xor_oct_trim_def dropWhile_append)
+
+lemma xor_oct_trim_append_zero:
+  "xor_oct_trim (ds @ replicate n 0) = xor_oct_trim ds"
+  by (simp add: xor_oct_trim_append)
+
+lemma xor_oct_extent_append:
+  "length (xor_oct_trim (xs @ ys)) =
+    (if \<forall>y \<in> set ys. y = 0
+     then length (xor_oct_trim xs) else length xs + length (xor_oct_trim ys))"
+  using xor_oct_trim_append[of xs ys] by (cases "\<forall>y\<in>set ys. y = 0") auto
+
+lemma xor_oct_physical_reflection_length:
+  "length (zip ds (rev ds)) = length ds"
+  by simp
+
+
+lemma xor_oct_value_zeroes:
+  assumes "\<forall>d\<in>set ds. d = 0"
+  shows "xor_oct_value ds = 0"
+  using assms by (induction ds) auto
+
+lemma xor_oct_trim_value:
+  "xor_oct_value (xor_oct_trim ds) = xor_oct_value ds"
+proof -
+  have prefix_zero:
+    "xor_oct_value (rev (takeWhile ((=) 0) (rev ds))) = 0"
+    by (rule xor_oct_value_zeroes) (auto dest: set_takeWhileD)
+  have split:
+    "ds = xor_oct_trim ds @ rev (takeWhile ((=) 0) (rev ds))"
+    using takeWhile_dropWhile_id[of "((=) 0)" "rev ds"]
+    by (metis rev_append rev_rev_ident xor_oct_trim_def)
+  show ?thesis by (subst split) (simp add: xor_oct_value_append prefix_zero)
+qed
+
+lemma xor_oct_digit_bound:
+  fixes x d :: nat
+  assumes "x < 8" "d < 8"
+  shows "x XOR d < 8"
+proof -
+  have x: "x = 0 \<or> x = 1 \<or> x = 2 \<or> x = 3 \<or> x = 4 \<or> x = 5 \<or> x = 6 \<or> x = 7"
+    using assms by presburger
+  have d: "d = 0 \<or> d = 1 \<or> d = 2 \<or> d = 3 \<or> d = 4 \<or> d = 5 \<or> d = 6 \<or> d = 7"
+    using assms by presburger
+  show ?thesis using x d by (elim disjE; simp)
+qed
+
+lemma xor_oct_next_reflection_width:
+  "length (xor_oct_next_reflection ds) = length (xor_oct_trim ds)"
+  by (simp add: xor_oct_next_reflection_def)
+
 ML \<open>
   val checked = @{thms xor_oct_rotor_cubic xor_oct_sector_components xor_oct_four_step_components
     xor_oct_three_disjoint_shift
     xor_oct_three_translation
-    xor_oct_three_startup xor_oct_three_carry_cell xor_oct_three_carry_pair};
+    xor_oct_three_startup xor_oct_three_carry_cell xor_oct_three_carry_pair
+    xor_oct_mul_length xor_oct_mul_append xor_oct_block_append xor_oct_pair_block_append xor_oct_product_cell_exact xor_oct_mul_exact
+    xor_oct_product_carry_bound xor_oct_two_carry_digits xor_oct_next_reflection_exact
+    xor_oct_trim_append_zero xor_oct_trim_append xor_oct_extent_append
+    xor_oct_physical_reflection_length xor_oct_next_reflection_width xor_oct_trim_value
+    xor_oct_digit_bound};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Octal XOR arithmetic depends on an untrusted proof";
 \<close>
