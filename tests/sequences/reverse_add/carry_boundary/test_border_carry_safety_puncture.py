@@ -313,6 +313,7 @@ def test_initial_inner_carry_uses_the_authenticated_complete_fold(
         pytest.fail("the already-folded initial carry was folded a second time")
 
     monkeypatch.setattr(GuardedPairStencil, "carry_at", forbidden)
+    monkeypatch.setattr(GuardedPairStencil, "from_occurrence", forbidden)
     try:
         for k in range(1, len(digits)):
             carry, _ = source_inner_carry(

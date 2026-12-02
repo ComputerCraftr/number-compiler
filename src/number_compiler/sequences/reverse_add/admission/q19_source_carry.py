@@ -54,12 +54,10 @@ def source_inner_carry(
     max_states: int,
 ) -> tuple[int, int]:
     """Authorize the first high-window carry from the actual Q19 pair source."""
-    from number_compiler.sequences.reverse_add.carry_boundary.q19_conditional_stencil import (
-        GuardedPairStencil,
-    )
-
-    stencil = GuardedPairStencil.from_occurrence(owner, source)
     if source is owner.initial:
+        owner.validate(source)
+        if source.output_width - source.pair_width not in (0, 1):
+            raise ValueError("Q19 source normalized width is not a carry bit")
         end = width - k
         complete = initial_pair_interval(owner, source, 0, end)
         carry = int(complete.domain == 1)
@@ -83,9 +81,13 @@ def source_inner_carry(
             raise BoundaryControlNotAuthorized(
                 "unresolved source 9-wire exceeds the reset probe budget"
             )
-        owner.validate(source)
         return carry, depth
 
+    from number_compiler.sequences.reverse_add.carry_boundary.q19_conditional_stencil import (
+        GuardedPairStencil,
+    )
+
+    stencil = GuardedPairStencil.from_occurrence(owner, source)
     half = (width + 1) // 2
     inspections = 0
     candidate_indices = chain(range(k, half), range(half - 1 - (width & 1), -1, -1))
