@@ -171,8 +171,19 @@ proof -
     by (simp only: right_diff_distrib mult.assoc)
   have exact: "(15::int)^h * int L - 5^h * antihydra_physical_correction h L =
     2^h * (5^h * int (antihydra_h_iterate h L))"
-    by (simp only: scale factor antihydra_physical_correction_def; simp add: mult.left_commute)
-  show ?thesis unfolding split exact by simp
+  proof -
+    have "(15::int)^h * int L - 5^h * antihydra_physical_correction h L =
+      (5^h * 3^h) * int L - 5^h * antihydra_physical_correction h L"
+      by (simp only: scale)
+    also have "... = 5^h * (3^h * int L - antihydra_physical_correction h L)"
+      by (rule factor)
+    also have "... = 5^h * (2^h * int (antihydra_h_iterate h L))"
+      by (simp add: antihydra_physical_correction_def)
+    also have "... = 2^h * (5^h * int (antihydra_h_iterate h L))"
+      by (rule mult.left_commute)
+    finally show ?thesis .
+  qed
+  show ?thesis by (simp only: exact split div_mult_mult1_if; simp)
 qed
 
 
