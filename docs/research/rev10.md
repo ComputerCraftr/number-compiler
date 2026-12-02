@@ -88,6 +88,29 @@ final response from the admitted inlet. Requests for the coupled wake,
 a wider band or the whole word continue through the exact evaluator.
 [Single-defect controls](../../tests/sequences/double_reverse/test_reflected_defect_source.py).
 
+### Padded packet contacts and staircase cuts
+
+In a long run of threes, the digit packet `0792` moves four columns in
+four ticks while `51666648` stays in place. An isolated contact turns the
+stationary packet into `514851485148` and sends the moving packet on
+toward the next station. On a checked source with stations 258 columns
+apart, the two approach gaps alternate, giving 65 and 66 four-tick blocks
+between contacts. The band reader can jump directly to the requested
+contact. A separate checked contact with `5148` grows repeated runs on
+both sides of its changing middle.
+
+The source checks the actual decimal borders, ordered packets, and gaps.
+A read uses the shortcut only when every input that can influence the
+requested band lies in the checked strip. In particular, a repeating
+ten-digit staircase can supply a band whose inputs all lie inside that
+strip. Its ring period and short terminal powers do not determine which
+digits arrive at an open contact. At the first staircase digit, for
+example, a left inlet of `33` produces `5` where a cyclic inlet of
+`10` produces `2`. An arbitrary staircase phase and a staircase-to-train
+join still need a source action.
+[Contact and boundary controls](../../tests/sequences/double_reverse/test_padded_collision.py) ·
+[Independent cycle check](../../tests/validation/reversal/staircase_cycle_oracle.cpp)
+
 ## Selected physical width and weighted coefficients
 
 Selecting tick 0 of seed 1000 in `5rev10` measures the first width change.

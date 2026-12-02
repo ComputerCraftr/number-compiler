@@ -239,6 +239,8 @@ class DoubleReverseTerm(DoubleReverseBankMixin):
                     self._source.root,
                     self._source.translating_phase,
                     self._source.defect_edge,
+                    self._source.padded_contact,
+                    self._source.staircase,
                 ),
                 self._carry_safety_owner,
                 self._carry_safety_cache,
@@ -465,6 +467,8 @@ class DoubleReverseTerm(DoubleReverseBankMixin):
                 source.root,
                 source.translating_phase,
                 source.defect_edge,
+                source.padded_contact,
+                source.staircase,
             )
             or self._authority[18] != self._carry_safety_owner
             or self._authority[19] is not self._carry_safety_cache
@@ -566,10 +570,7 @@ class DoubleReverseTerm(DoubleReverseBankMixin):
         """Resolve one LSD-first digit from its certified local temporal cone."""
         self.validate_source_binding()
         position = require_integer(position, "digit coordinate")
-        if (
-            self._source.translating_phase is not None
-            or self._source.defect_edge is not None
-        ):
+        if self._source.has_guarded_band:
             from .translated_source import translated_stencil
 
             translated = translated_stencil(self, position)
@@ -795,10 +796,7 @@ class DoubleReverseTerm(DoubleReverseBankMixin):
                 low_four = seed196_low_four_digits_at_even_generation(self.generation)
                 place = (1, 10, 100, 1000)[position]
                 return (low_four // place) % 10
-        if (
-            self._source.translating_phase is not None
-            or self._source.defect_edge is not None
-        ):
+        if self._source.has_guarded_band:
             from .translated_source import translated_stencil
 
             translated = translated_stencil(self, position)

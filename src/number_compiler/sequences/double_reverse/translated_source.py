@@ -12,6 +12,15 @@ from number_compiler.arithmetic.contracts.block_effect import BlockContextBudget
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.resources.metric_keys import arithmetic_automata as _policy_keys
 from number_compiler.resources.metric_keys import double_reverse as keys
+from number_compiler.sequences.double_reverse.padded_collision import (
+    PaddedContactSource,
+    admit_contact_source,
+    padded_band,
+)
+from number_compiler.sequences.double_reverse.staircase_ring import (
+    admit_staircase,
+    staircase_band,
+)
 from number_compiler.sequences.double_reverse.stencil_moore import DIGIT_STENCIL_MOORE
 from number_compiler.sequences.double_reverse.temporal_hashlife_borders import (
     edge_phase,
@@ -39,6 +48,19 @@ def admit_source_strip(term: DoubleReverseTerm) -> None:
         return
     phase = edge_phase((digits[-1], digits[-2]), (digits[1], digits[0]))
     if phase is None:
+        return
+    try:
+        contact = admit_contact_source(digits, phase, term._ledger, term._scratch_owner)
+    except BlockContextBudgetExceeded:
+        contact = None
+    if contact is not None:
+        object.__setattr__(term._source, "padded_contact", contact)
+        term._ledger.bump(_policy_keys.REFLECTED_STRIP_CONTACT_ADMISSIONS)
+        return
+    staircase = admit_staircase(digits, phase, term._ledger)
+    if staircase is not None:
+        object.__setattr__(term._source, "staircase", staircase)
+        term._ledger.bump(_policy_keys.REFLECTED_STRIP_STAIRCASE_ADMISSIONS)
         return
     try:
         result = analyze_translating_strip(
@@ -142,16 +164,31 @@ def translated_stencil(
     term: DoubleReverseTerm, position: int
 ) -> PointedDigitStencil | None:
     """Read a point while the source-issued transfer covers its physical cut."""
+    protected = _padded_source_cut(term, position, 1)
+    if protected is not None:
+        phase, width, (digit,), contact = protected
+        term._ledger.bump(
+            _policy_keys.REFLECTED_STRIP_CONTACT_DIGIT_HITS
+            if contact
+            else _policy_keys.REFLECTED_STRIP_STAIRCASE_DIGIT_HITS
+        )
+        return _issued_stencil(term, position, phase, width, digit)
     result = _source_cut(term, position, 1)
     if result is None:
         return None
     phase, width, (digit,), defect = result
-    source = term._adapter.temporal_hashlife.scoped_handle(term._source.root)
     term._ledger.bump(
         _policy_keys.REFLECTED_STRIP_DEFECT_HITS
         if defect
         else _policy_keys.REFLECTED_STRIP_DIGIT_HITS
     )
+    return _issued_stencil(term, position, phase, width, digit)
+
+
+def _issued_stencil(
+    term: DoubleReverseTerm, position: int, phase: int, width: int, digit: int
+) -> PointedDigitStencil:
+    source = term._adapter.temporal_hashlife.scoped_handle(term._source.root)
     return PointedDigitStencil(
         source,
         term.generation // 2,
@@ -170,6 +207,17 @@ def translated_band(
     term: DoubleReverseTerm, start: int, count: int
 ) -> tuple[int, ...] | None:
     """Read the whole demanded band ahead of child or endpoint construction."""
+    protected = _padded_source_cut(term, start, count)
+    if protected is not None:
+        _, _, digits, contact = protected
+        term._adapter.temporal_hashlife.scoped_handle(term._source.root)
+        term._ledger.bump(
+            _policy_keys.REFLECTED_STRIP_CONTACT_BAND_HITS
+            if contact
+            else _policy_keys.REFLECTED_STRIP_STAIRCASE_BAND_HITS
+        )
+        term._ledger.bump(_policy_keys.REFLECTED_STRIP_BAND_DIGITS, count)
+        return digits
     result = _source_cut(term, start, count)
     if result is None:
         return None
@@ -182,6 +230,42 @@ def translated_band(
     )
     term._ledger.bump(_policy_keys.REFLECTED_STRIP_BAND_DIGITS, count)
     return digits
+
+
+def _padded_source_cut(
+    term: DoubleReverseTerm, start: int, count: int
+) -> tuple[int, int, tuple[int, ...], bool] | None:
+    source = term._source.padded_contact or term._source.staircase
+    if source is None:
+        return None
+    pairs = term.generation // 2
+    before = len(term.source_digits)
+    left, right = growth_ports(source.phase, pairs)
+    width = before + left + right
+    # The physical coordinate before the right births is start - right.
+    # G shifts the units-first stencil by one column per centered update.
+    # Its complete input interval is therefore [raw - 2*pairs, raw + count).
+    raw = start - right + pairs
+    if (
+        raw - 2 * pairs < 4
+        or raw + count > before - 4
+        or term._adapter.width_bits(width) > term.max_state_bits
+    ):
+        return None
+    contact = isinstance(source, PaddedContactSource)
+    work = (160 if contact else 30) + count
+    try:
+        with term._ledger.reservation(term._scratch_owner, entries=work, nodes=work):
+            digits = (
+                padded_band(source, pairs, raw, count, term._ledger)
+                if isinstance(source, PaddedContactSource)
+                else staircase_band(source, pairs, raw, count, term._ledger)
+            )
+    except BlockContextBudgetExceeded:
+        return None
+    if digits is None:
+        return None
+    return source.phase, width, digits, contact
 
 
 def read_digit_band(term: DoubleReverseTerm, start: int, count: int) -> tuple[int, ...]:

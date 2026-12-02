@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from contextlib import AbstractContextManager, closing
 from dataclasses import dataclass
-from typing import Final, cast
+from typing import TYPE_CHECKING, Final, cast
 
 from number_compiler.arithmetic.automata.guard import record_slp_metrics
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
@@ -14,6 +14,7 @@ from number_compiler.arithmetic.automata.slp_walks import iter_symbols, symbol_a
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.contracts.scoped_handles import ArenaToken
+from number_compiler.arithmetic.fields.radix import iter_digits_lsd
 from number_compiler.hashlife.execution.source_image_inventory import (
     SourceImageBinding,
     SourceImageCandidate,
@@ -50,12 +51,20 @@ from .temporal_carry_spacetime import native_root_transaction, try_native_root_e
 DOUBLE_REVERSE_SOURCE_IMAGE_VERSION: Final[str] = "decimal-2rev-source-image-v1"
 
 
+if TYPE_CHECKING:
+    from .padded_collision import PaddedContactSource
+    from .staircase_ring import StaircaseSource
+
+
 def decimal_digits_lsd(value: int) -> Iterator[int]:
     """Yield the exact decimal digits of one admitted nonnegative source."""
     if type(value) is not int or value < 0:
         raise ValueError("source digits require a nonnegative exact integer")
     if value == 0:
         yield 0
+        return
+    if value.bit_length() > 4096:
+        yield from iter_digits_lsd(value, 10)
         return
     while value:
         value, digit = divmod(value, 10)
@@ -69,6 +78,17 @@ class DoubleReverseSource:
     root: int
     translating_phase: int | None = None
     defect_edge: tuple[int, int, int, int] | None = None
+    padded_contact: PaddedContactSource | None = None
+    staircase: StaircaseSource | None = None
+
+    @property
+    def has_guarded_band(self) -> bool:
+        return (
+            self.translating_phase is not None
+            or self.defect_edge is not None
+            or self.padded_contact is not None
+            or self.staircase is not None
+        )
 
 
 @dataclass(frozen=True, slots=True)
