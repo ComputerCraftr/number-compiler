@@ -528,10 +528,10 @@ def test_diagonal_field_uses_same_raw_and_physical_source_seam() -> None:
         assert field.temporal_intermediate_rows == 0
 
 
-@pytest.mark.parametrize("ticks", (0, 1, 4, 32))
+@pytest.mark.parametrize("ticks", (0, 1, 4, 12, 13, 32))
 def test_diagonal_columns_match_independent_exact_power_fields(ticks: int) -> None:
     columns = ticks + 4
-    with _issued(ticks) as (_workspace, carry, scratch):
+    with _issued(ticks) as (workspace, carry, scratch):
         field = (
             carry.x15_morphism(reserve_bits=scratch.require_bits)
             .diagonal_tower()
@@ -540,7 +540,7 @@ def test_diagonal_columns_match_independent_exact_power_fields(ticks: int) -> No
                 max_columns=64,
                 max_observer_terms=64,
                 reserve_bits=scratch.require_bits,
-                moduli=(99, 101),
+                moduli=(99, 100, 101, 1001),
             )
         )
         endpoint_h = _literal(ticks)[0] + 1
@@ -597,6 +597,35 @@ def test_diagonal_columns_match_independent_exact_power_fields(ticks: int) -> No
             assert {
                 name: vectors.lane_value(index, name) for name in expected
             } == expected
+        raw_225, raw_210, raw_15, raw_14 = (
+            sum(cell * 10**i for i, cell in enumerate(raw_carries[m][:columns]))
+            for m in (225, 210, 15, 14)
+        )
+        physical_225, physical_210, physical_15 = (
+            sum(cell * 10**i for i, cell in enumerate(physical_carries[m][:columns]))
+            for m in (225, 210, 15)
+        )
+        for projection in field.projection_moduli:
+            modulus = projection.modulus
+            assert (
+                projection.raw_carry,
+                projection.raw_borrow_225_15,
+                projection.raw_borrow_15_1,
+                projection.physical_carry,
+                projection.physical_borrow_225_15,
+            ) == tuple(
+                value % modulus
+                for value in (
+                    raw_15,
+                    raw_225 - raw_210 - raw_15,
+                    raw_15 - raw_14,
+                    physical_15,
+                    physical_225 - physical_210 - physical_15,
+                )
+            )
+        assert workspace.ledger.counters[
+            "antihydra_arithmetic_diagonal_word_projections"
+        ] == ((columns + 15) // 16) * len(field.projection_moduli)
 
 
 def test_nonroot_h7_four_tick_cut_keeps_raw35_physical33_and_k39() -> None:

@@ -182,6 +182,9 @@ ANTIHYDRA_WEIGHTED_CARRY_PROJECTION_OPERAND_BITS: Final = (
 )
 ANTIHYDRA_ARITHMETIC_DIAGONAL_REQUESTS: Final = "antihydra_arithmetic_diagonal_requests"
 ANTIHYDRA_ARITHMETIC_DIAGONAL_CELLS: Final = "antihydra_arithmetic_diagonal_cells"
+ANTIHYDRA_ARITHMETIC_DIAGONAL_WORD_PROJECTIONS: Final = (
+    "antihydra_arithmetic_diagonal_word_projections"
+)
 ANTIHYDRA_ARITHMETIC_DIAGONAL_OPERAND_BITS: Final = (
     "antihydra_arithmetic_diagonal_operand_bits"
 )

@@ -45,6 +45,7 @@ DEFAULT_DIAGONAL_MODULI: Final[tuple[int, ...]] = (
     9999,
 )
 MAX_DIAGONAL_COLUMNS: Final[int] = 8192
+_PROJECTION_WORD_RADIX = 10**16
 DIAGONAL_LANE_LAYOUT: Final[tuple[tuple[str, int, int], ...]] = (
     ("raw_digit", 0, 4),
     ("physical_digit", 4, 4),
@@ -332,7 +333,7 @@ class DiagonalCarryTower:
                 reserve_bits=reserve_bits,
             )
             successor = successor_cut.next_endpoint_residue
-            expected_next_phase: int = pow(10, ticks + 1, top)
+            expected_next_phase = (10 * ten_phase) % top
             expected_next = expected_next_phase * successor % top
             next_physical_digits = bytearray(ticks + 1)
             next_physical_digits.extend(_digits(successor, successor_places))
@@ -342,7 +343,7 @@ class DiagonalCarryTower:
         else:
             # Explicit cuts wider than the signed-window hard cap retain the
             # existing bounded Laurent check.
-            expected_next_phase = pow(10, ticks + 1, top)
+            expected_next_phase = (10 * ten_phase) % top
             expected_next = expected_next_phase * ((3 * endpoint) // 2) % top
             next_physical_digits = _digits(next_physical, columns + 1)
         if next_physical != expected_next:
@@ -350,6 +351,9 @@ class DiagonalCarryTower:
         packed_columns = bytearray(4 * columns)
         projection_values = {modulus: [0, 0, 0, 0, 0] for modulus in moduli}
         projection_weights = {modulus: 1 for modulus in moduli}
+        projected_word = [0, 0, 0, 0, 0]
+        word_weight = 1
+        word_projections = 0
         cr15 = cr14 = cr210 = cr225 = 0
         cp15 = cp210 = cp225 = 0
         for index in range(columns):
@@ -403,22 +407,40 @@ class DiagonalCarryTower:
             )
             start = 4 * index
             packed_columns[start : start + 4] = packed.to_bytes(4, "little")
-            for modulus in moduli:
-                weight = projection_weights[modulus]
-                projected = projection_values[modulus]
-                projected[0] = (projected[0] + weight * cr15) % modulus
-                projected[1] = (projected[1] + weight * raw_borrow) % modulus
-                projected[2] = (projected[2] + weight * raw_borrow_15) % modulus
-                projected[3] = (projected[3] + weight * cp15) % modulus
-                projected[4] = (projected[4] + weight * physical_borrow) % modulus
-                projection_weights[modulus] = weight * 10 % modulus
+            if moduli:
+                projected_word[0] += word_weight * cr15
+                projected_word[1] += word_weight * raw_borrow
+                projected_word[2] += word_weight * raw_borrow_15
+                projected_word[3] += word_weight * cp15
+                projected_word[4] += word_weight * physical_borrow
+                word_weight *= 10
+                if word_weight == _PROJECTION_WORD_RADIX or index + 1 == columns:
+                    # Each lane is an ordered base-ten polynomial. Reduce
+                    # the whole word only after its signed carry is fixed.
+                    for modulus in moduli:
+                        weight = projection_weights[modulus]
+                        projected = projection_values[modulus]
+                        for lane, coefficient in enumerate(projected_word):
+                            projected[lane] = (
+                                projected[lane] + weight * coefficient
+                            ) % modulus
+                        projection_weights[modulus] = weight * word_weight % modulus
+                    word_projections += len(moduli)
+                    projected_word = [0, 0, 0, 0, 0]
+                    word_weight = 1
         clock_gain: int = pow(52, ticks, 101)
         clock_correction_phase: int = pow(51, ticks, 101)
         clock_correction = (-clock_correction_phase * correction) % 101
         if (clock_gain * source + clock_correction) % 101 != endpoint % 101:
             raise ArithmeticError("diagonal mod-101 clock lost its source")
         action.charge_projection_metrics(
-            ((_keys.ANTIHYDRA_ARITHMETIC_DIAGONAL_CELLS, columns),)
+            (
+                (_keys.ANTIHYDRA_ARITHMETIC_DIAGONAL_CELLS, columns),
+                (
+                    _keys.ANTIHYDRA_ARITHMETIC_DIAGONAL_WORD_PROJECTIONS,
+                    word_projections,
+                ),
+            )
         )
         # Decoded tapes and top-seam integers need not coexist with the final
         # conversion of the four-byte column buffer to one retained integer.
