@@ -15,9 +15,9 @@ flipping those bits gives `13`. The following tick gives `100`.
 ## Seed 1 with multiplier 2
 
 The initial octal values are `1, 3, 5, 17, 175`. From tick 2, each
-subsequent tick adds an octal column. If the three bit planes are (A,B,C)
-in increasing bit weight, then (A+C=zB) from tick 2 onward, where
-(z) shifts a plane one octal place and addition is XOR. This cancels
+subsequent tick adds an octal column. If the three bit planes are `A`, `B`,
+and `C` in increasing bit weight, then `A + C = zB` from tick 2 onward,
+where `z` shifts a plane one octal place and addition is XOR. This cancels
 one part of the reflection action and gives a fourth-order recurrence.
 
 The digit reader uses the parity of the time and the position at each
@@ -83,5 +83,6 @@ the first tick places (3R_8(u)) in the low block and leaves (u) at
 the high end. The gap keeps those blocks disjoint. Reversing the blocks
 and multiplying again produces the same low block and a high block
 (9u). The low block cancels on the XOR. Since adjacent digits of (u)
-share no bits, (9u=u+8u=umathbin{oplus}8u), leaving (8u) at the high
-end. The larger gap satisfies the same guard for the next pair of ticks.
+share no bits, the sum `9u = u + 8u` equals `u XOR (8u)`. The high block
+therefore becomes `8u`. The larger gap satisfies the same guard for the
+next pair of ticks.
