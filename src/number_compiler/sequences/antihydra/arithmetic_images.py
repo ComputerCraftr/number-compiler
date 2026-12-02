@@ -1,4 +1,9 @@
-"""Antihydra's arithmetic return law and demand-driven physical projection."""
+"""Antihydra's return law and physical projection of shared dyadic images.
+
+Source admission, precision transport, composition, and failure descent belong
+to the shared scheduler engine. This adapter supplies the arithmetic law,
+retains an authenticated Mahler companion, and projects demanded physical roofs.
+"""
 
 from __future__ import annotations
 
@@ -18,7 +23,6 @@ from number_compiler.hashlife.execution.dyadic_return_images import (
     DyadicImageSummary,
     DyadicReturnActionID,
     DyadicReturnImageID,
-    DyadicReturnImageWorkspace,
     DyadicReturnLaw,
     DyadicReturnSourceID,
     DyadicReturnSupportID,
@@ -38,9 +42,10 @@ from number_compiler.hashlife.execution.source_image_inventory import (
 )
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.lifecycle import cleanup_all, cleanup_on_error
-from number_compiler.resources.metric_keys import antihydra as _antihydra_keys
-from number_compiler.resources.stores import LedgerDict
 from number_compiler.sequences.antihydra.blocks import ArithmeticCylinder
+from number_compiler.sequences.antihydra.mahler_image_binding import (
+    MahlerRootReceiptOwner,
+)
 from number_compiler.sequences.antihydra.mahler_source_actions import (
     MAX_MAHLER_SOURCE_EXTENT,
 )
@@ -68,7 +73,7 @@ ANTIHYDRA_ARITHMETIC_LAW = DyadicReturnLaw(
 )
 
 
-class AntihydraArithmeticImageWorkspace(DyadicReturnImageWorkspace):
+class AntihydraArithmeticImageWorkspace(MahlerRootReceiptOwner):
     """Pinned blank-tape arithmetic source; physical roofs remain demanded."""
 
     MAX_TRANSIENT_FOLD_STEPS = 128
@@ -89,15 +94,7 @@ class AntihydraArithmeticImageWorkspace(DyadicReturnImageWorkspace):
         if type(prepare_source_action) is not bool:
             raise TypeError("source-action preparation must be Boolean")
         self.shared_cache = shared_cache
-        self.mahler_bindings: (
-            LedgerDict[
-                tuple[DyadicReturnSourceID, DyadicReturnActionID],
-                tuple[int, int, int | None],
-            ]
-            | None
-        ) = None
-        self._mahler_wire: tuple[int, int, int | None] | None = None
-        self.mahler_binding_owner: int | None = None
+        self._initialize_mahler_bindings()
         self._mahler_consumer: MahlerOccurrenceConsumer | None = None
         if (prepare_mahler or prepare_source_action) and returns:
             from number_compiler.sequences.antihydra.mahler_source_actions import (
@@ -130,39 +127,7 @@ class AntihydraArithmeticImageWorkspace(DyadicReturnImageWorkspace):
         with cleanup_on_error(cleanup_failed_construction):
             super().__init__(ledger, 8, returns, ANTIHYDRA_ARITHMETIC_LAW)
             if consumer is not None:
-                source = self.source_node(self.root_source)
-                record = consumer.records.get((returns, source.residue))
-                if record is None:
-                    raise ValueError(
-                        "source-action construction lost its root occurrence"
-                    )
-                node, normal, _publisher = record
-                summary = self.image_node(self.root_payload).summary
-                if (node.transfer, node.delta, node.minimum, node.odd_steps) != (
-                    summary.transfer,
-                    summary.delta,
-                    summary.minimum,
-                    summary.odd_steps,
-                ):
-                    raise ValueError(
-                        "source-action occurrence has another admitted root image"
-                    )
-                consumer.count("source_action_active")
-                if prepare_mahler:
-                    owner = ledger.register(
-                        f"mahler-root-action-{self.image_owner}",
-                        "arithmetic_source_action",
-                    )
-                    self.mahler_binding_owner = owner
-                    bindings: LedgerDict[
-                        tuple[DyadicReturnSourceID, DyadicReturnActionID],
-                        tuple[int, int, int | None],
-                    ] = ledger.make_dict(owner, nodes_per_entry=3)
-                    self.mahler_bindings = bindings
-                    ledger.reserve(owner, entries=1, nodes=3)
-                    wire = normal.wire()
-                    bindings[(self.root_source, self.root_action)] = wire
-                    self._mahler_wire = wire
+                self._bind_mahler_root(consumer, retain=prepare_mahler)
             from number_compiler.sequences.antihydra.payload_audit import (
                 register_arithmetic_image_contract,
             )
@@ -173,49 +138,6 @@ class AntihydraArithmeticImageWorkspace(DyadicReturnImageWorkspace):
 
     def dispose(self) -> None:
         cleanup_all((self._dispose_mahler_bindings, super().dispose))
-
-    def _dispose_mahler_bindings(self) -> None:
-        owner = self.mahler_binding_owner
-        if owner is None:
-            return
-        retained = self.ledger.inventory_owner(owner)
-        if self.mahler_bindings is not None:
-            self.mahler_bindings.clear()
-        self.ledger.release(owner, entries=retained.entries, nodes=retained.nodes)
-        self.ledger.mark_disposed(owner)
-        self.mahler_bindings = None
-        self.mahler_binding_owner = None
-        self._mahler_wire = None
-
-    def mahler_root_wire(self) -> tuple[int, int, int | None] | None:
-        """Read the exact companion of this already admitted source/action."""
-        if self.mahler_bindings is None:
-            return None
-        wire = self.mahler_bindings.get((self.root_source, self.root_action))
-        if wire is not self._mahler_wire or type(wire) is not tuple or len(wire) != 3:
-            raise ValueError("Mahler root lost its exact occurrence binding")
-        extent, offset, cap = wire
-        transfer = self.image_node(self.root_payload).summary.transfer
-        self.ledger.bump(
-            _antihydra_keys.MAHLER_HASHLIFE_ROOT_VALIDATION_OPERAND_BITS,
-            transfer.upper.bit_length()
-            + abs(transfer.offset).bit_length()
-            + transfer.lower.bit_length(),
-        )
-        if (
-            type(extent) is not int
-            or type(offset) is not int
-            or type(cap) is not int
-            or extent != self.steps
-            or offset != -12 * (transfer.upper + transfer.offset - transfer.lower)
-            or cap != (6 if extent == 1 else 6 * transfer.upper + offset)
-        ):
-            raise ValueError("Mahler root lost its source-bound predicate")
-        return wire
-
-    @property
-    def mahler_wire(self) -> tuple[int, int, int | None] | None:
-        return self._mahler_wire
 
     @property
     def mahler_consumer_active(self) -> bool:
@@ -912,28 +834,6 @@ class AntihydraArithmeticImageWorkspace(DyadicReturnImageWorkspace):
                 self._publish_mahler_root_candidate(candidate, action, source)
             return candidate
         return None
-
-    def _publish_mahler_root_candidate(
-        self,
-        candidate: SourceImageCandidate,
-        action: Hashable,
-        source: SourceImageView,
-    ) -> None:
-        consumer = self._mahler_consumer
-        if (
-            consumer is None
-            or type(action) is not DyadicReturnActionID
-            or action != self.root_action
-            or source.binding.source != self.root_source
-            or self.action_node(action).width != self.returns
-        ):
-            return
-        payload = candidate.payload
-        if type(payload) is not DyadicReturnImageID:
-            raise TypeError("Mahler constructor returned another image sort")
-        root_source = self.source_node(self.root_source)
-        publisher = root_source.residue + (root_source.lift << root_source.precision)
-        consumer.publish_root(self.image_node(payload).summary, publisher=publisher)
 
     def project(
         self, image: SourceImageView, demand: SourceImageDemand
