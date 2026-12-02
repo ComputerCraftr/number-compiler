@@ -14,10 +14,6 @@ from number_compiler.sequences.collatz.admission.unified_skew_admission import (
 from number_compiler.sequences.collatz.carry_boundary.boundary_templates import (
     BoundaryActionTemplateMemo,
 )
-from number_compiler.sequences.collatz.carry_boundary.mixed_clock_macros import (
-    select_mixed_clock_macro,
-    validate_mixed_clock_macro,
-)
 from number_compiler.sequences.collatz.carry_boundary.terminal_preimage import (
     probe_terminal_power2_macro,
 )
@@ -95,6 +91,11 @@ def first_collatz_one(
             # source. Its physical clock includes the extra odd half-steps.
             # Endpoint > 4 excludes any earlier visit to the 1,4,2 cycle.
             if ticks == 0 and current.bit_length() >= 128 and remaining >= 64:
+                from number_compiler.sequences.collatz.carry_boundary.mixed_clock_macros import (
+                    select_mixed_clock_macro,
+                    validate_mixed_clock_macro,
+                )
+
                 try:
                     mixed = select_mixed_clock_macro(
                         current,

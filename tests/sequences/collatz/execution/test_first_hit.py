@@ -3,6 +3,7 @@
 import pytest
 
 from devtools.verification.oracles.sequence_arithmetic import collatz_literal
+from number_compiler.sequences.collatz.carry_boundary import mixed_clock_macros
 from number_compiler.sequences.collatz.carry_boundary.boundary_templates import (
     BoundaryActionTemplateMemo,
 )
@@ -147,7 +148,7 @@ def test_mixed_parity_first_hit_uses_guarded_physical_clock(
         inspected.append((macro.physical_ticks, macro.endpoint))
         return macro
 
-    monkeypatch.setattr(first_hit, "select_mixed_clock_macro", record)
+    monkeypatch.setattr(mixed_clock_macros, "select_mixed_clock_macro", record)
     ledger = ResourceLedger(10_000, 20_000)
     assert (
         first_hit.first_collatz_one(
@@ -206,7 +207,7 @@ def test_mixed_parity_first_hit_preserves_short_clock_and_source_guard(
         object.__setattr__(macro, "source", macro.source + 2)
         return macro
 
-    monkeypatch.setattr(first_hit, "select_mixed_clock_macro", mutated)
+    monkeypatch.setattr(mixed_clock_macros, "select_mixed_clock_macro", mutated)
     with pytest.raises(ValueError, match="payload changed"):
         first_hit.first_collatz_one(source, max_steps=108, max_state_bits=512)
 

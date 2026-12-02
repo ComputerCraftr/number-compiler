@@ -8,12 +8,11 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Final, cast
+from typing import TYPE_CHECKING, Final, cast
 
 from number_compiler.arithmetic.contracts.input_validation import is_exact_object_tuple
 from number_compiler.arithmetic.fields.blank_ledger import BlankLedger
 from number_compiler.resources.metric_keys import collatz as _collatz_keys
-from number_compiler.resources.process_cache import CacheLease
 from number_compiler.sequences.collatz.carry_boundary.border_identity import (
     MixedParityMotif,
 )
@@ -26,10 +25,13 @@ from number_compiler.sequences.collatz.carry_boundary.dyadic_terminal_cocycle im
 from number_compiler.sequences.collatz.carry_boundary.skew_cylinder_repeat import (
     RepeatedWordMooreCylinder,
 )
-from number_compiler.sequences.collatz.carry_boundary.temporal_dyadic import (
-    D8CylinderFrame,
-    D8TemporalTable,
-)
+
+if TYPE_CHECKING:
+    from number_compiler.resources.process_cache import CacheLease
+    from number_compiler.sequences.collatz.carry_boundary.temporal_dyadic import (
+        D8CylinderFrame,
+        D8TemporalTable,
+    )
 
 _ISSUER = object()
 _MIXED_ACTION_CACHE_ISSUER = object()
@@ -100,6 +102,8 @@ def validate_mixed_clock_macro(macro: MixedClockMacro) -> None:
 
 def read_mixed_action_cache_bucket(lease: CacheLease) -> object:
     """Read this owner's exact process-cache bucket through its issuer seal."""
+    from number_compiler.resources.process_cache import CacheLease
+
     if type(lease) is not CacheLease:
         raise TypeError("mixed action cache lookup needs an exact cache lease")
     return lease.get_issued(("macro",), _MIXED_ACTION_CACHE_ISSUER)
@@ -110,6 +114,8 @@ def update_mixed_action_cache_bucket(
     update: Callable[[object], tuple[object, str]],
 ) -> tuple[bool | None, str | None]:
     """Atomically update this owner's bucket without exposing its issuer seal."""
+    from number_compiler.resources.process_cache import CacheLease
+
     if type(lease) is not CacheLease:
         raise TypeError("mixed action cache publication needs an exact cache lease")
     return lease.update_issued(("macro",), _MIXED_ACTION_CACHE_ISSUER, update)
@@ -230,6 +236,8 @@ def restore_mixed_cache_payload(
     ) = record
     trusted_cache_record = cache_lease is not None
     if trusted_cache_record:
+        from number_compiler.resources.process_cache import CacheLease
+
         expected_qualification = (
             MIXED_ACTION_CACHE_NAMESPACE,
             MIXED_ACTION_CACHE_VERSION,
@@ -479,16 +487,27 @@ def select_mixed_clock_macro(
         raise ValueError("mixed clock preview repetition must be between zero and 16")
     if available_physical_ticks < 16 or source <= 2:
         return None
-    if d8_table is not None and (
-        type(d8_table) is not D8TemporalTable or d8_table.ledger is not templates.ledger
-    ):
-        raise ValueError("mixed clock preview D8 table has another ledger")
+    preview_frame_type: type[D8CylinderFrame] | None = None
+    if d8_table is not None:
+        from number_compiler.sequences.collatz.carry_boundary.temporal_dyadic import (
+            D8CylinderFrame,
+            D8TemporalTable,
+        )
+
+        if (
+            type(d8_table) is not D8TemporalTable
+            or d8_table.ledger is not templates.ledger
+        ):
+            raise ValueError("mixed clock preview D8 table has another ledger")
+        preview_frame_type = D8CylinderFrame
     with templates.scratch(nodes=512 + (source.bit_length() + 63) // 64):
         best: tuple[tuple[int, ...], int] | None = None
         best_ticks = 0
         tested: set[tuple[int, ...]] = set()
         preview_symbols: list[int] = []
-        preview_frame = D8CylinderFrame(source) if d8_table is not None else None
+        preview_frame = (
+            preview_frame_type(source) if preview_frame_type is not None else None
+        )
         for bits in _PREVIEW_BITS:
             if bits > max_preview_bits:
                 break
