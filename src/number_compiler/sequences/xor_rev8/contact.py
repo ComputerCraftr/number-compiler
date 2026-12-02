@@ -86,12 +86,16 @@ class ContactSource:
             raise ValueError("octal contact leaves its protected physical frame")
         return 3 * (self.width + index // 2 - 1) + 1
 
-    def _high_digit(self, coordinate: int, moving: int) -> int:
-        position = bisect_left(self.stations, coordinate)
-        stationary = (
-            position < len(self.stations) and self.stations[position] == coordinate
-        )
-        return int(coordinate == 0 or stationary) ^ (6 if coordinate == moving else 0)
+    def _station_band(
+        self, result: list[int], start: int, origin: int, step: int
+    ) -> None:
+        first = (start - origin) * step
+        last = (start + len(result) - 1 - origin) * step
+        begin = bisect_left(self.stations, min(first, last))
+        end = bisect_left(self.stations, max(first, last) + 1)
+        digit = 1 if step < 0 else 3
+        for index in range(begin, end):
+            result[origin - start + step * self.stations[index]] = digit
 
     def band(
         self, index: int, start: int, count: int, ledger: ResourceLedger
@@ -106,20 +110,23 @@ class ContactSource:
         pairs, odd = divmod(index, 2)
         moving = self.moving + 2 * pairs
         width = self.width + pairs
-        upper_start = width - 1 - max(moving, self.stations[-1])
-        result = []
-        for coordinate in range(start, start + count):
-            if coordinate >= width:
-                digit = 0
-            elif coordinate >= upper_start:
-                digit = self._high_digit(width - 1 - coordinate, moving)
-            elif odd:
-                high = self._high_digit(coordinate, moving)
-                previous = self._high_digit(coordinate - 1, moving)
-                digit = (3 * high + 2 * (previous >= 6)) % 8
-            else:
-                digit = 0
-            result.append(digit)
+        origin = width - 1
+        stop = start + count
+        result = [0] * count
+        self._station_band(result, start, origin, -1)
+        if start <= origin < stop:
+            result[origin - start] = 1
+        if start <= origin - moving < stop:
+            result[origin - moving - start] ^= 6
+        if odd:
+            # The interleaved sweep triples the stationary digits. A coincident
+            # mover contributes another 18 and always sends carry 2 onward.
+            self._station_band(result, start, 0, 1)
+            if start == 0:
+                result[0] = 3
+            for position in (moving, moving + 1):
+                if start <= position < stop:
+                    result[position - start] = (result[position - start] + 2) % 8
         ledger.bump(_BAND_DIGITS, count)
         return tuple(result)
 
@@ -137,9 +144,11 @@ def issue_contact(
     farthest = width - 1 - padding
     if 2 * farthest + 3 >= width:
         return None
-    with ledger.reservation(scratch, nodes=2 * width + 300):
-        digits = format(seed, "o")
-        ledger.bump(_SOURCE_DIGITS, width)
+    # The bit valuation already proves the omitted octal zeros and preserves
+    # the physical width. Scan only the occupied prefix in its original chart.
+    with ledger.reservation(scratch, nodes=2 * (farthest + 1) + 300):
+        digits = format(seed >> (3 * padding), "o")
+        ledger.bump(_SOURCE_DIGITS, len(digits))
         if digits[0] != "1" or any(digit not in "016" for digit in digits):
             return None
         moving = digits.find("6", 1)

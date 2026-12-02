@@ -92,6 +92,25 @@ def test_odd_and_even_ticks_feed_second_and_third_station() -> None:
         value = _step(value)
 
 
+def test_protected_read_uses_the_occupied_prefix_under_a_tight_budget() -> None:
+    seed = _seed(640, 8, (20, 41, 53))
+    ledger = ResourceLedger(max_nodes=408)
+    scratch = ledger.register("octal-contact-test", "temporary_work")
+    source = issue_contact(seed, 92, ledger, scratch)
+    assert source is not None
+    assert ledger.counters["xor_rev8_contact_source_digits"] == 54
+    value = seed
+    for tick in range(93):
+        if tick in (90, 91, 92):
+            word = format(value, "o")[::-1].ljust(700, "0")
+            band = source.band(tick, 0, 700, ledger)
+            assert band == tuple(map(int, word))
+        value = _step(value)
+    assert issue_contact(seed | 1, 92, ledger, scratch) is None
+    assert ledger.counters["xor_rev8_contact_source_digits"] == 54
+    assert ledger.nodes == ledger.entries == 0
+
+
 @pytest.mark.parametrize(
     "seed",
     [

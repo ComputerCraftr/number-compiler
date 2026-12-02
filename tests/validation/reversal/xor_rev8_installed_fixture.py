@@ -71,7 +71,7 @@ def _check_contact(compiler: NumberCompiler) -> None:
     after = term.execution_metrics()
     assert after is not None
     warm = dict(after.construction.xor_rev8_work or ())
-    assert warm["contact_source_digits"] == first["contact_source_digits"] == width
+    assert warm["contact_source_digits"] == first["contact_source_digits"] == 112
     assert warm["contact_band_digits"] == first["contact_band_digits"] + 16
     assert (
         not {

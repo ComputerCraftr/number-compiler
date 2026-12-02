@@ -240,7 +240,7 @@ def test_installed_xor_three_contact_dispatch(
             ]
         )
         assert (
-            work["contact_source_digits"] == width and work["contact_band_digits"] == 16
+            work["contact_source_digits"] == 112 and work["contact_band_digits"] == 16
         )
         assert (
             not {
