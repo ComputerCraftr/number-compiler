@@ -148,12 +148,21 @@ def _band_action(
     shared_cache: bool,
     lease: CacheLease | None,
 ) -> tuple[int, Matrix2, bool] | None:
-    scratch.require_bits(16 * (3 * exponent + cut + rows + 4 * width + 128))
     direct_bits = 32 * (3 * exponent + cut + rows + 8 * rows * width + 128)
     if lease is not None:
         # The source binding fixes the diagonal origin, significant-width
         # inequality, and lift precision before deciding the requested cut.
         same = _checked_cached_band(lease, cut)
+        if same is not None:
+            quotient, matrix = same
+            # These integers are owned by the issued cache record. Account for
+            # the returned values, not the construction tree of a cold band.
+            scratch.require_bits(
+                quotient.bit_length()
+                + sum(abs(entry).bit_length() for entry in matrix.entries)
+            )
+            scratch.ledger.bump(_keys.MAHLER_CF_BAND_WHOLE_HITS)
+            return quotient, matrix, True
         previous = (
             _checked_cached_band(lease, cut - 1)
             if same is None and cut > width
@@ -171,9 +180,6 @@ def _band_action(
                 # The current query may still admit the exact fallback.
                 pass
             else:
-                if same is not None:
-                    scratch.ledger.bump(_keys.MAHLER_CF_BAND_WHOLE_HITS)
-                    return same[0], same[1], True
                 if previous is not None:
                     q, action = previous
                     _, receiving = DyadicCut.split(q, 1)
@@ -196,6 +202,7 @@ def _band_action(
                 scratch.ledger.bump(_keys.MAHLER_CF_BAND_PREDECESSOR_HITS)
                 return quotient, result, False
 
+    scratch.require_bits(16 * (3 * exponent + cut + rows + 4 * width + 128))
     # Significant-width admission is invariant on the same ended diagonal.
     if pow(5, exponent - cut + 1) < 1 << (cut + rows - 2):
         return None

@@ -349,6 +349,28 @@ def test_cached_band_refuses_under_reduced_query_budget() -> None:
     cache.reset()
 
 
+def test_resident_band_charges_output_not_cold_construction(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import number_compiler.sequences.antihydra.mahler_continued_fraction as cf
+
+    args = (1530, 32, 16, 65)
+    cache = ProcessCache()
+    with temporary_process_cache(cache):
+        expected = continued_fraction_band(*args, ledger=ResourceLedger())
+        tight = ResourceLedger(max_nodes=500)
+
+        def forbidden(*_args: object, **_kwargs: object) -> None:
+            pytest.fail("resident band opened cold construction")
+
+        monkeypatch.setattr(cf, "pow", forbidden, raising=False)
+        monkeypatch.setattr(cf, "compile_dyadic_ordered_band", forbidden)
+        assert continued_fraction_band(*args, ledger=tight) == expected
+        assert tight.counters["mahler_cf_band_whole_hits"] == 1
+        assert tight.nodes == tight.entries == 0
+    cache.reset()
+
+
 def test_preceding_cut_rejects_foreign_neighbor_and_tight_ledger() -> None:
     from number_compiler.resources.process_cache import CacheRecordIssuerMismatch
 

@@ -334,6 +334,43 @@ def test_closed_occurrence_consumer_invalidates_its_local_store() -> None:
     assert row.disposed and row.entries == row.nodes == 0
 
 
+def test_split_source_lookup_preserves_exact_and_transported_hits() -> None:
+    term = _prepared(1024, shared_cache=False)
+    term.result()
+    workspace = term.arithmetic_workspace
+    assert workspace is not None
+    summary = workspace.image_node(workspace.root_payload).summary
+    wire = workspace.mahler_root_wire()
+    assert wire is not None
+    action = mahler_source_actions.MahlerSourceBoundSafetyAction(*wire)
+    consumer = mahler_source_actions.MahlerOccurrenceConsumer(
+        term.ledger, ANTIHYDRA_ARITHMETIC_LAW, shared_cache=False
+    )
+    precision = summary.width
+    publisher = summary.residue + (7 << precision)
+    consumer.publish_action(summary, action, publisher=publisher)
+    assert (
+        consumer.lookup(
+            precision, summary.residue, source_parts=(summary.residue, 7, precision)
+        )
+        is not None
+    )
+    assert (
+        consumer.lookup(
+            precision, summary.residue, source_parts=(summary.residue, 8, precision)
+        )
+        is not None
+    )
+    counters = term.ledger.counters
+    assert counters["mahler_hashlife_source_action_exact_hits"] == 1
+    assert counters["mahler_hashlife_source_action_transported_hits"] == 1
+    with pytest.raises(ValueError, match="cylinder"):
+        consumer.lookup(
+            precision, summary.residue, source_parts=(summary.residue ^ 1, 7, precision)
+        )
+    consumer.close()
+
+
 @pytest.mark.parametrize("corruption", ("wrong_key", "wrong_publisher"))
 def test_mahler_local_occurrence_cache_rejects_miskeyed_records(
     corruption: str,

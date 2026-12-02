@@ -645,7 +645,12 @@ class MahlerOccurrenceConsumer:
                 self.count("source_action_bypasses")
 
     def lookup(
-        self, width: int, residue: int, *, source: int | None = None
+        self,
+        width: int,
+        residue: int,
+        *,
+        source: int | None = None,
+        source_parts: tuple[int, int, int] | None = None,
     ) -> DyadicReturnSupportRecord | None:
         if (
             type(width) is not int
@@ -655,16 +660,36 @@ class MahlerOccurrenceConsumer:
             or residue.bit_length() > width
         ):
             raise ValueError("Mahler lookup requires a complete exact source cylinder")
-        if source is None:
-            source = residue
-        if type(source) is not int or source < 0:
-            raise ValueError("Mahler lookup source must be a natural integer")
-        if source & ((1 << width) - 1) != residue:
+        if source_parts is not None:
+            if (
+                source is not None
+                or type(source_parts) is not tuple
+                or len(source_parts) != 3
+            ):
+                raise ValueError("Mahler lookup needs one source representation")
+            low, lift, precision = source_parts
+            if (
+                any(type(value) is not int or value < 0 for value in source_parts)
+                or low.bit_length() > precision
+            ):
+                raise ValueError("Mahler lookup source parts are invalid")
+            cylinder = low & ((1 << width) - 1)
+            if precision < width:
+                cylinder |= (lift & ((1 << (width - precision)) - 1)) << precision
+            source_bits = precision + lift.bit_length() if lift else low.bit_length()
+        else:
+            if source is None:
+                source = residue
+            if type(source) is not int or source < 0:
+                raise ValueError("Mahler lookup source must be a natural integer")
+            cylinder = source & ((1 << width) - 1)
+            source_bits = source.bit_length()
+        if cylinder != residue:
             raise ValueError("Mahler lookup source differs from its exact cylinder")
         self.count("source_action_lookups")
         self.count(
             "key_operand_bits",
-            width.bit_length() + residue.bit_length() + source.bit_length(),
+            width.bit_length() + residue.bit_length() + source_bits,
         )
         key = width, residue
         local = self.records.get(key)
@@ -677,7 +702,7 @@ class MahlerOccurrenceConsumer:
                 self.count("source_action_admission_rejections")
                 self.count("failed_work")
                 raise
-            self._retrieved(source, publisher, "local")
+            self._retrieved(source, source_parts, publisher, "local")
             return node
         found: object = MISSING
         if self.lease is None:
@@ -799,7 +824,7 @@ class MahlerOccurrenceConsumer:
             self.count("source_action_admission_rejections")
             self.count("failed_work")
             raise
-        self._retrieved(source, publisher, "process")
+        self._retrieved(source, source_parts, publisher, "process")
         return node
 
     def normal_action(self, width: int, residue: int) -> MahlerSourceBoundSafetyAction:
@@ -844,12 +869,25 @@ class MahlerOccurrenceConsumer:
         )
         self._store(node, action, publisher)
 
-    def _retrieved(self, source: int, publisher: int, location: str) -> None:
+    def _retrieved(
+        self,
+        source: int | None,
+        source_parts: tuple[int, int, int] | None,
+        publisher: int,
+        location: str,
+    ) -> None:
+        if source_parts is None:
+            exact = source == publisher
+        else:
+            low, lift, precision = source_parts
+            exact = (
+                publisher >> precision == lift
+                and (publisher if not lift else publisher & ((1 << precision) - 1))
+                == low
+            )
         self.count(f"source_action_{location}_hits")
         self.count(
-            "source_action_exact_hits"
-            if source == publisher
-            else "source_action_transported_hits"
+            "source_action_exact_hits" if exact else "source_action_transported_hits"
         )
 
     def applied(self, *, parent: bool) -> None:

@@ -766,8 +766,11 @@ class AntihydraArithmeticImageWorkspace(MahlerRootReceiptOwner):
         consumer = self._mahler_consumer
         if consumer is not None:
             admitted = self.source_node(source_id)
-            source_value = admitted.residue + (admitted.lift << admitted.precision)
-            effect = consumer.lookup(width, admitted.residue, source=source_value)
+            effect = consumer.lookup(
+                width,
+                admitted.residue,
+                source_parts=(admitted.residue, admitted.lift, admitted.precision),
+            )
             if effect is not None:
                 candidate = publish_exact_run_candidate(
                     self,
