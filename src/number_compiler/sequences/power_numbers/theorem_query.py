@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 from number_compiler.arithmetic.automata.program_word import from_runs
 from number_compiler.arithmetic.contracts.family_identity import FamilyId, family_id
+from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.projection.output_quotient import SpecialSourceGuard
 from number_compiler.sequences.power_numbers.admission import (
     require_special_candidate_budget,
@@ -24,6 +25,7 @@ from number_compiler.sequences.power_numbers.numbers import (
 )
 
 if TYPE_CHECKING:
+    from number_compiler.api.sequence_compiler import CanonicalSequenceCompiler
     from number_compiler.api.sequence_types import (
         FactoredRadixProjection,
         SpecialDepthCertificateSummary,
@@ -60,6 +62,57 @@ class SpecialTheoremResolution:
     @property
     def decided(self) -> bool:
         return self.source_guard.resolved
+
+
+def validate_cached_theorem(
+    result: SpecialTheoremResolution, family: str, parameter: int
+) -> None:
+    """Check the candidate and retained quotient before reusing a receipt."""
+    if (
+        type(result) is not SpecialTheoremResolution
+        or result.family != family
+        or result.parameter != parameter
+        or result.source_guard.family != family
+        or result.source_guard.parameter != parameter
+    ):
+        raise ValueError("cached theorem has another source")
+    quotient = result.quotient_factor
+    if quotient is not None:
+        quotient.validate()
+        if (
+            quotient.family != family
+            or quotient.parameter != parameter
+            or result.factor_witness != quotient.factor
+            or result.source_guard.failure_bit is not True
+        ):
+            raise ValueError("cached quotient has another theorem source")
+    elif result.projection_method == "factored_digit_witness":
+        factor = result.factor_witness
+        if type(factor) is not int or factor <= 1:
+            raise ValueError("cached projected factor has another theorem source")
+        if family == "fermat":
+            exponent = 1 << parameter
+            proper = factor.bit_length() < exponent + 1
+            divides = pow(2, exponent, factor) == factor - 1
+        else:
+            proper = factor.bit_length() < parameter
+            divides = pow(2, parameter, factor) == 1
+        if not proper or not divides or result.source_guard.failure_bit is not True:
+            raise ValueError("cached projected factor has another theorem source")
+    certificate = result.primality
+    if certificate is not None and (
+        certificate.family.value != family
+        or certificate.parameter != parameter
+        or (
+            certificate.status == "prime"
+            and result.source_guard.failure_bit is not False
+        )
+        or (
+            certificate.status == "composite"
+            and result.source_guard.failure_bit is not True
+        )
+    ):
+        raise ValueError("cached certificate has another theorem source")
 
 
 def constrained_theorem_result(
@@ -232,6 +285,36 @@ def _factored_projection(
     else:
         word = from_runs(((1, parameter),))
     return factored_word_projection(word, 2, automaton)
+
+
+def _apply_projected_factor(
+    result: SpecialTheoremResolution, factor_limit: int
+) -> SpecialTheoremResolution:
+    """Retain a newly requested proper divisor even when a mask is cached."""
+    projection = result.factored_projection
+    if projection is None or projection.small_factor_witness is None:
+        return result
+    width = (
+        FermatNumberSpec(result.parameter).bit_length_extent
+        if result.family == "fermat"
+        else MersenneNumberSpec(result.parameter).bit_length
+    )
+    if width <= max(1, factor_limit.bit_length()):
+        return result
+    if result.source_guard.failure_bit is False:
+        raise ValueError("projected factor contradicts the checked source")
+    if result.factor_witness is not None:
+        return result
+    if result.primality is not None or result.quotient_factor is not None:
+        return replace(result, factor_witness=int(projection.small_factor_witness))
+    return replace(
+        result,
+        source_guard=SpecialSourceGuard(
+            result.family, result.parameter, True, "factored_digit_witness"
+        ),
+        projection_method="factored_digit_witness",
+        factor_witness=int(projection.small_factor_witness),
+    )
 
 
 def _registered_quotient_factor(
@@ -622,3 +705,237 @@ def with_etale_factor(
 
 
 __all__ = ["SpecialTheoremResolution", "resolve_special_theorem"]
+
+
+def resolve_compiler_theorem(
+    self: CanonicalSequenceCompiler,
+    family: str,
+    parameter: int,
+    *,
+    factor_limit: int = 1000,
+    use_factor_projection: bool = False,
+    use_terminal_certificate: bool = True,
+    allow_classical_ceiling: bool = False,
+    collect_etale_factor: bool = False,
+    max_factor_products: int = 4096,
+    max_candidate_bits: int = 1_000_000,
+) -> SpecialTheoremResolution:
+    """Explicitly demand Fermat/Mersenne theorem classification.
+
+    Compilation never requests primality. Consume existing source constraints
+    before new theorem work; classical recurrence completion is forbidden.
+    ``collect_etale_factor`` requests a separately charged coefficient-gcd
+    witness, which can establish compositeness for an unresolved candidate.
+    """
+    if type(family) is not str:
+        raise TypeError("special family must be a string")
+    parameter = require_integer(parameter, "special parameter", 0)
+    factor_limit = require_integer(factor_limit, "factor limit", 0)
+    max_factor_products = require_integer(max_factor_products, "factor products", 0)
+    if (
+        type(use_factor_projection) is not bool
+        or type(use_terminal_certificate) is not bool
+        or type(allow_classical_ceiling) is not bool
+        or type(collect_etale_factor) is not bool
+    ):
+        raise TypeError("special theorem policies must be Booleans")
+    if allow_classical_ceiling:
+        raise ValueError("classical primality recurrences are not production paths")
+    from number_compiler.sequences.power_numbers.admission import (
+        require_special_candidate_budget,
+    )
+
+    require_special_candidate_budget(family, parameter, max_candidate_bits)
+    from number_compiler.sequences.power_numbers.theorem_query import (
+        _factored_projection,
+        constrained_theorem_result,
+        fermat_terminal,
+        validate_cached_theorem,
+        with_etale_factor,
+    )
+    from number_compiler.sequences.power_numbers.theorem_query import (
+        resolve_special_theorem as resolve_special_theorem_query,
+    )
+
+    projection_requested = use_factor_projection and factor_limit >= 2
+    factor_key = factor_limit if projection_requested else 0
+    base_key = (
+        family,
+        parameter,
+        factor_key,
+        projection_requested,
+        use_terminal_certificate,
+    )
+    base_result_key = (*base_key, False, 0)
+    key = (
+        *base_key,
+        collect_etale_factor,
+        max_factor_products if collect_etale_factor else 0,
+    )
+    base = self._theorem_cache.get(base_result_key)
+    state = self._special_constraint_state(family, parameter)
+    if base is None and projection_requested:
+        canonical_key = (
+            family,
+            parameter,
+            0,
+            False,
+            use_terminal_certificate,
+            False,
+            0,
+        )
+        canonical = self._theorem_cache.get(canonical_key)
+        if canonical is not None:
+            validate_cached_theorem(canonical, family, parameter)
+            base = replace(
+                canonical,
+                factored_projection=_factored_projection(
+                    family, parameter, factor_limit
+                ),
+            )
+            self._theorem_cache[base_result_key] = base
+    if base is not None:
+        validate_cached_theorem(base, family, parameter)
+    if base is not None and state.support_gcd is None and use_terminal_certificate:
+        terminal = fermat_terminal(
+            base, (family, parameter), state, collect_etale_factor
+        )
+        if terminal is not None:
+            return terminal
+    factor_witness_key = (
+        "etale-factor-witness",
+        family,
+        parameter,
+        use_terminal_certificate,
+    )
+    factor_cache_key = (
+        "etale-factor-output",
+        max_factor_products,
+        family,
+        parameter,
+        projection_requested,
+        factor_key,
+        use_terminal_certificate,
+    )
+    cached_factor = None
+    known_witness = None
+    if collect_etale_factor:
+        # Factor output enriches the existing theorem result without replaying it.
+        known_witness = self._theorem_cache.get(factor_witness_key)
+        cached_factor = self._theorem_cache.get(factor_cache_key)
+        if cached_factor is not None:
+            validate_cached_theorem(cached_factor, family, parameter)
+    pulled_bit = state.constraint_failure_bit
+    if (
+        collect_etale_factor
+        and cached_factor is not None
+        and (
+            cached_factor.factor_witness is not None
+            or known_witness is None
+            or known_witness.factor_witness is None
+        )
+    ):
+        support = state.support_gcd
+        modulus = state.support_modulus
+        if support is None or modulus is None or not 1 < support < modulus:
+            return cached_factor
+        if cached_factor.factor_witness == support:
+            return cached_factor
+    if collect_etale_factor:
+        if known_witness is not None and known_witness.factor_witness is not None:
+            validate_cached_theorem(known_witness, family, parameter)
+            if (
+                state.constraint_failure_bit is not None
+                and known_witness.source_guard.failure_bit
+                is not state.constraint_failure_bit
+            ):
+                raise ValueError("cached factor contradicts the source constraint")
+            projection = (
+                _factored_projection(family, parameter, factor_limit)
+                if projection_requested
+                else None
+            )
+            result = (
+                known_witness
+                if projection is None and known_witness.factored_projection is None
+                else replace(known_witness, factored_projection=projection)
+            )
+            self._theorem_cache[factor_cache_key] = result
+            return result
+    if pulled_bit is not None:
+        result = constrained_theorem_result(family, parameter, state, base)
+        if projection_requested and result.factored_projection is None:
+            result = replace(
+                result,
+                factored_projection=_factored_projection(
+                    family, parameter, factor_limit
+                ),
+            )
+        if projection_requested:
+            result = _apply_projected_factor(result, factor_limit)
+        if collect_etale_factor:
+            result = with_etale_factor(result, max_products=max_factor_products)
+            self._theorem_cache[factor_cache_key] = result
+            if result.factor_witness is not None:
+                self._theorem_cache[factor_witness_key] = result
+        return result
+    old = self._theorem_cache.get(key)
+    if old is not None:
+        validate_cached_theorem(old, family, parameter)
+        return old
+    # Enrich the admitted base result, charging only new witness work.
+    if collect_etale_factor and base is not None:
+        out = with_etale_factor(base, max_products=max_factor_products)
+    else:
+        out = resolve_special_theorem_query(
+            family,
+            parameter,
+            factor_limit=factor_limit,
+            use_factor_projection=use_factor_projection,
+            use_terminal_certificate=use_terminal_certificate,
+            allow_classical_ceiling=allow_classical_ceiling,
+            collect_etale_factor=collect_etale_factor,
+            max_factor_products=max_factor_products,
+            max_candidate_bits=max_candidate_bits,
+        )
+    if out.source_guard.failure_bit is not None:
+        from number_compiler.projection.output_quotient import SpecialBranchMask
+
+        theorem_mask = SpecialBranchMask(0b10 if out.source_guard.failure_bit else 0b01)
+        self._refine_special_constraint_mask(family, parameter, theorem_mask)
+    if projection_requested and (
+        out.primality is not None
+        or out.quotient_factor is not None
+        or out.factor_witness is not None
+    ):
+        canonical_key = (
+            family,
+            parameter,
+            0,
+            False,
+            use_terminal_certificate,
+            False,
+            0,
+        )
+        if canonical_key not in self._theorem_cache:
+            self._theorem_cache[canonical_key] = replace(
+                out, factored_projection=None, factor_query_status="not-requested"
+            )
+    if collect_etale_factor:
+        terminal = (
+            fermat_terminal(out, (family, parameter), None, False)
+            if use_terminal_certificate
+            else None
+        )
+        if terminal is not None:
+            self._theorem_cache[base_result_key] = terminal
+        else:
+            if out.quotient_factor is not None:
+                self._theorem_cache[base_result_key] = replace(
+                    out, factor_query_status="not-requested"
+                )
+            self._theorem_cache[factor_cache_key] = out
+            if out.factor_witness is not None:
+                self._theorem_cache[factor_witness_key] = out
+    self._theorem_cache[key] = out
+    return out

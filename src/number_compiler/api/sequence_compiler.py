@@ -8,7 +8,6 @@ it is an exact by-product of the compiled representation.
 
 from __future__ import annotations
 
-from dataclasses import replace
 from typing import TYPE_CHECKING, overload
 
 from number_compiler.api.sequence_types import (
@@ -490,139 +489,23 @@ class CanonicalSequenceCompiler:
         max_factor_products: int = 4096,
         max_candidate_bits: int = 1_000_000,
     ) -> SpecialTheoremResolution:
-        """Explicitly demand Fermat/Mersenne theorem classification.
-
-        Compilation never requests primality. Consume existing source constraints
-        before new theorem work; classical recurrence completion is forbidden.
-        ``collect_etale_factor`` requests a separately charged coefficient-gcd
-        witness, which can establish compositeness for an unresolved candidate.
-        """
-        if type(family) is not str:
-            raise TypeError("special family must be a string")
-        parameter = require_integer(parameter, "special parameter", 0)
-        factor_limit = require_integer(factor_limit, "factor limit", 0)
-        max_factor_products = require_integer(max_factor_products, "factor products", 0)
-        if (
-            type(use_factor_projection) is not bool
-            or type(use_terminal_certificate) is not bool
-            or type(allow_classical_ceiling) is not bool
-            or type(collect_etale_factor) is not bool
-        ):
-            raise TypeError("special theorem policies must be Booleans")
-        if allow_classical_ceiling:
-            raise ValueError("classical primality recurrences are not production paths")
-        from number_compiler.sequences.power_numbers.admission import (
-            require_special_candidate_budget,
-        )
-
-        require_special_candidate_budget(family, parameter, max_candidate_bits)
+        """Resolve a theorem only when a theorem-sensitive view asks for it."""
         from number_compiler.sequences.power_numbers.theorem_query import (
-            constrained_theorem_result,
-            fermat_terminal,
-            with_etale_factor,
-        )
-        from number_compiler.sequences.power_numbers.theorem_query import (
-            resolve_special_theorem as resolve_special_theorem_query,
+            resolve_compiler_theorem,
         )
 
-        factor_key = factor_limit if use_factor_projection else 0
-        base_key = (
+        return resolve_compiler_theorem(
+            self,
             family,
             parameter,
-            factor_key,
-            use_factor_projection,
-            use_terminal_certificate,
+            factor_limit=factor_limit,
+            use_factor_projection=use_factor_projection,
+            use_terminal_certificate=use_terminal_certificate,
+            allow_classical_ceiling=allow_classical_ceiling,
+            collect_etale_factor=collect_etale_factor,
+            max_factor_products=max_factor_products,
+            max_candidate_bits=max_candidate_bits,
         )
-        base_result_key = (*base_key, False, 0)
-        key = (
-            *base_key,
-            collect_etale_factor,
-            max_factor_products if collect_etale_factor else 0,
-        )
-        base = self._theorem_cache.get(base_result_key)
-        state = self._special_constraint_state(family, parameter)
-        if base is not None and state.support_gcd is None and use_terminal_certificate:
-            terminal = fermat_terminal(
-                base, (family, parameter), state, collect_etale_factor
-            )
-            if terminal is not None:
-                return terminal
-        factor_witness_key = ("etale-factor-witness", family, parameter)
-        factor_cache_key = (
-            "etale-factor-output",
-            max_factor_products,
-            family,
-            parameter,
-            use_factor_projection,
-            factor_limit if use_factor_projection else 0,
-            use_terminal_certificate,
-        )
-        cached_factor = None
-        if collect_etale_factor:
-            # Factor output enriches the existing theorem result without replaying it.
-            known_witness = self._theorem_cache.get(factor_witness_key)
-            if known_witness is not None and known_witness.factor_witness is not None:
-                return known_witness
-            cached_factor = self._theorem_cache.get(factor_cache_key)
-        pulled_bit = state.constraint_failure_bit
-        if collect_etale_factor and cached_factor is not None:
-            support = state.support_gcd
-            modulus = state.support_modulus
-            if support is None or modulus is None or not 1 < support < modulus:
-                return cached_factor
-            if cached_factor.factor_witness == support:
-                return cached_factor
-        if pulled_bit is not None:
-            result = constrained_theorem_result(family, parameter, state, base)
-            if collect_etale_factor:
-                result = with_etale_factor(result, max_products=max_factor_products)
-                self._theorem_cache[factor_cache_key] = result
-                if result.factor_witness is not None:
-                    self._theorem_cache[factor_witness_key] = result
-            return result
-        old = self._theorem_cache.get(key)
-        if old is not None:
-            return old
-        # Enrich the admitted base result, charging only new witness work.
-        if collect_etale_factor and base is not None:
-            out = with_etale_factor(base, max_products=max_factor_products)
-        else:
-            out = resolve_special_theorem_query(
-                family,
-                parameter,
-                factor_limit=factor_limit,
-                use_factor_projection=use_factor_projection,
-                use_terminal_certificate=use_terminal_certificate,
-                allow_classical_ceiling=allow_classical_ceiling,
-                collect_etale_factor=collect_etale_factor,
-                max_factor_products=max_factor_products,
-                max_candidate_bits=max_candidate_bits,
-            )
-        if out.source_guard.failure_bit is not None:
-            from number_compiler.projection.output_quotient import SpecialBranchMask
-
-            theorem_mask = SpecialBranchMask(
-                0b10 if out.source_guard.failure_bit else 0b01
-            )
-            self._refine_special_constraint_mask(family, parameter, theorem_mask)
-        if collect_etale_factor:
-            terminal = (
-                fermat_terminal(out, (family, parameter), None, False)
-                if use_terminal_certificate
-                else None
-            )
-            if terminal is not None:
-                self._theorem_cache[base_result_key] = terminal
-            else:
-                if out.quotient_factor is not None:
-                    self._theorem_cache[base_result_key] = replace(
-                        out, factor_query_status="not-requested"
-                    )
-                self._theorem_cache[factor_cache_key] = out
-                if out.factor_witness is not None:
-                    self._theorem_cache[factor_witness_key] = out
-        self._theorem_cache[key] = out
-        return out
 
     def project_special_branch_values(
         self,
