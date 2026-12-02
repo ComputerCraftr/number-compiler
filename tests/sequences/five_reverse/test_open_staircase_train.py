@@ -126,6 +126,25 @@ def test_physical_open_staircase_uses_the_two_station_front(
         assert term.resource_ledger.counters["reflected_strip_front_admissions"] == 1
 
 
+@pytest.mark.parametrize("pairs", (11, 12, 13, 142, 143, 144))
+def test_physical_front_output_and_successor_at_both_receiving_seams(
+    pairs: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seed = _physical_source(staircase=True)
+    digits, origin = _literal(seed, pairs)
+    # Follow the moving characteristic through both station contacts. A
+    # matched endpoint alone does not authenticate the following front.
+    start = 350 + 2 * pairs - origin
+    monkeypatch.setattr(FiveReverseTerm, "_endpoint_value", _forbid)
+    monkeypatch.setattr(FiveReverseTerm, "packed_value", _forbid)
+    with FiveReverseTerm(seed, 2 * pairs, max_state_bits=6000) as term:
+        assert term.read_digit_band(start, 10) == tuple(
+            map(int, digits[start : start + 10])
+        )
+        assert term.resource_ledger.counters["reflected_strip_front_band_hits"] == 1
+        assert term.resource_ledger.counters["reflected_strip_front_admissions"] == 1
+
+
 def test_read_behind_the_proved_front_uses_the_exact_fallback() -> None:
     seed = _physical_source(staircase=True)
     digits, origin = _literal(seed, 143)
