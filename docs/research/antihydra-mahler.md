@@ -429,6 +429,14 @@ proves `source_bound_barrier_soundness` for a supplied valid barrier.
 the barrier. No accepted source-7 all-time certificate or source-reachable
 counterexample is currently present.
 
+The rational affine chart format cannot certify this barrier. The checker
+requires both choices of the next quotient bit whenever their rational
+inequalities hold. Once the height is large enough, these choices can lead to
+residue one and keep choosing an odd label until the ledger goes negative.
+This continuation belongs to the chart model. An all-time certificate needs
+a guard that follows the higher bits of the actual source.
+[Rational chart obstruction](../../proofs/isabelle/integration/antihydra_mahler/chart_obstruction/Antihydra_Rational_Chart_Obstruction.thy)
+
 ## Production boundary
 
 The [shared temporal-reuse law](collatz.md#shared-temporal-effect-reuse)
