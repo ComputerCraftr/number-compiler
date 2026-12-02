@@ -116,8 +116,8 @@ def predecessor_source(degree: int, shift: int, *, k: int) -> PredecessorSource:
         "numerator": tuple(numerator),
         "denominator": 1 - (1 << period_length),
     }
-    for name, value in values.items():
-        object.__setattr__(result, name, value)
+    for name, attribute in values.items():
+        object.__setattr__(result, name, attribute)
     object.__setattr__(result, "_seal", (_ISSUER, ref(result), result._snapshot()))
     result.validate()
     return result
