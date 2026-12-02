@@ -59,11 +59,15 @@ def _ordered_sections(
     advance: Callable[[_Section, int, int], _Section],
     output: Callable[[_Section], int],
     ledger: ResourceLedger,
+    fast_tail: Callable[[int, tuple[_Section, ...]], tuple[_Section, ...]]
+    | None = None,
 ) -> tuple[int, ...]:
     positions = list(range(start, start + count))
     states = [root] * count
     while time or any(positions):
         if time and not any(positions):
+            if fast_tail is not None and time.bit_length() >= 32:
+                return tuple(map(output, fast_tail(time, tuple(states))))
             # Once all spatial coordinates have reached zero, advance each
             # distinct section once per time bit, rather than revisiting every
             # requested digit. Preserve the mapping to every original slot.
@@ -96,6 +100,29 @@ def _ordered_sections(
     return tuple(map(output, states))
 
 
+def _compiled_time_tail(
+    time: int,
+    states: tuple[int, ...],
+    transitions: tuple[tuple[int, int, int, int], ...],
+    ledger: ResourceLedger,
+) -> tuple[int, ...]:
+    """Compose the zero-position sections on the already-issued finite graph."""
+    origins = bytes(dict.fromkeys(states))
+    descendants = origins
+    tables = tuple(
+        bytes([row[2 * bit] for row in transitions] + [0] * (256 - len(transitions)))
+        for bit in (0, 1)
+    )
+    sections = 0
+    while time:
+        sections += len(set(descendants))
+        descendants = descendants.translate(tables[time & 1])
+        time >>= 1
+    ledger.bump(_SECTION_TRANSITIONS, sections)
+    resolved = dict(zip(origins, descendants, strict=True))
+    return tuple(resolved[state] for state in states)
+
+
 def _compile_graph() -> tuple[tuple[tuple[int, int, int, int], ...], tuple[int, ...]]:
     """Close the four Cartesian sections and retain an ordered graph."""
     states: list[_Polynomial] = [_INITIAL]
@@ -106,7 +133,7 @@ def _compile_graph() -> tuple[tuple[tuple[int, int, int, int], ...], tuple[int, 
     while cursor < len(states):
         polynomial = states[cursor]
         outputs.append(_constant(polynomial))
-        row = []
+        row: list[int] = []
         for time_bit in (0, 1):
             for position_bit in (0, 1):
                 following = _section(polynomial, time_bit, position_bit)
@@ -206,6 +233,9 @@ class CartierSource:
                 lambda state, t, p: self.transitions[state][2 * t + p],
                 self.outputs.__getitem__,
                 ledger,
+                lambda time, states: _compiled_time_tail(
+                    time, states, self.transitions, ledger
+                ),
             )
         else:
             digits = _ordered_sections(

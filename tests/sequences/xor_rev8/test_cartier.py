@@ -129,7 +129,7 @@ def test_huge_time_band_preserves_ordered_sections_after_positions_end() -> None
     assert source is not None
     index = (1 << 1024) + 12345
     start, count = 17, 128
-    expected = []
+    expected: list[int] = []
     for position in range(start, start + count):
         time = index - 2
         state = 0
@@ -141,3 +141,34 @@ def test_huge_time_band_preserves_ordered_sections_after_positions_end() -> None
     ledger = ResourceLedger()
     assert source.band(index, start, count, ledger) == tuple(expected)
     assert ledger.counters["xor_rev8_cartier_section_transitions"] < 1025 * count
+
+
+@pytest.mark.parametrize("seed", (1, 3))
+@pytest.mark.parametrize("start,count", ((0, 1), (17, 128), (127, 257)))
+def test_compiled_time_tail_preserves_each_section_and_work_count(
+    seed: int, start: int, count: int
+) -> None:
+    source = issue_cartier(seed)
+    assert source is not None
+    index = (1 << 101) + 0x98765
+    time = index + (seed == 3) - 2
+    positions = list(range(start, start + count))
+    states = [0] * count
+    expected_work = 0
+    while time or any(positions):
+        active = {
+            (state, position & 1)
+            for state, position in zip(states, positions, strict=True)
+        }
+        expected_work += len(active)
+        states = [
+            source.transitions[state][2 * (time & 1) + (position & 1)]
+            for state, position in zip(states, positions, strict=True)
+        ]
+        positions = [position >> 1 for position in positions]
+        time >>= 1
+    ledger = ResourceLedger()
+    assert source.band(index, start, count, ledger) == tuple(
+        source.outputs[state] for state in states
+    )
+    assert ledger.counters["xor_rev8_cartier_section_transitions"] == expected_work
