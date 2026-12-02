@@ -130,6 +130,22 @@ def test_receiving_cut_cannot_leak_into_the_open_halo() -> None:
             object.__setattr__(term._source, "padded_contact", admission)
 
 
+def test_admitted_band_requires_the_owned_inlet_snapshot() -> None:
+    seed = int(("2433" + "3" * 60 + "07925148" + "3" * 60 + "3371")[::-1])
+    with DoubleReverseTerm(seed, 28) as term:
+        assert term._source.padded_contact is not None
+        inlet = term.source_digits
+        copied_inlet = tuple(iter(inlet))
+        assert copied_inlet == inlet and copied_inlet is not inlet
+        term.source_digits = copied_inlet
+        try:
+            with pytest.raises(ValueError, match="binding changed"):
+                term.read_digit_band(70, 5)
+        finally:
+            term.source_digits = inlet
+        assert term.read_digit_band(70, 5) == _literal(seed, 28)[70:75]
+
+
 @pytest.mark.parametrize("rotation", (0, 3, 9))
 def test_staircase_receiver_preserves_rotation_and_physical_orientation(
     rotation: int,

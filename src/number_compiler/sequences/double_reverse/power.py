@@ -425,7 +425,7 @@ class DoubleReverseTerm(DoubleReverseBankMixin):
             or self._authority[16] is not self._adapter.temporal_memos
             or self._authority[18] != self._carry_safety_owner
             or self._authority[19] is not self._carry_safety_cache
-            or self._authority[20] != self.source_digits
+            or self._authority[20] is not self.source_digits
         ):
             raise ValueError("double-reverse term binding changed")
         if self._image is None:
@@ -449,6 +449,8 @@ class DoubleReverseTerm(DoubleReverseBankMixin):
         """Check the exact source/root snapshot without constructing an endpoint."""
         self.check_open()
         source = self._source
+        # The tuple is immutable and owned by this binding. Comparing by
+        # value would reread the entire inlet on every protected band hit.
         if (
             self._authority[:4]
             != (self.seed, self.generation, self.max_steps, self.max_state_bits)
@@ -472,7 +474,7 @@ class DoubleReverseTerm(DoubleReverseBankMixin):
             )
             or self._authority[18] != self._carry_safety_owner
             or self._authority[19] is not self._carry_safety_cache
-            or self._authority[20] != self.source_digits
+            or self._authority[20] is not self.source_digits
             or source.issuer is not self._issuer
             or source.seed != self.seed
         ):
