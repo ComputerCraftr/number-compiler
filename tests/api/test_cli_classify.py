@@ -174,7 +174,13 @@ def test_candidate_budget_and_domain_rejected_before_theorem_work(
 
 def test_factor_output_and_extra_work_are_explicit(
     capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from number_compiler.sequences.power_numbers import factored_quotient
+
+    monkeypatch.setattr(
+        factored_quotient, "mersenne_factored_quotient", lambda *_a, **_k: None
+    )
     assert (
         main(
             [
@@ -272,16 +278,15 @@ def test_factor_prime_control_does_not_become_a_prime_certificate(
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from number_compiler.api.sequence_types import SpecialDepthCertificateSummary
-    from number_compiler.arithmetic.contracts.family_identity import FamilyId
-    from number_compiler.sequences.power_numbers import certificate
+    from dataclasses import replace
 
-    def unresolved(parameter: int, **_kwargs: object) -> SpecialDepthCertificateSummary:
-        return SpecialDepthCertificateSummary(
-            FamilyId.MERSENNE, parameter, parameter, "unknown", "fixture-unresolved"
-        )
+    from number_compiler.sequences.power_numbers import mersenne_progression
 
-    monkeypatch.setattr(certificate, "mersenne_depth_certificate", unresolved)
+    monkeypatch.setattr(
+        mersenne_progression,
+        "M13_PROGRESSION",
+        replace(mersenne_progression.M13_PROGRESSION, residues=()),
+    )
     assert (
         main(
             [

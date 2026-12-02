@@ -54,7 +54,7 @@ def test_exact_coefficient_factor_leaks(p: int, factor: int) -> None:
     result = compiler.resolve_special_theorem("mersenne", p, collect_etale_factor=True)
     assert result.decided
     assert result.factor_witness == factor
-    if p in (23, 131):
+    if p != 11:
         quotient = result.quotient_factor
         assert (
             quotient is not None

@@ -54,9 +54,12 @@ def test_factor_budget_prevents_power_and_cache_can_retry(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from number_compiler.api.sequence_compiler import CanonicalSequenceCompiler
-    from number_compiler.sequences.power_numbers import etale_factor
+    from number_compiler.sequences.power_numbers import etale_factor, factored_quotient
 
     compiler = CanonicalSequenceCompiler()
+    monkeypatch.setattr(
+        factored_quotient, "mersenne_factored_quotient", lambda *_a, **_k: None
+    )
     with monkeypatch.context() as patch:
         patch.setattr(etale_factor, "_quadratic_power_pair", forbidden)
         result = compiler.resolve_special_theorem(
