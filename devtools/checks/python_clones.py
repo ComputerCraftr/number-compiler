@@ -124,6 +124,8 @@ def _children(node: ast.AST) -> list[ast.AST]:
 
 def module_ast_inventory(
     root: ast.Module,
+    *,
+    statement_dependencies: bool = True,
 ) -> tuple[
     list[ast.AST],
     dict[ast.AST, tuple[ast.AST, ...]],
@@ -131,13 +133,15 @@ def module_ast_inventory(
     dict[ast.AST, tuple[list[ast.stmt], ...]],
     dict[ast.stmt, tuple[ast.stmt, ...]],
 ]:
-    """Collect child views and nested statement dependencies in one module walk."""
+    """Collect child views and, when tokenizing, nested statement dependencies."""
     nodes: list[ast.AST] = []
     all_children: dict[ast.AST, tuple[ast.AST, ...]] = {}
     lexical_children: dict[ast.AST, tuple[ast.AST, ...]] = {}
     statement_suites: dict[ast.AST, tuple[list[ast.stmt], ...]] = {}
     statement_children: dict[ast.stmt, list[ast.stmt]] = {}
-    pending: deque[tuple[ast.AST, ast.stmt | None, bool]] = deque([(root, None, True)])
+    pending: deque[tuple[ast.AST, ast.stmt | None, bool]] = deque(
+        [(root, None, statement_dependencies)]
+    )
     while pending:
         node, enclosing_statement, serialized_path = pending.popleft()
         nodes.append(node)
@@ -156,29 +160,34 @@ def module_ast_inventory(
             else:
                 continue
             full.extend(children)
-            if name not in _IGNORED_FIELDS:
-                lexical.extend(children)
-                serialized_children = children
+            if name in _IGNORED_FIELDS:
+                continue
+            lexical.extend(children)
+            if not serialized_path:
+                continue
+            if (
+                name == "body"
+                and isinstance(node, (*FUNCTIONS, ast.ClassDef))
+                and children
+            ):
+                first = children[0]
                 if (
-                    name == "body"
-                    and isinstance(node, (*FUNCTIONS, ast.ClassDef))
-                    and serialized_children
+                    isinstance(first, ast.Expr)
+                    and isinstance(first.value, ast.Constant)
+                    and isinstance(first.value.value, str)
                 ):
-                    first = serialized_children[0]
-                    if (
-                        isinstance(first, ast.Expr)
-                        and isinstance(first.value, ast.Constant)
-                        and isinstance(first.value.value, str)
-                    ):
-                        serialized_children = serialized_children[1:]
-                if serialized_path:
-                    serialized.extend(serialized_children)
+                    children = children[1:]
+            serialized.extend(children)
         full_children = tuple(full)
         all_children[node] = full_children
         lexical_children[node] = tuple(lexical)
         if suites:
             statement_suites[node] = tuple(suites)
-        current_statement = node if isinstance(node, ast.stmt) else enclosing_statement
+        current_statement = (
+            node
+            if serialized_path and isinstance(node, ast.stmt)
+            else enclosing_statement
+        )
         all_children_serialized = serialized_path and len(serialized) == len(
             full_children
         )
@@ -806,7 +815,7 @@ def duplicate_bodies(
             lexical_children,
             statement_suites,
             _statement_children,
-        ) = module_ast_inventory(tree)
+        ) = module_ast_inventory(tree, statement_dependencies=False)
         if profile_counts is not None:
             profile_counts["modules"] = module_number
             profile_counts["ast_nodes"] += len(nodes)

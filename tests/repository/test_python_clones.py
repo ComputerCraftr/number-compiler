@@ -41,10 +41,12 @@ def test_duplicate_body_sizes_are_computed_in_one_module_walk(
     path.write_text(SOURCE)
     tree = ast.parse(SOURCE)
     original_inventory = python_clones.module_ast_inventory
-    inventoried: list[ast.AST] = []
+    inventoried: list[tuple[ast.AST, bool]] = []
 
     def count_inventory(
         node: ast.Module,
+        *,
+        statement_dependencies: bool = True,
     ) -> tuple[
         list[ast.AST],
         dict[ast.AST, tuple[ast.AST, ...]],
@@ -52,12 +54,12 @@ def test_duplicate_body_sizes_are_computed_in_one_module_walk(
         dict[ast.AST, tuple[list[ast.stmt], ...]],
         dict[ast.stmt, tuple[ast.stmt, ...]],
     ]:
-        inventoried.append(node)
-        return original_inventory(node)
+        inventoried.append((node, statement_dependencies))
+        return original_inventory(node, statement_dependencies=statement_dependencies)
 
     monkeypatch.setattr(python_clones, "module_ast_inventory", count_inventory)
     duplicate_bodies(tmp_path, {path: tree})
-    assert inventoried == [tree]
+    assert inventoried == [(tree, False)]
 
 
 def test_small_complete_suite_does_not_generate_substantial_windows(
