@@ -74,6 +74,28 @@ _OBSERVATION_OPTION_TYPES = (
     SpecialObservationOptions,
 )
 
+SPATIAL_BAND_OPTIONS = (
+    (
+        "spatial_band_start",
+        OptionSpec(
+            0,
+            (ObservationId.SPATIAL_DIGIT_BAND,),
+            name="spatial_band_start",
+            help="first units-first source digit coordinate",
+        ),
+    ),
+    (
+        "spatial_band_count",
+        OptionSpec(
+            1,
+            (ObservationId.SPATIAL_DIGIT_BAND,),
+            name="spatial_band_count",
+            help="number of source digits to return (1 to 4096)",
+        ),
+    ),
+)
+SPATIAL_BAND_FIELDS = tuple(name for name, _ in SPATIAL_BAND_OPTIONS)
+
 
 @runtime_checkable
 class ProjectionAdapter(Protocol):

@@ -5,7 +5,7 @@ from __future__ import annotations
 from threading import RLock
 from typing import TYPE_CHECKING
 
-from number_compiler.api.query_types import MAX_XOR_REV8_BAND_DIGITS
+from number_compiler.api.query_types import MAX_SPATIAL_BAND_DIGITS
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.radix import (
@@ -158,7 +158,7 @@ class XorRev8Term:
 
     def read_digit_band(self, start: int, count: int) -> tuple[int, ...]:
         start = require_integer(start, "digit coordinate", 0)
-        count = require_integer(count, "octal band width", 1, MAX_XOR_REV8_BAND_DIGITS)
+        count = require_integer(count, "octal band width", 1, MAX_SPATIAL_BAND_DIGITS)
         with self._lock:
             self._check_binding()
             if self._multiplier == 2 and self.query.seed in (1, 3):
@@ -207,9 +207,9 @@ class XorRev8Term:
                 result = value_from_lsd_digits(
                     (
                         digit
-                        for start in range(0, digits, MAX_XOR_REV8_BAND_DIGITS)
+                        for start in range(0, digits, MAX_SPATIAL_BAND_DIGITS)
                         for digit in self.read_digit_band(
-                            start, min(MAX_XOR_REV8_BAND_DIGITS, digits - start)
+                            start, min(MAX_SPATIAL_BAND_DIGITS, digits - start)
                         )
                     ),
                     8,

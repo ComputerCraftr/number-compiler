@@ -34,6 +34,32 @@ def test_five_reverse_exact_public_output(
     assert capsys.readouterr().out.strip() == str(expected)
 
 
+def test_five_reverse_cli_band_is_decimal_and_zero_extended(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    args = [
+        "5rev10",
+        "--seed",
+        "10",
+        "--nth",
+        "3",
+        "--no-value",
+        "--info",
+        "spatial.digit-band",
+        "--spatial-band-count",
+        "4",
+        "--format",
+        "json",
+    ]
+    assert main(args) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["value"] is None
+    band = report["info"]["spatial.digit-band"]
+    assert (band["radix"], band["order"], band["digits"]) == (10, "units-first", "0620")
+    assert main([*args, "--max-output-bits", "15"]) == 2
+    assert "--max-output-bits" in capsys.readouterr().err
+
+
 def test_five_reverse_modular_only_has_no_execution_owner(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

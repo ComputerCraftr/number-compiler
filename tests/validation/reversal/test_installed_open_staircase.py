@@ -8,7 +8,13 @@ from typing import Literal
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
-from tests.support.installed_wheel_fixture import fixture_command, installed_interpreter
+from devtools.verification.oracles.sequence_arithmetic import reverse_multiply_literal
+from tests.support.installed_wheel_fixture import (
+    console_command,
+    fixture_command,
+    installed_interpreter,
+    module_command,
+)
 
 
 @pytest.mark.validation
@@ -35,3 +41,56 @@ def test_installed_staircase_crosses_two_physical_stations(
     report = json.loads(result.stdout)
     assert report["ticks"] == 1_000_286
     assert report["digits"] == ("116666483333" if multiplier == 2 else "226153333333")
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_five_staircase_digit_band(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    python = installed_interpreter(mode)
+    ring = "9876543210"
+    seed = int(("512966670" + "3" * 40 + ring[3:] + ring * 59 + ring[:3] + "1")[::-1])
+    start, count = 150, 14
+    band_args = (
+        "5rev10",
+        "--seed",
+        str(seed),
+        "--no-value",
+        "--info",
+        "spatial.digit-band",
+        "--info",
+        "metrics",
+        "--spatial-band-start",
+        str(start),
+        "--spatial-band-count",
+        str(count),
+        "--format",
+        "json",
+    )
+    for launch, ticks in ((console_command, 32), (module_command, 66)):
+        result = subprocess.run(
+            launch(python, *band_args, "--nth", str(ticks)),
+            cwd=tmp_path,
+            env=installed_environment(),
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=True,
+        )
+        packet = json.loads(result.stdout)
+        expected = str(reverse_multiply_literal(seed, ticks, 5))[::-1]
+        assert packet["value"] is None
+        assert (
+            packet["info"]["spatial.digit-band"]["digits"]
+            == expected[start : start + count]
+        )
+        construction = packet["info"]["metrics"]["execution_metrics"]["construction"]
+        work = dict(construction["reflected_strip_work"])
+        if ticks == 32:
+            assert work["staircase_band_hits"] == 1
+            assert work["staircase_local_sheets"] <= 64
+            assert construction["source_image_publications"] == 0
+            assert construction["primitive_applications"] == 0
+        else:
+            assert "staircase_band_hits" not in work

@@ -139,6 +139,19 @@ number-compiler 5rev10 --seed 196 --nth-power10 60 --no-value --info arithmetic.
 number-compiler 5rev10 --seed 196 --nth 209 --no-value --info temporal.closed-form --temporal-closed-form-digits 4 --format json
 ```
 
+Use `spatial.digit-band` to read ordinary decimal digits at any admitted
+coordinate. Coordinates start at the units digit and the result reads
+toward the leading digit. The output allowance charges four bits per
+digit. Requests that fall outside a source-action guard use exact
+bounded evaluation.
+
+```sh
+number-compiler 5rev10 --seed 10 --nth 3 --no-value --info spatial.digit-band --spatial-band-start 0 --spatial-band-count 4 --format json
+```
+
+The example returns `0620`, which includes the units zero and one zero
+beyond the end of the term.
+
 ## Selected reversal width and weights
 
 To count how many digits a number gained or lost, first choose which
@@ -612,7 +625,7 @@ The ordinary `temporal.open-ring` demand retains its 32-F-step limit.
 | --- | --- | --- | --- | --- |
 | `reverse-add` | `iterations` | `--seed`, `--base` | `temporal`, `metrics`, `spatial.mirror`, `spatial.carry-gram`, `temporal.macro`, `temporal.matrix`, `arithmetic.hasse`, `arithmetic.modular`, `temporal.accumulator`, `temporal.mirrored-diagonal`, `temporal.open-ring`, `temporal.closed-form`, `temporal.stencil`, `spatial.bank-morphism`, `temporal.matrix.trace` | — |
 | `2rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.matrix`, `temporal.closed-form`, `arithmetic.hasse`, `arithmetic.modular`, `temporal.accumulator`, `temporal.clock`, `temporal.carry-safety`, `spatial.stencil`, `temporal.bank`, `temporal.open-ring`, `temporal.birth-layers`, `spatial.pair-bank`, `spatial.bank-morphism`, `spatial.bank-window`, `temporal.grammar`, `temporal.radix-walsh`, `arithmetic.radix25-shift`, `temporal.matrix.trace` | — |
-| `5rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.bank`, `arithmetic.modular`, `arithmetic.hasse`, `temporal.closed-form`, `temporal.matrix`, `temporal.matrix.trace` | — |
+| `5rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.bank`, `arithmetic.modular`, `arithmetic.hasse`, `temporal.closed-form`, `temporal.matrix`, `spatial.digit-band`, `temporal.matrix.trace` | — |
 | `xor2rev8` | `iterations` | `--seed` | `spatial.digit-band`, `metrics` | — |
 | `xor3rev8` | `iterations` | `--seed` | `spatial.digit-band`, `metrics` | — |
 | `collatz` | `physical_iterations` | `--seed`, `--radix` | `temporal`, `metrics`, `temporal.matrix`, `temporal.clock`, `temporal.accumulator`, `temporal.diagonal-carry`, `temporal.carry-bellman`, `temporal.macro`, `temporal.innovation-borrow`, `arithmetic.normalized-residue`, `temporal.matrix.trace` | `temporal`, `temporal.clock`, `arithmetic.modular`, `arithmetic.twisted`, `arithmetic.hasse`, `arithmetic.hensel`, `arithmetic.tropical`, `arithmetic.factor`, `safety.execution` |

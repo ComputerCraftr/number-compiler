@@ -124,12 +124,20 @@ It covers the leading edge and the region ahead. The slower wake uses
 the exact fallback.
 [Installed two-station controls](../../tests/validation/reversal/test_installed_open_staircase.py)
 
-A repeating ten-digit staircase also has cyclic terminal cuts in
-`2rev10`. The open contact uses different boundary digits. At the
+A repeating ten-digit staircase also has bounded cyclic terminal cuts in
+both families. Doubling and multiplying by five combine to multiply by
+ten, which rotates a cyclic decimal word by one place. Reversal changes
+the direction of rotation. After two ticks the five-reversal ring action
+is the reflected inverse of the doubling action, so it uses the same
+bounded terminal reader. In a physical `5rev10` query, a separate edge
+check accounts for discarded zeros and locates the units digit. The
+complete input cone of the band must stay inside the periodic source.
+The open contact uses different boundary digits. At the
 first staircase digit, for example, a left inlet of `33` produces `5`
 where a cyclic inlet of `10` produces `2`. Arbitrary cyclic phases
 still need a compact decoder.
 [Contact and boundary controls](../../tests/sequences/double_reverse/test_padded_collision.py) ·
+[Installed physical cuts](../../tests/validation/reversal/test_installed_open_staircase.py) ·
 [Independent cycle check](../../tests/validation/reversal/staircase_cycle_oracle.cpp)
 
 ## Selected physical width and weighted coefficients

@@ -14,7 +14,11 @@ from number_compiler.api.observation_types import (
     SelectorId,
 )
 from number_compiler.api.observation_views import ObservationView
-from number_compiler.api.query_types import ExecutionQuery, FirstPalindromeQuery
+from number_compiler.api.query_types import (
+    MAX_SPATIAL_BAND_DIGITS,
+    ExecutionQuery,
+    FirstPalindromeQuery,
+)
 from number_compiler.arithmetic.automata.hasse_phase import (
     LucasPhaseDemand,
     WidthChannel,
@@ -34,6 +38,11 @@ if TYPE_CHECKING:
 def _validate_info_names(info: tuple[ObservationId, ...]) -> None:
     if type(info) is not tuple or any(type(name) is not ObservationId for name in info):
         raise TypeError("information names must be an immutable ObservationId tuple")
+
+
+def _validate_spatial_band(start: int, count: int) -> None:
+    require_integer(start, "--spatial-band-start", 0)
+    require_integer(count, "--spatial-band-count", 1, MAX_SPATIAL_BAND_DIGITS)
 
 
 @dataclass(frozen=True, slots=True)
@@ -223,9 +232,12 @@ class FiveReverseObservationOptions:
     hasse_mask: int = 0
     cartier_forbidden: int = 0
     hasse_channel: str = "width"
+    spatial_band_start: int = 0
+    spatial_band_count: int = 1
 
     def __post_init__(self) -> None:
         _validate_info_names(self.info)
+        _validate_spatial_band(self.spatial_band_start, self.spatial_band_count)
         _validate_reversal_phase(
             self.hasse_mask, self.cartier_forbidden, self.hasse_channel
         )
@@ -556,13 +568,8 @@ class XorRev8ObservationOptions:
     spatial_band_count: int = 1
 
     def __post_init__(self) -> None:
-        from number_compiler.api.query_types import MAX_XOR_REV8_BAND_DIGITS
-
         _validate_info_names(self.info)
-        require_integer(self.spatial_band_start, "--spatial-band-start", 0)
-        require_integer(
-            self.spatial_band_count, "--spatial-band-count", 1, MAX_XOR_REV8_BAND_DIGITS
-        )
+        _validate_spatial_band(self.spatial_band_start, self.spatial_band_count)
 
 
 ObservationOptions: TypeAlias = (

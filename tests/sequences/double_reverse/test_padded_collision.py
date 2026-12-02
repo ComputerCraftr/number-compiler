@@ -7,10 +7,10 @@ from typing import Never
 import pytest
 
 from number_compiler import DoubleReverseTermQuery, NumberCompiler
-from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
-from number_compiler.sequences.double_reverse.staircase_ring import (
+from number_compiler.arithmetic.automata.staircase_ring import (
     bounded_ring_terminal,
 )
+from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
 from number_compiler.sequences.double_reverse.temporal_hashlife import (
     DoubleReverseTemporalHashlife,
 )

@@ -9,6 +9,10 @@ from number_compiler.arithmetic.automata.reflected_translation import (
     analyze_translating_strip,
     translated_source_range,
 )
+from number_compiler.arithmetic.automata.staircase_ring import (
+    admit_staircase_slice,
+    staircase_band,
+)
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.resources.metric_keys import arithmetic_automata as _policy_keys
@@ -21,10 +25,6 @@ from number_compiler.sequences.double_reverse.padded_collision import (
     PaddedContactSource,
     admit_contact_source,
     padded_band,
-)
-from number_compiler.sequences.double_reverse.staircase_ring import (
-    admit_staircase,
-    staircase_band,
 )
 from number_compiler.sequences.double_reverse.stencil_moore import DIGIT_STENCIL_MOORE
 from number_compiler.sequences.double_reverse.temporal_hashlife_borders import (
@@ -107,7 +107,7 @@ def admit_source_strip(term: DoubleReverseTerm) -> None:
         term._ledger.bump(_policy_keys.REFLECTED_STRIP_FRONT_SOURCE_DIGITS, first - 4)
         term._ledger.bump(_policy_keys.REFLECTED_STRIP_FRONT_ADMISSIONS)
         return
-    staircase = admit_staircase(digits, phase, term._ledger)
+    staircase = admit_staircase_slice(digits, 4, len(digits) - 4, phase, term._ledger)
     if staircase is not None:
         object.__setattr__(term._source, "staircase", staircase)
         term._ledger.bump(_policy_keys.REFLECTED_STRIP_STAIRCASE_ADMISSIONS)

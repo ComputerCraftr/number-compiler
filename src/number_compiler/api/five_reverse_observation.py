@@ -14,15 +14,13 @@ from number_compiler.api.matrix_contracts import (
     SourceTransferRequest,
 )
 from number_compiler.api.observation_adapters import (
-    admit_noop as admit_noop,
-)
-from number_compiler.api.observation_adapters import (
     prepare_noop as prepare_noop,
 )
 from number_compiler.api.observation_types import ObservationId, OutputStatus
 from number_compiler.api.observation_views import ObservationView as View
 from number_compiler.api.query_types import FiveReverseTermQuery
 from number_compiler.api.reverse_payloads import FiveReverseTermPayload
+from number_compiler.api.spatial_band_observation import admit as admit
 
 if TYPE_CHECKING:
     from number_compiler.api.cli_context import QueryContext
@@ -30,7 +28,10 @@ if TYPE_CHECKING:
 
 
 def observe(context: QueryContext, name: ObservationId) -> dict[str, JsonValue]:
+    if name is ObservationId.SPATIAL_DIGIT_BAND:
+        from number_compiler.api.spatial_band_observation import observe as observe_band
 
+        return observe_band(context, name)
     if name is ObservationId.ARITHMETIC_HASSE:
         from number_compiler.api.reversal_phase import observe_selected_phase
 

@@ -15,6 +15,9 @@ from number_compiler.arithmetic.contracts.family_identity import FamilyId
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 
 
+MAX_SPATIAL_BAND_DIGITS = 4096
+
+
 class QueryOptionError(ValueError):
     """One typed query field failed admission at its public boundary."""
 
@@ -115,9 +118,6 @@ class _XorRev8TermQuery:
         require_query_integer(self.seed, "seed", 0)
         require_query_integer(self.max_fallback_steps, "max_fallback_steps", 0)
         require_query_integer(self.max_state_bits, "max_state_bits", 1)
-
-
-MAX_XOR_REV8_BAND_DIGITS = 4096
 
 
 @dataclass(frozen=True, slots=True)

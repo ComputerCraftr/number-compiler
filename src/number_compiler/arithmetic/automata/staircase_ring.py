@@ -61,22 +61,25 @@ def bounded_ring_terminal(
     return word
 
 
-def admit_staircase(
-    digits: tuple[int, ...], phase: int, ledger: ResourceLedger
+def admit_staircase_slice(
+    digits: bytes | tuple[int, ...],
+    begin: int,
+    end: int,
+    phase: int,
+    ledger: ResourceLedger,
 ) -> StaircaseSource | None:
-    """Check the physical strip in units-first order, including its joins."""
-    end = len(digits) - 4
-    if end - 4 < 10:
+    """Check a complete periodic source strip between authenticated caps."""
+    if begin < 0 or end > len(digits) or end - begin < 10:
         return None
-    rotation = 9 - digits[4]
+    rotation = 9 - digits[begin]
     motif = _PHYSICAL[rotation:] + _PHYSICAL[:rotation]
-    if digits[4:14] != motif:
+    if tuple(digits[begin : begin + 10]) != motif:
         return None
-    for i in range(14, end):
-        if digits[i] != motif[(i - 4) % 10]:
-            ledger.bump(keys.REFLECTED_STRIP_STAIRCASE_SOURCE_DIGITS, i - 3)
+    for i in range(begin + 10, end):
+        if digits[i] != motif[(i - begin) % 10]:
+            ledger.bump(keys.REFLECTED_STRIP_STAIRCASE_SOURCE_DIGITS, i - begin + 1)
             return None
-    ledger.bump(keys.REFLECTED_STRIP_STAIRCASE_SOURCE_DIGITS, end - 4)
+    ledger.bump(keys.REFLECTED_STRIP_STAIRCASE_SOURCE_DIGITS, end - begin)
     return StaircaseSource(phase, rotation)
 
 

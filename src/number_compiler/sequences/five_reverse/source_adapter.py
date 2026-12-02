@@ -23,6 +23,7 @@ from number_compiler.resources.metric_keys import arithmetic_automata as _policy
 if TYPE_CHECKING:
     from .open_staircase import FivePaddedFront
     from .padded_train import FivePaddedTrain
+    from .staircase_ring import FivePaddedStaircase
     from .term import FiveReverseTerm
     from .translated_run import FiveTranslatedRun
     from .two_ended import FiveEdgeOwner
@@ -84,7 +85,9 @@ class FiveReverseSourceAdapter:
         self._edges: FiveEdgeOwner | None = None
         self._translation: FiveTranslatedRun | None = None
         self._translation_checked = False
-        self._train: FivePaddedTrain | FivePaddedFront | None = None
+        self._train: FivePaddedTrain | FivePaddedFront | FivePaddedStaircase | None = (
+            None
+        )
         self._train_binding: tuple[object, ...] | None = None
         self._train_checked = False
 

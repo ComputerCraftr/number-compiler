@@ -54,7 +54,7 @@ DOUBLE_REVERSE_SOURCE_IMAGE_VERSION: Final[str] = "decimal-2rev-source-image-v1"
 if TYPE_CHECKING:
     from .open_staircase import DoubleOpenStaircase
     from .padded_collision import PaddedContactSource
-    from .staircase_ring import StaircaseSource
+    from number_compiler.arithmetic.automata.staircase_ring import StaircaseSource
 
 
 def decimal_digits_lsd(value: int) -> Iterator[int]:

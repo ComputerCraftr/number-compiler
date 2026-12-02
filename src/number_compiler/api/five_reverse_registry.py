@@ -4,6 +4,8 @@ from dataclasses import fields
 
 from number_compiler.api.cli_types import FiveReverseObservationOptions
 from number_compiler.api.family_types import (
+    SPATIAL_BAND_FIELDS,
+    SPATIAL_BAND_OPTIONS,
     AdapterBinding,
     FamilyCapability,
     FamilySpec,
@@ -69,6 +71,7 @@ def five_reverse_spec(modulus: OptionSpec, dyadic_bits: OptionSpec) -> FamilySpe
                 ObservationId.ARITHMETIC_HASSE,
                 ObservationId.TEMPORAL_CLOSED_FORM,
                 ObservationId.TEMPORAL_MATRIX,
+                ObservationId.SPATIAL_DIGIT_BAND,
             ),
         ),
         FiveReverseTermQuery,
@@ -76,7 +79,7 @@ def five_reverse_spec(modulus: OptionSpec, dyadic_bits: OptionSpec) -> FamilySpe
         ObservationAdapterBinding(
             "number_compiler.api.five_reverse_observation",
             "prepare_noop",
-            "admit_noop",
+            "admit",
             "observe",
         ),
         views=(
@@ -117,13 +120,20 @@ def five_reverse_spec(modulus: OptionSpec, dyadic_bits: OptionSpec) -> FamilySpe
         ),
         term_observation=ObservationValueBinding(
             FiveReverseObservationOptions,
-            ("modulus", "dyadic_bits", *_QUOTIENT_OPTIONS, *PHASE_FIELDS),
+            (
+                "modulus",
+                "dyadic_bits",
+                *_QUOTIENT_OPTIONS,
+                *PHASE_FIELDS,
+                *SPATIAL_BAND_FIELDS,
+            ),
         ),
         observer_options=(
             ("modulus", modulus),
             ("dyadic_bits", dyadic_bits),
             *quotient_options,
             *PHASE_OPTIONS,
+            *SPATIAL_BAND_OPTIONS,
         ),
         matrix=MatrixCapability(
             "number_compiler.api.five_reverse_observation",

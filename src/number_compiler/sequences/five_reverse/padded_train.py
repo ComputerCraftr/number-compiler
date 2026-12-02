@@ -30,6 +30,7 @@ from .padded_edge import (
 if TYPE_CHECKING:
     from .open_staircase import FivePaddedFront
     from .source_adapter import FiveReverseSource, FiveReverseSourceAdapter
+    from .staircase_ring import FivePaddedStaircase
 
 
 _MOVER = digit_word("2970")
@@ -79,7 +80,7 @@ class FivePaddedTrain:
 
 def issue_five_padded_train(
     adapter: FiveReverseSourceAdapter, scratch_owner: int
-) -> FivePaddedTrain | FivePaddedFront | None:
+) -> FivePaddedTrain | FivePaddedFront | FivePaddedStaircase | None:
     """Scan the original word once and check the local train and trim laws."""
     term, source, ledger = adapter.term, adapter.source, adapter.ledger
     ticks = term.generation
@@ -109,7 +110,26 @@ def issue_five_padded_train(
             if mover <= five_padded_origin(ticks // 2):
                 return None
             if not matches(digits, mover, _MOVER, end):
+                from number_compiler.arithmetic.automata.staircase_ring import (
+                    admit_staircase_slice,
+                    bounded_ring_terminal,
+                )
+
                 from .open_staircase import issue_five_open_staircase
+                from .staircase_ring import FivePaddedStaircase
+
+                staircase = admit_staircase_slice(digits, mover, end, 0, ledger)
+                if staircase is not None:
+                    pairs = ticks // 2
+                    word = bounded_ring_terminal(-pairs, ledger)
+                    if word is None:
+                        return None
+                    verify_padded_edge(ledger)
+                    ring = FivePaddedStaircase(
+                        source, len(digits), mover, staircase, pairs, word
+                    )
+                    ledger.reserve(scratch_owner, entries=1, nodes=ring.retained_nodes)
+                    return ring
 
                 front = issue_five_open_staircase(source, digits, mover, end, ledger)
                 if front is not None:
