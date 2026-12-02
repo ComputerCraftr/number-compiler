@@ -6,8 +6,9 @@ from __future__ import annotations
 def main() -> None:
     import random
     import struct
+    from importlib import import_module
 
-    from number_compiler.kernels import _cf_continuant as native
+    native = import_module("number_compiler.kernels._cf_continuant")
 
     if not hasattr(native, "indexed_pair"):
         raise SystemExit(77)

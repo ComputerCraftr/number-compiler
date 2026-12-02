@@ -8,10 +8,12 @@ def main() -> None:
     import pathlib
     import sys
     import sysconfig
+    from importlib import import_module
     from types import FrameType
 
     import number_compiler
-    from number_compiler.kernels import _cf_continuant as native
+
+    native = import_module("number_compiler.kernels._cf_continuant")
 
     if sys.argv.pop(1) == "installed":
         roots = [

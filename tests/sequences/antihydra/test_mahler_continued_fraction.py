@@ -479,7 +479,9 @@ def test_medium_band_rechecks_phase_width_and_lift_before_reuse(
 
     def observe(base: int, exponent: int) -> int:
         calls.append((base, exponent))
-        return direct_pow(base, exponent)
+        result = direct_pow(base, exponent)
+        assert type(result) is int
+        return result
 
     cache = ProcessCache()
     with temporary_process_cache(cache):

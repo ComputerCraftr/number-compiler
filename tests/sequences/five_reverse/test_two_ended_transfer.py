@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import platform
+import sys
+
 import pytest
 
 import number_compiler.kernels as kernels
@@ -17,8 +20,8 @@ def test_linux_edges_require_opt_in_and_keep_other_platform_guards(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     marker = object()
-    monkeypatch.setattr(kernels.sys, "platform", "linux")
-    monkeypatch.setattr(kernels.platform, "machine", lambda: "x86_64")
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(platform, "machine", lambda: "x86_64")
     monkeypatch.setattr(kernels, "decimal_edge_kernel", lambda: marker)
     monkeypatch.delenv("NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS", raising=False)
     assert not kernels.decimal_edge_platform_supported()
@@ -145,6 +148,7 @@ def test_same_source_advances_a_checked_two_ended_checkpoint(
         object.__setattr__(checkpoint, "width", original + 1)
         try:
             damaged = collect_ledger_metrics(term.resource_ledger, audit_payloads=True)
+            assert damaged.forbidden_future_payloads is not None
             assert damaged.forbidden_future_payloads > 0
             with monkeypatch.context() as damaged_backend:
                 damaged_backend.setattr(

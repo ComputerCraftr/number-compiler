@@ -9,6 +9,7 @@ import pytest
 
 from number_compiler.api.cli_context import QueryContext
 from number_compiler.api.cli_requests import parse_request
+from number_compiler.api.cli_types import QueryRequest
 from number_compiler.api.number_api import AntihydraTermPayload, NumberCompiler
 from number_compiler.arithmetic.contracts.input_validation import is_exact_object_tuple
 from number_compiler.resources.metric_collection import collect_ledger_metrics
@@ -296,7 +297,7 @@ def test_public_cli_warm_root_skips_both_cold_arithmetic_owners(
     request = parse_request(
         ["antihydra", "--nth", "1024", "--info", "arithmetic.mahler"]
     )
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     cold = QueryContext(request, NumberCompiler())
     expected = cold.information()
     monkeypatch.setattr(
