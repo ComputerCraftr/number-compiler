@@ -11,6 +11,36 @@ flipping those bits gives `13`. The following tick gives `100`.
 - [CLI examples](../cli.md#octal-xor-reversal) show a whole value and an indexed band.
 - [Seed 1 with multiplier 2](#seed-1-with-multiplier-2) explains how to find a digit in the dense orbit.
 - [Protected words with multiplier 3](#protected-words-with-multiplier-3) gives a sparse example and its source guard.
+- [Ordered spatial rows](#ordered-spatial-rows) explains how a repeated block shares its carry work.
+
+## Ordered spatial rows
+
+When multiplying the reversed word, pass each carry to the next octal
+column before flipping the original bits there. For a block of digits,
+the action records the output word, the outgoing carry, and where the
+last nonzero octal digit lies. Joining two blocks uses the lower
+block's outgoing carry as the upper block's incoming carry. Repeating
+an identical block follows a finite set of carries, so the repeated
+output can stay in a compressed grammar.
+[Ordered block proof and exact multiplication law](../../proofs/isabelle/families/xor_rev8/xor_reverse_octal/XOR_Reverse_Octal.thy)
+
+The physical evaluator aligns the reflection to the current width.
+It places all high carry digits before normalizing the XOR output.
+The next tick uses the resulting width. Consecutive spatial actions
+pass the actual output grammar into the next reflection. A distant
+temporal jump still needs an authenticated rule for those future
+grammars and carries.
+[Compressed and physical band controls](../../tests/sequences/xor_rev8/test_spatial_rows.py)
+
+### Why a collision needs both operands
+
+Take the units-first word `101234567525217257`. Its end markers are
+`1` and `7`. Keep these markers and separately replace the staircase,
+the packet, or both with zeros. At column 9 in the first `xor3rev8`
+output, the full word gives 3. Combining the three isolated results
+with XOR gives 1. The actual collision depends on how the carry
+reaches the packet.
+[Same-width collision controls](../../tests/sequences/xor_rev8/test_spatial_collision_action.py)
 
 ## Seed 1 with multiplier 2
 

@@ -11,7 +11,7 @@ from number_compiler.resources.owned_memo import LedgerReservation
 _SUMMARY_BUILDS = "xor_rev8_spatial_summary_builds"
 _SUMMARY_HITS = "xor_rev8_spatial_summary_hits"
 _LEAF_ACTIONS = "xor_rev8_spatial_leaf_actions"
-_REPEAT_JOINS = "xor_rev8_spatial_repeat_joins"
+_REPEAT_CARRY_ROWS = "xor_rev8_spatial_repeat_carry_rows"
 
 
 @dataclass(frozen=True, slots=True)
@@ -154,7 +154,7 @@ class OctalSpatialAction:
                     )
                 root = self.arena.concat(root, self.arena.repeat(block, repeats))
             rows.append(OctalBlockResult(root, self._carry(state), extent))
-        self.ledger.bump(_REPEAT_JOINS, len(rows))
+        self.ledger.bump(_REPEAT_CARRY_ROWS, len(rows))
         return tuple(rows)
 
     def apply(self, root: int, inlet: tuple[int, ...] = (0,)) -> OctalBlockResult:

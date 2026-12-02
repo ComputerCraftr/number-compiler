@@ -8,6 +8,7 @@ from typing import Literal
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
+from tests.sequences.xor_rev8.literal import xor_oct_step
 from tests.support.installed_wheel_fixture import (
     console_command,
     fixture_command,
@@ -162,7 +163,7 @@ def test_installed_xor_spatial_bands(
         )
         value = seed
         for _ in range(8):
-            value ^= multiplier * int(format(value, "o")[::-1], 8)
+            value = xor_oct_step(value, multiplier)
         packet = json.loads(result.stdout)
         assert packet["value"] is None
         assert (

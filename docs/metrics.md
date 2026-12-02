@@ -97,7 +97,14 @@ probes; its `metrics_schema_version` is also 9.
   the distinct transitions used at each level of a digit or band read.
   `translation_source_digits` counts motif digits checked at admission,
   and `translation_motif_digit_reads` counts motif digits read for output.
-  `literal_steps` counts executed fallback ticks.
+  `literal_steps` counts executed integer fallback ticks.
+  `spatial_paired_columns` counts columns explicitly paired when preparing
+  the representative words of a spatial row. `spatial_physical_rows`
+  counts every row advanced this way, even when its interior stays
+  compressed. `spatial_summary_builds` counts newly checked carry
+  actions and `spatial_summary_hits` counts reused actions.
+  `spatial_repeat_carry_rows` counts the incoming carry cases processed
+  for repeated blocks.
 - `construction.reflected_strip_work` separates source admission
   (`guard_nodes`, `guard_interval_visits` or `guard_source_digits`)
   from fulfilled `digit_hits` and `band_hits`. `band_digits` counts

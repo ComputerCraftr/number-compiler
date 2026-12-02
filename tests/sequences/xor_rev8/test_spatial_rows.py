@@ -15,17 +15,11 @@ from number_compiler.sequences.xor_rev8.spatial_rows import (
     advance_spatial_word,
 )
 from number_compiler.sequences.xor_rev8.term import XorRev8Term
+from tests.sequences.xor_rev8.literal import xor_oct_step
 
 _LOW = "701234567"
 _MOTIF = "76525243"
 _HIGH = "525217257"
-
-
-def _step(value: int, multiplier: int) -> int:
-    reflection = int(format(value, "o")[::-1], 8)
-    if multiplier == 93:
-        return (9 * reflection) ^ (3 * reflection)
-    return value ^ (multiplier * reflection)
 
 
 @pytest.mark.parametrize("multiplier", (2, 3, 93))
@@ -50,7 +44,7 @@ def test_eight_compressed_physical_rows_preserve_both_charts(
     try:
         for _ in range(8):
             root = advance_spatial_word(arena, action, root, scratch)
-            short = _step(short, multiplier)
+            short = xor_oct_step(short, multiplier)
             reference = format(short, "o")[::-1]
             spatial = SpatialOctalWord(arena, action, root, scratch)
             width = arena.nodes[root].length
@@ -78,7 +72,7 @@ def test_public_cut_reuses_spatial_rows_without_an_integer_endpoint(
     seed = int((_LOW + _MOTIF * 96 + _HIGH)[::-1], 8)
     value = seed
     for _ in range(8):
-        value = _step(value, multiplier)
+        value = xor_oct_step(value, multiplier)
     reference = format(value, "o")[::-1]
 
     def forbidden(*args: object, **kwargs: object) -> Never:

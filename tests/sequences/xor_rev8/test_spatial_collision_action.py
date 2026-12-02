@@ -3,17 +3,11 @@
 from __future__ import annotations
 
 import pytest
-from number_compiler.arithmetic.carry.octal_spatial_action import OctalSpatialAction
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
+from number_compiler.arithmetic.carry.octal_spatial_action import OctalSpatialAction
 from number_compiler.resources.ledger import ResourceLedger
-
-
-def _step(value: int, mode: int) -> int:
-    reflected = int(format(value, "o")[::-1], 8)
-    if mode == 93:
-        return (9 * reflected) ^ (3 * reflected)
-    return value ^ (mode * reflected)
+from tests.sequences.xor_rev8.literal import xor_oct_step
 
 
 def _pairs(value: int) -> tuple[int, ...]:
@@ -54,7 +48,7 @@ def test_two_actual_actions_and_both_split_carries(mode: int, gap: int) -> None:
                 assert full.extent == max(
                     (i + 1 for i, digit in enumerate(digits) if digit), default=0
                 )
-                expected = _step(value, mode)
+                expected = xor_oct_step(value, mode)
                 assert _value(digits, full.carry) == expected
                 value = expected
     finally:

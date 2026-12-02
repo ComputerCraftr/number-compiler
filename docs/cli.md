@@ -659,6 +659,15 @@ output allowance per digit and both ends of the band must fit the index
 allowance. Whole-value requests also observe `--max-state-bits`.
 Sources outside the direct readout guards use exact evolution within
 `--max-fallback-steps`, which defaults to 4,096.
+For band reads from a repeated octal interior,
+`NUMBER_COMPILER_ENABLE_XOR_REV8_SPATIAL=1` permits a bounded spatial
+action starting at 512 source digits. It admits up to eight physical
+ticks within the existing fallback and state limits. Automatic
+selection looks for a repeated interior in sources of at least
+16,384 octal digits, with a motif of at most eight digits and at most
+32 digits outside its repeated region. Set the flag to `0` to disable
+the bounded spatial action. The indexed Cartier and translation paths
+have their own source guards.
 [Octal XOR readout scopes](research/xor-rev8.md)
 
 ### Primality and factor observations

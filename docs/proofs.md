@@ -518,8 +518,14 @@ abstract two-sheet action. It also checks the multiplier-3 startup,
 the disjoint-bit shift, and two-tick cancellation under the stated
 reflection equations. The physical width, reflection alignment and
 digit guard derivations are documented with the readout. Independent
-literal controls exercise the Python admission paths. The refinement
-from canonical integer reversal to these Isabelle models remains open.
+literal controls exercise the Python admission paths.
+The same session checks `xor_oct_block_append`,
+`xor_oct_pair_block_append` and `xor_oct_mul_exact` for ordered spatial
+actions. These list-level laws determine the output and carry across a
+join from aligned input digits. The session also checks nonzero extent,
+high carry placement, and how physical trimming determines the next
+reflection's width. Refinement from canonical integer reversal and the
+runtime grammar to this list model remains open.
 [Octal XOR theory](../proofs/isabelle/families/xor_rev8/xor_reverse_octal/XOR_Reverse_Octal.thy) ·
 [Session registration](../proofs/isabelle/families/xor_rev8/ROOT) ·
 [Readout derivations](research/xor-rev8.md)
