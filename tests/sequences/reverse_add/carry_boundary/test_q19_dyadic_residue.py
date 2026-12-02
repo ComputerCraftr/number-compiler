@@ -80,6 +80,43 @@ def test_issued_q19_affine_suffix(seed: int) -> None:
         owner.dispose()
 
 
+def test_q19_composition_requires_issued_adjacent_roots(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    owner = ReversePairQ19OutputOwner(ResourceLedger(), digits_lsd(196, 10), base=10)
+    try:
+        occurrences = {1: owner.initial}
+        value = 196
+        for tick in range(1, 70):
+            value += int(str(value)[::-1])
+            if tick > 1:
+                occurrences[tick] = owner.apply_pair_step(occurrences[tick - 1])
+        # The target is the next physical tick after the last issued pair.
+        value += int(str(value)[::-1])
+
+        def no_replay(*_args: object, **_kwargs: object) -> int:
+            pytest.fail("checking adjacent Q19 roots opened a projection")
+
+        monkeypatch.setattr(type(owner.projector), "apply", no_replay)
+        assert issued_q19_dyadic_residue(owner, occurrences.get, 70, 18) == (
+            value % (1 << 18)
+        )
+        left, other = occurrences[38], occurrences[39]
+        assert (left.pair_width, left.output_width) == (
+            other.pair_width,
+            other.output_width,
+        )
+        replacement = owner.publish(owner.candidate(other.root, 38))
+        forged = {**occurrences, 38: replacement}
+        with pytest.raises(ValueError, match="not adjacent successors"):
+            issued_q19_dyadic_residue(owner, forged.get, 70, 18)
+
+        owner.projector.clear_caches()
+        assert issued_q19_dyadic_residue(owner, occurrences.get, 70, 18) is None
+    finally:
+        owner.dispose()
+
+
 def test_late_reset_work_control() -> None:
     reads = sweep_cells = 0
     for seed in (1, 168, 196):

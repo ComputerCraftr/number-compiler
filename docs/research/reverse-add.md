@@ -30,6 +30,14 @@ Once normalized to physical integers, their next reverse/add values are
 `2` and `11`.
 [Fixed-point and alignment controls](../../tests/sequences/reverse_add/execution/test_q19_zero_source_residue.py).
 
+Matching widths also leave the next pair word ambiguous. In the seed-196
+orbit, the pair words at ticks 38 and 39 each have the same inlet and
+outlet widths. Substituting one for the other in the correction suffix
+changes the tick-70 residue. The suffix checker now verifies the ordered
+pair-word transitions using cached source actions. The caller still needs
+a receipt that connects the suffix to the original seed.
+[Same-width substitution control](../../tests/sequences/reverse_add/carry_boundary/test_q19_dyadic_residue.py)
+
 ## Reading guide
 
 - The example above shows physical decimal ticks. The CLI also supports other

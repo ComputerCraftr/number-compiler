@@ -75,8 +75,11 @@ def issued_q19_dyadic_residue(
 ) -> int | None:
     """Consume only available source witnesses until their quiets erase the inlet.
 
-    The callback looks up an already authenticated occurrence. Missing future
-    pair or width witnesses leave the caller on its exact path.
+    The callback supplies source-authenticated occurrences on the same physical
+    orbit. Issued roots are checked for cached successor adjacency without
+    computing a missing projection. Their connection to the original source
+    remains the callback's responsibility. Missing pair, transition, or width
+    witnesses leave the caller on its exact path.
     """
     bits = require_integer(bits, "Q19 residue precision", 1)
     generation = require_integer(generation, "Q19 residue generation", 0)
@@ -93,6 +96,7 @@ def issued_q19_dyadic_residue(
     demands: list[tuple[ReversePairOutputOccurrence, int]] = []
     live_bits = bits
     successor_width: int | None = None
+    successor_root: int | None = None
     for tick in range(generation - 1, first - 1, -1):
         occurrence = read(tick)
         if occurrence is None:
@@ -102,6 +106,13 @@ def issued_q19_dyadic_residue(
             raise ValueError("Q19 correction occurrence does not match its clock")
         if successor_width is not None and occurrence.output_width != successor_width:
             raise ValueError("Q19 correction apertures do not share a physical width")
+        if successor_root is not None:
+            cached = owner.projector.cached_application(occurrence.root)
+            if cached is None:
+                return None
+            if cached != successor_root:
+                raise ValueError("Q19 correction roots are not adjacent successors")
+        successor_root = occurrence.root
         successor_width = occurrence.pair_width
         demands.append((occurrence, live_bits))
         live_bits -= int(occurrence.output_width == occurrence.pair_width)

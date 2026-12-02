@@ -17,6 +17,10 @@ from number_compiler.arithmetic.automata.slp_cache_audit import (
     SLPCacheAuditView,
     slp_cache_audit_view,
 )
+from number_compiler.arithmetic.automata.slp_context_orbit import (
+    context_orbit,
+    orbit_at,
+)
 from number_compiler.arithmetic.automata.slp_node_storage import SLPNodeStorage
 from number_compiler.arithmetic.automata.transducer import (
     BimachineLawBinding,
@@ -848,11 +852,11 @@ class BimachineSLPProjector:
                         # have entered their cycles the paired emission repeats.
                         # Recursively splitting the exponent would still visit
                         # every copy here, despite powering the DFA actions.
-                        left_orbit, left_mu, left_period = self._context_orbit(
-                            child, lctx, count=count, right=False
+                        left_orbit, left_mu, left_period = context_orbit(
+                            self.forward, child, lctx, count
                         )
-                        right_orbit, right_mu, right_period = self._context_orbit(
-                            child, rctx, count=count, right=True
+                        right_orbit, right_mu, right_period = context_orbit(
+                            self.reverse, child, rctx, count
                         )
                         prefix_count = min(count, left_mu)
                         suffix_count = min(count - prefix_count, right_mu)
@@ -885,10 +889,10 @@ class BimachineSLPProjector:
                             )
                         )
                         for index in reversed(positions):
-                            left_state = self._orbit_at(
+                            left_state = orbit_at(
                                 left_orbit, left_mu, left_period, index
                             )
-                            right_state = self._orbit_at(
+                            right_state = orbit_at(
                                 right_orbit,
                                 right_mu,
                                 right_period,
@@ -948,47 +952,15 @@ class BimachineSLPProjector:
             left_orbit.clear()
             right_orbit.clear()
 
-    def _context_orbit(
-        self, child: int, start: int, *, count: int, right: bool
-    ) -> tuple[list[int], int, int]:
-        """Return the demanded prefix plus its exact finite-state cycle.
-
-        A partial DFA transition after the final requested copy is irrelevant
-        and is not evaluated. A missing transition before another copy is
-        needed fails closed.
-        """
-        seen: dict[int, int] = {}
-        states: list[int] = []
-        state = start
-        try:
-            while state not in seen and len(states) < count:
-                seen[state] = len(states)
-                states.append(state)
-                if len(states) == count:
-                    orbit = states
-                    states = []
-                    return orbit, len(orbit), 1
-                successor = self._action(child, state, right=right)
-                if successor is None:
-                    raise ValueError("context reject in repeat")
-                state = successor
-            mu = seen[state]
-            period = len(states) - mu
-            orbit = states
-            states = []
-            return orbit, mu, period
-        finally:
-            seen.clear()
-            states.clear()
-
-    @staticmethod
-    def _orbit_at(states: Sequence[int], mu: int, period: int, index: int) -> int:
-        if index < mu:
-            return states[index]
-        return states[mu + (index - mu) % period]
-
     def apply(self, root: int) -> int:
         return self.block(int(root), self.machine.left.start, self.machine.right.start)
+
+    def cached_application(self, root: int) -> int | None:
+        """Read an issued whole-root projection without computing a miss."""
+        self._check_cache_ready()
+        return self._block.get(
+            (int(root), self.machine.left.start, self.machine.right.start)
+        )
 
 
 __all__ = [
