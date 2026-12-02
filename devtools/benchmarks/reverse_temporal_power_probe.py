@@ -333,11 +333,7 @@ def compare_reversal_endpoints(*, wide_h: bool = False) -> dict[str, object]:
         family = "2rev10"
         candidates = ((73, 256), (wide, 255), (wide, 256), (wide, 4096))
         routes = ("cone", "packed_h")
-        option = (
-            "from number_compiler.arithmetic.carry import reflected_h_power as owner; "
-            "owner._PACKED_H2_MIN_GENERATION = 256 "
-            "if sys.argv.pop(1) == 'packed_h' else None; "
-        )
+
     else:
         family = "5rev10"
         candidates = (
@@ -350,16 +346,6 @@ def compare_reversal_endpoints(*, wide_h: bool = False) -> dict[str, object]:
             (196, 16384),
         )
         routes = ("nibble", "bitplane")
-        option = (
-            "from number_compiler.sequences.five_reverse import term as owner; "
-            "owner._BITPLANE_MIN_STEPS = 4096 "
-            "if sys.argv.pop(1) == 'bitplane' else None; "
-        )
-    child = (
-        "import sys; "
-        + option
-        + "from number_compiler.api.cli import main; raise SystemExit(main(sys.argv[1:]))"
-    )
     rows: list[dict[str, object]] = []
     for seed, ticks in candidates:
         arguments = (
@@ -382,7 +368,13 @@ def compare_reversal_endpoints(*, wide_h: bool = False) -> dict[str, object]:
             for route in order:
                 started = perf_counter()
                 result = subprocess.run(
-                    (sys.executable, "-c", child, route, *arguments),
+                    (
+                        sys.executable,
+                        "-m",
+                        "tests.validation.reversal.reverse_endpoint_cli_fixture",
+                        route,
+                        *arguments,
+                    ),
                     cwd=ROOT,
                     capture_output=True,
                     check=True,

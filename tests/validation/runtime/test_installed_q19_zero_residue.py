@@ -12,6 +12,7 @@ import pytest
 from devtools.checks.installed_environment import installed_environment
 from tests.support.installed_wheel_fixture import (
     console_command,
+    fixture_command,
     installed_interpreter,
     module_command,
 )
@@ -62,18 +63,9 @@ def test_installed_zero_dyadic_residue_has_no_source_image(
         assert "construction" not in execution
 
     api = subprocess.run(
-        [
-            interpreter,
-            "-I",
-            "-c",
-            """
-from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
-term = ReverseAddPoweredTerm(0, 65536, shared_cache=False)
-assert term.modular_residue(2**18) == term.modular_residue(2**18) == 0
-assert term._workspace is None
-assert term.resource_ledger.counters["reverse_q19_dyadic_zero_source_reads"] == 2
-""",
-        ],
+        fixture_command(
+            interpreter, Path(__file__).with_name("q19_zero_residue_fixture.py")
+        ),
         cwd=tmp_path,
         env=installed_environment(),
         capture_output=True,
