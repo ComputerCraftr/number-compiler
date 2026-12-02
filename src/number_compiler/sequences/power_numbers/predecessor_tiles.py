@@ -6,6 +6,8 @@ from contextlib import ExitStack
 from typing import TYPE_CHECKING, Self
 
 from number_compiler.arithmetic.automata.slp import SLPArena
+from number_compiler.arithmetic.automata.slp_interval import fold_slp_dag
+from number_compiler.arithmetic.fields.morphism_core import AffineCocycle, binary_power
 from number_compiler.hashlife.execution.dyadic_return_runs import RunArithmeticWorkspace
 from number_compiler.hashlife.tiles.tiles import TileAlphabet, TileArena, TileLease
 from number_compiler.kernels import periodic_quotient_tile_kernel
@@ -277,34 +279,89 @@ class PredecessorTileReader:
         with scratch.scope():
             scratch.require_bits(32 * (width + self.source.length.bit_length() + 256))
             with self.ledger.reservation(scratch.owner, entries=128, nodes=128):
-                arena = SLPArena()
-                parts: list[int] = []
-                for motif, phase, length in self._segments(0, self.source.length):
-                    period = len(motif)
-                    if length < period:
-                        parts.append(
-                            arena.concat_many(
-                                arena.terminal(motif[(phase + index) % period])
-                                for index in range(length)
-                            )
-                        )
-                        continue
-                    cycle = arena.concat_many(
-                        arena.terminal(motif[(phase + index) % period])
-                        for index in range(period)
-                    )
-                    copies, remainder = divmod(length, period)
-                    parts.append(arena.repeat(cycle, copies))
-                    parts.append(
-                        arena.concat_many(
-                            arena.terminal(motif[(phase + index) % period])
-                            for index in range(remainder)
-                        )
-                    )
-                root = arena.concat_many(parts)
+                arena, root = self._source_slp()
                 action = fold_binary_slp(arena, root, width=width)
         self._require_source()
         return action
+
+    def cyclic_fold(self, width: int) -> int:
+        """Fold the same authenticated source modulo 2**width minus one."""
+        from number_compiler.sequences.power_numbers.fermat_binary_pair_fold import (
+            MAX_SLP_INTEGER_BITS,
+        )
+        from number_compiler.sequences.power_numbers.fermat_signed_reducer import (
+            MAX_FERMAT_FOLD_WIDTH,
+        )
+
+        self._require_source()
+        if type(width) is not int or not 1 <= width <= MAX_FERMAT_FOLD_WIDTH:
+            raise ValueError("cyclic fold width exceeds its existing bound")
+        if self.source.length.bit_length() > MAX_SLP_INTEGER_BITS:
+            raise ValueError("predecessor SLP length exceeds its existing bound")
+        scratch = RunArithmeticWorkspace.for_ledger(
+            self.ledger, "mersenne_predecessor_fold"
+        )
+        with scratch.scope():
+            scratch.require_bits(32 * (width + self.source.length.bit_length() + 256))
+            with self.ledger.reservation(scratch.owner, entries=128, nodes=128):
+                arena, root = self._source_slp()
+                modulus = (1 << width) - 1
+
+                def multiply(left: int, right: int) -> int:
+                    return left * right % modulus
+
+                def add(left: int, right: int) -> int:
+                    return (left + right) % modulus
+
+                identity = AffineCocycle(1 % modulus, 0)
+
+                def join(
+                    low: AffineCocycle[int], high: AffineCocycle[int]
+                ) -> AffineCocycle[int]:
+                    return high.then(low, multiply=multiply, add=add)
+
+                values = fold_slp_dag(
+                    arena,
+                    root,
+                    empty_value=identity,
+                    terminal_value=lambda bit: AffineCocycle(
+                        2 % modulus, bit % modulus
+                    ),
+                    concatenate=join,
+                    repeat=lambda block, count: binary_power(
+                        block, count, identity=identity, compose=join
+                    ).value,
+                )
+                result = values[root].addend
+        self._require_source()
+        return result
+
+    def _source_slp(self) -> tuple[SLPArena, int]:
+        arena = SLPArena()
+        parts: list[int] = []
+        for motif, phase, length in self._segments(0, self.source.length):
+            period = len(motif)
+            if length < period:
+                parts.append(
+                    arena.concat_many(
+                        arena.terminal(motif[(phase + index) % period])
+                        for index in range(length)
+                    )
+                )
+                continue
+            cycle = arena.concat_many(
+                arena.terminal(motif[(phase + index) % period])
+                for index in range(period)
+            )
+            copies, remainder = divmod(length, period)
+            parts.append(arena.repeat(cycle, copies))
+            parts.append(
+                arena.concat_many(
+                    arena.terminal(motif[(phase + index) % period])
+                    for index in range(remainder)
+                )
+            )
+        return arena, arena.concat_many(parts)
 
     def _tile(self, motif: tuple[int, ...], phase: int, level: int) -> int:
         key = (motif, phase, level)

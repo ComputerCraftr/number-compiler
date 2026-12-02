@@ -151,3 +151,29 @@ def test_negacyclic_fold_matches_literal_and_large_rational_source(
             result = reader.fermat_fold(width)
             assert result.length == source.length
             assert result.residue == expected
+
+
+@pytest.mark.parametrize(("degree", "shift"), ((3, 1), (3, 2), (5, 1), (5, 4)))
+@pytest.mark.parametrize("width", (1, 7, 17))
+def test_cyclic_fold_matches_literal_and_large_rational_source(
+    degree: int, shift: int, width: int
+) -> None:
+    for k in (0, 1, 4, 8, 64):
+        source = predecessor_source(degree, shift, k=k)
+        modulus = (1 << width) - 1
+        if k < 10:
+            expected = literal_predecessor(degree, shift, k) % modulus
+        else:
+            denominator = -source.denominator
+            combined = denominator * modulus
+            numerator = (
+                sum(
+                    coefficient * pow(2, index * (1 << k), combined)
+                    for index, coefficient in enumerate(source.numerator)
+                )
+                % combined
+            )
+            assert numerator % denominator == 0
+            expected = -(numerator // denominator) % modulus
+        with PredecessorTileReader(source, ResourceLedger(20_000, 20_000)) as reader:
+            assert reader.cyclic_fold(width) == expected
