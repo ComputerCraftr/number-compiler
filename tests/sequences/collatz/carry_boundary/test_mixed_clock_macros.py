@@ -60,6 +60,22 @@ def test_mixed_preview_can_require_evidence_for_a_second_copy() -> None:
             select_mixed_clock_macro(27, 100, templates=memo, minimum_preview_repeat=17)
 
 
+def test_mixed_first_hit_action_does_not_authorize_its_successor() -> None:
+    seed = (1 << 160) + 48_233_076_155_686_138_603
+    ledger = ResourceLedger()
+    with BoundaryActionTemplateMemo(ledger) as memo:
+        macro = select_mixed_clock_macro(
+            seed, 4096, templates=memo, max_preview_bits=32, minimum_preview_repeat=8
+        )
+        assert macro is not None
+        assert macro.physical_ticks == 108
+        assert macro.endpoint == collatz_literal(seed, 108)
+        assert macro.fields.certifies(seed)
+        assert not macro.fields.certifies(macro.endpoint)
+        with pytest.raises(ValueError):
+            macro.fields.endpoint(macro.endpoint)
+
+
 @pytest.mark.parametrize("motif", [(0, 1), (1, 0, 0), (1, 1, 0), (0, 1, 0, 1, 1)])
 @pytest.mark.parametrize("copies", [8, 32])
 def test_mixed_cylinder_matches_literal_endpoint_and_all_widths(
