@@ -520,7 +520,7 @@ reflection equations. The physical width, reflection alignment and
 digit guard derivations are documented with the readout. Independent
 literal controls exercise the Python admission paths. The refinement
 from canonical integer reversal to these Isabelle models remains open.
-[Octal XOR theory](../proofs/isabelle/families/xor_rev8/XOR_Reverse_Octal.thy) ·
+[Octal XOR theory](../proofs/isabelle/families/xor_rev8/xor_reverse_octal/XOR_Reverse_Octal.thy) ·
 [Session registration](../proofs/isabelle/families/xor_rev8/ROOT) ·
 [Readout derivations](research/xor-rev8.md)
 
