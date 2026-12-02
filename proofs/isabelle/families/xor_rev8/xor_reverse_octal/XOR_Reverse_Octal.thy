@@ -132,11 +132,43 @@ lemma xor_oct_three_startup:
     and "xor_oct_step3 reflect 4 = 8"
   using assms by (simp_all add: xor_oct_step3_def)
 
+definition xor_oct_carry3 :: "nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "xor_oct_carry3 d c = (3 * d + c) div 8"
+
+lemma xor_oct_three_carry_cell:
+  assumes "d < 8" "c < 3"
+  shows "xor_oct_carry3 d c =
+    (if d < 2 then 0
+     else if d = 2 then (if c = 2 then 1 else 0)
+     else if d < 5 then 1
+     else if d = 5 then (if c = 0 then 1 else 2)
+     else 2)"
+proof -
+  have digits: "d = 0 \<or> d = 1 \<or> d = 2 \<or> d = 3 \<or> d = 4 \<or> d = 5 \<or> d = 6 \<or> d = 7"
+    using assms by presburger
+  have carries: "c = 0 \<or> c = 1 \<or> c = 2"
+    using assms by presburger
+  show ?thesis using digits carries by (elim disjE; simp add: xor_oct_carry3_def)
+qed
+
+lemma xor_oct_three_carry_pair:
+  assumes "c < 3"
+  shows "xor_oct_carry3 2 (xor_oct_carry3 5 c) = (if c = 0 then 0 else 1)"
+    and "xor_oct_carry3 5 (xor_oct_carry3 2 c) = (if c = 2 then 2 else 1)"
+proof -
+  have carries: "c = 0 \<or> c = 1 \<or> c = 2"
+    using assms by presburger
+  show "xor_oct_carry3 2 (xor_oct_carry3 5 c) = (if c = 0 then 0 else 1)"
+    using carries by (elim disjE; simp add: xor_oct_carry3_def)
+  show "xor_oct_carry3 5 (xor_oct_carry3 2 c) = (if c = 2 then 2 else 1)"
+    using carries by (elim disjE; simp add: xor_oct_carry3_def)
+qed
+
 ML \<open>
   val checked = @{thms xor_oct_rotor_cubic xor_oct_sector_components xor_oct_four_step_components
     xor_oct_three_disjoint_shift
     xor_oct_three_translation
-    xor_oct_three_startup};
+    xor_oct_three_startup xor_oct_three_carry_cell xor_oct_three_carry_pair};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Octal XOR arithmetic depends on an untrusted proof";
 \<close>

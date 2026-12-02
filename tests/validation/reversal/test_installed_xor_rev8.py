@@ -88,6 +88,30 @@ def test_installed_xor_rev8(mode: Literal["native", "pure"], tmp_path: Path) -> 
                 not {"literal_steps", "cartier_endpoints", "translation_value_builds"}
                 & work.keys()
             )
+        dense_query = (
+            "xor3rev8",
+            "--seed",
+            "3",
+            "--no-value",
+            "--info",
+            "spatial.digit-band",
+            "--spatial-band-start",
+            "479",
+            "--spatial-band-count",
+            "2",
+            "--format",
+            "json",
+        )
+        dense = subprocess.run(
+            launch(python, *dense_query, "--nth", "823"),
+            env=installed_environment(),
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=True,
+        )
+        assert json.loads(dense.stdout)["info"]["spatial.digit-band"]["digits"] == "50"
     fixture = Path(__file__).with_name("xor_rev8_installed_fixture.py")
     subprocess.run(
         fixture_command(python, fixture),

@@ -86,3 +86,22 @@ and multiplying again produces the same low block and a high block
 share no bits, the sum `9u = u + 8u` equals `u XOR (8u)`. The high block
 therefore becomes `8u`. The larger gap satisfies the same guard for the
 next pair of ticks.
+
+### Why the dense orbit needs more than its end digits
+
+Multiplying a reversed digit by three passes a carry of 0, 1, or 2 to
+the next column. Digits 2 and 5 can pass a distinction between incoming
+carries. In multiplication order a pair `52` maps carry 0 to 0 and carry
+2 to 1. Repeating the pair preserves the distinction between 0 and 1.
+[Checked carry-cell and pair equations](../../proofs/isabelle/families/xor_rev8/xor_reverse_octal/XOR_Reverse_Octal.thy)
+
+For example, octal `11052` and `11752` share two digits at each end.
+Their first ticks have different widths and their second units digits
+are 3 and 2. The same example works with arbitrarily long matching ends
+by repeating `1` and `52`. A carry can therefore affect the receiving
+chart outside any fixed end sample. In the actual seed-3 orbit, ticks
+820 and 822 both shrink from 481 to 480 octal digits, with the same end
+digits and outgoing multiplication carry. The leading digit exposed by
+the shrink is 1 in one case and 5 in the other. An exact temporal action
+needs to issue that newly exposed digit as well as the width and carry.
+[Literal and live API controls](../../tests/api/test_xor_rev8.py)

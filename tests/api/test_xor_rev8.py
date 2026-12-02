@@ -92,6 +92,35 @@ def test_budget_and_initial_values() -> None:
         huge.read_digit_band(0, 4097)
 
 
+@pytest.mark.parametrize("radius", (2, 8, 32))
+def test_xor3_equal_edges_do_not_determine_width_or_second_units(radius: int) -> None:
+    high, low = "1" * radius, "52" * (radius // 2)
+    reset_zero = int(f"{high}0{low}", 8)
+    reset_two = int(f"{high}7{low}", 8)
+    next_zero = literal(reset_zero, 3, 1)
+    next_two = literal(reset_two, 3, 1)
+    assert len(format(next_zero, "o")) == 2 * radius + 1
+    assert len(format(next_two, "o")) == 2 * radius + 2
+    assert next_zero % 8 == next_two % 8
+    compiler = NumberCompiler(shared_cache=False)
+    for seed, expected in ((reset_zero, 3), (reset_two, 2)):
+        assert literal(seed, 3, 2) % 8 == expected
+        assert compiler.project(Xor3Rev8TermQuery(2, seed=seed)).digit(0) == expected
+
+
+def test_xor3_dense_seed_needs_new_leading_port_after_shrink() -> None:
+    compiler = NumberCompiler(shared_cache=False)
+    for index, leading in ((820, 1), (822, 5)):
+        source = literal(3, 3, index)
+        word = format(source, "o")
+        product = 3 * int(word[::-1], 8)
+        assert (len(word), word[0], word[-1]) == (481, "1", "0")
+        assert product >> (3 * len(word)) == 0
+        assert len(format(source ^ product, "o")) == 480
+        result = compiler.project(Xor3Rev8TermQuery(index + 1, seed=3))
+        assert result.read_digit_band(479, 2) == (leading, 0)
+
+
 def test_receipt_mutation_and_cartier_dispatch() -> None:
     compiler = NumberCompiler(shared_cache=False)
     for ticks in (64, 65):
