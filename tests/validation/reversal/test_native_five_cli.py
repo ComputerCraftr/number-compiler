@@ -120,18 +120,30 @@ def _automatic_environment() -> dict[str, str]:
 def test_linux_auto_small_source_and_portable_fallback() -> None:
     installed = find_installed_interpreter("native")
     pure = find_installed_interpreter("pure")
-    if not installed or not pure or host_platform() != HostPlatform("linux", "x86_64"):
-        pytest.skip("requires installed Linux x86-64 native and pure wheels")
+    host = host_platform()
+    if (
+        not installed
+        or not pure
+        or host not in {HostPlatform("linux", "x86_64"), HostPlatform("linux", "arm64")}
+    ):
+        pytest.skip("requires installed Linux x86-64 or ARM64 native and pure wheels")
+    minimum, maximum = (1024, 4096) if host.machine == "arm64" else (512, 1024)
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
     env = _automatic_environment()
-    for seed, ticks in (
-        (73, 511),
-        (120, 512),
-        (196, 1024),
-        ((1 << 511) + 713, 1024),
-        (1 << 512, 1024),
-        (73, 1025),
-    ):
+    state_bits = 32768 if host.machine == "arm64" else 8192
+    cases = [
+        (73, minimum - 1, state_bits, False),
+        (120, minimum, state_bits, True),
+        (196, maximum, state_bits, True),
+        ((1 << 511) + 713, maximum, state_bits, True),
+        (1 << 512, minimum, state_bits, False),
+        (73, maximum + 1, state_bits, False),
+    ]
+    if host.machine == "arm64":
+        # The native bound admits worst-case growth, even when this exact
+        # trajectory stays within a smaller state budget on the portable path.
+        cases.append((196, maximum, 8192, False))
+    for seed, ticks, state_bits, admitted in cases:
         args = [
             "5rev10",
             "--seed",
@@ -141,7 +153,7 @@ def test_linux_auto_small_source_and_portable_fallback() -> None:
             "--max-steps",
             str(ticks),
             "--max-state-bits",
-            "8192",
+            str(state_bits),
             "--max-output-bits",
             "8192",
             "--format",
@@ -166,7 +178,7 @@ def test_linux_auto_small_source_and_portable_fallback() -> None:
         assert native.stdout == portable.stdout
         assert json.loads(native.stdout)["value"] == str(_literal(seed, ticks))
         calls = int(native.stderr.strip().split("NATIVE_C_CALLS ")[-1])
-        assert calls == int(512 <= ticks <= 1024 and seed.bit_length() <= 512)
+        assert calls == int(admitted)
 
 
 @pytest.fixture

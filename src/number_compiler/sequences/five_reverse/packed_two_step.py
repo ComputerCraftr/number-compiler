@@ -39,7 +39,7 @@ def admits_native(value: int, steps: int) -> bool:
     if sys.platform == "linux" and machine in {"x86_64", "amd64"}:
         return 512 <= steps <= 1024
     return (
-        sys.platform == "darwin"
+        sys.platform in {"darwin", "linux"}
         and machine in {"arm64", "aarch64"}
         and 1024 <= steps <= 4096
     )

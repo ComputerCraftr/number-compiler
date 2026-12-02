@@ -87,7 +87,9 @@ ticks. `NUMBER_COMPILER_ENABLE_NATIVE_REVERSE=0` selects the portable
 alternatives. `NUMBER_COMPILER_ENABLE_5REV10_NATIVE=0` disables only the
 5rev10 dispatch. On Linux x86-64, installed reversal wheels also use the
 guarded 5rev10 diagonal for nonzero sources up to 512 bits and 512 through
-1,024 ticks.
+1,024 ticks. Linux ARM64 native wheels use the same 1,024–4,096-tick window
+as macOS ARM64, with the 512-bit source limit. On Linux the extension is
+available in wheels built with `NUMBER_COMPILER_BUILD_NATIVE_REVERSE=1`.
 
 For an installed native reversal wheel, `NUMBER_COMPILER_ENABLE_REV10_DENSE=1`
 selects the four-tick digitplane kernel on admitted reflected requests.
