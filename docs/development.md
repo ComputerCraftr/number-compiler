@@ -761,6 +761,35 @@ Application requires an unchanged inventory and checks local processes and
 running manifests. Review the listed paths before applying it. On hosts without
 `/proc`, use the inventory to choose a host-specific cleanup procedure.
 
+For broader local maintenance, the explicit archive workflow below inventories
+ignored `results/` without deleting anything. Save its plan and archive outside
+the checkout. Run it separately from validation and release commands.
+
+```sh
+python -m devtools.maintenance.artifact_retention --plan /external/retention-plan.json
+# Review every unit's keep reasons, file hashes and byte counts in the plan.
+python -m devtools.maintenance.artifact_retention --apply /external/retention-plan.json --archive /external/retired-results.tar.gz
+```
+
+The keep rules preserve `current/` and the release, Isabelle, export, certificate,
+and wheel roots. They also preserve references in tracked source or documentation,
+current-source runs, runs with active or unreadable manifests, and paths used
+by live local processes. They keep the latest attempted and successful receipt
+for each evidence filename and proof or release command class, including each
+Comma release stage. Older copies remain recoverable in the archive. A saved
+plan cannot override these rules.
+
+Application uses `ps` and `lsof` on macOS and Linux, rejects tracked
+payloads and symlinked output roots, rechecks the entire inventory, and verifies
+every archived payload, link and permission before retirement. It checks the
+inventory and activity again after archiving. Changed content, new activity or
+unavailable process inspection stops removal. An interruption during removal can
+leave partial retirement. The complete verified archive and plan remain the
+recovery source. Keep both, including the archive checksum, until the retired
+evidence is no longer needed. Inspect archive members before restoring selected
+files into an empty staging directory. Compare their SHA-256 hashes with the plan
+before copying them back, and preserve any newer outputs.
+
 This retention policy does not change release gates. Full release evidence must
 still be generated and checked against the current source, using the existing
 process guard and test-run evidence checks. A summary alone cannot satisfy those
