@@ -130,6 +130,21 @@ _COMMON_OBSERVER_OPTIONS = {
     "z_weight": OptionSpec(1, (ObservationId.ARITHMETIC_TROPICAL,)),
     "time_width": OptionSpec(2, (ObservationId.TEMPORAL_SPACETIME,)),
     "time_sign": OptionSpec(1, (ObservationId.TEMPORAL_SPACETIME,)),
+    "pair_bank_position": OptionSpec(
+        0,
+        (ObservationId.SPATIAL_BANK_MORPHISM, ObservationId.TEMPORAL_OPEN_RING),
+        flag_name="spatial_pair_bank_position",
+    ),
+    "bank_morphism_count": OptionSpec(
+        16,
+        (ObservationId.SPATIAL_BANK_MORPHISM, ObservationId.TEMPORAL_OPEN_RING),
+        flag_name="spatial_bank_morphism_count",
+    ),
+    "grammar_period": OptionSpec(
+        2,
+        (ObservationId.SPATIAL_BANK_MORPHISM,),
+        flag_name="temporal_grammar_period",
+    ),
 }
 
 
@@ -213,36 +228,7 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
                     4096, (ObservationId.SPATIAL_MIRROR, ObservationId.TEMPORAL_STENCIL)
                 ),
             ),
-            (
-                "pair_bank_position",
-                OptionSpec(
-                    0,
-                    (
-                        ObservationId.SPATIAL_BANK_MORPHISM,
-                        ObservationId.TEMPORAL_OPEN_RING,
-                    ),
-                    flag_name="spatial_pair_bank_position",
-                ),
-            ),
-            (
-                "bank_morphism_count",
-                OptionSpec(
-                    16,
-                    (
-                        ObservationId.SPATIAL_BANK_MORPHISM,
-                        ObservationId.TEMPORAL_OPEN_RING,
-                    ),
-                    flag_name="spatial_bank_morphism_count",
-                ),
-            ),
-            (
-                "grammar_period",
-                OptionSpec(
-                    2,
-                    (ObservationId.SPATIAL_BANK_MORPHISM,),
-                    flag_name="temporal_grammar_period",
-                ),
-            ),
+            *_opts("pair_bank_position", "bank_morphism_count", "grammar_period"),
         ),
         bounded_observations=(
             ObservationId.SPATIAL_MIRROR,
@@ -323,7 +309,9 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
             ordered_kinds=(MatrixKind.DIGIT_BAND,),
         ),
     ),
-    FamilyId.DOUBLE_REVERSE: double_reverse_spec(_DYADIC_BITS),
+    FamilyId.DOUBLE_REVERSE: double_reverse_spec(
+        _DYADIC_BITS, _COMMON_OBSERVER_OPTIONS
+    ),
     FamilyId.FIVE_REVERSE: five_reverse_spec(
         replace(
             _COMMON_OBSERVER_OPTIONS["modulus"],

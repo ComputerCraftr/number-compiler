@@ -149,6 +149,17 @@ class ReverseAddObservationOptions:
             raise ValueError("mirror sheet exceeds digit budget or width limit")
 
 
+def _validate_decimal_reverse_observations(
+    options: DoubleReverseObservationOptions | FiveReverseObservationOptions,
+) -> None:
+    _validate_info_names(options.info)
+    _validate_spatial_band(options.spatial_band_start, options.spatial_band_count)
+    _validate_reversal_phase(
+        options.hasse_mask, options.cartier_forbidden, options.hasse_channel
+    )
+    require_integer(options.dyadic_bits, "--arithmetic-dyadic-bits", 1, 128)
+
+
 @dataclass(frozen=True, slots=True)
 class DoubleReverseObservationOptions:
     info: tuple[ObservationId, ...] = ()
@@ -176,12 +187,7 @@ class DoubleReverseObservationOptions:
     spatial_band_count: int = 1
 
     def __post_init__(self) -> None:
-        _validate_info_names(self.info)
-        _validate_spatial_band(self.spatial_band_start, self.spatial_band_count)
-        _validate_reversal_phase(
-            self.hasse_mask, self.cartier_forbidden, self.hasse_channel
-        )
-        require_integer(self.dyadic_bits, "--arithmetic-dyadic-bits", 1, 128)
+        _validate_decimal_reverse_observations(self)
         require_integer(self.prefix_horizon, "--temporal-prefix-horizon", 1, 512)
         require_integer(self.period_samples, "--temporal-period-samples", 0, 128)
         require_integer(self.defect_digits, "--temporal-defect-digits", 0, 96)
@@ -239,12 +245,7 @@ class FiveReverseObservationOptions:
     spatial_band_count: int = 1
 
     def __post_init__(self) -> None:
-        _validate_info_names(self.info)
-        _validate_spatial_band(self.spatial_band_start, self.spatial_band_count)
-        _validate_reversal_phase(
-            self.hasse_mask, self.cartier_forbidden, self.hasse_channel
-        )
-        require_integer(self.dyadic_bits, "--arithmetic-dyadic-bits", 1, 128)
+        _validate_decimal_reverse_observations(self)
         require_integer(self.modulus, "--modulus", 1, 45)
         if 45 % self.modulus:
             raise ValueError("5rev10 modular observation requires a divisor of 45")

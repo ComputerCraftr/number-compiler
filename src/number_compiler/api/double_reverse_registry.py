@@ -1,5 +1,8 @@
 """Metadata-only registration for the decimal doubling reversal family."""
 
+from collections.abc import Mapping
+from dataclasses import replace
+
 from number_compiler.api.cli_types import DoubleReverseObservationOptions
 from number_compiler.api.family_observation_views import family_observation_views
 from number_compiler.api.family_types import (
@@ -28,7 +31,9 @@ from number_compiler.api.reversal_phase import PHASE_FIELDS, PHASE_OPTIONS
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
 
 
-def double_reverse_spec(dyadic_bits: OptionSpec) -> FamilySpec:
+def double_reverse_spec(
+    dyadic_bits: OptionSpec, common_options: Mapping[str, OptionSpec]
+) -> FamilySpec:
     """Bind doubling reversal to the shared dyadic and spatial options."""
     return FamilySpec(
         FamilyCapability(
@@ -186,9 +191,10 @@ def double_reverse_spec(dyadic_bits: OptionSpec) -> FamilySpec:
             ),
             (
                 "modulus",
-                OptionSpec(
-                    None,
-                    (ObservationId.TEMPORAL_CLOSED_FORM,),
+                replace(
+                    common_options["modulus"],
+                    information=(ObservationId.TEMPORAL_CLOSED_FORM,),
+                    default=None,
                     flag_name="temporal_closed_form_modulus",
                 ),
             ),
@@ -202,28 +208,26 @@ def double_reverse_spec(dyadic_bits: OptionSpec) -> FamilySpec:
             ),
             (
                 "pair_bank_position",
-                OptionSpec(
-                    0,
-                    (
+                replace(
+                    common_options["pair_bank_position"],
+                    information=(
                         ObservationId.SPATIAL_PAIR_BANK,
                         ObservationId.SPATIAL_BANK_MORPHISM,
                         ObservationId.SPATIAL_BANK_WINDOW,
                         ObservationId.TEMPORAL_OPEN_RING,
                     ),
-                    flag_name="spatial_pair_bank_position",
                 ),
             ),
             (
                 "bank_morphism_count",
-                OptionSpec(
-                    16,
-                    (
+                replace(
+                    common_options["bank_morphism_count"],
+                    information=(
                         ObservationId.SPATIAL_BANK_MORPHISM,
                         ObservationId.SPATIAL_BANK_WINDOW,
                         ObservationId.TEMPORAL_OPEN_RING,
                         ObservationId.TEMPORAL_BIRTH_LAYERS,
                     ),
-                    flag_name="spatial_bank_morphism_count",
                 ),
             ),
             (
@@ -239,14 +243,13 @@ def double_reverse_spec(dyadic_bits: OptionSpec) -> FamilySpec:
             ),
             (
                 "grammar_period",
-                OptionSpec(
-                    2,
-                    (
+                replace(
+                    common_options["grammar_period"],
+                    information=(
                         ObservationId.TEMPORAL_GRAMMAR,
                         ObservationId.TEMPORAL_RADIX_WALSH,
                         ObservationId.SPATIAL_BANK_MORPHISM,
                     ),
-                    flag_name="temporal_grammar_period",
                 ),
             ),
             (
