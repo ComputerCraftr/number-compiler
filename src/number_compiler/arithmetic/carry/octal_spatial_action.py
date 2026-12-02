@@ -41,6 +41,7 @@ class OctalSpatialAction:
             raise ValueError("octal multiplier must be 2, 3, or 93")
         self.arena = arena
         self.multiplier = multiplier
+        self._bound_multiplier = multiplier
         self.ledger = arena.ledger
         self._generation = arena.node_id_generation
         self._nodes = arena.nodes
@@ -157,13 +158,14 @@ class OctalSpatialAction:
 
     def apply(self, root: int, inlet: tuple[int, ...] = (0,)) -> OctalBlockResult:
         """Apply a sourced block while preserving its exact ordered carries."""
-        state = self._state(inlet)
         if (
-            self.arena.nodes is not self._nodes
+            self.multiplier != self._bound_multiplier
+            or self.arena.nodes is not self._nodes
             or self.arena.node_id_generation != self._generation
             or self.arena.node_storage_poisoned
         ):
-            raise RuntimeError("octal spatial action lost its source arena")
+            raise RuntimeError("octal spatial action lost its source binding")
+        state = self._state(inlet)
         self.arena.empty()
         if type(root) is not int or not 0 <= root < len(self.arena.nodes):
             raise ValueError("invalid paired source root")

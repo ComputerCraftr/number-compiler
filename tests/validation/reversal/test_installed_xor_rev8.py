@@ -120,3 +120,60 @@ def test_installed_xor_rev8(mode: Literal["native", "pure"], tmp_path: Path) -> 
         timeout=10,
         check=True,
     )
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_xor_spatial_bands(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    python = installed_interpreter(mode)
+    seed = int(("701234567" + "76525243" * 96 + "525217257")[::-1], 8)
+    env = installed_environment()
+    env["NUMBER_COMPILER_ENABLE_XOR_REV8_SPATIAL"] = "1"
+    for launch, multiplier in ((console_command, 2), (module_command, 3)):
+        command = launch(
+            python,
+            f"xor{multiplier}rev8",
+            "--seed",
+            str(seed),
+            "--nth",
+            "8",
+            "--no-value",
+            "--info",
+            "spatial.digit-band",
+            "--info",
+            "metrics",
+            "--spatial-band-start",
+            "210",
+            "--spatial-band-count",
+            "24",
+            "--format",
+            "json",
+        )
+        result = subprocess.run(
+            command,
+            env=env,
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=True,
+        )
+        value = seed
+        for _ in range(8):
+            value ^= multiplier * int(format(value, "o")[::-1], 8)
+        packet = json.loads(result.stdout)
+        assert packet["value"] is None
+        assert (
+            packet["info"]["spatial.digit-band"]["digits"]
+            == format(value, "o")[::-1][210:234]
+        )
+        work = dict(
+            packet["info"]["metrics"]["execution_metrics"]["construction"][
+                "xor_rev8_work"
+            ]
+        )
+        assert work["spatial_physical_rows"] == 8
+        assert work["spatial_paired_columns"] < 786
+        assert "literal_steps" not in work and "spatial_endpoint_builds" not in work

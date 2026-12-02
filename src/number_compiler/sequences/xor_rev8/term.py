@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from os import environ
 from threading import RLock
 from typing import TYPE_CHECKING
 
@@ -18,6 +19,7 @@ if TYPE_CHECKING:
     from number_compiler.api.query_types import Xor2Rev8TermQuery, Xor3Rev8TermQuery
 
     from .cartier import CartierSource
+    from .spatial_rows import SpatialOctalWord
     from .translation import TranslationSource
 
 
@@ -27,6 +29,10 @@ _LITERAL_DIGIT_READS = "xor_rev8_literal_digit_reads"
 _LITERAL_ENDPOINTS = "xor_rev8_literal_endpoints"
 _ZERO_BAND_DIGITS = "xor_rev8_zero_band_digits"
 _CARTIER_ENDPOINTS = "xor_rev8_cartier_endpoints"
+_SPATIAL_FLAG = "NUMBER_COMPILER_ENABLE_XOR_REV8_SPATIAL"
+_MAX_SPATIAL_ROWS = 8
+_MIN_SPATIAL_DIGITS = 512
+_AUTO_SPATIAL_DIGITS = 16_384
 
 
 class XorRev8Term:
@@ -62,6 +68,8 @@ class XorRev8Term:
         self._issued: CartierSource | TranslationSource | None = None
         self._issued_binding: tuple[object, ...] | None = None
         self._checked = False
+        self._spatial: SpatialOctalWord | None = None
+        self._spatial_checked = False
         self._value = query.seed if not query.index or not query.seed else None
 
     def _check_binding(self) -> None:
@@ -143,6 +151,31 @@ class XorRev8Term:
         ledger.bump(_LITERAL_ENDPOINTS)
         return value
 
+    def _spatial_word(self) -> SpatialOctalWord | None:
+        if not self._spatial_checked and self._value is None:
+            query = self.query
+            enable = environ.get(_SPATIAL_FLAG)
+            minimum = _MIN_SPATIAL_DIGITS if enable == "1" else _AUTO_SPATIAL_DIGITS
+            width = (query.seed.bit_length() + 2) // 3
+            if (
+                enable != "0"
+                and 0 < query.index <= min(query.max_fallback_steps, _MAX_SPATIAL_ROWS)
+                and width >= minimum
+            ):
+                from .spatial_rows import issue_spatial_word
+
+                self._spatial = issue_spatial_word(
+                    query.seed,
+                    query.index,
+                    self._multiplier,
+                    query.max_state_bits,
+                    self.resource_ledger,
+                    self._scratch,
+                    automatic=enable != "1",
+                )
+            self._spatial_checked = True
+        return self._spatial
+
     @property
     def estimated_bit_length(self) -> int:
         with self._lock:
@@ -154,6 +187,8 @@ class XorRev8Term:
             source = self._source()
             if source is not None:
                 return max(1, source.bit_length(self.query.index))
+            if self._spatial is not None:
+                return max(1, self._spatial.bit_length)
             return max(1, self._literal().bit_length())
 
     def read_digit_band(self, start: int, count: int) -> tuple[int, ...]:
@@ -181,6 +216,9 @@ class XorRev8Term:
                     return source.band(
                         self.query.index, start, count, self.resource_ledger
                     )
+                spatial = self._spatial_word()
+                if spatial is not None:
+                    return spatial.band(start, count)
                 value = self._literal()
                 width = (value.bit_length() + 2) // 3
                 value = value >> (3 * start) if start < width else 0
@@ -199,6 +237,8 @@ class XorRev8Term:
                 return self._value
             digits = (width + 2) // 3
             with self.resource_ledger.reservation(self._scratch, nodes=digits):
+                if self._spatial is not None:
+                    return self._spatial.value()
                 from .translation import TranslationSource
 
                 source = self._source()
