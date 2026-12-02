@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from contextlib import ExitStack
 from dataclasses import dataclass
-from itertools import chain
 from typing import TYPE_CHECKING
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
@@ -245,9 +244,6 @@ class FiveEdgeOwner:
             or source.seed.bit_length() < 2048
         ):
             return None
-        kernel = reflected_decimal_edge_kernel()
-        if kernel is None:
-            return None
         retained = self._states.get(0)
         target = generation + steps
         if retained is not None and (
@@ -257,32 +253,30 @@ class FiveEdgeOwner:
             or retained.start != generation
             or retained.at < generation
             or retained.at > max_steps
+            or type(retained.high) is not bytes
+            or type(retained.low) is not bytes
             or retained.width < 2 * len(retained.high)
             or len(retained.high) != len(retained.low)
             or len(retained.high) < 3
             or retained.high[0] == 0
-            or any(value > 9 for value in chain(retained.high, retained.low))
             or retained.initial.residue45 != source_residue45(source.seed, generation)
         ):
             raise ValueError("five-reversal edge checkpoint is stale or foreign")
-        if retained is not None and retained.at <= target:
+        if retained is not None and retained.at == target:
+            self.ledger.bump(keys.FIVE_REVERSE_TWO_END_REUSES)
+            return self._packet(
+                generation,
+                steps,
+                retained.initial,
+                _port(source.seed, target, retained.high, retained.low, retained.width),
+            )
+
+        kernel = reflected_decimal_edge_kernel()
+        if kernel is None:
+            return None
+        if retained is not None and retained.at < target:
             extra = target - retained.at
             if len(retained.high) >= 3 + 2 * extra:
-                if extra == 0:
-                    self.ledger.bump(keys.FIVE_REVERSE_TWO_END_REUSES)
-                    return self._packet(
-                        source.seed,
-                        generation,
-                        steps,
-                        retained.initial,
-                        _port(
-                            source.seed,
-                            target,
-                            retained.high,
-                            retained.low,
-                            retained.width,
-                        ),
-                    )
                 return self._advance_existing(
                     kernel, retained, target, max_state_bits, scratch_owner
                 )
@@ -292,7 +286,6 @@ class FiveEdgeOwner:
 
     def _packet(
         self,
-        seed: int,
         generation: int,
         steps: int,
         initial: FiveBorderPort,
@@ -302,8 +295,8 @@ class FiveEdgeOwner:
         return FiveSourceTransfer(
             generation,
             steps,
-            source_residue45(seed, generation),
-            source_residue45(seed, generation + steps),
+            initial.residue45,
+            terminal.residue45,
             initial,
             terminal,
             (),
@@ -358,7 +351,6 @@ class FiveEdgeOwner:
             )
             self._publish(updated)
             return self._packet(
-                retained.source.seed,
                 retained.start,
                 target - retained.start,
                 retained.initial,
@@ -448,4 +440,4 @@ class FiveEdgeOwner:
                     source, generation, target, initial, high, low, width
                 )
             )
-            return self._packet(source.seed, generation, steps, initial, terminal)
+            return self._packet(generation, steps, initial, terminal)

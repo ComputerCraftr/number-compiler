@@ -1,22 +1,24 @@
 """Exercise five-reversal edge checkpoints through a fresh installed wheel."""
 
-import os
 import subprocess
 from pathlib import Path
 
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
-from tests.support.installed_wheel_fixture import console_command
+from tests.support.installed_wheel_fixture import (
+    console_command,
+    fixture_command,
+    installed_interpreter,
+)
 
 
 @pytest.mark.validation
-def test_installed_five_two_ended_transfer() -> None:
-    python = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
-    if python is None:
-        pytest.skip("requires a fresh native installed wheel")
+def test_installed_five_two_ended_transfer(tmp_path: Path) -> None:
+    python = installed_interpreter("native")
     subprocess.run(
-        [python, "-I", str(Path(__file__).with_name("five_two_ended_fixture.py"))],
+        fixture_command(python, Path(__file__).with_name("five_two_ended_fixture.py")),
+        cwd=tmp_path,
         check=True,
         timeout=30,
         env=installed_environment(),
@@ -24,11 +26,9 @@ def test_installed_five_two_ended_transfer() -> None:
 
 
 @pytest.mark.validation
-def test_pure_wheel_uses_exact_fallback_for_wide_source() -> None:
-    native = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
-    pure = os.environ.get("NUMBER_COMPILER_INSTALLED_PURE_PYTHON")
-    if native is None or pure is None:
-        pytest.skip("requires fresh native and pure installed wheels")
+def test_pure_wheel_uses_exact_fallback_for_wide_source(tmp_path: Path) -> None:
+    native = installed_interpreter("native")
+    pure = installed_interpreter("pure")
     args = [
         "5rev10",
         "--seed",
@@ -54,6 +54,7 @@ def test_pure_wheel_uses_exact_fallback_for_wide_source() -> None:
     for python in (native, pure):
         result = subprocess.run(
             console_command(python, *args),
+            cwd=tmp_path,
             env=env,
             capture_output=True,
             text=True,

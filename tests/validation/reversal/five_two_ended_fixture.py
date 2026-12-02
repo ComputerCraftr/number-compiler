@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import os
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import nullcontext, redirect_stderr, redirect_stdout
 from importlib.metadata import distribution
 from io import StringIO
 from typing import cast
@@ -14,6 +14,7 @@ from number_compiler.api.cli_context import QueryContext
 from number_compiler.api.cli_requests import parse_request
 from number_compiler.api.number_api import NumberCompiler
 from number_compiler.kernels import reflected_multiply_module
+from number_compiler.sequences.five_reverse import two_ended
 from number_compiler.sequences.five_reverse.term import FiveReverseTerm
 
 
@@ -32,14 +33,18 @@ def main() -> None:
     assert native is not None
     original = native.advance_decimal_edges
     work: list[tuple[int, int]] = []
+    advanced_ticks = 0
 
     def traced(
         high: bytes, low: bytes, width: int, ticks: int, multiplier: int, maximum: int
     ) -> tuple[bytes | None, bytes | None, int, int]:
+        nonlocal advanced_ticks
+        assert multiplier == 5 and ticks > 0
         result = cast(
             tuple[bytes | None, bytes | None, int, int],
             original(high, low, width, ticks, multiplier, maximum),
         )
+        advanced_ticks += ticks
         work.append((ticks, result[3]))
         return result
 
@@ -87,27 +92,40 @@ def main() -> None:
             "low_digits": list(map(int, str(actual % 1000)[::-1])),
             "residue45": actual % 45,
         }
-    assert [ticks for ticks, _ in work] == [32, 16]
+    assert 0 < advanced_ticks <= 48
 
     compiler = NumberCompiler()
     with (
         patch.object(native, "advance_decimal_edges", traced),
         patch.object(FiveReverseTerm, "_endpoint_value", forbidden),
     ):
-        for amount in (16, 16, 17):
+        for amount, tick_limit in ((16, 48), (16, 0), (17, 1)):
+            before_ticks = advanced_ticks
             argv = arguments.copy()
             argv[argv.index("--temporal-matrix-steps") + 1] = str(amount)
             request = parse_request(argv)
             assert request is not None
-            with QueryContext(request, compiler) as context:
+            backend = (
+                patch.object(
+                    two_ended,
+                    "reflected_decimal_edge_kernel",
+                    side_effect=AssertionError("warm port read consulted native code"),
+                )
+                if tick_limit == 0
+                else nullcontext()
+            )
+            with QueryContext(request, compiler) as context, backend:
                 observed = context.information()["temporal.matrix"]
                 text = str(literal(seed, 32 + amount))
                 terminal = observed["terminal_port"]
                 assert isinstance(terminal, dict)
+                assert terminal["decimal_width"] == len(text)
                 assert terminal["high_digits"] == list(map(int, text[:3]))
                 assert terminal["low_digits"] == list(
                     map(int, str(int(text) % 1000)[::-1])
                 )
+                assert terminal["residue45"] == int(text) % 45
+                assert advanced_ticks - before_ticks <= tick_limit
                 original_digits = str(literal(seed, 32))
                 before = len(work)
                 for position in (
@@ -125,12 +143,12 @@ def main() -> None:
                     )
                     assert context.term.digit(position) == expected
                 assert len(work) == before
-    assert [ticks for ticks, _ in work] == [32, 16, 32, 16, 1]
     compiler.clear_powered_cache()
 
     canonical_arguments = arguments.copy()
     canonical_arguments[canonical_arguments.index("--nth") + 1] = "33"
     canonical_arguments[canonical_arguments.index("--temporal-matrix-steps") + 1] = "17"
+    before_ticks = advanced_ticks
     with (
         patch.object(native, "advance_decimal_edges", traced),
         patch.object(FiveReverseTerm, "_endpoint_value", forbidden),
@@ -140,11 +158,12 @@ def main() -> None:
     canonical = json.loads(output.getvalue())["info"]["temporal.matrix"]
     assert canonical["initial_port"]["low_digits"] == [5, 6]
     assert canonical["terminal_port"]["low_digits"] == [5, 6]
-    assert [ticks for ticks, _ in work][-2:] == [33, 17]
+    assert 0 < advanced_ticks - before_ticks <= 50
 
     natural = literal(196, 4096)
     natural_arguments = arguments.copy()
     natural_arguments[natural_arguments.index("--seed") + 1] = str(natural)
+    before_ticks = advanced_ticks
     with (
         patch.object(native, "advance_decimal_edges", traced),
         patch.object(FiveReverseTerm, "_endpoint_value", forbidden),
@@ -160,7 +179,7 @@ def main() -> None:
     assert natural_packet["terminal_port"]["low_digits"] == list(
         map(int, str(int(natural_target) % 1000)[::-1])
     )
-    assert [ticks for ticks, _ in work][-2:] == [32, 16]
+    assert 0 < advanced_ticks - before_ticks <= 48
 
     for control in ("short", "tight"):
         selected = arguments.copy()

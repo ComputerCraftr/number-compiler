@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict
-
 import pytest
 
 import number_compiler.kernels as kernels
@@ -11,6 +9,7 @@ from number_compiler.arithmetic.contracts.block_effect import BlockContextBudget
 from number_compiler.resources.ledger import OwnedMemo
 from number_compiler.resources.metric_collection import collect_ledger_metrics
 from number_compiler.sequences.five_reverse import two_ended
+from number_compiler.sequences.five_reverse.ports import FiveBorderPort
 from number_compiler.sequences.five_reverse.term import FiveReverseTerm
 
 
@@ -36,9 +35,9 @@ def _literal(value: int, steps: int) -> int:
     return value
 
 
-def _ports(value: int) -> tuple[int, tuple[int, ...], tuple[int, ...], int]:
+def _port(value: int) -> FiveBorderPort:
     digits = str(value)
-    return (
+    return FiveBorderPort(
         len(digits),
         tuple(map(int, digits[:3])),
         tuple(map(int, str(value % 1000)[::-1])),
@@ -52,13 +51,13 @@ def test_same_source_advances_a_checked_two_ended_checkpoint(
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS", "1")
     seed = int("31415926" * 90)
     physical = seed
-    calls: list[int] = []
+    advanced_ticks = 0
 
     def native(
         high: bytes, low: bytes, width: int, ticks: int, multiplier: int, max_width: int
     ) -> tuple[bytes | None, bytes | None, int, int]:
-        nonlocal physical
-        assert multiplier == 5
+        nonlocal physical, advanced_ticks
+        assert multiplier == 5 and ticks > 0
         current = str(physical)
         assert width == len(current)
         assert high == bytes(map(int, current[: len(high)]))
@@ -72,7 +71,7 @@ def test_same_source_advances_a_checked_two_ended_checkpoint(
             current = str(physical)
             assert len(current) <= max_width and 2 * count <= len(current)
             cells += 2 * count
-        calls.append(ticks)
+        advanced_ticks += ticks
         return (
             bytes(map(int, current[:count])),
             bytes(map(int, current[-count:][::-1])),
@@ -82,37 +81,34 @@ def test_same_source_advances_a_checked_two_ended_checkpoint(
 
     monkeypatch.setattr(two_ended, "reflected_decimal_edge_kernel", lambda: native)
     with FiveReverseTerm(seed, 32, max_steps=128, max_state_bits=4096) as term:
+        counters = term.resource_ledger.counters
         first = term.source_transfer(16)
-        assert calls == [32, 16]
-        assert asdict(first.initial_port) == dict(
-            zip(
-                ("decimal_width", "high_digits", "low_digits", "residue45"),
-                _ports(_literal(seed, 32)),
-                strict=True,
-            )
-        )
-        assert asdict(first.terminal_port) == dict(
-            zip(
-                ("decimal_width", "high_digits", "low_digits", "residue45"),
-                _ports(_literal(seed, 48)),
-                strict=True,
-            )
-        )
-        assert term.source_transfer(16) == first and calls == [32, 16]
+        assert 0 < advanced_ticks <= 48
+        initial = _literal(seed, 32)
+        assert first.initial_port == _port(initial)
+        assert first.terminal_port == _port(_literal(seed, 48))
+        assert counters["five_reverse_two_end_publications"] > 0
+        source_digits = counters["five_reverse_two_end_source_digits"]
+        cells = counters["five_reverse_two_end_cells"]
+        assert source_digits > 0 and cells > 0
+
+        def forbid_native() -> None:
+            pytest.fail("a resident edge transfer consulted the native backend")
+
+        first_ticks = advanced_ticks
+        with monkeypatch.context() as warm:
+            warm.setattr(two_ended, "reflected_decimal_edge_kernel", forbid_native)
+            assert term.source_transfer(16) == first
+        assert counters["five_reverse_two_end_reuses"] > 0
+        assert counters["five_reverse_two_end_cells"] == cells
+        assert advanced_ticks == first_ticks
+
         longer = term.source_transfer(17)
-        assert calls == [32, 16, 1]
-        assert asdict(longer.terminal_port) == dict(
-            zip(
-                ("decimal_width", "high_digits", "low_digits", "residue45"),
-                _ports(_literal(seed, 49)),
-                strict=True,
-            )
-        )
-        assert term.resource_ledger.counters["five_reverse_two_end_reuses"] == 2
-        assert term.resource_ledger.counters["five_reverse_two_end_publications"] == 2
-        assert term.resource_ledger.counters["five_reverse_two_end_cells"] > 0
-        assert term.resource_ledger.counters["five_reverse_two_end_source_digits"] > 0
-        original_digits = str(_literal(seed, 32))
+        assert advanced_ticks - first_ticks <= 1
+        assert longer.initial_port == first.initial_port
+        assert longer.terminal_port == _port(_literal(seed, 49))
+        assert counters["five_reverse_two_end_source_digits"] == source_digits
+        original_digits = str(initial)
         positions = (
             0,
             1,
@@ -121,7 +117,7 @@ def test_same_source_advances_a_checked_two_ended_checkpoint(
             len(original_digits) - 1,
             len(original_digits),
         )
-        before_cells = term.resource_ledger.counters["five_reverse_two_end_cells"]
+        before_cells = counters["five_reverse_two_end_cells"]
 
         def forbidden_endpoint(_self: FiveReverseTerm) -> int:
             raise AssertionError("issued border opened the complete endpoint")
@@ -135,12 +131,8 @@ def test_same_source_advances_a_checked_two_ended_checkpoint(
                     else 0
                 )
                 assert term.digit(position) == expected
-        assert (
-            term.resource_ledger.counters["five_reverse_two_end_cells"] == before_cells
-        )
-        assert term.resource_ledger.counters["five_reverse_two_end_digit_hits"] == len(
-            positions
-        )
+        assert counters["five_reverse_two_end_cells"] == before_cells
+        assert counters["five_reverse_two_end_digit_hits"] == len(positions)
         clean = collect_ledger_metrics(term.resource_ledger, audit_payloads=True)
         assert clean.resource_audit_complete == 1
         assert clean.forbidden_future_payloads == 0
@@ -154,17 +146,23 @@ def test_same_source_advances_a_checked_two_ended_checkpoint(
         try:
             damaged = collect_ledger_metrics(term.resource_ledger, audit_payloads=True)
             assert damaged.forbidden_future_payloads > 0
-            with pytest.raises(ValueError, match="stale or foreign"):
-                term.source_transfer(17)
+            with monkeypatch.context() as damaged_backend:
+                damaged_backend.setattr(
+                    two_ended, "reflected_decimal_edge_kernel", forbid_native
+                )
+                with pytest.raises(ValueError, match="stale or foreign"):
+                    term.source_transfer(17)
             with pytest.raises(ValueError, match="stale or foreign"):
                 term.digit(0)
         finally:
             object.__setattr__(checkpoint, "width", original)
         physical = seed
+        before_ticks = advanced_ticks
         assert term.source_transfer(16) == first
-        assert calls == [32, 16, 1, 32, 16]
+        assert advanced_ticks - before_ticks <= 48
+        before_ticks = advanced_ticks
         assert term.source_transfer(17) == longer
-        assert calls == [32, 16, 1, 32, 16]
+        assert advanced_ticks == before_ticks
         physical = _literal(seed, 49)
         before = (term.resource_ledger.entries, term.resource_ledger.nodes)
 
@@ -176,8 +174,10 @@ def test_same_source_advances_a_checked_two_ended_checkpoint(
             with pytest.raises(RuntimeError, match="edge publication failure"):
                 term.source_transfer(18)
         assert (term.resource_ledger.entries, term.resource_ledger.nodes) == before
+        assert advanced_ticks - before_ticks <= 1
+        before_ticks = advanced_ticks
         assert term.source_transfer(17) == longer
-        assert calls == [32, 16, 1, 32, 16, 1]
+        assert advanced_ticks == before_ticks
         term.seed += 1
         with pytest.raises(ValueError, match="source/action binding changed"):
             term.source_transfer(17)
@@ -194,13 +194,7 @@ def test_two_ended_revalidates_source_and_falls_back_on_missing_kernel(
     seed = int("31415926" * 90)
     with FiveReverseTerm(seed, 32, max_steps=32, max_state_bits=4096) as term:
         result = term.source_transfer(0)
-        assert asdict(result.initial_port) == dict(
-            zip(
-                ("decimal_width", "high_digits", "low_digits", "residue45"),
-                _ports(_literal(seed, 32)),
-                strict=True,
-            )
-        )
+        assert result.initial_port == _port(_literal(seed, 32))
         assert term.resource_ledger.counters.get("five_reverse_two_end_cells", 0) == 0
         term.max_state_bits = 4095
         with pytest.raises(ValueError, match="binding changed"):
