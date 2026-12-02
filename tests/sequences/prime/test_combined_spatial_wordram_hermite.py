@@ -248,6 +248,30 @@ def test_authenticated_weighted_wheel_and_actual_primes(
     assert rank.dag.ledger.entries == rank.dag.ledger.nodes == 0
 
 
+def test_warm_prime_hermite_uses_the_issued_prefix_without_snapshot(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with closing(
+        PrimePrefixRank(max_work=20_000_000, max_states=131072, max_stages=4096)
+    ) as rank:
+        rank.cover(169)
+        expected = rank.carry_hermite_interval(2, 170, 1, 5, 1, -1)
+
+        def forbid_snapshot(_rank: CoprimeRankDAG) -> tuple[int, ...]:
+            raise AssertionError("warm Hermite query copied the prime factor source")
+
+        def forbid_leaf(*_args: object, **_kwargs: object) -> None:
+            raise AssertionError("warm Hermite query repeated a spatial band")
+
+        monkeypatch.setattr(CoprimeRankDAG, "primes", property(forbid_snapshot))
+        monkeypatch.setattr(
+            PrimeSuccessorActionArena, "carry_hermite_band", forbid_leaf
+        )
+        assert rank.carry_hermite_interval(2, 170, 1, 5, 1, -1) == expected
+        assert rank.dag.ledger.counters["source_image_projection_hits"] >= 1
+    assert rank.dag.ledger.entries == rank.dag.ledger.nodes == 0
+
+
 def test_powered_word_and_spatial_hermite_no_occurrence_replay() -> None:
     word = (7, 10, 2, 11)
     N = 10**100 + 12345
