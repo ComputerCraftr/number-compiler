@@ -784,6 +784,12 @@ def observe_special(context: QueryContext, name: ObservationId) -> Packet:
     from number_compiler.api.sequence_compiler import CanonicalSequenceCompiler
 
     def resolve_special_packet() -> dict[str, object]:
+        coordinates = options.factor_quotient_band
+        if (
+            coordinates is not None
+            and coordinates[-1] > request.presentation.max_output_bits
+        ):
+            raise ValueError("factor quotient band exceeds --max-output-bits")
         resolution = CanonicalSequenceCompiler().resolve_special_theorem(
             request.family.value,
             request.index,
@@ -829,10 +835,32 @@ def observe_special(context: QueryContext, name: ObservationId) -> Packet:
                 "factor": quotient.factor,
                 "cofactor": quotient.cofactor,
                 "products": quotient.products,
+                "source_actions": quotient.source_actions,
                 ("norm_levels" if is_fermat else "pivots"): (
                     quotient.norm_levels if is_fermat else quotient.pivots
                 ),
             }
+            recipe = quotient.source_recipe
+            if recipe is not None:
+                quotient_packet["denominator"] = recipe.denominator
+                quotient_packet["components"] = tuple(
+                    {
+                        "degree": term.source.degree,
+                        "shift": term.source.shift,
+                        "period": term.source.period_length,
+                        "level": term.source.k,
+                        "sign": term.sign,
+                        "coefficient_reflected": term.reflected,
+                    }
+                    for term in recipe.terms
+                )
+        band = None
+        if coordinates is not None:
+            from number_compiler.api.factored_quotient_observation import (
+                factored_quotient_band,
+            )
+
+            band = factored_quotient_band(context, resolution, options, coordinates)
         return {
             "family": request.family.value,
             "index": request.index,
@@ -863,6 +891,7 @@ def observe_special(context: QueryContext, name: ObservationId) -> Packet:
                 if quotient_packet is not None
                 else {}
             ),
+            **({"quotient_band": band} if band is not None else {}),
             **(
                 {
                     "etale_ring_multiplications": resolution.etale_ring_multiplications,
@@ -876,6 +905,7 @@ def observe_special(context: QueryContext, name: ObservationId) -> Packet:
     special_packet = context.cached_special_packet(resolve_special_packet)
     if name is ObservationId.NUMBER_THEORY_PRIMALITY:
         packet = dict(special_packet)
+        packet.pop("quotient_band", None)
         if options.ordered_carry_windows:
             if request.family is not FamilyId.FERMAT:
                 raise ValueError(

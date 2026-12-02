@@ -135,6 +135,22 @@ def _opts(*names: str) -> tuple[tuple[str, OptionSpec], ...]:
     return tuple((name, _COMMON_OBSERVER_OPTIONS[name]) for name in names)
 
 
+_SPECIAL_FACTOR_OPTIONS = _opts("defect") + (
+    ("max_digits", OptionSpec(4096, ())),
+    ("max_candidate_bits", OptionSpec(1_000_000, ())),
+    ("max_factor_products", OptionSpec(4096, ())),
+    (
+        "factor_quotient_band",
+        OptionSpec(
+            None,
+            (ObservationId.NUMBER_THEORY_FACTOR,),
+            value_kind=OptionValueKind.INTEGER_VECTOR,
+            help="raw predecessor bits at START,COUNT or COMPONENT,START,COUNT",
+        ),
+    ),
+)
+
+
 _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
     FamilyId.REVERSE_ADD: FamilySpec(
         FamilyCapability(
@@ -849,13 +865,11 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
                 "max_candidate_bits",
                 "max_factor_products",
                 "ordered_carry_windows",
+                "factor_quotient_band",
             ),
         ),
-        observer_options=_opts("defect")
+        observer_options=_SPECIAL_FACTOR_OPTIONS
         + (
-            ("max_digits", OptionSpec(4096, ())),
-            ("max_candidate_bits", OptionSpec(1_000_000, ())),
-            ("max_factor_products", OptionSpec(4096, ())),
             (
                 "ordered_carry_windows",
                 OptionSpec(
@@ -904,14 +918,15 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
         _observation("prepare_noop", "admit_noop", "observe_special"),
         term_observation=ObservationValueBinding(
             SpecialObservationOptions,
-            ("defect", "max_digits", "max_candidate_bits", "max_factor_products"),
+            (
+                "defect",
+                "max_digits",
+                "max_candidate_bits",
+                "max_factor_products",
+                "factor_quotient_band",
+            ),
         ),
-        observer_options=_opts("defect")
-        + (
-            ("max_digits", OptionSpec(4096, ())),
-            ("max_candidate_bits", OptionSpec(1_000_000, ())),
-            ("max_factor_products", OptionSpec(4096, ())),
-        ),
+        observer_options=_SPECIAL_FACTOR_OPTIONS,
         information_minima=(
             (
                 2,

@@ -522,6 +522,7 @@ class SpecialObservationOptions:
     max_candidate_bits: int = 1_000_000
     max_factor_products: int = 4096
     ordered_carry_windows: bool = False
+    factor_quotient_band: tuple[int, ...] | None = None
 
     def __post_init__(self) -> None:
         _validate_info_names(self.info)
@@ -532,6 +533,20 @@ class SpecialObservationOptions:
         require_integer(self.max_factor_products, "--max-factor-products", 1)
         if type(self.ordered_carry_windows) is not bool:
             raise TypeError("ordered carry windows demand must be Boolean")
+        band = self.factor_quotient_band
+        if band is not None:
+            if type(band) is not tuple or len(band) not in (2, 3):
+                raise ValueError(
+                    "--factor-quotient-band requires START,COUNT or COMPONENT,START,COUNT"
+                )
+            if ObservationId.NUMBER_THEORY_FACTOR not in self.info:
+                raise ValueError(
+                    "--factor-quotient-band requires --info number-theory.factor"
+                )
+            if len(band) == 3:
+                require_integer(band[0], "quotient source component", 0)
+            require_integer(band[-2], "quotient band start", 0)
+            require_integer(band[-1], "quotient band length", 1, 64)
 
 
 ObservationOptions: TypeAlias = (
