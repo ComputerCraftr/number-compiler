@@ -1272,6 +1272,18 @@ through `--info spatial.stencil --spatial-stencil-position`.
 [Source-issued digit bands](research/rev10.md#source-issued-digit-bands)
 describes when these queries can avoid building the output word.
 
+`Xor2Rev8TermQuery` and `Xor3Rev8TermQuery` read octal coordinates. For
+example, these calls return the units digit and the first four digits of
+the seed-1 `xor3rev8` orbit at tick \(10^{100}\).
+
+```python
+from number_compiler import NumberCompiler, Xor3Rev8TermQuery
+
+term = NumberCompiler().project(Xor3Rev8TermQuery(10**100, seed=1))
+assert term.digit(0) == 3
+assert term.read_digit_band(0, 4) == (3, 0, 0, 0)
+```
+
 Projected Comma terms also accept `read_digit_band(start, count)` in
 units-first order. A band extends with zeros beyond the term's width.
 The ordinary decimal CLI uses a source-issued run where available.
