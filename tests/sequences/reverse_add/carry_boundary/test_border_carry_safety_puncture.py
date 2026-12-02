@@ -297,6 +297,40 @@ def test_later_source_first_non9_is_not_folded_from_previous_pair_root() -> None
             assert ledger.entries == ledger.nodes == 0
 
 
+@pytest.mark.parametrize("source", (101, 104, 196, 12302, 9876543210, 99999999))
+def test_initial_inner_carry_uses_the_authenticated_complete_fold(
+    source: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from number_compiler.sequences.reverse_add.carry_boundary.q19_conditional_stencil import (
+        GuardedPairStencil,
+    )
+
+    ledger = ResourceLedger()
+    digits = digits_lsd(source, 10)
+    owner = ReversePairQ19OutputOwner(ledger, digits, base=10)
+
+    def forbidden(*_args: object, **_kwargs: object) -> None:
+        pytest.fail("the already-folded initial carry was folded a second time")
+
+    monkeypatch.setattr(GuardedPairStencil, "carry_at", forbidden)
+    try:
+        for k in range(1, len(digits)):
+            carry, _ = source_inner_carry(
+                owner, owner.initial, width=len(digits), k=k, max_states=len(digits)
+            )
+            assert carry == _carry_into_high_tile(source, k)
+        object.__setattr__(
+            owner.initial, "output_width", owner.initial.output_width + 1
+        )
+        with pytest.raises(ValueError):
+            source_inner_carry(
+                owner, owner.initial, width=len(digits), k=1, max_states=len(digits)
+            )
+    finally:
+        owner.dispose()
+        assert ledger.entries == ledger.nodes == 0
+
+
 def test_certified_gt_bank_consumes_same_leading_safety_trace() -> None:
     from tests.sequences.reverse_add.support.reverse_add_banks import (
         source_guarded_periodic_banks,

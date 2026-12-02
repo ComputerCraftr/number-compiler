@@ -62,9 +62,9 @@ def source_inner_carry(
     if source is owner.initial:
         end = width - k
         complete = initial_pair_interval(owner, source, 0, end)
+        carry = int(complete.domain == 1)
         if complete.domain == 0:
             depth = end
-            carry = 0
         else:
             low, high = 1, end
             while low < high:
@@ -75,8 +75,6 @@ def source_inner_carry(
                 else:
                     high = middle
             depth = low
-            decisive = initial_pair_interval(owner, source, end - depth, end)
-            carry = int(decisive.domain == 1)
         owner.ledger.bump(
             _reverse_add_keys.REVERSE_Q19_BORDER_CONTROL_SOURCE_PAIR_INSPECTIONS,
             min(depth, max_states),
@@ -85,10 +83,7 @@ def source_inner_carry(
             raise BoundaryControlNotAuthorized(
                 "unresolved source 9-wire exceeds the reset probe budget"
             )
-        if carry != stencil.carry_at(owner, end):
-            raise AssertionError(
-                "compressed source reset fold disagrees with Q19 carry"
-            )
+        owner.validate(source)
         return carry, depth
 
     half = (width + 1) // 2
