@@ -146,3 +146,35 @@ the documentation and repository policy selection passed 30 cases. The
 broader selection recorded six existing ARM64-only skips and its evidence
 was rejected under the current validator. There was no standalone pow5
 checkout to test separately. The benchmark table records the measured medians from this run.
+
+## December 2 dispatch follow-up and ownership
+
+The coordinator owns integration and the final guarded run. These follow-ups
+share the existing source authorities and keep the certified fallbacks.
+
+| Lane | Owner and state | Next concrete acceptance case |
+| --- | --- | --- |
+| Decimal reversals | `pow5_zip` on an isolated decimal reversal branch | Transport the actual next carry and chart past the four-station scope or connect a proved selected coefficient to the protected band. Preserve the bounded staircase and million-step controls. |
+| Octal reversals | `mahler_carry` on an isolated octal reversal branch | Use the exact reflected ports in a live guarded read and check the next width and carry. Keep the physical train tests and both dense seed-3 successor failures. |
+| Power-of-five CF | `pow5_zip` owns the ordered source return | Preserve exact continuants and order. Move mod-5/mod-25 contraction into a complete source-issued band action only after a matched workload wins. Keep the `44` and exponent-35/37 controls. |
+| Antihydra and Mahler | `mahler_carry` owns the carry and source safety return | Issue the next protected strip with both signed receiving seams and apply the independent fractional and ledger admission. Preserve the row-606 rejection. |
+| Collatz | `collatz_transport` owns the physical first-hit route | Check mixed gain and clock on the installed path. Connect weighted and Cartier demands only when the same source action certifies the successor. |
+| Prime and Q19 | `collatz_transport` on an isolated native tile branch | Test altered prime slots and Q19 phase, width and both directional carries before the native leaf. |
+| Comma | Coordinator owns the next-wave handoff to the Entry source owner | Bind rational, packed, and Cartier band reuse to the existing artifact and signed seams. Verify the registered release and distinct mixed cuts. |
+| Fermat and Mersenne | Coordinator owns the next-wave handoff to the periodic quotient owner | Connect ordered coefficient reads to the checked period-7/21 tile with the appropriate cyclic or negacyclic seam. Preserve divisor and proof-receipt scope. |
+
+At each admitted hit, require exact ordered output and successor ports with
+zero child opens and zero native leaf calls. Charge source authentication in
+matched installed cold and warm trials. Keep a finite first-failure or exact
+fallback for refused guards, and preserve the existing time and memory limits.
+Use focused checks followed by one final integrated validation per revision.
+
+The first tranche implemented the exact ×5 digit carry, tightened the scratch
+reservation for the source-issued Mahler physical suffix, and put a verified
+mixed Collatz action before the ordinary first-hit segment route. The modified
+Mahler suffix projection is exercised through its source API. Its physical
+rotor still needs next-source closure and separate fractional admission. The
+direct mod-25 contraction ran about 1.5 times as long as the current digit fold
+on the measured widths. The five-block ordered CF opt-in took 5.067 ms versus
+4.713 ms under the default, including admission. Those measurements did not
+justify extending automatic CF dispatch.
