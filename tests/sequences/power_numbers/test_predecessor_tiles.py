@@ -11,6 +11,7 @@ from number_compiler.resources.metric_keys import fermat as keys
 from number_compiler.resources.payload_audit import audit_registered_payloads
 from number_compiler.sequences.power_numbers import predecessor_tiles
 from number_compiler.sequences.power_numbers.predecessor_source import (
+    PredecessorSource,
     predecessor_source,
 )
 from number_compiler.sequences.power_numbers.predecessor_tiles import (
@@ -125,55 +126,38 @@ def test_source_mutation_and_invalid_bands_fail_closed() -> None:
         reader.close()
 
 
-@pytest.mark.parametrize(("degree", "shift"), ((3, 1), (3, 2), (5, 1), (5, 4)))
-def test_negacyclic_fold_matches_literal_and_large_rational_source(
-    degree: int, shift: int
-) -> None:
-    for k in (0, 1, 4, 8, 64):
-        source = predecessor_source(degree, shift, k=k)
-        width = 17
-        modulus = (1 << width) + 1
-        if k < 10:
-            expected = literal_predecessor(degree, shift, k) % modulus
-        else:
-            denominator = -source.denominator
-            combined = denominator * modulus
-            numerator = (
-                sum(
-                    coefficient * pow(2, index * (1 << k), combined)
-                    for index, coefficient in enumerate(source.numerator)
-                )
-                % combined
-            )
-            assert numerator % denominator == 0
-            expected = -(numerator // denominator) % modulus
-        with PredecessorTileReader(source, ResourceLedger(20_000, 20_000)) as reader:
-            result = reader.fermat_fold(width)
-            assert result.length == source.length
-            assert result.residue == expected
+def _expected_fold(source: PredecessorSource, modulus: int) -> int:
+    if source.k < 10:
+        return literal_predecessor(source.degree, source.shift, source.k) % modulus
+    denominator = -source.denominator
+    combined = denominator * modulus
+    numerator = (
+        sum(
+            coefficient * pow(2, index * (1 << source.k), combined)
+            for index, coefficient in enumerate(source.numerator)
+        )
+        % combined
+    )
+    assert numerator % denominator == 0
+    return -(numerator // denominator) % modulus
 
 
 @pytest.mark.parametrize(("degree", "shift"), ((3, 1), (3, 2), (5, 1), (5, 4)))
-@pytest.mark.parametrize("width", (1, 7, 17))
-def test_cyclic_fold_matches_literal_and_large_rational_source(
-    degree: int, shift: int, width: int
+@pytest.mark.parametrize(
+    ("width", "wrap"),
+    [(1, 1), (7, 1), (17, 1), (17, -1)],
+    ids=("cyclic-1", "cyclic-7", "cyclic-17", "negacyclic-17"),
+)
+def test_fold_matches_literal_and_large_rational_source(
+    degree: int, shift: int, width: int, wrap: int
 ) -> None:
     for k in (0, 1, 4, 8, 64):
         source = predecessor_source(degree, shift, k=k)
-        modulus = (1 << width) - 1
-        if k < 10:
-            expected = literal_predecessor(degree, shift, k) % modulus
-        else:
-            denominator = -source.denominator
-            combined = denominator * modulus
-            numerator = (
-                sum(
-                    coefficient * pow(2, index * (1 << k), combined)
-                    for index, coefficient in enumerate(source.numerator)
-                )
-                % combined
-            )
-            assert numerator % denominator == 0
-            expected = -(numerator // denominator) % modulus
+        expected = _expected_fold(source, (1 << width) - wrap)
         with PredecessorTileReader(source, ResourceLedger(20_000, 20_000)) as reader:
-            assert reader.cyclic_fold(width) == expected
+            if wrap == 1:
+                assert reader.cyclic_fold(width) == expected
+            else:
+                result = reader.fermat_fold(width)
+                assert result.length == source.length
+                assert result.residue == expected

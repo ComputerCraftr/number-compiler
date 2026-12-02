@@ -10,9 +10,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from itertools import chain
 from math import gcd
-from weakref import ReferenceType, ref
+from weakref import ReferenceType
 
 from number_compiler.sequences.power_numbers.admission import (
+    _issue_source_receipt,
     require_special_candidate_budget,
 )
 from number_compiler.sequences.power_numbers.predecessor_source import (
@@ -200,7 +201,6 @@ def _issue(
     cofactor, rem = divmod(modulus, factor)
     if rem or not 1 < factor < modulus or cofactor <= 1:
         raise ArithmeticError("quotient did not produce a proper candidate divisor")
-    result = object.__new__(FactoredQuotient)
     fields = {
         "family": family,
         "parameter": parameter,
@@ -215,11 +215,7 @@ def _issue(
         "source_recipe": recipe,
         "version": 2,
     }
-    for name, value in fields.items():
-        object.__setattr__(result, name, value)
-    object.__setattr__(result, "_seal", (_ISSUER, ref(result), result._snapshot()))
-    result.validate()
-    return result
+    return _issue_source_receipt(FactoredQuotient, _ISSUER, fields)
 
 
 def _validate_budget(max_products: int) -> None:

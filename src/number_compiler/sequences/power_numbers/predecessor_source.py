@@ -11,7 +11,10 @@ from __future__ import annotations
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from functools import lru_cache
-from weakref import ReferenceType, ref
+from itertools import chain, combinations
+from weakref import ReferenceType
+
+from number_compiler.sequences.power_numbers.admission import _issue_source_receipt
 
 _GRAMMAR = {(3, 2): 7, (3, 1): 7, (5, 1): 21, (5, 4): 21}
 _ISSUER = object()
@@ -107,7 +110,6 @@ def predecessor_source(degree: int, shift: int, *, k: int) -> PredecessorSource:
     )
     numerator = [0] * (degree + 1)
     numerator[0], numerator[shift], numerator[degree] = value, middle, -value
-    result = object.__new__(PredecessorSource)
     values = {
         "degree": degree,
         "shift": shift,
@@ -119,11 +121,7 @@ def predecessor_source(degree: int, shift: int, *, k: int) -> PredecessorSource:
         "numerator": tuple(numerator),
         "denominator": 1 - (1 << period_length),
     }
-    for name, attribute in values.items():
-        object.__setattr__(result, name, attribute)
-    object.__setattr__(result, "_seal", (_ISSUER, ref(result), result._snapshot()))
-    result.validate()
-    return result
+    return _issue_source_receipt(PredecessorSource, _ISSUER, values)
 
 
 @dataclass(frozen=True, slots=True)
@@ -226,48 +224,39 @@ def predecessor_recipe(terms: tuple[PredecessorTerm, ...]) -> PredecessorRecipe:
     for term in terms:
         term.validate()
     numerator, denominator = _combine(terms)
-    result = object.__new__(PredecessorRecipe)
-    object.__setattr__(result, "terms", terms)
-    object.__setattr__(result, "numerator", numerator)
-    object.__setattr__(result, "denominator", denominator)
-    object.__setattr__(result, "_seal", (_ISSUER, ref(result), result._snapshot()))
-    result.validate()
-    return result
+    return _issue_source_receipt(
+        PredecessorRecipe,
+        _ISSUER,
+        {"terms": terms, "numerator": numerator, "denominator": denominator},
+    )
 
 
 def predecessor_recipes(k: int) -> Iterator[PredecessorRecipe]:
     """Enumerate distinct source actions at one common physical scale."""
-    from itertools import combinations
-
     sources = tuple(
         predecessor_source(degree, shift, k=k)
         for degree, shift in ((3, 2), (3, 1), (5, 1), (5, 4))
     )
     originals = tuple(PredecessorTerm(source, 1, False) for source in sources)
     reflections = tuple(PredecessorTerm(source, 1, True) for source in sources)
+    pairs = chain(
+        combinations(originals, 2),
+        ((left, right) for left in originals for right in reflections),
+        combinations(reflections, 2),
+    )
+    candidates = chain(
+        ((term,) for term in originals),
+        (
+            (left, PredecessorTerm(right.source, sign, right.reflected))
+            for left, right in pairs
+            for sign in (1, -1)
+        ),
+        ((term,) for term in reflections),
+    )
     seen: set[tuple[tuple[int, ...], int]] = set()
-    pairs = tuple(combinations(originals, 2))
-    pairs += tuple((left, right) for left in originals for right in reflections)
-    pairs += tuple(combinations(reflections, 2))
-    for term in originals:
-        recipe = predecessor_recipe((term,))
+    for terms in candidates:
+        recipe = predecessor_recipe(terms)
         key = (recipe.numerator, recipe.denominator)
-        if key not in seen:
-            seen.add(key)
-            yield recipe
-    for left, right in pairs:
-        for sign in (1, -1):
-            after = PredecessorTerm(right.source, sign, right.reflected)
-            recipe = predecessor_recipe((left, after))
-            if len(recipe.numerator) < 2:
-                continue
-            key = (recipe.numerator, recipe.denominator)
-            if key not in seen:
-                seen.add(key)
-                yield recipe
-    for term in reflections:
-        recipe = predecessor_recipe((term,))
-        key = (recipe.numerator, recipe.denominator)
-        if key not in seen:
+        if len(recipe.numerator) >= 2 and key not in seen:
             seen.add(key)
             yield recipe
