@@ -177,7 +177,10 @@ class Pow5CFSource:
                 elif node.kind == "TERM":
                     if not 0 <= node.symbol <= 9:
                         raise ValueError("decimal source contains an invalid digit")
-                    carry, digit = divmod(5 * node.symbol + inlet, 10)
+                    # For inlet 0..4, the outgoing carry depends only on the
+                    # source digit. The inlet occupies the low residue lane.
+                    carry = node.symbol // 2
+                    digit = 5 * (node.symbol & 1) + inlet
                     result = (arena.terminal(digit), carry)
                 elif node.kind in ("CONCAT", "REPEAT"):
                     child = node.left if node.kind == "CONCAT" else node.child

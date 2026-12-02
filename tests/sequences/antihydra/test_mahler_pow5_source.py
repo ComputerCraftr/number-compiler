@@ -10,6 +10,48 @@ from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.antihydra.mahler_pow5_source import Pow5CFSource
 
 
+def test_all_decimal_digits_and_carry_seams_match_literal_multiplication() -> None:
+    ledger = ResourceLedger()
+    with Pow5CFSource(ledger) as source:
+        arena = source._arena
+        for digit in range(10):
+            for inlet in range(5):
+                # A lower digit with the requested outgoing carry supplies the
+                # inlet to the next digit in physical multiplication order.
+                root = arena.word((2 * inlet, digit))
+                result, carry = source._pointed_successor(root)
+                value = 2 * inlet + 10 * digit
+                expected = 5 * value
+                assert list(arena.materialize(result)) == [
+                    expected % 10,
+                    (expected // 10) % 10,
+                ]
+                assert carry == expected // 100
+
+
+def test_ordered_source_keeps_modulo_25_carry_and_interior_bits() -> None:
+    with Pow5CFSource(ResourceLedger()) as source:
+        rows = {}
+        for exponent in range(1, 38):
+            row = source.next_row()
+            if exponent == 12:
+                assert "".join(str(row.digit_at(i)) for i in range(1, 3)) == "44"
+                entries = row.segment(1, 2).entries
+                assert tuple(value % 5 for value in entries) == (1, 0, 0, 1)
+                assert tuple(value % 25 for value in entries) == (1, 5, 5, 1)
+            if exponent in (35, 37):
+                word = tuple(
+                    row.digit_at(index) for index in reversed(range(row.width))
+                )
+                cut = 15 if exponent == 35 else 10
+                rows[exponent] = word[cut : cut + 8]
+        assert rows[35] == (5, 4, 0, 3, 8, 3, 0, 1)
+        assert rows[37] == (5, 2, 4, 3, 8, 1, 4, 1)
+        assert tuple(d >= 5 for d in rows[35]) == tuple(d >= 5 for d in rows[37])
+        assert tuple(d % 2 for d in rows[35]) == tuple(d % 2 for d in rows[37])
+        assert rows[35] != rows[37]
+
+
 def literal_matrix(digits: str) -> Matrix2:
     value = Matrix2.identity()
     for digit in digits:
