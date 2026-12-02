@@ -42,6 +42,19 @@ with XOR gives 1. The actual collision depends on how the carry
 reaches the packet.
 [Same-width collision controls](../../tests/sequences/xor_rev8/test_spatial_collision_action.py)
 
+### A moving packet through sparse stationary digits
+
+For `xor3rev8`, count columns from a leading `1`. An isolated `6` moves
+two columns inward every two ticks, while sufficiently separated `1`
+digits stay at their original offsets from the leading end. When a `6`
+lands on a `1` the occupied digit is `7`. The odd tick writes a correction
+near the units end, and each pair adds an octal column. The exact carry
+check uses five neighboring columns. The two halves must stay separated
+from startup through the requested tick. This lets the band reader cross
+successive contacts without constructing intervening rows.
+[Local carry and physical frame](../../src/number_compiler/sequences/xor_rev8/contact.py) ·
+[Literal train controls](../../tests/sequences/xor_rev8/test_contact.py)
+
 ## Seed 1 with multiplier 2
 
 The initial octal values are `1, 3, 5, 17, 175`. From tick 2, each
@@ -119,6 +132,13 @@ next pair of ticks.
 
 ### Why the dense orbit needs more than its end digits
 
+Pairing each octal column with its mirror gives two ordered carry sweeps.
+For example, when a block is split in two, the units-side read passes its
+carry from the lower block to the higher one. The reflected read passes its
+carry the other way. A width increase by one slides the reflected chart one
+column, so an unchanged digit can have a different mirror on the next tick.
+[Checked reflected composition and width transport](../../proofs/isabelle/families/xor_rev8/xor_reverse_octal/XOR_Reverse_Octal.thy)
+
 Multiplying a reversed digit by three passes a carry of 0, 1, or 2 to
 the next column. Digits 2 and 5 can pass a distinction between incoming
 carries. In multiplication order a pair `52` maps carry 0 to 0 and carry
@@ -135,3 +155,12 @@ digits and outgoing multiplication carry. The leading digit exposed by
 the shrink is 1 in one case and 5 in the other. An exact temporal action
 needs to issue that newly exposed digit as well as the width and carry.
 [Literal and live API controls](../../tests/api/test_xor_rev8.py)
+
+A repeated periodic motif can have exact local returns when both carry
+ports close each time. In the physical seed-3 orbit, a one-column pattern
+that looks like the periodic `2, 4, 1` rotation receives a different
+incoming carry on its second pass. A two-column pattern returns once
+after a width change, then changes its second digit when the next growth
+bit differs. These examples separate cyclic carry controls from a guarded
+physical return.
+[Periodic and dense successor controls](../../tests/sequences/xor_rev8/test_reflected_successor.py)

@@ -178,3 +178,76 @@ def test_installed_xor_spatial_bands(
         assert work["spatial_physical_rows"] == 8
         assert work["spatial_paired_columns"] < 786
         assert "literal_steps" not in work and "spatial_endpoint_builds" not in work
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("pure", "native"))
+def test_installed_xor_three_contact_dispatch(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    width, moving = 640, 8
+    digits = ["0"] * width
+    digits[0], digits[moving] = "1", "6"
+    for station in (19, 53, 91, 111):
+        digits[station] = "1"
+    seed = int("".join(digits), 8)
+    python = installed_interpreter(mode)
+    for launch, tick, start in (
+        (console_command, 109, 105),
+        (module_command, 110, 575),
+    ):
+        result = subprocess.run(
+            launch(
+                python,
+                "xor3rev8",
+                "--seed",
+                str(seed),
+                "--nth",
+                str(tick),
+                "--no-value",
+                "--info",
+                "spatial.digit-band",
+                "--info",
+                "metrics",
+                "--spatial-band-start",
+                str(start),
+                "--spatial-band-count",
+                "16",
+                "--max-fallback-steps",
+                "0",
+                "--format",
+                "json",
+            ),
+            env=installed_environment(),
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=10,
+        )
+        packet = json.loads(result.stdout)
+        value = seed
+        for _ in range(tick):
+            value = xor_oct_step(value, 3)
+        assert packet["value"] is None
+        assert (
+            packet["info"]["spatial.digit-band"]["digits"]
+            == format(value, "o")[::-1][start : start + 16]
+        )
+        work = dict(
+            packet["info"]["metrics"]["execution_metrics"]["construction"][
+                "xor_rev8_work"
+            ]
+        )
+        assert (
+            work["contact_source_digits"] == width and work["contact_band_digits"] == 16
+        )
+        assert (
+            not {
+                "literal_steps",
+                "literal_endpoints",
+                "spatial_physical_rows",
+                "contact_endpoints",
+            }
+            & work.keys()
+        )

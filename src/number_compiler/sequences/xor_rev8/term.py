@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from number_compiler.api.query_types import Xor2Rev8TermQuery, Xor3Rev8TermQuery
 
     from .cartier import CartierSource
+    from .contact import ContactSource
     from .spatial_rows import SpatialOctalWord
     from .translation import TranslationSource
 
@@ -29,10 +30,12 @@ _LITERAL_DIGIT_READS = "xor_rev8_literal_digit_reads"
 _LITERAL_ENDPOINTS = "xor_rev8_literal_endpoints"
 _ZERO_BAND_DIGITS = "xor_rev8_zero_band_digits"
 _CARTIER_ENDPOINTS = "xor_rev8_cartier_endpoints"
+_CONTACT_ENDPOINTS = "xor_rev8_contact_endpoints"
 _SPATIAL_FLAG = "NUMBER_COMPILER_ENABLE_XOR_REV8_SPATIAL"
 _MAX_SPATIAL_ROWS = 8
 _MIN_SPATIAL_DIGITS = 512
 _AUTO_SPATIAL_DIGITS = 16_384
+_MIN_CONTACT_TICKS = 32
 
 
 class XorRev8Term:
@@ -65,7 +68,7 @@ class XorRev8Term:
         self.resource_ledger = ResourceLedger(max_nodes, max_entries)
         self._owner = self.resource_ledger.register("xor-rev8-source", "xor_rev8")
         self._scratch = self.resource_ledger.register("xor-rev8-work", "temporary_work")
-        self._issued: CartierSource | TranslationSource | None = None
+        self._issued: CartierSource | TranslationSource | ContactSource | None = None
         self._issued_binding: tuple[object, ...] | None = None
         self._checked = False
         self._spatial: SpatialOctalWord | None = None
@@ -83,7 +86,7 @@ class XorRev8Term:
         ):
             raise ValueError("XOR reversal source binding changed")
 
-    def _source(self) -> CartierSource | TranslationSource | None:
+    def _source(self) -> CartierSource | TranslationSource | ContactSource | None:
         if self._checked or self._value is not None:
             if (
                 self._issued is not None
@@ -120,6 +123,23 @@ class XorRev8Term:
             if translation is not None:
                 ledger.reserve(self._owner, entries=1, nodes=translation.retained_nodes)
                 self._issued = translation
+            elif (
+                self.query.index >= _MIN_CONTACT_TICKS
+                or self.query.index > self.query.max_fallback_steps
+            ):
+                from .contact import issue_contact
+
+                try:
+                    contact = issue_contact(
+                        seed, self.query.index, ledger, self._scratch
+                    )
+                    if contact is not None:
+                        ledger.reserve(
+                            self._owner, entries=1, nodes=contact.retained_nodes
+                        )
+                        self._issued = contact
+                except BlockContextBudgetExceeded:
+                    pass
         self._checked = True
         if self._issued is not None:
             self._issued_binding = self._issued.binding()
@@ -254,5 +274,7 @@ class XorRev8Term:
                     ),
                     8,
                 )
-                self.resource_ledger.bump(_CARTIER_ENDPOINTS)
+                self.resource_ledger.bump(
+                    _CARTIER_ENDPOINTS if self._multiplier == 2 else _CONTACT_ENDPOINTS
+                )
                 return result

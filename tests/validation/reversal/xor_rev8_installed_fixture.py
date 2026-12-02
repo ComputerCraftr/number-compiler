@@ -53,6 +53,37 @@ def _literal_anchored_low_band(index: int) -> tuple[int, ...]:
     return tuple((initial >> (3 * i)) & 7 for i in range(8))
 
 
+def _check_contact(compiler: NumberCompiler) -> None:
+    width, ticks = 640, 109
+    seed = (1 << (3 * (width - 1))) | (6 << (3 * (width - 9)))
+    for station in (19, 53, 91, 111):
+        seed |= 1 << (3 * (width - 1 - station))
+    value = seed
+    for _ in range(ticks):
+        value ^= 3 * int(format(value, "o")[::-1], 8)
+    digits = tuple(map(int, format(value, "o")[::-1]))
+    term = compiler.project(Xor3Rev8TermQuery(ticks, seed=seed, max_fallback_steps=0))
+    assert term.read_digit_band(105, 16) == digits[105:121]
+    before = term.execution_metrics()
+    assert before is not None
+    first = dict(before.construction.xor_rev8_work or ())
+    assert term.read_digit_band(len(digits) - 120, 16) == digits[-120:-104]
+    after = term.execution_metrics()
+    assert after is not None
+    warm = dict(after.construction.xor_rev8_work or ())
+    assert warm["contact_source_digits"] == first["contact_source_digits"] == width
+    assert warm["contact_band_digits"] == first["contact_band_digits"] + 16
+    assert (
+        not {
+            "literal_steps",
+            "literal_endpoints",
+            "spatial_physical_rows",
+            "contact_endpoints",
+        }
+        & warm.keys()
+    )
+
+
 def main() -> None:
     assert number_compiler.__file__ is not None
     assert (
@@ -73,6 +104,7 @@ def main() -> None:
         assert two.read_digit_band(0, 8) == _literal_anchored_low_band(index + 1)
         assert three.read_digit_band(0, 4) == (3, 0, 0, 0)
         assert three.read_digit_band((index - 1) // 2, 3) == (1, 0, 0)
+        _check_contact(compiler)
         for term in (two, three):
             metrics = term.execution_metrics()
             assert metrics is not None

@@ -524,11 +524,22 @@ The same session checks `xor_oct_block_append`,
 actions. These list-level laws determine the output and carry across a
 join from aligned input digits. The session also checks nonzero extent,
 high carry placement, and how physical trimming determines the next
-reflection's width. Refinement from canonical integer reversal and the
-runtime grammar to this list model remains open.
+reflection's width. `xor_oct_reflected_block_append` checks the opposite
+order of the reflected sweep. `xor_oct_reflected_width_transport` locates
+the old column seen from the next normalized chart after a width change.
+Refinement from canonical integer reversal and the runtime grammar to this
+list model remains open.
 [Octal XOR theory](../proofs/isabelle/families/xor_rev8/xor_reverse_octal/XOR_Reverse_Octal.thy) ·
 [Session registration](../proofs/isabelle/families/xor_rev8/ROOT) ·
 [Readout derivations](research/xor-rev8.md)
+
+For a sparse tripling train, `xor_contact_successor_window` checks the
+next digit and reverse carry reset for the 42 listed five-column windows.
+`xor_contact_clearance_for_intermediate_pairs` proves that the initial
+and final frame guards imply clearance at intermediate pairs. The runtime
+checks the window language from the accepted source masks. The connection
+between the runtime source scan and the list model remains unformalized.
+[Octal contact theory](../proofs/isabelle/families/xor_rev8/xor_reverse_octal/XOR_Reverse_Octal_Contact.thy)
 
 ## Comma arithmetic and source-cycle release
 

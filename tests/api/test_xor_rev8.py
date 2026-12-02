@@ -92,6 +92,33 @@ def test_budget_and_initial_values() -> None:
         huge.read_digit_band(0, 4097)
 
 
+def test_sparse_contact_value_and_receipt_binding() -> None:
+    seed = int("1000600001000000000001001" + "0" * 120, 8)
+    # The final two ones are too close for the contact source. The bounded
+    # route must retain its exact value even when the attempt is refused.
+    compiler = NumberCompiler(shared_cache=False)
+    fallback = compiler.project(Xor3Rev8TermQuery(40, seed=seed))
+    assert fallback.materialize() == literal(seed, 3, 40)
+    refused = compiler.project(Xor3Rev8TermQuery(40, seed=seed, max_fallback_steps=0))
+    with pytest.raises(BlockContextBudgetExceeded, match="max-fallback-steps"):
+        refused.digit(0)
+
+    seed = int("1000600001" + "0" * 15 + "1" + "0" * 120, 8)
+    expected = literal(seed, 3, 39)
+    term = compiler.project(Xor3Rev8TermQuery(39, seed=seed, max_fallback_steps=0))
+    assert term.materialize() == expected
+    assert isinstance(term.payload, XorRev8TermPayload)
+    receipt = term.payload.term._issued
+    assert receipt is not None
+    width = (seed.bit_length() + 2) // 3
+    object.__setattr__(receipt, "width", width + 1)
+    try:
+        with pytest.raises(ValueError, match="receipt binding changed"):
+            term.read_digit_band(0, 4)
+    finally:
+        object.__setattr__(receipt, "width", width)
+
+
 @pytest.mark.parametrize("radius", (2, 8, 32))
 def test_xor3_equal_edges_do_not_determine_width_or_second_units(radius: int) -> None:
     high, low = "1" * radius, "52" * (radius // 2)
