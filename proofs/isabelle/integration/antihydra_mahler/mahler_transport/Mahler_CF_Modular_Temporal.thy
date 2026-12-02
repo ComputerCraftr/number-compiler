@@ -211,6 +211,85 @@ proof (cases A)
       cf_int_matrix_mod.simps aa bb cc dd mod_mult_self2)
 qed
 
+fun cf_matrix_add :: "int ordered_matrix2 \<Rightarrow> int ordered_matrix2 \<Rightarrow> int ordered_matrix2" where
+  "cf_matrix_add (Ordered_Matrix2 a b c d) (Ordered_Matrix2 e f g h) =
+    Ordered_Matrix2 (a+e) (b+f) (c+g) (d+h)"
+
+lemma cf_modular_product_cong:
+  assumes "cf_int_matrix_mod m A = cf_int_matrix_mod m C"
+    and "cf_int_matrix_mod m B = cf_int_matrix_mod m D"
+  shows "cf_int_matrix_mod m (ordered_matrix2_multiply A B) =
+    cf_int_matrix_mod m (ordered_matrix2_multiply C D)"
+  using assms by (metis cf_int_matrix_mod_product)
+
+lemma cf_scaled_entry_mod25:
+  fixes a x y :: int
+  assumes "x mod 5 = y mod 5"
+  shows "(a + 5*x) mod 25 = (a + 5*y) mod 25"
+proof -
+  have "(5*x) mod 25 = (5*y) mod 25"
+    using assms mod_mult_mult1[of "5::int" x 5] mod_mult_mult1[of "5::int" y 5] by simp
+  then show ?thesis by (rule mod_add_cong[OF refl])
+qed
+
+lemma cf_scaled_matrix_mod25:
+  assumes "cf_int_matrix_mod 5 X = cf_int_matrix_mod 5 Y"
+  shows "cf_int_matrix_mod 25 (cf_matrix_add A (cf_linear 5 0 X)) =
+    cf_int_matrix_mod 25 (cf_matrix_add A (cf_linear 5 0 Y))"
+  using assms by (cases A; cases X; cases Y)
+    (auto intro: cf_scaled_entry_mod25)
+
+lemma cf_context_jet_intertwine:
+  assumes "cf_int_matrix_mod 5 (ordered_matrix2_multiply A F) =
+    cf_int_matrix_mod 5 (ordered_matrix2_multiply G A)"
+  shows "cf_int_matrix_mod 25 (ordered_matrix2_multiply A (cf_unit_jet 1 F)) =
+    cf_int_matrix_mod 25 (ordered_matrix2_multiply (cf_unit_jet 1 G) A)"
+proof -
+  have left: "ordered_matrix2_multiply A (cf_unit_jet 1 F) =
+      cf_matrix_add A (cf_linear 5 0 (ordered_matrix2_multiply A F))"
+    by (cases A; cases F) (simp add: algebra_simps)
+  have right: "ordered_matrix2_multiply (cf_unit_jet 1 G) A =
+      cf_matrix_add A (cf_linear 5 0 (ordered_matrix2_multiply G A))"
+    by (cases A; cases G) (simp add: algebra_simps)
+  show ?thesis unfolding left right by (rule cf_scaled_matrix_mod25[OF assms])
+qed
+
+lemma cf_mod25_context_jets:
+  "cf_int_matrix_mod 25 (ordered_matrix2_multiply (cf_unit_jet 1 E) (cf_unit_jet 1 G)) =
+    cf_int_matrix_mod 25 (cf_unit_jet 1 (cf_matrix_add E G))"
+proof (cases E; cases G)
+  fix a b c d e f g h :: int
+  assume E: "E = Ordered_Matrix2 a b c d" and G: "G = Ordered_Matrix2 e f g h"
+  have aa: "(1+5*a)*(1+5*e)+(5*b)*(5*g) = 1+5*(a+e)+25*(a*e+b*g)" by algebra
+  have bb: "(1+5*a)*(5*f)+(5*b)*(1+5*h) = 5*(b+f)+25*(a*f+b*h)" by algebra
+  have cc: "(5*c)*(1+5*e)+(1+5*d)*(5*g) = 5*(c+g)+25*(c*e+d*g)" by algebra
+  have dd: "(5*c)*(5*f)+(1+5*d)*(1+5*h) = 1+5*(d+h)+25*(c*f+d*h)" by algebra
+  show ?thesis
+    by (simp only: E G cf_int_matrix_mod.simps cf_unit_jet.simps cf_matrix_add.simps
+        ordered_matrix2_multiply.simps mult_1_right aa bb cc dd mod_mult_self2)
+qed
+
+theorem cf_receiving_context_join_mod25:
+  assumes "cf_int_matrix_mod 5 (ordered_matrix2_multiply A F) =
+    cf_int_matrix_mod 5 (ordered_matrix2_multiply G A)"
+  defines "M \<equiv> ordered_matrix2_multiply :: int ordered_matrix2 \<Rightarrow> _"
+  shows "cf_int_matrix_mod 25 (M (M (cf_unit_jet 1 E) A) (M (cf_unit_jet 1 F) B)) =
+    cf_int_matrix_mod 25 (M (cf_unit_jet 1 (cf_matrix_add E G)) (M A B))"
+proof -
+  let ?R = "cf_int_matrix_mod 25"
+  have "?R (M (M (cf_unit_jet 1 E) A) (M (cf_unit_jet 1 F) B)) =
+    ?R (M (cf_unit_jet 1 E) (M (M A (cf_unit_jet 1 F)) B))"
+    by (simp add: M_def ordered_matrix2_multiply_associative)
+  also have "... = ?R (M (cf_unit_jet 1 E) (M (M (cf_unit_jet 1 G) A) B))"
+    unfolding M_def by (intro cf_modular_product_cong[OF refl]
+      cf_modular_product_cong[OF _ refl] cf_context_jet_intertwine[OF assms(1)])
+  also have "... = ?R (M (M (cf_unit_jet 1 E) (cf_unit_jet 1 G)) (M A B))"
+    by (simp add: M_def ordered_matrix2_multiply_associative)
+  also have "... = ?R (M (cf_unit_jet 1 (cf_matrix_add E G)) (M A B))"
+    unfolding M_def by (rule cf_modular_product_cong[OF cf_mod25_context_jets refl])
+  finally show ?thesis .
+qed
+
 lemma cf_unit_jet_power:
   "cf_int_matrix_mod 25 (ordered_matrix2_power (cf_unit_jet 1 A) n) =
     cf_int_matrix_mod 25 (cf_unit_jet (int n) A)"
