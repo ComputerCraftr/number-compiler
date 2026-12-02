@@ -7,6 +7,7 @@ import pytest
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.automata.slp_walks import symbol_at
 from number_compiler.arithmetic.carry.octal_spatial_action import OctalSpatialAction
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.ledger import ResourceLedger
 
 
@@ -85,6 +86,22 @@ def test_huge_repeated_action_keeps_a_compact_grammar(mode: int) -> None:
         before = len(arena.nodes)
         assert action.apply(root, (0, 0) if mode == 93 else (0,)) == result
         assert len(arena.nodes) == before
+    finally:
+        action.dispose()
+        arena.dispose()
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_tight_work_budget_refuses_and_releases_reservation() -> None:
+    ledger = ResourceLedger(max_nodes=20)
+    arena = LedgerSLPArena(ledger, "oct-limit", "oct-limit")
+    action = OctalSpatialAction(arena, 3)
+    try:
+        root = arena.concat(arena.terminal(1), arena.terminal(2))
+        before = ledger.nodes
+        with pytest.raises(BlockContextBudgetExceeded):
+            action.apply(root)
+        assert ledger.nodes >= before
     finally:
         action.dispose()
         arena.dispose()

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.resources.ledger import OwnedMemo
+from number_compiler.resources.owned_memo import LedgerReservation
 
 _SUMMARY_BUILDS = "xor_rev8_spatial_summary_builds"
 _SUMMARY_HITS = "xor_rev8_spatial_summary_hits"
@@ -177,22 +178,29 @@ class OctalSpatialAction:
         # Cache each complete node action before opening its children. A
         # failure can leave reusable completed actions, each with its own
         # ledger reservation, while pending work is released by the context.
-        initial_nodes = len(self.arena.nodes)
-        with self.ledger.reservation(self._scratch_owner, nodes=5 * initial_nodes):
-            tasks = [(root, False)]
+        with LedgerReservation(self.ledger, self._scratch_owner) as reservation:
+            reservation.reserve(nodes=5 * self._state_count)
+            tasks: list[tuple[int, bool]] = []
+
+            def schedule(node_id: int, ready: bool) -> None:
+                reservation.reserve(nodes=1)
+                tasks.append((node_id, ready))
+
+            schedule(root, False)
             while tasks:
                 node_id, ready = tasks.pop()
+                reservation.release(nodes=1)
                 if node_id in self._memo:
                     self.ledger.bump(_SUMMARY_HITS)
                     continue
                 node = self.arena.nodes[node_id]
                 if not ready and node.kind in ("CONCAT", "REPEAT"):
-                    tasks.append((node_id, True))
+                    schedule(node_id, True)
                     if node.kind == "CONCAT":
-                        tasks.append((node.right, False))
-                        tasks.append((node.left, False))
+                        schedule(node.right, False)
+                        schedule(node.left, False)
                     else:
-                        tasks.append((node.child, False))
+                        schedule(node.child, False)
                     continue
                 if node.kind == "EMPTY":
                     summary = self._identity()
