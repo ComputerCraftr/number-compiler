@@ -274,6 +274,84 @@ def check_source_actions(cases: list[tuple[int, int]]) -> None:
                     assert owner.ledger.nodes == owner.ledger.entries == 0
 
 
+def check_adjacent_actions(indices: list[int], boundary: int) -> None:
+    for ordinal, index in enumerate(indices):
+        offset = index - boundary
+        expected = 10**929 + 46 * offset + 3
+        owner = RankFreeCommaTerm(index, shared_cache=False)
+        try:
+            assert owner.read_digit_band(64, 64) == literal_band(expected, 64, 64)
+            original = owner._rational_band
+            assert original is not None
+            if ordinal == 2:
+                assert owner.read_digit_band(80, 64) == literal_band(expected, 80, 64)
+                assert owner._rational_band is original
+                assert owner._rational_refusal == 80
+                continue
+            assert original.inlet == (23 if ordinal == 0 else 4)
+            assert original.settled == 45
+            with (
+                patch(
+                    "number_compiler.sequences.comma.packed_entry_band._rational_action",
+                    side_effect=AssertionError("rebuilt the whole aperture"),
+                ),
+                patch.object(
+                    RankFreeCommaTerm,
+                    "_affine_word",
+                    side_effect=AssertionError("opened a word receiver"),
+                ),
+                patch(
+                    "number_compiler.sequences.comma.rankfree_query_owner.native_decimal_kernel",
+                    side_effect=AssertionError("opened native tile dispatch"),
+                ),
+            ):
+                for start in (80, 96, 112, 128):
+                    assert owner.read_digit_band(start, 64) == literal_band(
+                        expected, start, 64
+                    )
+            assert owner.ledger.counters["comma_decimal_rational_action_hits"] == 4
+            assert owner.ledger.counters["comma_decimal_rational_action_builds"] == 5
+            assert owner._value is None
+            foreign = RankFreeCommaTerm(index + 10, shared_cache=False)
+            try:
+                foreign.read_digit_band(64, 64)
+                foreign._rational_band = owner._rational_band
+                try:
+                    foreign.read_digit_band(144, 64)
+                except PermissionError:
+                    pass
+                else:
+                    raise AssertionError("foreign source preserved adjacent action")
+            finally:
+                foreign.close()
+            final_action = owner._rational_band
+            assert final_action is not None
+            view = final_action.source
+            object.__setattr__(view, "beta", view.beta + 1)
+            try:
+                owner.read_digit_band(144, 64)
+            except PermissionError:
+                pass
+            else:
+                raise AssertionError("changed source preserved adjacent action")
+        finally:
+            owner.close()
+            assert owner.ledger.nodes == owner.ledger.entries == 0
+    leased = RankFreeCommaTerm(indices[0])
+    try:
+        leased.read_digit_band(64, 64)
+        leased.read_digit_band(80, 64)
+        clear_process_cache()
+        try:
+            leased.read_digit_band(96, 64)
+        except PermissionError:
+            pass
+        else:
+            raise AssertionError("adjacent action survived cache generation reset")
+    finally:
+        leased.close()
+
+
 def main() -> None:
     assert os.environ.get("NUMBER_COMPILER_ENABLE_COMMA_RATIONAL") == "1"
     requests = json.load(sys.stdin)
@@ -289,6 +367,7 @@ def main() -> None:
     check_source_actions(
         [(int(index), int(value)) for index, value in requests["actions"]]
     )
+    check_adjacent_actions([int(index) for index in requests["adjacent"]], boundary)
     check_revocation(int(requests["actions"][0][0]), 64, 64)
     print(json.dumps(results))
 

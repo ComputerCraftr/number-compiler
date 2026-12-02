@@ -12,6 +12,7 @@ import pytest
 from devtools.checks.installed_environment import installed_environment
 from tests.support.installed_wheel_fixture import fixture_command, installed_interpreter
 from tests.validation.runtime.comma_decimal_source_cases import (
+    N,
     cartier_case,
     first_wrap_cases,
     rational_operand_motif,
@@ -43,6 +44,17 @@ def test_installed_first_wrap_rational_cuts(
                     tuple(map(str, rational_operand_motif())),
                     tuple(map(str, rational_operand_motif(changed=True))),
                     tuple(map(str, rational_operand_motif(low_digit=1))),
+                ],
+                "adjacent": [
+                    str(N + int("9876543212345678" * 8) * 10**64 + 5 * 10**63 + 1000),
+                    str(N + int("9876543212345678" * 8) * 10**64 + 10**63 + 1000),
+                    str(
+                        N
+                        + int("9876543212345678" * 8) * 10**64
+                        + 5 * 10**63
+                        + 1000
+                        + 10**130
+                    ),
                 ],
             }
         ),

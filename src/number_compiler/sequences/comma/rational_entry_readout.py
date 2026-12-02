@@ -227,16 +227,50 @@ class RationalEntryCut:
         source, entry_high, entry_low = self._operands(
             start, count, charge_work, charge_bits
         )
+        offset_band, borrow = self._normalized_band(
+            source, entry_high, entry_low, count, charge_work, charge_bits, report
+        )
+        inlet = self._seam(
+            source, entry_low, self.beta, charge_work, charge_bits, report
+        )
+        return offset_band, inlet - self.multiplier * borrow
+
+    def _normalized_band(
+        self,
+        source: LiteralQueryCut,
+        entry_high: int,
+        entry_low: tuple[int, int],
+        count: int,
+        charge_work: Charge,
+        charge_bits: Charge,
+        report: Callable[[str, int], None],
+    ) -> tuple[int, int]:
         borrow = self._seam(
             source.with_multiplier(1), entry_low, 0, charge_work, charge_bits, report
         )
         if borrow not in (-1, 0):
             raise AssertionError("normalized Entry offset has an invalid borrow")
-        offset_band = (source.high - entry_high + borrow) % 10**count
-        inlet = self._seam(
-            source, entry_low, self.beta, charge_work, charge_bits, report
+        return (source.high - entry_high + borrow) % 10**count, borrow
+
+    def normalized_band(
+        self,
+        start: int,
+        count: int,
+        *,
+        charge_work: Charge,
+        charge_bits: Charge,
+        report: Callable[[str, int], None],
+    ) -> int | None:
+        """Read normalized source digits when the inlet is already authenticated."""
+        if start + count > self.exponent:
+            return None
+        source, entry_high, entry_low = self._operands(
+            start, count, charge_work, charge_bits
         )
-        return offset_band, inlet - self.multiplier * borrow
+        band, _borrow = self._normalized_band(
+            source, entry_high, entry_low, count, charge_work, charge_bits, report
+        )
+        return band
 
 
 def read_wide_rational_band(

@@ -293,6 +293,39 @@ def _rational_action(
     )
 
 
+def _extend_rational_action(
+    owner: RankFreeCommaTerm, action: RationalBandAction, start: int
+) -> RationalBandAction | None:
+    """Advance a sourced aperture by one word after checking the new seam."""
+    if start != action.start + _WORD_DIGITS:
+        return None
+    view = action.source
+    motif = view.normalized_band(
+        action.start + _APERTURE,
+        _WORD_DIGITS,
+        charge_work=owner._charge,
+        charge_bits=owner._charge_bits,
+        report=owner.ledger.bump,
+    )
+    if motif is None:
+        return None
+    if view.multiplier * motif != action.transfer:
+        return None
+    owner._charge(1)
+    owner._charge_bits(action.transfer.bit_length() + abs(action.inlet).bit_length())
+    next_inlet = (action.transfer + action.inlet) // _WORD_RADIX
+    return RationalBandAction(
+        view,
+        start,
+        action.transfer,
+        next_inlet,
+        action.settled,
+        action.second,
+        action.steady,
+        action.steady,
+    )
+
+
 def read_rational_action(
     owner: RankFreeCommaTerm, view: DecimalView | None, start: int, count: int
 ) -> tuple[int, ...] | None:
@@ -302,7 +335,10 @@ def read_rational_action(
     if owner._decimal_view is not view:
         raise PermissionError("packed action has a foreign rational source")
     retained = owner._rational_band
+    if retained is not None and retained.source is not view:
+        raise PermissionError("packed action has a foreign rational source")
     hit = retained is not None and retained.covers(start, count)
+    extended = False
     if not hit and (
         not 32 <= count <= _APERTURE
         or start % _WORD_DIGITS
@@ -327,7 +363,17 @@ def read_rational_action(
             compiled = None
             try:
                 owner.ledger.bump(keys.COMMA_DECIMAL_RATIONAL_ACTION_CHECKS)
-                candidate = _rational_action(owner, view, start)
+                adjacent = (
+                    retained is not None
+                    and retained.source is view
+                    and start == retained.start + _WORD_DIGITS
+                )
+                candidate = (
+                    _extend_rational_action(owner, retained, start)
+                    if adjacent and retained is not None
+                    else _rational_action(owner, view, start)
+                )
+                extended = adjacent and candidate is not None
                 owner._validate_decimal_cut()
                 compiled = candidate
             finally:
@@ -347,7 +393,7 @@ def read_rational_action(
         owner._charge((count + _WORD_DIGITS - 1) // _WORD_DIGITS)
         result = tuple(retained.read(start, count))
         owner._validate_decimal_cut()
-        if hit:
+        if hit or extended:
             owner.ledger.bump(keys.COMMA_DECIMAL_RATIONAL_ACTION_HITS)
         return result
     finally:
