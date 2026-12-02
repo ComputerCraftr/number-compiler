@@ -60,22 +60,27 @@ def _check_source_context_action() -> None:
     ledger = ResourceLedger()
     with Pow5OrderedBlockSource(ledger) as source:
         block = source.next_block(8, 100)
-        with block.context_action(((0, 1), (1, 2), (3, 3)), (2, 1, 1, 0)) as action:
-            with patch.object(
+        baseline = (2, 1, 1, 0)
+        with (
+            block.context_action(((0, 1), (1, 2)), baseline) as left,
+            block.context_action(((3, 3),), baseline) as right,
+            patch.object(
                 Pow5OrderedBlock,
                 "segment",
                 side_effect=AssertionError("lower source reopened"),
-            ):
-                assert action.project((7, 1, 1, 0)) == (18, 14, 21, 1)
-                assert ledger.counters["mahler_cf_context_actions"] == 1
-                assert ledger.counters["mahler_cf_context_lower_folds"] == 3
-                assert ledger.counters["mahler_cf_context_lift_projections"] == 1
-                try:
-                    action.project((3, 1, 1, 0))
-                except ValueError:
-                    pass
-                else:
-                    raise AssertionError("foreign receiving phase was admitted")
+            ),
+            left.then(right) as action,
+        ):
+            assert action.project((7, 1, 1, 0)) == (18, 14, 21, 1)
+            assert ledger.counters["mahler_cf_context_actions"] == 3
+            assert ledger.counters["mahler_cf_context_lower_folds"] == 3
+            assert ledger.counters["mahler_cf_context_lift_projections"] == 1
+            try:
+                action.project((3, 1, 1, 0))
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("foreign receiving phase was admitted")
     assert ledger.nodes == ledger.entries == 0
 
 

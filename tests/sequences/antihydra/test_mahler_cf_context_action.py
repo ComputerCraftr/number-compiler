@@ -69,6 +69,42 @@ def test_distinct_lifts_reuse_real_source_intervals(
     assert ledger.nodes == ledger.entries == 0
 
 
+def test_context_joins_compose_retained_lower_intervals(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ledger = ResourceLedger()
+    with Pow5OrderedBlockSource(ledger) as source:
+        block = source.next_block(8, 100)
+        baseline = (2, 1, 1, 0)
+        with (
+            block.context_action(((0, 1),), baseline) as left,
+            block.context_action(((1, 2),), baseline) as middle,
+            block.context_action(((3, 3),), baseline) as right,
+            block.context_action(((3, 3),), (7, 1, 1, 0)) as changed,
+        ):
+
+            def forbidden(*_args: object, **_kwargs: object) -> Never:
+                raise AssertionError("a context join reopened its lower intervals")
+
+            monkeypatch.setattr(Pow5OrderedBlock, "segment", forbidden)
+            with (
+                left.then(middle) as prefix,
+                middle.then(right) as suffix,
+                prefix.then(right) as chronological,
+                left.then(suffix) as regrouped,
+            ):
+                for offset in range(5):
+                    context = (2 + 5 * offset, 1, 1, 0)
+                    expected = _literal(context, ("5", "25", "125"))
+                    assert chronological.project(context) == expected
+                    assert regrouped.project(context) == expected
+            with pytest.raises(ValueError, match="chronological"):
+                middle.then(left)
+            with pytest.raises(ValueError, match="baseline"):
+                left.then(changed)
+    assert ledger.nodes == ledger.entries == 0
+
+
 def test_context_order_source_revocation_and_budget() -> None:
     ledger = ResourceLedger()
     with Pow5OrderedBlockSource(ledger) as source:

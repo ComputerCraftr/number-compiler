@@ -17,6 +17,8 @@ from number_compiler.resources.ledger import LedgerReservation
 from number_compiler.resources.metric_keys import antihydra as _keys
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from number_compiler.sequences.antihydra.mahler_pow5_ordered_blocks import (
         Pow5OrderedBlock,
     )
@@ -24,6 +26,8 @@ if TYPE_CHECKING:
 _IDENTITY: MatrixEntries = (1, 0, 0, 1)
 _BASIS: tuple[MatrixEntries, ...] = ((1, 0, 0, -1), (0, 1, 0, 0), (0, 0, 1, 0))
 _ISSUER = object()
+_MAX_INTERVALS = 128
+_MAX_COEFFICIENTS = 4096
 
 
 def _matrix(value: object, name: str) -> MatrixEntries:
@@ -53,6 +57,17 @@ def _multiply(left: MatrixEntries, right: MatrixEntries, modulus: int) -> Matrix
     return cast(
         MatrixEntries, tuple(value % modulus for value in multiply_entries(left, right))
     )
+
+
+def _add_transported(
+    columns: list[list[int]], prefix: MatrixEntries, incoming: Iterable[MatrixEntries]
+) -> None:
+    inverse = _inverse(prefix, 5)
+    for column, change in zip(columns, incoming, strict=True):
+        a, b, c, _ = _multiply(_multiply(prefix, change, 5), inverse, 5)
+        column[0] = (column[0] + a) % 5
+        column[1] = (column[1] + b) % 5
+        column[2] = (column[2] + c) % 5
 
 
 @dataclass(frozen=True, slots=True, init=False)
@@ -132,6 +147,82 @@ class Pow5ContextAction:
         self._block._owner.ledger.bump(_keys.MAHLER_CF_CONTEXT_LIFT_PROJECTIONS)
         return result
 
+    def then(self, following: Pow5ContextAction) -> Pow5ContextAction:
+        """Join chronological actions for the same issued source and context."""
+        if type(following) is not Pow5ContextAction:
+            raise TypeError("context join requires an issued action")
+        self._authenticate()
+        following._authenticate()
+        block = self._block
+        baseline = self._baseline_context
+        if following._block is not block or following._baseline_context != baseline:
+            raise ValueError("context join changes its source or baseline")
+        start, length = self._slices[-1]
+        if following._slices[0][0] < start + length:
+            raise ValueError("context join requires chronological disjoint intervals")
+        slices = self._slices + following._slices
+        if len(slices) > _MAX_INTERVALS or sum(length for _, length in slices) > (
+            _MAX_COEFFICIENTS
+        ):
+            raise ValueError("context join exceeds its interval or coefficient budget")
+        ledger = block._owner.ledger
+        reservation = LedgerReservation(ledger, block._owner._owner)
+        try:
+            reservation.reserve(entries=1, nodes=64 + 2 * len(slices))
+            columns = [list(column) for column in self._columns]
+            _add_transported(
+                columns,
+                self._product,
+                ((a, b, c, -a) for a, b, c in following._columns),
+            )
+            return _publish(
+                block,
+                slices,
+                baseline,
+                _multiply(self._product, following._product, 25),
+                columns,
+                reservation,
+            )
+        except BaseException:
+            reservation.close()
+            raise
+
+
+def _publish(
+    block: Pow5OrderedBlock,
+    slices: tuple[tuple[int, int], ...],
+    baseline: MatrixEntries,
+    product: MatrixEntries,
+    columns: list[list[int]],
+    reservation: LedgerReservation,
+) -> Pow5ContextAction:
+    final_columns = tuple((column[0], column[1], column[2]) for column in columns)
+    binding = (
+        block,
+        block._owner,
+        block._epoch,
+        slices,
+        baseline,
+        product,
+        final_columns,
+        reservation,
+    )
+    result = object.__new__(Pow5ContextAction)
+    for name, value in (
+        ("_block", block),
+        ("_slices", slices),
+        ("_baseline_context", baseline),
+        ("_product", product),
+        ("_columns", final_columns),
+        ("_reservation", reservation),
+        ("_binding", binding),
+        ("_issuer", _ISSUER),
+        ("_closed", False),
+    ):
+        object.__setattr__(result, name, value)
+    block._owner.ledger.bump(_keys.MAHLER_CF_CONTEXT_ACTIONS)
+    return result
+
 
 def issue_context_action(
     block: Pow5OrderedBlock,
@@ -147,7 +238,7 @@ def issue_context_action(
         raise TypeError("context action requires an issued power-of-five block")
     baseline = _matrix(context, "receiving context")
     _inverse(baseline, 25)
-    if type(slices) is not tuple or not 1 <= len(slices) <= 128:
+    if type(slices) is not tuple or not 1 <= len(slices) <= _MAX_INTERVALS:
         raise ValueError("context action requires one to 128 ordered intervals")
     count = block.coefficient_count
     end = 0
@@ -160,7 +251,7 @@ def issue_context_action(
         require_integer(length, "context interval length", 1, count - start)
         end = start + length
         total += length
-    if total > 4096:
+    if total > _MAX_COEFFICIENTS:
         raise ValueError("context action exceeds its coefficient budget")
 
     ledger = block._owner.ledger
@@ -172,43 +263,11 @@ def issue_context_action(
             product = _IDENTITY
             columns = [[0, 0, 0] for _ in range(3)]
             for start, length in slices:
-                prefix = cast(MatrixEntries, tuple(entry % 5 for entry in product))
-                inverse = _inverse(prefix, 5)
-                for index, basis in enumerate(_BASIS):
-                    transported = _multiply(_multiply(prefix, basis, 5), inverse, 5)
-                    for row, coordinate in enumerate(
-                        (transported[0], transported[1], transported[2])
-                    ):
-                        columns[index][row] = (columns[index][row] + coordinate) % 5
+                _add_transported(columns, product, _BASIS)
                 lower = block.segment(start, length).entries
                 ledger.bump(_keys.MAHLER_CF_CONTEXT_LOWER_FOLDS)
                 product = _multiply(product, _multiply(baseline, lower, 25), 25)
-        final_columns = tuple((column[0], column[1], column[2]) for column in columns)
-        binding = (
-            block,
-            block._owner,
-            block._epoch,
-            slices,
-            baseline,
-            product,
-            final_columns,
-            reservation,
-        )
-        result = object.__new__(Pow5ContextAction)
-        for name, value in (
-            ("_block", block),
-            ("_slices", slices),
-            ("_baseline_context", baseline),
-            ("_product", product),
-            ("_columns", final_columns),
-            ("_reservation", reservation),
-            ("_binding", binding),
-            ("_issuer", _ISSUER),
-            ("_closed", False),
-        ):
-            object.__setattr__(result, name, value)
-        ledger.bump(_keys.MAHLER_CF_CONTEXT_ACTIONS)
-        return result
+        return _publish(block, slices, baseline, product, columns, reservation)
     except BaseException:
         reservation.close()
         raise
