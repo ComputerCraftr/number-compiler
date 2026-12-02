@@ -154,12 +154,12 @@ share the existing source authorities and keep the certified fallbacks.
 
 | Lane | Owner and state | Next concrete acceptance case |
 | --- | --- | --- |
-| Decimal reversals | `pow5_zip` on an isolated decimal reversal branch | Transport the actual next carry and chart past the four-station scope or connect a proved selected coefficient to the protected band. Preserve the bounded staircase and million-step controls. |
-| Octal reversals | `mahler_carry` on an isolated octal reversal branch | Use the exact reflected ports in a live guarded read and check the next width and carry. Keep the physical train tests and both dense seed-3 successor failures. |
+| Decimal reversals | `pow5_zip` delivered budgeted six-station reads | Connect a proved selected coefficient to the protected band and preserve the bounded staircase and million-step controls. |
+| Octal reversals | `mahler_carry` reduced contact admission work | Use the exact reflected ports in a live guarded read and check the next width and carry. Keep the physical train tests and both dense seed-3 successor failures. |
 | Power-of-five CF | `pow5_zip` owns the ordered source return | Preserve exact continuants and order. Move mod-5/mod-25 contraction into a complete source-issued band action only after a matched workload wins. Keep the `44` and exponent-35/37 controls. |
 | Antihydra and Mahler | `mahler_carry` owns the carry and source safety return | Issue the next protected strip with both signed receiving seams and apply the independent fractional and ledger admission. Preserve the row-606 rejection. |
 | Collatz | `collatz_transport` owns the physical first-hit route | Check mixed gain and clock on the installed path. Connect weighted and Cartier demands only when the same source action certifies the successor. |
-| Prime and Q19 | `collatz_transport` on an isolated native tile branch | Test altered prime slots and Q19 phase, width and both directional carries before the native leaf. |
+| Prime and Q19 | `collatz_transport` removed warm prime prefix copying and isolated a Q19 successor failure | Test additional altered prime slots and issue Q19's next frame with both directional carries before native reuse. |
 | Comma | Coordinator owns the next-wave handoff to the Entry source owner | Bind rational, packed, and Cartier band reuse to the existing artifact and signed seams. Verify the registered release and distinct mixed cuts. |
 | Fermat and Mersenne | Coordinator owns the next-wave handoff to the periodic quotient owner | Connect ordered coefficient reads to the checked period-7/21 tile with the appropriate cyclic or negacyclic seam. Preserve divisor and proof-receipt scope. |
 
@@ -178,3 +178,14 @@ direct mod-25 contraction ran about 1.5 times as long as the current digit fold
 on the measured widths. The five-block ordered CF opt-in took 5.067 ms versus
 4.713 ms under the default, including admission. Those measurements did not
 justify extending automatic CF dispatch.
+
+The next tranche charged each authenticated decimal station to the source
+ledger. Matched native-wheel cold medians for the six-station controls
+went from 131.0 to 4.21 ms for `2rev10` and 8.14 to 0.84 ms for `5rev10`,
+including admission. The octal scanner now issues the 42 admissible carry
+windows directly. Its source API admission median fell from 818 to 256 μs.
+The general reflected grammar experiment took longer at eight ticks.
+Warm prime projection timing stayed within noise after removing the full
+prefix copies. Q19 sources `101` and `104` share their present frame mask
+and carry, then give next outputs `404` and `1010` at the second tick. The
+different width and carry separate their future actions.
