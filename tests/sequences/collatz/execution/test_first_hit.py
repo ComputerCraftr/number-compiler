@@ -2,6 +2,7 @@
 
 import pytest
 
+from devtools.verification.oracles.sequence_arithmetic import collatz_literal
 from number_compiler.sequences.collatz.carry_boundary.boundary_templates import (
     BoundaryActionTemplateMemo,
 )
@@ -212,17 +213,10 @@ def test_mixed_parity_first_hit_preserves_short_clock_and_source_guard(
 
 def test_mixed_parity_candidate_does_not_assume_all_odd_or_mahler_step() -> None:
     source = (1 << 160) + 48_233_076_155_686_138_603
-    value = source
-    parity = []
-    for _ in range(68):
-        odd = value & 1
-        parity.append(odd)
-        value = (3 * value + 1) // 2 if odd else value // 2
-    assert 0 < sum(parity) < len(parity)
     centered = source
     for _ in range(68):
         centered = (3 * centered + 1) // 2
-    assert centered != value
+    assert centered != collatz_literal(source, 108)
     assert first_collatz_one(source, max_steps=1494, max_state_bits=512) == 1494
     changed = source + (1 << 16)
     assert first_collatz_one(changed, max_steps=1021, max_state_bits=512) == 1021

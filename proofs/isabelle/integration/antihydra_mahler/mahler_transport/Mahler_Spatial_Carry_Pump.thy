@@ -166,9 +166,12 @@ proof -
     using span by (simp flip: power_add)
   have scale: "(15::int)^h = 5^h * 3^h"
     using power_mult_distrib[of "5::int" 3 h] by simp
+  have factor: "5^h * 3^h * int L - 5^h * antihydra_physical_correction h L =
+    5^h * (3^h * int L - antihydra_physical_correction h L)"
+    by (simp only: right_diff_distrib mult.assoc)
   have exact: "(15::int)^h * int L - 5^h * antihydra_physical_correction h L =
     2^h * (5^h * int (antihydra_h_iterate h L))"
-    by (simp only: scale antihydra_physical_correction_def; ring)
+    by (simp only: scale factor antihydra_physical_correction_def; simp add: mult.left_commute)
   show ?thesis unfolding split exact by simp
 qed
 
