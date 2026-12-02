@@ -96,3 +96,23 @@ def test_issued_factor_rejects_foreign_and_mutated_evidence() -> None:
     foreign = object.__new__(FactoredQuotient)
     with pytest.raises(ValueError, match="changed or is foreign"):
         foreign.validate()
+
+
+def test_fraction_free_division_does_not_invert_euclidean_pivots(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import builtins
+
+    from number_compiler.sequences.power_numbers import factored_quotient
+
+    inverse_calls: list[tuple[int, int]] = []
+
+    def count_inverse(base: int, exponent: int, modulus: int) -> int:
+        if exponent == -1:
+            inverse_calls.append((base, modulus))
+        return builtins.pow(base, exponent, modulus)
+
+    monkeypatch.setattr(factored_quotient, "pow", count_inverse, raising=False)
+    result = mersenne_polynomial_quotient(47, (-2, 0, -2, 1))
+    assert result is not None and result.factor == 2351 and result.pivots > 1
+    assert inverse_calls == [(1, (1 << 47) - 1)]
