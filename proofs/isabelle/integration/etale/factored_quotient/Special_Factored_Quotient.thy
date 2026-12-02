@@ -33,8 +33,13 @@ proof -
   have "factor * 1 < factor * cofactor"
     by (rule mult_strict_left_mono[OF assms(3) factor_pos])
   then have factor_less: "factor < n" using assms by simp
-  show ?thesis using assms factor_divides factor_less
-    by (auto simp: prime_nat_iff')
+  show ?thesis
+  proof
+    assume "prime n"
+    then have "factor = 1 \<or> factor = n"
+      using factor_divides by (auto simp: prime_nat_iff)
+    with assms factor_less show False by arith
+  qed
 qed
 
 fun geometric :: "nat \<Rightarrow> int \<Rightarrow> int" where
