@@ -106,3 +106,132 @@ def test_tight_work_budget_refuses_and_releases_reservation() -> None:
         action.dispose()
         arena.dispose()
     assert ledger.nodes == ledger.entries == 0
+
+
+@pytest.mark.parametrize("multiplier", (2, 3))
+def test_reflected_carry_charts_compose_at_the_same_seam(multiplier: int) -> None:
+    randomizer = random.Random(318)
+    ledger = ResourceLedger()
+    arena = LedgerSLPArena(ledger, "oct-reflected", "oct-reflected")
+    action = OctalSpatialAction(arena, multiplier)
+    try:
+        for _ in range(500):
+            pairs = [
+                randomizer.randrange(64) for _ in range(randomizer.randrange(1, 28))
+            ]
+            split = randomizer.randrange(len(pairs) + 1)
+            lower, upper = arena.word(pairs[:split]), arena.word(pairs[split:])
+            root = arena.concat(lower, upper)
+            reversed_pairs = [(pair % 8) * 8 + pair // 8 for pair in reversed(pairs)]
+            for first in range(multiplier):
+                for second in range(multiplier):
+                    result = action.apply_reflected(root, (first,), (second,))
+                    expected, outgoing, extent = literal(pairs, multiplier, (first,))
+                    reflected, reverse_out, reverse_extent = literal(
+                        reversed_pairs, multiplier, (second,)
+                    )
+                    assert (result.forward.carry, result.forward.extent) == (
+                        outgoing,
+                        extent,
+                    )
+                    assert (result.reflected.carry, result.reflected.extent) == (
+                        reverse_out,
+                        reverse_extent,
+                    )
+                    assert list(arena.materialize(result.forward.root)) == expected
+                    assert list(arena.materialize(result.reflected.root)) == reflected
+                    right = action.apply_reflected(upper, (first,), (second,))
+                    left = action.apply_reflected(
+                        lower, (first,), right.reflected.carry
+                    )
+                    assert left.reflected.carry == result.reflected.carry
+                    assert (
+                        list(arena.materialize(right.reflected.root))
+                        + list(arena.materialize(left.reflected.root))
+                        == reflected
+                    )
+            before = ledger.counters["xor_rev8_spatial_reflection_builds"]
+            action.apply_reflected(root)
+            assert ledger.counters["xor_rev8_spatial_reflection_builds"] == before
+    finally:
+        action.dispose()
+        arena.dispose()
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_reflected_action_keeps_astronomical_repeat_compact() -> None:
+    ledger = ResourceLedger()
+    arena = LedgerSLPArena(ledger, "oct-reflected-large", "oct-reflected")
+    action = OctalSpatialAction(arena, 3)
+    try:
+        motif = (7, 12, 51, 4, 33, 18, 62, 25)
+        root = arena.repeat(arena.word(motif), 2**258)
+        result = action.apply_reflected(root, (1,), (2,))
+        assert arena.nodes[result.forward.root].length == 8 * 2**258
+        assert arena.nodes[result.reflected.root].length == 8 * 2**258
+        literal_forward = literal(list(motif) * 12, 3, (1,))[0]
+        mirror = [(pair % 8) * 8 + pair // 8 for pair in reversed(motif)]
+        literal_reflected = literal(mirror * 12, 3, (2,))[0]
+        assert [
+            symbol_at(arena, result.forward.root, i) for i in range(96)
+        ] == literal_forward
+        assert [
+            symbol_at(arena, result.reflected.root, i) for i in range(96)
+        ] == literal_reflected
+        builds = ledger.counters["xor_rev8_spatial_reflection_builds"]
+        assert action.apply_reflected(root, (1,), (2,)) == result
+        assert ledger.counters["xor_rev8_spatial_reflection_builds"] == builds
+    finally:
+        action.dispose()
+        arena.dispose()
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_reflected_action_rejects_a_foreign_carry_before_either_sweep() -> None:
+    ledger = ResourceLedger()
+    arena = LedgerSLPArena(ledger, "oct-reflected-guard", "oct-reflected")
+    action = OctalSpatialAction(arena, 3)
+    try:
+        root = arena.word((7, 25, 42))
+        with pytest.raises(ValueError, match="carry"):
+            action.apply_reflected(root, (0,), (3,))
+        assert "xor_rev8_spatial_summary_builds" not in ledger.counters
+    finally:
+        action.dispose()
+        arena.dispose()
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_paired_products_preserve_both_directional_carries() -> None:
+    pairs = [11, 29, 53, 4, 7, 35, 2]
+    reflected_pairs = [(pair % 8) * 8 + pair // 8 for pair in reversed(pairs)]
+    ledger = ResourceLedger()
+    arena = LedgerSLPArena(ledger, "oct-reflected-paired", "oct-reflected")
+    action = OctalSpatialAction(arena, 93)
+    try:
+        root = arena.word(pairs)
+        for c9 in range(9):
+            for c3 in range(3):
+                for reverse_c9 in range(9):
+                    for reverse_c3 in range(3):
+                        forward = (c9, c3)
+                        reverse = (reverse_c9, reverse_c3)
+                        result = action.apply_reflected(root, forward, reverse)
+                        expected, outgoing, extent = literal(pairs, 93, forward)
+                        other, other_outgoing, other_extent = literal(
+                            reflected_pairs, 93, reverse
+                        )
+                        assert list(arena.materialize(result.forward.root)) == expected
+                        assert (result.forward.carry, result.forward.extent) == (
+                            outgoing,
+                            extent,
+                        )
+                        assert list(arena.materialize(result.reflected.root)) == other
+                        assert (result.reflected.carry, result.reflected.extent) == (
+                            other_outgoing,
+                            other_extent,
+                        )
+    finally:
+        action.dispose()
+        arena.dispose()
+    assert ledger.nodes == ledger.entries == 0

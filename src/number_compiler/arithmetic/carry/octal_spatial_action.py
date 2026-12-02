@@ -6,12 +6,15 @@ from dataclasses import dataclass
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.resources.ledger import OwnedMemo
+from number_compiler.resources.lifecycle import cleanup_all
 from number_compiler.resources.owned_memo import LedgerReservation
 
 _SUMMARY_BUILDS = "xor_rev8_spatial_summary_builds"
 _SUMMARY_HITS = "xor_rev8_spatial_summary_hits"
 _LEAF_ACTIONS = "xor_rev8_spatial_leaf_actions"
 _REPEAT_CARRY_ROWS = "xor_rev8_spatial_repeat_carry_rows"
+_REFLECTION_BUILDS = "xor_rev8_spatial_reflection_builds"
+_REFLECTION_HITS = "xor_rev8_spatial_reflection_hits"
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,6 +24,14 @@ class OctalBlockResult:
     root: int
     carry: tuple[int, ...]
     extent: int
+
+
+@dataclass(frozen=True, slots=True)
+class OctalReflectedResult:
+    """Outputs in the units-first and reflected sweep charts, respectively."""
+
+    forward: OctalBlockResult
+    reflected: OctalBlockResult
 
 
 _Summary = tuple[OctalBlockResult, ...]
@@ -55,6 +66,7 @@ class OctalSpatialAction:
         self._scratch_owner = self.ledger.register(
             f"xor-octal-block-work-{multiplier}", "temporary_work"
         )
+        self._reflections: OwnedMemo[int, int] | None = None
 
     @property
     def _state_count(self) -> int:
@@ -216,5 +228,68 @@ class OctalSpatialAction:
                 self.ledger.bump(_SUMMARY_BUILDS)
         return self._memo[root][state]
 
+    def apply_reflected(
+        self,
+        root: int,
+        forward_inlet: tuple[int, ...] = (0,),
+        reflected_inlet: tuple[int, ...] = (0,),
+    ) -> OctalReflectedResult:
+        """Compose both directional carries over the same aligned source block.
+
+        The reflected result is in reverse-column order. Its input is the
+        original aligned block traversed backwards with each digit pair
+        swapped. Callers apply the physical overflow and trim after joining
+        both charts.
+        """
+        self._state(forward_inlet)
+        self._state(reflected_inlet)
+        forward = self.apply(root, forward_inlet)
+        if self._reflections is None:
+            owner = self.ledger.register(
+                f"xor-octal-reflections-{self.multiplier}", "xor_octal_actions"
+            )
+            self._reflections = OwnedMemo(self.ledger, owner, nodes_per_entry=1)
+        memo = self._reflections
+        with LedgerReservation(self.ledger, self._scratch_owner) as reservation:
+            pending: list[tuple[int, bool]] = []
+
+            def schedule(node_id: int, ready: bool) -> None:
+                reservation.reserve(nodes=1)
+                pending.append((node_id, ready))
+
+            schedule(root, False)
+            while pending:
+                node_id, ready = pending.pop()
+                reservation.release(nodes=1)
+                if node_id in memo:
+                    self.ledger.bump(_REFLECTION_HITS)
+                    continue
+                node = self.arena.nodes[node_id]
+                if not ready and node.kind in ("CONCAT", "REPEAT"):
+                    schedule(node_id, True)
+                    if node.kind == "CONCAT":
+                        schedule(node.right, False)
+                        schedule(node.left, False)
+                    else:
+                        schedule(node.child, False)
+                    continue
+                if node.kind == "EMPTY":
+                    result = self.arena.empty()
+                elif node.kind == "TERM":
+                    x, y = divmod(node.symbol, 8)
+                    result = self.arena.terminal(8 * y + x)
+                elif node.kind == "CONCAT":
+                    result = self.arena.concat(memo[node.right], memo[node.left])
+                elif node.kind == "REPEAT":
+                    result = self.arena.repeat(memo[node.child], node.count)
+                else:
+                    raise ValueError("unknown paired SLP node kind")
+                memo[node_id] = result
+                self.ledger.bump(_REFLECTION_BUILDS)
+        return OctalReflectedResult(forward, self.apply(memo[root], reflected_inlet))
+
     def dispose(self) -> None:
-        self._memo.dispose()
+        cleanups = [self._memo.dispose]
+        if self._reflections is not None:
+            cleanups.append(self._reflections.dispose)
+        cleanup_all(cleanups)
