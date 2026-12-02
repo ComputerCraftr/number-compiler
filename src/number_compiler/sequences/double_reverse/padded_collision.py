@@ -116,14 +116,16 @@ def _check_emitter(ledger: ResourceLedger) -> None:
 
 
 def admit_contact_source(
-    digits: tuple[int, ...], phase: int, ledger: ResourceLedger, scratch_owner: int
+    digits: tuple[int, ...],
+    phase: int,
+    mover: int,
+    ledger: ResourceLedger,
+    scratch_owner: int,
 ) -> PaddedContactSource | None:
     """Check the complete ordered source, including ends and each train join."""
     lo, hi = 4, len(digits) - 4
-    # Do not scan a nonmatching family of strips to find an arbitrary island.
-    if lo >= hi or digits[lo] not in (0, BACKGROUND):
+    if mover >= hi or digits[mover] != _MOVER[0]:
         return None
-    mover = background_end(digits, lo, hi)
     ledger.bump(keys.REFLECTED_STRIP_CONTACT_SOURCE_DIGITS, mover - lo)
     if not matches(digits, mover, _MOVER, hi):
         return None

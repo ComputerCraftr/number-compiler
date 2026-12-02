@@ -91,8 +91,8 @@ a wider band or the whole word continue through the exact evaluator.
 ### Padded packet contacts and staircase cuts
 
 In the padded, units-first drawing for `2rev10`, the digit packet `0792`
-moves four columns in four ticks while `51666648` stays in place. A contact turns the
-stationary packet into `514851485148` and sends the moving packet on
+moves four columns in four ticks while `51666648` stays in place. A contact
+turns the stationary packet into `514851485148` and sends the moving packet on
 toward the next station. On a checked source with stations 258 columns
 apart, the two approach gaps alternate, giving 65 and 66 four-tick blocks
 between contacts. The band reader can jump directly to the requested
@@ -111,15 +111,24 @@ train cannot change that edge clock. Gaps of one or three columns can
 produce extra movers and use the exact fallback.
 [Five-reversal trim and contact controls](../../tests/sequences/five_reverse/test_padded_train.py)
 
-The source checks the actual decimal borders, ordered packets, and gaps.
-A read uses the shortcut only when every input that can influence the
-requested band lies in the checked strip. In particular, a repeating
-ten-digit staircase can supply a band whose inputs all lie inside that
-strip. Its ring period and short terminal powers do not determine which
-digits arrive at an open contact. At the first staircase digit, for
-example, a left inlet of `33` produces `5` where a cyclic inlet of
-`10` produces `2`. An arbitrary staircase phase and a staircase-to-train
-join still need a source action.
+Both families can also read where the leading edge of a ten-digit
+staircase reaches two stations. Ahead of the moving edge, changes from
+the staircase have yet to arrive, so the next two digits come from the
+checked stationary source. Across a clear gap, the ten digits on the
+edge reach a fixed response. The reader can skip the rest of that gap,
+then pass the actual station digits into the action. The second station
+receives the state left by the first. The guard admits exactly two
+stations and requires the entire
+input interval of the requested band to lie inside the checked strip.
+It covers the leading edge and the region ahead. The slower wake uses
+the exact fallback.
+[Installed two-station controls](../../tests/validation/reversal/test_installed_open_staircase.py)
+
+A repeating ten-digit staircase also has cyclic terminal cuts in
+`2rev10`. The open contact uses different boundary digits. At the
+first staircase digit, for example, a left inlet of `33` produces `5`
+where a cyclic inlet of `10` produces `2`. Arbitrary cyclic phases
+still need a compact decoder.
 [Contact and boundary controls](../../tests/sequences/double_reverse/test_padded_collision.py) ·
 [Independent cycle check](../../tests/validation/reversal/staircase_cycle_oracle.cpp)
 

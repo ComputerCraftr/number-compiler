@@ -119,6 +119,86 @@ def double_case() -> tuple[DoubleReverseTermQuery, int, tuple[int, ...]]:
     )
 
 
+def front_source(multiplier: int, begin: int, extra: int, *, first: bool) -> int:
+    # Build the units-first word without converting a million-digit decimal
+    # literal. The two source stations are separated by an even number of threes.
+    station = "51666648" if multiplier == 2 else "84615"
+    gap = 250 if multiplier == 2 else 254
+    high = "1733" if multiplier == 2 else "1"
+    value = int(high + "3" * 50 + station[::-1])
+    value = append_background(value, gap + 2 * extra)
+    middle = station[::-1] if first else "3" * len(station)
+    value = value * 10 ** len(station) + int(middle)
+    value = append_background(value, 22)
+    value = value * 10**10 + 1_234_567_89
+    if multiplier == 2:
+        return append_background(value, begin - 4) * 10_000 + 3342
+    return append_background(value, begin - 9) * 10**9 + 76_669_215
+
+
+def front_literal(
+    multiplier: int, *, first: bool
+) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    value = front_source(multiplier, 400, 0, first=first)
+    trims: list[int] = []
+    for _ in range(143):
+        before = str(value)
+        odd = multiplier * int(before[::-1])
+        if multiplier == 5:
+            trims.append(len(before) + 1 - len(str(odd)))
+        value = multiplier * int(str(odd)[::-1])
+    if multiplier == 2:
+        origin = (143 + 1) // 2
+        raw_station = 400 + 290
+    else:
+        pattern = tuple(trims[:6])
+        assert all(shift == pattern[index % 6] for index, shift in enumerate(trims))
+        origin = sum(trims)
+        raw_station = 400 + 291
+    result = str(value)[::-1]
+    return tuple(
+        map(int, result[raw_station - origin : raw_station - origin + 12])
+    ), tuple(trims[:6])
+
+
+def front_case(
+    multiplier: int,
+) -> tuple[DoubleReverseTermQuery | FiveReverseTermQuery, int, tuple[int, ...]]:
+    expected, pattern = front_literal(multiplier, first=True)
+    no_first, _ = front_literal(multiplier, first=False)
+    if multiplier == 2:
+        assert expected == tuple(map(int, "116666483333"))
+        assert no_first == tuple(map(int, "139766483333"))
+    else:
+        assert expected == tuple(map(int, "226153333333"))
+        assert no_first == tuple(map(int, "374253333333"))
+
+    # The guarded gap transfer fixes the ten-digit front before reaching the
+    # second station. Its input sees the same parity-aligned stationary gap as
+    # the literal fixture, with one million extra physical ticks.
+    extra = 500_000
+    begin = 40 if multiplier == 2 else 340_000
+    pairs = 143 + extra
+    ticks = 2 * pairs
+    seed = front_source(multiplier, begin, extra, first=True)
+    query: DoubleReverseTermQuery | FiveReverseTermQuery
+    if multiplier == 2:
+        raw = begin + 290 + 2 * extra
+        start = raw - (pairs + 1) // 2
+        query = DoubleReverseTermQuery(
+            ticks, seed=seed, max_steps=ticks, max_state_bits=8_000_000
+        )
+    else:
+        cycles, tail = divmod(pairs, len(pattern))
+        origin = cycles * sum(pattern) + sum(pattern[:tail])
+        raw = begin + 291 + 2 * extra
+        start = raw - origin
+        query = FiveReverseTermQuery(
+            ticks, seed=seed, max_steps=ticks, max_state_bits=8_000_000
+        )
+    return query, start, expected
+
+
 def block_dense_paths(stack: ExitStack, five: bool) -> None:
     blocked: tuple[tuple[type, str], ...]
     if five:
@@ -155,9 +235,17 @@ def main() -> None:
         assert (
             Path(extension.origin).resolve().is_relative_to(Path(sys.prefix).resolve())
         )
-    five = sys.argv[2:] == ["five"]
+    choice = sys.argv[2] if len(sys.argv) > 2 else "double"
+    front = choice.startswith("front-")
+    five = choice in ("five", "front-five")
     clock = perf_counter()
-    query, start, expected = five_case() if five else double_case()
+    query, start, expected = (
+        front_case(5 if five else 2)
+        if front
+        else five_case()
+        if five
+        else double_case()
+    )
     compiler = NumberCompiler(shared_cache=False)
     setup = perf_counter() - clock
     try:
@@ -180,16 +268,29 @@ def main() -> None:
             assert after is not None
             checked = dict(acquired.construction.reflected_strip_work or ())
             work = dict(after.construction.reflected_strip_work or ())
-            assert work["contact_admissions"] == 1
-            assert work["contact_band_hits"] == 2
-            assert work["contact_local_cells"] == checked["contact_local_cells"]
-            if five:
+            if front:
+                assert work["front_admissions"] == 1
+                assert work["front_band_hits"] == 2
+                assert work["front_fixed_returns"] >= 2
+                assert work["front_fixed_returns"] == checked["front_fixed_returns"]
+                assert work["front_source_digits"] == checked["front_source_digits"]
                 assert (
-                    work["contact_packed_digits"] == work["contact_source_digits"] + 1
+                    0 <= work["front_local_cells"] - checked["front_local_cells"] <= 50
                 )
             else:
-                issued = dict(before.construction.reflected_strip_work or ())
-                assert checked["contact_local_cells"] == issued["contact_local_cells"]
+                assert work["contact_admissions"] == 1
+                assert work["contact_band_hits"] == 2
+                assert work["contact_local_cells"] == checked["contact_local_cells"]
+                if five:
+                    assert (
+                        work["contact_packed_digits"]
+                        == work["contact_source_digits"] + 1
+                    )
+                else:
+                    issued = dict(before.construction.reflected_strip_work or ())
+                    assert (
+                        checked["contact_local_cells"] == issued["contact_local_cells"]
+                    )
             assert not after.construction.native_reverse_work
             assert not after.construction.five_reverse_work
             print(

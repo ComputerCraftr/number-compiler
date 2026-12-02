@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from number_compiler.arithmetic.automata.padded_contacts import background_end
 from number_compiler.arithmetic.automata.reflected_translation import (
     analyze_translating_strip,
     translated_source_range,
@@ -12,6 +13,10 @@ from number_compiler.arithmetic.contracts.block_effect import BlockContextBudget
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.resources.metric_keys import arithmetic_automata as _policy_keys
 from number_compiler.resources.metric_keys import double_reverse as keys
+from number_compiler.sequences.double_reverse.open_staircase import (
+    DoubleOpenStaircase,
+    issue_open_staircase,
+)
 from number_compiler.sequences.double_reverse.padded_collision import (
     PaddedContactSource,
     admit_contact_source,
@@ -32,8 +37,36 @@ from number_compiler.sequences.double_reverse.temporal_hashlife_types import (
 
 if TYPE_CHECKING:
     from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
+    from number_compiler.sequences.double_reverse.source_adapter import (
+        DoubleReverseSource,
+    )
     from number_compiler.sequences.double_reverse.temporal_hashlife import (
         DoubleReverseTemporalHashlife,
+    )
+
+
+def source_strip_binding(source: DoubleReverseSource) -> tuple[object, ...]:
+    """Snapshot the admitted physical source and composed spatial ports."""
+    contact = source.open_staircase
+    front = (
+        (
+            contact.phase,
+            contact.front.begin,
+            contact.front.stations,
+            contact.front.legs,
+        )
+        if contact is not None
+        else None
+    )
+    return (
+        source.issuer,
+        source.seed,
+        source.root,
+        source.translating_phase,
+        source.defect_edge,
+        source.padded_contact,
+        source.staircase,
+        front,
     )
 
 
@@ -49,13 +82,30 @@ def admit_source_strip(term: DoubleReverseTerm) -> None:
     phase = edge_phase((digits[-1], digits[-2]), (digits[1], digits[0]))
     if phase is None:
         return
+    first = background_end(digits, 4, len(digits) - 4)
     try:
-        contact = admit_contact_source(digits, phase, term._ledger, term._scratch_owner)
+        contact = admit_contact_source(
+            digits, phase, first, term._ledger, term._scratch_owner
+        )
     except BlockContextBudgetExceeded:
         contact = None
     if contact is not None:
         object.__setattr__(term._source, "padded_contact", contact)
         term._ledger.bump(_policy_keys.REFLECTED_STRIP_CONTACT_ADMISSIONS)
+        return
+    try:
+        with term._ledger.reservation(term._scratch_owner, entries=16, nodes=384):
+            front = issue_open_staircase(digits, phase, first, term._ledger)
+            if front is not None:
+                term._ledger.reserve(
+                    term._scratch_owner, entries=1, nodes=front.retained_nodes
+                )
+    except BlockContextBudgetExceeded:
+        front = None
+    if front is not None:
+        object.__setattr__(term._source, "open_staircase", front)
+        term._ledger.bump(_policy_keys.REFLECTED_STRIP_FRONT_SOURCE_DIGITS, first - 4)
+        term._ledger.bump(_policy_keys.REFLECTED_STRIP_FRONT_ADMISSIONS)
         return
     staircase = admit_staircase(digits, phase, term._ledger)
     if staircase is not None:
@@ -166,12 +216,8 @@ def translated_stencil(
     """Read a point while the source-issued transfer covers its physical cut."""
     protected = _padded_source_cut(term, position, 1)
     if protected is not None:
-        phase, width, (digit,), contact = protected
-        term._ledger.bump(
-            _policy_keys.REFLECTED_STRIP_CONTACT_DIGIT_HITS
-            if contact
-            else _policy_keys.REFLECTED_STRIP_STAIRCASE_DIGIT_HITS
-        )
+        phase, width, (digit,) = protected
+        _record_padded_hit(term, band=False)
         return _issued_stencil(term, position, phase, width, digit)
     result = _source_cut(term, position, 1)
     if result is None:
@@ -209,13 +255,9 @@ def translated_band(
     """Read the whole demanded band ahead of child or endpoint construction."""
     protected = _padded_source_cut(term, start, count)
     if protected is not None:
-        _, _, digits, contact = protected
+        _, _, digits = protected
         term._adapter.temporal_hashlife.scoped_handle(term._source.root)
-        term._ledger.bump(
-            _policy_keys.REFLECTED_STRIP_CONTACT_BAND_HITS
-            if contact
-            else _policy_keys.REFLECTED_STRIP_STAIRCASE_BAND_HITS
-        )
+        _record_padded_hit(term, band=True)
         term._ledger.bump(_policy_keys.REFLECTED_STRIP_BAND_DIGITS, count)
         return digits
     result = _source_cut(term, start, count)
@@ -232,10 +274,27 @@ def translated_band(
     return digits
 
 
+def _record_padded_hit(term: DoubleReverseTerm, *, band: bool) -> None:
+    if term._source.padded_contact is not None:
+        digit_key = _policy_keys.REFLECTED_STRIP_CONTACT_DIGIT_HITS
+        band_key = _policy_keys.REFLECTED_STRIP_CONTACT_BAND_HITS
+    elif term._source.open_staircase is not None:
+        digit_key = _policy_keys.REFLECTED_STRIP_FRONT_DIGIT_HITS
+        band_key = _policy_keys.REFLECTED_STRIP_FRONT_BAND_HITS
+    else:
+        digit_key = _policy_keys.REFLECTED_STRIP_STAIRCASE_DIGIT_HITS
+        band_key = _policy_keys.REFLECTED_STRIP_STAIRCASE_BAND_HITS
+    term._ledger.bump(band_key if band else digit_key)
+
+
 def _padded_source_cut(
     term: DoubleReverseTerm, start: int, count: int
-) -> tuple[int, int, tuple[int, ...], bool] | None:
-    source = term._source.padded_contact or term._source.staircase
+) -> tuple[int, int, tuple[int, ...]] | None:
+    source = (
+        term._source.padded_contact
+        or term._source.open_staircase
+        or term._source.staircase
+    )
     if source is None:
         return None
     pairs = term.generation // 2
@@ -252,20 +311,23 @@ def _padded_source_cut(
         or term._adapter.width_bits(width) > term.max_state_bits
     ):
         return None
-    contact = isinstance(source, PaddedContactSource)
-    work = (160 if contact else 30) + count
+    work = (
+        160 if isinstance(source, (PaddedContactSource, DoubleOpenStaircase)) else 30
+    ) + count
+    digits: tuple[int, ...] | None
     try:
         with term._ledger.reservation(term._scratch_owner, entries=work, nodes=work):
-            digits = (
-                padded_band(source, pairs, raw, count, term._ledger)
-                if isinstance(source, PaddedContactSource)
-                else staircase_band(source, pairs, raw, count, term._ledger)
-            )
+            if isinstance(source, PaddedContactSource):
+                digits = padded_band(source, pairs, raw, count, term._ledger)
+            elif isinstance(source, DoubleOpenStaircase):
+                digits = source.read(pairs, raw, count, term._ledger)
+            else:
+                digits = staircase_band(source, pairs, raw, count, term._ledger)
     except BlockContextBudgetExceeded:
         return None
     if digits is None:
         return None
-    return source.phase, width, digits, contact
+    return source.phase, width, digits
 
 
 def read_digit_band(term: DoubleReverseTerm, start: int, count: int) -> tuple[int, ...]:

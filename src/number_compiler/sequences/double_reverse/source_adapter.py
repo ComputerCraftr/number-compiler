@@ -52,6 +52,7 @@ DOUBLE_REVERSE_SOURCE_IMAGE_VERSION: Final[str] = "decimal-2rev-source-image-v1"
 
 
 if TYPE_CHECKING:
+    from .open_staircase import DoubleOpenStaircase
     from .padded_collision import PaddedContactSource
     from .staircase_ring import StaircaseSource
 
@@ -80,6 +81,7 @@ class DoubleReverseSource:
     defect_edge: tuple[int, int, int, int] | None = None
     padded_contact: PaddedContactSource | None = None
     staircase: StaircaseSource | None = None
+    open_staircase: DoubleOpenStaircase | None = None
 
     @property
     def has_guarded_band(self) -> bool:
@@ -88,6 +90,7 @@ class DoubleReverseSource:
             or self.defect_edge is not None
             or self.padded_contact is not None
             or self.staircase is not None
+            or self.open_staircase is not None
         )
 
 
@@ -965,12 +968,21 @@ class DoubleReverseSourceAdapter:
     def _reverse_memo(self) -> OwnedMemo[int, int]:
         return self._reverse_owner
 
+    def _release_open_staircase(self) -> None:
+        front = self.source.open_staircase
+        if front is not None:
+            self.ledger.release(
+                self.scratch_owner, entries=1, nodes=front.retained_nodes
+            )
+            object.__setattr__(self.source, "open_staircase", None)
+
     def dispose(self) -> None:
         if self._cleanup_complete:
             return
         self._closed = True
         cleanup_all(
             (
+                self._release_open_staircase,
                 self.temporal_hashlife.dispose_audit_contract,
                 *tuple(memo.dispose for memo in self.projector_memos),
                 self._reverse_owner.dispose,

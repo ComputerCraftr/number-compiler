@@ -1,0 +1,177 @@
+"""A bounded leading front crossing two authenticated stationary packets."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from typing import NamedTuple
+
+from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.resources.metric_keys import arithmetic_automata as keys
+
+from .padded_contacts import (
+    CLEAR,
+    background_end,
+    digit_word,
+    matches,
+    padded_sheet,
+    piece,
+    require_padded_word,
+)
+
+_STAIRCASE = digit_word("9876543210")
+_WIDTH = len(_STAIRCASE)
+_QUIET_PORT = CLEAR * 2
+_RETURN_CHECK = 16
+
+
+class _FrontLeg(NamedTuple):
+    begin: int
+    end: int | None
+    station: int | None
+    inlet: bytes
+    outlet: bytes
+    outlet_after: int
+
+
+@dataclass(frozen=True, slots=True)
+class PaddedFront:
+    """The ordered spatial portals and their composed front transfers."""
+
+    begin: int
+    stations: tuple[int, int]
+    legs: tuple[_FrontLeg, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class PaddedFrontLaw:
+    cell: Callable[[int, int, int], int]
+    station: bytes
+
+    def _step(self, frame: bytes, port: bytes, ledger: ResourceLedger) -> bytes:
+        inputs = frame + port
+        ledger.bump(keys.REFLECTED_STRIP_FRONT_LOCAL_CELLS, _WIDTH)
+        return bytes(
+            self.cell(a, b, c)
+            for a, b, c in zip(inputs, inputs[1:], inputs[2:], strict=False)
+        )
+
+    def _port(self, position: int, pair: int, station: int | None) -> bytes:
+        if station is None:
+            return _QUIET_PORT
+        offset = position + 2 * pair + _WIDTH - station
+        return bytes((piece(self.station, offset), piece(self.station, offset + 1)))
+
+    def _leg(
+        self,
+        position: int,
+        begin: int,
+        end: int | None,
+        station: int | None,
+        inlet: bytes,
+        ledger: ResourceLedger,
+    ) -> _FrontLeg | None:
+        length = end - begin if end is not None else _RETURN_CHECK + 1
+        if station is None:
+            checked = min(length, _RETURN_CHECK)
+        else:
+            # A station can appear in the two-column port only while it
+            # crosses that finite word. The following gap gets its own port.
+            checked = length
+        frame = inlet
+        for elapsed in range(checked):
+            following = self._step(
+                frame, self._port(position, begin + elapsed, station), ledger
+            )
+            if station is None and following == frame:
+                ledger.bump(keys.REFLECTED_STRIP_FRONT_FIXED_RETURNS)
+                return _FrontLeg(begin, end, station, inlet, frame, elapsed)
+            frame = following
+        if end is None or checked < length:
+            return None
+        return _FrontLeg(begin, end, station, inlet, frame, checked)
+
+    def issue(
+        self, digits: Sequence[int], begin: int, end: int, ledger: ResourceLedger
+    ) -> PaddedFront | None:
+        """Authenticate the staircase, two stations, and every clear join."""
+        if begin + _WIDTH >= end:
+            return None
+        word = bytes(digits[begin : begin + _WIDTH])
+        if word not in _STAIRCASE + _STAIRCASE:
+            return None
+        # A leading 3 of the staircase can be absorbed by the caller's
+        # clear-prefix scan. Use the earlier, equally exact chart when
+        # the rotation ends in the indistinguishable background digit.
+        if begin and digits[begin - 1] == CLEAR[0] and word[-1:] == CLEAR:
+            begin -= 1
+            word = CLEAR + word[:-1]
+        first = background_end(digits, begin + _WIDTH, end)
+        station_width = len(self.station)
+        if not matches(digits, first, self.station, end):
+            return None
+        second = background_end(digits, first + station_width, end)
+        if (
+            second - first < station_width + 4
+            or not matches(digits, second, self.station, end)
+            or background_end(digits, second + station_width, end) != end
+        ):
+            return None
+        ledger.bump(keys.REFLECTED_STRIP_FRONT_SOURCE_DIGITS, end - begin)
+        # No staircase signal can reach raw columns beyond begin + 2*t + 9
+        # at pair t. In this exterior, stationary packets are therefore the
+        # exact inlet. Their two-column stencils are disjoint at every step.
+        require_padded_word(
+            padded_sheet(self.station + _QUIET_PORT, self.cell, ledger), self.station
+        )
+        legs: list[_FrontLeg] = []
+        cursor = 0
+        for station in (first, second):
+            offset = station - begin - _WIDTH
+            enters, leaves = offset // 2, (offset + station_width + 1) // 2
+            quiet = self._leg(begin, cursor, enters, None, word, ledger)
+            if quiet is None:
+                return None
+            crossing = self._leg(begin, enters, leaves, station, quiet.outlet, ledger)
+            assert crossing is not None
+            legs.extend((quiet, crossing))
+            cursor, word = leaves, crossing.outlet
+        tail = self._leg(begin, cursor, None, None, word, ledger)
+        if tail is None:
+            return None
+        legs.append(tail)
+        return PaddedFront(begin, (first, second), tuple(legs))
+
+    def read(
+        self,
+        source: PaddedFront,
+        pairs: int,
+        raw_start: int,
+        count: int,
+        ledger: ResourceLedger,
+    ) -> tuple[int, ...] | None:
+        """Read the leading characteristic and exact untouched right portal."""
+        front = source.begin + 2 * pairs
+        if raw_start < front:
+            return None
+        for leg in source.legs:
+            if leg.end is None or pairs < leg.end:
+                break
+        else:
+            raise ArithmeticError("padded front has no final action")
+        if pairs - leg.begin >= leg.outlet_after:
+            frame = leg.outlet
+        else:
+            frame = leg.inlet
+            for pair in range(leg.begin, pairs):
+                port = self._port(source.begin, pair, leg.station)
+                frame = self._step(frame, port, ledger)
+        first, second = source.stations
+
+        def digit(column: int) -> int:
+            if column < front + _WIDTH:
+                return frame[column - front]
+            station = first if column < second else second
+            return piece(self.station, column - station)
+
+        return tuple(digit(column) for column in range(raw_start, raw_start + count))

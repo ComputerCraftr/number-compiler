@@ -21,6 +21,7 @@ from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import arithmetic_automata as _policy_keys
 
 if TYPE_CHECKING:
+    from .open_staircase import FivePaddedFront
     from .padded_train import FivePaddedTrain
     from .term import FiveReverseTerm
     from .translated_run import FiveTranslatedRun
@@ -83,7 +84,8 @@ class FiveReverseSourceAdapter:
         self._edges: FiveEdgeOwner | None = None
         self._translation: FiveTranslatedRun | None = None
         self._translation_checked = False
-        self._train: FivePaddedTrain | None = None
+        self._train: FivePaddedTrain | FivePaddedFront | None = None
+        self._train_binding: tuple[object, ...] | None = None
         self._train_checked = False
 
     def validate_source(self, source: object) -> None:
@@ -138,6 +140,7 @@ class FiveReverseSourceAdapter:
                 scratch_owner, entries=1, nodes=self._train.retained_nodes
             )
             self._train = None
+            self._train_binding = None
         if self._translation is not None:
             self.ledger.release(
                 scratch_owner, entries=1, nodes=self._translation.retained_nodes
@@ -246,20 +249,24 @@ class FiveReverseSourceAdapter:
             from .padded_train import issue_five_padded_train
 
             self._train = issue_five_padded_train(self, scratch_owner)
+            if self._train is not None:
+                self._train_binding = self._train.binding()
             self._train_checked = True
         train = self._train
         if train is None:
             return None
         if train.source is not source:
             raise ValueError("five-reversal train belongs to another source")
+        if self._train_binding != train.binding():
+            raise ValueError("five-reversal train binding changed")
         result = train.read(
             start, count, self.term.generation // 2, self.ledger, scratch_owner
         )
         if result is not None:
             if count == 1:
-                self.ledger.bump(_policy_keys.REFLECTED_STRIP_CONTACT_DIGIT_HITS)
+                self.ledger.bump(train.digit_counter)
             else:
-                self.ledger.bump(_policy_keys.REFLECTED_STRIP_CONTACT_BAND_HITS)
+                self.ledger.bump(train.band_counter)
                 self.ledger.bump(_policy_keys.REFLECTED_STRIP_BAND_DIGITS, count)
         return result
 
