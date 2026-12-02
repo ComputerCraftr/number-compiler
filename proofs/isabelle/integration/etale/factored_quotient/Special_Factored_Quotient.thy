@@ -21,7 +21,7 @@ lemma companion_degree_five_identity:
   shows "a5^4 * (a0+a1*y+a2*y^2+a3*y^3+a4*y^4+a5*y^5) =
     a0*a5^4+a1*a5^3*(a5*y)+a2*a5^2*(a5*y)^2+
       a3*a5*(a5*y)^3+a4*(a5*y)^4+(a5*y)^5"
-  by (simp only: power_mult_distrib; ring)
+  by (simp add: algebra_simps power_numeral_reduce)
 
 lemma proper_factor_witness:
   fixes n factor cofactor :: nat
@@ -41,7 +41,7 @@ lemma geometric_add:
 lemma geometric_double:
   fixes y :: int
   shows "geometric (2*n) y = geometric n y + y^n*geometric n y"
-  using geometric_add[of n n y] by (simp add: mult_2_right)
+  by (metis geometric_add mult_2)
 
 ML \<open>
   val checked = @{thms signed_even_odd_norm companion_cubic_identity companion_degree_five_identity
