@@ -372,6 +372,11 @@ raise a single ordered physical-period product to cover multiple cycles.
 The observer-work budget bounds opened digits, including all digits needed
 for an ordered tail. Requests above that budget are unavailable.
 
+Set `NUMBER_COMPILER_ENABLE_CF_TEMPORAL_LIFT=1` to try the half-period
+shortcut for an admitted modulo-25 period at cuts 8 through 18. The shortcut
+reads half the rows and derives the other half from the change in their
+leading digits. It uses the same admission limits and returns the same matrix.
+
 ```sh
 number-compiler antihydra --nth 0 --no-value --format json \
   --info arithmetic.continued-fraction \
