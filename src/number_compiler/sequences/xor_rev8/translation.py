@@ -6,6 +6,11 @@ from dataclasses import dataclass
 
 from number_compiler.resources.ledger import ResourceLedger
 
+_TRANSLATION_BAND_DIGITS = "xor_rev8_translation_band_digits"
+_TRANSLATION_MOTIF_DIGIT_READS = "xor_rev8_translation_motif_digit_reads"
+_TRANSLATION_VALUE_BUILDS = "xor_rev8_translation_value_builds"
+_TRANSLATION_SOURCE_DIGITS = "xor_rev8_translation_source_digits"
+
 
 def _digit(packed: bytes, position: int) -> int:
     bit = 3 * position
@@ -70,7 +75,7 @@ class TranslationSource:
             raise TypeError("translation band needs its source work ledger")
         if index < self.entry:
             value = (1, 2, 4)[index]
-            ledger.bump("xor_rev8_translation_band_digits", count)
+            ledger.bump(_TRANSLATION_BAND_DIGITS, count)
             return (value if start == 0 else 0,) + (0,) * (count - 1)
 
         pairs, odd = divmod(index - self.entry, 2)
@@ -90,8 +95,8 @@ class TranslationSource:
             else:
                 digit = 0
             result.append(digit)
-        ledger.bump("xor_rev8_translation_band_digits", count)
-        ledger.bump("xor_rev8_translation_motif_digit_reads", motif_reads)
+        ledger.bump(_TRANSLATION_BAND_DIGITS, count)
+        ledger.bump(_TRANSLATION_MOTIF_DIGIT_READS, motif_reads)
         return tuple(result)
 
     def value(self, index: int, ledger: ResourceLedger) -> int:
@@ -116,8 +121,8 @@ class TranslationSource:
                 if shift > 5 and byte + 1 < len(correction):
                     correction[byte + 1] |= digit >> (8 - shift)
             result ^= int.from_bytes(correction, "little")
-            ledger.bump("xor_rev8_translation_motif_digit_reads", self.width)
-        ledger.bump("xor_rev8_translation_value_builds")
+            ledger.bump(_TRANSLATION_MOTIF_DIGIT_READS, self.width)
+        ledger.bump(_TRANSLATION_VALUE_BUILDS)
         return result
 
 
@@ -128,7 +133,7 @@ def issue_translation(seed: int, ledger: ResourceLedger) -> TranslationSource | 
     if type(ledger) is not ResourceLedger:
         raise TypeError("translation source needs its work ledger")
     if seed == 1:
-        ledger.bump("xor_rev8_translation_source_digits", 1)
+        ledger.bump(_TRANSLATION_SOURCE_DIGITS, 1)
         return TranslationSource(seed, b"\x01", 1, 1, 1, 3)
     if not seed:
         return None
@@ -147,8 +152,8 @@ def issue_translation(seed: int, ledger: ResourceLedger) -> TranslationSource | 
     for position in range(width):
         digit = _digit(packed, position)
         if digit > 2 or digit & previous:
-            ledger.bump("xor_rev8_translation_source_digits", position + 1)
+            ledger.bump(_TRANSLATION_SOURCE_DIGITS, position + 1)
             return None
         previous = digit
-    ledger.bump("xor_rev8_translation_source_digits", width)
+    ledger.bump(_TRANSLATION_SOURCE_DIGITS, width)
     return TranslationSource(seed, packed, motif_bits, width, padding, 0)

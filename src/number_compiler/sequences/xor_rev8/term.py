@@ -21,6 +21,14 @@ if TYPE_CHECKING:
     from .translation import TranslationSource
 
 
+_CARTIER_COMPILED_SECTIONS = "xor_rev8_cartier_compiled_sections"
+_LITERAL_STEPS = "xor_rev8_literal_steps"
+_LITERAL_DIGIT_READS = "xor_rev8_literal_digit_reads"
+_LITERAL_ENDPOINTS = "xor_rev8_literal_endpoints"
+_ZERO_BAND_DIGITS = "xor_rev8_zero_band_digits"
+_CARTIER_ENDPOINTS = "xor_rev8_cartier_endpoints"
+
+
 class XorRev8Term:
     """Issue only the observation demanded from the exact bounded source."""
 
@@ -90,7 +98,7 @@ class XorRev8Term:
                 ledger.reserve(self._owner, entries=1, nodes=cartier.retained_nodes)
                 if compiled:
                     ledger.bump(
-                        "xor_rev8_cartier_compiled_sections",
+                        _CARTIER_COMPILED_SECTIONS,
                         4 * len(cartier.transitions),
                     )
                 self._issued = cartier
@@ -122,8 +130,8 @@ class XorRev8Term:
             width = max(1, (value.bit_length() + 2) // 3)
             with ledger.reservation(self._scratch, nodes=2 * width + 8):
                 value ^= self._multiplier * reverse_radix_integer(value, 8)
-                ledger.bump("xor_rev8_literal_steps")
-                ledger.bump("xor_rev8_literal_digit_reads", width)
+                ledger.bump(_LITERAL_STEPS)
+                ledger.bump(_LITERAL_DIGIT_READS, width)
                 if value.bit_length() > query.max_state_bits:
                     raise BlockContextBudgetExceeded(
                         "XOR reversal intermediate state exceeds --max-state-bits"
@@ -132,7 +140,7 @@ class XorRev8Term:
             self._owner, entries=1, nodes=max(1, (value.bit_length() + 63) // 64)
         )
         self._value = value
-        ledger.bump("xor_rev8_literal_endpoints")
+        ledger.bump(_LITERAL_ENDPOINTS)
         return value
 
     @property
@@ -159,7 +167,7 @@ class XorRev8Term:
                 width = (cartier_bit_length(self.query.seed, self.query.index) + 2) // 3
                 if start >= width:
                     with self.resource_ledger.reservation(self._scratch, nodes=count):
-                        self.resource_ledger.bump("xor_rev8_zero_band_digits", count)
+                        self.resource_ledger.bump(_ZERO_BAND_DIGITS, count)
                         return (0,) * count
             source = self._source()
             work = 2 * count
@@ -206,5 +214,5 @@ class XorRev8Term:
                     ),
                     8,
                 )
-                self.resource_ledger.bump("xor_rev8_cartier_endpoints")
+                self.resource_ledger.bump(_CARTIER_ENDPOINTS)
                 return result
