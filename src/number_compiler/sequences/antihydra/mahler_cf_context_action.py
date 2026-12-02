@@ -164,16 +164,11 @@ def issue_context_action(
         raise ValueError("context action exceeds its coefficient budget")
 
     ledger = block._owner.ledger
-    account = ledger.register(
-        f"mahler-cf-context-{ledger.owner_count}", "ordered-cf-context"
-    )
+    account = block._owner._owner
     reservation = LedgerReservation(ledger, account)
     try:
         reservation.reserve(entries=1, nodes=64 + 2 * len(slices))
-        work = ledger.register(
-            f"mahler-cf-context-work-{ledger.owner_count}", "temporary_work"
-        )
-        with ledger.reservation(work, nodes=64 + 2 * total):
+        with ledger.reservation(account, nodes=64 + 2 * total):
             product = _IDENTITY
             columns = [[0, 0, 0] for _ in range(3)]
             for start, length in slices:

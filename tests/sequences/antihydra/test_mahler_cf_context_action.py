@@ -100,6 +100,27 @@ def test_context_order_source_revocation_and_budget() -> None:
     assert ledger.nodes == ledger.entries == 0
 
 
+def test_context_reuse_does_not_register_per_action_owners() -> None:
+    ledger = ResourceLedger()
+    with Pow5OrderedBlockSource(ledger) as source:
+        block = source.next_block(8, 100)
+        owners = ledger.owner_count
+        for _ in range(50):
+            with block.context_action(((0, 1),), (2, 1, 1, 0)) as action:
+                assert action.project((7, 1, 1, 0)) == _literal((7, 1, 1, 0), ("5",))
+            assert ledger.owner_count == owners
+        available = ledger.max_nodes
+        ledger.max_nodes = ledger.nodes
+        try:
+            for _ in range(5):
+                with pytest.raises(BlockContextBudgetExceeded):
+                    block.context_action(((0, 1),), (2, 1, 1, 0))
+            assert ledger.owner_count == owners
+        finally:
+            ledger.max_nodes = available
+    assert ledger.nodes == ledger.entries == 0
+
+
 def test_context_lifts_match_exact_products_for_many_source_intervals() -> None:
     rng = Random(2600)
     ledger = ResourceLedger()
