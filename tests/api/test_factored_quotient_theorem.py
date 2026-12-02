@@ -68,8 +68,12 @@ def test_resolver_rejects_changed_quotient_receipt(
     altered = factored_quotient.mersenne_factored_quotient(47)
     assert altered is not None
     object.__setattr__(altered, "cofactor", altered.cofactor + 1)
+
+    def changed_receipt(*_args: object, **_kwargs: object) -> object:
+        return altered
+
     monkeypatch.setattr(
-        factored_quotient, "mersenne_factored_quotient", lambda *_a, **_k: altered
+        factored_quotient, "mersenne_factored_quotient", changed_receipt
     )
     with pytest.raises(ValueError, match="changed or is foreign"):
         CanonicalSequenceCompiler().resolve_special_theorem("mersenne", 47)

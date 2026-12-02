@@ -10,11 +10,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from itertools import chain
 from math import gcd
-from weakref import ReferenceType
 
 from number_compiler.sequences.power_numbers.admission import (
-    _issue_source_receipt,
+    issue_source_receipt,
     require_special_candidate_budget,
+    source_receipt_matches,
 )
 from number_compiler.sequences.power_numbers.predecessor_source import (
     PredecessorRecipe,
@@ -56,7 +56,7 @@ class FactoredQuotient:
     def __init__(self) -> None:
         raise TypeError("factored quotient evidence requires the checked issuer")
 
-    def _snapshot(self) -> tuple[object, ...]:
+    def source_snapshot(self) -> tuple[object, ...]:
         return (
             self.family,
             self.parameter,
@@ -74,15 +74,7 @@ class FactoredQuotient:
 
     def validate(self) -> None:
         """Check the candidate identity and exact factor before publication."""
-        seal = getattr(self, "_seal", None)
-        if (
-            type(seal) is not tuple
-            or len(seal) != 3
-            or seal[0] is not _ISSUER
-            or type(seal[1]) is not ReferenceType
-            or seal[1]() is not self
-            or seal[2] != self._snapshot()
-        ):
+        if not source_receipt_matches(self, _ISSUER, getattr(self, "_seal", None)):
             raise ValueError("factored quotient evidence has changed or is foreign")
         if (
             type(self.version) is not int
@@ -215,7 +207,7 @@ def _issue(
         "source_recipe": recipe,
         "version": 2,
     }
-    return _issue_source_receipt(FactoredQuotient, _ISSUER, fields)
+    return issue_source_receipt(FactoredQuotient, _ISSUER, fields)
 
 
 def _validate_budget(max_products: int) -> None:

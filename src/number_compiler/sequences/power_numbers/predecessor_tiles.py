@@ -33,7 +33,7 @@ _BandKey = tuple[int, tuple[tuple[tuple[int, ...], int, int], ...]]
 def _audit_predecessor_tiles(ledger: object, root: object) -> PayloadAuditContribution:
     if type(root) is not PredecessorTileReader or ledger is not root.ledger:
         raise ValueError("predecessor tile audit has a foreign owner")
-    return root._audit_payloads()
+    return root.audit_payloads()
 
 
 class PredecessorTileReader:
@@ -52,7 +52,7 @@ class PredecessorTileReader:
         self.source = source
         self._issued_source = source
         self.ledger = ledger
-        self._binding = source._snapshot()
+        self._binding = source.source_snapshot()
         period = source.period
         shift = source.shift * pow(2, source.k, source.period_length)
         self._motifs = (
@@ -94,7 +94,7 @@ class PredecessorTileReader:
             _audit_predecessor_tiles,
         )
 
-    def _audit_payloads(self) -> PayloadAuditContribution:
+    def audit_payloads(self) -> PayloadAuditContribution:
         self._require_source()
         if (
             self._tiles.audit_container is not self._audit_tiles
@@ -215,7 +215,7 @@ class PredecessorTileReader:
         ):
             raise ValueError("predecessor tile reader has a foreign source")
         self.source.validate()
-        if self.source._snapshot() != self._binding:
+        if self.source.source_snapshot() != self._binding:
             raise ValueError("predecessor tile reader source has changed")
         if (
             self._motifs is not self._motif_binding
@@ -328,9 +328,11 @@ class PredecessorTileReader:
                         2 % modulus, bit % modulus
                     ),
                     concatenate=join,
-                    repeat=lambda block, count: binary_power(
-                        block, count, identity=identity, compose=join
-                    ).value,
+                    repeat=lambda block, count: (
+                        binary_power(
+                            block, count, identity=identity, compose=join
+                        ).value
+                    ),
                 )
                 result = values[root].addend
         self._require_source()

@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Protocol, TypeVar
+from typing import Protocol, TypeVar, cast
 from weakref import ReferenceType, ref
 
-from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_exact_object_tuple,
+    require_integer,
+)
 from number_compiler.arithmetic.fields.symbolic_extent import DyadicExtent
 
 
 class _SourceReceipt(Protocol):
-    def _snapshot(self) -> tuple[object, ...]: ...
+    def source_snapshot(self) -> tuple[object, ...]: ...
 
     def validate(self) -> None: ...
 
@@ -19,16 +23,36 @@ class _SourceReceipt(Protocol):
 _Receipt = TypeVar("_Receipt", bound=_SourceReceipt)
 
 
-def _issue_source_receipt(
-    receipt_type: type[_Receipt], issuer: object, fields: dict[str, object]
+def issue_source_receipt(
+    receipt_type: type[_Receipt], issuer: object, fields: Mapping[str, object]
 ) -> _Receipt:
     """Bind a source snapshot to the exact receipt and validate before returning it."""
     receipt = object.__new__(receipt_type)
     for name, value in fields.items():
         object.__setattr__(receipt, name, value)
-    object.__setattr__(receipt, "_seal", (issuer, ref(receipt), receipt._snapshot()))
+    object.__setattr__(
+        receipt, "_seal", (issuer, ref(receipt), receipt.source_snapshot())
+    )
     receipt.validate()
     return receipt
+
+
+def source_receipt_matches(
+    receipt: _SourceReceipt, issuer: object, seal: object
+) -> bool:
+    """Check issuer and exact object identity before inspecting the payload."""
+    if not is_exact_object_tuple(seal) or len(seal) != 3 or seal[0] is not issuer:
+        return False
+    owner = seal[1]
+    if type(owner) is not ReferenceType:
+        return False
+    try:
+        return (
+            cast(ReferenceType[object], owner)() is receipt
+            and seal[2] == receipt.source_snapshot()
+        )
+    except (AttributeError, TypeError):
+        return False
 
 
 def require_special_candidate_budget(

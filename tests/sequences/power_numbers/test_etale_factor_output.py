@@ -243,6 +243,7 @@ def test_factor_enriches_cached_primality_without_terminal_reconstruction(
     assert result.decided and expected.decided
     assert result.factor_witness == expected.factor_witness
     assert result.factor_query_status == expected.factor_query_status
+    assert expected.etale_ring_multiplications is not None
     assert result.etale_ring_multiplications == expected.etale_ring_multiplications > 0
     if result.factor_witness is not None:
         candidate = (

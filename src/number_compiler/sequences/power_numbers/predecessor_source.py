@@ -12,9 +12,11 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from functools import lru_cache
 from itertools import chain, combinations
-from weakref import ReferenceType
 
-from number_compiler.sequences.power_numbers.admission import _issue_source_receipt
+from number_compiler.sequences.power_numbers.admission import (
+    issue_source_receipt,
+    source_receipt_matches,
+)
 
 _GRAMMAR = {(3, 2): 7, (3, 1): 7, (5, 1): 21, (5, 4): 21}
 _ISSUER = object()
@@ -57,7 +59,7 @@ class PredecessorSource:
     def __init__(self) -> None:
         raise TypeError("predecessor source requires the checked issuer")
 
-    def _snapshot(self) -> tuple[object, ...]:
+    def source_snapshot(self) -> tuple[object, ...]:
         return (
             self.degree,
             self.shift,
@@ -71,15 +73,7 @@ class PredecessorSource:
         )
 
     def validate(self) -> None:
-        seal = getattr(self, "_seal", None)
-        if (
-            type(seal) is not tuple
-            or len(seal) != 3
-            or seal[0] is not _ISSUER
-            or type(seal[1]) is not ReferenceType
-            or seal[1]() is not self
-            or seal[2] != self._snapshot()
-        ):
+        if not source_receipt_matches(self, _ISSUER, getattr(self, "_seal", None)):
             raise ValueError("predecessor source is foreign or changed")
         if (
             _GRAMMAR.get((self.degree, self.shift)) != self.period_length
@@ -121,7 +115,7 @@ def predecessor_source(degree: int, shift: int, *, k: int) -> PredecessorSource:
         "numerator": tuple(numerator),
         "denominator": 1 - (1 << period_length),
     }
-    return _issue_source_receipt(PredecessorSource, _ISSUER, values)
+    return issue_source_receipt(PredecessorSource, _ISSUER, values)
 
 
 @dataclass(frozen=True, slots=True)
@@ -154,10 +148,15 @@ class PredecessorRecipe:
     def __init__(self) -> None:
         raise TypeError("predecessor recipe requires the checked issuer")
 
-    def _snapshot(self) -> tuple[object, ...]:
+    def source_snapshot(self) -> tuple[object, ...]:
         return (
             tuple(
-                (id(term.source), term.source._snapshot(), term.sign, term.reflected)
+                (
+                    id(term.source),
+                    term.source.source_snapshot(),
+                    term.sign,
+                    term.reflected,
+                )
                 for term in self.terms
             ),
             self.numerator,
@@ -170,20 +169,8 @@ class PredecessorRecipe:
         return tuple(term.source for term in self.terms)
 
     def validate(self) -> None:
-        seal = getattr(self, "_seal", None)
-        if (
-            type(seal) is not tuple
-            or len(seal) != 3
-            or seal[0] is not _ISSUER
-            or type(seal[1]) is not ReferenceType
-            or seal[1]() is not self
-        ):
+        if not source_receipt_matches(self, _ISSUER, getattr(self, "_seal", None)):
             raise ValueError("predecessor recipe is foreign or changed")
-        try:
-            if seal[2] != self._snapshot():
-                raise ValueError("predecessor recipe is foreign or changed")
-        except (AttributeError, TypeError) as error:
-            raise ValueError("predecessor recipe is foreign or changed") from error
         if type(self.terms) is not tuple or not 1 <= len(self.terms) <= 2:
             raise ValueError("quotient recipe must contain one or two sources")
         if any(type(term) is not PredecessorTerm for term in self.terms):
@@ -224,7 +211,7 @@ def predecessor_recipe(terms: tuple[PredecessorTerm, ...]) -> PredecessorRecipe:
     for term in terms:
         term.validate()
     numerator, denominator = _combine(terms)
-    return _issue_source_receipt(
+    return issue_source_receipt(
         PredecessorRecipe,
         _ISSUER,
         {"terms": terms, "numerator": numerator, "denominator": denominator},
