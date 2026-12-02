@@ -131,10 +131,17 @@ def issue_five_padded_train(
                     ledger.reserve(scratch_owner, entries=1, nodes=ring.retained_nodes)
                     return ring
 
-                front = issue_five_open_staircase(source, digits, mover, end, ledger)
+                front = issue_five_open_staircase(
+                    source, digits, mover, end, ledger, scratch_owner
+                )
                 if front is not None:
-                    verify_padded_edge(ledger)
-                    ledger.reserve(scratch_owner, entries=1, nodes=front.retained_nodes)
+                    try:
+                        verify_padded_edge(ledger)
+                    except BaseException:
+                        ledger.release(
+                            scratch_owner, entries=1, nodes=front.retained_nodes
+                        )
+                        raise
                     ledger.bump(keys.REFLECTED_STRIP_FRONT_SOURCE_DIGITS, mover)
                     ledger.bump(keys.REFLECTED_STRIP_FRONT_ADMISSIONS)
                 return front

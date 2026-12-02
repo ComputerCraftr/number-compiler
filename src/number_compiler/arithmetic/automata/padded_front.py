@@ -7,7 +7,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import NamedTuple
 
-from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
 from number_compiler.resources.metric_keys import arithmetic_automata as keys
 
 from .padded_contacts import (
@@ -24,7 +24,6 @@ _STAIRCASE = digit_word("9876543210")
 _WIDTH = len(_STAIRCASE)
 _QUIET_PORT = CLEAR * 2
 _RETURN_CHECK = 16
-_MAX_STATIONS = 4
 
 
 class _FrontLeg(NamedTuple):
@@ -94,7 +93,12 @@ class PaddedFrontLaw:
         return _FrontLeg(begin, end, station, inlet, frame, checked)
 
     def issue(
-        self, digits: Sequence[int], begin: int, end: int, ledger: ResourceLedger
+        self,
+        digits: Sequence[int],
+        begin: int,
+        end: int,
+        ledger: ResourceLedger,
+        owner: int,
     ) -> PaddedFront | None:
         """Authenticate the staircase, stations, and every clear join."""
         if begin + _WIDTH >= end:
@@ -110,41 +114,50 @@ class PaddedFrontLaw:
             word = CLEAR + word[:-1]
         first = background_end(digits, begin + _WIDTH, end)
         station_width = len(self.station)
-        stations: list[int] = []
-        station = first
-        while station < end and len(stations) < _MAX_STATIONS:
-            if not matches(digits, station, self.station, end):
+        build_owner = ledger.register("padded-front-build", "temporary_work")
+        with LedgerReservation(ledger, build_owner) as reservation:
+            reservation.reserve(entries=1, nodes=32)
+            stations: list[int] = []
+            station = first
+            while station < end:
+                if not matches(digits, station, self.station, end):
+                    return None
+                if stations and station - stations[-1] < station_width + 4:
+                    return None
+                reservation.reserve(nodes=48)
+                stations.append(station)
+                station = background_end(digits, station + station_width, end)
+            if station != end or len(stations) < 2:
                 return None
-            if stations and station - stations[-1] < station_width + 4:
+            ledger.bump(keys.REFLECTED_STRIP_FRONT_SOURCE_DIGITS, end - begin)
+            # No staircase signal can reach raw columns beyond begin + 2*t + 9
+            # at pair t. In this exterior, stationary packets are therefore the
+            # exact inlet. Their two-column stencils are disjoint at every step.
+            require_padded_word(
+                padded_sheet(self.station + _QUIET_PORT, self.cell, ledger),
+                self.station,
+            )
+            legs: list[_FrontLeg] = []
+            cursor = 0
+            for station in stations:
+                offset = station - begin - _WIDTH
+                enters, leaves = offset // 2, (offset + station_width + 1) // 2
+                quiet = self._leg(begin, cursor, enters, None, word, ledger)
+                if quiet is None:
+                    return None
+                crossing = self._leg(
+                    begin, enters, leaves, station, quiet.outlet, ledger
+                )
+                assert crossing is not None
+                legs.extend((quiet, crossing))
+                cursor, word = leaves, crossing.outlet
+            tail = self._leg(begin, cursor, None, None, word, ledger)
+            if tail is None:
                 return None
-            stations.append(station)
-            station = background_end(digits, station + station_width, end)
-        if station != end or len(stations) < 2:
-            return None
-        ledger.bump(keys.REFLECTED_STRIP_FRONT_SOURCE_DIGITS, end - begin)
-        # No staircase signal can reach raw columns beyond begin + 2*t + 9
-        # at pair t. In this exterior, stationary packets are therefore the
-        # exact inlet. Their two-column stencils are disjoint at every step.
-        require_padded_word(
-            padded_sheet(self.station + _QUIET_PORT, self.cell, ledger), self.station
-        )
-        legs: list[_FrontLeg] = []
-        cursor = 0
-        for station in stations:
-            offset = station - begin - _WIDTH
-            enters, leaves = offset // 2, (offset + station_width + 1) // 2
-            quiet = self._leg(begin, cursor, enters, None, word, ledger)
-            if quiet is None:
-                return None
-            crossing = self._leg(begin, enters, leaves, station, quiet.outlet, ledger)
-            assert crossing is not None
-            legs.extend((quiet, crossing))
-            cursor, word = leaves, crossing.outlet
-        tail = self._leg(begin, cursor, None, None, word, ledger)
-        if tail is None:
-            return None
-        legs.append(tail)
-        return PaddedFront(begin, tuple(stations), tuple(legs))
+            legs.append(tail)
+            result = PaddedFront(begin, tuple(stations), tuple(legs))
+            reservation.transfer_to(owner, entries=1, nodes=32 + 48 * len(stations))
+            return result
 
     def read(
         self,

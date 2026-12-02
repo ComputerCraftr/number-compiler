@@ -164,3 +164,36 @@ def test_installed_four_station_band(
     assert work["front_local_cells"] < start
     assert construction["source_image_publications"] == 0
     assert construction["primitive_applications"] == 0
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+@pytest.mark.parametrize("multiplier", (2, 5))
+def test_installed_six_station_band(
+    mode: Literal["native", "pure"], multiplier: int, tmp_path: Path
+) -> None:
+    if multiplier == 2:
+        edge, station, gap, cap = "2433" + "3" * 602, "51666648", 250, "3371"
+        launch, ticks, start = console_command, 1314, 1591
+    else:
+        edge, station, gap, cap = "512966670" + "3" * 597, "84615", 254, "1"
+        launch, ticks, start = module_command, 1318, 1485
+    chart = edge + "9876543210" + "3" * 22
+    chart += (station + "3" * gap) * 5 + station + "3" * 80 + cap
+    seed = int(chart[::-1])
+    construction, work = _installed_band(
+        mode,
+        launch,
+        tmp_path,
+        multiplier,
+        seed,
+        ticks,
+        start,
+        10,
+        "--max-state-bits",
+        "15000",
+    )
+    assert work["front_admissions"] == work["front_band_hits"] == 1
+    assert work["front_fixed_returns"] >= 6
+    assert construction["source_image_publications"] == 0
+    assert construction["primitive_applications"] == 0

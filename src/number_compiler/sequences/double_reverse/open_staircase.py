@@ -38,6 +38,7 @@ def issue_open_staircase(
     phase: int,
     start: int,
     ledger: ResourceLedger,
+    owner: int,
 ) -> DoubleOpenStaircase | None:
-    front = _LAW.issue(digits, start, len(digits) - 4, ledger)
+    front = _LAW.issue(digits, start, len(digits) - 4, ledger, owner)
     return DoubleOpenStaircase(phase, front) if front is not None else None

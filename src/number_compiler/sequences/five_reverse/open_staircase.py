@@ -71,9 +71,10 @@ def issue_five_open_staircase(
     begin: int,
     end: int,
     ledger: ResourceLedger,
+    owner: int,
 ) -> FivePaddedFront | None:
     """Check the ordered staircase, stations and all clear joins."""
-    front = _FRONT.issue(digits, begin, end, ledger)
+    front = _FRONT.issue(digits, begin, end, ledger, owner)
     if front is None:
         return None
     return FivePaddedFront(source, len(digits), front)

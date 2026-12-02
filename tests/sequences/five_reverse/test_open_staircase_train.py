@@ -48,7 +48,9 @@ def test_raw_front_through_the_second_station(rotation: int, offset: int) -> Non
         raw[station : station + 5] = map(int, "84615")
     ledger = ResourceLedger()
     law = PaddedFrontLaw(five_padded_cell, bytes((8, 4, 6, 1, 5)))
-    receipt = law.issue(raw, 0, len(raw), ledger)
+    receipt = law.issue(
+        raw, 0, len(raw), ledger, ledger.register("front-test", "temporary_work")
+    )
     assert receipt is not None
     for pairs in range(150):
         first = 2 * pairs
