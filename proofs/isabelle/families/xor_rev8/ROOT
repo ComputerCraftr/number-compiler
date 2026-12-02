@@ -1,0 +1,3 @@
+session XOR_Reverse_Octal = HOL +
+  options [document = false, quick_and_dirty = false]
+  theories XOR_Reverse_Octal

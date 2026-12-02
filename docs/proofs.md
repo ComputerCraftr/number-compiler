@@ -510,6 +510,20 @@ controls. [CLI dispatch](cli.md#dyadic-residue-queries)
 
 [Reversal product synthesis](research/rev10.md) · [Reverse/add synthesis](research/reverse-add.md)
 
+## Octal XOR source laws
+
+The octal proof session checks the bit-plane rotor's cubic identity,
+sector cancellation and the reduced four-step recurrence for the
+abstract two-sheet action. It also checks the multiplier-3 startup,
+the disjoint-bit shift, and two-tick cancellation under the stated
+reflection equations. The physical width, reflection alignment and
+digit guard derivations are documented with the readout. Independent
+literal controls exercise the Python admission paths. The refinement
+from canonical integer reversal to these Isabelle models remains open.
+[Octal XOR theory](../proofs/isabelle/families/xor_rev8/XOR_Reverse_Octal.thy) ·
+[Session registration](../proofs/isabelle/families/xor_rev8/ROOT) ·
+[Readout derivations](research/xor-rev8.md)
+
 ## Comma arithmetic and source-cycle release
 
 The [`comma_source_cycle_release_checked` theorem](../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy) checks the global root,

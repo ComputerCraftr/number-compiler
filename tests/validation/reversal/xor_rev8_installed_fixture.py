@@ -14,6 +14,45 @@ def forbid(*args: object, **kwargs: object) -> Never:
     raise AssertionError("a source-issued band constructed an endpoint")
 
 
+def _linear_apply(columns: tuple[int, ...], value: int) -> int:
+    result = 0
+    while value:
+        bit = value & -value
+        result ^= columns[bit.bit_length() - 1]
+        value ^= bit
+    return result
+
+
+def _literal_anchored_low_band(index: int) -> tuple[int, ...]:
+    # Independent powering of the four-row recurrence modulo eight octal
+    # digits. Shift operators cannot bring any discarded high bits back.
+    bits = 24
+    mask = (1 << bits) - 1
+    anchor = 1
+    initial = 0
+    for tick in range(1, 6):
+        anchor ^= 2 * int(format(anchor, "o")[::-1], 8)
+        if tick >= 2:
+            initial |= anchor << (bits * (tick - 2))
+
+    def step(state: int) -> int:
+        a = state & mask
+        b = (state >> bits) & mask
+        c = (state >> (2 * bits)) & mask
+        following = c ^ (c << 3) ^ (c << 6) ^ (b << 3) ^ (b << 6) ^ (a << 6)
+        return (state >> bits) | ((following & mask) << (3 * bits))
+
+    power = tuple(step(1 << i) for i in range(4 * bits))
+    steps = index - 2
+    while steps:
+        if steps & 1:
+            initial = _linear_apply(power, initial)
+        steps >>= 1
+        if steps:
+            power = tuple(_linear_apply(power, column) for column in power)
+    return tuple((initial >> (3 * i)) & 7 for i in range(8))
+
+
 def main() -> None:
     assert number_compiler.__file__ is not None
     assert (
@@ -31,6 +70,7 @@ def main() -> None:
         three = compiler.project(Xor3Rev8TermQuery(index, seed=1, max_fallback_steps=0))
         assert two.read_digit_band(index - 1, 4) == (1, 0, 0, 0)
         assert two.digit(0) == 7
+        assert two.read_digit_band(0, 8) == _literal_anchored_low_band(index + 1)
         assert three.read_digit_band(0, 4) == (3, 0, 0, 0)
         assert three.read_digit_band((index - 1) // 2, 3) == (1, 0, 0)
         for term in (two, three):

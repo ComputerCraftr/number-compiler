@@ -14,8 +14,8 @@ flipping those bits gives `13`. The following tick gives `100`.
 
 ## Seed 1 with multiplier 2
 
-The initial octal values are `1, 3, 5, 17, 175`. From `17` onward
-each tick adds an octal column. If the three bit planes are (A,B,C)
+The initial octal values are `1, 3, 5, 17, 175`. From tick 2, each
+subsequent tick adds an octal column. If the three bit planes are (A,B,C)
 in increasing bit weight, then (A+C=zB) from tick 2 onward, where
 (z) shifts a plane one octal place and addition is XOR. This cancels
 one part of the reflection action and gives a fourth-order recurrence.
@@ -27,6 +27,33 @@ Seed 3 starts at tick 1 of the same orbit. Other nonzero seeds use
 bounded exact evolution.
 [Cartier source action](../../src/number_compiler/sequences/xor_rev8/cartier.py) ·
 [Independent digit and seam controls](../../tests/sequences/xor_rev8/test_cartier.py)
+
+### Why the bit-plane reduction works
+
+At tick 2 the units digit is `5`. For ticks after that the leading
+digit is `1`, and the units digit alternates between `5` and `7`.
+Doubling the reversal carries a `1` past the previous high column
+because its leading digit is the old units digit. That new `1` survives
+the XOR. At the units end, doubling the old leading digit has remainder
+`2` modulo 8, both for the initial `5` and the subsequent `1`.
+This proves the width and the alternating units digits together.
+
+With the current width fixed, write (p_n) for the physical bit planes
+and (q_n) for the same planes reflected within that width. Doubling
+rotates the three bit planes and shifts the high plane by one column.
+The one-column growth then gives
+(p_{n+1}=p_n+M q_n) and (q_{n+1}=N p_n+z q_n), with (M) and (N)
+the carry rotors in the two orientations. Eliminating (q_n) gives
+(p_{n+2}=(1+z)p_{n+1}+(z+MN)p_n).
+The relation (A+C=zB) holds for the first two rows of this recurrence
+and its kernel is preserved by (z) and (MN). On that kernel
+((MN)^2+zMN+z^2=0), which gives the fourth-order time law.
+
+The first four physical rows and that law determine the numerator (P)
+and denominator (Q) used by the reader. In characteristic two,
+(Q(u,z)^2=Q(u^2,z^2)). A parity section of (P/Q) therefore changes the
+numerator to the same section of (PQ) and keeps (Q). Each transition
+consumes one bit of time and one bit of position.
 
 ## Protected words with multiplier 3
 
@@ -47,3 +74,14 @@ The dense seed-3 orbit has a bounded exact fallback. A scalable quotient
 for that orbit remains open.
 [Translation source action](../../src/number_compiler/sequences/xor_rev8/translation.py) ·
 [Literal translation controls](../../tests/sequences/xor_rev8/test_translation.py)
+
+### Why the gap guard matters
+
+For a high word (u) with gap (k), the first reversal produces
+(R_8(u)). Multiplying by 3 is carry-free on the admitted digits, so
+the first tick places (3R_8(u)) in the low block and leaves (u) at
+the high end. The gap keeps those blocks disjoint. Reversing the blocks
+and multiplying again produces the same low block and a high block
+(9u). The low block cancels on the XOR. Since adjacent digits of (u)
+share no bits, (9u=u+8u=umathbin{oplus}8u), leaving (8u) at the high
+end. The larger gap satisfies the same guard for the next pair of ticks.

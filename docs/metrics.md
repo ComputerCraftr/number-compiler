@@ -91,6 +91,13 @@ probes; its `metrics_schema_version` is also 9.
   words evaluated with the carry gate, actual remainder comparisons,
   and sector refusals. A cache hit issues no new cut or modular phase.
   `comma.writer_completions` remains the scalar endpoint work counter.
+- `construction.xor_rev8_work` reports the work the selected octal read
+  performs. `cartier_compiled_sections` counts sections evaluated when
+  generating the transition graph. `cartier_section_transitions` counts
+  the distinct transitions used at each level of a digit or band read.
+  `translation_source_digits` counts motif digits checked at admission,
+  and `translation_motif_digit_reads` counts motif digits read for output.
+  `literal_steps` counts executed fallback ticks.
 - `construction.reflected_strip_work` separates source admission
   (`guard_nodes`, `guard_interval_visits` or `guard_source_digits`)
   from fulfilled `digit_hits` and `band_hits`. `band_digits` counts
