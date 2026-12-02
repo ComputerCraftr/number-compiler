@@ -11,6 +11,8 @@ from typing import cast
 
 DecimalEdgeResult = tuple[bytes | None, bytes | None, int, int]
 DecimalEdgeKernel = Callable[[bytes, bytes, int, int, int, int], DecimalEdgeResult]
+PeriodicSegment = tuple[int, int, int]
+PeriodicQuotientTileKernel = Callable[[int, tuple[PeriodicSegment, ...]], int]
 REFLECTED_ROOT_MIN_TICKS = 512
 REFLECTED_ROOT_X86_MAX_TICKS = 1024
 
@@ -56,9 +58,8 @@ def reflected_decimal_edge_kernel() -> DecimalEdgeKernel | None:
         "x86_64",
         "amd64",
     }
-    if (
-        os.environ.get("NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS") != "1"
-        or not (decimal_edge_platform_supported() or linux_x86)
+    if os.environ.get("NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS") != "1" or not (
+        decimal_edge_platform_supported() or linux_x86
     ):
         return None
     return decimal_edge_kernel()
@@ -108,3 +109,18 @@ def native_collatz_carry_module() -> ModuleType | None:
 def native_comma_decimal_module() -> ModuleType | None:
     """Load the optional decimal tile kernel for an explicitly admitted cut."""
     return _optional_module("number_compiler.kernels._comma_decimal")
+
+
+@cache
+def _native_power_quotient_module() -> ModuleType | None:
+    return _optional_module("number_compiler.kernels._power_quotient_tile")
+
+
+def periodic_quotient_tile_kernel() -> PeriodicQuotientTileKernel | None:
+    """Find the optional word-RAM leaf for an admitted binary source cut."""
+    if os.environ.get("NUMBER_COMPILER_ENABLE_NATIVE_POWER_QUOTIENT") != "1":
+        return None
+    return cast(
+        "PeriodicQuotientTileKernel | None",
+        getattr(_native_power_quotient_module(), "pack_periodic_segments", None),
+    )

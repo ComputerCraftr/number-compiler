@@ -133,4 +133,17 @@ if "_comma_decimal" in requested:
         )
     )
 
+if "_power_quotient_tile" in requested:
+    extensions.append(
+        Extension(
+            "number_compiler.kernels._power_quotient_tile",
+            sources=[
+                "src/number_compiler/kernels/native_power_quotient/periodic_tile.cpp"
+            ],
+            define_macros=[("PY_SSIZE_T_CLEAN", None)],
+            extra_compile_args=["-std=c++20"],
+            language="c++",
+        )
+    )
+
 setup(ext_modules=extensions)

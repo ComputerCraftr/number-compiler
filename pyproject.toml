@@ -48,6 +48,7 @@ number_compiler = [
 "number_compiler.kernels.native_collatz" = ["*.cpp"]
 "number_compiler.kernels.native_comma" = ["*.cpp"]
 "number_compiler.kernels.native_prime" = ["*.cpp", "*.hpp"]
+"number_compiler.kernels.native_power_quotient" = ["*.cpp"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

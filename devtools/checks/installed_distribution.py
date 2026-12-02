@@ -115,6 +115,7 @@ def validate_wheel_contents(
             "native_comma",
             "native_prime",
             "native_common",
+            "native_power_quotient",
         )
     }
     expected = {
