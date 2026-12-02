@@ -1086,6 +1086,8 @@ source qualifies if its complete ordered binary runs match a phase word.
 The finite run lengths determine a requested bit by its position.
 Modular evaluation needs only (2^k\bmod m), including for even (m).
 
+### Packed binary and ternary rows
+
 For general binary and ternary words, column sums generate a carry above
 the radix-minus-one threshold and propagate a carry at equality.
 For disjoint generate and propagate masks (G,E), put (A=G\lor E).
@@ -1093,3 +1095,11 @@ The incoming carry bits are the active part of
 ((A+G+\mathrm{inlet})\mathbin{\mathrm{xor}} A\mathbin{\mathrm{xor}}G).
 Overflow supplies the next word inlet. This action processes one physical
 generation across many columns at once.
+
+For example, ternary `11000` and `11100` have the same two digits at
+each end. The first step keeps both at five digits, giving `11011` and
+`11211`. The second step gives `22022` and `100122`, respectively.
+The carry through the middle determines which row grows. A ternary
+temporal return needs to predict that carry and width at the next
+action. The packed ternary path computes each physical step.
+[Live source regression](../../tests/sequences/reverse_add/carry_boundary/test_ternary_successor_guard.py)
