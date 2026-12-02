@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
+from number_compiler.arithmetic.automata.slp_walks import symbol_at
 from number_compiler.arithmetic.carry.octal_spatial_action import OctalSpatialAction
 from number_compiler.resources.ledger import ResourceLedger
 from tests.sequences.xor_rev8.literal import xor_oct_step
@@ -72,22 +73,32 @@ def test_bad_ordered_carry_changes_a_real_seam() -> None:
         arena.dispose()
 
 
-def _symbol_at(arena: LedgerSLPArena, root: int, position: int) -> int:
-    while True:
-        node = arena.nodes[root]
-        if node.kind == "TERM":
-            return node.symbol
-        if node.kind == "REPEAT":
-            root = node.child
-            position %= arena.nodes[root].length
-        else:
-            assert node.kind == "CONCAT"
-            left = arena.nodes[node.left].length
-            if position < left:
-                root = node.left
-            else:
-                root = node.right
-                position -= left
+@pytest.mark.parametrize(("mode", "actual", "separated"), ((3, 3, 1), (93, 2, 6)))
+def test_fixed_width_collision_depends_on_both_packets(
+    mode: int, actual: int, separated: int
+) -> None:
+    words = (
+        "101234567525217257",
+        "101234567000000007",
+        "100000000525217257",
+        "100000000000000007",
+    )
+    combined, *isolated = (int(word[::-1], 8) for word in words)
+    assert all(value.bit_length() == combined.bit_length() for value in isolated)
+    prediction = 0
+    for source in isolated:
+        prediction ^= xor_oct_step(source, mode)
+    ledger = ResourceLedger()
+    arena = LedgerSLPArena(ledger, "octal-join-test", "octal_test")
+    action = OctalSpatialAction(arena, mode)
+    try:
+        root = arena.word(_pairs(combined))
+        result = action.apply(root, (0, 0) if mode == 93 else (0,))
+        assert symbol_at(arena, result.root, 9) == actual
+        assert prediction >> 27 & 7 == separated
+    finally:
+        action.dispose()
+        arena.dispose()
 
 
 def _manual_block(
@@ -157,12 +168,10 @@ def test_huge_compressed_source_keeps_boundary_carries(mode: int) -> None:
         size = len(low) + len(middle) * repeats + len(high)
         assert arena.nodes[result.root].length == size
         assert result.carry == final
-        assert (
-            tuple(_symbol_at(arena, result.root, i) for i in range(len(low))) == first
-        )
+        assert tuple(symbol_at(arena, result.root, i) for i in range(len(low))) == first
         assert (
             tuple(
-                _symbol_at(arena, result.root, size - len(high) + i)
+                symbol_at(arena, result.root, size - len(high) + i)
                 for i in range(len(high))
             )
             == last
