@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from number_compiler.api.cli_context import QueryContext
 from number_compiler.api.cli_requests import parse_request
+from number_compiler.api.cli_types import QueryRequest
 from number_compiler.api.number_api import NumberCompiler
 from number_compiler.kernels import reflected_multiply_module
 from number_compiler.sequences.five_reverse import two_ended
@@ -104,7 +105,7 @@ def main() -> None:
             argv = arguments.copy()
             argv[argv.index("--temporal-matrix-steps") + 1] = str(amount)
             request = parse_request(argv)
-            assert request is not None
+            assert isinstance(request, QueryRequest)
             backend = (
                 patch.object(
                     two_ended,
