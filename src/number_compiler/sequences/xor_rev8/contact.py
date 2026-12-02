@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from bisect import bisect_left
 from dataclasses import dataclass
-from itertools import product
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.resources.ledger import ResourceLedger
@@ -24,31 +23,36 @@ def _check_local_laws(ledger: ResourceLedger) -> None:
     remote carry. Thus a five-column window determines this output and
     its successor for every legal surrounding source.
     """
-    for digits in product((0, 1, 6, 7), repeat=5):
-        if sum(digit >= 6 for digit in digits) > 1:
-            continue
-        stations = tuple(i for i, digit in enumerate(digits) if digit & 1)
-        if any(
-            right - left < 4
-            for left, right in zip(stations, stations[1:], strict=False)
-        ):
-            continue
-        first = tuple(
-            (3 * digits[i] + 2 * (digits[i - 1] >= 6)) % 8 for i in range(1, 5)
-        )
-        expected = (digits[2] & 1) ^ (6 if digits[0] >= 6 else 0)
-        carries = []
-        for inlet in range(3):
-            carry = inlet
-            for digit in reversed(first[1:]):
-                carry = (3 * digit + carry) // 8
-            carries.append(carry)
-            actual = digits[1] ^ ((3 * first[0] + carry) % 8)
-            if actual != expected:
-                raise ArithmeticError("octal contact output law failed")
-        if len(set(carries)) != 1:
-            raise ArithmeticError("octal contact carry does not reset")
-        ledger.bump(_LOCAL_LAWS)
+    # One five-cell neighborhood contains at most one mover. Station
+    # separation allows a single stationary site or the two endpoints.
+    # Generate that exact language directly, including their overlaps.
+    station_masks = (0, 1, 2, 4, 8, 16, 17)
+    mover_masks = (0, 1, 2, 4, 8, 16)
+    for station in station_masks:
+        for mover in mover_masks:
+            digits = tuple(
+                int(bool(station & (1 << index))) + 6 * int(bool(mover & (1 << index)))
+                for index in range(5)
+            )
+            _check_local_window(digits, ledger)
+
+
+def _check_local_window(digits: tuple[int, ...], ledger: ResourceLedger) -> None:
+    """Check both physical carry ports of one generated local context."""
+    first = tuple((3 * digits[i] + 2 * (digits[i - 1] >= 6)) % 8 for i in range(1, 5))
+    expected = (digits[2] & 1) ^ (6 if digits[0] >= 6 else 0)
+    carries = []
+    for inlet in range(3):
+        carry = inlet
+        for digit in reversed(first[1:]):
+            carry = (3 * digit + carry) // 8
+        carries.append(carry)
+        actual = digits[1] ^ ((3 * first[0] + carry) % 8)
+        if actual != expected:
+            raise ArithmeticError("octal contact output law failed")
+    if len(set(carries)) != 1:
+        raise ArithmeticError("octal contact carry does not reset")
+    ledger.bump(_LOCAL_LAWS)
 
 
 @dataclass(frozen=True, slots=True)

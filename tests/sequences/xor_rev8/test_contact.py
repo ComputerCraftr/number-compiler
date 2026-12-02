@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from itertools import product
+
 import pytest
 
 from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.sequences.xor_rev8 import contact
 from number_compiler.sequences.xor_rev8.contact import ContactSource, issue_contact
 
 
@@ -25,6 +28,32 @@ def _source(seed: int, index: int) -> tuple[ContactSource | None, ResourceLedger
     ledger = ResourceLedger()
     scratch = ledger.register("octal-contact-test", "temporary_work")
     return issue_contact(seed, index, ledger, scratch), ledger
+
+
+def test_generated_contexts_match_the_independent_full_five_digit_domain(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[tuple[int, ...]] = []
+    check = contact._check_local_window
+
+    def record(digits: tuple[int, ...], ledger: ResourceLedger) -> None:
+        seen.append(digits)
+        check(digits, ledger)
+
+    monkeypatch.setattr(contact, "_check_local_window", record)
+    ledger = ResourceLedger()
+    contact._check_local_laws(ledger)
+    expected = set()
+    for digits in product((0, 1, 6, 7), repeat=5):
+        stations = [i for i, digit in enumerate(digits) if digit & 1]
+        if sum(digit >= 6 for digit in digits) <= 1 and all(
+            right - left >= 4
+            for left, right in zip(stations, stations[1:], strict=False)
+        ):
+            expected.add(digits)
+    assert len(seen) == len(set(seen)) == len(expected) == 42
+    assert set(seen) == expected
+    assert ledger.counters["xor_rev8_contact_local_laws"] == 42
 
 
 def test_all_gap_parities_restore_the_station_and_advance_the_packet() -> None:
