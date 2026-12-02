@@ -263,6 +263,7 @@ def _registered_quotient_factor(
     )
     if evidence is None:
         return None
+    evidence.validate()
     if evidence.family != family or evidence.parameter != parameter:
         raise ArithmeticError("factored quotient returned evidence for another source")
     method = f"{family}-factored-quotient"

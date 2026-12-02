@@ -55,6 +55,19 @@ def test_outside_checked_source_domain_skips_quotient(
     assert result.parameter == 127 and result.quotient_factor is None
 
 
+def test_resolver_rejects_changed_quotient_receipt(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    altered = factored_quotient.mersenne_factored_quotient(47)
+    assert altered is not None
+    object.__setattr__(altered, "cofactor", altered.cofactor + 1)
+    monkeypatch.setattr(
+        factored_quotient, "mersenne_factored_quotient", lambda *_a, **_k: altered
+    )
+    with pytest.raises(ValueError, match="changed or is foreign"):
+        CanonicalSequenceCompiler().resolve_special_theorem("mersenne", 47)
+
+
 @pytest.mark.validation
 @pytest.mark.parametrize("mode", ("native", "pure"))
 def test_installed_quotient_decision_and_cofactor(
