@@ -52,6 +52,15 @@ def main() -> None:
     def forbidden(_self: FiveReverseTerm) -> int:
         raise AssertionError("edge consumer opened the complete endpoint")
 
+    def render_bounded_transfer(arguments: list[str]) -> str:
+        with (
+            patch.object(native, "advance_decimal_edges", traced),
+            patch.object(FiveReverseTerm, "_endpoint_value", forbidden),
+            redirect_stdout(StringIO()) as output,
+        ):
+            assert run(arguments) == 0
+            return output.getvalue()
+
     seed = int("31415926" * 90)
     arguments = [
         "5rev10",
@@ -74,13 +83,7 @@ def main() -> None:
         "json",
     ]
     os.environ["NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS"] = "1"
-    with (
-        patch.object(native, "advance_decimal_edges", traced),
-        patch.object(FiveReverseTerm, "_endpoint_value", forbidden),
-        redirect_stdout(StringIO()) as output,
-    ):
-        assert run(arguments) == 0
-    packet = json.loads(output.getvalue())
+    packet = json.loads(render_bounded_transfer(arguments))
     value = packet["info"]["temporal.matrix"]
     for field, actual in (
         ("initial_port", literal(seed, 32)),
@@ -150,13 +153,9 @@ def main() -> None:
     canonical_arguments[canonical_arguments.index("--nth") + 1] = "33"
     canonical_arguments[canonical_arguments.index("--temporal-matrix-steps") + 1] = "17"
     before_ticks = advanced_ticks
-    with (
-        patch.object(native, "advance_decimal_edges", traced),
-        patch.object(FiveReverseTerm, "_endpoint_value", forbidden),
-        redirect_stdout(StringIO()) as output,
-    ):
-        assert run(canonical_arguments) == 0
-    canonical = json.loads(output.getvalue())["info"]["temporal.matrix"]
+    canonical = json.loads(render_bounded_transfer(canonical_arguments))["info"][
+        "temporal.matrix"
+    ]
     assert canonical["initial_port"]["low_digits"] == [5, 6]
     assert canonical["terminal_port"]["low_digits"] == [5, 6]
     assert 0 < advanced_ticks - before_ticks <= 50
@@ -165,13 +164,9 @@ def main() -> None:
     natural_arguments = arguments.copy()
     natural_arguments[natural_arguments.index("--seed") + 1] = str(natural)
     before_ticks = advanced_ticks
-    with (
-        patch.object(native, "advance_decimal_edges", traced),
-        patch.object(FiveReverseTerm, "_endpoint_value", forbidden),
-        redirect_stdout(StringIO()) as output,
-    ):
-        assert run(natural_arguments) == 0
-    natural_packet = json.loads(output.getvalue())["info"]["temporal.matrix"]
+    natural_packet = json.loads(render_bounded_transfer(natural_arguments))["info"][
+        "temporal.matrix"
+    ]
     natural_target = str(literal(natural, 48))
     assert natural_packet["terminal_port"]["decimal_width"] == len(natural_target)
     assert natural_packet["terminal_port"]["high_digits"] == list(

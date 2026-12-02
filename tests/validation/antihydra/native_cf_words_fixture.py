@@ -2,6 +2,21 @@
 
 from __future__ import annotations
 
+_MatrixEntries = tuple[int, int, int, int]
+
+
+def _append_digit(entries: _MatrixEntries, digit: str) -> _MatrixEntries:
+    a, b, c, d = entries
+    coefficient = int(digit) + 1
+    return a * coefficient + b, a, c * coefficient + d, c
+
+
+def _literal_product(digits: str) -> _MatrixEntries:
+    entries = (1, 0, 0, 1)
+    for digit in digits:
+        entries = _append_digit(entries, digit)
+    return entries
+
 
 def main() -> None:
     import importlib
@@ -25,9 +40,7 @@ def main() -> None:
             expected = (1, 0, 0, 1)
             for cut, digit in enumerate(str(value).zfill(width)):
                 assert struct.unpack_from("=4Q", bank, 32 * cut) == expected
-                a, b, c, d = expected
-                x = int(digit) + 1
-                expected = (a * x + b, a, c * x + d, c)
+                expected = _append_digit(expected, digit)
             assert struct.unpack_from("=4Q", bank, 32 * width) == expected
             assert ordered_product(value, width) == append_decimal_value(
                 value, 10 ** (width - 1), (1, 0, 0, 1)
@@ -63,24 +76,18 @@ def main() -> None:
             source = ReciprocalTile(value, (width,), 0, width)
             for begin, end in ((0, width), (1, width), (0, width - 1)):
                 digits = str(value).zfill(width)[begin:end]
-                entries = (1, 0, 0, 1)
-                for digit in digits:
-                    a, b, c, d = entries
-                    k = int(digit) + 1
-                    entries = (a * k + b, a, c * k + d, c)
-                assert source.segment(begin, end - begin).entries == entries
+                assert source.segment(begin, end - begin).entries == _literal_product(
+                    digits
+                )
     for q in (10002345, 123456789012):
         rows = [str(q * 5**i) for i in range(3)]
         word = "".join(rows)
         tile = ReciprocalTile(q, tuple(map(len, rows)), 0, len(word))
         for begin in range(len(word)):
             for length in range(len(word) - begin + 1):
-                entries = (1, 0, 0, 1)
-                for digit in word[begin : begin + length]:
-                    a, b, c, d = entries
-                    k = int(digit) + 1
-                    entries = (a * k + b, a, c * k + d, c)
-                assert tile.segment(begin, length).entries == entries
+                assert tile.segment(begin, length).entries == _literal_product(
+                    word[begin : begin + length]
+                )
 
 
 if __name__ == "__main__":
