@@ -57,6 +57,7 @@ class Pow5DigitReceiver:
         jet at the receiving row. Ordered prefix conjugation transports the jet.
         """
         from number_compiler.arithmetic.carry.five_factor_cut import five_power_cut
+        from number_compiler.arithmetic.fields.ordered_matrix import multiply_entries
 
         require_integer(cut, "decimal cut", 4, 18)
         require_integer(exponent, "source exponent", cut)
@@ -118,14 +119,8 @@ class Pow5DigitReceiver:
             )
 
         def join(left: MatrixEntries, right: MatrixEntries) -> MatrixEntries:
-            a, b, c, d = left
-            e, f, g, h = right
-            return (
-                (a * e + b * g) % 25,
-                (a * f + b * h) % 25,
-                (c * e + d * g) % 25,
-                (c * f + d * h) % 25,
-            )
+            a, b, c, d = multiply_entries(left, right)
+            return a % 25, b % 25, c % 25, d % 25
 
         result = join(full, change(full, jet))
         if prefix_rows > half:

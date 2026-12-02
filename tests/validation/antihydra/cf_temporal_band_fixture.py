@@ -50,11 +50,38 @@ def _matrix_and_work(output: str) -> tuple[object, dict[str, int]]:
     return packet["matrix"], cast(dict[str, int], packet["work"])
 
 
+def _check_source_context_action() -> None:
+    from number_compiler.resources.ledger import ResourceLedger
+    from number_compiler.sequences.antihydra.mahler_pow5_ordered_blocks import (
+        Pow5OrderedBlock,
+        Pow5OrderedBlockSource,
+    )
+
+    ledger = ResourceLedger()
+    with Pow5OrderedBlockSource(ledger) as source:
+        block = source.next_block(8, 100)
+        with block.context_action(((0, 1), (1, 2), (3, 3)), (2, 1, 1, 0)) as action:
+            with patch.object(
+                Pow5OrderedBlock,
+                "segment",
+                side_effect=AssertionError("lower source reopened"),
+            ):
+                assert action.project((7, 1, 1, 0)) == (18, 14, 21, 1)
+                try:
+                    action.project((3, 1, 1, 0))
+                except ValueError:
+                    pass
+                else:
+                    raise AssertionError("foreign receiving phase was admitted")
+    assert ledger.nodes == ledger.entries == 0
+
+
 def main() -> None:
     (entry,) = distribution("number-compiler").entry_points.select(
         group="console_scripts", name="number-compiler"
     )
     run = entry.load()
+    _check_source_context_action()
 
     def demand_band(
         band: tuple[int, int, int, int],

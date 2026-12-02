@@ -48,6 +48,9 @@ if TYPE_CHECKING:
     from number_compiler.arithmetic.automata.ordered_spatial_band import (
         OrderedSpatialBand,
     )
+    from number_compiler.sequences.antihydra.mahler_cf_context_action import (
+        Pow5ContextAction,
+    )
     from number_compiler.sequences.antihydra.mahler_cf_reciprocal_tile import (
         ReciprocalTile,
     )
@@ -95,6 +98,16 @@ class Pow5OrderedBlock:
     def segment(self, start: int, length: int) -> Matrix2:
         """Return a source-authenticated interval in physical order."""
         return self._owner.checked_segment(self, self._epoch, start, length)
+
+    def context_action(
+        self, slices: tuple[tuple[int, int], ...], context: tuple[int, ...]
+    ) -> Pow5ContextAction:
+        """Issue a contextual mod-25 action over ordered source intervals."""
+        from number_compiler.sequences.antihydra.mahler_cf_context_action import (
+            issue_context_action,
+        )
+
+        return issue_context_action(self, slices, context)
 
 
 class Pow5OrderedBlockSource(Pow5DigitReceiver):
