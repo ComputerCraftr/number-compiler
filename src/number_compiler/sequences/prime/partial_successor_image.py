@@ -218,7 +218,8 @@ class PrimePartialSuccessorQuery:
         # Check the coverage bound before constructing any action or profile.
         self.rank.validate_consecutive_prefix(depth)
         source_identity = self._rank_authority[2]
-        last = self.rank.factor_at(depth - 1, source_identity)
+        factors = self.rank.factor_prefix(depth, source_identity)
+        last = factors[-1]
         if upper - 1 > last * last:
             raise ValueError(
                 "prime carry-Hermite band lacks a square-bound source certificate"
@@ -231,9 +232,6 @@ class PrimePartialSuccessorQuery:
             selected_point,
         )
 
-        factors = tuple(
-            self.rank.factor_at(index, source_identity) for index in range(depth)
-        )
         P = prod(factors)
         if (
             P // gcd(P, 15) > MAX_PHASE

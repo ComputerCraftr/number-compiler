@@ -85,3 +85,22 @@ def test_new_arena_and_warm_counts_reject_mutated_issued_prefix() -> None:
     finally:
         dag.close()
     assert dag.ledger.entries == dag.ledger.nodes == 0
+
+
+def test_demanded_factor_prefix_rejects_foreign_or_changed_sources() -> None:
+    dag = CoprimeRankDAG((2, 3, 5, 7), max_work=100_000)
+    foreign = CoprimeRankDAG((2, 3, 5, 7), max_work=100_000)
+    try:
+        source = dag.factor_source_identity()
+        assert dag.factor_prefix(3, source) == (2, 3, 5)
+        with pytest.raises(IndexError, match="depth"):
+            dag.factor_prefix(5, source)
+        with pytest.raises(ValueError, match="foreign"):
+            dag.factor_prefix(3, foreign.factor_source_identity())
+        corrupt_prime_factor(dag, 1, 11)
+        with pytest.raises(ValueError, match="foreign"):
+            dag.factor_prefix(3, source)
+    finally:
+        dag.close()
+        foreign.close()
+    assert dag.ledger.entries == dag.ledger.nodes == 0

@@ -201,6 +201,16 @@ class CoprimeRankDAG:
             raise IndexError("prime factor index is outside the admitted source")
         return self._primes[index]
 
+    def factor_prefix(
+        self, depth: int, identity: PrimeFactorSourceIdentity
+    ) -> tuple[int, ...]:
+        """Read only the demanded factors from an authenticated source prefix."""
+        if not self.validates_factor_source(identity):
+            raise ValueError("prime factor source identity is stale or foreign")
+        if type(depth) is not int or not 0 <= depth <= identity.factor_count:
+            raise IndexError("prime factor depth is outside the admitted source")
+        return tuple(self._primes[index] for index in range(depth))
+
     def issue_cached_prefix_capability(
         self, factors: tuple[object, ...], issuer: object
     ) -> CachedPrimePrefixCapability:
