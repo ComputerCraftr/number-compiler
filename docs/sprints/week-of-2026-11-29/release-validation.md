@@ -172,9 +172,22 @@ documentation, registration and the selected examples. Full release
 acceptance remains a separate gate.
 [CLI examples](../../cli.md#quick-examples) · [Proof index](../../proofs.md)
 
+## December 1 structural audit and retention
+
+The structural report identified one source-line violation, two unguarded
+developer entry points, and 42 semantic-name violations. It found zero clone,
+recursion, ownership, or package-content violations. The fixes moved cache
+accounting and Mahler receipt lifecycle work to their owners, kept the public
+wire names, and attached the developer checks to the existing report runner.
+[Maintained validation commands](../../development.md#reproducible-release-commands)
+
+Three reviewed plans removed 36,312 source-matching Python bytecode files
+from completed historical runs. The run directory fell from 6.2 GiB to
+5.6 GiB, and the filesystem recovered 641,249,280 bytes. Each plan left the
+sources, wheels, logs, manifests, and proof artifacts in place.
+[Retention command](../../development.md#artifact-retention-policy)
+
 ## Remaining work
 
-Full release acceptance remains open. The proof obligations listed above
-and the separately reported semantic-name and entry-point policy findings
-have their own checks. The dated diagnostic cannot certify a later source
-revision. [Current release gates](../../release-status.md)
+Full release acceptance remains open. The dated diagnostics apply to their
+recorded revisions. [Current release gates](../../release-status.md)

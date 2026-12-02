@@ -123,6 +123,15 @@ remainder checks exclude each. The source-bound certificate checks the
 complete list and the exact remainders before publishing the decision.
 [M13 proof](../../proofs/isabelle/integration/etale/etale/Mersenne_Thirteen_Progression.thy)
 
+The bounded polynomial quotient also supplies proper factors for `F_11`,
+`F_12` and Mersenne exponents 23, 47, 79, 113 and 131. At `F_12`, a signed
+cubic is contracted through successive norms and gives the divisor 114689.
+For Mersenne candidates the quotient keeps the complete geometric sum, then
+checks each leading coefficient during fraction-free division for a proper
+factor. The reported polynomial is an exact arithmetic source. Its proposed
+connection to period-7 and period-21 predecessor words remains open.
+[Checked quotient laws](../../proofs/isabelle/integration/etale/factored_quotient/Special_Factored_Quotient.thy)
+
 The supplied-fold API asks for an exact span of output bits and carries.
 It checks the original coefficient source and reads the carry entering
 the first column. Each column then emits its bit and passes the next
