@@ -7,6 +7,11 @@ from typing import Never
 import pytest
 
 from number_compiler import DoubleReverseTermQuery, FiveReverseTermQuery, NumberCompiler
+from number_compiler.api.reversal_phase import project_selected_phase
+from number_compiler.arithmetic.automata.hasse_phase import (
+    LucasPhaseDemand,
+    SelectedWidth,
+)
 from number_compiler.arithmetic.automata.padded_front import PaddedFrontLaw
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.ledger import ResourceLedger
@@ -94,6 +99,51 @@ def test_mutated_third_station_uses_the_exact_bounded_fallback(multiplier: int) 
     assert metrics is not None
     work = dict(metrics.construction.reflected_strip_work or ())
     assert "front_admissions" not in work
+
+
+def test_five_front_requires_the_leading_port_for_selected_width() -> None:
+    """An identical transported strip can have different physical births."""
+    raw = list(str(_source(5, 3))[::-1])
+    compiler = NumberCompiler(shared_cache=False)
+    bands = []
+    selected = []
+    for leading in ("1", "2"):
+        raw[-1] = leading
+        seed = int("".join(raw)[::-1])
+        term = compiler.project(
+            FiveReverseTermQuery(32, seed=seed, max_state_bits=10000)
+        )
+        bands.append(term.read_digit_band(390, 10))
+        metrics = term.execution_metrics()
+        assert metrics is not None
+        assert (
+            dict(metrics.construction.reflected_strip_work or ())["front_band_hits"]
+            == 1
+        )
+
+        query = FiveReverseTermQuery(2, seed=seed, max_state_bits=10000)
+        response = project_selected_phase(
+            query, LucasPhaseDemand(2, required=1), "width"
+        )
+        assert isinstance(response, SelectedWidth)
+        value = seed
+        widths = [len(str(value))]
+        for _ in range(2):
+            value = 5 * int(str(value)[::-1])
+            widths.append(len(str(value)))
+        assert response.residue_mod9 == (widths[2] - widths[1]) % 9
+        selected.append(response.residue_mod9)
+
+        later = project_selected_phase(
+            FiveReverseTermQuery(4, seed=seed, max_state_bits=10000),
+            LucasPhaseDemand(4, required=1),
+            "width",
+        )
+        assert isinstance(later, SelectedWidth)
+        assert later.residue_mod9 is None
+        assert later.reason == "later selected width needs a closed source seam"
+    assert bands[0] == bands[1]
+    assert selected == [1, 0]
 
 
 def test_six_station_front_charges_and_rolls_back_each_receiving_leg() -> None:
