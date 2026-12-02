@@ -40,6 +40,7 @@ class TemporalConstruction:
     reverse_successor_transport_updates: int | None = None
     reverse_finite_work: tuple[tuple[str, int], ...] | None = None
     five_reverse_work: tuple[tuple[str, int], ...] | None = None
+    xor_rev8_work: tuple[tuple[str, int], ...] | None = None
     native_reverse_work: tuple[tuple[str, int], ...] | None = None
     packed_diagonal_work: tuple[tuple[str, int], ...] | None = None
     reflected_strip_work: tuple[tuple[str, int], ...] | None = None

@@ -19,6 +19,7 @@ from number_compiler.api.reverse_payloads import (
     DoubleReverseTermPayload,
     FiveReverseTermPayload,
     PoweredReverseAddTermPayload,
+    XorRev8TermPayload,
 )
 from number_compiler.api.symbolic_terms import SymbolicExpression, initialize_projected
 from number_compiler.arithmetic.contracts.exact_tree_context import source_reads_only
@@ -321,6 +322,7 @@ TermPayload = (
     PoweredReverseAddTermPayload
     | DoubleReverseTermPayload
     | FiveReverseTermPayload
+    | XorRev8TermPayload
     | PoweredCollatzTermPayload
     | AntihydraTermPayload
     | CommaTermPayload
@@ -365,6 +367,7 @@ class ProjectedNumberTerm:
                 PoweredCollatzTermPayload,
                 DoubleReverseTermPayload,
                 FiveReverseTermPayload,
+                XorRev8TermPayload,
             ),
         ):
             return owner.term.resource_ledger
@@ -408,6 +411,7 @@ class ProjectedNumberTerm:
                 PoweredReverseAddTermPayload,
                 DoubleReverseTermPayload,
                 FiveReverseTermPayload,
+                XorRev8TermPayload,
                 PoweredCollatzTermPayload,
                 AntihydraTermPayload,
                 CommaTermPayload,
@@ -418,7 +422,10 @@ class ProjectedNumberTerm:
 
     def digit(self, index: int) -> int:
         """Evaluate one source-radix digit without materializing the word."""
-        if isinstance(self.payload, (DoubleReverseTermPayload, FiveReverseTermPayload)):
+        if isinstance(
+            self.payload,
+            (DoubleReverseTermPayload, FiveReverseTermPayload, XorRev8TermPayload),
+        ):
             return self.payload.digit(index)
         if isinstance(self.payload, PoweredReverseAddTermPayload):
             index = require_integer(index, "digit coordinate")
@@ -428,10 +435,15 @@ class ProjectedNumberTerm:
         return self._digit_source_only(index)
 
     def read_digit_band(self, start: int, count: int) -> tuple[int, ...]:
-        """Read a units-first digit band from a supported decimal source."""
+        """Read a units-first digit band in the selected source radix."""
         if isinstance(
             self.payload,
-            (CommaTermPayload, DoubleReverseTermPayload, FiveReverseTermPayload),
+            (
+                CommaTermPayload,
+                DoubleReverseTermPayload,
+                FiveReverseTermPayload,
+                XorRev8TermPayload,
+            ),
         ):
             return self.payload.term.read_digit_band(start, count)
         raise TypeError(f"{self.family} term has no digit-band projection")

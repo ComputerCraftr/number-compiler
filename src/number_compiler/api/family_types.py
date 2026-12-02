@@ -28,6 +28,7 @@ from number_compiler.api.cli_types import (
     QueryRequest,
     ReverseAddObservationOptions,
     SpecialObservationOptions,
+    XorRev8ObservationOptions,
 )
 from number_compiler.api.matrix_contracts import MatrixCapability
 from number_compiler.api.observation_types import (
@@ -64,6 +65,7 @@ _OBSERVATION_OPTION_TYPES = (
     ReverseAddObservationOptions,
     DoubleReverseObservationOptions,
     FiveReverseObservationOptions,
+    XorRev8ObservationOptions,
     CollatzTermObservationOptions,
     CollatzEventObservationOptions,
     AntihydraObservationOptions,

@@ -1,0 +1,210 @@
+"""Shared XOR reversal source owner and bounded literal fallback."""
+
+from __future__ import annotations
+
+from threading import RLock
+from typing import TYPE_CHECKING
+
+from number_compiler.api.query_types import MAX_XOR_REV8_BAND_DIGITS
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.arithmetic.fields.radix import (
+    reverse_radix_integer,
+    value_from_lsd_digits,
+)
+from number_compiler.resources.ledger import ResourceLedger
+
+if TYPE_CHECKING:
+    from number_compiler.api.query_types import Xor2Rev8TermQuery, Xor3Rev8TermQuery
+
+    from .cartier import CartierSource
+    from .translation import TranslationSource
+
+
+class XorRev8Term:
+    """Issue only the observation demanded from the exact bounded source."""
+
+    def __init__(
+        self,
+        query: Xor2Rev8TermQuery | Xor3Rev8TermQuery,
+        max_nodes: int | None,
+        max_entries: int | None,
+    ) -> None:
+        from number_compiler.api.query_types import Xor2Rev8TermQuery, Xor3Rev8TermQuery
+
+        if type(query) not in (Xor2Rev8TermQuery, Xor3Rev8TermQuery):
+            raise TypeError("XOR reversal requires its typed source query")
+        if query.seed.bit_length() > query.max_state_bits:
+            raise BlockContextBudgetExceeded(
+                "XOR reversal seed exceeds --max-state-bits"
+            )
+        self.query = query
+        self._binding = (
+            type(query),
+            query.seed,
+            query.index,
+            query.max_fallback_steps,
+            query.max_state_bits,
+        )
+        self._multiplier = 2 if type(query) is Xor2Rev8TermQuery else 3
+        self._lock = RLock()
+        self.resource_ledger = ResourceLedger(max_nodes, max_entries)
+        self._owner = self.resource_ledger.register("xor-rev8-source", "xor_rev8")
+        self._scratch = self.resource_ledger.register("xor-rev8-work", "temporary_work")
+        self._issued: CartierSource | TranslationSource | None = None
+        self._issued_binding: tuple[object, ...] | None = None
+        self._checked = False
+        self._value = query.seed if not query.index or not query.seed else None
+
+    def _check_binding(self) -> None:
+        query = self.query
+        if self._binding != (
+            type(query),
+            query.seed,
+            query.index,
+            query.max_fallback_steps,
+            query.max_state_bits,
+        ):
+            raise ValueError("XOR reversal source binding changed")
+
+    def _source(self) -> CartierSource | TranslationSource | None:
+        if self._checked or self._value is not None:
+            if (
+                self._issued is not None
+                and self._issued.binding() != self._issued_binding
+            ):
+                raise ValueError("XOR reversal receipt binding changed")
+            return self._issued
+        seed = self.query.seed
+        ledger = self.resource_ledger
+        if self._multiplier == 2 and seed in (1, 3):
+            from .cartier import CARTIER_ADMISSION_NODES, issue_cartier
+
+            compiled = self.query.index + (seed == 3) > 64
+            if compiled:
+                with ledger.reservation(self._scratch, nodes=CARTIER_ADMISSION_NODES):
+                    cartier = issue_cartier(seed)
+            else:
+                cartier = issue_cartier(seed, compiled=False)
+            if cartier is not None:
+                ledger.reserve(self._owner, entries=1, nodes=cartier.retained_nodes)
+                if compiled:
+                    ledger.bump(
+                        "xor_rev8_cartier_compiled_sections",
+                        4 * len(cartier.transitions),
+                    )
+                self._issued = cartier
+        elif self._multiplier == 3:
+            from .translation import issue_translation
+
+            with ledger.reservation(
+                self._scratch, nodes=8 + (seed.bit_length() + 2) // 3
+            ):
+                translation = issue_translation(seed, ledger)
+            if translation is not None:
+                ledger.reserve(self._owner, entries=1, nodes=translation.retained_nodes)
+                self._issued = translation
+        self._checked = True
+        if self._issued is not None:
+            self._issued_binding = self._issued.binding()
+        return self._issued
+
+    def _literal(self) -> int:
+        if self._value is not None:
+            return self._value
+        query, ledger = self.query, self.resource_ledger
+        if query.index > query.max_fallback_steps:
+            raise BlockContextBudgetExceeded(
+                "XOR reversal exceeds --max-fallback-steps"
+            )
+        value = query.seed
+        for _ in range(query.index):
+            width = max(1, (value.bit_length() + 2) // 3)
+            with ledger.reservation(self._scratch, nodes=2 * width + 8):
+                value ^= self._multiplier * reverse_radix_integer(value, 8)
+                ledger.bump("xor_rev8_literal_steps")
+                ledger.bump("xor_rev8_literal_digit_reads", width)
+                if value.bit_length() > query.max_state_bits:
+                    raise BlockContextBudgetExceeded(
+                        "XOR reversal intermediate state exceeds --max-state-bits"
+                    )
+        ledger.reserve(
+            self._owner, entries=1, nodes=max(1, (value.bit_length() + 63) // 64)
+        )
+        self._value = value
+        ledger.bump("xor_rev8_literal_endpoints")
+        return value
+
+    @property
+    def estimated_bit_length(self) -> int:
+        with self._lock:
+            self._check_binding()
+            if self._multiplier == 2 and self.query.seed in (1, 3):
+                from .cartier import cartier_bit_length
+
+                return cartier_bit_length(self.query.seed, self.query.index)
+            source = self._source()
+            if source is not None:
+                return max(1, source.bit_length(self.query.index))
+            return max(1, self._literal().bit_length())
+
+    def read_digit_band(self, start: int, count: int) -> tuple[int, ...]:
+        start = require_integer(start, "digit coordinate", 0)
+        count = require_integer(count, "octal band width", 1, MAX_XOR_REV8_BAND_DIGITS)
+        with self._lock:
+            self._check_binding()
+            if self._multiplier == 2 and self.query.seed in (1, 3):
+                from .cartier import cartier_bit_length
+
+                width = (cartier_bit_length(self.query.seed, self.query.index) + 2) // 3
+                if start >= width:
+                    with self.resource_ledger.reservation(self._scratch, nodes=count):
+                        self.resource_ledger.bump("xor_rev8_zero_band_digits", count)
+                        return (0,) * count
+            source = self._source()
+            work = 2 * count
+            if source is not None and self._multiplier == 2:
+                from .cartier import CartierSource
+
+                assert isinstance(source, CartierSource)
+                work = source.band_nodes(count)
+            with self.resource_ledger.reservation(self._scratch, nodes=work):
+                if source is not None:
+                    return source.band(
+                        self.query.index, start, count, self.resource_ledger
+                    )
+                value = self._literal()
+                width = (value.bit_length() + 2) // 3
+                value = value >> (3 * start) if start < width else 0
+                return tuple((value >> (3 * offset)) & 7 for offset in range(count))
+
+    def materialize(self, *, max_bits: int) -> int:
+        with self._lock:
+            width = self.estimated_bit_length
+            if width > max_bits:
+                raise ValueError(f"output exceeds --max-output-bits ({max_bits})")
+            if width > self.query.max_state_bits:
+                raise BlockContextBudgetExceeded(
+                    "XOR reversal output exceeds --max-state-bits"
+                )
+            if self._value is not None:
+                return self._value
+            digits = (width + 2) // 3
+            with self.resource_ledger.reservation(self._scratch, nodes=digits):
+                from .translation import TranslationSource
+
+                source = self._source()
+                if isinstance(source, TranslationSource):
+                    return source.value(self.query.index, self.resource_ledger)
+                result = value_from_lsd_digits(
+                    (
+                        digit
+                        for start in range(0, digits, MAX_XOR_REV8_BAND_DIGITS)
+                        for digit in self.read_digit_band(
+                            start, min(MAX_XOR_REV8_BAND_DIGITS, digits - start)
+                        )
+                    ),
+                    8,
+                )
+                self.resource_ledger.bump("xor_rev8_cartier_endpoints")
+                return result

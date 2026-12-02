@@ -134,6 +134,7 @@ class ObservationId(StrEnum):
     SPATIAL_CARRY_GRAM = "spatial.carry-gram"
     SPATIAL_MIRROR = "spatial.mirror"
     SPATIAL_STENCIL = "spatial.stencil"
+    SPATIAL_DIGIT_BAND = "spatial.digit-band"
     SPATIAL_PAIR_BANK = "spatial.pair-bank"
     SPATIAL_BANK_MORPHISM = "spatial.bank-morphism"
     SPATIAL_BANK_WINDOW = "spatial.bank-window"
@@ -287,6 +288,7 @@ _CATEGORIES: Final[dict[ObservationCategory, tuple[ObservationId, ...]]] = {
         ObservationId.SPATIAL_CARRY_GRAM,
         ObservationId.SPATIAL_MIRROR,
         ObservationId.SPATIAL_STENCIL,
+        ObservationId.SPATIAL_DIGIT_BAND,
         ObservationId.SPATIAL_PAIR_BANK,
         ObservationId.SPATIAL_BANK_MORPHISM,
         ObservationId.SPATIAL_BANK_WINDOW,

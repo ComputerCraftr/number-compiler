@@ -1,0 +1,152 @@
+"""Public values, digit demands, and budget boundaries for octal XOR."""
+
+from __future__ import annotations
+
+from typing import Never
+
+import pytest
+
+from number_compiler import NumberCompiler, Xor2Rev8TermQuery, Xor3Rev8TermQuery
+from number_compiler.api.cli import main
+from number_compiler.api.reverse_payloads import XorRev8TermPayload
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.sequences.xor_rev8.term import XorRev8Term
+
+
+def literal(seed: int, multiplier: int, ticks: int) -> int:
+    for _ in range(ticks):
+        seed ^= multiplier * int(format(seed, "o")[::-1], 8)
+    return seed
+
+
+@pytest.mark.parametrize(
+    ("query_type", "multiplier", "seed", "symbolic"),
+    (
+        (Xor2Rev8TermQuery, 2, 1, True),
+        (Xor2Rev8TermQuery, 2, 3, True),
+        (Xor2Rev8TermQuery, 2, 0o140, False),
+        (Xor3Rev8TermQuery, 3, 1, True),
+        (Xor3Rev8TermQuery, 3, 0o1210100000, True),
+        (Xor3Rev8TermQuery, 3, 3, False),
+        (Xor3Rev8TermQuery, 3, 0o1100, False),
+    ),
+)
+def test_public_order_and_fallback(
+    query_type: type[Xor2Rev8TermQuery] | type[Xor3Rev8TermQuery],
+    multiplier: int,
+    seed: int,
+    symbolic: bool,
+) -> None:
+    ticks = 33
+    compiler = NumberCompiler(shared_cache=False)
+    term = compiler.project(query_type(ticks, seed=seed))
+    expected = literal(seed, multiplier, ticks)
+    order = format(expected, "o")[::-1].ljust(42, "0")
+    assert term.read_digit_band(2, 40) == tuple(map(int, order[2:42]))
+    assert term.digit(9) == int(order[9])
+    assert term.materialize() == expected
+    metrics = term.execution_metrics()
+    assert metrics is not None
+    work = dict(metrics.construction.xor_rev8_work or ())
+    if symbolic:
+        assert "literal_steps" not in work
+    else:
+        assert work["literal_steps"] == ticks
+        assert work["literal_endpoints"] == 1
+
+
+def test_huge_bands_avoid_literal_and_rendering(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def forbidden(*args: object, **kwargs: object) -> Never:
+        pytest.fail("indexed digit demand entered a physical row or endpoint")
+
+    monkeypatch.setattr(XorRev8Term, "_literal", forbidden)
+    monkeypatch.setattr(XorRev8Term, "materialize", forbidden)
+    n = 10**100
+    compiler = NumberCompiler(shared_cache=False)
+    two = compiler.project(Xor2Rev8TermQuery(n, seed=1, max_fallback_steps=0))
+    three = compiler.project(Xor3Rev8TermQuery(n, seed=1, max_fallback_steps=0))
+    assert two.digit(0) == 5
+    assert two.read_digit_band(n - 2, 4) == (1, 0, 0, 0)
+    assert three.read_digit_band(0, 5) == (3, 0, 0, 0, 0)
+    assert three.read_digit_band((n - 1) // 2, 4) == (1, 0, 0, 0)
+
+
+def test_budget_and_initial_values() -> None:
+    compiler = NumberCompiler()
+    for seed in (0, 0o700):
+        assert compiler.project(Xor2Rev8TermQuery(0, seed=seed)).materialize() == seed
+    zero = compiler.project(Xor3Rev8TermQuery(10**100, seed=0, max_fallback_steps=0))
+    assert zero.read_digit_band(10**80, 2) == (0, 0)
+    with pytest.raises(BlockContextBudgetExceeded, match="max-fallback-steps"):
+        compiler.project(Xor3Rev8TermQuery(11, seed=3, max_fallback_steps=10)).digit(0)
+    with pytest.raises(BlockContextBudgetExceeded, match="seed exceeds"):
+        compiler.project(Xor3Rev8TermQuery(0, seed=8, max_state_bits=3))
+    with pytest.raises(BlockContextBudgetExceeded, match="intermediate state"):
+        compiler.project(Xor3Rev8TermQuery(1, seed=3, max_state_bits=3)).digit(0)
+    huge = compiler.project(Xor2Rev8TermQuery(10**100, seed=1))
+    with pytest.raises(ValueError, match="max-output-bits"):
+        huge.materialize(max_bits=16)
+    with pytest.raises(ValueError, match="band width"):
+        huge.read_digit_band(0, 4097)
+
+
+def test_receipt_mutation_and_cartier_dispatch() -> None:
+    compiler = NumberCompiler(shared_cache=False)
+    for ticks in (64, 65):
+        term = compiler.project(Xor2Rev8TermQuery(ticks, seed=1, max_fallback_steps=0))
+        expected = format(literal(1, 2, ticks), "o")[::-1][:8]
+        assert term.read_digit_band(0, 8) == tuple(map(int, expected))
+        metrics = term.execution_metrics()
+        assert metrics is not None
+        work = dict(metrics.construction.xor_rev8_work or ())
+        assert ("cartier_compiled_sections" in work) == (ticks == 65)
+    term = compiler.project(Xor3Rev8TermQuery(30, seed=1, max_fallback_steps=0))
+    assert term.digit(0) == 3 and isinstance(term.payload, XorRev8TermPayload)
+    receipt = term.payload.term._issued
+    assert receipt is not None
+    object.__setattr__(receipt, "seed", 3)
+    try:
+        with pytest.raises(ValueError, match="receipt binding changed"):
+            term.read_digit_band(1, 4)
+    finally:
+        object.__setattr__(receipt, "seed", 1)
+
+
+@pytest.mark.parametrize(
+    ("extra", "reason"),
+    (
+        (("--spatial-band-count", "4097"), "--spatial-band-count"),
+        (("--spatial-band-start", "-1"), "--spatial-band-start"),
+        (("--spatial-band-start", "255", "--max-index-bits", "7"), "--max-index-bits"),
+        (("--spatial-band-count", "4", "--max-output-bits", "8"), "--max-output-bits"),
+    ),
+)
+def test_cli_rejects_bad_band_before_source(
+    extra: tuple[str, ...],
+    reason: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def forbidden(*args: object, **kwargs: object) -> Never:
+        pytest.fail("invalid band issued a source")
+
+    monkeypatch.setattr(NumberCompiler, "project", forbidden)
+    assert (
+        main(
+            [
+                "xor3rev8",
+                "--seed",
+                "1",
+                "--nth",
+                "6",
+                "--no-value",
+                "--info",
+                "spatial.digit-band",
+                *extra,
+            ]
+        )
+        == 2
+    )
+    assert reason in capsys.readouterr().err

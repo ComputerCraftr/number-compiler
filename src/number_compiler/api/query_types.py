@@ -103,6 +103,38 @@ class FiveReverseTermQuery:
 
 
 @dataclass(frozen=True, slots=True)
+class _XorRev8TermQuery:
+    index: int
+    seed: int = field(kw_only=True)
+    max_fallback_steps: int = 4096
+    max_state_bits: int = 4096
+    selector: ClassVar[SelectorId] = SelectorId.NTH
+
+    def __post_init__(self) -> None:
+        require_query_integer(self.index, "index", 0)
+        require_query_integer(self.seed, "seed", 0)
+        require_query_integer(self.max_fallback_steps, "max_fallback_steps", 0)
+        require_query_integer(self.max_state_bits, "max_state_bits", 1)
+
+
+MAX_XOR_REV8_BAND_DIGITS = 4096
+
+
+@dataclass(frozen=True, slots=True)
+class Xor2Rev8TermQuery(_XorRev8TermQuery):
+    """Zero-based XOR with twice the canonical octal reversal."""
+
+    family: ClassVar[FamilyId] = FamilyId.XOR2REV8
+
+
+@dataclass(frozen=True, slots=True)
+class Xor3Rev8TermQuery(_XorRev8TermQuery):
+    """Zero-based XOR with three times the canonical octal reversal."""
+
+    family: ClassVar[FamilyId] = FamilyId.XOR3REV8
+
+
+@dataclass(frozen=True, slots=True)
 class CollatzTermQuery:
     index: int
     seed: int = field(kw_only=True)
@@ -221,6 +253,8 @@ TermQuery: TypeAlias = (
     ReverseAddTermQuery
     | DoubleReverseTermQuery
     | FiveReverseTermQuery
+    | Xor2Rev8TermQuery
+    | Xor3Rev8TermQuery
     | CollatzTermQuery
     | AntihydraTermQuery
     | CommaTermQuery
@@ -311,6 +345,8 @@ _TERM_QUERY_TYPES = (
     ReverseAddTermQuery,
     DoubleReverseTermQuery,
     FiveReverseTermQuery,
+    Xor2Rev8TermQuery,
+    Xor3Rev8TermQuery,
     CollatzTermQuery,
     AntihydraTermQuery,
     CommaTermQuery,
@@ -333,6 +369,8 @@ __all__ = [
     "CommaTermQuery",
     "DoubleReverseTermQuery",
     "FiveReverseTermQuery",
+    "Xor2Rev8TermQuery",
+    "Xor3Rev8TermQuery",
     "ExecutionQuery",
     "FirstPalindromeQuery",
     "FermatTermQuery",

@@ -472,6 +472,7 @@ def collect_temporal_diagnostics(
             ),
         ),
         construction=TemporalConstruction(
+            xor_rev8_work=_named_work(counters, "xor_rev8_"),
             five_reverse_work=_named_work(
                 counters, _five_reverse_keys.FIVE_REVERSE_PREFIX
             ),

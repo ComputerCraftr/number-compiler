@@ -59,8 +59,11 @@ from number_compiler.api.query_types import (
     MersenneTermQuery,
     PrimeTermQuery,
     ReverseAddTermQuery,
+    Xor2Rev8TermQuery,
+    Xor3Rev8TermQuery,
 )
 from number_compiler.api.reversal_phase import PHASE_FIELDS, PHASE_OPTIONS
+from number_compiler.api.xor_rev8_registry import xor_rev8_spec
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
 
 _OBSERVATION_MODULE = "number_compiler.api.observation_adapters"
@@ -576,6 +579,8 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
         ),
         _DYADIC_BITS,
     ),
+    FamilyId.XOR2REV8: xor_rev8_spec(Xor2Rev8TermQuery),
+    FamilyId.XOR3REV8: xor_rev8_spec(Xor3Rev8TermQuery),
     FamilyId.COLLATZ: FamilySpec(
         FamilyCapability(
             IndexUnit.PHYSICAL_ITERATIONS,

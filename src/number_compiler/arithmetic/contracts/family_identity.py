@@ -11,6 +11,8 @@ class FamilyId(StrEnum):
     REVERSE_ADD = "reverse-add"
     DOUBLE_REVERSE = "2rev10"
     FIVE_REVERSE = "5rev10"
+    XOR2REV8 = "xor2rev8"
+    XOR3REV8 = "xor3rev8"
     COLLATZ = "collatz"
     ANTIHYDRA = "antihydra"
     A367620 = "a367620"

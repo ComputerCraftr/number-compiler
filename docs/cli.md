@@ -613,6 +613,8 @@ The ordinary `temporal.open-ring` demand retains its 32-F-step limit.
 | `reverse-add` | `iterations` | `--seed`, `--base` | `temporal`, `metrics`, `spatial.mirror`, `spatial.carry-gram`, `temporal.macro`, `temporal.matrix`, `arithmetic.hasse`, `arithmetic.modular`, `temporal.accumulator`, `temporal.mirrored-diagonal`, `temporal.open-ring`, `temporal.closed-form`, `temporal.stencil`, `spatial.bank-morphism`, `temporal.matrix.trace` | — |
 | `2rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.matrix`, `temporal.closed-form`, `arithmetic.hasse`, `arithmetic.modular`, `temporal.accumulator`, `temporal.clock`, `temporal.carry-safety`, `spatial.stencil`, `temporal.bank`, `temporal.open-ring`, `temporal.birth-layers`, `spatial.pair-bank`, `spatial.bank-morphism`, `spatial.bank-window`, `temporal.grammar`, `temporal.radix-walsh`, `arithmetic.radix25-shift`, `temporal.matrix.trace` | — |
 | `5rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.bank`, `arithmetic.modular`, `arithmetic.hasse`, `temporal.closed-form`, `temporal.matrix`, `temporal.matrix.trace` | — |
+| `xor2rev8` | `iterations` | `--seed` | `spatial.digit-band`, `metrics` | — |
+| `xor3rev8` | `iterations` | `--seed` | `spatial.digit-band`, `metrics` | — |
 | `collatz` | `physical_iterations` | `--seed`, `--radix` | `temporal`, `metrics`, `temporal.matrix`, `temporal.clock`, `temporal.accumulator`, `temporal.diagonal-carry`, `temporal.carry-bellman`, `temporal.macro`, `temporal.innovation-borrow`, `arithmetic.normalized-residue`, `temporal.matrix.trace` | `temporal`, `temporal.clock`, `arithmetic.modular`, `arithmetic.twisted`, `arithmetic.hasse`, `arithmetic.hensel`, `arithmetic.tropical`, `arithmetic.factor`, `safety.execution` |
 | `antihydra` | `macro_returns_after_startup` | — | `temporal`, `metrics`, `temporal.matrix`, `safety.ledger`, `safety.certificate`, `temporal.clock`, `arithmetic.modular`, `spatial.tape`, `arithmetic.twisted`, `temporal.spacetime`, `temporal.diagonal-carry`, `arithmetic.hasse`, `arithmetic.gain-hasse`, `arithmetic.normalized-residue`, `arithmetic.hensel`, `arithmetic.mahler`, `arithmetic.continued-fraction`, `temporal.macro`, `arithmetic.tropical`, `arithmetic.factor`, `temporal.matrix.trace` | — |
 | `comma` | `oeis_index` | — | `temporal`, `metrics`, `temporal.clock`, `arithmetic.tropical`, `safety.certificate` | — |
@@ -621,6 +623,30 @@ The ordinary `temporal.open-ring` demand retains its 32-F-step limit.
 | `mersenne` | `mersenne_exponent` | — | `temporal`, `metrics`, `temporal.matrix`, `number-theory.primality`, `number-theory.factor`, `number-theory.root`, `temporal.matrix.trace` | — |
 | `comma-branches` | `comma_fork_index` | — | `metrics`, `safety.certificate` | — |
 <!-- cli-capabilities:end -->
+
+### Octal XOR reversal
+
+Both commands take a decimal integer seed. They reverse its octal digits
+and multiply the reversed value by 2 or 3. Each set bit in that product
+flips the corresponding bit of the original value. Tick zero returns
+the seed. Output is decimal by default, and `--output-base 8` displays it
+in octal.
+
+```bash
+number-compiler xor2rev8 --seed 1 --nth 4 --output-base 8
+number-compiler xor3rev8 --seed 1 --nth-power10 100 --no-value \
+  --info spatial.digit-band --spatial-band-start 0 --spatial-band-count 8 --format json
+```
+
+The first command prints `175`. The second returns the eight-digit string
+`30000000` in units-first order. A band starts at coordinate zero by
+default, has a default length of one, and can include up to 4,096 digits.
+Coordinates past the end return zero. The band uses three bits of the
+output allowance per digit and both ends of the band must fit the index
+allowance. Whole-value requests also observe `--max-state-bits`.
+Sources outside the direct readout guards use exact evolution within
+`--max-fallback-steps`, which defaults to 4,096.
+[Octal XOR readout scopes](research/xor-rev8.md)
 
 ### Primality and factor observations
 

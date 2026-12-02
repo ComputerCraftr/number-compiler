@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from number_compiler.sequences.reverse_add.execution.power_metrics import (
         ReverseAddPowerMetrics,
     )
+    from number_compiler.sequences.xor_rev8.term import XorRev8Term
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,6 +83,26 @@ class _DecimalReversalOwner(Protocol):
 
 
 _ReversalOwner = TypeVar("_ReversalOwner", bound=_DecimalReversalOwner)
+
+
+@dataclass(frozen=True, slots=True)
+class XorRev8TermPayload:
+    term: XorRev8Term
+
+    @property
+    def estimated_bit_length(self) -> int:
+        return self.term.estimated_bit_length
+
+    def materialize(self, *, max_bits: int) -> int:
+        return self.term.materialize(max_bits=max_bits)
+
+    def digit(self, index: int) -> int:
+        return self.term.read_digit_band(index, 1)[0]
+
+    def digits(self) -> tuple[int, ...]:
+        from number_compiler.arithmetic.fields.radix import digits_lsd
+
+        return digits_lsd(self.materialize(max_bits=self.term.query.max_state_bits), 8)
 
 
 @dataclass(frozen=True, slots=True)

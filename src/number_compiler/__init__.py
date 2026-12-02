@@ -47,6 +47,8 @@ if TYPE_CHECKING:
         PrimeTermQuery,
         ReverseAddTermQuery,
         TermQuery,
+        Xor2Rev8TermQuery,
+        Xor3Rev8TermQuery,
     )
     from number_compiler.api.sequence_compiler import CanonicalSequenceCompiler
     from number_compiler.api.sequence_types import (
@@ -107,6 +109,8 @@ __all__ = [
     "DoubleReverseTermQuery",
     "FirstPalindromeQuery",
     "FiveReverseTermQuery",
+    "Xor2Rev8TermQuery",
+    "Xor3Rev8TermQuery",
     "ExecutionQuery",
     "FactoredRadixProjection",
     "FamilyId",
@@ -164,6 +168,8 @@ _EXPORT_MODULES = {
     "DoubleReverseTermQuery": "number_compiler.api.query_types",
     "FirstPalindromeQuery": "number_compiler.api.query_types",
     "FiveReverseTermQuery": "number_compiler.api.query_types",
+    "Xor2Rev8TermQuery": "number_compiler.api.query_types",
+    "Xor3Rev8TermQuery": "number_compiler.api.query_types",
     "ExecutionQuery": "number_compiler.api.query_types",
     "FamilyId": "number_compiler.arithmetic.contracts.family_identity",
     "FermatTermQuery": "number_compiler.api.query_types",

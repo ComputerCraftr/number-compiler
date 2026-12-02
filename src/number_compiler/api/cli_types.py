@@ -549,11 +549,28 @@ class SpecialObservationOptions:
             require_integer(band[-1], "quotient band length", 1, 64)
 
 
+@dataclass(frozen=True, slots=True)
+class XorRev8ObservationOptions:
+    info: tuple[ObservationId, ...] = ()
+    spatial_band_start: int = 0
+    spatial_band_count: int = 1
+
+    def __post_init__(self) -> None:
+        from number_compiler.api.query_types import MAX_XOR_REV8_BAND_DIGITS
+
+        _validate_info_names(self.info)
+        require_integer(self.spatial_band_start, "--spatial-band-start", 0)
+        require_integer(
+            self.spatial_band_count, "--spatial-band-count", 1, MAX_XOR_REV8_BAND_DIGITS
+        )
+
+
 ObservationOptions: TypeAlias = (
     NoObservations
     | ReverseAddObservationOptions
     | DoubleReverseObservationOptions
     | FiveReverseObservationOptions
+    | XorRev8ObservationOptions
     | CollatzTermObservationOptions
     | CollatzEventObservationOptions
     | AntihydraObservationOptions
@@ -760,6 +777,7 @@ __all__ = [
     "CommaObservationOptions",
     "DoubleReverseObservationOptions",
     "FiveReverseObservationOptions",
+    "XorRev8ObservationOptions",
     "IndexPresentation",
     "NoObservations",
     "ObservationOptions",

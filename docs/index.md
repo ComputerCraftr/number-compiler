@@ -34,6 +34,7 @@ its scope, and a route to the mathematics. [Documentation placement](development
 - [Antihydra arithmetic, literal machine, and Mahler action](research/antihydra-mahler.md)
 - [Decimal comma cylinders and A367620 prefix certificates](research/comma.md)
 - [Reflected decimal multiplication for 2rev10 and 5rev10](research/rev10.md)
+- [Octal XOR reversal and indexed digit bands](research/xor-rev8.md)
 - [Reverse/add source-bound temporal construction](research/reverse-add.md)
 - [Collatz physical time, events, and Hensel cylinders](research/collatz.md)
 - [Prime ranks, wheel actions, and Goldbach obligations](research/primes-goldbach.md)

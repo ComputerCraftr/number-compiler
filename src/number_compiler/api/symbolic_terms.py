@@ -36,6 +36,9 @@ class SymbolicExpression:
             return f"double_reverse10(seed={self.parameter})[{coordinate}]"
         if self.family is FamilyId.FIVE_REVERSE:
             return f"five_reverse10(seed={self.parameter})[{coordinate}]"
+        if self.family in (FamilyId.XOR2REV8, FamilyId.XOR3REV8):
+            assert self.parameter is not None
+            return f"{self.family}(seed={integer_text(self.parameter)})[{coordinate}]"
         if self.family is FamilyId.COLLATZ:
             return f"collatz(seed={self.parameter})[{coordinate}]"
         if self.family is FamilyId.ANTIHYDRA:

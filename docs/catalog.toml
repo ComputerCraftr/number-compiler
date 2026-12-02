@@ -201,6 +201,14 @@ status = "current"
 date = "2026-11-27"
 
 [[document]]
+id = "research-xor-rev8"
+path = "docs/research/xor-rev8.md"
+kind = "research"
+topic = "octal-xor-reversal"
+status = "current"
+date = "2026-12-02"
+
+[[document]]
 id = "research-collatz"
 path = "docs/research/collatz.md"
 kind = "research"
