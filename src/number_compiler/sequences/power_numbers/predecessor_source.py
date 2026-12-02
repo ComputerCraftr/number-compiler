@@ -8,13 +8,16 @@ its conjugate roots do not select a physical binary phase.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass, field
+from functools import lru_cache
 from weakref import ReferenceType, ref
 
 _GRAMMAR = {(3, 2): 7, (3, 1): 7, (5, 1): 21, (5, 4): 21}
 _ISSUER = object()
 
 
+@lru_cache(maxsize=4)
 def _inverse_period(degree: int, shift: int, period_length: int) -> tuple[int, ...]:
     """Invert the trinomial by formal-series recurrence and certify its period."""
     bits: list[int] = []
@@ -121,3 +124,150 @@ def predecessor_source(degree: int, shift: int, *, k: int) -> PredecessorSource:
     object.__setattr__(result, "_seal", (_ISSUER, ref(result), result._snapshot()))
     result.validate()
     return result
+
+
+@dataclass(frozen=True, slots=True)
+class PredecessorTerm:
+    """One signed, optionally reflected predecessor in an ordered source."""
+
+    source: PredecessorSource
+    sign: int
+    reflected: bool
+
+    def validate(self) -> None:
+        if type(self.source) is not PredecessorSource:
+            raise ValueError("quotient term has another predecessor owner")
+        self.source.validate()
+        if type(self.sign) is not int or self.sign not in (-1, 1):
+            raise ValueError("quotient term has an invalid sign")
+        if type(self.reflected) is not bool:
+            raise ValueError("quotient term has an invalid reflection")
+
+
+@dataclass(frozen=True, slots=True, init=False, weakref_slot=True)
+class PredecessorRecipe:
+    """An exact common-denominator combination of issued source actions."""
+
+    terms: tuple[PredecessorTerm, ...]
+    numerator: tuple[int, ...]
+    denominator: int
+    _seal: tuple[object, ...] = field(init=False, repr=False, compare=False)
+
+    def __init__(self) -> None:
+        raise TypeError("predecessor recipe requires the checked issuer")
+
+    def _snapshot(self) -> tuple[object, ...]:
+        return (
+            tuple(
+                (id(term.source), term.source._snapshot(), term.sign, term.reflected)
+                for term in self.terms
+            ),
+            self.numerator,
+            self.denominator,
+        )
+
+    @property
+    def predecessor_sources(self) -> tuple[PredecessorSource, ...]:
+        self.validate()
+        return tuple(term.source for term in self.terms)
+
+    def validate(self) -> None:
+        seal = getattr(self, "_seal", None)
+        if (
+            type(seal) is not tuple
+            or len(seal) != 3
+            or seal[0] is not _ISSUER
+            or type(seal[1]) is not ReferenceType
+            or seal[1]() is not self
+        ):
+            raise ValueError("predecessor recipe is foreign or changed")
+        try:
+            if seal[2] != self._snapshot():
+                raise ValueError("predecessor recipe is foreign or changed")
+        except (AttributeError, TypeError) as error:
+            raise ValueError("predecessor recipe is foreign or changed") from error
+        if type(self.terms) is not tuple or not 1 <= len(self.terms) <= 2:
+            raise ValueError("quotient recipe must contain one or two sources")
+        if any(type(term) is not PredecessorTerm for term in self.terms):
+            raise ValueError("quotient recipe contains a foreign term")
+        for term in self.terms:
+            term.validate()
+        if len({term.source.k for term in self.terms}) != 1:
+            raise ValueError("quotient recipe has inconsistent source phases")
+        numerator, denominator = _combine(self.terms)
+        if self.numerator != numerator or self.denominator != denominator:
+            raise ValueError("quotient recipe changed its numerator or denominator")
+
+
+def _combine(terms: tuple[PredecessorTerm, ...]) -> tuple[tuple[int, ...], int]:
+    denominator = min(term.source.denominator for term in terms)
+    size = max(len(term.source.numerator) for term in terms)
+    values = [0] * size
+    for term in terms:
+        scale, remainder = divmod(denominator, term.source.denominator)
+        if remainder:
+            raise ValueError("predecessor denominators have no admitted common source")
+        coefficients = term.source.numerator
+        if term.reflected:
+            coefficients = coefficients[::-1]
+        for index, coefficient in enumerate(coefficients):
+            values[index] += term.sign * scale * coefficient
+    while values and values[-1] == 0:
+        values.pop()
+    return tuple(values), denominator
+
+
+def predecessor_recipe(terms: tuple[PredecessorTerm, ...]) -> PredecessorRecipe:
+    """Build one checked combination and preserve its physical source handles."""
+    if type(terms) is not tuple or not 1 <= len(terms) <= 2:
+        raise ValueError("quotient recipe must contain one or two sources")
+    if any(type(term) is not PredecessorTerm for term in terms):
+        raise ValueError("quotient recipe contains a foreign term")
+    for term in terms:
+        term.validate()
+    numerator, denominator = _combine(terms)
+    result = object.__new__(PredecessorRecipe)
+    object.__setattr__(result, "terms", terms)
+    object.__setattr__(result, "numerator", numerator)
+    object.__setattr__(result, "denominator", denominator)
+    object.__setattr__(result, "_seal", (_ISSUER, ref(result), result._snapshot()))
+    result.validate()
+    return result
+
+
+def predecessor_recipes(k: int) -> Iterator[PredecessorRecipe]:
+    """Enumerate distinct source actions at one common physical scale."""
+    from itertools import combinations
+
+    sources = tuple(
+        predecessor_source(degree, shift, k=k)
+        for degree, shift in ((3, 2), (3, 1), (5, 1), (5, 4))
+    )
+    originals = tuple(PredecessorTerm(source, 1, False) for source in sources)
+    reflections = tuple(PredecessorTerm(source, 1, True) for source in sources)
+    seen: set[tuple[tuple[int, ...], int]] = set()
+    pairs = tuple(combinations(originals, 2))
+    pairs += tuple((left, right) for left in originals for right in reflections)
+    pairs += tuple(combinations(reflections, 2))
+    for term in originals:
+        recipe = predecessor_recipe((term,))
+        key = (recipe.numerator, recipe.denominator)
+        if key not in seen:
+            seen.add(key)
+            yield recipe
+    for left, right in pairs:
+        for sign in (1, -1):
+            after = PredecessorTerm(right.source, sign, right.reflected)
+            recipe = predecessor_recipe((left, after))
+            if len(recipe.numerator) < 2:
+                continue
+            key = (recipe.numerator, recipe.denominator)
+            if key not in seen:
+                seen.add(key)
+                yield recipe
+    for term in reflections:
+        recipe = predecessor_recipe((term,))
+        key = (recipe.numerator, recipe.denominator)
+        if key not in seen:
+            seen.add(key)
+            yield recipe
