@@ -743,6 +743,19 @@ require a separately measured baseline. Preserve the fresh run directory
 locally while reviewing a result. Keep conclusions, limitations and source
 provenance in the reviewed summary.
 
+To recover disk space from an inactive run, first save a bytecode inventory
+outside that run. The tool selects Python bytecode only when the corresponding
+source still exists and leaves run evidence and installed packages in place.
+
+```sh
+python -m devtools.checks.run_retention RUN_NAME > /tmp/number-compiler-retention.json
+python -m devtools.checks.run_retention RUN_NAME --apply /tmp/number-compiler-retention.json
+```
+
+Application requires an unchanged inventory and checks local processes and
+running manifests. Review the listed paths before applying it. On hosts without
+`/proc`, use the inventory to choose a host-specific cleanup procedure.
+
 This retention policy does not change release gates. Full release evidence must
 still be generated and checked against the current source, using the existing
 process guard and test-run evidence checks. A summary alone cannot satisfy those
