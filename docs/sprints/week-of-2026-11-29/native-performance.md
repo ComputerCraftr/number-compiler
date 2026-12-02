@@ -160,8 +160,8 @@ share the existing source authorities and keep the certified fallbacks.
 | Antihydra and Mahler | `mahler_carry` owns the carry and source safety return | Issue the next protected strip with both signed receiving seams and apply the independent fractional and ledger admission. Preserve the row-606 rejection. |
 | Collatz | `collatz_transport` owns the physical first-hit route | Check mixed gain and clock on the installed path. Connect weighted and Cartier demands only when the same source action certifies the successor. |
 | Prime and Q19 | `collatz_transport` removed warm prime prefix copying and isolated a Q19 successor failure | Test additional altered prime slots and issue Q19's next frame with both directional carries before native reuse. |
-| Comma | Coordinator owns the next-wave handoff to the Entry source owner | Bind rational, packed, and Cartier band reuse to the existing artifact and signed seams. Verify the registered release and distinct mixed cuts. |
-| Fermat and Mersenne | Coordinator owns the next-wave handoff to the periodic quotient owner | Connect ordered coefficient reads to the checked period-7/21 tile with the appropriate cyclic or negacyclic seam. Preserve divisor and proof-receipt scope. |
+| Comma | `collatz_transport` delivered an adjacent-cut branch | Verify `4f1d443d` through fresh wheels and the registered release. Each extension issues its newly exposed word from the actual Entry lease. |
+| Fermat and Mersenne | `mahler_carry` delivered a resident-tile branch | Verify `26c281b0` in the production consumer. The current CLI closes its reader after one band, so the tested distinct-cut reuse requires a retained reader. |
 
 At each admitted hit, require exact ordered output and successor ports with
 zero child opens and zero native leaf calls. Charge source authentication in
@@ -189,3 +189,14 @@ Warm prime projection timing stayed within noise after removing the full
 prefix copies. Q19 sources `101` and `104` share their present frame mask
 and carry, then give next outputs `404` and `1010` at the second tick. The
 different width and carry separate their future actions.
+
+On integrated revision `30303d09`, the registered Mahler source transport
+and proof-index checks passed, including the new moving cut and Collatz
+physical first-hit exclusion. Linux x86-64 package checks passed on both
+wheels. The installed selection passed 31 cases and the unfiltered unit
+gate passed 15,090 cases in 89.3 seconds with zero skips. The physical
+Mahler two-digit suffix reserved 2,400 bits where the former 10,592-bit
+reservation refused a 4,096-bit budget. The mixed Collatz parent consumed
+108 physical ticks inside the installed 1,494-tick first hit. Import
+profiling of the fresh CLI led to loading preview and cache modules only
+when their respective paths are requested.
