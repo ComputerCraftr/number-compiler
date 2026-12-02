@@ -29,7 +29,10 @@ lemma proper_factor_witness:
   shows "\<not> prime n"
 proof -
   have factor_divides: "factor dvd n" using assms by auto
-  have factor_less: "factor < n" using assms by nlinarith
+  have factor_pos: "0 < factor" using assms by simp
+  have "factor * 1 < factor * cofactor"
+    by (rule mult_strict_left_mono[OF assms(3) factor_pos])
+  then have factor_less: "factor < n" using assms by simp
   show ?thesis using assms factor_divides factor_less
     by (auto simp: prime_nat_iff')
 qed
