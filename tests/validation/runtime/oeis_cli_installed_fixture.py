@@ -20,6 +20,26 @@ def invoke(arguments: list[str]) -> tuple[int | str | None, str, str]:
     return status, stdout.getvalue(), stderr.getvalue()
 
 
+def check_mixed_collatz_first_hit() -> None:
+    seed = (1 << 160) + 48_233_076_155_686_138_603
+    value = seed
+    for tick in range(4096):
+        if value == 1:
+            expected = tick
+            break
+        value = 3 * value + 1 if value & 1 else value // 2
+    else:
+        raise AssertionError("the independent first-hit control exhausted its bound")
+    args = ["A006577", "--nth", str(seed), "--info", "metrics", "--format", "json"]
+    status, stdout, stderr = invoke(args)
+    assert status == 0 and not stderr, (status, stdout, stderr)
+    packet = json.loads(stdout)
+    assert int(packet["value"]) == expected == 1494
+    work = packet["info"]["metrics"]["source_work"]
+    assert work["collatz_mixed_clock_admitted_macros"] == 1
+    assert work["collatz_first_hit_physical_ticks"] == expected
+
+
 def check() -> None:
     cases = json.load(sys.stdin)
     for sequence, rows in cases.items():
@@ -39,6 +59,8 @@ def check() -> None:
         metrics = json.loads(stderr)["metrics"]
         assert metrics["family"] == sequence.lower()
         assert metrics["index"] == rows[0][0] and metrics["index_unit"] == index_unit
+
+    check_mixed_collatz_first_hit()
 
     status, stdout, stderr = invoke(["a008884", "--nth", "112"])
     assert status == 0 and int(stdout) == 4, (status, stdout, stderr)
