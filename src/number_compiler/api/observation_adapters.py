@@ -819,6 +819,7 @@ def observe_special(context: QueryContext, name: ObservationId) -> Packet:
         quotient = resolution.quotient_factor
         quotient_packet: dict[str, object] | None = None
         if quotient is not None:
+            is_fermat = request.family is FamilyId.FERMAT
             quotient_packet = {
                 "version": quotient.version,
                 "family": quotient.family,
@@ -828,10 +829,8 @@ def observe_special(context: QueryContext, name: ObservationId) -> Packet:
                 "factor": quotient.factor,
                 "cofactor": quotient.cofactor,
                 "products": quotient.products,
-                ("norm_levels" if quotient.family == "fermat" else "pivots"): (
-                    quotient.norm_levels
-                    if quotient.family == "fermat"
-                    else quotient.pivots
+                ("norm_levels" if is_fermat else "pivots"): (
+                    quotient.norm_levels if is_fermat else quotient.pivots
                 ),
             }
         return {
