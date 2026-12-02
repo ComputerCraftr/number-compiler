@@ -47,6 +47,66 @@ def test_source_seven_and_initial_guard() -> None:
     assert finite_safety(result, Fraction(1, 3), 0)["completed_ticks"] == 0
 
 
+def test_integer_carry_return_cannot_authorize_an_empty_fractional_guard() -> None:
+    source = 7
+    for _ in range(606):
+        source = (3 * source + (source & 1)) // 2
+    action = MahlerJointFutureAction.from_source_prefix(source, 6)
+    assert action.innovation == 503
+    assert Fraction(action.innovation, action.gain) == Fraction(503, 729)
+    assert Fraction(503, 729) > Fraction(1, 2)
+    assert action.guard.empty
+
+    for tail in (Fraction(1, 3), Fraction(2, 5), Fraction(49, 100)):
+        failure, endpoint, fraction = _literal(source, tail, 6)
+        packet = certify_finite_safety(source, tail, 6, reserve_bits=lambda _: None)
+        assert failure is not None
+        assert packet["first_unsafe_tick"] == failure
+        assert packet["integer_endpoint"] == endpoint
+        assert packet["fractional_endpoint"] == str(fraction)
+
+
+def test_centered_and_signed_physical_moving_cuts() -> None:
+    rng = Random(519)
+    for _ in range(1000):
+        width = rng.randrange(6, 30)
+        ticks = rng.randrange(1, 7)
+        source = rng.randrange(1 << (width + 8))
+        upper, lower = divmod(source, 1 << width)
+        centered, lower_centered = source, lower
+        physical, lower_physical = source, lower
+        for _ in range(ticks):
+            centered = (3 * centered + (centered & 1)) // 2
+            lower_centered = (3 * lower_centered + (lower_centered & 1)) // 2
+            physical = 3 * physical // 2
+            lower_physical = 3 * lower_physical // 2
+
+        centered_carry = lower_centered >> (width - ticks)
+        assert 0 <= centered_carry < 3**ticks
+        assert centered >> (width - ticks) == 3**ticks * upper + centered_carry
+        correction = 3**ticks * lower - (1 << ticks) * lower_physical
+        signed = (15**ticks * lower - 5**ticks * correction) >> width
+        assert 0 <= signed < 15**ticks
+        assert signed == (5**ticks * lower_physical) >> (width - ticks)
+        assert 10**ticks * physical == 15**ticks * source - 5**ticks * (
+            3**ticks * source - (1 << ticks) * physical
+        )
+
+
+def test_physical_floor_correction_changes_the_recentered_decimal_cut() -> None:
+    centered = 7
+    for _ in range(8):
+        centered = (3 * centered + (centered & 1)) // 2
+    physical = centered + 1
+    endpoint = physical
+    for _ in range(6):
+        endpoint = 3 * endpoint // 2
+    correction = 3**6 * physical - 2**6 * endpoint
+    assert correction == 314
+    assert (3**6 * physical // 2**6 // 10) % 100 == 30
+    assert (endpoint // 10) % 100 == 29
+
+
 def test_exact_rational_sources_against_literal() -> None:
     rng = Random(74601)
     for _ in range(1200):

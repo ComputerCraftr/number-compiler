@@ -209,7 +209,11 @@ class DiagonalCarryTower:
             return Fraction(0)
         if cut > max_columns:
             raise BlockContextBudgetExceeded("diagonal phase exceeds output budget")
-        scratch_bits = 32 * (cut + ticks.bit_length() + 64)
+        # The physical field is 10**ticks times the issued H endpoint.
+        # Its low ``cut`` digits therefore need only the signed-offset
+        # endpoint suffix. No decimal power of width ``cut`` is constructed.
+        precision = max(0, signed_offset) if physical else cut
+        scratch_bits = 32 * (precision + ticks.bit_length() + 64)
         reserve_bits(scratch_bits)
         action.charge_projection_metrics(
             (

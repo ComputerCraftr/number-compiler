@@ -672,6 +672,24 @@ def test_physical_diagonal_phase_cancels_issued_decimal_shift(
         )
 
 
+def test_physical_diagonal_charges_only_the_demanded_endpoint_suffix() -> None:
+    with _issued(256) as (_workspace, carry, scratch):
+        tower = carry.x15_morphism(reserve_bits=scratch.require_bits).diagonal_tower()
+        charges: list[int] = []
+
+        def limited(bits: int) -> None:
+            charges.append(bits)
+            if bits > 4096:
+                raise BlockContextBudgetExceeded("physical phase scratch budget")
+
+        assert tower.phase(
+            2, physical=True, max_columns=300, reserve_bits=limited
+        ) == Fraction((_literal(256)[0] + 1) % 100, 100)
+        assert charges == [32 * (2 + (256).bit_length() + 64)]
+        with pytest.raises(BlockContextBudgetExceeded, match="scratch budget"):
+            tower.phase(2, max_columns=300, reserve_bits=limited)
+
+
 def test_complete_diagonal_width_refuses_before_field_vectors() -> None:
     with _issued(64) as (_workspace, carry, scratch):
         tower = carry.x15_morphism(reserve_bits=scratch.require_bits).diagonal_tower()
