@@ -16,6 +16,10 @@ from tests.support.installed_wheel_fixture import (
     installed_interpreter,
     module_command,
 )
+from tests.support.reflected_staircase import (
+    literal_staircase_row,
+    staircase_station_seed,
+)
 
 
 def _installed_band(
@@ -173,14 +177,10 @@ def test_installed_six_station_band(
     mode: Literal["native", "pure"], multiplier: int, tmp_path: Path
 ) -> None:
     if multiplier == 2:
-        edge, station, gap, cap = "2433" + "3" * 602, "51666648", 250, "3371"
         launch, ticks, start = console_command, 1314, 1591
     else:
-        edge, station, gap, cap = "512966670" + "3" * 597, "84615", 254, "1"
         launch, ticks, start = module_command, 1318, 1485
-    chart = edge + "9876543210" + "3" * 22
-    chart += (station + "3" * gap) * 5 + station + "3" * 80 + cap
-    seed = int(chart[::-1])
+    seed = staircase_station_seed(multiplier, 6)
     construction, work = _installed_band(
         mode,
         launch,
@@ -205,22 +205,9 @@ def test_installed_six_station_band(
 def test_installed_wide_front_band_crosses_ordered_stations(
     mode: Literal["native", "pure"], multiplier: int, tmp_path: Path
 ) -> None:
-    if multiplier == 2:
-        edge, station, gap, cap = "2433" + "3" * 602, "51666648", 250, "3371"
-        launch = console_command
-    else:
-        edge, station, gap, cap = "512966670" + "3" * 597, "84615", 254, "1"
-        launch = module_command
-    chart = edge + "9876543210" + "3" * 22
-    chart += (station + "3" * gap) * 5 + station + "3" * 80 + cap
-    seed = int(chart[::-1])
-    value = seed
-    origin = 0
-    for _ in range(12):
-        before = str(value)
-        odd = multiplier * int(before[::-1])
-        origin += len(before) + 1 - len(str(odd))
-        value = multiplier * int(str(odd)[::-1])
+    launch = console_command if multiplier == 2 else module_command
+    seed = staircase_station_seed(multiplier, 6)
+    _, origin = literal_staircase_row(seed, multiplier, 12)
     start = 606 + 24 - origin + 4
     construction, work = _installed_band(
         mode,
