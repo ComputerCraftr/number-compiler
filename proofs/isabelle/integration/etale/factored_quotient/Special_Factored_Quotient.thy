@@ -27,7 +27,12 @@ lemma proper_factor_witness:
   fixes n factor cofactor :: nat
   assumes "n = factor*cofactor" "1 < factor" "1 < cofactor"
   shows "\<not> prime n"
-  using assms by (auto simp: prime_nat_iff)
+proof -
+  have factor_divides: "factor dvd n" using assms by auto
+  have factor_less: "factor < n" using assms by nlinarith
+  show ?thesis using assms factor_divides factor_less
+    by (auto simp: prime_nat_iff')
+qed
 
 fun geometric :: "nat \<Rightarrow> int \<Rightarrow> int" where
   "geometric 0 y = 0"
