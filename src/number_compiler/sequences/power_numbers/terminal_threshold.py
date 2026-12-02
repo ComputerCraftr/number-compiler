@@ -38,6 +38,7 @@ from dataclasses import dataclass, field
 
 from number_compiler.arithmetic.contracts.input_validation import require_instance
 from number_compiler.sequences.power_numbers.admission import (
+    _admit_prime_exponent,
     _PrimeExponent,
     _validate_prime_exponent,
     require_special_candidate_budget,
@@ -398,6 +399,24 @@ def terminal_threshold_probe(
         return _fermat_f2_terminal_witness()
     if spec.family == "mersenne" and spec.parameter == 3:
         return _mersenne_m3_small_witness()
+    if spec.family == "mersenne" and spec.parameter == 13:
+        from number_compiler.sequences.power_numbers.mersenne_progression import (
+            M13_PROGRESSION,
+            verify_mersenne_progression,
+        )
+
+        admission = _prime_admission or _admit_prime_exponent(parameter)
+        if admission is not None and verify_mersenne_progression(
+            admission, parameter, M13_PROGRESSION
+        ):
+            return SpecialTerminalThresholdResult(
+                "mersenne",
+                parameter,
+                spec.prime_decision_level,
+                "ALL_PASS",
+                "mersenne-source-divisor-progression",
+                spec.modulus_bits,
+            )
 
     if spec.prime_decision_level == 0:
         return SpecialTerminalThresholdResult(

@@ -117,6 +117,12 @@ the same clock coordinate to be both 0 and 2 modulo 4. This proves
 compositeness and leaves a separate factor request available.
 [M11 proof](../../proofs/isabelle/integration/etale/mersenne_character/Mersenne_Eleven_Character.thy)
 
+`M_13 = 8191` is prime. A prime divisor would be 1 modulo 26. The three
+possible divisors up to the square root are 27, 53 and 79, and direct
+remainder checks exclude each. The source-bound certificate checks the
+complete list and the exact remainders before publishing the decision.
+[M13 proof](../../proofs/isabelle/integration/etale/etale/Mersenne_Thirteen_Progression.thy)
+
 The supplied-fold API asks for an exact span of output bits and carries.
 It checks the original coefficient source and reads the carry entering
 the first column. Each column then emits its bit and passes the next

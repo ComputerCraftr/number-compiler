@@ -633,6 +633,11 @@ quadratic products and Jacobi signs. That work belongs to the certificate
 issuance, with a separate budget and status for an explicit factor request.
 [M11 character proof](../proofs/isabelle/integration/etale/mersenne_character/Mersenne_Eleven_Character.thy)
 
+Mersenne index 13 resolves as prime using the checked source divisor
+progression. Each prime divisor must equal 1 modulo 26. The only candidates
+through the square-root bound are 27, 53 and 79, and none divides 8191.
+[M13 divisor proof](../proofs/isabelle/integration/etale/etale/Mersenne_Thirteen_Progression.thy)
+
 ### Collatz finite execution safety
 
 Collatz `safety.execution` asks whether any event in the admitted finite prefix fell

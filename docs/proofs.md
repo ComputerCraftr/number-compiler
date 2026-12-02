@@ -96,6 +96,10 @@ Frobenius and norm laws. Its projected-root identity contradicts the
 prime hypothesis. The same theory checks the local binary carry equations
 used by the supplied-fold API.
 
+[`Mersenne_Thirteen_Progression`](../proofs/isabelle/integration/etale/etale/Mersenne_Thirteen_Progression.thy)
+proves that every potential prime divisor below the square-root bound lies
+in three explicit slots and checks those slots against 8191.
+
 The common forward-carry append law is owned by
 [`Reverse_Residuals`](../proofs/isabelle/families/reverse_add/reverse_residuals/Reverse_Residuals.thy), beside `carry_out`.
 Publisher and two-port proofs reuse it; the harmonic port folds reuse HOL's

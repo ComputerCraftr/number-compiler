@@ -7,6 +7,7 @@ session Etale_Primary_Carry in etale = "HOL-Number_Theory" +
     Etale_Primality_Bridge
     Special_Frobenius_Defect_Bridge
     Special_Factor_Progressions
+    Mersenne_Thirteen_Progression
     Fermat_Annihilator_Composite
     Fermat_Binomial_Negacyclic_Source
     Fermat_Dyadic_Unit_Pivot
