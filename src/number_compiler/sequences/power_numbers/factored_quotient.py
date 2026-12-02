@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from math import gcd
-from weakref import ref
+from weakref import ReferenceType, ref
 
 from number_compiler.sequences.power_numbers.admission import (
     require_special_candidate_budget,
@@ -64,9 +64,18 @@ class FactoredQuotient:
 
     def validate(self) -> None:
         """Check the candidate identity and exact factor before publication."""
+        seal = getattr(self, "_seal", None)
         if (
-            self._seal != self._snapshot()
-            or type(self.version) is not int
+            type(seal) is not tuple
+            or len(seal) != 3
+            or seal[0] is not _ISSUER
+            or type(seal[1]) is not ReferenceType
+            or seal[1]() is not self
+            or seal[2] != self._snapshot()
+        ):
+            raise ValueError("factored quotient evidence has changed or is foreign")
+        if (
+            type(self.version) is not int
             or self.version != 1
             or self.family not in ("fermat", "mersenne")
             or type(self.source_kind) is not str
