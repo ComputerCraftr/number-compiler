@@ -642,7 +642,7 @@ The ordinary `temporal.open-ring` demand retains its 32-F-step limit.
 | `collatz` | `physical_iterations` | `--seed`, `--radix` | `temporal`, `metrics`, `temporal.matrix`, `temporal.clock`, `temporal.accumulator`, `temporal.diagonal-carry`, `temporal.carry-bellman`, `temporal.macro`, `temporal.innovation-borrow`, `arithmetic.normalized-residue`, `temporal.matrix.trace` | `temporal`, `temporal.clock`, `arithmetic.modular`, `arithmetic.twisted`, `arithmetic.hasse`, `arithmetic.hensel`, `arithmetic.tropical`, `arithmetic.factor`, `safety.execution` |
 | `antihydra` | `macro_returns_after_startup` | — | `temporal`, `metrics`, `temporal.matrix`, `safety.ledger`, `safety.certificate`, `temporal.clock`, `arithmetic.modular`, `spatial.tape`, `arithmetic.twisted`, `temporal.spacetime`, `temporal.diagonal-carry`, `arithmetic.hasse`, `arithmetic.gain-hasse`, `arithmetic.normalized-residue`, `arithmetic.hensel`, `arithmetic.mahler`, `arithmetic.continued-fraction`, `temporal.macro`, `arithmetic.tropical`, `arithmetic.factor`, `temporal.matrix.trace` | — |
 | `comma` | `oeis_index` | — | `temporal`, `metrics`, `temporal.clock`, `arithmetic.tropical`, `safety.certificate` | — |
-| `prime` | `prime_index` | `--start` | `metrics` | — |
+| `prime` | `prime_index` | `--start` | `metrics`, `arithmetic.hex-carry` | — |
 | `fermat` | `fermat_index` | — | `temporal`, `metrics`, `temporal.matrix`, `number-theory.primality`, `number-theory.factor`, `number-theory.root`, `temporal.matrix.trace` | — |
 | `mersenne` | `mersenne_exponent` | — | `temporal`, `metrics`, `temporal.matrix`, `number-theory.primality`, `number-theory.factor`, `number-theory.root`, `temporal.matrix.trace` | — |
 | `comma-branches` | `comma_fork_index` | — | `metrics`, `safety.certificate` | — |
@@ -997,6 +997,31 @@ rank, with exact doubling when necessary. It assumes no prime-density bound.
 
 This finite production bridge does not establish cheap unbounded prime-stage
 discovery or the unresolved cross-family terminal and powered-construction proofs.
+
+### Ordered hexadecimal carry comparison
+
+`arithmetic.hex-carry` compares two ordered hexadecimal multiplications
+using the consecutive prime source starting at 7. The observation starts
+from 2. At each prime it sorts the previous swapped result's nonzero
+nibbles in ascending most-significant order and compares that word with
+its positionwise `1` ↔ `B` swap. The swapped product supplies the next row.
+The bounded observation accepts `--start 7` and zero-based ranks 0–511.
+
+```sh
+number-compiler prime --start 7 --nth 14 --no-value --info arithmetic.hex-carry \
+  --prime-hex-carry-mode paired --format json
+```
+
+Both products include the terminal high carry. The packet gives both
+ordered matrices modulo 5 and 25 in row-major order, using the nibble
+itself as the continued-fraction coefficient. Matrix order is
+most-significant first while physical carry moves from the units end.
+The default `literal` mode uses exact multiplication and digit folds.
+The explicit `paired` mode powers repeated emits once both carries are
+fixed and lifts a pair modulo 25 only when its actual digits agree modulo
+5. Other pairs use exact separate products. Work counters count carry
+updates, rejected input positions, and matrix fragments. Prime selection
+without this observation continues to use its existing rank route.
 
 ## OEIS commands
 

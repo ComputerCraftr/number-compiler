@@ -1,0 +1,105 @@
+"""Independent physical and ordered-matrix controls for the hexadecimal pair."""
+
+from collections import Counter
+from contextlib import closing
+from math import isqrt
+
+import pytest
+
+from number_compiler.api.cli import main
+from number_compiler.sequences.prime.ordered_hex_carry import (
+    PrimeHexCarry,
+    carry_run_pair,
+)
+
+
+def _source(*, max_stages: int = 4096) -> PrimeHexCarry:
+    return PrimeHexCarry(
+        max_states=131_072, max_work=1_000_000, max_stages=max_stages, paired=True
+    )
+
+
+def _matrix(word: str, modulus: int) -> tuple[int, int, int, int]:
+    product = (1, 0, 0, 1)
+    for symbol in word:
+        digit = int(symbol, 16)
+        a, b, c, d = product
+        product = ((a * digit + b) % modulus, a, (c * digit + d) % modulus, c)
+    return product
+
+
+def test_all_512_authenticated_rows_match_literal_physical_multiplication() -> None:
+    value = 2
+    multipliers = [
+        p for p in range(7, 4096) if all(p % d for d in range(2, isqrt(p) + 1))
+    ]
+    with closing(_source()) as source:
+        for index, prime in enumerate(multipliers[:512]):
+            counts = Counter(format(value, "x"))
+            word = "".join(digit * counts[digit] for digit in "123456789abcdef")
+            swapped = "".join("b" if d == "1" else "1" if d == "b" else d for d in word)
+            value = prime * int(swapped, 16)
+            expected = (format(prime * int(word, 16), "x"), format(value, "x"))
+            row = source.read(index)
+            assert row.prime == prime
+            assert (row.unswapped, row.swapped) == expected
+            packet = row.packet()
+            for modulus in (5, 25):
+                assert packet[f"matrices_mod{modulus}"] == tuple(
+                    _matrix(digits, modulus) for digits in expected
+                )
+            if prime == 61:
+                assert expected == ("452a896ed20122c3", "2a72a896eabe122c3")
+                assert row.matrices_mod25[1] != _matrix(row.swapped[::-1], 25)
+        assert source.rows_computed == 512
+        assert (
+            source.input_digits,
+            source.carry_updates,
+            source.rejected_lift_digits,
+        ) == (98197, 24768, 3781)
+        assert source.matrix_fragments < source.input_digits
+        final_row = source.read(511)
+        assert source.read(511) is final_row
+        assert source.rows_computed == 512
+
+
+def test_long_run_composes_before_opening_each_nibble() -> None:
+    width = 512
+    left, right, fragments = carry_run_pair(61, 1, 11, width, 0, 0)
+    assert len(fragments) < 6
+    assert fragments[-1][2] > width - 6
+    for carry, symbol, side in ((left, "1", 0), (right, "b", 1)):
+        body = "".join(format(f[side], "x") * f[2] for f in reversed(fragments))
+        assert int(format(carry, "x") + body, 16) == 61 * int(symbol * width, 16)
+
+
+def test_congruent_inlets_do_not_authorize_the_p241_seam() -> None:
+    left, right, low = carry_run_pair(241, 1, 11, 1, 0, 10)
+    _, _, upper = carry_run_pair(241, 0, 0, 1, left, right)
+    assert low + upper == [(1, 5, 1), (15, 6, 1)]
+    assert all((a - b) % 5 for a, b, _ in low + upper)
+
+
+def test_bounded_source_refuses_unissued_ranks_and_foreign_geometry(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with closing(_source(max_stages=3)) as source:
+        with pytest.raises(ValueError, match="stage budget"):
+            source.read(0)
+        assert source.rows_computed == 0
+    assert (
+        main(
+            [
+                "prime",
+                "--start",
+                "11",
+                "--nth",
+                "0",
+                "--no-value",
+                "--info",
+                "arithmetic.hex-carry",
+            ]
+        )
+        == 2
+    )
+    assert "requires --start 7" in capsys.readouterr().err

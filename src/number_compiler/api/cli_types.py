@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, TypeAlias
+from typing import TYPE_CHECKING, Literal, TypeAlias
 
 from number_compiler.api.matrix_contracts import MatrixRequest
 from number_compiler.api.observation_types import (
@@ -525,9 +525,12 @@ class CommaObservationOptions:
 @dataclass(frozen=True, slots=True)
 class PrimeObservationOptions:
     info: tuple[ObservationId, ...] = ()
+    prime_hex_carry_mode: Literal["literal", "paired"] = "literal"
 
     def __post_init__(self) -> None:
         _validate_info_names(self.info)
+        if self.prime_hex_carry_mode not in ("literal", "paired"):
+            raise ValueError("invalid prime hexadecimal carry mode")
 
 
 @dataclass(frozen=True, slots=True)

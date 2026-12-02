@@ -1,0 +1,309 @@
+"""Ordered hexadecimal carry readout of a bounded consecutive-prime source."""
+
+from __future__ import annotations
+
+from collections import Counter
+from contextlib import ExitStack
+from dataclasses import dataclass
+from functools import lru_cache
+
+from number_compiler.arithmetic.fields.morphism_core import binary_power
+from number_compiler.arithmetic.fields.ordered_matrix import (
+    MatrixEntries,
+    multiply_entries,
+)
+from number_compiler.sequences.prime.coprime_rank import CoprimeRankDAG
+
+MAX_ROWS = 512
+START_PRIME = 7
+# A bounded discovery ceiling, checked against the requested source rank.
+_MAX_PRIME = 4096
+_HEX = "0123456789abcdef"
+_SWAP_HEX = str.maketrans("1b", "b1")
+_IDENTITY: MatrixEntries = (1, 0, 0, 1)
+_ZERO: MatrixEntries = (0, 0, 0, 0)
+
+
+def _mod(entries: MatrixEntries, modulus: int) -> MatrixEntries:
+    a, b, c, d = entries
+    return a % modulus, b % modulus, c % modulus, d % modulus
+
+
+def _product(left: MatrixEntries, right: MatrixEntries) -> MatrixEntries:
+    return _mod(multiply_entries(left, right), 25)
+
+
+def _digit(digit: int) -> MatrixEntries:
+    return (digit, 1, 1, 0)
+
+
+def _prepend(digit: int, suffix: MatrixEntries) -> MatrixEntries:
+    a, b, c, d = suffix
+    return (digit * a + c) % 25, (digit * b + d) % 25, a, b
+
+
+def _fold(word: str) -> MatrixEntries:
+    a, b, c, d = _IDENTITY
+    for symbol in word:
+        x = int(symbol, 16)
+        a, b, c, d = (a * x + b) % 25, a, (c * x + d) % 25, c
+    return a, b, c, d
+
+
+@dataclass(frozen=True, slots=True)
+class _Lift:
+    """Pair whose second matrix is (I + 5E)A modulo 25."""
+
+    base: MatrixEntries
+    defect: MatrixEntries
+    odd: bool
+
+    def append(self, right: _Lift) -> _Lift:
+        a, b, c, d = self.base
+        # Each digit has determinant -1, so the inverse exists modulo five.
+        inverse = (-d, b, c, -a) if self.odd else (d, -b, -c, a)
+        u, v, w, z = multiply_entries(
+            multiply_entries(_mod(self.base, 5), right.defect), _mod(inverse, 5)
+        )
+        e, f, g, h = self.defect
+        return _Lift(
+            _product(self.base, right.base),
+            ((e + u) % 5, (f + v) % 5, (g + w) % 5, (h + z) % 5),
+            self.odd != right.odd,
+        )
+
+    def second(self) -> MatrixEntries:
+        a, b, c, d = self.defect
+        return _product((1 + 5 * a, 5 * b, 5 * c, 1 + 5 * d), self.base)
+
+
+@lru_cache(maxsize=16)
+def _digit_powers(digit: int) -> tuple[MatrixEntries, ...]:
+    """Fixed coefficient-ring table, indexed only by a hexadecimal digit."""
+    powers = [_IDENTITY]
+    product = _prepend(digit, _IDENTITY)
+    # In this alphabet the digit matrices have order at most 100 mod 25.
+    while product != _IDENTITY:
+        if len(powers) == 100:
+            raise ArithmeticError("hexadecimal digit cycle exceeds its fixed bound")
+        powers.append(product)
+        product = _prepend(digit, product)
+    return tuple(powers)
+
+
+def _repeat_digit(digit: int, count: int) -> MatrixEntries:
+    powers = _digit_powers(digit)
+    return powers[count % len(powers)]
+
+
+def _repeat_pair(a: int, b: int, count: int) -> tuple[MatrixEntries, MatrixEntries]:
+    if a == b:
+        product = _repeat_digit(a, count)
+        return product, product
+    if (b - a) % 5:
+        return _repeat_digit(a, count), _repeat_digit(b, count)
+    lift = binary_power(
+        _Lift(_digit(a), (0, (b - a) // 5 % 5, 0, 0), True),
+        count,
+        identity=_Lift(_IDENTITY, _ZERO, False),
+        compose=_Lift.append,
+    ).value
+    return lift.base, lift.second()
+
+
+@dataclass(frozen=True, slots=True)
+class HexCarryRow:
+    prime: int
+    unswapped: str
+    swapped: str
+    matrices_mod25: tuple[MatrixEntries, MatrixEntries]
+    input_digits: int
+    carry_updates: int
+    rejected_lift_digits: int
+    stable_runs: int
+    matrix_fragments: int
+
+    def packet(self) -> dict[str, object]:
+        return {
+            "multiplier": self.prime,
+            "unswapped": self.unswapped,
+            "swapped": self.swapped,
+            "matrices_mod5": tuple(_mod(matrix, 5) for matrix in self.matrices_mod25),
+            "matrices_mod25": self.matrices_mod25,
+            "input_digits": self.input_digits,
+            "paired_carry_updates": self.carry_updates,
+            "rejected_lift_digits": self.rejected_lift_digits,
+            "powered_stable_runs": self.stable_runs,
+            "matrix_fragments": self.matrix_fragments,
+        }
+
+
+def _swap(digit: int) -> int:
+    return 12 - digit if digit in (1, 11) else digit
+
+
+def _literal_row(prime: int, counts: Counter[str]) -> HexCarryRow:
+    source = "".join(symbol * counts[symbol] for symbol in _HEX[1:])
+    swapped_source = source.translate(_SWAP_HEX)
+    left = format(prime * int(source, 16), "x")
+    right = format(prime * int(swapped_source, 16), "x")
+    return HexCarryRow(
+        prime,
+        left,
+        right,
+        (_fold(left), _fold(right)),
+        len(source),
+        0,
+        0,
+        0,
+        len(left) + len(right),
+    )
+
+
+def carry_run_pair(
+    prime: int,
+    left: int,
+    right: int,
+    count: int,
+    carry_left: int,
+    carry_right: int,
+) -> tuple[int, int, list[tuple[int, int, int]]]:
+    """Apply one admitted repeated run in multiplication order."""
+    if (
+        any(
+            type(item) is not int
+            for item in (prime, left, right, count, carry_left, carry_right)
+        )
+        or prime < 1
+        or not (0 <= left < 16 and 0 <= right < 16)
+        or not (0 <= carry_left < prime and 0 <= carry_right < prime)
+        or count < 0
+    ):
+        raise ValueError("invalid hexadecimal run or receiving carry")
+    weighted_left, weighted_right = prime * left, prime * right
+    parts: list[tuple[int, int, int]] = []
+    while count:
+        next_left, a = divmod(weighted_left + carry_left, 16)
+        next_right, b = divmod(weighted_right + carry_right, 16)
+        if next_left == carry_left and next_right == carry_right:
+            parts.append((a, b, count))
+            break
+        parts.append((a, b, 1))
+        carry_left, carry_right = next_left, next_right
+        count -= 1
+    return carry_left, carry_right, parts
+
+
+def _paired_row(prime: int, counts: Counter[str]) -> HexCarryRow:
+    left_chunks: list[str] = []
+    right_chunks: list[str] = []
+    carry_left = carry_right = width = updates = rejected = powers = 0
+    left = right = _IDENTITY
+    for digit in range(15, 0, -1):
+        count = counts[_HEX[digit]]
+        if not count:
+            continue
+        width += count
+        carry_left, carry_right, parts = carry_run_pair(
+            prime, digit, _swap(digit), count, carry_left, carry_right
+        )
+        updates += len(parts)
+        for a, b, repeats in parts:
+            left_chunks.append(_HEX[a] * repeats)
+            right_chunks.append(_HEX[b] * repeats)
+            # Carry visits the units first. Each new fragment is more significant.
+            if repeats == 1:
+                left, right = _prepend(a, left), _prepend(b, right)
+            else:
+                first, second = _repeat_pair(a, b, repeats)
+                left, right = _product(first, left), _product(second, right)
+                powers += 1
+            rejected += repeats if (a - b) % 5 else 0
+    upper_left = format(carry_left, "x") if carry_left else ""
+    upper_right = format(carry_right, "x") if carry_right else ""
+    return HexCarryRow(
+        prime,
+        upper_left + "".join(reversed(left_chunks)),
+        upper_right + "".join(reversed(right_chunks)),
+        (_product(_fold(upper_left), left), _product(_fold(upper_right), right)),
+        width,
+        updates,
+        rejected,
+        powers,
+        2 * updates + len(upper_left) + len(upper_right),
+    )
+
+
+class PrimeHexCarry:
+    """Retain one completed arithmetic row on an authenticated prime prefix."""
+
+    def __init__(
+        self, *, max_states: int, max_work: int, max_stages: int, paired: bool
+    ) -> None:
+        self._rank = CoprimeRankDAG((2,), max_states=max_states, max_work=max_work)
+        self._max_stages = max_stages
+        self._paired = paired
+        self._source = self._rank.factor_source_identity()
+        self._scratch = self._rank.ledger.register("prime-hex-carry", "temporary_work")
+        self._retained = self._rank.ledger.register(
+            "prime-hex-carry-row", "source image"
+        )
+        self._retained_nodes = 0
+        self._index = -1
+        self._value = 2
+        self._row: HexCarryRow | None = None
+        self._closed = False
+        self.rows_computed = 0
+        self.input_digits = self.carry_updates = self.rejected_lift_digits = 0
+        self.matrix_fragments = 0
+
+    def read(self, index: int) -> HexCarryRow:
+        if self._closed or not self._rank.is_current_factor_source(self._source):
+            raise ValueError("hexadecimal carry source is closed or changed")
+        if type(index) is not int or not 0 <= index < MAX_ROWS or index < self._index:
+            raise ValueError("hexadecimal carry requires a bounded forward prime index")
+        evaluate = _paired_row if self._paired else _literal_row
+        while self._index < index:
+            factor_index = self._index + 4
+            while self._rank.factor_count <= factor_index:
+                prime, _, _ = self._rank.advance_verified_phase_lane(
+                    _MAX_PRIME, max_stages=self._max_stages
+                )
+                if prime is None:
+                    raise ValueError(
+                        "hexadecimal carry prime discovery exceeded its bound"
+                    )
+                self._source = self._rank.factor_source_identity()
+            prime = self._rank.factor_at(factor_index, self._source)
+            width = (self._value.bit_length() + 3) // 4
+            self._rank.charge_many(width + 1, width * prime.bit_length())
+            with self._rank.ledger.reservation(self._scratch, nodes=256 + 8 * width):
+                row = evaluate(prime, Counter(format(self._value, "x")))
+                following = int(row.swapped, 16)
+                retained = 16 + len(row.unswapped) + 2 * len(row.swapped)
+                if retained > self._retained_nodes:
+                    self._rank.ledger.reserve(
+                        self._retained, nodes=retained - self._retained_nodes
+                    )
+                    self._retained_nodes = retained
+            self._index += 1
+            self._row, self._value = row, following
+            self.rows_computed += 1
+            self.input_digits += row.input_digits
+            self.carry_updates += row.carry_updates
+            self.rejected_lift_digits += row.rejected_lift_digits
+            self.matrix_fragments += row.matrix_fragments
+        if self._row is None:
+            raise RuntimeError("hexadecimal carry has no completed source row")
+        return self._row
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        with ExitStack() as cleanup:
+            cleanup.callback(self._rank.close)
+            cleanup.callback(self._rank.ledger.mark_disposed, self._scratch)
+            cleanup.callback(self._rank.ledger.mark_disposed, self._retained)
+            self._rank.ledger.release(self._retained, nodes=self._retained_nodes)
+        self._row, self._value = None, 2
+        self._closed = True

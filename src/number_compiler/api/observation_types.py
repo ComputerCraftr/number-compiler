@@ -141,6 +141,7 @@ class ObservationId(StrEnum):
     SPATIAL_TAPE = "spatial.tape"
     ARITHMETIC_MODULAR = "arithmetic.modular"
     ARITHMETIC_RADIX25_SHIFT = "arithmetic.radix25-shift"
+    ARITHMETIC_HEX_CARRY = "arithmetic.hex-carry"
     ARITHMETIC_TWISTED = "arithmetic.twisted"
     ARITHMETIC_HASSE = "arithmetic.hasse"
     ARITHMETIC_GAIN_HASSE = "arithmetic.gain-hasse"
@@ -297,6 +298,7 @@ _CATEGORIES: Final[dict[ObservationCategory, tuple[ObservationId, ...]]] = {
     ObservationCategory.ARITHMETIC: (
         ObservationId.ARITHMETIC_MODULAR,
         ObservationId.ARITHMETIC_RADIX25_SHIFT,
+        ObservationId.ARITHMETIC_HEX_CARRY,
         ObservationId.ARITHMETIC_TWISTED,
         ObservationId.ARITHMETIC_HASSE,
         ObservationId.ARITHMETIC_GAIN_HASSE,

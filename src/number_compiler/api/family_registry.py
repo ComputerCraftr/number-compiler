@@ -565,12 +565,31 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
         ),
     ),
     FamilyId.PRIME: FamilySpec(
-        FamilyCapability(IndexUnit.PRIME_INDEX, ("start",), (ObservationId.METRICS,)),
+        FamilyCapability(
+            IndexUnit.PRIME_INDEX,
+            ("start",),
+            (ObservationId.METRICS, ObservationId.ARITHMETIC_HEX_CARRY),
+        ),
         PrimeTermQuery,
         AdapterBinding("number_compiler.api.projections.prime", "project"),
-        _observation(),
-        term_observation=ObservationValueBinding(PrimeObservationOptions),
+        _observation(
+            admit="admit_prime",
+            observe="observe_prime",
+            module="number_compiler.api.prime_observation",
+        ),
+        term_observation=ObservationValueBinding(
+            PrimeObservationOptions, ("prime_hex_carry_mode",)
+        ),
         observer_options=(
+            (
+                "prime_hex_carry_mode",
+                OptionSpec(
+                    "literal",
+                    (ObservationId.ARITHMETIC_HEX_CARRY,),
+                    value_kind=OptionValueKind.CHOICE,
+                    choices=("literal", "paired"),
+                ),
+            ),
             (
                 "prime_count_mode",
                 OptionSpec(
