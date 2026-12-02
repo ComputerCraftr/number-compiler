@@ -190,4 +190,36 @@ class PaddedFrontLaw:
             station = source.stations[max(0, bisect_right(source.stations, column) - 1)]
             return piece(self.station, column - station)
 
-        return tuple(digit(column) for column in range(raw_start, raw_start + count))
+        if count < 32:
+            return tuple(
+                digit(column) for column in range(raw_start, raw_start + count)
+            )
+
+        stop = raw_start + count
+        cursor = raw_start
+        output = bytearray()
+        frame_end = front + _WIDTH
+        if cursor < frame_end:
+            end = min(stop, frame_end)
+            output.extend(frame[cursor - front : end - front])
+            cursor = end
+
+        # Outside the leading characteristic each source station is fixed.
+        # Traverse the authenticated ordered positions once and copy each
+        # intersecting fragment, filling intervening columns with background.
+        index = bisect_right(source.stations, cursor) - 1
+        index = max(0, index)
+        while cursor < stop and index < len(source.stations):
+            station = source.stations[index]
+            station_end = station + len(self.station)
+            if cursor < station:
+                end = min(stop, station)
+                output.extend(CLEAR * (end - cursor))
+                cursor = end
+            if cursor < stop and cursor < station_end:
+                end = min(stop, station_end)
+                output.extend(self.station[cursor - station : end - station])
+                cursor = end
+            index += 1
+        output.extend(CLEAR * (stop - cursor))
+        return tuple(output)

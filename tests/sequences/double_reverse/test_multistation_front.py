@@ -101,6 +101,64 @@ def test_mutated_third_station_uses_the_exact_bounded_fallback(multiplier: int) 
     assert "front_admissions" not in work
 
 
+@pytest.mark.parametrize("multiplier", (2, 5))
+@pytest.mark.parametrize("count", (31, 32, 33, 258, 800))
+def test_wide_front_band_keeps_order_across_background_and_stations(
+    multiplier: int, count: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seed = _source(multiplier, 6)
+    pairs = 12
+    row, origin = _literal(seed, multiplier, pairs)
+    # The band starts inside the characteristic and crosses several stations.
+    start = 606 + 2 * pairs - origin + 4
+    expected = tuple(map(int, row[start : start + count]))
+    assert len(expected) == count
+    query: DoubleReverseTermQuery | FiveReverseTermQuery
+    if multiplier == 2:
+        monkeypatch.setattr(DoubleReverseTerm, "prepare_endpoint", _forbid)
+        monkeypatch.setattr(DoubleReverseTemporalHashlife, "pointed_window", _forbid)
+        query = DoubleReverseTermQuery(2 * pairs, seed=seed, max_state_bits=15000)
+    else:
+        monkeypatch.setattr(FiveReverseTerm, "_endpoint_value", _forbid)
+        monkeypatch.setattr(FiveReverseTerm, "packed_value", _forbid)
+        query = FiveReverseTermQuery(2 * pairs, seed=seed, max_state_bits=15000)
+    term = NumberCompiler(shared_cache=False).project(query)
+    assert term.read_digit_band(start, count) == expected
+    metrics = term.execution_metrics()
+    assert metrics is not None
+    work = dict(metrics.construction.reflected_strip_work or ())
+    assert work["front_band_hits"] == 1
+    assert work["front_admissions"] == 1
+
+
+@pytest.mark.parametrize("multiplier", (2, 5))
+@pytest.mark.parametrize("offset", (0, 7, 10, 31, 32, 35, 266, 270, 300))
+def test_wide_front_band_clips_each_ordered_station(
+    multiplier: int, offset: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seed = _source(multiplier, 6)
+    pairs = 12
+    row, origin = _literal(seed, multiplier, pairs)
+    start = 606 + 2 * pairs - origin + offset
+    count = 258
+    query: DoubleReverseTermQuery | FiveReverseTermQuery
+    if multiplier == 2:
+        monkeypatch.setattr(DoubleReverseTerm, "prepare_endpoint", _forbid)
+        monkeypatch.setattr(DoubleReverseTemporalHashlife, "pointed_window", _forbid)
+        query = DoubleReverseTermQuery(2 * pairs, seed=seed, max_state_bits=15000)
+    else:
+        monkeypatch.setattr(FiveReverseTerm, "_endpoint_value", _forbid)
+        monkeypatch.setattr(FiveReverseTerm, "packed_value", _forbid)
+        query = FiveReverseTermQuery(2 * pairs, seed=seed, max_state_bits=15000)
+    term = NumberCompiler(shared_cache=False).project(query)
+    assert term.read_digit_band(start, count) == tuple(
+        map(int, row[start : start + count])
+    )
+    metrics = term.execution_metrics()
+    assert metrics is not None
+    assert dict(metrics.construction.reflected_strip_work or ())["front_band_hits"] == 1
+
+
 def test_five_front_requires_the_leading_port_for_selected_width() -> None:
     """An identical transported strip can have different physical births."""
     raw = list(str(_source(5, 3))[::-1])
