@@ -44,15 +44,22 @@ def test_receipt_survives_both_demand_orders(
     )
 
 
-def test_outside_checked_source_domain_skips_quotient(
+def test_quotient_resolver_uses_one_budgeted_source_grammar(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def forbidden(*_args: object, **_kwargs: object) -> None:
-        pytest.fail("unadmitted theorem query entered the factor catalogue")
+    original = factored_quotient.mersenne_factored_quotient
+    calls: list[int] = []
 
-    monkeypatch.setattr(factored_quotient, "mersenne_factored_quotient", forbidden)
+    def counted(
+        exponent: int, **kwargs: int
+    ) -> factored_quotient.FactoredQuotient | None:
+        calls.append(exponent)
+        return original(exponent, **kwargs)
+
+    monkeypatch.setattr(factored_quotient, "mersenne_factored_quotient", counted)
     result = CanonicalSequenceCompiler().resolve_special_theorem("mersenne", 127)
-    assert result.parameter == 127 and result.quotient_factor is None
+    assert result.parameter == 127 and calls == [127]
+    assert result.quotient_factor is None
 
 
 def test_resolver_rejects_changed_quotient_receipt(

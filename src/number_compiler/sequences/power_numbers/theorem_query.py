@@ -242,10 +242,11 @@ def _registered_quotient_factor(
     max_candidate_bits: int,
     max_factor_products: int,
 ) -> SpecialTheoremResolution | None:
-    # Use the bounded catalogue on the checked source domain. Small-source
-    # decisions keep their existing authority and other sources skip this work.
-    admitted = (11, 12) if family == "fermat" else (23, 47, 79, 113, 131)
-    if parameter not in admitted:
+    # Preserve already established small-source authorities before trying the
+    # same bounded source grammar on the remaining candidate domain.
+    if (family == "fermat" and parameter <= 6) or (
+        family == "mersenne" and parameter <= 13
+    ):
         return None
     from number_compiler.api.sequence_types import SpecialDepthCertificateSummary
     from number_compiler.sequences.power_numbers.factored_quotient import (
@@ -446,7 +447,7 @@ def resolve_special_theorem(
             parameter,
             max_candidate_bits=max_candidate_bits,
             allow_classical_ceiling=allow_classical_ceiling,
-            collect_gcd_packet=collect_etale_factor,
+            collect_gcd_packet=collect_etale_factor or 9 <= parameter <= 14,
         )
     else:
         if prime_admission is None:
@@ -497,6 +498,11 @@ def with_etale_factor(
     """
     if type(max_products) is not int or max_products < 0:
         raise ValueError("max_products must be a nonnegative integer")
+    if (
+        result.source_guard.family != result.family
+        or result.source_guard.parameter != result.parameter
+    ):
+        raise ValueError(f"foreign {result.family.capitalize()} factor source")
     if _prime_admission is not None:
         from number_compiler.sequences.power_numbers.admission import (
             _validate_prime_exponent,

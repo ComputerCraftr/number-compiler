@@ -10,6 +10,16 @@ lemma signed_even_odd_norm:
   shows "(e+y*odd)*(e-y*odd) = e*e-(y*y)*odd*odd"
   by (simp add: algebra_simps)
 
+lemma xor_middle_digit:
+  fixes inlet receiving :: int
+  assumes "inlet = 0 \<or> inlet = 1" "receiving = 0 \<or> receiving = 1"
+  shows "(inlet + receiving) mod 2 - receiving = inlet * (1 - 2*receiving)"
+  using assms by auto
+
+lemma predecessor_common_denominator:
+  "(1 - 2^21 :: int) = 16513 * (1 - 2^7)"
+  by simp
+
 lemma companion_cubic_identity:
   fixes a b c d y :: int
   shows "d^2 * (a+b*y+c*y^2+d*y^3) =
@@ -57,7 +67,8 @@ lemma geometric_double:
   by (metis geometric_add mult_2)
 
 ML \<open>
-  val checked = @{thms signed_even_odd_norm companion_cubic_identity companion_degree_five_identity
+  val checked = @{thms signed_even_odd_norm xor_middle_digit
+    predecessor_common_denominator companion_cubic_identity companion_degree_five_identity
     proper_factor_witness geometric_double};
   val _ = if null (Thm_Deps.all_oracles checked) then () else error "oracle";
   val _ = if Thm_Deps.has_skip_proof checked then error "skipped proof" else ();
