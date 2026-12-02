@@ -4,7 +4,10 @@ from random import Random
 
 import pytest
 
-from number_compiler.sequences.comma.cycle_entry_readout import ScaledEntryOffset
+from number_compiler.sequences.comma.cycle_entry_readout import (
+    CycleEntryCut,
+    ScaledEntryOffset,
+)
 from number_compiler.sequences.comma.packed_entry_band import (
     fixed_motif_carry,
     issued_entry_band,
@@ -100,5 +103,34 @@ def test_unavailable_band_reservation_keeps_exact_word_path() -> None:
         assert owner.read_digit_band(0, 16) == tuple(map(int, str(value)[-16:][::-1]))
         assert owner._entry_band is None
         assert "comma_decimal_entry_band_builds" not in owner.ledger.counters
+    finally:
+        owner.close()
+
+
+@pytest.mark.parametrize("cycles", (1, 2))
+def test_later_entry_reuses_signed_action_across_physical_seams(
+    cycles: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner = RankFreeCommaTerm.from_cycle_entry(
+        cycles, ScaledEntryOffset(7, 900, -41), shared_cache=False
+    )
+    assert owner is not None
+    try:
+        cut = owner._decimal_cut
+        assert isinstance(cut, CycleEntryCut)
+        # Independently expand this bounded example before forbidding word and
+        # endpoint paths; the source supplies the checked phase correction.
+        value = 10**cut.exponent + 46 * (7 * 10**900 - 41) + cut.beta
+
+        def forbidden(*_args: object, **_kwargs: object) -> None:
+            pytest.fail("certified Entry band opened its word or endpoint path")
+
+        monkeypatch.setattr(CycleEntryCut, "packed_value", forbidden)
+        monkeypatch.setattr(RankFreeCommaTerm, "resolve_index", forbidden)
+        for start in (0, 8, 16, 880, 892, 900, cut.exponent - 8):
+            expected = tuple((value // 10 ** (start + i)) % 10 for i in range(16))
+            assert owner.read_digit_band(start, 16) == expected
+        assert owner.ledger.counters["comma_decimal_entry_band_builds"] == 1
+        assert owner.ledger.counters["comma_decimal_entry_band_reads"] == 7
     finally:
         owner.close()
