@@ -414,6 +414,38 @@ class PredecessorTileReader:
             if cached is not None:
                 self.ledger.bump(keys.FERMAT_PREDECESSOR_SEAM_HITS)
                 return cached
+        # A previously certified whole tile can cover a differently aligned
+        # cut. Check that source motif and exact phase before opening children
+        # or asking the native leaf to reconstruct the seam.
+        packed = offset = hits = 0
+        for motif, phase, length in segments if self._tiles else ():
+            covered: tuple[int, int] | None = None
+            for level in range((length - 1).bit_length(), 7):
+                width = 1 << level
+                alignment = (start + offset) % width
+                for shift in (0, alignment):
+                    if shift + length > width:
+                        continue
+                    tile = self._tiles.get((motif, (phase - shift) % len(motif), level))
+                    if tile is not None:
+                        covered = tile[1], shift
+                        break
+                if covered is not None:
+                    break
+            if covered is None:
+                break
+            word, shift = covered
+            packed |= ((word >> shift) & ((1 << length) - 1)) << offset
+            offset += length
+            hits += 1
+        if hits and hits == len(segments):
+            self.ledger.bump(keys.FERMAT_PREDECESSOR_TILE_HITS, hits)
+            if len(segments) > 1:
+                self._bands[band_key] = packed
+                self.ledger.bump(keys.FERMAT_PREDECESSOR_SEAM_HITS)
+            self._require_source()
+            return packed
+        if len(segments) > 1:
             pieces: list[tuple[int, int]] = []
             for motif, phase, length in segments:
                 while length:

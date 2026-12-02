@@ -6,6 +6,7 @@ from random import Random
 
 import pytest
 
+from number_compiler.api.sequence_compiler import CanonicalSequenceCompiler
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import fermat as keys
 from number_compiler.resources.payload_audit import audit_registered_payloads
@@ -110,6 +111,37 @@ def test_seam_joins_existing_pieces_before_native(
         assert reader.read_band(boundary - 32, 64) == before | after << 32
         assert ledger.counters[keys.FERMAT_PREDECESSOR_TILE_BUILDS] == builds
         assert ledger.counters[keys.FERMAT_PREDECESSOR_SEAM_HITS] == 1
+
+
+def test_real_mersenne_seam_cuts_inside_resident_source_tiles(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    resolution = CanonicalSequenceCompiler().resolve_special_theorem("mersenne", 223)
+    assert resolution.quotient_factor is not None
+    recipe = resolution.quotient_factor.source_recipe
+    assert recipe is not None
+    source = recipe.terms[0].source
+    assert (source.degree, source.shift, source.k) == (5, 4, 5)
+    literal = literal_predecessor(5, 4, 5)
+    ledger = ResourceLedger(10_000, 10_000)
+    with PredecessorTileReader(source, ledger) as reader:
+        assert reader.read_band(96, 32) == (literal >> 96) & ((1 << 32) - 1)
+        assert reader.read_band(128, 16) == (literal >> 128) & ((1 << 16) - 1)
+        builds = ledger.counters[keys.FERMAT_PREDECESSOR_TILE_BUILDS]
+
+        def forbidden(*_args: object) -> None:
+            pytest.fail("a covered seam opened a child tile or native leaf")
+
+        monkeypatch.setattr(PredecessorTileReader, "_tile", forbidden)
+        monkeypatch.setattr(
+            predecessor_tiles, "periodic_quotient_tile_kernel", forbidden
+        )
+        assert reader.read_band(111, 32) == (literal >> 111) & ((1 << 32) - 1)
+        assert ledger.counters[keys.FERMAT_PREDECESSOR_TILE_BUILDS] == builds
+        assert ledger.counters[keys.FERMAT_PREDECESSOR_SEAM_HITS] == 1
+        object.__setattr__(source, "phase", (source.phase + 1) % 6)
+        with pytest.raises(ValueError, match="foreign or changed"):
+            reader.read_band(111, 32)
 
 
 def test_source_mutation_and_invalid_bands_fail_closed() -> None:
