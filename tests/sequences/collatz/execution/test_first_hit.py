@@ -111,14 +111,17 @@ def test_first_hit_zero_tick_and_refusal_record_only_performed_ticks() -> None:
     assert ledger.counters["collatz_first_hit_physical_ticks"] == 1
 
 
+@pytest.mark.parametrize("leading_halvings", (0, 53))
 def test_mixed_parity_first_hit_uses_guarded_physical_clock(
+    leading_halvings: int,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from number_compiler.resources.ledger import ResourceLedger
     from number_compiler.sequences.collatz.execution import first_hit
 
     source = (1 << 160) + 48_233_076_155_686_138_603
-    literal = source
+    seed = source << leading_halvings
+    literal = seed
     expected = 0
     while literal != 1:
         literal = 3 * literal + 1 if literal & 1 else literal // 2
@@ -134,6 +137,8 @@ def test_mixed_parity_first_hit_uses_guarded_physical_clock(
         max_preview_bits: int,
         minimum_preview_repeat: int,
     ) -> MixedClockMacro:
+        assert value == source
+        assert remaining == expected - leading_halvings
         macro = select_mixed_clock_macro(
             value,
             remaining,
@@ -152,7 +157,7 @@ def test_mixed_parity_first_hit_uses_guarded_physical_clock(
     ledger = ResourceLedger(10_000, 20_000)
     assert (
         first_hit.first_collatz_one(
-            source, max_steps=expected, max_state_bits=512, ledger=ledger
+            seed, max_steps=expected, max_state_bits=512, ledger=ledger
         )
         == expected
     )

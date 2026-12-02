@@ -51,6 +51,7 @@ def first_collatz_one(
         return 0
     scratch = RunArithmeticWorkspace.for_ledger(ledger, "collatz_first_hit")
     ticks = 0
+    first_odd_source = True
     with scratch.scope(), BoundaryActionTemplateMemo(ledger) as templates:
         while current != 1:
             remaining = limit - ticks
@@ -87,10 +88,12 @@ def first_collatz_one(
                 ledger.bump(_policy_keys.COLLATZ_FIRST_HIT_PHYSICAL_TICKS, divisions)
                 continue
 
-            # A bounded preview can certify one mixed parent for the initial
-            # source. Its physical clock includes the extra odd half-steps.
+            # A certified halving prefix reaches the same odd source as a
+            # direct query. The local mixed clock starts at that source.
             # Endpoint > 4 excludes any earlier visit to the 1,4,2 cycle.
-            if ticks == 0 and current.bit_length() >= 128 and remaining >= 64:
+            try_mixed = first_odd_source and current.bit_length() >= 128
+            first_odd_source = False
+            if try_mixed and remaining >= 64:
                 from number_compiler.sequences.collatz.carry_boundary.mixed_clock_macros import (
                     select_mixed_clock_macro,
                     validate_mixed_clock_macro,
@@ -118,10 +121,11 @@ def first_collatz_one(
                         and current.bit_length() + width.maximum <= width_limit
                     ):
                         current = mixed.endpoint
-                        ticks = mixed.physical_ticks
+                        ticks += mixed.physical_ticks
                         ledger.bump(_policy_keys.COLLATZ_FIRST_HIT_SEGMENT_ACTIONS)
                         ledger.bump(
-                            _policy_keys.COLLATZ_FIRST_HIT_PHYSICAL_TICKS, ticks
+                            _policy_keys.COLLATZ_FIRST_HIT_PHYSICAL_TICKS,
+                            mixed.physical_ticks,
                         )
                         continue
 

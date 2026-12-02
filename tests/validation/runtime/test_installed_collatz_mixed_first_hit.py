@@ -24,6 +24,7 @@ def test_installed_mixed_first_hit_and_changed_source(
     interpreter = installed_interpreter(mode)
     for launch, seed, expected, admitted in (
         (console_command, source, 1494, True),
+        (module_command, source << 53, 1547, True),
         (module_command, source + (1 << 16), 1021, False),
     ):
         literal, ticks = seed, 0
