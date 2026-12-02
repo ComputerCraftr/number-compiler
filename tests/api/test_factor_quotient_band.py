@@ -110,6 +110,17 @@ def test_multiple_factor_bands_reuse_a_single_source_and_revoke_on_close(
     assert main(args[:-1] + ["1,96,32,128,16"]) == 2
     assert "component was not issued" in capsys.readouterr().err
 
+    # The first source tile starts at an unaligned coordinate. Its phase,
+    # rather than an assumed physical alignment, authenticates the second cut.
+    assert main(args[:-1] + ["5,64,15,32"]) == 0
+    views = json.loads(capsys.readouterr().out)["info"]["number-theory.factor"][
+        "quotient_bands"
+    ]
+    assert views[1]["packed_bits"] == (word >> 15) & ((1 << 32) - 1)
+    assert views[1]["work"]["fermat_predecessor_tile_hits"] == 1
+    assert "fermat_predecessor_tile_builds" not in views[1]["work"]
+    assert "fermat_predecessor_native_calls" not in views[1]["work"]
+
 
 @pytest.mark.validation
 @pytest.mark.parametrize("mode", ("native", "pure"))

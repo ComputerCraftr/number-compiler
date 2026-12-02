@@ -56,6 +56,25 @@ def test_same_phase_cut_reuses_tile_without_building_children() -> None:
         ) == (0, 0, 0)
 
 
+def test_unaligned_source_cut_reuses_retained_cover(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = predecessor_source(5, 4, k=8)
+    literal = literal_predecessor(5, 4, 8)
+    ledger = ResourceLedger(10_000, 10_000)
+    with PredecessorTileReader(source, ledger) as reader:
+        assert reader.read_band(5, 64) == (literal >> 5) & ((1 << 64) - 1)
+        builds = ledger.counters[keys.FERMAT_PREDECESSOR_TILE_BUILDS]
+
+        def forbidden(*_args: object) -> None:
+            pytest.fail("a covered unaligned cut opened children")
+
+        monkeypatch.setattr(reader, "_tile", forbidden)
+        assert reader.read_band(15, 32) == (literal >> 15) & ((1 << 32) - 1)
+        assert ledger.counters[keys.FERMAT_PREDECESSOR_TILE_BUILDS] == builds
+        assert ledger.counters[keys.FERMAT_PREDECESSOR_TILE_HITS] > 0
+
+
 def test_seam_native_miss_and_whole_band_hit(monkeypatch: pytest.MonkeyPatch) -> None:
     source = predecessor_source(5, 1, k=8)
     literal = literal_predecessor(5, 1, 8)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from contextlib import ExitStack
+from itertools import chain
 from typing import TYPE_CHECKING, Self
 
 from number_compiler.arithmetic.automata.slp import SLPArena
@@ -423,7 +424,11 @@ class PredecessorTileReader:
             for level in range((length - 1).bit_length(), 7):
                 width = 1 << level
                 alignment = (start + offset) % width
-                for shift in (0, alignment):
+                # A retained tile need not have started at a physical dyadic
+                # boundary. Its authenticated motif and phase suffice to find
+                # any covered subword, including one issued at another cut.
+                shifts = range(min(width - length + 1, len(motif)))
+                for shift in chain((0, alignment), shifts):
                     if shift + length > width:
                         continue
                     tile = self._tiles.get((motif, (phase - shift) % len(motif), level))
