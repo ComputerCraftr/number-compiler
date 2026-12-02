@@ -2,8 +2,9 @@
 
 import json
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import pytest
 
@@ -15,6 +16,56 @@ from tests.support.installed_wheel_fixture import (
     installed_interpreter,
     module_command,
 )
+
+
+def _installed_band(
+    mode: Literal["native", "pure"],
+    launch: Callable[..., list[str]],
+    tmp_path: Path,
+    multiplier: int,
+    seed: int,
+    ticks: int,
+    start: int,
+    count: int,
+    *extra: str,
+) -> tuple[dict[str, Any], dict[str, int]]:
+    result = subprocess.run(
+        launch(
+            installed_interpreter(mode),
+            f"{multiplier}rev10",
+            "--seed",
+            str(seed),
+            "--nth",
+            str(ticks),
+            "--no-value",
+            "--info",
+            "spatial.digit-band",
+            "--info",
+            "metrics",
+            "--spatial-band-start",
+            str(start),
+            "--spatial-band-count",
+            str(count),
+            "--format",
+            "json",
+            *extra,
+        ),
+        cwd=tmp_path,
+        env=installed_environment(),
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=True,
+    )
+    packet = json.loads(result.stdout)
+    expected = str(reverse_multiply_literal(seed, ticks, multiplier))[::-1]
+    assert packet["value"] is None
+    assert (
+        packet["info"]["spatial.digit-band"]["digits"]
+        == expected[start : start + count]
+    )
+    construction = packet["info"]["metrics"]["execution_metrics"]["construction"]
+    return construction, dict(construction["reflected_strip_work"])
 
 
 @pytest.mark.validation
@@ -48,45 +99,13 @@ def test_installed_staircase_crosses_two_physical_stations(
 def test_installed_five_staircase_digit_band(
     mode: Literal["native", "pure"], tmp_path: Path
 ) -> None:
-    python = installed_interpreter(mode)
     ring = "9876543210"
     seed = int(("512966670" + "3" * 40 + ring[3:] + ring * 59 + ring[:3] + "1")[::-1])
     start, count = 150, 14
-    band_args = (
-        "5rev10",
-        "--seed",
-        str(seed),
-        "--no-value",
-        "--info",
-        "spatial.digit-band",
-        "--info",
-        "metrics",
-        "--spatial-band-start",
-        str(start),
-        "--spatial-band-count",
-        str(count),
-        "--format",
-        "json",
-    )
     for launch, ticks in ((console_command, 32), (module_command, 66)):
-        result = subprocess.run(
-            launch(python, *band_args, "--nth", str(ticks)),
-            cwd=tmp_path,
-            env=installed_environment(),
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=True,
+        construction, work = _installed_band(
+            mode, launch, tmp_path, 5, seed, ticks, start, count
         )
-        packet = json.loads(result.stdout)
-        expected = str(reverse_multiply_literal(seed, ticks, 5))[::-1]
-        assert packet["value"] is None
-        assert (
-            packet["info"]["spatial.digit-band"]["digits"]
-            == expected[start : start + count]
-        )
-        construction = packet["info"]["metrics"]["execution_metrics"]["construction"]
-        work = dict(construction["reflected_strip_work"])
         if ticks == 32:
             assert work["staircase_band_hits"] == 1
             assert work["staircase_local_sheets"] <= 64
@@ -128,44 +147,18 @@ def test_installed_four_station_band(
         launch, ticks, start = module_command, 800, 883
     seed = int(chart[::-1])
     count = 10
-    result = subprocess.run(
-        launch(
-            installed_interpreter(mode),
-            f"{multiplier}rev10",
-            "--seed",
-            str(seed),
-            "--nth",
-            str(ticks),
-            "--max-state-bits",
-            "10000",
-            "--no-value",
-            "--info",
-            "spatial.digit-band",
-            "--info",
-            "metrics",
-            "--spatial-band-start",
-            str(start),
-            "--spatial-band-count",
-            str(count),
-            "--format",
-            "json",
-        ),
-        cwd=tmp_path,
-        env=installed_environment(),
-        capture_output=True,
-        text=True,
-        timeout=10,
-        check=True,
+    construction, work = _installed_band(
+        mode,
+        launch,
+        tmp_path,
+        multiplier,
+        seed,
+        ticks,
+        start,
+        count,
+        "--max-state-bits",
+        "10000",
     )
-    packet = json.loads(result.stdout)
-    expected = str(reverse_multiply_literal(seed, ticks, multiplier))[::-1]
-    assert packet["value"] is None
-    assert (
-        packet["info"]["spatial.digit-band"]["digits"]
-        == expected[start : start + count]
-    )
-    construction = packet["info"]["metrics"]["execution_metrics"]["construction"]
-    work = dict(construction["reflected_strip_work"])
     assert work["front_admissions"] == work["front_band_hits"] == 1
     assert work["front_fixed_returns"] > 0
     assert work["front_local_cells"] < start
