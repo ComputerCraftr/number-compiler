@@ -146,15 +146,8 @@ class CoprimeRankDAG:
             self._validate_factor_source()
         except RuntimeError:
             return False
-        return (
-            identity.belongs_to(self._factor_source_token)
-            and type(identity.mutation_stamp) is tuple
-            and len(identity.mutation_stamp) == 2
-            and identity.mutation_stamp[0] is self._issued_factor_stamp[0]
-            and type(identity.mutation_stamp[1]) is int
-            and 0 <= identity.mutation_stamp[1] <= self._issued_factor_stamp[1]
-            and type(identity.factor_count) is int
-            and 0 <= identity.factor_count <= len(self._primes)
+        return identity.matches_prefix(
+            self._factor_source_token, self._issued_factor_stamp, len(self._primes)
         )
 
     def is_current_factor_source(self, identity: PrimeFactorSourceIdentity) -> bool:
@@ -177,17 +170,12 @@ class CoprimeRankDAG:
             raise ValueError("prime factor source identity is stale or foreign")
         stamp = self._primes.mutation_stamp
         if (
-            not identity.belongs_to(self._factor_source_token)
-            or self._primes is not self._issued_factor_store
+            self._primes is not self._issued_factor_store
             or not self._primes.append_only
-            or type(identity.mutation_stamp) is not tuple
-            or len(identity.mutation_stamp) != 2
-            or identity.mutation_stamp[0] is not stamp[0]
-            or type(identity.mutation_stamp[1]) is not int
-            or not 0 <= identity.mutation_stamp[1] <= self._issued_factor_stamp[1]
-            or type(identity.factor_count) is not int
-            or (
-                not self._closed and not 0 <= identity.factor_count <= len(self._primes)
+            or not identity.matches_prefix(
+                self._factor_source_token,
+                (stamp[0], self._issued_factor_stamp[1]),
+                None if self._closed else len(self._primes),
             )
         ):
             raise ValueError("prime factor source identity is stale or foreign")
