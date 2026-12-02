@@ -38,3 +38,8 @@ session Fermat_Tripling_Roots in tripling_roots = "HOL-Number_Theory" +
   options [document = false, quick_and_dirty = false]
   theories
     Fermat_Tripling_Roots
+
+session Special_Factored_Quotient_Check in factored_quotient = "HOL-Number_Theory" +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Special_Factored_Quotient
