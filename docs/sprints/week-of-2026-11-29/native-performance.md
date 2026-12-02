@@ -200,3 +200,47 @@ reservation refused a 4,096-bit budget. The mixed Collatz parent consumed
 108 physical ticks inside the installed 1,494-tick first hit. Import
 profiling of the fresh CLI led to loading preview and cache modules only
 when their respective paths are requested.
+
+## December 2 receiving-context and resident bands
+
+A continued-fraction digit window gives a matrix by combining the digits
+in order. The new CF source action keeps one ordered product and a
+nine-entry map for changing its receiving matrix modulo 25. A request
+can replace the receiving matrix with a congruent one modulo five with
+the same determinant modulo 25. It can also join previously issued
+chronological intervals and then ask for a distinct lift without opening
+the lower intervals again. The [registered matrix law](../../../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_CF_Modular_Temporal.thy)
+checks the ordered conjugation used in the join.
+
+| Lane | Owner and verified scope |
+| --- | --- |
+| CF | The CF agent and coordinator landed `2f80cfd7`, `5a68bafd`, and `3e8ee198`. The source API binds the block epoch, chronological intervals, and receiving matrix. The CLI half-period independently uses a signed leading-digit change and stays opt-in. General temporal use needs a source-issued constant-upper interval with the signed rational successor seam and first-exit guard. |
+| Comma | The Comma agent and coordinator landed `86396cc6` and `d03ef7ad`. First-wrap Entry carries its signed inlet into a distinct adjacent band before opening individual words. Installed controls alter source words and revoke the lease. A repeating mixed band across other rational phases still needs independent source closure. |
+| Fermat and Mersenne | The power-number agent landed `281eaec6` and `997b9aa2`. One explicit quotient-band query can retain the checked predecessor for up to four cuts. The third M223 band reuses two resident tiles with no child build or native leaf call. Wider physical carry and weighted-demand reuse needs the corresponding source ports. |
+| Decimal and octal reversals | The Comma agent and coordinator isolated the width ambiguity in `08eb91be` and reduced sparse `xor3rev8` admission and band work in `91ead765`. Two decimal fronts can agree on the protected band and disagree on the first physical width coefficient. The dense octal seed-3 controls at rows 902 and 2210 still separate the next carry and width. |
+| Mahler and Collatz | The Comma and power-number agents added `978a9882` and `facfdd07`. Mahler row 606 has the same protected integer output across all admitted carries and an empty fractional safety guard. A further application needs the next apron, phase, and independent fractional port. The installed Collatz first hit takes 1,494 physical ticks, including 108 from a checked mixed action. Its endpoint requires a new successor cylinder for a further powered or weighted demand. |
+| Prime and Q19 | The power-number agent landed `ced3ffb2` and `648a00e4`. Q19 takes its starting carry from the authenticated source summary and eliminates a second fold. The 101 and 104 next-frame difference still blocks a general return. Prime retains its authenticated factor-prefix reuse. A wider native Hermite tile needs both the selected response and the changed slot's successor phase. |
+
+On Linux x86-64, the installed CF benchmark projected 125 receiving
+lifts in 1.07 ms on either wheel, versus 10.23 ms on the pure wheel and
+10.40 ms on the native wheel when folding the lower intervals directly.
+With source acquisition charged, a single cold lift took 0.81 ms instead of
+0.71 ms on the pure wheel and 0.84 ms instead of 0.73 ms on the native
+wheel. Fresh CLI measurements also left the optional physical half-period
+slightly slower for the sampled cold requests, despite its faster source fold.
+
+Against `cbef85cb`, the warm Comma adjacent cut fell from 140 to 128 μs
+on the pure wheel and from 143 to 127 μs on the native wheel. First-cut
+admission remained around 224 ms. M223 took about 234 ms for three
+exact bands in one installed CLI request, compared with 698–704 ms for
+three separate baseline requests. The sparse octal control inspected 112
+contact-source digits instead of 640, and Q19 visited 226 point regions
+instead of 258. Both latter end-to-end timings stayed near baseline.
+
+Revision `91f39aa9` passed the registered Mahler source transport and
+Comma packed Entry proof checks, both Comma export verifications,
+the documentation and repository audits, and the native and pure
+package checks. The 38 fresh-installed cases and all 15,111 unfiltered
+unit cases passed without skips. The unit gate took 88.1 seconds and
+peaked at 1.40 GiB. P0 passed 73 checks and still failed the deferred
+[source-seven certificate check](../../../tests/validation/proofs/test_antihydra_release.py).
