@@ -2,6 +2,13 @@
 
 import pytest
 
+from number_compiler.sequences.collatz.carry_boundary.boundary_templates import (
+    BoundaryActionTemplateMemo,
+)
+from number_compiler.sequences.collatz.carry_boundary.mixed_clock_macros import (
+    MixedClockMacro,
+    select_mixed_clock_macro,
+)
 from number_compiler.sequences.collatz.execution.first_hit import first_collatz_one
 from tests.support.oeis import oeis_rows
 
@@ -100,3 +107,134 @@ def test_first_hit_zero_tick_and_refusal_record_only_performed_ticks() -> None:
     with pytest.raises(ValueError, match="--max-steps"):
         first_collatz_one(3, max_steps=1, max_state_bits=8, ledger=ledger)
     assert ledger.counters["collatz_first_hit_physical_ticks"] == 1
+
+
+def test_mixed_parity_first_hit_uses_guarded_physical_clock(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.resources.ledger import ResourceLedger
+    from number_compiler.sequences.collatz.execution import first_hit
+
+    source = (1 << 160) + 48_233_076_155_686_138_603
+    literal = source
+    expected = 0
+    while literal != 1:
+        literal = 3 * literal + 1 if literal & 1 else literal // 2
+        expected += 1
+
+    inspected: list[tuple[int, int]] = []
+
+    def record(
+        value: int,
+        remaining: int,
+        *,
+        templates: BoundaryActionTemplateMemo,
+        max_preview_bits: int,
+        minimum_preview_repeat: int,
+    ) -> MixedClockMacro:
+        macro = select_mixed_clock_macro(
+            value,
+            remaining,
+            templates=templates,
+            max_preview_bits=max_preview_bits,
+            minimum_preview_repeat=minimum_preview_repeat,
+        )
+        assert macro is not None
+        assert 0 < macro.odd_symbols < macro.normalized_symbols
+        assert macro.physical_ticks == macro.normalized_symbols + macro.odd_symbols
+        assert macro.fields.gain == 3**macro.odd_symbols
+        inspected.append((macro.physical_ticks, macro.endpoint))
+        return macro
+
+    monkeypatch.setattr(first_hit, "select_mixed_clock_macro", record)
+    ledger = ResourceLedger(10_000, 20_000)
+    assert (
+        first_hit.first_collatz_one(
+            source, max_steps=expected, max_state_bits=512, ledger=ledger
+        )
+        == expected
+    )
+    assert inspected and inspected[0][0] == 108
+    first_endpoint = source
+    for _ in range(inspected[0][0]):
+        first_endpoint = (
+            3 * first_endpoint + 1 if first_endpoint & 1 else first_endpoint // 2
+        )
+    assert inspected[0][1] == first_endpoint
+    assert ledger.counters["collatz_first_hit_physical_ticks"] == expected
+    assert ledger.counters["collatz_mixed_clock_classifications"] == 32
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_mixed_parity_first_hit_preserves_short_clock_and_source_guard(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.resources.ledger import ResourceLedger
+    from number_compiler.sequences.collatz.execution import first_hit
+
+    source = (1 << 160) + 48_233_076_155_686_138_603
+    ledger = ResourceLedger(10_000, 20_000)
+    with pytest.raises(ValueError, match="--max-steps"):
+        first_hit.first_collatz_one(
+            source, max_steps=107, max_state_bits=512, ledger=ledger
+        )
+    assert ledger.counters["collatz_first_hit_physical_ticks"] == 107
+    ledger = ResourceLedger(10_000, 20_000)
+    with pytest.raises(ValueError, match="--max-state-bits"):
+        first_hit.first_collatz_one(
+            source, max_steps=108, max_state_bits=source.bit_length(), ledger=ledger
+        )
+    assert ledger.counters.get("collatz_first_hit_physical_ticks", 0) == 0
+
+    def mutated(
+        value: int,
+        remaining: int,
+        *,
+        templates: BoundaryActionTemplateMemo,
+        max_preview_bits: int,
+        minimum_preview_repeat: int,
+    ) -> MixedClockMacro:
+        macro = select_mixed_clock_macro(
+            value,
+            remaining,
+            templates=templates,
+            max_preview_bits=max_preview_bits,
+            minimum_preview_repeat=minimum_preview_repeat,
+        )
+        assert macro is not None
+        object.__setattr__(macro, "source", macro.source + 2)
+        return macro
+
+    monkeypatch.setattr(first_hit, "select_mixed_clock_macro", mutated)
+    with pytest.raises(ValueError, match="payload changed"):
+        first_hit.first_collatz_one(source, max_steps=108, max_state_bits=512)
+
+
+def test_mixed_parity_candidate_does_not_assume_all_odd_or_mahler_step() -> None:
+    source = (1 << 160) + 48_233_076_155_686_138_603
+    value = source
+    parity = []
+    for _ in range(68):
+        odd = value & 1
+        parity.append(odd)
+        value = (3 * value + 1) // 2 if odd else value // 2
+    assert 0 < sum(parity) < len(parity)
+    centered = source
+    for _ in range(68):
+        centered = (3 * centered + 1) // 2
+    assert centered != value
+    assert first_collatz_one(source, max_steps=1494, max_state_bits=512) == 1494
+    changed = source + (1 << 16)
+    assert first_collatz_one(changed, max_steps=1021, max_state_bits=512) == 1021
+
+
+def test_unrepeated_preview_does_not_construct_a_mixed_parent() -> None:
+    from number_compiler.resources.ledger import ResourceLedger
+
+    source = (1 << 160) + 48_233_076_155_686_138_603 + (1 << 16)
+    ledger = ResourceLedger(10_000, 20_000)
+    with pytest.raises(ValueError, match="--max-steps"):
+        first_collatz_one(source, max_steps=108, max_state_bits=512, ledger=ledger)
+    assert ledger.counters["collatz_mixed_clock_classifications"] == 32
+    assert ledger.counters.get("collatz_mixed_clock_cylinder_checks", 0) == 0
+    assert ledger.counters.get("collatz_mixed_clock_coefficient_constructions", 0) == 0

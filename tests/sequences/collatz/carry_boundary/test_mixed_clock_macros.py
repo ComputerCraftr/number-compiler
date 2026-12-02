@@ -16,6 +16,7 @@ from number_compiler.sequences.collatz.carry_boundary.dyadic_terminal_cocycle im
 )
 from number_compiler.sequences.collatz.carry_boundary.mixed_clock_macros import (
     MixedClockMacro,
+    _candidate_motifs,
     select_mixed_clock_macro,
     validate_mixed_clock_macro,
 )
@@ -47,6 +48,16 @@ def test_complete_or_bounded_root_probe_stops_at_first_preview(
         # A complete action needs no later preview. A speculative root probe
         # may also stop early while retaining its exact, shorter action.
         assert ledger.counters["collatz_mixed_clock_classifications"] == 32
+
+
+def test_mixed_preview_can_require_evidence_for_a_second_copy() -> None:
+    preview = tuple(map(int, "11010111001010100100000101100101"))
+    ordinary = _candidate_motifs(preview, 5000)
+    assert {len(motif) for motif in ordinary} == {31, 32}
+    assert _candidate_motifs(preview, 5000, minimum_preview_repeat=8) == ()
+    with BoundaryActionTemplateMemo(ResourceLedger()) as memo:
+        with pytest.raises(ValueError, match="between zero and 16"):
+            select_mixed_clock_macro(27, 100, templates=memo, minimum_preview_repeat=17)
 
 
 @pytest.mark.parametrize("motif", [(0, 1), (1, 0, 0), (1, 1, 0), (0, 1, 0, 1, 1)])

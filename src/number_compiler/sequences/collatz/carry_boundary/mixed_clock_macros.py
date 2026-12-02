@@ -345,7 +345,9 @@ def _extend_d8_preview(
 
 
 def _candidate_motifs(
-    preview: tuple[int, ...], available_physical_ticks: int
+    preview: tuple[int, ...],
+    available_physical_ticks: int,
+    minimum_preview_repeat: int = 0,
 ) -> tuple[tuple[int, ...], ...]:
     """Propose periods using only symbols inside each candidate's horizon.
 
@@ -369,6 +371,8 @@ def _candidate_motifs(
         if repeats < 2 or span < 16:
             continue
         comparisons = min(16, span - length, len(preview) - length)
+        if comparisons < minimum_preview_repeat:
+            continue
         if any(
             preview[length + index] != motif[index % length]
             for index in range(comparisons)
@@ -462,6 +466,7 @@ def select_mixed_clock_macro(
     templates: BoundaryActionTemplateMemo,
     d8_table: D8TemporalTable | None = None,
     max_preview_bits: int = 96,
+    minimum_preview_repeat: int = 0,
 ) -> MixedClockMacro | None:
     """Select a repeated mixed word using bounded discovery and powered guards."""
     if type(source) is not int or source <= 0:
@@ -470,6 +475,8 @@ def select_mixed_clock_macro(
         raise ValueError("mixed clock extent must be a nonnegative exact integer")
     if type(max_preview_bits) is not int or max_preview_bits not in _PREVIEW_BITS:
         raise ValueError("mixed clock preview must end at a bounded discovery stage")
+    if type(minimum_preview_repeat) is not int or not 0 <= minimum_preview_repeat <= 16:
+        raise ValueError("mixed clock preview repetition must be between zero and 16")
     if available_physical_ticks < 16 or source <= 2:
         return None
     if d8_table is not None and (
@@ -501,7 +508,9 @@ def select_mixed_clock_macro(
                     templates,
                 )
                 preview = tuple(preview_symbols)
-            for motif in _candidate_motifs(preview, available_physical_ticks):
+            for motif in _candidate_motifs(
+                preview, available_physical_ticks, minimum_preview_repeat
+            ):
                 if motif in tested:
                     continue
                 tested.add(motif)

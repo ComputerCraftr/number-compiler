@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.two_adic import v2_positive
 from number_compiler.hashlife.execution.dyadic_return_runs import RunArithmeticWorkspace
@@ -12,6 +13,10 @@ from number_compiler.sequences.collatz.admission.unified_skew_admission import (
 )
 from number_compiler.sequences.collatz.carry_boundary.boundary_templates import (
     BoundaryActionTemplateMemo,
+)
+from number_compiler.sequences.collatz.carry_boundary.mixed_clock_macros import (
+    select_mixed_clock_macro,
+    validate_mixed_clock_macro,
 )
 from number_compiler.sequences.collatz.carry_boundary.terminal_preimage import (
     probe_terminal_power2_macro,
@@ -85,6 +90,39 @@ def first_collatz_one(
                 ledger.bump(_policy_keys.COLLATZ_FIRST_HIT_HALVING_ACTIONS)
                 ledger.bump(_policy_keys.COLLATZ_FIRST_HIT_PHYSICAL_TICKS, divisions)
                 continue
+
+            # A bounded preview can certify one mixed parent for the initial
+            # source. Its physical clock includes the extra odd half-steps.
+            # Endpoint > 4 excludes any earlier visit to the 1,4,2 cycle.
+            if ticks == 0 and current.bit_length() >= 128 and remaining >= 64:
+                try:
+                    mixed = select_mixed_clock_macro(
+                        current,
+                        remaining,
+                        templates=templates,
+                        max_preview_bits=32,
+                        minimum_preview_repeat=8,
+                    )
+                except BlockContextBudgetExceeded:
+                    mixed = None
+                if mixed is not None:
+                    validate_mixed_clock_macro(mixed)
+                    width = mixed.width_blank
+                    if (
+                        mixed.source == current
+                        and mixed.fields.certifies(current)
+                        and mixed.physical_ticks <= remaining
+                        and mixed.endpoint > 4
+                        and width is not None
+                        and current.bit_length() + width.maximum <= width_limit
+                    ):
+                        current = mixed.endpoint
+                        ticks = mixed.physical_ticks
+                        ledger.bump(_policy_keys.COLLATZ_FIRST_HIT_SEGMENT_ACTIONS)
+                        ledger.bump(
+                            _policy_keys.COLLATZ_FIRST_HIT_PHYSICAL_TICKS, ticks
+                        )
+                        continue
 
             def preflight(steps: int, source_width: int = current.bit_length()) -> None:
                 scratch.require_bits(16 * (source_width + steps + 8))
