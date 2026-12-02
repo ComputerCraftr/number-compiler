@@ -458,9 +458,13 @@ proof
     by (simp only: span)
   also have "... = (physical_collatz ^^ (ticks - prior)) 1"
     by (simp only: funpow_add comp_apply reached)
-  finally have "(physical_collatz ^^ ticks) source \<le> 4"
-    by (simp add: physical_collatz_one_cycle_phase collatz_one_cycle_phase_def)
-  then show False using endpoint by simp
+  also have "... = collatz_one_cycle_phase (ticks - prior)"
+    by (rule physical_collatz_one_cycle_phase)
+  finally have time_phase:
+    "(physical_collatz ^^ ticks) source = collatz_one_cycle_phase (ticks - prior)" .
+  have "collatz_one_cycle_phase (ticks - prior) \<le> 4"
+    unfolding collatz_one_cycle_phase_def by auto
+  then show False using time_phase endpoint by arith
 qed
 
 ML \<open>
