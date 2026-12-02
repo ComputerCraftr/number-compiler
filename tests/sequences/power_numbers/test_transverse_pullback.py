@@ -59,7 +59,6 @@ def test_production_transverse_pullback_is_compact_and_fail_closed() -> None:
         ("fermat", 4),
         ("fermat", 5),
         ("mersenne", 11),
-        ("mersenne", 13),
         ("mersenne", 29),
     ):
         pullback = build_compact_transverse_pullback(family, parameter)

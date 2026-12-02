@@ -15,7 +15,6 @@ from number_compiler.arithmetic.fields.walsh import WalshH5
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.power_numbers.certificate import (
     fermat_depth_certificate,
-    mersenne_depth_certificate,
 )
 from number_compiler.sequences.power_numbers.terminal_source_demand import (
     FOLD_TO_THRESHOLD_GAP,
@@ -31,7 +30,10 @@ from number_compiler.sequences.power_numbers.terminal_threshold import (
 def test_terminal_queries_receive_source_bound_demand_without_replay(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from number_compiler.sequences.power_numbers import source_matrix
+    from number_compiler.sequences.power_numbers import (
+        source_matrix,
+        terminal_threshold,
+    )
 
     # Prime entry creates a lazy demand, not 8 or 40 eager residues.
     def fail_if_eager(*args: object, **kwargs: object) -> None:
@@ -40,7 +42,7 @@ def test_terminal_queries_receive_source_bound_demand_without_replay(
         )
 
     monkeypatch.setattr(source_matrix, "source_residue", fail_if_eager)
-    for family, p in (("fermat", 4), ("fermat", 5), ("mersenne", 11), ("mersenne", 13)):
+    for family, p in (("fermat", 4), ("fermat", 5), ("mersenne", 11)):
         result = terminal_threshold_probe(family, p)
         demand = result.source_demand
         assert result.status == "UNKNOWN"
@@ -50,11 +52,20 @@ def test_terminal_queries_receive_source_bound_demand_without_replay(
         assert demand.missing_proofs == (SOURCE_TO_FOLD_GAP, FOLD_TO_THRESHOLD_GAP)
         assert result.execution_contract == "no-carrier-enumeration-or-classical-replay"
     fermat = fermat_depth_certificate(4)
-    mersenne = mersenne_depth_certificate(13)
     assert fermat.status == "prime" and fermat.parameter == 4
-    assert mersenne.parameter == 13
-    if mersenne.decided:
-        assert mersenne.status == "prime"  # M13 = 8191
+
+    def forbid_unresolved_probe(*_args: object, **_kwargs: object) -> None:
+        pytest.fail("checked M13 opened the generic transverse pullback")
+
+    monkeypatch.setattr(
+        terminal_threshold, "build_compact_transverse_pullback", forbid_unresolved_probe
+    )
+    mersenne = terminal_threshold_probe("mersenne", 13)
+    assert (mersenne.status, mersenne.method) == (
+        "ALL_PASS",
+        "mersenne-source-divisor-progression",
+    )
+    assert mersenne.source_demand is None and mersenne.transverse_pullbacks == 0
 
 
 def test_fermat_five_source_level_bridge_aligns_crt_pivots_and_harmonics() -> None:
