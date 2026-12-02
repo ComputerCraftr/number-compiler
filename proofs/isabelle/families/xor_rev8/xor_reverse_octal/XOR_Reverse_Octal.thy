@@ -366,6 +366,44 @@ lemma xor_oct_next_reflection_width:
   "length (xor_oct_next_reflection ds) = length (xor_oct_trim ds)"
   by (simp add: xor_oct_next_reflection_def)
 
+definition xor_oct_reverse_pairs :: "(nat \<times> nat) list \<Rightarrow> (nat \<times> nat) list" where
+  "xor_oct_reverse_pairs pairs = map prod.swap (rev pairs)"
+
+lemma xor_oct_reverse_pairs_physical:
+  "xor_oct_reverse_pairs (zip ds (rev ds)) = zip ds (rev ds)"
+proof -
+  have reversed: "rev (zip ds (rev ds)) = zip (rev ds) ds"
+    using zip_rev[of ds "rev ds"] by simp
+  show ?thesis
+    unfolding xor_oct_reverse_pairs_def reversed
+    by (rule nth_equalityI) (simp_all add: nth_zip)
+qed
+
+lemma xor_oct_reflected_block_append:
+  "xor_oct_block m (xor_oct_reverse_pairs (lo @ hi)) c =
+    (case xor_oct_block m (xor_oct_reverse_pairs hi) c of (mid, back_hi) \<Rightarrow>
+     case xor_oct_block m (xor_oct_reverse_pairs lo) mid of (out, back_lo) \<Rightarrow>
+       (out, back_hi @ back_lo))"
+  by (simp add: xor_oct_reverse_pairs_def xor_oct_block_append)
+
+lemma xor_oct_reflected_width_transport:
+  fixes width gain j :: int
+  assumes width: "int (length (xor_oct_trim ds)) = width + gain"
+    and index: "0 \<le> j" "j < width + gain"
+  shows "xor_oct_next_reflection ds ! nat j =
+     xor_oct_trim ds ! nat (width - 1 - (j - gain))"
+proof -
+  have nat_j: "int (nat j) = j" using index by simp
+  have valid: "nat j < length (xor_oct_trim ds)"
+    using index width nat_j by presburger
+  then have "int (length (xor_oct_trim ds) - Suc (nat j)) = width - 1 - (j - gain)"
+    using width nat_j by (simp add: of_nat_diff algebra_simps)
+  then have reflected: "length (xor_oct_trim ds) - Suc (nat j) = nat (width - 1 - (j - gain))"
+    by (metis nat_int)
+  show ?thesis
+    by (simp add: xor_oct_next_reflection_def rev_nth valid reflected)
+qed
+
 ML \<open>
   val checked = @{thms xor_oct_rotor_cubic xor_oct_sector_components xor_oct_four_step_components
     xor_oct_three_disjoint_shift
@@ -375,7 +413,8 @@ ML \<open>
     xor_oct_product_carry_bound xor_oct_two_carry_digits xor_oct_next_reflection_exact
     xor_oct_trim_append_zero xor_oct_trim_append xor_oct_extent_append
     xor_oct_physical_reflection_length xor_oct_next_reflection_width xor_oct_trim_value
-    xor_oct_digit_bound};
+    xor_oct_digit_bound xor_oct_reverse_pairs_physical xor_oct_reflected_block_append
+    xor_oct_reflected_width_transport};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Octal XOR arithmetic depends on an untrusted proof";
 \<close>
