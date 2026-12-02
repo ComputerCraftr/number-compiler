@@ -44,9 +44,10 @@ reaches the packet.
 
 ### A moving packet through sparse stationary digits
 
-For `xor3rev8`, count columns from a leading `1`. An isolated `6` moves
-two columns inward every two ticks, while sufficiently separated `1`
-digits stay at their original offsets from the leading end. When a `6`
+For `xor3rev8`, count columns from a leading `1`. Each `6` moves two columns inward every two ticks, while separated `1`
+digits stay at their original offsets from the leading end. A source may
+issue several movers when they are at least five columns apart, and its
+stationary digits must be at least four columns apart. When a `6`
 lands on a `1` the occupied digit is `7`. The odd tick writes a correction
 near the units end, and each pair adds an octal column. The exact carry
 check uses five neighboring columns. The two halves must stay separated

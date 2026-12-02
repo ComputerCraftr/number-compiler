@@ -251,3 +251,128 @@ def test_installed_xor_three_contact_dispatch(
             }
             & work.keys()
         )
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("pure", "native"))
+def test_installed_multi_contact_reads_without_replay(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    width, tick = 640, 110
+    word = ["0"] * width
+    word[0] = "1"
+    for moving in (8, 13, 21):
+        word[moving] = "6"
+    for station in (32, 36, 40, 53, 91, 111):
+        word[station] = "1"
+    seed = int("".join(word), 8)
+    value = seed
+    for _ in range(tick):
+        value = xor_oct_step(value, 3)
+    start, count = 105, 32
+    result = subprocess.run(
+        console_command(
+            installed_interpreter(mode),
+            "xor3rev8",
+            "--seed",
+            str(seed),
+            "--nth",
+            str(tick),
+            "--no-value",
+            "--info",
+            "spatial.digit-band",
+            "--info",
+            "metrics",
+            "--spatial-band-start",
+            str(start),
+            "--spatial-band-count",
+            str(count),
+            "--max-fallback-steps",
+            "0",
+            "--format",
+            "json",
+        ),
+        env=installed_environment(),
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=10,
+    )
+    packet = json.loads(result.stdout)
+    assert (
+        packet["info"]["spatial.digit-band"]["digits"]
+        == format(value, "o")[::-1][start : start + count]
+    )
+    work = dict(
+        packet["info"]["metrics"]["execution_metrics"]["construction"]["xor_rev8_work"]
+    )
+    assert work["contact_source_digits"] == 112
+    assert work["contact_band_digits"] == count
+    assert (
+        not {"literal_steps", "literal_endpoints", "spatial_physical_rows"}
+        & work.keys()
+    )
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("pure", "native"))
+def test_installed_adjacent_movers_refuse_or_take_exact_fallback(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    width, tick = 160, 32
+    word = ["0"] * width
+    word[0], word[5], word[9], word[35] = "1", "6", "6", "1"
+    seed = int("".join(word), 8)
+    command = (
+        "xor3rev8",
+        "--seed",
+        str(seed),
+        "--nth",
+        str(tick),
+        "--no-value",
+        "--info",
+        "spatial.digit-band",
+        "--info",
+        "metrics",
+        "--spatial-band-start",
+        "20",
+        "--spatial-band-count",
+        "8",
+        "--format",
+        "json",
+    )
+    python = installed_interpreter(mode)
+    refusal = subprocess.run(
+        console_command(python, *command, "--max-fallback-steps", "0"),
+        env=installed_environment(),
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert refusal.returncode == 2
+    assert "max-fallback-steps" in refusal.stderr
+    completed = subprocess.run(
+        console_command(python, *command, "--max-fallback-steps", str(tick)),
+        env=installed_environment(),
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=True,
+    )
+    value = seed
+    for _ in range(tick):
+        value = xor_oct_step(value, 3)
+    packet = json.loads(completed.stdout)
+    assert (
+        packet["info"]["spatial.digit-band"]["digits"]
+        == format(value, "o")[::-1][20:28]
+    )
+    work = dict(
+        packet["info"]["metrics"]["execution_metrics"]["construction"]["xor_rev8_work"]
+    )
+    assert work["literal_steps"] == tick
+    assert "contact_band_digits" not in work

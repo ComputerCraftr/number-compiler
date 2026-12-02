@@ -12,7 +12,8 @@ _SOURCE_DIGITS = "xor_rev8_contact_source_digits"
 _LOCAL_LAWS = "xor_rev8_contact_local_laws"
 _BAND_DIGITS = "xor_rev8_contact_band_digits"
 _MIN_EDGE = 4
-_MIN_STATION_SPACING = 12
+_MIN_STATION_SPACING = 4
+_MIN_MOVER_SPACING = 5
 
 
 def _check_local_laws(ledger: ResourceLedger) -> None:
@@ -41,7 +42,7 @@ def _check_local_window(digits: tuple[int, ...], ledger: ResourceLedger) -> None
     """Check both physical carry ports of one generated local context."""
     first = tuple((3 * digits[i] + 2 * (digits[i - 1] >= 6)) % 8 for i in range(1, 5))
     expected = (digits[2] & 1) ^ (6 if digits[0] >= 6 else 0)
-    carries = []
+    carries: list[int] = []
     for inlet in range(3):
         carry = inlet
         for digit in reversed(first[1:]):
@@ -57,25 +58,25 @@ def _check_local_window(digits: tuple[int, ...], ledger: ResourceLedger) -> None
 
 @dataclass(frozen=True, slots=True)
 class ContactSource:
-    """One initial high word, its stationary sites and the moving 6 packet."""
+    """One initial high word with stationary sites and ordered moving packets."""
 
     seed: int
     width: int
-    moving: int
+    movers: tuple[int, ...]
     stations: tuple[int, ...]
 
     def binding(self) -> tuple[object, ...]:
-        return self.seed, self.width, self.moving, self.stations
+        return self.seed, self.width, self.movers, self.stations
 
     @property
     def retained_nodes(self) -> int:
-        return len(self.stations) + 4
+        return len(self.stations) + len(self.movers) + 3
 
     def covers(self, index: int) -> bool:
         """Prove both opposed source bands stay separated through this tick."""
         index = require_integer(index, "octal contact index", 0)
         pairs = index // 2
-        moving = self.moving + 2 * pairs
+        moving = self.movers[-1] + 2 * pairs
         last = max(moving, self.stations[-1])
         return (
             2 * self.stations[-1] + 3 < self.width and 2 * last + 3 < self.width + pairs
@@ -108,7 +109,7 @@ class ContactSource:
         if not self.covers(index):
             raise ValueError("octal contact leaves its protected physical frame")
         pairs, odd = divmod(index, 2)
-        moving = self.moving + 2 * pairs
+        displacement = 2 * pairs
         width = self.width + pairs
         origin = width - 1
         stop = start + count
@@ -116,17 +117,22 @@ class ContactSource:
         self._station_band(result, start, origin, -1)
         if start <= origin < stop:
             result[origin - start] = 1
-        if start <= origin - moving < stop:
-            result[origin - moving - start] ^= 6
+        first = bisect_left(self.movers, origin - stop + 1 - displacement)
+        last = bisect_left(self.movers, origin - start + 1 - displacement)
+        for position in self.movers[first:last]:
+            result[origin - position - displacement - start] ^= 6
         if odd:
             # The interleaved sweep triples the stationary digits. A coincident
             # mover contributes another 18 and always sends carry 2 onward.
             self._station_band(result, start, 0, 1)
             if start == 0:
                 result[0] = 3
-            for position in (moving, moving + 1):
-                if start <= position < stop:
-                    result[position - start] = (result[position - start] + 2) % 8
+            first = bisect_left(self.movers, start - displacement - 1)
+            last = bisect_left(self.movers, stop - displacement)
+            for moving in self.movers[first:last]:
+                for position in (moving + displacement, moving + displacement + 1):
+                    if start <= position < stop:
+                        result[position - start] = (result[position - start] + 2) % 8
         ledger.bump(_BAND_DIGITS, count)
         return tuple(result)
 
@@ -151,20 +157,27 @@ def issue_contact(
         ledger.bump(_SOURCE_DIGITS, len(digits))
         if digits[0] != "1" or any(digit not in "016" for digit in digits):
             return None
-        moving = digits.find("6", 1)
-        if moving < _MIN_EDGE or digits.find("6", moving + 1) != -1:
+        movers = tuple(i for i, digit in enumerate(digits[1:], 1) if digit == "6")
+        if (
+            not movers
+            or movers[0] < _MIN_EDGE
+            or any(
+                right - left < _MIN_MOVER_SPACING
+                for left, right in zip(movers, movers[1:], strict=False)
+            )
+        ):
             return None
         stations = tuple(i for i, digit in enumerate(digits[1:], 1) if digit == "1")
         if (
             not stations
-            or stations[0] <= moving
+            or stations[0] <= movers[-1]
             or any(
                 right - left < _MIN_STATION_SPACING
                 for left, right in zip(stations, stations[1:], strict=False)
             )
         ):
             return None
-        source = ContactSource(seed, width, moving, stations)
+        source = ContactSource(seed, width, movers, stations)
         if not source.covers(index):
             return None
         _check_local_laws(ledger)

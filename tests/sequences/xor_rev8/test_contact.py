@@ -34,7 +34,7 @@ def test_generated_contexts_match_the_independent_full_five_digit_domain(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     seen: list[tuple[int, ...]] = []
-    check = contact._check_local_window
+    check = contact._check_local_window  # pyright: ignore[reportPrivateUsage]
 
     def record(digits: tuple[int, ...], ledger: ResourceLedger) -> None:
         seen.append(digits)
@@ -42,8 +42,8 @@ def test_generated_contexts_match_the_independent_full_five_digit_domain(
 
     monkeypatch.setattr(contact, "_check_local_window", record)
     ledger = ResourceLedger()
-    contact._check_local_laws(ledger)
-    expected = set()
+    contact._check_local_laws(ledger)  # pyright: ignore[reportPrivateUsage]
+    expected: set[tuple[int, ...]] = set()
     for digits in product((0, 1, 6, 7), repeat=5):
         stations = [i for i, digit in enumerate(digits) if digit & 1]
         if sum(digit >= 6 for digit in digits) <= 1 and all(
@@ -116,7 +116,7 @@ def test_protected_read_uses_the_occupied_prefix_under_a_tight_budget() -> None:
     [
         _seed(120, 8, ()),
         _seed(120, 3, (15,)),
-        _seed(120, 8, (15, 20)),
+        _seed(120, 8, (15, 18)),
         _seed(120, 8, (15,)) ^ (2 << (3 * 100)),
         _seed(120, 8, (15,)) ^ (6 << (3 * 50)),
     ],
@@ -142,3 +142,37 @@ def test_physical_frame_and_multiplier_two_require_their_own_guards() -> None:
     assert source.band(8, 0, 104, ledger) != tuple(map(int, word[:104]))
     with pytest.raises(ValueError, match="physical frame"):
         source.band(80, 0, 1, ledger)
+
+
+def test_multiple_ordered_movers_and_minimum_station_spacing_match_physical_rows() -> (
+    None
+):
+    width = 320
+    movers = (5, 10, 17)
+    stations = (25, 29, 33, 48)
+    seed = _seed(width, movers[0], stations)
+    for moving in movers[1:]:
+        seed |= 6 << (3 * (width - 1 - moving))
+    source, ledger = _source(seed, 80)
+    assert source is not None
+    assert source.movers == movers
+    value = seed
+    for tick in range(81):
+        literal = format(value, "o")[::-1]
+        assert source.bit_length(tick) == value.bit_length()
+        for start in (0, 4, 25, 29, 48, len(literal) - 50, len(literal) - 1):
+            expected = literal[start : start + 12].ljust(12, "0")
+            assert source.band(tick, start, 12, ledger) == tuple(map(int, expected))
+        value = _step(value)
+    assert ledger.counters["xor_rev8_contact_local_laws"] == 42
+
+
+def test_overlapping_movers_and_dense_stations_refuse() -> None:
+    width = 160
+    stations = (35, 39)
+    seed = _seed(width, 5, stations) | (6 << (3 * (width - 1 - 9)))
+    source, _ = _source(seed, 32)
+    assert source is None
+    seed = _seed(width, 5, (35, 38))
+    source, _ = _source(seed, 32)
+    assert source is None
