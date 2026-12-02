@@ -52,6 +52,22 @@ def test_integer_carry_return_cannot_authorize_an_empty_fractional_guard() -> No
     for _ in range(606):
         source = (3 * source + (source & 1)) // 2
     action = MahlerJointFutureAction.from_source_prefix(source, 6)
+    # The 18-bit source strip is periodic with period three. Even an
+    # unknown incoming carry in the full 0..728 interval cannot change
+    # its upper six returned bits after the six-tick moving-cut action.
+    strip = (source >> 117) & ((1 << 18) - 1)
+    assert strip not in (0, (1 << 18) - 1)
+    assert all((strip >> bit) & 1 == (strip >> (bit + 3)) & 1 for bit in range(15))
+    lower = (3**6 * strip) >> 12
+    upper = (3**6 * strip + 3**6 - 1) >> 12
+    assert lower == upper
+    assert lower % 64 == strip >> 12
+    physical = source
+    for _ in range(6):
+        physical = (3 * physical + (physical & 1)) // 2
+    assert action.endpoint(source) == physical
+    assert (physical >> (117 - 6 + 12)) & 63 == strip >> 12
+
     assert action.innovation == 503
     assert Fraction(action.innovation, action.gain) == Fraction(503, 729)
     assert Fraction(503, 729) > Fraction(1, 2)
