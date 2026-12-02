@@ -1,0 +1,158 @@
+"""Source-bound sparse reflected packets for XOR with tripled octal reversal."""
+
+from __future__ import annotations
+
+from bisect import bisect_left
+from dataclasses import dataclass
+from itertools import product
+
+from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.resources.ledger import ResourceLedger
+
+_SOURCE_DIGITS = "xor_rev8_contact_source_digits"
+_LOCAL_LAWS = "xor_rev8_contact_local_laws"
+_BAND_DIGITS = "xor_rev8_contact_band_digits"
+_MIN_EDGE = 4
+_MIN_STATION_SPACING = 12
+
+
+def _check_local_laws(ledger: ResourceLedger) -> None:
+    """Check all legal five-column contexts for every remote carry.
+
+    On the first sweep, a digit 6 or 7 sends carry 2 and all others
+    send carry 0. On the reverse sweep the next three digits reset any
+    remote carry. Thus a five-column window determines this output and
+    its successor for every legal surrounding source.
+    """
+    for digits in product((0, 1, 6, 7), repeat=5):
+        if sum(digit >= 6 for digit in digits) > 1:
+            continue
+        stations = tuple(i for i, digit in enumerate(digits) if digit & 1)
+        if any(
+            right - left < 4
+            for left, right in zip(stations, stations[1:], strict=False)
+        ):
+            continue
+        first = tuple(
+            (3 * digits[i] + 2 * (digits[i - 1] >= 6)) % 8 for i in range(1, 5)
+        )
+        expected = (digits[2] & 1) ^ (6 if digits[0] >= 6 else 0)
+        carries = []
+        for inlet in range(3):
+            carry = inlet
+            for digit in reversed(first[1:]):
+                carry = (3 * digit + carry) // 8
+            carries.append(carry)
+            actual = digits[1] ^ ((3 * first[0] + carry) % 8)
+            if actual != expected:
+                raise ArithmeticError("octal contact output law failed")
+        if len(set(carries)) != 1:
+            raise ArithmeticError("octal contact carry does not reset")
+        ledger.bump(_LOCAL_LAWS)
+
+
+@dataclass(frozen=True, slots=True)
+class ContactSource:
+    """One initial high word, its stationary sites and the moving 6 packet."""
+
+    seed: int
+    width: int
+    moving: int
+    stations: tuple[int, ...]
+
+    def binding(self) -> tuple[object, ...]:
+        return self.seed, self.width, self.moving, self.stations
+
+    @property
+    def retained_nodes(self) -> int:
+        return len(self.stations) + 4
+
+    def covers(self, index: int) -> bool:
+        """Prove both opposed source bands stay separated through this tick."""
+        index = require_integer(index, "octal contact index", 0)
+        pairs = index // 2
+        moving = self.moving + 2 * pairs
+        last = max(moving, self.stations[-1])
+        return (
+            2 * self.stations[-1] + 3 < self.width and 2 * last + 3 < self.width + pairs
+        )
+
+    def bit_length(self, index: int) -> int:
+        if not self.covers(index):
+            raise ValueError("octal contact leaves its protected physical frame")
+        return 3 * (self.width + index // 2 - 1) + 1
+
+    def _high_digit(self, coordinate: int, moving: int) -> int:
+        position = bisect_left(self.stations, coordinate)
+        stationary = (
+            position < len(self.stations) and self.stations[position] == coordinate
+        )
+        return int(coordinate == 0 or stationary) ^ (6 if coordinate == moving else 0)
+
+    def band(
+        self, index: int, start: int, count: int, ledger: ResourceLedger
+    ) -> tuple[int, ...]:
+        index = require_integer(index, "octal contact index", 0)
+        start = require_integer(start, "octal digit coordinate", 0)
+        count = require_integer(count, "octal band width", 1, 4096)
+        if type(ledger) is not ResourceLedger:
+            raise TypeError("octal contact needs its source work ledger")
+        if not self.covers(index):
+            raise ValueError("octal contact leaves its protected physical frame")
+        pairs, odd = divmod(index, 2)
+        moving = self.moving + 2 * pairs
+        width = self.width + pairs
+        upper_start = width - 1 - max(moving, self.stations[-1])
+        result = []
+        for coordinate in range(start, start + count):
+            if coordinate >= width:
+                digit = 0
+            elif coordinate >= upper_start:
+                digit = self._high_digit(width - 1 - coordinate, moving)
+            elif odd:
+                high = self._high_digit(coordinate, moving)
+                previous = self._high_digit(coordinate - 1, moving)
+                digit = (3 * high + 2 * (previous >= 6)) % 8
+            else:
+                digit = 0
+            result.append(digit)
+        ledger.bump(_BAND_DIGITS, count)
+        return tuple(result)
+
+
+def issue_contact(
+    seed: int, index: int, ledger: ResourceLedger, scratch: int
+) -> ContactSource | None:
+    """Check a sparse physical source and its ordered two-step contact law."""
+    seed = require_integer(seed, "octal contact seed", 1)
+    index = require_integer(index, "octal contact index", 0)
+    if type(ledger) is not ResourceLedger:
+        raise TypeError("octal contact needs its source work ledger")
+    width = (seed.bit_length() + 2) // 3
+    padding = ((seed & -seed).bit_length() - 1) // 3
+    farthest = width - 1 - padding
+    if 2 * farthest + 3 >= width:
+        return None
+    with ledger.reservation(scratch, nodes=2 * width + 300):
+        digits = format(seed, "o")
+        ledger.bump(_SOURCE_DIGITS, width)
+        if digits[0] != "1" or any(digit not in "016" for digit in digits):
+            return None
+        moving = digits.find("6", 1)
+        if moving < _MIN_EDGE or digits.find("6", moving + 1) != -1:
+            return None
+        stations = tuple(i for i, digit in enumerate(digits[1:], 1) if digit == "1")
+        if (
+            not stations
+            or stations[0] <= moving
+            or any(
+                right - left < _MIN_STATION_SPACING
+                for left, right in zip(stations, stations[1:], strict=False)
+            )
+        ):
+            return None
+        source = ContactSource(seed, width, moving, stations)
+        if not source.covers(index):
+            return None
+        _check_local_laws(ledger)
+        return source

@@ -1,0 +1,96 @@
+"""Literal controls for source-bound tripling contacts."""
+
+from __future__ import annotations
+
+import pytest
+
+from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.sequences.xor_rev8.contact import ContactSource, issue_contact
+
+
+def _seed(width: int, moving: int, stations: tuple[int, ...]) -> int:
+    digits = [0] * width
+    digits[-1] = 1
+    digits[-1 - moving] = 6
+    for station in stations:
+        digits[-1 - station] = 1
+    return sum(digit << (3 * index) for index, digit in enumerate(digits))
+
+
+def _step(value: int, multiplier: int = 3) -> int:
+    return value ^ multiplier * int(format(value, "o")[::-1], 8)
+
+
+def _source(seed: int, index: int) -> tuple[ContactSource | None, ResourceLedger]:
+    ledger = ResourceLedger()
+    scratch = ledger.register("octal-contact-test", "temporary_work")
+    return issue_contact(seed, index, ledger, scratch), ledger
+
+
+def test_all_gap_parities_restore_the_station_and_advance_the_packet() -> None:
+    for gap in range(257):
+        width, moving = 4 * gap + 120, 8
+        station = moving + gap + 1
+        target = gap + 4 + (gap % 2)
+        seed = _seed(width, moving, (station,))
+        source, ledger = _source(seed, target)
+        assert source is not None
+        value = seed
+        for _ in range(target):
+            value = _step(value)
+        word = format(value, "o")[::-1]
+        assert len(word) == width + target // 2
+        assert source.bit_length(target) == value.bit_length()
+        for start in (0, moving + target - 3, len(word) - station - 4, len(word) - 4):
+            expected = word[start : start + 12].ljust(12, "0")
+            assert source.band(target, start, 12, ledger) == tuple(map(int, expected))
+        assert ledger.counters["xor_rev8_contact_local_laws"] == 42
+
+
+def test_odd_and_even_ticks_feed_second_and_third_station() -> None:
+    width, moving = 260, 8
+    stations = (13, 27, 41)
+    seed = _seed(width, moving, stations)
+    source, ledger = _source(seed, 50)
+    assert source is not None
+    value = seed
+    for tick in range(51):
+        word = format(value, "o")[::-1]
+        assert source.bit_length(tick) == value.bit_length()
+        for start in (0, 12, 26, 40, len(word) // 2, len(word) - 16):
+            expected = word[start : start + 16].ljust(16, "0")
+            assert source.band(tick, start, 16, ledger) == tuple(map(int, expected))
+        value = _step(value)
+
+
+@pytest.mark.parametrize(
+    "seed",
+    [
+        _seed(120, 8, ()),
+        _seed(120, 3, (15,)),
+        _seed(120, 8, (15, 20)),
+        _seed(120, 8, (15,)) ^ (2 << (3 * 100)),
+        _seed(120, 8, (15,)) ^ (6 << (3 * 50)),
+    ],
+)
+def test_changed_source_or_close_station_is_refused(seed: int) -> None:
+    source, _ = _source(seed, 4)
+    assert source is None
+
+
+def test_physical_frame_and_multiplier_two_require_their_own_guards() -> None:
+    seed = _seed(100, 8, (17,))
+    unsafe_initial = _seed(100, 8, (49,))
+    source, _ = _source(unsafe_initial, 10)
+    assert source is None
+    source, _ = _source(seed, 80)
+    assert source is None
+    source, ledger = _source(seed, 8)
+    assert source is not None
+    doubled = seed
+    for _ in range(8):
+        doubled = _step(doubled, 2)
+    word = format(doubled, "o")[::-1].ljust(128, "0")
+    assert source.band(8, 0, 104, ledger) != tuple(map(int, word[:104]))
+    with pytest.raises(ValueError, match="physical frame"):
+        source.band(80, 0, 1, ledger)
