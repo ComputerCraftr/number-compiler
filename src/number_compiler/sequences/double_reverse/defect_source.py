@@ -23,6 +23,7 @@ from number_compiler.arithmetic.automata.symmetry_powering import (
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.resources.metric_keys import arithmetic_automata as _policy_keys
 from number_compiler.sequences.double_reverse.temporal_hashlife_borders import (
     growth_ports,
 )
@@ -98,14 +99,14 @@ def _source_defect(
             candidates.add((width - 1 - position) // 2)
     valid: list[int] = []
     for cell in candidates:
-        ledger.bump("reflected_strip_defect_candidate_cells")
+        ledger.bump(_policy_keys.REFLECTED_STRIP_DEFECT_CANDIDATE_CELLS)
         lo, hi = width - 2 - 2 * cell, width - 1 - 2 * cell
         if lo < 3 or hi >= width - 3:
             continue
         if first_bad < lo - 1 or last_bad > hi + 1:
             continue
         for replacement in range(100):
-            ledger.bump("reflected_strip_defect_replacement_trials")
+            ledger.bump(_policy_keys.REFLECTED_STRIP_DEFECT_REPLACEMENT_TRIALS)
 
             def digit(
                 position: int,
@@ -121,7 +122,7 @@ def _source_defect(
                 return digits[width - 1 - position]
 
             def checked(j: int) -> bool:
-                ledger.bump("reflected_strip_defect_local_checks")
+                ledger.bump(_policy_keys.REFLECTED_STRIP_DEFECT_LOCAL_CHECKS)
                 return _local(2, digit(j - 1), digit(j), digit(j + 1)) == digit(j + 1)
 
             if all(
@@ -142,7 +143,7 @@ def issue_defect_edge(
     cell = _source_defect(digits, first_bad, last_bad, term._ledger)
     half = term.generation // 2
     if cell is None:
-        term._ledger.bump("reflected_strip_defect_refusals")
+        term._ledger.bump(_policy_keys.REFLECTED_STRIP_DEFECT_REFUSALS)
         return None
     target = cell - half
     left, right = growth_ports(phase, half)
@@ -152,7 +153,7 @@ def issue_defect_edge(
         or cell + half >= len(digits) // 2 - 2
         or term._adapter.width_bits(width) > term.max_state_bits
     ):
-        term._ledger.bump("reflected_strip_defect_refusals")
+        term._ledger.bump(_policy_keys.REFLECTED_STRIP_DEFECT_REFUSALS)
         return None
     first = len(digits) - 2 * cell
     last = len(digits) - 2 * (target + 1)
@@ -168,10 +169,12 @@ def issue_defect_edge(
             term._scratch_owner, entries=8 * bound + 1200, nodes=100 * bound + 2400
         ):
             arena = stationary_defect_arena(2)
-            term._ledger.bump("reflected_strip_defect_kernel_transitions", 1000)
+            term._ledger.bump(
+                _policy_keys.REFLECTED_STRIP_DEFECT_KERNEL_TRANSITIONS, 1000
+            )
 
             def join(left: _Pairs, right: _Pairs) -> _Pairs:
-                term._ledger.bump("reflected_strip_defect_joins")
+                term._ledger.bump(_policy_keys.REFLECTED_STRIP_DEFECT_JOINS)
                 return _join(arena, left, right)
 
             def repeat(value: _Pairs, count: int) -> _Pairs:
@@ -188,7 +191,7 @@ def issue_defect_edge(
                 concatenate=join,
                 repeat=repeat,
                 on_reduce=lambda _node: term._ledger.bump(
-                    "reflected_strip_defect_nodes"
+                    _policy_keys.REFLECTED_STRIP_DEFECT_NODES
                 ),
             )
             middle = fold_slp_interval(
@@ -202,7 +205,7 @@ def issue_defect_edge(
                 compose=join,
                 repeat=repeat,
                 on_visit=lambda: term._ledger.bump(
-                    "reflected_strip_defect_interval_visits"
+                    _policy_keys.REFLECTED_STRIP_DEFECT_INTERVAL_VISITS
                 ),
             )
             inlet = pair_port(2, digits[2 * cell] + 10 * digits[2 * cell + 1])
@@ -210,8 +213,8 @@ def issue_defect_edge(
                 inlet = arena.apply(middle.even, inlet)
             pair = edge_pair(2, digits[2 * target] + 10 * digits[2 * target + 1], inlet)
     except BlockContextBudgetExceeded:
-        term._ledger.bump("reflected_strip_defect_refusals")
+        term._ledger.bump(_policy_keys.REFLECTED_STRIP_DEFECT_REFUSALS)
         return None
     position = 2 * target + half + right
-    term._ledger.bump("reflected_strip_defect_admissions")
+    term._ledger.bump(_policy_keys.REFLECTED_STRIP_DEFECT_ADMISSIONS)
     return phase, position, width, pair

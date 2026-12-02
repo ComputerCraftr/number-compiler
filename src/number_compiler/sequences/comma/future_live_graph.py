@@ -37,7 +37,7 @@ from number_compiler.sequences.comma.future_codec_common import (
 )
 from number_compiler.sequences.comma.future_source_mdd import FutureSourceMDD
 
-LIVE_GRAPH_FORMAT: Final = "comma-semantic-future-graph-v4"
+LIVE_GRAPH_FORMAT: Final[str] = "comma-semantic-future-graph-v4"
 LIVE_GRAPH_AUTHORITY: Final = "untrusted-source-derived-candidate"
 _GRAPH_FIELDS: Final = frozenset(
     {

@@ -188,3 +188,9 @@ MAHLER_CF_NATIVE_GUARD_CALLS: Final = "mahler_cf_native_guard_calls"
 MAHLER_CF_BAND_WHOLE_HITS: Final = "mahler_cf_band_whole_hits"
 MAHLER_CF_BAND_SUCCESSOR_HITS: Final = "mahler_cf_band_successor_hits"
 MAHLER_CF_BAND_PREDECESSOR_HITS: Final = "mahler_cf_band_predecessor_hits"
+
+MAHLER_CF_DIRECT_ROW_ISSUANCES: Final = "mahler_cf_direct_row_issuances"
+
+MAHLER_CF_DIRECT_ROW_SOURCE_READS: Final = "mahler_cf_direct_row_source_reads"
+
+MAHLER_CF_DIRECT_ROW_TILE_HITS: Final = "mahler_cf_direct_row_tile_hits"

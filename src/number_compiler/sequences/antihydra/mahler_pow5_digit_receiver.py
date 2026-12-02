@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, cast
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
 from number_compiler.resources.lifecycle import cleanup_on_error
+from number_compiler.resources.metric_keys import antihydra as _policy_keys
 
 if TYPE_CHECKING:
     from number_compiler.sequences.antihydra.mahler_cf_reciprocal_tile import (
@@ -167,8 +168,8 @@ class Pow5DigitReceiver:
                             raise ValueError("reciprocal CF source width changed")
                         object.__setattr__(tile, "retained_digits", digits)
                         self._tile_binding = self._reciprocal_snapshot(tile)
-                    self.ledger.bump("mahler_cf_direct_row_source_reads")
-                self.ledger.bump("mahler_cf_direct_row_tile_hits")
+                    self.ledger.bump(_policy_keys.MAHLER_CF_DIRECT_ROW_SOURCE_READS)
+                self.ledger.bump(_policy_keys.MAHLER_CF_DIRECT_ROW_TILE_HITS)
                 return digits
 
         # Reserve both the bounded integer and decimal response before source
@@ -191,7 +192,7 @@ class Pow5DigitReceiver:
                 (value, exponent, 0, width, 10**width),
                 spatial_value=False,
             )
-            self.ledger.bump("mahler_cf_direct_row_issuances")
+            self.ledger.bump(_policy_keys.MAHLER_CF_DIRECT_ROW_ISSUANCES)
             return digits
 
 

@@ -10,6 +10,7 @@ from number_compiler.arithmetic.automata.reflected_translation import (
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.resources.metric_keys import arithmetic_automata as _policy_keys
 from number_compiler.resources.metric_keys import double_reverse as keys
 from number_compiler.sequences.double_reverse.stencil_moore import DIGIT_STENCIL_MOORE
 from number_compiler.sequences.double_reverse.temporal_hashlife_borders import (
@@ -50,7 +51,7 @@ def admit_source_strip(term: DoubleReverseTerm) -> None:
             term._scratch_owner,
         )
     except BlockContextBudgetExceeded:
-        term._ledger.bump("reflected_strip_guard_budget_refusals")
+        term._ledger.bump(_policy_keys.REFLECTED_STRIP_GUARD_BUDGET_REFUSALS)
         return
     if result.translates:
         object.__setattr__(term._source, "translating_phase", phase)
@@ -76,7 +77,7 @@ def certified_power_strip(
             engine.arena, root, 2, 3, width - 3, engine.ledger, engine.scratch_owner
         )
     except BlockContextBudgetExceeded:
-        engine.ledger.bump("reflected_strip_guard_budget_refusals")
+        engine.ledger.bump(_policy_keys.REFLECTED_STRIP_GUARD_BUDGET_REFUSALS)
         return False
     return result.translates
 
@@ -147,7 +148,9 @@ def translated_stencil(
     phase, width, (digit,), defect = result
     source = term._adapter.temporal_hashlife.scoped_handle(term._source.root)
     term._ledger.bump(
-        "reflected_strip_defect_hits" if defect else "reflected_strip_digit_hits"
+        _policy_keys.REFLECTED_STRIP_DEFECT_HITS
+        if defect
+        else _policy_keys.REFLECTED_STRIP_DIGIT_HITS
     )
     return PointedDigitStencil(
         source,
@@ -173,9 +176,11 @@ def translated_band(
     _, _, digits, defect = result
     term._adapter.temporal_hashlife.scoped_handle(term._source.root)
     term._ledger.bump(
-        "reflected_strip_defect_band_hits" if defect else "reflected_strip_band_hits"
+        _policy_keys.REFLECTED_STRIP_DEFECT_BAND_HITS
+        if defect
+        else _policy_keys.REFLECTED_STRIP_BAND_HITS
     )
-    term._ledger.bump("reflected_strip_band_digits", count)
+    term._ledger.bump(_policy_keys.REFLECTED_STRIP_BAND_DIGITS, count)
     return digits
 
 

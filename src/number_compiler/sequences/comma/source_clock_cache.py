@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from fractions import Fraction
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.metric_keys import comma as keys
@@ -23,7 +23,7 @@ Clock = (
 )
 Charge = Callable[[int], None]
 _CLOCK_ISSUER = object()
-_CLOCK_VERSION = "comma-source-entry-clock-v1"
+_CLOCK_VERSION: Final[str] = "comma-source-entry-clock-v1"
 
 
 def _encode(clock: Clock) -> tuple[object, ...]:

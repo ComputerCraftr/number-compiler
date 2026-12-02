@@ -550,8 +550,8 @@ def _oeis_request_from_args(
         index,
         presentation,
         native,
-        "metrics" in args.info,
-        certificate_requested="safety.certificate" in args.info,
+        ObservationId.METRICS.value in args.info,
+        certificate_requested=ObservationId.SAFETY_CERTIFICATE.value in args.info,
         max_comma_states=require_integer(
             getattr(args, "max_comma_states", 131_072), "--max-comma-states", 1
         ),

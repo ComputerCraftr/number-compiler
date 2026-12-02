@@ -21,3 +21,47 @@ RESIDUE_CARRY_SLP_REPEAT_SHIFT_OPERAND_BITS: Final = (
 )
 RESIDUE_CARRY_SLP_UNIQUE_NODES: Final = "residue_carry_slp_unique_nodes"
 RESIDUE_CARRY_SLP_WORKSPACE_FRAMES: Final = "residue_carry_slp_workspace_frames"
+
+REFLECTED_STRIP_BAND_DIGITS: Final = "reflected_strip_band_digits"
+
+REFLECTED_STRIP_BAND_HITS: Final = "reflected_strip_band_hits"
+
+REFLECTED_STRIP_DEFECT_ADMISSIONS: Final = "reflected_strip_defect_admissions"
+
+REFLECTED_STRIP_DEFECT_BAND_HITS: Final = "reflected_strip_defect_band_hits"
+
+REFLECTED_STRIP_DEFECT_CANDIDATE_CELLS: Final = "reflected_strip_defect_candidate_cells"
+
+REFLECTED_STRIP_DEFECT_HITS: Final = "reflected_strip_defect_hits"
+
+REFLECTED_STRIP_DEFECT_INTERVAL_VISITS: Final = "reflected_strip_defect_interval_visits"
+
+REFLECTED_STRIP_DEFECT_JOINS: Final = "reflected_strip_defect_joins"
+
+REFLECTED_STRIP_DEFECT_KERNEL_TRANSITIONS: Final = (
+    "reflected_strip_defect_kernel_transitions"
+)
+
+REFLECTED_STRIP_DEFECT_LOCAL_CHECKS: Final = "reflected_strip_defect_local_checks"
+
+REFLECTED_STRIP_DEFECT_NODES: Final = "reflected_strip_defect_nodes"
+
+REFLECTED_STRIP_DEFECT_REFUSALS: Final = "reflected_strip_defect_refusals"
+
+REFLECTED_STRIP_DEFECT_REPLACEMENT_TRIALS: Final = (
+    "reflected_strip_defect_replacement_trials"
+)
+
+REFLECTED_STRIP_DIGIT_HITS: Final = "reflected_strip_digit_hits"
+
+REFLECTED_STRIP_GUARD_ADMISSIONS: Final = "reflected_strip_guard_admissions"
+
+REFLECTED_STRIP_GUARD_BUDGET_REFUSALS: Final = "reflected_strip_guard_budget_refusals"
+
+REFLECTED_STRIP_GUARD_INTERVAL_VISITS: Final = "reflected_strip_guard_interval_visits"
+
+REFLECTED_STRIP_GUARD_NODES: Final = "reflected_strip_guard_nodes"
+
+REFLECTED_STRIP_GUARD_REFUSALS: Final = "reflected_strip_guard_refusals"
+
+REFLECTED_STRIP_GUARD_SOURCE_DIGITS: Final = "reflected_strip_guard_source_digits"

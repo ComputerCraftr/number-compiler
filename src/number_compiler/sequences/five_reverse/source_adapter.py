@@ -18,6 +18,7 @@ from number_compiler.hashlife.execution.source_image_inventory import (
     SourceImageView,
 )
 from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.resources.metric_keys import arithmetic_automata as _policy_keys
 
 if TYPE_CHECKING:
     from .term import FiveReverseTerm
@@ -196,10 +197,12 @@ class FiveReverseSourceAdapter:
                 band = translation.read(start, count, self.term.generation // 2)
                 if band is not None:
                     if count == 1:
-                        self.ledger.bump("reflected_strip_digit_hits")
+                        self.ledger.bump(_policy_keys.REFLECTED_STRIP_DIGIT_HITS)
                     else:
-                        self.ledger.bump("reflected_strip_band_hits")
-                        self.ledger.bump("reflected_strip_band_digits", count)
+                        self.ledger.bump(_policy_keys.REFLECTED_STRIP_BAND_HITS)
+                        self.ledger.bump(
+                            _policy_keys.REFLECTED_STRIP_BAND_DIGITS, count
+                        )
                     return band
             if count == 1:
                 pointed = self.pointed_digit(source, start, scratch_owner)

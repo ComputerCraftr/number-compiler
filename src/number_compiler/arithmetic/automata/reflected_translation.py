@@ -10,6 +10,7 @@ from number_compiler.arithmetic.automata.slp_interval import (
     fold_slp_interval,
 )
 from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.resources.metric_keys import arithmetic_automata as _policy_keys
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,7 +104,9 @@ def analyze_translating_strip(
             terminal_value=terminal,
             concatenate=join,
             repeat=repeat,
-            on_reduce=lambda _node: ledger.bump("reflected_strip_guard_nodes"),
+            on_reduce=lambda _node: ledger.bump(
+                _policy_keys.REFLECTED_STRIP_GUARD_NODES
+            ),
         )
         result = fold_slp_interval(
             arena,
@@ -115,12 +118,14 @@ def analyze_translating_strip(
             full_value=lambda node, _reverse: summaries[node],
             compose=join,
             repeat=repeat,
-            on_visit=lambda: ledger.bump("reflected_strip_guard_interval_visits"),
+            on_visit=lambda: ledger.bump(
+                _policy_keys.REFLECTED_STRIP_GUARD_INTERVAL_VISITS
+            ),
         )
     ledger.bump(
-        "reflected_strip_guard_admissions"
+        _policy_keys.REFLECTED_STRIP_GUARD_ADMISSIONS
         if result.translates
-        else "reflected_strip_guard_refusals"
+        else _policy_keys.REFLECTED_STRIP_GUARD_REFUSALS
     )
     return result
 

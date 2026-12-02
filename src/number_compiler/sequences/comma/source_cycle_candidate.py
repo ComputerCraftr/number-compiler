@@ -18,7 +18,7 @@ from number_compiler.sequences.comma.artifact_json import (
 )
 from number_compiler.sequences.comma.source_sector_candidate import PhysicalFragment
 
-CYCLE_SCHEMA: Final = "comma-source-cycle-v4"
+CYCLE_SCHEMA: Final[str] = "comma-source-cycle-v4"
 CYCLE_SIZE: Final = 314
 _PERIOD: Final = 924
 _ROW_FIELDS: Final = frozenset(

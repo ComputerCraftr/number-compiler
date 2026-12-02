@@ -238,24 +238,28 @@ def _version_tag_violations(
 ) -> tuple[str, ...]:
     """Require named, immutable owners for serialized version tags."""
     violations: list[str] = []
+    source_root = (root / "src" / "number_compiler").resolve()
     for original_path, tree in parsed_sources.items():
         path = Path(original_path).resolve()
-        source_root = (root / "src" / "number_compiler").resolve()
         if not path.is_relative_to(source_root):
             continue
         relative = path.relative_to(root).as_posix()
+        candidates = tuple(
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Constant)
+            and type(node.value) is str
+            and _VERSION_TAG.search(node.value) is not None
+        )
+        if not candidates:
+            continue
         parents = {
             child: parent
             for parent in ast.walk(tree)
             for child in ast.iter_child_nodes(parent)
         }
-        for node in ast.walk(tree):
-            if (
-                not isinstance(node, ast.Constant)
-                or type(node.value) is not str
-                or _VERSION_TAG.search(node.value) is None
-                or _enum_member_assignment(node, parents)
-            ):
+        for node in candidates:
+            if _enum_member_assignment(node, parents):
                 continue
             assignment = parents.get(node)
             if isinstance(assignment, ast.AnnAssign) and _is_final_str_annotation(
@@ -297,11 +301,15 @@ def semantic_name_violations(
         typed_dispatch_names: Mapping[
             ast.FunctionDef | ast.AsyncFunctionDef, frozenset[str]
         ] = _typed_observer_kind_names(tree) if in_api else {}
-        parents = {
-            child: parent
-            for parent in ast.walk(tree)
-            for child in ast.iter_child_nodes(parent)
-        }
+        parents = (
+            {
+                child: parent
+                for parent in ast.walk(tree)
+                for child in ast.iter_child_nodes(parent)
+            }
+            if in_api
+            else {}
+        )
 
         for node in ast.walk(tree):
             if isinstance(node, ast.Call):

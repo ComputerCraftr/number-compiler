@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from hashlib import sha256
 from importlib.resources import files
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from number_compiler.resources.metric_keys import comma as keys
 
@@ -20,6 +20,7 @@ SOURCE_ENTRY_SESSION = "Comma_Source_Entry_Release"
 SOURCE_ENTRY_THEOREM = "Comma_Source_Entry_Release.comma_source_entry_release_checked"
 SOURCE_ENTRY_SHA256 = "e42e35c3dabb0cfa0b2309b392773451939d49734a1c3326ac9fed438818e369"
 _SOURCE_ENTRY_MAX_BYTES = 4096
+_SOURCE_ENTRY_SCHEMA: Final[str] = "comma-source-entry-v1"
 _REGISTERED_SOURCE_ENTRY_RECEIPTS = frozenset({SOURCE_ENTRY_SHA256})
 
 
@@ -34,7 +35,7 @@ def verify_source_entry_receipt(payload: bytes, source_digest: str) -> None:
     except (ValueError, UnicodeDecodeError) as error:
         raise PermissionError("scoped Entry receipt is malformed") from error
     expected = {
-        "schema": "comma-source-entry-v1",
+        "schema": _SOURCE_ENTRY_SCHEMA,
         "source_cycle_sha256": source_digest,
         "cycle_origin": ["N", 2, 10],
         "row": ["Z", 8, 1],

@@ -657,3 +657,13 @@ COLLATZ_PHYSICAL_TEMPORAL_JOINT_XOR_FIVE_PORT_CHECKS: Final = (
 COLLATZ_PHYSICAL_TEMPORAL_JOINT_FIVE_RETURN_CERTS: Final = (
     "collatz_physical_temporal_joint_five_return_certs"
 )
+
+COLLATZ_FIRST_HIT_HALVING_ACTIONS: Final = "collatz_first_hit_halving_actions"
+
+COLLATZ_FIRST_HIT_ODD_ACTIONS: Final = "collatz_first_hit_odd_actions"
+
+COLLATZ_FIRST_HIT_PHYSICAL_TICKS: Final = "collatz_first_hit_physical_ticks"
+
+COLLATZ_FIRST_HIT_SEGMENT_ACTIONS: Final = "collatz_first_hit_segment_actions"
+
+COLLATZ_FIRST_HIT_TERMINAL_ACTIONS: Final = "collatz_first_hit_terminal_actions"

@@ -11,6 +11,7 @@ from number_compiler.arithmetic.automata.reflected_translation import (
     translated_source_range,
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.resources.metric_keys import arithmetic_automata as _policy_keys
 
 if TYPE_CHECKING:
     from .source_adapter import FiveReverseSource, FiveReverseSourceAdapter
@@ -59,9 +60,9 @@ def issue_five_translated_run(
     try:
         with ledger.reservation(scratch_owner, entries=6, nodes=reserved):
             word = format(Decimal(seed), "f").encode("ascii")
-            ledger.bump("reflected_strip_guard_source_digits", len(word))
+            ledger.bump(_policy_keys.REFLECTED_STRIP_GUARD_SOURCE_DIGITS, len(word))
             if 4 * (len(word) + ticks) > term.max_state_bits:
-                ledger.bump("reflected_strip_guard_refusals")
+                ledger.bump(_policy_keys.REFLECTED_STRIP_GUARD_REFUSALS)
                 return None
             middle = len(word) // 2
             marker = word[middle : middle + 1]
@@ -72,9 +73,9 @@ def issue_five_translated_run(
                 ledger.reserve(
                     scratch_owner, entries=1, nodes=FiveTranslatedRun.retained_nodes
                 )
-                ledger.bump("reflected_strip_guard_admissions")
+                ledger.bump(_policy_keys.REFLECTED_STRIP_GUARD_ADMISSIONS)
                 return FiveTranslatedRun(adapter.source, len(word), begin, end, digit)
     except BlockContextBudgetExceeded:
-        ledger.bump("reflected_strip_guard_budget_refusals")
-    ledger.bump("reflected_strip_guard_refusals")
+        ledger.bump(_policy_keys.REFLECTED_STRIP_GUARD_BUDGET_REFUSALS)
+    ledger.bump(_policy_keys.REFLECTED_STRIP_GUARD_REFUSALS)
     return None
