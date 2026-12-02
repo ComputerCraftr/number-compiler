@@ -180,7 +180,7 @@ def test_factor_output_and_extra_work_are_explicit(
             [
                 "mersenne",
                 "--nth",
-                "131",
+                "83",
                 "--no-value",
                 "--info",
                 "number-theory.primality",
@@ -193,9 +193,9 @@ def test_factor_output_and_extra_work_are_explicit(
         == 0
     )
     row = json.loads(capsys.readouterr().out)["info"]["number-theory.primality"]
-    assert row["factor_witness"] == 263
+    assert row["factor_witness"] == 167
     assert row["theorem_report_version"] == 3
-    assert row["etale_ring_multiplications"] == 261
+    assert row["etale_ring_multiplications"] == 165
     assert row["etale_ring_multiplications_scope"] == "factor_probe_issuance"
     assert "specialization_raw_squarings" not in row["certificate"]
     assert (

@@ -54,7 +54,15 @@ def test_exact_coefficient_factor_leaks(p: int, factor: int) -> None:
     result = compiler.resolve_special_theorem("mersenne", p, collect_etale_factor=True)
     assert result.decided
     assert result.factor_witness == factor
-    assert result.etale_ring_multiplications == probe.ring_multiplications
+    if p in (23, 131):
+        quotient = result.quotient_factor
+        assert (
+            quotient is not None
+            and quotient.factor * quotient.cofactor == probe.candidate_modulus
+        )
+        assert quotient.products > 0 and result.etale_ring_multiplications is None
+    else:
+        assert result.etale_ring_multiplications == probe.ring_multiplications
     assert (
         compiler.resolve_special_theorem("mersenne", p, collect_etale_factor=True)
         is result

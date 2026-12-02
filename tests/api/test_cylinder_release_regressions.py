@@ -60,7 +60,7 @@ def test_factor_budget_prevents_power_and_cache_can_retry(
     with monkeypatch.context() as patch:
         patch.setattr(etale_factor, "_quadratic_power_pair", forbidden)
         result = compiler.resolve_special_theorem(
-            "mersenne", 131, collect_etale_factor=True, max_factor_products=0
+            "mersenne", 83, collect_etale_factor=True, max_factor_products=0
         )
         assert (
             not result.decided
@@ -68,9 +68,9 @@ def test_factor_budget_prevents_power_and_cache_can_retry(
         )
         assert result.etale_ring_multiplications is None
     result = compiler.resolve_special_theorem(
-        "mersenne", 131, collect_etale_factor=True, max_factor_products=261
+        "mersenne", 83, collect_etale_factor=True, max_factor_products=165
     )
-    assert result.factor_witness == 263 and result.etale_ring_multiplications == 261
+    assert result.factor_witness == 167 and result.etale_ring_multiplications == 165
 
 
 def test_large_exponent_gate_is_bounded(
