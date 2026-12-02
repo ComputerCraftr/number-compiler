@@ -244,3 +244,40 @@ package checks. The 38 fresh-installed cases and all 15,111 unfiltered
 unit cases passed without skips. The unit gate took 88.1 seconds and
 peaked at 1.40 GiB. P0 passed 73 checks and still failed the deferred
 [source-seven certificate check](../../../tests/validation/proofs/test_antihydra_release.py).
+
+## December 2 family source follow-up
+
+| Lane and owner | Landed behavior and scope |
+| --- | --- |
+| Power-of-five CF, `cf` | The existing ordered source and half-period paths were reverified. The rational rotor is still open. The reciprocal owner handles at most five rows and sends six settled suffix columns through its existing phase projection. Its remaining interval has no issued signed terminal defect or inverse first-exit receipt. The two rational seams with the same initial carry can give different next carries. |
+| Prime, `power` | `0a28c149` reuses the authenticated upper Hermite prefix across distinct lower cuts through the existing source-image memo. The mode is explicit. The downloaded mod-25 rotor uses supplied Thue–Morse labels and has no receipt binding them to consecutive-prime successors. |
+| Q19 and decimal reversal, `cf` | `7424f33a` removes an unused conditional stencil from the already authenticated Q19 initial carry. `af13291c` checks the live 5rev10 front just before, at, and after both station contacts with packed fallback forbidden. The earlier 2rev10 and six-station controls remain exercised. Q19 rows 101 and 104 still separate the next frame. A decimal protected band does not determine the physical width needed by the selected weighted demand. |
+| Octal reversal, `power` | `e9a96fa6` contracts the remaining index bits over distinct Cartier states in the live `xor2rev8` band reader. The `162` and `112` octal sources agree on the first observed digit but have different receiving carries and widths. The dense `xor3rev8` temporal action still lacks a successor guard at the retained row-902 and row-2210 obstructions. |
+| Mahler and Collatz, coordinator | `3088758f` contracts ordered 16-column words in the signed physical diagonal field. The raw lift, physical correction and next carry are checked independently. `317f4f61` admits the exact mixed source after the leading halving action, and `bd4797b9` checks the first-hit suffix bound in Isabelle. The Collatz control consumes 53 halvings and 108 admitted mixed ticks inside a 1,547-tick first hit. A further mixed action needs its own cylinder, and the Mahler protected output at row 606 still lacks a compatible fractional transition. |
+| Comma and power numbers, `comma` | `6479d254` checks seven distinct signed reads at later structured Comma Entries. An ordinary index still lacks a checked inverse locator for later wraps. `e4c534b3` reuses predecessor tiles whose original source cut was unaligned. The live M223 factor query preserves the existing raw predecessor projection. A wider signed weighted read still needs separate cyclic or negacyclic receiving ports. |
+
+Matched installed timings on Linux x86-64 used the preceding validated
+wheels and the new wheels. For `xor2rev8` at tick \(10^{400}\), the first
+2,048-digit band fell from about 403 to 47 ms on both wheels, including
+source acquisition. The second distinct band fell from 362–366 ms to
+5.8–5.9 ms. Both installed entry points returned the same ordered digits
+without replay or endpoint work. The unaligned predecessor cut fell from
+about 0.49 to 0.02 ms after issuing the first tile, with 12 fewer builds.
+Both M223 CLI entry points verified the unaligned hit and its exact bits.
+
+The opt-in Prime control reduced the pure-wheel second overlapping cut
+from 1.98 to 1.36 ms. Native timing stayed near 0.76 ms, with three
+native band projections for the two cuts instead of four. The cold
+comparison did not justify a default switch. A changed wheel phase
+produced a different response, and the tight state budget refused.
+The Mahler owner benchmark, including acquisition, fell from about
+8.4 to 6.8 ms, and a warm diagonal projection fell from about 5.1 to
+3.5 ms. End-to-end Mahler and Collatz CLI timings stayed near baseline.
+
+Revision `bd4797b9` passed the registered Mahler, Collatz, and octal
+Isabelle sessions and the Comma proof, both exports, and installed
+release stage. Repository and documentation audits and both wheel
+checks passed. The fresh-installed selection passed 44 tests and the
+unfiltered unit gate passed 15,126 with zero skips in 85.4 seconds
+at 1.38 GiB peak. P0 passed 73 and failed the deferred
+[Antihydra source-seven certificate check](../../../tests/validation/proofs/test_antihydra_release.py).
