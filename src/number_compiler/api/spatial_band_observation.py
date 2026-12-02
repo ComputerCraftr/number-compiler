@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from number_compiler.api.cli_types import (
+    DoubleReverseObservationOptions,
     FiveReverseObservationOptions,
     XorRev8ObservationOptions,
 )
@@ -17,14 +18,19 @@ if TYPE_CHECKING:
     from number_compiler.api.output_schema import JsonValue
 
 
+_BAND_OPTIONS = (
+    DoubleReverseObservationOptions,
+    FiveReverseObservationOptions,
+    XorRev8ObservationOptions,
+)
+
+
 def admit(context: QueryContext) -> None:
     request = context.request
     options = request.observations
     if ObservationId.SPATIAL_DIGIT_BAND not in options.info:
         return
-    if not isinstance(
-        options, (FiveReverseObservationOptions, XorRev8ObservationOptions)
-    ):
+    if not isinstance(options, _BAND_OPTIONS):
         raise TypeError("expected spatial band observation options")
     end = options.spatial_band_start + options.spatial_band_count - 1
     if end.bit_length() > request.max_index_bits:
@@ -40,7 +46,7 @@ def admit(context: QueryContext) -> None:
 def observe(context: QueryContext, name: ObservationId) -> dict[str, JsonValue]:
     options = context.request.observations
     if name is not ObservationId.SPATIAL_DIGIT_BAND or not isinstance(
-        options, (FiveReverseObservationOptions, XorRev8ObservationOptions)
+        options, _BAND_OPTIONS
     ):
         raise ValueError("unsupported digit band observation")
     start, count = options.spatial_band_start, options.spatial_band_count

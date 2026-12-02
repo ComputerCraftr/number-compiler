@@ -51,7 +51,7 @@ The registered controls below accompany the selectors and `--info` on the
 | Observation options | `--spatial-pair-bank-position`, `--spatial-bank-morphism-count`, `--temporal-grammar-period`, `--arithmetic-radix-places` |
 | Arithmetic observation options | `--arithmetic-modular-kind`, `--hasse-mask`, `--cartier-forbidden`, `--hasse-channel`, `--arithmetic-dyadic-bits` |
 | Temporal observation options | `--temporal-clock-detail`, `--temporal-accumulator-kind`, `--temporal-closed-form-kind`, `--temporal-matrix-kind`, `--temporal-matrix-steps`, `--temporal-matrix-pair-depth`, `--temporal-matrix-band-width`, `--temporal-matrix-coefficients`, `--temporal-matrix-modulus`, `--temporal-prefix-horizon`, `--temporal-period-samples`, `--temporal-defect-digits`, `--temporal-period-stride`, `--temporal-period-depth`, `--temporal-period-max-lag`, `--temporal-period-drivers`, `--temporal-closed-form-modulus`, `--temporal-open-ring-lookback`, `--temporal-grammar-position`, `--temporal-walsh-start` |
-| Spatial observation options | `--spatial-stencil-position` |
+| Spatial observation options | `--spatial-stencil-position`, `--spatial-band-start`, `--spatial-band-count` |
 <!-- cli-2rev10-groups:end -->
 
 ## Shared observation work
@@ -139,8 +139,8 @@ number-compiler 5rev10 --seed 196 --nth-power10 60 --no-value --info arithmetic.
 number-compiler 5rev10 --seed 196 --nth 209 --no-value --info temporal.closed-form --temporal-closed-form-digits 4 --format json
 ```
 
-Use `spatial.digit-band` to read ordinary decimal digits at any admitted
-coordinate. Coordinates start at the units digit and the result reads
+Use `spatial.digit-band` with `2rev10` or `5rev10` to read ordinary decimal
+digits at any admitted coordinate. Coordinates start at the units digit and the result reads
 toward the leading digit. The output allowance charges four bits per
 digit. Requests that fall outside a source-action guard use exact
 bounded evaluation.
@@ -624,7 +624,7 @@ The ordinary `temporal.open-ring` demand retains its 32-F-step limit.
 | Family | Index unit | Parameters | Term information | Event information |
 | --- | --- | --- | --- | --- |
 | `reverse-add` | `iterations` | `--seed`, `--base` | `temporal`, `metrics`, `spatial.mirror`, `spatial.carry-gram`, `temporal.macro`, `temporal.matrix`, `arithmetic.hasse`, `arithmetic.modular`, `temporal.accumulator`, `temporal.mirrored-diagonal`, `temporal.open-ring`, `temporal.closed-form`, `temporal.stencil`, `spatial.bank-morphism`, `temporal.matrix.trace` | — |
-| `2rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.matrix`, `temporal.closed-form`, `arithmetic.hasse`, `arithmetic.modular`, `temporal.accumulator`, `temporal.clock`, `temporal.carry-safety`, `spatial.stencil`, `temporal.bank`, `temporal.open-ring`, `temporal.birth-layers`, `spatial.pair-bank`, `spatial.bank-morphism`, `spatial.bank-window`, `temporal.grammar`, `temporal.radix-walsh`, `arithmetic.radix25-shift`, `temporal.matrix.trace` | — |
+| `2rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.matrix`, `temporal.closed-form`, `arithmetic.hasse`, `arithmetic.modular`, `temporal.accumulator`, `temporal.clock`, `temporal.carry-safety`, `spatial.stencil`, `spatial.digit-band`, `temporal.bank`, `temporal.open-ring`, `temporal.birth-layers`, `spatial.pair-bank`, `spatial.bank-morphism`, `spatial.bank-window`, `temporal.grammar`, `temporal.radix-walsh`, `arithmetic.radix25-shift`, `temporal.matrix.trace` | — |
 | `5rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.bank`, `arithmetic.modular`, `arithmetic.hasse`, `temporal.closed-form`, `temporal.matrix`, `spatial.digit-band`, `temporal.matrix.trace` | — |
 | `xor2rev8` | `iterations` | `--seed` | `spatial.digit-band`, `metrics` | — |
 | `xor3rev8` | `iterations` | `--seed` | `spatial.digit-band`, `metrics` | — |

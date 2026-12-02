@@ -16,14 +16,12 @@ from number_compiler.api.observation_adapters import (
     publish_views,
 )
 from number_compiler.api.observation_adapters import (
-    admit_noop as admit_noop,
-)
-from number_compiler.api.observation_adapters import (
     prepare_noop as prepare_noop,
 )
 from number_compiler.api.observation_types import ObservationId
 from number_compiler.api.observation_views import ObservationView as View
 from number_compiler.api.query_types import DoubleReverseTermQuery
+from number_compiler.api.spatial_band_observation import admit as admit
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 
 if TYPE_CHECKING:
@@ -86,6 +84,10 @@ def _packed_stencil(
 def observe(context: QueryContext, name: ObservationId) -> Packet:
     """Demand either an admitted pointed cylinder or completed endpoint ports."""
 
+    if name is ObservationId.SPATIAL_DIGIT_BAND:
+        from number_compiler.api.spatial_band_observation import observe as observe_band
+
+        return observe_band(context, name)
     if name is ObservationId.ARITHMETIC_HASSE:
         from number_compiler.api.reversal_phase import observe_selected_phase
 

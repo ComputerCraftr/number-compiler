@@ -172,9 +172,12 @@ class DoubleReverseObservationOptions:
     hasse_mask: int = 0
     cartier_forbidden: int = 0
     hasse_channel: str = "width"
+    spatial_band_start: int = 0
+    spatial_band_count: int = 1
 
     def __post_init__(self) -> None:
         _validate_info_names(self.info)
+        _validate_spatial_band(self.spatial_band_start, self.spatial_band_count)
         _validate_reversal_phase(
             self.hasse_mask, self.cartier_forbidden, self.hasse_channel
         )

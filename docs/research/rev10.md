@@ -112,17 +112,17 @@ produce extra movers and use the exact fallback.
 [Five-reversal trim and contact controls](../../tests/sequences/five_reverse/test_padded_train.py)
 
 Both families can also read where the leading edge of a ten-digit
-staircase reaches two stations. Ahead of the moving edge, changes from
+staircase reaches up to four stations. Ahead of the moving edge, changes from
 the staircase have yet to arrive, so the next two digits come from the
 checked stationary source. Across a clear gap, the ten digits on the
 edge reach a fixed response. The reader can skip the rest of that gap,
-then pass the actual station digits into the action. The second station
-receives the state left by the first. The guard admits exactly two
-stations and requires the entire
+then pass the actual station digits into the action. Each station
+receives the state left by the previous one. The guard admits two to
+four stations separated by at least four clear columns and requires the
 input interval of the requested band to lie inside the checked strip.
 It covers the leading edge and the region ahead. The slower wake uses
 the exact fallback.
-[Installed two-station controls](../../tests/validation/reversal/test_installed_open_staircase.py)
+[Installed station controls](../../tests/validation/reversal/test_installed_open_staircase.py)
 
 A repeating ten-digit staircase also has bounded cyclic terminal cuts in
 both families. Doubling and multiplying by five combine to multiply by

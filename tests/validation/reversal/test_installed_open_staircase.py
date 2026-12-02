@@ -1,4 +1,4 @@
-"""Fresh-wheel tests for open staircase fronts crossing two stations."""
+"""Fresh-wheel tests for guarded physical staircase fronts."""
 
 import json
 import subprocess
@@ -94,3 +94,80 @@ def test_installed_five_staircase_digit_band(
             assert construction["primitive_applications"] == 0
         else:
             assert "staircase_band_hits" not in work
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+@pytest.mark.parametrize("multiplier", (2, 5))
+def test_installed_four_station_band(
+    mode: Literal["native", "pure"], multiplier: int, tmp_path: Path
+) -> None:
+    if multiplier == 2:
+        chart = (
+            "2433"
+            + "3" * 346
+            + "9876543210"
+            + "3" * 22
+            + ("51666648" + "3" * 250) * 3
+            + "51666648"
+            + "3" * 80
+            + "3371"
+        )
+        launch, ticks, start = console_command, 798, 948
+    else:
+        chart = (
+            "512966670"
+            + "3" * 341
+            + "9876543210"
+            + "3" * 22
+            + ("84615" + "3" * 254) * 3
+            + "84615"
+            + "3" * 80
+            + "1"
+        )
+        launch, ticks, start = module_command, 800, 883
+    seed = int(chart[::-1])
+    count = 10
+    result = subprocess.run(
+        launch(
+            installed_interpreter(mode),
+            f"{multiplier}rev10",
+            "--seed",
+            str(seed),
+            "--nth",
+            str(ticks),
+            "--max-state-bits",
+            "10000",
+            "--no-value",
+            "--info",
+            "spatial.digit-band",
+            "--info",
+            "metrics",
+            "--spatial-band-start",
+            str(start),
+            "--spatial-band-count",
+            str(count),
+            "--format",
+            "json",
+        ),
+        cwd=tmp_path,
+        env=installed_environment(),
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=True,
+    )
+    packet = json.loads(result.stdout)
+    expected = str(reverse_multiply_literal(seed, ticks, multiplier))[::-1]
+    assert packet["value"] is None
+    assert (
+        packet["info"]["spatial.digit-band"]["digits"]
+        == expected[start : start + count]
+    )
+    construction = packet["info"]["metrics"]["execution_metrics"]["construction"]
+    work = dict(construction["reflected_strip_work"])
+    assert work["front_admissions"] == work["front_band_hits"] == 1
+    assert work["front_fixed_returns"] > 0
+    assert work["front_local_cells"] < start
+    assert construction["source_image_publications"] == 0
+    assert construction["primitive_applications"] == 0
