@@ -78,17 +78,7 @@ def _capability_table(tree: ast.Module) -> ast.Dict | None:
     return None
 
 
-def _parents(tree: ast.AST) -> dict[ast.AST, ast.AST]:
-    return {
-        child: parent
-        for parent in ast.walk(tree)
-        for child in ast.iter_child_nodes(parent)
-    }
-
-
-def _literal_option_name(
-    call: ast.Call, parents: Mapping[ast.AST, ast.AST]
-) -> str | None:
+def _literal_option_name(call: ast.Call, parent: ast.AST | None) -> str | None:
     named = next(
         (item.value for item in call.keywords if item.arg == "name"),
         call.args[3] if len(call.args) > 3 else None,
@@ -98,7 +88,6 @@ def _literal_option_name(
             return None
         return named.value
 
-    parent = parents.get(call)
     if isinstance(parent, ast.Tuple) and len(parent.elts) == 2:
         key, value = parent.elts
         if value is call and _is_raw_string(key):
@@ -187,21 +176,6 @@ def _capability_mapping_violations(relative: str, tree: ast.Module) -> list[str]
     return violations
 
 
-def _capability_lookup_violations(relative: str, tree: ast.Module) -> list[str]:
-    violations: list[str] = []
-    for node in ast.walk(tree):
-        if (
-            isinstance(node, ast.Subscript)
-            and isinstance(node.value, ast.Name)
-            and node.value.id == "CAPABILITIES"
-            and _is_raw_string(node.slice)
-        ):
-            violations.append(
-                f"{relative}:{node.lineno}: family dispatch must index by FamilyId"
-            )
-    return violations
-
-
 def border_registry_violations(
     root: Path, parsed_sources: Mapping[Path, ast.Module]
 ) -> tuple[str, ...]:
@@ -225,16 +199,26 @@ def border_registry_violations(
             continue
         relative = path.relative_to(root).as_posix()
         canonical_options = _is_canonical_option_owner(tree)
-        parents = _parents(tree)
         violations.extend(_capability_mapping_violations(relative, tree))
-        violations.extend(_capability_lookup_violations(relative, tree))
 
-        for node in ast.walk(tree):
+        pending: list[tuple[ast.AST, ast.AST | None]] = [(tree, None)]
+        while pending:
+            node, parent = pending.pop()
+            pending.extend((child, node) for child in ast.iter_child_nodes(node))
+            if (
+                isinstance(node, ast.Subscript)
+                and isinstance(node.value, ast.Name)
+                and node.value.id == "CAPABILITIES"
+                and _is_raw_string(node.slice)
+            ):
+                violations.append(
+                    f"{relative}:{node.lineno}: family dispatch must index by FamilyId"
+                )
             if not isinstance(node, ast.Call):
                 continue
             name = _call_name(node)
             if name == "OptionSpec":
-                option_name = _literal_option_name(node, parents)
+                option_name = _literal_option_name(node, parent)
                 if option_name:
                     option_sites[option_name].append(
                         (relative, node.lineno, canonical_options)
