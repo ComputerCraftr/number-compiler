@@ -842,7 +842,16 @@ def resolve_compiler_theorem(
         if cached_factor.factor_witness == support:
             return cached_factor
     if collect_etale_factor:
-        if known_witness is not None and known_witness.factor_witness is not None:
+        support = state.support_gcd
+        modulus = state.support_modulus
+        support_is_proper = (
+            support is not None and modulus is not None and 1 < support < modulus
+        )
+        if (
+            known_witness is not None
+            and known_witness.factor_witness is not None
+            and (not support_is_proper or known_witness.factor_witness == support)
+        ):
             validate_cached_theorem(known_witness, family, parameter)
             if (
                 state.constraint_failure_bit is not None

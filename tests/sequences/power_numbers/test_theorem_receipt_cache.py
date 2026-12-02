@@ -202,3 +202,18 @@ def test_cold_projected_factor_survives_without_projection() -> None:
     object.__setattr__(plain, "factor_witness", 7)
     with pytest.raises(ValueError, match="cached projected factor"):
         compiler.resolve_special_theorem("mersenne", 47)
+
+
+def test_new_independent_support_is_not_shadowed_by_an_older_factor() -> None:
+    compiler = CanonicalSequenceCompiler()
+    first = compiler.resolve_special_theorem("mersenne", 47, collect_etale_factor=True)
+    assert first.factor_witness == 2351
+    modulus = (1 << 47) - 1
+    other = modulus // 2351
+    compiler.pullback_special_defect("mersenne", 47, modulus, other, method="test")
+    updated = compiler.resolve_special_theorem(
+        "mersenne", 47, collect_etale_factor=True, max_factor_products=0
+    )
+    assert updated.factor_witness == other
+    assert updated.projection_method == "pulled-back-support-defect"
+    assert compiler._special_constraint_state("mersenne", 47).support_gcd == other
