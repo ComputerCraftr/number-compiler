@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from unittest.mock import patch
 
 import pytest
 
@@ -78,14 +79,20 @@ def test_factor_witness_does_not_alias_projection_or_terminal_policy(
         use_factor_projection=projection_first,
         factor_limit=100,
     )
-    second = compiler.resolve_special_theorem(
-        "mersenne",
-        47,
-        collect_etale_factor=True,
-        max_factor_products=0,
-        use_factor_projection=not projection_first,
-        factor_limit=100,
-    )
+    with patch.object(
+        theorem_query,
+        "_factored_projection",
+        wraps=theorem_query._factored_projection,
+    ) as acquire_projection:
+        second = compiler.resolve_special_theorem(
+            "mersenne",
+            47,
+            collect_etale_factor=True,
+            max_factor_products=0,
+            use_factor_projection=not projection_first,
+            factor_limit=100,
+        )
+    assert acquire_projection.call_count == (0 if projection_first else 1)
     assert first.quotient_factor is second.quotient_factor
     assert (first.factored_projection is not None) is projection_first
     assert (second.factored_projection is not None) is (not projection_first)

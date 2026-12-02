@@ -741,21 +741,7 @@ def resolve_compiler_theorem(
         raise TypeError("special theorem policies must be Booleans")
     if allow_classical_ceiling:
         raise ValueError("classical primality recurrences are not production paths")
-    from number_compiler.sequences.power_numbers.admission import (
-        require_special_candidate_budget,
-    )
-
     require_special_candidate_budget(family, parameter, max_candidate_bits)
-    from number_compiler.sequences.power_numbers.theorem_query import (
-        _factored_projection,
-        constrained_theorem_result,
-        fermat_terminal,
-        validate_cached_theorem,
-        with_etale_factor,
-    )
-    from number_compiler.sequences.power_numbers.theorem_query import (
-        resolve_special_theorem as resolve_special_theorem_query,
-    )
 
     projection_requested = use_factor_projection and factor_limit >= 2
     factor_key = factor_limit if projection_requested else 0
@@ -859,11 +845,9 @@ def resolve_compiler_theorem(
                 is not state.constraint_failure_bit
             ):
                 raise ValueError("cached factor contradicts the source constraint")
-            projection = (
-                _factored_projection(family, parameter, factor_limit)
-                if projection_requested
-                else None
-            )
+            projection = base.factored_projection if base is not None else None
+            if projection_requested and projection is None:
+                projection = _factored_projection(family, parameter, factor_limit)
             result = (
                 known_witness
                 if projection is None and known_witness.factored_projection is None
@@ -896,7 +880,7 @@ def resolve_compiler_theorem(
     if collect_etale_factor and base is not None:
         out = with_etale_factor(base, max_products=max_factor_products)
     else:
-        out = resolve_special_theorem_query(
+        out = resolve_special_theorem(
             family,
             parameter,
             factor_limit=factor_limit,
