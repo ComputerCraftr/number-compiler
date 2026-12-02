@@ -222,35 +222,35 @@ class RationalEntryCut:
         report: Callable[[str, int], None],
     ) -> tuple[int, int] | None:
         """Issue the offset band and its signed multiplier inlet, never the endpoint."""
-        if start + count > self.exponent:
+        window = self._normalized_window(start, count, charge_work, charge_bits, report)
+        if window is None:
             return None
-        source, entry_high, entry_low = self._operands(
-            start, count, charge_work, charge_bits
-        )
-        offset_band, borrow = self._normalized_band(
-            source, entry_high, entry_low, count, charge_work, charge_bits, report
-        )
+        source, entry_low, offset_band, borrow = window
         inlet = self._seam(
             source, entry_low, self.beta, charge_work, charge_bits, report
         )
         return offset_band, inlet - self.multiplier * borrow
 
-    def _normalized_band(
+    def _normalized_window(
         self,
-        source: LiteralQueryCut,
-        entry_high: int,
-        entry_low: tuple[int, int],
+        start: int,
         count: int,
         charge_work: Charge,
         charge_bits: Charge,
         report: Callable[[str, int], None],
-    ) -> tuple[int, int]:
+    ) -> tuple[LiteralQueryCut, tuple[int, int], int, int] | None:
+        if start + count > self.exponent:
+            return None
+        source, entry_high, entry_low = self._operands(
+            start, count, charge_work, charge_bits
+        )
         borrow = self._seam(
             source.with_multiplier(1), entry_low, 0, charge_work, charge_bits, report
         )
         if borrow not in (-1, 0):
             raise AssertionError("normalized Entry offset has an invalid borrow")
-        return (source.high - entry_high + borrow) % 10**count, borrow
+        band = (source.high - entry_high + borrow) % 10**count
+        return source, entry_low, band, borrow
 
     def normalized_band(
         self,
@@ -262,15 +262,8 @@ class RationalEntryCut:
         report: Callable[[str, int], None],
     ) -> int | None:
         """Read normalized source digits when the inlet is already authenticated."""
-        if start + count > self.exponent:
-            return None
-        source, entry_high, entry_low = self._operands(
-            start, count, charge_work, charge_bits
-        )
-        band, _borrow = self._normalized_band(
-            source, entry_high, entry_low, count, charge_work, charge_bits, report
-        )
-        return band
+        window = self._normalized_window(start, count, charge_work, charge_bits, report)
+        return None if window is None else window[2]
 
 
 def read_wide_rational_band(
