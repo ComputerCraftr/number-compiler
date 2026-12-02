@@ -67,6 +67,9 @@ def _check_source_context_action() -> None:
                 side_effect=AssertionError("lower source reopened"),
             ):
                 assert action.project((7, 1, 1, 0)) == (18, 14, 21, 1)
+                assert ledger.counters["mahler_cf_context_actions"] == 1
+                assert ledger.counters["mahler_cf_context_lower_folds"] == 3
+                assert ledger.counters["mahler_cf_context_lift_projections"] == 1
                 try:
                     action.project((3, 1, 1, 0))
                 except ValueError:

@@ -132,6 +132,9 @@ MAHLER_CF_TEMPORAL_OPENED_DIGITS: Final = "mahler_cf_temporal_opened_digits"
 MAHLER_CF_TEMPORAL_DIGIT_FOLDS: Final = "mahler_cf_temporal_digit_folds"
 MAHLER_CF_TEMPORAL_MATRIX_JOINS: Final = "mahler_cf_temporal_matrix_joins"
 MAHLER_CF_TEMPORAL_INVERSE_SUFFIXES: Final = "mahler_cf_temporal_inverse_suffixes"
+MAHLER_CF_CONTEXT_ACTIONS: Final = "mahler_cf_context_actions"
+MAHLER_CF_CONTEXT_LOWER_FOLDS: Final = "mahler_cf_context_lower_folds"
+MAHLER_CF_CONTEXT_LIFT_PROJECTIONS: Final = "mahler_cf_context_lift_projections"
 
 MAHLER_CENTER_MATRIX_DEMANDS: Final = "mahler_center_matrix_demands"
 

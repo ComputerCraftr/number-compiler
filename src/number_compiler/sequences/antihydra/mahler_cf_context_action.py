@@ -14,6 +14,7 @@ from number_compiler.arithmetic.fields.ordered_matrix import (
     multiply_entries,
 )
 from number_compiler.resources.ledger import LedgerReservation
+from number_compiler.resources.metric_keys import antihydra as _keys
 
 if TYPE_CHECKING:
     from number_compiler.sequences.antihydra.mahler_pow5_ordered_blocks import (
@@ -127,7 +128,9 @@ class Pow5ContextAction:
         )
         a, b, c = image
         jet: MatrixEntries = (1 + 5 * a, 5 * b, 5 * c, 1 - 5 * a)
-        return _multiply(jet, self._product, 25)
+        result = _multiply(jet, self._product, 25)
+        self._block._owner.ledger.bump(_keys.MAHLER_CF_CONTEXT_LIFT_PROJECTIONS)
+        return result
 
 
 def issue_context_action(
@@ -183,6 +186,7 @@ def issue_context_action(
                     ):
                         columns[index][row] = (columns[index][row] + coordinate) % 5
                 lower = block.segment(start, length).entries
+                ledger.bump(_keys.MAHLER_CF_CONTEXT_LOWER_FOLDS)
                 product = _multiply(product, _multiply(baseline, lower, 25), 25)
         final_columns = tuple((column[0], column[1], column[2]) for column in columns)
         binding = (
@@ -208,6 +212,7 @@ def issue_context_action(
             ("_closed", False),
         ):
             object.__setattr__(result, name, value)
+        ledger.bump(_keys.MAHLER_CF_CONTEXT_ACTIONS)
         return result
     except BaseException:
         reservation.close()
