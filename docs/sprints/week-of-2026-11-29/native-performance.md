@@ -281,3 +281,51 @@ checks passed. The fresh-installed selection passed 44 tests and the
 unfiltered unit gate passed 15,126 with zero skips in 85.4 seconds
 at 1.38 GiB peak. P0 passed 73 and failed the deferred
 [Antihydra source-seven certificate check](../../../tests/validation/proofs/test_antihydra_release.py).
+
+## December 2 ARM64 reversal quotients
+
+The default `xor2rev8` band reader composes the remaining time sections on
+ordered byte vectors after the spatial coordinates reach zero. The same
+issued 89-state graph determines the digits and counted sections. The shared
+`2rev10` and `5rev10` staircase reader now copies consecutive station and
+background fragments across a wide band. Source, phase, and width admission
+still precede either projection.
+
+The `xor3rev8` contact action now transports several ordered movers in a
+protected source. Five-column separation lets each checked window see at
+most one mover, and the stationary sites can be four columns apart. The
+farthest mover determines clearance in both reflected charts. The registered
+`XOR_Reverse_Octal` session checked the local-window enumeration, carry rule,
+spacing, and clearance with its oracle audit. The close-mover and dense-source
+controls keep exact bounded evaluation or refusal according to the request.
+
+Against `f8fb8bfa`, fresh installed native wheels gave these matched medians.
+The second band uses the same owner and a distinct overlapping cut.
+
+| Demand | Colima Linux ARM64 | macOS ARM64 |
+| --- | ---: | ---: |
+| `xor2rev8`, second 2,048-digit band | 3.883 → 2.875 ms | 4.237 → 3.300 ms |
+| `2rev10`, second 800-digit staircase band | 0.135 → 0.021 ms | 0.139 → 0.023 ms |
+| `5rev10`, second 800-digit staircase band | 0.128 → 0.015 ms | 0.132 → 0.016 ms |
+| `xor3rev8`, three-mover band, fresh CLI | 111.48 → 96.48 ms | 124.06 → 109.55 ms |
+
+Fresh CLI medians for the first three cases stayed near baseline in the
+quiet confirmation. The first final-wheel Colima `2rev10` sample was
+184.0 → 195.6 ms, and its quiet confirmation was 166.6 → 166.9 ms. The
+three-mover case avoided literal replay.
+Both architectures exercised the pure and native installed entry points
+with exact packets and checked admission and fallback.
+
+On a Linux ARM64 wheel with the reversal extension, `5rev10` now selects the
+existing native diagonal for the measured 1,024–4,096-tick window and sources
+up to 512 bits when the current budgets admit it. The default 1,024-tick
+control took 1.242 → 0.590 ms in the evaluator. The 4,096-tick control with
+room for the native width bound took 4.430 → 0.909 ms and avoided all 2,048
+packed pairs. Whole CLI medians stayed near baseline. The same request under
+the tighter native width refusal remained exact on the portable path.
+
+The installed wheels were built from `11253763`. The focused Linux ARM64
+selection passed 182 tests, and the macOS selection passed 292 including the
+repository and documentation policies. The final shared test fixture change
+also passed the guarded staircase and duplicate-logic checks. Ruff, mypy and
+Pyright passed for the changed Python files.
