@@ -163,17 +163,13 @@ def _band_action(
             )
             scratch.ledger.bump(_keys.MAHLER_CF_BAND_WHOLE_HITS)
             return quotient, matrix, True
-        previous = (
-            _checked_cached_band(lease, cut - 1)
-            if same is None and cut > width
-            else None
-        )
+        previous = _checked_cached_band(lease, cut - 1) if cut > width else None
         following = (
             _checked_cached_band(lease, cut + 1)
-            if same is None and previous is None
+            if previous is None
             else None
         )
-        if same is not None or previous is not None or following is not None:
+        if previous is not None or following is not None:
             try:
                 scratch.require_bits(direct_bits)
             except BlockContextBudgetExceeded:
