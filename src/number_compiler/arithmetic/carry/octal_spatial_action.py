@@ -1,0 +1,210 @@
+"""Ordered octal carry actions over paired straight-line grammars."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
+from number_compiler.resources.ledger import OwnedMemo
+
+_SUMMARY_BUILDS = "xor_rev8_spatial_summary_builds"
+_SUMMARY_HITS = "xor_rev8_spatial_summary_hits"
+_LEAF_ACTIONS = "xor_rev8_spatial_leaf_actions"
+_REPEAT_JOINS = "xor_rev8_spatial_repeat_joins"
+
+
+@dataclass(frozen=True, slots=True)
+class OctalBlockResult:
+    """An untrimmed units-first output, outgoing carries and nonzero extent."""
+
+    root: int
+    carry: tuple[int, ...]
+    extent: int
+
+
+_Summary = tuple[OctalBlockResult, ...]
+
+
+class OctalSpatialAction:
+    """One multiplication/XOR action over an aligned source/reflection grammar.
+
+    A source terminal is 8*x+y, with original digit x and reflected digit y.
+    Modes 2 and 3 emit x XOR product_digit. Mode 93 emits the XOR of the
+    independently carried products by 9 and 3. High carries and zero trimming
+    are left to the physical source owner.
+    """
+
+    def __init__(self, arena: LedgerSLPArena, multiplier: int) -> None:
+        if type(arena) is not LedgerSLPArena:
+            raise TypeError("octal spatial action requires its ledgered arena")
+        if type(multiplier) is not int or multiplier not in (2, 3, 93):
+            raise ValueError("octal multiplier must be 2, 3, or 93")
+        self.arena = arena
+        self.multiplier = multiplier
+        self.ledger = arena.ledger
+        self._generation = arena.node_id_generation
+        self._nodes = arena.nodes
+        owner = self.ledger.register(
+            f"xor-octal-blocks-{multiplier}", "xor_octal_actions"
+        )
+        self._memo: OwnedMemo[int, _Summary] = OwnedMemo(
+            self.ledger, owner, nodes_per_entry=3 * self._state_count
+        )
+        self._scratch_owner = self.ledger.register(
+            f"xor-octal-block-work-{multiplier}", "temporary_work"
+        )
+
+    @property
+    def _state_count(self) -> int:
+        return 27 if self.multiplier == 93 else self.multiplier
+
+    def _carry(self, state: int) -> tuple[int, ...]:
+        return divmod(state, 3) if self.multiplier == 93 else (state,)
+
+    def _state(self, carry: tuple[int, ...]) -> int:
+        if type(carry) is not tuple or any(type(c) is not int for c in carry):
+            raise ValueError("octal carries must be an exact integer tuple")
+        if self.multiplier == 93:
+            if len(carry) != 2 or not 0 <= carry[0] <= 8 or not 0 <= carry[1] <= 2:
+                raise ValueError("paired octal carries are outside their domains")
+            return 3 * carry[0] + carry[1]
+        if len(carry) != 1 or not 0 <= carry[0] < self.multiplier:
+            raise ValueError("octal carry is outside its domain")
+        return carry[0]
+
+    def _identity(self) -> _Summary:
+        return tuple(
+            OctalBlockResult(self.arena.empty(), self._carry(state), 0)
+            for state in range(self._state_count)
+        )
+
+    def _terminal(self, symbol: int) -> _Summary:
+        if type(symbol) is not int or not 0 <= symbol < 64:
+            raise ValueError("aligned octal pair is outside 0..63")
+        x, y = divmod(symbol, 8)
+        rows = []
+        for state in range(self._state_count):
+            carry: tuple[int, ...]
+            if self.multiplier == 93:
+                c9, c3 = self._carry(state)
+                out9, digit9 = divmod(9 * y + c9, 8)
+                out3, digit3 = divmod(3 * y + c3, 8)
+                digit = digit9 ^ digit3
+                carry = (out9, out3)
+            else:
+                outgoing, digit = divmod(self.multiplier * y + state, 8)
+                digit ^= x
+                carry = (outgoing,)
+            rows.append(
+                OctalBlockResult(self.arena.terminal(digit), carry, int(bool(digit)))
+            )
+        self.ledger.bump(_LEAF_ACTIONS, self._state_count)
+        return tuple(rows)
+
+    def _join(self, lower: _Summary, upper: _Summary) -> _Summary:
+        rows = []
+        for left in lower:
+            right = upper[self._state(left.carry)]
+            length = self.arena.nodes[left.root].length
+            extent = length + right.extent if right.extent else left.extent
+            rows.append(
+                OctalBlockResult(
+                    self.arena.concat(left.root, right.root), right.carry, extent
+                )
+            )
+        return tuple(rows)
+
+    def _repeat(self, summary: _Summary, count: int) -> _Summary:
+        rows = []
+        for initial in range(self._state_count):
+            states: list[int] = []
+            seen: dict[int, int] = {}
+            state = initial
+            while state not in seen and len(states) < count:
+                seen[state] = len(states)
+                states.append(state)
+                state = self._state(summary[state].carry)
+            if len(states) == count:
+                prefix, cycle, copies, tail = states, [], 0, []
+            else:
+                opening = seen[state]
+                prefix, cycle = states[:opening], states[opening:]
+                copies, remainder = divmod(count - opening, len(cycle))
+                tail = cycle[:remainder]
+                state = state if not tail else self._state(summary[tail[-1]].carry)
+
+            root, extent = self.arena.empty(), 0
+            for section, repeats in ((prefix, 1), (cycle, copies), (tail, 1)):
+                if not section or not repeats:
+                    continue
+                block = self.arena.empty()
+                block_extent = 0
+                for item in section:
+                    row = summary[item]
+                    if row.extent:
+                        block_extent = self.arena.nodes[block].length + row.extent
+                    block = self.arena.concat(block, row.root)
+                if block_extent:
+                    extent = (
+                        self.arena.nodes[root].length
+                        + (repeats - 1) * self.arena.nodes[block].length
+                        + block_extent
+                    )
+                root = self.arena.concat(root, self.arena.repeat(block, repeats))
+            rows.append(OctalBlockResult(root, self._carry(state), extent))
+        self.ledger.bump(_REPEAT_JOINS, len(rows))
+        return tuple(rows)
+
+    def apply(self, root: int, inlet: tuple[int, ...] = (0,)) -> OctalBlockResult:
+        """Apply a sourced block while preserving its exact ordered carries."""
+        state = self._state(inlet)
+        if (
+            self.arena.nodes is not self._nodes
+            or self.arena.node_id_generation != self._generation
+            or self.arena.node_storage_poisoned
+        ):
+            raise RuntimeError("octal spatial action lost its source arena")
+        self.arena.empty()
+        if type(root) is not int or not 0 <= root < len(self.arena.nodes):
+            raise ValueError("invalid paired source root")
+        cached = self._memo.get(root)
+        if cached is not None:
+            self.ledger.bump(_SUMMARY_HITS)
+            return cached[state]
+
+        # Cache each complete node action before opening its children. A
+        # failure can leave reusable completed actions, each with its own
+        # ledger reservation, while pending work is released by the context.
+        initial_nodes = len(self.arena.nodes)
+        with self.ledger.reservation(self._scratch_owner, nodes=5 * initial_nodes):
+            tasks = [(root, False)]
+            while tasks:
+                node_id, ready = tasks.pop()
+                if node_id in self._memo:
+                    self.ledger.bump(_SUMMARY_HITS)
+                    continue
+                node = self.arena.nodes[node_id]
+                if not ready and node.kind in ("CONCAT", "REPEAT"):
+                    tasks.append((node_id, True))
+                    if node.kind == "CONCAT":
+                        tasks.append((node.right, False))
+                        tasks.append((node.left, False))
+                    else:
+                        tasks.append((node.child, False))
+                    continue
+                if node.kind == "EMPTY":
+                    summary = self._identity()
+                elif node.kind == "TERM":
+                    summary = self._terminal(node.symbol)
+                elif node.kind == "CONCAT":
+                    summary = self._join(self._memo[node.left], self._memo[node.right])
+                elif node.kind == "REPEAT":
+                    summary = self._repeat(self._memo[node.child], node.count)
+                else:
+                    raise ValueError("unknown paired SLP node kind")
+                self._memo[node_id] = summary
+                self.ledger.bump(_SUMMARY_BUILDS)
+        return self._memo[root][state]
+
+    def dispose(self) -> None:
+        self._memo.dispose()
