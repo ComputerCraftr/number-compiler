@@ -13,44 +13,13 @@ from typing import TypedDict, cast
 
 from devtools.benchmarks.cli_startup import CASES, install_wheel
 from devtools.checks.installed_environment import installed_environment
+from devtools.paths import repository_root
 
 
 class PrimeSample(TypedDict):
     seconds: float
     value: object
     metrics: object
-
-
-PROBE = """
-import contextlib
-import io
-import json
-import sys
-from time import perf_counter
-from number_compiler.api.cli import main
-arguments = json.loads(sys.argv[1])
-samples = int(sys.argv[2])
-bypass = sys.argv[3] == 'bypass'
-interactive = sys.argv[4:] == ['interactive']
-rows = []
-for repetition in range(samples + 1):
-    if interactive and sys.stdin.readline().strip() != 'run':
-        raise RuntimeError('missing paired benchmark request')
-    stdout, stderr = io.StringIO(), io.StringIO()
-    started = perf_counter()
-    with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
-        status = main(arguments, shared_cache=not bypass)
-    elapsed = perf_counter() - started
-    if status != 0 or stderr.getvalue():
-        raise RuntimeError((status, stderr.getvalue()))
-    packet = json.loads(stdout.getvalue())
-    row = {'seconds': elapsed, 'value': packet['value'], 'metrics': packet['info']['metrics']}
-    rows.append(row)
-    if interactive:
-        print(json.dumps(row), flush=True)
-if not interactive:
-    print(json.dumps(rows))
-"""
 
 
 def _prime_sample(value: object) -> PrimeSample:
@@ -90,6 +59,9 @@ def main() -> None:
         parser.error("samples must be 1..5")
     environment = installed_environment()
     environment.pop("MYPYPATH", None)
+    probe = (
+        repository_root() / "tests/validation/runtime/prime_rank_benchmark_fixture.py"
+    )
     reports: dict[str, dict[str, list[PrimeSample]]] = {
         "baseline": {},
         "candidate": {},
@@ -113,8 +85,7 @@ def main() -> None:
                             [
                                 str(python),
                                 "-I",
-                                "-c",
-                                PROBE,
+                                str(probe),
                                 json.dumps(arguments),
                                 str(args.samples),
                                 "reuse",
@@ -150,8 +121,7 @@ def main() -> None:
                 [
                     str(interpreters["candidate"]),
                     "-I",
-                    "-c",
-                    PROBE,
+                    str(probe),
                     json.dumps(arguments),
                     str(args.samples),
                     "bypass",
