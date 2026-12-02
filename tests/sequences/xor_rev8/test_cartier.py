@@ -122,3 +122,22 @@ def test_other_sources_and_invalid_queries_are_refused() -> None:
         source.band(-1, 0, 1, ResourceLedger())
     with pytest.raises(ValueError):
         source.band(1, 0, 4097, ResourceLedger())
+
+
+def test_huge_time_band_preserves_ordered_sections_after_positions_end() -> None:
+    source = issue_cartier(1)
+    assert source is not None
+    index = (1 << 1024) + 12345
+    start, count = 17, 128
+    expected = []
+    for position in range(start, start + count):
+        time = index - 2
+        state = 0
+        while time or position:
+            state = source.transitions[state][2 * (time & 1) + (position & 1)]
+            time >>= 1
+            position >>= 1
+        expected.append(source.outputs[state])
+    ledger = ResourceLedger()
+    assert source.band(index, start, count, ledger) == tuple(expected)
+    assert ledger.counters["xor_rev8_cartier_section_transitions"] < 1025 * count

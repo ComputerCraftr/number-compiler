@@ -63,6 +63,23 @@ def _ordered_sections(
     positions = list(range(start, start + count))
     states = [root] * count
     while time or any(positions):
+        if time and not any(positions):
+            # Once all spatial coordinates have reached zero, advance each
+            # distinct section once per time bit, rather than revisiting every
+            # requested digit. Preserve the mapping to every original slot.
+            origins = tuple(states)
+            descendants = {state: state for state in origins}
+            while time:
+                following = {
+                    state: advance(state, time & 1, 0)
+                    for state in set(descendants.values())
+                }
+                descendants = {
+                    origin: following[state] for origin, state in descendants.items()
+                }
+                ledger.bump(_SECTION_TRANSITIONS, len(following))
+                time >>= 1
+            return tuple(output(descendants[state]) for state in origins)
         time_bit = time & 1
         sections: dict[tuple[_Section, int], _Section] = {}
         for i, (state, position) in enumerate(zip(states, positions, strict=True)):

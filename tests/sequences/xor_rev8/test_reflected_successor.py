@@ -85,3 +85,37 @@ def test_dense_returns_need_the_next_carry_and_width() -> None:
     assert [pair(2210, site) for site in (617, 618)] == [(6, 0), (0, 0)]
     assert [pair(2212, site) for site in (618, 619)] == [(6, 0), (0, 0)]
     assert [pair(2214, site) for site in (619, 620)] == [(6, 0), (0, 3)]
+
+
+def test_equal_observed_digit_does_not_identify_the_physical_successor() -> None:
+    """One equal output digit does not bind the next width or carry chart."""
+    from number_compiler.sequences.xor_rev8.spatial_rows import advance_spatial_word
+
+    ledger = ResourceLedger()
+    arena = LedgerSLPArena(ledger, "successor-separation", "xor_rev8")
+    action = OctalSpatialAction(arena, 3)
+    scratch = ledger.register("successor-separation-work", "temporary_work")
+    try:
+        observed = []
+        seam_carries = []
+        for source in (0o162, 0o112):
+            digits = tuple(map(int, format(source, "o")[::-1]))
+            root = arena.word(digits)
+            pairs = tuple(
+                8 * digit + reflected
+                for digit, reflected in zip(digits, reversed(digits), strict=True)
+            )
+            seam_carries.append(action.apply(arena.word(pairs[:2]), (0,)).carry)
+            first = advance_spatial_word(arena, action, root, scratch)
+            second = advance_spatial_word(arena, action, first, scratch)
+            observed.append(
+                (tuple(arena.materialize(first)), tuple(arena.materialize(second)))
+            )
+        assert observed == [((1, 4, 1, 1), (2, 7, 5, 5)), ((1, 2, 7), (4, 2, 3))]
+        assert seam_carries == [(2,), (0,)]
+        assert observed[0][0][0] == observed[1][0][0]
+        assert len(observed[0][0]) != len(observed[1][0])
+        assert observed[0][1][0] != observed[1][1][0]
+    finally:
+        action.dispose()
+        arena.dispose()
