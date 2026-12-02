@@ -281,6 +281,23 @@ polynomial and counts the modular coefficient products used to obtain the
 result. A quotient that finds no divisor leaves any other decision method
 in control. [Proper-factor theorem and quotient laws](../proofs/isabelle/integration/etale/factored_quotient/Special_Factored_Quotient.thy)
 
+To inspect the raw binary word behind an issued factor recipe, add
+`--factor-quotient-band START,COUNT` with the factor observation. The start
+counts from the least significant bit and the count is at most 64. Use
+`COMPONENT,START,COUNT` to select a zero-based component of a sum or
+difference. The band reports the physical predecessor word and identifies the
+sign and reflection used separately by the coefficient action.
+
+```sh
+number-compiler mersenne --nth 223 --no-value --info number-theory.factor \
+  --factor-quotient-band 112,32 --format json
+```
+
+When built with `NUMBER_COMPILER_BUILD_NATIVE_POWER_QUOTIENT=1`, the optional
+word-RAM leaf can execute an unresolved seam with
+`NUMBER_COMPILER_ENABLE_NATIVE_POWER_QUOTIENT=1`. Reused whole tiles and
+factor-only requests need no native dispatch.
+
 ### Antihydra finite safety and ledger
 
 Ask the ledger view for the balance, its lowest point, and the first

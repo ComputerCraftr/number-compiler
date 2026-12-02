@@ -191,3 +191,12 @@ sources, wheels, logs, manifests, and proof artifacts in place.
 
 Full release acceptance remains open. The dated diagnostics apply to their
 recorded revisions. [Current release gates](../../release-status.md)
+
+The next repository-wide audit follows the period-7/21 source and spatial
+cutover. Its lanes cover cache evidence and ownership, macro admission and
+eager work, executable Python embedded in strings, and brittle or duplicated
+tests. Begin with the M47 and M13 theorem receipts lost on a warm request with
+`use_factor_projection=True` and `factor_limit=0`. The generated grammar now
+resolves M233, so the macro audit starts from that path. Preserve independent
+installed, proof, and resource checks while recording the failing invariant,
+regression, and measured disposition for each fix.
