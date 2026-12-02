@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from math import gcd
+from weakref import ref
 
 from number_compiler.sequences.power_numbers.admission import (
     require_special_candidate_budget,
@@ -25,7 +26,10 @@ _MERSENNE_WORDS = (
 )
 
 
-@dataclass(frozen=True, slots=True)
+_ISSUER = object()
+
+
+@dataclass(frozen=True, slots=True, init=False, weakref_slot=True)
 class FactoredQuotient:
     """One candidate-bound proper factor and measured source-action work."""
 
@@ -41,8 +45,8 @@ class FactoredQuotient:
     version: int = 1
     _seal: tuple[object, ...] = field(init=False, repr=False, compare=False)
 
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "_seal", self._snapshot())
+    def __init__(self) -> None:
+        raise TypeError("factored quotient evidence requires the checked issuer")
 
     def _snapshot(self) -> tuple[object, ...]:
         return (
@@ -156,17 +160,22 @@ def _issue(
     cofactor, rem = divmod(modulus, factor)
     if rem or not 1 < factor < modulus or cofactor <= 1:
         raise ArithmeticError("quotient did not produce a proper candidate divisor")
-    result = FactoredQuotient(
-        family,
-        parameter,
-        source,
-        kind,
-        factor,
-        cofactor,
-        work.products,
-        work.pivots,
-        work.norm_levels,
-    )
+    result = object.__new__(FactoredQuotient)
+    fields = {
+        "family": family,
+        "parameter": parameter,
+        "source": source,
+        "source_kind": kind,
+        "factor": factor,
+        "cofactor": cofactor,
+        "products": work.products,
+        "pivots": work.pivots,
+        "norm_levels": work.norm_levels,
+        "version": 1,
+    }
+    for name, value in fields.items():
+        object.__setattr__(result, name, value)
+    object.__setattr__(result, "_seal", (_ISSUER, ref(result), result._snapshot()))
     result.validate()
     return result
 

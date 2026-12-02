@@ -78,3 +78,21 @@ def test_strict_budgets_and_source_guards() -> None:
     for source in ((), (1,), (0, 1, 2, 3, 4, 5, 6), (0, 0), (0, True)):
         with pytest.raises(ValueError, match="source"):
             mersenne_polynomial_quotient(11, source)
+
+
+def test_issued_factor_rejects_foreign_and_mutated_evidence() -> None:
+    from number_compiler.sequences.power_numbers.factored_quotient import (
+        FactoredQuotient,
+    )
+
+    with pytest.raises(TypeError, match="checked issuer"):
+        FactoredQuotient()
+    issued = mersenne_factored_quotient(47)
+    assert issued is not None
+    issued.validate()
+    object.__setattr__(issued, "parameter", 79)
+    with pytest.raises(ValueError, match="changed or is foreign"):
+        issued.validate()
+    foreign = object.__new__(FactoredQuotient)
+    with pytest.raises(ValueError, match="changed or is foreign"):
+        foreign.validate()
