@@ -250,17 +250,19 @@ def _trim(polynomial: list[int]) -> list[int]:
 
 
 def _divide_remainder(
-    dividend: list[int], divisor: list[int], modulus: int, inverse: int, work: _Work
+    dividend: list[int], divisor: list[int], modulus: int, work: _Work
 ) -> list[int]:
+    """Fraction-free remainder, after separately checking the pivot is a unit."""
     while len(dividend) >= len(divisor):
-        work.product()
-        coefficient = dividend[-1] * inverse % modulus
+        pivot = divisor[-1]
+        lead = dividend[-1]
         offset = len(dividend) - len(divisor)
+        for i, value in enumerate(dividend):
+            work.product()
+            dividend[i] = value * pivot % modulus
         for i, value in enumerate(divisor):
             work.product()
-            dividend[offset + i] = (
-                dividend[offset + i] - coefficient * value
-            ) % modulus
+            dividend[offset + i] = (dividend[offset + i] - lead * value) % modulus
         _trim(dividend)
     return dividend
 
@@ -285,11 +287,11 @@ def _geometric_polynomial(
 ) -> list[int]:
     dimension = len(source) - 1
     one = [1] + [0] * (dimension - 1)
-    x = (
-        [(-source[0] * inverse) % modulus]
-        if dimension == 1
-        else [0, inverse] + [0] * (dimension - 2)
-    )
+    if dimension == 1:
+        work.product()
+        x = [(-source[0] * inverse) % modulus]
+    else:
+        x = [0, inverse] + [0] * (dimension - 2)
     result, total = one, [0] * dimension
     power, partial = x, one
     remaining = exponent
@@ -320,21 +322,25 @@ def _mersenne_source(
             modulus,
             work,
         )
-    leading = source[-1] % modulus
-    if not leading:
-        return None
-    inverse = pow(leading, -1, modulus)
-    degree = len(source) - 1
-    monic = []
-    for i, coefficient in enumerate(source[:-1]):
-        work.product()
-        monic.append(coefficient * pow(leading, degree - 1 - i, modulus) % modulus)
-    monic.append(1)
     factor = _proper_factor(modulus, sum(source))
     if factor is not None:
         return _issue(
             "mersenne", exponent, source, "source-at-one", factor, modulus, work
         )
+    leading = source[-1] % modulus
+    if not leading:
+        return None
+    inverse = pow(leading, -1, modulus)
+    degree = len(source) - 1
+    powers = [1]
+    for _ in range(max(0, degree - 1)):
+        work.product()
+        powers.append(powers[-1] * leading % modulus)
+    monic: list[int] = []
+    for i, coefficient in enumerate(source[:-1]):
+        work.product()
+        monic.append(coefficient * powers[degree - 1 - i] % modulus)
+    monic.append(1)
     geometric = _geometric_polynomial(exponent, monic, inverse, modulus, work)
     earlier = monic
     while geometric:
@@ -350,10 +356,9 @@ def _mersenne_source(
                 modulus,
                 work,
             )
-        inverse = pow(geometric[-1], -1, modulus)
         earlier, geometric = (
             geometric,
-            _divide_remainder(earlier, geometric[:], modulus, inverse, work),
+            _divide_remainder(earlier, geometric[:], modulus, work),
         )
     return None
 
