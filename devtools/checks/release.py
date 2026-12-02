@@ -189,6 +189,7 @@ def execute(
         active_test_paths=worker_active_paths,
         active_test_timeout=PYTHON_TEST_SECONDS if pytest_context else None,
         progress_watchdog=progress_watchdog,
+        contain_orphans=progress_watchdog is not None,
     )
     after = git_source(run.root).as_dict()
     git_revision_stable = _git_revision_stable(before, after)

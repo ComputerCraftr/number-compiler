@@ -1,7 +1,7 @@
-"""Run one diagnostic worker with measured memory and process-group cleanup.
+"""Run one diagnostic worker with sampled memory limits and process cleanup.
 
-The sampled limit is an operational watchdog, not an allocation budget or an
-exact peak measurement. A child must not detach from its process group.
+The sampled limit is an operational watchdog. It does not measure exact
+peak allocation.
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ from types import FrameType, MappingProxyType
 from typing import BinaryIO, Protocol
 from uuid import UUID, uuid4
 
+from devtools.checks import linux_worker_containment
 from devtools.checks.validation_policy import (
     POLICY_VERSION,
     PYTHON_COMMAND_SECONDS,
@@ -617,8 +618,9 @@ def run_guarded(
     active_test_paths: tuple[Path, ...] = (),
     active_test_timeout: float | None = None,
     progress_watchdog: ProgressWatchdog | None = None,
+    contain_orphans: bool = False,
 ) -> GuardResult:
-    """Supervise cooperative workers that do not detach from their group."""
+    """Supervise a command and require confirmed cleanup at exit."""
     if not command or any(not math.isfinite(n) or n <= 0 for n in (timeout, interval)):
         raise ValueError("a command and positive finite time limits are required")
     if any(type(n) is not int or n <= 0 for n in (memory_bytes, output_bytes)):
@@ -701,15 +703,23 @@ def run_guarded(
                     log.tell(),
                     detail,
                 )
-            child = subprocess.Popen(
-                command,
-                cwd=cwd,
-                env=child_environment,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                start_new_session=True,
-            )
+            containment = None
+            if sys.platform == "linux" and (
+                contain_orphans or Path(command[0]).name == "isabelle"
+            ):
+                child, containment = linux_worker_containment.launch(
+                    command, cwd, child_environment
+                )
+            else:
+                child = subprocess.Popen(
+                    command,
+                    cwd=cwd,
+                    env=child_environment,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    start_new_session=True,
+                )
             peak: int | None = None
             samples = 0
             sink = _OutputSink(log, output_bytes)
@@ -819,9 +829,18 @@ def run_guarded(
                 outcome, detail = "interrupted", str(error)
             finally:
                 try:
-                    returncode = retire_process(
-                        child, tracked, root_identity, group_anchors
-                    )
+                    if containment is None:
+                        returncode = retire_process(
+                            child, tracked, root_identity, group_anchors
+                        )
+                    else:
+                        completion = linux_worker_containment.retire(child, containment)
+                        returncode = completion.returncode
+                        if outcome == "completed":
+                            if returncode != 0:
+                                outcome = "child_failed"
+                            elif completion.retired_descendants:
+                                outcome = "descendants_retired"
                 except (OSError, RuntimeError, subprocess.SubprocessError) as error:
                     cleanup_confirmed = False
                     outcome = "measurement_failed"
@@ -858,6 +877,8 @@ def run_guarded(
                             except (OSError, RuntimeError, subprocess.SubprocessError):
                                 pass
                 finally:
+                    if containment is not None:
+                        containment.close()
                     if child.stdout is not None:
                         child.stdout.close()
             return GuardResult(
@@ -920,6 +941,11 @@ def _interrupted(number: int, frame: FrameType | None) -> None:
 
 
 def main() -> int:
+    if sys.argv[1:2] == [linux_worker_containment.WORKER_OPTION]:
+        if sys.platform != "linux" or not guard_context_is_live(os.environ):
+            raise RuntimeError("Linux worker requires a live process guard")
+        linux_worker_containment.worker_main(sys.argv[2:])
+        return 0
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)

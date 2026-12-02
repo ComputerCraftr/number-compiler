@@ -430,6 +430,11 @@ The process guard also times each inventory-admitted session from its build-star
 event, so delayed native cancellation cannot use the orchestration allowance.
 Repeated start events do not reset that clock. Timeout evidence names the session
 and records descendant cleanup; interrupted or incomplete builds are failures.
+Run standalone Isabelle experiments through `devtools.checks.process_guard` too.
+On Linux the guard uses a dedicated subreaper for Isabelle. It keeps and
+reaps workers that start a new process group or lose their original parent
+between memory samples. The guard confirms cleanup only after it has received
+the reaper's completion status.
 The outer orchestration fail-safe is `300 × (dependency-session count + 1)`,
 using Isabelle’s native graph including installed session dependencies; it never extends a session deadline. Select sessions with repeated
 `--session SESSION`, or omit them for the aggregate build. Reused heaps are reported
