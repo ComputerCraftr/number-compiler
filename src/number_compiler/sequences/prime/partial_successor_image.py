@@ -8,6 +8,8 @@ are never materialized.
 
 from __future__ import annotations
 
+from os import environ
+
 from number_compiler.hashlife.execution.source_image_inventory import (
     SourceImageDemand,
     SourceImageID,
@@ -247,26 +249,59 @@ class PrimePartialSuccessorQuery:
             return 0
         arena, adapter, scheduler = self._stage(depth)
         stop = upper - 1
+        share_prefixes = (
+            environ.get("NUMBER_COMPILER_ENABLE_PRIME_HERMITE_PREFIX") == "1"
+        )
         if self._last_image is None or stop > self._last_width:
             # Image is an all-future band action; its cheap CRT/reciprocal
             # admission never expands the physical children for this domain.
             action = arena.prefix(stop)
             demand = SourceImageDemand(
-                "carry-hermite", (lower - 1, stop, residue, digit, order, sigma, signed)
+                "carry-hermite",
+                (
+                    0 if share_prefixes else lower - 1,
+                    stop,
+                    residue,
+                    digit,
+                    order,
+                    sigma,
+                    signed,
+                ),
             )
             self._last_image = scheduler.source_image_demanded(
                 adapter, PrimeSuccessorSource(arena.descriptor_id, 0), action, demand
             )
             self._last_width = stop
-        response = scheduler.source_projection(
-            adapter,
-            self._last_image,
-            SourceImageDemand(
-                "carry-hermite", (lower - 1, stop, residue, digit, order, sigma, signed)
-            ),
-        ).value
-        if type(response) is not int:
-            raise RuntimeError("invalid prime Hermite projection")
+
+        if share_prefixes:
+            # The adapter adds the lower coordinate to the entering phase,
+            # so both prefix masks describe the same physical wheel language.
+            def prefix_response(end: int) -> int:
+                if not end:
+                    return 0
+                result = scheduler.source_projection(
+                    adapter,
+                    self._last_image,
+                    SourceImageDemand(
+                        "carry-hermite", (0, end, residue, digit, order, sigma, signed)
+                    ),
+                ).value
+                if type(result) is not int:
+                    raise RuntimeError("invalid prime Hermite projection")
+                return result
+
+            response = (prefix_response(stop) - prefix_response(lower - 1)) % 8
+        else:
+            response = scheduler.source_projection(
+                adapter,
+                self._last_image,
+                SourceImageDemand(
+                    "carry-hermite",
+                    (lower - 1, stop, residue, digit, order, sigma, signed),
+                ),
+            ).value
+            if type(response) is not int:
+                raise RuntimeError("invalid prime Hermite projection")
         # The removed descriptor factors are bounded source exceptions, not
         # acquired prime occurrences. The lower endpoint excludes 1.
         for p in factors:

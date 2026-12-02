@@ -326,3 +326,51 @@ def test_explicit_public_native_and_small_macro_before_native(
         monkeypatch.setattr(balanced_count.BalancedCountOwner, "count", forbid)
         assert rank.count_prime_interval(2, 170) == 39
         assert rank._balanced_owner is None
+
+
+def test_distinct_hermite_cuts_share_the_authenticated_prefix(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_PRIME_HERMITE_PREFIX", "1")
+    calls: list[tuple[int, int, int, int]] = []
+    original = PrimeSuccessorActionArena.carry_hermite_band
+
+    def record(
+        self: PrimeSuccessorActionArena,
+        start: int,
+        width: int,
+        phase: int,
+        s: int,
+        digit: int,
+        order: int,
+        sigma: int = 1,
+        signed: bool = False,
+        *,
+        portable: bool = False,
+    ) -> int:
+        calls.append((start, width, phase, sigma))
+        return original(
+            self, start, width, phase, s, digit, order, sigma, signed, portable=portable
+        )
+
+    monkeypatch.setattr(PrimeSuccessorActionArena, "carry_hermite_band", record)
+    with closing(
+        PrimePrefixRank(max_work=20_000_000, max_states=131072, max_stages=4096)
+    ) as rank:
+        rank.cover(169)
+        for lower in (2, 50, 80):
+            want = (
+                sum(
+                    direct_weight(1, (a - 1) // 15, 5, 1, -1, False)
+                    for a in range(lower, 170)
+                    if a % 15 == 1 and all(a % p for p in range(2, isqrt(a) + 1))
+                )
+                % 8
+            )
+            assert rank.carry_hermite_interval(lower, 170, 1, 5, 1, -1) == want
+        assert sum(width == 169 for _, width, _, _ in calls) == 1
+        assert all(start == 0 and phase == 0 for start, _, phase, _ in calls)
+        before = len(calls)
+        rank.carry_hermite_interval(50, 170, 1, 5, 1, 1)
+        assert len(calls) == before + 2
+    assert rank.dag.ledger.entries == rank.dag.ledger.nodes == 0
