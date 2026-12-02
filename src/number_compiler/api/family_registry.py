@@ -162,7 +162,7 @@ _SPECIAL_FACTOR_OPTIONS = _opts("defect") + (
             None,
             (ObservationId.NUMBER_THEORY_FACTOR,),
             value_kind=OptionValueKind.INTEGER_VECTOR,
-            help="raw predecessor bits at START,COUNT or COMPONENT,START,COUNT",
+            help="raw predecessor bits at START,COUNT pairs, optionally preceded by COMPONENT",
         ),
     ),
 )

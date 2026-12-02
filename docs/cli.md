@@ -300,10 +300,16 @@ counts from the least significant bit and the count is at most 64. Use
 `COMPONENT,START,COUNT` to select a zero-based component of a sum or
 difference. The band reports the physical predecessor word and identifies the
 sign and reflection used separately by the coefficient action.
+Supply up to four `START,COUNT` pairs in one flag to read ordered bands from
+the same checked source. An optional component precedes all the pairs. The
+combined count is charged against the output limit, and the JSON response
+places multiple results in `quotient_bands` in request order.
 
 ```sh
 number-compiler mersenne --nth 223 --no-value --info number-theory.factor \
   --factor-quotient-band 112,32 --format json
+number-compiler mersenne --nth 223 --no-value --info number-theory.factor \
+  --factor-quotient-band 96,32,128,16,111,32 --format json
 ```
 
 When built with `NUMBER_COMPILER_BUILD_NATIVE_POWER_QUOTIENT=1`, the optional

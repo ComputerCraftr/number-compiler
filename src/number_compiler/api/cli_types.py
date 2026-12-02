@@ -551,18 +551,20 @@ class SpecialObservationOptions:
             raise TypeError("ordered carry windows demand must be Boolean")
         band = self.factor_quotient_band
         if band is not None:
-            if type(band) is not tuple or len(band) not in (2, 3):
+            if type(band) is not tuple or not 2 <= len(band) <= 9:
                 raise ValueError(
-                    "--factor-quotient-band requires START,COUNT or COMPONENT,START,COUNT"
+                    "--factor-quotient-band requires one or more START,COUNT pairs, optionally preceded by COMPONENT"
                 )
             if ObservationId.NUMBER_THEORY_FACTOR not in self.info:
                 raise ValueError(
                     "--factor-quotient-band requires --info number-theory.factor"
                 )
-            if len(band) == 3:
+            if len(band) % 2:
                 require_integer(band[0], "quotient source component", 0)
-            require_integer(band[-2], "quotient band start", 0)
-            require_integer(band[-1], "quotient band length", 1, 64)
+            pairs = band[1:] if len(band) % 2 else band
+            for start, count in zip(pairs[::2], pairs[1::2], strict=True):
+                require_integer(start, "quotient band start", 0)
+                require_integer(count, "quotient band length", 1, 64)
 
 
 @dataclass(frozen=True, slots=True)

@@ -58,13 +58,17 @@ def factored_quotient_band(
     resolution: SpecialTheoremResolution,
     options: SpecialObservationOptions,
     coordinates: tuple[int, ...],
-) -> dict[str, object]:
-    """Project one raw bit word and retain its exact quotient-component identity."""
-    component = coordinates[0] if len(coordinates) == 3 else 0
-    start, count = coordinates[-2:]
+) -> list[dict[str, object]]:
+    """Project ordered raw bit bands through one issued source and reader."""
+    component = coordinates[0] if len(coordinates) % 2 else 0
+    coordinates = coordinates[1:] if len(coordinates) % 2 else coordinates
+    bands = tuple(zip(coordinates[::2], coordinates[1::2], strict=True))
     evidence = _demand_recipe(resolution, options)
     if evidence is None or evidence.source_recipe is None:
-        return {"status": "unavailable", "start": start, "count": count}
+        return [
+            {"status": "unavailable", "start": start, "count": count}
+            for start, count in bands
+        ]
     evidence.validate()
     if (
         evidence.parameter != resolution.parameter
@@ -76,8 +80,11 @@ def factored_quotient_band(
         raise ValueError("quotient band component was not issued by this factor source")
     term = terms[component]
     source = term.source
-    if start + count > source.length:
-        return {"status": "unavailable", "start": start, "count": count}
+    if all(start + count > source.length for start, count in bands):
+        return [
+            {"status": "unavailable", "start": start, "count": count}
+            for start, count in bands
+        ]
 
     from number_compiler.sequences.power_numbers.predecessor_tiles import (
         PredecessorTileReader,
@@ -86,32 +93,41 @@ def factored_quotient_band(
     ledger = ResourceLedger(
         context.compiler.max_context_nodes, context.compiler.max_cache_entries
     )
+    packets: list[dict[str, object]] = []
     with PredecessorTileReader(source, ledger) as reader:
-        packed = reader.read_band(start, count)
-    packet: dict[str, object] = {
-        "status": "available",
-        "coordinate": "raw-predecessor-lsd-first",
-        "source_component": component,
-        "source_components": len(terms),
-        "coefficient_sign": term.sign,
-        "coefficient_reflected": term.reflected,
-        "source_degree": source.degree,
-        "source_shift": source.shift,
-        "source_period": source.period_length,
-        "source_level": source.k,
-        "source_length": source.length,
-        "start": start,
-        "count": count,
-        "packed_bits": packed,
-        "work": {
-            name: value
-            for name, value in ledger.counters.items()
-            if "predecessor_" in name
-        },
-    }
-    if resolution.quotient_factor is None:
-        packet["source_acquisition"] = {
-            "products": evidence.products,
-            "source_actions": evidence.source_actions,
-        }
-    return packet
+        for start, count in bands:
+            if start + count > source.length:
+                packets.append(
+                    {"status": "unavailable", "start": start, "count": count}
+                )
+                continue
+            before = dict(ledger.counters)
+            packed = reader.read_band(start, count)
+            packet: dict[str, object] = {
+                "status": "available",
+                "coordinate": "raw-predecessor-lsd-first",
+                "source_component": component,
+                "source_components": len(terms),
+                "coefficient_sign": term.sign,
+                "coefficient_reflected": term.reflected,
+                "source_degree": source.degree,
+                "source_shift": source.shift,
+                "source_period": source.period_length,
+                "source_level": source.k,
+                "source_length": source.length,
+                "start": start,
+                "count": count,
+                "packed_bits": packed,
+                "work": {
+                    name: value - before.get(name, 0)
+                    for name, value in ledger.counters.items()
+                    if "predecessor_" in name and value != before.get(name, 0)
+                },
+            }
+            if resolution.quotient_factor is None:
+                packet["source_acquisition"] = {
+                    "products": evidence.products,
+                    "source_actions": evidence.source_actions,
+                }
+            packets.append(packet)
+    return packets

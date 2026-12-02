@@ -787,7 +787,8 @@ def observe_special(context: QueryContext, name: ObservationId) -> Packet:
         coordinates = options.factor_quotient_band
         if (
             coordinates is not None
-            and coordinates[-1] > request.presentation.max_output_bits
+            and sum(coordinates[2::2] if len(coordinates) % 2 else coordinates[1::2])
+            > request.presentation.max_output_bits
         ):
             raise ValueError("factor quotient band exceeds --max-output-bits")
         resolution = CanonicalSequenceCompiler().resolve_special_theorem(
@@ -891,7 +892,13 @@ def observe_special(context: QueryContext, name: ObservationId) -> Packet:
                 if quotient_packet is not None
                 else {}
             ),
-            **({"quotient_band": band} if band is not None else {}),
+            **(
+                {"quotient_band": band[0]}
+                if band is not None and len(band) == 1
+                else {"quotient_bands": band}
+                if band is not None
+                else {}
+            ),
             **(
                 {
                     "etale_ring_multiplications": resolution.etale_ring_multiplications,
@@ -906,6 +913,7 @@ def observe_special(context: QueryContext, name: ObservationId) -> Packet:
     if name is ObservationId.NUMBER_THEORY_PRIMALITY:
         packet = dict(special_packet)
         packet.pop("quotient_band", None)
+        packet.pop("quotient_bands", None)
         if options.ordered_carry_windows:
             if request.family is not FamilyId.FERMAT:
                 raise ValueError(

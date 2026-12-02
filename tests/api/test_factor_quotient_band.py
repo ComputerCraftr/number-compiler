@@ -57,6 +57,60 @@ def test_only_an_explicit_factor_band_opens_the_source(
     assert "factor quotient band exceeds" in capsys.readouterr().err
 
 
+def test_multiple_factor_bands_reuse_a_single_source_and_revoke_on_close(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    readers: list[PredecessorTileReader] = []
+    original = PredecessorTileReader.__init__
+
+    def record(reader: PredecessorTileReader, *args: object, **kwargs: object) -> None:
+        original(reader, *args, **kwargs)  # type: ignore[arg-type]
+        readers.append(reader)
+
+    monkeypatch.setattr(PredecessorTileReader, "__init__", record)
+    args = [
+        "mersenne",
+        "--nth",
+        "223",
+        "--no-value",
+        "--format",
+        "json",
+        "--info",
+        "number-theory.factor",
+        "--factor-quotient-band",
+        "96,32,128,16,111,32",
+    ]
+    assert main(args) == 0
+    row = json.loads(capsys.readouterr().out)["info"]["number-theory.factor"]
+    bands = row["quotient_bands"]
+    assert row["factor_witness"] == 18287 and len(readers) == 1
+    word = literal_predecessor(5, 4, 5)
+    for view in bands:
+        assert view["packed_bits"] == (word >> view["start"]) & (
+            (1 << view["count"]) - 1
+        )
+    assert bands[-1]["work"]["fermat_predecessor_tile_hits"] == 2
+    assert "fermat_predecessor_tile_builds" not in bands[-1]["work"]
+    assert "fermat_predecessor_native_calls" not in bands[-1]["work"]
+    with pytest.raises(ValueError, match="closed"):
+        readers[0].read_band(111, 32)
+    assert main([*args, "--max-output-bits", "79"]) == 2
+    assert "factor quotient band exceeds" in capsys.readouterr().err
+
+    assert main(args[:-1] + ["0,96,32,155,2,128,16"]) == 0
+    selected = json.loads(capsys.readouterr().out)["info"]["number-theory.factor"]
+    assert [view["status"] for view in selected["quotient_bands"]] == [
+        "available",
+        "unavailable",
+        "available",
+    ]
+    assert all(
+        view.get("source_component", 0) == 0 for view in selected["quotient_bands"]
+    )
+    assert main(args[:-1] + ["1,96,32,128,16"]) == 2
+    assert "component was not issued" in capsys.readouterr().err
+
+
 @pytest.mark.validation
 @pytest.mark.parametrize("mode", ("native", "pure"))
 def test_installed_factor_band_uses_the_real_source_seam(
@@ -109,3 +163,46 @@ def test_installed_factor_band_uses_the_real_source_seam(
             assert "fermat_predecessor_tile_builds" not in view["work"]
         else:
             assert "fermat_predecessor_native_calls" not in view["work"]
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_multiple_factor_bands_reuse_the_source(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    interpreter = installed_interpreter(mode)
+    env = installed_environment()
+    env["NUMBER_COMPILER_ENABLE_NATIVE_POWER_QUOTIENT"] = "1"
+    for entry in (console_command, module_command):
+        output = subprocess.run(
+            entry(
+                interpreter,
+                "mersenne",
+                "--nth",
+                "223",
+                "--no-value",
+                "--format",
+                "json",
+                "--info",
+                "number-theory.factor",
+                "--factor-quotient-band",
+                "96,32,128,16,111,32",
+            ),
+            cwd=tmp_path,
+            env=env,
+            check=True,
+            text=True,
+            capture_output=True,
+            timeout=15,
+        )
+        row = json.loads(output.stdout)["info"]["number-theory.factor"]
+        word = literal_predecessor(5, 4, 5)
+        assert row["factor_witness"] == 18287
+        for view in row["quotient_bands"]:
+            assert view["packed_bits"] == (word >> view["start"]) & (
+                (1 << view["count"]) - 1
+            )
+        final = row["quotient_bands"][-1]["work"]
+        assert final["fermat_predecessor_tile_hits"] == 2
+        assert "fermat_predecessor_tile_builds" not in final
+        assert "fermat_predecessor_native_calls" not in final
