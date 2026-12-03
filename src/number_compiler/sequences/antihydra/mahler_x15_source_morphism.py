@@ -19,6 +19,7 @@ from operator import add, mul
 from typing import TYPE_CHECKING
 
 from number_compiler.arithmetic.fields.dyadic_unit_phase import (
+    DyadicBorrowCut,
     DyadicBorrowFrontier,
     DyadicUnitPhase,
 )
@@ -418,6 +419,35 @@ class X15CarryMorphism:
             raise ValueError("dyadic borrow projection exceeds 4096 bits")
         raw_phase = DyadicUnitPhase.from_exponent(15, self.ticks, precision)
         correction_phase = DyadicUnitPhase.from_exponent(5, self.ticks, precision)
+        if positions and precision <= self.ticks:
+            # The source-issued identity makes the difference a multiple of
+            # 10**ticks. Below that boundary the two binary words agree, so
+            # one product supplies both lanes and every borrow is zero.
+            source = self.source + 1
+            reserve_bits(
+                8
+                * (
+                    precision
+                    + source.bit_length()
+                    + self.floor_correction.bit_length()
+                    + len(positions) * (2 * chunk_width + 96)
+                    + 96
+                )
+            )
+            mask = (1 << precision) - 1
+            raw = (raw_phase.multiplier_at(precision) * (source & mask)) & mask
+            chunk_mask = (1 << chunk_width) - 1
+            cuts: dict[int, DyadicBorrowCut] = {}
+            for position in set(positions):
+                chunk = (raw >> position) & chunk_mask
+                cuts[position] = DyadicBorrowCut(
+                    position, chunk_width, chunk, chunk, 0, 0, 0
+                )
+            return DyadicBorrowFrontier(
+                raw_phase,
+                correction_phase,
+                tuple(cuts[position] for position in positions),
+            )
         frontier = compute_dyadic_borrow_frontier(
             raw_phase,
             self.integer_source,

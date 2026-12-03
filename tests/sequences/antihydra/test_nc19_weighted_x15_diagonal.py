@@ -298,6 +298,42 @@ def test_x15_binary_cut_keeps_source_and_signed_borrow_boundaries() -> None:
         assert not reservations
 
 
+def test_x15_zero_binary_prefix_reuses_source_product(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with _issued(64) as (_workspace, carry, scratch):
+        morphism = carry.x15_morphism(reserve_bits=scratch.require_bits)
+        positions = (0, 19, 57, 19)
+
+        def no_second_product(*_args: object, **_kwargs: object) -> NoReturn:
+            raise AssertionError(
+                "the physical zero prefix already determines the borrow"
+            )
+
+        monkeypatch.setattr(
+            x15_module, "compute_dyadic_borrow_frontier", no_second_product
+        )
+        frontier = morphism.dyadic_borrow_frontier(
+            positions, chunk_width=7, reserve_bits=scratch.require_bits
+        )
+        assert frontier.cuts[1] is frontier.cuts[3]
+        raw = 15**64 * 8
+        correction = 5**64 * morphism.floor_correction
+        for cut in frontier.cuts:
+            mask = (1 << cut.width) - 1
+            assert cut.raw_chunk == (raw >> cut.position) & mask
+            assert cut.correction_chunk == (correction >> cut.position) & mask
+            assert cut.physical_chunk == cut.borrow_in == cut.borrow_out == 0
+
+        def refuse(_bits: int) -> NoReturn:
+            raise BlockContextBudgetExceeded("refused source span")
+
+        with pytest.raises(BlockContextBudgetExceeded, match="refused source span"):
+            morphism.dyadic_borrow_frontier(
+                positions, chunk_width=7, reserve_bits=refuse
+            )
+
+
 def test_laurent_carry_projection_is_snapshot_and_rejects_mutated_action() -> None:
     with _issued(8) as (_workspace, carry, scratch):
         projection = carry.next_laurent_carry_projection(

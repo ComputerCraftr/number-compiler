@@ -44,9 +44,28 @@ theorem antihydra_x15_dyadic_boundary_borrow:
     antihydra_physical_decimal_x15_identity[of n h]
   by simp
 
+theorem antihydra_x15_dyadic_zero_prefix:
+  assumes "cut \<le> n"
+  shows "((15::int)^n * int h) mod 2^cut =
+    ((5::int)^n * antihydra_physical_floor_correction h n) mod 2^cut"
+proof -
+  have divides_power: "(2::int)^cut dvd (10::int)^n"
+    by (rule dvd_power_le) (use assms in simp_all)
+  have divides_difference:
+    "(2::int)^cut dvd ((15::int)^n * int h -
+      (5::int)^n * antihydra_physical_floor_correction h n)"
+  proof -
+    have "(2::int)^cut dvd (10::int)^n * int (antihydra_family_orbit h n)"
+      using divides_power by simp
+    then show ?thesis
+      by (simp only: antihydra_physical_decimal_x15_identity)
+  qed
+  show ?thesis using divides_difference by (simp add: mod_eq_dvd_iff)
+qed
+
 ML \<open>
   val checked = @{thms antihydra_signed_prefix_borrow
-    antihydra_x15_dyadic_boundary_borrow};
+    antihydra_x15_dyadic_boundary_borrow antihydra_x15_dyadic_zero_prefix};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Antihydra dyadic borrow refinement depends on an oracle";
   val _ = if Thm_Deps.has_skip_proof checked
