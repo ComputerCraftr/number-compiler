@@ -6,12 +6,14 @@ from collections import deque
 from contextlib import closing
 from dataclasses import dataclass, field
 from itertools import islice
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self, TypeVar
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.radix import value_from_lsd_digits
 
 from .dyadic_residue import two_tick_aperture
+from .parent_relative_rails import RelativeRailReadout, solve_relative_rails
+from .temporal_hashlife_borders import PHYSICAL_GROWTH_CYCLES
 
 if TYPE_CHECKING:
     from .power import DoubleReverseTerm
@@ -217,8 +219,8 @@ class _IssueSeal:
 
 
 @dataclass(frozen=True, slots=True)
-class JoinedCutAction:
-    """A ledger-owned projection of one checked physical source boundary."""
+class _IssuedCutReceipt:
+    """A sealed phase word bound to one published physical source root."""
 
     _term: DoubleReverseTerm
     _root: int
@@ -231,6 +233,9 @@ class JoinedCutAction:
     _owner: int
     _retained: int
     _seal: _IssueSeal = field(repr=False, compare=False)
+    _period: int
+    _position: int
+    projection_work: tuple[int, int, int] = (0, 0, 0)
     _closed: bool = field(default=False, init=False)
     _snapshot: tuple[object, ...] | None = field(default=None, init=False, repr=False)
 
@@ -253,6 +258,9 @@ class JoinedCutAction:
             self._owner,
             self._retained,
             self._seal,
+            self._period,
+            self._position,
+            self.projection_work,
         )
 
     def _validate(self) -> None:
@@ -267,35 +275,8 @@ class JoinedCutAction:
             or current[10] is not snapshot[10]
         ):
             raise ValueError("joined cut action binding changed")
-
-    def read(self, target: int) -> JoinedCutProjection:
-        self._validate()
-        term = self._term
-        term.validate_source_binding()
-        target = require_integer(target, "joined cut target", term.generation)
-        if target.bit_length() > term.max_state_bits:
-            raise ValueError("joined cut target exceeds its query bit budget")
-        _require_completed_boundary(term, self._root, self._handle)
-        offset = target - term.generation
-        cycles, remaining = divmod(offset, 4)
-        width = self._width + 2 * cycles + sum(self._growth[:remaining])
-        if term.source_adapter.width_bits(width) > term.max_state_bits:
-            raise ValueError("joined cut exceeds its physical state-bit budget")
-        start = (offset % 1728) * 7
-        a, b, c, d, lc, hc, growth = self._labels[start : start + 7]
-        return JoinedCutProjection(
-            term.generation,
-            target,
-            width,
-            414,
-            (a, b),
-            (c, d),
-            lc,
-            hc,
-            growth,
-            self.checked_states,
-            self.checked_edges,
-        )
+        self._term.validate_source_binding()
+        _require_completed_boundary(self._term, self._root, self._handle)
 
     def close(self) -> None:
         if not self._closed:
@@ -314,13 +295,94 @@ class JoinedCutAction:
             ledger.release(owner, entries=1, nodes=retained)
             ledger.mark_disposed(owner)
 
-    def __enter__(self) -> JoinedCutAction:
-        if self._closed:
-            raise ValueError("joined cut action is closed")
+    def __enter__(self) -> Self:
+        self._validate()
         return self
 
     def __exit__(self, *_args: object) -> None:
         self.close()
+
+
+class JoinedCutAction(_IssuedCutReceipt):
+    """A ledger-owned projection of one checked physical source boundary."""
+
+    __slots__ = ()
+
+    def read(self, target: int) -> JoinedCutProjection:
+        self._validate()
+        term = self._term
+        target = require_integer(target, "joined cut target", term.generation)
+        if target.bit_length() > term.max_state_bits:
+            raise ValueError("joined cut target exceeds its query bit budget")
+        offset = target - term.generation
+        cycles, remaining = divmod(offset, 4)
+        width = self._width + 2 * cycles + sum(self._growth[:remaining])
+        if term.source_adapter.width_bits(width) > term.max_state_bits:
+            raise ValueError("joined cut exceeds its physical state-bit budget")
+        start = (offset % self._period) * 7
+        a, b, c, d, lc, hc, growth = self._labels[start : start + 7]
+        return JoinedCutProjection(
+            term.generation,
+            target,
+            width,
+            self._position,
+            (a, b),
+            (c, d),
+            lc,
+            hc,
+            growth,
+            self.checked_states,
+            self.checked_edges,
+        )
+
+
+class ParentCutGuard(_IssuedCutReceipt):
+    """An issued four-digit parent word at each protected physical phase."""
+
+    __slots__ = ()
+
+    def prepare_child_cut_1140(
+        self,
+        *,
+        max_states: int = 40000,
+        max_edges: int = 400000,
+        context: int = 11,
+    ) -> JoinedCutAction:
+        """Check every adjoining inlet and issue the selected child ports.
+
+        The parent's four source digits and the checked C0 width clock are inputs;
+        the relative graph carries only the eleven adjoining source digits.
+        """
+        self._validate()
+        term = self._term
+        max_states = require_integer(max_states, "relative states", 2, 40000)
+        max_edges = require_integer(max_edges, "relative edges", 1, 400000)
+        context = require_integer(context, "relative context", 2, _EXTRA_CONTEXT)
+        if max_states < _PERIOD or max_edges < 10 * _PERIOD:
+            raise ValueError("relative closure budget is too small")
+        nodes = max_states * (2 * context + 512) + _PERIOD * 2048
+        entries = 3 * max_states + 32 * _PERIOD
+        with term.resource_ledger.reservation(
+            term.scratch_owner, entries=entries, nodes=nodes
+        ):
+            rail, states, edges = _check_relative_child(
+                self._labels, self._growth, context, max_states, max_edges
+            )
+            self._validate()
+            return _publish_cut(
+                JoinedCutAction,
+                term,
+                self._root,
+                self._handle,
+                self._width,
+                self._growth,
+                rail.labels,
+                _PERIOD,
+                _CHILD_WIDTH - 1,
+                states,
+                edges,
+                (rail.threshold_phases, rail.parity_phases, rail.digit_phases),
+            )
 
 
 def prepare_joined_cut_415(
@@ -333,9 +395,6 @@ def prepare_joined_cut_415(
     Its phase-indexed rows are temporary and disappear before publication.
     """
     from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
-    from number_compiler.sequences.double_reverse.temporal_hashlife_borders import (
-        PHYSICAL_GROWTH_CYCLES,
-    )
 
     if type(term) is not DoubleReverseTerm:
         raise TypeError("joined cut needs its exact 2rev10 source owner")
@@ -380,37 +439,218 @@ def prepare_joined_cut_415(
                 raise ValueError("joined cut lost an ordered physical port")
         states, edges = len(closure.states), closure.checked_edges
         _require_completed_boundary(term, roots.root, roots.handle)
-        owner = term.resource_ledger.register(
-            f"joined-cut-{term.resource_ledger.owner_count}", "joined_cut_projection"
+        labels = bytes(
+            item
+            for phase in range(period)
+            for low, high, lc, hc, growth in (_joined_label(closure, phase, cut),)
+            for item in (*low, *high, lc, hc, growth)
         )
-        retained = period * 7 + 128
-        reserved = False
-        try:
-            term.resource_ledger.reserve(owner, entries=1, nodes=retained)
-            reserved = True
-            labels = bytes(
-                item
-                for phase in range(period)
-                for low, high, lc, hc, growth in (_joined_label(closure, phase, cut),)
-                for item in (*low, *high, lc, hc, growth)
-            )
-            result = JoinedCutAction(
-                term,
-                roots.root,
-                roots.handle,
-                roots.width,
-                expected_growth,
-                labels,
-                states,
-                edges,
-                owner,
-                retained,
-                _IssueSeal(_ISSUE_KEY),
-            )
-        except BaseException:
-            if reserved:
-                term.resource_ledger.release(owner, entries=1, nodes=retained)
-            term.resource_ledger.mark_disposed(owner)
-            raise
+        result = _publish_cut(
+            JoinedCutAction,
+            term,
+            roots.root,
+            roots.handle,
+            roots.width,
+            expected_growth,
+            labels,
+            period,
+            cut,
+            states,
+            edges,
+        )
         del closure, roots
         return result
+
+
+_CutReceiptT = TypeVar("_CutReceiptT", bound=_IssuedCutReceipt)
+
+
+def _publish_cut(
+    receipt: type[_CutReceiptT],
+    term: DoubleReverseTerm,
+    root: int,
+    handle: DoubleReverseSLPID,
+    width: int,
+    growth: tuple[int, ...],
+    labels: bytes,
+    period: int,
+    position: int,
+    states: int,
+    edges: int,
+    projection_work: tuple[int, int, int] = (0, 0, 0),
+) -> _CutReceiptT:
+    """Publish one compact response on its already checked source."""
+    _require_completed_boundary(term, root, handle)
+    owner = term.resource_ledger.register(
+        f"joined-cut-{term.resource_ledger.owner_count}", "joined_cut_projection"
+    )
+    retained = len(labels) + 128
+    reserved = False
+    try:
+        term.resource_ledger.reserve(owner, entries=1, nodes=retained)
+        reserved = True
+        return receipt(
+            term,
+            root,
+            handle,
+            width,
+            growth,
+            labels,
+            states,
+            edges,
+            owner,
+            retained,
+            _IssueSeal(_ISSUE_KEY),
+            period,
+            position,
+            projection_work,
+        )
+    except BaseException:
+        if reserved:
+            term.resource_ledger.release(owner, entries=1, nodes=retained)
+        term.resource_ledger.mark_disposed(owner)
+        raise
+
+
+_PERIOD = 3456
+_PARENT_CONTEXT = 1158
+_PARENT_WIDTH = 1139
+_CHILD_WIDTH = 1140
+_EXTRA_CONTEXT = 11
+
+
+def prepare_parent_cut_1139(
+    term: DoubleReverseTerm, *, max_states: int = 50000, max_edges: int = 500000
+) -> ParentCutGuard:
+    """Issue four-digit parent guards from a completed physical source."""
+    from .power import DoubleReverseTerm
+
+    if type(term) is not DoubleReverseTerm:
+        raise TypeError("relative parent needs its exact source owner")
+    if term.issued_completed_endpoint_root() is None:
+        raise ValueError("relative parent requires an already issued endpoint")
+    max_states = require_integer(max_states, "parent states", 2, 50000)
+    max_edges = require_integer(max_edges, "parent edges", 1, 500000)
+    nodes = max_states * (2 * _PARENT_CONTEXT + 512) + _PERIOD * (_PARENT_WIDTH + 128)
+    entries = 3 * max_states + 4 * _PERIOD
+    with term.resource_ledger.reservation(
+        term.scratch_owner, entries=entries, nodes=nodes
+    ):
+        roots = issued_boundary_roots(term, _PARENT_CONTEXT)
+        growth = PHYSICAL_GROWTH_CYCLES[roots.phase]
+        closure = close_reflected_boundary(
+            roots.current_low,
+            roots.following_low,
+            width=_PARENT_WIDTH,
+            period=_PERIOD,
+            max_states=max_states,
+            max_edges=max_edges,
+        )
+        if any(bit != growth[i % 4] for i, bit in enumerate(closure.physical_growth)):
+            raise ValueError("parent closure lost its physical width clock")
+        clock = b"".join(
+            word[_PARENT_WIDTH - 4 : _PARENT_WIDTH] for word in closure.suffixes
+        )
+        # The same charged source walk supplies both initial inward collars.
+        end = _PARENT_WIDTH + _EXTRA_CONTEXT
+        collars = (
+            roots.current_low[_PARENT_WIDTH:end]
+            + roots.following_low[_PARENT_WIDTH:end]
+        )
+        states, edges = len(closure.states), closure.checked_edges
+        del closure
+        return _publish_cut(
+            ParentCutGuard,
+            term,
+            roots.root,
+            roots.handle,
+            roots.width,
+            growth,
+            clock + collars,
+            _PERIOD,
+            _PARENT_WIDTH - 1,
+            states,
+            edges,
+        )
+
+
+def _check_relative_child(
+    checked: bytes,
+    growth: tuple[int, ...],
+    context: int,
+    max_states: int,
+    max_edges: int,
+) -> tuple[RelativeRailReadout, int, int]:
+    clock = tuple(checked[4 * i : 4 * i + 4] for i in range(_PERIOD))
+    border_start = 4 * _PERIOD
+    initial = (
+        checked[border_start : border_start + context],
+        checked[
+            border_start + _EXTRA_CONTEXT : border_start + _EXTRA_CONTEXT + context
+        ],
+    )
+    domains = [0] * _PERIOD
+    queue = deque(enumerate(initial))
+    seen = set(queue)
+    edges = 0
+
+    def extend(phase: int, word: bytes, exterior: int) -> bytes | None:
+        quiet = 1 - growth[phase % 4]
+        result = two_tick_aperture(
+            clock[phase][-2:] + word + bytes((exterior,)), quiet, 2 + context
+        )
+        if quiet and result[1] != clock[(phase + 2) % _PERIOD][-1]:
+            return None
+        return result[2:]
+
+    while queue:
+        phase, word = queue.popleft()
+        domains[phase] |= 1 << word[1]
+        for exterior in range(10):
+            if edges >= max_edges:
+                raise ValueError("relative closure edge budget exceeded")
+            edges += 1
+            successor = extend(phase, word, exterior)
+            if successor is None:
+                continue
+            state = ((phase + 2) % _PERIOD, successor)
+            if state not in seen:
+                if len(seen) >= max_states:
+                    raise ValueError("relative closure state budget exceeded")
+                seen.add(state)
+                queue.append(state)
+    if any(mask == 0 for mask in domains):
+        raise ValueError("relative closure omits a phase")
+    # The first digit of each two-tick successor must not depend on the
+    # unissued exterior digit; no chronological child waveform is used.
+    entries4 = [word[0] for word in initial]
+    for phase, word in enumerate(initial):
+        firsts = {
+            v[0]
+            for exterior in range(10)
+            if (v := extend(phase, word, exterior)) is not None
+        }
+        if len(firsts) != 1:
+            raise ValueError("relative entry splits across exterior inlets")
+        entries4.append(firsts.pop())
+    rail = solve_relative_rails(
+        clock, tuple(growth[i % 4] for i in range(_PERIOD)), entries4, domains
+    )
+    labels = rail.labels
+    if len(labels) != 7 * _PERIOD:
+        raise ValueError("relative rail omitted an ordered phase")
+    for phase in range(_PERIOD):
+        j = 7 * phase
+        a, b, c, d, lc, hc, bit = labels[j : j + 7]
+        nj = 7 * ((phase + 1) % _PERIOD)
+        na, nb, _, nd, _, _, ng = labels[nj : nj + 7]
+        if (
+            max(a, b, c, d) > 9
+            or lc != int(c >= 5)
+            or hc != int(b >= 5)
+            or bit != growth[phase % 4]
+            or (2 * d + lc) % 10 != (nb if ng else na)
+            or (2 * a + hc) % 10 != nd
+        ):
+            raise ValueError("relative rail lost a physical ordered port")
+    return rail, len(seen), edges
