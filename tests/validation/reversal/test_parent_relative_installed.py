@@ -18,3 +18,8 @@ def test_installed_parent_relative_action(mode: Literal["native", "pure"]) -> No
 
 def test_installed_parent_relative_refuses_earlier_anchor() -> None:
     run_installed_wheel_fixture(_FIXTURE, "native", "earlier-anchor")
+
+
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_shared_band(mode: Literal["native", "pure"]) -> None:
+    run_installed_wheel_fixture(_FIXTURE, mode, "shared-band")

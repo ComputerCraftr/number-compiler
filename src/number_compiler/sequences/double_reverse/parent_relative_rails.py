@@ -28,10 +28,10 @@ def _threshold(digit: int) -> int:
 
 
 def _cell(a: int, b: int, c: int) -> int:
-    return _cell_with_carry(a, b, _threshold(c))
+    return relative_cell_with_carry(a, b, _threshold(c))
 
 
-def _cell_with_carry(a: int, b: int, carry: int) -> int:
+def relative_cell_with_carry(a: int, b: int, carry: int) -> int:
     return (4 * b + 2 * carry + _threshold(2 * (a % 5) + _threshold(b))) % 10
 
 
@@ -40,14 +40,16 @@ def _parent_digit(word: bytes, inward: int) -> int:
     return _cell(
         _cell(a, b, c),
         _cell(b, c, d),
-        _cell_with_carry(c, d, inward),
+        relative_cell_with_carry(c, d, inward),
     )
 
 
 def _next_digit(word: bytes, port: int) -> int:
     _, b, c, d = word
     inward, following = divmod(port, 2)
-    return _cell_with_carry(_cell(b, c, d), _cell_with_carry(c, d, inward), following)
+    return relative_cell_with_carry(
+        _cell(b, c, d), relative_cell_with_carry(c, d, inward), following
+    )
 
 
 def _inlet_port(parent_digit: int, digit: int, exterior: int) -> int:

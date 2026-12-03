@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from collections import deque
-from contextlib import closing
+from collections.abc import Generator
+from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from itertools import islice
 from typing import TYPE_CHECKING, Self, TypeVar
@@ -13,6 +14,24 @@ from number_compiler.arithmetic.fields.radix import value_from_lsd_digits
 
 from .dyadic_residue import two_tick_aperture
 from .parent_relative_rails import RelativeRailReadout, solve_relative_rails
+from .shared_band_compiler import (
+    BAND as _BAND,
+)
+from .shared_band_compiler import (
+    CONTEXT as _BAND_CONTEXT,
+)
+from .shared_band_compiler import (
+    PARENT_WIDTH as _PARENT_WIDTH,
+)
+from .shared_band_compiler import (
+    PERIOD as _PERIOD,
+)
+from .shared_band_compiler import (
+    TRAIN as _TRAIN,
+)
+from .shared_band_compiler import (
+    compile_shared_band,
+)
 from .temporal_hashlife_borders import PHYSICAL_GROWTH_CYCLES
 
 if TYPE_CHECKING:
@@ -278,6 +297,19 @@ class _IssuedCutReceipt:
         self._term.validate_source_binding()
         _require_completed_boundary(self._term, self._root, self._handle)
 
+    def _target_width(self, target: int) -> tuple[int, int, int]:
+        self._validate()
+        term = self._term
+        target = require_integer(target, "joined cut target", term.generation)
+        if target.bit_length() > term.max_state_bits:
+            raise ValueError("joined cut target exceeds its query bit budget")
+        offset = target - term.generation
+        cycles, remaining = divmod(offset, 4)
+        width = self._width + 2 * cycles + sum(self._growth[:remaining])
+        if term.source_adapter.width_bits(width) > term.max_state_bits:
+            raise ValueError("joined cut exceeds its physical state-bit budget")
+        return target, offset, width
+
     def close(self) -> None:
         if not self._closed:
             snapshot = self._snapshot
@@ -309,16 +341,8 @@ class JoinedCutAction(_IssuedCutReceipt):
     __slots__ = ()
 
     def read(self, target: int) -> JoinedCutProjection:
-        self._validate()
+        target, offset, width = self._target_width(target)
         term = self._term
-        target = require_integer(target, "joined cut target", term.generation)
-        if target.bit_length() > term.max_state_bits:
-            raise ValueError("joined cut target exceeds its query bit budget")
-        offset = target - term.generation
-        cycles, remaining = divmod(offset, 4)
-        width = self._width + 2 * cycles + sum(self._growth[:remaining])
-        if term.source_adapter.width_bits(width) > term.max_state_bits:
-            raise ValueError("joined cut exceeds its physical state-bit budget")
         start = (offset % self._period) * 7
         a, b, c, d, lc, hc, growth = self._labels[start : start + 7]
         return JoinedCutProjection(
@@ -512,17 +536,17 @@ def _publish_cut(
         raise
 
 
-_PERIOD = 3456
 _PARENT_CONTEXT = 1158
-_PARENT_WIDTH = 1139
 _CHILD_WIDTH = 1140
 _EXTRA_CONTEXT = 11
 
 
-def prepare_parent_cut_1139(
-    term: DoubleReverseTerm, *, max_states: int = 50000, max_edges: int = 500000
-) -> ParentCutGuard:
-    """Issue four-digit parent guards from a completed physical source."""
+@contextmanager
+def _checked_parent_boundary(
+    term: DoubleReverseTerm, context: int, max_states: int, max_edges: int
+) -> Generator[
+    tuple[IssuedBoundaryRoots, tuple[int, ...], ReflectedBoundaryClosure], None, None
+]:
     from .power import DoubleReverseTerm
 
     if type(term) is not DoubleReverseTerm:
@@ -531,12 +555,17 @@ def prepare_parent_cut_1139(
         raise ValueError("relative parent requires an already issued endpoint")
     max_states = require_integer(max_states, "parent states", 2, 50000)
     max_edges = require_integer(max_edges, "parent edges", 1, 500000)
-    nodes = max_states * (2 * _PARENT_CONTEXT + 512) + _PERIOD * (_PARENT_WIDTH + 128)
+    # A full parent receipt needs every phase and ten exterior checks at each.
+    if max_states < _PERIOD:
+        raise ValueError("reflected closure state budget exceeded")
+    if max_edges < 10 * _PERIOD:
+        raise ValueError("reflected closure edge budget exceeded")
+    nodes = max_states * (2 * context + 512) + _PERIOD * (_PARENT_WIDTH + 128)
     entries = 3 * max_states + 4 * _PERIOD
     with term.resource_ledger.reservation(
         term.scratch_owner, entries=entries, nodes=nodes
     ):
-        roots = issued_boundary_roots(term, _PARENT_CONTEXT)
+        roots = issued_boundary_roots(term, context)
         growth = PHYSICAL_GROWTH_CYCLES[roots.phase]
         closure = close_reflected_boundary(
             roots.current_low,
@@ -548,6 +577,18 @@ def prepare_parent_cut_1139(
         )
         if any(bit != growth[i % 4] for i, bit in enumerate(closure.physical_growth)):
             raise ValueError("parent closure lost its physical width clock")
+        yield roots, growth, closure
+
+
+def prepare_parent_cut_1139(
+    term: DoubleReverseTerm, *, max_states: int = 50000, max_edges: int = 500000
+) -> ParentCutGuard:
+    """Issue four-digit parent guards from a completed physical source."""
+    with _checked_parent_boundary(term, _PARENT_CONTEXT, max_states, max_edges) as (
+        roots,
+        growth,
+        closure,
+    ):
         clock = b"".join(
             word[_PARENT_WIDTH - 4 : _PARENT_WIDTH] for word in closure.suffixes
         )
@@ -654,3 +695,141 @@ def _check_relative_child(
         ):
             raise ValueError("relative rail lost a physical ordered port")
     return rail, len(seen), edges
+
+
+@dataclass(frozen=True, slots=True)
+class BandPhaseProjection:
+    """Ordered ports at a certified phase, without physical-width authority."""
+
+    phase: int
+    position: int
+    low_pair: tuple[int, int]
+    high_pair: tuple[int, int]
+    low_incoming_carry: int
+    high_incoming_carry: int
+    growth: int
+
+
+class SharedBandAction(_IssuedCutReceipt):
+    """Indexed ordered responses on a checked, source-issued band."""
+
+    __slots__ = ()
+
+    def read_phase(self, offset: int, position: int) -> BandPhaseProjection:
+        self._validate()
+        offset = require_integer(offset, "band phase offset", 0)
+        if offset.bit_length() > self._term.max_state_bits:
+            raise ValueError("band phase exceeds its query bit budget")
+        return self._project_phase(offset, position)
+
+    def _project_phase(self, offset: int, position: int) -> BandPhaseProjection:
+        position = require_integer(
+            position, "band position", _PARENT_WIDTH, _PARENT_WIDTH + _BAND - 1
+        )
+        phase = offset % self._period
+        i = position - _PARENT_WIDTH
+        start = (_TRAIN + 1) * phase
+        following = (_TRAIN + 1) * ((phase + 1) % self._period)
+        low = self._labels[start : start + _TRAIN + 1]
+        high = self._labels[following : following + _TRAIN + 1]
+        growth = self._growth[phase % 4]
+        a, b = low[i + 1 - growth], low[i + 2 - growth]
+        c = high[i] // 2 + 5 * (high[i + 1] % 2)
+        d = high[i + 1] // 2 + 5 * (high[i + 2] % 2)
+        return BandPhaseProjection(
+            phase, position, (a, b), (c, d), int(c >= 5), int(b >= 5), growth
+        )
+
+    def read(self, target: int, position: int) -> JoinedCutProjection:
+        target, offset, width = self._target_width(target)
+        response = self._project_phase(offset, position)
+        return JoinedCutProjection(
+            self._term.generation,
+            target,
+            width,
+            position,
+            response.low_pair,
+            response.high_pair,
+            response.low_incoming_carry,
+            response.high_incoming_carry,
+            response.growth,
+            self.checked_states,
+            self.checked_edges,
+        )
+
+
+class SharedBandParent(_IssuedCutReceipt):
+    """Source-issued parent guard and a checked single exterior selector."""
+
+    __slots__ = ()
+
+    def prepare_band(self) -> SharedBandAction:
+        self._validate()
+        term = self._term
+        # Bound the simultaneous rail arrays, row words and output before allocation.
+        nodes = _PERIOD * 512
+        entries = _PERIOD * 8
+        with term.resource_ledger.reservation(
+            term.scratch_owner, entries=entries, nodes=nodes
+        ):
+            labels = compile_shared_band(self._labels, self._growth)
+            self._validate()
+            return _publish_cut(
+                SharedBandAction,
+                term,
+                self._root,
+                self._handle,
+                self._width,
+                self._growth,
+                labels,
+                _PERIOD,
+                _PARENT_WIDTH,
+                self.checked_states,
+                self.checked_edges,
+            )
+
+
+def prepare_shared_band_parent(
+    term: DoubleReverseTerm, *, max_states: int = 50000, max_edges: int = 500000
+) -> SharedBandParent:
+    """Check the complete parent boundary and select the shared outer bit."""
+    context = _PARENT_WIDTH + _BAND_CONTEXT
+    with _checked_parent_boundary(term, context, max_states, max_edges) as (
+        roots,
+        growth,
+        closure,
+    ):
+        selectors = bytearray([2] * _PERIOD)
+        for phase, word in closure.states:
+            if growth[phase % 4] == 0:
+                bit = int(word[_PARENT_WIDTH + _TRAIN] >= 5)
+                if selectors[phase] != 2 and selectors[phase] != bit:
+                    raise ValueError(
+                        "shared exterior selector splits at a returning phase"
+                    )
+                selectors[phase] = bit
+        if any(selectors[i] == 2 for i in range(_PERIOD) if growth[i % 4] == 0):
+            raise ValueError("shared exterior selector omits a quiet phase")
+        parent = b"".join(
+            word[_PARENT_WIDTH - 4 : _PARENT_WIDTH] for word in closure.suffixes
+        )
+        initial = (
+            roots.current_low[_PARENT_WIDTH:context]
+            + roots.following_low[_PARENT_WIDTH:context]
+        )
+        labels = parent + bytes(selectors) + initial
+        states, edges = len(closure.states), closure.checked_edges
+        del closure
+        return _publish_cut(
+            SharedBandParent,
+            term,
+            roots.root,
+            roots.handle,
+            roots.width,
+            growth,
+            labels,
+            _PERIOD,
+            _PARENT_WIDTH,
+            states,
+            edges,
+        )

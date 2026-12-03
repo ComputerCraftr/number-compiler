@@ -85,6 +85,68 @@ lemma double_reverse_relative_reflected_parity:
     (2::nat) div 2 + 5 * (9 mod 2) = 6"
   by (simp add: threshold5_digit_def)
 
+text \<open>In a protected no-growth sweep only the outermost selected
+column asks for the inward threshold outside the shared band. The
+following growth sweep reads that band's emitted digits, including
+their carries and residues, in physical order.\<close>
+
+definition double_reverse_shared_cell ::
+    "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "double_reverse_shared_cell a b s =
+    (4*b + threshold5_digit (2*(a mod 5) + threshold5_digit b) + 2*s) mod 10"
+
+lemma double_reverse_shared_cell_exact:
+  "double_reverse_shared_cell a b (threshold5_digit c) =
+    double_reverse_relative_cell a b c"
+  by (simp add: double_reverse_shared_cell_def double_reverse_relative_cell_def
+      algebra_simps)
+
+lemma double_reverse_shared_selector_residue:
+  assumes "s < 2"
+  shows "(double_reverse_shared_cell a b s + 10 -
+    double_reverse_shared_cell a b 0) mod 10 = 2*s"
+proof -
+  have shift: "\<And>x::nat. (((x+2*s) mod 10) + 10 - x mod 10) mod 10 = 2*s"
+  proof -
+    fix x :: nat
+    have residues: "x mod 10 = 0 \<or> x mod 10 = 1 \<or> x mod 10 = 2 \<or>
+      x mod 10 = 3 \<or> x mod 10 = 4 \<or> x mod 10 = 5 \<or> x mod 10 = 6 \<or>
+      x mod 10 = 7 \<or> x mod 10 = 8 \<or> x mod 10 = 9"
+      by arith
+    have bits: "s = 0 \<or> s = 1" using assms by arith
+    have reduce: "(x+2*s) mod 10 = ((x mod 10)+2*s) mod 10"
+      by (simp add: mod_add_left_eq)
+    show "(((x+2*s) mod 10) + 10 - x mod 10) mod 10 = 2*s"
+      unfolding reduce using residues bits by auto
+  qed
+  show ?thesis unfolding double_reverse_shared_cell_def
+    using shift by simp
+qed
+
+lemma double_reverse_shared_quiet:
+  "double_reverse_relative_sweep 1 row i =
+    double_reverse_shared_cell (row (i-1)) (row i) (threshold5_digit (row (i+1)))"
+  by (simp add: double_reverse_relative_sweep_def double_reverse_shared_cell_exact)
+
+lemma double_reverse_shared_growth:
+  "double_reverse_relative_sweep 0 row i =
+    double_reverse_shared_cell (row (i-2)) (row (i-1)) (threshold5_digit (row i))"
+  by (simp add: double_reverse_relative_sweep_def double_reverse_shared_cell_exact)
+
+lemma double_reverse_shared_outer_threshold:
+  assumes "\<And>j. j \<in> {i-1, i} \<Longrightarrow> row j = shadow j"
+    and "threshold5_digit (row (i+1)) = threshold5_digit (shadow (i+1))"
+  shows "double_reverse_relative_sweep 1 row i =
+    double_reverse_relative_sweep 1 shadow i"
+  using assms by (simp add: double_reverse_shared_quiet)
+
+lemma double_reverse_shared_reset_keeps_digit:
+  "map (\<lambda>(b,s). double_reverse_shared_cell 7 b s)
+    [(3,0),(3,1),(5,0),(5,1)] = [2,4,1,3] \<and>
+    map (\<lambda>(b,s). threshold5_digit (double_reverse_shared_cell 7 b s))
+    [(3,0),(3,1),(5,0),(5,1)] = [0,0,0,0]"
+  by (simp add: double_reverse_shared_cell_def threshold5_digit_def)
+
 ML \<open>
   val checked = @{thms double_reverse_joined_border_digit_readout
     double_reverse_relative_quiet_parent_receiving
@@ -93,7 +155,11 @@ ML \<open>
     double_reverse_relative_exterior_rep
     double_reverse_relative_parent_guard
     double_reverse_relative_rail_refines_four
-    double_reverse_relative_reflected_parity};
+    double_reverse_relative_reflected_parity
+    double_reverse_shared_cell_exact
+    double_reverse_shared_selector_residue
+    double_reverse_shared_quiet double_reverse_shared_growth
+    double_reverse_shared_outer_threshold double_reverse_shared_reset_keeps_digit};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Parent-relative border refinement depends on an oracle";
   val _ = if Thm_Deps.has_skip_proof checked then

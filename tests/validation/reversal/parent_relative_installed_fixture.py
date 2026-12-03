@@ -1,4 +1,4 @@
-"""Check the installed cut-1140 issuer against literal reflected multiplication."""
+"""Check installed reflected cut issuers against literal multiplication."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from unittest.mock import patch
 
 from number_compiler.resources.metric_keys import double_reverse as keys
+from number_compiler.resources.metric_keys.native_reverse import NATIVE_DIAGONAL_TILES
 from number_compiler.sequences.double_reverse.parent_relative_rails import (
     RelativeRailReadout,
     solve_relative_rails,
@@ -17,56 +18,92 @@ from number_compiler.sequences.double_reverse.parent_relative_rails import (
 from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
 from number_compiler.sequences.double_reverse.reflected_boundary_return import (
     prepare_parent_cut_1139,
+    prepare_shared_band_parent,
 )
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Sequence
 
     from number_compiler.sequences.double_reverse.reflected_boundary_return import (
+        BandPhaseProjection,
         JoinedCutAction,
+        JoinedCutProjection,
+        SharedBandAction,
     )
 
 _ANCHOR = 30763
 _PERIOD = 3456
 _CUT = 1140
 _STATE_BITS = 65536
+_SHARED_ANCHOR = 34148
+_SHARED_STATE_BITS = 81920
+_POSITIONS = range(1139, 1150)
+_RESET_WITNESS = 30773
 _EVEN_EMISSIONS = bytes((2 * digit) % 10 for digit in range(256))
 _CARRY_OUTLETS = bytes((2 * digit) // 10 if digit < 10 else 0 for digit in range(256))
 
 
-def _literal_rows(anchor: int, end: int) -> dict[int, tuple[int, bytes]]:
-    """Multiply the reversed row, directly emitting each physical digit."""
+def _literal_step(row: bytes) -> bytes:
+    # Work in multiplication order, then put the new row back in line order.
+    raw_digits = row.translate(_EVEN_EMISSIONS)
+    inlets = b"\0" + row[:-1].translate(_CARRY_OUTLETS)
+    emitted = (int.from_bytes(raw_digits) + int.from_bytes(inlets)).to_bytes(len(row))
+    return (bytes((row[-1] // 5,)) + emitted[::-1]).lstrip(b"\0") or b"\0"
+
+
+def _literal_stream(end: int) -> Generator[tuple[int, bytes, int], None, None]:
     row = b"\x01"
-    result: dict[int, tuple[int, bytes]] = {}
     for tick in range(end):
-        # Work in multiplication order, then put the new row back in line order.
-        raw_digits = row.translate(_EVEN_EMISSIONS)
-        inlets = b"\0" + row[:-1].translate(_CARRY_OUTLETS)
-        emitted = (int.from_bytes(raw_digits) + int.from_bytes(inlets)).to_bytes(
-            len(row)
-        )
-        following = (bytes((row[-1] // 5,)) + emitted[::-1]).lstrip(b"\0") or b"\0"
-        if tick >= anchor:
-            growth = len(following) - len(row)
-            high_left, high_right = row[_CUT - 2 : _CUT]
-            low_left = row[growth - _CUT]
-            low_right = row[growth - _CUT - 1]
-            result[tick] = (
-                len(row),
-                bytes(
-                    (
-                        low_left,
-                        low_right,
-                        high_left,
-                        high_right,
-                        high_left // 5,
-                        low_right // 5,
-                        growth,
-                    )
-                ),
-            )
+        following = _literal_step(row)
+        yield tick, row, len(following) - len(row)
         row = following
-    return result
+
+
+def _literal_label(row: bytes, growth: int, position: int) -> bytes:
+    low_left, low_right = row[growth - position - 1], row[growth - position - 2]
+    high_left, high_right = row[position - 1 : position + 1]
+    return bytes(
+        (
+            low_left,
+            low_right,
+            high_left,
+            high_right,
+            high_left // 5,
+            low_right // 5,
+            growth,
+        )
+    )
+
+
+def _literal_rows(anchor: int, end: int) -> dict[int, tuple[int, bytes]]:
+    return {
+        tick: (len(row), _literal_label(row, growth, _CUT - 1))
+        for tick, row, growth in _literal_stream(end)
+        if tick >= anchor
+    }
+
+
+def _endpoint_budget(
+    term: DoubleReverseTerm,
+    mode: str,
+    work_key: str = keys.DOUBLE_REVERSE_NATIVE_DENSE_ENDPOINTS,
+) -> tuple[int, int]:
+    term.prepare_endpoint()
+    ledger = term.resource_ledger
+    assert bool(ledger.counters.get(work_key, 0)) == (mode == "native")
+    return ledger.nodes, ledger.entries
+
+
+def _label_bytes(label: JoinedCutProjection | BandPhaseProjection) -> bytes:
+    return bytes(
+        (
+            *label.low_pair,
+            *label.high_pair,
+            label.low_incoming_carry,
+            label.high_incoming_carry,
+            label.growth,
+        )
+    )
 
 
 @contextmanager
@@ -88,18 +125,7 @@ def _compare(action: JoinedCutAction, literal: dict[int, tuple[int, bytes]]) -> 
             width,
             _CUT - 1,
         )
-        assert (
-            bytes(
-                (
-                    *label.low_pair,
-                    *label.high_pair,
-                    label.low_incoming_carry,
-                    label.high_incoming_carry,
-                    label.growth,
-                )
-            )
-            == digits
-        )
+        assert _label_bytes(label) == digits
 
 
 def _ambiguous_parity(
@@ -130,12 +156,8 @@ def _selected_source(mode: str) -> None:
     ) as term:
         with _refusal("issued endpoint"):
             prepare_parent_cut_1139(term)
-        term.prepare_endpoint()
+        before = _endpoint_budget(term, mode)
         ledger = term.resource_ledger
-        before = ledger.nodes, ledger.entries
-        assert bool(
-            ledger.counters.get(keys.DOUBLE_REVERSE_NATIVE_DENSE_ENDPOINTS, 0)
-        ) == (mode == "native")
         with patch.object(
             DoubleReverseTerm,
             "prepare_endpoint",
@@ -214,12 +236,128 @@ def _earlier_anchor() -> None:
         assert (ledger.nodes, ledger.entries) == before
 
 
+def _check_output_bearing_reset(row: bytes) -> None:
+    # The outer input changes the next digit even when both outlets stay low.
+    assert row[-1143:-1140] == bytes((1, 3, 7))
+    changed = bytearray(row)
+    changed[-1143] = 6
+    digits = tuple(
+        _literal_step(_literal_step(candidate))[-1142]
+        for candidate in (row, bytes(changed))
+    )
+    assert digits == (2, 4)
+    assert (digits[0] // 5, digits[1] // 5) == (0, 0)
+
+
+def _shared_expected() -> list[tuple[int, tuple[bytes, ...]]]:
+    expected: list[tuple[int, tuple[bytes, ...]]] = []
+    for tick, row, growth in _literal_stream(_SHARED_ANCHOR + 2 * _PERIOD):
+        if tick == _RESET_WITNESS:
+            _check_output_bearing_reset(row)
+        if tick >= _SHARED_ANCHOR:
+            expected.append(
+                (
+                    len(row),
+                    tuple(_literal_label(row, growth, pos) for pos in _POSITIONS),
+                )
+            )
+    return expected
+
+
+def _compare_shared(
+    band: SharedBandAction, expected: list[tuple[int, tuple[bytes, ...]]]
+) -> None:
+    for offset, (width, labels) in enumerate(expected):
+        tick = _SHARED_ANCHOR + offset
+        for position, label in zip(_POSITIONS, labels, strict=True):
+            result = band.read(tick, position)
+            assert (result.generation, result.width, result.position) == (
+                tick,
+                width,
+                position,
+            )
+            assert _label_bytes(result) == label
+    far = 2**4096
+    phase = far % _PERIOD
+    phase_result = band.read_phase(far, _POSITIONS[-1])
+    assert (phase_result.phase, phase_result.position) == (phase, _POSITIONS[-1])
+    assert _label_bytes(phase_result) == expected[phase][1][-1]
+    with _refusal("state-bit budget"):
+        band.read(_SHARED_ANCHOR + far, _POSITIONS[-1])
+    with _refusal("band position"):
+        band.read_phase(0, _POSITIONS.stop)
+
+
+def _selected_shared_band(mode: str) -> None:
+    expected = _shared_expected()
+    with DoubleReverseTerm(
+        1, _SHARED_ANCHOR, max_steps=_SHARED_ANCHOR, max_state_bits=_SHARED_STATE_BITS
+    ) as term:
+        with _refusal("issued endpoint"):
+            prepare_shared_band_parent(term)
+        before = _endpoint_budget(term, mode, NATIVE_DIAGONAL_TILES)
+        ledger = term.resource_ledger
+        with _refusal("edge budget"):
+            prepare_shared_band_parent(term, max_edges=1)
+        assert (ledger.nodes, ledger.entries) == before
+        with (
+            prepare_shared_band_parent(term) as parent,
+            patch.object(
+                DoubleReverseTerm,
+                "issued_symbols",
+                side_effect=AssertionError("reopened the shared source collar"),
+            ),
+            patch.object(
+                DoubleReverseTerm,
+                "prepare_endpoint",
+                side_effect=AssertionError("replayed the shared source"),
+            ),
+        ):
+            assert (parent.checked_states, parent.checked_edges) == (32250, 322500)
+            if mode == "native":
+                labels: object = object.__getattribute__(parent, "_labels")
+                assert isinstance(labels, bytes)
+                # Flip the first quiet selector, then restore the issued word.
+                index = 4 * _PERIOD + 1
+                changed = (
+                    labels[:index] + bytes((labels[index] ^ 1,)) + labels[index + 1 :]
+                )
+                object.__setattr__(parent, "_labels", changed)
+                try:
+                    with _refusal("binding changed"):
+                        parent.prepare_band()
+                finally:
+                    object.__setattr__(parent, "_labels", labels)
+            band = parent.prepare_band()
+        with (
+            band,
+            patch.object(
+                DoubleReverseTerm,
+                "issued_symbols",
+                side_effect=AssertionError("reopened the readout collar"),
+            ),
+            patch.object(
+                DoubleReverseTerm,
+                "prepare_endpoint",
+                side_effect=AssertionError("replayed the readout source"),
+            ),
+        ):
+            _compare_shared(band, expected)
+            with patch.object(type(term.temporal_engine), "root_of", return_value=-1):
+                with _refusal("retired"):
+                    band.read_phase(0, _POSITIONS[0])
+        assert (ledger.nodes, ledger.entries) == before
+
+
 if __name__ == "__main__":
     mode = sys.argv[1]
     if mode == "native":
         os.environ["NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY"] = "1"
         os.environ["NUMBER_COMPILER_ENABLE_REV10_DENSE"] = "1"
-    if len(sys.argv) > 2 and sys.argv[2] == "earlier-anchor":
+    case = sys.argv[2] if len(sys.argv) > 2 else "single-cut"
+    if case == "earlier-anchor":
         _earlier_anchor()
+    elif case == "shared-band":
+        _selected_shared_band(mode)
     else:
         _selected_source(mode)
