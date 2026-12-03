@@ -51,6 +51,15 @@ def _front_term(
     return NumberCompiler(shared_cache=False).project(query)
 
 
+def _check_band_work(
+    term: ProjectedNumberTerm, start: int, expected: tuple[int, ...]
+) -> dict[str, int]:
+    assert term.read_digit_band(start, len(expected)) == expected
+    metrics = term.execution_metrics()
+    assert metrics is not None
+    return dict(metrics.construction.reflected_strip_work or ())
+
+
 @pytest.mark.parametrize("multiplier", (2, 5))
 @pytest.mark.parametrize("stations", (3, 4, 5, 6))
 def test_physical_front_carries_into_later_stations(
@@ -83,10 +92,8 @@ def test_repeated_front_reaches_the_physical_band_consumer(
     row, origin = literal_staircase_row(seed, multiplier, pairs)
     start = 606 + 2 * pairs - origin
     term = _front_term(seed, multiplier, pairs, monkeypatch)
-    assert term.read_digit_band(start, 10) == tuple(map(int, row[start : start + 10]))
-    metrics = term.execution_metrics()
-    assert metrics is not None
-    work = dict(metrics.construction.reflected_strip_work or ())
+    expected = tuple(map(int, row[start : start + 10]))
+    work = _check_band_work(term, start, expected)
     assert work["front_admissions"] == 1
     assert work["front_band_hits"] == 1
 
@@ -104,10 +111,8 @@ def test_mutated_third_station_uses_the_exact_bounded_fallback(multiplier: int) 
     query_type = DoubleReverseTermQuery if multiplier == 2 else FiveReverseTermQuery
     query = query_type(2 * pairs, seed=seed, max_state_bits=10000)
     term = NumberCompiler(shared_cache=False).project(query)
-    assert term.read_digit_band(start, 10) == tuple(map(int, row[start : start + 10]))
-    metrics = term.execution_metrics()
-    assert metrics is not None
-    work = dict(metrics.construction.reflected_strip_work or ())
+    expected = tuple(map(int, row[start : start + 10]))
+    work = _check_band_work(term, start, expected)
     assert "front_admissions" not in work
 
 
@@ -124,10 +129,7 @@ def test_wide_front_band_keeps_order_across_background_and_stations(
     expected = tuple(map(int, row[start : start + count]))
     assert len(expected) == count
     term = _front_term(seed, multiplier, pairs, monkeypatch)
-    assert term.read_digit_band(start, count) == expected
-    metrics = term.execution_metrics()
-    assert metrics is not None
-    work = dict(metrics.construction.reflected_strip_work or ())
+    work = _check_band_work(term, start, expected)
     assert work["front_band_hits"] == 1
     assert work["front_admissions"] == 1
 
@@ -143,12 +145,8 @@ def test_wide_front_band_clips_each_ordered_station(
     start = 606 + 2 * pairs - origin + offset
     count = 258
     term = _front_term(seed, multiplier, pairs, monkeypatch)
-    assert term.read_digit_band(start, count) == tuple(
-        map(int, row[start : start + count])
-    )
-    metrics = term.execution_metrics()
-    assert metrics is not None
-    assert dict(metrics.construction.reflected_strip_work or ())["front_band_hits"] == 1
+    expected = tuple(map(int, row[start : start + count]))
+    assert _check_band_work(term, start, expected)["front_band_hits"] == 1
 
 
 def test_five_front_requires_the_leading_port_for_selected_width() -> None:
