@@ -281,7 +281,7 @@ class XorRev8Term:
     def read_hermite_band(self, start: int, count: int) -> tuple[int, int]:
         """Read the signed order-two output jet from an issued physical source."""
         from number_compiler.arithmetic.polynomials.primary_jet import (
-            primary_jet_from_digits,
+            primary_jet_pair,
         )
 
         start = require_integer(start, "digit coordinate", 0)
@@ -301,8 +301,7 @@ class XorRev8Term:
                     digits = source.band(
                         self.query.index, start, count, self.resource_ledger
                     )
-                    result = primary_jet_from_digits(digits, degree=2, modulus=16)
-                    return result.jet[0], result.jet[1]
+                    return primary_jet_pair(digits, 16)
             if self.query.index == 0 or self.query.seed == 0:
                 assert self._value is not None
                 with self.resource_ledger.reservation(
@@ -310,12 +309,8 @@ class XorRev8Term:
                 ):
                     width = (self._value.bit_length() + 2) // 3
                     value = self._value >> (3 * start) if start < width else 0
-                    result = primary_jet_from_digits(
-                        tuple((value >> (3 * i)) & 7 for i in range(count)),
-                        degree=2,
-                        modulus=16,
-                    )
-                    return result.jet[0], result.jet[1]
+                    digits = tuple((value >> (3 * i)) & 7 for i in range(count))
+                    return primary_jet_pair(digits, 16)
             spatial = self._spatial_word()
             if spatial is None:
                 raise BlockContextBudgetExceeded(

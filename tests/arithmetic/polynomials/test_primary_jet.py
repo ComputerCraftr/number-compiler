@@ -11,6 +11,7 @@ from number_compiler.arithmetic.polynomials.primary_jet import (
     PrimaryJetBlock,
     primary_jet_from_digits,
     primary_jet_from_runs,
+    primary_jet_pair,
 )
 
 
@@ -33,6 +34,18 @@ def test_primary_jet_rle_equals_expanded_reverse_add_coordinate() -> None:
     assert explicit.jet == powered.jet == zplus1_jet(digits, 4, 32)
     assert explicit.power == powered.power
     assert powered.length == len(digits)
+
+
+@pytest.mark.parametrize("digits", ((), (7,), (0, 2, -5, 6, 0)))
+@pytest.mark.parametrize("modulus", (5, 16, 25))
+def test_primary_jet_pair_reads_ordered_signed_coefficients(
+    digits: tuple[int, ...], modulus: int
+) -> None:
+    expected = (
+        sum((-1) ** i * digit for i, digit in enumerate(digits)) % modulus,
+        sum(-i * (-1) ** i * digit for i, digit in enumerate(digits)) % modulus,
+    )
+    assert primary_jet_pair(digits, modulus) == expected
 
 
 def test_primary_jet_long_run_construction_is_logarithmic_not_one_node_per_digit() -> (

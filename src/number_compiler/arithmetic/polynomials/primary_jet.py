@@ -205,6 +205,17 @@ def primary_jet_from_digits(
     return out
 
 
+def primary_jet_pair(digits_lsf: Sequence[int], modulus: int) -> tuple[int, int]:
+    """Read the constant and linear coefficients at z = -1 + X."""
+    if modulus <= 1:
+        raise ValueError("primary jet modulus must exceed one")
+    value = slope = 0
+    for digit in reversed(digits_lsf):
+        # Prepending a digit applies d + (X - 1) times the previous jet.
+        value, slope = digit - value, value - slope
+    return value % modulus, slope % modulus
+
+
 def primary_jet_from_runs(
     runs_lsf: Iterable[tuple[int, int]], *, degree: int = 4, modulus: int = 32
 ) -> PrimaryJetBlock:

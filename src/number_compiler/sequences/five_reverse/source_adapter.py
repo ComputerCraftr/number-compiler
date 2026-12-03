@@ -265,11 +265,10 @@ class FiveReverseSourceAdapter:
                 if band is None:
                     return None
                 from number_compiler.arithmetic.polynomials.primary_jet import (
-                    primary_jet_from_digits,
+                    primary_jet_pair,
                 )
 
-                jet = primary_jet_from_digits(band, degree=2, modulus=16)
-                return jet.jet[0], jet.jet[1]
+                return primary_jet_pair(band, 16)
         except BlockContextBudgetExceeded:
             return None
 
