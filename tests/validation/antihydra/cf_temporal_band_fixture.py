@@ -11,6 +11,10 @@ from importlib.metadata import distribution
 from typing import cast
 from unittest.mock import patch
 
+from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.resources.metric_keys.antihydra import (
+    MAHLER_CF_TEMPORAL_DYADIC_ROWS,
+)
 from number_compiler.sequences.antihydra import mahler_cf_temporal_band as temporal
 
 
@@ -51,7 +55,6 @@ def _matrix_and_work(output: str) -> tuple[object, dict[str, int]]:
 
 
 def _check_source_context_action() -> None:
-    from number_compiler.resources.ledger import ResourceLedger
     from number_compiler.sequences.antihydra.mahler_pow5_ordered_blocks import (
         Pow5OrderedBlock,
         Pow5OrderedBlockSource,
@@ -125,15 +128,24 @@ def main() -> None:
             if forbid_source
             else contextlib.nullcontext()
         )
+        dyadic_rows = 0
+        bump = ResourceLedger.bump
+
+        def record(ledger: ResourceLedger, counter: str, amount: int = 1) -> None:
+            nonlocal dyadic_rows
+            if counter == MAHLER_CF_TEMPORAL_DYADIC_ROWS:
+                dyadic_rows += amount
+            bump(ledger, counter, amount)
+
         output = io.StringIO()
         with (
             contextlib.redirect_stdout(output),
             source_guard,
-            patch.object(temporal, "_fold_rows", wraps=temporal._fold_rows) as fold,
+            patch.object(ResourceLedger, "bump", record),
         ):
             assert run(args, shared_cache=False) == 0
         if expect_dyadic:
-            assert fold.call_count == 1
+            assert dyadic_rows == band[3]
         matrix, work = _matrix_and_work(output.getvalue())
         assert matrix == literal(*band, modulus)
         return work
