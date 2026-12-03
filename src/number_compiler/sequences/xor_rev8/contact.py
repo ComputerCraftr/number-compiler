@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from bisect import bisect_left
 from dataclasses import dataclass
+from itertools import pairwise
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.resources.ledger import ResourceLedger
@@ -63,14 +64,15 @@ class ContactSource:
     seed: int
     width: int
     movers: tuple[int, ...]
-    stations: tuple[int, ...]
+    stations: tuple[int, ...] | range
 
     def binding(self) -> tuple[object, ...]:
         return self.seed, self.width, self.movers, self.stations
 
     @property
     def retained_nodes(self) -> int:
-        return len(self.stations) + len(self.movers) + 3
+        station_nodes = 3 if isinstance(self.stations, range) else len(self.stations)
+        return station_nodes + len(self.movers) + 3
 
     def covers(self, index: int) -> bool:
         """Prove both opposed source bands stay separated through this tick."""
@@ -92,11 +94,28 @@ class ContactSource:
     ) -> None:
         first = (start - origin) * step
         last = (start + len(result) - 1 - origin) * step
-        begin = bisect_left(self.stations, min(first, last))
-        end = bisect_left(self.stations, max(first, last) + 1)
+        if isinstance(self.stations, range):
+            stations = self.stations
+            begin = max(
+                0,
+                (min(first, last) - stations.start + stations.step - 1)
+                // stations.step,
+            )
+            end = min(
+                len(stations), (max(first, last) - stations.start) // stations.step + 1
+            )
+            selected = range(
+                stations.start + begin * stations.step,
+                stations.start + max(begin, end) * stations.step,
+                stations.step,
+            )
+        else:
+            begin = bisect_left(self.stations, min(first, last))
+            end = bisect_left(self.stations, max(first, last) + 1)
+            selected = self.stations[begin:end]
         digit = 1 if step < 0 else 3
-        for index in range(begin, end):
-            result[origin - start + step * self.stations[index]] = digit
+        for position in selected:
+            result[origin - start + step * position] = digit
 
     def band(
         self, index: int, start: int, count: int, ledger: ResourceLedger
@@ -167,16 +186,20 @@ def issue_contact(
             )
         ):
             return None
-        stations = tuple(i for i, digit in enumerate(digits[1:], 1) if digit == "1")
-        if (
-            not stations
-            or stations[0] <= movers[-1]
-            or any(
-                right - left < _MIN_STATION_SPACING
-                for left, right in zip(stations, stations[1:], strict=False)
-            )
-        ):
+        stations: tuple[int, ...] | range = tuple(
+            i for i, digit in enumerate(digits[1:], 1) if digit == "1"
+        )
+        if not stations or stations[0] <= movers[-1]:
             return None
+        pitch = stations[1] - stations[0] if len(stations) > 1 else 0
+        regular = len(stations) >= 8
+        for left, right in pairwise(stations):
+            gap = right - left
+            if gap < _MIN_STATION_SPACING:
+                return None
+            regular = regular and gap == pitch
+        if regular:
+            stations = range(stations[0], stations[-1] + pitch, pitch)
         source = ContactSource(seed, width, movers, stations)
         if not source.covers(index):
             return None

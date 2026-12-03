@@ -176,3 +176,20 @@ def test_overlapping_movers_and_dense_stations_refuse() -> None:
     seed = _seed(width, 5, (35, 38))
     source, _ = _source(seed, 32)
     assert source is None
+
+
+def test_regular_station_receipt_preserves_literal_bands() -> None:
+    stations = (19, 26, 33, 40, 47, 54, 61, 68)
+    seed = _seed(360, 8, stations)
+    source, ledger = _source(seed, 48)
+    assert source is not None
+    assert isinstance(source.stations, range)
+    assert tuple(source.stations) == stations
+    value = seed
+    for tick in range(49):
+        expected = format(value, "o")[::-1].ljust(400, "0")
+        assert source.band(tick, 10, 48, ledger) == tuple(map(int, expected[10:58]))
+        value = _step(value)
+    irregular, _ = _source(_seed(240, 8, (19, 26, 34, 40)), 48)
+    assert irregular is not None
+    assert isinstance(irregular.stations, tuple)
