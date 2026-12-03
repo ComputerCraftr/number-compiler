@@ -64,6 +64,66 @@ class TwoParentX15Floor:
 
 
 @dataclass(frozen=True, slots=True)
+class _X15BinaryMotifSpan:
+    """A one-tick repeated source span with its exact multiplication ports."""
+
+    raw_chunk: int
+    raw_carry_in: int
+    raw_carry_out: int
+    correction_chunk: int
+    correction_carry_in: int
+    correction_carry_out: int
+    borrow_in: int
+    borrow_out: int
+    physical_chunk: int
+
+
+def _one_tick_binary_motif(
+    source: int, correction: int, position: int, width: int
+) -> _X15BinaryMotifSpan | None:
+    """Read an authenticated complete three-bit source motif in physical order."""
+    if position + width > source.bit_length():
+        return None
+    mask = (1 << width) - 1
+    source_chunk = (source & ((1 << (position + width)) - 1)) >> position
+    motif = source_chunk & 7
+    if motif in (0, 7) or source_chunk != motif * (mask // 7):
+        return None
+
+    low_mask = (1 << position) - 1
+    raw_in, raw_low = divmod(15 * (source & low_mask), low_mask + 1)
+    correction_in, correction_low = divmod(5 * (correction & low_mask), low_mask + 1)
+    carry = raw_in
+    result = 0
+    for index in range(2):
+        carry, digit = divmod(15 * motif + carry, 8)
+        result |= digit << (3 * index)
+    stable_carry = 15 * motif // 7
+    if carry != stable_carry:
+        raise ArithmeticError("binary source motif lost its carry stabilization")
+    stable_digit = (15 * motif + stable_carry) & 7
+    remaining = width - 6
+    result |= stable_digit * (((1 << remaining) - 1) // 7) << 6
+
+    correction_chunk = (correction & (mask << position)) >> position
+    correction_value = 5 * correction_chunk + correction_in
+    correction_out, correction_chunk = divmod(correction_value, mask + 1)
+    borrow_in = int(raw_low < correction_low)
+    difference = result - correction_chunk - borrow_in
+    return _X15BinaryMotifSpan(
+        result,
+        raw_in,
+        stable_carry,
+        correction_chunk,
+        correction_in,
+        correction_out,
+        borrow_in,
+        int(difference < 0),
+        difference & mask,
+    )
+
+
+@dataclass(frozen=True, slots=True)
 class X15LaurentCarryInProjection:
     """Historical decimal carry projection derived from an issued x15 action.
 
@@ -448,6 +508,44 @@ class X15CarryMorphism:
                 correction_phase,
                 tuple(cuts[position] for position in positions),
             )
+        if (
+            self.ticks == 1
+            and len(positions) == 1
+            and chunk_width >= 48
+            and chunk_width % 3 == 0
+        ):
+            source = self.source + 1
+            correction = self.floor_correction
+            reserve_bits(
+                8
+                * (
+                    precision
+                    + source.bit_length()
+                    + correction.bit_length()
+                    + 2 * chunk_width
+                    + 192
+                )
+            )
+            position = positions[0]
+            motif = _one_tick_binary_motif(source, correction, position, chunk_width)
+            if motif is not None:
+                self.require_issued()
+                cut = DyadicBorrowCut(
+                    position,
+                    chunk_width,
+                    motif.raw_chunk,
+                    motif.correction_chunk,
+                    motif.physical_chunk,
+                    motif.borrow_in,
+                    motif.borrow_out,
+                )
+                return DyadicBorrowFrontier(raw_phase, correction_phase, (cut,))
+
+            # The same reservation covers the exact fallback after refusal.
+            def already_reserved(_bits: int) -> None:
+                pass
+
+            reserve_bits = already_reserved
         frontier = compute_dyadic_borrow_frontier(
             raw_phase,
             self.integer_source,

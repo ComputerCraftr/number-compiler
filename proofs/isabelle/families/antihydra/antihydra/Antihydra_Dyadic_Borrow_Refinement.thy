@@ -2,6 +2,34 @@ theory Antihydra_Dyadic_Borrow_Refinement
   imports Antihydra_Diagonal_Carry_Refinement
 begin
 
+lemma antihydra_x15_three_bit_carry_stable:
+  fixes digit carry :: nat
+  assumes "1 \<le> digit" "digit \<le> 6" "carry < 15"
+  shows "(15 * digit + (15 * digit + carry) div 8) div 8 =
+    (15 * digit) div 7"
+proof -
+  have digit_cases: "digit = 1 \<or> digit = 2 \<or> digit = 3 \<or>
+      digit = 4 \<or> digit = 5 \<or> digit = 6"
+    using assms by arith
+  have carry_cases: "carry = 0 \<or> carry = 1 \<or> carry = 2 \<or>
+      carry = 3 \<or> carry = 4 \<or> carry = 5 \<or> carry = 6 \<or>
+      carry = 7 \<or> carry = 8 \<or> carry = 9 \<or> carry = 10 \<or>
+      carry = 11 \<or> carry = 12 \<or> carry = 13 \<or> carry = 14"
+    using assms by arith
+  show ?thesis using digit_cases carry_cases by auto
+qed
+
+lemma antihydra_x15_three_bit_carry_fixed:
+  fixes digit :: nat
+  assumes "1 \<le> digit" "digit \<le> 6"
+  shows "(15 * digit + (15 * digit) div 7) div 8 = (15 * digit) div 7"
+proof -
+  have "digit = 1 \<or> digit = 2 \<or> digit = 3 \<or>
+      digit = 4 \<or> digit = 5 \<or> digit = 6"
+    using assms by arith
+  then show ?thesis by auto
+qed
+
 lemma antihydra_signed_prefix_borrow:
   fixes raw correction modulus :: int
   assumes positive: "0 < modulus"
@@ -64,7 +92,8 @@ proof -
 qed
 
 ML \<open>
-  val checked = @{thms antihydra_signed_prefix_borrow
+  val checked = @{thms antihydra_x15_three_bit_carry_stable
+    antihydra_x15_three_bit_carry_fixed antihydra_signed_prefix_borrow
     antihydra_x15_dyadic_boundary_borrow antihydra_x15_dyadic_zero_prefix};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Antihydra dyadic borrow refinement depends on an oracle";
