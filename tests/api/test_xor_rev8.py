@@ -206,3 +206,36 @@ def test_cli_rejects_bad_band_before_source(
         == 2
     )
     assert reason in capsys.readouterr().err
+
+
+def test_guarded_padded_pair_reads_without_physical_rows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_XOR2_PADDED_PAIR", "1")
+    seed = int("41307" + "0" * 25, 8)
+    ticks = 47
+    expected = literal(seed, 2, ticks)
+    term = NumberCompiler(shared_cache=False).project(
+        Xor2Rev8TermQuery(ticks, seed=seed, max_fallback_steps=0)
+    )
+    assert term.read_digit_band(0, 32) == tuple(
+        (expected >> (3 * i)) & 7 for i in range(32)
+    )
+    assert term.materialize(max_bits=100) == expected
+    metrics = term.execution_metrics()
+    assert metrics is not None
+    work = dict(metrics.construction.xor_rev8_work or ())
+    assert work["padded_pair_band_digits"] >= 32
+    assert "literal_steps" not in work
+
+
+def test_guarded_padded_pair_refuses_bad_head(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_XOR2_PADDED_PAIR", "1")
+    seed = int("52" + "0" * 18, 8)
+    term = NumberCompiler(shared_cache=False).project(
+        Xor2Rev8TermQuery(32, seed=seed, max_fallback_steps=0)
+    )
+    with pytest.raises(BlockContextBudgetExceeded, match="max-fallback-steps"):
+        term.digit(0)

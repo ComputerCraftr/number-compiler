@@ -376,3 +376,58 @@ def test_installed_adjacent_movers_refuse_or_take_exact_fallback(
     )
     assert work["literal_steps"] == tick
     assert "contact_band_digits" not in work
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("pure", "native"))
+def test_installed_xor_two_padded_pair(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    python = installed_interpreter(mode)
+    seed = int("41307" + "0" * 25, 8)
+    ticks = 47
+    value = seed
+    for _ in range(ticks):
+        value = xor_oct_step(value, 2)
+    env = installed_environment()
+    env["NUMBER_COMPILER_ENABLE_XOR2_PADDED_PAIR"] = "1"
+    command = console_command(
+        python,
+        "xor2rev8",
+        "--seed",
+        str(seed),
+        "--nth",
+        str(ticks),
+        "--no-value",
+        "--info",
+        "spatial.digit-band",
+        "--info",
+        "metrics",
+        "--spatial-band-start",
+        "0",
+        "--spatial-band-count",
+        "32",
+        "--max-fallback-steps",
+        "0",
+        "--format",
+        "json",
+    )
+    result = subprocess.run(
+        command,
+        env=env,
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=10,
+    )
+    packet = json.loads(result.stdout)
+    assert packet["info"]["spatial.digit-band"]["digits"] == format(value, "o")[
+        ::-1
+    ].ljust(32, "0")
+    work = dict(
+        packet["info"]["metrics"]["execution_metrics"]["construction"]["xor_rev8_work"]
+    )
+    assert work["padded_pair_source_digits"] == 5
+    assert work["padded_pair_band_digits"] == 32
+    assert "literal_steps" not in work

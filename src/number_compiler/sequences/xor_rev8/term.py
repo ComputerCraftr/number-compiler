@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 
     from .cartier import CartierSource
     from .contact import ContactSource
+    from .padded_pair import PaddedPairSource
     from .spatial_rows import SpatialOctalWord
     from .translation import TranslationSource
 
@@ -32,6 +33,7 @@ _ZERO_BAND_DIGITS = "xor_rev8_zero_band_digits"
 _CARTIER_ENDPOINTS = "xor_rev8_cartier_endpoints"
 _CONTACT_ENDPOINTS = "xor_rev8_contact_endpoints"
 _SPATIAL_FLAG = "NUMBER_COMPILER_ENABLE_XOR_REV8_SPATIAL"
+_PADDED_PAIR_FLAG = "NUMBER_COMPILER_ENABLE_XOR2_PADDED_PAIR"
 _MAX_SPATIAL_ROWS = 8
 _MIN_SPATIAL_DIGITS = 512
 _AUTO_SPATIAL_DIGITS = 16_384
@@ -68,7 +70,9 @@ class XorRev8Term:
         self.resource_ledger = ResourceLedger(max_nodes, max_entries)
         self._owner = self.resource_ledger.register("xor-rev8-source", "xor_rev8")
         self._scratch = self.resource_ledger.register("xor-rev8-work", "temporary_work")
-        self._issued: CartierSource | TranslationSource | ContactSource | None = None
+        self._issued: (
+            CartierSource | TranslationSource | ContactSource | PaddedPairSource | None
+        ) = None
         self._issued_binding: tuple[object, ...] | None = None
         self._checked = False
         self._spatial: SpatialOctalWord | None = None
@@ -86,7 +90,9 @@ class XorRev8Term:
         ):
             raise ValueError("XOR reversal source binding changed")
 
-    def _source(self) -> CartierSource | TranslationSource | ContactSource | None:
+    def _source(
+        self,
+    ) -> CartierSource | TranslationSource | ContactSource | PaddedPairSource | None:
         if self._checked or self._value is not None:
             if (
                 self._issued is not None
@@ -113,6 +119,22 @@ class XorRev8Term:
                         4 * len(cartier.transitions),
                     )
                 self._issued = cartier
+        elif (
+            self._multiplier == 2
+            and self.query.index >= _MIN_CONTACT_TICKS
+            and environ.get(_PADDED_PAIR_FLAG) == "1"
+        ):
+            from .padded_pair import issue_padded_pair
+
+            width = (seed.bit_length() + 2) // 3
+            try:
+                with ledger.reservation(self._scratch, nodes=width + 8):
+                    padded = issue_padded_pair(seed, self.query.max_state_bits, ledger)
+                if padded is not None:
+                    ledger.reserve(self._owner, entries=1, nodes=padded.retained_nodes)
+                    self._issued = padded
+            except BlockContextBudgetExceeded:
+                pass
         elif self._multiplier == 3:
             from .translation import issue_translation
 
@@ -229,8 +251,8 @@ class XorRev8Term:
             if source is not None and self._multiplier == 2:
                 from .cartier import CartierSource
 
-                assert isinstance(source, CartierSource)
-                work = source.band_nodes(count)
+                if isinstance(source, CartierSource):
+                    work = source.band_nodes(count)
             with self.resource_ledger.reservation(self._scratch, nodes=work):
                 if source is not None:
                     return source.band(

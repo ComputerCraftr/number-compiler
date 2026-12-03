@@ -1,3 +1,3 @@
 session XOR_Reverse_Octal in xor_reverse_octal = HOL +
   options [document = false, quick_and_dirty = false]
-  theories XOR_Reverse_Octal XOR_Reverse_Octal_Contact
+  theories XOR_Reverse_Octal XOR_Reverse_Octal_Contact XOR_Reverse_Octal_Padded
