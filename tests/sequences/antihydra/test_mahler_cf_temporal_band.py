@@ -341,3 +341,45 @@ def test_period_compiles_once_with_ordered_tail_and_budget_fallback(
         max_observer_terms=period * width - 1,
     )
     assert refused["status"] == "unavailable"
+
+
+@pytest.mark.parametrize("modulus,minimum", ((5, 4), (25, 16)))
+def test_cut4_relative_inlet_uses_exact_ordered_action(
+    monkeypatch: pytest.MonkeyPatch, modulus: int, minimum: int
+) -> None:
+    expected = {
+        (exponent, rows): _literal(exponent, 4, 4, rows, modulus)
+        for exponent in range(4, 8)
+        for rows in (minimum, minimum + 1, 37)
+    }
+
+    def no_rows(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("the admitted source reopened physical rows")
+
+    monkeypatch.setattr(temporal, "_fold_rows", no_rows)
+    for (exponent, rows), literal in expected.items():
+        ledger = ResourceLedger()
+        packet = temporal.temporal_band(
+            exponent, 4, 4, rows, modulus, ledger=ledger, max_observer_terms=4096
+        )
+        assert packet["matrix"] == literal
+        work = cast(dict[str, int], packet["work"])
+        assert work["rows"] == work["digits"] == work["digit_folds"] == 0
+        assert work["matrix_joins"] > 0
+        assert ledger.counters["mahler_cf_temporal_matrix_joins"] == work["matrix_joins"]
+        assert ledger.nodes == ledger.entries == 0
+
+
+def test_cut4_relative_inlet_preserves_short_and_budget_fallback() -> None:
+    for budget in (0, 16, 4096):
+        for rows in (3, 4, 15, 16):
+            for modulus in (5, 25):
+                ledger = ResourceLedger()
+                packet = temporal.temporal_band(
+                    4, 4, 4, rows, modulus, ledger=ledger, max_observer_terms=budget
+                )
+                if packet["status"] == "available":
+                    assert packet["matrix"] == _literal(4, 4, 4, rows, modulus)
+                else:
+                    assert packet["status"] == "unavailable"
+                assert ledger.nodes == ledger.entries == 0

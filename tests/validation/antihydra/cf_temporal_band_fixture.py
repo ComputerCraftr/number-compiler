@@ -150,6 +150,24 @@ def main() -> None:
         assert matrix == literal(*band, modulus)
         return work
 
+    # The settled cut-four source owns its inlet and alternating suffix.
+    with patch.object(
+        temporal,
+        "_fold_rows",
+        side_effect=AssertionError("admitted cut-four action opened rows"),
+    ):
+        for modulus in (5, 25):
+            for exponent in range(4, 8):
+                for rows in (16, 17):
+                    work = demand_band(
+                        (exponent, 4, 4, rows),
+                        modulus,
+                        max_terms=4096,
+                        forbid_source=True,
+                    )
+                    assert work["rows"] == work["digits"] == 0
+                    assert work["matrix_joins"] > 0
+
     for modulus, group in ((5, 60), (25, 300)):
         period = 4 * group
         for width in (1, 2, 3):

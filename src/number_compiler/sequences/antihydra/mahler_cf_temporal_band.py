@@ -193,6 +193,44 @@ def temporal_band(
                     "matrix_joins": matrix_joins,
                 },
             }
+        # The four-place source has a checked two-bit inlet and exact
+        # ordered row actions. Keep short requests on the receiving path.
+        if (
+            cut == width == 4
+            and rows >= (4 if modulus == 5 else 16)
+            and rows % ((60 if modulus == 5 else 300) * 4) != 0
+        ):
+            from number_compiler.arithmetic.fields.morphism_core import (
+                binary_power_composition_count,
+            )
+            period = 2 if modulus == 5 else 4
+            copies, tail_rows = divmod(rows, period)
+            bound = period + binary_power_composition_count(copies) + bool(tail_rows)
+            if 4 * bound <= min(_MAX_DIGIT_WORK, max_observer_terms):
+                try:
+                    scratch.require_bits(scratch_bits + 1024)
+                except BlockContextBudgetExceeded:
+                    pass
+                else:
+                    from number_compiler.sequences.antihydra.mahler_cf_relative_cut4 import (
+                        cut4_action,
+                    )
+
+                    matrix, matrix_joins = cut4_action(exponent, rows, modulus)
+                    ledger.bump(_keys.MAHLER_CF_TEMPORAL_MATRIX_JOINS, matrix_joins)
+                    a, b, c, d = matrix
+                    return {
+                        "status": "available",
+                        **packet,
+                        "coefficient_count": rows * width,
+                        "matrix": ((a, b), (c, d)),
+                        "work": {
+                            "rows": 0,
+                            "digits": 0,
+                            "digit_folds": 0,
+                            "matrix_joins": matrix_joins,
+                        },
+                    }
         full_period = 1 << (cut - 2)
         period = full_period // 2 if modulus == 5 else full_period
         # Keep the already certified full-period identity and inverse span.

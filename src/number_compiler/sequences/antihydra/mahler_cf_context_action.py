@@ -11,6 +11,7 @@ from number_compiler.arithmetic.contracts.input_validation import (
 )
 from number_compiler.arithmetic.fields.ordered_matrix import (
     MatrixEntries,
+    apply_mod25_trace_zero_jet,
     multiply_entries,
 )
 from number_compiler.resources.ledger import LedgerReservation
@@ -136,14 +137,15 @@ class Pow5ContextAction:
         if (x + w) % 5:
             raise ValueError("receiving context has a nonzero trace")
         coordinates = (x, y, z)
-        image = tuple(
-            sum(self._columns[column][row] * coordinates[column] for column in range(3))
-            % 5
-            for row in range(3)
+        image = cast(
+            "tuple[int, int, int]",
+            tuple(
+                sum(self._columns[column][row] * coordinates[column] for column in range(3))
+                % 5
+                for row in range(3)
+            ),
         )
-        a, b, c = image
-        jet: MatrixEntries = (1 + 5 * a, 5 * b, 5 * c, 1 - 5 * a)
-        result = _multiply(jet, self._product, 25)
+        result = apply_mod25_trace_zero_jet(self._product, image)
         self._block._owner.ledger.bump(_keys.MAHLER_CF_CONTEXT_LIFT_PROJECTIONS)
         return result
 

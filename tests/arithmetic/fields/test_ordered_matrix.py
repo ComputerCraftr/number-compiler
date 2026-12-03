@@ -57,3 +57,23 @@ def test_finite_word_refuses_unprovided_continuation_and_mixed_ring() -> None:
         Matrix2.digit(2, 7).then(Matrix2.digit(3, 11))
     with pytest.raises(ValueError):
         OrderedCovector((1, 2), 7).pullback(Matrix2.digit(2, 11))
+
+
+def test_mod25_trace_zero_jet_keeps_left_order_and_signed_coordinates() -> None:
+    from itertools import product
+
+    from number_compiler.arithmetic.fields.ordered_matrix import (
+        apply_mod25_trace_zero_jet,
+        multiply_entries,
+    )
+
+    for matrix in ((2, 1, 1, 0), (19, 3, 6, 1), (0, 1, 1, 3)):
+        for x, y, z in product(range(-2, 3), repeat=3):
+            explicit = (1 + 5 * x, 5 * y, 5 * z, 1 - 5 * x)
+            literal = multiply_entries(explicit, matrix)
+            assert apply_mod25_trace_zero_jet(matrix, (x, y, z)) == tuple(
+                value % 25 for value in literal
+            )
+    assert apply_mod25_trace_zero_jet((2, 1, 1, 0), (0, 1, 0)) != (
+        2, 11, 1, 5
+    )  # Right multiplication gives a different action.

@@ -24,6 +24,24 @@ def multiply_entries(left: MatrixEntries, right: MatrixEntries) -> MatrixEntries
     return a * e + b * g, a * f + b * h, c * e + d * g, c * f + d * h
 
 
+def apply_mod25_trace_zero_jet(
+    matrix: MatrixEntries, jet: tuple[int, int, int]
+) -> MatrixEntries:
+    """Apply (I + 5J) on the left, for J=(x,y;z,-x) over F5.
+
+    This is ordered matrix arithmetic only. The caller authenticates the source
+    and the actual coefficient changes before supplying a jet.
+    """
+    a, b, c, d = matrix
+    x, y, z = jet
+    return (
+        (a + 5 * (x * a + y * c)) % 25,
+        (b + 5 * (x * b + y * d)) % 25,
+        (c + 5 * (z * a - x * c)) % 25,
+        (d + 5 * (z * b - x * d)) % 25,
+    )
+
+
 def decimal_action_inverse(entries: MatrixEntries, length: int) -> MatrixEntries:
     """Invert an issued exact digit product using its checked length parity."""
     a, b, c, d = entries

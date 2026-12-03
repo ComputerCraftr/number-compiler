@@ -57,7 +57,10 @@ class Pow5DigitReceiver:
         jet at the receiving row. Ordered prefix conjugation transports the jet.
         """
         from number_compiler.arithmetic.carry.five_factor_cut import five_power_cut
-        from number_compiler.arithmetic.fields.ordered_matrix import multiply_entries
+        from number_compiler.arithmetic.fields.ordered_matrix import (
+            apply_mod25_trace_zero_jet,
+            multiply_entries,
+        )
 
         require_integer(cut, "decimal cut", 4, 18)
         require_integer(exponent, "source exponent", cut)
@@ -116,25 +119,13 @@ class Pow5DigitReceiver:
         if target == half:
             prefix, prefix_jet = full, jet
 
-        def change(
-            matrix: MatrixEntries, summary: tuple[int, int, int]
-        ) -> MatrixEntries:
-            a, b, c, d = matrix
-            x, y, z = summary
-            return (
-                (a + 5 * (x * a + y * c)) % 25,
-                (b + 5 * (x * b + y * d)) % 25,
-                (c + 5 * (z * a - x * c)) % 25,
-                (d + 5 * (z * b - x * d)) % 25,
-            )
-
         def join(left: MatrixEntries, right: MatrixEntries) -> MatrixEntries:
             a, b, c, d = multiply_entries(left, right)
             return a % 25, b % 25, c % 25, d % 25
 
-        result = join(full, change(full, jet))
+        result = join(full, apply_mod25_trace_zero_jet(full, jet))
         if prefix_rows > half:
-            prefix = join(full, change(prefix, prefix_jet))
+            prefix = join(full, apply_mod25_trace_zero_jet(prefix, prefix_jet))
             joins = 4
         else:
             joins = 2

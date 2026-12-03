@@ -81,9 +81,103 @@ proof -
   qed
 qed
 
+text \<open>A relative inlet is a signed displacement, not a second
+absolute phase. The wrap threshold is part of the authenticated source guard.\<close>
+
+lemma cf_relative_inlet_difference:
+  fixes y delta modulus :: int
+  assumes "0 < modulus" "0 \<le> y" "y < modulus"
+    "0 \<le> delta" "delta < modulus"
+  shows "(y+delta) mod modulus - y =
+    delta - (if modulus-delta \<le> y then modulus else 0)"
+proof (cases "modulus-delta \<le> y")
+  case True
+  then have "modulus \<le> y+delta" "y+delta < 2*modulus"
+    using assms by linarith+
+  then have bounds: "0 \<le> y+delta-modulus" "y+delta-modulus < modulus"
+    by linarith+
+  have "(y+delta) mod modulus = ((y+delta-modulus)+modulus) mod modulus"
+    by simp
+  also have "... = (y+delta-modulus) mod modulus" by simp
+  also have "... = y+delta-modulus"
+    by (rule mod_pos_pos_trivial[OF bounds])
+  finally have "(y+delta) mod modulus = y+delta-modulus" .
+  then show ?thesis using True by simp
+next
+  case False
+  then have "0 \<le> y+delta" "y+delta < modulus"
+    using assms by linarith+
+  then have "(y+delta) mod modulus = y+delta"
+    by (rule mod_pos_pos_trivial)
+  then show ?thesis using False by simp
+qed
+
+text \<open>For the settled four-place source the two-bit inlet advances by
+one. This is a bounded physical row fact, not a general additive clock.\<close>
+
+lemma cf_pow5_cut4_inlet_step:
+  fixes y :: nat
+  assumes "y < 4"
+  shows "(5*(1+4*y)) mod 16 = 1+4*((y+1) mod 4)"
+proof -
+  have "y=0 \<or> y=1 \<or> y=2 \<or> y=3" using assms by arith
+  then show ?thesis by auto
+qed
+
+lemma cf_pow5_cut4_state:
+  "(5::nat)^n mod 16 = 1 + 4*(n mod 4)"
+proof (induction n)
+  case 0
+  then show ?case by simp
+next
+  case (Suc n)
+  have bound: "n mod 4 < 4" by simp
+  have "(5::nat)^(Suc n) mod 16 = (5 * (5^n mod 16)) mod 16"
+    by (simp add: power_Suc mod_mult_right_eq)
+  also have "... = 1 + 4*((n mod 4 + 1) mod 4)"
+    using Suc.IH cf_pow5_cut4_inlet_step[OF bound] by simp
+  also have "... = 1 + 4*((Suc n) mod 4)"
+    by (simp only: Suc_eq_plus1 mod_add_left_eq)
+  finally show ?case .
+qed
+
+lemma cf_pow5_cut4_physical_source:
+  "(5::nat)^(4+n) mod 10000 = 625*(1+4*(n mod 4))"
+proof -
+  have scaled: "(625 * (5::nat)^n) mod (625*16) = 625*(5^n mod 16)"
+    by (rule mod_mult_mult1)
+  have "(5::nat)^(4+n) mod 10000 = 625*(5^n mod 16)"
+    using scaled by (simp add: power_add)
+  then show ?thesis by (simp add: cf_pow5_cut4_state)
+qed
+
+lemma cf_pow5_cut4_decimal_row:
+  fixes y :: nat
+  assumes "y < 4"
+  shows "625*(1+4*y) = 1000*((5*y+1) div 2) + (if even y then 625 else 125)"
+proof -
+  have "y=0 \<or> y=1 \<or> y=2 \<or> y=3" using assms by arith
+  then show ?thesis by auto
+qed
+
+text \<open>Ordered first-order jets discard only the multiple of 25.
+The ordered surrounding matrices and their source binding remain separate.\<close>
+
+lemma cf_mod25_jet_scalar_product:
+  fixes u v a b :: int
+  shows "((u+5*a)*(v+5*b)) mod 25 = (u*v + 5*(a*v+u*b)) mod 25"
+proof -
+  have "(u+5*a)*(v+5*b) = (u*v+5*(a*v+u*b)) + 25*(a*b)"
+    by algebra
+  then show ?thesis by simp
+qed
+
 ML \<open>
   val checked = @{thms cf_rotor_matching_drive_step cf_rotor_lower_capacity
-    cf_rotor_upper_capacity cf_rotor_signed_threshold};
+    cf_rotor_upper_capacity cf_rotor_signed_threshold cf_relative_inlet_difference
+    cf_mod25_jet_scalar_product cf_pow5_cut4_inlet_step
+    cf_pow5_cut4_decimal_row cf_pow5_cut4_state
+    cf_pow5_cut4_physical_source};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Rational rotor depends on an untrusted proof";
 \<close>
