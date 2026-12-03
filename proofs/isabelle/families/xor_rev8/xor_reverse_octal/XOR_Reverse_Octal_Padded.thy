@@ -18,6 +18,22 @@ lemma xor_oct_padded_pair:
       (\<lambda>i. c i \<noteq> a i))"
   by (simp add: xor_oct_padded_step_def fun_eq_iff algebra_simps; blast)
 
+definition xor_oct_zero_at :: "xor_oct_triple \<Rightarrow> int \<Rightarrow> bool" where
+  "xor_oct_zero_at p i \<longleftrightarrow> (case p of (a,b,c) \<Rightarrow> \<not> a i \<and> \<not> b i \<and> \<not> c i)"
+
+lemma xor_oct_padded_pair_zero_fringe:
+  assumes "xor_oct_zero_at (a,b,c) (i - 1)"
+    "xor_oct_zero_at (a,b,c) i" "xor_oct_zero_at (a,b,c) (i + 1)"
+  shows "xor_oct_zero_at (xor_oct_padded_step w (xor_oct_padded_step w (a,b,c))) i"
+  using assms by (simp add: xor_oct_padded_pair xor_oct_zero_at_def)
+
+lemma xor_oct_padded_odd_zero_fringe:
+  assumes "xor_oct_zero_at (a,b,c) i"
+    "xor_oct_zero_at (a,b,c) (w - 1 - i)"
+    "xor_oct_zero_at (a,b,c) (w - 2 - i)"
+  shows "xor_oct_zero_at (xor_oct_padded_step w (a,b,c)) i"
+  using assms by (simp add: xor_oct_padded_step_def xor_oct_zero_at_def)
+
 definition xor_oct_pair_rotor :: "bool \<times> bool \<times> bool \<Rightarrow> bool \<times> bool \<times> bool" where
   "xor_oct_pair_rotor p = (case p of (a,c,b) \<Rightarrow> (a \<noteq> b, c \<noteq> a, b \<noteq> c))"
 
@@ -36,7 +52,8 @@ lemma xor_oct_pair_rotor_head:
   using assms by (auto simp: xor_oct_pair_rotor_def)
 
 ML \<open>
-  val checked = @{thms xor_oct_padded_pair xor_oct_pair_rotor_four xor_oct_pair_rotor_head};
+  val checked = @{thms xor_oct_padded_pair xor_oct_padded_pair_zero_fringe
+    xor_oct_padded_odd_zero_fringe xor_oct_pair_rotor_four xor_oct_pair_rotor_head};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Padded rotor depends on an untrusted proof";
 \<close>
