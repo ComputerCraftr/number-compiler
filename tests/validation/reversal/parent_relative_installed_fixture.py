@@ -435,13 +435,15 @@ def _selected_hermite_band(mode: str) -> None:
             with patch.object(type(term.temporal_engine), "root_of", return_value=-1):
                 with _refusal("retired"):
                     action.read_phase(0, positions.start)
-            labels = action._labels
-            object.__setattr__(action, "_labels", bytes([labels[0] ^ 1]) + labels[1:])
+            sealed_labels: object = object.__getattribute__(action, "_labels")
+            assert isinstance(sealed_labels, bytes)
+            altered = bytes([sealed_labels[0] ^ 1]) + sealed_labels[1:]
+            object.__setattr__(action, "_labels", altered)
             try:
                 with _refusal("binding changed"):
                     action.read_phase(0, positions.start)
             finally:
-                object.__setattr__(action, "_labels", labels)
+                object.__setattr__(action, "_labels", sealed_labels)
             with _refusal("not issued"):
                 replace(action)
         assert (ledger.nodes, ledger.entries) == before

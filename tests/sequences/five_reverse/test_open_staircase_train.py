@@ -194,6 +194,18 @@ def test_mutated_front_issuance_preserves_exact_fallback(mutation: str) -> None:
         assert not term.resource_ledger.counters.get("reflected_strip_front_admissions")
 
 
+def _front_hermite_case() -> tuple[int, int, int, tuple[int, int]]:
+    seed = _physical_source(staircase=True)
+    digits, origin = _literal(seed, 12)
+    start, count = 382 - origin, 5
+    selected = tuple(map(int, digits[start : start + count]))
+    expected = (
+        sum((-1) ** i * digit for i, digit in enumerate(selected)) % 16,
+        sum(i * (-1) ** (i - 1) * digit for i, digit in enumerate(selected) if i) % 16,
+    )
+    return seed, start, count, expected
+
+
 def test_cli_front_hermite_reads_only_the_issued_physical_band(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -201,14 +213,7 @@ def test_cli_front_hermite_reads_only_the_issued_physical_band(
 
     from number_compiler.api.cli import main
 
-    seed = _physical_source(staircase=True)
-    digits, origin = _literal(seed, 12)
-    start, count = 382 - origin, 5
-    selected = tuple(map(int, digits[start : start + count]))
-    expected = [
-        sum((-1) ** i * digit for i, digit in enumerate(selected)) % 16,
-        sum(i * (-1) ** (i - 1) * digit for i, digit in enumerate(selected) if i) % 16,
-    ]
+    seed, start, count, expected = _front_hermite_case()
     monkeypatch.setattr(FiveReverseTerm, "_endpoint_value", _forbid)
     monkeypatch.setattr(FiveReverseTerm, "packed_value", _forbid)
     args = [
@@ -234,7 +239,7 @@ def test_cli_front_hermite_reads_only_the_issued_physical_band(
     assert main(args) == 0
     packet = json.loads(capsys.readouterr().out)
     result = packet["info"]["spatial.hermite"]
-    assert result["coefficients"] == expected
+    assert result["coefficients"] == list(expected)
     assert (result["radix"], result["coordinate"], result["order"]) == (
         10,
         "z=y-1",
@@ -276,14 +281,7 @@ def test_cli_front_hermite_refuses_uncertified_source_without_endpoint(
 def test_front_hermite_reuses_admitted_source_and_releases_scratch(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    seed = _physical_source(staircase=True)
-    digits, origin = _literal(seed, 12)
-    start, count = 382 - origin, 5
-    selected = tuple(map(int, digits[start : start + count]))
-    expected = (
-        sum((-1) ** i * digit for i, digit in enumerate(selected)) % 16,
-        sum(i * (-1) ** (i - 1) * digit for i, digit in enumerate(selected) if i) % 16,
-    )
+    seed, start, count, expected = _front_hermite_case()
     monkeypatch.setattr(FiveReverseTerm, "_endpoint_value", _forbid)
     with FiveReverseTerm(seed, 24, max_state_bits=6000) as term:
         assert term.read_spatial_hermite(start, count) == expected

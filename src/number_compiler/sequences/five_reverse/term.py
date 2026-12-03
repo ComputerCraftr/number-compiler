@@ -42,9 +42,6 @@ from number_compiler.resources.ledger_records import ResourceScope
 from number_compiler.resources.lifecycle import cleanup_all, cleanup_on_error
 from number_compiler.resources.metric_keys import five_reverse as _keys
 from number_compiler.resources.owned_memo import LedgerReservation
-from number_compiler.sequences.five_reverse.spatial_hermite import (
-    FiveSpatialHermiteMixin,
-)
 
 from .ports import (
     MAX_FIVE_REVERSE_MATRIX_STEPS,
@@ -68,6 +65,7 @@ from .source_window import (
     FiveFiniteSourceWindow,
     validates_seed196_source_window,
 )
+from .spatial_hermite import FiveSpatialHermiteMixin
 
 _GUARDED_WINDOW_ENTRIES = 1
 _GUARDED_WINDOW_NODES = 8
@@ -952,6 +950,9 @@ class FiveReverseTerm(FiveSpatialHermiteMixin):
     def digit(self, index: int) -> int:
         """Return a zero-extended digit in units-first order."""
         return self.read_digit_band(index, 1)[0]
+
+    def has_cached_endpoint(self) -> bool:
+        return self._endpoint is not None
 
     def read_digit_band(self, start: int, count: int) -> tuple[int, ...]:
         start = require_integer(start, "digit coordinate", 0)

@@ -8,8 +8,8 @@ from number_compiler.sequences.double_reverse.hermite_band_graph import (
     CONTEXT,
     FIRST_INDEX,
     LAST_INDEX,
-    _observation,
     compile_hermite_graph,
+    ordered_boundary_observation,
 )
 from number_compiler.sequences.double_reverse.shared_band_compiler import PERIOD
 
@@ -18,7 +18,7 @@ def test_ordered_boundary_observation_uses_carry_and_parity() -> None:
     digits = bytes((7 * i + 3) % 10 for i in range(CONTEXT))
     growth = (1, 0, 0, 1)
     for phase in range(4):
-        actual = _observation(phase, digits, growth)
+        actual = ordered_boundary_observation(phase, digits, growth)
         expected = bytearray()
         for j in range(FIRST_INDEX, LAST_INDEX + 1):
             first, second = digits[j - growth[phase] : j + 2 - growth[phase]]
@@ -58,8 +58,8 @@ def test_equal_bounded_output_does_not_authorize_the_next_outer_cut() -> None:
     right[28:34] = bytes((5, 8, 3, 8, 2, 6))
     # The admitted observations end at index 29. The next outer pair can
     # distinguish two words even when every issued output agrees.
-    assert _observation(0, bytes(left), (0, 0, 1, 1)) == _observation(
-        0, bytes(right), (0, 0, 1, 1)
-    )
+    assert ordered_boundary_observation(
+        0, bytes(left), (0, 0, 1, 1)
+    ) == ordered_boundary_observation(0, bytes(right), (0, 0, 1, 1))
     assert (left[31], left[32]) == (8, 0)
     assert (right[31], right[32]) == (8, 2)

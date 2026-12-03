@@ -196,7 +196,7 @@ class FiveReverseSourceAdapter:
     ) -> tuple[int, ...]:
         self.term.check_open()
         self.validate_source(source)
-        if self.term._endpoint is None:
+        if not self.term.has_cached_endpoint():
             train = self._protected_train_band(source, start, count, scratch_owner)
             if train is not None:
                 return train
@@ -239,7 +239,7 @@ class FiveReverseSourceAdapter:
             value //= 10
             if value == 0:
                 break
-        digits = []
+        digits: list[int] = []
         for _ in range(count):
             value, digit = divmod(value, 10)
             digits.append(digit)

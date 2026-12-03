@@ -24,7 +24,9 @@ class HermiteGraph:
     classes: int
 
 
-def _observation(phase: int, word: bytes, growth: tuple[int, ...]) -> bytes:
+def ordered_boundary_observation(
+    phase: int, word: bytes, growth: tuple[int, ...]
+) -> bytes:
     now = growth[phase % 4]
     previous = growth[(phase - 1) % 4]
     output = bytearray()
@@ -91,7 +93,9 @@ def compile_hermite_graph(
         if targets[0] < 0 and targets[5] < 0:
             raise ValueError("Hermite guard has no admitted successor")
         successors.append((targets[0], targets[5]))
-    outputs = [_observation(phase, word, growth) for phase, word in states]
+    outputs = [
+        ordered_boundary_observation(phase, word, growth) for phase, word in states
+    ]
     groups, classes = _intern(list(outputs))
     if classes > MAX_CLASSES:
         raise ValueError("Hermite output quotient exceeds its class budget")
