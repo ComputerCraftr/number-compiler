@@ -12,7 +12,10 @@ if TYPE_CHECKING:
 
 
 def constant_source_product(
-    arena: LedgerSLPArena, projector: BimachineSLPProjector, root: int, scratch_owner: int
+    arena: LedgerSLPArena,
+    projector: BimachineSLPProjector,
+    root: int,
+    scratch_owner: int,
 ) -> tuple[int, int] | None:
     """Issue an MSD-first product from a homogeneous SLP, preserving its carry."""
     node = arena.nodes[root]
