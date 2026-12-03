@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from number_compiler.arithmetic.fields.morphism_core import binary_power
 from number_compiler.arithmetic.fields.ordered_matrix import multiply_entries
 
 if TYPE_CHECKING:
@@ -50,13 +51,9 @@ def cut4_action(exponent: int, rows: int, modulus: int) -> tuple[MatrixEntries, 
         tail = product
     if not copies:
         return product, joins
-    base, result = product, identity
-    while copies:
-        if copies & 1:
-            result = join(result, base)
-        copies //= 2
-        if copies:
-            base = join(base, base)
+    result = binary_power(
+        product, copies, identity=identity, compose=join
+    ).value
     if tail_rows:
         result = join(result, tail)
     return result, joins
