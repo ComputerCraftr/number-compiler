@@ -107,3 +107,67 @@ def test_spatial_carry_memo_is_bound_to_its_multiplier() -> None:
     finally:
         action.dispose()
         arena.dispose()
+
+
+@pytest.mark.parametrize(
+    ("multiplier", "start", "first", "second"),
+    (
+        (2, "1060", "462", "132"),
+        (2, "1270", "432", "42"),
+        (3, "1013", "10310", None),
+        (3, "1023", "10620", None),
+    ),
+)
+def test_width_birth_and_zero_trim_keep_physical_reflection_origin(
+    multiplier: int, start: str, first: str, second: str | None
+) -> None:
+    ledger = ResourceLedger()
+    scratch = ledger.register("octal-trim-test", "temporary_work")
+    arena = LedgerSLPArena(ledger, "octal-trim-test", "test")
+    action = OctalSpatialAction(arena, multiplier)
+    try:
+        root = arena.word(tuple(map(int, start[::-1])))
+        root = advance_spatial_word(arena, action, root, scratch)
+        assert "".join(map(str, arena.materialize(root)))[::-1] == first
+        root = advance_spatial_word(arena, action, root, scratch)
+        expected = format(xor_oct_step(int(first, 8), multiplier), "o")
+        assert "".join(map(str, arena.materialize(root)))[::-1] == expected
+        if second is not None:
+            assert expected == second
+    finally:
+        action.dispose()
+        arena.dispose()
+    assert ledger.nodes == ledger.entries == 0
+
+
+@pytest.mark.parametrize("multiplier", (2, 3))
+def test_constant_pair_action_contracts_before_opening_child(
+    multiplier: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ledger = ResourceLedger()
+    arena = LedgerSLPArena(ledger, "octal-constant-test", "test")
+    action = OctalSpatialAction(arena, multiplier)
+    try:
+        length = 10**120
+        root = arena.repeat(arena.terminal(8 * 3 + 0), length)
+
+        def forbidden(*args: object, **kwargs: object) -> Never:
+            pytest.fail("constant action opened its child")
+
+        monkeypatch.setattr(action, "_terminal", forbidden)
+        for inlet in range(multiplier):
+            result = action.apply(root, (inlet,))
+            assert result.carry == (0,)
+            assert arena.nodes[result.root].length == length
+            assert result.extent == length
+            assert arena.nodes[result.root].kind in ("CONCAT", "REPEAT")
+        assert ledger.counters["xor_rev8_spatial_constant_run_actions"] == 1
+        assert (
+            ledger.counters["xor_rev8_spatial_constant_run_carry_evaluations"]
+            <= 4 * multiplier
+        )
+        assert ledger.counters.get("xor_rev8_spatial_leaf_actions", 0) == 0
+    finally:
+        action.dispose()
+        arena.dispose()
+    assert ledger.nodes == ledger.entries == 0

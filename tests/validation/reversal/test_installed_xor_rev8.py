@@ -431,3 +431,70 @@ def test_installed_xor_two_padded_pair(
     assert work["padded_pair_source_digits"] == 5
     assert work["padded_pair_band_digits"] == 32
     assert "literal_steps" not in work
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+@pytest.mark.parametrize("multiplier", (2, 3))
+@pytest.mark.parametrize("trailing_zeroes", (0, 2))
+def test_installed_constant_run_preserves_both_edge_bands(
+    mode: Literal["native", "pure"],
+    multiplier: int,
+    trailing_zeroes: int,
+    tmp_path: Path,
+) -> None:
+    python = installed_interpreter(mode)
+    seed = int("17" + "0" * 600 + "63" + "0" * trailing_zeroes, 8)
+    value = seed
+    ticks = 2
+    for _ in range(ticks):
+        value = xor_oct_step(value, multiplier)
+    expected = format(value, "o")[::-1]
+    env = installed_environment()
+    env["NUMBER_COMPILER_ENABLE_XOR_REV8_SPATIAL"] = "1"
+    for start in (0, len(expected) - 16):
+        command = console_command(
+            python,
+            f"xor{multiplier}rev8",
+            "--seed",
+            str(seed),
+            "--nth",
+            str(ticks),
+            "--no-value",
+            "--info",
+            "spatial.digit-band",
+            "--info",
+            "metrics",
+            "--spatial-band-start",
+            str(start),
+            "--spatial-band-count",
+            "16",
+            "--format",
+            "json",
+        )
+        result = subprocess.run(
+            command,
+            env=env,
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=True,
+        )
+        packet = json.loads(result.stdout)
+        assert packet["value"] is None
+        assert (
+            packet["info"]["spatial.digit-band"]["digits"]
+            == expected[start : start + 16]
+        )
+        work = dict(
+            packet["info"]["metrics"]["execution_metrics"]["construction"][
+                "xor_rev8_work"
+            ]
+        )
+        assert work["spatial_constant_run_actions"] > 0
+        assert work["spatial_constant_run_carry_evaluations"] <= (
+            4 * multiplier * work["spatial_constant_run_actions"]
+        )
+        assert work["spatial_physical_rows"] == ticks
+        assert "literal_steps" not in work

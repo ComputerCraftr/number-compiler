@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.automata.slp import SLPNode
+from number_compiler.arithmetic.carry.constant_run import constant_run
 from number_compiler.resources.ledger import OwnedMemo
 from number_compiler.resources.lifecycle import cleanup_all
 from number_compiler.resources.owned_memo import LedgerReservation
@@ -17,6 +18,8 @@ _LEAF_ACTIONS = "xor_rev8_spatial_leaf_actions"
 _REPEAT_CARRY_ROWS = "xor_rev8_spatial_repeat_carry_rows"
 _REFLECTION_BUILDS = "xor_rev8_spatial_reflection_builds"
 _REFLECTION_HITS = "xor_rev8_spatial_reflection_hits"
+_CONSTANT_RUNS = "xor_rev8_spatial_constant_run_actions"
+_CONSTANT_CARRY_EVALUATIONS = "xor_rev8_spatial_constant_run_carry_evaluations"
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,6 +129,31 @@ class OctalSpatialAction:
         self.ledger.bump(_LEAF_ACTIONS, self._state_count)
         return tuple(rows)
 
+    def _constant_run(self, symbol: int, count: int) -> _Summary:
+        """Issue all carry responses directly from one aligned constant pair."""
+        source, reflected = divmod(symbol, 8)
+        rows = []
+        evaluations = 0
+        for inlet in range(self.multiplier):
+            run = constant_run(
+                8, self.multiplier, reflected, inlet, count, xor_digit=source
+            )
+            evaluations += run.evaluations
+            prefix = self.arena.word(run.prefix)
+            tail = (
+                self.arena.repeat(self.arena.terminal(run.digit), run.repetitions)
+                if run.repetitions
+                else self.arena.empty()
+            )
+            rows.append(
+                OctalBlockResult(
+                    self.arena.concat(prefix, tail), (run.carry,), run.extent
+                )
+            )
+        self.ledger.bump(_CONSTANT_RUNS)
+        self.ledger.bump(_CONSTANT_CARRY_EVALUATIONS, evaluations)
+        return tuple(rows)
+
     def _join(self, lower: _Summary, upper: _Summary) -> _Summary:
         rows = []
         for left in lower:
@@ -217,6 +245,17 @@ class OctalSpatialAction:
                     self.ledger.bump(_SUMMARY_HITS)
                     continue
                 node = self.arena.nodes[node_id]
+                if (
+                    node.kind == "REPEAT"
+                    and self.multiplier != 93
+                    and self.arena.nodes[node.child].kind == "TERM"
+                ):
+                    summary = self._constant_run(
+                        self.arena.nodes[node.child].symbol, node.count
+                    )
+                    self._memo[node_id] = summary
+                    self.ledger.bump(_SUMMARY_BUILDS)
+                    continue
                 if not ready and node.kind in ("CONCAT", "REPEAT"):
                     schedule(node_id, True)
                     _schedule_children(node, schedule)

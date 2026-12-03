@@ -206,6 +206,19 @@ lemma xor_oct_mul_append:
       case xor_oct_mul_block m ys mid of (out, hi) \<Rightarrow> (out, lo @ hi))"
   by (induction xs arbitrary: c) (auto split: prod.splits)
 
+lemma xor_oct_fixed_carry_run:
+  assumes fixed: "(m * d + c) div 8 = c"
+  shows "xor_oct_mul_block m (replicate n d) c =
+    (c, replicate n ((m * d + c) mod 8))"
+  using fixed by (induction n) simp_all
+
+lemma xor_oct_fixed_carry_pair_run:
+  assumes fixed: "(m * d + c) div 8 = c"
+  shows "xor_oct_block m (replicate n (x,d)) c =
+    (c, replicate n (x XOR ((m * d + c) mod 8)))"
+  using xor_oct_fixed_carry_run[OF fixed, of n]
+  by (simp add: xor_oct_block_def)
+
 lemma xor_oct_block_append:
   "xor_oct_block m (xs @ ys) c =
     (case xor_oct_block m xs c of (mid, lo) \<Rightarrow>
@@ -409,7 +422,8 @@ ML \<open>
     xor_oct_three_disjoint_shift
     xor_oct_three_translation
     xor_oct_three_startup xor_oct_three_carry_cell xor_oct_three_carry_pair
-    xor_oct_mul_length xor_oct_mul_append xor_oct_block_append xor_oct_pair_block_append xor_oct_product_cell_exact xor_oct_mul_exact
+    xor_oct_mul_length xor_oct_mul_append xor_oct_fixed_carry_run xor_oct_fixed_carry_pair_run
+    xor_oct_block_append xor_oct_pair_block_append xor_oct_product_cell_exact xor_oct_mul_exact
     xor_oct_product_carry_bound xor_oct_two_carry_digits xor_oct_next_reflection_exact
     xor_oct_trim_append_zero xor_oct_trim_append xor_oct_extent_append
     xor_oct_physical_reflection_length xor_oct_next_reflection_width xor_oct_trim_value
