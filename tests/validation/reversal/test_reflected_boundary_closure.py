@@ -18,9 +18,12 @@ from tests.support.installed_wheel_fixture import run_installed_wheel_fixture
 pytestmark = pytest.mark.validation
 
 
-def test_developer_closure_reads_one_installed_native_source() -> None:
+@pytest.mark.parametrize("mode", ["native", "pure"])
+def test_developer_closure_reads_one_installed_source(mode: str) -> None:
+    assert mode in ("native", "pure")
     run_installed_wheel_fixture(
-        Path(__file__).with_name("reflected_boundary_source_fixture.py"), "native"
+        Path(__file__).with_name("reflected_boundary_source_fixture.py"),
+        "native" if mode == "native" else "pure",
     )
 
 
@@ -30,7 +33,7 @@ def literal_snapshots(seed: int, ticks: set[int]) -> dict[int, str]:
     sys.set_int_max_str_digits(0)
     try:
         value = seed
-        snapshots = {}
+        snapshots: dict[int, str] = {}
         for tick in range(max(ticks) + 1):
             text = str(value)
             if tick in ticks:

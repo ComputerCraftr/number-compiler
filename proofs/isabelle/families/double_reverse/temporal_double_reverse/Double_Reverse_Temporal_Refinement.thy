@@ -886,6 +886,26 @@ lemma double_reverse_ordered_pair_regression:
       double_reverse_two_digit_action 28"
   by (simp add: double_reverse_two_digit_action_def)
 
+text \<open>For an admitted source border, the next low digit and the next
+carry recover the corresponding reflected source digit.  This is a local
+readout law; source admission and the finite all-inlet closure are separate.\<close>
+
+lemma double_reverse_joined_border_digit_readout:
+  fixes digit incoming following :: nat
+  assumes "digit < 10" "incoming < 2"
+    and "next = (2 * digit + incoming) mod 10"
+    and "following mod 2 = digit div 5"
+  shows "digit = next div 2 + 5 * (following mod 2)"
+proof -
+  have digits: "digit = 0 \<or> digit = 1 \<or> digit = 2 \<or> digit = 3 \<or>
+      digit = 4 \<or> digit = 5 \<or> digit = 6 \<or> digit = 7 \<or>
+      digit = 8 \<or> digit = 9"
+    using assms(1) by arith
+  have carries: "incoming = 0 \<or> incoming = 1"
+    using assms(2) by arith
+  show ?thesis using digits carries assms by auto
+qed
+
 ML \<open>
   val checked = @{thms double_reverse_phase_add double_reverse_growth_trace_add
     double_reverse_growth_trace_two double_reverse_growth_trace_even
@@ -913,6 +933,7 @@ ML \<open>
     double_reverse_closed_border_growth_trace_refines_controller
     double_reverse_closed_border_growth_trace_even
     double_reverse_ordered_pair_regression
+    double_reverse_joined_border_digit_readout
     threshold5_carry_reset threshold5_weight_append threshold5_weight_repeat};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Double-reverse temporal refinement depends on an oracle";

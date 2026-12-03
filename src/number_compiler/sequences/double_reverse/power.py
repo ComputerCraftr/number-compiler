@@ -58,6 +58,10 @@ from number_compiler.sequences.double_reverse.radix25_temporal_bank import (
     joint_radix25_temporal_bank,
     radix25_shift_port,
 )
+from number_compiler.sequences.double_reverse.reflected_boundary_return import (
+    JoinedCutAction,
+    prepare_joined_cut_415,
+)
 from number_compiler.sequences.double_reverse.source_adapter import (
     DoubleReverseSourceAdapter,
     decimal_digits_lsd,
@@ -495,6 +499,18 @@ class DoubleReverseTerm(DoubleReverseBankMixin):
         if payload.action.steps != self.generation:
             raise ValueError("completed 2rev10 image has incompatible source action")
         return payload.root
+
+    def issued_symbols(self, root: int, *, reverse: bool) -> Generator[int, None, None]:
+        """Open a charged symbol walk only on the current completed image."""
+        if self.issued_completed_endpoint_root() != root:
+            raise ValueError("completed 2rev10 boundary root was retired")
+        return self._iter_symbols(root, reverse=reverse)
+
+    def prepare_joined_cut_415(
+        self, *, max_states: int = 20_000, max_edges: int = 200_000
+    ) -> JoinedCutAction:
+        """Prepare the checked boundary on this already issued source."""
+        return prepare_joined_cut_415(self, max_states=max_states, max_edges=max_edges)
 
     @property
     def maximum_width(self) -> int:
