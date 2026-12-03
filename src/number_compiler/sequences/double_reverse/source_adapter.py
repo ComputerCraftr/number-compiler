@@ -125,9 +125,11 @@ class DoubleReverseSourceAdapter:
             or self.source.issuer is not self.issuer
             or type(source.root) is not int
             or not 0 <= source.root < len(self.arena.nodes)
+            or type(self.source.root) is not int
             or source.root != self.source.root
             or type(source.seed) is not int
             or source.seed < 0
+            or type(self.source.seed) is not int
             or source.seed != self.source.seed
         ):
             raise ValueError("double-reverse source is foreign or malformed")
