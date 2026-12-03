@@ -73,6 +73,39 @@ proof -
   finally show ?thesis .
 qed
 
+
+text \<open>The clipped upper word keeps the dyadic remainder of the original
+source.  Cancelling the settled powers of five before division preserves the
+same physical decimal digits and the subsequent ordered row consumer.\<close>
+
+lemma mahler_cf_settled_clipped_row:
+  fixes exponent cut width :: nat
+  assumes cut: "0 < cut" and settled: "cut \<le> exponent" and width: "width \<le> cut"
+  shows "((5::nat)^exponent mod 10^cut) div 10^(cut-width) =
+    (5^width *
+      (5^((exponent-cut) mod dyadic_unit_phase_period 5 cut) mod 2^cut))
+        div 2^(cut-width)"
+proof -
+  have split: "cut = width + (cut-width)" using width by simp
+  have denominator: "(10::nat)^(cut-width) = 5^(cut-width) * 2^(cut-width)"
+    by (simp add: power_mult_distrib[symmetric] mult.commute)
+  have numerator: "(5::nat)^cut = 5^(cut-width) * 5^width"
+    by (subst split) (simp add: power_add mult.commute)
+  show ?thesis
+    using mahler_cf_settled_low_suffix[OF cut settled]
+    by (simp add: denominator numerator mult.assoc div_mult_mult1)
+qed
+
+lemma mahler_cf_clipped_row_ordered_consumer:
+  fixes exponent cut width :: nat
+  assumes "0 < cut" "cut \<le> exponent" "width \<le> cut"
+  shows "mahler_cf_word (mahler_cf_decimal_digits width
+      (((5::nat)^exponent mod 10^cut) div 10^(cut-width))) =
+    mahler_cf_word (mahler_cf_decimal_digits width
+      ((5^width * (5^((exponent-cut) mod dyadic_unit_phase_period 5 cut) mod 2^cut))
+        div 2^(cut-width)))"
+  using mahler_cf_settled_clipped_row[OF assms] by simp
+
 theorem mahler_cf_low_suffix_ordered_consumer:
   fixes exponent columns :: nat
   assumes "0 < columns" "columns \<le> exponent"
@@ -700,7 +733,7 @@ qed
 
 
 ML \<open>
-  val checked = @{thms cf_half_phase_unit cf_context_half_observer_delta cf_four_column_lattice mahler_cf_low_source_half_shift_three mahler_cf_lift_separation mahler_cf_ordered_row_moore_id
+  val checked = @{thms mahler_cf_settled_clipped_row mahler_cf_clipped_row_ordered_consumer cf_half_phase_unit cf_context_half_observer_delta cf_four_column_lattice mahler_cf_low_source_half_shift_three mahler_cf_lift_separation mahler_cf_ordered_row_moore_id
     mahler_cf_low_phase_table_checked mahler_cf_low_phase_selection
     mahler_cf_low_phase56_checked mahler_cf_low_phase56_physical
     mahler_cf_low_phase56_physical_six mahler_cf_small_suffix_moore_id

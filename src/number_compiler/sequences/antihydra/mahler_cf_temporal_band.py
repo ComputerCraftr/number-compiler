@@ -5,7 +5,6 @@ from __future__ import annotations
 from os import environ
 from typing import TYPE_CHECKING
 
-from number_compiler.arithmetic.carry.five_factor_cut import five_power_cut
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.hashlife.execution.dyadic_return_runs import RunArithmeticWorkspace
@@ -22,9 +21,13 @@ _MAX_COORDINATE_BITS = 4096
 def _fold_rows(
     start: int, cut: int, width: int, modulus: int, rows: int, prefix_rows: int
 ) -> tuple[MatrixEntries, MatrixEntries]:
-    radix: int = 10**cut
-    residue = five_power_cut(start, cut)
-    discard = 10 ** (cut - width)
+    # At a settled cut, 5**n / 10**d = 5**(n-d) / 2**d,
+    # where d is the discarded lower width. The remaining dyadic phase
+    # retains the exact fractional inlet while the source advances.
+    radix = 1 << cut
+    residue = pow(5, (start - cut) % (1 << (cut - 2)), radix)
+    scale = 5**width
+    discard = 1 << (cut - width)
     first_place = 10 ** (width - 1)
     prefix = (1, 0, 0, 1)
     a, b, c, d = prefix
@@ -32,7 +35,7 @@ def _fold_rows(
     for count in (prefix_rows, rows - prefix_rows):
         prefix = (a, b, c, d)
         for _ in range(count):
-            value = residue // discard
+            value = residue * scale // discard
             place = first_place
             while place:
                 digit, value = divmod(value, place)
@@ -44,7 +47,7 @@ def _fold_rows(
                     c,
                 )
                 place //= 10
-            residue = residue * 5 % radix
+            residue = residue * 5 & (radix - 1)
     return (a, b, c, d), prefix
 
 
@@ -186,6 +189,7 @@ def temporal_band(
                     opened_rows,
                     tail_rows if use_period else 0,
                 )
+                ledger.bump(_keys.MAHLER_CF_TEMPORAL_DYADIC_ROWS, opened_rows)
             if use_period:
                 from number_compiler.arithmetic.fields.ordered_matrix import Matrix2
 

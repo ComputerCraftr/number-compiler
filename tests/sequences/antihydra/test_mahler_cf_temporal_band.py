@@ -49,7 +49,57 @@ def test_fixed_cut_temporal_matches_literal_and_releases_scratch() -> None:
             )
             assert packet["status"] == "available"
             assert packet["matrix"] == _literal(exponent, cut, width, rows, modulus)
+            work = cast(dict[str, int], packet["work"])
+            assert (
+                ledger.counters.get("mahler_cf_temporal_dyadic_rows", 0) == work["rows"]
+            )
             assert ledger.nodes == 0
+
+
+def test_clipped_dyadic_inlet_and_ordered_prefix_match_literal_source() -> None:
+    rng = random.Random(7421)
+    for cut in range(4, 19):
+        for width in (1, cut // 2, cut):
+            exponent = cut + rng.randrange(24)
+            discard = cut - width
+            denominator = 1 << discard
+            scale = 5**width
+            state = pow(5, exponent - cut, 1 << cut)
+            for tick in range(19):
+                numerator = scale * state
+                upper, inlet = divmod(numerator, denominator)
+                physical = pow(5, exponent + tick, 10**cut)
+                assert upper == physical // 10**discard
+                next_upper = (5 * upper + (5 * inlet) // denominator) % 10**width
+                next_inlet = (5 * inlet) % denominator
+                state = 5 * state % (1 << cut)
+                assert divmod(scale * state, denominator) == (next_upper, next_inlet)
+            for modulus in (5, 25):
+                actual, prefix = temporal._fold_rows(  # pyright: ignore[reportPrivateUsage]
+                    exponent, cut, width, modulus, 19, 7
+                )
+                assert actual == tuple(
+                    sum(_literal(exponent, cut, width, 19, modulus), ())
+                )
+                assert prefix == tuple(
+                    sum(_literal(exponent, cut, width, 7, modulus), ())
+                )
+
+
+def test_dyadic_inlet_refuses_budget_before_any_row(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def forbidden(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("an under-budget query opened its dyadic inlet")
+
+    monkeypatch.setattr(temporal, "pow", forbidden, raising=False)
+    ledger = ResourceLedger()
+    packet = temporal.temporal_band(
+        1000, 18, 4, 100, 25, ledger=ledger, max_observer_terms=399
+    )
+    assert packet["status"] == "unavailable"
+    assert ledger.nodes == ledger.entries == 0
+    assert "mahler_cf_temporal_dyadic_rows" not in ledger.counters
 
 
 @pytest.mark.parametrize("cut,width", ((8, 1), (8, 8), (9, 4), (10, 10)))

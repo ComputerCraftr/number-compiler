@@ -97,6 +97,7 @@ def main() -> None:
         *,
         max_terms: int,
         forbid_source: bool = False,
+        expect_dyadic: bool = False,
     ) -> dict[str, int]:
         args = [
             "antihydra",
@@ -125,8 +126,14 @@ def main() -> None:
             else contextlib.nullcontext()
         )
         output = io.StringIO()
-        with contextlib.redirect_stdout(output), source_guard:
+        with (
+            contextlib.redirect_stdout(output),
+            source_guard,
+            patch.object(temporal, "_fold_rows", wraps=temporal._fold_rows) as fold,
+        ):
             assert run(args, shared_cache=False) == 0
+        if expect_dyadic:
+            assert fold.call_count == 1
         matrix, work = _matrix_and_work(output.getvalue())
         assert matrix == literal(*band, modulus)
         return work
@@ -164,6 +171,19 @@ def main() -> None:
 
     work = demand_band((4, 4, 2, 19), 25, max_terms=4096)
     assert work == {"rows": 4, "digits": 8, "digit_folds": 8, "matrix_joins": 4}
+
+    # Exercise the settled clipped rational inlet through the installed CLI.
+    # Its dyadic phase is source-derived and retains the discarded carry.
+    for modulus in (5, 25):
+        work = demand_band(
+            (1000, 18, 4, 100), modulus, max_terms=400, expect_dyadic=True
+        )
+        assert work == {
+            "rows": 100,
+            "digits": 400,
+            "digit_folds": 400,
+            "matrix_joins": 0,
+        }
 
     # The second half of this actual 5^n suffix period is an authenticated
     # ±5 leading lift. The consumer should fold only the first half.
