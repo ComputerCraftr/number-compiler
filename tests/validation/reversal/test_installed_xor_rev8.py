@@ -567,6 +567,94 @@ def test_installed_hermite_uses_physical_action(
 
 @pytest.mark.validation
 @pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_hermite_trim_and_dense_refusal(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    python = installed_interpreter(mode)
+    band_width = 16
+    source_digits = "521" + "0" * 600
+    shrinking_seed = int(source_digits, 8)
+    trimmed = xor_oct_step(xor_oct_step(shrinking_seed, 2), 2)
+    trimmed_digits = format(trimmed, "o")
+    assert len(trimmed_digits) == len(source_digits) - 2
+    last_physical = len(trimmed_digits) - 1
+    env = installed_environment()
+    env["NUMBER_COMPILER_ENABLE_XOR_REV8_SPATIAL"] = "1"
+    band_flags = (
+        "--no-value",
+        "--spatial-band-count",
+        str(band_width),
+        "--format",
+        "json",
+        "--info",
+    )
+    source = subprocess.run(
+        console_command(
+            python,
+            "xor2rev8",
+            "--seed",
+            str(shrinking_seed),
+            "--nth",
+            "2",
+            "--spatial-band-start",
+            str(last_physical),
+            *band_flags,
+            "spatial.hermite",
+        ),
+        env=env,
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=True,
+    )
+    packet = json.loads(source.stdout)
+    assert packet["info"]["spatial.hermite"]["coefficients"] == [
+        int(trimmed_digits[0]),
+        0,
+    ]
+
+    # The dense shrink has no issued Hermite action, but the ordinary band
+    # is still readable from the exact bounded evaluator.
+    dense_seed, shrink_tick = 3, 1754
+    dense = dense_seed
+    for _ in range(shrink_tick):
+        dense = xor_oct_step(dense, 3)
+    dense_args = (
+        "xor3rev8",
+        "--seed",
+        str(dense_seed),
+        "--nth",
+        str(shrink_tick),
+        *band_flags,
+    )
+    exact = subprocess.run(
+        console_command(python, *dense_args, "spatial.digit-band"),
+        env=env,
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=True,
+    )
+    assert json.loads(exact.stdout)["info"]["spatial.digit-band"]["digits"] == "".join(
+        str((dense >> (3 * i)) & 7) for i in range(band_width)
+    )
+    refused = subprocess.run(
+        console_command(python, *dense_args, "spatial.hermite"),
+        env=env,
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert refused.returncode == 2
+    assert "no source-issued spatial action" in refused.stderr
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
 @pytest.mark.parametrize("head", ("20", "521", "520"))
 @pytest.mark.parametrize("astronomical", (False, True))
 def test_installed_xor_two_normalized_padded_successor(
