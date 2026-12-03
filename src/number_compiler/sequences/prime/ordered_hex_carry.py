@@ -343,7 +343,7 @@ class PrimeHexCarry:
     def _read_projected_prefix(self, index: int) -> HexCarryRow:
         skipped = index - self._index - 1
         with self._rank.ledger.reservation(self._scratch, nodes=64):
-            counts = Counter(format(self._value, "x"))
+            counts = Counter("2" if self._row is None else self._row.swapped)
             histogram = tuple(counts[digit] for digit in _HEX)
             for cursor in range(self._index + 1, index):
                 prime = self._factor_at(cursor + 3)
