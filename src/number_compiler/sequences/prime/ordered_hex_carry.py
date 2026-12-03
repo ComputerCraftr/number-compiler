@@ -101,7 +101,7 @@ def _lift_powers(a: int, b: int) -> tuple[int, tuple[_Lift, ...]]:
     """Return fixed-ring powers for one ordered pair of congruent digits."""
     period = lcm(len(_digit_powers(a)), len(_digit_powers(b)))
     value = _Lift(_digit(a), (0, (b - a) // 5 % 5, 0, 0), True)
-    powers = []
+    powers: list[_Lift] = []
     for _ in range((period - 1).bit_length()):
         powers.append(value)
         value = value.append(value)

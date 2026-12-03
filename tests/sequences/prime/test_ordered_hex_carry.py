@@ -9,8 +9,8 @@ import pytest
 from number_compiler.api.cli import main
 from number_compiler.sequences.prime.ordered_hex_carry import (
     PrimeHexCarry,
-    _lift_powers,
-    _repeat_pair,
+    _lift_powers,  # pyright: ignore[reportPrivateUsage]
+    _repeat_pair,  # pyright: ignore[reportPrivateUsage]
     carry_run_pair,
 )
 
