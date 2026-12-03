@@ -7,7 +7,7 @@ from collections.abc import Generator
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from itertools import islice
-from typing import TYPE_CHECKING, Self, TypeVar
+from typing import TYPE_CHECKING, Literal, Self, TypeVar
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.radix import value_from_lsd_digits
@@ -35,6 +35,8 @@ from .shared_band_compiler import (
 from .temporal_hashlife_borders import PHYSICAL_GROWTH_CYCLES
 
 if TYPE_CHECKING:
+    from number_compiler.arithmetic.polynomials.primary_jet import PrimaryJetBlock
+
     from .power import DoubleReverseTerm
     from .temporal_hashlife_types import DoubleReverseSLPID
 
@@ -758,10 +760,157 @@ class SharedBandAction(_IssuedCutReceipt):
         )
 
 
+class HermiteBandAction(SharedBandAction):
+    """Bounded ordered projections from a checked positive-support quotient."""
+
+    __slots__ = ()
+
+    def _project_phase(self, offset: int, position: int) -> BandPhaseProjection:
+        from .hermite_band_graph import FIRST_INDEX, LAST_INDEX, OUTPUT_WIDTH
+
+        position = require_integer(
+            position,
+            "Hermite band position",
+            _PARENT_WIDTH + FIRST_INDEX + 1,
+            _PARENT_WIDTH + LAST_INDEX,
+        )
+        phase = offset % self._period
+        next_phase = (phase + 1) % self._period
+        base = 2 + 2 * self._period
+        index = position - _PARENT_WIDTH - FIRST_INDEX
+
+        def selected(p: int) -> bytes:
+            start = 2 + 2 * p
+            group = int.from_bytes(self._labels[start : start + 2], "little")
+            cell = base + group * OUTPUT_WIDTH + 8 * index
+            return self._labels[cell : cell + 8]
+
+        low, high = selected(phase), selected(next_phase)
+        if len(low) != 8 or len(high) != 8 or low[6] != high[7]:
+            raise ValueError("Hermite physical phase binding changed")
+        return BandPhaseProjection(
+            phase,
+            position,
+            (low[0], low[1]),
+            (high[3], high[4]),
+            high[5],
+            low[2],
+            low[6],
+        )
+
+    def read_hermite(
+        self,
+        target: int,
+        start: int,
+        stop: int,
+        *,
+        side: Literal["low", "reflected"] = "low",
+    ) -> PrimaryJetBlock:
+        """Return the ordered degree-two mod-16 signed jet of admitted digits."""
+        from number_compiler.arithmetic.polynomials.primary_jet import PrimaryJetBlock
+
+        from .hermite_band_graph import FIRST_INDEX, LAST_INDEX
+
+        _, offset, _ = self._target_width(target)
+        start = require_integer(
+            start,
+            "Hermite band start",
+            _PARENT_WIDTH + FIRST_INDEX + 1,
+            _PARENT_WIDTH + LAST_INDEX,
+        )
+        stop = require_integer(
+            stop, "Hermite band stop", start + 1, _PARENT_WIDTH + LAST_INDEX + 1
+        )
+        if side not in ("low", "reflected"):
+            raise ValueError("Hermite band side must be low or reflected")
+        span = stop - start
+        with self._term.resource_ledger.reservation(
+            self._term.scratch_owner, entries=4 * span, nodes=256 + 64 * span
+        ):
+            result = PrimaryJetBlock.identity(3, 16)
+            for position in range(start, stop):
+                selected = self._project_phase(offset, position)
+                digit = (
+                    selected.low_pair[selected.growth]
+                    if side == "low"
+                    else selected.high_pair[1]
+                )
+                result = result.then(PrimaryJetBlock.digit(digit, degree=3, modulus=16))
+            return result
+
+
 class SharedBandParent(_IssuedCutReceipt):
     """Source-issued parent guard and a checked single exterior selector."""
 
     __slots__ = ()
+
+    def prepare_hermite_band(
+        self,
+        *,
+        max_states: int = 40000,
+        max_edges: int = 400000,
+        max_rounds: int = 64,
+    ) -> HermiteBandAction:
+        """Issue a bounded output quotient using this exact physical source."""
+        from .hermite_band_graph import CONTEXT, compile_hermite_graph
+        from .shared_band_compiler import INITIAL_OFFSET
+
+        self._validate()
+        max_states = require_integer(max_states, "Hermite states", 2, 40000)
+        max_edges = require_integer(max_edges, "Hermite edges", 1, 400000)
+        max_rounds = require_integer(max_rounds, "Hermite refinement rounds", 1, 64)
+        if max_states < _PERIOD:
+            raise ValueError("Hermite closure state budget exceeded")
+        if max_edges < 10 * _PERIOD:
+            raise ValueError("Hermite closure edge budget exceeded")
+        term = self._term
+        nodes = max_states * (2 * CONTEXT + 2048) + _PERIOD * 2048
+        entries = max_states * 10 + _PERIOD * 16
+        with term.resource_ledger.reservation(
+            term.scratch_owner, entries=entries, nodes=nodes
+        ):
+            roots = issued_boundary_roots(term, _PARENT_WIDTH + CONTEXT)
+            if (
+                roots.root != self._root
+                or roots.handle != self._handle
+                or roots.width != self._width
+                or PHYSICAL_GROWTH_CYCLES[roots.phase] != self._growth
+            ):
+                raise ValueError("Hermite source binding changed")
+            first = roots.current_low[_PARENT_WIDTH:]
+            second = roots.following_low[_PARENT_WIDTH:]
+            if (
+                first[:_BAND_CONTEXT]
+                != self._labels[INITIAL_OFFSET : INITIAL_OFFSET + _BAND_CONTEXT]
+                or second[:_BAND_CONTEXT]
+                != self._labels[
+                    INITIAL_OFFSET + _BAND_CONTEXT : INITIAL_OFFSET + 2 * _BAND_CONTEXT
+                ]
+            ):
+                raise ValueError("Hermite source collar differs from its parent")
+            graph = compile_hermite_graph(
+                self._labels[: 4 * _PERIOD],
+                self._growth,
+                (first, second),
+                max_states=max_states,
+                max_edges=max_edges,
+                max_rounds=max_rounds,
+            )
+            self._validate()
+            return _publish_cut(
+                HermiteBandAction,
+                term,
+                roots.root,
+                roots.handle,
+                roots.width,
+                self._growth,
+                graph.payload,
+                _PERIOD,
+                _PARENT_WIDTH + 13,
+                graph.states,
+                graph.edges,
+                (graph.classes, 0, 0),
+            )
 
     def prepare_band(self) -> SharedBandAction:
         self._validate()
