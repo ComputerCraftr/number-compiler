@@ -78,11 +78,28 @@ proof -
     by (simp only: tile_run Let_def fst_conv snd_conv append_assoc)
 qed
 
+
+text \<open>A station at units-first offset \<open>local\<close> enters at
+\<open>local div 2\<close>. Once the same ordered frame and next pitch are
+selected, equal entry parity preserves both the two-cell input port and the
+durations of the crossing and clear gap.\<close>
+
+lemma reflected_station_entry_transport:
+  fixes local receiving age support pitch :: int
+  assumes parity: "local mod 2 = receiving mod 2"
+  shows "2 * (local div 2 + age) - local =
+      2 * (receiving div 2 + age) - receiving"
+    and "(local + support + 1) div 2 - local div 2 =
+      (receiving + support + 1) div 2 - receiving div 2"
+    and "(local + pitch) div 2 - (local + support + 1) div 2 =
+      (receiving + pitch) div 2 - (receiving + support + 1) div 2"
+  using parity by presburger+
+
 ML \<open>
   val checked = @{thms reflected_nonempty_tile_exit_independent
     decimal_steady_tile_repeats
     reflected_first_steady_tile
-    reflected_head_first_steady_tail};
+    reflected_head_first_steady_tail reflected_station_entry_transport};
   val _ = if null (Thm_Deps.all_oracles checked) andalso
     not (Thm_Deps.has_skip_proof checked) then ()
     else error "Oracle or skipped proof in Reflected_Block_Repeat";
