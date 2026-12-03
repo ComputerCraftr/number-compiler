@@ -192,3 +192,103 @@ def test_mutated_front_issuance_preserves_exact_fallback(mutation: str) -> None:
             map(int, digits[start : start + 5])
         )
         assert not term.resource_ledger.counters.get("reflected_strip_front_admissions")
+
+
+def test_cli_front_hermite_reads_only_the_issued_physical_band(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import json
+
+    from number_compiler.api.cli import main
+
+    seed = _physical_source(staircase=True)
+    digits, origin = _literal(seed, 12)
+    start, count = 382 - origin, 5
+    selected = tuple(map(int, digits[start : start + count]))
+    expected = [
+        sum((-1) ** i * digit for i, digit in enumerate(selected)) % 16,
+        sum(i * (-1) ** (i - 1) * digit for i, digit in enumerate(selected) if i) % 16,
+    ]
+    monkeypatch.setattr(FiveReverseTerm, "_endpoint_value", _forbid)
+    monkeypatch.setattr(FiveReverseTerm, "packed_value", _forbid)
+    args = [
+        "5rev10",
+        "--seed",
+        str(seed),
+        "--nth",
+        "24",
+        "--no-value",
+        "--max-state-bits",
+        "6000",
+        "--info",
+        "spatial.hermite",
+        "--info",
+        "metrics",
+        "--spatial-band-start",
+        str(start),
+        "--spatial-band-count",
+        str(count),
+        "--format",
+        "json",
+    ]
+    assert main(args) == 0
+    packet = json.loads(capsys.readouterr().out)
+    result = packet["info"]["spatial.hermite"]
+    assert result["coefficients"] == expected
+    assert (result["radix"], result["coordinate"], result["order"]) == (
+        10,
+        "z=y-1",
+        "units-first",
+    )
+    assert main([*args, "--max-output-bits", "7"]) == 2
+    assert "--max-output-bits" in capsys.readouterr().err
+
+
+def test_cli_front_hermite_refuses_uncertified_source_without_endpoint(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import json
+
+    from number_compiler.api.cli import main
+
+    monkeypatch.setattr(FiveReverseTerm, "_endpoint_value", _forbid)
+    result = main(
+        [
+            "5rev10",
+            "--seed",
+            "196",
+            "--nth",
+            "24",
+            "--no-value",
+            "--info",
+            "spatial.hermite",
+            "--spatial-band-count",
+            "4",
+            "--format",
+            "json",
+        ]
+    )
+    assert result == 3
+    packet = json.loads(capsys.readouterr().out)
+    assert packet["info"]["spatial.hermite"]["status"] == "unavailable"
+
+
+def test_front_hermite_reuses_admitted_source_and_releases_scratch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seed = _physical_source(staircase=True)
+    digits, origin = _literal(seed, 12)
+    start, count = 382 - origin, 5
+    selected = tuple(map(int, digits[start : start + count]))
+    expected = (
+        sum((-1) ** i * digit for i, digit in enumerate(selected)) % 16,
+        sum(i * (-1) ** (i - 1) * digit for i, digit in enumerate(selected) if i) % 16,
+    )
+    monkeypatch.setattr(FiveReverseTerm, "_endpoint_value", _forbid)
+    with FiveReverseTerm(seed, 24, max_state_bits=6000) as term:
+        assert term.read_spatial_hermite(start, count) == expected
+        after_first = (term.resource_ledger.nodes, term.resource_ledger.entries)
+        assert term.read_spatial_hermite(start, count) == expected
+        assert (term.resource_ledger.nodes, term.resource_ledger.entries) == after_first
+        assert term.resource_ledger.counters["reflected_strip_front_admissions"] == 1
+        assert term.resource_ledger.counters["reflected_strip_front_band_hits"] == 2

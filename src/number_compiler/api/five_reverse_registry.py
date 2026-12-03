@@ -1,6 +1,6 @@
 """Metadata-only registration for the decimal five-reversal family."""
 
-from dataclasses import fields
+from dataclasses import fields, replace
 
 from number_compiler.api.cli_types import FiveReverseObservationOptions
 from number_compiler.api.family_types import (
@@ -60,6 +60,19 @@ def five_reverse_spec(modulus: OptionSpec, dyadic_bits: OptionSpec) -> FamilySpe
         for field in fields(FiveReverseObservationOptions)
         if field.name in _QUOTIENT_OPTIONS
     )
+    spatial_options = tuple(
+        (
+            name,
+            replace(
+                option,
+                information=(
+                    ObservationId.SPATIAL_DIGIT_BAND,
+                    ObservationId.SPATIAL_HERMITE,
+                ),
+            ),
+        )
+        for name, option in SPATIAL_BAND_OPTIONS
+    )
     return FamilySpec(
         FamilyCapability(
             IndexUnit.ITERATIONS,
@@ -72,6 +85,7 @@ def five_reverse_spec(modulus: OptionSpec, dyadic_bits: OptionSpec) -> FamilySpe
                 ObservationId.TEMPORAL_CLOSED_FORM,
                 ObservationId.TEMPORAL_MATRIX,
                 ObservationId.SPATIAL_DIGIT_BAND,
+                ObservationId.SPATIAL_HERMITE,
             ),
         ),
         FiveReverseTermQuery,
@@ -133,7 +147,7 @@ def five_reverse_spec(modulus: OptionSpec, dyadic_bits: OptionSpec) -> FamilySpe
             ("dyadic_bits", dyadic_bits),
             *quotient_options,
             *PHASE_OPTIONS,
-            *SPATIAL_BAND_OPTIONS,
+            *spatial_options,
         ),
         matrix=MatrixCapability(
             "number_compiler.api.five_reverse_observation",

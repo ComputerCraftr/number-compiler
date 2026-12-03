@@ -245,6 +245,34 @@ class FiveReverseSourceAdapter:
             digits.append(digit)
         return tuple(digits)
 
+    def read_front_hermite(
+        self, source: FiveReverseSource, start: int, count: int, scratch_owner: int
+    ) -> tuple[int, int] | None:
+        """Project only a source-issued open front; never build an endpoint."""
+        from number_compiler.arithmetic.contracts.block_effect import (
+            BlockContextBudgetExceeded,
+        )
+
+        from .open_staircase import FivePaddedFront
+
+        self.term.check_open()
+        self.validate_source(source)
+        try:
+            with self.ledger.reservation(
+                scratch_owner, entries=4 * count + 16, nodes=64 * count + 256
+            ):
+                band = self._protected_train_band(source, start, count, scratch_owner)
+                if band is None or type(self._train) is not FivePaddedFront:
+                    return None
+                from number_compiler.arithmetic.polynomials.primary_jet import (
+                    primary_jet_from_digits,
+                )
+
+                jet = primary_jet_from_digits(band, degree=2, modulus=16)
+                return jet.jet[0], jet.jet[1]
+        except BlockContextBudgetExceeded:
+            return None
+
     def _protected_train_band(
         self, source: FiveReverseSource, start: int, count: int, scratch_owner: int
     ) -> tuple[int, ...] | None:

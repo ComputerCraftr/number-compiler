@@ -43,6 +43,15 @@ def admit(context: QueryContext) -> None:
         raise ValueError("digit band exceeds --max-output-bits")
 
 
+def admit_hermite(context: QueryContext, start: int, count: int) -> None:
+    """Admit coordinates and the fixed two-nibble output before acquisition."""
+    end = start + count - 1
+    if end.bit_length() > context.request.max_index_bits:
+        raise ValueError("Hermite band coordinate exceeds --max-index-bits")
+    if context.request.presentation.max_output_bits < 8:
+        raise ValueError("Hermite coefficient pair exceeds --max-output-bits")
+
+
 def observe(context: QueryContext, name: ObservationId) -> dict[str, JsonValue]:
     options = context.request.observations
     if name is not ObservationId.SPATIAL_DIGIT_BAND or not isinstance(

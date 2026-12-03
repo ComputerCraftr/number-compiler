@@ -20,14 +20,30 @@ from number_compiler.api.observation_types import ObservationId, OutputStatus
 from number_compiler.api.observation_views import ObservationView as View
 from number_compiler.api.query_types import FiveReverseTermQuery
 from number_compiler.api.reverse_payloads import FiveReverseTermPayload
-from number_compiler.api.spatial_band_observation import admit as admit
+from number_compiler.api.spatial_band_observation import admit as admit_band
+from number_compiler.api.spatial_band_observation import admit_hermite
 
 if TYPE_CHECKING:
     from number_compiler.api.cli_context import QueryContext
     from number_compiler.api.output_schema import JsonValue
 
 
+def admit(context: QueryContext) -> None:
+    """Check shared spatial options before constructing an arithmetic source."""
+    admit_band(context)
+    options = context.request.observations
+    if ObservationId.SPATIAL_HERMITE not in options.info:
+        return
+    if not isinstance(options, FiveReverseObservationOptions):
+        raise TypeError("five-reversal Hermite needs typed options")
+    admit_hermite(context, options.spatial_band_start, options.spatial_band_count)
+
+
 def observe(context: QueryContext, name: ObservationId) -> dict[str, JsonValue]:
+    if name is ObservationId.SPATIAL_HERMITE:
+        from number_compiler.api.five_reverse_hermite import observe as observe_hermite
+
+        return observe_hermite(context)
     if name is ObservationId.SPATIAL_DIGIT_BAND:
         from number_compiler.api.spatial_band_observation import observe as observe_band
 

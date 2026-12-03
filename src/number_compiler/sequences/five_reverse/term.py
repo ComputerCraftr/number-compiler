@@ -42,6 +42,9 @@ from number_compiler.resources.ledger_records import ResourceScope
 from number_compiler.resources.lifecycle import cleanup_all, cleanup_on_error
 from number_compiler.resources.metric_keys import five_reverse as _keys
 from number_compiler.resources.owned_memo import LedgerReservation
+from number_compiler.sequences.five_reverse.spatial_hermite import (
+    FiveSpatialHermiteMixin,
+)
 
 from .ports import (
     MAX_FIVE_REVERSE_MATRIX_STEPS,
@@ -86,7 +89,7 @@ class _GuardedWindow:
     incoming_growth: int | None = None
 
 
-class FiveReverseTerm:
+class FiveReverseTerm(FiveSpatialHermiteMixin):
     """Source-bound, resource-limited exact term for the five-reversal map."""
 
     __slots__ = (
