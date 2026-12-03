@@ -171,14 +171,21 @@ def test_binary_motif_must_fit_physical_source_width() -> None:
         assert cut.raw_chunk == (15 * source_h >> position) & ((1 << width) - 1)
 
 
-def test_source_mutation_during_reservation_cannot_publish_a_motif() -> None:
+@pytest.mark.parametrize("broken_motif", (False, True))
+def test_source_mutation_during_reservation_refuses_before_probe(
+    broken_motif: bool,
+) -> None:
     width, position = 48, 5
-    with _issued(_source(5, width, position)) as (morphism, _scratch):
+    source_h = _source(5, width, position)
+    if broken_motif:
+        source_h ^= 1 << (position + 17)
+    with _issued(source_h) as (morphism, _scratch):
 
         def mutate(_bits: int) -> None:
             object.__setattr__(morphism, "floor_correction", 2)
 
-        with pytest.raises(ValueError, match="source owner"):
-            morphism.dyadic_borrow_frontier(
-                (position,), chunk_width=width, reserve_bits=mutate
-            )
+        with patch.object(owner, "_one_tick_binary_motif", side_effect=AssertionError):
+            with pytest.raises(ValueError, match="source owner"):
+                morphism.dyadic_borrow_frontier(
+                    (position,), chunk_width=width, reserve_bits=mutate
+                )

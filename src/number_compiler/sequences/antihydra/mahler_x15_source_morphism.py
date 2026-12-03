@@ -508,6 +508,7 @@ class X15CarryMorphism:
                 correction_phase,
                 tuple(cuts[position] for position in positions),
             )
+        raw_source: int | None = None
         if (
             self.ticks == 1
             and len(positions) == 1
@@ -526,10 +527,10 @@ class X15CarryMorphism:
                     + 192
                 )
             )
+            self.require_issued()
             position = positions[0]
             motif = _one_tick_binary_motif(source, correction, position, chunk_width)
             if motif is not None:
-                self.require_issued()
                 cut = DyadicBorrowCut(
                     position,
                     chunk_width,
@@ -542,13 +543,15 @@ class X15CarryMorphism:
                 return DyadicBorrowFrontier(raw_phase, correction_phase, (cut,))
 
             # The same reservation covers the exact fallback after refusal.
+            raw_source = source
+
             def already_reserved(_bits: int) -> None:
                 pass
 
             reserve_bits = already_reserved
         frontier = compute_dyadic_borrow_frontier(
             raw_phase,
-            self.integer_source,
+            self.integer_source if raw_source is None else raw_source,
             correction_phase,
             self.floor_correction,
             positions,
