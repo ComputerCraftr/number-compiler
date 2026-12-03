@@ -190,6 +190,6 @@ def test_regular_station_receipt_preserves_literal_bands() -> None:
         expected = format(value, "o")[::-1].ljust(400, "0")
         assert source.band(tick, 10, 48, ledger) == tuple(map(int, expected[10:58]))
         value = _step(value)
-    irregular, _ = _source(_seed(240, 8, (19, 26, 34, 40)), 48)
+    irregular, _ = _source(_seed(360, 8, (*stations[:-1], stations[-1] + 1)), 48)
     assert irregular is not None
     assert isinstance(irregular.stations, tuple)

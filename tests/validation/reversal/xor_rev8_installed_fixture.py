@@ -53,10 +53,13 @@ def _literal_anchored_low_band(index: int) -> tuple[int, ...]:
     return tuple((initial >> (3 * i)) & 7 for i in range(8))
 
 
-def _check_contact(compiler: NumberCompiler) -> None:
+def _check_contact(
+    compiler: NumberCompiler, stations: tuple[int, ...], *, compact: bool = False
+) -> None:
     width, ticks = 640, 109
+    scanned = stations[-1] + 1
     seed = (1 << (3 * (width - 1))) | (6 << (3 * (width - 9)))
-    for station in (19, 53, 91, 111):
+    for station in stations:
         seed |= 1 << (3 * (width - 1 - station))
     value = seed
     for _ in range(ticks):
@@ -71,7 +74,9 @@ def _check_contact(compiler: NumberCompiler) -> None:
     after = term.execution_metrics()
     assert after is not None
     warm = dict(after.construction.xor_rev8_work or ())
-    assert warm["contact_source_digits"] == first["contact_source_digits"] == 112
+    assert warm["contact_source_digits"] == first["contact_source_digits"] == scanned
+    if compact:
+        assert after.resources.nodes < len(stations)
     assert warm["contact_band_digits"] == first["contact_band_digits"] + 16
     assert (
         not {
@@ -104,7 +109,8 @@ def main() -> None:
         assert two.read_digit_band(0, 8) == _literal_anchored_low_band(index + 1)
         assert three.read_digit_band(0, 4) == (3, 0, 0, 0)
         assert three.read_digit_band((index - 1) // 2, 3) == (1, 0, 0)
-        _check_contact(compiler)
+        _check_contact(compiler, (19, 53, 91, 111))
+        _check_contact(compiler, tuple(range(19, 112, 7)), compact=True)
         for term in (two, three):
             metrics = term.execution_metrics()
             assert metrics is not None
