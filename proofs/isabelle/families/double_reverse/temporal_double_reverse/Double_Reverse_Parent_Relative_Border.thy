@@ -1,5 +1,5 @@
 theory Double_Reverse_Parent_Relative_Border
-  imports Double_Reverse_Temporal_Refinement
+  imports Double_Reverse_Temporal_Refinement Shared_Carry_Dynamics.Ordered_Hermite_Word
 begin
 
 text \<open>A parent-relative seam retains the threshold of the child's next
@@ -147,6 +147,41 @@ lemma double_reverse_shared_reset_keeps_digit:
     [(3,0),(3,1),(5,0),(5,1)] = [0,0,0,0]"
   by (simp add: double_reverse_shared_cell_def threshold5_digit_def)
 
+text \<open>The selected digit and the outgoing port are separate ordered
+observations. Extrema contract a finite nonempty support only when the
+observed values coincide at every demanded column.\<close>
+
+lemma double_reverse_positive_support_digit:
+  fixes value :: "'s \<Rightarrow> nat"
+  assumes "finite states" "s \<in> states"
+    "Min (value ` states) = Max (value ` states)"
+  shows "value s = Min (value ` states)"
+proof -
+  have finite: "finite (value ` states)" using assms(1) by simp
+  have member: "value s \<in> value ` states" using assms(2) by simp
+  show ?thesis using Min_le[OF finite member] Max_ge[OF finite member]
+    assms(3) by order
+qed
+
+lemma double_reverse_ordered_support_hermite:
+  fixes value :: "nat \<Rightarrow> 's \<Rightarrow> nat"
+  assumes "finite states" "s \<in> states"
+    "\<And>j. j \<in> set columns \<Longrightarrow> Min (value j ` states) = Max (value j ` states)"
+  shows "ordered_word_hermite (map (\<lambda>j. int (value j s)) columns) =
+    ordered_word_hermite (map (\<lambda>j. int (Min (value j ` states))) columns)"
+proof -
+  have "map (\<lambda>j. int (value j s)) columns =
+      map (\<lambda>j. int (Min (value j ` states))) columns"
+  proof (rule map_cong)
+    show "columns = columns" by simp
+    fix j assume "j \<in> set columns"
+    then have "value j s = Min (value j ` states)"
+      by (intro double_reverse_positive_support_digit assms)
+    then show "int (value j s) = int (Min (value j ` states))" by simp
+  qed
+  then show ?thesis by simp
+qed
+
 ML \<open>
   val checked = @{thms double_reverse_joined_border_digit_readout
     double_reverse_relative_quiet_parent_receiving
@@ -159,7 +194,8 @@ ML \<open>
     double_reverse_shared_cell_exact
     double_reverse_shared_selector_residue
     double_reverse_shared_quiet double_reverse_shared_growth
-    double_reverse_shared_outer_threshold double_reverse_shared_reset_keeps_digit};
+    double_reverse_shared_outer_threshold double_reverse_shared_reset_keeps_digit
+    double_reverse_positive_support_digit double_reverse_ordered_support_hermite};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Parent-relative border refinement depends on an oracle";
   val _ = if Thm_Deps.has_skip_proof checked then

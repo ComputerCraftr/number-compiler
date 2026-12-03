@@ -68,6 +68,7 @@ session Shared_Carry_Dynamics in "arithmetic/carry_dynamics" = "HOL-Number_Theor
     Port_Valued_Mealy
     Temporal_Moment_Algebra
     Pascal_Word_Moments
+    Ordered_Hermite_Word
     Fifteen_Raw_Carry_Period
     Dyadic_Unit_Carry_Frontier
     Temporal_Decimal_Carry_Monoid
