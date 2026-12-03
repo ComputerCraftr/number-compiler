@@ -8,13 +8,20 @@ import pytest
 
 from number_compiler.arithmetic.automata.padded_front import PaddedFrontLaw
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.double_reverse.padded_collision import _g
+from number_compiler.sequences.double_reverse.stencil_moore import stencil_cell
 from number_compiler.sequences.five_reverse.padded_edge import five_padded_cell
+
+
+def _double_cell(left: int, digit: int, right: int) -> int:
+    return stencil_cell(right, digit, left)
 
 
 @pytest.mark.parametrize(
     ("cell", "station"),
-    ((_g, bytes((5, 1, 6, 6, 6, 6, 4, 8))), (five_padded_cell, bytes((8, 4, 6, 1, 5)))),
+    (
+        (_double_cell, bytes((5, 1, 6, 6, 6, 6, 4, 8))),
+        (five_padded_cell, bytes((8, 4, 6, 1, 5))),
+    ),
 )
 @pytest.mark.parametrize("pitch", (17, 18))
 @pytest.mark.parametrize("rotation", (0, 1, 4, 7))
