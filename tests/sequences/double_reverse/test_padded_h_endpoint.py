@@ -16,9 +16,9 @@ from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import arithmetic_carry as carry_keys
 from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
 from number_compiler.sequences.double_reverse.source_adapter import (
-    DoubleReverseAction,
     DoubleReverseSourceAdapter,
 )
+from number_compiler.sequences.double_reverse.source_types import DoubleReverseAction
 
 
 @pytest.mark.parametrize("multiplier", (2, 5))

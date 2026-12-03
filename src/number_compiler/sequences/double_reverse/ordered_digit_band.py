@@ -21,9 +21,11 @@ from number_compiler.arithmetic.fields.ordered_band import (
 from number_compiler.hashlife.execution.tile_scheduler import TileScheduler
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.double_reverse.source_adapter import (
+    DoubleReverseSourceAdapter,
+)
+from number_compiler.sequences.double_reverse.source_types import (
     DoubleReverseAction,
     DoubleReverseSource,
-    DoubleReverseSourceAdapter,
 )
 
 
@@ -54,16 +56,18 @@ def source_issued_ordered_digit_band(
     def reserve(entries: int, nodes: int) -> AbstractContextManager[object]:
         return ledger.reservation(scratch_owner, entries=entries, nodes=nodes)
 
+    source_ref = adapter.image_source_for(source)
+
     def frames() -> Generator[OrderedDigitBandFrame, None, None]:
         for offset in range(steps):
             action = DoubleReverseAction(source_index + offset)
-            image = scheduler.source_image(adapter, source, action)
+            image = scheduler.source_image(adapter, source_ref, action)
             view = scheduler.source_image_core().view(image)
             payload = adapter.view_payload(view)
             if (
-                payload.source is not source
+                payload.source is not source_ref
                 or payload.action != action
-                or view.binding.source is not source
+                or view.binding.source is not source_ref
                 or view.binding.action != action
             ):
                 raise ValueError("ordered band image has a foreign source action")

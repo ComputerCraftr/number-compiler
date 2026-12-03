@@ -15,7 +15,7 @@ from number_compiler.sequences.double_reverse.boundary_cycles import (
     edge_from_digits,
 )
 from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
-from number_compiler.sequences.double_reverse.source_adapter import DoubleReverseSource
+from number_compiler.sequences.double_reverse.source_types import DoubleReverseSource
 from number_compiler.sequences.double_reverse.temporal_border_bank import (
     OBSERVERS,
     observer_output,

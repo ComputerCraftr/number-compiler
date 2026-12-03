@@ -79,3 +79,20 @@ def test_missing_port_or_cut_behind_front_uses_exact_fallback(first: bool) -> No
     with DoubleReverseTerm(seed, 286, max_state_bits=6000) as term:
         assert term.read_digit_band(start, 8) == expected
         assert not term.resource_ledger.counters.get("reflected_strip_front_band_hits")
+
+
+def test_guarded_front_preserves_original_endpoint_authority() -> None:
+    seed, pairs = _physical_source(), 12
+    row, origin = _physical_row(seed, pairs)
+    start = 382 - origin
+    with (
+        DoubleReverseTerm(seed, 2 * pairs, max_state_bits=6000) as term,
+        DoubleReverseTerm(seed, 2 * pairs, max_state_bits=6000) as foreign,
+    ):
+        assert term.read_digit_band(start, 8) == tuple(map(int, row[start : start + 8]))
+        assert term.resource_ledger.counters["reflected_strip_front_band_hits"] == 1
+        other_owner = foreign.source_adapter
+        foreign_source = other_owner.image_source_for(other_owner.source)
+        with pytest.raises(ValueError, match="foreign or malformed"):
+            term.source_adapter.validate_source(foreign_source)
+        assert term.materialize(max_bits=6000) == int(row[::-1])

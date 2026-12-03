@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import AbstractContextManager, closing
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Final, cast
+from typing import Final, cast
 
 from number_compiler.arithmetic.automata.guard import record_slp_metrics
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
@@ -46,15 +45,15 @@ from number_compiler.sequences.double_reverse.temporal_hashlife_types import (
     UncertifiedPointedStencilError,
 )
 
+from .source_types import (
+    DoubleReverseAction,
+    DoubleReverseImage,
+    DoubleReverseImageSource,
+    DoubleReverseSource,
+)
 from .temporal_carry_spacetime import native_root_transaction, try_native_root_endpoint
 
 DOUBLE_REVERSE_SOURCE_IMAGE_VERSION: Final[str] = "decimal-2rev-source-image-v1"
-
-
-if TYPE_CHECKING:
-    from .open_staircase import DoubleOpenStaircase
-    from .padded_collision import PaddedContactSource
-    from number_compiler.arithmetic.automata.staircase_ring import StaircaseSource
 
 
 def decimal_digits_lsd(value: int) -> Iterator[int]:
@@ -70,45 +69,6 @@ def decimal_digits_lsd(value: int) -> Iterator[int]:
     while value:
         value, digit = divmod(value, 10)
         yield digit
-
-
-@dataclass(frozen=True, slots=True, eq=False)
-class DoubleReverseSource:
-    issuer: ArenaToken
-    seed: int
-    root: int
-    translating_phase: int | None = None
-    defect_edge: tuple[int, int, int, int] | None = None
-    padded_contact: PaddedContactSource | None = None
-    staircase: StaircaseSource | None = None
-    open_staircase: DoubleOpenStaircase | None = None
-
-    @property
-    def has_guarded_band(self) -> bool:
-        return (
-            self.translating_phase is not None
-            or self.defect_edge is not None
-            or self.padded_contact is not None
-            or self.staircase is not None
-            or self.open_staircase is not None
-        )
-
-
-@dataclass(frozen=True, slots=True)
-class DoubleReverseAction:
-    steps: int
-
-    def __post_init__(self) -> None:
-        if type(self.steps) is not int or self.steps < 0:
-            raise ValueError("double-reverse action requires nonnegative exact steps")
-
-
-@dataclass(frozen=True, slots=True)
-class _DoubleReverseImage:
-    issuer: ArenaToken
-    source: DoubleReverseSource
-    action: DoubleReverseAction
-    root: int
 
 
 class DoubleReverseSourceAdapter:
@@ -144,6 +104,7 @@ class DoubleReverseSourceAdapter:
         self.projector = projector
         self.source = source
         self.issuer = issuer
+        self._image_source = DoubleReverseImageSource(issuer, source.seed, source.root)
         self.max_steps = max_steps
         self.max_state_bits = max_state_bits
         self.projector_memos = projector_memos
@@ -157,18 +118,25 @@ class DoubleReverseSourceAdapter:
         self.temporal_hashlife.bind_source_advancer(self._apply_word)
 
     def validate_source(self, source: object) -> None:
-        if type(source) is not DoubleReverseSource:
-            raise ValueError("double-reverse source is foreign or malformed")
-        exact = source
         if (
-            exact is not self.source
-            or exact.issuer is not self.issuer
-            or exact.root < 0
-            or exact.root >= len(self.arena.nodes)
-            or type(exact.seed) is not int
-            or exact.seed < 0
+            type(source) is not DoubleReverseImageSource
+            or source is not self._image_source
+            or source.issuer is not self.issuer
+            or self.source.issuer is not self.issuer
+            or type(source.root) is not int
+            or not 0 <= source.root < len(self.arena.nodes)
+            or source.root != self.source.root
+            or type(source.seed) is not int
+            or source.seed < 0
+            or source.seed != self.source.seed
         ):
             raise ValueError("double-reverse source is foreign or malformed")
+
+    def image_source_for(self, source: DoubleReverseSource) -> DoubleReverseImageSource:
+        if source is not self.source:
+            raise ValueError("double-reverse source is foreign or malformed")
+        self.validate_source(self._image_source)
+        return self._image_source
 
     def validate_action(self, action: object) -> None:
         if type(action) is not DoubleReverseAction:
@@ -178,10 +146,10 @@ class DoubleReverseSourceAdapter:
             raise ValueError("double-reverse action exceeds its admitted horizon")
 
     def validate_payload(self, payload: object) -> None:
-        if type(payload) is not _DoubleReverseImage:
+        if type(payload) is not DoubleReverseImage:
             raise TypeError("double-reverse image has the wrong type")
         exact = payload
-        if exact.issuer is not self.issuer or exact.source is not self.source:
+        if exact.issuer is not self.issuer or exact.source is not self._image_source:
             raise ValueError("double-reverse image belongs to another source owner")
         self.validate_action(exact.action)
         if (
@@ -217,8 +185,8 @@ class DoubleReverseSourceAdapter:
 
     def admit_source(self, source: object) -> SourceImageCandidate:
         self.validate_source(source)
-        exact = cast(DoubleReverseSource, source)
-        payload = _DoubleReverseImage(
+        exact = cast(DoubleReverseImageSource, source)
+        payload = DoubleReverseImage(
             self.issuer, exact, DoubleReverseAction(0), exact.root
         )
         width = self.arena.nodes[exact.root].length
@@ -667,7 +635,7 @@ class DoubleReverseSourceAdapter:
             raise ValueError("double-reverse primitive must have one step")
         result = self._apply_word(prior.root)
         combined = self.compose_actions(prior.action, exact_action)
-        payload = _DoubleReverseImage(self.issuer, self.source, combined, result)
+        payload = DoubleReverseImage(self.issuer, self._image_source, combined, result)
         return SourceImageCandidate(
             payload,
             combined.steps,
@@ -772,7 +740,7 @@ class DoubleReverseSourceAdapter:
             return None
         combined = self.compose_actions(prior.action, exact_action)
         # The engine retains its action; the scheduler payload owns the root.
-        payload = _DoubleReverseImage(self.issuer, self.source, combined, result)
+        payload = DoubleReverseImage(self.issuer, self._image_source, combined, result)
         self.ledger.bump(
             _double_reverse_keys.DOUBLE_REVERSE_COMPLETED_T2_PUBLICATIONS,
             int(exact_action.steps == 2),
@@ -807,7 +775,9 @@ class DoubleReverseSourceAdapter:
             scratch_owner=self.scratch_owner,
             max_state_bits=self.max_state_bits,
         )
-        payload = _DoubleReverseImage(self.issuer, self.source, exact_action, result)
+        payload = DoubleReverseImage(
+            self.issuer, self._image_source, exact_action, result
+        )
         return SourceImageCandidate(
             payload,
             exact_action.steps,
@@ -877,7 +847,7 @@ class DoubleReverseSourceAdapter:
             raise ValueError("double-reverse images cannot carry failure prefixes")
         self.validate_source(binding.source)
         self.validate_payload(payload)
-        exact = cast(_DoubleReverseImage, payload)
+        exact = cast(DoubleReverseImage, payload)
         if (
             exact.source is not binding.source
             or exact.action != binding.action
@@ -896,16 +866,16 @@ class DoubleReverseSourceAdapter:
         # separate semantic approval they do not need.
         return ()
 
-    def view_payload(self, view: SourceImageView) -> _DoubleReverseImage:
+    def view_payload(self, view: SourceImageView) -> DoubleReverseImage:
         if type(view) is not SourceImageView:
             raise TypeError("double-reverse operation needs a scheduler image view")
         self.validate_source(view.binding.source)
         self.validate_payload(view.payload)
-        payload = cast(_DoubleReverseImage, view.payload)
+        payload = cast(DoubleReverseImage, view.payload)
         if (
             view.binding.family != self.family
             or view.binding.semantic_version != self.semantic_version
-            or view.binding.source is not self.source
+            or view.binding.source is not self._image_source
             or view.binding.action != payload.action
             or view.binding.extent != payload.action.steps
             or view.binding.radix != 10

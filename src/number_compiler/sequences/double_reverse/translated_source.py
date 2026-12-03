@@ -37,7 +37,7 @@ from number_compiler.sequences.double_reverse.temporal_hashlife_types import (
 
 if TYPE_CHECKING:
     from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
-    from number_compiler.sequences.double_reverse.source_adapter import (
+    from number_compiler.sequences.double_reverse.source_types import (
         DoubleReverseSource,
     )
     from number_compiler.sequences.double_reverse.temporal_hashlife import (

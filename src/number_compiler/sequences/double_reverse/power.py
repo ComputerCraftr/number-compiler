@@ -59,13 +59,15 @@ from number_compiler.sequences.double_reverse.radix25_temporal_bank import (
     radix25_shift_port,
 )
 from number_compiler.sequences.double_reverse.source_adapter import (
-    DoubleReverseAction,
-    DoubleReverseSource,
     DoubleReverseSourceAdapter,
     decimal_digits_lsd,
 )
 from number_compiler.sequences.double_reverse.source_bound_bank import (
     DoubleReverseBankMixin,
+)
+from number_compiler.sequences.double_reverse.source_types import (
+    DoubleReverseAction,
+    DoubleReverseSource,
 )
 from number_compiler.sequences.double_reverse.temporal_border_bank import (
     OBSERVERS,
@@ -422,7 +424,9 @@ class DoubleReverseTerm(DoubleReverseBankMixin):
             raise ValueError("double-reverse term binding changed")
         if self._image is None:
             self._image = self._scheduler.source_image(
-                self._adapter, self._source, DoubleReverseAction(self.generation)
+                self._adapter,
+                self._adapter.image_source_for(self._source),
+                DoubleReverseAction(self.generation),
             )
         image = self._image
         assert image is not None
@@ -464,7 +468,7 @@ class DoubleReverseTerm(DoubleReverseBankMixin):
             or source.seed != self.seed
         ):
             raise ValueError("double-reverse source binding changed")
-        self._adapter.validate_source(source)
+        self._adapter.image_source_for(source)
 
     def endpoint_root(self) -> int:
         self.prepare_endpoint()

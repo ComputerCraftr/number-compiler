@@ -72,7 +72,7 @@ def _installed_band(
         == expected[start : start + count]
     )
     construction = packet["info"]["metrics"]["execution_metrics"]["construction"]
-    return construction, dict(construction["reflected_strip_work"])
+    return construction, dict(construction.get("reflected_strip_work") or ())
 
 
 def _assert_front_band_only(construction: dict[str, Any], work: dict[str, int]) -> None:
