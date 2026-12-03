@@ -33,10 +33,16 @@ from number_compiler.resources.lifecycle import cleanup_all, cleanup_on_error
 
 from .mahler_cf_packed_segment import PackedPow5Row, packed_pow5_segment
 from .mahler_cf_row_planning import (
-    _geometric_rows,
-    _pack_settled_decimal,
-    _reciprocal_window,
-    _row_prefix_words,
+    geometric_rows as _geometric_rows,
+)
+from .mahler_cf_row_planning import (
+    pack_settled_decimal as _pack_settled_decimal,
+)
+from .mahler_cf_row_planning import (
+    reciprocal_window as _reciprocal_window,
+)
+from .mahler_cf_row_planning import (
+    row_prefix_words as _row_prefix_words,
 )
 from .mahler_pow5_digit_receiver import MAX_POW5_EXPONENT as _MAX_EXPONENT
 from .mahler_pow5_digit_receiver import Pow5DigitReceiver
@@ -101,13 +107,12 @@ class Pow5OrderedBlock:
 
     def context_source(self) -> tuple[Pow5OrderedBlockSource, int]:
         """Return the issuer and epoch of this admitted block."""
-        self._owner._authenticate(self, self._epoch)
+        self._owner.authenticate_block(self, self._epoch)
         return self._owner, self._epoch
 
     def context_reservation(self) -> LedgerReservation:
         """Charge an ordered context action to the authenticated source."""
-        source, _ = self.context_source()
-        return LedgerReservation(source.ledger, source._owner)
+        return self._owner.context_reservation(self, self._epoch)
 
     def context_action(
         self, slices: tuple[tuple[int, int], ...], context: tuple[int, ...]
@@ -250,7 +255,8 @@ class Pow5OrderedBlockSource(Pow5DigitReceiver):
         self._reservation = None
         self._pending_reservation = None
 
-    def _authenticate(self, block: Pow5OrderedBlock, epoch: int) -> None:
+    def authenticate_block(self, block: Pow5OrderedBlock, epoch: int) -> None:
+        """Verify the current source, geometry and epoch for an ordered block."""
         if self._closed:
             raise RuntimeError("ordered CF source is closed")
         if block is not self._block or epoch != self._epoch:
@@ -308,8 +314,14 @@ class Pow5OrderedBlockSource(Pow5DigitReceiver):
             ):
                 raise ValueError("reciprocal CF block source binding changed")
 
+    def context_reservation(
+        self, block: Pow5OrderedBlock, epoch: int
+    ) -> LedgerReservation:
+        self.authenticate_block(block, epoch)
+        return LedgerReservation(self.ledger, self._owner)
+
     def checked_count(self, block: Pow5OrderedBlock, epoch: int) -> int:
-        self._authenticate(block, epoch)
+        self.authenticate_block(block, epoch)
         if self._macro is not None:
             return self._macro.length
         if self._tile is not None:
@@ -320,7 +332,7 @@ class Pow5OrderedBlockSource(Pow5DigitReceiver):
         return self._arenas[self._active].nodes[self._root].length
 
     def checked_product(self, block: Pow5OrderedBlock, epoch: int) -> Matrix2:
-        self._authenticate(block, epoch)
+        self.authenticate_block(block, epoch)
         if self._macro is not None:
             return self._macro.product
         if self._tile is not None:
@@ -674,7 +686,7 @@ class Pow5OrderedBlockSource(Pow5DigitReceiver):
             or self._word_binding is not None
             or (self._tile is not None and self._tile.defer_product)
         ):
-            self._authenticate(self._block, self._epoch)
+            self.authenticate_block(self._block, self._epoch)
         require_integer(max_rows, "ordered block row bound", 1, _MAX_BLOCK_ROWS)
         require_integer(max_coefficients, "ordered coefficient bound", 1, 100000)
         if self._exponent >= _MAX_EXPONENT and self._offset == 0:

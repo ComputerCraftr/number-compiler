@@ -8,7 +8,7 @@ from sys import getsizeof, int_info
 from number_compiler.arithmetic.fields.radix import radix_width
 
 
-def _row_prefix_words(rows: int, coefficients: int) -> int:
+def row_prefix_words(rows: int, coefficients: int) -> int:
     digits = (4 * coefficients + int_info.bits_per_digit - 1) // int_info.bits_per_digit
     matrix_bytes = getsizeof((0, 0, 0, 0)) + 4 * (
         getsizeof(0) + digits * int_info.sizeof_digit
@@ -18,7 +18,7 @@ def _row_prefix_words(rows: int, coefficients: int) -> int:
     return (prefix_bytes + rows * matrix_bytes + 7) // 8
 
 
-def _reciprocal_window(
+def reciprocal_window(
     quotient: int, width: int, threshold: int, start: int, rows: int, cap: int
 ) -> tuple[tuple[int, ...], int, int]:
     """Choose significant widths and the exact final cut from the first inlet."""
@@ -50,7 +50,7 @@ def _reciprocal_window(
     raise ArithmeticError("reciprocal cut outside admitted widths")
 
 
-def _geometric_rows(
+def geometric_rows(
     value: int, rows: int, lane_width: int
 ) -> Iterator[tuple[int, int]]:
     base = 10**lane_width
@@ -63,7 +63,7 @@ def _geometric_rows(
         raise ArithmeticError("geometric ×5 lanes did not close")
 
 
-def _pack_settled_decimal(value: int) -> int:
+def pack_settled_decimal(value: int) -> int:
     """Encode a source-qualified settled value into decimal lanes."""
     packed = 0
     shift = 0
