@@ -3,6 +3,7 @@
 import json
 import subprocess
 from collections.abc import Callable
+from itertools import cycle, islice
 from pathlib import Path
 from typing import Any, Literal
 
@@ -32,6 +33,7 @@ def _installed_band(
     start: int,
     count: int,
     *extra: str,
+    materialize: bool = False,
 ) -> tuple[dict[str, Any], dict[str, int]]:
     result = subprocess.run(
         launch(
@@ -41,7 +43,7 @@ def _installed_band(
             str(seed),
             "--nth",
             str(ticks),
-            "--no-value",
+            *(("--no-value",) if not materialize else ()),
             "--info",
             "spatial.digit-band",
             "--info",
@@ -62,8 +64,9 @@ def _installed_band(
         check=True,
     )
     packet = json.loads(result.stdout)
-    expected = str(reverse_multiply_literal(seed, ticks, multiplier))[::-1]
-    assert packet["value"] is None
+    value = str(reverse_multiply_literal(seed, ticks, multiplier))
+    expected = value[::-1]
+    assert packet["value"] == (value if materialize else None)
     assert (
         packet["info"]["spatial.digit-band"]["digits"]
         == expected[start : start + count]
@@ -251,3 +254,32 @@ def test_installed_wide_front_band_crosses_ordered_stations(
     assert work["front_admissions"] == work["front_band_hits"] == 1
     assert construction["source_image_publications"] == 0
     assert construction["primitive_applications"] == 0
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+@pytest.mark.parametrize("multiplier", (2, 5))
+@pytest.mark.parametrize("after_last_crossing", (False, True))
+def test_installed_patterned_front_band_and_endpoint(
+    mode: Literal["native", "pure"],
+    multiplier: int,
+    after_last_crossing: bool,
+    tmp_path: Path,
+) -> None:
+    launch = console_command if multiplier == 2 else module_command
+    stations, pitches = 18, (17, 129, 23)
+    seed = staircase_station_seed(multiplier, stations, pitches=pitches)
+    if after_last_crossing:
+        distance = 32 + sum(islice(cycle(pitches), stations - 1))
+        pairs = distance // 2 + 8
+    else:
+        pairs = 12
+    _, origin = literal_staircase_row(seed, multiplier, pairs)
+    start = 606 + 2 * pairs - origin
+    request = (mode, launch, tmp_path, multiplier, seed, 2 * pairs, start, 32)
+    construction, work = _installed_band(*request, "--max-state-bits", "15000")
+    assert work["front_admissions"] == work["front_band_hits"] == 1
+    assert work["front_local_cells"] < 1300
+    assert construction["source_image_publications"] == 0
+    assert construction["primitive_applications"] == 0
+    _installed_band(*request, "--max-state-bits", "15000", materialize=True)

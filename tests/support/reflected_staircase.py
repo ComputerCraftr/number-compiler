@@ -1,7 +1,9 @@
 """Shared staircase sources and independent decimal row controls."""
 
 
-def staircase_station_seed(multiplier: int, stations: int) -> int:
+def staircase_station_seed(
+    multiplier: int, stations: int, *, pitches: tuple[int, ...] | None = None
+) -> int:
     if multiplier == 2:
         start, station, gap, cap = "2433" + "3" * 346, "51666648", 250, "3371"
     else:
@@ -9,7 +11,10 @@ def staircase_station_seed(multiplier: int, stations: int) -> int:
     if stations >= 5:
         start += "3" * 256
     word = start + "9876543210" + "3" * 22
-    word += (station + "3" * gap) * (stations - 1) + station + "3" * 80 + cap
+    pitch_word = pitches if pitches is not None else (len(station) + gap,)
+    legs = tuple(station + "3" * (pitch - len(station)) for pitch in pitch_word)
+    word += "".join(legs[i % len(legs)] for i in range(stations - 1))
+    word += station + "3" * 80 + cap
     return int(word[::-1])
 
 

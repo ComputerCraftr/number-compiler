@@ -25,7 +25,7 @@ class DoubleOpenStaircase:
 
     @property
     def retained_nodes(self) -> int:
-        return 32 + 48 * len(self.front.stations)
+        return self.front.retained_nodes
 
     def read(
         self, pairs: int, raw: int, count: int, ledger: ResourceLedger

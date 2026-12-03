@@ -34,16 +34,13 @@ class FivePaddedFront:
 
     @property
     def retained_nodes(self) -> int:
-        return 32 + 48 * len(self.front.stations)
+        return self.front.retained_nodes
 
     def binding(self) -> tuple[object, ...]:
         return (
             self.source,
             self.width,
-            self.front.begin,
-            self.front.stations,
-            self.front.legs,
-            self.front.repeated,
+            self.front.binding(),
         )
 
     def read(

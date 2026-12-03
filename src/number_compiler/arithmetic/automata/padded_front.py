@@ -5,6 +5,7 @@ from __future__ import annotations
 from bisect import bisect_right
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from itertools import accumulate, cycle, pairwise
 from typing import NamedTuple
 
 from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
@@ -24,6 +25,10 @@ _STAIRCASE = digit_word("9876543210")
 _WIDTH = len(_STAIRCASE)
 _QUIET_PORT = CLEAR * 2
 _RETURN_CHECK = 16
+_MIN_REPEAT_STATIONS = 8
+_MAX_PITCH_PERIOD = 4
+_FIXED_CLOSURE_STATES = 8
+_PATTERN_CLOSURE_STATES = 12
 
 
 class _FrontLeg(NamedTuple):
@@ -36,7 +41,7 @@ class _FrontLeg(NamedTuple):
 
 
 class _RepeatedFront(NamedTuple):
-    pitch: int
+    fixed_pitch: int | None
     entry: int
     period: int
     prefix: _FrontLeg
@@ -46,13 +51,85 @@ class _RepeatedFront(NamedTuple):
 
 
 @dataclass(frozen=True, slots=True)
+class _PitchStations:
+    """The exact ordered positions of an authenticated finite pitch word."""
+
+    first: int
+    offsets: tuple[int, ...]
+    stride: int
+    count: int
+
+    def binding(self) -> tuple[int, tuple[int, ...], int, int]:
+        return self.first, self.offsets, self.stride, self.count
+
+    def __len__(self) -> int:
+        return self.count
+
+    def __getitem__(self, index: int) -> int:
+        if index < 0:
+            index += self.count
+        if not 0 <= index < self.count:
+            raise IndexError(index)
+        copies, phase = divmod(index, len(self.offsets))
+        return self.first + copies * self.stride + self.offsets[phase]
+
+    def at_or_before(self, column: int) -> int:
+        if column < self.first:
+            return -1
+        copies, offset = divmod(column - self.first, self.stride)
+        position = copies * len(self.offsets) + bisect_right(self.offsets, offset) - 1
+        return min(position, self.count - 1)
+
+
+def _pitch_word(stations: list[int]) -> tuple[int, ...] | None:
+    if len(stations) < _MIN_REPEAT_STATIONS:
+        return None
+    pitch = stations[1] - stations[0]
+    if all(right - left == pitch for left, right in pairwise(stations)):
+        return (pitch,)
+
+    # Repetition of the complete finite gap word, including a partial last copy.
+    max_period = min(_MAX_PITCH_PERIOD, (len(stations) - 1) // 3)
+    for period in range(2, max_period + 1):
+        pitches = tuple(stations[i + 1] - stations[i] for i in range(period))
+        if all(
+            right - left == expected
+            for (left, right), expected in zip(
+                pairwise(stations), cycle(pitches), strict=False
+            )
+        ):
+            return pitches
+    return None
+
+
+@dataclass(frozen=True, slots=True)
 class PaddedFront:
     """The ordered spatial portals and their composed front transfers."""
 
     begin: int
-    stations: tuple[int, ...]
+    stations: tuple[int, ...] | _PitchStations
     legs: tuple[_FrontLeg, ...]
     repeated: _RepeatedFront | None = None
+
+    def binding(self) -> tuple[object, ...]:
+        stations = self.stations
+        geometry = (
+            stations.binding() if isinstance(stations, _PitchStations) else stations
+        )
+        return self.begin, geometry, self.legs, self.repeated
+
+    @property
+    def retained_nodes(self) -> int:
+        if isinstance(self.stations, _PitchStations) and self.repeated is not None:
+            return (
+                32 + 4 * len(self.stations.offsets) + 48 * len(self.repeated.crossings)
+            )
+        return 32 + 48 * len(self.stations)
+
+    def station_at_or_before(self, column: int) -> int:
+        if isinstance(self.stations, _PitchStations):
+            return self.stations.at_or_before(column)
+        return bisect_right(self.stations, column) - 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,26 +181,28 @@ class PaddedFrontLaw:
         return _FrontLeg(begin, end, station, inlet, frame, checked)
 
     def _repeat(
-        self, begin: int, word: bytes, stations: list[int], ledger: ResourceLedger
+        self,
+        begin: int,
+        word: bytes,
+        stations: list[int],
+        pitches: tuple[int, ...],
+        ledger: ResourceLedger,
     ) -> _RepeatedFront | None:
-        """Close a fixed-pitch front using its exact frame and inlet parity."""
-        pitch = stations[1] - stations[0]
-        if len(stations) < 8 or any(
-            right - left != pitch
-            for left, right in zip(stations, stations[1:], strict=False)
-        ):
-            return None
+        """Close the exact frame, entry parity, and phase of the issued pitch word."""
+        fixed = len(pitches) == 1
+        state_limit = _FIXED_CLOSURE_STATES if fixed else _PATTERN_CLOSURE_STATES
         offset = stations[0] - begin - _WIDTH
         prefix = self._leg(begin, 0, offset // 2, None, word, ledger)
         if prefix is None:
             return None
         frame = prefix.outlet
-        seen: dict[tuple[bytes, int], int] = {}
+        seen: dict[tuple[bytes, int, int], int] = {}
         crossings: list[_FrontLeg] = []
         gaps: list[_FrontLeg] = []
         for index, station in enumerate(stations):
             local = station - begin - _WIDTH
-            state = (frame, local % 2)
+            phase = index % len(pitches)
+            state = (frame, local % 2, phase)
             if state in seen:
                 entry = seen[state]
                 period = index - entry
@@ -137,9 +216,15 @@ class PaddedFrontLaw:
                 if tail is None:
                     return None
                 return _RepeatedFront(
-                    pitch, entry, period, prefix, tuple(crossings), tuple(gaps), tail
+                    pitches[0] if fixed else None,
+                    entry,
+                    period,
+                    prefix,
+                    tuple(crossings),
+                    tuple(gaps),
+                    tail,
                 )
-            if index >= 8:
+            if index >= state_limit or index == len(stations) - 1:
                 return None
             seen[state] = index
             enters = local // 2
@@ -147,7 +232,7 @@ class PaddedFrontLaw:
             crossing = self._leg(begin, enters, leaves, station, frame, ledger)
             assert crossing is not None
             crossings.append(crossing)
-            next_enters = (local + pitch) // 2
+            next_enters = (local + pitches[phase]) // 2
             gap = self._leg(begin, leaves, next_enters, None, crossing.outlet, ledger)
             if gap is None:
                 return None
@@ -200,11 +285,23 @@ class PaddedFrontLaw:
                 padded_sheet(self.station + _QUIET_PORT, self.cell, ledger),
                 self.station,
             )
-            repeated = self._repeat(begin, word, stations, ledger)
-            if repeated is not None:
-                result = PaddedFront(begin, tuple(stations), (), repeated)
-                reservation.transfer_to(owner, entries=1, nodes=32 + 48 * len(stations))
-                return result
+            pitches = _pitch_word(stations)
+            if pitches is not None:
+                repeated = self._repeat(begin, word, stations, pitches, ledger)
+                if repeated is not None:
+                    positions: tuple[int, ...] | _PitchStations
+                    if repeated.fixed_pitch is None:
+                        offsets = tuple(accumulate(pitches, initial=0))
+                        positions = _PitchStations(
+                            stations[0], offsets[:-1], offsets[-1], len(stations)
+                        )
+                    else:
+                        positions = tuple(stations)
+                    result = PaddedFront(begin, positions, (), repeated)
+                    reservation.transfer_to(
+                        owner, entries=1, nodes=result.retained_nodes
+                    )
+                    return result
             legs: list[_FrontLeg] = []
             cursor = 0
             for station in stations:
@@ -224,7 +321,7 @@ class PaddedFrontLaw:
                 return None
             legs.append(tail)
             result = PaddedFront(begin, tuple(stations), tuple(legs))
-            reservation.transfer_to(owner, entries=1, nodes=32 + 48 * len(stations))
+            reservation.transfer_to(owner, entries=1, nodes=result.retained_nodes)
             return result
 
     def read(
@@ -248,11 +345,14 @@ class PaddedFrontLaw:
             else:
                 raise ArithmeticError("padded front has no final action")
         else:
-            offset = source.stations[0] - source.begin - _WIDTH
-            index = (2 * pairs + 1 - offset) // repeated.pitch
+            if repeated.fixed_pitch is None:
+                index = source.station_at_or_before(front + _WIDTH + 1)
+            else:
+                offset = source.stations[0] - source.begin - _WIDTH
+                index = (2 * pairs + 1 - offset) // repeated.fixed_pitch
             if index < 0:
                 leg = repeated.prefix
-            elif index >= len(source.stations):
+            elif pairs >= repeated.tail.begin:
                 leg = repeated.tail
             else:
                 selected = (
@@ -260,7 +360,7 @@ class PaddedFrontLaw:
                     if index < len(repeated.crossings)
                     else (repeated.entry + (index - repeated.entry) % repeated.period)
                 )
-                local = offset + index * repeated.pitch
+                local = source.stations[index] - source.begin - _WIDTH
                 age = pairs - local // 2
                 crossing = repeated.crossings[selected]
                 assert crossing.end is not None
@@ -283,7 +383,7 @@ class PaddedFrontLaw:
         def digit(column: int) -> int:
             if column < front + _WIDTH:
                 return frame[column - front]
-            station = source.stations[max(0, bisect_right(source.stations, column) - 1)]
+            station = source.stations[max(0, source.station_at_or_before(column))]
             return piece(self.station, column - station)
 
         if count < 32:
@@ -303,7 +403,7 @@ class PaddedFrontLaw:
         # Outside the leading characteristic each source station is fixed.
         # Traverse the authenticated ordered positions once and copy each
         # intersecting fragment, filling intervening columns with background.
-        index = bisect_right(source.stations, cursor) - 1
+        index = source.station_at_or_before(cursor)
         index = max(0, index)
         while cursor < stop and index < len(source.stations):
             station = source.stations[index]

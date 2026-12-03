@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from itertools import accumulate, cycle, islice
 
 import pytest
 
@@ -23,29 +24,50 @@ def _double_cell(left: int, digit: int, right: int) -> int:
         (five_padded_cell, bytes((8, 4, 6, 1, 5))),
     ),
 )
-@pytest.mark.parametrize("pitch", (17, 18))
+@pytest.mark.parametrize(
+    "pitches", ((17,), (18,), (17, 18), (17, 129, 23), (41, 259, 59, 37))
+)
 @pytest.mark.parametrize("rotation", (0, 1, 4, 7))
 def test_closed_station_action_matches_literal_rows(
-    cell: Callable[[int, int, int], int], station: bytes, pitch: int, rotation: int
+    cell: Callable[[int, int, int], int],
+    station: bytes,
+    pitches: tuple[int, ...],
+    rotation: int,
 ) -> None:
     staircase = bytes((9, 8, 7, 6, 5, 4, 3, 2, 1, 0))
-    raw = bytearray([3] * (32 + 11 * pitch + 240))
+    starts = tuple(accumulate(islice(cycle(pitches), 17), initial=32))
+    raw = bytearray([3] * (starts[-1] + 240))
     raw[:10] = staircase[rotation:] + staircase[:rotation]
-    for index in range(12):
-        start = 32 + index * pitch
+    for start in starts:
         raw[start : start + len(station)] = station
     ledger = ResourceLedger(max_nodes=100_000)
     owner = ledger.register("repeated-front-test", "temporary_work")
     law = PaddedFrontLaw(cell, station)
     receipt = law.issue(raw, 0, len(raw), ledger, owner)
     assert receipt is not None and receipt.repeated is not None
+    assert ledger.account_usage(owner) == (1, receipt.retained_nodes)
+    if len(pitches) > 1:
+        assert not isinstance(receipt.stations, tuple)
+        assert receipt.retained_nodes < 32 + 48 * len(starts)
+        assert all(receipt.stations[i] == start for i, start in enumerate(starts))
     original = bytes(raw)
-    for pairs in range((32 + 11 * pitch) // 2 + 30):
+    for pairs in range(starts[-1] // 2 + 30):
         start = 2 * pairs
         assert law.read(receipt, pairs, start, 25, ledger) == tuple(raw[:25])
         raw = bytearray(
             cell(a, b, c) for a, b, c in zip(raw, raw[1:], raw[2:], strict=False)
         )
     mutated = bytearray(original)
-    mutated[32 + 4 * pitch] = 2
+    mutated[starts[4]] = 2
     assert law.issue(mutated, 0, len(mutated), ledger, owner) is None
+
+    # A shift of only the last station invalidates a repeated pitch word,
+    # although the source still admits the checked irregular front.
+    changed = bytearray(original)
+    final = starts[-1]
+    changed[final : final + len(station) + 1] = b"\x03" + station
+    fallback = law.issue(changed, 0, len(changed), ledger, owner)
+    assert fallback is not None and fallback.repeated is None
+    assert law.read(fallback, 0, final, len(station) + 1, ledger) == tuple(
+        b"\x03" + station
+    )
