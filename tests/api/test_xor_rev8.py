@@ -226,6 +226,8 @@ def test_guarded_padded_pair_reads_without_physical_rows(
     assert metrics is not None
     work = dict(metrics.construction.xor_rev8_work or ())
     assert work["padded_pair_band_digits"] >= 32
+    assert work["padded_pair_endpoints"] == 1
+    assert "cartier_endpoints" not in work
     assert "literal_steps" not in work
 
 
