@@ -42,6 +42,10 @@ def _literal(
 def test_source_seven_and_initial_guard() -> None:
     term = AntihydraArithmeticTerm(0, shared_cache=False)
     result = term.result()
+    action = MahlerJointFutureAction.from_source_prefix(7, 2)
+    assert action.innovation == 5
+    assert action.endpoint(7) == 17
+    assert action.guard.empty
     assert finite_safety(result, Fraction(1, 3), 4)["first_unsafe_tick"] == 2
     assert finite_safety(result, Fraction(1, 2), 0)["first_unsafe_tick"] == 0
     assert finite_safety(result, Fraction(1, 3), 0)["completed_ticks"] == 0
