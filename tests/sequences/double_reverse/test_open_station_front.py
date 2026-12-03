@@ -96,3 +96,4 @@ def test_guarded_front_preserves_original_endpoint_authority() -> None:
         with pytest.raises(ValueError, match="foreign or malformed"):
             term.source_adapter.validate_source(foreign_source)
         assert term.materialize(max_bits=6000) == int(row[::-1])
+        assert term.issued_completed_endpoint_root() == term.endpoint_root()

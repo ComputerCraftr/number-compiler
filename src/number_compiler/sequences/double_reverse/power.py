@@ -492,10 +492,7 @@ class DoubleReverseTerm(DoubleReverseBankMixin):
             return None
         view = self._scheduler.source_image_core().view(image)
         payload = self._adapter.view_payload(view)
-        if (
-            payload.source is not self._source
-            or payload.action.steps != self.generation
-        ):
+        if payload.action.steps != self.generation:
             raise ValueError("completed 2rev10 image has incompatible source action")
         return payload.root
 
