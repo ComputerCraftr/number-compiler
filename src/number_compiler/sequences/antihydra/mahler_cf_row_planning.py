@@ -50,9 +50,7 @@ def reciprocal_window(
     raise ArithmeticError("reciprocal cut outside admitted widths")
 
 
-def geometric_rows(
-    value: int, rows: int, lane_width: int
-) -> Iterator[tuple[int, int]]:
+def geometric_rows(value: int, rows: int, lane_width: int) -> Iterator[tuple[int, int]]:
     base = 10**lane_width
     factor = 5 * base
     packed = 5 * value * ((factor**rows - 1) // (factor - 1))
