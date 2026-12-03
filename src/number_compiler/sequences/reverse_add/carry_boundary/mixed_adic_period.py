@@ -92,7 +92,7 @@ class CheckedFiniteForcing:
         )
         if repeats == 0:
             return self.initial_residue
-        modulus = 10**self.decimal_places
+        modulus = int(10**self.decimal_places)
         multiplier, offset, lower_left, lower_right = self.period_action.entries
         if self.period_action.modulus != modulus or (lower_left, lower_right) != (0, 1):
             raise ValueError("verified forcing action is not a modular affine map")

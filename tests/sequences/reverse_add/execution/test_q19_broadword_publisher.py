@@ -9,7 +9,7 @@ import pytest
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.reverse_add.execution.q19_broadword_publisher import (
     PackedQ19,
-    _prefix_carries,
+    _prefix_carries,  # pyright: ignore[reportPrivateUsage]
     pack_q19_pair_lanes,
 )
 from number_compiler.sequences.reverse_add.execution.q19_output import (

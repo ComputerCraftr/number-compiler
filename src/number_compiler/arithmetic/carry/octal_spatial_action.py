@@ -110,7 +110,7 @@ class OctalSpatialAction:
         if type(symbol) is not int or not 0 <= symbol < 64:
             raise ValueError("aligned octal pair is outside 0..63")
         x, y = divmod(symbol, 8)
-        rows = []
+        rows: list[OctalBlockResult] = []
         for state in range(self._state_count):
             carry: tuple[int, ...]
             if self.multiplier == 93:
@@ -132,7 +132,7 @@ class OctalSpatialAction:
     def _constant_run(self, symbol: int, count: int) -> _Summary:
         """Issue all carry responses directly from one aligned constant pair."""
         source, reflected = divmod(symbol, 8)
-        rows = []
+        rows: list[OctalBlockResult] = []
         evaluations = 0
         for inlet in range(self.multiplier):
             run = constant_run(
@@ -155,7 +155,7 @@ class OctalSpatialAction:
         return tuple(rows)
 
     def _join(self, lower: _Summary, upper: _Summary) -> _Summary:
-        rows = []
+        rows: list[OctalBlockResult] = []
         for left in lower:
             right = upper[self._state(left.carry)]
             length = self.arena.nodes[left.root].length
@@ -168,7 +168,7 @@ class OctalSpatialAction:
         return tuple(rows)
 
     def _repeat(self, summary: _Summary, count: int) -> _Summary:
-        rows = []
+        rows: list[OctalBlockResult] = []
         for initial in range(self._state_count):
             states: list[int] = []
             seen: dict[int, int] = {}

@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import random
+from collections.abc import Callable
 from typing import cast
 
 import pytest
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.arithmetic.fields.ordered_matrix import MatrixEntries
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.antihydra import mahler_cf_temporal_band as temporal
 
@@ -148,7 +150,8 @@ def test_mod25_half_period_transports_both_signed_leading_flips(
     half = period // 2
     rows = 3 * period + half + 1
     expected = _literal(exponent, cut, width, rows, 25)
-    source = [pow(5, exponent + offset, 10**cut) for offset in range(half)]
+    decimal_modulus = int(10**cut)
+    source = [pow(5, exponent + offset, decimal_modulus) for offset in range(half)]
     assert any(value // 10 ** (cut - 1) < 5 for value in source)
     assert any(value // 10 ** (cut - 1) >= 5 for value in source)
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_TEMPORAL_LIFT", "1")
@@ -192,14 +195,18 @@ def test_native_settled_half_sheet_matches_literal_prefixes() -> None:
     terminal = getattr(native_continuant_module(), "settled_mod25_period", None)
     if not callable(terminal):
         pytest.skip("native settled half-sheet extension is unavailable")
+    fold = cast(
+        "Callable[[int, int, int, int], tuple[MatrixEntries, MatrixEntries, int]]",
+        terminal,
+    )
     for cut in (8, 9, 10):
         period = 1 << (cut - 2)
         for width in (1, 3, cut):
             for exponent in (cut, cut + 3):
-                residue = pow(5, exponent, 10**cut)
+                residue = pow(5, exponent, int(10**cut))
                 complete = tuple(sum(_literal(exponent, cut, width, period, 25), ()))
                 for prefix in (0, 1, period // 2, period // 2 + 1, period):
-                    full, partial, joins = terminal(residue, cut, width, prefix)
+                    full, partial, joins = fold(residue, cut, width, prefix)
                     assert full == complete
                     assert partial == tuple(
                         sum(_literal(exponent, cut, width, prefix, 25), ())

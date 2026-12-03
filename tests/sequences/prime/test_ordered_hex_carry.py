@@ -11,8 +11,8 @@ from number_compiler.api.cli import main
 from number_compiler.sequences.prime import ordered_hex_carry
 from number_compiler.sequences.prime.ordered_hex_carry import (
     PrimeHexCarry,
-    _paired_row,  # pyright: ignore[reportPrivateUsage]
     _lift_powers,  # pyright: ignore[reportPrivateUsage]
+    _paired_row,  # pyright: ignore[reportPrivateUsage]
     _repeat_pair,  # pyright: ignore[reportPrivateUsage]
     carry_run_pair,
 )
@@ -104,7 +104,9 @@ def test_sparse_requests_publish_only_requested_physical_rows() -> None:
 def test_failed_projected_endpoint_preserves_previous_row() -> None:
     with closing(_source()) as source:
         first = source.read(0)
-        with patch.object(ordered_hex_carry, "_paired_row", side_effect=InterruptedError):
+        with patch.object(
+            ordered_hex_carry, "_paired_row", side_effect=InterruptedError
+        ):
             with pytest.raises(InterruptedError):
                 source.read(128)
         assert source.read(0) is first
