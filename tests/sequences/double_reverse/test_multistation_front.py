@@ -75,6 +75,23 @@ def test_physical_front_carries_into_later_stations(
 
 
 @pytest.mark.parametrize("multiplier", (2, 5))
+def test_repeated_front_reaches_the_physical_band_consumer(
+    multiplier: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seed = staircase_station_seed(multiplier, 8)
+    pairs = 12
+    row, origin = literal_staircase_row(seed, multiplier, pairs)
+    start = 606 + 2 * pairs - origin
+    term = _front_term(seed, multiplier, pairs, monkeypatch)
+    assert term.read_digit_band(start, 10) == tuple(map(int, row[start : start + 10]))
+    metrics = term.execution_metrics()
+    assert metrics is not None
+    work = dict(metrics.construction.reflected_strip_work or ())
+    assert work["front_admissions"] == 1
+    assert work["front_band_hits"] == 1
+
+
+@pytest.mark.parametrize("multiplier", (2, 5))
 def test_mutated_third_station_uses_the_exact_bounded_fallback(multiplier: int) -> None:
     pitch = 258 if multiplier == 2 else 259
     word = list(str(staircase_station_seed(multiplier, 4))[::-1])

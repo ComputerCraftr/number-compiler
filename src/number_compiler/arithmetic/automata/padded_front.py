@@ -35,6 +35,16 @@ class _FrontLeg(NamedTuple):
     outlet_after: int
 
 
+class _RepeatedFront(NamedTuple):
+    pitch: int
+    entry: int
+    period: int
+    prefix: _FrontLeg
+    crossings: tuple[_FrontLeg, ...]
+    gaps: tuple[_FrontLeg, ...]
+    tail: _FrontLeg
+
+
 @dataclass(frozen=True, slots=True)
 class PaddedFront:
     """The ordered spatial portals and their composed front transfers."""
@@ -42,6 +52,7 @@ class PaddedFront:
     begin: int
     stations: tuple[int, ...]
     legs: tuple[_FrontLeg, ...]
+    repeated: _RepeatedFront | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,6 +103,58 @@ class PaddedFrontLaw:
             return None
         return _FrontLeg(begin, end, station, inlet, frame, checked)
 
+    def _repeat(
+        self, begin: int, word: bytes, stations: list[int], ledger: ResourceLedger
+    ) -> _RepeatedFront | None:
+        """Close a fixed-pitch front using its exact frame and inlet parity."""
+        pitch = stations[1] - stations[0]
+        if len(stations) < 8 or any(
+            right - left != pitch
+            for left, right in zip(stations, stations[1:], strict=False)
+        ):
+            return None
+        offset = stations[0] - begin - _WIDTH
+        prefix = self._leg(begin, 0, offset // 2, None, word, ledger)
+        if prefix is None:
+            return None
+        frame = prefix.outlet
+        seen: dict[tuple[bytes, int], int] = {}
+        crossings: list[_FrontLeg] = []
+        gaps: list[_FrontLeg] = []
+        for index, station in enumerate(stations):
+            local = station - begin - _WIDTH
+            state = (frame, local % 2)
+            if state in seen:
+                entry = seen[state]
+                period = index - entry
+                last = entry + (len(stations) - 1 - entry) % period
+                last_cross = crossings[last]
+                final_local = stations[-1] - begin - _WIDTH
+                final_end = (final_local + len(self.station) + 1) // 2
+                tail = self._leg(
+                    begin, final_end, None, None, last_cross.outlet, ledger
+                )
+                if tail is None:
+                    return None
+                return _RepeatedFront(
+                    pitch, entry, period, prefix, tuple(crossings), tuple(gaps), tail
+                )
+            if index >= 8:
+                return None
+            seen[state] = index
+            enters = local // 2
+            leaves = (local + len(self.station) + 1) // 2
+            crossing = self._leg(begin, enters, leaves, station, frame, ledger)
+            assert crossing is not None
+            crossings.append(crossing)
+            next_enters = (local + pitch) // 2
+            gap = self._leg(begin, leaves, next_enters, None, crossing.outlet, ledger)
+            if gap is None:
+                return None
+            gaps.append(gap)
+            frame = gap.outlet
+        return None
+
     def issue(
         self,
         digits: Sequence[int],
@@ -137,6 +200,11 @@ class PaddedFrontLaw:
                 padded_sheet(self.station + _QUIET_PORT, self.cell, ledger),
                 self.station,
             )
+            repeated = self._repeat(begin, word, stations, ledger)
+            if repeated is not None:
+                result = PaddedFront(begin, tuple(stations), (), repeated)
+                reservation.transfer_to(owner, entries=1, nodes=32 + 48 * len(stations))
+                return result
             legs: list[_FrontLeg] = []
             cursor = 0
             for station in stations:
@@ -171,16 +239,44 @@ class PaddedFrontLaw:
         front = source.begin + 2 * pairs
         if raw_start < front:
             return None
-        for leg in source.legs:
-            if leg.end is None or pairs < leg.end:
-                break
+        repeated = source.repeated
+        effective_pairs = pairs
+        if repeated is None:
+            for leg in source.legs:
+                if leg.end is None or pairs < leg.end:
+                    break
+            else:
+                raise ArithmeticError("padded front has no final action")
         else:
-            raise ArithmeticError("padded front has no final action")
-        if pairs - leg.begin >= leg.outlet_after:
+            offset = source.stations[0] - source.begin - _WIDTH
+            index = (2 * pairs + 1 - offset) // repeated.pitch
+            if index < 0:
+                leg = repeated.prefix
+            elif index >= len(source.stations):
+                leg = repeated.tail
+            else:
+                selected = (
+                    index
+                    if index < len(repeated.crossings)
+                    else (repeated.entry + (index - repeated.entry) % repeated.period)
+                )
+                local = offset + index * repeated.pitch
+                age = pairs - local // 2
+                crossing = repeated.crossings[selected]
+                assert crossing.end is not None
+                leg = (
+                    crossing
+                    if age < crossing.end - crossing.begin
+                    else repeated.gaps[selected]
+                )
+                effective_pairs = leg.begin + age
+                if leg is not crossing:
+                    effective_pairs -= crossing.end - crossing.begin
+        if effective_pairs - leg.begin >= leg.outlet_after:
             frame = leg.outlet
         else:
             frame = leg.inlet
-            for pair in range(leg.begin, pairs):
+            for pair in range(leg.begin, effective_pairs):
                 port = self._port(source.begin, pair, leg.station)
                 frame = self._step(frame, port, ledger)
 

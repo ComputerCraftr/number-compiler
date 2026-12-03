@@ -202,6 +202,33 @@ def test_installed_six_station_band(
 @pytest.mark.validation
 @pytest.mark.parametrize("mode", ("native", "pure"))
 @pytest.mark.parametrize("multiplier", (2, 5))
+def test_installed_repeated_front_band(
+    mode: Literal["native", "pure"], multiplier: int, tmp_path: Path
+) -> None:
+    launch = console_command if multiplier == 2 else module_command
+    seed = staircase_station_seed(multiplier, 8)
+    _, origin = literal_staircase_row(seed, multiplier, 12)
+    construction, work = _installed_band(
+        mode,
+        launch,
+        tmp_path,
+        multiplier,
+        seed,
+        24,
+        630 - origin,
+        10,
+        "--max-state-bits",
+        "15000",
+    )
+    assert work["front_admissions"] == work["front_band_hits"] == 1
+    assert work["front_local_cells"] < 800
+    assert construction["source_image_publications"] == 0
+    assert construction["primitive_applications"] == 0
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+@pytest.mark.parametrize("multiplier", (2, 5))
 def test_installed_wide_front_band_crosses_ordered_stations(
     mode: Literal["native", "pure"], multiplier: int, tmp_path: Path
 ) -> None:

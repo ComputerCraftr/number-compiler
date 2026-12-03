@@ -54,6 +54,7 @@ def source_strip_binding(source: DoubleReverseSource) -> tuple[object, ...]:
             contact.front.begin,
             contact.front.stations,
             contact.front.legs,
+            contact.front.repeated,
         )
         if contact is not None
         else None

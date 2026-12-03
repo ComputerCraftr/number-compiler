@@ -43,6 +43,7 @@ class FivePaddedFront:
             self.front.begin,
             self.front.stations,
             self.front.legs,
+            self.front.repeated,
         )
 
     def read(
