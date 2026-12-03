@@ -187,20 +187,19 @@ def issue_contact(
             )
         ):
             return None
-        stations: tuple[int, ...] | range = tuple(
-            i for i, digit in enumerate(digits[1:], 1) if digit == "1"
-        )
-        if not stations or stations[0] <= movers[-1]:
+        positions = tuple(i for i, digit in enumerate(digits[1:], 1) if digit == "1")
+        if not positions or positions[0] <= movers[-1]:
             return None
-        pitch = stations[1] - stations[0] if len(stations) > 1 else 0
-        regular = len(stations) >= 8
-        for left, right in pairwise(stations):
+        pitch = positions[1] - positions[0] if len(positions) > 1 else 0
+        regular = len(positions) >= 8
+        for left, right in pairwise(positions):
             gap = right - left
             if gap < _MIN_STATION_SPACING:
                 return None
             regular = regular and gap == pitch
-        if regular:
-            stations = range(stations[0], stations[-1] + pitch, pitch)
+        stations = (
+            range(positions[0], positions[-1] + pitch, pitch) if regular else positions
+        )
         source = ContactSource(seed, width, movers, stations)
         if not source.covers(index):
             return None

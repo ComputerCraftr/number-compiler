@@ -76,7 +76,8 @@ def _check_contact(
     warm = dict(after.construction.xor_rev8_work or ())
     assert warm["contact_source_digits"] == first["contact_source_digits"] == scanned
     if compact:
-        assert after.resources.nodes < len(stations)
+        nodes = after.resources.nodes
+        assert nodes is not None and nodes < len(stations)
     assert warm["contact_band_digits"] == first["contact_band_digits"] + 16
     assert (
         not {
