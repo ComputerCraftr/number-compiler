@@ -517,6 +517,56 @@ def test_installed_constant_run_preserves_both_edge_bands(
 
 @pytest.mark.validation
 @pytest.mark.parametrize("mode", ("native", "pure"))
+@pytest.mark.parametrize("multiplier", (2, 3))
+def test_installed_hermite_uses_physical_action(
+    mode: Literal["native", "pure"], multiplier: int, tmp_path: Path
+) -> None:
+    seed = int("17" + "0" * 600 + "6300", 8)
+    value = xor_oct_step(xor_oct_step(seed, multiplier), multiplier)
+    digits = [(value >> (3 * i)) & 7 for i in range(256)]
+    expected = [
+        sum((-1) ** i * d for i, d in enumerate(digits)) % 16,
+        sum(i * (-1) ** (i - 1) * d for i, d in enumerate(digits) if i) % 16,
+    ]
+    env = installed_environment()
+    env["NUMBER_COMPILER_ENABLE_XOR_REV8_SPATIAL"] = "1"
+    result = subprocess.run(
+        console_command(
+            installed_interpreter(mode),
+            f"xor{multiplier}rev8",
+            "--seed",
+            str(seed),
+            "--nth",
+            "2",
+            "--no-value",
+            "--info",
+            "spatial.hermite",
+            "--info",
+            "metrics",
+            "--spatial-band-count",
+            "256",
+            "--format",
+            "json",
+        ),
+        env=env,
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=True,
+    )
+    packet = json.loads(result.stdout)
+    assert packet["info"]["spatial.hermite"]["coefficients"] == expected
+    work = dict(
+        packet["info"]["metrics"]["execution_metrics"]["construction"]["xor_rev8_work"]
+    )
+    assert work["spatial_hermite_powered_repeats"] > 0
+    assert work["spatial_hermite_summary_nodes"] < len(digits)
+    assert "literal_steps" not in work and "spatial_band_digits" not in work
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
 @pytest.mark.parametrize("head", ("20", "521", "520"))
 @pytest.mark.parametrize("astronomical", (False, True))
 def test_installed_xor_two_normalized_padded_successor(

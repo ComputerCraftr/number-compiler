@@ -240,51 +240,83 @@ def fold_slp_interval(
     repeat: Callable[[_FoldValue, int], _FoldValue],
     reverse: bool = False,
     on_visit: Callable[[], None] | None = None,
+    on_schedule: Callable[[int], None] | None = None,
+    on_unschedule: Callable[[int], None] | None = None,
 ) -> _FoldValue:
-    """Fold a symbol interval through shared CONCAT/REPEAT geometry."""
+    """Fold a symbol interval through shared CONCAT/REPEAT geometry.
+
+    Optional callbacks reserve and release each pending traversal item.
+    """
     if not 0 <= root < len(arena.nodes):
         raise ValueError("SLP interval root is invalid")
     if not 0 <= begin <= end <= length(root):
         raise ValueError("SLP interval is outside its encoded word")
+    if (on_schedule is None) != (on_unschedule is None):
+        raise ValueError("SLP interval needs both reservation callbacks")
     result = identity
-    tasks = [(root, begin, end, 1)]
-    while tasks:
-        node_id, lo, hi, copies = tasks.pop()
-        if lo == hi:
-            continue
-        node_length = length(node_id)
-        if on_visit is not None:
-            on_visit()
-        if not 0 <= lo < hi <= node_length:
-            raise ValueError("SLP summary interval escaped its region")
-        if lo == 0 and hi == node_length:
-            result = compose(result, repeat(full_value(node_id, reverse), copies))
-            continue
-        node = arena.nodes[node_id]
-        pieces: list[tuple[int, int, int, int]] = []
-        if node.kind == "CONCAT":
-            middle = length(node.left)
-            if lo < middle:
-                pieces.append((node.left, lo, min(hi, middle), 1))
-            if hi > middle:
-                pieces.append((node.right, max(lo - middle, 0), hi - middle, 1))
-        elif node.kind == "REPEAT":
-            child_length = length(node.child)
-            if child_length < 1:
-                raise ValueError("partial SLP repeat has no symbols")
-            first, offset = divmod(lo, child_length)
-            last, tail = divmod(hi, child_length)
-            if first == last:
-                pieces.append((node.child, offset, tail, 1))
+    tasks: list[tuple[int, int, int, int]] = []
+
+    def schedule(item: tuple[int, int, int, int]) -> None:
+        if on_schedule is not None:
+            on_schedule(1)
+        try:
+            tasks.append(item)
+        except BaseException:
+            if on_unschedule is not None:
+                on_unschedule(1)
+            raise
+
+    schedule((root, begin, end, 1))
+    try:
+        while tasks:
+            node_id, lo, hi, copies = tasks.pop()
+            if on_unschedule is not None:
+                on_unschedule(1)
+            if lo == hi:
+                continue
+            node_length = length(node_id)
+            if on_visit is not None:
+                on_visit()
+            if not 0 <= lo < hi <= node_length:
+                raise ValueError("SLP summary interval escaped its region")
+            if lo == 0 and hi == node_length:
+                result = compose(result, repeat(full_value(node_id, reverse), copies))
+                continue
+            node = arena.nodes[node_id]
+            pieces: list[tuple[int, int, int, int]] = []
+            if node.kind == "CONCAT":
+                middle = length(node.left)
+                if lo < middle:
+                    pieces.append((node.left, lo, min(hi, middle), 1))
+                if hi > middle:
+                    pieces.append((node.right, max(lo - middle, 0), hi - middle, 1))
+            elif node.kind == "REPEAT":
+                child_length = length(node.child)
+                if child_length < 1:
+                    raise ValueError("partial SLP repeat has no symbols")
+                first, offset = divmod(lo, child_length)
+                last, tail = divmod(hi, child_length)
+                if first == last:
+                    pieces.append((node.child, offset, tail, 1))
+                else:
+                    if offset:
+                        pieces.append((node.child, offset, child_length, 1))
+                        first += 1
+                    if last > first:
+                        pieces.append((node.child, 0, child_length, last - first))
+                    if tail:
+                        pieces.append((node.child, 0, tail, 1))
             else:
-                if offset:
-                    pieces.append((node.child, offset, child_length, 1))
-                    first += 1
-                if last > first:
-                    pieces.append((node.child, 0, child_length, last - first))
-                if tail:
-                    pieces.append((node.child, 0, tail, 1))
-        else:
-            raise ValueError("partial SLP interval is not a composite")
-        tasks.extend(pieces if reverse else reversed(pieces))
+                raise ValueError("partial SLP interval is not a composite")
+            ordered = pieces if reverse else reversed(pieces)
+            if on_schedule is None:
+                tasks.extend(ordered)
+            else:
+                for piece in ordered:
+                    schedule(piece)
+    finally:
+        pending = len(tasks)
+        tasks.clear()
+        if on_unschedule is not None and pending:
+            on_unschedule(pending)
     return result

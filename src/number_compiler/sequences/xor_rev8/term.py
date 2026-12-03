@@ -278,6 +278,53 @@ class XorRev8Term:
                 value = value >> (3 * start) if start < width else 0
                 return tuple((value >> (3 * offset)) & 7 for offset in range(count))
 
+    def read_hermite_band(self, start: int, count: int) -> tuple[int, int]:
+        """Read the signed order-two output jet from an issued physical source."""
+        from number_compiler.arithmetic.polynomials.primary_jet import (
+            primary_jet_from_digits,
+        )
+
+        start = require_integer(start, "digit coordinate", 0)
+        count = require_integer(count, "octal band width", 1, MAX_SPATIAL_BAND_DIGITS)
+        with self._lock:
+            self._check_binding()
+            source = self._source()
+            if source is not None:
+                from .cartier import CartierSource
+
+                nodes = (
+                    source.band_nodes(count)
+                    if isinstance(source, CartierSource)
+                    else 2 * count
+                )
+                with self.resource_ledger.reservation(self._scratch, nodes=nodes + 24):
+                    digits = source.band(
+                        self.query.index, start, count, self.resource_ledger
+                    )
+                    result = primary_jet_from_digits(digits, degree=2, modulus=16)
+                    return result.jet[0], result.jet[1]
+            if self.query.index == 0 or self.query.seed == 0:
+                assert self._value is not None
+                with self.resource_ledger.reservation(
+                    self._scratch, nodes=2 * count + 24
+                ):
+                    width = (self._value.bit_length() + 2) // 3
+                    value = self._value >> (3 * start) if start < width else 0
+                    result = primary_jet_from_digits(
+                        tuple((value >> (3 * i)) & 7 for i in range(count)),
+                        degree=2,
+                        modulus=16,
+                    )
+                    return result.jet[0], result.jet[1]
+            spatial = self._spatial_word()
+            if spatial is None:
+                raise BlockContextBudgetExceeded(
+                    "octal Hermite band has no source-issued spatial action"
+                )
+            from .spatial_hermite import spatial_hermite
+
+            return spatial_hermite(spatial, start, count)
+
     def materialize(self, *, max_bits: int) -> int:
         with self._lock:
             width = self.estimated_bit_length

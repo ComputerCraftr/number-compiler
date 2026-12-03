@@ -1,5 +1,7 @@
 """Metadata for the two OCTAL XOR recurrence entry points."""
 
+from dataclasses import replace
+
 from number_compiler.api.cli_types import XorRev8ObservationOptions
 from number_compiler.api.family_types import (
     SPATIAL_BAND_FIELDS,
@@ -21,14 +23,19 @@ def xor_rev8_spec(
     query: type[Xor2Rev8TermQuery] | type[Xor3Rev8TermQuery],
 ) -> FamilySpec:
     band = ObservationId.SPATIAL_DIGIT_BAND
+    hermite = ObservationId.SPATIAL_HERMITE
+    options = tuple(
+        (name, replace(option, information=(band, hermite)))
+        for name, option in SPATIAL_BAND_OPTIONS
+    )
     return FamilySpec(
         FamilyCapability(
-            IndexUnit.ITERATIONS, ("seed",), (band, ObservationId.METRICS)
+            IndexUnit.ITERATIONS, ("seed",), (band, hermite, ObservationId.METRICS)
         ),
         query,
         AdapterBinding("number_compiler.api.projections.xor_rev8", "project"),
         ObservationAdapterBinding(
-            "number_compiler.api.spatial_band_observation",
+            "number_compiler.api.xor_rev8_observation",
             "prepare_noop",
             "admit",
             "observe",
@@ -36,5 +43,5 @@ def xor_rev8_spec(
         term_observation=ObservationValueBinding(
             XorRev8ObservationOptions, SPATIAL_BAND_FIELDS
         ),
-        observer_options=SPATIAL_BAND_OPTIONS,
+        observer_options=options,
     )
