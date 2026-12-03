@@ -75,6 +75,12 @@ def _installed_band(
     return construction, dict(construction["reflected_strip_work"])
 
 
+def _assert_front_band_only(construction: dict[str, Any], work: dict[str, int]) -> None:
+    assert work["front_admissions"] == work["front_band_hits"] == 1
+    assert construction["source_image_publications"] == 0
+    assert construction["primitive_applications"] == 0
+
+
 @pytest.mark.validation
 @pytest.mark.parametrize("mode", ("native", "pure"))
 @pytest.mark.parametrize("multiplier", (2, 5))
@@ -223,10 +229,8 @@ def test_installed_repeated_front_band(
         "--max-state-bits",
         "15000",
     )
-    assert work["front_admissions"] == work["front_band_hits"] == 1
+    _assert_front_band_only(construction, work)
     assert work["front_local_cells"] < 800
-    assert construction["source_image_publications"] == 0
-    assert construction["primitive_applications"] == 0
 
 
 @pytest.mark.validation
@@ -251,9 +255,7 @@ def test_installed_wide_front_band_crosses_ordered_stations(
         "--max-state-bits",
         "15000",
     )
-    assert work["front_admissions"] == work["front_band_hits"] == 1
-    assert construction["source_image_publications"] == 0
-    assert construction["primitive_applications"] == 0
+    _assert_front_band_only(construction, work)
 
 
 @pytest.mark.validation
@@ -278,8 +280,6 @@ def test_installed_patterned_front_band_and_endpoint(
     start = 606 + 2 * pairs - origin
     request = (mode, launch, tmp_path, multiplier, seed, 2 * pairs, start, 32)
     construction, work = _installed_band(*request, "--max-state-bits", "15000")
-    assert work["front_admissions"] == work["front_band_hits"] == 1
+    _assert_front_band_only(construction, work)
     assert work["front_local_cells"] < 1300
-    assert construction["source_image_publications"] == 0
-    assert construction["primitive_applications"] == 0
     _installed_band(*request, "--max-state-bits", "15000", materialize=True)
