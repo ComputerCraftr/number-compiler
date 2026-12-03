@@ -10,6 +10,7 @@ session Antihydra in antihydra = HOL +
     Antihydra_Arithmetic_Cylinder_Lift
     Antihydra_Exact_Run_Candidate_Refinement
     Antihydra_Diagonal_Carry_Refinement
+    Antihydra_Dyadic_Borrow_Refinement
     Antihydra_Affine_Certificate
     Antihydra_Macro_Ports
     Antihydra_Macro_Grammar

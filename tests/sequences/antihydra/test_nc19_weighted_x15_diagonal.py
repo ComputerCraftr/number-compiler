@@ -271,6 +271,33 @@ def test_issued_x15_borrow_frontier_matches_physical_binary_chunks(ticks: int) -
             assert cut.physical_chunk == (physical >> cut.position) & chunk_mask
 
 
+def test_x15_binary_cut_keeps_source_and_signed_borrow_boundaries() -> None:
+    # At tick four the source is 8 and its physical endpoint is 40.
+    # The raw and correction residues agree below bit 7 and differ at bit 8.
+    with _issued(4) as (_workspace, carry, scratch):
+        morphism = carry.x15_morphism(reserve_bits=scratch.require_bits)
+        frontier = morphism.dyadic_borrow_frontier(
+            (7, 8), chunk_width=3, reserve_bits=scratch.require_bits
+        )
+        raw = 15**4 * 8
+        correction = 5**4 * 8
+        assert morphism.integer_source == 8
+        assert morphism.integer_endpoint == 40
+        assert morphism.floor_correction == 8
+        assert raw - correction == 10**4 * 40
+        assert tuple(cut.borrow_in for cut in frontier.cuts) == (0, 1)
+        assert frontier.cuts[1].borrow_out == 0
+        assert frontier.cuts[1].physical_chunk == ((raw - correction) >> 8) & 7
+
+        object.__setattr__(morphism, "floor_correction", morphism.floor_correction + 1)
+        reservations: list[int] = []
+        with pytest.raises(ValueError, match="source owner"):
+            morphism.dyadic_borrow_frontier(
+                (8,), chunk_width=3, reserve_bits=reservations.append
+            )
+        assert not reservations
+
+
 def test_laurent_carry_projection_is_snapshot_and_rejects_mutated_action() -> None:
     with _issued(8) as (_workspace, carry, scratch):
         projection = carry.next_laurent_carry_projection(
