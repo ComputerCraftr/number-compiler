@@ -256,10 +256,20 @@ def main() -> None:
     assert matching["first_exit_exponent"] is None
 
     wrong_drive = [
-        "antihydra", "--nth", "0", "--no-value", "--format", "json",
-        "--info", "arithmetic.continued-fraction",
-        "--continued-fraction-temporal-band", "5,4,4,4", "--modulus", "25",
-        "--continued-fraction-rotor", "2,13,3,1,4",
+        "antihydra",
+        "--nth",
+        "0",
+        "--no-value",
+        "--format",
+        "json",
+        "--info",
+        "arithmetic.continued-fraction",
+        "--continued-fraction-temporal-band",
+        "5,4,4,4",
+        "--modulus",
+        "25",
+        "--continued-fraction-rotor",
+        "2,13,3,1,4",
     ]
     output = io.StringIO()
     with contextlib.redirect_stdout(output):

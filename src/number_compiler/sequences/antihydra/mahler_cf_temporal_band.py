@@ -203,6 +203,7 @@ def temporal_band(
             from number_compiler.arithmetic.fields.morphism_core import (
                 binary_power_composition_count,
             )
+
             period = 2 if modulus == 5 else 4
             copies, tail_rows = divmod(rows, period)
             bound = period + binary_power_composition_count(copies) + bool(tail_rows)

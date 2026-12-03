@@ -366,7 +366,9 @@ def test_cut4_relative_inlet_uses_exact_ordered_action(
         work = cast(dict[str, int], packet["work"])
         assert work["rows"] == work["digits"] == work["digit_folds"] == 0
         assert work["matrix_joins"] > 0
-        assert ledger.counters["mahler_cf_temporal_matrix_joins"] == work["matrix_joins"]
+        assert (
+            ledger.counters["mahler_cf_temporal_matrix_joins"] == work["matrix_joins"]
+        )
         assert ledger.nodes == ledger.entries == 0
 
 

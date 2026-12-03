@@ -140,7 +140,10 @@ class Pow5ContextAction:
         image = cast(
             "tuple[int, int, int]",
             tuple(
-                sum(self._columns[column][row] * coordinates[column] for column in range(3))
+                sum(
+                    self._columns[column][row] * coordinates[column]
+                    for column in range(3)
+                )
                 % 5
                 for row in range(3)
             ),

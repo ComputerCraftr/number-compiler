@@ -75,5 +75,8 @@ def test_mod25_trace_zero_jet_keeps_left_order_and_signed_coordinates() -> None:
                 value % 25 for value in literal
             )
     assert apply_mod25_trace_zero_jet((2, 1, 1, 0), (0, 1, 0)) != (
-        2, 11, 1, 5
+        2,
+        11,
+        1,
+        5,
     )  # Right multiplication gives a different action.

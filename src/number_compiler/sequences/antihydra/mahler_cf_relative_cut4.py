@@ -51,9 +51,7 @@ def cut4_action(exponent: int, rows: int, modulus: int) -> tuple[MatrixEntries, 
         tail = product
     if not copies:
         return product, joins
-    result = binary_power(
-        product, copies, identity=identity, compose=join
-    ).value
+    result = binary_power(product, copies, identity=identity, compose=join).value
     if tail_rows:
         result = join(result, tail)
     return result, joins
