@@ -3,12 +3,15 @@
 from collections import Counter
 from contextlib import closing
 from math import isqrt
+from unittest.mock import patch
 
 import pytest
 
 from number_compiler.api.cli import main
+from number_compiler.sequences.prime import ordered_hex_carry
 from number_compiler.sequences.prime.ordered_hex_carry import (
     PrimeHexCarry,
+    _paired_row,  # pyright: ignore[reportPrivateUsage]
     _lift_powers,  # pyright: ignore[reportPrivateUsage]
     _repeat_pair,  # pyright: ignore[reportPrivateUsage]
     carry_run_pair,
@@ -73,6 +76,41 @@ def test_long_run_composes_before_opening_each_nibble() -> None:
     for carry, symbol, side in ((left, "1", 0), (right, "b", 1)):
         body = "".join(format(f[side], "x") * f[2] for f in reversed(fragments))
         assert int(format(carry, "x") + body, 16) == 61 * int(symbol * width, 16)
+
+
+def test_sparse_requests_publish_only_requested_physical_rows() -> None:
+    with (
+        closing(_source()) as source,
+        closing(
+            PrimeHexCarry(
+                max_states=131_072, max_work=1_000_000, max_stages=4096, paired=False
+            )
+        ) as direct,
+        patch.object(ordered_hex_carry, "_paired_row", wraps=_paired_row) as opened,
+    ):
+        for index in (0, 128, 511):
+            expected, actual = direct.read(index), source.read(index)
+            assert (actual.prime, actual.unswapped, actual.swapped) == (
+                expected.prime,
+                expected.unswapped,
+                expected.swapped,
+            )
+            assert actual.matrices_mod25 == expected.matrices_mod25
+            assert source.read(index) is actual
+        assert opened.call_count == source.rows_computed == 3
+        assert source.histogram_only_steps == 509
+
+
+def test_failed_projected_endpoint_preserves_previous_row() -> None:
+    with closing(_source()) as source:
+        first = source.read(0)
+        with patch.object(ordered_hex_carry, "_paired_row", side_effect=InterruptedError):
+            with pytest.raises(InterruptedError):
+                source.read(128)
+        assert source.read(0) is first
+        assert source.rows_computed == 1
+        assert source.histogram_only_steps == 0
+        assert source.read(128).prime == 743
 
 
 def test_repeated_ordered_responses_keep_full_hex_digits() -> None:

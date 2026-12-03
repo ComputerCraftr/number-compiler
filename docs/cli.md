@@ -1026,6 +1026,9 @@ ordered matrices modulo 5 and 25 in row-major order, using the nibble
 itself as the continued-fraction coefficient. Matrix order is
 most-significant first while physical carry moves from the units end.
 The default `literal` mode uses exact multiplication and digit folds.
+For long requests, `paired` advances unrequested rows by their exact swapped
+digit populations and constructs the ordered products at the requested row.
+`histogram_only_steps` reports the prefix steps that used this projection.
 The explicit `paired` mode powers repeated emits once both carries are
 fixed and lifts a pair modulo 25 only when its actual digits agree modulo
 5. Other pairs use exact separate products. Work counters count carry

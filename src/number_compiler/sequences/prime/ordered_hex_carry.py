@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Callable
 from contextlib import ExitStack
 from dataclasses import dataclass
 from functools import lru_cache
@@ -18,6 +19,7 @@ MAX_ROWS = 512
 START_PRIME = 7
 # A bounded discovery ceiling, checked against the requested source rank.
 _MAX_PRIME = 4096
+_HISTOGRAM_PREFIX_MIN_ROWS = 128
 _HEX = "0123456789abcdef"
 _SWAP_HEX = str.maketrans("1b", "b1")
 _IDENTITY: MatrixEntries = (1, 0, 0, 1)
@@ -261,6 +263,27 @@ def _paired_row(prime: int, counts: Counter[str]) -> HexCarryRow:
     )
 
 
+def _advance_histogram(prime: int, histogram: tuple[int, ...]) -> tuple[int, ...]:
+    """Apply the swapped lane without constructing its word or matrices."""
+    counts = [0] * 16
+    carry = 0
+    for digit in range(15, 0, -1):
+        remaining = histogram[digit]
+        weighted = prime * _swap(digit)
+        while remaining:
+            following, emitted = divmod(weighted + carry, 16)
+            if following == carry:
+                counts[emitted] += remaining
+                break
+            counts[emitted] += 1
+            remaining -= 1
+            carry = following
+    while carry:
+        carry, emitted = divmod(carry, 16)
+        counts[emitted] += 1
+    return tuple(counts)
+
+
 class PrimeHexCarry:
     """Retain one completed arithmetic row on an authenticated prime prefix."""
 
@@ -281,6 +304,7 @@ class PrimeHexCarry:
         self._row: HexCarryRow | None = None
         self._closed = False
         self.rows_computed = 0
+        self.histogram_only_steps = 0
         self.input_digits = self.carry_updates = self.rejected_lift_digits = 0
         self.matrix_fragments = 0
 
@@ -289,40 +313,79 @@ class PrimeHexCarry:
             raise ValueError("hexadecimal carry source is closed or changed")
         if type(index) is not int or not 0 <= index < MAX_ROWS or index < self._index:
             raise ValueError("hexadecimal carry requires a bounded forward prime index")
+        if self._paired and index - self._index >= _HISTOGRAM_PREFIX_MIN_ROWS:
+            return self._read_projected_prefix(index)
         evaluate = _paired_row if self._paired else _literal_row
         while self._index < index:
-            factor_index = self._index + 4
-            while self._rank.factor_count <= factor_index:
-                prime, _, _ = self._rank.advance_verified_phase_lane(
-                    _MAX_PRIME, max_stages=self._max_stages
-                )
-                if prime is None:
-                    raise ValueError(
-                        "hexadecimal carry prime discovery exceeded its bound"
-                    )
-                self._source = self._rank.factor_source_identity()
-            prime = self._rank.factor_at(factor_index, self._source)
+            prime = self._factor_at(self._index + 4)
             width = (self._value.bit_length() + 3) // 4
-            self._rank.charge_many(width + 1, width * prime.bit_length())
-            with self._rank.ledger.reservation(self._scratch, nodes=256 + 8 * width):
-                row = evaluate(prime, Counter(format(self._value, "x")))
-                following = int(row.swapped, 16)
-                retained = 16 + len(row.unswapped) + 2 * len(row.swapped)
-                if retained > self._retained_nodes:
-                    self._rank.ledger.reserve(
-                        self._retained, nodes=retained - self._retained_nodes
-                    )
-                    self._retained_nodes = retained
-            self._index += 1
-            self._row, self._value = row, following
-            self.rows_computed += 1
-            self.input_digits += row.input_digits
-            self.carry_updates += row.carry_updates
-            self.rejected_lift_digits += row.rejected_lift_digits
-            self.matrix_fragments += row.matrix_fragments
+            self._consume_row(
+                self._index + 1,
+                prime,
+                width,
+                None,
+                evaluate,
+            )
         if self._row is None:
             raise RuntimeError("hexadecimal carry has no completed source row")
         return self._row
+
+    def _factor_at(self, factor_index: int) -> int:
+        while self._rank.factor_count <= factor_index:
+            prime, _, _ = self._rank.advance_verified_phase_lane(
+                _MAX_PRIME, max_stages=self._max_stages
+            )
+            if prime is None:
+                raise ValueError("hexadecimal carry prime discovery exceeded its bound")
+            self._source = self._rank.factor_source_identity()
+        return self._rank.factor_at(factor_index, self._source)
+
+    def _read_projected_prefix(self, index: int) -> HexCarryRow:
+        skipped = index - self._index - 1
+        with self._rank.ledger.reservation(self._scratch, nodes=64):
+            counts = Counter(format(self._value, "x"))
+            histogram = tuple(counts[digit] for digit in _HEX)
+            for cursor in range(self._index + 1, index):
+                prime = self._factor_at(cursor + 3)
+                width = sum(histogram)
+                self._rank.charge_many(width + 1, width * prime.bit_length())
+                histogram = _advance_histogram(prime, histogram)
+        prime = self._factor_at(index + 3)
+        row = self._consume_row(index, prime, sum(histogram), histogram, _paired_row)
+        self.histogram_only_steps += skipped
+        return row
+
+    def _consume_row(
+        self,
+        index: int,
+        prime: int,
+        width: int,
+        histogram: tuple[int, ...] | None,
+        evaluate: Callable[[int, Counter[str]], HexCarryRow],
+    ) -> HexCarryRow:
+        self._rank.charge_many(width + 1, width * prime.bit_length())
+        with self._rank.ledger.reservation(self._scratch, nodes=256 + 8 * width):
+            counts = (
+                Counter(format(self._value, "x"))
+                if histogram is None
+                else Counter(dict(zip(_HEX, histogram, strict=True)))
+            )
+            row = evaluate(prime, counts)
+            following = int(row.swapped, 16)
+            retained = 16 + len(row.unswapped) + 2 * len(row.swapped)
+            if retained > self._retained_nodes:
+                self._rank.ledger.reserve(
+                    self._retained, nodes=retained - self._retained_nodes
+                )
+                self._retained_nodes = retained
+        self._index = index
+        self._row, self._value = row, following
+        self.rows_computed += 1
+        self.input_digits += row.input_digits
+        self.carry_updates += row.carry_updates
+        self.rejected_lift_digits += row.rejected_lift_digits
+        self.matrix_fragments += row.matrix_fragments
+        return row
 
     def close(self) -> None:
         if self._closed:

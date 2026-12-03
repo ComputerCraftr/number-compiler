@@ -59,6 +59,8 @@ def observe_prime(context: QueryContext, name: ObservationId) -> dict[str, JsonV
         packet = source.read(query.index).packet()
         packet["mode"] = mode
         packet["rows_computed"] = source.rows_computed
+        if source.histogram_only_steps:
+            packet["histogram_only_steps"] = source.histogram_only_steps
         packet["source_input_digits"] = source.input_digits
         packet["source_paired_carry_updates"] = source.carry_updates
         packet["source_rejected_lift_digits"] = source.rejected_lift_digits
