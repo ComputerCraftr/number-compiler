@@ -193,6 +193,18 @@ def carry_run_pair(
         or count < 0
     ):
         raise ValueError("invalid hexadecimal run or receiving carry")
+    return _carry_run_pair(prime, left, right, count, carry_left, carry_right)
+
+
+def _carry_run_pair(
+    prime: int,
+    left: int,
+    right: int,
+    count: int,
+    carry_left: int,
+    carry_right: int,
+) -> tuple[int, int, list[tuple[int, int, int]]]:
+    """Fold a run issued by the authenticated row source."""
     weighted_left, weighted_right = prime * left, prime * right
     parts: list[tuple[int, int, int]] = []
     while count:
@@ -217,7 +229,9 @@ def _paired_row(prime: int, counts: Counter[str]) -> HexCarryRow:
         if not count:
             continue
         width += count
-        carry_left, carry_right, parts = carry_run_pair(
+        # The source issues positive primes and hexadecimal digits. Each
+        # physical step preserves the carry interval [0, prime).
+        carry_left, carry_right, parts = _carry_run_pair(
             prime, digit, _swap(digit), count, carry_left, carry_right
         )
         updates += len(parts)

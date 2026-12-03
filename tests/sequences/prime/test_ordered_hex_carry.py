@@ -97,6 +97,24 @@ def test_congruent_inlets_do_not_authorize_the_p241_seam() -> None:
     assert all((a - b) % 5 for a, b, _ in low + upper)
 
 
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        (0, 1, 11, 2, 0, 0),
+        (61, 16, 11, 2, 0, 0),
+        (61, 1, 11, -1, 0, 0),
+        (61, 1, 11, 2, 61, 0),
+        (61, 1, 11, 2, 0, -1),
+        (True, 1, 11, 2, 0, 0),
+    ],
+)
+def test_carry_run_rejects_unissued_inputs(
+    arguments: tuple[int, int, int, int, int, int],
+) -> None:
+    with pytest.raises(ValueError, match="invalid hexadecimal run"):
+        carry_run_pair(*arguments)
+
+
 def test_bounded_source_refuses_unissued_ranks_and_foreign_geometry(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
