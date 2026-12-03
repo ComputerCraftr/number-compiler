@@ -1,6 +1,7 @@
 theory Five_Reverse_Ordered_Band
   imports Five_Reverse_Window_Consumer
     "Shared_Carry_Dynamics.Ordered_Matrix_Program_Algebra"
+    "Shared_Carry_Dynamics.Ordered_Hermite_Word"
 begin
 
 text \<open>The physical source publishes low decimal digits in increasing
@@ -74,9 +75,24 @@ theorem five_reverse_shared_modular_band:
           [0..<steps]))"
   by (simp only: five_reverse_band_physical_order ordered_matrix2_word_mod_exact)
 
+theorem five_reverse_physical_hermite_readout:
+  defines "value \<equiv> five_reverse_orbit tick seed"
+  assumes extent: "length digits = count"
+    and selected: "\<And>i. i < count \<Longrightarrow>
+      digits ! i = (value div 10^(start+i)) mod 10"
+  shows "word_jet_mod16 (ordered_word_hermite (map int digits)) =
+    word_jet_mod16 (ordered_word_hermite
+      (map (\<lambda>i. int ((value div 10^(start+i)) mod 10)) [0..<count]))"
+proof -
+  have "digits = map (\<lambda>i. (value div 10^(start+i)) mod 10) [0..<count]"
+    using extent selected by (intro nth_equalityI) simp_all
+  then show ?thesis by simp
+qed
+
 ML \<open>
   val checked = @{thms five_reverse_band_physical_order
-    five_reverse_shared_continuant_rows five_reverse_shared_modular_band};
+    five_reverse_shared_continuant_rows five_reverse_shared_modular_band
+    five_reverse_physical_hermite_readout};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Five-reverse ordered band depends on an oracle";
   val _ = if Thm_Deps.has_skip_proof checked then
