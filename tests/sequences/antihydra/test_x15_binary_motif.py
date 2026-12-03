@@ -8,6 +8,7 @@ from unittest.mock import patch
 import pytest
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.arithmetic.fields.dyadic_unit_phase import dyadic_borrow_frontier
 from number_compiler.hashlife.execution.dyadic_return_actions import append_source
 from number_compiler.hashlife.execution.dyadic_return_records import (
     DyadicReturnSourceRecord,
@@ -78,7 +79,9 @@ def test_issued_motif_consumes_exact_carries_and_physical_borrow(
             frontier = morphism.dyadic_borrow_frontier(
                 (position,), chunk_width=width, reserve_bits=scratch.require_bits
             )
-        span = owner._one_tick_binary_motif(source_h, source_h & 1, position, width)
+        span = owner._one_tick_binary_motif(  # pyright: ignore[reportPrivateUsage]
+            source_h, source_h & 1, position, width
+        )
         assert span is not None
         assert span.raw_carry_in == (15 * (source_h & low_mask)) >> position
         assert span.raw_carry_out == (15 * (source_h & high_mask)) >> (position + width)
@@ -103,7 +106,7 @@ def test_nonmotif_and_budget_refuse_before_publication() -> None:
         with patch.object(
             owner,
             "compute_dyadic_borrow_frontier",
-            wraps=owner.compute_dyadic_borrow_frontier,
+            wraps=dyadic_borrow_frontier,
         ) as fallback:
             cut = morphism.dyadic_borrow_frontier(
                 (position,), chunk_width=width, reserve_bits=scratch.require_bits
@@ -162,7 +165,7 @@ def test_binary_motif_must_fit_physical_source_width() -> None:
         with patch.object(
             owner,
             "compute_dyadic_borrow_frontier",
-            wraps=owner.compute_dyadic_borrow_frontier,
+            wraps=dyadic_borrow_frontier,
         ) as fallback:
             cut = morphism.dyadic_borrow_frontier(
                 (position,), chunk_width=width, reserve_bits=scratch.require_bits
