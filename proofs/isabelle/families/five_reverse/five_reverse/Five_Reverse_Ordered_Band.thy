@@ -76,17 +76,18 @@ theorem five_reverse_shared_modular_band:
   by (simp only: five_reverse_band_physical_order ordered_matrix2_word_mod_exact)
 
 theorem five_reverse_physical_hermite_readout:
-  defines "value \<equiv> five_reverse_orbit tick seed"
+  fixes tick seed :: nat
+  defines "endpoint \<equiv> five_reverse_orbit tick seed"
   assumes extent: "length digits = count"
     and selected: "\<And>i. i < count \<Longrightarrow>
-      digits ! i = (value div 10^(start+i)) mod 10"
+      digits ! i = (endpoint div 10^(start+i)) mod 10"
   shows "word_jet_mod16 (ordered_word_hermite (map int digits)) =
     word_jet_mod16 (ordered_word_hermite
-      (map (\<lambda>i. int ((value div 10^(start+i)) mod 10)) [0..<count]))"
+      (map (\<lambda>i. int ((endpoint div 10^(start+i)) mod 10)) [0..<count]))"
 proof -
-  have "digits = map (\<lambda>i. (value div 10^(start+i)) mod 10) [0..<count]"
+  have "digits = map (\<lambda>i. (endpoint div 10^(start+i)) mod 10) [0..<count]"
     using extent selected by (intro nth_equalityI) simp_all
-  then show ?thesis by simp
+  then show ?thesis by (simp add: comp_def)
 qed
 
 ML \<open>

@@ -16,6 +16,7 @@ lemma xor_oct_hermite_carry_join:
 
 lemma xor_oct_hermite_physical_clip:
   fixes raw :: "nat list"
+    and start count :: nat
   defines "clip \<equiv> take count (drop start (xor_oct_trim raw))"
   shows "ordered_word_hermite (map int (clip @ replicate padding 0)) =
     ordered_word_hermite (map int clip)"

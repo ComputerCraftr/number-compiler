@@ -152,34 +152,35 @@ observations. Extrema contract a finite nonempty support only when the
 observed values coincide at every demanded column.\<close>
 
 lemma double_reverse_positive_support_digit:
-  fixes value :: "'s \<Rightarrow> nat"
+  fixes digit :: "'s \<Rightarrow> nat"
   assumes "finite states" "s \<in> states"
-    "Min (value ` states) = Max (value ` states)"
-  shows "value s = Min (value ` states)"
+    "Min (digit ` states) = Max (digit ` states)"
+  shows "digit s = Min (digit ` states)"
 proof -
-  have finite: "finite (value ` states)" using assms(1) by simp
-  have member: "value s \<in> value ` states" using assms(2) by simp
-  show ?thesis using Min_le[OF finite member] Max_ge[OF finite member]
-    assms(3) by order
+  have finite: "finite (digit ` states)" using assms(1) by simp
+  have member: "digit s \<in> digit ` states" using assms(2) by simp
+  have upper: "digit s \<le> Min (digit ` states)"
+    using Max_ge[OF finite member] assms(3) by simp
+  show ?thesis by (rule order_antisym[OF upper Min_le[OF finite member]])
 qed
 
 lemma double_reverse_ordered_support_hermite:
-  fixes value :: "nat \<Rightarrow> 's \<Rightarrow> nat"
+  fixes digit :: "nat \<Rightarrow> 's \<Rightarrow> nat"
   assumes "finite states" "s \<in> states"
-    "\<And>j. j \<in> set columns \<Longrightarrow> Min (value j ` states) = Max (value j ` states)"
-  shows "ordered_word_hermite (map (\<lambda>j. int (value j s)) columns) =
-    ordered_word_hermite (map (\<lambda>j. int (Min (value j ` states))) columns)"
+    "\<And>j. j \<in> set columns \<Longrightarrow> Min (digit j ` states) = Max (digit j ` states)"
+  shows "ordered_word_hermite (map (\<lambda>j. int (digit j s)) columns) =
+    ordered_word_hermite (map (\<lambda>j. int (Min (digit j ` states))) columns)"
 proof -
-  have "map (\<lambda>j. int (value j s)) columns =
-      map (\<lambda>j. int (Min (value j ` states))) columns"
+  have read: "map (\<lambda>j. int (digit j s)) columns =
+      map (\<lambda>j. int (Min (digit j ` states))) columns"
   proof (rule map_cong)
     show "columns = columns" by simp
     fix j assume "j \<in> set columns"
-    then have "value j s = Min (value j ` states)"
+    then have "digit j s = Min (digit j ` states)"
       by (intro double_reverse_positive_support_digit assms)
-    then show "int (value j s) = int (Min (value j ` states))" by simp
+    then show "int (digit j s) = int (Min (digit j ` states))" by simp
   qed
-  then show ?thesis by simp
+  show ?thesis by (rule arg_cong[OF read])
 qed
 
 ML \<open>
