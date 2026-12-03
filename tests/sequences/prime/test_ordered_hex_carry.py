@@ -9,6 +9,8 @@ import pytest
 from number_compiler.api.cli import main
 from number_compiler.sequences.prime.ordered_hex_carry import (
     PrimeHexCarry,
+    _lift_powers,
+    _repeat_pair,
     carry_run_pair,
 )
 
@@ -71,6 +73,21 @@ def test_long_run_composes_before_opening_each_nibble() -> None:
     for carry, symbol, side in ((left, "1", 0), (right, "b", 1)):
         body = "".join(format(f[side], "x") * f[2] for f in reversed(fragments))
         assert int(format(carry, "x") + body, 16) == 61 * int(symbol * width, 16)
+
+
+def test_repeated_ordered_responses_keep_full_hex_digits() -> None:
+    for first in range(16):
+        for second in range(16):
+            for width in (0, 1, 2, 17, 99, 101, 503):
+                result = _repeat_pair(first, second, width)
+                assert result == tuple(
+                    _matrix(format(digit, "x") * width, 25) for digit in (first, second)
+                )
+    _lift_powers.cache_clear()
+    _repeat_pair(0, 15, 99)
+    _repeat_pair(0, 15, 503)
+    assert _lift_powers.cache_info().misses == 1
+    assert _lift_powers.cache_info().hits == 1
 
 
 def test_congruent_inlets_do_not_authorize_the_p241_seam() -> None:

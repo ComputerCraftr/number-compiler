@@ -6,8 +6,8 @@ from collections import Counter
 from contextlib import ExitStack
 from dataclasses import dataclass
 from functools import lru_cache
+from math import lcm
 
-from number_compiler.arithmetic.fields.morphism_core import binary_power
 from number_compiler.arithmetic.fields.ordered_matrix import (
     MatrixEntries,
     multiply_entries,
@@ -96,18 +96,31 @@ def _repeat_digit(digit: int, count: int) -> MatrixEntries:
     return powers[count % len(powers)]
 
 
+@lru_cache(maxsize=256)
+def _lift_powers(a: int, b: int) -> tuple[int, tuple[_Lift, ...]]:
+    """Return fixed-ring powers for one ordered pair of congruent digits."""
+    period = lcm(len(_digit_powers(a)), len(_digit_powers(b)))
+    value = _Lift(_digit(a), (0, (b - a) // 5 % 5, 0, 0), True)
+    powers = []
+    for _ in range((period - 1).bit_length()):
+        powers.append(value)
+        value = value.append(value)
+    return period, tuple(powers)
+
+
 def _repeat_pair(a: int, b: int, count: int) -> tuple[MatrixEntries, MatrixEntries]:
     if a == b:
         product = _repeat_digit(a, count)
         return product, product
     if (b - a) % 5:
         return _repeat_digit(a, count), _repeat_digit(b, count)
-    lift = binary_power(
-        _Lift(_digit(a), (0, (b - a) // 5 % 5, 0, 0), True),
-        count,
-        identity=_Lift(_IDENTITY, _ZERO, False),
-        compose=_Lift.append,
-    ).value
+    period, powers = _lift_powers(a, b)
+    remaining = count % period
+    lift = _Lift(_IDENTITY, _ZERO, False)
+    while remaining:
+        bit = remaining & -remaining
+        lift = lift.append(powers[bit.bit_length() - 1])
+        remaining -= bit
     return lift.base, lift.second()
 
 
