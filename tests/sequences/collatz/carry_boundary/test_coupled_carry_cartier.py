@@ -18,6 +18,66 @@ from number_compiler.sequences.collatz.carry_boundary.future_carry_bellman impor
 )
 
 
+def test_bounded_joint_carry_interval_against_literal() -> None:
+    rng = Random(453015)
+    for _ in range(1500):
+        raw = tuple(
+            (
+                1 << rng.randrange(1, 11),
+                rng.randrange(-1023, 1024),
+                rng.randrange(-1023, 1024),
+            )
+            for _ in range(rng.randrange(1, 6))
+        )
+        actions = tuple(CarryBit.affine(m, a, b) for m, a, b in raw)
+        horizon = rng.randrange(0, 150)
+        expected = next(
+            (
+                q
+                for q in range(1, horizon + 1)
+                if all((a + b * q) % m < m // 2 for m, a, b in raw)
+            ),
+            None,
+        )
+        assert (
+            first_positive_zero(
+                actions,
+                max_states=4096,
+                reserve_bits=lambda _: None,
+                max_index=horizon,
+            )
+            == expected
+        )
+    for invalid in (-1, True):
+        with pytest.raises(ValueError, match="first-hit bound"):
+            first_positive_zero(
+                (), max_states=1, reserve_bits=lambda _: None, max_index=invalid
+            )
+
+
+def test_bounded_joint_carry_closes_before_cartier_children(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_COLLATZ_CARTIER", "1")
+
+    def forbidden(*_args: object, **_kwargs: object) -> None:
+        pytest.fail("closed interval opened a Cartier child or phase row")
+
+    monkeypatch.setattr(CarryBit, "section", forbidden)
+    monkeypatch.setattr(centered_carry_future, "_first_segmented_phase", forbidden)
+    monkeypatch.setattr(centered_carry_future, "_first_packed_phase", forbidden)
+    valuation = 3000
+    source = (1 << valuation) - 1
+    cuts = tuple(valuation + i for i in (*range(1, 8), 14))
+    for horizon, expected in ((575, None), (576, 576), (2048, 576)):
+        ledger = ResourceLedger()
+        result = centered_carry_signal(
+            source, cuts, horizon=horizon, ledger=ledger, max_phase_states=1
+        )
+        assert result.hits.homogeneous == expected
+        assert ledger.entries == ledger.nodes == 0
+
+
 def test_affine_first_hit_against_literal_period() -> None:
     rng = Random(15351130)
     for _ in range(1500):

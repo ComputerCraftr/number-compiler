@@ -330,6 +330,7 @@ def _first_subgroup_even(
                 actions,
                 max_states=budget,
                 reserve_bits=lambda bits: reserve_bits(base_scratch + bits),
+                max_index=min(horizon, period) // stride,
             )
         except BlockContextBudgetExceeded:
             pass

@@ -195,6 +195,7 @@ def first_positive_zero(
     *,
     max_states: int,
     reserve_bits: Callable[[int], None],
+    max_index: int | None = None,
 ) -> int | None:
     """Least positive q satisfying every carry guard, or proof of no hit.
 
@@ -203,6 +204,8 @@ def first_positive_zero(
     contains normalized observable constraints and a positivity demand,
     never an elapsed index, witness history, rank or remaining fuel.
     """
+    if max_index is not None and (type(max_index) is not int or max_index < 0):
+        raise ValueError("invalid Cartier first-hit bound")
     scratch = _Scratch(actions, max_states, reserve_bits)
     root = (_conjunction(actions), True)
     Key = tuple[tuple[CarryBit, ...] | None, bool]
@@ -266,12 +269,24 @@ def first_positive_zero(
                 for r in residues
             )
         else:
-            # Individual interval minima bound the common hit without
-            # querying chronological phases. If the strongest bound is
-            # feasible it is already the exact first witness.
-            lower = max(_single_first(a, least) if a.at(least) else least for a in acts)
-            if all(a.at(lower) == 0 for a in acts):
-                memo[key] = lower
+            # Each individual minimum excludes the preceding interval for
+            # the joint demand. Reapply the bound at the root, then retain
+            # the existing exact Cartier descent if it does not close.
+            lower = least
+            decided = False
+            for _ in range(8 if key == root else 1):
+                lower = max(
+                    _single_first(a, lower) if a.at(lower) else lower for a in acts
+                )
+                if key == root and max_index is not None and lower > max_index:
+                    memo[key] = None
+                    decided = True
+                    break
+                if all(a.at(lower) == 0 for a in acts):
+                    memo[key] = lower
+                    decided = True
+                    break
+            if decided:
                 continue
             edges = tuple(
                 (
@@ -286,7 +301,10 @@ def first_positive_zero(
             )
         stack.append((key, edges))
         stack.extend((child, None) for _, _, child in edges if child not in memo)
-    return memo[root]
+    answer = memo[root]
+    return (
+        answer if max_index is None or answer is None or answer <= max_index else None
+    )
 
 
 def _floor_sum(n: int, m: int, a: int, b: int) -> int:
