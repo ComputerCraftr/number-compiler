@@ -9,6 +9,7 @@ import pytest
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.reverse_add.execution.q19_broadword_publisher import (
     PackedQ19,
+    _prefix_carries,
     pack_q19_pair_lanes,
 )
 from number_compiler.sequences.reverse_add.execution.q19_output import (
@@ -18,6 +19,27 @@ from tests.support.reference_arithmetic import (
     literal_reverse_add_digits,
     radix_digits_lsd,
 )
+
+
+@pytest.mark.parametrize("reverse", (False, True))
+def test_prefix_carry_stops_when_propagation_is_absorbed(reverse: bool) -> None:
+    class LiveMask(int):
+        def __and__(self, other: int) -> int:
+            assert self != 0, "absorbed propagation was processed again"
+            return LiveMask(int(self) & other)
+
+        def __lshift__(self, count: int) -> int:
+            assert self != 0
+            return LiveMask(int(self) << count)
+
+        def __rshift__(self, count: int) -> int:
+            assert self != 0
+            return LiveMask(int(self) >> count)
+
+    assert _prefix_carries(1, LiveMask(0), 100, reversed_order=reverse) == 1
+    # The single propagating bit becomes empty after one doubling.
+    result = _prefix_carries(1, LiveMask(1 << 6), 100, reversed_order=reverse)
+    assert result == (1 if reverse else 65)
 
 
 def test_pair_lane_packing_streams_once_across_byte_boundaries() -> None:

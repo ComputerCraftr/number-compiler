@@ -54,7 +54,9 @@ def _prefix_carries(
     result = forced
     live = propagate
     displacement = 6
-    while displacement < 6 * count:
+    # Once no pair propagates through the current block, every wider block
+    # also has an empty propagation mask. Its generated carries are final.
+    while live and displacement < 6 * count:
         if reversed_order:
             result |= live & (result >> displacement)
             live &= live >> displacement
