@@ -94,7 +94,12 @@ def admit_source_strip(term: DoubleReverseTerm) -> None:
     try:
         with term._ledger.reservation(term._scratch_owner, entries=16, nodes=384):
             front = issue_open_staircase(
-                digits, phase, first, term._ledger, term._scratch_owner
+                digits,
+                phase,
+                first,
+                term._ledger,
+                term._scratch_owner,
+                source=term.seed,
             )
     except BlockContextBudgetExceeded:
         front = None

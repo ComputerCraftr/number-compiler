@@ -11,9 +11,9 @@ from number_compiler.arithmetic.automata.padded_front import (
 )
 from number_compiler.resources.ledger import ResourceLedger
 
-from .padded_collision import _g
+from .padded_collision import padded_cell
 
-_LAW = PaddedFrontLaw(_g, digit_word("51666648"))
+_LAW = PaddedFrontLaw(padded_cell, digit_word("51666648"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,6 +39,10 @@ def issue_open_staircase(
     start: int,
     ledger: ResourceLedger,
     owner: int,
+    *,
+    source: int,
 ) -> DoubleOpenStaircase | None:
-    front = _LAW.issue(digits, start, len(digits) - 4, ledger, owner)
+    front = _LAW.issue(
+        digits, start, len(digits) - 4, ledger, owner, packed_source=(source, 4)
+    )
     return DoubleOpenStaircase(phase, front) if front is not None else None

@@ -78,6 +78,9 @@ REFLECTED_STRIP_FRONT_DIGIT_HITS: Final = "reflected_strip_front_digit_hits"
 REFLECTED_STRIP_FRONT_LOCAL_CELLS: Final = "reflected_strip_front_local_cells"
 REFLECTED_STRIP_FRONT_SOURCE_DIGITS: Final = "reflected_strip_front_source_digits"
 REFLECTED_STRIP_FRONT_FIXED_RETURNS: Final = "reflected_strip_front_fixed_returns"
+REFLECTED_STRIP_FRONT_FIXED_TRAIN_ISSUES: Final = (
+    "reflected_strip_front_fixed_train_issues"
+)
 
 REFLECTED_STRIP_STAIRCASE_ADMISSIONS: Final = "reflected_strip_staircase_admissions"
 REFLECTED_STRIP_STAIRCASE_BAND_HITS: Final = "reflected_strip_staircase_band_hits"

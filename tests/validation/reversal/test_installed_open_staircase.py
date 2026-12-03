@@ -230,6 +230,8 @@ def test_installed_repeated_front_band(
         "15000",
     )
     _assert_front_band_only(construction, work)
+    if multiplier == 2:
+        assert work["front_fixed_train_issues"] == 1
     assert work["front_local_cells"] < 800
 
 

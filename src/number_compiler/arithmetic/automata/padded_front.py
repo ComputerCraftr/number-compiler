@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from itertools import accumulate, cycle, pairwise
 from typing import NamedTuple
 
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
 from number_compiler.resources.metric_keys import arithmetic_automata as keys
 
@@ -20,6 +21,7 @@ from .padded_contacts import (
     piece,
     require_padded_word,
 )
+from .padded_fixed_train import fixed_train_geometry
 
 _STAIRCASE = digit_word("9876543210")
 _WIDTH = len(_STAIRCASE)
@@ -184,7 +186,7 @@ class PaddedFrontLaw:
         self,
         begin: int,
         word: bytes,
-        stations: list[int],
+        stations: list[int] | _PitchStations,
         pitches: tuple[int, ...],
         ledger: ResourceLedger,
     ) -> _RepeatedFront | None:
@@ -199,7 +201,8 @@ class PaddedFrontLaw:
         seen: dict[tuple[bytes, int, int], int] = {}
         crossings: list[_FrontLeg] = []
         gaps: list[_FrontLeg] = []
-        for index, station in enumerate(stations):
+        for index in range(len(stations)):
+            station = stations[index]
             local = station - begin - _WIDTH
             phase = index % len(pitches)
             state = (frame, local % 2, phase)
@@ -247,6 +250,8 @@ class PaddedFrontLaw:
         end: int,
         ledger: ResourceLedger,
         owner: int,
+        *,
+        packed_source: tuple[int, int] | None = None,
     ) -> PaddedFront | None:
         """Authenticate the staircase, stations, and every clear join."""
         if begin + _WIDTH >= end:
@@ -263,6 +268,43 @@ class PaddedFrontLaw:
         first = background_end(digits, begin + _WIDTH, end)
         station_width = len(self.station)
         build_owner = ledger.register("padded-front-build", "temporary_work")
+        if packed_source is not None:
+            source, interior_begin = packed_source
+            try:
+                with LedgerReservation(ledger, build_owner) as scratch:
+                    fixed = fixed_train_geometry(
+                        digits,
+                        source,
+                        begin,
+                        word,
+                        first,
+                        end,
+                        self.station,
+                        scratch,
+                        interior_begin=interior_begin,
+                        min_stations=_MIN_REPEAT_STATIONS,
+                    )
+                if fixed is not None:
+                    pitch, count = fixed
+                    fixed_positions = _PitchStations(first, (0,), pitch, count)
+                    with LedgerReservation(ledger, build_owner) as reservation:
+                        reservation.reserve(
+                            entries=1, nodes=36 + 48 * _FIXED_CLOSURE_STATES
+                        )
+                        action = self._repeat(
+                            begin, word, fixed_positions, (pitch,), ledger
+                        )
+                        if action is not None:
+                            result = PaddedFront(begin, fixed_positions, (), action)
+                            reservation.transfer_to(
+                                owner, entries=1, nodes=result.retained_nodes
+                            )
+                            ledger.bump(keys.REFLECTED_STRIP_FRONT_FIXED_TRAIN_ISSUES)
+                            return result
+            except BlockContextBudgetExceeded:
+                # The arithmetic check is optional. The literal scanner still
+                # owns admission under the original budget.
+                pass
         with LedgerReservation(ledger, build_owner) as reservation:
             reservation.reserve(entries=1, nodes=32)
             stations: list[int] = []

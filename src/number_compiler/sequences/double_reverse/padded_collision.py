@@ -54,13 +54,13 @@ class PaddedContactSource(NamedTuple):
     stations: int
 
 
-def _g(a: int, b: int, c: int) -> int:
+def padded_cell(a: int, b: int, c: int) -> int:
     # The centered stencil is MSD-first. The padded chart is units-first
     # and shifted right by one column for each centered update.
     return stencil_cell(c, b, a)
 
 
-_TRAIN = PaddedTrainLaw(_g, _MOVER, _STATION, _EMITTED_STATION, 258, 0, 20)
+_TRAIN = PaddedTrainLaw(padded_cell, _MOVER, _STATION, _EMITTED_STATION, 258, 0, 20)
 
 
 def _emitter_word(cycles: int, phase: int) -> bytes:
@@ -75,11 +75,13 @@ def _emitter_word(cycles: int, phase: int) -> bytes:
 
 def _check_emitter(ledger: ResourceLedger) -> None:
     require_padded_word(
-        padded_blocks(_MOVER + CLEAR * 4, 1, _g, ledger), CLEAR * 4 + _MOVER
+        padded_blocks(_MOVER + CLEAR * 4, 1, padded_cell, ledger), CLEAR * 4 + _MOVER
     )
-    require_padded_word(padded_blocks(_EMITTER + CLEAR * 4, 1, _g, ledger), _EMITTER)
     require_padded_word(
-        padded_blocks(_MOVER + _EMITTER + CLEAR * 20, 5, _g, ledger),
+        padded_blocks(_EMITTER + CLEAR * 4, 1, padded_cell, ledger), _EMITTER
+    )
+    require_padded_word(
+        padded_blocks(_MOVER + _EMITTER + CLEAR * 20, 5, padded_cell, ledger),
         CLEAR * 4 + _emitter_word(0, 0),
     )
     for phase in range(5):
@@ -88,7 +90,7 @@ def _check_emitter(ledger: ResourceLedger) -> None:
             source = _emitter_word(cycles, phase)
             target = _emitter_word(cycles + extra, following)
             require_padded_word(
-                padded_blocks(source + CLEAR * 4, 1, _g, ledger), target
+                padded_blocks(source + CLEAR * 4, 1, padded_cell, ledger), target
             )
 
         # G² is a stream transducer with four digits of memory on its left.
@@ -110,7 +112,9 @@ def _check_emitter(ledger: ResourceLedger) -> None:
             offset = source_begin + len(motif) - target_begin
             if not 0 <= offset < (2 + extra) * len(motif):
                 raise ArithmeticError("padded emitter insertion leaves its target run")
-            emitted = padded_blocks(motif[-4:] + motif, 1, _g, ledger)[-len(motif) :]
+            emitted = padded_blocks(motif[-4:] + motif, 1, padded_cell, ledger)[
+                -len(motif) :
+            ]
             phase_offset = offset % len(motif)
             require_padded_word(emitted, motif[phase_offset:] + motif[:phase_offset])
 
@@ -174,7 +178,7 @@ def _window_reader(
     elapsed = blocks - approach
     if elapsed < 5:
         inlet = _MOVER + _EMITTER + CLEAR * 20
-        early = padded_blocks(inlet, elapsed, _g, ledger)
+        early = padded_blocks(inlet, elapsed, padded_cell, ledger)
         return lambda column: piece(early, column - source.station + 4)
     copies, emission_phase = divmod(elapsed - 5, 5)
     middle = _MIDDLES[emission_phase]
@@ -207,4 +211,4 @@ def padded_band(
     """Read the exact open padded chart from its powered contact schedule."""
     blocks, last = divmod(pairs, 2)
     read = _window_reader(source, blocks, ledger)
-    return read_padded_band(read, last, raw_start, count, _g, ledger)
+    return read_padded_band(read, last, raw_start, count, padded_cell, ledger)
