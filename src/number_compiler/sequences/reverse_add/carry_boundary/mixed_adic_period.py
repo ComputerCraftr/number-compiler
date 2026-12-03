@@ -90,7 +90,22 @@ class CheckedFiniteForcing:
         require_integer(
             repeats, "source-verified repetition count", 0, self.verified_repeats
         )
-        return self.period_action.power(repeats).apply(self.initial_residue, 1)[0]
+        if repeats == 0:
+            return self.initial_residue
+        modulus = 10**self.decimal_places
+        multiplier, offset, lower_left, lower_right = self.period_action.entries
+        if self.period_action.modulus != modulus or (lower_left, lower_right) != (0, 1):
+            raise ValueError("verified forcing action is not a modular affine map")
+        if multiplier == 0:
+            return offset
+        if multiplier == 1:
+            return (self.initial_residue + repeats * offset) % modulus
+        divisor = multiplier - 1
+        # Division is exact over integers, even when divisor is a nonunit
+        # in the decimal ring. The lifted modulus preserves its quotient.
+        powered = pow(multiplier, repeats, modulus * divisor)
+        geometric = (powered - 1) // divisor
+        return (powered * self.initial_residue + geometric * offset) % modulus
 
     def project_precision(self, precision: int) -> CheckedFiniteForcing:
         """Reduce an already checked program to a lower decimal precision."""

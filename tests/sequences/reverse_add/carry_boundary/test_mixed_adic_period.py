@@ -29,6 +29,47 @@ def test_finite_forcing_requires_a_source_check() -> None:
         CheckedFiniteForcing(7, 8, 0, 1, 1, 2, Matrix2.identity(10), object())
 
 
+def test_checked_forcing_consumes_the_issued_affine_action_without_matrix_power(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    term = ReverseAddPoweredTerm(196, 7)
+    workspace = term.source_workspace()
+    try:
+        checked = term.certify_finite_period(period=1, repeats=2, precision=1)
+        # The same source's next two literal decimal states end in 9 and 0.
+        source = 196
+        for _ in range(7):
+            source += int(str(source)[::-1])
+        expected = [source % 10]
+        for _ in range(2):
+            source += int(str(source)[::-1])
+            expected.append(source % 10)
+
+        def reject_power(*_args: object, **_kwargs: object) -> None:
+            pytest.fail("the checked forcing recompiled a matrix power")
+
+        monkeypatch.setattr(Matrix2, "power", reject_power)
+        assert [checked.consume(repeats) for repeats in range(3)] == expected
+        with pytest.raises(ValueError, match="source-verified"):
+            checked.consume(3)
+    finally:
+        workspace.dispose()
+
+
+@pytest.mark.parametrize("places", (1, 64, 128))
+def test_checked_zero_source_forcing_keeps_its_finite_horizon(places: int) -> None:
+    term = ReverseAddPoweredTerm(0, 1)
+    workspace = term.source_workspace()
+    try:
+        checked = term.certify_finite_period(period=1, repeats=128, precision=places)
+        for repeats in (0, 1, 63, 64, 127, 128):
+            assert checked.consume(repeats) == 0
+        with pytest.raises(ValueError, match="source-verified"):
+            checked.consume(129)
+    finally:
+        workspace.dispose()
+
+
 @pytest.mark.parametrize("generation", (7, 8, 9))
 @pytest.mark.parametrize("places", (1, 4, 12))
 def test_forcing_period_matches_literal_borders_without_scalar_replay(
