@@ -198,6 +198,12 @@ DOUBLE_REVERSE_REPRESENTED_GROWTH_CELLS: Final = (
 DOUBLE_REVERSE_SPATIAL_TRANSDUCER_APPLICATIONS: Final = (
     "double_reverse_spatial_transducer_applications"
 )
+DOUBLE_REVERSE_CONSTANT_RUN_APPLICATIONS: Final = (
+    "double_reverse_constant_run_applications"
+)
+DOUBLE_REVERSE_CONSTANT_RUN_CARRY_EVALUATIONS: Final = (
+    "double_reverse_constant_run_carry_evaluations"
+)
 DOUBLE_REVERSE_SQUARE_BIT_BUDGET_GUARD_REFUSALS: Final = (
     "double_reverse_square_bit_budget_guard_refusals"
 )

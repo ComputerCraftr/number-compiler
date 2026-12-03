@@ -225,6 +225,45 @@ class DoubleReverseSourceAdapter:
                 _double_reverse_keys.DOUBLE_REVERSE_BINARY_SHIFT_PRIMITIVES
             )
             return result
+        # A balanced equal-child grammar or an issued repeat of one terminal
+        # authenticates its constant source without opening the digit word.
+        node = self.arena.nodes[root]
+        while node.kind == "REPEAT" or (
+            node.kind == "CONCAT" and node.left == node.right
+        ):
+            child = node.child if node.kind == "REPEAT" else node.left
+            following = self.arena.nodes[child]
+            if following.length >= node.length:
+                raise ValueError("invalid constant-run source grammar")
+            node = following
+        if node.kind == "TERM" and 1 <= node.symbol <= 9:
+            from number_compiler.arithmetic.carry.constant_run import constant_run
+
+            self.projector.cached_application(root)
+            with self.ledger.reservation(self.scratch_owner, entries=16, nodes=32):
+                run = constant_run(10, 2, node.symbol, 0, width)
+                first = self.arena.word(run.prefix)
+                repeated = self.arena.repeat(
+                    self.arena.terminal(run.digit), run.repetitions
+                )
+                lsd_root = self.arena.concat(first, repeated)
+                if run.carry:
+                    lsd_root = self.arena.concat(
+                        lsd_root, self.arena.terminal(run.carry)
+                    )
+                result = self._reverse_grammar(lsd_root)
+            if not self._fits_state_bits(result, self.arena.nodes[result].length):
+                raise BlockContextBudgetExceeded(
+                    "double-reverse state exceeds the admitted state-bit budget"
+                )
+            self.ledger.bump(
+                _double_reverse_keys.DOUBLE_REVERSE_CONSTANT_RUN_APPLICATIONS
+            )
+            self.ledger.bump(
+                _double_reverse_keys.DOUBLE_REVERSE_CONSTANT_RUN_CARRY_EVALUATIONS,
+                run.evaluations,
+            )
+            return result
         # The projector's explicit worklists can retain a constant multiple of
         # the current grammar size. Reserve that transient storage before work.
         bound = max(16, 4 * len(self.arena.nodes))
