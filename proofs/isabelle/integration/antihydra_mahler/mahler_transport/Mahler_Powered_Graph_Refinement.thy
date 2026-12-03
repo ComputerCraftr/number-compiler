@@ -310,10 +310,30 @@ proof -
       that failure by simp
 qed
 
+theorem mahler_source_digit_edge_fraction:
+  fixes t :: real and carry shift :: int
+  assumes lower: "of_int carry \<le> 15*t"
+    and upper: "15*t < of_int carry + 1"
+  shows "floor (15*t - of_int shift) = carry - shift"
+proof (rule floor_unique)
+  show "of_int (carry - shift) \<le> 15*t - of_int shift"
+    using lower by simp
+  show "15*t - of_int shift < of_int (carry - shift) + 1"
+    using upper by simp
+qed
+
+theorem mahler_source_digit_edge_safe:
+  fixes t p :: real and carry :: int
+  assumes "of_int carry \<le> 15*t" "15*t < of_int carry + 1"
+    and "0 \<le> of_int carry - 5*p" "of_int carry - 5*p \<le> 4"
+  shows "0 \<le> 15*t - 5*p" "15*t - 5*p < 5"
+  using assms by linarith+
+
 ML \<open>
   val checked = @{thms mahler_graph_issued_powered_row
     mahler_graph_rotated_guard_transport mahler_graph_adjoining_copy_consumer
-    mahler_graph_first_ledger_failure};
+    mahler_graph_first_ledger_failure mahler_source_digit_edge_fraction
+    mahler_source_digit_edge_safe};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Mahler graph consumer depends on an oracle";
   val _ = if Thm_Deps.has_skip_proof checked

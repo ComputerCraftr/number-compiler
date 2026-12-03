@@ -225,5 +225,13 @@ _VIEWS: dict[FamilyId, tuple[ViewSpec, ...]] = {
             default=True,
             options=("temporal_macro_copies", "fractional_tail"),
         ),
+        ViewSpec(
+            View.GRAPH_PATH,
+            "pointed-mahler-finite-path",
+            "physical-recurrence-ticks",
+            "centered-endpoint-and-fractional-tail",
+            "finite-source-guarded-path",
+            options=("temporal_macro_copies", "fractional_tail"),
+        ),
     ),
 }

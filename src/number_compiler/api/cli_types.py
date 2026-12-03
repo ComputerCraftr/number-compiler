@@ -435,7 +435,11 @@ class AntihydraObservationOptions:
 
     def validate_mahler_views(self, views: tuple[ObservationView, ...]) -> None:
         finite = ObservationView.FINITE_SAFETY in views
-        graph = ObservationView.GRAPH_ACTION in views
+        graph = bool(
+            {ObservationView.GRAPH_ACTION, ObservationView.GRAPH_PATH}.intersection(
+                views
+            )
+        )
         fraction = self.fractional_tail
         if finite or graph:
             from fractions import Fraction
@@ -448,13 +452,13 @@ class AntihydraObservationOptions:
             ):
                 raise ValueError("fractional tail exceeds its precision budget")
         elif fraction is not None:
-            raise ValueError("--fractional-tail requires finite-safety or graph-action")
+            raise ValueError("--fractional-tail requires finite-safety or a graph view")
         if graph:
             require_integer(
                 self.temporal_macro_copies, "--temporal-macro-copies", 1, 2048
             )
         elif self.temporal_macro_copies is not None:
-            raise ValueError("--temporal-macro-copies requires graph-action")
+            raise ValueError("--temporal-macro-copies requires a graph view")
 
         band = self.continued_fraction_band
         temporal_band = self.continued_fraction_temporal_band

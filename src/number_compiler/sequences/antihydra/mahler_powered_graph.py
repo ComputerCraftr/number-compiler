@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from typing import TYPE_CHECKING, Final
 
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.fields.consumer_pullback import (
     ExactRational,
     HalfOpenInterval,
@@ -29,6 +30,7 @@ if TYPE_CHECKING:
 
 
 _MAX_TICKS: Final[int] = 4096
+_GRAPH_PATH_ACTIONS: Final[str] = "mahler_graph_path_actions"
 
 
 @dataclass(frozen=True, slots=True)
@@ -237,3 +239,107 @@ def powered_graph(
             "source_first_failure_index": result.first_failure_index,
             "physical_continuation_authorized": False,
         }
+
+
+def finite_graph_path(
+    result: ArithmeticResult, tail: Fraction, copies: int
+) -> dict[str, object]:
+    """Publish a source-selected first edge and exact finite safety path."""
+    from number_compiler.sequences.antihydra.mahler_digit_graph import select_digit_edge
+    from number_compiler.sequences.antihydra.mahler_finite_safety import (
+        FiniteSafetyPacket,
+        finite_safety,
+    )
+
+    if type(result) is not ArithmeticResult:
+        raise TypeError("finite graph path requires an issued arithmetic result")
+    result.require_source()
+    if type(tail) is not Fraction:
+        raise TypeError("finite graph path requires an exact fractional tail")
+    if type(copies) is not int or not 1 <= copies <= _MAX_TICKS // 2:
+        raise ValueError("finite graph path exceeds its physical tick limit")
+    source = result.h - 1
+    if source <= 0:
+        return {"status": "unavailable", "reason": "source is not positive"}
+    edge = select_digit_edge(source, tail)
+    safety: FiniteSafetyPacket | None = None
+    if edge is not None and copies == 1:
+        scratch = RunArithmeticWorkspace.for_ledger(
+            result.ledger, "mahler_finite_safety"
+        )
+        with scratch.scope():
+            try:
+                scratch.require_bits(
+                    32
+                    * (
+                        source.bit_length()
+                        + abs(tail.numerator).bit_length()
+                        + tail.denominator.bit_length()
+                        + 16
+                        + 128
+                    )
+                )
+            except BlockContextBudgetExceeded:
+                admitted = False
+            else:
+                admitted = True
+            if admitted:
+                result.require_source()
+                parity = source & 1
+                first = (3 * source + parity) // 2
+                next_fraction = (3 * tail - parity) / 2
+                if (
+                    _port(
+                        first,
+                        ExactRational(
+                            next_fraction.numerator, next_fraction.denominator
+                        ),
+                    )[0]
+                    != edge.destination
+                ):
+                    raise ArithmeticError("digit edge lost its receiving source")
+                action = MahlerJointFutureAction.bit(parity).then(
+                    MahlerJointFutureAction.bit(first & 1)
+                )
+                inlet = ExactRational(tail.numerator, tail.denominator)
+                if action.admits(source, inlet):
+                    endpoint, final = action.apply(source, inlet)
+                    result.source_term.engine.count(_GRAPH_PATH_ACTIONS, 1)
+                    safety = {
+                        "disposition": "safe-prefix",
+                        "requested_ticks": 2,
+                        "completed_ticks": 2,
+                        "first_unsafe_tick": None,
+                        "integer_endpoint": endpoint,
+                        "fractional_endpoint": str(
+                            Fraction(final.numerator, final.denominator)
+                        ),
+                        "clock_unit": "physical-recurrence-ticks",
+                    }
+    if safety is None:
+        safety = finite_safety(result, tail, 2 * copies)
+    if edge is None and safety["first_unsafe_tick"] not in (0, 1):
+        raise ArithmeticError("finite graph refusal disagrees with its safety source")
+    if edge is not None and safety["first_unsafe_tick"] in (0, 1):
+        raise ArithmeticError("finite graph edge disagrees with its safety source")
+    return {
+        "status": "available",
+        "source": source,
+        "source_binding": result.source_binding,
+        "initial_fraction": str(tail),
+        "requested_copies": copies,
+        "row_ticks": 2,
+        "closed_row": False,
+        "coverage": "source-selected-finite-path",
+        "entry_edge": None
+        if edge is None
+        else {
+            "source_residue_mod20": edge.source_residue,
+            "origin": edge.origin,
+            "destination": edge.destination,
+            "carry15": edge.carry15,
+            "guard": (str(edge.lower), str(edge.upper)),
+        },
+        **safety,
+        "physical_continuation_authorized": False,
+    }

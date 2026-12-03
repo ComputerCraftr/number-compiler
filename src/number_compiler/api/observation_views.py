@@ -28,6 +28,7 @@ class ObservationView(Enum):
     FINITE_GUARD = (ObservationId.SAFETY_LEDGER, "finite-guard")
     FINITE_SAFETY = (ObservationId.SAFETY_LEDGER, "finite-safety")
     GRAPH_ACTION = (ObservationId.TEMPORAL_MACRO, "graph-action")
+    GRAPH_PATH = (ObservationId.TEMPORAL_MACRO, "graph-path")
     EXECUTED_MACROS = (ObservationId.TEMPORAL_MACRO, "executed")
 
     def __init__(self, category: ObservationId, label: str) -> None:

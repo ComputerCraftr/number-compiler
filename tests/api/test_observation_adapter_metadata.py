@@ -130,6 +130,7 @@ def test_all_published_view_contracts_preserve_metadata_and_refusal() -> None:
         ("antihydra", "safety.ledger", "finite-guard"),
         ("antihydra", "safety.ledger", "finite-safety"),
         ("antihydra", "temporal.macro", "graph-action"),
+        ("antihydra", "temporal.macro", "graph-path"),
     }
     observed: set[tuple[str, str, str]] = set()
     for family, spec in CAPABILITIES.items():

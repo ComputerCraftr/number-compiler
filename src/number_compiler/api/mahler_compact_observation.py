@@ -50,7 +50,10 @@ def observe_powered_graph(
     options: AntihydraObservationOptions,
     result: ArithmeticResult,
 ) -> Packet:
-    from number_compiler.sequences.antihydra.mahler_powered_graph import powered_graph
+    from number_compiler.sequences.antihydra.mahler_powered_graph import (
+        finite_graph_path,
+        powered_graph,
+    )
 
     copies, tail = options.temporal_macro_copies, options.fractional_tail
     if copies is None or tail is None:
@@ -58,15 +61,17 @@ def observe_powered_graph(
             "graph action requires repeated copies and an exact fractional tail"
         )
     name = ObservationId.TEMPORAL_MACRO
-    return publish_views(
-        context,
-        name,
-        {
-            ObservationView.GRAPH_ACTION: publish_observation(
-                context, name, powered_graph(result, tail, copies)
-            )
-        },
-    )
+    packets: dict[ObservationView, Packet] = {}
+    requested = context.views_for(name)
+    if ObservationView.GRAPH_ACTION in requested:
+        packets[ObservationView.GRAPH_ACTION] = publish_observation(
+            context, name, powered_graph(result, tail, copies)
+        )
+    if ObservationView.GRAPH_PATH in requested:
+        packets[ObservationView.GRAPH_PATH] = publish_observation(
+            context, name, finite_graph_path(result, tail, copies)
+        )
+    return publish_views(context, name, packets)
 
 
 def observe_continued_fraction(

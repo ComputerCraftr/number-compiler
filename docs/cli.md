@@ -281,7 +281,7 @@ one source preparation. Each value retains its own precision and coverage.
 | `temporal.accumulator` | `--temporal-accumulator-kind` | `alternating` (reverse-add, 2rev10, collatz), `single` (collatz) |
 | `temporal.closed-form` | `--temporal-closed-form-kind` | `source-action` (reverse-add, 2rev10), `endpoint` (2rev10, 5rev10) |
 | `safety.ledger` | `--safety-ledger-detail` | `finite-guard` (antihydra), `finite-safety` (antihydra) |
-| `temporal.macro` | `--temporal-macro-kind` | `executed` (collatz), `graph-action` (antihydra) |
+| `temporal.macro` | `--temporal-macro-kind` | `executed` (collatz), `graph-action` (antihydra), `graph-path` (antihydra) |
 <!-- cli-views:end -->
 
 ### Factored Fermat and Mersenne candidates
@@ -340,6 +340,12 @@ number-compiler antihydra --nth 254 --no-value --format json \
   --info temporal.macro --temporal-macro-kind graph-action --temporal-macro-copies 2 \
   --fractional-tail 1/57
 ```
+
+The explicit `graph-path` kind reports the selected decimal edge and a
+finite safety result for the same fractional source. An admitted one-copy
+request uses the ordered two-tick action. Longer or unadmitted requests use
+the existing finite safety evaluator. The reported edge describes the first
+physical tick and grants finite-path authority.
 
 ## Continued-fraction observations
 
