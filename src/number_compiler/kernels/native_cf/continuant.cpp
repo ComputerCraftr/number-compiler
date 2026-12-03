@@ -528,7 +528,120 @@ PyObject *indexed_pair(PyObject * /*unused*/, PyObject *args) {
 }
 #endif
 
+// Fixed-ring settled half-sheet terminal. The Python owner authenticates
+// the exponent/cut and admits the complete tile before native dispatch.
+using TemporalMatrix = std::array<unsigned, 4>;
+using TemporalJet = std::array<int, 3>;
+
+TemporalMatrix temporal_join(TemporalMatrix a, TemporalMatrix b) {
+    return {(a[0] * b[0] + a[1] * b[2]) % 25, (a[0] * b[1] + a[1] * b[3]) % 25,
+            (a[2] * b[0] + a[3] * b[2]) % 25, (a[2] * b[1] + a[3] * b[3]) % 25};
+}
+
+int residue5(int a) { return ((a % 5) + 5) % 5; }
+
+TemporalMatrix temporal_change(TemporalMatrix m, TemporalJet j) {
+    return temporal_join({static_cast<unsigned>((26 + 5 * j[0]) % 25),
+                          static_cast<unsigned>(5 * j[1]),
+                          static_cast<unsigned>(5 * j[2]),
+                          static_cast<unsigned>((26 - 5 * j[0]) % 25)},
+                         m);
+}
+
+PyObject *settled_mod25_period(PyObject * /*unused*/, PyObject *args) {
+    PyObject *source_object = nullptr;
+    PyObject *cut_object = nullptr;
+    PyObject *width_object = nullptr;
+    PyObject *prefix_object = nullptr;
+    if (PyArg_ParseTuple(args, "OOOO", &source_object, &cut_object,
+                         &width_object, &prefix_object) == 0) {
+        return nullptr;
+    }
+    if (!PyLong_CheckExact(source_object) || !PyLong_CheckExact(cut_object) ||
+        !PyLong_CheckExact(width_object) || !PyLong_CheckExact(prefix_object)) {
+        PyErr_SetString(PyExc_TypeError,
+                        "temporal tile requires exact integers");
+        return nullptr;
+    }
+    auto residue = PyLong_AsUnsignedLongLong(source_object);
+    const auto cut = PyLong_AsUnsignedLong(cut_object);
+    const auto width = PyLong_AsUnsignedLong(width_object);
+    const auto prefix_rows = PyLong_AsUnsignedLong(prefix_object);
+    if (PyErr_Occurred() != nullptr) {
+        return nullptr;
+    }
+    if (cut < 4 || cut > 18 || width == 0 || width > cut ||
+        prefix_rows > (1U << (cut - 2))) {
+        PyErr_SetString(PyExc_ValueError, "invalid settled temporal tile");
+        return nullptr;
+    }
+    std::array<std::uint64_t, 19> places{};
+    places[0] = 1;
+    std::uint64_t five = 1;
+    for (unsigned i = 1; i <= cut; ++i) {
+        places[i] = 10 * places[i - 1];
+        five *= 5;
+    }
+    const auto radix = places[cut];
+    if (residue >= radix || residue % five != 0 || (residue / five) % 4 != 1) {
+        PyErr_SetString(PyExc_ValueError, "unsettled temporal residue");
+        return nullptr;
+    }
+    const auto half = 1U << (cut - 3);
+    const auto target = prefix_rows <= half ? prefix_rows : prefix_rows - half;
+    TemporalMatrix full{1, 0, 0, 1}, prefix = full;
+    TemporalJet jet{0, 0, 0}, prefix_jet = jet;
+    int determinant = 1;
+    for (unsigned row = 0; row < half; ++row) {
+        if (row == target) {
+            prefix = full;
+            prefix_jet = jet;
+        }
+        const int sign = residue / places[cut - 1] < 5 ? 1 : -1;
+        const int a = static_cast<int>(full[0]), c = static_cast<int>(full[2]);
+        const int weight = sign * determinant;
+        jet = {residue5(jet[0] - weight * a * c),
+               residue5(jet[1] + weight * a * a),
+               residue5(jet[2] - weight * c * c)};
+        auto value = residue / places[cut - width];
+        auto remaining = width;
+        if (remaining % 2) {
+            const auto digit =
+                static_cast<unsigned>(value / places[remaining - 1]);
+            value %= places[remaining - 1];
+            full = temporal_join(full, {digit + 1, 1, 1, 0});
+            --remaining;
+        }
+        while (remaining) {
+            remaining -= 2;
+            const auto word = alphabet[value / places[remaining]];
+            value %= places[remaining];
+            full = temporal_join(full, {word.a, word.b, word.c, word.d});
+        }
+        if (width % 2 != 0U) {
+            determinant = -determinant;
+        }
+        residue = 5 * residue % radix;
+    }
+    if (target == half) {
+        prefix = full;
+        prefix_jet = jet;
+    }
+    const auto result = temporal_join(full, temporal_change(full, jet));
+    unsigned joins = 2;
+    if (prefix_rows > half) {
+        prefix = temporal_join(full, temporal_change(prefix, prefix_jet));
+        joins = 4;
+    }
+    return Py_BuildValue("((IIII)(IIII)I)", result[0], result[1], result[2],
+                         result[3], prefix[0], prefix[1], prefix[2], prefix[3],
+                         joins);
+}
+
 PyMethodDef methods[] = {
+    {"settled_mod25_period", settled_mod25_period, METH_VARARGS,
+     "Contract an admitted settled half-sheet into a modular period and "
+     "prefix."},
 #if defined(__SIZEOF_INT128__) && PY_VERSION_HEX >= 0x030D0000
     {"fractional_batch", number_compiler::fractional_batch, METH_VARARGS,
      "Compose a bounded checkpoint-scale exact fractional guard."},

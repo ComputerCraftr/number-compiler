@@ -246,6 +246,32 @@ def main() -> None:
     os.environ["NUMBER_COMPILER_ENABLE_CF_TEMPORAL_LIFT"] = "1"
     try:
         work = demand_band((11, 8, 8, 289), 25, max_terms=4096)
+        from number_compiler import kernels
+
+        native = kernels.native_continuant_module()
+        terminal = getattr(native, "settled_mod25_period", None)
+        hits: list[tuple[int, ...]] = []
+
+        class ObservedTerminal:
+            @staticmethod
+            def settled_mod25_period(*args: int) -> object:
+                hits.append(args)
+                assert callable(terminal)
+                return terminal(*args)
+
+        if sys.argv[1] == "native":
+            assert callable(terminal)
+        else:
+            assert terminal is None
+        with patch.object(
+            kernels,
+            "native_continuant_module",
+            return_value=ObservedTerminal if callable(terminal) else None,
+        ):
+            bounded = demand_band((14, 11, 10, 1024), 25, max_terms=2560)
+        assert len(hits) == int(callable(terminal))
+        assert bounded["rows"] == 256
+        assert bounded["digits"] == 2560
     finally:
         if old is None:
             del os.environ["NUMBER_COMPILER_ENABLE_CF_TEMPORAL_LIFT"]

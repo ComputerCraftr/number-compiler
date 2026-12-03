@@ -206,20 +206,26 @@ def temporal_band(
             opened_rows = identity_period - remainder if inverse else remainder
             copies, tail_rows = divmod(opened_rows, period)
             digit_limit = min(_MAX_DIGIT_WORK, max_observer_terms)
+            use_half_sheet = (
+                modulus == 25
+                and cut >= 8
+                and environ.get("NUMBER_COMPILER_ENABLE_CF_TEMPORAL_LIFT") == "1"
+            )
+            acquisition_rows = period // 2 if use_half_sheet else period
             use_period = (
                 copies >= 2
-                and period * width <= digit_limit
+                and acquisition_rows * width <= digit_limit
                 and _admit_period(
                     scratch,
                     scratch_bits,
                     copies,
                     tail_rows,
-                    (opened_rows - period) * width,
+                    (opened_rows - acquisition_rows) * width,
                 )
             )
             if use_period:
                 opened_rows = period
-            digit_work = opened_rows * width
+            digit_work = (acquisition_rows if use_period else opened_rows) * width
             if digit_work > digit_limit:
                 return {
                     "status": "unavailable",
@@ -233,12 +239,7 @@ def temporal_band(
                     },
                 }
             start = exponent + (remainder % full_period if inverse else 0)
-            if (
-                use_period
-                and modulus == 25
-                and cut >= 8
-                and environ.get("NUMBER_COMPILER_ENABLE_CF_TEMPORAL_LIFT") == "1"
-            ):
+            if use_period and use_half_sheet:
                 # A settled half-period preserves every lower digit and
                 # changes the leading digit by five. The source contracts
                 # those signed changes through the ordered prefix action.

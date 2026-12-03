@@ -67,6 +67,16 @@ class Pow5DigitReceiver:
         half = period // 2
         modulus = 10**cut
         residue = five_power_cut(exponent, cut)
+        # The native terminal consumes the same checked half-sheet as the
+        # portable receiver, without calling back for each source row.
+        from number_compiler.kernels import native_continuant_module
+
+        terminal = getattr(native_continuant_module(), "settled_mod25_period", None)
+        if half * width >= 64 and callable(terminal):
+            return cast(
+                "tuple[MatrixEntries, MatrixEntries, int]",
+                terminal(residue, cut, width, prefix_rows),
+            )
         discard = 10 ** (cut - width)
         initial_place = 10 ** (width - 1)
         full = (1, 0, 0, 1)

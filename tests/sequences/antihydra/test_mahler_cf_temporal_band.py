@@ -103,6 +103,42 @@ def test_dyadic_inlet_refuses_budget_before_any_row(
     assert "mahler_cf_temporal_dyadic_rows" not in ledger.counters
 
 
+def test_half_sheet_uses_its_actual_acquisition_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_TEMPORAL_LIFT", "1")
+    exponent, cut, width, rows = 14, 11, 10, 1024
+    expected = _literal(exponent, cut, width, rows, 25)
+
+    def forbidden(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("the admitted half-sheet opened the full period")
+
+    monkeypatch.setattr(temporal, "_fold_rows", forbidden)
+    refused = temporal.temporal_band(
+        exponent,
+        cut,
+        width,
+        rows,
+        25,
+        ledger=ResourceLedger(),
+        max_observer_terms=2559,
+    )
+    assert refused["status"] == "unavailable"
+    admitted = temporal.temporal_band(
+        exponent,
+        cut,
+        width,
+        rows,
+        25,
+        ledger=ResourceLedger(),
+        max_observer_terms=2560,
+    )
+    assert admitted["status"] == "available"
+    assert admitted["matrix"] == expected
+    work = cast(dict[str, int], admitted["work"])
+    assert (work["rows"], work["digits"]) == (256, 2560)
+
+
 @pytest.mark.parametrize("cut,width", ((8, 1), (8, 8), (9, 4), (10, 10)))
 def test_mod25_half_period_transports_both_signed_leading_flips(
     cut: int, width: int, monkeypatch: pytest.MonkeyPatch
@@ -148,6 +184,31 @@ def test_settled_mod25_source_cuts_and_guard() -> None:
     for arguments in ((7, 8, 1, 0), (8, 8, 9, 0), (8, 8, 1, period + 1)):
         with pytest.raises(ValueError):
             Pow5DigitReceiver.settled_mod25_period(*arguments)
+
+
+def test_native_settled_half_sheet_matches_literal_prefixes() -> None:
+    from number_compiler.kernels import native_continuant_module
+
+    terminal = getattr(native_continuant_module(), "settled_mod25_period", None)
+    if not callable(terminal):
+        pytest.skip("native settled half-sheet extension is unavailable")
+    for cut in (8, 9, 10):
+        period = 1 << (cut - 2)
+        for width in (1, 3, cut):
+            for exponent in (cut, cut + 3):
+                residue = pow(5, exponent, 10**cut)
+                complete = tuple(sum(_literal(exponent, cut, width, period, 25), ()))
+                for prefix in (0, 1, period // 2, period // 2 + 1, period):
+                    full, partial, joins = terminal(residue, cut, width, prefix)
+                    assert full == complete
+                    assert partial == tuple(
+                        sum(_literal(exponent, cut, width, prefix, 25), ())
+                    )
+                    assert joins in (2, 4)
+    with pytest.raises(ValueError):
+        terminal(1, 8, 3, 1)
+    with pytest.raises(TypeError):
+        terminal(True, 8, 3, 1)
 
 
 @pytest.mark.parametrize("modulus,group_exponent", [(5, 60), (25, 300)])
