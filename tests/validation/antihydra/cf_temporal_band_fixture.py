@@ -251,6 +251,24 @@ def main() -> None:
             assert rotor["physical_digits"] == 11
             assert rotor["rotor_digits"] == 1
 
+    matching = demand_rotor(5, 3, "125,1001,3,1,3", 25)
+    assert matching["matched_rows"] == 3
+    assert matching["first_exit_exponent"] is None
+
+    wrong_drive = [
+        "antihydra", "--nth", "0", "--no-value", "--format", "json",
+        "--info", "arithmetic.continued-fraction",
+        "--continued-fraction-temporal-band", "5,4,4,4", "--modulus", "25",
+        "--continued-fraction-rotor", "2,13,3,1,4",
+    ]
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+        assert run(wrong_drive, shared_cache=False) == 3
+    refused = json.loads(output.getvalue())["info"]["arithmetic.continued-fraction"]
+    assert refused["status"] == "unavailable"
+    assert refused["reason"] == "rotor drive does not match the physical source"
+    assert refused["work"]["digits"] == 0
+
     phase_unit = int(5**126)
     rotor = demand_rotor(5, 128, f"{phase_unit},{8 * phase_unit + 1},3,1,128", 25)
     assert rotor["matched_rows"] == 127
