@@ -94,6 +94,7 @@ class ContactSource:
     ) -> None:
         first = (start - origin) * step
         last = (start + len(result) - 1 - origin) * step
+        selected: range | tuple[int, ...]
         if isinstance(self.stations, range):
             stations = self.stations
             begin = max(
