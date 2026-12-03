@@ -197,62 +197,48 @@ def main() -> None:
             "matrix_joins": 0,
         }
 
+    def demand_rotor(
+        exponent: int, rows: int, phase: str, modulus: int
+    ) -> dict[str, object]:
+        args = [
+            "antihydra",
+            "--nth",
+            "0",
+            "--no-value",
+            "--format",
+            "json",
+            "--info",
+            "arithmetic.continued-fraction",
+            "--continued-fraction-temporal-band",
+            f"{exponent},4,4,{rows}",
+            "--continued-fraction-rotor",
+            phase,
+            "--modulus",
+            str(modulus),
+        ]
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            assert run(args, shared_cache=False) == 0
+        response = json.loads(output.getvalue())
+        packet = response["info"]["arithmetic.continued-fraction"]
+        assert packet["matrix"] == literal(exponent, 4, 4, rows, modulus)
+        return cast(dict[str, object], packet["rotor"])
+
     for exponent, phase, defect in ((5, "1,7,3,1,3", -33), (4, "8,13,3,1,3", 28)):
         for modulus in (5, 25):
-            args = [
-                "antihydra",
-                "--nth",
-                "0",
-                "--no-value",
-                "--format",
-                "json",
-                "--info",
-                "arithmetic.continued-fraction",
-                "--continued-fraction-temporal-band",
-                f"{exponent},4,4,3",
-                "--continued-fraction-rotor",
-                phase,
-                "--modulus",
-                str(modulus),
-            ]
-            output = io.StringIO()
-            with contextlib.redirect_stdout(output):
-                assert run(args, shared_cache=False) == 0
-            response = json.loads(output.getvalue())
-            packet = response["info"]["arithmetic.continued-fraction"]
-            assert packet["matrix"] == literal(exponent, 4, 4, 3, modulus)
-            assert packet["rotor"]["signed_defect"] == defect
-            assert packet["rotor"]["matched_rows"] == 1
-            assert packet["rotor"]["first_exit_exponent"] == exponent + 1
-            assert packet["rotor"]["physical_digits"] == 11
-            assert packet["rotor"]["rotor_digits"] == 1
+            rotor = demand_rotor(exponent, 3, phase, modulus)
+            assert rotor["signed_defect"] == defect
+            assert rotor["matched_rows"] == 1
+            assert rotor["first_exit_exponent"] == exponent + 1
+            assert rotor["physical_digits"] == 11
+            assert rotor["rotor_digits"] == 1
 
-    phase = 5**126
-    args = [
-        "antihydra",
-        "--nth",
-        "0",
-        "--no-value",
-        "--format",
-        "json",
-        "--info",
-        "arithmetic.continued-fraction",
-        "--continued-fraction-temporal-band",
-        "5,4,4,128",
-        "--continued-fraction-rotor",
-        f"{phase},{8 * phase + 1},3,1,128",
-        "--modulus",
-        "25",
-    ]
-    output = io.StringIO()
-    with contextlib.redirect_stdout(output):
-        assert run(args, shared_cache=False) == 0
-    response = json.loads(output.getvalue())
-    packet = response["info"]["arithmetic.continued-fraction"]
-    assert packet["matrix"] == literal(5, 4, 4, 128, 25)
-    assert packet["rotor"]["matched_rows"] == 127
-    assert packet["rotor"]["first_exit_exponent"] == 132
-    assert packet["rotor"]["threshold_probes"] <= 12
+    phase_unit = int(5**126)
+    rotor = demand_rotor(5, 128, f"{phase_unit},{8 * phase_unit + 1},3,1,128", 25)
+    assert rotor["matched_rows"] == 127
+    assert rotor["first_exit_exponent"] == 132
+    probes = rotor["threshold_probes"]
+    assert type(probes) is int and probes <= 12
 
     # The second half of this actual 5^n suffix period is an authenticated
     # ±5 leading lift. The consumer should fold only the first half.

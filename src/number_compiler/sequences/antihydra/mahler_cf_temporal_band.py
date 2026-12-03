@@ -123,8 +123,11 @@ def temporal_band(
         scratch_bits = 4 * (exponent.bit_length() + rows.bit_length() + 16 * cut + 128)
         scratch.require_bits(scratch_bits)
         if rotor is not None:
+            from number_compiler.arithmetic.fields.ordered_matrix import (
+                multiply_entries,
+            )
             from number_compiler.sequences.antihydra.mahler_cf_rational_rotor import (
-                guarded_rotor_band,
+                guarded_rotor_prefix,
                 validate_rotor,
             )
 
@@ -147,7 +150,7 @@ def temporal_band(
             scratch.require_bits(
                 scratch_bits + 16 * (denominator.bit_length() + cut + 128)
             )
-            issued = guarded_rotor_band(
+            issued = guarded_rotor_prefix(
                 exponent,
                 cut,
                 width,
@@ -167,7 +170,15 @@ def temporal_band(
                         "matrix_joins": 0,
                     },
                 }
-            matrix, rotor_work = issued
+            matrix, matched_rows, rotor_work = issued
+            if matched_rows < rows:
+                tail, _ = _fold_rows(
+                    exponent + matched_rows, cut, width, modulus, rows - matched_rows, 0
+                )
+                x, y, z, w = multiply_entries(matrix, tail)
+                matrix = (x % modulus, y % modulus, z % modulus, w % modulus)
+                matrix_joins = 1
+            rotor_work["matrix_joins"] = matrix_joins
             a, b, c, d = matrix
             return {
                 "status": "available",
@@ -179,7 +190,7 @@ def temporal_band(
                     "rows": rows,
                     "digits": digit_work,
                     "digit_folds": digit_work,
-                    "matrix_joins": rotor_work["matrix_joins"],
+                    "matrix_joins": matrix_joins,
                 },
             }
         full_period = 1 << (cut - 2)

@@ -5,7 +5,7 @@ from __future__ import annotations
 from math import gcd
 
 from number_compiler.sequences.antihydra.mahler_cf_rational_rotor import (
-    guarded_rotor_band,
+    guarded_rotor_prefix,
 )
 
 
@@ -25,7 +25,7 @@ def test_signed_threshold_finds_the_first_physical_exit() -> None:
                             5 * source[t] // 1000 == 5 * reference[t] // denominator
                             for t in range(rows - 1)
                         )
-                        result = guarded_rotor_band(
+                        result = guarded_rotor_prefix(
                             exponent,
                             4,
                             4,
@@ -37,7 +37,7 @@ def test_signed_threshold_finds_the_first_physical_exit() -> None:
                             assert result is None
                             continue
                         assert result is not None
-                        matrix, packet = result
+                        matrix, matched_rows, packet = result
                         physical = [
                             value // (10 ** (3 - inner_width)) for value in source
                         ]
@@ -55,12 +55,12 @@ def test_signed_threshold_finds_the_first_physical_exit() -> None:
                             ),
                             rows,
                         )
-                        assert packet["matched_rows"] == expected_exit
+                        assert matched_rows == packet["matched_rows"] == expected_exit
                         assert packet["first_exit_exponent"] == (
                             exponent + expected_exit if expected_exit < rows else None
                         )
                         a, b, c, d = 1, 0, 0, 1
-                        for tick in range(rows):
+                        for tick in range(expected_exit):
                             outer = pow(5, exponent + tick, 10000)
                             for digit in f"{outer:04d}":
                                 coefficient = int(digit) + 1

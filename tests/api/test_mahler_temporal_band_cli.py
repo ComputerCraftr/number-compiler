@@ -378,7 +378,8 @@ def test_rotor_logarithmic_first_exit_at_last_row(
     response = mapping(actual["rotor"])
     assert response["matched_rows"] == 127
     assert response["first_exit_exponent"] == 132
-    assert response["threshold_probes"] <= 12
+    probes = response["threshold_probes"]
+    assert type(probes) is int and probes <= 12
 
 
 @pytest.mark.parametrize(

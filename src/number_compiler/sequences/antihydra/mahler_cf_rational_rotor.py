@@ -5,10 +5,8 @@ from __future__ import annotations
 from math import gcd
 from typing import TYPE_CHECKING, cast
 
-from number_compiler.arithmetic.fields.ordered_matrix import (
-    append_decimal_value,
-    multiply_entries,
-)
+from number_compiler.arithmetic.contracts.input_validation import is_exact_integer_tuple
+from number_compiler.arithmetic.fields.ordered_matrix import append_decimal_value
 
 if TYPE_CHECKING:
     from number_compiler.arithmetic.fields.ordered_matrix import MatrixEntries
@@ -16,18 +14,14 @@ if TYPE_CHECKING:
 
 def _physical_residue(exponent: int, cut: int) -> int:
     phase = (exponent - cut) % (1 << max(0, cut - 2))
-    return 5**cut * pow(5, phase, 1 << cut)
+    return int(5**cut) * pow(5, phase, 1 << cut)
 
 
 def validate_rotor(
     request: object, cut: int, width: int, rows: int
 ) -> tuple[int, int, int, int, int]:
     """Validate the reference phase and its physical placement once per inlet."""
-    if (
-        type(request) is not tuple
-        or len(request) != 5
-        or any(type(value) is not int for value in request)
-    ):
+    if not is_exact_integer_tuple(request) or len(request) != 5:
         raise ValueError("rotor requires R,Q,CUT,WIDTH,ROWS")
     initial, denominator, inner_cut, inner_width, span = request
     if not (
@@ -68,7 +62,7 @@ def _first_signed_exit(
     lower_h = _ceil_log5((required + denominator - 1) // denominator)
     if lower_h >= rows:
         return 0, 0
-    lower_scale = 5**lower_h
+    lower_scale = int(5**lower_h)
     scaled = (required + lower_scale - 1) // lower_scale
     max_k = min(rows - 1 - lower_h, _ceil_log5(scaled))
     inverse = pow(5, -1, denominator)
@@ -81,7 +75,7 @@ def _first_signed_exit(
         remainder = place * phase % denominator
         distance = remainder if defect < 0 else denominator - remainder
         probes += 1
-        return distance * 5**k >= scaled
+        return distance * int(5**k) >= scaled
 
     if not matches(max_k):
         return 0, probes
@@ -100,14 +94,14 @@ def _first_signed_exit(
     return min(rows, rows - first_matching_h), probes
 
 
-def guarded_rotor_band(
+def guarded_rotor_prefix(
     exponent: int,
     cut: int,
     width: int,
     rows: int,
     modulus: int,
     request: tuple[int, int, int, int, int],
-) -> tuple[MatrixEntries, dict[str, object]] | None:
+) -> tuple[MatrixEntries, int, dict[str, object]] | None:
     """Use an exact finite matching drive, stopping at the first digit exit.
 
     The source issuer fixes 5**exponent. The phase is only an externally
@@ -154,50 +148,31 @@ def guarded_rotor_band(
     rotor_place = 10**inner_width
     upper_place = rotor_place * lower_place
     rotor = initial
-    full: MatrixEntries = (1, 0, 0, 1)
-    prefix_rows = 0
+    prefix: MatrixEntries = (1, 0, 0, 1)
     for _ in range(first_exit):
         digit = rotor_place * rotor // denominator
         physical = state * scale >> discard
         upper = physical // upper_place
         lower = physical % lower_place
         if upper_width:
-            full = append_decimal_value(upper, 10 ** (upper_width - 1), full)
-        full = append_decimal_value(digit, 10 ** (inner_width - 1), full)
+            prefix = append_decimal_value(upper, 10 ** (upper_width - 1), prefix)
+        prefix = append_decimal_value(digit, 10 ** (inner_width - 1), prefix)
         if lower_width:
-            full = append_decimal_value(lower, 10 ** (lower_width - 1), full)
-        full = cast("MatrixEntries", tuple(value % modulus for value in full))
+            prefix = append_decimal_value(lower, 10 ** (lower_width - 1), prefix)
+        prefix = cast("MatrixEntries", tuple(value % modulus for value in prefix))
         state = 5 * state & mask
         rotor = 5 * rotor % denominator
-        prefix_rows += 1
-
-    prefix = full
-    joins = 0
-    if prefix_rows < rows:
-        from number_compiler.sequences.antihydra.mahler_cf_temporal_band import (
-            _fold_rows,
-        )
-
-        tail, _ = _fold_rows(
-            exponent + prefix_rows, cut, width, modulus, rows - prefix_rows, 0
-        )
-        full = cast(
-            "MatrixEntries",
-            tuple(value % modulus for value in multiply_entries(prefix, tail)),
-        )
-        joins = 1
     metadata: dict[str, object] = {
         "initial_phase": [initial, denominator],
         "cut": inner_cut,
         "width": inner_width,
         "drive_rows": steps,
         "signed_defect": defect,
-        "matched_rows": prefix_rows,
-        "first_exit_exponent": exponent + prefix_rows if prefix_rows < rows else None,
+        "matched_rows": first_exit,
+        "first_exit_exponent": exponent + first_exit if first_exit < rows else None,
         "prefix_matrix": [[prefix[0], prefix[1]], [prefix[2], prefix[3]]],
-        "rotor_digits": prefix_rows * inner_width,
-        "physical_digits": rows * width - prefix_rows * inner_width,
-        "matrix_joins": joins,
+        "rotor_digits": first_exit * inner_width,
+        "physical_digits": rows * width - first_exit * inner_width,
         "threshold_probes": threshold_probes,
     }
-    return full, metadata
+    return prefix, first_exit, metadata
