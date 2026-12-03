@@ -272,3 +272,136 @@ def test_temporal_band_counts_digit_folds_and_matrix_products_separately(
         "digit_folds": 8,
         "matrix_joins": 4,
     }
+
+
+@pytest.mark.parametrize("modulus", (5, 25))
+@pytest.mark.parametrize(
+    ("exponent", "rotor", "defect", "matched", "selected_width"),
+    (
+        (5, "1,7,3,1,3", -33, 1, 1),
+        (4, "8,13,3,1,3", 28, 1, 1),
+        (5, "125,1001,3,1,3", -219, 3, 1),
+        (5, "1,7,3,2,3", -316, 0, 2),
+    ),
+)
+def test_source_checked_rational_rotor_and_first_digit_exit(
+    exponent: int,
+    rotor: str,
+    defect: int,
+    matched: int,
+    selected_width: int,
+    modulus: int,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    span = int(rotor.rsplit(",", 1)[-1])
+    flags = [
+        *_BASE,
+        *_CF,
+        "--continued-fraction-temporal-band",
+        f"{exponent},4,4,{span}",
+        "--modulus",
+        str(modulus),
+    ]
+    assert main(flags) == 0
+    reference = _packet(capsys.readouterr().out)
+    assert main([*flags, "--continued-fraction-rotor", rotor]) == 0
+    packet = _packet(capsys.readouterr().out)
+    assert packet["matrix"] == reference["matrix"]
+    for key in reference:
+        if key != "work":
+            assert packet[key] == reference[key]
+    action = mapping(packet["rotor"])
+    assert action["matched_rows"] == matched
+    assert action["first_exit_exponent"] == (
+        exponent + matched if matched < span else None
+    )
+    assert action["rotor_digits"] == matched * selected_width
+    assert action["signed_defect"] == defect
+
+
+def test_rational_rotor_refuses_wrong_drive_and_work_budget(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.antihydra import mahler_cf_temporal_band as temporal
+
+    def forbidden(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("refused rotor opened physical source rows")
+
+    monkeypatch.setattr(temporal, "_fold_rows", forbidden)
+    flags = [
+        *_BASE,
+        *_CF,
+        "--continued-fraction-temporal-band",
+        "5,4,4,4",
+        "--modulus",
+        "5",
+    ]
+    assert main([*flags, "--continued-fraction-rotor", "2,13,3,1,4"]) == 3
+    packet = _packet(capsys.readouterr().out)
+    assert packet["status"] == "unavailable"
+    assert packet["reason"] == "rotor drive does not match the physical source"
+    assert (
+        main(
+            [
+                *flags,
+                "--continued-fraction-rotor",
+                "1,7,3,1,4",
+                "--max-observer-terms",
+                "15",
+            ]
+        )
+        == 3
+    )
+    _assert_refusal(capsys.readouterr().out)
+
+
+def test_rotor_logarithmic_first_exit_at_last_row(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    phase = 5**126
+    denominator = 8 * phase + 1
+    flags = [
+        *_BASE,
+        *_CF,
+        "--continued-fraction-temporal-band",
+        "5,4,4,128",
+        "--modulus",
+        "25",
+    ]
+    assert main(flags) == 0
+    expected = _packet(capsys.readouterr().out)
+    rotor = f"{phase},{denominator},3,1,128"
+    assert main([*flags, "--continued-fraction-rotor", rotor]) == 0
+    actual = _packet(capsys.readouterr().out)
+    assert actual["matrix"] == expected["matrix"]
+    response = mapping(actual["rotor"])
+    assert response["matched_rows"] == 127
+    assert response["first_exit_exponent"] == 132
+    assert response["threshold_probes"] <= 12
+
+
+@pytest.mark.parametrize(
+    "rotor",
+    ("1,10,3,1,3", "1,7,3,1,2", "1,7,5,1,3", "1,7,3,1"),
+)
+def test_rotor_rejects_invalid_geometry_and_phase(
+    rotor: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    flags = [
+        *_BASE,
+        *_CF,
+        "--continued-fraction-temporal-band",
+        "5,4,4,3",
+        "--modulus",
+        "25",
+        "--continued-fraction-rotor",
+        rotor,
+    ]
+    try:
+        result = main(flags)
+    except SystemExit as error:
+        assert error.code == 2
+    else:
+        assert result == 2
+    assert capsys.readouterr().err

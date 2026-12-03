@@ -90,6 +90,7 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                 "temporal_macro_copies",
                 "continued_fraction_band",
                 "continued_fraction_temporal_band",
+                "continued_fraction_rotor",
                 "continued_fraction_max_coefficients",
                 "physical_certificate",
                 "gain_order",
@@ -204,6 +205,15 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                     (ObservationId.ARITHMETIC_CONTINUED_FRACTION,),
                     value_kind=OptionValueKind.BIG_INTEGER_VECTOR,
                     help="fixed-cut temporal band N,CUT,WIDTH,ROWS (requires modulus 5 or 25)",
+                ),
+            ),
+            (
+                "continued_fraction_rotor",
+                OptionSpec(
+                    None,
+                    (ObservationId.ARITHMETIC_CONTINUED_FRACTION,),
+                    value_kind=OptionValueKind.ROTOR_VECTOR,
+                    help="reference phase R,Q and inner CUT,WIDTH,ROWS for a fixed temporal band",
                 ),
             ),
             (

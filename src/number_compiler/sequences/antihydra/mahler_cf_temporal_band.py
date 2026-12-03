@@ -83,6 +83,7 @@ def temporal_band(
     *,
     ledger: ResourceLedger,
     max_observer_terms: int,
+    rotor: tuple[int, ...] | None = None,
 ) -> dict[str, object]:
     """Return an exact modular action or refuse before opening source rows.
 
@@ -121,6 +122,66 @@ def temporal_band(
     with scratch.scope():
         scratch_bits = 4 * (exponent.bit_length() + rows.bit_length() + 16 * cut + 128)
         scratch.require_bits(scratch_bits)
+        if rotor is not None:
+            from number_compiler.sequences.antihydra.mahler_cf_rational_rotor import (
+                guarded_rotor_band,
+                validate_rotor,
+            )
+
+            initial, denominator, inner_cut, inner_width, span = validate_rotor(
+                rotor, cut, width, rows
+            )
+            digit_work = rows * width
+            if digit_work > min(_MAX_DIGIT_WORK, max_observer_terms):
+                return {
+                    "status": "unavailable",
+                    "reason": "temporal remainder exceeds the bounded work budget",
+                    **packet,
+                    "work": {
+                        "rows": 0,
+                        "digits": 0,
+                        "digit_folds": 0,
+                        "matrix_joins": 0,
+                    },
+                }
+            scratch.require_bits(
+                scratch_bits + 16 * (denominator.bit_length() + cut + 128)
+            )
+            issued = guarded_rotor_band(
+                exponent,
+                cut,
+                width,
+                rows,
+                modulus,
+                (initial, denominator, inner_cut, inner_width, span),
+            )
+            if issued is None:
+                return {
+                    "status": "unavailable",
+                    "reason": "rotor drive does not match the physical source",
+                    **packet,
+                    "work": {
+                        "rows": 0,
+                        "digits": 0,
+                        "digit_folds": 0,
+                        "matrix_joins": 0,
+                    },
+                }
+            matrix, rotor_work = issued
+            a, b, c, d = matrix
+            return {
+                "status": "available",
+                **packet,
+                "coefficient_count": digit_work,
+                "matrix": ((a, b), (c, d)),
+                "rotor": rotor_work,
+                "work": {
+                    "rows": rows,
+                    "digits": digit_work,
+                    "digit_folds": digit_work,
+                    "matrix_joins": rotor_work["matrix_joins"],
+                },
+            }
         full_period = 1 << (cut - 2)
         period = full_period // 2 if modulus == 5 else full_period
         # Keep the already certified full-period identity and inverse span.

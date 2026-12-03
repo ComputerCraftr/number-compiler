@@ -101,6 +101,7 @@ def observe_continued_fraction(
             options.modulus,
             ledger=ledger,
             max_observer_terms=options.max_observer_terms,
+            rotor=options.continued_fraction_rotor,
         )
     elif band is None:
         from number_compiler.sequences.antihydra.mahler_continued_fraction_cylinder import (

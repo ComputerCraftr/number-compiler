@@ -73,6 +73,7 @@ class OptionValueKind(StrEnum):
     CHOICE = "choice"
     INTEGER_VECTOR = "integer-vector"
     BIG_INTEGER_VECTOR = "big-integer-vector"
+    ROTOR_VECTOR = "rotor-vector"
     RATIONAL = "rational"
     PATH = "path"
     REPEATED_CHOICE = "repeated-choice"
@@ -210,6 +211,7 @@ class OptionSpec:
         elif self.value_kind in (
             OptionValueKind.INTEGER_VECTOR,
             OptionValueKind.BIG_INTEGER_VECTOR,
+            OptionValueKind.ROTOR_VECTOR,
         ):
             if self.default is not None and not is_exact_integer_tuple(self.default):
                 raise TypeError("integer vector default must be an integer tuple")

@@ -383,6 +383,15 @@ number-compiler antihydra --nth 0 --no-value --format json \
   --continued-fraction-temporal-band 4,4,2,240 --modulus 5
 ```
 
+An explicit `--continued-fraction-rotor R,Q,CUT,WIDTH,ROWS` proposes the
+reference phase `R/Q` for an inner band of a fixed-cut temporal request. The
+denominator must be coprime to 10, the inner band must lie inside the selected
+physical band, and `ROWS` must equal the temporal row count. The source checks
+the complete fractional drive at the two endpoints before using the phase.
+The packet reports the signed terminal defect, matched-row count, exact ordered
+prefix matrix, and first differing power-of-five exponent. The remaining rows
+use the physical source. A mismatched drive reports the view as unavailable.
+
 A finite continued-fraction cylinder uses `--safety-horizon` in physical
 ticks, from 0 through 4,096. Its input concatenates the decimal digits of
 `5^1, 5^2, ...` in most-significant-first order within each power and adds

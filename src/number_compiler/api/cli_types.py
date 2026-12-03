@@ -360,6 +360,7 @@ class AntihydraObservationOptions:
     temporal_macro_copies: int | None = None
     continued_fraction_band: tuple[int, ...] | None = None
     continued_fraction_temporal_band: tuple[int, ...] | None = None
+    continued_fraction_rotor: tuple[int, ...] | None = None
     continued_fraction_max_coefficients: int | None = None
     physical_certificate: str | None = None
     gain_order: int = 0
@@ -478,6 +479,16 @@ class AntihydraObservationOptions:
                 raise ValueError("temporal CF coordinates exceed the bit budget")
             if self.modulus not in (5, 25):
                 raise ValueError("temporal CF band requires --modulus 5 or 25")
+        rotor = self.continued_fraction_rotor
+        if rotor is not None:
+            if temporal_band is None:
+                raise ValueError("--continued-fraction-rotor requires a temporal band")
+            from number_compiler.sequences.antihydra.mahler_cf_rational_rotor import (
+                validate_rotor,
+            )
+
+            _, outer_cut, outer_width, rows = temporal_band
+            validate_rotor(rotor, outer_cut, outer_width, rows)
         cylinder = continued_fraction and band is None and temporal_band is None
         if finite or cylinder:
             require_integer(self.safety_horizon, "--safety-horizon", 0, 4096)

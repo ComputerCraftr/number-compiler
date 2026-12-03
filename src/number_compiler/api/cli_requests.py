@@ -146,17 +146,31 @@ def cli_integer_vector(text: str) -> tuple[int, ...]:
     return values
 
 
-def cli_big_integer_vector(text: str) -> tuple[int, ...]:
-    """Parse four bounded exact coordinates for a temporal source band."""
+def _cli_big_integer_vector(text: str, length: int) -> tuple[int, ...]:
     if len(text) > 2500:
         raise argparse.ArgumentTypeError("temporal band exceeds parser budget")
     pieces = text.split(",")
-    if len(pieces) != 4:
-        raise argparse.ArgumentTypeError("temporal band requires N,CUT,WIDTH,ROWS")
+    if len(pieces) != length:
+        message = (
+            "temporal band requires N,CUT,WIDTH,ROWS"
+            if length == 4
+            else "rotor requires R,Q,CUT,WIDTH,ROWS"
+        )
+        raise argparse.ArgumentTypeError(message)
     values = tuple(cli_integer(piece.strip()) for piece in pieces)
     if any(abs(value).bit_length() > 4096 for value in values):
         raise argparse.ArgumentTypeError("temporal band coordinate exceeds 4096 bits")
     return values
+
+
+def cli_big_integer_vector(text: str) -> tuple[int, ...]:
+    """Parse four bounded exact coordinates for a temporal source band."""
+    return _cli_big_integer_vector(text, 4)
+
+
+def cli_rotor_vector(text: str) -> tuple[int, ...]:
+    """Parse the bounded phase, geometry and extent of a rotor request."""
+    return _cli_big_integer_vector(text, 5)
 
 
 class UniqueValue(argparse.Action):
@@ -383,6 +397,7 @@ def _add_option(
             OptionValueKind.INTEGER: cli_integer,
             OptionValueKind.INTEGER_VECTOR: cli_integer_vector,
             OptionValueKind.BIG_INTEGER_VECTOR: cli_big_integer_vector,
+            OptionValueKind.ROTOR_VECTOR: cli_rotor_vector,
             OptionValueKind.RATIONAL: cli_rational,
             OptionValueKind.PATH: str,
         }[kind]
