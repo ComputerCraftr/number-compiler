@@ -36,10 +36,10 @@ def test_constant_source_uses_bounded_carry_and_preserves_physical_output(
 def test_different_source_digit_uses_the_exact_transducer(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from number_compiler.arithmetic.carry import constant_run as module
+    from number_compiler.sequences.double_reverse import constant_source
 
     seed = int("3" * 32 + "4" + "3" * 31)
-    monkeypatch.setattr(module, "constant_run", _forbid)
+    monkeypatch.setattr(constant_source, "constant_run", _forbid)
     with DoubleReverseTerm(seed, 1, max_state_bits=1024) as term:
         assert term.materialize(max_bits=1024) == 2 * int(str(seed)[::-1])
         assert term.metrics()["double_reverse_spatial_transducer_applications"] == 1

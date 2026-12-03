@@ -10,8 +10,8 @@ from unittest.mock import patch
 
 from number_compiler.api.cli import main
 from number_compiler.arithmetic.automata.slp import BimachineSLPProjector
-from number_compiler.arithmetic.carry import constant_run
 from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.sequences.double_reverse import constant_source
 
 
 def _forbid(*_args: object, **_kwargs: object) -> Never:
@@ -63,7 +63,7 @@ def main_fixture() -> None:
     assert counters.get("double_reverse_spatial_transducer_applications", 0) == 0
 
     changed = "3" * 64 + "4" + "3" * 63
-    with patch.object(constant_run, "constant_run", _forbid):
+    with patch.object(constant_source, "constant_run", _forbid):
         status, output, error, counters = _call(changed, 1024)
     assert status == 0 and not error
     assert json.loads(output)["value"] == str(2 * int(changed[::-1]))
