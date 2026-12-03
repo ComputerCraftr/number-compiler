@@ -253,16 +253,16 @@ class FiveReverseSourceAdapter:
             BlockContextBudgetExceeded,
         )
 
-        from .open_staircase import FivePaddedFront
-
         self.term.check_open()
         self.validate_source(source)
         try:
             with self.ledger.reservation(
                 scratch_owner, entries=4 * count + 16, nodes=64 * count + 256
             ):
-                band = self._protected_train_band(source, start, count, scratch_owner)
-                if band is None or type(self._train) is not FivePaddedFront:
+                band = self._protected_train_band(
+                    source, start, count, scratch_owner, front_only=True
+                )
+                if band is None:
                     return None
                 from number_compiler.arithmetic.polynomials.primary_jet import (
                     primary_jet_from_digits,
@@ -274,7 +274,13 @@ class FiveReverseSourceAdapter:
             return None
 
     def _protected_train_band(
-        self, source: FiveReverseSource, start: int, count: int, scratch_owner: int
+        self,
+        source: FiveReverseSource,
+        start: int,
+        count: int,
+        scratch_owner: int,
+        *,
+        front_only: bool = False,
     ) -> tuple[int, ...] | None:
         if not self._train_checked:
             from .padded_train import issue_five_padded_train
@@ -290,6 +296,11 @@ class FiveReverseSourceAdapter:
             raise ValueError("five-reversal train belongs to another source")
         if self._train_binding != train.binding():
             raise ValueError("five-reversal train binding changed")
+        if front_only:
+            from .open_staircase import FivePaddedFront
+
+            if type(train) is not FivePaddedFront:
+                return None
         result = train.read(
             start, count, self.term.generation // 2, self.ledger, scratch_owner
         )

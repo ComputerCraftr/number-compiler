@@ -88,3 +88,16 @@ def test_nonperiodic_phase_and_boundary_cuts_preserve_fallback() -> None:
             assert not term.resource_ledger.counters.get(
                 "reflected_strip_staircase_band_hits"
             )
+
+
+def test_front_hermite_does_not_open_a_different_issued_staircase(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.five_reverse.staircase_ring import (
+        FivePaddedStaircase,
+    )
+
+    monkeypatch.setattr(FivePaddedStaircase, "read", _forbid)
+    monkeypatch.setattr(FiveReverseTerm, "_endpoint_value", _forbid)
+    with FiveReverseTerm(_physical_source(0), 32, max_state_bits=10000) as term:
+        assert term.read_spatial_hermite(150, 15) is None

@@ -292,3 +292,14 @@ def test_front_hermite_reuses_admitted_source_and_releases_scratch(
         assert (term.resource_ledger.nodes, term.resource_ledger.entries) == after_first
         assert term.resource_ledger.counters["reflected_strip_front_admissions"] == 1
         assert term.resource_ledger.counters["reflected_strip_front_band_hits"] == 2
+
+
+def test_front_hermite_capacity_refusal_keeps_owner_clean(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seed = _physical_source(staircase=True)
+    monkeypatch.setattr(FiveReverseTerm, "_endpoint_value", _forbid)
+    with FiveReverseTerm(seed, 24, max_state_bits=6000, max_context_nodes=2000) as term:
+        before = term.resource_ledger.nodes, term.resource_ledger.entries
+        assert term.read_spatial_hermite(350, 5) is None
+        assert (term.resource_ledger.nodes, term.resource_ledger.entries) == before
