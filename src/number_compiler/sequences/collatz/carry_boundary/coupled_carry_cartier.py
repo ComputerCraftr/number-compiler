@@ -190,6 +190,10 @@ def _single_first(a: CarryBit, lower: int) -> int:
     return lower + _minimum_residue(a.m // 2, a.m, inv, -inv * a.a - lower)
 
 
+_FirstHitKey = tuple[tuple[CarryBit, ...] | None, bool]
+_FirstHitEdge = tuple[int, int, _FirstHitKey]
+
+
 def first_positive_zero(
     actions: tuple[CarryBit, ...],
     *,
@@ -208,10 +212,8 @@ def first_positive_zero(
         raise ValueError("invalid Cartier first-hit bound")
     scratch = _Scratch(actions, max_states, reserve_bits)
     root = (_conjunction(actions), True)
-    Key = tuple[tuple[CarryBit, ...] | None, bool]
-    Edge = tuple[int, int, Key]
-    memo: dict[Key, int | None] = {}
-    stack: list[tuple[Key, tuple[Edge, ...] | None]] = [(root, None)]
+    memo: dict[_FirstHitKey, int | None] = {}
+    stack: list[tuple[_FirstHitKey, tuple[_FirstHitEdge, ...] | None]] = [(root, None)]
     while stack:
         key, edges = stack.pop()
         if key in memo:
@@ -364,6 +366,7 @@ def _signed_gram(actions: tuple[CarryBit, ...], levels: int) -> int:
 
 _ODD_PREFIX = (1, 1, 1, 3, 3, 7, 7, 1)
 Weight = tuple[int, int, int, int, int]
+_HermiteKey = tuple[int, tuple[CarryBit, ...], Weight]
 
 
 def _digit(state: Weight, i: int, t: int, j: int, sigma: int) -> Weight | None:
@@ -447,10 +450,9 @@ def hermite_coefficient(
         return CarryHermiteCoefficient(
             gram if weight & 1 else 0, weight * gram % 8, 0, 1
         )
-    Key = tuple[int, tuple[CarryBit, ...], Weight]
     root = (stride_log, actions, initial)
-    memo: dict[Key, tuple[int, int]] = {}
-    stack: list[tuple[Key, bool]] = [(root, False)]
+    memo: dict[_HermiteKey, tuple[int, int]] = {}
+    stack: list[tuple[_HermiteKey, bool]] = [(root, False)]
     terminals = 0
     while stack:
         key, expanded = stack.pop()
@@ -466,7 +468,7 @@ def hermite_coefficient(
                 memo[key] = (gram if w & 1 else 0, w * gram % 8)
                 terminals += 1
                 continue
-        children: list[Key] = []
+        children: list[_HermiteKey] = []
         for r in (0, 1):
             ws = _digit(state, i, r, order, sigma)
             if ws is not None:
