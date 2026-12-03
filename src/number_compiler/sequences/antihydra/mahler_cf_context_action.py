@@ -22,6 +22,7 @@ if TYPE_CHECKING:
 
     from number_compiler.sequences.antihydra.mahler_pow5_ordered_blocks import (
         Pow5OrderedBlock,
+        Pow5OrderedBlockSource,
     )
 
 _IDENTITY: MatrixEntries = (1, 0, 0, 1)
@@ -100,15 +101,16 @@ class Pow5ContextAction:
             object.__setattr__(self, "_closed", True)
             self._reservation.close()
 
-    def _authenticate(self) -> None:
+    def _authenticate(self) -> Pow5OrderedBlockSource:
         if self._issuer is not _ISSUER:
             raise ValueError("context action has no source authority")
         if self._closed:
             raise ValueError("context action is closed")
+        source, epoch = self._block.context_source()
         if self._binding != (
             self._block,
-            self._block._owner,
-            self._block._epoch,
+            source,
+            epoch,
             self._slices,
             self._baseline_context,
             self._product,
@@ -116,11 +118,11 @@ class Pow5ContextAction:
             self._reservation,
         ):
             raise ValueError("context action was altered")
-        self._block._owner._authenticate(self._block, self._block._epoch)
+        return source
 
     def project(self, context: tuple[int, ...]) -> MatrixEntries:
         """Apply an equal-determinant lift without reading another source row."""
-        self._authenticate()
+        source = self._authenticate()
         requested = _matrix(context, "receiving context")
         baseline = self._baseline_context
         if tuple(v % 5 for v in requested) != tuple(v % 5 for v in baseline):
@@ -149,7 +151,7 @@ class Pow5ContextAction:
             ),
         )
         result = apply_mod25_trace_zero_jet(self._product, image)
-        self._block._owner.ledger.bump(_keys.MAHLER_CF_CONTEXT_LIFT_PROJECTIONS)
+        source.ledger.bump(_keys.MAHLER_CF_CONTEXT_LIFT_PROJECTIONS)
         return result
 
     def then(self, following: Pow5ContextAction) -> Pow5ContextAction:
@@ -170,8 +172,7 @@ class Pow5ContextAction:
             _MAX_COEFFICIENTS
         ):
             raise ValueError("context join exceeds its interval or coefficient budget")
-        ledger = block._owner.ledger
-        reservation = LedgerReservation(ledger, block._owner._owner)
+        reservation = block.context_reservation()
         try:
             reservation.reserve(entries=1, nodes=64 + 2 * len(slices))
             columns = [list(column) for column in self._columns]
@@ -202,10 +203,11 @@ def _publish(
     reservation: LedgerReservation,
 ) -> Pow5ContextAction:
     final_columns = tuple((column[0], column[1], column[2]) for column in columns)
+    source, epoch = block.context_source()
     binding = (
         block,
-        block._owner,
-        block._epoch,
+        source,
+        epoch,
         slices,
         baseline,
         product,
@@ -225,7 +227,7 @@ def _publish(
         ("_closed", False),
     ):
         object.__setattr__(result, name, value)
-    block._owner.ledger.bump(_keys.MAHLER_CF_CONTEXT_ACTIONS)
+    source.ledger.bump(_keys.MAHLER_CF_CONTEXT_ACTIONS)
     return result
 
 
@@ -259,12 +261,13 @@ def issue_context_action(
     if total > _MAX_COEFFICIENTS:
         raise ValueError("context action exceeds its coefficient budget")
 
-    ledger = block._owner.ledger
-    account = block._owner._owner
-    reservation = LedgerReservation(ledger, account)
+    source, _ = block.context_source()
+    ledger = source.ledger
+    reservation = block.context_reservation()
     try:
         reservation.reserve(entries=1, nodes=64 + 2 * len(slices))
-        with ledger.reservation(account, nodes=64 + 2 * total):
+        with block.context_reservation() as work:
+            work.reserve(nodes=64 + 2 * total)
             product = _IDENTITY
             columns = [[0, 0, 0] for _ in range(3)]
             for start, length in slices:

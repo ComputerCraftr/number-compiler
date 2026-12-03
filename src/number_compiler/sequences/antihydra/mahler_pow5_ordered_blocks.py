@@ -99,6 +99,16 @@ class Pow5OrderedBlock:
         """Return a source-authenticated interval in physical order."""
         return self._owner.checked_segment(self, self._epoch, start, length)
 
+    def context_source(self) -> tuple[Pow5OrderedBlockSource, int]:
+        """Return the issuer and epoch of this admitted block."""
+        self._owner._authenticate(self, self._epoch)
+        return self._owner, self._epoch
+
+    def context_reservation(self) -> LedgerReservation:
+        """Charge an ordered context action to the authenticated source."""
+        source, _ = self.context_source()
+        return LedgerReservation(source.ledger, source._owner)
+
     def context_action(
         self, slices: tuple[tuple[int, int], ...], context: tuple[int, ...]
     ) -> Pow5ContextAction:

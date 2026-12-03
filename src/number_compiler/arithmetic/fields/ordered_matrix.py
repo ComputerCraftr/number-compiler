@@ -377,13 +377,14 @@ def compile_dyadic_ordered_band(
     base, odd_base = 10**width, 5**width
     quotient %= base << (rows - 1)
     memo: dict[tuple[int, int], Matrix2] = {}
+    remember: Callable[[int, int, Matrix2], None] | None = None
     if reuse_completed:
         remaining_bytes = cache_bits // 8
 
         def cost(count: int) -> int:
             return 256 + count * (16 * width + 1)
 
-        def remember(q: int, count: int, value: Matrix2) -> None:
+        def retain(q: int, count: int, value: Matrix2) -> None:
             # An exact finite transfer key includes its bounded geometry and
             # reduced inlet, not a temporal occurrence or survival rank.
             nonlocal remaining_bytes
@@ -400,6 +401,8 @@ def compile_dyadic_ordered_band(
             memo[key] = value
             remaining_bytes -= charge
 
+        remember = retain
+
     def small(q: int, count: int) -> Matrix2:
         if reuse_completed:
             q %= base << (count - 1)
@@ -407,7 +410,7 @@ def compile_dyadic_ordered_band(
         value = memo.get(key)
         if value is None:
             value = fold_dyadic_leaf(q, count, width, base)
-            if reuse_completed:
+            if remember is not None:
                 remember(q, count, value)
             elif len(memo) < capacity:
                 memo[key] = value
@@ -419,6 +422,7 @@ def compile_dyadic_ordered_band(
     while pending:
         q, count, stage = pending.pop()
         if stage == 3:
+            assert remember is not None
             remember(q, count, values[-1])
             continue
         if stage == 2:
@@ -428,7 +432,7 @@ def compile_dyadic_ordered_band(
             right_product, left_product = values.pop(), values.pop()
             product = left_product.multiply(right_product)
             values.append(product)
-            if reuse_completed and count:
+            if remember is not None and count:
                 remember(q, count, product)
             continue
         if capacity:
@@ -458,7 +462,7 @@ def compile_dyadic_ordered_band(
                 product = _conjugate_by_prefix(product, prefix, phase * width & 1)
             if tail:
                 product = product.multiply(small(q >> (copies * period), tail))
-            if reuse_completed:
+            if remember is not None:
                 remember(q, count, product)
             values.append(product)
         elif count <= leaf_rows:
