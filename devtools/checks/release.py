@@ -433,6 +433,7 @@ def pytest_suite(
         run.record(
             {"name": f"{suite}-evidence", "outcome": "rejected", "detail": str(error)}
         )
+        print(f"{suite} evidence rejected: {error}", file=sys.stderr)
         return False
     return True
 

@@ -113,6 +113,19 @@ def test_complete_frozen_evidence_is_reusable_without_warming_an_engine(
     assert validate_evidence(path, root) == dict.fromkeys(nodes, 0.5)
 
 
+def test_setup_only_skips_are_reported_before_missing_provenance(
+    tmp_path: Path,
+) -> None:
+    root, path, suite, nodes = report(tmp_path)
+    suite.remove(_required(suite, "properties"))
+    suite.set("skipped", "2")
+    for case in suite.findall("testcase"):
+        ET.SubElement(case, "skipped", message="optional native extension unavailable")
+    save(path, suite)
+    with pytest.raises(ValueError, match=r"0 failures, 0 errors and 2 skips"):
+        validate_evidence(path, root, nodes)
+
+
 @pytest.mark.parametrize("verified", [False, True])
 def test_reusable_acceptance_junit_requires_verified_sibling_manifest(
     tmp_path: Path, verified: bool

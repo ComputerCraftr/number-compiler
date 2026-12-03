@@ -17,6 +17,7 @@ import tarfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from devtools.maintenance.process_usage import paths_in_use as active_paths
 from devtools.paths import repository_root
 from number_compiler.arithmetic.contracts.input_validation import (
     is_object_list_instance,
@@ -109,35 +110,6 @@ def _files(root: Path, unit: Path) -> tuple[FileRecord, ...]:
         if record.kind == "directory":
             pending.extend(sorted(path.iterdir(), reverse=True))
     return tuple(sorted(records, key=lambda record: record.path))
-
-
-def active_paths(results: Path) -> tuple[str, ...]:
-    """Check local command lines and open paths on macOS and Linux, fail closed."""
-    commands = subprocess.check_output(
-        ["ps", "-axo", "pid=,command="], text=True, timeout=30
-    )
-    opened = subprocess.run(
-        ["lsof", "-nP", "-a", "-u", str(os.getuid()), "-Fpn"],
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=False,
-    )
-    if opened.returncode != 0 or opened.stderr.strip():
-        raise ValueError("could not reliably inspect open local files")
-    paths: set[str] = set()
-    prefix = str(results) + "/"
-    for line in opened.stdout.splitlines():
-        if line.startswith("n" + prefix):
-            paths.add(line[1 + len(prefix) :])
-        elif line == "n" + str(results):
-            paths.add("")
-    for line in commands.splitlines():
-        if line.split(maxsplit=1)[0] == str(os.getpid()):
-            continue
-        for match in _REFERENCE.finditer(line):
-            paths.add(match.group(1).rstrip("/"))
-    return tuple(sorted(paths))
 
 
 def _references(repository: Path) -> set[str]:

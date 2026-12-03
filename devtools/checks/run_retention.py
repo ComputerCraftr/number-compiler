@@ -11,10 +11,12 @@ import importlib.util
 import json
 import os
 import re
+import stat
 import struct
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from devtools.maintenance import process_usage
 from devtools.paths import repository_root
 from number_compiler.arithmetic.contracts.input_validation import string_keyed_mapping
 
@@ -66,10 +68,8 @@ def _running_manifest(path: Path, run: Path) -> bool:
                 )
             except (OSError, ValueError):
                 return True
-            if record is None or record.get("outcome") in (
-                None,
-                "running",
-            ):
+            outcome = record.get("outcome") if record is not None else None
+            if not isinstance(outcome, str) or outcome in {"", "running"}:
                 return True
     return False
 
@@ -93,23 +93,21 @@ def bytecode_candidates(run: Path) -> tuple[BytecodeCandidate, ...]:
                 continue
             source = directory.parent / (match.group(1) + ".py")
             bytecode = directory / name
+            info = bytecode.lstat()
             if (
-                bytecode.is_symlink()
+                not stat.S_ISREG(info.st_mode)
                 or source.is_symlink()
                 or not source.is_file()
                 or not _matches_source(bytecode, source)
             ):
                 continue
-            stat = bytecode.stat()
-            if not bytecode.is_file():
-                continue
             candidates.append(
                 BytecodeCandidate(
                     str(bytecode.relative_to(run)),
                     str(source.relative_to(run)),
-                    stat.st_size,
-                    stat.st_ino,
-                    stat.st_mtime_ns,
+                    info.st_size,
+                    info.st_ino,
+                    info.st_mtime_ns,
                 )
             )
     return tuple(sorted(candidates, key=lambda candidate: candidate.path))
@@ -117,22 +115,28 @@ def bytecode_candidates(run: Path) -> tuple[BytecodeCandidate, ...]:
 
 def remove_candidates(run: Path, candidates: tuple[BytecodeCandidate, ...]) -> int:
     """Recheck the entire snapshot before removing any listed bytecode."""
-    _require_inactive(run)
     current = bytecode_candidates(run)
     if current != candidates:
         raise ValueError("bytecode inventory changed; rerun the dry run")
+    _require_inactive(run)
     total = 0
     for candidate in candidates:
         path = run / candidate.path
         source = run / candidate.source
-        stat = path.lstat()
+        if any(
+            parent.is_symlink() for parent in path.parents if parent.is_relative_to(run)
+        ):
+            raise ValueError("bytecode parent became a symlink")
+        info = path.lstat()
         if (
-            path.is_symlink()
+            not stat.S_ISREG(info.st_mode)
             or source.is_symlink()
-            or stat.st_ino != candidate.inode
-            or stat.st_mtime_ns != candidate.modified_ns
-            or stat.st_size != candidate.bytes
+            or not source.is_file()
+            or info.st_ino != candidate.inode
+            or info.st_mtime_ns != candidate.modified_ns
+            or info.st_size != candidate.bytes
             or not _matches_source(path, source)
+            or _running_manifest(path.parent, run)
         ):
             raise ValueError("bytecode changed after the inventory check")
         path.unlink()
@@ -141,38 +145,8 @@ def remove_candidates(run: Path, candidates: tuple[BytecodeCandidate, ...]) -> i
 
 
 def _require_inactive(run: Path) -> None:
-    """Refuse when a readable process names or has an open file in the run."""
-    proc = Path("/proc")
-    if not proc.is_dir():
-        raise ValueError("process inspection is unavailable")
-    prefix = str(run.resolve()) + "/"
-    for process in proc.iterdir():
-        if not process.name.isdecimal() or int(process.name) == os.getpid():
-            continue
-        try:
-            if process.stat().st_uid != os.getuid():
-                continue
-            command = (process / "cmdline").read_bytes().decode(errors="replace")
-            if prefix in command:
-                raise ValueError("a process still references the run")
-            try:
-                descriptors = tuple((process / "fd").iterdir())
-            except PermissionError:
-                # Sandboxed applications can deny fd inspection. Their readable
-                # command line was still checked above, and deleting a compiled
-                # file leaves any already-open descriptor valid.
-                descriptors = ()
-            for entry in (process / "cwd", *descriptors):
-                try:
-                    target = os.readlink(entry)
-                except (FileNotFoundError, PermissionError):
-                    continue
-                if target.startswith(prefix) or target == prefix[:-1]:
-                    raise ValueError("a process still has the run open")
-        except FileNotFoundError:
-            continue
-        except PermissionError as error:
-            raise ValueError("could not inspect a local process") from error
+    if process_usage.paths_in_use(run):
+        raise ValueError("a process still references the run")
 
 
 def main() -> int:

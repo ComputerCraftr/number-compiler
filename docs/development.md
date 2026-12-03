@@ -759,9 +759,11 @@ python -m devtools.checks.run_retention RUN_NAME > /tmp/number-compiler-retentio
 python -m devtools.checks.run_retention RUN_NAME --apply /tmp/number-compiler-retention.json
 ```
 
-Application requires an unchanged inventory and checks local processes and
-running manifests. Review the listed paths before applying it. On hosts without
-`/proc`, use the inventory to choose a host-specific cleanup procedure.
+Application requires an unchanged inventory and checks running manifests.
+Both retention tools inspect the current user's arguments, working directories
+and open files. They use `ps` and `lsof` with the Darwin process APIs on macOS,
+or `ps` and procfs on Linux. If process evidence is unavailable, apply refuses
+to remove files. Review the listed paths before applying either plan.
 
 For broader local maintenance, the explicit archive workflow below inventories
 ignored `results/` without deleting anything. Save its plan and archive outside
@@ -781,8 +783,8 @@ for each evidence filename and proof or release command class, including each
 Comma release stage. Older copies remain recoverable in the archive. A saved
 plan cannot override these rules.
 
-Application uses `ps` and `lsof` on macOS and Linux, rejects tracked
-payloads and symlinked output roots, rechecks the entire inventory, and verifies
+Application rejects tracked payloads and symlinked output roots, rechecks
+the entire inventory, and verifies
 every archived payload, link and permission before retirement. It checks the
 inventory and activity again after archiving. Changed content, new activity or
 unavailable process inspection stops removal. An interruption during removal can

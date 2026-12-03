@@ -172,6 +172,15 @@ def _validate_evidence_snapshot(
     if len(suites) != 1:
         raise ValueError("evidence requires one complete pytest suite")
     suite = suites[0]
+    # An entirely skipped selection may never enter the session evidence
+    # fixture. Report the JUnit outcomes before checking provenance for reuse.
+    errors, failures, skipped = (
+        int(suite.get(key, "0")) for key in ("errors", "failures", "skipped")
+    )
+    if errors or failures or skipped:
+        raise ValueError(
+            f"test evidence contains {failures} failures, {errors} errors and {skipped} skips"
+        )
     properties: dict[str, str] = {}
     for prop in suite.findall("./properties/property"):
         key = prop.get("name", "")
@@ -210,8 +219,6 @@ def _validate_evidence_snapshot(
         raise ValueError("test evidence has no complete unique collection manifest")
     if not manifest or len(set(manifest)) != len(manifest):
         raise ValueError("test evidence has no complete unique collection manifest")
-    if any(int(suite.get(key, "0")) for key in ("errors", "failures", "skipped")):
-        raise ValueError("test evidence contains failed, skipped, or errored tests")
     tests: dict[str, float] = {}
     for case in suite.findall("testcase"):
         if any(case.find(tag) is not None for tag in ("failure", "error", "skipped")):

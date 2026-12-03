@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from number_compiler.api import registry_adapters
+from number_compiler.api import family_registry, registry_adapters
 from number_compiler.api.cli_context import QueryContext
 from number_compiler.api.cli_types import QueryRequest
 from number_compiler.api.number_api import NumberCompiler
@@ -54,10 +54,13 @@ def test_common_metadata_supplies_available_when_observer_has_no_status() -> Non
 def test_lazy_adapter_resolution_rejects_wrong_callable_shapes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    binding = family_registry.family_spec(FamilyId.PRIME).observation
     malformed = SimpleNamespace(
-        prepare_noop=lambda: None,
-        admit_noop=lambda: None,
-        observe_noop=lambda: None,
+        **{
+            binding.prepare: lambda: None,
+            binding.admit: lambda: None,
+            binding.observe: lambda: None,
+        }
     )
 
     def malformed_module(_name: str) -> SimpleNamespace:
@@ -128,7 +131,7 @@ def test_all_published_view_contracts_preserve_metadata_and_refusal() -> None:
         ("antihydra", "safety.ledger", "finite-safety"),
         ("antihydra", "temporal.macro", "graph-action"),
     }
-    observed = set()
+    observed: set[tuple[str, str, str]] = set()
     for family, spec in CAPABILITIES.items():
         for view in spec.views:
             key = (family.value, view.category.value, view.view.label)

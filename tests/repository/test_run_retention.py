@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import json
 import py_compile
+import subprocess
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
+from devtools.checks import run_retention as retention
 from devtools.checks.run_retention import bytecode_candidates, remove_candidates
+from devtools.maintenance import process_usage
 
 
 def _bytecode(directory: Path, name: str = "module") -> Path:
@@ -48,7 +52,13 @@ def test_foreign_or_stale_bytecode_is_retained(tmp_path: Path) -> None:
     assert bytecode.exists()
 
 
-def test_apply_rechecks_snapshot_and_preserves_sources(tmp_path: Path) -> None:
+def test_apply_rechecks_snapshot_and_preserves_sources(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def inactive() -> Iterator[process_usage.ProcessEvidence]:
+        return iter(())
+
+    monkeypatch.setattr(process_usage, "owned_process_evidence", inactive)
     target = _bytecode(tmp_path)
     plan = bytecode_candidates(tmp_path)
     target.write_bytes(b"changed since dry run")
@@ -63,18 +73,94 @@ def test_apply_rechecks_snapshot_and_preserves_sources(tmp_path: Path) -> None:
     assert (tmp_path / "module.py").read_text() == "value = 1\n"
 
 
-def test_inactive_process_check_rejects_open_run(
+def test_inactive_process_check_rejects_aliased_argument(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import devtools.checks.run_retention as retention
+    run = tmp_path / "run with spaces"
+    alias = tmp_path / "alias with spaces"
+    target = _bytecode(run)
+    alias.symlink_to(run, target_is_directory=True)
 
-    _bytecode(tmp_path)
-    plan = bytecode_candidates(tmp_path)
+    def active() -> Iterator[process_usage.ProcessEvidence]:
+        yield process_usage.ProcessEvidence(tmp_path, (f"--output={alias.name}",), ())
 
-    def active(_run: Path) -> None:
-        raise ValueError("a process still references the run")
-
-    monkeypatch.setattr(retention, "_require_inactive", active)
+    monkeypatch.setattr(process_usage, "owned_process_evidence", active)
     with pytest.raises(ValueError, match="still references"):
-        remove_candidates(tmp_path, plan)
-    assert (tmp_path / plan[0].path).exists()
+        remove_candidates(run, bytecode_candidates(run))
+    assert target.exists()
+
+
+def test_apply_preserves_bytecode_if_inspection_is_unavailable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    target = _bytecode(tmp_path)
+
+    def denied() -> Iterator[process_usage.ProcessEvidence]:
+        raise process_usage.InspectionUnavailable(
+            "process inspection is unavailable: permission denied"
+        )
+
+    monkeypatch.setattr(process_usage, "owned_process_evidence", denied)
+    with pytest.raises(
+        ValueError, match="inspection is unavailable: permission denied"
+    ):
+        remove_candidates(tmp_path, bytecode_candidates(tmp_path))
+    assert target.is_file()
+
+
+def test_apply_refuses_symlinked_run_and_substituted_cache(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = tmp_path / "run"
+    bytecode = _bytecode(run)
+    alias = tmp_path / "run-alias"
+    alias.symlink_to(run, target_is_directory=True)
+    plan = bytecode_candidates(run)
+    with pytest.raises(ValueError, match="real directory"):
+        remove_candidates(alias, plan)
+
+    moved = tmp_path / "moved-cache"
+
+    def replace_cache(_run: Path) -> None:
+        bytecode.parent.rename(moved)
+        bytecode.parent.symlink_to(moved, target_is_directory=True)
+
+    monkeypatch.setattr(retention, "_require_inactive", replace_cache)
+    with pytest.raises(ValueError, match="parent became a symlink"):
+        remove_candidates(run, plan)
+    assert (moved / bytecode.name).is_file()
+
+
+@pytest.mark.parametrize("evidence", ["cwd", "fd", "argv"])
+def test_real_process_blocks_cleanup_until_exit(tmp_path: Path, evidence: str) -> None:
+    run = tmp_path / "run with spaces"
+    bytecode = _bytecode(run)
+    plan = bytecode_candidates(run)
+    alias = tmp_path / "alias with spaces"
+    alias.symlink_to(run, target_is_directory=True)
+    command = [
+        sys.executable,
+        "-c",
+        "import time; print('ready', flush=True); time.sleep(30)",
+    ]
+    if evidence == "argv":
+        command.append(f"--output={alias.name}")
+    with (bytecode if evidence == "fd" else Path("/dev/null")).open("rb") as stdin:
+        with subprocess.Popen(
+            command,
+            stdin=stdin,
+            stdout=subprocess.PIPE,
+            cwd=run if evidence == "cwd" else tmp_path,
+        ) as child:
+            try:
+                assert (
+                    child.stdout is not None and child.stdout.readline() == b"ready\n"
+                )
+                with pytest.raises(ValueError, match="still references"):
+                    remove_candidates(run, plan)
+                assert bytecode.is_file()
+            finally:
+                child.terminate()
+                child.wait(timeout=5)
+    assert remove_candidates(run, plan) == plan[0].bytes
+    assert not bytecode.exists() and (run / "module.py").is_file()
