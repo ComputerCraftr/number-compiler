@@ -236,10 +236,13 @@ class DoubleReverseSourceAdapter:
             if following.length >= node.length:
                 raise ValueError("invalid constant-run source grammar")
             node = following
-        if node.kind == "TERM" and 1 <= node.symbol <= 9:
+        if (
+            node.kind == "TERM"
+            and 1 <= node.symbol <= 9
+            and self.projector.cached_application(root) is None
+        ):
             from number_compiler.arithmetic.carry.constant_run import constant_run
 
-            self.projector.cached_application(root)
             with self.ledger.reservation(self.scratch_owner, entries=16, nodes=32):
                 run = constant_run(10, 2, node.symbol, 0, width)
                 first = self.arena.word(run.prefix)
