@@ -64,11 +64,12 @@ def test_clipped_dyadic_inlet_and_ordered_prefix_match_literal_source() -> None:
             discard = cut - width
             denominator = 1 << discard
             scale = 5**width
+            decimal_modulus = int(10**cut)
             state = pow(5, exponent - cut, 1 << cut)
             for tick in range(19):
                 numerator = scale * state
                 upper, inlet = divmod(numerator, denominator)
-                physical = pow(5, exponent + tick, 10**cut)
+                physical = pow(5, exponent + tick, decimal_modulus)
                 assert upper == physical // 10**discard
                 next_upper = (5 * upper + (5 * inlet) // denominator) % 10**width
                 next_inlet = (5 * inlet) % denominator
