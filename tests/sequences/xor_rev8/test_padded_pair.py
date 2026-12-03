@@ -5,7 +5,30 @@ from __future__ import annotations
 from random import Random
 
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.xor_rev8.padded_pair import issue_padded_pair
+from number_compiler.sequences.xor_rev8.padded_pair import (
+    PaddedEntrySource,
+    PaddedPairSource,
+    issue_padded_pair,
+)
+from tests.sequences.xor_rev8.literal import xor_oct_step
+
+
+def _check_literal_rows(
+    source: PaddedPairSource,
+    value: int,
+    ticks: int,
+    columns: int,
+    ledger: ResourceLedger,
+    *,
+    fixed_width: int | None = None,
+) -> None:
+    for tick in range(ticks):
+        if fixed_width is not None:
+            assert (value.bit_length() + 2) // 3 == fixed_width
+        assert source.bit_length(tick) == value.bit_length()
+        expected = tuple((value >> (3 * i)) & 7 for i in range(columns))
+        assert source.band(tick, 0, columns, ledger) == expected
+        value = xor_oct_step(value, 2)
 
 
 def test_padded_sources_match_literal_rows_and_widths() -> None:
@@ -19,11 +42,7 @@ def test_padded_sources_match_literal_rows_and_widths() -> None:
         if source is None:
             continue
         accepted += 1
-        for tick in range(24):
-            assert source.bit_length(tick) == value.bit_length()
-            expected = tuple((value >> (3 * i)) & 7 for i in range(width + 2))
-            assert source.band(tick, 0, width + 2, ResourceLedger()) == expected
-            value ^= 2 * int(format(value, "o")[::-1], 8)
+        _check_literal_rows(source, value, 24, width + 2, ResourceLedger())
     assert accepted > 30
 
 
@@ -48,14 +67,55 @@ def test_all_two_digit_heads_and_odd_fringes() -> None:
             assert (source is not None) == admitted
             if source is None:
                 continue
-            for tick in range(13):
-                assert (value.bit_length() + 2) // 3 == width
-                assert source.bit_length(tick) == value.bit_length()
-                assert source.band(tick, 0, width + 2, ledger) == tuple(
-                    (value >> (3 * i)) & 7 for i in range(width + 2)
-                )
-                value ^= 2 * int(format(value, "o")[::-1], 8)
+            _check_literal_rows(source, value, 13, width + 2, ledger, fixed_width=width)
             large = 10**100
             assert source.band(large, 0, width + 2, ledger) == source.band(
                 2 + (large - 2) % 6, 0, width + 2, ledger
             )
+
+
+def test_two_step_entry_transports_normalized_width_and_closed_successor() -> None:
+    random = Random(981742)
+    count = 0
+    for _ in range(200):
+        size = random.randrange(2, 12)
+        frame = (
+            random.randrange(1, 8),
+            *(random.randrange(8) for _ in range(size - 2)),
+            random.randrange(1, 8),
+        )
+        width = 2 * size + 12
+        seed = int("".join(map(str, frame)) + "0" * (width - size), 8)
+        if issue_padded_pair(seed, 3 * (width + 1), ResourceLedger()) is not None:
+            continue
+        ledger = ResourceLedger()
+        scratch = ledger.register("padded-entry-test", "temporary_work")
+        source = issue_padded_pair(seed, 3 * (width + 1), ledger, scratch=scratch)
+        if not isinstance(source, PaddedEntrySource):
+            continue
+        count += 1
+        _check_literal_rows(source, seed, 25, width + 2, ledger)
+        assert ledger.nodes == ledger.entries == 0
+    assert count > 60
+
+
+def test_two_step_entry_handles_birth_trim_and_zero() -> None:
+    padding = "0" * 24
+    for head, width_change in (("20", 1), ("521", -2), ("520", None)):
+        seed = int(head + padding, 8)
+        ledger = ResourceLedger()
+        scratch = ledger.register("padded-entry-test", "temporary_work")
+        issued = issue_padded_pair(
+            seed, 3 * (len(head) + len(padding) + 1), ledger, scratch=scratch
+        )
+        assert isinstance(issued, PaddedEntrySource)
+        value = seed
+        for _ in range(2):
+            value ^= 2 * int(format(value, "o")[::-1], 8)
+        if width_change is None:
+            assert value == 0 and issued.successor is None
+            assert issued.band(10**50, 0, 20, ledger) == (0,) * 20
+        else:
+            assert len(format(value, "o")) == len(head) + len(padding) + width_change
+            assert issued.successor is not None
+            assert issued.bit_length(2) == value.bit_length()

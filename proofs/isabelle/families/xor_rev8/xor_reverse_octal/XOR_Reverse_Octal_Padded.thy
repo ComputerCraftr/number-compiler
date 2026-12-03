@@ -207,6 +207,31 @@ proof -
     using left right by (simp add: xor_oct_padded_step_def xor_oct_zero_at_def)
 qed
 
+text \<open>
+Without the fixed-width head guard, the paired rotor may issue one new
+leading bit.  Its other two bits vanish, so the physical successor has
+at most one added octal digit. The ordinary trim law then selects its
+new reflection origin after discarding all leading zeroes.
+\<close>
+
+lemma xor_oct_padded_pair_birth_bits:
+  assumes "xor_oct_zero_at (a,b,c) (- 1)"
+    "xor_oct_zero_at (a,b,c) (- 2)"
+    "xor_oct_zero_at (a,b,c) (- 3)"
+  shows "fst (xor_oct_padded_pairs w (a,b,c)) (- 1) = b 0"
+    and "fst (snd (xor_oct_padded_pairs w (a,b,c))) (- 1) = False"
+    and "snd (snd (xor_oct_padded_pairs w (a,b,c))) (- 1) = False"
+    and "xor_oct_zero_at (xor_oct_padded_pairs w (a,b,c)) (- 2)"
+  using assms by (simp_all add: xor_oct_padded_pairs_def xor_oct_padded_pair xor_oct_zero_at_def)
+
+lemma xor_oct_padded_first_step_head:
+  assumes "xor_oct_zero_at (a,b,c) (w - 1)"
+    "xor_oct_zero_at (a,b,c) (w - 2)"
+  shows "fst (xor_oct_padded_step w (a,b,c)) 0 = a 0"
+    and "fst (snd (xor_oct_padded_step w (a,b,c))) 0 = b 0"
+    and "snd (snd (xor_oct_padded_step w (a,b,c))) 0 = c 0"
+  using assms by (simp_all add: xor_oct_padded_step_def xor_oct_zero_at_def)
+
 definition xor_oct_pair_rotor :: "bool \<times> bool \<times> bool \<Rightarrow> bool \<times> bool \<times> bool" where
   "xor_oct_pair_rotor p = (case p of (a,c,b) \<Rightarrow> (a \<noteq> b, c \<noteq> a, b \<noteq> c))"
 
@@ -233,7 +258,8 @@ ML \<open>
     xor_oct_padded_pair_zero_fringe
     xor_oct_padded_odd_zero_fringe xor_oct_padded_pair_right_support
     xor_oct_padded_pair_left_support
-    xor_oct_padded_odd_no_overflow xor_oct_pair_rotor_four xor_oct_pair_rotor_head};
+    xor_oct_padded_odd_no_overflow xor_oct_padded_pair_birth_bits xor_oct_padded_first_step_head
+    xor_oct_pair_rotor_four xor_oct_pair_rotor_head};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Padded rotor depends on an untrusted proof";
 \<close>

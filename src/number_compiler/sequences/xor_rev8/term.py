@@ -32,6 +32,7 @@ _LITERAL_ENDPOINTS = "xor_rev8_literal_endpoints"
 _ZERO_BAND_DIGITS = "xor_rev8_zero_band_digits"
 _CARTIER_ENDPOINTS = "xor_rev8_cartier_endpoints"
 _PADDED_PAIR_ENDPOINTS = "xor_rev8_padded_pair_endpoints"
+_PADDED_ENTRY_ADMISSIONS = "xor_rev8_padded_entry_admissions"
 _CONTACT_ENDPOINTS = "xor_rev8_contact_endpoints"
 _SPATIAL_FLAG = "NUMBER_COMPILER_ENABLE_XOR_REV8_SPATIAL"
 _PADDED_PAIR_FLAG = "NUMBER_COMPILER_ENABLE_XOR2_PADDED_PAIR"
@@ -125,14 +126,24 @@ class XorRev8Term:
             and self.query.index >= _MIN_CONTACT_TICKS
             and environ.get(_PADDED_PAIR_FLAG) == "1"
         ):
-            from .padded_pair import issue_padded_pair
+            from .padded_pair import PaddedEntrySource, issue_padded_pair
 
             width = (seed.bit_length() + 2) // 3
             try:
                 with ledger.reservation(self._scratch, nodes=width + 8):
-                    padded = issue_padded_pair(seed, self.query.max_state_bits, ledger)
+                    padded = issue_padded_pair(
+                        seed, self.query.max_state_bits, ledger, scratch=self._scratch
+                    )
                 if padded is not None:
                     ledger.reserve(self._owner, entries=1, nodes=padded.retained_nodes)
+                    try:
+                        if isinstance(padded, PaddedEntrySource):
+                            ledger.bump(_PADDED_ENTRY_ADMISSIONS)
+                    except BaseException:
+                        ledger.release(
+                            self._owner, entries=1, nodes=padded.retained_nodes
+                        )
+                        raise
                     self._issued = padded
             except BlockContextBudgetExceeded:
                 pass

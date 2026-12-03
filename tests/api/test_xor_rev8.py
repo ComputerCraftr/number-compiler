@@ -235,9 +235,175 @@ def test_guarded_padded_pair_refuses_bad_head(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_XOR2_PADDED_PAIR", "1")
-    seed = int("52" + "0" * 18, 8)
+    seed = int("7531246350605" + "0" * 22, 8)
     term = NumberCompiler(shared_cache=False).project(
         Xor2Rev8TermQuery(32, seed=seed, max_fallback_steps=0)
     )
     with pytest.raises(BlockContextBudgetExceeded, match="max-fallback-steps"):
         term.digit(0)
+
+
+@pytest.mark.parametrize(
+    ("head", "expected_width_change"), (("20", 1), ("521", -2), ("520", None))
+)
+def test_padded_pair_issues_two_step_normalized_successor_before_replay(
+    head: str, expected_width_change: int | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_XOR2_PADDED_PAIR", "1")
+    seed = int(head + "0" * 24, 8)
+    value = literal(seed, 2, 44)
+
+    def forbidden(*args: object, **kwargs: object) -> Never:
+        pytest.fail("padded source opened a literal physical row")
+
+    monkeypatch.setattr(XorRev8Term, "_literal", forbidden)
+    projected = NumberCompiler(shared_cache=False).project(
+        Xor2Rev8TermQuery(44, seed=seed, max_fallback_steps=0)
+    )
+    expected = format(value, "o")[::-1]
+    assert projected.read_digit_band(0, 40) == tuple(
+        map(int, expected.ljust(40, "0")[:40])
+    )
+    assert projected.materialize(max_bits=256) == value
+    metrics = projected.execution_metrics()
+    assert metrics is not None
+    work = dict(metrics.construction.xor_rev8_work or ())
+    assert work["padded_entry_admissions"] == 1
+    occupied = len(head.rstrip("0"))
+    assert work["padded_entry_rotor_columns"] == occupied + 1
+    assert work["padded_pair_source_digits"] == occupied
+    assert "literal_steps" not in work
+    result = literal(seed, 2, 2)
+    if expected_width_change is None:
+        assert result == 0
+    else:
+        assert (
+            len(format(result, "o")) == len(format(seed, "o")) + expected_width_change
+        )
+
+
+def test_padded_entry_refuses_unclosed_and_over_budget_successors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_XOR2_PADDED_PAIR", "1")
+    # The second row of this source has a head outside the closed rotor.
+    unclosed = int("7531246350605" + "0" * 22, 8)
+    request = Xor2Rev8TermQuery(32, seed=unclosed, max_fallback_steps=32)
+    projected = NumberCompiler(shared_cache=False).project(request)
+    assert projected.materialize(max_bits=512) == literal(unclosed, 2, 32)
+    metrics = projected.execution_metrics()
+    assert metrics is not None
+    work = dict(metrics.construction.xor_rev8_work or ())
+    assert work["literal_steps"] == 32
+    assert "padded_entry_admissions" not in work
+
+    # Source 20 gains one physical column after the second tick. The padded
+    # issuer must respect the original bit cap before any later shortcut.
+    grows = int("20" + "0" * 24, 8)
+    tight = Xor2Rev8TermQuery(
+        32, seed=grows, max_fallback_steps=0, max_state_bits=grows.bit_length()
+    )
+    with pytest.raises(BlockContextBudgetExceeded, match="fallback-steps"):
+        NumberCompiler(shared_cache=False).project(tight).read_digit_band(0, 2)
+
+
+def test_padded_entry_revalidates_successor_width_before_reuse(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.xor_rev8.padded_pair import PaddedEntrySource
+
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_XOR2_PADDED_PAIR", "1")
+    seed = int("20" + "0" * 24, 8)
+    projection = NumberCompiler(shared_cache=False).project(
+        Xor2Rev8TermQuery(44, seed=seed, max_fallback_steps=0)
+    )
+    projection.read_digit_band(0, 2)
+    assert isinstance(projection.payload, XorRev8TermPayload)
+    receipt: object = object.__getattribute__(projection.payload.term, "_issued")
+    assert isinstance(receipt, PaddedEntrySource)
+    successor = receipt.successor
+    assert successor is not None
+    width = successor.width
+    object.__setattr__(successor, "width", width + 1)
+    try:
+        with pytest.raises(ValueError, match="receipt binding changed"):
+            projection.read_digit_band(0, 2)
+    finally:
+        object.__setattr__(successor, "width", width)
+
+
+@pytest.mark.parametrize("limit", ("scratch", "publication"))
+def test_padded_entry_reservation_refusal_releases_work(
+    monkeypatch: pytest.MonkeyPatch, limit: str
+) -> None:
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_XOR2_PADDED_PAIR", "1")
+    seed = int("521" + "0" * 24, 8)
+    width = (seed.bit_length() + 2) // 3
+    compiler = (
+        NumberCompiler(max_context_nodes=width + 8, shared_cache=False)
+        if limit == "scratch"
+        else NumberCompiler(max_cache_entries=0, shared_cache=False)
+    )
+    projected = compiler.project(Xor2Rev8TermQuery(44, seed=seed, max_fallback_steps=0))
+    with pytest.raises(BlockContextBudgetExceeded, match="fallback-steps"):
+        projected.read_digit_band(0, 2)
+    assert isinstance(projected.payload, XorRev8TermPayload)
+    ledger = projected.payload.term.resource_ledger
+    assert ledger.counters.get("xor_rev8_padded_entry_admissions", 0) == 0
+    assert ledger.nodes == ledger.entries == 0
+    assert not any(row.accounting_delta for row in ledger.inventory())
+
+
+def test_padded_entry_huge_zero_gap_keeps_trimmed_source_binding(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_XOR2_PADDED_PAIR", "1")
+    padding = 100_000
+    seed = int("521" + "0" * padding, 8)
+    index = 10**80
+    # The source-owned successor uses the checked six-tick pair rotor.
+    expected = literal(seed, 2, 4 + (index - 4) % 6)
+    expected_width = (expected.bit_length() + 2) // 3
+    query = Xor2Rev8TermQuery(
+        index, seed=seed, max_fallback_steps=0, max_state_bits=3 * (padding + 4)
+    )
+    projection = NumberCompiler(shared_cache=False).project(query)
+    for start in (0, expected_width - 16):
+        assert projection.read_digit_band(start, 16) == tuple(
+            (expected >> (3 * i)) & 7 for i in range(start, start + 16)
+        )
+    metrics = projection.execution_metrics()
+    assert metrics is not None
+    work = dict(metrics.construction.xor_rev8_work or ())
+    assert work["padded_entry_admissions"] == 1
+    assert work["padded_pair_source_digits"] == 3
+    assert work["padded_entry_rotor_columns"] == 4
+    assert "literal_steps" not in work
+
+
+def test_padded_entry_counter_failure_rolls_back_publication(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_XOR2_PADDED_PAIR", "1")
+    seed = int("521" + "0" * 24, 8)
+    projection = NumberCompiler(shared_cache=False).project(
+        Xor2Rev8TermQuery(44, seed=seed, max_fallback_steps=0)
+    )
+    assert isinstance(projection.payload, XorRev8TermPayload)
+    term = projection.payload.term
+    ledger = term.resource_ledger
+    original = ledger.bump
+
+    def failed(name: str, value: int = 1) -> None:
+        if name == "xor_rev8_padded_entry_admissions":
+            raise RuntimeError("interrupted admission")
+        original(name, value)
+
+    monkeypatch.setattr(ledger, "bump", failed)
+    with pytest.raises(RuntimeError, match="interrupted admission"):
+        projection.read_digit_band(0, 2)
+    assert ledger.nodes == ledger.entries == 0
+    monkeypatch.setattr(ledger, "bump", original)
+    assert projection.read_digit_band(0, 2) == tuple(
+        (literal(seed, 2, 44) >> (3 * i)) & 7 for i in range(2)
+    )
