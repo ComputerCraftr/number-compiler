@@ -380,21 +380,24 @@ class PaddedFrontLaw:
                 port = self._port(source.begin, pair, leg.station)
                 frame = self._step(frame, port, ledger)
 
-        def digit(column: int) -> int:
-            if column < front + _WIDTH:
-                return frame[column - front]
-            station = source.stations[max(0, source.station_at_or_before(column))]
-            return piece(self.station, column - station)
-
-        if count < 32:
-            return tuple(
-                digit(column) for column in range(raw_start, raw_start + count)
-            )
-
         stop = raw_start + count
+        frame_end = front + _WIDTH
+        if stop <= frame_end:
+            return tuple(frame[raw_start - front : stop - front])
+
+        stations = source.stations
+        if count < 32 and isinstance(stations, tuple):
+
+            def digit(column: int) -> int:
+                if column < frame_end:
+                    return frame[column - front]
+                station = stations[max(0, bisect_right(stations, column) - 1)]
+                return piece(self.station, column - station)
+
+            return tuple(digit(column) for column in range(raw_start, stop))
+
         cursor = raw_start
         output = bytearray()
-        frame_end = front + _WIDTH
         if cursor < frame_end:
             end = min(stop, frame_end)
             output.extend(frame[cursor - front : end - front])
@@ -405,8 +408,8 @@ class PaddedFrontLaw:
         # intersecting fragment, filling intervening columns with background.
         index = source.station_at_or_before(cursor)
         index = max(0, index)
-        while cursor < stop and index < len(source.stations):
-            station = source.stations[index]
+        while cursor < stop and index < len(stations):
+            station = stations[index]
             station_end = station + len(self.station)
             if cursor < station:
                 end = min(stop, station)
