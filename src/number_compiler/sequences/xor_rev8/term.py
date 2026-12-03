@@ -31,6 +31,7 @@ _LITERAL_DIGIT_READS = "xor_rev8_literal_digit_reads"
 _LITERAL_ENDPOINTS = "xor_rev8_literal_endpoints"
 _ZERO_BAND_DIGITS = "xor_rev8_zero_band_digits"
 _CARTIER_ENDPOINTS = "xor_rev8_cartier_endpoints"
+_PADDED_PAIR_ENDPOINTS = "xor_rev8_padded_pair_endpoints"
 _CONTACT_ENDPOINTS = "xor_rev8_contact_endpoints"
 _SPATIAL_FLAG = "NUMBER_COMPILER_ENABLE_XOR_REV8_SPATIAL"
 _PADDED_PAIR_FLAG = "NUMBER_COMPILER_ENABLE_XOR2_PADDED_PAIR"
@@ -296,7 +297,14 @@ class XorRev8Term:
                     ),
                     8,
                 )
-                self.resource_ledger.bump(
-                    _CARTIER_ENDPOINTS if self._multiplier == 2 else _CONTACT_ENDPOINTS
-                )
+                if self._multiplier == 2:
+                    from .cartier import CartierSource
+
+                    self.resource_ledger.bump(
+                        _CARTIER_ENDPOINTS
+                        if isinstance(source, CartierSource)
+                        else _PADDED_PAIR_ENDPOINTS
+                    )
+                else:
+                    self.resource_ledger.bump(_CONTACT_ENDPOINTS)
                 return result
