@@ -22,9 +22,11 @@ proof (cases "n < 2")
 next
   case False
   then obtain k where n: "n = 2+k" by (metis le_add_diff_inverse not_less)
+  have displaced: "Suc (k mod 6) mod 6 = Suc k mod 6"
+    by (simp only: Suc_eq_plus1 mod_add_left_eq)
   show ?thesis
     unfolding n xor_chart_phase_def
-    by (simp add: mod_add_left_eq)
+    by (simp add: displaced)
 qed
 
 theorem xor_chart_physical_successor:
@@ -41,7 +43,7 @@ next
   have valid: "xor_chart_phase n < 8" by (rule xor_chart_phase_bound)
   show ?case
     using transitions[OF valid] Suc.IH
-    by (simp only: funpow_Suc_right Suc.IH xor_chart_phase_next)
+    by (simp only: funpow.simps comp_apply Suc.IH xor_chart_phase_next)
 qed
 
 ML \<open>
