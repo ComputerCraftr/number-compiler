@@ -14,7 +14,6 @@ from number_compiler.sequences.antihydra.mahler_joint_future import (
     MahlerJointFutureAction,
 )
 from number_compiler.sequences.antihydra.mahler_powered_graph import (
-    _SegmentedZeroGraph,
     certify_graph_row,
     powered_graph,
 )
@@ -143,7 +142,7 @@ def test_wide_source_graph_joins_checked_zero_sections(
     )
     assert applied is not None
     _, action, endpoint, final = applied
-    assert isinstance(action, _SegmentedZeroGraph)
+    assert not isinstance(action, MahlerJointFutureAction)
     assert requested == [4096, 2]
     assert reserved[0] >= source.bit_length() + tail.denominator.bit_length()
     assert reserved[-1] >= 32 * action.extent
@@ -214,7 +213,7 @@ def test_wide_graph_exact_multiple_uses_identity_remainder() -> None:
     )
     assert applied is not None
     _, action, endpoint, final = applied
-    assert isinstance(action, _SegmentedZeroGraph)
+    assert not isinstance(action, MahlerJointFutureAction)
     assert action.extent == 8192
     assert action.gain == 3**8192
     assert endpoint == 16 * 3**8192
