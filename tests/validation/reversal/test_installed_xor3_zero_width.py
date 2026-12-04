@@ -1,0 +1,53 @@
+"""Installed CLI zero-output width contraction controls."""
+
+import json
+import subprocess
+from pathlib import Path
+from typing import Literal
+
+import pytest
+
+from devtools.checks.installed_environment import installed_environment
+from tests.support.installed_wheel_fixture import console_command, installed_interpreter
+
+pytestmark = pytest.mark.validation
+
+
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_zero_width_contraction(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    seed = int("6512" * 256, 8)
+    env = installed_environment()
+    env["NUMBER_COMPILER_ENABLE_XOR_REV8_SPATIAL"] = "1"
+    result = subprocess.run(
+        console_command(
+            installed_interpreter(mode),
+            "xor3rev8",
+            "--seed",
+            str(seed),
+            "--nth",
+            "1",
+            "--no-value",
+            "--info",
+            "spatial.hermite",
+            "--info",
+            "metrics",
+            "--spatial-band-count",
+            "5",
+            "--format",
+            "json",
+        ),
+        env=env,
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=True,
+    )
+    info = json.loads(result.stdout)["info"]
+    assert info["spatial.hermite"]["coefficients"] == [0, 0]
+    work = dict(info["metrics"]["execution_metrics"]["construction"]["xor_rev8_work"])
+    assert work["width_zero_hits"] == 1
+    assert work["width_relation_nodes"] > 0
+    assert "spatial_leaf_actions" not in work

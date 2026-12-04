@@ -35,6 +35,18 @@ def advance_spatial_word(
     """Advance one actual row, including high carry and physical normalization."""
     if action.arena is not arena:
         raise ValueError("octal row action belongs to another arena")
+    node = arena.nodes[root]
+    if action.multiplier == 3 and node.kind == "REPEAT":
+        child = arena.nodes[node.child]
+        if child.length == 4 and tuple(
+            symbol_at(arena, node.child, i) for i in range(4)
+        ) == (2, 1, 5, 6):
+            from .width_relation import physical_next_width
+
+            width, head = physical_next_width(arena, root, scratch)
+            if (width, head) == (1, 0):
+                arena.ledger.bump("xor_rev8_width_zero_hits")
+                return arena.terminal(0)
     reflected_pairs = pair_reflected_word(arena, root, scratch)
     paired_products = action.multiplier == 93
     inlet = (0, 0) if paired_products else (0,)
