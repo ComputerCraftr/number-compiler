@@ -513,17 +513,11 @@ class AntihydraObservationOptions:
                 raise ValueError(
                     "arithmetic.continued-fraction requires a band N,CUT,WIDTH,ROWS"
                 )
-            exponent, cut, width, rows = band
-            if not (
-                1 <= width <= 128
-                and width <= cut <= exponent
-                and 1 <= rows
-                and exponent + rows - 1 <= 4096
-                and width * rows <= 4096
-            ):
-                raise ValueError(
-                    "continued-fraction band exceeds its coordinate limits"
-                )
+            from number_compiler.sequences.antihydra.mahler_continued_fraction import (
+                validate_band_coordinates,
+            )
+
+            validate_band_coordinates(*band)
         elif band is not None:
             raise ValueError(
                 "--continued-fraction-band requires arithmetic.continued-fraction"

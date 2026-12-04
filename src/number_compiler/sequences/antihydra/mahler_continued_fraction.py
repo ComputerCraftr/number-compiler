@@ -80,6 +80,18 @@ def _lift_multiplier(offset: int, precision: int) -> int:
     return DyadicUnitPhase.from_exponent(5, offset, precision).multiplier
 
 
+def validate_band_coordinates(exponent: int, cut: int, width: int, rows: int) -> None:
+    """Keep CLI admission consistent with the physical-band compiler."""
+    require_integer(exponent, "source exponent", 1)
+    if exponent.bit_length() > _MAX_BAND_COORDINATE_BITS:
+        raise ValueError("continued-fraction source exponent exceeds its bit budget")
+    require_integer(cut, "decimal cut", 1, exponent)
+    require_integer(width, "band width", 1, min(cut, 128))
+    require_integer(rows, "band rows", 1, _MAX_BAND_COEFFICIENTS)
+    if rows * width > _MAX_BAND_COEFFICIENTS or cut + rows - 1 > _MAX_BAND_PRECISION:
+        raise ValueError("continued-fraction band exceeds its finite source budget")
+
+
 def continued_fraction_band(
     exponent: int,
     cut: int,
@@ -91,14 +103,7 @@ def continued_fraction_band(
 ) -> dict[str, object]:
     """Project an exact ordered CF matrix from one certified physical band."""
     validate_cf_resources(ledger, shared_cache)
-    require_integer(exponent, "source exponent", 1)
-    if exponent.bit_length() > _MAX_BAND_COORDINATE_BITS:
-        raise ValueError("continued-fraction source exponent exceeds its bit budget")
-    require_integer(cut, "decimal cut", 1, exponent)
-    require_integer(width, "band width", 1, min(cut, 128))
-    require_integer(rows, "band rows", 1, _MAX_BAND_COEFFICIENTS)
-    if rows * width > _MAX_BAND_COEFFICIENTS or cut + rows - 1 > _MAX_BAND_PRECISION:
-        raise ValueError("continued-fraction band exceeds its finite source budget")
+    validate_band_coordinates(exponent, cut, width, rows)
     scratch = RunArithmeticWorkspace.for_ledger(ledger, "mahler-cf-band")
     scope: AbstractContextManager[CacheLease | None] = nullcontext()
     if shared_cache and (
