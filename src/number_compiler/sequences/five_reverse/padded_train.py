@@ -121,7 +121,9 @@ def issue_five_padded_train(
                 staircase = admit_staircase_slice(digits, mover, end, 0, ledger)
                 if staircase is not None:
                     pairs = ticks // 2
-                    word = bounded_ring_terminal(-pairs, ledger)
+                    word = bounded_ring_terminal(
+                        -pairs, ledger, inverse_checkpoint=True
+                    )
                     if word is None:
                         return None
                     verify_padded_edge(ledger)

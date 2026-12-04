@@ -115,17 +115,32 @@ def test_installed_five_staircase_digit_band(
     ring = "9876543210"
     seed = int(("512966670" + "3" * 40 + ring[3:] + ring * 59 + ring[:3] + "1")[::-1])
     start, count = 150, 14
-    for launch, ticks in ((console_command, 32), (module_command, 66)):
+    assert str(reverse_multiply_literal(seed, 66, 5))[::-1][150:164] == "23171614922317"
+    for launch, ticks in (
+        (console_command, 32),
+        (console_command, 64),
+        (module_command, 66),
+    ):
         construction, work = _installed_band(
             mode, launch, tmp_path, 5, seed, ticks, start, count
         )
-        if ticks == 32:
-            assert work["staircase_band_hits"] == 1
-            assert work["staircase_local_sheets"] <= 64
-            assert construction["source_image_publications"] == 0
-            assert construction["primitive_applications"] == 0
-        else:
-            assert "staircase_band_hits" not in work
+        assert work["staircase_band_hits"] == 1
+        assert work["staircase_local_sheets"] == (ticks if ticks <= 64 else 2)
+        assert work.get("staircase_checkpoint_hits", 0) == int(ticks > 64)
+        assert construction["source_image_publications"] == 0
+        assert construction["primitive_applications"] == 0
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_five_staircase_next_uncovered_band(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    ring = "9876543210"
+    seed = int(("512966670" + "3" * 40 + ring[3:] + ring * 59 + ring[:3] + "1")[::-1])
+    _, work = _installed_band(mode, module_command, tmp_path, 5, seed, 130, 150, 14)
+    assert "staircase_band_hits" not in work
+    assert "staircase_checkpoint_hits" not in work
 
 
 @pytest.mark.validation

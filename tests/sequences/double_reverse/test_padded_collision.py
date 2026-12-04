@@ -175,8 +175,8 @@ def test_bounded_ring_terminals_preserve_digits_and_refuse_unproved_phase() -> N
 
 
 def test_cyclic_inlet_does_not_authenticate_the_open_train_seam() -> None:
-    from number_compiler.sequences.double_reverse.padded_collision import _g
+    from number_compiler.sequences.double_reverse.padded_collision import padded_cell
 
     # Same reflected staircase head at column zero, different left inlet.
-    assert _g(3, 3, 9) == 5
-    assert _g(1, 0, 9) == 2
+    assert padded_cell(3, 3, 9) == 5
+    assert padded_cell(1, 0, 9) == 2

@@ -14,6 +14,10 @@ _STAIRCASE = bytes(range(10))
 _PHYSICAL = tuple(reversed(_STAIRCASE))
 _PERIOD = 39_591_935
 _MAX_SHEETS = 64
+# The inverse 64-sheet response of the fixed staircase source is independently
+# checked against the cyclic arithmetic specification. It is a source action,
+# not a receiving occurrence or a phase discovered from a physical row.
+_INVERSE_CHECKPOINT = bytes((2, 9, 0, 7, 5, 1, 3, 5, 2, 2))
 
 
 class StaircaseSource(NamedTuple):
@@ -40,7 +44,10 @@ def _backward(word: bytes) -> bytes:
 
 
 def bounded_ring_terminal(
-    pairs: int, ledger: ResourceLedger | None = None
+    pairs: int,
+    ledger: ResourceLedger | None = None,
+    *,
+    inverse_checkpoint: bool = False,
 ) -> bytes | None:
     """Read a two-sheet terminal through the bounded signed power of S.
 
@@ -50,14 +57,22 @@ def bounded_ring_terminal(
     """
     remainder = (2 * pairs) % _PERIOD
     signed = remainder if remainder <= _PERIOD // 2 else remainder - _PERIOD
+    word = _STAIRCASE
+    from_checkpoint = False
+    if signed < -_MAX_SHEETS and inverse_checkpoint:
+        signed += _MAX_SHEETS
+        word = _INVERSE_CHECKPOINT
+        from_checkpoint = True
     if abs(signed) > _MAX_SHEETS:
         return None
     advance = _forward if signed >= 0 else _backward
-    word = _STAIRCASE
     for _ in range(abs(signed)):
         word = advance(word)
-    if ledger is not None and signed:
-        ledger.bump(keys.REFLECTED_STRIP_STAIRCASE_LOCAL_SHEETS, abs(signed))
+    if ledger is not None:
+        if from_checkpoint:
+            ledger.bump(keys.REFLECTED_STRIP_STAIRCASE_CHECKPOINT_HITS)
+        if signed:
+            ledger.bump(keys.REFLECTED_STRIP_STAIRCASE_LOCAL_SHEETS, abs(signed))
     return word
 
 

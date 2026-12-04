@@ -87,6 +87,9 @@ REFLECTED_STRIP_STAIRCASE_ADMISSIONS: Final = "reflected_strip_staircase_admissi
 REFLECTED_STRIP_STAIRCASE_BAND_HITS: Final = "reflected_strip_staircase_band_hits"
 REFLECTED_STRIP_STAIRCASE_DIGIT_HITS: Final = "reflected_strip_staircase_digit_hits"
 REFLECTED_STRIP_STAIRCASE_LOCAL_SHEETS: Final = "reflected_strip_staircase_local_sheets"
+REFLECTED_STRIP_STAIRCASE_CHECKPOINT_HITS: Final = (
+    "reflected_strip_staircase_checkpoint_hits"
+)
 REFLECTED_STRIP_STAIRCASE_SOURCE_DIGITS: Final = (
     "reflected_strip_staircase_source_digits"
 )
