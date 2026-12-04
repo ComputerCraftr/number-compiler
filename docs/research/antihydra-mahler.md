@@ -437,8 +437,8 @@ update at the first F/0, which adds no physical tick.
 [`Antihydra_Source_Barrier.thy`](../../proofs/isabelle/families/antihydra/antihydra/Antihydra_Source_Barrier.thy)
 proves `source_bound_barrier_soundness` for a supplied valid barrier.
 `source_seven_all_time_barrier_exactly` is an equivalence: it does not construct
-the barrier. No accepted source-7 all-time certificate or source-reachable
-counterexample is currently present.
+the barrier. Source-7 non-halting remains an open research question. The
+shipped arithmetic and finite physical contracts have separate release checks.
 
 The rational affine chart format cannot certify this barrier. The checker
 requires both choices of the next quotient bit whenever their rational
@@ -558,10 +558,9 @@ evidence remains distinct from aggregate release validation.
 **Predicate separation:** all `7 ≤ x < 7.5` fail fractional safety within two
 steps, while the source-seven Antihydra ledgers at those steps are `0, 2, 4`.
 [The separation theory](../../proofs/isabelle/integration/antihydra_mahler/mahler_safety/Mahler_Safety_Ledger_Separation.thy)
-states this exact witness. Consequently `source_seven_not_Z` is neither a
-halting witness nor a non-halting certificate for Antihydra. Production
-certificate verification and its all-time source obligation remain unchanged.
-It also leaves open an all-future Z-safe tail joining a later centered state.
+states this exact witness. The lemma `source_seven_not_Z` concerns fractional
+safety. The all-time ledger question for source seven and the possibility of
+a Z-safe tail joining a later centered state remain open.
 
 **Conditional first failure.** For positive centered source `D`, suppose
 `D+t` is Z-safe at every tick with `0 ≤ t < 1/2`. On that same integer orbit

@@ -25,7 +25,7 @@ from number_compiler.api.observation_types import (
     OptionSpec,
     OptionValueKind,
 )
-from number_compiler.api.query_types import AntihydraTermQuery, AntihydraVerifyQuery
+from number_compiler.api.query_types import AntihydraTermQuery
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
 
 
@@ -65,14 +65,8 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
             "admit_antihydra",
             "observe_antihydra",
         ),
-        verify_query_type=AntihydraVerifyQuery,
-        verify_flag="verify_nonhalting",
-        verification=AdapterBinding(
-            "number_compiler.api.observation_adapters", "verify_antihydra"
-        ),
         description=(
-            "antihydra: --nth uses macro_returns_after_startup; term zero is the seed. "
-            "Certificate verification is a separate selector."
+            "antihydra: --nth selects an arithmetic return; term zero is the seed."
         ),
         views=family_observation_views(FamilyId.ANTIHYDRA),
         term_observation=ObservationValueBinding(

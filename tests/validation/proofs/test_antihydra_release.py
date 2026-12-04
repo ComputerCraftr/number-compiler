@@ -1,29 +1,14 @@
-"""Unweakened P0 gates: finite observations cannot substitute for these claims."""
+"""P0 checks for shipped Antihydra observation and payload contracts."""
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 import pytest
 
-from number_compiler.api.cli import main
 from number_compiler.resources.payload_audit import audit_registered_payloads
 from number_compiler.sequences.antihydra.observers import SpaceTimeProjection
 from number_compiler.sequences.antihydra.runtime import run
 
 pytestmark = pytest.mark.validation
-
-
-def test_source7_has_installed_cli_nonhalting_certificate(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    root = Path(__file__).resolve().parents[3]
-    certificate = root / "results" / "certificates" / "antihydra-source7.json"
-    assert certificate.is_file(), "P0: no accepted source-7 non-halting certificate"
-    assert main(["antihydra", "--verify-nonhalting", str(certificate)]) == 0
-    result = json.loads(capsys.readouterr().out)
-    assert result["nonhalting_certified"] is True
 
 
 def test_spacetime_reads_retained_powered_support_without_macro_rediscovery() -> None:

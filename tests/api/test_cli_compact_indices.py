@@ -116,7 +116,6 @@ def test_collatz_compact_index_uses_exact_terminal_cycle(
     (
         ("prime", ["--nth", "10"]),
         ("collatz", ["--events", "10"]),
-        ("antihydra", ["--verify-nonhalting", "certificate.json"]),
         ("prime", ["--nth-power10", "2"]),
     ),
 )
@@ -385,19 +384,6 @@ def test_index_budget_covers_explicit_event_coordinates() -> None:
                 "temporal.clock",
                 "--max-index-bits",
                 "2",
-            ]
-        )
-
-
-def test_verification_rejects_index_budget_as_a_term_option() -> None:
-    with pytest.raises(ValueError, match="term options"):
-        cli_requests.parse_request(
-            [
-                "antihydra",
-                "--verify-nonhalting",
-                "certificate.json",
-                "--max-index-bits",
-                "32",
             ]
         )
 

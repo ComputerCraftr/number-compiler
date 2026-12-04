@@ -47,8 +47,6 @@ def family_listing() -> tuple[str, ...]:
             lines.append(
                 f"  --{SelectorId.FIRST_PALINDROME.value} N (positive physical generations through N)"
             )
-        if spec.verify_flag is not None:
-            lines.append(f"  --{spec.verify_flag.replace('_', '-')} PATH")
     lines.append("  OEIS commands (case-insensitive):")
     for route in OEIS_COMMANDS.values():
         aliases = f" ({', '.join(route.aliases)})" if route.aliases else ""

@@ -29,7 +29,6 @@ number-compiler fermat --nth 5 --info number-theory.primality --info number-theo
 number-compiler mersenne --nth 131 --no-value --info number-theory.primality
 number-compiler collatz --events 20 --seed 27 --info arithmetic.hensel
 number-compiler collatz --events 20 --seed 27 --info safety.execution --format json
-number-compiler antihydra --verify-nonhalting PATH
 ```
 
 Use `number-compiler --list-families` to list the families. Family help
@@ -68,7 +67,7 @@ The registered controls below accompany the selectors and `--info` on the
 
 `--nth-power10 K` selects the exact index `10^K` for an integer `K ≥ 0`.
 `K=0` selects index 1. It is mutually exclusive with `--nth`, `--events`,
-`--first-palindrome-within` and certificate verification. `--max-index-bits` defaults to 1,000,000 and bounds
+and `--first-palindrome-within`. `--max-index-bits` defaults to 1,000,000 and bounds
 both explicit and power-of-ten indices before construction; invalid inputs or
 exhausted budgets exit 2. No expression or floating-point parser is involved.
 These selectors retain each family's index unit and do not imply cheap
@@ -750,9 +749,7 @@ discovery, but its demanded threshold construction still costs work.
 ## Exit status
 
 Exit codes are 0 for successful requests, 2 for invalid input or budget refusal,
-3 for requested information with UNKNOWN or unavailable status, and 1 for a
-rejected non-halting certificate. Certificate acceptance requires an actual
-checked certificate; a finite trace cannot supply it.
+and 3 for requested information with UNKNOWN or unavailable status.
 
 ## Decimal reverse/add availability
 
@@ -832,7 +829,8 @@ and the physical observations for the head, tape, and moves.
 The ordinary value is the total arithmetic state `H`. For example,
 `number-compiler antihydra --nth 0` prints `8`, and `--nth 1`, `--nth 2`
 and `--nth 3` print `12`, `18` and `27`. Each update is `floor(3H/2)`.
-The JSON index unit `macro_returns_after_startup` names the arithmetic index.
+The index is zero-based and agrees with `A386792`. The JSON index unit
+`macro_returns_after_startup` names this arithmetic index.
 A physical return at that index requires a live machine and a safe ledger
 through the requested prefix. [Arithmetic and ledger theorems](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Family_Iteration.thy)
 

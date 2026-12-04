@@ -333,12 +333,6 @@ def _add_family_options(
             action=UniqueValue,
             help="accelerated odd events; information-only query",
         )
-    if spec.verify_flag is not None:
-        selectors.add_argument(
-            "--" + spec.verify_flag.replace("_", "-"),
-            action=UniqueValue,
-            metavar="PATH",
-        )
     _add_information_option(groups[OptionGroup.OBSERVATIONS].add_argument, spec)
     for heading, declarations in options.items():
         for option in declarations:
@@ -591,11 +585,6 @@ def _request_from_args(
     spec = capabilities.get(selected_family)
     if spec is None:
         raise ValueError(f"unknown family: {args.family}")
-    certificate = (
-        None
-        if spec.verify_flag is None
-        else getattr(args, spec.verify_flag.replace("-", "_"), None)
-    )
     max_index_bits = require_integer(args.max_index_bits, "--max-index-bits", 1)
     event_token = getattr(args, "events", None)
     event_count = (
@@ -605,8 +594,6 @@ def _request_from_args(
     selector = (
         SelectorId.FIRST_PALINDROME
         if palindrome_token is not None
-        else SelectorId.VERIFY
-        if certificate is not None
         else SelectorId.EVENTS
         if event_count is not None
         else SelectorId.NTH
@@ -614,15 +601,13 @@ def _request_from_args(
     index_presentation = IndexPresentation()
     if palindrome_token is not None:
         index = bounded_index(palindrome_token, max_index_bits)
-    elif selector is SelectorId.VERIFY:
-        index = 0
     elif selector is SelectorId.EVENTS:
         if event_count is None:
             raise AssertionError("events selector lost its event count")
         index = event_count
     else:
         index, index_presentation = _nth_index(args, max_index_bits)
-    execution = _execution_query(args, selector, index, certificate, spec)
+    execution = _execution_query(args, selector, index, spec)
     observations = _observation_query(args, selector, spec)
     presentation = PresentationOptions(
         index=index_presentation,
@@ -667,14 +652,9 @@ def _execution_query(
     args: argparse.Namespace,
     selector: SelectorId,
     index: int,
-    certificate: str | None,
     spec: FamilySpec,
 ) -> ExecutionQuery:
     try:
-        if selector is SelectorId.VERIFY:
-            if certificate is None:
-                raise AssertionError("verify selector lost its certificate path")
-            return spec.build_verify_query(certificate)
         if selector is SelectorId.EVENTS:
             return spec.build_event_query(index, vars(args))
         if selector is SelectorId.FIRST_PALINDROME:

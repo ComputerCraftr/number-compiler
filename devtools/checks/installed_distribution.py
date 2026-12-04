@@ -287,14 +287,20 @@ def verify_wheel(
                 text=True,
             )
         _report_stage("installed-oeis:start")
-        from devtools.checks.installed_oeis import verify_installed_oeis
+        from devtools.checks.installed_oeis import (
+            oeis_installed_reference_cases,
+            verify_installed_oeis,
+        )
 
+        oeis_cases = oeis_installed_reference_cases(
+            comma_installed_reference_cases(repository_root())
+        )
         verify_installed_oeis(
             python,
             venv,
             work,
             environment,
-            comma_installed_reference_cases(repository_root()),
+            oeis_cases,
         )
         _report_stage("installed-oeis:complete")
         _report_stage("installed-smoke:start")
@@ -344,8 +350,11 @@ def verify_wheel(
                 / "tests/validation/antihydra"
                 / f"antihydra_{contract}_installed_fixture.py"
             )
+            arguments = [str(python), "-I", str(antihydra_fixture)]
+            if contract == "arithmetic":
+                arguments.append(json.dumps(oeis_cases["A386792"]))
             subprocess.run(
-                [str(python), "-I", str(antihydra_fixture)],
+                arguments,
                 cwd=work,
                 env=environment,
                 check=True,

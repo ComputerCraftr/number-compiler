@@ -6,7 +6,7 @@ Individual gates below describe the scope of their own checks.
 | Gate | Current disposition | Evidence or next requirement |
 | --- | --- | --- |
 | Python validation | The bounded release plan covers the complete Python collection on one release revision, including its ordered serial subset. | [Unit and exhaustive validation](development.md#unit-and-exhaustive-validation-suites) · [Dated exact-once diagnostic](sprints/week-of-2026-11-29/release-validation.md#established-results) |
-| P0 release assertions | The source-seven non-halting certificate remains an open release hold. | [Antihydra barrier and chart scope](research/antihydra-mahler.md#literal-and-barrier-boundary) · [Fermat and Mersenne scope](research/fermat-mersenne.md) |
+| P0 release assertions | P0 checks shipped contracts, including Antihydra retained space-time and payload admission. | [Antihydra P0 checks](../tests/validation/proofs/test_antihydra_release.py) · [Fermat and Mersenne scope](research/fermat-mersenne.md) |
 | Typing, lint, formatting and source policy | Release acceptance requires the pinned quality checks on the release source. | [Development checks](development.md#reproducible-release-commands) |
 | Documentation and dependencies | Release acceptance needs the catalog, local links and package dependencies checked on the release source. | [Development checks](development.md#reproducible-release-commands) |
 | Installed wheel and minimum Python | The admitted Comma artifact passed isolated wheel checks. Full acceptance also requires a current minimum-Python release check. | [Wheel gate](../devtools/cutovers/README.md) and [dated integration evidence](sprints/week-of-2026-11-15/november-20-performance-ports.md) |

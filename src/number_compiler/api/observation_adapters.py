@@ -29,14 +29,11 @@ from number_compiler.api.output_schema import (
     CollatzCarryBellmanPacket,
     JsonValue,
     ObservationPacket,
-    VerificationResult,
     observation_packet,
 )
 from number_compiler.api.query_types import (
-    AntihydraVerifyQuery,
     CollatzEventQuery,
     CollatzTermQuery,
-    ExecutionQuery,
     ReverseAddTermQuery,
 )
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
@@ -75,26 +72,6 @@ def _collatz_observation_kind(name: ObservationId) -> CollatzObservationKind:
         return _COLLATZ_OBSERVATION_KINDS[name]
     except KeyError as error:
         raise ValueError("unknown Collatz observation") from error
-
-
-def verify_antihydra(query: ExecutionQuery) -> VerificationResult:
-    from number_compiler.sequences.antihydra.certificate import verify_file
-
-    if type(query) is not AntihydraVerifyQuery:
-        raise TypeError("certificate adapter received a foreign query")
-    try:
-        verdict = verify_file(query.certificate)
-    except (ValueError, TypeError, OverflowError) as exc:
-        verdict = {
-            "nonhalting_certified": False,
-            "status": OutputStatus.REJECTED.value,
-            "reason": str(exc),
-        }
-    return VerificationResult(
-        verdict["nonhalting_certified"] is True,
-        json_integers(verdict),
-        "nonhalting certified",
-    )
 
 
 def _present_requested_coordinates(
@@ -967,5 +944,4 @@ __all__ = [
     "prepare_noop",
     "prepare_reverse",
     "observation_options",
-    "verify_antihydra",
 ]

@@ -13,10 +13,9 @@ from number_compiler.api.family_types import (
     PrepareObserver,
     ProjectionAdapter,
     ScalarValueAdapter,
-    VerificationAdapter,
 )
 from number_compiler.api.observation_types import ObservationId
-from number_compiler.api.query_types import ExecutionQuery, TermQuery
+from number_compiler.api.query_types import TermQuery
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
 
 
@@ -117,19 +116,3 @@ def resolve_observation_adapter(
         admit,
         observe,
     )
-
-
-def resolve_verification_adapter(query: ExecutionQuery) -> VerificationAdapter:
-    """Load the selected family's verifier for its exact typed query."""
-    spec = family_registry.family_spec(query.family)
-    if spec.verify_query_type is None or type(query) is not spec.verify_query_type:
-        raise TypeError("unsupported certificate verification query type")
-    binding = spec.verification
-    if binding is None:
-        raise ValueError("family has no certificate verifier")
-    verifier: object = getattr(import_module(binding.module), binding.attribute)
-    if not isinstance(
-        verifier, VerificationAdapter
-    ) or not _accepts_positional_arguments(verifier, 1):
-        raise TypeError("registered verifier has an incompatible interface")
-    return verifier

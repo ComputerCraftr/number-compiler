@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
@@ -28,21 +27,6 @@ def test_family_nth_json_has_the_canonical_envelope(
     }
 
 
-def test_registered_certificate_adapter_preserves_rejection_envelope(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    certificate = tmp_path / "invalid.json"
-    certificate.write_text("{}", encoding="utf-8")
-    assert (
-        main(["antihydra", "--verify-nonhalting", str(certificate), "--format", "json"])
-        == 1
-    )
-    packet = json.loads(capsys.readouterr().out)
-    assert packet["nonhalting_certified"] is False
-    assert packet["status"] == "rejected"
-    assert packet["reason"]
-
-
 def test_list_families_has_registry_units_and_no_term_execution(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -53,7 +37,6 @@ def test_list_families_has_registry_units_and_no_term_execution(
     lines = [line for line in captured.out.splitlines() if not line.startswith("  ")]
     assert len(lines) == len(CAPABILITIES)
     assert "--events E (accelerated_odd_events)" in captured.out
-    assert "--verify-nonhalting PATH" in captured.out
     for line, (name, capability) in zip(lines, CAPABILITIES.items(), strict=True):
         public_name = "comma" if name.value == "a367620" else name
         assert line == (

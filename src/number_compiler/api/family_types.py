@@ -47,7 +47,6 @@ from number_compiler.api.observation_types import (
 )
 from number_compiler.api.observation_views import VIEW_FLAGS, ObservationView, ViewSpec
 from number_compiler.api.query_types import (
-    AntihydraVerifyQuery,
     CollatzEventQuery,
     ExecutionQuery,
     QueryOptionError,
@@ -57,7 +56,7 @@ from number_compiler.api.query_types import (
 if TYPE_CHECKING:
     from number_compiler.api.cli_context import QueryContext
     from number_compiler.api.number_api import NumberCompiler, ProjectedNumberTerm
-    from number_compiler.api.output_schema import JsonValue, VerificationResult
+    from number_compiler.api.output_schema import JsonValue
 
 
 _OBSERVATION_OPTION_TYPES = (
@@ -191,11 +190,6 @@ class SizeBound(StrEnum):
     PRIME_UPPER = "prime_upper"
 
 
-@runtime_checkable
-class VerificationAdapter(Protocol):
-    def __call__(self, query: ExecutionQuery) -> VerificationResult: ...
-
-
 @dataclass(frozen=True, slots=True)
 class FamilySpec:
     capability: FamilyCapability
@@ -204,10 +198,6 @@ class FamilySpec:
     observation: ObservationAdapterBinding
     event_query_type: type[CollatzEventQuery] | None = None
     event_coordinate: str = "events"
-    verify_query_type: type[AntihydraVerifyQuery] | None = None
-    verify_coordinate: str = "certificate"
-    verify_flag: str | None = None
-    verification: AdapterBinding | None = None
     description: str | None = None
     term_observation: ObservationValueBinding | None = None
     event_observation: ObservationValueBinding | None = None
@@ -249,11 +239,6 @@ class FamilySpec:
             and self.event_query_type is not CollatzEventQuery
         ):
             raise TypeError("event queries must use the registered event query type")
-        if (
-            self.verify_query_type is not None
-            and self.verify_query_type is not AntihydraVerifyQuery
-        ):
-            raise TypeError("certificate queries must use the registered verifier type")
         if (
             self.candidate_bound is not None
             and type(self.candidate_bound) is not SizeBound
@@ -338,7 +323,7 @@ class FamilySpec:
             return self.unit
         if selector is SelectorId.EVENTS:
             return self.event_unit
-        return IndexUnit.CERTIFICATE if selector is SelectorId.VERIFY else None
+        return None
 
     @property
     def parameters(self) -> tuple[str, ...]:
@@ -378,7 +363,6 @@ class FamilySpec:
                 if field.name in {
                     "index",
                     self.event_coordinate,
-                    self.verify_coordinate,
                 }:
                     continue
                 default = (
@@ -487,14 +471,6 @@ class FamilySpec:
             raise TypeError("event query factory returned a different query type")
         return query
 
-    def build_verify_query(self, certificate: str) -> ExecutionQuery:
-        if self.verify_query_type is None:
-            raise ValueError("family does not support certificate verification")
-        query = self.verify_query_type(**{self.verify_coordinate: certificate})
-        if type(query) is not self.verify_query_type:
-            raise TypeError("verification query factory returned a different type")
-        return query
-
     def build_observations(
         self,
         selector: SelectorId,
@@ -596,22 +572,6 @@ class FamilySpec:
             if request.presentation.format is OutputFormat.SYMBOLIC:
                 raise ValueError("palindrome search requires value or JSON format")
             return
-        if request.selector is SelectorId.VERIFY:
-            allowed = {self.verify_flag, "format"}
-            if (
-                self.verify_flag is None
-                or request.observations.info
-                or request.presentation.no_value
-                or specified - allowed
-            ):
-                raise ValueError(
-                    "certificate verification cannot be combined with term options"
-                )
-            if request.presentation.format is OutputFormat.SYMBOLIC:
-                raise ValueError("certificate verification has no symbolic value")
-            if self.verification is None:
-                raise ValueError("family has no certificate verifier")
-            return
         info = set(request.observations.info)
         for minimum, information, error in self.information_minima:
             if request.index < minimum and info.intersection(information):
@@ -677,8 +637,6 @@ class FamilySpec:
     def option_flag(
         self, field_name: str, selector: SelectorId, specified: frozenset[str]
     ) -> str | None:
-        if field_name == "certificate" and self.verify_flag is not None:
-            return "--" + self.verify_flag.replace("_", "-")
         if field_name == "index":
             if selector is SelectorId.EVENTS:
                 return "--events"
@@ -829,5 +787,4 @@ __all__ = [
     "PrepareObserver",
     "ProjectionAdapter",
     "SizeBound",
-    "VerificationAdapter",
 ]

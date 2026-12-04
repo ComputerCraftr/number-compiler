@@ -32,7 +32,6 @@ from number_compiler.api.family_types import (
     PrepareObserver,
     ProjectionAdapter,
     SizeBound,
-    VerificationAdapter,
 )
 from number_compiler.api.five_reverse_registry import five_reverse_spec
 from number_compiler.api.matrix_contracts import (
@@ -751,6 +750,5 @@ __all__ = [
     "OptionSpec",
     "PrepareObserver",
     "ProjectionAdapter",
-    "VerificationAdapter",
     "family_spec",
 ]

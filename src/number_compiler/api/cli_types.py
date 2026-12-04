@@ -645,7 +645,6 @@ class QueryRequest:
             else None,
             SelectorId.NTH: spec.query_type,
             SelectorId.EVENTS: spec.event_query_type,
-            SelectorId.VERIFY: spec.verify_query_type,
         }.get(selector)
         if expected_query is None or type(self.execution) is not expected_query:
             raise TypeError("execution must match its registered exact query type")
@@ -671,10 +670,7 @@ class QueryRequest:
                 if selector is SelectorId.EVENTS
                 else spec.term_observation
             )
-            if (
-                selector in (SelectorId.VERIFY, SelectorId.FIRST_PALINDROME)
-                or binding is None
-            ):
+            if selector is SelectorId.FIRST_PALINDROME or binding is None:
                 raise ValueError("execution selector does not accept observations")
             if type(self.observations) is not binding.options_type:
                 raise TypeError("observations must match the registered option type")

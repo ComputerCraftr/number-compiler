@@ -27,7 +27,7 @@ def oeis_installed_reference_cases(
         "A008884": (0, 1, 63, 111),
         "A036447": (0, 1, 4, 8, 16),
         "A045539": (0, 1, 4, 8, 16),
-        "A386792": (0, 1, 5, 16),
+        "A386792": (*range(11), 16),
         "A400003": (1, 2, 3, 314),
     }
     cases: dict[str, tuple[tuple[int, int], ...]] = {}
@@ -43,10 +43,9 @@ def verify_installed_oeis(
     environment_root: Path,
     work: Path,
     process_environment: dict[str, str],
-    comma_cases: tuple[tuple[int, int], ...],
+    oeis_cases: dict[str, tuple[tuple[int, int], ...]],
 ) -> None:
     """Run exact fixture and entry point checks against an installed wheel."""
-    oeis_cases = oeis_installed_reference_cases(comma_cases)
     oeis_fixture = subprocess.run(
         [
             str(python),

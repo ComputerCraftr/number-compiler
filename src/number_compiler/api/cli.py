@@ -22,30 +22,11 @@ from number_compiler.api.query_types import (
     PrimeTermQuery,
     is_term_query,
 )
-from number_compiler.api.registry_adapters import (
-    resolve_scalar_value_adapter,
-    resolve_verification_adapter,
-)
+from number_compiler.api.registry_adapters import resolve_scalar_value_adapter
 from number_compiler.api.registry_cli import family_listing
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.contracts.unresolved_term import UnresolvedSequenceTerm
-
-
-def _verify(request: QueryRequest) -> int:
-    from number_compiler.api.json_output import json_integers
-
-    result = resolve_verification_adapter(request.execution)(request.execution)
-    if request.presentation.format is OutputFormat.JSON:
-        print(json.dumps(json_integers(result.packet), sort_keys=True))
-    else:
-        print(result.success_message if result.accepted else "certificate rejected")
-        if not result.accepted:
-            print(
-                json.dumps(json_integers(result.packet), sort_keys=True),
-                file=sys.stderr,
-            )
-    return 0 if result.accepted else 1
 
 
 def _unresolved_packet(
@@ -400,8 +381,6 @@ def main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
             return 0
         if isinstance(request, CommaEntryRequest):
             return execute_comma_entry(request, shared_cache=shared_cache)
-        if isinstance(request, QueryRequest) and request.selector is SelectorId.VERIFY:
-            return _verify(request)
         from number_compiler.api.json_output import json_integers
 
         if isinstance(request, OEISRequest):

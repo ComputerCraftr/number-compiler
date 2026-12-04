@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Literal, NotRequired, Required, TypeAlias, TypedDict
 
 JsonValue: TypeAlias = (
@@ -261,13 +260,6 @@ class PhysicalCollatzClockPacket(TypedDict):
 
 
 IndexValue: TypeAlias = int | dict[str, JsonValue]
-
-
-@dataclass(frozen=True, slots=True)
-class VerificationResult:
-    accepted: bool
-    packet: dict[str, JsonValue]
-    success_message: str
 
 
 class ObservationPacket(TypedDict):

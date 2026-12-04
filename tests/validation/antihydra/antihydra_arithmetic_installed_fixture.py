@@ -8,10 +8,11 @@ import subprocess
 import sys
 from hashlib import sha256
 from importlib.resources import files
+from itertools import pairwise
 from pathlib import Path
 
 
-def test_installed_contract() -> None:
+def check_installed_contract(rows: list[list[int]]) -> None:
     asset = files("number_compiler").joinpath("kernels/antihydra_arithmetic_v1.json")
     payload = asset.read_bytes()
     assert sha256(payload).hexdigest() == (
@@ -32,8 +33,7 @@ def test_installed_contract() -> None:
         [sys.executable, "-I", "-m", "number_compiler"],
         [str(Path(sys.executable).with_name("number-compiler"))],
     )
-    source = 8
-    for index in range(10):
+    for index, source in rows:
         for command in commands:
             process = subprocess.run(
                 command + ["antihydra", "--nth", str(index), "--format", "json"],
@@ -51,11 +51,11 @@ def test_installed_contract() -> None:
                 index,
                 str(source),
             )
-        excess, centered = source - 8, source - 1
-        next_source = 3 * source // 2
-        assert next_source - 8 == 3 * excess // 2 + 4
-        assert next_source - 1 == (3 * centered + 1) // 2
-        source = next_source
+    for (index, source), (next_index, next_source) in pairwise(rows):
+        if next_index == index + 1:
+            excess, centered = source - 8, source - 1
+            assert next_source - 8 == 3 * excess // 2 + 4
+            assert next_source - 1 == (3 * centered + 1) // 2
     # Blank startup, both parity branches, and the separately certified return.
     for index, h, ledger, left, right, head in (
         (0, 8, 0, 5, 6, 1),
@@ -108,4 +108,4 @@ def test_installed_contract() -> None:
 
 
 if __name__ == "__main__":
-    test_installed_contract()
+    check_installed_contract(json.loads(sys.argv[1]))
