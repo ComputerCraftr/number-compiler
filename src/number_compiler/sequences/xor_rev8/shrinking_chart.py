@@ -43,9 +43,9 @@ def issue_shrinking_chart(
     width = (seed.bit_length() + 2) // 3
     if width < 2:
         return None
-    a = [1 << (3 * i) for i in range(width)]
-    b = [mask << 1 for mask in a]
-    c = [mask << 2 for mask in a]
+    a: list[int] = [1 << (3 * i) for i in range(width)]
+    b: list[int] = [mask << 1 for mask in a]
+    c: list[int] = [mask << 2 for mask in a]
     ledger.bump(_SOURCE_DIGITS, width)
     ticks = 0
     while width > 1 and ticks < target:
