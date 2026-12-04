@@ -56,7 +56,15 @@ def test_installed_fixed_chart_and_unsettled_refusal(
     assert work["fixed_chart_checked_cells"] == 128
     assert "literal_steps" not in work
     rejected = subprocess.run(
-        console_command(python, "xor2rev8", "--seed", str(int("112", 8)), *options),
+        console_command(
+            python,
+            "xor2rev8",
+            "--seed",
+            str(int("112", 8)),
+            *options,
+            "--max-fallback-steps",
+            "0",
+        ),
         env=installed_environment(),
         cwd=tmp_path,
         capture_output=True,
