@@ -107,8 +107,11 @@ lemma xor_shrinking_trim_and_reflect:
 proof -
   have split: "digits = butlast digits @ [0]"
     using assms by (metis append_butlast_last_id)
-  show "xor_oct_trim digits = xor_oct_trim (butlast digits)"
-    unfolding split by (simp add: xor_oct_trim_append)
+  have "xor_oct_trim digits = xor_oct_trim (butlast digits @ [0])"
+    by (rule arg_cong[OF split])
+  also have "... = xor_oct_trim (butlast digits)"
+    by (simp add: xor_oct_trim_append xor_oct_trim_def)
+  finally show "xor_oct_trim digits = xor_oct_trim (butlast digits)" .
   then show "xor_oct_next_reflection digits =
       xor_oct_next_reflection (butlast digits)"
     by (simp add: xor_oct_next_reflection_def)

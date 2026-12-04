@@ -28,13 +28,19 @@ def test_source_linear_masks_match_literal_shrinking_prefixes() -> None:
 
 
 @pytest.mark.parametrize("index", (33, 39, 40))
-def test_requested_source_chart_with_limited_literal_budget(index: int) -> None:
+@pytest.mark.parametrize("fallback_steps", (0, 32))
+def test_requested_source_chart_with_limited_literal_budget(
+    index: int, fallback_steps: int
+) -> None:
     value = _LONG_SEED
     for _ in range(index):
         value = xor_oct_step(value, 2)
     term = XorRev8Term(
         Xor2Rev8TermQuery(
-            index=index, seed=_LONG_SEED, max_fallback_steps=32, max_state_bits=512
+            index=index,
+            seed=_LONG_SEED,
+            max_fallback_steps=fallback_steps,
+            max_state_bits=512,
         ),
         None,
         None,

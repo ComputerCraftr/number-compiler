@@ -282,7 +282,6 @@ class XorRev8Term:
             self._issued is None
             and self._multiplier == 2
             and self.query.index > self.query.max_fallback_steps
-            and self.query.max_fallback_steps
             and not direct_growth
         ):
             from .anchored_chart import issue_anchored_xor2
