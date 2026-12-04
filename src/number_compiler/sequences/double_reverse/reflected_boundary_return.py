@@ -765,6 +765,12 @@ class HermiteBandAction(SharedBandAction):
 
     __slots__ = ()
 
+    @property
+    def packed_transition_evaluations(self) -> int:
+        """Count actual packed successor evaluations for the checked graph."""
+        self._validate()
+        return 2 * self.checked_states
+
     def _project_phase(self, offset: int, position: int) -> BandPhaseProjection:
         from .hermite_band_graph import FIRST_INDEX, LAST_INDEX, OUTPUT_WIDTH
 

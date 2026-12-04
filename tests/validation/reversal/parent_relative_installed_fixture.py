@@ -377,6 +377,7 @@ def _selected_hermite_band(mode: str) -> None:
             action = parent.prepare_hermite_band()
             assert (action.checked_states, action.checked_edges) == (27924, 279240)
             assert action.projection_work[0] == 1440
+            assert action.packed_transition_evaluations == 55848
         with (
             action,
             patch.object(
