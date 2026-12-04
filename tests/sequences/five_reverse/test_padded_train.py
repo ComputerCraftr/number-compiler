@@ -1,11 +1,17 @@
 """Physical checks for the two admitted phases of the five-reversal train."""
 
 from dataclasses import replace
+from itertools import product
 from typing import Never
 
 import pytest
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.sequences.five_reverse.padded_edge import (
+    five_padded_cell,
+    five_stage_port,
+    join_five_stage_ports,
+)
 from number_compiler.sequences.five_reverse.term import FiveReverseTerm
 
 
@@ -33,6 +39,31 @@ def _literal(seed: int, ticks: int) -> tuple[tuple[int, ...], int]:
 
 def _forbid(*args: object, **kwargs: object) -> Never:
     pytest.fail("the protected band executed a full row")
+
+
+def test_joined_stage_ports_retain_both_carries_and_physical_offset() -> None:
+    for a, b, c in product(range(10), repeat=3):
+        left, right = five_stage_port(a, b), five_stage_port(b, c)
+        joined = join_five_stage_ports(left, right)
+        assert left.inlet == 5 * (a % 2)
+        assert left.outlet == b // 2
+        assert right.inlet == 5 * (b % 2)
+        assert right.outlet == c // 2
+        assert joined.second_inlet == 5 * (right.digit % 2)
+        assert joined.second_outlet == left.digit // 2
+        assert joined.digit == five_padded_cell(a, b, c)
+
+
+def test_join_rejects_different_physical_seam_with_equal_stage_digit() -> None:
+    left = five_stage_port(1, 4)
+    proper = five_stage_port(4, 9)
+    foreign = five_stage_port(2, 9)
+    assert proper.digit == foreign.digit
+    assert join_five_stage_ports(left, proper).digit == 3
+    with pytest.raises(ValueError, match="stage seam"):
+        join_five_stage_ports(left, foreign)
+    with pytest.raises(ValueError, match="stage seam"):
+        join_five_stage_ports(left, proper._replace(outlet=0))
 
 
 @pytest.mark.parametrize(("gap", "high"), ((0, "1"), (2, "8")))

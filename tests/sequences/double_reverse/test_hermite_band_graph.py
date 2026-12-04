@@ -111,10 +111,24 @@ def test_equal_bounded_output_does_not_authorize_the_next_outer_cut() -> None:
     right = bytearray(CONTEXT)
     left[28:34] = bytes((5, 8, 3, 8, 0, 6))
     right[28:34] = bytes((5, 8, 3, 8, 2, 6))
-    # The admitted observations end at index 29. The next outer pair can
+    # The admitted observations end at index 30. The next outer pair can
     # distinguish two words even when every issued output agrees.
     assert ordered_boundary_observation(
         0, bytes(left), (0, 0, 1, 1)
     ) == ordered_boundary_observation(0, bytes(right), (0, 0, 1, 1))
     assert (left[31], left[32]) == (8, 0)
     assert (right[31], right[32]) == (8, 2)
+    assert left[32] // 5 == right[32] // 5
+
+
+def test_equal_joined_support_does_not_authorize_a_later_carry() -> None:
+    left = bytearray(CONTEXT)
+    right = bytearray(CONTEXT)
+    left[33:35] = bytes((6, 8))
+    right[33:35] = bytes((6, 1))
+    assert ordered_boundary_observation(
+        0, bytes(left), (0, 0, 1, 1)
+    ) == ordered_boundary_observation(0, bytes(right), (0, 0, 1, 1))
+    assert (left[33], left[34]) == (6, 8)
+    assert (right[33], right[34]) == (6, 1)
+    assert left[34] // 5 != right[34] // 5

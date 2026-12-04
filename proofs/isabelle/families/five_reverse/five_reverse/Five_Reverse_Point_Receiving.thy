@@ -120,6 +120,18 @@ definition five_point_stencil :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Righ
   "five_point_stencil a b c =
     5*((5*(b mod 2)+c div 2) mod 2) + (5*(a mod 2)+b div 2) div 2"
 
+definition five_stage_digit :: "nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "five_stage_digit a b = 5 * (a mod 2) + b div 2"
+
+lemma five_point_stencil_stage_join:
+  "five_point_stencil a b c =
+    5 * (five_stage_digit b c mod 2) + five_stage_digit a b div 2"
+  by (simp add: five_point_stencil_def five_stage_digit_def)
+
+lemma five_stage_equal_digit_different_seam:
+  "five_stage_digit 4 9 = five_stage_digit 2 9 \<and> (4::nat) \<noteq> 2"
+  by (simp add: five_stage_digit_def)
+
 lemma five_point_two_projection:
   assumes dec: "reflected_decimal word"
     and border: "five_point_border (reflected_padded_source word 0) (reflected_padded_source word 1)"
@@ -158,6 +170,19 @@ proof -
     by (simp add: five_point_two_projection[OF dec border trim] reflected_M_digit_def
       reflected_E_digit_def reflected_previous_def five_point_stencil_def add.commute numeral_2_eq_2)
 qed
+
+theorem five_point_two_stages_physical:
+  assumes dec: "reflected_decimal word"
+    and border: "five_point_border (reflected_padded_source word 0) (reflected_padded_source word 1)"
+    and positive: "j>0" and inside: "j+t\<ge>2"
+    and trim: "t=five_point_trim (reflected_padded_source word 0) (reflected_padded_source word 1)"
+  shows "reflected_padded_source (five_point_two_word word) j =
+    5 * (five_stage_digit (reflected_padded_source word (j+t-1))
+      (reflected_padded_source word (j+t)) mod 2) +
+    five_stage_digit (reflected_padded_source word (j+t-2))
+      (reflected_padded_source word (j+t-1)) div 2"
+  using five_point_two_interior[OF dec border positive inside trim]
+  by (simp add: five_point_stencil_stage_join)
 
 
 lemma five_point_has_canonical_word:
@@ -719,6 +744,8 @@ qed
 
 ML \<open>
   val checked = @{thms five_point_image_exact five_point_image_low_border five_point_width_transport
+     five_point_stencil_stage_join five_stage_equal_digit_different_seam
+     five_point_two_stages_physical
      five_point_table_checked five_point_equal_digit_distinct_outgoing_seams
      five_point_receive_physical_digit five_point_window_admitted five_point_window_digit five_point_budget};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)

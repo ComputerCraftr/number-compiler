@@ -1,5 +1,7 @@
 """The five-reversal units edge and the shared physical padded chart."""
 
+from typing import NamedTuple
+
 from number_compiler.arithmetic.automata.padded_contacts import (
     CLEAR,
     digit_word,
@@ -13,6 +15,46 @@ def _reflected_digit(left: int, here: int) -> int:
     return 5 * (left % 2) + here // 2
 
 
+class FiveStagePort(NamedTuple):
+    """One reflected first-stage digit with its source and physical carries."""
+
+    left: int
+    right: int
+    inlet: int
+    outlet: int
+    digit: int
+
+
+class FivePairedStage(NamedTuple):
+    """Two adjacent first-stage ports and their ordered second-stage output."""
+
+    left: FiveStagePort
+    right: FiveStagePort
+    second_inlet: int
+    second_outlet: int
+    digit: int
+
+
+def five_stage_port(left: int, right: int) -> FiveStagePort:
+    """Issue the exact intermediate digit from an ordered decimal pair."""
+    if not 0 <= left < 10 or not 0 <= right < 10:
+        raise ValueError("five-reversal stage requires decimal digits")
+    inlet, outlet = 5 * (left % 2), right // 2
+    return FiveStagePort(left, right, inlet, outlet, inlet + outlet)
+
+
+def join_five_stage_ports(left: FiveStagePort, right: FiveStagePort) -> FivePairedStage:
+    """Join adjacent first-stage ports without losing their source seam."""
+    if (
+        left != five_stage_port(left.left, left.right)
+        or right != five_stage_port(right.left, right.right)
+        or left.right != right.left
+    ):
+        raise ValueError("five-reversal intermediate stage seam differs")
+    inlet, outlet = 5 * (right.digit % 2), left.digit // 2
+    return FivePairedStage(left, right, inlet, outlet, inlet + outlet)
+
+
 def five_padded_cell(a: int, b: int, c: int) -> int:
     """Apply two physical ticks with a one-column shift in the raw chart.
 
@@ -23,7 +65,9 @@ def five_padded_cell(a: int, b: int, c: int) -> int:
     units position, even when the following multiplication writes zero
     there. Zero extension keeps the same local rule outside both ends.
     """
-    return 5 * (_reflected_digit(b, c) % 2) + _reflected_digit(a, b) // 2
+    left = 5 * (a % 2) + b // 2
+    right = 5 * (b % 2) + c // 2
+    return 5 * (right % 2) + left // 2
 
 
 FIVE_PADDED_EDGE_PHASES = tuple(
@@ -64,9 +108,17 @@ def verify_padded_edge(ledger: ResourceLedger) -> None:
         for repeats in (0, 1):
             source = before + _WAKE * repeats + CLEAR * 4
             receiver = bytes(shift) + after + _WAKE * (repeats + wraps)
-            require_padded_word(
-                padded_sheet(source, five_padded_cell, ledger, exterior=0), receiver
-            )
+            output = padded_sheet(source, five_padded_cell, ledger, exterior=0)
+            # Authenticate the overlapping one-column intermediate seam at
+            # the physical trim, before retaining the source action.
+            probe = shift + 2
+            left = five_stage_port(source[probe - 2], source[probe - 1])
+            right = five_stage_port(source[probe - 1], source[probe])
+            if join_five_stage_ports(left, right).digit != output[probe]:
+                raise ArithmeticError(
+                    "five-reversal stage port lost its physical offset"
+                )
+            require_padded_word(output, receiver)
         # After a nonempty wake, inserting a full motif preserves the
         # two previous digits needed by the stencil. The receiving insertion
         # lies inside its final motif, two columns before the old wake end.
