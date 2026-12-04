@@ -17,5 +17,5 @@ def test_installed_arithmetic_contract_and_cli(mode: Literal["native", "pure"]) 
     run_installed_wheel_fixture(
         Path(__file__).with_name("antihydra_arithmetic_installed_fixture.py"),
         mode,
-        json.dumps(oeis_rows("A386792")[:11]),
+        input_text=json.dumps(oeis_rows("A386792")[:11]),
     )

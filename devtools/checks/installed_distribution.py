@@ -350,11 +350,11 @@ def verify_wheel(
                 / "tests/validation/antihydra"
                 / f"antihydra_{contract}_installed_fixture.py"
             )
-            arguments = [str(python), "-I", str(antihydra_fixture)]
-            if contract == "arithmetic":
-                arguments.append(json.dumps(oeis_cases["A386792"]))
             subprocess.run(
-                arguments,
+                [str(python), "-I", str(antihydra_fixture)],
+                input=json.dumps(oeis_cases["A386792"])
+                if contract == "arithmetic"
+                else None,
                 cwd=work,
                 env=environment,
                 check=True,

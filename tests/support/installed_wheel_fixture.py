@@ -47,11 +47,16 @@ def fixture_command(interpreter: str, fixture: Path, *args: str) -> list[str]:
 
 
 def run_installed_wheel_fixture(
-    fixture: Path, mode: Literal["native", "pure"], *args: str
+    fixture: Path,
+    mode: Literal["native", "pure"],
+    *args: str,
+    input_text: str | None = None,
 ) -> None:
     installed = installed_interpreter(mode)
     subprocess.run(
         fixture_command(installed, fixture, mode, *args),
         env=installed_environment(),
+        input=input_text,
+        text=True,
         check=True,
     )

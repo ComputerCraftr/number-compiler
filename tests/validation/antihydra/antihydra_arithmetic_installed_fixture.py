@@ -108,4 +108,4 @@ def check_installed_contract(rows: list[list[int]]) -> None:
 
 
 if __name__ == "__main__":
-    check_installed_contract(json.loads(sys.argv[1]))
+    check_installed_contract(json.load(sys.stdin))
