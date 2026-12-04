@@ -295,8 +295,20 @@ class XorRev8Term:
                     ledger,
                     self._scratch,
                     self._owner,
+                    self.query.index,
                 )
-                if anchored is not None:
+                if type(anchored) is int:
+                    try:
+                        ledger.bump("xor_rev8_shrinking_chart_materializations")
+                    except BaseException:
+                        ledger.release(
+                            self._owner,
+                            entries=1,
+                            nodes=max(1, (anchored.bit_length() + 63) // 64),
+                        )
+                        raise
+                    self._value = anchored
+                elif anchored is not None:
                     try:
                         ledger.bump(_CHART_ENTRY_ADMISSIONS)
                     except BaseException:

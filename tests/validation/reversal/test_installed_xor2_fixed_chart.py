@@ -169,3 +169,62 @@ def test_installed_bounded_source_entry(
     assert work["chart_entry_admissions"] == 1
     assert 0 < work["chart_entry_steps"] <= 32
     assert work["chart_entry_digits"] > 0
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+@pytest.mark.parametrize("index", (33, 40, 2**4096 + 17))
+def test_installed_source_linear_shrinking_chart(
+    mode: Literal["native", "pure"], index: int, tmp_path: Path
+) -> None:
+    seed = int("1303632136535276276500127305327322741231012426405227231700542770", 8)
+    if index < 100:
+        value = seed
+        for _ in range(index):
+            value = xor_oct_step(value, 2)
+        expected = "".join(str((value >> (3 * i)) & 7) for i in range(24))
+    else:
+        expected = "505421636674363666667420"[::-1]
+    result = subprocess.run(
+        console_command(
+            installed_interpreter(mode),
+            "xor2rev8",
+            "--seed",
+            str(seed),
+            "--nth",
+            str(index),
+            "--max-index-bits",
+            "5000",
+            "--max-fallback-steps",
+            "32",
+            "--max-state-bits",
+            "512",
+            "--no-value",
+            "--info",
+            "spatial.digit-band",
+            "--info",
+            "metrics",
+            "--spatial-band-count",
+            "24",
+            "--format",
+            "json",
+        ),
+        env=installed_environment(),
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=True,
+    )
+    work = assert_xor_band_work(result.stdout, expected)
+    checked_ticks = min(index, 40)
+    assert work["shrinking_chart_ticks"] == checked_ticks
+    assert work["shrinking_chart_boundary_checks"] == 4 * checked_ticks
+    assert work["shrinking_chart_linear_cells"] > 0
+    assert work["shrinking_chart_trim_checks"] >= checked_ticks
+    assert work["shrinking_chart_output_bits"] > 0
+    assert "literal_steps" not in work
+    if index < 100:
+        assert work["shrinking_chart_materializations"] == 1
+    else:
+        assert work["chart_entry_admissions"] == 1
