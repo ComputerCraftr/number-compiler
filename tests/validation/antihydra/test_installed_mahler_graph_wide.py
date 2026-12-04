@@ -1,6 +1,5 @@
 """Installed graph requests preserve source and fractional admission."""
 
-import json
 import subprocess
 from pathlib import Path
 from typing import Literal
@@ -8,6 +7,10 @@ from typing import Literal
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
+from tests.sequences.antihydra.support.mahler_graph_cli import (
+    WIDE_GRAPH_ARGS,
+    assert_wide_graph_source_refusal,
+)
 from tests.support.installed_wheel_fixture import console_command, installed_interpreter
 
 
@@ -16,25 +19,9 @@ from tests.support.installed_wheel_fixture import console_command, installed_int
 def test_installed_wide_graph_refuses_uncovered_source(
     mode: Literal["native", "pure"], tmp_path: Path
 ) -> None:
-    args = [
-        "antihydra",
-        "--nth",
-        "0",
-        "--no-value",
-        "--format",
-        "json",
-        "--info",
-        "temporal.macro",
-        "--temporal-macro-kind",
-        "graph-action",
-        "--fractional-tail",
-        f"1/{1 << 4103}",
-        "--temporal-macro-copies",
-        "2049",
-    ]
     python = installed_interpreter(mode)
     result = subprocess.run(
-        console_command(python, *args),
+        console_command(python, *WIDE_GRAPH_ARGS),
         env=installed_environment(),
         cwd=tmp_path,
         capture_output=True,
@@ -43,13 +30,10 @@ def test_installed_wide_graph_refuses_uncovered_source(
         check=False,
     )
     assert result.returncode == 3
-    packet = json.loads(result.stdout)
-    action = packet["info"]["temporal.macro"]["views"]["graph-action"]
-    assert action["status"] == "unavailable"
-    assert action["value"]["requested_copies"] == 2049
+    assert_wide_graph_source_refusal(result.stdout)
 
     refused = subprocess.run(
-        console_command(python, *args, "--max-observer-terms", "4096"),
+        console_command(python, *WIDE_GRAPH_ARGS, "--max-observer-terms", "4096"),
         env=installed_environment(),
         cwd=tmp_path,
         capture_output=True,

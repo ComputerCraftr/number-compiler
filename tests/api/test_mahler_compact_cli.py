@@ -14,6 +14,10 @@ from number_compiler.resources.process_cache import (
     temporary_process_cache,
 )
 from number_compiler.sequences.antihydra.runtime import ArithmeticResult
+from tests.sequences.antihydra.support.mahler_graph_cli import (
+    WIDE_GRAPH_ARGS,
+    assert_wide_graph_source_refusal,
+)
 from tests.sequences.antihydra.support.mahler_harmonic_reference import mapping
 
 _BASE = ["antihydra", "--no-value", "--format", "json"]
@@ -25,24 +29,8 @@ _CF = ["--info", "arithmetic.continued-fraction"]
 def test_graph_action_accepts_a_wide_fraction_and_refuses_uncovered_source(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    tail = f"1/{1 << 4103}"
-    status = main(
-        [
-            *_BASE,
-            "--nth",
-            "0",
-            *_GRAPH,
-            "--fractional-tail",
-            tail,
-            "--temporal-macro-copies",
-            "2049",
-        ]
-    )
-    assert status == 3
-    packet = json.loads(capsys.readouterr().out)
-    graph = packet["info"]["temporal.macro"]["views"]["graph-action"]
-    assert graph["status"] == "unavailable"
-    assert graph["value"]["requested_copies"] == 2049
+    assert main(list(WIDE_GRAPH_ARGS)) == 3
+    assert_wide_graph_source_refusal(capsys.readouterr().out)
 
 
 def test_wide_fraction_keeps_finite_view_precision_bound() -> None:
