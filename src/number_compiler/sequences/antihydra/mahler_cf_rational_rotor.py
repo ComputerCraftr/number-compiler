@@ -2,19 +2,25 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from math import gcd
 from typing import TYPE_CHECKING, cast
 
 from number_compiler.arithmetic.contracts.input_validation import is_exact_integer_tuple
 from number_compiler.arithmetic.fields.ordered_matrix import append_decimal_value
+from number_compiler.sequences.antihydra.mahler_cf_dyadic_inlet import SettledPow5Inlet
 
 if TYPE_CHECKING:
     from number_compiler.arithmetic.fields.ordered_matrix import MatrixEntries
 
 
-def _physical_residue(exponent: int, cut: int) -> int:
-    phase = (exponent - cut) % (1 << max(0, cut - 2))
-    return int(5**cut) * pow(5, phase, 1 << cut)
+@dataclass(frozen=True, slots=True)
+class RotorPrefix:
+    matrix: MatrixEntries
+    matched_rows: int
+    opened_rows: int
+    matrix_joins: int
+    report: dict[str, object]
 
 
 def validate_rotor(
@@ -94,6 +100,41 @@ def _first_signed_exit(
     return min(rows, rows - first_matching_h), probes
 
 
+def _issued_period_product(
+    source: SettledPow5Inlet, width: int, rows: int, modulus: int
+) -> tuple[MatrixEntries, int, int] | None:
+    """Use a checked half return of the same source as the rational drive."""
+    from number_compiler.arithmetic.fields.morphism_core import (
+        binary_power_composition_count,
+    )
+
+    if source.cut == width == 4 and rows >= 16:
+        from .mahler_cf_relative_cut4 import cut4_action
+
+        matrix, joins = cut4_action(source.exponent, rows, modulus)
+        return matrix, 0, joins
+
+    if source.cut < 8 or modulus != 25:
+        return None
+    copies, tail = divmod(rows, source.period)
+    acquired = source.period // 2
+    joins_bound = binary_power_composition_count(copies) + bool(tail) + 4
+    if copies < 2 or 4 * joins_bound > (rows - acquired) * width:
+        return None
+
+    from number_compiler.arithmetic.fields.ordered_matrix import Matrix2
+
+    from .mahler_pow5_digit_receiver import Pow5DigitReceiver
+
+    complete, partial, lift_joins = Pow5DigitReceiver.settled_mod25_inlet(
+        source, width, tail
+    )
+    result, power_joins = Matrix2(complete, modulus).power_with_work(copies)
+    if tail:
+        result = result.multiply(Matrix2(partial, modulus))
+    return result.entries, acquired, lift_joins + power_joins + bool(tail)
+
+
 def guarded_rotor_prefix(
     exponent: int,
     cut: int,
@@ -101,7 +142,9 @@ def guarded_rotor_prefix(
     rows: int,
     modulus: int,
     request: tuple[int, int, int, int, int],
-) -> tuple[MatrixEntries, int, dict[str, object]] | None:
+    *,
+    use_return: bool = False,
+) -> RotorPrefix | None:
     """Use an exact finite matching drive, stopping at the first digit exit.
 
     The source issuer fixes 5**exponent. The phase is only an externally
@@ -110,10 +153,11 @@ def guarded_rotor_prefix(
     initial, denominator, inner_cut, inner_width, span = validate_rotor(
         request, cut, width, rows
     )
+    source = SettledPow5Inlet(exponent, cut)
     decimal = 10**inner_cut
-    physical_start = _physical_residue(exponent, inner_cut)
+    physical_start = source.decimal_cut(inner_cut)
     steps = span - 1
-    physical_end = _physical_residue(exponent + steps, inner_cut)
+    physical_end = source.decimal_cut(inner_cut, steps)
     end_phase = initial * pow(5, steps, denominator) % denominator
     left = denominator * physical_start - decimal * initial
     right = denominator * physical_end - decimal * end_phase
@@ -138,30 +182,25 @@ def guarded_rotor_prefix(
         )
     )
 
-    state = pow(5, (exponent - cut) % (1 << (cut - 2)), 1 << cut)
-    mask = (1 << cut) - 1
-    scale = 5**width
-    discard = cut - width
-    lower_width = inner_cut - inner_width - discard
-    upper_width = width - inner_width - lower_width
-    lower_place = 10**lower_width
-    rotor_place = 10**inner_width
-    upper_place = rotor_place * lower_place
-    rotor = initial
-    prefix: MatrixEntries = (1, 0, 0, 1)
-    for _ in range(first_exit):
-        digit = rotor_place * rotor // denominator
-        physical = state * scale >> discard
-        upper = physical // upper_place
-        lower = physical % lower_place
-        if upper_width:
-            prefix = append_decimal_value(upper, 10 ** (upper_width - 1), prefix)
-        prefix = append_decimal_value(digit, 10 ** (inner_width - 1), prefix)
-        if lower_width:
-            prefix = append_decimal_value(lower, 10 ** (lower_width - 1), prefix)
-        prefix = cast("MatrixEntries", tuple(value % modulus for value in prefix))
-        state = 5 * state & mask
-        rotor = 5 * rotor % denominator
+    action = (
+        _issued_period_product(source, width, first_exit, modulus)
+        if use_return
+        else None
+    )
+    if action is None:
+        prefix = _zip_rows(
+            source,
+            width,
+            first_exit,
+            modulus,
+            initial,
+            denominator,
+            inner_cut,
+            inner_width,
+        )
+        opened_rows, joins = first_exit, 0
+    else:
+        prefix, opened_rows, joins = action
     metadata: dict[str, object] = {
         "initial_phase": [initial, denominator],
         "cut": inner_cut,
@@ -175,4 +214,41 @@ def guarded_rotor_prefix(
         "physical_digits": rows * width - first_exit * inner_width,
         "threshold_probes": threshold_probes,
     }
-    return prefix, first_exit, metadata
+    return RotorPrefix(prefix, first_exit, opened_rows, joins, metadata)
+
+
+def _zip_rows(
+    source: SettledPow5Inlet,
+    width: int,
+    rows: int,
+    modulus: int,
+    initial: int,
+    denominator: int,
+    inner_cut: int,
+    inner_width: int,
+) -> MatrixEntries:
+    state = source.unit
+    mask = (1 << source.cut) - 1
+    scale = 5**width
+    discard = source.cut - width
+    lower_width = inner_cut - inner_width - discard
+    upper_width = width - inner_width - lower_width
+    lower_place = 10**lower_width
+    rotor_place = 10**inner_width
+    upper_place = rotor_place * lower_place
+    rotor = initial
+    prefix: MatrixEntries = (1, 0, 0, 1)
+    for _ in range(rows):
+        digit = rotor_place * rotor // denominator
+        physical = state * scale >> discard
+        upper = physical // upper_place
+        lower = physical % lower_place
+        if upper_width:
+            prefix = append_decimal_value(upper, 10 ** (upper_width - 1), prefix)
+        prefix = append_decimal_value(digit, 10 ** (inner_width - 1), prefix)
+        if lower_width:
+            prefix = append_decimal_value(lower, 10 ** (lower_width - 1), prefix)
+        prefix = cast("MatrixEntries", tuple(value % modulus for value in prefix))
+        state = 5 * state & mask
+        rotor = 5 * rotor % denominator
+    return prefix

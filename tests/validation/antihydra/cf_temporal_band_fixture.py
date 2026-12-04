@@ -216,7 +216,14 @@ def main() -> None:
         }
 
     def demand_rotor(
-        exponent: int, rows: int, phase: str, modulus: int
+        exponent: int,
+        rows: int,
+        phase: str,
+        modulus: int,
+        *,
+        cut: int = 4,
+        width: int = 4,
+        opened_rows: int | None = None,
     ) -> dict[str, object]:
         args = [
             "antihydra",
@@ -228,7 +235,7 @@ def main() -> None:
             "--info",
             "arithmetic.continued-fraction",
             "--continued-fraction-temporal-band",
-            f"{exponent},4,4,{rows}",
+            f"{exponent},{cut},{width},{rows}",
             "--continued-fraction-rotor",
             phase,
             "--modulus",
@@ -239,7 +246,10 @@ def main() -> None:
             assert run(args, shared_cache=False) == 0
         response = json.loads(output.getvalue())
         packet = response["info"]["arithmetic.continued-fraction"]
-        assert packet["matrix"] == literal(exponent, 4, 4, rows, modulus)
+        assert packet["matrix"] == literal(exponent, cut, width, rows, modulus)
+        if opened_rows is not None:
+            assert packet["work"]["rows"] == opened_rows
+            assert packet["work"]["digit_folds"] == width * opened_rows
         return cast(dict[str, object], packet["rotor"])
 
     for exponent, phase, defect in ((5, "1,7,3,1,3", -33), (4, "8,13,3,1,3", 28)):
@@ -285,6 +295,29 @@ def main() -> None:
     assert rotor["first_exit_exponent"] == 132
     probes = rotor["threshold_probes"]
     assert type(probes) is int and probes <= 12
+
+    clipped_rows = 289
+    phase_unit = int(5 ** (clipped_rows - 2))
+    with (
+        patch.dict(os.environ, {"NUMBER_COMPILER_ENABLE_CF_TEMPORAL_LIFT": "1"}),
+        patch(
+            "number_compiler.sequences.antihydra.mahler_cf_rational_rotor._zip_rows",
+            side_effect=AssertionError(
+                "source-certified rotor prefix replayed its rows"
+            ),
+        ),
+    ):
+        rotor = demand_rotor(
+            9,
+            clipped_rows,
+            f"{phase_unit},{8 * phase_unit + 1},3,1,{clipped_rows}",
+            25,
+            cut=8,
+            width=8,
+            opened_rows=33,
+        )
+    assert rotor["matched_rows"] == 288
+    assert rotor["first_exit_exponent"] == 9 + 288
 
     # The second half of this actual 5^n suffix period is an authenticated
     # ±5 leading lift. The consumer should fold only the first half.

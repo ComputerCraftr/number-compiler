@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from math import gcd
 
+import pytest
+
+from number_compiler.sequences.antihydra.mahler_cf_dyadic_inlet import SettledPow5Inlet
 from number_compiler.sequences.antihydra.mahler_cf_rational_rotor import (
     guarded_rotor_prefix,
 )
@@ -37,7 +40,9 @@ def test_signed_threshold_finds_the_first_physical_exit() -> None:
                             assert result is None
                             continue
                         assert result is not None
-                        matrix, matched_rows, packet = result
+                        matrix = result.matrix
+                        matched_rows = result.matched_rows
+                        packet = result.report
                         physical = [
                             value // (10 ** (3 - inner_width)) for value in source
                         ]
@@ -71,3 +76,33 @@ def test_signed_threshold_finds_the_first_physical_exit() -> None:
                                     c,
                                 )
                         assert matrix == (a, b, c, d)
+
+
+def test_settled_source_alternate_cut_and_phase_are_physical() -> None:
+    for cut in range(4, 19):
+        for exponent in (cut, cut + 1, cut + 19, cut + 128):
+            inlet = SettledPow5Inlet(exponent, cut)
+            full = inlet.half_return_residue()
+            assert full == pow(5, exponent, 10**cut)
+            other = inlet.decimal_cut(cut, inlet.period // 2)
+            assert other == pow(5, exponent + inlet.period // 2, 10**cut)
+            assert (other - full) % 10**cut == 5 * 10 ** (cut - 1)
+            for depth in range(1, cut + 1):
+                assert inlet.decimal_cut(depth, 17) == pow(5, exponent + 17, 10**depth)
+
+
+@pytest.mark.parametrize("width", (6, 8))
+def test_rotor_joins_the_issued_half_return_before_the_exact_tail(width: int) -> None:
+    cut, exponent, rows = 8, 9, 289
+    phase = int(5 ** (rows - 2))
+    proposed = (phase, 8 * phase + 1, 3, 1, rows)
+    direct = guarded_rotor_prefix(exponent, cut, width, rows, 25, proposed)
+    issued = guarded_rotor_prefix(
+        exponent, cut, width, rows, 25, proposed, use_return=True
+    )
+    assert direct is not None and issued is not None
+    assert issued.matrix == direct.matrix
+    assert issued.report == direct.report
+    assert issued.matched_rows == direct.matched_rows == 288
+    assert issued.opened_rows == 32
+    assert issued.matrix_joins > 0

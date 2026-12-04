@@ -39,8 +39,27 @@ theorem cf_cut4_source_to_ordered_row:
     cf_cut4_ordered_row_exact[of "n mod 4"]
   by (simp add: y_def)
 
+text \<open>When the signed guard certifies the rotor digits, the full
+dyadic row may supply the same ordered action. The lower word and upper
+word remain in their original positions for every chronological row.\<close>
+
+lemma cf_guarded_rotor_ordered_splice:
+  fixes upper lower rotor physical :: "nat \<Rightarrow> int ordered_matrix2 list"
+  assumes "\<And>i. i < span \<Longrightarrow> rotor i = physical i"
+  shows "ordered_matrix2_word
+      (concat (map (\<lambda>i. upper i @ rotor i @ lower i) [0..<span])) =
+    ordered_matrix2_word
+      (concat (map (\<lambda>i. upper i @ physical i @ lower i) [0..<span]))"
+proof -
+  have "map (\<lambda>i. upper i @ rotor i @ lower i) [0..<span] =
+      map (\<lambda>i. upper i @ physical i @ lower i) [0..<span]"
+    using assms by (intro map_cong) auto
+  then show ?thesis by simp
+qed
+
 ML \<open>
-  val checked = @{thms cf_cut4_ordered_row_exact cf_cut4_source_to_ordered_row};
+  val checked = @{thms cf_cut4_ordered_row_exact cf_cut4_source_to_ordered_row
+    cf_guarded_rotor_ordered_splice};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Cut-four source action depends on an untrusted proof";
 \<close>

@@ -150,6 +150,16 @@ def temporal_band(
             scratch.require_bits(
                 scratch_bits + 16 * (denominator.bit_length() + cut + 128)
             )
+            use_return = environ.get("NUMBER_COMPILER_ENABLE_CF_TEMPORAL_LIFT") == "1"
+            if use_return:
+                try:
+                    scratch.require_bits(
+                        scratch_bits
+                        + 16 * (denominator.bit_length() + cut + 128)
+                        + 1024
+                    )
+                except BlockContextBudgetExceeded:
+                    use_return = False
             issued = guarded_rotor_prefix(
                 exponent,
                 cut,
@@ -157,6 +167,7 @@ def temporal_band(
                 rows,
                 modulus,
                 (initial, denominator, inner_cut, inner_width, span),
+                use_return=use_return,
             )
             if issued is None:
                 return {
@@ -170,16 +181,25 @@ def temporal_band(
                         "matrix_joins": 0,
                     },
                 }
-            matrix, matched_rows, rotor_work = issued
+            matrix = issued.matrix
+            matched_rows = issued.matched_rows
+            rotor_work = issued.report
+            matrix_joins = issued.matrix_joins
+            opened_rows = issued.opened_rows + rows - matched_rows
             if matched_rows < rows:
                 tail, _ = _fold_rows(
                     exponent + matched_rows, cut, width, modulus, rows - matched_rows, 0
                 )
                 x, y, z, w = multiply_entries(matrix, tail)
                 matrix = (x % modulus, y % modulus, z % modulus, w % modulus)
-                matrix_joins = 1
+                matrix_joins += 1
             rotor_work["matrix_joins"] = matrix_joins
             a, b, c, d = matrix
+            opened_digits = opened_rows * width
+            ledger.bump(_keys.MAHLER_CF_TEMPORAL_OPENED_ROWS, opened_rows)
+            ledger.bump(_keys.MAHLER_CF_TEMPORAL_OPENED_DIGITS, opened_digits)
+            ledger.bump(_keys.MAHLER_CF_TEMPORAL_DIGIT_FOLDS, opened_digits)
+            ledger.bump(_keys.MAHLER_CF_TEMPORAL_MATRIX_JOINS, matrix_joins)
             return {
                 "status": "available",
                 **packet,
@@ -187,9 +207,9 @@ def temporal_band(
                 "matrix": ((a, b), (c, d)),
                 "rotor": rotor_work,
                 "work": {
-                    "rows": rows,
-                    "digits": digit_work,
-                    "digit_folds": digit_work,
+                    "rows": opened_rows,
+                    "digits": opened_digits,
+                    "digit_folds": opened_digits,
                     "matrix_joins": matrix_joins,
                 },
             }

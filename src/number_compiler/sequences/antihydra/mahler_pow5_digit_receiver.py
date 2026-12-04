@@ -13,6 +13,9 @@ from number_compiler.resources.metric_keys import antihydra as _policy_keys
 
 if TYPE_CHECKING:
     from number_compiler.arithmetic.fields.ordered_matrix import MatrixEntries
+    from number_compiler.sequences.antihydra.mahler_cf_dyadic_inlet import (
+        SettledPow5Inlet,
+    )
     from number_compiler.sequences.antihydra.mahler_cf_reciprocal_tile import (
         ReciprocalTile,
     )
@@ -56,20 +59,31 @@ class Pow5DigitReceiver:
         Each leading digit changes by +5 or -5, selecting the signed elementary
         jet at the receiving row. Ordered prefix conjugation transports the jet.
         """
-        from number_compiler.arithmetic.carry.five_factor_cut import five_power_cut
+        from number_compiler.sequences.antihydra.mahler_cf_dyadic_inlet import (
+            SettledPow5Inlet,
+        )
+
+        return Pow5DigitReceiver.settled_mod25_inlet(
+            SettledPow5Inlet(exponent, cut), width, prefix_rows
+        )
+
+    @staticmethod
+    def settled_mod25_inlet(
+        source: SettledPow5Inlet, width: int, prefix_rows: int
+    ) -> tuple[MatrixEntries, MatrixEntries, int]:
+        """Compile from the checked source pair shared with the rotor guard."""
         from number_compiler.arithmetic.fields.ordered_matrix import (
             apply_mod25_trace_zero_jet,
             multiply_entries,
         )
 
-        require_integer(cut, "decimal cut", 4, 18)
-        require_integer(exponent, "source exponent", cut)
+        cut = source.cut
         require_integer(width, "band width", 1, cut)
-        period = 1 << (cut - 2)
+        period = source.period
         require_integer(prefix_rows, "period prefix rows", 0, period)
         half = period // 2
         modulus = 10**cut
-        residue = five_power_cut(exponent, cut)
+        residue = source.half_return_residue()
         # The native terminal consumes the same checked half-sheet as the
         # portable receiver, without calling back for each source row.
         from number_compiler.kernels import native_continuant_module

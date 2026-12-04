@@ -172,12 +172,34 @@ proof -
   then show ?thesis by simp
 qed
 
+lemma cf_dyadic_rotor_inlet_projection:
+  fixes outer inner t advance :: nat
+  assumes "inner dvd outer"
+  shows "((5::nat)^t mod outer * 5^advance) mod inner =
+    5^(t+advance) mod inner"
+proof -
+  have projection: "((5::nat)^t mod outer) mod inner = 5^t mod inner"
+    by (rule mod_mod_cancel[OF assms])
+  show ?thesis unfolding power_add
+    using projection by (metis mod_mult_left_eq)
+qed
+
+lemma cf_dyadic_half_inlet_transport:
+  fixes h j :: int
+  shows "((2*j+1)*(1+h)) mod (2*h) = ((2*j+1)+h) mod (2*h)"
+proof -
+  have "((2*j+1)*(1+h)) = ((2*j+1)+h) + j*(2*h)"
+    by algebra
+  then show ?thesis by simp
+qed
+
 ML \<open>
   val checked = @{thms cf_rotor_matching_drive_step cf_rotor_lower_capacity
     cf_rotor_upper_capacity cf_rotor_signed_threshold cf_relative_inlet_difference
     cf_mod25_jet_scalar_product cf_pow5_cut4_inlet_step
     cf_pow5_cut4_decimal_row cf_pow5_cut4_state
-    cf_pow5_cut4_physical_source};
+    cf_pow5_cut4_physical_source cf_dyadic_rotor_inlet_projection
+    cf_dyadic_half_inlet_transport};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Rational rotor depends on an untrusted proof";
 \<close>
