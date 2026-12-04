@@ -40,8 +40,13 @@ def test_uncovered_joined_band_does_not_build_a_source(
 
 
 def test_small_source_refuses_missing_collar(
+    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    def forbidden(*_args: object, **_kwargs: object) -> Never:
+        pytest.fail("undersized source opened its endpoint")
+
+    monkeypatch.setattr(DoubleReverseTerm, "prepare_endpoint", forbidden)
     assert (
         main(
             [
