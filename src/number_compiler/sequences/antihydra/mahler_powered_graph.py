@@ -21,6 +21,7 @@ from number_compiler.sequences.antihydra.mahler_joint_future import (
     MahlerJointFutureAction,
 )
 from number_compiler.sequences.antihydra.mahler_source_actions import (
+    MAX_MAHLER_SOURCE_EXTENT,
     MahlerSourceBoundSafetyAction,
 )
 from number_compiler.sequences.antihydra.runtime import ArithmeticResult
@@ -31,6 +32,88 @@ if TYPE_CHECKING:
 
 _MAX_TICKS: Final[int] = 4096
 _GRAPH_PATH_ACTIONS: Final[str] = "mahler_graph_path_actions"
+_GRAPH_ZERO_SECTIONS: Final[str] = "mahler_graph_zero_issued_sections"
+_SEGMENTED_GRAPH_ISSUER = object()
+
+
+@dataclass(frozen=True, slots=True, init=False)
+class _SegmentedZeroGraph:
+    """Graph-only response from consecutive checked zero-run actions."""
+
+    source: int
+    extent: int
+    gain: int
+    guard: HalfOpenInterval
+    innovation: int
+    _binding: tuple[object, ...]
+
+    def __init__(self) -> None:
+        raise TypeError("segmented graph actions require a checked source")
+
+    @classmethod
+    def _issue(
+        cls,
+        source: int,
+        extent: int,
+        gain: int,
+        guard: HalfOpenInterval,
+        *,
+        issuer: object,
+    ) -> _SegmentedZeroGraph:
+        if issuer is not _SEGMENTED_GRAPH_ISSUER:
+            raise TypeError("segmented graph actions require a checked source")
+        result = object.__new__(cls)
+        binding = (
+            _SEGMENTED_GRAPH_ISSUER,
+            source,
+            extent,
+            gain,
+            guard.lower.numerator,
+            guard.lower.denominator,
+            guard.upper.numerator,
+            guard.upper.denominator,
+        )
+        for name, value in (
+            ("source", source),
+            ("extent", extent),
+            ("gain", gain),
+            ("guard", guard),
+            ("innovation", 0),
+            ("_binding", binding),
+        ):
+            object.__setattr__(result, name, value)
+        return result
+
+    def admits(self, source: int, tail: ExactRational) -> bool:
+        if (
+            self._binding
+            != (
+                _SEGMENTED_GRAPH_ISSUER,
+                self.source,
+                self.extent,
+                self.gain,
+                self.guard.lower.numerator,
+                self.guard.lower.denominator,
+                self.guard.upper.numerator,
+                self.guard.upper.denominator,
+            )
+            or self.innovation != 0
+        ):
+            raise ValueError("segmented graph source or action changed")
+        return (
+            type(source) is int
+            and source == self.source
+            and (source & -source).bit_length() - 1 >= self.extent
+            and self.guard.contains(tail)
+        )
+
+    def apply(self, source: int, tail: ExactRational) -> tuple[int, ExactRational]:
+        if not self.admits(source, tail):
+            raise ValueError("segmented graph action requires its source and guard")
+        return (
+            (self.gain * source) >> self.extent,
+            ExactRational(self.gain * tail.numerator, tail.denominator << self.extent),
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,12 +209,15 @@ def certify_graph_row(
     copies: int,
     *,
     reserve_bits: Callable[[int], None],
-) -> tuple[_GraphRow, MahlerJointFutureAction, int, ExactRational] | None:
+) -> (
+    tuple[_GraphRow, MahlerJointFutureAction | _SegmentedZeroGraph, int, ExactRational]
+    | None
+):
     """Bind a closed operator to one source before powering its response."""
     if type(source) is not int or source <= 0 or type(tail) is not ExactRational:
         raise TypeError("graph row requires a positive integer and an exact rational")
-    if type(copies) is not int or not 1 <= copies <= _MAX_TICKS // 2:
-        raise ValueError("powered graph exceeds its physical tick limit")
+    if type(copies) is not int or copies < 1:
+        raise ValueError("powered graph requires a positive copy count")
     if not callable(reserve_bits):
         raise TypeError("graph row requires a scratch owner")
     inlet_bits = (
@@ -148,27 +234,46 @@ def certify_graph_row(
     if not action.admits(source, tail):
         return None
     duration = action.extent * copies
+    # A full closed row needs two extra source bits. Refuse before allocating
+    # a wide power or shift when the authenticated source cannot supply them.
+    if duration + 2 > source.bit_length() - 1:
+        return None
     reserve_bits(8 * (inlet_bits + 32 * duration + 512))
     if source % (1 << (duration + 2)):
         return None
+    powered: MahlerJointFutureAction | _SegmentedZeroGraph
     if copies == 1:
         powered = action
     else:
         # The admitted source has a zero parity word for the complete span.
         # The shared zero-run owner supplies its gain and ordered safety action;
         # the graph port additionally requires the final fractional digit zero.
-        zero = MahlerJointFutureAction.zero_run(duration)
-        graph_guard = HalfOpenInterval(
-            ExactRational(0), ExactRational(1 << duration, 10 * zero.gain)
-        )
-        powered = MahlerJointFutureAction.with_gain(
-            zero.extent,
-            zero.residue,
-            zero.innovation,
-            graph_guard,
-            zero.safety,
-            zero.gain,
-        )
+        if duration <= MAX_MAHLER_SOURCE_EXTENT:
+            zero = MahlerJointFutureAction.zero_run(duration)
+            graph_guard = HalfOpenInterval(
+                ExactRational(0), ExactRational(1 << duration, 10 * zero.gain)
+            )
+            powered = MahlerJointFutureAction.with_gain(
+                zero.extent,
+                zero.residue,
+                zero.innovation,
+                graph_guard,
+                zero.safety,
+                zero.gain,
+            )
+        else:
+            whole, remainder = divmod(duration, MAX_MAHLER_SOURCE_EXTENT)
+            block = MahlerJointFutureAction.zero_run(MAX_MAHLER_SOURCE_EXTENT)
+            gain = block.gain**whole
+            if remainder:
+                last = MahlerJointFutureAction.zero_run(remainder)
+                gain *= last.gain
+            graph_guard = HalfOpenInterval(
+                ExactRational(0), ExactRational(1 << duration, 10 * gain)
+            )
+            powered = _SegmentedZeroGraph._issue(
+                source, duration, gain, graph_guard, issuer=_SEGMENTED_GRAPH_ISSUER
+            )
     if not powered.admits(source, tail):
         return None
     endpoint, final = powered.apply(source, tail)
@@ -188,8 +293,6 @@ def powered_graph(
         raise TypeError("powered graph requires an exact fractional tail")
     if type(copies) is not int or copies < 1:
         raise ValueError("powered graph requires a positive copy count")
-    if copies > _MAX_TICKS // 2:
-        raise ValueError("powered graph exceeds its physical tick limit")
     source = result.h - 1
     unavailable: dict[str, object] = {
         "status": "unavailable",
@@ -209,6 +312,9 @@ def powered_graph(
         if applied is None:
             return unavailable
         row, action, endpoint, final = applied
+        if type(action) is _SegmentedZeroGraph:
+            remainder = action.extent % MAX_MAHLER_SOURCE_EXTENT
+            result.ledger.bump(_GRAPH_ZERO_SECTIONS, 1 + bool(remainder))
         return {
             "status": "available",
             "source": source,

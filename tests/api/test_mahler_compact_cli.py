@@ -22,6 +22,54 @@ _GRAPH = ["--info", "temporal.macro", "--temporal-macro-kind", "graph-action"]
 _CF = ["--info", "arithmetic.continued-fraction"]
 
 
+def test_graph_action_accepts_a_wide_fraction_and_refuses_uncovered_source(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    tail = f"1/{1 << 4103}"
+    status = main(
+        [
+            *_BASE,
+            "--nth",
+            "0",
+            *_GRAPH,
+            "--fractional-tail",
+            tail,
+            "--temporal-macro-copies",
+            "2049",
+        ]
+    )
+    assert status == 3
+    packet = json.loads(capsys.readouterr().out)
+    graph = packet["info"]["temporal.macro"]["views"]["graph-action"]
+    assert graph["status"] == "unavailable"
+    assert graph["value"]["requested_copies"] == 2049
+
+
+def test_wide_fraction_keeps_finite_view_precision_bound() -> None:
+    from fractions import Fraction
+
+    from number_compiler.api.cli_requests import cli_rational
+    from number_compiler.api.cli_types import AntihydraObservationOptions
+    from number_compiler.api.observation_views import ObservationView
+
+    fraction = Fraction(1, 1 << 4103)
+    assert cli_rational(f"1/{1 << 4103}") == fraction
+    options = AntihydraObservationOptions(
+        fractional_tail=fraction, temporal_macro_copies=2049
+    )
+    options.validate_mahler_views((ObservationView.GRAPH_ACTION,))
+    for view in (ObservationView.FINITE_SAFETY, ObservationView.GRAPH_PATH):
+        with pytest.raises(ValueError, match="precision budget"):
+            options.validate_mahler_views((view,))
+    restricted = AntihydraObservationOptions(
+        fractional_tail=fraction,
+        temporal_macro_copies=2049,
+        max_observer_terms=4096,
+    )
+    with pytest.raises(ValueError, match="precision budget"):
+        restricted.validate_mahler_views((ObservationView.GRAPH_ACTION,))
+
+
 @pytest.mark.parametrize("reverse", [False, True])
 def test_combined_pointed_views_share_one_term(
     reverse: bool,

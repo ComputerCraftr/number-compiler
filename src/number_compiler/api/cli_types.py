@@ -446,17 +446,18 @@ class AntihydraObservationOptions:
 
             if type(fraction) is not Fraction or not 0 <= fraction < 1:
                 raise ValueError("a fractional tail in [0, 1) is required")
+            fraction_limit = 4096
+            if graph and not finite and ObservationView.GRAPH_PATH not in views:
+                fraction_limit = min(65_536, max(4096, self.max_observer_terms))
             if (
                 max(fraction.numerator.bit_length(), fraction.denominator.bit_length())
-                > 4096
+                > fraction_limit
             ):
                 raise ValueError("fractional tail exceeds its precision budget")
         elif fraction is not None:
             raise ValueError("--fractional-tail requires finite-safety or a graph view")
         if graph:
-            require_integer(
-                self.temporal_macro_copies, "--temporal-macro-copies", 1, 2048
-            )
+            require_integer(self.temporal_macro_copies, "--temporal-macro-copies", 1)
         elif self.temporal_macro_copies is not None:
             raise ValueError("--temporal-macro-copies requires a graph view")
 

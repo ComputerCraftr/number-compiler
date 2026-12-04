@@ -14,6 +14,7 @@ from number_compiler.sequences.antihydra.mahler_joint_future import (
     MahlerJointFutureAction,
 )
 from number_compiler.sequences.antihydra.mahler_powered_graph import (
+    _SegmentedZeroGraph,
     certify_graph_row,
     powered_graph,
 )
@@ -113,9 +114,111 @@ def test_failure_during_power_releases_scratch(monkeypatch: pytest.MonkeyPatch) 
 def test_invalid_fraction_or_copy_bound_does_not_issue_graph() -> None:
     result = AntihydraArithmeticTerm(0, shared_cache=False).result()
     assert powered_graph(result, Fraction(1, 2), 1)["status"] == "unavailable"
-    for copies in (0, 2049, 4097):
+    for copies in (0, -1, True):
         with pytest.raises(ValueError):
             powered_graph(result, Fraction(1, 4), copies)
+    assert powered_graph(result, Fraction(1, 4), 2049)["status"] == "unavailable"
+
+
+def test_wide_source_graph_joins_checked_zero_sections(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    copies = 2049
+    source = 1 << 4102
+    tail = Fraction(1, 1 << 4103)
+    requested: list[int] = []
+    reserved: list[int] = []
+    original = MahlerJointFutureAction.zero_run
+
+    def issued(length: int, **kwargs: int) -> MahlerJointFutureAction:
+        requested.append(length)
+        return original(length, **kwargs)
+
+    monkeypatch.setattr(MahlerJointFutureAction, "zero_run", issued)
+    applied = certify_graph_row(
+        source,
+        ExactRational(tail.numerator, tail.denominator),
+        copies,
+        reserve_bits=reserved.append,
+    )
+    assert applied is not None
+    _, action, endpoint, final = applied
+    assert isinstance(action, _SegmentedZeroGraph)
+    assert requested == [4096, 2]
+    assert reserved[0] >= source.bit_length() + tail.denominator.bit_length()
+    assert reserved[-1] >= 32 * action.extent
+    assert action.extent == 4098
+    literal_endpoint, literal_tail, ports = _literal(source, tail, action.extent)
+    assert endpoint == literal_endpoint
+    assert Fraction(final.numerator, final.denominator) == literal_tail
+    assert all(ports[i * 2 : i * 2 + 3] == ports[:3] for i in range(copies))
+    assert (
+        certify_graph_row(
+            source + 80,
+            ExactRational(tail.numerator, tail.denominator),
+            copies,
+            reserve_bits=lambda _: None,
+        )
+        is None
+    )
+    # The upper boundary is excluded on the last physical graph port.
+    upper = action.guard.upper
+    assert not action.admits(source, upper)
+    assert certify_graph_row(source, upper, copies, reserve_bits=lambda _: None) is None
+    _, _, boundary_ports = _literal(
+        source, Fraction(upper.numerator, upper.denominator), action.extent
+    )
+    assert next(i for i, port in enumerate(boundary_ports) if port[0] % 10) == 4098
+    assert not action.admits(source + 80, ExactRational(0))
+    object.__setattr__(action, "gain", action.gain + 2)
+    with pytest.raises(ValueError, match="source or action changed"):
+        action.admits(source, ExactRational(0))
+
+
+def test_wide_source_graph_reserves_before_issuing_zero_segments(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refuse(bits: int) -> None:
+        if bits > 200_000:
+            raise BlockContextBudgetExceeded("wide graph scratch refused")
+
+    def forbidden(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("zero-run allocation preceded scratch admission")
+
+    monkeypatch.setattr(MahlerJointFutureAction, "zero_run", forbidden)
+    with pytest.raises(BlockContextBudgetExceeded, match="wide graph scratch"):
+        certify_graph_row(
+            1 << 4102,
+            ExactRational(1, 1 << 4103),
+            2049,
+            reserve_bits=refuse,
+        )
+    # The source-width check is applied before constructing the requested
+    # power even when the requested copy count has thousands of bits.
+    assert (
+        certify_graph_row(
+            16,
+            ExactRational(0),
+            1 << 4096,
+            reserve_bits=lambda _: None,
+        )
+        is None
+    )
+
+
+def test_wide_graph_exact_multiple_uses_identity_remainder() -> None:
+    copies = 4096
+    source = 1 << 8196
+    applied = certify_graph_row(
+        source, ExactRational(0), copies, reserve_bits=lambda _: None
+    )
+    assert applied is not None
+    _, action, endpoint, final = applied
+    assert isinstance(action, _SegmentedZeroGraph)
+    assert action.extent == 8192
+    assert action.gain == 3**8192
+    assert endpoint == 16 * 3**8192
+    assert final == ExactRational(0)
 
 
 def test_long_source_row_uses_zero_run_without_occurrence_joins(
@@ -146,6 +249,7 @@ def test_returned_port_does_not_admit_an_unchecked_adjoining_copy() -> None:
     tail = ExactRational(0)
     first = certify_graph_row(16, tail, 1, reserve_bits=lambda _: None)
     assert first is not None
+    assert isinstance(first[1], MahlerJointFutureAction)
     _, _, endpoint, final = first
     assert endpoint == 36
     assert _port(endpoint, Fraction(0)) == _port(16, Fraction(0))

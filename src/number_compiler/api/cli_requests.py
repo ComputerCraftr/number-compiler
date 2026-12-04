@@ -125,11 +125,8 @@ def cli_rational(text: str) -> Fraction:
     if len(text) > 2475 or text.count("/") != 1:
         raise argparse.ArgumentTypeError("expected a bounded fraction P/Q")
     numerator, denominator = map(cli_integer, text.split("/"))
-    if (
-        denominator <= 0
-        or max(abs(numerator).bit_length(), denominator.bit_length()) > 4096
-    ):
-        raise argparse.ArgumentTypeError("fraction denominator or precision is invalid")
+    if denominator <= 0:
+        raise argparse.ArgumentTypeError("fraction denominator must be positive")
     return Fraction(numerator, denominator)
 
 
