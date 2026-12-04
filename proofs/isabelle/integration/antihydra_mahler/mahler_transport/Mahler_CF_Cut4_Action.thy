@@ -45,16 +45,18 @@ word remain in their original positions for every chronological row.\<close>
 
 lemma cf_guarded_rotor_ordered_splice:
   fixes upper lower rotor physical :: "nat \<Rightarrow> int ordered_matrix2 list"
-  assumes "\<And>i. i < span \<Longrightarrow> rotor i = physical i"
+    and row_count :: nat
+  assumes "\<And>i. i < row_count \<Longrightarrow> rotor i = physical i"
   shows "ordered_matrix2_word
-      (concat (map (\<lambda>i. upper i @ rotor i @ lower i) [0..<span])) =
+      (concat (map (\<lambda>i. upper i @ rotor i @ lower i) [0..<row_count])) =
     ordered_matrix2_word
-      (concat (map (\<lambda>i. upper i @ physical i @ lower i) [0..<span]))"
+      (concat (map (\<lambda>i. upper i @ physical i @ lower i) [0..<row_count]))"
 proof -
-  have "map (\<lambda>i. upper i @ rotor i @ lower i) [0..<span] =
-      map (\<lambda>i. upper i @ physical i @ lower i) [0..<span]"
+  have "map (\<lambda>i. upper i @ rotor i @ lower i) [0..<row_count] =
+      map (\<lambda>i. upper i @ physical i @ lower i) [0..<row_count]"
     using assms by (intro map_cong) auto
-  then show ?thesis by simp
+  then show ?thesis
+    by (rule arg_cong[where f = "\<lambda>rows. ordered_matrix2_word (concat rows)"])
 qed
 
 ML \<open>
