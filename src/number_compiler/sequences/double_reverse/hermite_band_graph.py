@@ -8,7 +8,7 @@ from .shared_band_compiler import PERIOD
 
 CONTEXT = 46
 FIRST_INDEX = 12
-LAST_INDEX = 29
+LAST_INDEX = 30
 OUTPUT_WIDTH = 8 * (LAST_INDEX - FIRST_INDEX + 1)
 MAX_CLASSES = 1440
 

@@ -351,7 +351,7 @@ def _selected_shared_band(mode: str) -> None:
 
 
 def _selected_hermite_band(mode: str) -> None:
-    positions = range(1152, 1169)
+    positions = range(1152, 1170)
     expected = [
         (len(row), tuple(_literal_label(row, growth, pos) for pos in positions))
         for tick, row, growth in _literal_stream(_SHARED_ANCHOR + 2 * _PERIOD)
@@ -399,7 +399,7 @@ def _selected_hermite_band(mode: str) -> None:
             for offset in (0, 1, 73, _PERIOD - 1, _PERIOD):
                 row_labels = expected[offset][1]
                 for side in ("low", "reflected"):
-                    for first, last in ((0, 17), (2, 9), (8, 9)):
+                    for first, last in ((0, 18), (2, 9), (8, 9)):
                         selected = row_labels[first:last]
                         digits = [x[x[6]] if side == "low" else x[3] for x in selected]
                         expected_jet = tuple(
