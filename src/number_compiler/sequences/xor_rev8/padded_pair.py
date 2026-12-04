@@ -38,7 +38,7 @@ class PaddedPairSource:
         a, c, _ = triad(position)
         return a + 4 * c + 2 * triad(position - 1)[2]
 
-    def _digit(self, index: int, position: int) -> int:
+    def digit_at(self, index: int, position: int) -> int:
         pairs, odd = divmod(index, 2)
         phase = 0 if not pairs else 1 + (pairs - 1) % 3
         if position < 0 or position >= self.width:
@@ -52,13 +52,13 @@ class PaddedPairSource:
         return high ^ low
 
     def bit_length(self, index: int) -> int:
-        return 3 * (self.width - 1) + self._digit(index, self.width - 1).bit_length()
+        return 3 * (self.width - 1) + self.digit_at(index, self.width - 1).bit_length()
 
     def band(
         self, index: int, start: int, count: int, ledger: ResourceLedger
     ) -> tuple[int, ...]:
         result = tuple(
-            self._digit(index, position) for position in range(start, start + count)
+            self.digit_at(index, position) for position in range(start, start + count)
         )
         ledger.bump(_BAND_DIGITS, count)
         return result

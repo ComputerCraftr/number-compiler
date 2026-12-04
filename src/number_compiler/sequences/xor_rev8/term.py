@@ -174,6 +174,31 @@ class XorRev8Term:
                         self._issued = contact
                 except BlockContextBudgetExceeded:
                     pass
+        if (
+            self._issued is None
+            and self._multiplier == 2
+            and self.query.index > self.query.max_fallback_steps
+        ):
+            from .fixed_chart import issue_fixed_chart
+
+            width = (seed.bit_length() + 2) // 3
+            try:
+                with ledger.reservation(self._scratch, nodes=width + 8):
+                    fixed = issue_fixed_chart(seed, self.query.max_state_bits, ledger)
+                    if fixed is not None:
+                        ledger.reserve(
+                            self._owner, entries=1, nodes=fixed.retained_nodes
+                        )
+                        try:
+                            ledger.bump("xor_rev8_fixed_chart_admissions")
+                        except BaseException:
+                            ledger.release(
+                                self._owner, entries=1, nodes=fixed.retained_nodes
+                            )
+                            raise
+                        self._issued = fixed
+            except BlockContextBudgetExceeded:
+                pass
         self._checked = True
         if self._issued is not None:
             self._issued_binding = self._issued.binding()
