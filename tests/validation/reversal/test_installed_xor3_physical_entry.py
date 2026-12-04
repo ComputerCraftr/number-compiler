@@ -117,3 +117,31 @@ def test_installed_physical_entry_and_shrinking_reflection(
             )
             assert work["literal_steps"] == index
             assert work["literal_endpoints"] == 1
+
+    common = (
+        "xor3rev8",
+        "--seed",
+        str(predecessor),
+        "--nth",
+        str(_FIRST_ABSOLUTE_TICK),
+        "--no-value",
+        "--info",
+        "spatial.digit-band",
+        "--format",
+        "json",
+    )
+    for cap, value, reason in (
+        ("--max-fallback-steps", _FIRST_ABSOLUTE_TICK - 1, "--max-fallback-steps"),
+        ("--max-state-bits", predecessor.bit_length(), "--max-state-bits"),
+    ):
+        refused = subprocess.run(
+            console_command(python, *common, cap, str(value)),
+            env=installed_environment(),
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        assert refused.returncode == 2
+        assert reason in refused.stderr
