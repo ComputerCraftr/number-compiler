@@ -85,10 +85,11 @@ def issue_anchored_xor2(
                         anchored = AnchoredXor2Source(seed, entry, growing)
                         ledger.reserve(owner, entries=1, nodes=anchored.retained_nodes)
                         return anchored
-            with ledger.reservation(scratch, nodes=next_width + 8):
-                fixed = issue_fixed_chart(value, max_state_bits, ledger)
-                if fixed is not None:
-                    anchored = AnchoredXor2Source(seed, entry, fixed)
-                    ledger.reserve(owner, entries=1, nodes=anchored.retained_nodes)
-                    return anchored
+            if not value & 4:
+                with ledger.reservation(scratch, nodes=next_width + 8):
+                    fixed = issue_fixed_chart(value, max_state_bits, ledger)
+                    if fixed is not None:
+                        anchored = AnchoredXor2Source(seed, entry, fixed)
+                        ledger.reserve(owner, entries=1, nodes=anchored.retained_nodes)
+                        return anchored
     return None

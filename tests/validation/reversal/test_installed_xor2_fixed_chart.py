@@ -78,6 +78,63 @@ def test_installed_fixed_chart_and_unsettled_refusal(
 
 @pytest.mark.validation
 @pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_growing_cartier_centered_band(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    width = 257
+    digits = [(i * i + 3 * i + 1) % 8 for i in range(width)]
+    digits[0], digits[-1] = 5, 1
+    seed = sum(d << (3 * i) for i, d in enumerate(digits))
+    index = 2**4096 + 2**2017 + 12345
+    start = index // 2 + 508
+    command = console_command(
+        installed_interpreter(mode),
+        "xor2rev8",
+        "--seed",
+        str(seed),
+        "--nth",
+        str(index),
+        "--no-value",
+        "--max-index-bits",
+        "5000",
+        "--max-state-bits",
+        "1024",
+        "--max-fallback-steps",
+        "0",
+        "--info",
+        "spatial.digit-band",
+        "--info",
+        "metrics",
+        "--spatial-band-start",
+        str(start),
+        "--spatial-band-count",
+        "9",
+        "--format",
+        "json",
+    )
+    result = subprocess.run(
+        command,
+        env=installed_environment(),
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=True,
+    )
+    packet = json.loads(result.stdout)
+    assert packet["info"]["spatial.digit-band"]["digits"] == "405731055"
+    work = dict(
+        packet["info"]["metrics"]["execution_metrics"]["construction"]["xor_rev8_work"]
+    )
+    assert work["growing_cartier_admissions"] == 1
+    blocks = work["growing_cartier_kernel_blocks"]
+    assert 1 <= blocks <= 2
+    assert work["growing_cartier_high_sections"] <= blocks * 69 * index.bit_length()
+    assert not {"literal_steps", "chart_entry_steps"} & work.keys()
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
 @pytest.mark.parametrize("word", ("6", "7", "112", "224", "3202516"))
 def test_installed_bounded_source_entry(
     mode: Literal["native", "pure"], word: str, tmp_path: Path

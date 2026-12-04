@@ -216,6 +216,7 @@ class XorRev8Term:
             self._issued is None
             and self._multiplier == 2
             and self.query.index > self.query.max_fallback_steps
+            and not seed & 4
         ):
             from .fixed_chart import issue_fixed_chart
 
@@ -237,6 +238,7 @@ class XorRev8Term:
                         self._issued = fixed
             except BlockContextBudgetExceeded:
                 pass
+        direct_growth = False
         if (
             self._issued is None
             and self._multiplier == 2
@@ -251,6 +253,7 @@ class XorRev8Term:
             width = (seed.bit_length() + 2) // 3
             leading = seed >> (3 * (width - 1))
             if not leading & 2:
+                direct_growth = True
                 try:
                     with ledger.reservation(
                         self._scratch, nodes=growing_cartier_admission_nodes(width)
@@ -277,6 +280,7 @@ class XorRev8Term:
             and self._multiplier == 2
             and self.query.index > self.query.max_fallback_steps
             and self.query.max_fallback_steps
+            and not direct_growth
         ):
             from .anchored_chart import issue_anchored_xor2
 
