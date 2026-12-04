@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 
     from .cartier import CartierSource
     from .contact import ContactSource
+    from .growing_cartier import GrowingCartierSource
     from .padded_pair import PaddedPairSource
     from .spatial_rows import SpatialOctalWord
     from .translation import TranslationSource
@@ -73,7 +74,12 @@ class XorRev8Term:
         self._owner = self.resource_ledger.register("xor-rev8-source", "xor_rev8")
         self._scratch = self.resource_ledger.register("xor-rev8-work", "temporary_work")
         self._issued: (
-            CartierSource | TranslationSource | ContactSource | PaddedPairSource | None
+            CartierSource
+            | GrowingCartierSource
+            | TranslationSource
+            | ContactSource
+            | PaddedPairSource
+            | None
         ) = None
         self._issued_binding: tuple[object, ...] | None = None
         self._checked = False
@@ -94,7 +100,14 @@ class XorRev8Term:
 
     def _source(
         self,
-    ) -> CartierSource | TranslationSource | ContactSource | PaddedPairSource | None:
+    ) -> (
+        CartierSource
+        | GrowingCartierSource
+        | TranslationSource
+        | ContactSource
+        | PaddedPairSource
+        | None
+    ):
         if self._checked or self._value is not None:
             if (
                 self._issued is not None
@@ -199,6 +212,41 @@ class XorRev8Term:
                         self._issued = fixed
             except BlockContextBudgetExceeded:
                 pass
+        if (
+            self._issued is None
+            and self._multiplier == 2
+            and self.query.index > self.query.max_fallback_steps
+            and seed & 4
+        ):
+            from .growing_cartier import (
+                growing_cartier_admission_nodes,
+                issue_growing_cartier,
+            )
+
+            width = (seed.bit_length() + 2) // 3
+            leading = seed >> (3 * (width - 1))
+            if not leading & 2:
+                try:
+                    with ledger.reservation(
+                        self._scratch, nodes=growing_cartier_admission_nodes(width)
+                    ):
+                        growing = issue_growing_cartier(seed)
+                        if growing is not None:
+                            ledger.reserve(
+                                self._owner, entries=1, nodes=growing.retained_nodes
+                            )
+                            try:
+                                ledger.bump("xor_rev8_growing_cartier_admissions")
+                            except BaseException:
+                                ledger.release(
+                                    self._owner,
+                                    entries=1,
+                                    nodes=growing.retained_nodes,
+                                )
+                                raise
+                            self._issued = growing
+                except BlockContextBudgetExceeded:
+                    pass
         self._checked = True
         if self._issued is not None:
             self._issued_binding = self._issued.binding()
@@ -287,9 +335,13 @@ class XorRev8Term:
             work = 2 * count
             if source is not None and self._multiplier == 2:
                 from .cartier import CartierSource
+                from .growing_cartier import GrowingCartierSource
 
                 if isinstance(source, CartierSource):
                     work = source.band_nodes(count)
+                elif isinstance(source, GrowingCartierSource):
+                    coordinate_bits = self.query.index.bit_length() + start.bit_length()
+                    work = source.band_nodes(count, coordinate_bits)
             with self.resource_ledger.reservation(self._scratch, nodes=work):
                 if source is not None:
                     return source.band(
@@ -316,12 +368,16 @@ class XorRev8Term:
             source = self._source()
             if source is not None:
                 from .cartier import CartierSource
+                from .growing_cartier import GrowingCartierSource
 
                 nodes = (
                     source.band_nodes(count)
                     if isinstance(source, CartierSource)
                     else 2 * count
                 )
+                if isinstance(source, GrowingCartierSource):
+                    coordinate_bits = self.query.index.bit_length() + start.bit_length()
+                    nodes = source.band_nodes(count, coordinate_bits)
                 with self.resource_ledger.reservation(self._scratch, nodes=nodes + 24):
                     digits = source.band(
                         self.query.index, start, count, self.resource_ledger
@@ -377,10 +433,11 @@ class XorRev8Term:
                 )
                 if self._multiplier == 2:
                     from .cartier import CartierSource
+                    from .growing_cartier import GrowingCartierSource
 
                     self.resource_ledger.bump(
                         _CARTIER_ENDPOINTS
-                        if isinstance(source, CartierSource)
+                        if isinstance(source, (CartierSource, GrowingCartierSource))
                         else _PADDED_PAIR_ENDPOINTS
                     )
                 else:
