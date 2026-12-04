@@ -612,7 +612,8 @@ ticks; Fermat and Mersenne traces to 64 steps. Trace demands do not select a
 competing execution algorithm. Oversized traces are rejected before construction.
 
 Mersenne source-transfer uses the norm-one matrix associated with the selected
-Mersenne value, evaluated through bounded residues. Its horizon unit is
+Mersenne value, evaluated through bounded residues. The source exponent may
+occupy up to 4,096 bits. Its horizon unit is
 `trace-squaring-steps`, not recurrence ticks or successive Mersenne indices.
 Neither this transfer nor Fermat's ordinary-tripling transfer supplies a
 primality certificate. Both support bounded horizons through 4,096 steps.

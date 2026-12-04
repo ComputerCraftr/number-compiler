@@ -321,8 +321,12 @@ def test_mersenne_join_consumes_issued_children_without_recompiling(
     _assert_issued_matrix_join_work(first.packet(), expected.packet(), joined.packet())
 
 
-@pytest.mark.parametrize("exponent", (0, 1))
-def test_mersenne_trace_accepts_small_mathematical_source_roots(exponent: int) -> None:
+@pytest.mark.parametrize(
+    "exponent",
+    (0, 1, 1_000_001, (1 << 4095) + 17),
+    ids=("zero", "one", "late", "wide"),
+)
+def test_mersenne_trace_selects_a_bounded_residue_from_its_root(exponent: int) -> None:
     from number_compiler.sequences.power_numbers.mersenne_trace_port_matrix import (
         demand_mersenne_trace_matrix,
     )
@@ -335,6 +339,16 @@ def test_mersenne_trace_accepts_small_mathematical_source_roots(exponent: int) -
         expected = (expected * expected - 2) % modulus
     assert matrix.source_residue == source
     assert matrix.endpoint_residue == expected
+
+
+def test_mersenne_trace_refuses_oversized_source_and_noninteger_root() -> None:
+    from number_compiler.sequences.power_numbers.mersenne_trace_port_matrix import (
+        demand_mersenne_trace_matrix,
+    )
+
+    for exponent in (True, -1, 1 << 4096):
+        with pytest.raises(ValueError, match="source exponent exceeds its bit budget"):
+            demand_mersenne_trace_matrix(exponent, 1)
 
 
 def test_mersenne_clock_ids_own_source_moduli_and_packet_labels(

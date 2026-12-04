@@ -36,6 +36,7 @@ from number_compiler.sequences.power_numbers.temporal_matrix_support import (
 )
 
 MAX_TRACE_STEPS = 4096
+_MAX_TRACE_SOURCE_BITS = 4096
 MAX_TRACE_POSITION = 64
 MAX_TRACE_DETAIL_STEPS = 64
 TRACE_BASES = frozenset((2, 5, 7, 10))
@@ -265,8 +266,12 @@ _TRACE_MACRO_ISSUER = new_harmonic_issuer(MersenneTraceMacro)
 
 
 def issue_mersenne_trace_macro(exponent: int) -> MersenneTraceMacro:
-    if type(exponent) is not int or not 0 <= exponent <= 1_000_000:
-        raise ValueError("Mersenne trace candidate extent exceeded")
+    if (
+        type(exponent) is not int
+        or exponent < 0
+        or exponent.bit_length() > _MAX_TRACE_SOURCE_BITS
+    ):
+        raise ValueError("Mersenne trace source exponent exceeds its bit budget")
     residues = tuple(
         (
             identity,
@@ -633,9 +638,7 @@ def demand_mersenne_trace_matrix(
 ) -> MersennePoweredTraceMatrix:
     """Demand bounded trace-source work, never the candidate Mersenne modulus."""
     if (
-        type(exponent) is not int
-        or not 0 <= exponent <= 1_000_000
-        or type(steps) is not int
+        type(steps) is not int
         or not 1 <= steps <= MAX_TRACE_STEPS
         or type(base) is not int
         or base not in TRACE_BASES
