@@ -151,6 +151,26 @@ text \<open>The selected digit and the outgoing port are separate ordered
 observations. Extrema contract a finite nonempty support only when the
 observed values coincide at every demanded column.\<close>
 
+lemma double_reverse_packed_decimal_lane:
+  fixes d :: nat
+  assumes "d < 10"
+  shows "(d + 3) div 8 = threshold5_digit d"
+    and "2 * (d - 5 * threshold5_digit d) = (2 * d) mod 10"
+    and "d + 3 < 16"
+    and "2 * (d - 5 * threshold5_digit d) < 10"
+proof -
+  have digits: "d=0 \<or> d=1 \<or> d=2 \<or> d=3 \<or> d=4 \<or>
+    d=5 \<or> d=6 \<or> d=7 \<or> d=8 \<or> d=9"
+    using assms by arith
+  show "(d + 3) div 8 = threshold5_digit d"
+    using digits by (elim disjE; simp add: threshold5_digit_def)
+  show "2 * (d - 5 * threshold5_digit d) = (2 * d) mod 10"
+    using digits by (elim disjE; simp add: threshold5_digit_def)
+  show "d + 3 < 16" using assms by arith
+  show "2 * (d - 5 * threshold5_digit d) < 10"
+    using digits by (elim disjE; simp add: threshold5_digit_def)
+qed
+
 lemma double_reverse_positive_support_digit:
   fixes digit :: "'s \<Rightarrow> nat"
   assumes "finite states" "s \<in> states"
@@ -196,6 +216,7 @@ ML \<open>
     double_reverse_shared_selector_residue
     double_reverse_shared_quiet double_reverse_shared_growth
     double_reverse_shared_outer_threshold double_reverse_shared_reset_keeps_digit
+    double_reverse_packed_decimal_lane
     double_reverse_positive_support_digit double_reverse_ordered_support_hermite};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Parent-relative border refinement depends on an oracle";

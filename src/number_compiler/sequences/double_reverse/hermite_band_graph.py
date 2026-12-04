@@ -13,7 +13,7 @@ OUTPUT_WIDTH = 8 * (LAST_INDEX - FIRST_INDEX + 1)
 MAX_CLASSES = 1440
 
 
-def _two_tick_packed(source: int, units: int, width: int, quiet: int) -> bytes:
+def packed_two_tick_aperture(source: int, units: int, width: int, quiet: int) -> bytes:
     """Apply both ordered decimal sweeps to byte-spaced physical digits."""
     carry = ((source + 3 * units) >> 3) & units
     doubled = 2 * (source - 5 * carry)
@@ -70,6 +70,7 @@ def compile_hermite_graph(
         len(parent) != 4 * PERIOD
         or len(growth) != 4
         or any(bit not in (0, 1) for bit in growth)
+        or any(bit not in (0, 1) for bit in growth)
         or any(len(word) != CONTEXT for word in initial)
         or any(digit > 9 for digit in parent + initial[0] + initial[1])
     ):
@@ -83,8 +84,8 @@ def compile_hermite_graph(
     for phase, word in states:
         quiet = 1 - growth[phase % 4]
         source = int.from_bytes(words[phase][-2:] + word, "little")
-        low = _two_tick_packed(source, units, CONTEXT + 2, quiet)
-        high = _two_tick_packed(
+        low = packed_two_tick_aperture(source, units, CONTEXT + 2, quiet)
+        high = packed_two_tick_aperture(
             source | (5 << (8 * (CONTEXT + 2))),
             units,
             CONTEXT + 2,

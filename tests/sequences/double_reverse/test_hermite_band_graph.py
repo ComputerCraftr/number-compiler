@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from itertools import product
+
 import pytest
 
 from number_compiler.sequences.double_reverse.dyadic_residue import two_tick_aperture
@@ -9,9 +11,9 @@ from number_compiler.sequences.double_reverse.hermite_band_graph import (
     CONTEXT,
     FIRST_INDEX,
     LAST_INDEX,
-    _two_tick_packed,
     compile_hermite_graph,
     ordered_boundary_observation,
+    packed_two_tick_aperture,
 )
 from number_compiler.sequences.double_reverse.shared_band_compiler import PERIOD
 
@@ -23,7 +25,7 @@ def test_packed_sweeps_match_every_physical_exterior(width: int, quiet: int) -> 
     units = ((1 << (8 * (width + 1))) - 1) // 255
     for exterior in range(10):
         physical = source + bytes((exterior,))
-        packed = _two_tick_packed(
+        packed = packed_two_tick_aperture(
             int.from_bytes(physical, "little"), units, width, quiet
         )
         assert packed == two_tick_aperture(physical, quiet, width)
@@ -31,6 +33,19 @@ def test_packed_sweeps_match_every_physical_exterior(width: int, quiet: int) -> 
         assert packed == two_tick_aperture(
             source + bytes((representative,)), quiet, width
         )
+
+
+def test_all_three_digit_carry_and_exterior_combinations() -> None:
+    units = ((1 << 32) - 1) // 255
+    for digits in product(range(10), repeat=3):
+        prefix = bytes(digits)
+        for exterior in range(10):
+            source = prefix + bytes((exterior,))
+            packed = int.from_bytes(source, "little")
+            for quiet in (0, 1):
+                assert packed_two_tick_aperture(packed, units, 3, quiet) == (
+                    two_tick_aperture(source, quiet, 3)
+                )
 
 
 def test_ordered_boundary_observation_uses_carry_and_parity() -> None:
