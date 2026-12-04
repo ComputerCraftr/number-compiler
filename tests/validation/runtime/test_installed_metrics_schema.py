@@ -61,12 +61,25 @@ def test_installed_metrics_schema(
         # The hardware-default route and an available native backend are
         # separate contracts. On other hosts, test the documented opt-in.
         if not auto_native:
-            explicit = invoke([*prime_command, "--prime-count-mode", "balanced"])
+            explicit = invoke(
+                console_command(
+                    interpreter,
+                    "prime",
+                    "--nth",
+                    "10000",
+                    "--format",
+                    "json",
+                    "--info",
+                    "metrics",
+                    "--prime-count-mode",
+                    "balanced",
+                )
+            )
             selected = json.loads(explicit.stdout)
             assert selected["value"] == row["value"]
             work = selected["info"]["metrics"]
             assert work["schema_version"] == 9
-            assert work["index"] == 10001 and work["index_unit"] == "oeis_index"
+            assert work["index"] == 10000 and work["index_unit"] == "prime_index"
             assert "prime_request_allocations" not in work
         assert work["prime_native_work"] > 0
         assert work["prime_native_peak_rows"] > 0
