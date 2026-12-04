@@ -39,6 +39,7 @@ _PADDED_ENTRY_ADMISSIONS = "xor_rev8_padded_entry_admissions"
 _FIXED_CHART_ADMISSIONS = "xor_rev8_fixed_chart_admissions"
 _GROWING_CARTIER_ADMISSIONS = "xor_rev8_growing_cartier_admissions"
 _CHART_ENTRY_ADMISSIONS = "xor_rev8_chart_entry_admissions"
+_SHRINKING_CHART_MATERIALIZATIONS = "xor_rev8_shrinking_chart_materializations"
 _CONTACT_ENDPOINTS = "xor_rev8_contact_endpoints"
 _SPATIAL_FLAG = "NUMBER_COMPILER_ENABLE_XOR_REV8_SPATIAL"
 _PADDED_PAIR_FLAG = "NUMBER_COMPILER_ENABLE_XOR2_PADDED_PAIR"
@@ -298,7 +299,7 @@ class XorRev8Term:
                 )
                 if isinstance(anchored, int):
                     try:
-                        ledger.bump("xor_rev8_shrinking_chart_materializations")
+                        ledger.bump(_SHRINKING_CHART_MATERIALIZATIONS)
                     except BaseException:
                         ledger.release(
                             self._owner,
