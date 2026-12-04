@@ -28,14 +28,19 @@ CARTIER_ADMISSION_NODES = 4096
 CARTIER_RETAINED_NODES = 534
 _SECTION_TRANSITIONS = "xor_rev8_cartier_section_transitions"
 _BAND_DIGITS = "xor_rev8_cartier_band_digits"
-_Polynomial = tuple[tuple[int, int, int], ...]
+SectionPolynomial = tuple[tuple[int, int, int], ...]
 _Section = TypeVar("_Section", bound=Hashable)
 
 
-def _section(polynomial: _Polynomial, time_bit: int, position_bit: int) -> _Polynomial:
+def _section(
+    polynomial: SectionPolynomial,
+    time_bit: int,
+    position_bit: int,
+    denominator: tuple[tuple[int, int], ...] = _DENOMINATOR,
+) -> SectionPolynomial:
     coefficients: dict[tuple[int, int], int] = {}
     for time, position, digit in polynomial:
-        for q_time, q_position in _DENOMINATOR:
+        for q_time, q_position in denominator:
             t, p = time + q_time, position + q_position
             if t % 2 == time_bit and p % 2 == position_bit:
                 cell = t // 2, p // 2
@@ -47,7 +52,7 @@ def _section(polynomial: _Polynomial, time_bit: int, position_bit: int) -> _Poly
     )
 
 
-def _constant(polynomial: _Polynomial) -> int:
+def _constant(polynomial: SectionPolynomial) -> int:
     return polynomial[0][2] if polynomial and polynomial[0][:2] == (0, 0) else 0
 
 
@@ -123,10 +128,16 @@ def _compiled_time_tail(
     return tuple(resolved[state] for state in states)
 
 
-def _compile_graph() -> tuple[tuple[tuple[int, int, int, int], ...], tuple[int, ...]]:
+def compile_cartier_sections(
+    roots: tuple[SectionPolynomial, ...],
+    denominator: tuple[tuple[int, int], ...],
+    state_limit: int,
+) -> tuple[tuple[tuple[int, int, int, int], ...], tuple[int, ...], tuple[int, ...]]:
     """Close the four Cartesian sections and retain an ordered graph."""
-    states: list[_Polynomial] = [_INITIAL]
-    identities: dict[_Polynomial, int] = {_INITIAL: 0}
+    states = list(dict.fromkeys(roots))
+    if len(states) > state_limit:
+        raise ArithmeticError("xor2rev8 Cartier graph has too many entry roots")
+    identities = {state: i for i, state in enumerate(states)}
     transitions: list[tuple[int, int, int, int]] = []
     outputs: list[int] = []
     cursor = 0
@@ -136,11 +147,11 @@ def _compile_graph() -> tuple[tuple[tuple[int, int, int, int], ...], tuple[int, 
         row: list[int] = []
         for time_bit in (0, 1):
             for position_bit in (0, 1):
-                following = _section(polynomial, time_bit, position_bit)
+                following = _section(polynomial, time_bit, position_bit, denominator)
                 target = identities.get(following)
                 if target is None:
                     target = len(states)
-                    if target >= 89:
+                    if target >= state_limit:
                         raise ArithmeticError(
                             "xor2rev8 Cartier graph exceeded its checked closure"
                         )
@@ -149,9 +160,14 @@ def _compile_graph() -> tuple[tuple[tuple[int, int, int, int], ...], tuple[int, 
                 row.append(target)
         transitions.append((row[0], row[1], row[2], row[3]))
         cursor += 1
-    if len(states) != 89:
+    return tuple(transitions), tuple(outputs), tuple(identities[root] for root in roots)
+
+
+def _compile_graph() -> tuple[tuple[tuple[int, int, int, int], ...], tuple[int, ...]]:
+    transitions, outputs, _ = compile_cartier_sections((_INITIAL,), _DENOMINATOR, 89)
+    if len(transitions) != 89:
         raise ArithmeticError("xor2rev8 Cartier graph has the wrong closure")
-    return tuple(transitions), tuple(outputs)
+    return transitions, outputs
 
 
 def _natural(value: int, name: str) -> int:
