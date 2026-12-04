@@ -54,6 +54,19 @@ def test_joined_stage_ports_retain_both_carries_and_physical_offset() -> None:
         assert joined.digit == five_padded_cell(a, b, c)
 
 
+def test_first_stage_ports_match_literal_reversed_multiplication() -> None:
+    for seed in range(1, 10_000):
+        source = tuple(map(int, reversed(str(seed))))
+        literal = 5 * int(str(seed)[::-1])
+        for position, digit in enumerate(source):
+            next_digit = source[position + 1] if position + 1 < len(source) else 0
+            port = five_stage_port(digit, next_digit)
+            output_position = len(source) - 1 - position
+            assert port.digit == literal // 10**output_position % 10
+            assert port.inlet == next_digit // 2
+            assert port.outlet == digit // 2
+
+
 def test_join_rejects_different_physical_seam_with_equal_stage_digit() -> None:
     left = five_stage_port(1, 4)
     proper = five_stage_port(4, 9)
