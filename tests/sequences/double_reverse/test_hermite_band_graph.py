@@ -4,14 +4,33 @@ from __future__ import annotations
 
 import pytest
 
+from number_compiler.sequences.double_reverse.dyadic_residue import two_tick_aperture
 from number_compiler.sequences.double_reverse.hermite_band_graph import (
     CONTEXT,
     FIRST_INDEX,
     LAST_INDEX,
+    _two_tick_packed,
     compile_hermite_graph,
     ordered_boundary_observation,
 )
 from number_compiler.sequences.double_reverse.shared_band_compiler import PERIOD
+
+
+@pytest.mark.parametrize("width", (3, 5, 22, 32, 33, 46, 48))
+@pytest.mark.parametrize("quiet", (0, 1))
+def test_packed_sweeps_match_every_physical_exterior(width: int, quiet: int) -> None:
+    source = bytes((7 * i + 3) % 10 for i in range(width))
+    units = ((1 << (8 * (width + 1))) - 1) // 255
+    for exterior in range(10):
+        physical = source + bytes((exterior,))
+        packed = _two_tick_packed(
+            int.from_bytes(physical, "little"), units, width, quiet
+        )
+        assert packed == two_tick_aperture(physical, quiet, width)
+        representative = (0, 5)[exterior // 5]
+        assert packed == two_tick_aperture(
+            source + bytes((representative,)), quiet, width
+        )
 
 
 def test_ordered_boundary_observation_uses_carry_and_parity() -> None:

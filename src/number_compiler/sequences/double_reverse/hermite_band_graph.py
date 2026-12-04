@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .dyadic_residue import two_tick_aperture
 from .shared_band_compiler import PERIOD
 
 CONTEXT = 46
@@ -12,6 +11,19 @@ FIRST_INDEX = 12
 LAST_INDEX = 29
 OUTPUT_WIDTH = 8 * (LAST_INDEX - FIRST_INDEX + 1)
 MAX_CLASSES = 1440
+
+
+def _two_tick_packed(source: int, units: int, width: int, quiet: int) -> bytes:
+    """Apply both ordered decimal sweeps to byte-spaced physical digits."""
+    carry = ((source + 3 * units) >> 3) & units
+    doubled = 2 * (source - 5 * carry)
+    first = (doubled << 16) | (carry << 8)
+    # The first sweep has one new position at either edge.
+    first_units = (units << 16) | 0x101
+    first_carry = ((first + 3 * first_units) >> 3) & first_units
+    first_doubled = 2 * (first - 5 * first_carry)
+    result = (first_doubled >> (8 * (quiet + 1))) | (first_carry >> (8 * quiet))
+    return (result & ((1 << (8 * width)) - 1)).to_bytes(width, "little")
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +71,7 @@ def compile_hermite_graph(
         or len(growth) != 4
         or any(bit not in (0, 1) for bit in growth)
         or any(len(word) != CONTEXT for word in initial)
+        or any(digit > 9 for digit in parent + initial[0] + initial[1])
     ):
         raise ValueError("malformed Hermite source guard")
     words = tuple(parent[4 * i : 4 * i + 4] for i in range(PERIOD))
@@ -66,16 +79,23 @@ def compile_hermite_graph(
     lookup = {state: i for i, state in enumerate(states)}
     successors: list[tuple[int, int]] = []
     edges = 0
+    units = ((1 << (8 * (CONTEXT + 3))) - 1) // 255
     for phase, word in states:
         quiet = 1 - growth[phase % 4]
+        source = int.from_bytes(words[phase][-2:] + word, "little")
+        low = _two_tick_packed(source, units, CONTEXT + 2, quiet)
+        high = _two_tick_packed(
+            source | (5 << (8 * (CONTEXT + 2))),
+            units,
+            CONTEXT + 2,
+            quiet,
+        )
         targets: list[int] = []
         for exterior in range(10):
             if edges >= max_edges:
                 raise ValueError("Hermite closure edge budget exceeded")
             edges += 1
-            result = two_tick_aperture(
-                words[phase][-2:] + word + bytes((exterior,)), quiet, 2 + CONTEXT
-            )
+            result = low if exterior < 5 else high
             if quiet and result[1] != words[(phase + 2) % PERIOD][-1]:
                 targets.append(-1)
                 continue
