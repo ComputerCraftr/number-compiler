@@ -19,7 +19,9 @@ if TYPE_CHECKING:
     )
 
 
-def collatz_behavior_metrics(term: PoweredCollatzTerm) -> CollatzHashLifeBehaviorMetrics:
+def collatz_behavior_metrics(
+    term: PoweredCollatzTerm,
+) -> CollatzHashLifeBehaviorMetrics:
     workspace = term.audit_snapshot().workspace
     # Reporting does not discover the source or evaluate the endpoint.
     actions = 0 if workspace is None else len(workspace.actions)

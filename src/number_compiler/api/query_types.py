@@ -14,7 +14,6 @@ from number_compiler.api.observation_types import SelectorId
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 
-
 MAX_SPATIAL_BAND_DIGITS = 4096
 
 

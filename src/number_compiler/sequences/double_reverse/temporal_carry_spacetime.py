@@ -451,9 +451,7 @@ def try_native_source_suffix(
     )
     native = None
     if already_admitted:
-        ledger.bump(
-            double_reverse_keys.DOUBLE_REVERSE_POINTED_BORDER_ENTRY_CACHE_HITS
-        )
+        ledger.bump(double_reverse_keys.DOUBLE_REVERSE_POINTED_BORDER_ENTRY_CACHE_HITS)
     else:
         native = _reflected_kernel()
         if native is None:

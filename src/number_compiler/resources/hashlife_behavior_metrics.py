@@ -74,4 +74,8 @@ class IndexedHashLifeBehaviorMetrics(HashLifeBehaviorMetrics):
     bounded_application_residual_physical_steps: int = 0
 
 
-__all__ = ["CollatzHashLifeBehaviorMetrics", "HashLifeBehaviorMetrics", "IndexedHashLifeBehaviorMetrics"]
+__all__ = [
+    "CollatzHashLifeBehaviorMetrics",
+    "HashLifeBehaviorMetrics",
+    "IndexedHashLifeBehaviorMetrics",
+]
