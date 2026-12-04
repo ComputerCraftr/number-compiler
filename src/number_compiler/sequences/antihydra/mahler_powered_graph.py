@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 
-_MAX_TICKS: Final[int] = 4096
+MAX_GRAPH_PATH_COPIES: Final[int] = 4096 // 2
 _GRAPH_PATH_ACTIONS: Final[str] = "mahler_graph_path_actions"
 _GRAPH_ZERO_SECTIONS: Final[str] = "mahler_graph_zero_issued_sections"
 _SEGMENTED_GRAPH_ISSUER = object()
@@ -362,7 +362,7 @@ def finite_graph_path(
     result.require_source()
     if type(tail) is not Fraction:
         raise TypeError("finite graph path requires an exact fractional tail")
-    if type(copies) is not int or not 1 <= copies <= _MAX_TICKS // 2:
+    if type(copies) is not int or not 1 <= copies <= MAX_GRAPH_PATH_COPIES:
         raise ValueError("finite graph path exceeds its physical tick limit")
     source = result.h - 1
     if source <= 0:

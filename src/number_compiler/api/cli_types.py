@@ -457,7 +457,16 @@ class AntihydraObservationOptions:
         elif fraction is not None:
             raise ValueError("--fractional-tail requires finite-safety or a graph view")
         if graph:
-            require_integer(self.temporal_macro_copies, "--temporal-macro-copies", 1)
+            maximum: int | None = None
+            if ObservationView.GRAPH_PATH in views:
+                from number_compiler.sequences.antihydra.mahler_powered_graph import (
+                    MAX_GRAPH_PATH_COPIES,
+                )
+
+                maximum = MAX_GRAPH_PATH_COPIES
+            require_integer(
+                self.temporal_macro_copies, "--temporal-macro-copies", 1, maximum
+            )
         elif self.temporal_macro_copies is not None:
             raise ValueError("--temporal-macro-copies requires a graph view")
 
