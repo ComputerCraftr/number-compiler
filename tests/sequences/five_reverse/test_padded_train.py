@@ -91,8 +91,32 @@ def test_physical_train_preserves_the_trim_and_second_contact(
                 assert term.digit(start + 8) == digits[start + 8]
                 work = term.resource_ledger.counters
                 assert work["reflected_strip_contact_admissions"] == 1
+                assert work["reflected_strip_stage_checks"] == 12
                 assert work["reflected_strip_contact_band_hits"] == 1
                 assert work["reflected_strip_contact_digit_hits"] == 1
+
+
+def test_wrong_stage_seam_refuses_publication_and_releases_scratch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.five_reverse import padded_edge
+
+    join = padded_edge.join_five_stage_ports
+
+    def changed_seam(
+        left: padded_edge.FiveStagePort, right: padded_edge.FiveStagePort
+    ) -> padded_edge.FivePairedStage:
+        # Parity stays fixed, so the emitted intermediate digit is unchanged.
+        foreign = right._replace(left=(right.left + 2) % 10)
+        return join(left, foreign)
+
+    monkeypatch.setattr(padded_edge, "join_five_stage_ports", changed_seam)
+    with FiveReverseTerm(int(_source()[::-1]), 24, max_state_bits=8000) as term:
+        before = term.resource_ledger.nodes, term.resource_ledger.entries
+        with pytest.raises(ValueError, match="stage seam"):
+            term.read_digit_band(700, 32)
+        assert (term.resource_ledger.nodes, term.resource_ledger.entries) == before
+        assert term.resource_ledger.counters["reflected_strip_stage_checks"] == 1
 
 
 @pytest.mark.parametrize(

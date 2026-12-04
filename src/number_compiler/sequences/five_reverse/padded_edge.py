@@ -9,6 +9,7 @@ from number_compiler.arithmetic.automata.padded_contacts import (
     require_padded_word,
 )
 from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.resources.metric_keys import arithmetic_automata as keys
 
 
 def _reflected_digit(left: int, here: int) -> int:
@@ -114,6 +115,7 @@ def verify_padded_edge(ledger: ResourceLedger) -> None:
             probe = shift + 2
             left = five_stage_port(source[probe - 2], source[probe - 1])
             right = five_stage_port(source[probe - 1], source[probe])
+            ledger.bump(keys.REFLECTED_STRIP_STAGE_CHECKS)
             if join_five_stage_ports(left, right).digit != output[probe]:
                 raise ArithmeticError(
                     "five-reversal stage port lost its physical offset"
