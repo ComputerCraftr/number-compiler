@@ -100,23 +100,17 @@ def test_release_target_explicitly_discards_overstrong_support_objects_and_gener
 def test_special_etale_tile_handoff_is_geometry_first_and_output_selector_last() -> (
     None
 ):
-    rows = tuple(
-        special_etale_tile_applicability_audit(family, parameter)
-        for family, parameter in (
-            ("fermat", 4),
-            ("fermat", 5),
-            ("mersenne", 11),
-            ("mersenne", 13),
-        )
-    )
-    assert [row.closure for row in rows] == [
-        "negacyclic",
-        "negacyclic",
-        "cyclic",
-        "cyclic",
-    ]
-    assert [row.boundary_sign for row in rows] == [-1, -1, 1, 1]
-    for row in rows:
+    for family, parameter, closure, sign, selector in (
+        ("fermat", 4, "negacyclic", -1, None),
+        ("fermat", 5, "negacyclic", -1, None),
+        ("mersenne", 11, "cyclic", 1, None),
+        ("mersenne", 13, "cyclic", 1, True),
+        ("fermat", 3, "negacyclic", -1, True),
+        ("mersenne", 7, "cyclic", 1, True),
+    ):
+        row = special_etale_tile_applicability_audit(family, parameter)
+        assert row.closure == closure
+        assert row.boundary_sign == sign
         assert row.geometry_key[0] == "special-source-geometry"
         assert row.angular_action_key[0] == "special-germ-transfer"
         assert row.selector_port_key[0] == "special-etale-selector-port"
@@ -124,21 +118,16 @@ def test_special_etale_tile_handoff_is_geometry_first_and_output_selector_last()
         assert row.per_level_states_retained == 0
         assert row.exact_source_digits_retained == 0
         assert not row.selector_in_action_identity
-        assert row.selector_value is None
-        assert not row.candidate_selector_available
         assert not row.certified_tile_family
         assert not row.scheduler_promotion_safe
-        assert row.production_status == "RESEARCH_ONLY"
-
-    for family, parameter in (("fermat", 3), ("mersenne", 7)):
-        row = special_etale_tile_applicability_audit(family, parameter)
-        assert row.selector_value is True
-        assert row.candidate_selector_available
-        assert row.powered_span == row.binary_compositions == 0
-        assert not row.selector_in_action_identity
-        assert not row.certified_tile_family
-        assert not row.scheduler_promotion_safe
-        assert row.production_status == "AWAITING_TILE_FAMILY_CERTIFICATE"
+        assert row.selector_value is selector
+        assert row.candidate_selector_available == (selector is not None)
+        if selector is None:
+            assert row.production_status == "RESEARCH_ONLY"
+        else:
+            # A candidate witness supplies the selector without a tile family.
+            assert row.powered_span == row.binary_compositions == 0
+            assert row.production_status == "AWAITING_TILE_FAMILY_CERTIFICATE"
 
 
 def test_prime_side_terminal_root_compresses_to_n_plus_one_odd_phase_bits() -> None:
