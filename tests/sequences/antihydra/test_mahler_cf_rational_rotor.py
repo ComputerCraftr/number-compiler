@@ -125,7 +125,7 @@ def test_alternate_inlet_keeps_order_at_every_physical_phase(
             assert result is not None
             a, b, c, d = 1, 0, 0, 1
             for index in range(rows):
-                row = pow(5, source.exponent + index, 10**cut)
+                row = pow(5, source.exponent + index, int(10**cut))
                 for digit in f"{row:0{cut}d}"[:width]:
                     coefficient = int(digit) + 1
                     a, b, c, d = (
