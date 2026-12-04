@@ -45,12 +45,12 @@ def test_joined_stage_ports_retain_both_carries_and_physical_offset() -> None:
     for a, b, c in product(range(10), repeat=3):
         left, right = five_stage_port(a, b), five_stage_port(b, c)
         joined = join_five_stage_ports(left, right)
-        assert left.inlet == 5 * (a % 2)
-        assert left.outlet == b // 2
-        assert right.inlet == 5 * (b % 2)
-        assert right.outlet == c // 2
-        assert joined.second_inlet == 5 * (right.digit % 2)
-        assert joined.second_outlet == left.digit // 2
+        assert left.inlet == b // 2
+        assert left.outlet == a // 2
+        assert right.inlet == c // 2
+        assert right.outlet == b // 2
+        assert joined.second_inlet == left.digit // 2
+        assert joined.second_outlet == right.digit // 2
         assert joined.digit == five_padded_cell(a, b, c)
 
 

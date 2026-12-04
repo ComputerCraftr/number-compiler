@@ -40,8 +40,8 @@ def five_stage_port(left: int, right: int) -> FiveStagePort:
     """Issue the exact intermediate digit from an ordered decimal pair."""
     if not 0 <= left < 10 or not 0 <= right < 10:
         raise ValueError("five-reversal stage requires decimal digits")
-    inlet, outlet = 5 * (left % 2), right // 2
-    return FiveStagePort(left, right, inlet, outlet, inlet + outlet)
+    inlet, outlet = right // 2, left // 2
+    return FiveStagePort(left, right, inlet, outlet, 5 * (left % 2) + inlet)
 
 
 def join_five_stage_ports(left: FiveStagePort, right: FiveStagePort) -> FivePairedStage:
@@ -52,8 +52,8 @@ def join_five_stage_ports(left: FiveStagePort, right: FiveStagePort) -> FivePair
         or left.right != right.left
     ):
         raise ValueError("five-reversal intermediate stage seam differs")
-    inlet, outlet = 5 * (right.digit % 2), left.digit // 2
-    return FivePairedStage(left, right, inlet, outlet, inlet + outlet)
+    inlet, outlet = left.digit // 2, right.digit // 2
+    return FivePairedStage(left, right, inlet, outlet, 5 * (right.digit % 2) + inlet)
 
 
 def five_padded_cell(a: int, b: int, c: int) -> int:
