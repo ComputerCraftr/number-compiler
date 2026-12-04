@@ -49,8 +49,8 @@ def observe(context: "QueryContext") -> dict[str, "JsonValue"]:
     if query.index > query.max_steps:
         return _unavailable(context, "joined source exceeds its physical step budget")
     # A reflected multiplication grows by at most one decimal digit per tick.
-    # The fixed-point coefficient bounds log10(2) from above.
-    max_width = 1 + query.seed.bit_length() * 30103 // 100000 + query.index
+    # A positive integer has at most one decimal digit per binary digit.
+    max_width = max(1, query.seed.bit_length()) + query.index
     if query.seed == 0 or max_width <= PARENT_WIDTH + 46:
         return _unavailable(context, "source lacks a complete joined collar")
 
