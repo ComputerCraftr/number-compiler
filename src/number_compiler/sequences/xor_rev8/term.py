@@ -18,6 +18,7 @@ from number_compiler.resources.ledger import ResourceLedger
 if TYPE_CHECKING:
     from number_compiler.api.query_types import Xor2Rev8TermQuery, Xor3Rev8TermQuery
 
+    from .anchored_chart import AnchoredXor2Source
     from .cartier import CartierSource
     from .contact import ContactSource
     from .growing_cartier import GrowingCartierSource
@@ -77,6 +78,7 @@ class XorRev8Term:
         self._issued: (
             CartierSource
             | GrowingCartierSource
+            | AnchoredXor2Source
             | TranslationSource
             | ContactSource
             | PaddedPairSource
@@ -105,6 +107,7 @@ class XorRev8Term:
     ) -> (
         CartierSource
         | GrowingCartierSource
+        | AnchoredXor2Source
         | TranslationSource
         | ContactSource
         | PaddedPairSource
@@ -269,6 +272,34 @@ class XorRev8Term:
                             self._issued = growing
                 except BlockContextBudgetExceeded:
                     pass
+        if (
+            self._issued is None
+            and self._multiplier == 2
+            and self.query.index > self.query.max_fallback_steps
+            and self.query.max_fallback_steps
+        ):
+            from .anchored_chart import issue_anchored_xor2
+
+            try:
+                anchored = issue_anchored_xor2(
+                    seed,
+                    self.query.max_fallback_steps,
+                    self.query.max_state_bits,
+                    ledger,
+                    self._scratch,
+                    self._owner,
+                )
+                if anchored is not None:
+                    try:
+                        ledger.bump("xor_rev8_chart_entry_admissions")
+                    except BaseException:
+                        ledger.release(
+                            self._owner, entries=1, nodes=anchored.retained_nodes
+                        )
+                        raise
+                    self._issued = anchored
+            except BlockContextBudgetExceeded:
+                pass
         self._checked = True
         if self._issued is not None:
             self._issued_binding = self._issued.binding()
@@ -356,12 +387,13 @@ class XorRev8Term:
             source = self._source()
             work = 2 * count
             if source is not None and self._multiplier == 2:
+                from .anchored_chart import AnchoredXor2Source
                 from .cartier import CartierSource
                 from .growing_cartier import GrowingCartierSource
 
                 if isinstance(source, CartierSource):
                     work = source.band_nodes(count)
-                elif isinstance(source, GrowingCartierSource):
+                elif isinstance(source, (AnchoredXor2Source, GrowingCartierSource)):
                     coordinate_bits = self.query.index.bit_length() + start.bit_length()
                     work = source.band_nodes(count, coordinate_bits)
             with self.resource_ledger.reservation(self._scratch, nodes=work):
@@ -389,6 +421,7 @@ class XorRev8Term:
             self._check_binding()
             source = self._source()
             if source is not None:
+                from .anchored_chart import AnchoredXor2Source
                 from .cartier import CartierSource
                 from .growing_cartier import GrowingCartierSource
 
@@ -397,7 +430,7 @@ class XorRev8Term:
                     if isinstance(source, CartierSource)
                     else 2 * count
                 )
-                if isinstance(source, GrowingCartierSource):
+                if isinstance(source, (AnchoredXor2Source, GrowingCartierSource)):
                     coordinate_bits = self.query.index.bit_length() + start.bit_length()
                     nodes = source.band_nodes(count, coordinate_bits)
                 with self.resource_ledger.reservation(self._scratch, nodes=nodes + 24):
