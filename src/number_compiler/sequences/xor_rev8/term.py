@@ -296,7 +296,7 @@ class XorRev8Term:
                     self._owner,
                     self.query.index,
                 )
-                if type(anchored) is int:
+                if isinstance(anchored, int):
                     try:
                         ledger.bump("xor_rev8_shrinking_chart_materializations")
                     except BaseException:
