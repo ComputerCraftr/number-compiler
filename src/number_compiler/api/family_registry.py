@@ -716,7 +716,6 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
             MatrixCoordinate.DIGIT_POSITION,
             4096,
             64,
-            max_source_index=1_000_000,
             law=MatrixLaw.NORM_ONE_TRACE,
             clock=MatrixClock.TRACE_SQUARING,
             max_trace_steps=64,
