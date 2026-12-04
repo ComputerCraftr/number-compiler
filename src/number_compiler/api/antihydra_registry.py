@@ -194,7 +194,7 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                 OptionSpec(
                     None,
                     (ObservationId.ARITHMETIC_CONTINUED_FRACTION,),
-                    value_kind=OptionValueKind.INTEGER_VECTOR,
+                    value_kind=OptionValueKind.BIG_INTEGER_VECTOR,
                     help="diagonal band coordinates N,CUT,WIDTH,ROWS",
                 ),
             ),
