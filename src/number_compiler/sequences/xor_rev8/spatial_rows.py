@@ -24,6 +24,7 @@ _SOURCE_DIGITS = "xor_rev8_spatial_source_digits"
 _PHYSICAL_ROWS = "xor_rev8_spatial_physical_rows"
 _BAND_DIGITS = "xor_rev8_spatial_band_digits"
 _ENDPOINT_BUILDS = "xor_rev8_spatial_endpoint_builds"
+_WIDTH_ZERO_HITS = "xor_rev8_width_zero_hits"
 
 
 def advance_spatial_word(
@@ -45,7 +46,7 @@ def advance_spatial_word(
 
             width, head = physical_next_width(arena, root, scratch)
             if (width, head) == (1, 0):
-                arena.ledger.bump("xor_rev8_width_zero_hits")
+                arena.ledger.bump(_WIDTH_ZERO_HITS)
                 return arena.terminal(0)
     reflected_pairs = pair_reflected_word(arena, root, scratch)
     paired_products = action.multiplier == 93

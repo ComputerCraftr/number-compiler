@@ -32,13 +32,14 @@ class SettledPow5Inlet:
         require_integer(advance, "inlet advance", 0)
         modulus = 1 << depth
         phase = (self.cut - depth + advance) % (1 << max(0, depth - 2))
-        return 5**depth * (self.unit * pow(5, phase, modulus) % modulus)
+        return int(5**depth) * (self.unit * pow(5, phase, modulus) % modulus)
 
     def half_return_residue(self) -> int:
         """Issue the first half-sheet inlet after checking its actual partner."""
         partner = self.decimal_cut(self.cut, self.period // 2)
         high = 1 << (self.cut - 1)
         alternate = self.unit ^ high
-        if partner != 5**self.cut * alternate:
+        scale = int(5**self.cut)
+        if partner != scale * alternate:
             raise ArithmeticError("settled inlet did not issue the opposite half sheet")
-        return 5**self.cut * self.unit
+        return scale * self.unit

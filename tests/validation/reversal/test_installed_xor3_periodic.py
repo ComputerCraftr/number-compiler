@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import subprocess
 from pathlib import Path
 from typing import Literal
@@ -11,6 +10,7 @@ import pytest
 
 from devtools.checks.installed_environment import installed_environment
 from tests.support.installed_wheel_fixture import console_command, installed_interpreter
+from tests.support.xor_rev8_packets import assert_xor_band_work
 
 pytestmark = pytest.mark.validation
 
@@ -56,11 +56,7 @@ def test_installed_periodic_width_read_and_refusal(
         timeout=10,
         check=True,
     )
-    packet = json.loads(result.stdout)
-    assert packet["info"]["spatial.digit-band"]["digits"] == expected
-    work = dict(
-        packet["info"]["metrics"]["execution_metrics"]["construction"]["xor_rev8_work"]
-    )
+    work = assert_xor_band_work(result.stdout, expected)
     assert work["periodic_admissions"] == 1
     assert work["periodic_source_digits"] == len(seed_text.rstrip("0"))
     assert work["periodic_band_digits"] == len(expected)

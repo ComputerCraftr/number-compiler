@@ -1,6 +1,5 @@
 """Exercise the issued fixed chart through both installed CLI variants."""
 
-import json
 import subprocess
 from pathlib import Path
 from typing import Literal
@@ -10,6 +9,7 @@ import pytest
 from devtools.checks.installed_environment import installed_environment
 from tests.sequences.xor_rev8.literal import xor_oct_step
 from tests.support.installed_wheel_fixture import console_command, installed_interpreter
+from tests.support.xor_rev8_packets import assert_xor_band_work
 
 
 @pytest.mark.validation
@@ -47,11 +47,7 @@ def test_installed_fixed_chart_and_unsettled_refusal(
         timeout=10,
         check=True,
     )
-    packet = json.loads(result.stdout)
-    assert packet["info"]["spatial.digit-band"]["digits"] == "2457334057157474"
-    work = dict(
-        packet["info"]["metrics"]["execution_metrics"]["construction"]["xor_rev8_work"]
-    )
+    work = assert_xor_band_work(result.stdout, "2457334057157474")
     assert work["fixed_chart_admissions"] == 1
     assert work["fixed_chart_checked_cells"] == 128
     assert "literal_steps" not in work
@@ -121,11 +117,7 @@ def test_installed_growing_cartier_centered_band(
         timeout=10,
         check=True,
     )
-    packet = json.loads(result.stdout)
-    assert packet["info"]["spatial.digit-band"]["digits"] == "405731055"
-    work = dict(
-        packet["info"]["metrics"]["execution_metrics"]["construction"]["xor_rev8_work"]
-    )
+    work = assert_xor_band_work(result.stdout, "405731055")
     assert work["growing_cartier_admissions"] == 1
     blocks = work["growing_cartier_kernel_blocks"]
     assert 1 <= blocks <= 2
@@ -173,11 +165,7 @@ def test_installed_bounded_source_entry(
         timeout=10,
         check=True,
     )
-    packet = json.loads(result.stdout)
-    assert packet["info"]["spatial.digit-band"]["digits"] == expected
-    work = dict(
-        packet["info"]["metrics"]["execution_metrics"]["construction"]["xor_rev8_work"]
-    )
+    work = assert_xor_band_work(result.stdout, expected)
     assert work["chart_entry_admissions"] == 1
     assert 0 < work["chart_entry_steps"] <= 32
     assert work["chart_entry_digits"] > 0

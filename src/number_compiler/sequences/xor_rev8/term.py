@@ -36,6 +36,9 @@ _ZERO_BAND_DIGITS = "xor_rev8_zero_band_digits"
 _CARTIER_ENDPOINTS = "xor_rev8_cartier_endpoints"
 _PADDED_PAIR_ENDPOINTS = "xor_rev8_padded_pair_endpoints"
 _PADDED_ENTRY_ADMISSIONS = "xor_rev8_padded_entry_admissions"
+_FIXED_CHART_ADMISSIONS = "xor_rev8_fixed_chart_admissions"
+_GROWING_CARTIER_ADMISSIONS = "xor_rev8_growing_cartier_admissions"
+_CHART_ENTRY_ADMISSIONS = "xor_rev8_chart_entry_admissions"
 _CONTACT_ENDPOINTS = "xor_rev8_contact_endpoints"
 _SPATIAL_FLAG = "NUMBER_COMPILER_ENABLE_XOR_REV8_SPATIAL"
 _PADDED_PAIR_FLAG = "NUMBER_COMPILER_ENABLE_XOR2_PADDED_PAIR"
@@ -229,7 +232,7 @@ class XorRev8Term:
                             self._owner, entries=1, nodes=fixed.retained_nodes
                         )
                         try:
-                            ledger.bump("xor_rev8_fixed_chart_admissions")
+                            ledger.bump(_FIXED_CHART_ADMISSIONS)
                         except BaseException:
                             ledger.release(
                                 self._owner, entries=1, nodes=fixed.retained_nodes
@@ -264,7 +267,7 @@ class XorRev8Term:
                                 self._owner, entries=1, nodes=growing.retained_nodes
                             )
                             try:
-                                ledger.bump("xor_rev8_growing_cartier_admissions")
+                                ledger.bump(_GROWING_CARTIER_ADMISSIONS)
                             except BaseException:
                                 ledger.release(
                                     self._owner,
@@ -295,7 +298,7 @@ class XorRev8Term:
                 )
                 if anchored is not None:
                     try:
-                        ledger.bump("xor_rev8_chart_entry_admissions")
+                        ledger.bump(_CHART_ENTRY_ADMISSIONS)
                     except BaseException:
                         ledger.release(
                             self._owner, entries=1, nodes=anchored.retained_nodes
