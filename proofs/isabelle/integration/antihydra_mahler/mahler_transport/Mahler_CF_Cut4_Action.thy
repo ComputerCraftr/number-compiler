@@ -59,9 +59,46 @@ proof -
     by (rule arg_cong[where f = "\<lambda>rows. ordered_matrix2_word (concat rows)"])
 qed
 
+theorem cf_settled_alternate_inlet:
+  fixes c w s rows turns tail :: nat
+  assumes cut: "4 \<le> c" and width: "w \<le> c"
+    and split: "s+rows = turns*2^(c-2)+tail"
+  defines "P \<equiv> (2::nat)^(c-2)"
+  defines "F \<equiv> \<lambda>n h. mahler_cf_integer_word (mahler_cf_temporal_word c w n h)"
+  shows "F (c+s) rows =
+    ordered_matrix2_multiply
+      (ordered_matrix2_multiply (mahler_cf_integer_adjugate (s*w) (F c s))
+        (ordered_matrix2_power (F c P) turns))
+      (F c tail)"
+proof -
+  let ?M = "ordered_matrix2_multiply"
+  let ?I = "mahler_cf_integer_adjugate (s*w) (F c s)"
+  let ?A = "ordered_matrix2_power (F c P) turns"
+  let ?B = "F c tail"
+  have inv: "?M ?I (F c s) = ordered_matrix2_identity"
+    unfolding F_def
+    by (rule mahler_cf_integer_adjugate_inverse_left[OF mahler_cf_temporal_word_length[OF width]])
+  have period: "F c (turns*P) = ?A"
+    unfolding F_def P_def by (rule mahler_cf_temporal_power[OF cut le_refl])
+  have remainder: "F (c+turns*P) tail = ?B"
+    unfolding F_def P_def
+    by (simp only: mahler_cf_temporal_word_period_multiple[OF cut le_refl])
+  have joined: "F c (turns*P+tail) = ?M ?A ?B"
+    using period remainder unfolding F_def
+    by (simp only: mahler_cf_temporal_word_append mahler_cf_integer_word_append)
+  have selected: "F c (s+rows) = ?M (F c s) (F (c+s) rows)"
+    unfolding F_def by (simp only: mahler_cf_temporal_word_append mahler_cf_integer_word_append)
+  have "F (c+s) rows = ?M ?I (F c (s+rows))"
+    by (simp only: selected ordered_matrix2_multiply_associative[symmetric]
+      inv ordered_matrix2_identity_left)
+  also have "... = ?M ?I (?M ?A ?B)"
+    using split joined by (simp only: P_def)
+  finally show ?thesis by (simp only: ordered_matrix2_multiply_associative)
+qed
+
 ML \<open>
   val checked = @{thms cf_cut4_ordered_row_exact cf_cut4_source_to_ordered_row
-    cf_guarded_rotor_ordered_splice};
+    cf_guarded_rotor_ordered_splice cf_settled_alternate_inlet};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Cut-four source action depends on an untrusted proof";
 \<close>

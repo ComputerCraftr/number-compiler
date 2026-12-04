@@ -103,7 +103,7 @@ def _first_signed_exit(
 def _issued_period_product(
     source: SettledPow5Inlet, width: int, rows: int, modulus: int
 ) -> tuple[MatrixEntries, int, int] | None:
-    """Use a checked half return of the same source as the rational drive."""
+    """Use a checked ordered return of the same source as the rational drive."""
     from number_compiler.arithmetic.fields.morphism_core import (
         binary_power_composition_count,
     )
@@ -113,6 +113,14 @@ def _issued_period_product(
 
         matrix, joins = cut4_action(source.exponent, rows, modulus)
         return matrix, 0, joins
+
+    if 5 <= source.cut <= 6:
+        from .mahler_cf_alternate_inlet import alternate_inlet_product
+
+        shifted = alternate_inlet_product(source, width, rows, modulus)
+        if shifted is not None:
+            matrix, joins = shifted
+            return matrix, 0, joins
 
     if source.cut < 8 or modulus != 25:
         return None

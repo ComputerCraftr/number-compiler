@@ -319,6 +319,37 @@ def main() -> None:
     assert rotor["matched_rows"] == 288
     assert rotor["first_exit_exponent"] == 9 + 288
 
+    # Start at phase three and exit at phase two in a sixteen-row source.
+    # These arbitrary cuts need the exact ordered inverse, including its sign.
+    exponent, cut, width, clipped_rows = 9, 6, 5, 128
+    phase_unit = int(5 ** (clipped_rows - 2))
+    with (
+        patch.dict(os.environ, {"NUMBER_COMPILER_ENABLE_CF_TEMPORAL_LIFT": "1"}),
+        patch(
+            "number_compiler.sequences.antihydra.mahler_cf_rational_rotor._zip_rows",
+            side_effect=AssertionError("alternate inlet replayed the matched rows"),
+        ),
+    ):
+        for modulus in (5, 25):
+            for sign in (-1, 1):
+                proposal = f"{phase_unit},{8 * phase_unit + sign},3,1,{clipped_rows}"
+                issued = demand_rotor(
+                    exponent,
+                    clipped_rows,
+                    proposal,
+                    modulus,
+                    cut=cut,
+                    width=width,
+                    opened_rows=1,
+                )
+                assert issued["matched_rows"] == clipped_rows - 1
+                assert issued["first_exit_exponent"] == exponent + clipped_rows - 1
+                assert issued["prefix_matrix"] == literal(
+                    exponent, cut, width, clipped_rows - 1, modulus
+                )
+                assert isinstance(issued["signed_defect"], int)
+                assert sign * issued["signed_defect"] > 0
+
     # The second half of this actual 5^n suffix period is an authenticated
     # ±5 leading lift. The consumer should fold only the first half.
     old = os.environ.get("NUMBER_COMPILER_ENABLE_CF_TEMPORAL_LIFT")

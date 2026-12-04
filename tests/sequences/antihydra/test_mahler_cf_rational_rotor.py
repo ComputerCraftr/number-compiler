@@ -6,6 +6,9 @@ from math import gcd
 
 import pytest
 
+from number_compiler.sequences.antihydra.mahler_cf_alternate_inlet import (
+    alternate_inlet_product,
+)
 from number_compiler.sequences.antihydra.mahler_cf_dyadic_inlet import SettledPow5Inlet
 from number_compiler.sequences.antihydra.mahler_cf_rational_rotor import (
     guarded_rotor_prefix,
@@ -106,3 +109,31 @@ def test_rotor_joins_the_issued_half_return_before_the_exact_tail(width: int) ->
     assert issued.matched_rows == direct.matched_rows == 288
     assert issued.opened_rows == 32
     assert issued.matrix_joins > 0
+
+
+@pytest.mark.parametrize("cut", (5, 6))
+@pytest.mark.parametrize("modulus", (5, 25))
+def test_alternate_inlet_keeps_order_at_every_physical_phase(
+    cut: int, modulus: int
+) -> None:
+    period = 1 << (cut - 2)
+    for phase in range(period):
+        source = SettledPow5Inlet(cut + phase + 3 * period, cut)
+        for width in (1, cut - 1, cut):
+            rows = 12 * period + 3
+            result = alternate_inlet_product(source, width, rows, modulus)
+            assert result is not None
+            a, b, c, d = 1, 0, 0, 1
+            for index in range(rows):
+                row = pow(5, source.exponent + index, 10**cut)
+                for digit in f"{row:0{cut}d}"[:width]:
+                    coefficient = int(digit) + 1
+                    a, b, c, d = (
+                        (a * coefficient + b) % modulus,
+                        a,
+                        (c * coefficient + d) % modulus,
+                        c,
+                    )
+            matrix, joins = result
+            assert matrix == (a, b, c, d)
+            assert 0 < joins < rows
