@@ -459,6 +459,8 @@ def check_ordered_diagonal() -> None:
                 demand(following)
             assert cache.stats().hits >= 1
             demand((257, 65, 31, 31))
+            demand((4097, 17, 3, 11))
+            demand(((1 << 4090) + 37, 21, 5, 9))
     finally:
         cache.reset()
 

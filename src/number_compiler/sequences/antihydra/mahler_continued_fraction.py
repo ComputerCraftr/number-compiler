@@ -32,6 +32,9 @@ if TYPE_CHECKING:
 
 _BAND_NAMESPACE: Final = "mahler-cf-diagonal"
 _BAND_VERSION: Final = "1"
+_MAX_BAND_PRECISION: Final = 4096
+_MAX_BAND_COORDINATE_BITS: Final = 4096
+_MAX_BAND_COEFFICIENTS: Final = 4096
 _BAND_ACTION_ISSUER = object()
 
 
@@ -69,6 +72,14 @@ def continuant_rows(matrix: Matrix2) -> tuple[tuple[int, int], tuple[int, int]]:
     return ((a, b), (c, d))
 
 
+def _lift_multiplier(offset: int, precision: int) -> int:
+    if offset.bit_length() <= precision:
+        return int.__pow__(5, offset, 1 << precision)
+    from number_compiler.arithmetic.fields.dyadic_unit_phase import DyadicUnitPhase
+
+    return DyadicUnitPhase.from_exponent(5, offset, precision).multiplier
+
+
 def continued_fraction_band(
     exponent: int,
     cut: int,
@@ -80,11 +91,13 @@ def continued_fraction_band(
 ) -> dict[str, object]:
     """Project an exact ordered CF matrix from one certified physical band."""
     validate_cf_resources(ledger, shared_cache)
-    require_integer(exponent, "source exponent", 1, 4096)
+    require_integer(exponent, "source exponent", 1)
+    if exponent.bit_length() > _MAX_BAND_COORDINATE_BITS:
+        raise ValueError("continued-fraction source exponent exceeds its bit budget")
     require_integer(cut, "decimal cut", 1, exponent)
     require_integer(width, "band width", 1, min(cut, 128))
-    require_integer(rows, "band rows", 1, 4096)
-    if rows * width > 4096 or exponent + rows - 1 > 4096:
+    require_integer(rows, "band rows", 1, _MAX_BAND_COEFFICIENTS)
+    if rows * width > _MAX_BAND_COEFFICIENTS or cut + rows - 1 > _MAX_BAND_PRECISION:
         raise ValueError("continued-fraction band exceeds its finite source budget")
     scratch = RunArithmeticWorkspace.for_ledger(ledger, "mahler-cf-band")
     scope: AbstractContextManager[CacheLease | None] = nullcontext()
@@ -148,7 +161,16 @@ def _band_action(
     shared_cache: bool,
     lease: CacheLease | None,
 ) -> tuple[int, Matrix2, bool] | None:
-    direct_bits = 32 * (3 * exponent + cut + rows + 8 * rows * width + 128)
+    precision = cut + rows - 1
+    offset = exponent - cut
+    # At ceil((precision-1)/2) the bound 5**k >= 2**(2*k)
+    # already certifies the entire moving-cut span.
+    guard_exponent = min(offset + 1, precision // 2)
+    source_bits = exponent.bit_length() + 3 * guard_exponent
+    if exponent <= _MAX_BAND_PRECISION:
+        # Keep the existing reservations for the original coordinate range.
+        source_bits = 3 * exponent
+    direct_bits = 32 * (source_bits + cut + rows + 8 * rows * width + 128)
     if lease is not None:
         # The source binding fixes the diagonal origin, significant-width
         # inequality, and lift precision before deciding the requested cut.
@@ -183,7 +205,7 @@ def _band_action(
                 # The cached band begins one row later at the same endpoint.
                 # Recover the missing low lift bit at precisely the required
                 # precision, then prepend the admitted first row.
-                low = 10**width * int.__pow__(5, exponent - cut, 1 << (cut + 1))
+                low = 10**width * _lift_multiplier(offset, cut + 1)
                 quotient = DyadicCut(1, (low >> cut) & 1).recover(q)
                 first = fold_fixed_decimal_row(
                     quotient % 10**width,
@@ -194,13 +216,12 @@ def _band_action(
                 scratch.ledger.bump(_keys.MAHLER_CF_BAND_PREDECESSOR_HITS)
                 return quotient, result, False
 
-    scratch.require_bits(16 * (3 * exponent + cut + rows + 4 * width + 128))
+    scratch.require_bits(16 * (source_bits + cut + rows + 4 * width + 128))
     # Significant-width admission is invariant on the same ended diagonal.
-    if pow(5, exponent - cut + 1) < 1 << (cut + rows - 2):
+    if pow(5, guard_exponent) < 1 << (precision - 1):
         return None
     base = 10**width
-    modulus = 1 << (cut + rows - 1)
-    quotient = base * int.__pow__(5, exponent - cut, modulus) >> cut
+    quotient = base * _lift_multiplier(offset, precision) >> cut
 
     def reserve_action(_q: int, _count: int, retained_bits: int) -> None:
         # The direct admission bound already covers disjoint pending children

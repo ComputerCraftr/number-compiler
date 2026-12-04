@@ -258,6 +258,39 @@ def test_rejects_band_limits_and_insufficient_scratch(
     assert ledger.nodes == 0
 
 
+def test_late_moving_cut_uses_bounded_width_comparison(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import number_compiler.sequences.antihydra.mahler_continued_fraction as cf
+
+    exponent, cut, width, rows = 4097, 17, 3, 11
+    guard_exponents: list[int] = []
+
+    def bounded_power(base: int, power: int) -> int:
+        assert power <= (cut + rows - 1) // 2
+        guard_exponents.append(power)
+        return int.__pow__(base, power)
+
+    monkeypatch.setattr(cf, "pow", bounded_power, raising=False)
+    ledger = ResourceLedger()
+    packet = continued_fraction_band(exponent, cut, width, rows, ledger=ledger)
+    assert packet["matrix"] == literal_band_matrix(exponent, cut, width, rows)
+    assert guard_exponents == [(cut + rows - 1) // 2]
+    assert ledger.nodes == ledger.entries == 0
+
+    assert continued_fraction_band(4097, 4096, 1, 1, ledger=ledger)["status"] == (
+        "unavailable"
+    )
+    with pytest.raises(ValueError, match="finite source budget"):
+        continued_fraction_band(4097, 4096, 1, 2, ledger=ledger)
+    with pytest.raises(ValueError, match="exponent exceeds its bit budget"):
+        continued_fraction_band(1 << 4096, cut, width, rows, ledger=ledger)
+    tight = ResourceLedger(max_nodes=1)
+    with pytest.raises(BlockContextBudgetExceeded):
+        continued_fraction_band(exponent, cut, width, rows, ledger=tight)
+    assert tight.nodes == tight.entries == 0
+
+
 @pytest.mark.parametrize(
     ("original", "shifted"),
     [

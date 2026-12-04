@@ -358,6 +358,9 @@ The continued-fraction band takes the starting power-of-five exponent, the
 decimal cut, the digit width, and the row count. The cut advances one place per
 row. The packet contains the exact MSD-first continuant for the ordered rows.
 An information-only band request can run independently of the Antihydra term.
+The exponent may occupy up to 4,096 bits. The final cut uses at most 4,096
+lift bits, and the band produces at most 4,096 coefficients. The source
+checks that the final cut lies within the significant digits before folding.
 Successive requests in one process can reuse an admitted wider diagonal
 when the exponent-minus-cut offset, width, and final row agree. The
 ordered product then changes by one boundary row. The wider cache

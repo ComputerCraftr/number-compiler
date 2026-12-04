@@ -110,6 +110,25 @@ proof -
         simp add: mult.commute)
 qed
 
+lemma mahler_cf_bounded_width_comparison:
+  fixes depth growth limit :: nat
+  assumes "depth \<le> 2*limit"
+  shows "(2::nat)^depth \<le> 5^(min growth limit) \<longleftrightarrow> (2::nat)^depth \<le> 5^growth"
+proof (cases "growth \<le> limit")
+  case True
+  then show ?thesis by simp
+next
+  case False
+  have "(2::nat)^depth \<le> 2^(2*limit)"
+    using assms by (intro power_increasing) auto
+  also have "... = 4^limit" by (simp add: power_mult)
+  also have "... \<le> 5^limit" by (intro power_mono) auto
+  finally have cap: "(2::nat)^depth \<le> 5^limit" .
+  have "(5::nat)^limit \<le> 5^growth"
+    using False by (intro power_increasing) auto
+  then show ?thesis using False cap by (auto simp: min_def intro: order_trans)
+qed
+
 lemma mahler_cf_last_cut_covers_all_rows:
   fixes exponent cut rows time :: nat
   assumes cut: "1 \<le> cut" and inside: "time < rows"
@@ -959,7 +978,8 @@ qed
 ML \<open>
   val checked = @{thms mahler_cf_scaled_source_remainder
     mahler_cf_lifted_source_row mahler_cf_physical_row
-    mahler_cf_significant_last_cut mahler_cf_last_cut_covers_all_rows
+    mahler_cf_significant_last_cut mahler_cf_bounded_width_comparison
+    mahler_cf_last_cut_covers_all_rows
     mahler_cf_left_child_row mahler_cf_right_child_row mahler_cf_band_split_consumer
     mahler_cf_overlap_bit_filter mahler_cf_detected_dyadic_period
     mahler_cf_period_observations
