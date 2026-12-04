@@ -5,3 +5,4 @@ session XOR_Reverse_Octal in xor_reverse_octal = HOL +
     XOR_Reverse_Octal XOR_Reverse_Octal_Contact XOR_Reverse_Octal_Padded
     XOR_Reverse_Octal_Hermite
     XOR_Reverse_Octal_Fixed_Chart
+    XOR_Reverse_Octal_Periodic

@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from .contact import ContactSource
     from .growing_cartier import GrowingCartierSource
     from .padded_pair import PaddedPairSource
+    from .periodic_width import PeriodicWidthSource
     from .spatial_rows import SpatialOctalWord
     from .translation import TranslationSource
 
@@ -79,6 +80,7 @@ class XorRev8Term:
             | TranslationSource
             | ContactSource
             | PaddedPairSource
+            | PeriodicWidthSource
             | None
         ) = None
         self._issued_binding: tuple[object, ...] | None = None
@@ -106,6 +108,7 @@ class XorRev8Term:
         | TranslationSource
         | ContactSource
         | PaddedPairSource
+        | PeriodicWidthSource
         | None
     ):
         if self._checked or self._value is not None:
@@ -174,6 +177,25 @@ class XorRev8Term:
                 self.query.index >= _MIN_CONTACT_TICKS
                 or self.query.index > self.query.max_fallback_steps
             ):
+                from .periodic_width import issue_periodic_width
+
+                parent = seed >> 3 if seed % 8 == 0 else seed
+                if parent.bit_length() + 3 <= self.query.max_state_bits:
+                    width = (parent.bit_length() + 2) // 3
+                    try:
+                        with ledger.reservation(self._scratch, nodes=3 * width + 16):
+                            periodic = issue_periodic_width(seed, ledger)
+                        if periodic is not None:
+                            ledger.reserve(
+                                self._owner, entries=1, nodes=periodic.retained_nodes
+                            )
+                            self._issued = periodic
+                    except BlockContextBudgetExceeded:
+                        pass
+                if self._issued is not None:
+                    self._checked = True
+                    self._issued_binding = self._issued.binding()
+                    return self._issued
                 from .contact import issue_contact
 
                 try:
@@ -416,10 +438,13 @@ class XorRev8Term:
             with self.resource_ledger.reservation(self._scratch, nodes=digits):
                 if self._spatial is not None:
                     return self._spatial.value()
+                from .periodic_width import PeriodicWidthSource
                 from .translation import TranslationSource
 
                 source = self._source()
                 if isinstance(source, TranslationSource):
+                    return source.value(self.query.index, self.resource_ledger)
+                if isinstance(source, PeriodicWidthSource):
                     return source.value(self.query.index, self.resource_ledger)
                 result = value_from_lsd_digits(
                     (
