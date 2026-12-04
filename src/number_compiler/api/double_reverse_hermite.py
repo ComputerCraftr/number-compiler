@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 from number_compiler.api.cli_types import DoubleReverseObservationOptions
 from number_compiler.api.observation_adapters import publish_observation
 from number_compiler.api.observation_types import ObservationId, OutputStatus
+from number_compiler.api.query_types import DoubleReverseTermQuery
 from number_compiler.api.reverse_payloads import DoubleReverseTermPayload
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 
@@ -41,6 +42,17 @@ def observe(context: "QueryContext") -> dict[str, "JsonValue"]:
         return _unavailable(
             context, "requested band lies outside the joined source action"
         )
+
+    query = context.request.execution
+    if not isinstance(query, DoubleReverseTermQuery):
+        raise TypeError("double-reversal Hermite requires a typed term query")
+    if query.index > query.max_steps:
+        return _unavailable(context, "joined source exceeds its physical step budget")
+    # A reflected multiplication grows by at most one decimal digit per tick.
+    # The fixed-point coefficient bounds log10(2) from above.
+    max_width = 1 + query.seed.bit_length() * 30103 // 100000 + query.index
+    if query.seed == 0 or max_width <= PARENT_WIDTH + 46:
+        return _unavailable(context, "source lacks a complete joined collar")
 
     payload = context.term.payload
     if not isinstance(payload, DoubleReverseTermPayload):
