@@ -4,11 +4,25 @@ The two largest widths are partitioned so each node fits the unchanged
 diagnostic guard. These are explicit validation tests, outside the unit gate.
 """
 
+from itertools import product
+
 import pytest
 
 from devtools.experiments.reverse_add.reverse_factored_carrier import exhaustive
+from number_compiler.arithmetic.automata.program_word import CanonicalWord, from_values
 
 
+@pytest.fixture(scope="module")
+def canonical_plane_atoms() -> tuple[CanonicalWord, ...]:
+    """Keep words over the five-symbol plane alphabet through half of width eight."""
+    return tuple(
+        from_values(symbols)
+        for width in range(1, 5)
+        for symbols in product(range(5), repeat=width)
+    )
+
+
+@pytest.mark.usefixtures("canonical_plane_atoms")
 @pytest.mark.parametrize(
     ("width", "first"),
     [(width, None) for width in range(1, 7)]

@@ -473,19 +473,19 @@ class ReverseGeometryContext:
             return None
         width = values[1]
         result: list[int] = []
-        for i in range(width):
-            orbit = min(i, width - 1 - i)
-            if self.stride == 2:
-                from number_compiler.arithmetic.formula.skew_residue_laws import (
-                    skew_pair_value,
-                )
+        if self.stride == 2:
+            from number_compiler.arithmetic.formula.skew_residue_laws import (
+                skew_pair_value,
+            )
 
+            for orbit in range((width + 1) // 2):
                 domain, residue = values[2 + 2 * orbit : 4 + 2 * orbit]
                 result.append(skew_pair_value(domain, residue))
-            else:
+        else:
+            for orbit in range((width + 1) // 2):
                 domain, alpha, epsilon = values[2 + 3 * orbit : 5 + 3 * orbit]
                 result.append(decimal_cocycle_value(DOMAINS[domain], alpha, epsilon))
-        return tuple(result)
+        return tuple(result + result[: width // 2][::-1])
 
     def metrics(self, action: GeometryAction) -> dict[str, int]:
         e = self.expressions

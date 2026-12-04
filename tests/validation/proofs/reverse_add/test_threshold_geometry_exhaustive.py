@@ -4,10 +4,12 @@ from itertools import product
 
 import pytest
 
+from devtools.experiments.reverse_add import reverse_geometry_context
 from devtools.experiments.reverse_add.reverse_geometry_context import (
     ReverseGeometryContext,
 )
 from number_compiler.arithmetic.carry.event_memory import pair_step
+from number_compiler.arithmetic.formula import skew_residue_laws
 
 
 @pytest.mark.parametrize(
@@ -38,3 +40,27 @@ def test_geometry_all_symmetric_fields(
     assert count == 19 ** (width // 2) * (10 if width % 2 else 1) // (
         19 if first is not None else 1
     )
+
+
+@pytest.mark.parametrize("value_quotient", ("crt", "mod9"))
+def test_symmetric_output_decodes_each_orbit_once(
+    value_quotient: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    context = ReverseGeometryContext(6, value_quotient=value_quotient)
+    action = context.primitive()
+    owner = reverse_geometry_context if value_quotient == "crt" else skew_residue_laws
+    name = "decimal_cocycle_value" if value_quotient == "crt" else "skew_pair_value"
+    decode = getattr(owner, name)
+    calls = 0
+
+    def counted(*args: object) -> int:
+        nonlocal calls
+        calls += 1
+        return int(decode(*args))
+
+    monkeypatch.setattr(owner, name, counted)
+    for source in ((1, 5, 6, 5, 1), (18, 9, 0, 9, 18)):
+        expected, _ = pair_step(source, 10)
+        before = calls
+        assert context.observe(action, context.binding(source)) == expected
+        assert calls - before == (len(expected) + 1) // 2
