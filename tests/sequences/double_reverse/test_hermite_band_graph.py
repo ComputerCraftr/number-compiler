@@ -85,6 +85,27 @@ def test_graph_rejects_incomplete_physical_guard() -> None:
         )
 
 
+@pytest.mark.parametrize(
+    ("parent", "growth", "roots"),
+    (
+        (bytes([10]) * (4 * PERIOD), (0, 1, 1, 0), (bytes(CONTEXT), bytes(CONTEXT))),
+        (bytes(4 * PERIOD), (0, 1, 2, 0), (bytes(CONTEXT), bytes(CONTEXT))),
+        (
+            bytes(4 * PERIOD),
+            (0, 1, 1, 0),
+            (bytes([10]) * CONTEXT, bytes(CONTEXT)),
+        ),
+    ),
+)
+def test_graph_refuses_nonphysical_digits_or_phase(
+    parent: bytes, growth: tuple[int, ...], roots: tuple[bytes, bytes]
+) -> None:
+    with pytest.raises(ValueError, match="source guard"):
+        compile_hermite_graph(
+            parent, growth, roots, max_states=40000, max_edges=400000, max_rounds=64
+        )
+
+
 def test_equal_bounded_output_does_not_authorize_the_next_outer_cut() -> None:
     left = bytearray(CONTEXT)
     right = bytearray(CONTEXT)
