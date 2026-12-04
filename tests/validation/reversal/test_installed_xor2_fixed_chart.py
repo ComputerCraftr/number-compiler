@@ -173,7 +173,9 @@ def test_installed_bounded_source_entry(
 
 @pytest.mark.validation
 @pytest.mark.parametrize("mode", ("native", "pure"))
-@pytest.mark.parametrize("index", (33, 40, 2**4096 + 17))
+@pytest.mark.parametrize(
+    "index", (33, 40, 2**4096 + 17), ids=("tick-33", "tick-40", "astronomical")
+)
 def test_installed_source_linear_shrinking_chart(
     mode: Literal["native", "pure"], index: int, tmp_path: Path
 ) -> None:
@@ -219,7 +221,9 @@ def test_installed_source_linear_shrinking_chart(
     work = assert_xor_band_work(result.stdout, expected)
     checked_ticks = min(index, 40)
     assert work["shrinking_chart_ticks"] == checked_ticks
-    assert work["shrinking_chart_boundary_checks"] == 4 * checked_ticks
+    # A continuing query also checks the first nonshrinking boundary.
+    checked_boundaries = checked_ticks + (index > checked_ticks)
+    assert work["shrinking_chart_boundary_checks"] == 4 * checked_boundaries
     assert work["shrinking_chart_linear_cells"] > 0
     assert work["shrinking_chart_trim_checks"] >= checked_ticks
     assert work["shrinking_chart_output_bits"] > 0
