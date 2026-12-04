@@ -321,9 +321,9 @@ def test_border_relation_cache_rejects_bool_aliases_after_warmup() -> None:
         forced_outer_pair_word(boolean_edge, 0)
     with pytest.raises(ValueError, match="exact carry-closed"):
         reachable_edges(boolean_edge, 0)
-    with pytest.raises(ValueError, match="0..4096"):
+    with pytest.raises(ValueError, match="nonnegative integer"):
         powered_border_relation(True)
-    with pytest.raises(ValueError, match="0..4096"):
+    with pytest.raises(ValueError, match="nonnegative integer"):
         reachable_edges(edge, True)
 
 
@@ -415,3 +415,92 @@ def test_double_reverse_transfer_rejects_unsupported_depth_before_source_work(
         pytest.raises(ValueError, match="pair depth"),
     ):
         source_transfer_packet(term, steps=2, pair_depth=17)
+
+
+def test_border_relation_large_powers_match_literal_finite_closure() -> None:
+    from number_compiler.sequences.double_reverse.boundary_cycles import boundary_steps
+    from number_compiler.sequences.double_reverse.temporal_border_bank import (
+        EDGE_STATES,
+    )
+    from number_compiler.sequences.double_reverse.temporal_predictive_border import (
+        powered_border_relation,
+        reachable_edges,
+    )
+
+    # Build a literal set-valued orbit until its finite relation repeats.
+    current = tuple(frozenset((edge,)) for edge in EDGE_STATES)
+    orbit = []
+    seen = {}
+    while current not in seen:
+        seen[current] = len(orbit)
+        orbit.append(current)
+        current = tuple(
+            frozenset(
+                step.target for edge in row for step in boundary_steps(edge).steps
+            )
+            for row in current
+        )
+    start = seen[current]
+    period = len(orbit) - start
+    for ticks in (0, 1, 4097, 2**4096 + 17):
+        expected = orbit[
+            ticks if ticks < len(orbit) else start + (ticks - start) % period
+        ]
+        relation = powered_border_relation(ticks)
+        for index, edge in enumerate(EDGE_STATES):
+            assert set(reachable_edges(edge, ticks)) == expected[index]
+            assert relation[index] == sum(
+                1 << i
+                for i, target in enumerate(EDGE_STATES)
+                if target in expected[index]
+            )
+
+
+@pytest.mark.parametrize("ticks", [True, False, -1, 1.0, None])
+def test_border_relation_rejects_invalid_tick_aliases(ticks: object) -> None:
+    from number_compiler.sequences.double_reverse.temporal_border_bank import (
+        EDGE_STATES,
+    )
+    from number_compiler.sequences.double_reverse.temporal_predictive_border import (
+        powered_border_relation,
+        reachable_edges,
+    )
+
+    with pytest.raises(ValueError, match="nonnegative integer"):
+        powered_border_relation(cast(int, ticks))
+    with pytest.raises(ValueError, match="nonnegative integer"):
+        reachable_edges(EDGE_STATES[0], cast(int, ticks))
+
+
+def test_border_power_does_not_relax_physical_transfer_limits() -> None:
+    from number_compiler.sequences.double_reverse.source_transfer import (
+        source_transfer_packet,
+    )
+
+    term = cast(DoubleReverseTerm, object())
+    with pytest.raises(ValueError, match="powered matrix ticks are limited to 4096"):
+        source_transfer_packet(term, steps=4098, pair_depth=1)
+    with pytest.raises(ValueError, match="chronological trace is limited to 128"):
+        source_transfer_packet(term, steps=130, pair_depth=1, trace=True)
+
+
+def test_border_relation_large_power_uses_binary_joins(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.arithmetic.fields import boolean_transfer
+    from number_compiler.sequences.double_reverse.temporal_predictive_border import (
+        powered_border_relation,
+    )
+
+    original = boolean_transfer._then
+    joins = 0
+
+    def counted(first: tuple[int, ...], after: tuple[int, ...]) -> tuple[int, ...]:
+        nonlocal joins
+        joins += 1
+        return original(first, after)
+
+    monkeypatch.setattr(boolean_transfer, "_then", counted)
+    ticks = 2**4096 + 17
+    powered_border_relation(ticks)
+    assert joins == ticks.bit_length() - 1 + ticks.bit_count()

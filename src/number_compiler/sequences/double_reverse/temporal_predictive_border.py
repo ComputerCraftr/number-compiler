@@ -56,8 +56,8 @@ def _one_step() -> BooleanMatrix[Edge]:
 
 def powered_border_relation(physical_ticks: int) -> tuple[int, ...]:
     """Return the nine-state relation power in O(log physical_ticks) joins."""
-    if type(physical_ticks) is not int or not 0 <= physical_ticks <= 4096:
-        raise ValueError("border relation is bounded to 0..4096 physical ticks")
+    if type(physical_ticks) is not int or physical_ticks < 0:
+        raise ValueError("border relation requires a nonnegative integer tick count")
     return _one_step().power(physical_ticks).rows
 
 
@@ -70,8 +70,6 @@ def _validate_edge(edge: object) -> Edge:
 def reachable_edges(edge: Edge, physical_ticks: int) -> tuple[Edge, ...]:
     """Return all border states admitted by the finite powered relation."""
     edge = _validate_edge(edge)
-    if type(physical_ticks) is not int or not 0 <= physical_ticks <= 4096:
-        raise ValueError("border reachability is bounded to 0..4096 ticks")
     mask = powered_border_relation(physical_ticks)[_EDGE_INDEX[edge]]
     return tuple(
         state for index, state in enumerate(EDGE_STATES) if mask & (1 << index)
