@@ -50,6 +50,7 @@ def double_reverse_spec(
                 ObservationId.TEMPORAL_CARRY_SAFETY,
                 ObservationId.SPATIAL_STENCIL,
                 ObservationId.SPATIAL_DIGIT_BAND,
+                ObservationId.SPATIAL_HERMITE,
                 ObservationId.TEMPORAL_BANK,
                 ObservationId.TEMPORAL_OPEN_RING,
                 ObservationId.TEMPORAL_BIRTH_LAYERS,
@@ -97,7 +98,19 @@ def double_reverse_spec(
         ),
         observer_options=(
             *PHASE_OPTIONS,
-            *SPATIAL_BAND_OPTIONS,
+            *(
+                (
+                    name,
+                    replace(
+                        option,
+                        information=(
+                            ObservationId.SPATIAL_DIGIT_BAND,
+                            ObservationId.SPATIAL_HERMITE,
+                        ),
+                    ),
+                )
+                for name, option in SPATIAL_BAND_OPTIONS
+            ),
             ("dyadic_bits", dyadic_bits),
             (
                 "prefix_horizon",

@@ -21,7 +21,8 @@ from number_compiler.api.observation_adapters import (
 from number_compiler.api.observation_types import ObservationId
 from number_compiler.api.observation_views import ObservationView as View
 from number_compiler.api.query_types import DoubleReverseTermQuery
-from number_compiler.api.spatial_band_observation import admit as admit
+from number_compiler.api.spatial_band_observation import admit as admit_band
+from number_compiler.api.spatial_band_observation import admit_hermite
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 
 if TYPE_CHECKING:
@@ -81,6 +82,16 @@ def _packed_stencil(
     return publish_observation(context, ObservationId.SPATIAL_STENCIL, packet)
 
 
+def admit(context: QueryContext) -> None:
+    """Admit the output geometry before acquiring a reflected source."""
+    admit_band(context)
+    options = context.request.observations
+    if ObservationId.SPATIAL_HERMITE in options.info:
+        if not isinstance(options, DoubleReverseObservationOptions):
+            raise TypeError("double-reversal Hermite requires typed options")
+        admit_hermite(context, options.spatial_band_start, options.spatial_band_count)
+
+
 def observe(context: QueryContext, name: ObservationId) -> Packet:
     """Demand either an admitted pointed cylinder or completed endpoint ports."""
 
@@ -88,6 +99,12 @@ def observe(context: QueryContext, name: ObservationId) -> Packet:
         from number_compiler.api.spatial_band_observation import observe as observe_band
 
         return observe_band(context, name)
+    if name is ObservationId.SPATIAL_HERMITE:
+        from number_compiler.api.double_reverse_hermite import (
+            observe as observe_hermite,
+        )
+
+        return observe_hermite(context)
     if name is ObservationId.ARITHMETIC_HASSE:
         from number_compiler.api.reversal_phase import observe_selected_phase
 

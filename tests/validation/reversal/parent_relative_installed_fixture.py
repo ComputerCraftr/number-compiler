@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
+import json
 import os
 import sys
 from contextlib import contextmanager
@@ -450,6 +453,53 @@ def _selected_hermite_band(mode: str) -> None:
         assert (ledger.nodes, ledger.entries) == before
 
 
+def _joined_hermite_cli() -> None:
+    from number_compiler.api.cli import main
+
+    start, count = 1168, 2
+    row, growth = next(
+        (row, growth)
+        for tick, row, growth in _literal_stream(_SHARED_ANCHOR + 1)
+        if tick == _SHARED_ANCHOR
+    )
+    digits = [
+        _literal_label(row, growth, position)[growth]
+        for position in range(start, start + count)
+    ]
+    expected = [(digits[0] - digits[1]) % 16, digits[1] % 16]
+    args = [
+        "2rev10",
+        "--seed",
+        "1",
+        "--nth",
+        str(_SHARED_ANCHOR),
+        "--max-steps",
+        str(_SHARED_ANCHOR),
+        "--max-state-bits",
+        str(_SHARED_STATE_BITS),
+        "--no-value",
+        "--info",
+        "spatial.hermite",
+        "--spatial-band-start",
+        str(start),
+        "--spatial-band-count",
+        str(count),
+        "--format",
+        "json",
+    ]
+    capture = io.StringIO()
+    with contextlib.redirect_stdout(capture):
+        assert main(args, shared_cache=False) == 0
+    packet = json.loads(capture.getvalue())
+    view = packet["info"]["spatial.hermite"]
+    assert view["coefficients"] == expected
+    assert view["work"] == {
+        "states": 27924,
+        "inlet_checks": 279240,
+        "packed_transitions": 55848,
+    }
+
+
 if __name__ == "__main__":
     mode = sys.argv[1]
     if mode == "native":
@@ -462,5 +512,7 @@ if __name__ == "__main__":
         _selected_shared_band(mode)
     elif case == "hermite-band":
         _selected_hermite_band(mode)
+    elif case == "hermite-cli":
+        _joined_hermite_cli()
     else:
         _selected_source(mode)

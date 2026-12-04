@@ -28,3 +28,8 @@ def test_installed_shared_band(mode: Literal["native", "pure"]) -> None:
 @pytest.mark.parametrize("mode", ("native", "pure"))
 def test_installed_hermite_band(mode: Literal["native", "pure"]) -> None:
     run_installed_wheel_fixture(_FIXTURE, mode, "hermite-band")
+
+
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_hermite_cli(mode: Literal["native", "pure"]) -> None:
+    run_installed_wheel_fixture(_FIXTURE, mode, "hermite-cli")
