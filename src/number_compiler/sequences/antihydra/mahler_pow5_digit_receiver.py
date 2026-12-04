@@ -131,7 +131,7 @@ class Pow5DigitReceiver:
             joins = 2
         return result, prefix, joins
 
-    def _authenticate(self, block: Pow5OrderedBlock, epoch: int) -> None:
+    def authenticate_block(self, block: Pow5OrderedBlock, epoch: int) -> None:
         raise NotImplementedError
 
     def _reserve_candidate(
@@ -216,7 +216,7 @@ class Pow5DigitReceiver:
             raise ValueError(f"output exceeds --max-output-bits ({max_bits})")
         tile, block = self._tile, self._block
         if block is not None:
-            self._authenticate(block, self._epoch)
+            self.authenticate_block(block, self._epoch)
         elif tile is not None or self._tile_binding is not None:
             raise ValueError("reciprocal CF block source binding changed")
         if (
