@@ -2,7 +2,9 @@
 
 import json
 import subprocess
+import sys
 from pathlib import Path
+from platform import machine
 from typing import Literal
 
 import pytest
@@ -33,32 +35,42 @@ def test_installed_metrics_schema(
             check=True,
         )
 
-    prime = invoke(
-        console_command(
-            interpreter,
-            "A000040",
-            "--nth",
-            "10001",
-            "--format",
-            "json",
-            "--info",
-            "metrics",
-        ),
+    prime_command = console_command(
+        interpreter,
+        "A000040",
+        "--nth",
+        "10001",
+        "--format",
+        "json",
+        "--info",
+        "metrics",
     )
+    prime = invoke(prime_command)
     row = json.loads(prime.stdout)
     assert row["value"] == "104743"
     work = row["info"]["metrics"]
     assert work["schema_version"] == 9
     assert work["index"] == 10001 and work["index_unit"] == "oeis_index"
     assert "prime_request_allocations" not in work
-    if mode == "native":
-        assert work["prime_native_work"] > 0
-        assert work["prime_native_peak_rows"] > 0
-        assert "prime_scheduler_work" not in work
-    else:
+    auto_native = sys.platform == "linux" and machine().lower() in {"x86_64", "amd64"}
+    if mode == "pure" or not auto_native:
         assert work["prime_scheduler_work"] > 0
         assert "prime_native_work" not in work
         assert "prime_native_peak_rows" not in work
+    if mode == "native":
+        # The hardware-default route and an available native backend are
+        # separate contracts. On other hosts, test the documented opt-in.
+        if not auto_native:
+            explicit = invoke([*prime_command, "--prime-count-mode", "balanced"])
+            selected = json.loads(explicit.stdout)
+            assert selected["value"] == row["value"]
+            work = selected["info"]["metrics"]
+            assert work["schema_version"] == 9
+            assert work["index"] == 10001 and work["index_unit"] == "oeis_index"
+            assert "prime_request_allocations" not in work
+        assert work["prime_native_work"] > 0
+        assert work["prime_native_peak_rows"] > 0
+        assert "prime_scheduler_work" not in work
 
     cf = invoke(
         module_command(interpreter, "A000351", "--nth", "3", "--info", "metrics"),
