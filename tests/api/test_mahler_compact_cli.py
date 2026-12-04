@@ -271,6 +271,7 @@ def test_combined_band_charges_receiving_ledger_and_releases_on_exit(
 ) -> None:
     from number_compiler.api.cli_context import QueryContext
     from number_compiler.api.cli_requests import parse_request
+    from number_compiler.api.cli_types import QueryRequest
     from number_compiler.api.number_api import AntihydraTermPayload
     from number_compiler.resources.ledger import ResourceLedger
     from number_compiler.sequences.antihydra import mahler_continued_fraction
@@ -290,7 +291,7 @@ def test_combined_band_charges_receiving_ledger_and_releases_on_exit(
             "1/57",
         ]
     )
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     ctx = QueryContext(request, NumberCompiler())
     selected = ctx.term.payload
     assert isinstance(selected, AntihydraTermPayload)

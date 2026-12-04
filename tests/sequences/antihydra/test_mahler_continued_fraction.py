@@ -269,7 +269,9 @@ def test_late_moving_cut_uses_bounded_width_comparison(
     def bounded_power(base: int, power: int) -> int:
         assert power <= (cut + rows - 1) // 2
         guard_exponents.append(power)
-        return int.__pow__(base, power)
+        value = base**power
+        assert isinstance(value, int)
+        return value
 
     monkeypatch.setattr(cf, "pow", bounded_power, raising=False)
     ledger = ResourceLedger()

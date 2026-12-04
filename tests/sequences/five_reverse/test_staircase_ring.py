@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Never
+from collections.abc import Callable
+from typing import Never, cast
 
 import pytest
 
@@ -71,7 +72,7 @@ def test_checkpoint_uses_only_the_uncovered_local_sheets(
 ) -> None:
     from number_compiler.arithmetic.automata import staircase_ring
 
-    original = staircase_ring._backward
+    original = cast(Callable[[bytes], bytes], vars(staircase_ring)["_backward"])
     calls = 0
 
     def counted(word: bytes) -> bytes:

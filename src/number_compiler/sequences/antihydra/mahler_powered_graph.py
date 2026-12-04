@@ -51,7 +51,7 @@ class _SegmentedZeroGraph:
         raise TypeError("segmented graph actions require a checked source")
 
     @classmethod
-    def _issue(
+    def issue(
         cls,
         source: int,
         extent: int,
@@ -271,7 +271,7 @@ def certify_graph_row(
             graph_guard = HalfOpenInterval(
                 ExactRational(0), ExactRational(1 << duration, 10 * gain)
             )
-            powered = _SegmentedZeroGraph._issue(
+            powered = _SegmentedZeroGraph.issue(
                 source, duration, gain, graph_guard, issuer=_SEGMENTED_GRAPH_ISSUER
             )
     if not powered.admits(source, tail):

@@ -1,5 +1,6 @@
 """Finite 2rev10 transfer joins exact T-squared source roots."""
 
+from collections.abc import Callable
 from typing import cast
 
 import pytest
@@ -429,8 +430,8 @@ def test_border_relation_large_powers_match_literal_finite_closure() -> None:
 
     # Build a literal set-valued orbit until its finite relation repeats.
     current = tuple(frozenset((edge,)) for edge in EDGE_STATES)
-    orbit = []
-    seen = {}
+    orbit: list[tuple[frozenset[Edge], ...]] = []
+    seen: dict[tuple[frozenset[Edge], ...], int] = {}
     while current not in seen:
         seen[current] = len(orbit)
         orbit.append(current)
@@ -492,7 +493,10 @@ def test_border_relation_large_power_uses_binary_joins(
         powered_border_relation,
     )
 
-    original = boolean_transfer._then
+    original = cast(
+        Callable[[tuple[int, ...], tuple[int, ...]], tuple[int, ...]],
+        vars(boolean_transfer)["_then"],
+    )
     joins = 0
 
     def counted(first: tuple[int, ...], after: tuple[int, ...]) -> tuple[int, ...]:

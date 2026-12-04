@@ -204,7 +204,7 @@ def parser(
     if demanded_family is not None and demanded_family not in capabilities:
         unknown_family = demanded_family.value
         raise ValueError(f"unknown demanded CLI family: {unknown_family}")
-    routes = OEIS_COMMANDS if registry is None else {}
+    routes: Mapping[str, OEISCommand] = OEIS_COMMANDS if registry is None else {}
     if demanded_oeis is not None and demanded_oeis not in routes:
         raise ValueError(f"unknown demanded OEIS command: {demanded_oeis}")
     selected_family = demanded_oeis or (

@@ -264,7 +264,9 @@ def test_zero_run_graph_action_equals_ordered_two_tick_power() -> None:
         source = 1 << (2 * copies + 4)
         applied = certify_graph_row(source, tail, copies, reserve_bits=lambda _: None)
         assert applied is not None
-        assert applied[1] == first[1].power(copies)
+        root = first[1]
+        assert isinstance(root, MahlerJointFutureAction)
+        assert applied[1] == root.power(copies)
 
 
 def test_rotated_port_requires_its_own_source_and_fraction() -> None:
