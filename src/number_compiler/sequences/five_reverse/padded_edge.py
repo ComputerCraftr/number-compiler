@@ -66,9 +66,7 @@ def five_padded_cell(a: int, b: int, c: int) -> int:
     units position, even when the following multiplication writes zero
     there. Zero extension keeps the same local rule outside both ends.
     """
-    left = 5 * (a % 2) + b // 2
-    right = 5 * (b % 2) + c // 2
-    return 5 * (right % 2) + left // 2
+    return 5 * (_reflected_digit(b, c) % 2) + _reflected_digit(a, b) // 2
 
 
 FIVE_PADDED_EDGE_PHASES = tuple(
