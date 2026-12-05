@@ -31,11 +31,9 @@ from number_compiler.sequences.double_reverse.temporal_defect_quotient import (
     FourSymbolDefect,
 )
 from number_compiler.sequences.double_reverse.temporal_hashlife_actions import (
-    _issue_endpoint_action,
-    _lookup_action,
+    TemporalHashlifeActions,
 )
 from number_compiler.sequences.double_reverse.temporal_hashlife_audit import (
-    TemporalHashlifeAuditBase,
     audit_double_reverse_temporal_actions,
 )
 from number_compiler.sequences.double_reverse.temporal_hashlife_borders import (
@@ -86,7 +84,7 @@ def _audit_temporal_hashlife_payloads(
     )
 
 
-class DoubleReverseTemporalHashlife(TemporalHashlifeAuditBase):
+class DoubleReverseTemporalHashlife(TemporalHashlifeActions):
     """Ledger memoized dyadic cones and source aligned temporal actions."""
 
     __slots__ = (
@@ -874,7 +872,7 @@ class DoubleReverseTemporalHashlife(TemporalHashlifeAuditBase):
             or steps & (steps - 1)
         ):
             raise ValueError("temporal port action requires a power of two")
-        cached = _lookup_action(self, root, steps, phase)
+        cached = self.lookup_endpoint_action(root, steps, phase)
         if cached is not None:
             self.ledger.bump(
                 _double_reverse_keys.DOUBLE_REVERSE_HASHLIFE_POWERED_T2_STEPS, steps
@@ -884,7 +882,7 @@ class DoubleReverseTemporalHashlife(TemporalHashlifeAuditBase):
         if self.certify(root) != phase:
             raise ValueError("uncertified source for temporal port action")
         result = self._power_of_two(root, steps, phase)
-        return _issue_endpoint_action(self, root, result, steps, phase)
+        return self.issue_endpoint_action(root, result, steps, phase)
 
     def advance_action(
         self, root: int, steps: int, phase: int
@@ -900,7 +898,7 @@ class DoubleReverseTemporalHashlife(TemporalHashlifeAuditBase):
         ):
             raise ValueError("uncertified 2rev10 source cylinder")
         key = (root, steps, phase)
-        cached = _lookup_action(self, root, steps, phase)
+        cached = self.lookup_endpoint_action(root, steps, phase)
         if cached is not None:
             self.ledger.bump(
                 _double_reverse_keys.DOUBLE_REVERSE_HASHLIFE_POWERED_T2_STEPS, steps

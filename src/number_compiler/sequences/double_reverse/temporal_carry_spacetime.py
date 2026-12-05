@@ -26,11 +26,6 @@ from number_compiler.resources.metric_keys import double_reverse as double_rever
 from number_compiler.resources.owned_memo import LedgerReservation
 
 from .stencil_moore import f_eight_cell, f_port_cell
-from .temporal_hashlife_actions import (
-    _issue_endpoint_action,
-    _lookup_action,
-    endpoint_transaction,
-)
 from .temporal_packed_diagonal import (
     PACKED_DIAGONAL_MIN_STEPS,
     publish_packed_diagonal,
@@ -475,7 +470,7 @@ def try_native_source_suffix(
         raise ValueError("issued reflected suffix has the wrong physical clock")
     steps = remaining // 2
     if steps <= engine.max_steps:
-        action = _lookup_action(engine, root, steps, phase)
+        action = engine.lookup_endpoint_action(root, steps, phase)
         if action is not None:
             cached_root = engine.root_of(action.target)
             width = adapter.arena.nodes[cached_root].length
@@ -500,7 +495,7 @@ def try_native_source_suffix(
     )
     if result is not None and steps <= engine.max_steps:
         try:
-            _issue_endpoint_action(engine, root, result, steps, phase)
+            engine.issue_endpoint_action(root, result, steps, phase)
         except BaseException:
             adapter.arena.rollback_unpublished_suffix(checkpoint)
             raise
@@ -567,7 +562,7 @@ def native_root_transaction(
     adapter: DoubleReverseSourceAdapter,
 ) -> AbstractContextManager[None]:
     """Keep candidate roots and issued authorities provisional through publication."""
-    return endpoint_transaction(adapter.temporal_hashlife)
+    return adapter.temporal_hashlife.endpoint_transaction()
 
 
 def _native_reflected_endpoint(
@@ -627,9 +622,15 @@ def _native_reflected_endpoint(
             word = bytes(digit + 48 for digit in digits).decode("ascii")
             import os
 
-            front = getattr(native, "multiply_front_profiled", None)
-            profiled = getattr(native, "multiply_profiled", None)
-            macro = getattr(native, "multiply_macro_profiled", None)
+            front: (
+                Callable[[str, int], tuple[str, int, int, int, int, int, int]] | None
+            ) = getattr(native, "multiply_front_profiled", None)
+            profiled: Callable[[str, int], tuple[str, int]] | None = getattr(
+                native, "multiply_profiled", None
+            )
+            macro: Callable[[str, int], tuple[str, int, tuple[int, ...]]] | None = (
+                getattr(native, "multiply_macro_profiled", None)
+            )
             macro_counts: tuple[int, ...] | None = None
             word_updates = 0
             front_columns = 0
@@ -650,7 +651,7 @@ def _native_reflected_endpoint(
                     train_columns,
                     train_words_skipped,
                     train_ready_lookups,
-                ) = cast(tuple[str, int, int, int, int, int, int], front(word, ticks))
+                ) = front(word, ticks)
             elif (
                 os.environ.get("NUMBER_COMPILER_ENABLE_REV10_DENSE") == "1"
                 and os.environ.get("NUMBER_COMPILER_REV10_MACRO") == "1"
@@ -660,7 +661,7 @@ def _native_reflected_endpoint(
             elif os.environ.get(
                 "NUMBER_COMPILER_ENABLE_REV10_DENSE"
             ) == "1" and callable(profiled):
-                result, word_updates = cast(tuple[str, int], profiled(word, ticks))
+                result, word_updates = profiled(word, ticks)
             else:
                 result = native.multiply(word, ticks)
             if (

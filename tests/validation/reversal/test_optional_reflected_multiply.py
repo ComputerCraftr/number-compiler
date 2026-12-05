@@ -344,7 +344,9 @@ def test_source_suffix_failed_action_publication_rolls_back(
         def reject(*_args: object) -> None:
             raise ValueError("refused publication")
 
-        monkeypatch.setattr(carry, "_issue_endpoint_action", reject)
+        monkeypatch.setattr(
+            type(adapter.temporal_hashlife), "issue_endpoint_action", reject
+        )
         with pytest.raises(ValueError, match="refused publication"):
             carry.try_native_source_suffix(adapter, 256)
         assert len(adapter.arena.nodes) == before
