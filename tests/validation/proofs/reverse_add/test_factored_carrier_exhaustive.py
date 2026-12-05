@@ -4,10 +4,15 @@ The two largest widths are partitioned so each node fits the unchanged
 diagnostic guard. These are explicit validation tests, outside the unit gate.
 """
 
+from dataclasses import replace
 from itertools import product
 
 import pytest
 
+from devtools.experiments.reverse_add.factored_carrier import (
+    FactoredReverseCarrier,
+    TemporalCell,
+)
 from devtools.experiments.reverse_add.reverse_factored_carrier import exhaustive
 from number_compiler.arithmetic.automata.program_word import CanonicalWord, from_values
 
@@ -39,3 +44,24 @@ def test_factored_successor_all_symmetric_fields(width: int, first: int | None) 
         expected //= 19
     assert report["complete_partition"]
     assert report["cases"] == expected
+
+
+@pytest.mark.parametrize(
+    ("field", "kind"), (("domain", "domain"), ("f5", "f5"), ("half", "bool"))
+)
+def test_exhaustive_comparison_rejects_corrupt_output_plane(
+    field: str, kind: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    successor = FactoredReverseCarrier.successor
+
+    def corrupt(
+        carrier: FactoredReverseCarrier, source: TemporalCell
+    ) -> tuple[TemporalCell, int]:
+        output, growth = successor(carrier, source)
+        width = carrier.planes.resolve(output.domain, "domain").length
+        invalid = carrier.planes.constant(kind, 1, width)
+        return replace(output, **{field: invalid}), growth
+
+    monkeypatch.setattr(FactoredReverseCarrier, "successor", corrupt)
+    with pytest.raises(AssertionError):
+        exhaustive(2, 0, 1)

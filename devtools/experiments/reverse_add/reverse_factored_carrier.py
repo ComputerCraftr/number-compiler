@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
-from itertools import product
+from itertools import chain, product, repeat
 from pathlib import Path
 from time import perf_counter
 from typing import Never
@@ -20,6 +20,7 @@ from devtools.experiments.reverse_add.reverse_plane_checkpoint import (
     import_planes,
 )
 from devtools.verification import exact_oracle, require_exact_oracle
+from number_compiler.arithmetic.automata.program_word import iter_runs
 from number_compiler.arithmetic.carry.carry_monoid import CarryFn
 from number_compiler.arithmetic.carry.event_memory import pair_step
 from number_compiler.arithmetic.fields.radix import reverse_pair_sums
@@ -129,12 +130,11 @@ def exhaustive(
             raise ValueError("first coefficient is outside this width's universe")
         axes[0] = range(first, first + 1)
     carrier = FactoredReverseCarrier()
-    encode, decode = carrier.source, carrier.decode
+    encode = carrier.source
     count = 0
     started = perf_counter()
-    # The same poison applies to every successor. Keep the original bound
-    # methods solely for independent input/output checks, avoiding two fresh
-    # MagicMocks and exception objects for each member of the finite universe.
+    # The same poison applies to every successor. The original source method
+    # is retained solely to issue each member of the finite input universe.
     with (
         patch.object(carrier, "decode", _forbidden_pair_reconstruction),
         patch.object(carrier, "source", _forbidden_pair_reconstruction),
@@ -144,9 +144,30 @@ def exhaustive(
             q = encode(field)
             expected, growth = pair_step(field, 10)
             out, observed_growth = carrier.successor(q)
-            observed = decode(out)
-            if observed != expected or observed_growth != growth:
-                raise AssertionError((field, expected, observed))
+            # Comparing all three complete planes to independently derived
+            # coordinates checks the output width and the exact pair values.
+            observed = tuple(
+                tuple(
+                    chain.from_iterable(
+                        repeat(symbol, count)
+                        for symbol, count in iter_runs(
+                            carrier.planes.resolve(plane, kind)
+                        )
+                    )
+                )
+                for plane, kind in zip(
+                    (out.domain, out.f5, out.half),
+                    ("domain", "f5", "bool"),
+                    strict=True,
+                )
+            )
+            expected_planes = (
+                tuple(int(symbol > 8) + int(symbol > 9) for symbol in expected),
+                tuple(symbol % 5 for symbol in expected),
+                tuple(symbol % 10 // 5 for symbol in expected),
+            )
+            if observed != expected_planes or observed_growth != growth:
+                raise AssertionError((field, expected_planes, observed))
             count += 1
             if limit is not None and count >= limit:
                 break
