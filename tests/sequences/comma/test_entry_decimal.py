@@ -77,7 +77,11 @@ def test_checked_entry_actions_match_exact_sector_boundaries_and_decimal_windows
                     position, 16, charge_work=_no_charge, charge_bits=_no_charge
                 )
                 reference = expected // 10**position
-                assert digits == tuple((reference // 10**i) % 10 for i in range(16))
+                reference_digits: list[int] = []
+                for _ in range(16):
+                    reference, digit = divmod(reference, 10)
+                    reference_digits.append(digit)
+                assert digits == tuple(reference_digits)
                 packed = receipt.packed16(
                     position, charge_work=_no_charge, charge_bits=_no_charge
                 )
