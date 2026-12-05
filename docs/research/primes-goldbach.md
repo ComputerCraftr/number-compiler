@@ -78,6 +78,29 @@ replace the ordered prefix boundary.
 The [integration record](../sprints/week-of-2026-11-01/prime-rank-effective-returns.md)
 owns the current implementation, kernel scope and measurements.
 
+## Balanced hexadecimal valleys
+
+`PrimePrefixRank.balanced_valley` accepts the counts of hexadecimal digits
+1 through F and a lower bound on the central zero run. In multiplication
+order the valley has descending ceil-half runs, the zero run, then ascending
+floor-half runs. A nonempty band requires each count to cover two full
+runs of the upper endpoint's digit width and the zero run to cover that
+width. The receiver returns exact nonzero counts, first and last prime
+labels, and the retained zero lower bound.
+
+In the interval `(lower, upper]` with `5 <= lower <= upper <= 2*lower`, each
+prime above `lower` occurs once in `binom(upper, lower)` and cannot divide
+either denominator factorial. GCD peeling removes the older primes. One
+GCD with the product of integers congruent to 3 modulo 4 isolates the inert
+support, and exact division gives the split support. This works because
+only the prime itself can be a multiple of that prime in the interval.
+Label selection reuses the support for interval products and does not
+rebuild the binomial. The rank owner charges work and retained support;
+a closed or changed source cannot issue a read.
+
+The valley readout keeps only a lower bound on the exact zero count.
+The `prime --nth` ordered-product contract uses its own physical source.
+
 ## Progression and Goldbach views
 
 [`Prime_Wheel_Skew_Actions.thy`](../../proofs/isabelle/families/prime/prime_wheel/Prime_Wheel_Skew_Actions.thy)
