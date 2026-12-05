@@ -8,7 +8,9 @@ from pathlib import Path
 
 import pytest
 
+from devtools.checks import acceptance_native as native_stage
 from devtools.checks.acceptance_native import staged_native_wheel
+from devtools.runs import EvidenceRun
 
 
 def _wheel_fixture(root: Path) -> tuple[Path, Path, str]:
@@ -67,3 +69,23 @@ def test_native_stage_rejects_wrong_extensions_and_abi(tmp_path: Path) -> None:
         with staged_native_wheel(tmp_path, wheel, ("_reverse_quotients",)):
             pass
     assert not (kernels / name).exists()
+
+
+def test_native_acceptance_never_stages_an_unverified_package(
+    tmp_path: Path,
+) -> None:
+    run = EvidenceRun.__new__(EvidenceRun)
+    run.path = tmp_path
+    calls: list[str] = []
+
+    def fail(*_args: object, **_kwargs: object) -> bool:
+        calls.append("failed")
+        return False
+
+    with native_stage.acceptance_native(run, fail, enabled=False) as ready:
+        assert ready
+    assert not calls
+    with native_stage.acceptance_native(run, fail, enabled=True) as ready:
+        assert not ready
+    assert calls == ["failed"]
+    assert not (tmp_path / "package-native").exists()
