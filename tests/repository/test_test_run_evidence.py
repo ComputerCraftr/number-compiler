@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -29,23 +30,33 @@ from devtools.checks.test_run_evidence import (
     validate_worker_junit,
 )
 from devtools.git_source import git_source
-from tests.support.git_repositories import commit_fixture
+from tests.support.git_repositories import commit_fixture, git
 
 if TYPE_CHECKING:
     import pathlib
     import xml.etree.ElementTree
 
+    EvidenceReport = tuple[Path, Path, ET.Element[str], tuple[str, str]]
 
-def report(
-    tmp_path: Path,
-) -> tuple[
-    pathlib.Path, pathlib.Path, xml.etree.ElementTree.Element[str], tuple[str, str]
-]:
-    root = tmp_path / "tree"
-    (root / "src").mkdir(parents=True)
+
+@pytest.fixture(scope="module")
+def evidence_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Create a committed fixture copied independently for each evidence test."""
+    root = tmp_path_factory.mktemp("evidence-source")
+    (root / "src").mkdir()
     (root / "pyproject.toml").write_text("[project]\nname='fixture'\n")
     (root / "src" / "a.py").write_text("value = 1\n")
     commit_fixture(root)
+    return root
+
+
+@pytest.fixture
+def report(
+    tmp_path: Path,
+    evidence_template: Path,
+) -> EvidenceReport:
+    root = tmp_path / "tree"
+    shutil.copytree(evidence_template, root)
     source = git_source(root)
     nodes = ("tests/test_a.py::test_a", "tests/test_a.py::test_b[0]")
     suite = ET.Element("testsuite", tests="2", failures="0", errors="0", skipped="0")
@@ -105,17 +116,45 @@ def save(path: pathlib.Path, suite: xml.etree.ElementTree.Element[str]) -> None:
     ET.ElementTree(suite).write(path)
 
 
-def test_complete_frozen_evidence_is_reusable_without_warming_an_engine(
-    tmp_path: Path,
+def test_evidence_checkouts_keep_git_state_and_worktrees_independent(
+    tmp_path: Path, evidence_template: Path
 ) -> None:
-    root, path, suite, nodes = report(tmp_path)
+    first, second = tmp_path / "first", tmp_path / "second"
+    shutil.copytree(evidence_template, first)
+    shutil.copytree(evidence_template, second)
+    original = git_source(evidence_template)
+    assert git_source(first) == git_source(second) == original
+    (first / "src" / "a.py").write_text("value = 2\n")
+    assert git_source(first).dirty
+    assert git_source(second) == git_source(evidence_template) == original
+    git(first, "add", "src/a.py")
+    git(
+        first,
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "commit",
+        "-qm",
+        "separate fixture",
+    )
+    assert git_source(first).commit != original.commit
+    assert git_source(second) == git_source(evidence_template) == original
+
+
+def test_complete_frozen_evidence_is_reusable_without_warming_an_engine(
+    report: EvidenceReport,
+) -> None:
+    root, path, suite, nodes = report
     save(path, suite)
     assert validate_evidence(path, root, nodes) == dict.fromkeys(nodes, 0.5)
     assert validate_evidence(path, root) == dict.fromkeys(nodes, 0.5)
 
 
-def test_worker_junit_returns_the_validated_cases_from_one_read(tmp_path: Path) -> None:
-    root, path, suite, nodes = report(tmp_path)
+def test_worker_junit_returns_the_validated_cases_from_one_read(
+    report: EvidenceReport,
+) -> None:
+    root, path, suite, nodes = report
     envelope = _required(suite, "properties")
     ET.SubElement(envelope, "property", name=EXECUTION_MODE, value="parallel-worker")
     first = _required(suite, "testcase")
@@ -139,9 +178,9 @@ def test_worker_junit_returns_the_validated_cases_from_one_read(tmp_path: Path) 
 
 @pytest.mark.parametrize("mutation", ("duplicate", "split", "wrong-mode", "extra-case"))
 def test_worker_junit_rejects_unbound_worker_evidence(
-    tmp_path: Path, mutation: str
+    report: EvidenceReport, mutation: str
 ) -> None:
-    root, path, suite, nodes = report(tmp_path)
+    root, path, suite, nodes = report
     envelope = _required(suite, "properties")
     ET.SubElement(envelope, "property", name=EXECUTION_MODE, value="parallel-worker")
     required: tuple[str, ...] = nodes
@@ -175,9 +214,9 @@ def test_worker_junit_rejects_unbound_worker_evidence(
 
 
 def test_setup_only_skips_are_reported_before_missing_provenance(
-    tmp_path: Path,
+    report: EvidenceReport,
 ) -> None:
-    root, path, suite, nodes = report(tmp_path)
+    root, path, suite, nodes = report
     suite.remove(_required(suite, "properties"))
     suite.set("skipped", "2")
     for case in suite.findall("testcase"):
@@ -189,9 +228,9 @@ def test_setup_only_skips_are_reported_before_missing_provenance(
 
 @pytest.mark.parametrize("verified", [False, True])
 def test_reusable_acceptance_junit_requires_verified_sibling_manifest(
-    tmp_path: Path, verified: bool
+    report: EvidenceReport, verified: bool
 ) -> None:
-    root, path, suite, nodes = report(tmp_path)
+    root, path, suite, nodes = report
     save(path, suite)
     source = git_source(root)
     _write_run_manifest(path, source.as_dict(), verified=verified)
@@ -202,16 +241,16 @@ def test_reusable_acceptance_junit_requires_verified_sibling_manifest(
             validate_evidence(path, root, nodes, require_acceptance=True)
 
 
-def test_acceptance_mode_requires_manifest_by_default(tmp_path: Path) -> None:
-    root, path, suite, nodes = report(tmp_path)
+def test_acceptance_mode_requires_manifest_by_default(report: EvidenceReport) -> None:
+    root, path, suite, nodes = report
     save(path, suite)
     (path.parent / "manifest.json").unlink()
     with pytest.raises(ValueError, match="no readable run manifest"):
         validate_evidence(path, root, nodes)
 
 
-def test_inflight_acceptance_is_explicitly_nonreusable(tmp_path: Path) -> None:
-    root, path, suite, nodes = report(tmp_path)
+def test_inflight_acceptance_is_explicitly_nonreusable(report: EvidenceReport) -> None:
+    root, path, suite, nodes = report
     suite.set("time", "1.0")
     ET.SubElement(
         _required(suite, "properties"),
@@ -250,9 +289,9 @@ def test_inflight_acceptance_is_explicitly_nonreusable(tmp_path: Path) -> None:
     ),
 )
 def test_missing_stale_or_unsuccessful_evidence_cannot_pass(
-    tmp_path: Path, mutation: str
+    report: EvidenceReport, mutation: str
 ) -> None:
-    root, path, suite, nodes = report(tmp_path)
+    root, path, suite, nodes = report
     if mutation == "source":
         (root / "src" / "a.py").write_text("value = 2\n")
     elif mutation == "during":
@@ -289,9 +328,9 @@ def test_missing_stale_or_unsuccessful_evidence_cannot_pass(
 
 
 def test_passing_subrun_cannot_claim_an_unexecuted_required_case(
-    tmp_path: Path,
+    report: EvidenceReport,
 ) -> None:
-    root, path, suite, nodes = report(tmp_path)
+    root, path, suite, nodes = report
     save(path, suite)
     with pytest.raises(ValueError, match="missing required"):
         validate_evidence(path, root, nodes + ("tests/test_new.py::test_new",))
@@ -307,9 +346,9 @@ def test_passing_subrun_cannot_claim_an_unexecuted_required_case(
     ),
 )
 def test_package_contract_changes_invalidate_passing_evidence(
-    tmp_path: Path, manifest: str
+    report: EvidenceReport, manifest: str
 ) -> None:
-    root, path, suite, nodes = report(tmp_path)
+    root, path, suite, nodes = report
     save(path, suite)
     target = root / manifest
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -318,8 +357,10 @@ def test_package_contract_changes_invalidate_passing_evidence(
         validate_evidence(path, root, nodes)
 
 
-def test_serial_release_rejects_duplicate_execution_mode(tmp_path: Path) -> None:
-    root, path, suite, nodes = report(tmp_path)
+def test_serial_release_rejects_duplicate_execution_mode(
+    report: EvidenceReport,
+) -> None:
+    root, path, suite, nodes = report
     suite.set("time", "1.0")
     properties = _required(suite, "properties")
     for mode in ("parallel", "serial-unfiltered"):
@@ -333,9 +374,9 @@ def test_serial_release_rejects_duplicate_execution_mode(tmp_path: Path) -> None
     "seconds,passed", [("299.99", True), ("300", False), ("377.85", False)]
 )
 def test_serial_release_reports_actual_suite_time_and_strict_ceiling(
-    tmp_path: Path, seconds: str, passed: bool
+    report: EvidenceReport, seconds: str, passed: bool
 ) -> None:
-    root, path, suite, nodes = report(tmp_path)
+    root, path, suite, nodes = report
     suite.set("time", seconds)
     ET.SubElement(
         _required(suite, "properties"),
@@ -357,9 +398,9 @@ def test_serial_release_reports_actual_suite_time_and_strict_ceiling(
     "mode", [None, "parallel", "serial-selected", "serial-unit", "serial-validation"]
 )
 def test_release_cannot_infer_unfiltered_serial_execution(
-    tmp_path: Path, mode: None | str
+    report: EvidenceReport, mode: None | str
 ) -> None:
-    root, path, suite, nodes = report(tmp_path)
+    root, path, suite, nodes = report
     suite.set("time", "1.0")
     if mode is not None:
         ET.SubElement(
@@ -436,9 +477,9 @@ def test_execution_mode_selection_and_parallelism_fail_closed() -> None:
 
 @pytest.mark.parametrize("seconds", [None, "nan", "inf", "-1"])
 def test_release_rejects_missing_or_invalid_suite_time(
-    tmp_path: Path, seconds: None | str
+    report: EvidenceReport, seconds: None | str
 ) -> None:
-    root, path, suite, nodes = report(tmp_path)
+    root, path, suite, nodes = report
     if seconds is not None:
         suite.set("time", seconds)
     ET.SubElement(
@@ -452,8 +493,8 @@ def test_release_rejects_missing_or_invalid_suite_time(
         validate_serial_release(path, root, nodes)
 
 
-def test_release_manifest_must_equal_full_collection(tmp_path: Path) -> None:
-    root, path, suite, nodes = report(tmp_path)
+def test_release_manifest_must_equal_full_collection(report: EvidenceReport) -> None:
+    root, path, suite, nodes = report
     save(path, suite)
     with pytest.raises(ValueError, match="exact unfiltered"):
         validate_serial_release(path, root, nodes[:1])
