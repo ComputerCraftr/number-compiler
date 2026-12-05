@@ -42,7 +42,10 @@ from number_compiler.sequences.antihydra.mahler_x15_source_morphism import (
     two_parent_x15_floor,
 )
 from number_compiler.sequences.antihydra.runtime import AntihydraArithmeticTerm
-from tests.support.private_attributes import private_test_attribute
+from tests.support.private_attributes import (
+    checked_integer_response,
+    private_test_attribute,
+)
 
 
 def _literal(ticks: int) -> tuple[int, int, int, int]:
@@ -970,13 +973,7 @@ def test_diagonal_unit_clock_uses_same_issued_cut(
 
     def counted(exponent: int, depth: int) -> tuple[int, int, int]:
         factorizations.append((exponent, depth))
-        result: object = original(exponent, depth)
-        assert isinstance(result, tuple)
-        items: tuple[object, ...] = result
-        assert len(items) == 3
-        a, b, c = items
-        assert isinstance(a, int) and isinstance(b, int) and isinstance(c, int)
-        return a, b, c
+        return checked_integer_response(original(exponent, depth), 3)
 
     with _issued(ticks) as (_workspace, carry, scratch):
         morphism = carry.x15_morphism(reserve_bits=scratch.require_bits)
@@ -989,11 +986,9 @@ def test_diagonal_unit_clock_uses_same_issued_cut(
             moduli=(),
         )
         assert field.source_h == 8
-        assert field.raw_cut_clock_15_mod_1000 == pow(15, ticks, 1000)
-        assert (
-            field.raw_cut_clock_15_mod_1000 != ((8 * pow(15, ticks, 1000)) % 1000)
-            or ticks >= 3
-        )
+        unit = pow(15, ticks, 1000)
+        assert field.raw_cut_clock_15_mod_1000 == unit
+        assert ticks >= 3 or field.raw_cut_clock_15_mod_1000 != 8 * unit % 1000
         assert factorizations == [(ticks, max(columns + 1, 3))]
 
 

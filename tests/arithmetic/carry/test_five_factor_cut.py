@@ -5,8 +5,10 @@ from collections.abc import Callable
 import pytest
 
 from number_compiler.arithmetic.carry import five_factor_cut as cuts
-from number_compiler.arithmetic.contracts.input_validation import is_object_tuple
-from tests.support.private_attributes import private_test_attribute
+from tests.support.private_attributes import (
+    checked_integer_response,
+    private_test_attribute,
+)
 
 
 def test_cut_across_five_primary_transient_with_signed_correction() -> None:
@@ -21,10 +23,8 @@ def test_cut_across_five_primary_transient_with_signed_correction() -> None:
                 ) == (raw, (raw - 5**exponent * correction) % modulus)
 
 
-def test_narrow_settled_cuts_reduce_the_huge_exponent_before_powering(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    exponent = (1 << 4096) + 1
+@pytest.fixture
+def modular_power_calls(monkeypatch: pytest.MonkeyPatch) -> list[tuple[int, int, int]]:
     calls: list[tuple[int, int, int]] = []
 
     def reduced_power(base: int, power: int, ring: int) -> int:
@@ -32,6 +32,14 @@ def test_narrow_settled_cuts_reduce_the_huge_exponent_before_powering(
         return pow(base, power, ring)
 
     monkeypatch.setattr(cuts, "pow", reduced_power, raising=False)
+    return calls
+
+
+def test_narrow_settled_cuts_reduce_the_huge_exponent_before_powering(
+    modular_power_calls: list[tuple[int, int, int]],
+) -> None:
+    exponent = (1 << 4096) + 1
+    calls = modular_power_calls
     for depth in (0, 1, 2):
         modulus = 10**depth
         raw = 13 * pow(15, exponent, modulus) % modulus
@@ -44,7 +52,7 @@ def test_narrow_settled_cuts_reduce_the_huge_exponent_before_powering(
 
 
 def test_settled_cut_uses_each_unit_phase_once_in_the_reduced_ring(
-    monkeypatch: pytest.MonkeyPatch,
+    modular_power_calls: list[tuple[int, int, int]],
 ) -> None:
     exponent, depth = (1 << 4096) + 57, 127
     modulus = 10**depth
@@ -53,13 +61,7 @@ def test_settled_cut_uses_each_unit_phase_once_in_the_reduced_ring(
         expected_raw,
         (expected_raw - 251 * pow(5, exponent, modulus)) % modulus,
     )
-    calls: list[tuple[int, int, int]] = []
-
-    def reduced_power(base: int, power: int, ring: int) -> int:
-        calls.append((base, power, ring))
-        return pow(base, power, ring)
-
-    monkeypatch.setattr(cuts, "pow", reduced_power, raising=False)
+    calls = modular_power_calls
     assert cuts.paired_five_factor_cut(exponent, depth, 33, 251) == expected
     five_phase = (exponent - depth) % (1 << (depth - 2))
     assert calls == [(5, five_phase, 1 << depth), (3, 57, 1 << depth)]
@@ -81,15 +83,7 @@ def test_combined_cut_reuses_unit_phase_at_distinct_decimal_widths(
 
     def counted(exponent: int, depth: int) -> tuple[int, int, int]:
         factorizations.append((exponent, depth))
-        result = original(exponent, depth)
-        assert is_object_tuple(result) and len(result) == 3
-        first, second, third = result
-        assert (
-            isinstance(first, int)
-            and isinstance(second, int)
-            and isinstance(third, int)
-        )
-        return first, second, third
+        return checked_integer_response(original(exponent, depth), 3)
 
     monkeypatch.setattr(cuts, "_five_factor", counted)
     for depth in (1, 2, 3, 8, 21):

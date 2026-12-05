@@ -15,7 +15,10 @@ from number_compiler.sequences.power_numbers.certificate import (
     FERMAT_SIX_JOINT_CHARACTER_METHOD,
     fermat_depth_certificate,
 )
-from tests.support.private_attributes import private_test_attribute
+from tests.support.private_attributes import (
+    checked_integer_response,
+    private_test_attribute,
+)
 
 _DATA = Path(__file__).parent / "data"
 
@@ -119,13 +122,7 @@ def test_live_f6_verifies_a_projected_root_without_terminal_or_order_work(
 
     def observe(base: int, exponent: int, modulus: int) -> tuple[int, int]:
         exponents.append(exponent)
-        result: object = modular_power(base, exponent, modulus)
-        assert isinstance(result, tuple)
-        items: tuple[object, ...] = result
-        assert len(items) == 2
-        value, work = items
-        assert isinstance(value, int) and isinstance(work, int)
-        return value, work
+        return checked_integer_response(modular_power(base, exponent, modulus), 2)
 
     monkeypatch.setattr(owner, "_pow_mod", observe)
     certificate = fermat_depth_certificate(6)

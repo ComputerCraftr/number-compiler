@@ -9,7 +9,10 @@ from number_compiler.arithmetic.contracts.block_effect import BlockContextBudget
 from number_compiler.arithmetic.fields.ordered_matrix import Matrix2
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.antihydra.mahler_pow5_source import Pow5CFSource
-from tests.support.private_attributes import private_test_attribute
+from tests.support.private_attributes import (
+    checked_integer_response,
+    private_test_attribute,
+)
 
 
 def test_all_decimal_digits_and_carry_seams_match_literal_multiplication() -> None:
@@ -24,12 +27,7 @@ def test_all_decimal_digits_and_carry_seams_match_literal_multiplication() -> No
                 # A lower digit with the requested outgoing carry supplies the
                 # inlet to the next digit in physical multiplication order.
                 root = arena.word((2 * inlet, digit))
-                pair: object = successor(root)
-                assert isinstance(pair, tuple)
-                items: tuple[object, ...] = pair
-                assert len(items) == 2
-                result, carry = items
-                assert isinstance(result, int) and isinstance(carry, int)
+                result, carry = checked_integer_response(successor(root), 2)
                 value = 2 * inlet + 10 * digit
                 expected = 5 * value
                 assert list(arena.materialize(result)) == [
