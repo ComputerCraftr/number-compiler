@@ -692,8 +692,13 @@ def test_structural_future_instance_avoids_legacy_checked_instance(
     structural = sessions["Comma_Future_Structural_Instance"]
     assert structural.parent == "Comma_Decade_Summary_Checked"
     assert (
-        sessions["Comma_Decade_Summary_Checked"].parent == "Comma_Decade_Summary_Kernel"
+        sessions["Comma_Decade_Summary_Checked"].parent == "Comma_Decade_Summary_Part11"
     )
+    summary_parts = [f"Comma_Decade_Summary_Part{index:02}" for index in range(12)]
+    for part, parent in zip(
+        summary_parts, ["Comma_Decade_Summary_Kernel", *summary_parts[:-1]], strict=True
+    ):
+        assert sessions[part].parent == parent
     assert sessions["Comma_Decade_Summary_Kernel"].parent == "Comma_Decade_Orbit"
     assert "Comma_Future_Structural_Check" in structural.dependencies
     assert "Comma_Decade_Summary_Checked" not in structural.dependencies

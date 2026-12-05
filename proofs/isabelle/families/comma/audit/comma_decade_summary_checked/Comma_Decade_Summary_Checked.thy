@@ -1,5 +1,5 @@
 theory Comma_Decade_Summary_Checked
-  imports Comma_Decade_Summary_Kernel.Comma_Decade_Summary_Kernel
+  imports Comma_Decade_Summary_Part11.Comma_Decade_Summary_Part11
 begin
 
 text \<open>The release summary checks candidate labels for every admitted state, but evaluates
@@ -12,37 +12,39 @@ recurrence.\<close>
 
 local_setup \<open>fn lthy =>
   let
-    val engine = Comma_Decade_Summary_Kernel.make lthy
-    fun nat n = HOLogic.mk_number @{typ nat} n
-    fun certify (lo,hi) = (lo,hi,Comma_Decade_Summary_Kernel.range lthy engine (lo,hi))
-    fun join ((lo,mid,left),(mid',hi,right)) =
-      if mid <> mid' then error "Nonadjacent decade summary ranges" else
-      let
-        val rule = Drule.infer_instantiate lthy
-          [(("height",0), @{cterm comma_decade_rank_candidate_on_valid}),
-           (("terminal",0), @{cterm comma_decade_terminal_candidate_on_valid}),
-           (("lo",0), Thm.cterm_of lthy (nat lo)),
-           (("mid",0), Thm.cterm_of lthy (nat mid)),
-           (("hi",0), Thm.cterm_of lthy (nat hi))]
-          @{thm comma_fast_decade_summary_range_join}
-        val result = Simplifier.simplify
-          (Comma_Entry_Arithmetic.natural_context lthy |> Simplifier.add_simps [left,right]) rule
-      in (lo,hi,result) end
-    fun reduce [item] = item
-      | reduce items =
-          let fun pairs (a::b::rest) = join(a,b) :: pairs rest
-                | pairs rest = rest
-          in reduce (pairs items) end
-    val ranges = map (fn i => (i,i+1)) (0 upto 923)
-    val (_,_,checked_range) = reduce (map certify ranges)
+    val ranges = [
+      (0,77,@{thm comma_decade_summary_part_00_checked}),
+      (77,154,@{thm comma_decade_summary_part_01_checked}),
+      (154,231,@{thm comma_decade_summary_part_02_checked}),
+      (231,308,@{thm comma_decade_summary_part_03_checked}),
+      (308,385,@{thm comma_decade_summary_part_04_checked}),
+      (385,462,@{thm comma_decade_summary_part_05_checked}),
+      (462,539,@{thm comma_decade_summary_part_06_checked}),
+      (539,616,@{thm comma_decade_summary_part_07_checked}),
+      (616,693,@{thm comma_decade_summary_part_08_checked}),
+      (693,770,@{thm comma_decade_summary_part_09_checked}),
+      (770,847,@{thm comma_decade_summary_part_10_checked}),
+      (847,924,@{thm comma_decade_summary_part_11_checked})]
+    val (_,_,checked_range) = Comma_Decade_Summary_Kernel.reduce_ranges lthy ranges
+    val full_rule = Drule.infer_instantiate lthy
+      [(("height",0), @{cterm comma_decade_rank_candidate_on_valid}),
+       (("terminal",0), @{cterm comma_decade_terminal_candidate_on_valid})]
+      @{thm comma_fast_decade_summary_range_full}
     val full = Simplifier.simplify
       (Comma_Entry_Arithmetic.natural_context lthy |> Simplifier.add_simps [checked_range])
-      @{thm comma_fast_decade_summary_range_full}
+      full_rule
     val expected = @{prop "comma_decade_summary_checked
       comma_decade_rank_candidate_on_valid comma_decade_terminal_candidate_on_valid"}
     val _ = if Thm.prop_of full aconv expected andalso Thm.nprems_of full=0
         andalso null (Thm.hyps_of full) andalso null (Thm_Deps.all_oracles [full])
-      then () else error "Incomplete decade summary coverage"
+        andalso not (Thm_Deps.has_skip_proof [full])
+      then () else error ("Incomplete decade summary coverage: conclusion=" ^
+        Syntax.string_of_term lthy (Thm.prop_of full) ^
+        "; expected=" ^ Syntax.string_of_term lthy expected ^
+        "; premises=" ^ Int.toString (Thm.nprems_of full) ^
+        "; hypotheses=" ^ Int.toString (length (Thm.hyps_of full)) ^
+        "; oracles=" ^ Int.toString (length (Thm_Deps.all_oracles [full])) ^
+        "; skipped=" ^ Bool.toString (Thm_Deps.has_skip_proof [full]))
   in #2 (Local_Theory.note
     ((Binding.name "comma_decade_summary_candidate_checked", []), [full]) lthy) end\<close>
 

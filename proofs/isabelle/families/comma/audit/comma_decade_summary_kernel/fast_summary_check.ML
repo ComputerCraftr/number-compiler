@@ -168,4 +168,39 @@ struct
            LargeInt.toString (Time.toMilliseconds (Time.- (Time.now (), started))) ^
            " " ^ #stats engine ())
     in audited end
+
+  fun join_ranges ctxt ((lo,mid,left),(mid',hi,right)) =
+    if mid <> mid' then error "Nonadjacent decade summary ranges" else
+    let
+      fun nat n = HOLogic.mk_number @{typ nat} n
+      val rule = Drule.infer_instantiate ctxt
+        [(("height",0), @{cterm comma_decade_rank_candidate_on_valid}),
+         (("terminal",0), @{cterm comma_decade_terminal_candidate_on_valid}),
+         (("lo",0), Thm.cterm_of ctxt (nat lo)),
+         (("mid",0), Thm.cterm_of ctxt (nat mid)),
+         (("hi",0), Thm.cterm_of ctxt (nat hi))]
+        @{thm comma_fast_decade_summary_range_join}
+      val result = Simplifier.simplify
+        (Comma_Entry_Arithmetic.natural_context ctxt |> Simplifier.add_simps [left,right]) rule
+    in (lo,hi,result) end
+
+  fun reduce_ranges ctxt [item] = item
+    | reduce_ranges ctxt [] = error "Empty decade summary range"
+    | reduce_ranges ctxt items =
+        let
+          fun pairs (a::b::rest) = join_ranges ctxt (a,b) :: pairs rest
+            | pairs rest = rest
+        in reduce_ranges ctxt (pairs items) end
+
+  fun range_block ctxt engine (lo,hi) =
+    if lo < 0 orelse lo >= hi orelse hi > 924 then
+      error "Invalid nonempty decade summary block"
+    else
+      let
+        fun certify i = (i,i+1,range ctxt engine (i,i+1))
+        val (_,_,result) = reduce_ranges ctxt (map certify (lo upto (hi-1)))
+        val _ = if null (Thm_Deps.all_oracles [result]) andalso
+            not (Thm_Deps.has_skip_proof [result]) then ()
+          else error "Decade summary block has untrusted dependencies"
+      in result end
 end
