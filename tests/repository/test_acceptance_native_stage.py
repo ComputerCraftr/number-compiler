@@ -1,0 +1,69 @@
+"""Native source checks reuse only the verified wheel of their acceptance run."""
+
+from __future__ import annotations
+
+import sysconfig
+import zipfile
+from pathlib import Path
+
+import pytest
+
+from devtools.checks.acceptance_native import staged_native_wheel
+
+
+def _wheel_fixture(root: Path) -> tuple[Path, Path, str]:
+    kernels = root / "src" / "number_compiler" / "kernels"
+    kernels.mkdir(parents=True)
+    (kernels / "__init__.py").write_text("# source\n")
+    suffix = sysconfig.get_config_var("EXT_SUFFIX")
+    assert isinstance(suffix, str) and suffix
+    name = "_cf_continuant" + suffix
+    wheel = root / "wheel.whl"
+    with zipfile.ZipFile(wheel, "w") as archive:
+        archive.writestr("number_compiler/kernels/__init__.py", "# source\n")
+        archive.writestr("number_compiler/kernels/" + name, b"source-bound native")
+    return wheel, kernels, name
+
+
+def test_checked_native_wheel_is_staged_and_removed(tmp_path: Path) -> None:
+    wheel, kernels, name = _wheel_fixture(tmp_path)
+    with staged_native_wheel(tmp_path, wheel, ("_cf_continuant",)) as digest:
+        assert len(digest) == 64
+        assert (kernels / name).read_bytes() == b"source-bound native"
+    assert not (kernels / name).exists()
+
+
+def test_native_stage_releases_files_after_interruption(tmp_path: Path) -> None:
+    wheel, kernels, name = _wheel_fixture(tmp_path)
+    with pytest.raises(RuntimeError, match="interrupted"):
+        with staged_native_wheel(tmp_path, wheel, ("_cf_continuant",)):
+            raise RuntimeError("interrupted")
+    assert not (kernels / name).exists()
+
+
+def test_native_stage_refuses_changed_source_and_existing_binary(
+    tmp_path: Path,
+) -> None:
+    wheel, kernels, name = _wheel_fixture(tmp_path)
+    (kernels / "__init__.py").write_text("# changed\n")
+    with pytest.raises(ValueError, match="stale package content"):
+        with staged_native_wheel(tmp_path, wheel, ("_cf_continuant",)):
+            pass
+    (kernels / "__init__.py").write_text("# source\n")
+    (kernels / name).write_bytes(b"existing")
+    with pytest.raises(ValueError, match="already contains"):
+        with staged_native_wheel(tmp_path, wheel, ("_cf_continuant",)):
+            pass
+    assert (kernels / name).read_bytes() == b"existing"
+
+
+def test_native_stage_rejects_wrong_extensions_and_abi(tmp_path: Path) -> None:
+    wheel, kernels, name = _wheel_fixture(tmp_path)
+    for selection in ((), ("_cf_continuant", "_cf_continuant"), ("_foreign",)):
+        with pytest.raises(ValueError):
+            with staged_native_wheel(tmp_path, wheel, selection):
+                pass
+    with pytest.raises(ValueError, match="missing_package_files"):
+        with staged_native_wheel(tmp_path, wheel, ("_reverse_quotients",)):
+            pass
+    assert not (kernels / name).exists()

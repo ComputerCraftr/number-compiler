@@ -18,6 +18,7 @@ from uuid import uuid4
 
 from devtools.benchmarks.pytest_timing import phase_summary
 from devtools.checks import policy_report_handoff as policy_handoff
+from devtools.checks.acceptance_native import acceptance_native
 from devtools.checks.isabelle_proof_progress import (
     ProofProgressFile,
     profile_log_path,
@@ -764,19 +765,23 @@ def _run(
                 workers = MAX_WORKERS
             passed = quality(run, acceptance=acceptance, workers=workers) and passed
         if options.suite in ("unit", "p0", "all", "serial-baseline"):
-            passed = (
-                pytest_suite(
-                    run,
-                    options.suite,
-                    tuple(options.select),
-                    acceptance=acceptance,
-                    profile=getattr(options, "profile", False),
-                    unit_only=getattr(options, "unit_only", False),
-                    workers=getattr(options, "workers", None),
-                    timings=tuple(getattr(options, "timings", ())),
+            with acceptance_native(
+                run, execute, enabled=acceptance and options.suite == "all"
+            ) as native_ready:
+                passed = native_ready and passed
+                passed = (
+                    pytest_suite(
+                        run,
+                        options.suite,
+                        tuple(options.select),
+                        acceptance=acceptance,
+                        profile=getattr(options, "profile", False),
+                        unit_only=getattr(options, "unit_only", False),
+                        workers=getattr(options, "workers", None),
+                        timings=tuple(getattr(options, "timings", ())),
+                    )
+                    and passed
                 )
-                and passed
-            )
         if acceptance and options.suite == "all" and not passed:
             run.record(
                 {
