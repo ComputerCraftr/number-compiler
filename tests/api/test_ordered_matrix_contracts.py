@@ -6,6 +6,7 @@ import pytest
 
 from number_compiler.api.cli_context import QueryContext
 from number_compiler.api.cli_requests import parse_request
+from number_compiler.api.cli_types import QueryRequest
 from number_compiler.api.family_registry import family_spec
 from number_compiler.api.matrix_contracts import MatrixKind, OrderedMatrixRequest
 from number_compiler.api.number_api import NumberCompiler
@@ -55,7 +56,7 @@ def test_ordered_kinds_share_declared_units_and_coefficients(family: str) -> Non
             "--temporal-matrix-coefficients=1,-2,0,3",
         ]
     )
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     assert isinstance(request.matrix, OrderedMatrixRequest)
     assert request.matrix.kind is MatrixKind.DIGIT_BAND
     assert request.matrix.band_width == 12
@@ -102,7 +103,7 @@ def test_five_reverse_snapshot_has_no_owner_or_detailed_preparation(
     request = parse_request(
         ["5rev10", "--seed", "196", "--nth", "180", "--no-value", "--info", "temporal"]
     )
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     assert isinstance(request.execution, FiveReverseTermQuery)
     context = QueryContext(request, NumberCompiler())
     packet = context.information()
@@ -150,7 +151,7 @@ def test_five_reverse_exposes_decimal_band_not_an_unproved_bit_fibre() -> None:
         "4",
     ]
     request = parse_request(base + ["--temporal-matrix-kind", "digit-band"])
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     assert isinstance(request.matrix, OrderedMatrixRequest)
     assert request.matrix.band_width == 2
     with pytest.raises(SystemExit):

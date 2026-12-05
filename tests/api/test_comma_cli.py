@@ -4,7 +4,7 @@ import pytest
 
 from number_compiler.api.cli import main
 from number_compiler.api.cli_requests import parse_request
-from number_compiler.api.cli_types import CommaObservationOptions
+from number_compiler.api.cli_types import CommaObservationOptions, QueryRequest
 from number_compiler.api.observation_types import ObservationId
 from number_compiler.api.query_types import CommaTermQuery
 
@@ -43,7 +43,7 @@ def test_comma_preserves_oeis_index_and_deduplicates_information() -> None:
             "temporal.clock",
         ]
     )
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     assert isinstance(request.execution, CommaTermQuery)
     assert request.index_unit == "oeis_index"
     assert request.observations == CommaObservationOptions(

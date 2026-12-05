@@ -107,12 +107,14 @@ def test_special_source_compiler_defers_theorems_until_concrete_output_is_demand
     f5_decision = compiler.resolve_special_theorem("fermat", 5)
     assert f5_decision.source_guard.failure_bit is True
     assert f5_decision.factor_witness == 641
-    m11 = compiler.resolve_special_theorem("mersenne", 11)
-    if m11.source_guard.failure_bit is not None:
-        assert m11.source_guard.failure_bit is True  # 2047 = 23 * 89
-    m13 = compiler.resolve_special_theorem("mersenne", 13)
-    if m13.source_guard.failure_bit is not None:
-        assert m13.source_guard.failure_bit is False  # M13 = 8191
+    m11_decision = compiler.resolve_special_theorem("mersenne", 11)
+    assert m11_decision.source_guard is not None
+    if m11_decision.source_guard.failure_bit is not None:
+        assert m11_decision.source_guard.failure_bit is True  # 2047 = 23 * 89
+    m13_decision = compiler.resolve_special_theorem("mersenne", 13)
+    assert m13_decision.source_guard is not None
+    if m13_decision.source_guard.failure_bit is not None:
+        assert m13_decision.source_guard.failure_bit is False  # M13 = 8191
     assert (
         compiler.resolve_special_theorem("mersenne", 15).source_guard.failure_bit
         is True

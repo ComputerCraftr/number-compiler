@@ -203,7 +203,7 @@ def test_large_explicit_index_uses_local_bounded_conversion() -> None:
     request = cli_requests.parse_request(
         ["prime", "--nth", "1" + "0" * 5000, "--format", "symbolic"]
     )
-    assert request is not None and request.index == 10**5000
+    assert isinstance(request, QueryRequest) and request.index == 10**5000
     assert request.presentation_index == request.index
     assert sys.get_int_max_str_digits() == previous
 
@@ -440,7 +440,9 @@ def test_compact_metadata_only_preserves_unresolved_comma_boundary(
 ) -> None:
     from number_compiler.sequences.comma import source_cycle_store
 
-    monkeypatch.setattr(source_cycle_store, "_CYCLE_RELEASES", MappingProxyType({}))
+    monkeypatch.setattr(
+        source_cycle_store, "_CYCLE_RELEASES", MappingProxyType(dict[str, object]())
+    )
     monkeypatch.setattr(cli_render, "render_value", forbidden)
     assert (
         cli.main(
@@ -471,7 +473,7 @@ def test_compact_presentation_does_not_rewrite_equal_arithmetic_values() -> None
     request = cli_requests.parse_request(
         ["antihydra", "--nth-power10", "2", "--format", "symbolic"]
     )
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     packet = json_integers(
         {"index": request.presentation_index, "value": {"h": 100, "parameter": 100}}
     )

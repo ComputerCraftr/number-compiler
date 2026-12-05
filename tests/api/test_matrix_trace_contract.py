@@ -6,6 +6,7 @@ import pytest
 
 from number_compiler.api.cli_context import QueryContext
 from number_compiler.api.cli_requests import parse_request
+from number_compiler.api.cli_types import QueryRequest
 from number_compiler.api.family_registry import CAPABILITIES
 from number_compiler.api.matrix_contracts import SourceTransferRequest
 from number_compiler.api.number_api import NumberCompiler
@@ -18,7 +19,7 @@ def test_powered_and_trace_horizons_are_separate() -> None:
     request = parse_request(
         [*args, "--info", "temporal.matrix", "--temporal-matrix-steps", "4096"]
     )
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     assert isinstance(request.matrix, SourceTransferRequest)
     assert request.matrix.steps == 4096 and not request.matrix.trace
     with pytest.raises(ValueError, match="trace requires at most 128"):
@@ -55,7 +56,7 @@ def test_summary_and_trace_share_preparation(
             "4",
         ]
     )
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     calls: list[SourceTransferRequest] = []
 
     def observe(context: QueryContext, demand: object) -> dict[str, object]:
@@ -85,7 +86,9 @@ def test_trace_cannot_bypass_query_admission() -> None:
             "4",
         ]
     )
-    assert request is not None and isinstance(request.matrix, SourceTransferRequest)
+    assert isinstance(request, QueryRequest) and isinstance(
+        request.matrix, SourceTransferRequest
+    )
     with pytest.raises(ValueError, match="trace demand differs"):
         replace(request, matrix=replace(request.matrix, trace=True))
     forged = replace(request.matrix)
@@ -145,7 +148,7 @@ def test_mersenne_declares_its_distinct_matrix_clock() -> None:
             "4096",
         ]
     )
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     capability = CAPABILITIES[FamilyId.MERSENNE].matrix
     assert capability is not None
     assert capability.clock.value == "trace-squaring-steps"

@@ -10,7 +10,7 @@ import pytest
 from number_compiler.api import cli, cli_render
 from number_compiler.api.cli_context import QueryContext
 from number_compiler.api.cli_requests import parse_request
-from number_compiler.api.cli_types import NoObservations
+from number_compiler.api.cli_types import NoObservations, QueryRequest
 from number_compiler.api.number_api import DoubleReverseTermPayload, NumberCompiler
 from number_compiler.api.query_types import DoubleReverseTermQuery
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
@@ -62,7 +62,7 @@ def test_same_compiler_reuses_only_the_matching_c0_point(
                 "json",
             ]
         )
-        assert request is not None
+        assert isinstance(request, QueryRequest)
         with QueryContext(request, compiler) as context:
             return context.information()["spatial.stencil"]
 
@@ -138,7 +138,7 @@ def test_double_reverse_has_no_source_radix_or_event_selector(
 
 def test_default_step_and_state_bit_budgets_are_stable() -> None:
     request = parse_request(["2rev10", "--seed", "10", "--nth", "1"])
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     assert request.execution == DoubleReverseTermQuery(1, seed=10)
     assert isinstance(request.execution, DoubleReverseTermQuery)
     assert request.observations == NoObservations()

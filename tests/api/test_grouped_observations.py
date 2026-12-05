@@ -8,6 +8,7 @@ import pytest
 
 from number_compiler.api import cli
 from number_compiler.api.cli_requests import parse_request
+from number_compiler.api.cli_types import QueryRequest
 from number_compiler.api.observation_views import ObservationView
 from number_compiler.sequences.double_reverse import (
     temporal_laurent_return,
@@ -69,7 +70,7 @@ def test_repeated_kinds_and_unsupported_selection() -> None:
             "single",
         ]
     )
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     assert request.views == (ObservationView.SINGLE, ObservationView.ALTERNATING)
     with pytest.raises(ValueError, match="compatible observation view"):
         parse_request(
