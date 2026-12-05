@@ -162,11 +162,22 @@ def test_disconnected_relay_requires_authenticated_and_verified_cleanup(
     ) -> bool:
         if channel.recv(1, socket.MSG_PEEK) == b"A":
             relay = next(iter(owner.launchers.values()))[1]
-            relay.shutdown(socket.SHUT_RDWR)
             if failure_point == "registration":
+                relay.shutdown(socket.SHUT_RDWR)
                 raise OSError("relay disconnected before anchor admission")
+
+            sendall = socket.socket.sendall
+
+            def fail_relay_reply(target: socket.socket, data: bytes) -> None:
+                if target is relay:
+                    relay.shutdown(socket.SHUT_RDWR)
+                    raise OSError("relay disconnected after anchor admission")
+                sendall(target, data)
+
             try:
-                return admit(owner, channel)
+                with monkeypatch.context() as reply_patch:
+                    reply_patch.setattr(socket.socket, "sendall", fail_relay_reply)
+                    return admit(owner, channel)
             finally:
                 authenticated_groups.update(owner.groups)
         return admit(owner, channel)
