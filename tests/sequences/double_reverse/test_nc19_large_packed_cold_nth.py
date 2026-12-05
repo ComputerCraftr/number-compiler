@@ -89,7 +89,14 @@ def test_digit_oracle_matches_scalar_recurrence(seed: int, steps: int) -> None:
     assert _literal(seed, steps) == _scalar_reference(seed, steps)
 
 
-@pytest.mark.parametrize("seed,steps", [(196, 8192), (168, 8192), (196, 10000)])
+@pytest.mark.parametrize(
+    "seed,steps",
+    [
+        (196, 8192),
+        pytest.param(168, 8192, marks=pytest.mark.exhaustive),
+        pytest.param(196, 10000, marks=pytest.mark.exhaustive),
+    ],
+)
 def test_cold_large_packed_endpoint_matches_exact_scalar(
     seed: int, steps: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -98,7 +105,9 @@ def test_cold_large_packed_endpoint_matches_exact_scalar(
     with DoubleReverseTerm(seed, steps, max_steps=steps, max_state_bits=100000) as term:
         assert term.materialize(max_bits=100000) == _literal(seed, steps)
         counters = term.metrics()
-        assert counters.get("double_reverse_packed_diagonal_row_evaluations", 0) <= steps
+        assert (
+            counters.get("double_reverse_packed_diagonal_row_evaluations", 0) <= steps
+        )
         assert counters["double_reverse_temporal_hashlife_publications"] > 0
 
 
