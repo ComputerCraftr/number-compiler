@@ -222,51 +222,51 @@ session Comma_Decade_Summary_Kernel in "audit/comma_decade_summary_kernel" = Com
   sessions Comma_Decade_Summary_Transport Comma_Decade_Terminal_Data
   theories
     Comma_Decade_Summary_Kernel
-session Comma_Decade_Summary_Part00 in "audit/comma_decade_summary_parts/part00" = Comma_Decade_Summary_Kernel +
+session Comma_Decade_Summary_Part00 in "audit/comma_decade_summary_part00" = Comma_Decade_Summary_Kernel +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Decade_Summary_Part00
-session Comma_Decade_Summary_Part01 in "audit/comma_decade_summary_parts/part01" = Comma_Decade_Summary_Part00 +
+session Comma_Decade_Summary_Part01 in "audit/comma_decade_summary_part01" = Comma_Decade_Summary_Part00 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Decade_Summary_Part01
-session Comma_Decade_Summary_Part02 in "audit/comma_decade_summary_parts/part02" = Comma_Decade_Summary_Part01 +
+session Comma_Decade_Summary_Part02 in "audit/comma_decade_summary_part02" = Comma_Decade_Summary_Part01 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Decade_Summary_Part02
-session Comma_Decade_Summary_Part03 in "audit/comma_decade_summary_parts/part03" = Comma_Decade_Summary_Part02 +
+session Comma_Decade_Summary_Part03 in "audit/comma_decade_summary_part03" = Comma_Decade_Summary_Part02 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Decade_Summary_Part03
-session Comma_Decade_Summary_Part04 in "audit/comma_decade_summary_parts/part04" = Comma_Decade_Summary_Part03 +
+session Comma_Decade_Summary_Part04 in "audit/comma_decade_summary_part04" = Comma_Decade_Summary_Part03 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Decade_Summary_Part04
-session Comma_Decade_Summary_Part05 in "audit/comma_decade_summary_parts/part05" = Comma_Decade_Summary_Part04 +
+session Comma_Decade_Summary_Part05 in "audit/comma_decade_summary_part05" = Comma_Decade_Summary_Part04 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Decade_Summary_Part05
-session Comma_Decade_Summary_Part06 in "audit/comma_decade_summary_parts/part06" = Comma_Decade_Summary_Part05 +
+session Comma_Decade_Summary_Part06 in "audit/comma_decade_summary_part06" = Comma_Decade_Summary_Part05 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Decade_Summary_Part06
-session Comma_Decade_Summary_Part07 in "audit/comma_decade_summary_parts/part07" = Comma_Decade_Summary_Part06 +
+session Comma_Decade_Summary_Part07 in "audit/comma_decade_summary_part07" = Comma_Decade_Summary_Part06 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Decade_Summary_Part07
-session Comma_Decade_Summary_Part08 in "audit/comma_decade_summary_parts/part08" = Comma_Decade_Summary_Part07 +
+session Comma_Decade_Summary_Part08 in "audit/comma_decade_summary_part08" = Comma_Decade_Summary_Part07 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Decade_Summary_Part08
-session Comma_Decade_Summary_Part09 in "audit/comma_decade_summary_parts/part09" = Comma_Decade_Summary_Part08 +
+session Comma_Decade_Summary_Part09 in "audit/comma_decade_summary_part09" = Comma_Decade_Summary_Part08 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Decade_Summary_Part09
-session Comma_Decade_Summary_Part10 in "audit/comma_decade_summary_parts/part10" = Comma_Decade_Summary_Part09 +
+session Comma_Decade_Summary_Part10 in "audit/comma_decade_summary_part10" = Comma_Decade_Summary_Part09 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Decade_Summary_Part10
-session Comma_Decade_Summary_Part11 in "audit/comma_decade_summary_parts/part11" = Comma_Decade_Summary_Part10 +
+session Comma_Decade_Summary_Part11 in "audit/comma_decade_summary_part11" = Comma_Decade_Summary_Part10 +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Decade_Summary_Part11
