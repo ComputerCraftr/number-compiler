@@ -337,6 +337,9 @@ def test_literal_cylinder_finds_first_decisive_ordered_prefix(
 def test_literal_cylinder_exhausts_when_no_prefix_is_decisive(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setitem(globals(), "literal_forces", lambda _matrix, _horizon: False)
+    def never_forces(_matrix: object, _horizon: int) -> bool:
+        return False
+
+    monkeypatch.setitem(globals(), "literal_forces", never_forces)
     with pytest.raises(AssertionError, match="literal fixture exhausted"):
         literal_cylinder(10, 64)

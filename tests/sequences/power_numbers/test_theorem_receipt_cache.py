@@ -10,6 +10,7 @@ import pytest
 from number_compiler.api.sequence_compiler import CanonicalSequenceCompiler
 from number_compiler.projection.output_quotient import SpecialSourceGuard
 from number_compiler.sequences.power_numbers import factored_quotient, theorem_query
+from tests.support.private_attributes import private_test_attribute
 
 
 @pytest.mark.parametrize("index", (13, 47))
@@ -82,7 +83,7 @@ def test_factor_witness_does_not_alias_projection_or_terminal_policy(
     with patch.object(
         theorem_query,
         "_factored_projection",
-        wraps=theorem_query._factored_projection,
+        wraps=private_test_attribute(theorem_query, "_factored_projection"),
     ) as acquire_projection:
         second = compiler.resolve_special_theorem(
             "mersenne",
@@ -151,8 +152,14 @@ def test_cached_receipt_rejects_mutation_and_foreign_source() -> None:
     compiler = CanonicalSequenceCompiler()
     first = compiler.resolve_special_theorem("mersenne", 47)
     key = ("mersenne", 47, 0, False, True, False, 0)
-    compiler._theorem_cache[key] = replace(
-        first, source_guard=SpecialSourceGuard("mersenne", 79, True, "foreign")
+    cache = private_test_attribute(compiler, "_theorem_cache")
+    put = private_test_attribute(cache, "__setitem__")
+    assert callable(put)
+    put(
+        key,
+        replace(
+            first, source_guard=SpecialSourceGuard("mersenne", 79, True, "foreign")
+        ),
     )
     with pytest.raises(ValueError, match="another source"):
         compiler.resolve_special_theorem("mersenne", 47)
@@ -223,4 +230,7 @@ def test_new_independent_support_is_not_shadowed_by_an_older_factor() -> None:
     )
     assert updated.factor_witness == other
     assert updated.projection_method == "pulled-back-support-defect"
-    assert compiler._special_constraint_state("mersenne", 47).support_gcd == other
+    state_for = private_test_attribute(compiler, "_special_constraint_state")
+    assert callable(state_for)
+    state: object = state_for("mersenne", 47)
+    assert private_test_attribute(state, "support_gcd") == other

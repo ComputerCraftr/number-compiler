@@ -184,7 +184,7 @@ def test_export_requires_one_exact_native_payload(tmp_path: Path) -> None:
 def test_each_runtime_instruction_matches_the_checked_table(
     state: int, read: int, instruction: tuple[int, int, int] | None
 ) -> None:
-    tape = {-4, 7} | ({0} if read else set())
+    tape: set[int] = {-4, 7} | ({0} if read else set())
     subject = machine.LiteralMachine(state=state, ones=tape.copy())
     event = subject.step()
     if instruction is None:
