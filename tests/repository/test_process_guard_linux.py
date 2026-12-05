@@ -122,6 +122,7 @@ def test_transient_memory_read_race_discards_exited_identity(
 # Procfs reader controls above use synthetic records on every host.
 # The process containment cases below require the Linux kernel.
 if sys.platform == "linux":
+
     @pytest.mark.validation
     @pytest.mark.parametrize(
         ("tail", "outcome", "returncode"),
@@ -166,7 +167,6 @@ if sys.platform == "linux":
         assert result.child_returncode == returncode
         assert result.cleanup_confirmed
         assert worker not in original_snapshot()
-
 
     @pytest.mark.validation
     def test_isabelle_containment_reports_the_command_status(tmp_path: Path) -> None:
