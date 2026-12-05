@@ -21,13 +21,8 @@ def test_installed_parent_relative_refuses_earlier_anchor() -> None:
 
 
 @pytest.mark.parametrize("mode", ("native", "pure"))
-def test_installed_shared_band(mode: Literal["native", "pure"]) -> None:
-    run_installed_wheel_fixture(_FIXTURE, mode, "shared-band")
-
-
-@pytest.mark.parametrize("mode", ("native", "pure"))
-def test_installed_hermite_band(mode: Literal["native", "pure"]) -> None:
-    run_installed_wheel_fixture(_FIXTURE, mode, "hermite-band")
+def test_installed_shared_and_hermite_bands(mode: Literal["native", "pure"]) -> None:
+    run_installed_wheel_fixture(_FIXTURE, mode, "bands")
 
 
 @pytest.mark.parametrize("mode", ("native", "pure"))

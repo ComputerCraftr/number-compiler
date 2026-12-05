@@ -33,6 +33,7 @@ if TYPE_CHECKING:
         JoinedCutAction,
         JoinedCutProjection,
         SharedBandAction,
+        SharedBandParent,
     )
 
 _ANCHOR = 30763
@@ -253,19 +254,25 @@ def _check_output_bearing_reset(row: bytes) -> None:
     assert (digits[0] // 5, digits[1] // 5) == (0, 0)
 
 
-def _shared_expected() -> list[tuple[int, tuple[bytes, ...]]]:
-    expected: list[tuple[int, tuple[bytes, ...]]] = []
+def _shared_expected() -> tuple[
+    list[tuple[int, tuple[bytes, ...]]], list[tuple[int, tuple[bytes, ...]]]
+]:
+    shared: list[tuple[int, tuple[bytes, ...]]] = []
+    hermite: list[tuple[int, tuple[bytes, ...]]] = []
     for tick, row, growth in _literal_stream(_SHARED_ANCHOR + 2 * _PERIOD):
         if tick == _RESET_WITNESS:
             _check_output_bearing_reset(row)
         if tick >= _SHARED_ANCHOR:
-            expected.append(
+            shared.append(
+                (len(row), tuple(_literal_label(row, growth, p) for p in _POSITIONS))
+            )
+            hermite.append(
                 (
                     len(row),
-                    tuple(_literal_label(row, growth, pos) for pos in _POSITIONS),
+                    tuple(_literal_label(row, growth, p) for p in range(1152, 1170)),
                 )
             )
-    return expected
+    return shared, hermite
 
 
 def _compare_shared(
@@ -292,8 +299,159 @@ def _compare_shared(
         band.read_phase(0, _POSITIONS.stop)
 
 
-def _selected_shared_band(mode: str) -> None:
-    expected = _shared_expected()
+def _selected_shared_band(
+    mode: str,
+    term: DoubleReverseTerm,
+    parent: SharedBandParent,
+    expected: list[tuple[int, tuple[bytes, ...]]],
+) -> None:
+    ledger = term.resource_ledger
+    before = ledger.nodes, ledger.entries
+    with (
+        contextlib.nullcontext(parent),
+        patch.object(
+            DoubleReverseTerm,
+            "issued_symbols",
+            side_effect=AssertionError("reopened the shared source collar"),
+        ),
+        patch.object(
+            DoubleReverseTerm,
+            "prepare_endpoint",
+            side_effect=AssertionError("replayed the shared source"),
+        ),
+    ):
+        assert (parent.checked_states, parent.checked_edges) == (32250, 322500)
+        if mode == "native":
+            labels: object = object.__getattribute__(parent, "_labels")
+            assert isinstance(labels, bytes)
+            # Flip the first quiet selector, then restore the issued word.
+            index = 4 * _PERIOD + 1
+            changed = labels[:index] + bytes((labels[index] ^ 1,)) + labels[index + 1 :]
+            object.__setattr__(parent, "_labels", changed)
+            try:
+                with _refusal("binding changed"):
+                    parent.prepare_band()
+            finally:
+                object.__setattr__(parent, "_labels", labels)
+        band = parent.prepare_band()
+    with (
+        band,
+        patch.object(
+            DoubleReverseTerm,
+            "issued_symbols",
+            side_effect=AssertionError("reopened the readout collar"),
+        ),
+        patch.object(
+            DoubleReverseTerm,
+            "prepare_endpoint",
+            side_effect=AssertionError("replayed the readout source"),
+        ),
+    ):
+        _compare_shared(band, expected)
+        with patch.object(type(term.temporal_engine), "root_of", return_value=-1):
+            with _refusal("retired"):
+                band.read_phase(0, _POSITIONS[0])
+    assert (ledger.nodes, ledger.entries) == before
+
+
+def _selected_hermite_band(
+    term: DoubleReverseTerm,
+    parent: SharedBandParent,
+    expected: list[tuple[int, tuple[bytes, ...]]],
+) -> None:
+    positions = range(1152, 1170)
+    ledger = term.resource_ledger
+    before = ledger.nodes, ledger.entries
+    with contextlib.nullcontext(parent):
+        parent_budget = (ledger.nodes, ledger.entries)
+        with (
+            patch.object(
+                DoubleReverseTerm,
+                "issued_symbols",
+                side_effect=AssertionError("opened a refused source"),
+            ),
+            _refusal("edge budget"),
+        ):
+            parent.prepare_hermite_band(max_edges=1)
+        assert (ledger.nodes, ledger.entries) == parent_budget
+        action = parent.prepare_hermite_band()
+        assert (action.checked_states, action.checked_edges) == (27924, 279240)
+        assert action.projection_work[0] == 1440
+        assert action.packed_transition_evaluations == 55848
+    with (
+        action,
+        patch.object(
+            DoubleReverseTerm,
+            "issued_symbols",
+            side_effect=AssertionError("reopened the source"),
+        ),
+        patch.object(
+            DoubleReverseTerm,
+            "prepare_endpoint",
+            side_effect=AssertionError("replayed the source"),
+        ),
+    ):
+        for offset, (width, labels) in enumerate(expected):
+            for position, label in zip(positions, labels, strict=True):
+                result = action.read(_SHARED_ANCHOR + offset, position)
+                assert (result.width, result.position) == (width, position)
+                assert _label_bytes(result) == label
+        for offset in (0, 1, 73, _PERIOD - 1, _PERIOD):
+            row_labels = expected[offset][1]
+            for side in ("low", "reflected"):
+                for first, last in ((0, 18), (2, 9), (8, 9)):
+                    selected = row_labels[first:last]
+                    digits = [x[x[6]] if side == "low" else x[3] for x in selected]
+                    expected_jet = tuple(
+                        sum(
+                            value * comb(i, order) * (-1) ** (i - order)
+                            for i, value in enumerate(digits)
+                            if i >= order
+                        )
+                        % 16
+                        for order in range(3)
+                    )
+                    jet = action.read_hermite(
+                        _SHARED_ANCHOR + offset,
+                        positions.start + first,
+                        positions.start + last,
+                        side=side,
+                    )
+                    assert (jet.degree, jet.modulus, jet.length, jet.jet) == (
+                        3,
+                        16,
+                        last - first,
+                        expected_jet,
+                    )
+        far = 2**4096
+        assert (
+            _label_bytes(action.read_phase(far, positions[-1]))
+            == expected[far % _PERIOD][1][-1]
+        )
+        with _refusal("state-bit budget"):
+            action.read(_SHARED_ANCHOR + far, positions[-1])
+        for outside in (1170, 1172):
+            with _refusal("Hermite band position"):
+                action.read_phase(0, outside)
+        with patch.object(type(term.temporal_engine), "root_of", return_value=-1):
+            with _refusal("retired"):
+                action.read_phase(0, positions.start)
+        sealed_labels: object = object.__getattribute__(action, "_labels")
+        assert isinstance(sealed_labels, bytes)
+        altered = bytes([sealed_labels[0] ^ 1]) + sealed_labels[1:]
+        object.__setattr__(action, "_labels", altered)
+        try:
+            with _refusal("binding changed"):
+                action.read_phase(0, positions.start)
+        finally:
+            object.__setattr__(action, "_labels", sealed_labels)
+        with _refusal("not issued"):
+            replace(action)
+    assert (ledger.nodes, ledger.entries) == before
+
+
+def _selected_bands(mode: str) -> None:
+    shared, hermite = _shared_expected()
     with DoubleReverseTerm(
         1, _SHARED_ANCHOR, max_steps=_SHARED_ANCHOR, max_state_bits=_SHARED_STATE_BITS
     ) as term:
@@ -304,152 +462,9 @@ def _selected_shared_band(mode: str) -> None:
         with _refusal("edge budget"):
             prepare_shared_band_parent(term, max_edges=1)
         assert (ledger.nodes, ledger.entries) == before
-        with (
-            prepare_shared_band_parent(term) as parent,
-            patch.object(
-                DoubleReverseTerm,
-                "issued_symbols",
-                side_effect=AssertionError("reopened the shared source collar"),
-            ),
-            patch.object(
-                DoubleReverseTerm,
-                "prepare_endpoint",
-                side_effect=AssertionError("replayed the shared source"),
-            ),
-        ):
-            assert (parent.checked_states, parent.checked_edges) == (32250, 322500)
-            if mode == "native":
-                labels: object = object.__getattribute__(parent, "_labels")
-                assert isinstance(labels, bytes)
-                # Flip the first quiet selector, then restore the issued word.
-                index = 4 * _PERIOD + 1
-                changed = (
-                    labels[:index] + bytes((labels[index] ^ 1,)) + labels[index + 1 :]
-                )
-                object.__setattr__(parent, "_labels", changed)
-                try:
-                    with _refusal("binding changed"):
-                        parent.prepare_band()
-                finally:
-                    object.__setattr__(parent, "_labels", labels)
-            band = parent.prepare_band()
-        with (
-            band,
-            patch.object(
-                DoubleReverseTerm,
-                "issued_symbols",
-                side_effect=AssertionError("reopened the readout collar"),
-            ),
-            patch.object(
-                DoubleReverseTerm,
-                "prepare_endpoint",
-                side_effect=AssertionError("replayed the readout source"),
-            ),
-        ):
-            _compare_shared(band, expected)
-            with patch.object(type(term.temporal_engine), "root_of", return_value=-1):
-                with _refusal("retired"):
-                    band.read_phase(0, _POSITIONS[0])
-        assert (ledger.nodes, ledger.entries) == before
-
-
-def _selected_hermite_band(mode: str) -> None:
-    positions = range(1152, 1170)
-    expected = [
-        (len(row), tuple(_literal_label(row, growth, pos) for pos in positions))
-        for tick, row, growth in _literal_stream(_SHARED_ANCHOR + 2 * _PERIOD)
-        if tick >= _SHARED_ANCHOR
-    ]
-    with DoubleReverseTerm(
-        1, _SHARED_ANCHOR, max_steps=_SHARED_ANCHOR, max_state_bits=_SHARED_STATE_BITS
-    ) as term:
-        before = _endpoint_budget(term, mode, NATIVE_DIAGONAL_TILES)
-        ledger = term.resource_ledger
         with prepare_shared_band_parent(term) as parent:
-            parent_budget = (ledger.nodes, ledger.entries)
-            with (
-                patch.object(
-                    DoubleReverseTerm,
-                    "issued_symbols",
-                    side_effect=AssertionError("opened a refused source"),
-                ),
-                _refusal("edge budget"),
-            ):
-                parent.prepare_hermite_band(max_edges=1)
-            assert (ledger.nodes, ledger.entries) == parent_budget
-            action = parent.prepare_hermite_band()
-            assert (action.checked_states, action.checked_edges) == (27924, 279240)
-            assert action.projection_work[0] == 1440
-            assert action.packed_transition_evaluations == 55848
-        with (
-            action,
-            patch.object(
-                DoubleReverseTerm,
-                "issued_symbols",
-                side_effect=AssertionError("reopened the source"),
-            ),
-            patch.object(
-                DoubleReverseTerm,
-                "prepare_endpoint",
-                side_effect=AssertionError("replayed the source"),
-            ),
-        ):
-            for offset, (width, labels) in enumerate(expected):
-                for position, label in zip(positions, labels, strict=True):
-                    result = action.read(_SHARED_ANCHOR + offset, position)
-                    assert (result.width, result.position) == (width, position)
-                    assert _label_bytes(result) == label
-            for offset in (0, 1, 73, _PERIOD - 1, _PERIOD):
-                row_labels = expected[offset][1]
-                for side in ("low", "reflected"):
-                    for first, last in ((0, 18), (2, 9), (8, 9)):
-                        selected = row_labels[first:last]
-                        digits = [x[x[6]] if side == "low" else x[3] for x in selected]
-                        expected_jet = tuple(
-                            sum(
-                                value * comb(i, order) * (-1) ** (i - order)
-                                for i, value in enumerate(digits)
-                                if i >= order
-                            )
-                            % 16
-                            for order in range(3)
-                        )
-                        jet = action.read_hermite(
-                            _SHARED_ANCHOR + offset,
-                            positions.start + first,
-                            positions.start + last,
-                            side=side,
-                        )
-                        assert (jet.degree, jet.modulus, jet.length, jet.jet) == (
-                            3,
-                            16,
-                            last - first,
-                            expected_jet,
-                        )
-            far = 2**4096
-            assert (
-                _label_bytes(action.read_phase(far, positions[-1]))
-                == expected[far % _PERIOD][1][-1]
-            )
-            with _refusal("state-bit budget"):
-                action.read(_SHARED_ANCHOR + far, positions[-1])
-            for outside in (1170, 1172):
-                with _refusal("Hermite band position"):
-                    action.read_phase(0, outside)
-            with patch.object(type(term.temporal_engine), "root_of", return_value=-1):
-                with _refusal("retired"):
-                    action.read_phase(0, positions.start)
-            sealed_labels: object = object.__getattribute__(action, "_labels")
-            assert isinstance(sealed_labels, bytes)
-            altered = bytes([sealed_labels[0] ^ 1]) + sealed_labels[1:]
-            object.__setattr__(action, "_labels", altered)
-            try:
-                with _refusal("binding changed"):
-                    action.read_phase(0, positions.start)
-            finally:
-                object.__setattr__(action, "_labels", sealed_labels)
-            with _refusal("not issued"):
-                replace(action)
+            _selected_shared_band(mode, term, parent, shared)
+            _selected_hermite_band(term, parent, hermite)
         assert (ledger.nodes, ledger.entries) == before
 
 
@@ -508,10 +523,8 @@ if __name__ == "__main__":
     case = sys.argv[2] if len(sys.argv) > 2 else "single-cut"
     if case == "earlier-anchor":
         _earlier_anchor()
-    elif case == "shared-band":
-        _selected_shared_band(mode)
-    elif case == "hermite-band":
-        _selected_hermite_band(mode)
+    elif case == "bands":
+        _selected_bands(mode)
     elif case == "hermite-cli":
         _joined_hermite_cli()
     else:
