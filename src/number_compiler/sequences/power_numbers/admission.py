@@ -82,6 +82,21 @@ class _PrimeExponent:
     exponent: int
     _issuer: object = field(default=None, init=False, repr=False, compare=False)
 
+    def validate(self, exponent: int) -> None:
+        seal = self._issuer
+        if (
+            type(self.exponent) is not int
+            or self.exponent != exponent
+            or not is_exact_object_tuple(seal)
+            or len(seal) != 3
+            or seal[0] is not _ISSUER
+            or type(seal[1]) is not ReferenceType
+            or cast(ReferenceType[object], seal[1])() is not self
+            or type(seal[2]) is not int
+            or seal[2] != exponent
+        ):
+            raise ValueError("Mersenne prime exponent admission is foreign or stale")
+
 
 _ISSUER = object()
 
@@ -103,19 +118,7 @@ def _admit_prime_exponent(exponent: int) -> _PrimeExponent | None:
 def _validate_prime_exponent(admission: object, exponent: int) -> None:
     if type(admission) is not _PrimeExponent or type(exponent) is not int:
         raise ValueError("Mersenne prime exponent admission is foreign or stale")
-    seal = admission._issuer
-    if (
-        type(admission.exponent) is not int
-        or admission.exponent != exponent
-        or type(seal) is not tuple
-        or len(seal) != 3
-        or seal[0] is not _ISSUER
-        or type(seal[1]) is not ReferenceType
-        or seal[1]() is not admission
-        or type(seal[2]) is not int
-        or seal[2] != exponent
-    ):
-        raise ValueError("Mersenne prime exponent admission is foreign or stale")
+    admission.validate(exponent)
 
 
 __all__ = ["require_special_candidate_budget"]

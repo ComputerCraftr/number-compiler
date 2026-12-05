@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from hashlib import sha256
-from typing import Final
+from typing import Final, TypeGuard
 
 from number_compiler.arithmetic.automata.affine_port_action import AffinePortAction
 from number_compiler.arithmetic.carry.signed_weighted_carry import WeightedCarryBlock
@@ -39,6 +39,10 @@ MAX_PROJECTION_WRAP_BITS = 256
 MAX_PROJECTION_STEPS = 4096
 
 
+def _is_exact_object_list(value: object) -> TypeGuard[list[object]]:
+    return type(value) is list
+
+
 def decode_tripling_roots(payload: bytes) -> tuple[int, ...]:
     """Admit only the registered export proving each actual base-three root."""
     if (
@@ -56,13 +60,16 @@ def decode_tripling_roots(payload: bytes) -> tuple[int, ...]:
         or record["version"] != 1
         or type(record["base"]) is not int
         or record["base"] != 3
-        or type(roots) is not list
+        or not _is_exact_object_list(roots)
         or len(roots) != MAX_PROJECTION_INDEX + 1
-        or any(type(root) is not int for root in roots)
-        or any(not 0 <= root <= (1 << (1 << index)) for index, root in enumerate(roots))
     ):
         raise ValueError("tripling root export has invalid source coordinates")
-    return tuple(roots)
+    checked: list[int] = []
+    for index, root in enumerate(roots):
+        if type(root) is not int or not 0 <= root <= (1 << (1 << index)):
+            raise ValueError("tripling root export has invalid source coordinates")
+        checked.append(root)
+    return tuple(checked)
 
 
 @dataclass(frozen=True, slots=True, weakref_slot=True)
