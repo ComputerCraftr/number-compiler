@@ -525,7 +525,6 @@ def proofs(
         return False
     inventory_log = run.path / "proof-session-inventory.log"
     try:
-        inventory_roots = requested
         inventory = parse_session_inventory(
             inventory_log.read_text(encoding="utf-8"), closure
         )
@@ -576,7 +575,7 @@ def proofs(
             progress = ProofProgressFile(
                 progress_path,
                 progress_id,
-                frozenset(inventory_roots),
+                frozenset(requested),
                 frozenset(inventory),
             )
     run.manifest["proof_progress_mode"] = progress_mode

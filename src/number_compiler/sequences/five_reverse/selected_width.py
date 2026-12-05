@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from contextlib import AbstractContextManager
+
 from number_compiler.arithmetic.automata.hasse_phase import (
     LucasPhaseDemand,
     SelectedWidth,
@@ -23,6 +25,14 @@ class FiveSelectedWidthMixin(FiveSpatialHermiteMixin):
 
     def check_open(self) -> None:
         raise NotImplementedError
+
+    def reserve_scratch(
+        self, *, entries: int, nodes: int
+    ) -> AbstractContextManager[None]:
+        """Charge a bounded source operation to this term's scratch owner."""
+        return self.resource_ledger.reservation(
+            self._scratch_owner, entries=entries, nodes=nodes
+        )
 
     def selected_pair_width(
         self, demand: LucasPhaseDemand, channel: WidthChannel
@@ -56,9 +66,7 @@ class FiveSelectedWidthMixin(FiveSpatialHermiteMixin):
         # multiplication's low two digits, including the odd/even carry seam.
         # Its trailing zero run and first surviving digit fix the first trim.
         width_bound = (self.seed.bit_length() * 30103 + 99999) // 100000 + 1
-        with self.resource_ledger.reservation(
-            self._scratch_owner, entries=2 * width_bound, nodes=2 * width_bound
-        ):
+        with self.reserve_scratch(entries=2 * width_bound, nodes=2 * width_bound):
             digits = str(self.seed)
             source_width = len(digits)
             trimmed = digits.rstrip("0")
