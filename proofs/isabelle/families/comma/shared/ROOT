@@ -161,3 +161,7 @@ session Comma_Entry_Port in "proof_checks/comma_entry_port" = Comma_Vieta_Root +
   theories
     Comma_Entry_Port_Anchor
     Comma_Entry_Port_Refinement
+
+session Comma_CRT_Summary_Interface in "path_laws/comma_crt_summary" = Comma_Decade_Orbit +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Summary_Interface
