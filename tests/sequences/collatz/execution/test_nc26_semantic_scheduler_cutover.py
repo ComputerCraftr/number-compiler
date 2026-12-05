@@ -12,6 +12,7 @@ import pytest
 from devtools.experiments.collatz.collatz_finite_trace import normalized_trace
 from number_compiler.api.cli import main
 from number_compiler.api.cli_requests import parse_request
+from number_compiler.api.cli_types import QueryRequest
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.collatz.carry_boundary.border_identity import (
     CYCLE_421,
@@ -90,7 +91,7 @@ def test_reused_parser_does_not_retain_previous_information() -> None:
     second = parse_request(
         ["collatz", "--nth", "3", "--seed", "27", "--info", "temporal.clock"]
     )
-    assert first is not None and second is not None
+    assert isinstance(first, QueryRequest) and isinstance(second, QueryRequest)
     assert tuple(first.observations.info) == ("metrics",)
     assert tuple(second.observations.info) == ("temporal.clock",)
 

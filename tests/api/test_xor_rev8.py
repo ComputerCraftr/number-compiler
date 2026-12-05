@@ -11,6 +11,7 @@ from number_compiler.api.cli import main
 from number_compiler.api.reverse_payloads import XorRev8TermPayload
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.sequences.xor_rev8.term import XorRev8Term
+from tests.support.private_attributes import private_test_attribute
 
 
 def literal(seed: int, multiplier: int, ticks: int) -> int:
@@ -108,7 +109,7 @@ def test_sparse_contact_value_and_receipt_binding() -> None:
     term = compiler.project(Xor3Rev8TermQuery(39, seed=seed, max_fallback_steps=0))
     assert term.materialize() == expected
     assert isinstance(term.payload, XorRev8TermPayload)
-    receipt = term.payload.term._issued
+    receipt = private_test_attribute(term.payload.term, "_issued")
     assert receipt is not None
     width = (seed.bit_length() + 2) // 3
     object.__setattr__(receipt, "width", width + 1)
@@ -160,7 +161,7 @@ def test_receipt_mutation_and_cartier_dispatch() -> None:
         assert ("cartier_compiled_sections" in work) == (ticks == 65)
     term = compiler.project(Xor3Rev8TermQuery(30, seed=1, max_fallback_steps=0))
     assert term.digit(0) == 3 and isinstance(term.payload, XorRev8TermPayload)
-    receipt = term.payload.term._issued
+    receipt = private_test_attribute(term.payload.term, "_issued")
     assert receipt is not None
     object.__setattr__(receipt, "seed", 3)
     try:

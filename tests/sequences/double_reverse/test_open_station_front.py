@@ -5,9 +5,11 @@ from typing import Never
 import pytest
 
 from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
+from number_compiler.sequences.double_reverse.source_types import DoubleReverseSource
 from number_compiler.sequences.double_reverse.temporal_hashlife import (
     DoubleReverseTemporalHashlife,
 )
+from tests.support.private_attributes import private_test_attribute
 
 
 def _physical_source(first: bool = True) -> int:
@@ -57,7 +59,9 @@ def test_two_station_front_reads_the_exact_physical_contact(
         work = term.resource_ledger.counters
         assert work["reflected_strip_front_band_hits"] == 1
         assert work["reflected_strip_front_digit_hits"] == 1
-        issued = term._source.open_staircase
+        source = private_test_attribute(term, "_source")
+        assert isinstance(source, DoubleReverseSource)
+        issued = source.open_staircase
         assert issued is not None
         stations = issued.front.stations
         object.__setattr__(issued.front, "stations", (stations[0], stations[1] + 1))

@@ -30,7 +30,7 @@ TABLE = (
 class LiteralOracle:
     state: int = 0
     head: int = 0
-    tape: set[int] = field(default_factory=set)
+    tape: set[int] = field(default_factory=set[int])
     left: int = 0
     right: int = 0
 

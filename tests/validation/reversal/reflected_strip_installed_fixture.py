@@ -6,6 +6,10 @@ from importlib.util import find_spec
 from unittest.mock import patch
 
 from number_compiler import DoubleReverseTermQuery, FiveReverseTermQuery, NumberCompiler
+from number_compiler.api.reverse_payloads import (
+    DoubleReverseTermPayload,
+    FiveReverseTermPayload,
+)
 from number_compiler.sequences.double_reverse.source_adapter import (
     DoubleReverseSourceAdapter,
 )
@@ -80,8 +84,11 @@ def check_whole_endpoint() -> None:
     projected = compiler.project(
         DoubleReverseTermQuery(512, seed=int(source), max_state_bits=8192)
     )
-    owner = projected.payload.term
-    original = DoubleReverseTemporalHashlife._cone_step
+    payload = projected.payload
+    assert isinstance(payload, DoubleReverseTermPayload)
+    owner = payload.term
+    original: object = vars(DoubleReverseTemporalHashlife)["_cone_step"]
+    assert callable(original)
     try:
         with (
             patch(
@@ -115,13 +122,17 @@ def check_whole_endpoint() -> None:
         owner.dispose()
 
     missed = compiler.project(DoubleReverseTermQuery(2048, seed=196))
+    missed_payload = missed.payload
+    assert isinstance(missed_payload, DoubleReverseTermPayload)
     try:
         assert missed.materialize(max_bits=4096) == expected_endpoint("196", 2, 2048)
     finally:
-        missed.payload.term.dispose()
+        missed_payload.term.dispose()
 
     raw = "70" + "6" * 794 + "1400"
     five = compiler.project(FiveReverseTermQuery(32, seed=int(raw)))
+    five_payload = five.payload
+    assert isinstance(five_payload, FiveReverseTermPayload)
     try:
         with (
             patch.object(FiveReverseTerm, "packed_value", forbidden),
@@ -133,12 +144,12 @@ def check_whole_endpoint() -> None:
                 assert five.read_digit_band(position, 32) == tuple(
                     int(digit) for digit in str(exact)[::-1][position : position + 32]
                 )
-        work = five.payload.term.resource_ledger.counters
+        work = five_payload.term.resource_ledger.counters
         assert work["five_reverse_uniform_band_actions"] == 1
         assert work["five_reverse_uniform_band_symbols"] == 762
         assert work.get("native_diagonal_tiles", 0) == 0
     finally:
-        five.payload.term.dispose()
+        five_payload.term.dispose()
 
 
 if __name__ == "__main__":

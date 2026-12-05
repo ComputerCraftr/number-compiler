@@ -80,8 +80,10 @@ def _check_fold_window(
     source = arena.word(coefficients)
     action = WideSignedCarryAction(arena, source, sign=sign)
     reference = _literal_fold(coefficients, sign, start)
+    original_prefix: object = object.__getattribute__(action, "_prefix")
+    assert callable(original_prefix)
     with (
-        patch.object(action, "_prefix", wraps=action._prefix) as prefix,
+        patch.object(action, "_prefix", wraps=original_prefix) as prefix,
         patch.object(action, "demand", side_effect=AssertionError("old point path")),
         patch.object(type(spec), "materialize", side_effect=AssertionError("endpoint")),
         patch.object(

@@ -1,19 +1,20 @@
 """Native action receipts preserve the units of execution metrics."""
 
-from number_compiler.arithmetic.carry.native_reverse_actions import (
-    PairWork,
-    _record_pair_work,
-)
+from number_compiler.arithmetic.carry import native_reverse_actions
+from number_compiler.arithmetic.carry.native_reverse_actions import PairWork
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.temporal_diagnostics import (
     collect_temporal_diagnostics_snapshot,
 )
+from tests.support.private_attributes import private_test_attribute
 
 
 def test_q19_native_tile_peak_is_maximum_across_action_receipts() -> None:
     ledger = ResourceLedger()
+    record = private_test_attribute(native_reverse_actions, "_record_pair_work")
+    assert callable(record)
     for size, table_size in ((50, 10), (15, 5), (80, 12)):
-        _record_pair_work(
+        record(
             ledger,
             PairWork(
                 states=1,

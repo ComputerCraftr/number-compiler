@@ -40,7 +40,7 @@ def decode_certificate(
     except (ValueError, RecursionError) as error:
         raise ValueError("malformed certificate") from error
     record = string_keyed_mapping(decoded)
-    if record is None or record.keys() != keys:
+    if record is None or set(record) != keys:
         raise ValueError("unexpected certificate fields")
     return record
 

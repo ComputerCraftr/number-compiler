@@ -179,12 +179,12 @@ def record_macro_work(
         joins,
         leaves,
         skipped,
-        nodes,
+        _nodes,
         actions,
-        bands,
+        _bands,
         refusals,
         size,
-        reclaims,
+        _reclaims,
         hit_words,
     ) = counts[:11]
     states, cells, regions, digits, ports, band_words = counts[11:]
@@ -245,7 +245,17 @@ def diagonal_endpoint(
         if not _reserve(stack, ledger, scratch_owner, slots):
             return None
         front = getattr(native, "multiply_front_profiled", None)
-        macro = getattr(native, "multiply_macro_profiled", None)
+        macro: (
+            Callable[
+                [str, int, int, int],
+                tuple[
+                    str,
+                    tuple[int, int, int, int, int, int, float, float],
+                    tuple[int, ...],
+                ],
+            ]
+            | None
+        ) = getattr(native, "multiply_macro_profiled", None)
         macro_counts: tuple[int, ...] | None = None
         front_columns = 0
         front_probes = 0

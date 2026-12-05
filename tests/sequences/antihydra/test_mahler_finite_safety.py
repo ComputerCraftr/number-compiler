@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fractions import Fraction
 from random import Random
+from typing import NoReturn
 
 import pytest
 
@@ -179,16 +180,15 @@ def test_authenticated_repeated_odd_run_powers_before_discovery(
         return original(first, following)
 
     monkeypatch.setattr(MahlerJointFutureAction, "then", counted)
-    monkeypatch.setattr(
-        MahlerJointFutureAction,
-        "from_source_prefix",
-        lambda *_: pytest.fail("replayed source parity"),
-    )
-    monkeypatch.setattr(
-        MahlerJointFutureAction,
-        "apply",
-        lambda *_: pytest.fail("verified return used the unjoined dispatcher"),
-    )
+
+    def forbid_prefix(*_args: object, **_kwargs: object) -> NoReturn:
+        pytest.fail("replayed source parity")
+
+    def forbid_unjoined(*_args: object, **_kwargs: object) -> NoReturn:
+        pytest.fail("verified return used the unjoined dispatcher")
+
+    monkeypatch.setattr(MahlerJointFutureAction, "from_source_prefix", forbid_prefix)
+    monkeypatch.setattr(MahlerJointFutureAction, "apply", forbid_unjoined)
     expected_failure, endpoint, tail = _literal(source, Fraction(9, 19), 240)
     packet = certify_finite_safety(
         source,
@@ -238,7 +238,11 @@ def test_joined_return_refuses_before_endpoint(
 
     monkeypatch.setattr(MahlerJointFutureAction, "endpoint", forbidden)
     if mutation == "clock":
-        monkeypatch.setattr(safety_owner, "odd_return_clock", lambda *_, **__: 3)
+
+        def wrong_clock(*_args: object, **_kwargs: object) -> int:
+            return 3
+
+        monkeypatch.setattr(safety_owner, "odd_return_clock", wrong_clock)
     elif mutation == "receiving-port":
         original = MahlerFixedOddHarmonicRing.odd_modulus_residue
 
@@ -248,11 +252,11 @@ def test_joined_return_refuses_before_endpoint(
         monkeypatch.setattr(MahlerFixedOddHarmonicRing, "odd_modulus_residue", changed)
     else:
         original_factory = MahlerFixedOddHarmonicRing.from_source
-        monkeypatch.setattr(
-            MahlerFixedOddHarmonicRing,
-            "from_source",
-            lambda source: original_factory(source + 8),
-        )
+
+        def changed_source(source: int) -> MahlerFixedOddHarmonicRing:
+            return original_factory(source + 8)
+
+        monkeypatch.setattr(MahlerFixedOddHarmonicRing, "from_source", changed_source)
     with pytest.raises(ValueError, match="disagree|lost its source"):
         finite_safety(result, Fraction(53, 108), 2)
 

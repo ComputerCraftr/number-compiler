@@ -43,20 +43,23 @@ def test_stream_and_render_fall_back_only_for_native_scratch() -> None:
     kernel = SimpleNamespace()
     try:
         with (
-            patch(
-                "number_compiler.sequences.comma.rankfree_query_owner.issued_entry_band",
+            patch.object(
+                RankFreeCommaTerm,
+                "_issued_entry_band",
                 return_value=None,
             ),
             patch(
                 "number_compiler.sequences.comma.rankfree_query_owner.native_decimal_kernel",
                 return_value=kernel,
             ),
-            patch(
-                "number_compiler.sequences.comma.rankfree_query_owner.native_decimal_word",
+            patch.object(
+                RankFreeCommaTerm,
+                "_native_decimal_word",
                 side_effect=_scratch_refused,
             ),
-            patch(
-                "number_compiler.sequences.comma.rankfree_query_owner.native_decimal_band",
+            patch.object(
+                RankFreeCommaTerm,
+                "_native_decimal_band",
                 side_effect=_scratch_refused,
             ),
         ):
@@ -76,16 +79,18 @@ def test_stream_preserves_lease_and_work_refusal(error: type[Exception]) -> None
     owner = _owner()
     try:
         with (
-            patch(
-                "number_compiler.sequences.comma.rankfree_query_owner.issued_entry_band",
+            patch.object(
+                RankFreeCommaTerm,
+                "_issued_entry_band",
                 return_value=None,
             ),
             patch(
                 "number_compiler.sequences.comma.rankfree_query_owner.native_decimal_kernel",
                 return_value=SimpleNamespace(),
             ),
-            patch(
-                "number_compiler.sequences.comma.rankfree_query_owner.native_decimal_band",
+            patch.object(
+                RankFreeCommaTerm,
+                "_native_decimal_band",
                 side_effect=error("required authority refused"),
             ),
             patch.object(owner, "_read_affine_band", side_effect=AssertionError),

@@ -3,14 +3,29 @@
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Callable
 
 import pytest
 
 from devtools.verification.oracles.sequence_arithmetic import reverse_multiply_literal
-from number_compiler.sequences.double_reverse.dyadic_residue import (
-    _carry_digits,
-    two_tick_aperture,
-)
+from number_compiler.sequences.double_reverse import dyadic_residue
+from number_compiler.sequences.double_reverse.dyadic_residue import two_tick_aperture
+from tests.support.private_attributes import private_test_attribute
+
+
+def _load_carry_action() -> Callable[[bytes, bytes, int], object]:
+    action = private_test_attribute(dyadic_residue, "_carry_digits")
+    assert callable(action)
+    return action
+
+
+_CARRY_ACTION = _load_carry_action()
+
+
+def _carry_digits(source: bytes, second: bytes, quiet: int) -> bytes:
+    result: object = _CARRY_ACTION(source, second, quiet)
+    assert isinstance(result, bytes)
+    return result
 
 
 def _literal_step(source: bytes) -> bytes:
@@ -122,7 +137,8 @@ def test_closed_joint_outer_and_carry_lift(
     ticks = 4 * period
     row = bytes(int(d) for d in reversed(str(seed)))
     exact = seed
-    low, high = [], []
+    low: list[bytes] = []
+    high: list[bytes] = []
     for tick in range(_ENTRY + ticks + 4):
         if tick < 64:
             assert row == bytes(int(d) for d in reversed(str(exact)))

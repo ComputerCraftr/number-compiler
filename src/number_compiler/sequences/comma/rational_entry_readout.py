@@ -10,8 +10,8 @@ from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.resources.metric_keys import comma as keys
 from number_compiler.sequences.comma.entry_decimal import (
     Charge,
-    _floor_decimal,
     compact_locator_carry,
+    floor_decimal_scale,
     grammar_locator_carry,
 )
 from number_compiler.sequences.comma.literal_query_cut import (
@@ -23,14 +23,13 @@ from number_compiler.sequences.comma.literal_query_cut import (
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
     from number_compiler.sequences.comma.source_sector_candidate import EntrySector
 
 
 def _at_most_scaled(
     value: int, coefficient: int, places: int, charge_bits: Charge
 ) -> bool:
-    high = _floor_decimal(value, places, charge_bits)
+    high = floor_decimal_scale(value, places, charge_bits)
     if high != coefficient:
         return high < coefficient
     charge_bits(abs(value).bit_length() + 4 * places + 1)
@@ -163,7 +162,7 @@ class RationalEntryCut:
         base: int = 10**count
         modulus = denominator * base
         power = self.exponent - start
-        offset_quotient = _floor_decimal(self.offset, start, charge_bits)
+        offset_quotient = floor_decimal_scale(self.offset, start, charge_bits)
         charge_work(1 + power.bit_length())
         charge_bits(
             2 * modulus.bit_length() * max(1, power.bit_length())
@@ -266,37 +265,6 @@ class RationalEntryCut:
         return None if window is None else window[2]
 
 
-def read_wide_rational_band(
-    owner: RankFreeCommaTerm, view: RationalEntryCut, start: int, count: int
-) -> tuple[int, ...] | None:
-    """Read a demanded scalar band before opening any individual words."""
-    if not 16 < count <= MAX_RATIONAL_BAND_DIGITS:
-        return None
-    if owner._decimal_view is not view:
-        raise PermissionError("rational band has a foreign Entry source")
-    reservation = owner._decimal_reservation
-    if reservation is None:
-        raise PermissionError("comma rational band has no reservation")
-    nodes = 8 + 2 * count + 8 * ((view.operand_bits + 63) // 64)
-    try:
-        reservation.reserve(nodes=nodes)
-    except BlockContextBudgetExceeded:
-        return None
-    try:
-        digits = view.word(
-            start,
-            count,
-            charge_work=owner._charge,
-            charge_bits=owner._charge_bits,
-            report=owner.ledger.bump,
-        )
-        owner._validate_decimal_cut()
-        owner.ledger.bump(keys.COMMA_DECIMAL_RATIONAL_BAND_READS)
-        return digits
-    finally:
-        reservation.release(nodes=nodes)
-
-
 def admit_rational_entry(
     index: int,
     exponent: int,
@@ -322,7 +290,7 @@ def admit_rational_entry(
         + 32
     )
     scaled_index = denominator * index
-    if _floor_decimal(scaled_index - offset, exponent, charge_bits) < numerator:
+    if floor_decimal_scale(scaled_index - offset, exponent, charge_bits) < numerator:
         return None
     # Reduce the factored origin modulo the carry clock. Its integrality
     # follows from the authenticated duration fold, before this call.

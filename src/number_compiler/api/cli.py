@@ -186,6 +186,7 @@ def _execute_oeis(
             )
         return rendered_value, info, boundary, unresolved
     ceiling = request.presentation.max_output_bits
+    info: dict[str, dict[str, JsonValue]] = {}
     ledger = None
     direct_counters: dict[str, int] | None = None
     if request.metrics_requested:
@@ -247,7 +248,6 @@ def _execute_oeis(
             )
         else:
             endpoint = compiler.nth(native.execution, max_bits=cap)
-            info = {}
         value, remainder = divmod(endpoint, command.divisor)
         if remainder:
             raise ValueError(

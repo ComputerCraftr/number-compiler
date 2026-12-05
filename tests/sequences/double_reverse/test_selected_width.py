@@ -66,7 +66,9 @@ def test_checked_physical_phase_word_matches_all_inward_edges() -> None:
         (1, 1, 0, 0),
     )
     assert len(certified_edge_action()) == 9
-    assert source_entry(196).generation == 16
+    entry = source_entry(196)
+    assert entry is not None
+    assert entry.generation == 16
 
 
 @pytest.mark.parametrize("channel", list(WidthChannel))
@@ -91,6 +93,7 @@ def test_seed_196_long_birth_matches_independent_literal() -> None:
     actual = selected(196, 4096, 5, 16, WidthChannel.BIRTH)
     assert actual.residue_mod9 == literal(196, 4096, 5, 16, WidthChannel.BIRTH)
     assert actual.physical_admission_steps == 16
+    assert actual.physical_admission_digits is not None
     assert actual.physical_admission_digits > 16
     assert actual.physical_post_admission_steps == 0
 
@@ -99,6 +102,7 @@ def test_huge_first_seed_uses_source_phase_and_demand_contraction() -> None:
     actual = selected(1, 10**100, 5, 16, WidthChannel.WIDTH)
     assert actual.residue_mod9 == 4
     assert actual.physical_admission_steps == 9
+    assert actual.physical_admission_digits is not None
     assert actual.physical_admission_digits > 9
     assert actual.physical_post_admission_steps == 0
 
@@ -121,7 +125,7 @@ def test_trim_and_admission_guards() -> None:
 def test_changed_growth_action_refuses_instead_of_returning_a_residue(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    forged = list(PHYSICAL_GROWTH_CYCLES)
+    forged: list[tuple[int, ...]] = list(PHYSICAL_GROWTH_CYCLES)
     forged[1] = (1, 0, 0, 1)
     entry = source_entry(196)
     assert entry is not None

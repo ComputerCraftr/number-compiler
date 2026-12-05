@@ -19,9 +19,9 @@ def test_retained_quiet_window_contracts_the_receiving_two_cell_frontier(
 ) -> None:
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_Q19_ONE_BIRTH_INGRESS", "1")
     value = 9111111111111118
-    results = []
-    edge_counts = []
-    source_counts = []
+    results: list[BorderTile | None] = []
+    edge_counts: list[int] = []
+    source_counts: list[int] = []
     for retained in (False, True):
         ledger = ResourceLedger()
         owner = ReversePairQ19OutputOwner(

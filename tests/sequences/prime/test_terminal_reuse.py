@@ -10,6 +10,7 @@ import pytest
 
 from number_compiler.sequences.prime import balanced_count
 from number_compiler.sequences.prime.select import PrimePrefixRank
+from tests.support.private_attributes import private_test_attribute
 
 pytestmark = [
     pytest.mark.validation,
@@ -86,8 +87,9 @@ def test_joint_cache_survives_profile_growth_and_disposes() -> None:
             == c.get(PREFIX + "candidate_slots", 0)
             == 0
         )
-        owner = rank._balanced_owner
-        assert owner is not None and owner.cache_rows == 16384
+        owner = private_test_attribute(rank, "_balanced_owner")
+        assert isinstance(owner, balanced_count.BalancedCountOwner)
+        assert owner.cache_rows == 16384
         assert rank.dag.ledger.entries == rank.dag.factor_count + owner.rows
     assert rank.dag.ledger.entries == rank.dag.ledger.nodes == 0
 
@@ -96,8 +98,9 @@ def test_cache_is_optional_scratch_reclamation() -> None:
     oracle = SegmentedOracle(10**9)
     with closing(context((2, 16384, True), states=83_000)) as rank:
         assert rank.count_prime_interval(991_611_393, 10**9 + 1) == 404819
-        owner = rank._balanced_owner
-        assert owner is not None and owner.cache_rows == 16384
+        owner = private_test_attribute(rank, "_balanced_owner")
+        assert isinstance(owner, balanced_count.BalancedCountOwner)
+        assert owner.cache_rows == 16384
         assert rank.count_prime_interval(999_950_001, 10**9 + 1) == oracle.count(
             999_950_001, 10**9 + 1
         )
@@ -112,7 +115,7 @@ def test_cache_is_optional_scratch_reclamation() -> None:
 def test_evictions_and_nonmonotone_intervals(mode: int) -> None:
     rng = Random(210_923)
     oracle = SegmentedOracle(10**9)
-    cuts = []
+    cuts: list[tuple[int, int]] = []
     for _i in range(180):
         hi = rng.choice((10**6, 10**7, 10**8, 10**9)) - rng.randrange(0, 4096)
         lo = hi - rng.randrange(1, 32768)
@@ -122,8 +125,9 @@ def test_evictions_and_nonmonotone_intervals(mode: int) -> None:
         for lo, hi in cuts:
             assert rank.count_prime_interval(lo, hi) == oracle.count(lo, hi)
         assert rank.dag.ledger.counters[PREFIX + "terminal_cache_replacements"] > 0
-        owner = rank._balanced_owner
-        assert owner is not None and owner.cache_rows == 256
+        owner = private_test_attribute(rank, "_balanced_owner")
+        assert isinstance(owner, balanced_count.BalancedCountOwner)
+        assert owner.cache_rows == 256
     assert rank.dag.ledger.entries == rank.dag.ledger.nodes == 0
 
 
@@ -154,6 +158,7 @@ def test_narrow_only_never_allocates_terminal_cache() -> None:
         assert rank.count_prime_interval(99_999_901, 100_000_001) == SegmentedOracle(
             10**8
         ).count(99_999_901, 100_000_001)
-        owner = rank._balanced_owner
-        assert owner is not None and owner.cache_rows == owner.rows == 0
+        owner = private_test_attribute(rank, "_balanced_owner")
+        assert isinstance(owner, balanced_count.BalancedCountOwner)
+        assert owner.cache_rows == owner.rows == 0
         assert rank.dag.ledger.counters.get(PREFIX + "terminal_cache_writes", 0) == 0

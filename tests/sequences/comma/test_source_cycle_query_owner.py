@@ -27,7 +27,9 @@ def test_cycle_owner_prefix_clock_and_revocation(
             "writer_fork_digit",
         )
     ) == (20, 19999999918, 412987858, 1939, 5, 10, 2)
-    monkeypatch.setattr(source_cycle_store, "_CYCLE_RELEASES", MappingProxyType({}))
+    monkeypatch.setattr(
+        source_cycle_store, "_CYCLE_RELEASES", MappingProxyType(dict[str, object]())
+    )
     with pytest.raises(PermissionError, match="lost its native approval"):
         owner.materialize()
     owner.close()

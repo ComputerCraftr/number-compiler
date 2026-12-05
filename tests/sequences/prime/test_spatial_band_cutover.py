@@ -33,7 +33,7 @@ def _direct(
     start: int, width: int, W: int, q: int, phase: int, forbidden: tuple[int, ...]
 ) -> tuple[int, int, tuple[int, ...]]:
     parent = deleted = 0
-    offsets = []
+    offsets: list[int] = []
     for i in range(1, width + 1):
         if gcd(start + i, W) != 1:
             continue

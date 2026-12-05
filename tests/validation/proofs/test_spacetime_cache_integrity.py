@@ -112,7 +112,10 @@ def test_lazy_range_hit_is_not_counted_on_computed_miss() -> None:
 
 
 def test_public_metrics_separate_source_images_from_generic_spacetime_caches() -> None:
-    terms = (ReverseAddPoweredTerm(196, 32), PoweredCollatzTerm(27, 32))
+    terms: tuple[ReverseAddPoweredTerm | PoweredCollatzTerm, ...] = (
+        ReverseAddPoweredTerm(196, 32),
+        PoweredCollatzTerm(27, 32),
+    )
     hit_counters = ("source_image_projection_hits", "microblock_hits")
     for term, expected, hit_counter in zip(terms, (8, 0), hit_counters, strict=True):
         assert term.digit(0) == expected

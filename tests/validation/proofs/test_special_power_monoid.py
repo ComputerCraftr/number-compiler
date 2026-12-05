@@ -22,6 +22,7 @@ from number_compiler.arithmetic.fields.morphism_core import QuadraticPower
 from number_compiler.sequences.power_numbers.two_primary_clock import (
     mersenne_norm_one_multiply,
 )
+from tests.support.private_attributes import private_test_attribute
 
 
 def _fermat_reference(index: int, source: int, steps: int) -> int:
@@ -190,18 +191,16 @@ def test_half_angle_signed_patterns_match_independent_odd_powers() -> None:
         roots = {pow(generator, 2 * k + 1, modulus) for k in range(2 * width)}
         assert len(roots) == 2 * width
         assert {pow(root, 2 * width, modulus) for root in roots} == {modulus - 1}
-        assert {
-            value
-            for value in range(modulus)
-            if special_primality._odd_half_angle(value, width)
-        } == roots
+        half_angle = private_test_attribute(special_primality, "_odd_half_angle")
+        assert callable(half_angle)
+        assert {value for value in range(modulus) if half_angle(value, width)} == roots
 
 
 def test_half_angle_acquires_one_prefix_and_refuses_before_over_budget_work(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls: list[int] = []
-    apply = special_primality.apply_special_power_fold
+    apply = apply_special_power_fold
 
     def counted(program: SpecialPowerProgram) -> SpecialPowerApplication:
         calls.append(program.steps)
@@ -240,7 +239,7 @@ def test_matching_pepin_band_requires_exact_no_restart_fallback(
     index: int, band_bits: int, passes: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls: list[tuple[int, int | None]] = []
-    apply = special_primality.apply_special_power_fold
+    apply = apply_special_power_fold
 
     def counted(
         program: SpecialPowerProgram, source: int | None = None

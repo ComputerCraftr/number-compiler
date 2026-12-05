@@ -12,7 +12,7 @@ from number_compiler.resources.metric_keys import comma as keys
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from number_compiler.sequences.comma.source_cycle_store import _IndexedSourceCycle
+    from number_compiler.sequences.comma.source_cycle_store import IndexedSourceCycle
 
 SOURCE_ENTRY_ASSET = "kernels/comma_source_entry_v1.json"
 SOURCE_ENTRY_EXPORT = "comma/source-entry-v1.json"
@@ -51,7 +51,7 @@ def verify_source_entry_receipt(payload: bytes, source_digest: str) -> None:
 
 
 def issued_source_entry_receipt(
-    source: _IndexedSourceCycle,
+    source: IndexedSourceCycle,
     *,
     charge_work: Callable[[int], None],
     charge_bits: Callable[[int], None],

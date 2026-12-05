@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import random
+from collections.abc import Callable
 from itertools import product
+from typing import cast
 
 import pytest
 
@@ -13,6 +15,7 @@ from devtools.verification.block_power import (
 from number_compiler.arithmetic.contracts.block_effect import (
     BlockContextBudget,
     BoundarySide,
+    BoundaryState,
 )
 from number_compiler.arithmetic.contracts.block_kernel import (
     BaseBlockEffect,
@@ -163,7 +166,7 @@ def test_t4_recursive_actions_preserve_continuation_and_reuse() -> None:
         first, _second = histories
         block = join(leaf(first[0]), leaf(first[1]))
         start = effect.initial(side)
-        states = []
+        states: list[_RecursiveResidualAction] = []
         for history in histories:
             state = start
             for symbol in history:
@@ -177,10 +180,16 @@ def test_t4_recursive_actions_preserve_continuation_and_reuse() -> None:
         assert domain is not None and len(domain) == expected_count
         # The private evaluator is the focused exact residual control, since
         # public emit adds the symbol and outer boundary to this function.
+        evaluate_residual = cast(
+            Callable[
+                [BoundarySide, _RecursiveResidualAction, BoundaryState], BoundaryState
+            ],
+            object.__getattribute__(effect, "_eval_recursive_residual"),
+        )
         for argument in domain:
-            assert effect._eval_recursive_residual(
-                side, states[0], argument
-            ) == effect._eval_recursive_residual(side, states[1], argument)
+            assert evaluate_residual(side, states[0], argument) == evaluate_residual(
+                side, states[1], argument
+            )
         # Advancing the identical ordered action in one tile or as two symbols
         # must intern to the same object. Creating the tile before the symbol
         # scan exposes the already-interned dyadic parent to the action owner.

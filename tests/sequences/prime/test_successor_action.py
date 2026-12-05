@@ -392,10 +392,14 @@ def test_action_identity_is_associative_and_shared_scheduler_uses_real_image(
     adapter = PrimeSuccessorImageAdapter(arena)
     core = SourceBoundSchedulerCore(dag.ledger)
     core.register(adapter)
+
     # Exercise the exact refinement fallback in this transport regression.
     # Whole-band admission has its own no-child tests; it no longer produces
     # the artificial intermediate images that this test deliberately needs.
-    monkeypatch.setattr(adapter, "apply_composite", lambda *_args: None)
+    def refuse_composite(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr(adapter, "apply_composite", refuse_composite)
     try:
         a, b, c = arena.base, arena.power(2), arena.power(3)
         assert arena.compose(arena.compose(a, b), c) == arena.compose(
@@ -443,10 +447,14 @@ def test_relative_reuse_keeps_parent_wheel_phase_for_arbitrary_prefixes(
     adapter = PrimeSuccessorImageAdapter(arena)
     core = SourceBoundSchedulerCore(dag.ledger)
     core.register(adapter)
+
     # Exercise the exact refinement fallback in this transport regression.
     # Whole-band admission has its own no-child tests; it no longer produces
     # the artificial intermediate images that this test deliberately needs.
-    monkeypatch.setattr(adapter, "apply_composite", lambda *_args: None)
+    def refuse_composite(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr(adapter, "apply_composite", refuse_composite)
     try:
         source = PrimeSuccessorSource(arena.descriptor_id, 0)
         for width in (11, 41):

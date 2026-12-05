@@ -182,6 +182,7 @@ def test_character_successor_refinement_needs_every_residue_in_each_lane() -> No
     for prime in PRIME_BANK:
         phase = 3 * pow(2, -1, prime) % prime
         labels = tuple(pow(value, (prime - 1) // 2, prime) for value in range(prime))
+        refined = labels
         for _ in range(prime + 1):
             classes: dict[tuple[int, int, int], int] = {}
             refined = tuple(

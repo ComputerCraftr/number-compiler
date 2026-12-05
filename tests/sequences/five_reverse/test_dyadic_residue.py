@@ -3,11 +3,12 @@ from __future__ import annotations
 import pytest
 
 from number_compiler.arithmetic.fields.dyadic_readout import DyadicReadout
+from number_compiler.sequences.five_reverse import dyadic_residue
 from number_compiler.sequences.five_reverse.dyadic_residue import (
-    _correction_suffix,
     five_reverse_dyadic_residue,
 )
 from number_compiler.sequences.five_reverse.term import FiveReverseTerm
+from tests.support.private_attributes import private_test_attribute
 
 
 def _literal(seed: int, count: int) -> list[int]:
@@ -54,6 +55,8 @@ def test_contractions_raise_backward_precision_and_preserve_normalization() -> N
 @pytest.mark.parametrize("seed", [1, 168, 196])
 def test_correction_only_truncation_matches_384_literal_endpoints(seed: int) -> None:
     rows = _literal(seed, 384)
+    correction = private_test_attribute(dyadic_residue, "_correction_suffix")
+    assert callable(correction)
     for tick in range(257, 385):
 
         def read(index: int, places: int, target: int = tick) -> int:
@@ -61,8 +64,8 @@ def test_correction_only_truncation_matches_384_literal_endpoints(seed: int) -> 
             modulus: int = 10**places
             return rows[index] % modulus
 
-        result = _correction_suffix(read, tick, 18, max_places=128, max_pairs=128)
-        assert result is not None
+        result: object = correction(read, tick, 18, max_places=128, max_pairs=128)
+        assert isinstance(result, tuple) and len(result) > 0
         assert result[0] == rows[tick] % (1 << 18)
 
 

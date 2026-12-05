@@ -178,9 +178,10 @@ def test_factor_output_and_extra_work_are_explicit(
 ) -> None:
     from number_compiler.sequences.power_numbers import factored_quotient
 
-    monkeypatch.setattr(
-        factored_quotient, "mersenne_factored_quotient", lambda *_a, **_k: None
-    )
+    def unavailable(*args: object, **kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr(factored_quotient, "mersenne_factored_quotient", unavailable)
     assert (
         main(
             [

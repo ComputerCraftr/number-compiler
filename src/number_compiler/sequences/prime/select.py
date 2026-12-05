@@ -548,6 +548,15 @@ class PrimePrefixRank:
         ):
             raise RuntimeError("prime prefix coverage is incomplete")
 
+    def record_balanced_usage(self) -> tuple[int, int | None, int | None]:
+        """Publish native retention metrics and report rows, work, and peak rows."""
+        native = self._balanced_owner
+        if native is None:
+            return 0, None, None
+        rows = native.rows
+        native.record_retention()
+        return rows, native.work, native.peak_rows
+
     def publish(self) -> None:
         """Publish only admitted source metadata; selected endpoints stay local."""
         if self._balanced:
@@ -843,10 +852,7 @@ def _nth_prime_at_or_after(
         scheduler_allocations = (
             partial.peak_scheduler_entries if partial is not None else None
         )
-        native = context._balanced_owner
-        native_rows = native.rows if native is not None else 0
-        if native is not None:
-            native.record_retention()
+        native_rows, native_work, native_peak_rows = context.record_balanced_usage()
         context.publish()
         (
             shared_hits,
@@ -910,8 +916,8 @@ def _nth_prime_at_or_after(
             innovation_stages=dag.ledger.counters.get(
                 _prime_keys.PRIME_BIRTH_INNOVATION_STAGES, 0
             ),
-            native_work=None if native is None else native.work,
-            native_peak_rows=None if native is None else native.peak_rows,
+            native_work=native_work,
+            native_peak_rows=native_peak_rows,
         )
 
 

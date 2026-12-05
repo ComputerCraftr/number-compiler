@@ -11,9 +11,17 @@ from number_compiler.arithmetic.automata.staircase_ring import (
     bounded_ring_terminal,
 )
 from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
+from number_compiler.sequences.double_reverse.source_types import DoubleReverseSource
 from number_compiler.sequences.double_reverse.temporal_hashlife import (
     DoubleReverseTemporalHashlife,
 )
+from tests.support.private_attributes import private_test_attribute
+
+
+def _issued_source(term: DoubleReverseTerm) -> DoubleReverseSource:
+    source = private_test_attribute(term, "_source")
+    assert isinstance(source, DoubleReverseSource)
+    return source
 
 
 def _literal(seed: int, ticks: int) -> tuple[int, ...]:
@@ -120,20 +128,22 @@ def test_receiving_cut_cannot_leak_into_the_open_halo() -> None:
         assert not term.resource_ledger.counters.get(
             "reflected_strip_contact_band_hits"
         )
-        admission = term._source.padded_contact
+        admission = _issued_source(term).padded_contact
         assert admission is not None
-        object.__setattr__(term._source, "padded_contact", admission._replace(phase=2))
+        object.__setattr__(
+            _issued_source(term), "padded_contact", admission._replace(phase=2)
+        )
         try:
             with pytest.raises(ValueError, match="binding changed"):
                 term.read_digit_band(70, 5)
         finally:
-            object.__setattr__(term._source, "padded_contact", admission)
+            object.__setattr__(_issued_source(term), "padded_contact", admission)
 
 
 def test_admitted_band_requires_the_owned_inlet_snapshot() -> None:
     seed = int(("2433" + "3" * 60 + "07925148" + "3" * 60 + "3371")[::-1])
     with DoubleReverseTerm(seed, 28) as term:
-        assert term._source.padded_contact is not None
+        assert _issued_source(term).padded_contact is not None
         inlet = term.source_digits
         copied_inlet = tuple(iter(inlet))
         assert copied_inlet == inlet and copied_inlet is not inlet

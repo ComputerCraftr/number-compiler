@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Callable
+from importlib import import_module
 from pathlib import Path
 from types import FrameType
 
@@ -112,7 +113,7 @@ def test_optional_reflected_bounds_and_missing_extension_fall_back(
     arena = LedgerSLPArena(ledger, "optional reflected source", "grammar")
     root = arena.word((1, 7, 8, 8))
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", "1")
-    original = kernels.import_module
+    original = import_module
 
     def missing(name: str, package: str | None = None) -> object:
         if name == "number_compiler.kernels._reflected_multiply":
@@ -199,7 +200,7 @@ def test_native_rejects_wrong_ordered_outlet_before_publication(
     arena = LedgerSLPArena(ledger, "native wrong outlet source", "grammar")
     root = arena.word((1, 7, 8, 8))
     checkpoint = len(arena.nodes)
-    original = kernels.import_module
+    original = import_module
 
     class WrongOutlet:
         @staticmethod
@@ -297,11 +298,13 @@ def test_source_suffix_reuses_issued_hashlife_action_before_native(
         @staticmethod
         def multiply(word: str, ticks: int) -> str:
             calls.append(ticks)
-            return native.multiply(word, ticks)
+            output = native.multiply(word, ticks)
+            assert isinstance(output, str)
+            return output
 
     monkeypatch.setattr(carry, "_reflected_kernel", lambda: Native())
     with DoubleReverseTerm(73, 256, max_steps=256, max_state_bits=8192) as term:
-        adapter = term._adapter
+        adapter = term.source_adapter
         first = carry.try_native_source_suffix(adapter, 256)
         assert first is not None
         from number_compiler.arithmetic.automata.slp_walks import iter_symbols
@@ -334,14 +337,16 @@ def test_source_suffix_failed_action_publication_rolls_back(
     pytest.importorskip("number_compiler.kernels._reflected_multiply")
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", "1")
     with DoubleReverseTerm(73, 256, max_steps=256, max_state_bits=8192) as term:
-        adapter = term._adapter
+        adapter = term.source_adapter
         adapter.certified_prefix_entry(256, max_prefix=16, require_even_remainder=True)
         before = len(adapter.arena.nodes)
 
         def reject(*_args: object) -> None:
             raise ValueError("refused publication")
 
-        monkeypatch.setattr(carry, "_issue_endpoint_action", reject)
+        monkeypatch.setattr(
+            type(adapter.temporal_hashlife), "issue_endpoint_action", reject
+        )
         with pytest.raises(ValueError, match="refused publication"):
             carry.try_native_source_suffix(adapter, 256)
         assert len(adapter.arena.nodes) == before
@@ -357,7 +362,7 @@ def test_cold_native_transaction_rollback_can_retry(
     pytest.importorskip("number_compiler.kernels._reflected_multiply")
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", "1")
     with DoubleReverseTerm(73, 256, max_steps=256, max_state_bits=8192) as term:
-        adapter = term._adapter
+        adapter = term.source_adapter
         assert adapter.temporal_hashlife.source_prefix() is None
         with pytest.raises(ValueError, match="scheduler refused"):
             with adapter.composite_transaction():

@@ -8,10 +8,11 @@ from random import Random
 import pytest
 
 from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.sequences.double_reverse import packed_c0_aperture as packed
 from number_compiler.sequences.double_reverse.packed_c0_aperture import (
-    _action,
     issue_packed_c0_aperture,
 )
+from tests.support.private_attributes import private_test_attribute
 
 
 def _literal_g(left: int, center: int, right: int) -> int:
@@ -21,6 +22,8 @@ def _literal_g(left: int, center: int, right: int) -> int:
 
 
 def test_masks_keep_each_center_digit_correlated() -> None:
+    action = private_test_attribute(packed, "_action")
+    assert callable(action)
     random = Random(1764)
     for _ in range(2500):
         masks = tuple(random.randrange(1, 1024) for _ in range(3))
@@ -35,11 +38,11 @@ def test_masks_keep_each_center_digit_correlated() -> None:
                         )
                     ):
                         expected |= 1 << _literal_g(left, center, right)
-        assert _action(*masks) == expected
+        assert action(*masks) == expected
 
 
 def _literal_source(generations: set[int]) -> dict[int, str]:
-    result = {}
+    result: dict[int, str] = {}
     value = 1
     for generation in range(max(generations) + 1):
         text = str(value)
@@ -128,7 +131,13 @@ def test_refused_packed_point_retains_completed_work_and_peak(
     from number_compiler.sequences.double_reverse import packed_c0_aperture as packed
 
     ledger = ResourceLedger()
-    monkeypatch.setattr(packed, "_get", lambda *_args: packed._ALL)
+    all_digits = private_test_attribute(packed, "_ALL")
+    assert isinstance(all_digits, int)
+
+    def all_mask(*_args: object) -> int:
+        return all_digits
+
+    monkeypatch.setattr(packed, "_get", all_mask)
     for _ in range(2):
         assert (
             packed.issue_packed_c0_aperture(

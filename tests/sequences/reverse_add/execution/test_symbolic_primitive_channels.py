@@ -31,6 +31,7 @@ from number_compiler.sequences.reverse_add.execution.primitive_output_morphism i
     SYMBOL,
     ReversePrimitiveOutputMorphism,
 )
+from tests.support.private_attributes import private_test_attribute
 
 
 @pytest.mark.validation
@@ -214,8 +215,10 @@ def test_symbolic_channel_batch_failure_releases_workspace(
         return original(self, function)
 
     monkeypatch.setattr(BooleanCircuit, "imported", fail_on_batch)
+    build_channels = private_test_attribute(owner, "_symbolic_channels")
+    assert callable(build_channels)
     with pytest.raises(RuntimeError, match="injected ordered batch failure"):
-        owner._symbolic_channels()
+        build_channels()
     assert not owner.audit_snapshot().channel_templates.container
     assert not owner.audit_snapshot().channel_seals.container
     assert all(item.accounting_delta == 0 for item in ledger.inventory())

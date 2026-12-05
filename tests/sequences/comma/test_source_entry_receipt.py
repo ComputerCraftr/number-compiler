@@ -16,6 +16,7 @@ from number_compiler.sequences.comma.source_entry_receipt import (
     issued_source_entry_receipt,
     verify_source_entry_receipt,
 )
+from tests.sequences.comma.support.entry_access import admitted_entry
 
 SOURCE = "3729d457bd0e07952f1bee8d5366bb21bbcc33560b224f71f075445fac4722dc"
 
@@ -61,9 +62,7 @@ def test_receipt_rejects_foreign_source_and_mutated_fields() -> None:
 def test_receipt_gates_five_block_cut_and_fails_closed(tmp_path: Path) -> None:
     owner = RankFreeCommaTerm(1, shared_cache=False)
     try:
-        owner.require_certified_public_prefix()
-        assert owner._lease is not None
-        source = owner._lease._store._require(owner._lease)
+        lease, charge_work, charge_bits = admitted_entry(owner)
         root = tmp_path / "root"
         asset = root / "kernels" / "comma_source_entry_v1.json"
         asset.parent.mkdir(parents=True)
@@ -71,27 +70,29 @@ def test_receipt_gates_five_block_cut_and_fails_closed(tmp_path: Path) -> None:
             "number_compiler.sequences.comma.source_entry_receipt.files",
             return_value=root,
         ):
-            assert not issued_source_entry_receipt(
-                source, charge_work=owner._charge, charge_bits=owner._charge_bits
-            )
+            with lease.checked_index() as source:
+                assert not issued_source_entry_receipt(
+                    source, charge_work=charge_work, charge_bits=charge_bits
+                )
             assert "comma_source_entry_receipt_admissions" not in owner.ledger.counters
             asset.write_bytes(_receipt())
             with patch(
                 "number_compiler.sequences.comma.source_entry_receipt._REGISTERED_SOURCE_ENTRY_RECEIPTS",
-                frozenset(),
+                frozenset[str](),
             ):
-                assert not issued_source_entry_receipt(
-                    source, charge_work=owner._charge, charge_bits=owner._charge_bits
-                )
+                with lease.checked_index() as source:
+                    assert not issued_source_entry_receipt(
+                        source, charge_work=charge_work, charge_bits=charge_bits
+                    )
             with patch(
                 "number_compiler.sequences.comma.source_entry_receipt._REGISTERED_SOURCE_ENTRY_RECEIPTS",
                 frozenset({SOURCE_ENTRY_SHA256}),
             ):
-                cut = owner._lease.cycle_entry_cut(
+                cut = lease.cycle_entry_cut(
                     2,
                     ScaledEntryOffset(3, 50, -7),
-                    charge_work=owner._charge,
-                    charge_bits=owner._charge_bits,
+                    charge_work=charge_work,
+                    charge_bits=charge_bits,
                 )
             assert cut is not None and cut.base_clock is None
             assert owner.ledger.counters["comma_source_entry_receipt_admissions"] == 1
@@ -100,11 +101,11 @@ def test_receipt_gates_five_block_cut_and_fails_closed(tmp_path: Path) -> None:
             assert owner.ledger.counters["comma_work"] < 10_000
             asset.write_bytes(_receipt().replace(b'"crossing":4', b'"crossing":5'))
             with pytest.raises(PermissionError, match="native export"):
-                owner._lease.cycle_entry_cut(
+                lease.cycle_entry_cut(
                     3,
                     ScaledEntryOffset(3, 50, -7),
-                    charge_work=owner._charge,
-                    charge_bits=owner._charge_bits,
+                    charge_work=charge_work,
+                    charge_bits=charge_bits,
                 )
     finally:
         owner.close()

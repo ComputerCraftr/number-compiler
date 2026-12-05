@@ -32,9 +32,9 @@ from number_compiler.sequences.double_reverse.protected_temporal_bank import (
     protected_periodic_bank,
 )
 from number_compiler.sequences.double_reverse.source_adapter import (
-    DoubleReverseSource,
     DoubleReverseSourceAdapter,
 )
+from number_compiler.sequences.double_reverse.source_types import DoubleReverseSource
 from number_compiler.sequences.double_reverse.temporal_bank_output_morphism import (
     CertifiedSpatialBankMorphism,
     ExactPointedBankWindow,
@@ -468,6 +468,11 @@ class DoubleReverseBankMixin(CarrySafetyAuditBase):
     @property
     def source_arena(self) -> LedgerSLPArena:
         return self._arena
+
+    @property
+    def source_record(self) -> DoubleReverseSource:
+        """Return this owner's source binding for its internal consumers."""
+        return self._source
 
     @property
     def source_root(self) -> int:

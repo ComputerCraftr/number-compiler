@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.radix import iter_digits_lsd
 
-_DECIMAL_ASCII = bytes.maketrans(bytes(range(10)), b"0123456789")
+DECIMAL_ASCII = bytes.maketrans(bytes(range(10)), b"0123456789")
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,8 +142,8 @@ class DecimalCollar:
         low_count = min(self.width, len(self.low))
         run_count = min(self.width - low_count, self.run_length)
         high_count = self.width - low_count - run_count
-        low = bytes(self.low[:low_count])[::-1].translate(_DECIMAL_ASCII)
-        high = bytes(self.high[:high_count])[::-1].translate(_DECIMAL_ASCII)
+        low = bytes(self.low[:low_count])[::-1].translate(DECIMAL_ASCII)
+        high = bytes(self.high[:high_count])[::-1].translate(DECIMAL_ASCII)
         if self.width == 1 and not low and not high and not run_count:
             return b"0"
         return b"".join((high, bytes((48 + self.run_digit,)) * run_count, low))

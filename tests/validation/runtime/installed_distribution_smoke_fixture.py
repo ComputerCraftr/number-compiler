@@ -272,7 +272,7 @@ def run() -> None:
         )
     limb_term = PoweredCollatzTerm(limb_seed, 129)
     limb_payload = PoweredCollatzTermPayload(limb_term, 1 << 63)
-    original_point = PoweredCollatzTerm._point_symbol
+    original_point: object = vars(PoweredCollatzTerm)["_point_symbol"]
 
     def forbidden_binary_point(*args: object, **kwargs: object) -> Never:
         raise AssertionError("installed limb expanded into binary point queries")
@@ -281,7 +281,7 @@ def run() -> None:
     try:
         assert limb_payload.digit(0) == limb_expected % (1 << 63)
         assert limb_payload.digit(0) == limb_expected % (1 << 63)
-        assert limb_term._ledger.counters["collatz_image_radix_demands"] == 1
+        assert limb_term.resource_ledger.counters["collatz_image_radix_demands"] == 1
     finally:
         _replace(PoweredCollatzTerm, "_point_symbol", original_point)
     api.NumberCompiler.clear_shared_cache()
@@ -326,7 +326,7 @@ def run() -> None:
         assert main(arguments) == 0
     expected_cli = json.loads(cold_cli.getvalue())["value"]
     original_candidate = AntihydraArithmeticImageWorkspace.complete_composite_candidate
-    original_run = AntihydraArithmeticImageWorkspace._run_candidate
+    original_run: object = vars(AntihydraArithmeticImageWorkspace)["_run_candidate"]
     _replace(
         AntihydraArithmeticImageWorkspace,
         "complete_composite_candidate",

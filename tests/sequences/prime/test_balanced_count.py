@@ -19,6 +19,7 @@ from number_compiler.sequences.prime.select import (
     PrimePrefixRank,
     nth_prime_at_or_after,
 )
+from tests.support.private_attributes import private_test_attribute
 
 native = pytest.mark.skipif(
     not balanced_count.available(), reason="optional native extension not built"
@@ -113,8 +114,8 @@ def test_budget_exact_boundary_and_disposal(hybrid: bool) -> None:
     with closing(context(hybrid=hybrid)) as rank:
         result = rank.count_prime_interval(lo, hi)
         used = rank.dag.work
-        owner = rank._balanced_owner
-        assert owner is not None
+        owner = private_test_attribute(rank, "_balanced_owner")
+        assert isinstance(owner, balanced_count.BalancedCountOwner)
         peak = owner.peak_rows
     with closing(context(hybrid=hybrid, work=used, states=peak)) as exact:
         assert exact.count_prime_interval(lo, hi) == result

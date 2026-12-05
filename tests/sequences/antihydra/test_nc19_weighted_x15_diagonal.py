@@ -42,6 +42,7 @@ from number_compiler.sequences.antihydra.mahler_x15_source_morphism import (
     two_parent_x15_floor,
 )
 from number_compiler.sequences.antihydra.runtime import AntihydraArithmeticTerm
+from tests.support.private_attributes import private_test_attribute
 
 
 def _literal(ticks: int) -> tuple[int, int, int, int]:
@@ -731,7 +732,9 @@ def test_physical_diagonal_phase_cancels_issued_decimal_shift(
                 (offset, ticks + offset) for offset in (-ticks - 1, -1, 0, 2, 17)
             )
         }
-        original_pow = pow
+
+        def original_pow(base: int, exponent: int, modulus: int) -> int:
+            return pow(base, exponent, modulus)
 
         def no_modular_power(*_: int) -> NoReturn:
             raise AssertionError("physical projection rebuilt a modular power")
@@ -962,11 +965,16 @@ def test_diagonal_unit_clock_uses_same_issued_cut(
     from number_compiler.arithmetic.carry import five_factor_cut
 
     factorizations: list[tuple[int, int]] = []
-    original = five_factor_cut._five_factor
+    original = private_test_attribute(five_factor_cut, "_five_factor")
+    assert callable(original)
 
     def counted(exponent: int, depth: int) -> tuple[int, int, int]:
         factorizations.append((exponent, depth))
-        return original(exponent, depth)
+        result: object = original(exponent, depth)
+        assert isinstance(result, tuple) and len(result) == 3
+        a, b, c = result
+        assert isinstance(a, int) and isinstance(b, int) and isinstance(c, int)
+        return a, b, c
 
     with _issued(ticks) as (_workspace, carry, scratch):
         morphism = carry.x15_morphism(reserve_bits=scratch.require_bits)
@@ -990,4 +998,6 @@ def test_diagonal_unit_clock_uses_same_issued_cut(
 def test_diagonal_cut_rejects_mismatched_receiving_endpoint() -> None:
     # The signed raw/correction pair must independently land on the issued endpoint.
     with pytest.raises(ArithmeticError, match="raw/physical seam"):
-        mahler_diagonal_carry._seam(4, ticks=3, source=8, endpoint=28, correction=0)
+        seam = private_test_attribute(mahler_diagonal_carry, "_seam")
+        assert callable(seam)
+        seam(4, ticks=3, source=8, endpoint=28, correction=0)

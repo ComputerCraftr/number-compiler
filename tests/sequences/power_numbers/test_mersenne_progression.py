@@ -8,7 +8,7 @@ from math import isqrt
 import pytest
 
 from number_compiler.api.sequence_compiler import CanonicalSequenceCompiler
-from number_compiler.sequences.power_numbers.admission import _admit_prime_exponent
+from number_compiler.sequences.power_numbers.admission import admit_prime_exponent
 from number_compiler.sequences.power_numbers.certificate import (
     mersenne_depth_certificate,
 )
@@ -24,7 +24,7 @@ from number_compiler.sequences.power_numbers.terminal_threshold import (
 def test_m13_checked_progression_matches_independent_full_divisor_oracle() -> None:
     candidate = (1 << 13) - 1
     assert all(candidate % divisor for divisor in range(2, isqrt(candidate) + 1))
-    admission = _admit_prime_exponent(13)
+    admission = admit_prime_exponent(13)
     assert admission is not None
     assert verify_mersenne_progression(admission, 13, M13_PROGRESSION)
     summary = mersenne_depth_certificate(13)
@@ -56,7 +56,7 @@ def test_m13_checked_progression_matches_independent_full_divisor_oracle() -> No
 def test_changed_or_incomplete_progression_is_rejected(
     mutation: dict[str, object],
 ) -> None:
-    admission = _admit_prime_exponent(13)
+    admission = admit_prime_exponent(13)
     assert admission is not None
     assert not verify_mersenne_progression(
         admission,

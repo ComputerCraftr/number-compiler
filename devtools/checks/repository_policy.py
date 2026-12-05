@@ -93,7 +93,7 @@ def _iter_python_files(root: Path) -> tuple[Path, ...]:
     )
 
 
-def _parsed_python_sources(root: Path) -> dict[Path, ast.Module]:
+def parsed_python_sources(root: Path) -> dict[Path, ast.Module]:
     """Parse a fresh repository snapshot for one aggregate policy report."""
     return {
         path: ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -194,7 +194,7 @@ def validation_entrypoint_violations(
 
     root = Path(root).resolve()
     sources = (
-        parsed_sources if parsed_sources is not None else _parsed_python_sources(root)
+        parsed_sources if parsed_sources is not None else parsed_python_sources(root)
     )
     return inspect_entrypoints(root, sources, lambda path: _module_name(root, path))
 
@@ -220,7 +220,7 @@ def _function_catalog(
     calls: dict[str, list[ast.Call]] = {}
 
     sources = (
-        parsed_sources if parsed_sources is not None else _parsed_python_sources(root)
+        parsed_sources if parsed_sources is not None else parsed_python_sources(root)
     )
     for path, tree in sorted(sources.items()):
         module = _module_name(root, path)

@@ -22,10 +22,11 @@ from number_compiler.sequences.reverse_add.execution.selected_pair_width import 
     selected_pair_width,
     selected_pair_width_from_source,
 )
+from tests.support.private_attributes import private_test_attribute
 
 
 def literal_births(seed: int, horizon: int) -> tuple[int, ...]:
-    births = []
+    births: list[int] = []
     for _ in range(horizon):
         source_width = len(str(seed))
         seed += int(str(seed)[::-1])
@@ -102,7 +103,7 @@ def test_two_step_ports_keep_birth_alignment_and_retire_cleanly() -> None:
             assert result.source_port_layers == 2
             assert source.adapter.published_ports is not None
             assert source.adapter.published_ports.ledger is ledger
-            assert source._image is None
+            assert private_test_attribute(source, "_image") is None
         finally:
             source.dispose()
         assert ledger.entries == ledger.nodes == 0

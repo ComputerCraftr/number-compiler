@@ -51,7 +51,11 @@ def artifact(
     index = tmp_path / INDEX_ASSET
     data = package.joinpath(INDEX_ASSET).read_bytes()
     index.write_bytes(data)
-    monkeypatch.setattr(cycle, "files", lambda _: tmp_path)
+
+    def package_files(_package: str) -> Path:
+        return tmp_path
+
+    monkeypatch.setattr(cycle, "files", package_files)
     return raw, index, decode_source_cycle_index(data, _DIGEST)
 
 

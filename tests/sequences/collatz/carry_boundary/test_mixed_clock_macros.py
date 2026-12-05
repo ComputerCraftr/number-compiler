@@ -5,6 +5,7 @@ from dataclasses import fields
 import pytest
 
 from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.sequences.collatz.carry_boundary import mixed_clock_macros
 from number_compiler.sequences.collatz.carry_boundary.border_identity import (
     MixedParityMotif,
 )
@@ -16,13 +17,13 @@ from number_compiler.sequences.collatz.carry_boundary.dyadic_terminal_cocycle im
 )
 from number_compiler.sequences.collatz.carry_boundary.mixed_clock_macros import (
     MixedClockMacro,
-    _candidate_motifs,
     select_mixed_clock_macro,
     validate_mixed_clock_macro,
 )
 from number_compiler.sequences.collatz.carry_boundary.temporal_dyadic import (
     D8TemporalTable,
 )
+from tests.support.private_attributes import private_test_attribute
 from tests.support.reference_arithmetic import collatz_literal
 
 
@@ -52,9 +53,16 @@ def test_complete_or_bounded_root_probe_stops_at_first_preview(
 
 def test_mixed_preview_can_require_evidence_for_a_second_copy() -> None:
     preview = tuple(map(int, "11010111001010100100000101100101"))
-    ordinary = _candidate_motifs(preview, 5000)
-    assert {len(motif) for motif in ordinary} == {31, 32}
-    assert _candidate_motifs(preview, 5000, minimum_preview_repeat=8) == ()
+    candidate = private_test_attribute(mixed_clock_macros, "_candidate_motifs")
+    assert callable(candidate)
+    ordinary: object = candidate(preview, 5000)
+    assert isinstance(ordinary, tuple)
+    lengths: set[int] = set()
+    for motif in ordinary:
+        assert isinstance(motif, tuple)
+        lengths.add(len(motif))
+    assert lengths == {31, 32}
+    assert candidate(preview, 5000, minimum_preview_repeat=8) == ()
     with BoundaryActionTemplateMemo(ResourceLedger()) as memo:
         with pytest.raises(ValueError, match="between zero and 16"):
             select_mixed_clock_macro(27, 100, templates=memo, minimum_preview_repeat=17)

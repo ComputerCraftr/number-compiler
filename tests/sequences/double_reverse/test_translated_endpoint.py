@@ -12,9 +12,11 @@ from number_compiler.sequences.double_reverse import (
     translated_source,
 )
 from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
+from number_compiler.sequences.double_reverse.source_types import DoubleReverseSource
 from number_compiler.sequences.double_reverse.temporal_hashlife import (
     DoubleReverseTemporalHashlife,
 )
+from tests.support.private_attributes import private_test_attribute
 
 
 def _seed(left: str, right: str, *, mutation: bool = False) -> int:
@@ -81,7 +83,9 @@ def test_source_phase_mutation_rejects_powered_action() -> None:
     seed = _seed("17", "88")
     with DoubleReverseTerm(seed, 128) as term:
         engine = term.temporal_engine
-        root = term._source.root
+        source = private_test_attribute(term, "_source")
+        assert isinstance(source, DoubleReverseSource)
+        root = source.root
         phase = engine.certify(root)
         assert phase is not None
         with pytest.raises(ValueError, match="uncertified"):
@@ -93,7 +97,9 @@ def test_successor_action_composes_across_distinct_source_roots() -> None:
     expected = reverse_multiply_literal(seed, 128, 2)
     with DoubleReverseTerm(seed, 128) as term:
         engine = term.temporal_engine
-        root = term._source.root
+        source = private_test_attribute(term, "_source")
+        assert isinstance(source, DoubleReverseSource)
+        root = source.root
         phase = engine.certify(root)
         assert phase is not None
         first = engine.advance_action(root, 32, phase)

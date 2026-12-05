@@ -47,9 +47,7 @@ _LOW_MASKS = tuple(
 _LANE_ONES = tuple(mask // ((1 << _LANE_BITS) - 1) for mask in _LOW_MASKS)
 
 
-def _trace_leaf(
-    inlet: int, output_width: int, below: int, span: int
-) -> tuple[int, ...]:
+def trace_leaf(inlet: int, output_width: int, below: int, span: int) -> tuple[int, ...]:
     kernel, mask = _PROGRAMS[span - 1]
     values = ((inlet * kernel) >> span) & mask
     quotient = ((410 * values) >> 12) & mask
@@ -245,7 +243,7 @@ class Pow5SpatialTrace:
                 raise ValueError("spatial source width is not significant")
             next_memo: dict[tuple[int, int, int, int], tuple[int, ...]] = {}
             if width + span <= _LEAF_WIDTH:
-                packed = _trace_leaf(source24, width + span, 0, span)
+                packed = trace_leaf(source24, width + span, 0, span)
             else:
                 pending = [(0, width + span)]
                 packed_rows = [0] * span
@@ -280,7 +278,7 @@ class Pow5SpatialTrace:
                         pending.extend(((mid, hi), (lo, mid)))
                         continue
                     if found is None:
-                        found = _trace_leaf(*leaf_key)
+                        found = trace_leaf(*leaf_key)
                     if self._shared_cache:
                         next_memo[leaf_key] = found
                     for tick, lane in enumerate(found):

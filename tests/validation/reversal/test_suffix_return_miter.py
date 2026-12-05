@@ -132,25 +132,29 @@ def test_work_callback_reports_success_and_refused_transfer_work() -> None:
         ) -> None:
             target.append((edges, transfers, cells))
 
-        kwargs = dict(
-            period=576,
-            demand=417,
-            max_states=32,
-            max_edges=edge_limit,
-            max_passes=4,
-            max_cells=8_388_608,
-            on_work=capture,
-        )
+        def check(owner: ResourceLedger, limit: int) -> SuffixReturnCheck:
+            return check_suffix_return(
+                owner,
+                inlet,
+                period=576,
+                demand=417,
+                max_states=32,
+                max_edges=limit,
+                max_passes=4,
+                max_cells=8_388_608,
+                on_work=capture,
+            )
+
         if edge_limit == 9:
             with pytest.raises(SuffixReturnRefused):
-                check_suffix_return(ledger, inlet, **kwargs)
+                check(ledger, edge_limit)
             assert len(calls) == 1
             edges, transfers, cells = calls[0]
             assert edges == 9
             assert transfers == 20
             assert cells > 0
         else:
-            result = check_suffix_return(ledger, inlet, **kwargs)
+            result = check(ledger, edge_limit)
             assert calls == [
                 (result.edges, result.symbolic_pair_transfers, result.transfer_cells)
             ]

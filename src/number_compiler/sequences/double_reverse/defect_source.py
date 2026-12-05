@@ -12,7 +12,9 @@ from number_compiler.arithmetic.automata.reflected_defect_ports import (
     pair_port,
     stationary_defect_arena,
 )
-from number_compiler.arithmetic.automata.reflected_translation import _local
+from number_compiler.arithmetic.automata.reflected_translation import (
+    reflected_pair_digit,
+)
 from number_compiler.arithmetic.automata.slp_interval import (
     fold_slp_dag,
     fold_slp_interval,
@@ -123,7 +125,9 @@ def _source_defect(
 
             def checked(j: int) -> bool:
                 ledger.bump(_policy_keys.REFLECTED_STRIP_DEFECT_LOCAL_CHECKS)
-                return _local(2, digit(j - 1), digit(j), digit(j + 1)) == digit(j + 1)
+                return reflected_pair_digit(
+                    2, digit(j - 1), digit(j), digit(j + 1)
+                ) == digit(j + 1)
 
             if all(
                 checked(j) for j in range(max(4, lo - 1), min(width - 5, hi + 1) + 1)
@@ -140,10 +144,10 @@ def issue_defect_edge(
     if os.environ.get("NUMBER_COMPILER_ENABLE_REFLECTED_DEFECT") != "1":
         return None
     digits = term.source_digits
-    cell = _source_defect(digits, first_bad, last_bad, term._ledger)
+    cell = _source_defect(digits, first_bad, last_bad, term.resource_ledger)
     half = term.generation // 2
     if cell is None:
-        term._ledger.bump(_policy_keys.REFLECTED_STRIP_DEFECT_REFUSALS)
+        term.resource_ledger.bump(_policy_keys.REFLECTED_STRIP_DEFECT_REFUSALS)
         return None
     target = cell - half
     left, right = growth_ports(phase, half)
@@ -151,13 +155,13 @@ def issue_defect_edge(
     if (
         target < half + 2
         or cell + half >= len(digits) // 2 - 2
-        or term._adapter.width_bits(width) > term.max_state_bits
+        or term.source_adapter.width_bits(width) > term.max_state_bits
     ):
-        term._ledger.bump(_policy_keys.REFLECTED_STRIP_DEFECT_REFUSALS)
+        term.resource_ledger.bump(_policy_keys.REFLECTED_STRIP_DEFECT_REFUSALS)
         return None
     first = len(digits) - 2 * cell
     last = len(digits) - 2 * (target + 1)
-    nodes = term._arena.nodes
+    nodes = term.source_arena.nodes
     grammar_work = sum(
         node.count.bit_length() for node in nodes if node.kind == "REPEAT"
     )
@@ -165,16 +169,16 @@ def issue_defect_edge(
     # full siblings and binary repeat folds account for the remaining factor.
     bound = 8 * len(nodes) + 8 * grammar_work + 8 * len(digits).bit_length()
     try:
-        with term._ledger.reservation(
-            term._scratch_owner, entries=8 * bound + 1200, nodes=100 * bound + 2400
+        with term.resource_ledger.reservation(
+            term.scratch_owner, entries=8 * bound + 1200, nodes=100 * bound + 2400
         ):
             arena = stationary_defect_arena(2)
-            term._ledger.bump(
+            term.resource_ledger.bump(
                 _policy_keys.REFLECTED_STRIP_DEFECT_KERNEL_TRANSITIONS, 1000
             )
 
             def join(left: _Pairs, right: _Pairs) -> _Pairs:
-                term._ledger.bump(_policy_keys.REFLECTED_STRIP_DEFECT_JOINS)
+                term.resource_ledger.bump(_policy_keys.REFLECTED_STRIP_DEFECT_JOINS)
                 return _join(arena, left, right)
 
             def repeat(value: _Pairs, count: int) -> _Pairs:
@@ -184,27 +188,27 @@ def issue_defect_edge(
                 return _Pairs(1, digit, digit, None, None)
 
             summaries = fold_slp_dag(
-                term._arena,
-                term._source.root,
+                term.source_arena,
+                term.source_record.root,
                 empty_value=_EMPTY,
                 terminal_value=terminal,
                 concatenate=join,
                 repeat=repeat,
-                on_reduce=lambda _node: term._ledger.bump(
+                on_reduce=lambda _node: term.resource_ledger.bump(
                     _policy_keys.REFLECTED_STRIP_DEFECT_NODES
                 ),
             )
             middle = fold_slp_interval(
-                term._arena,
-                term._source.root,
+                term.source_arena,
+                term.source_record.root,
                 first,
                 last,
                 identity=_EMPTY,
-                length=lambda node: term._arena.nodes[node].length,
+                length=lambda node: term.source_arena.nodes[node].length,
                 full_value=lambda node, _reverse: summaries[node],
                 compose=join,
                 repeat=repeat,
-                on_visit=lambda: term._ledger.bump(
+                on_visit=lambda: term.resource_ledger.bump(
                     _policy_keys.REFLECTED_STRIP_DEFECT_INTERVAL_VISITS
                 ),
             )
@@ -213,8 +217,8 @@ def issue_defect_edge(
                 inlet = arena.apply(middle.even, inlet)
             pair = edge_pair(2, digits[2 * target] + 10 * digits[2 * target + 1], inlet)
     except BlockContextBudgetExceeded:
-        term._ledger.bump(_policy_keys.REFLECTED_STRIP_DEFECT_REFUSALS)
+        term.resource_ledger.bump(_policy_keys.REFLECTED_STRIP_DEFECT_REFUSALS)
         return None
     position = 2 * target + half + right
-    term._ledger.bump(_policy_keys.REFLECTED_STRIP_DEFECT_ADMISSIONS)
+    term.resource_ledger.bump(_policy_keys.REFLECTED_STRIP_DEFECT_ADMISSIONS)
     return phase, position, width, pair

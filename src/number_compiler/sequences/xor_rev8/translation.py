@@ -80,7 +80,7 @@ class TranslationSource:
 
         pairs, odd = divmod(index - self.entry, 2)
         high_start = self.padding + pairs
-        result = []
+        result: list[int] = []
         motif_reads = 0
         for position in range(start, start + count):
             high_position = position - high_start

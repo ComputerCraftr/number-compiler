@@ -58,14 +58,19 @@ def test_darwin_retries_a_changed_file_snapshot_once(
         return next(snapshots)
 
     monkeypatch.setattr(usage, "_command", lsof)
-    monkeypatch.setattr(usage, "_darwin_arguments", lambda: lambda _pid: ())
+
+    def arguments(_pid: int) -> tuple[str, ...]:
+        return ()
+
+    monkeypatch.setattr(usage, "_darwin_arguments", lambda: arguments)
     evidence = usage.owned_process_evidence()
     if recovered:
         assert tuple(evidence) == (usage.ProcessEvidence(tmp_path, (), ()),)
     else:
         with pytest.raises(usage.InspectionUnavailable, match="unreported file path"):
             next(evidence)
-    assert list(pids) == list(snapshots) == []
+    assert not list(pids)
+    assert not list(snapshots)
 
 
 def test_missing_process_listing_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -18,10 +18,10 @@ from __future__ import annotations
 from dataclasses import InitVar, dataclass, field
 
 from number_compiler.sequences.power_numbers.admission import (
-    _admit_prime_exponent,
-    _PrimeExponent,
-    _validate_prime_exponent,
+    PrimeExponentAdmission,
+    admit_prime_exponent,
     require_special_candidate_budget,
+    validate_prime_exponent,
 )
 
 
@@ -32,9 +32,9 @@ class SpecialTransverseWindow:
     family: str
     parameter: int
     stride: int
-    _prime_admission: InitVar[_PrimeExponent | None] = None
+    _prime_admission: InitVar[PrimeExponentAdmission | None] = None
 
-    def __post_init__(self, _prime_admission: _PrimeExponent | None) -> None:
+    def __post_init__(self, _prime_admission: PrimeExponentAdmission | None) -> None:
         if self.family not in ("fermat", "mersenne"):
             raise ValueError(self.family)
         if type(self.parameter) is not int or type(self.stride) is not int:
@@ -60,11 +60,11 @@ class SpecialTransverseWindow:
             )
             if canonical:
                 if _prime_admission is None:
-                    canonical = _admit_prime_exponent(self.parameter) is not None
+                    canonical = admit_prime_exponent(self.parameter) is not None
                 else:
-                    _validate_prime_exponent(_prime_admission, self.parameter)
+                    validate_prime_exponent(_prime_admission, self.parameter)
             elif _prime_admission is not None:
-                _validate_prime_exponent(_prime_admission, self.parameter)
+                validate_prime_exponent(_prime_admission, self.parameter)
         if not canonical:
             raise ValueError("transverse window requires its canonical progression")
 
@@ -187,7 +187,7 @@ def build_compact_transverse_pullback(
     parameter: int,
     *,
     max_candidate_bits: int = 1_000_000,
-    _prime_admission: _PrimeExponent | None = None,
+    _prime_admission: PrimeExponentAdmission | None = None,
 ) -> CompactTransverseHolonomyPullback:
     """Build the correct candidate-derived request without lowering its window."""
     require_special_candidate_budget(family, parameter, max_candidate_bits)
@@ -204,11 +204,11 @@ def build_compact_transverse_pullback(
         if parameter >= 1 << 64:
             raise ValueError("Mersenne transverse progression requires prime p")
         if _prime_admission is None:
-            _prime_admission = _admit_prime_exponent(parameter)
+            _prime_admission = admit_prime_exponent(parameter)
             if _prime_admission is None:
                 raise ValueError("Mersenne transverse progression requires prime p")
         else:
-            _validate_prime_exponent(_prime_admission, parameter)
+            validate_prime_exponent(_prime_admission, parameter)
         stride = 2 * parameter
         modulus_bits = parameter
     else:

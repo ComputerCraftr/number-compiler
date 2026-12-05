@@ -12,7 +12,15 @@ from number_compiler.sequences.five_reverse.padded_edge import (
     five_stage_port,
     join_five_stage_ports,
 )
+from number_compiler.sequences.five_reverse.padded_train import FivePaddedTrain
+from number_compiler.sequences.five_reverse.source_adapter import (
+    FiveReverseSourceAdapter,
+)
 from number_compiler.sequences.five_reverse.term import FiveReverseTerm
+from tests.support.private_attributes import (
+    private_test_attribute,
+    set_private_test_attribute,
+)
 
 
 def _source(gap: int = 0, pitch: int = 259, high: str = "1") -> str:
@@ -168,14 +176,20 @@ def test_receiving_cone_and_foreign_train_are_rejected() -> None:
             "reflected_strip_contact_band_hits"
         )
         assert foreign.read_digit_band(700, 8) == digits[700:708]
-        receipt = foreign._adapter._train
-        assert receipt is not None
-        foreign._adapter._train = replace(receipt, source=term._source)
+        adapter = private_test_attribute(foreign, "_adapter")
+        assert isinstance(adapter, FiveReverseSourceAdapter)
+        receipt = private_test_attribute(adapter, "_train")
+        assert isinstance(receipt, FivePaddedTrain)
+        source_adapter = private_test_attribute(term, "_adapter")
+        assert isinstance(source_adapter, FiveReverseSourceAdapter)
+        set_private_test_attribute(
+            adapter, "_train", replace(receipt, source=source_adapter.source)
+        )
         try:
             with pytest.raises(ValueError, match="another source"):
                 foreign.read_digit_band(701, 7)
         finally:
-            foreign._adapter._train = receipt
+            set_private_test_attribute(adapter, "_train", receipt)
 
 
 def test_physical_bit_limit_is_checked_before_the_band_is_issued() -> None:

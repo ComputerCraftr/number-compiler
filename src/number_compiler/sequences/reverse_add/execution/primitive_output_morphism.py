@@ -21,6 +21,7 @@ from number_compiler.arithmetic.functions.finite_function_types import (
 )
 from number_compiler.arithmetic.functions.finite_port_action import PortVariable
 from number_compiler.hashlife.interfaces.diamond_kernel import PrimitiveKernel
+from number_compiler.hashlife.interfaces.semantic_bit_records import PendingFunction
 from number_compiler.hashlife.interfaces.semantic_bits import (
     BitFunctionArena,
     BooleanCircuit,
@@ -188,7 +189,7 @@ class ReversePrimitiveOutputMorphism:
                         selector, selector_valid = circuit.imported(
                             bits.resolve(symbol)
                         )
-                        pending = []
+                        pending: list[PendingFunction] = []
                         for channel, output_sort in enumerate(
                             (LEFT_STATE, RIGHT_STATE, CHANNEL_SYMBOL)
                         ):

@@ -8,7 +8,7 @@ does not grant an unbounded temporal cycle.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
-from contextlib import ExitStack
+from contextlib import AbstractContextManager, ExitStack
 from dataclasses import dataclass
 from threading import RLock
 from typing import Self
@@ -55,6 +55,7 @@ from .ports import (
     reverse_fixed_three,
     source_residue45,
 )
+from .selected_width import FiveSelectedWidthMixin
 from .source_adapter import (
     FiveReverseAction,
     FiveReverseSource,
@@ -65,7 +66,6 @@ from .source_window import (
     FiveFiniteSourceWindow,
     validates_seed196_source_window,
 )
-from .spatial_hermite import FiveSpatialHermiteMixin
 
 _GUARDED_WINDOW_ENTRIES = 1
 _GUARDED_WINDOW_NODES = 8
@@ -87,7 +87,7 @@ class _GuardedWindow:
     incoming_growth: int | None = None
 
 
-class FiveReverseTerm(FiveSpatialHermiteMixin):
+class FiveReverseTerm(FiveSelectedWidthMixin):
     """Source-bound, resource-limited exact term for the five-reversal map."""
 
     __slots__ = (
@@ -182,6 +182,14 @@ class FiveReverseTerm(FiveSpatialHermiteMixin):
     @property
     def estimated_bit_length(self) -> int:
         return max(1, 4 * self.maximum_width + 3)
+
+    def reserve_scratch(
+        self, *, entries: int, nodes: int
+    ) -> AbstractContextManager[None]:
+        """Charge a bounded source operation to this term's scratch owner."""
+        return self.resource_ledger.reservation(
+            self._scratch_owner, entries=entries, nodes=nodes
+        )
 
     def check_open(self) -> None:
         if self._closed:

@@ -179,9 +179,13 @@ def test_release_asset_mutation_and_unavailable_receipt_decline(
     payload = _released()
     for data in (payload + b" ", None):
         with monkeypatch.context() as patch:
-            patch.setattr(
-                mersenne_character, "read_certificate", lambda *_, value=data: value
-            )
+
+            def read_corrupt(
+                *_args: object, value: bytes | None = data
+            ) -> bytes | None:
+                return value
+
+            patch.setattr(mersenne_character, "read_certificate", read_corrupt)
             assert mersenne_character.issued_mersenne_character(11) is None
             result = certificate.mersenne_depth_certificate(11)
             assert result.status == "unknown"

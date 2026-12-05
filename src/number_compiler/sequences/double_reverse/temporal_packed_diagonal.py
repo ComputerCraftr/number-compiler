@@ -12,6 +12,8 @@ from number_compiler.arithmetic.automata.temporal_cone import (
     TemporalSquareScratchCapacityRefused,
     TemporalSquareScratchReservation,
     TemporalSquareStats,
+)
+from number_compiler.arithmetic.automata.temporal_cone_scratch import (
     release_charged_container,
 )
 from number_compiler.resources.metric_keys import (

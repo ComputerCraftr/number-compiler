@@ -6,8 +6,13 @@ positions or survival histories. Large period multiplicities stay geometry.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_exact_integer_tuple,
+    is_exact_object_tuple,
+)
 from number_compiler.resources.metric_keys import prime as _prime_keys
 from number_compiler.resources.owned_memo import LedgerReservation
 from number_compiler.sequences.prime import balanced_count
@@ -50,8 +55,14 @@ def rank_packet(
     try:
         with LedgerReservation(rank.ledger, owner) as scratch:
             scratch.reserve(nodes=3 * 16 + 3 * len(cuts))
-            kernel = None if portable else balanced_count._load()
-            native = getattr(kernel, "wheel_band", None)
+            kernel = None if portable else balanced_count.load_kernel()
+            native: (
+                Callable[
+                    [tuple[int, ...], tuple[tuple[int, int], ...], bool],
+                    tuple[object, int],
+                ]
+                | None
+            ) = getattr(kernel, "wheel_band", None)
             if (
                 native is not None
                 and len(cuts) <= 128
@@ -59,14 +70,13 @@ def rank_packet(
             ):
                 values, isa = native(suffix, cuts, False)
                 if (
-                    type(values) is not tuple
+                    not is_exact_object_tuple(values)
                     or len(values) != len(cuts)
                     or isa not in (0, 1, 2)
                 ):
                     raise RuntimeError("invalid native wheel packet")
-                if any(
-                    type(v) is not int or not 0 <= v <= b - a
-                    for v, (a, b) in zip(values, cuts, strict=True)
+                if not is_exact_integer_tuple(values) or any(
+                    not 0 <= v <= b - a for v, (a, b) in zip(values, cuts, strict=True)
                 ):
                     raise RuntimeError("invalid native wheel rank")
                 rank.ledger.bump(_prime_keys.PRIME_SPATIAL_WORDRAM_BANDS)

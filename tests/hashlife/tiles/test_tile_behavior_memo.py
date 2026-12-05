@@ -243,7 +243,10 @@ def test_behavior_profile_rejects_recycled_identity_after_mutation(
     import number_compiler.hashlife.behavior.quiescent_admission as admission
 
     # Simulate the old behavior tuple's address being recycled after mutation.
-    monkeypatch.setattr(admission, "id", lambda _value: 1, raising=False)
+    def reused_identity(_value: object) -> int:
+        return 1
+
+    monkeypatch.setattr(admission, "id", reused_identity, raising=False)
     _ledger, adapter, _results, source, key, _behavior = behavior_binding_fixture()
     try:
         profile = adapter.quotients.resolve_future_profile(key.profile)

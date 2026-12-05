@@ -7,11 +7,13 @@ No prime labels, physical rows, or derivative towers are constructed here.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
 from math import gcd
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
+from number_compiler.arithmetic.contracts.input_validation import is_exact_integer_tuple
 from number_compiler.arithmetic.fields.morphism_core import binary_power
 from number_compiler.resources.metric_keys import prime as _prime_keys
 from number_compiler.resources.owned_memo import LedgerReservation
@@ -58,16 +60,16 @@ def carry_morph(s: int) -> CarryMorph:
     """Fixed all-inlet quotient; cache indexed only by eight unit residues."""
     if type(s) is not int or s not in UNITS:
         raise ValueError("hexadecimal carry requires a unit modulo 15")
-    rs = tuple(_rk(s, d)[0] for e, d, sgn in EDGES)
-    slopes = tuple(e - d for e, d, sgn in EDGES)
-    initial = tuple(_rk(s, e)[1] - _rk(s, d)[1] for e, d, sgn in EDGES)
+    rs = tuple(_rk(s, d)[0] for _e, d, _sgn in EDGES)
+    slopes = tuple(e - d for e, d, _sgn in EDGES)
+    initial = tuple(_rk(s, e)[1] - _rk(s, d)[1] for e, d, _sgn in EDGES)
     states = [initial]
     ids = {initial: 0}
-    tr = []
-    raw = []
+    tr: list[tuple[int, ...]] = []
+    raw: list[tuple[tuple[int, ...], ...]] = []
     for state in states:
-        tt = []
-        oo = []
+        tt: list[int] = []
+        oo: list[tuple[int, ...]] = []
         for t in range(16):
             values = tuple(
                 r + k * t + c for r, k, c in zip(rs, slopes, state, strict=True)
@@ -88,7 +90,7 @@ def carry_morph(s: int) -> CarryMorph:
             oo.append(tuple(out))
         tr.append(tuple(tt))
         raw.append(tuple(oo))
-    tail = []
+    tail: list[tuple[int, ...]] = []
     for c in range(len(states)):
         next_index = tr[c][0]
         end = tr[next_index][0]
@@ -300,7 +302,7 @@ def _portable_prefix(
     ans = (
         sum(
             mask[r] * (mass if signed else acc) * _flush(qp, jp, up)
-            for (c, br, qp, up, ub, r), (mass, acc) in cur.items()
+            for (_c, br, qp, up, ub, r), (mass, acc) in cur.items()
             if not br and not ub and mask[r]
         )
         % 8
@@ -361,8 +363,14 @@ def weighted_prefix(
             # Bounded table plus mask/digit buffers; the frontier is reserved
             # independently. It is never retained after the demand returns.
             reservation.reserve(nodes=64 * 16 * 3 + 512 * 4 + len(mask) + 2 * L)
-            kernel = None if portable else balanced_count._load()
-            native = getattr(kernel, "hermite_band", None)
+            kernel = None if portable else balanced_count.load_kernel()
+            native: (
+                Callable[
+                    [bytes, bytes, bytes, bytes, bytes, int, int, bool, bool, int, int],
+                    object,
+                ]
+                | None
+            ) = getattr(kernel, "hermite_band", None)
             if native is not None:
                 work = (
                     (1 << 64) - 1
@@ -383,15 +391,9 @@ def weighted_prefix(
                     work,
                     limit,
                 )
-                if (
-                    type(reply) is not tuple
-                    or len(reply) != 8
-                    or any(type(value) is not int for value in reply)
-                ):
+                if not is_exact_integer_tuple(reply) or len(reply) != 8:
                     raise RuntimeError("invalid native Hermite response")
-                status, ans, spent, peak, transitions, layers, groups, isa = cast(
-                    tuple[int, int, int, int, int, int, int, int], reply
-                )
+                status, ans, spent, peak, transitions, layers, groups, isa = reply
                 if not (
                     0 <= spent <= work
                     and 0 <= peak <= limit
@@ -630,7 +632,7 @@ def spatial_word_hermite(
     while c not in seen:
         seen[c] = len(states)
         states.append(c)
-        out = []
+        out: list[int] = []
         for t in word:
             out.append(m.raw[c][t][d])
             c = m.transitions[c][t]

@@ -15,11 +15,6 @@ from number_compiler.arithmetic.automata.hasse_phase import WidthChannel
 if TYPE_CHECKING:
     from number_compiler.api.cli_context import QueryContext
     from number_compiler.api.output_schema import JsonValue
-    from number_compiler.api.query_types import (
-        DoubleReverseTermQuery,
-        FiveReverseTermQuery,
-        ReverseAddTermQuery,
-    )
     from number_compiler.arithmetic.automata.hasse_phase import (
         LucasPhaseDemand,
         SelectedWidth,
@@ -51,7 +46,7 @@ class ReversalHermiteCoefficient:
 
 
 def project_selected_phase(
-    query: DoubleReverseTermQuery | FiveReverseTermQuery | ReverseAddTermQuery,
+    query: object,
     demand: LucasPhaseDemand,
     channel: str,
 ) -> SelectedWidth | ReversalHermiteCoefficient:

@@ -59,7 +59,7 @@ def _runtime_encoding() -> str:
     for row in table:
         if type(row) is not tuple or len(row) != 2:
             raise ValueError("Antihydra runtime transition row has an invalid shape")
-        encoded = []
+        encoded: list[str] = []
         for action in row:
             if action is None:
                 encoded.append("---")

@@ -15,6 +15,7 @@ from unittest.mock import patch
 
 from number_compiler.api.cli_context import QueryContext
 from number_compiler.api.cli_requests import parse_request
+from number_compiler.api.cli_types import QueryRequest
 from number_compiler.api.number_api import NumberCompiler
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.kernels import reflected_multiply_module
@@ -236,7 +237,7 @@ def main(expect_native: bool) -> None:
             "json",
         ]
         request = parse_request(query_arguments)
-        assert request is not None
+        assert isinstance(request, QueryRequest)
         before_native, before_portable = rail_calls, portable_calls
         with ExitStack() as stack:
             trace_rail_execution(stack)

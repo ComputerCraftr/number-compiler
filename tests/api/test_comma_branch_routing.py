@@ -11,7 +11,7 @@ from number_compiler.api.cli_requests import parse_request
 def test_comma_alias_preserves_legacy_value_and_packet(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    results = []
+    results: list[dict[str, object]] = []
     for name in ("comma", "a367620", "A367620"):
         assert (
             main(
@@ -142,11 +142,10 @@ def test_unavailable_branch_certificate_reports_failure(
 ) -> None:
     from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
 
-    monkeypatch.setattr(
-        RankFreeCommaTerm,
-        "certificate_status",
-        lambda self: {"status": "unknown", "reason": "source proof unavailable"},
-    )
+    def unavailable(_owner: RankFreeCommaTerm) -> dict[str, object]:
+        return {"status": "unknown", "reason": "source proof unavailable"}
+
+    monkeypatch.setattr(RankFreeCommaTerm, "certificate_status", unavailable)
     assert (
         main(
             [

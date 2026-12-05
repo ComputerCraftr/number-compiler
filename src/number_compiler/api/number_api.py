@@ -357,7 +357,7 @@ class ProjectedNumberTerm:
             self, family, index, parameter, source_radix, symbolic, payload, metrics
         )
 
-    def _resource_ledger(self) -> ResourceLedger | None:
+    def resource_ledger(self) -> ResourceLedger | None:
         """Return the already-issued owner ledger without starting execution."""
         owner = self.payload
         if isinstance(
@@ -377,7 +377,7 @@ class ProjectedNumberTerm:
 
     def execution_metrics(self) -> TemporalExecutionDiagnostics | None:
         """Snapshot existing execution work without evaluating the source."""
-        ledger = self._resource_ledger()
+        ledger = self.resource_ledger()
         if ledger is None:
             return None
         from number_compiler.resources.temporal_diagnostics import (

@@ -188,7 +188,7 @@ def test_closed_multistate_ring_uses_bounded_semantic_orbit(multiplier: int) -> 
             for i, digit in enumerate(word)
         )
 
-    orbit = [(1,)]
+    orbit: list[tuple[int, ...]] = [(1,)]
     while step(orbit[-1]) != orbit[0]:
         orbit.append(step(orbit[-1]))
         assert len(orbit) <= 64

@@ -80,7 +80,7 @@ def _release_owner_fixture(
     future_body = (
         "".join(
             f'lemma {name}: "True" by simp\n'
-            for name in index._COMMA_RELEASE_AUTHORITIES
+            for name in index.comma_release_authorities()
         )
         if symbolic_authority
         else ""
@@ -130,7 +130,7 @@ fun compile_program frame memo active env key program source =
         "_COMMA_RELEASE_AUTHORITIES",
         {
             name: ("Future", "Comma_Source_Cycle_Release")
-            for name in index._COMMA_RELEASE_AUTHORITIES
+            for name in index.comma_release_authorities()
         },
     )
     monkeypatch.setattr(index, "ROOT", root)
@@ -517,7 +517,7 @@ def test_symbolic_release_recognizes_checked_ml_publication_bindings(
 ) -> None:
     notes = "".join(
         f'val (_,lthy) = Local_Theory.note ((Binding.name "{name}",[]),[fact]) lthy\n'
-        for name in index._COMMA_RELEASE_AUTHORITIES
+        for name in index.comma_release_authorities()
     )
     _release_owner_fixture(
         tmp_path,
@@ -535,7 +535,7 @@ def test_symbolic_release_recognizes_checked_ml_publication_bindings(
         "_COMMA_RELEASE_AUTHORITIES",
         {
             name: ("Bridge", "Comma_Fixture_Parent")
-            for name in index._COMMA_RELEASE_AUTHORITIES
+            for name in index.comma_release_authorities()
         },
     )
     gate = string_keyed_mapping(index.build_index()["comma_release_owner"])

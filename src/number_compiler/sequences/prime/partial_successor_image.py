@@ -273,6 +273,7 @@ class PrimePartialSuccessorQuery:
             )
             self._last_width = stop
 
+        source_image = self._last_image
         if share_prefixes:
             # The adapter adds the lower coordinate to the entering phase,
             # so both prefix masks describe the same physical wheel language.
@@ -281,7 +282,7 @@ class PrimePartialSuccessorQuery:
                     return 0
                 result = scheduler.source_projection(
                     adapter,
-                    self._last_image,
+                    source_image,
                     SourceImageDemand(
                         "carry-hermite", (0, end, residue, digit, order, sigma, signed)
                     ),
@@ -292,16 +293,17 @@ class PrimePartialSuccessorQuery:
 
             response = (prefix_response(stop) - prefix_response(lower - 1)) % 8
         else:
-            response = scheduler.source_projection(
+            projected = scheduler.source_projection(
                 adapter,
-                self._last_image,
+                source_image,
                 SourceImageDemand(
                     "carry-hermite",
                     (lower - 1, stop, residue, digit, order, sigma, signed),
                 ),
             ).value
-            if type(response) is not int:
+            if type(projected) is not int:
                 raise RuntimeError("invalid prime Hermite projection")
+            response = projected
         # The removed descriptor factors are bounded source exceptions, not
         # acquired prime occurrences. The lower endpoint excludes 1.
         for p in factors:

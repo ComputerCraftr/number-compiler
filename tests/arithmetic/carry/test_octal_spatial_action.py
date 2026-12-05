@@ -1,6 +1,7 @@
 """Independent ordered digit and carry checks for octal block actions."""
 
 import random
+from collections.abc import Sequence
 
 import pytest
 
@@ -12,22 +13,23 @@ from number_compiler.resources.ledger import ResourceLedger
 
 
 def literal(
-    symbols: list[int], mode: int, carry: tuple[int, ...]
+    symbols: Sequence[int], mode: int, carry: tuple[int, ...]
 ) -> tuple[list[int], tuple[int, ...], int]:
-    result = []
+    result: list[int] = []
+    carries = list(carry)
     for symbol in symbols:
         x, y = divmod(symbol, 8)
         if mode == 93:
-            c9, d9 = divmod(9 * y + carry[0], 8)
-            c3, d3 = divmod(3 * y + carry[1], 8)
-            carry = c9, c3
+            c9, d9 = divmod(9 * y + carries[0], 8)
+            c3, d3 = divmod(3 * y + carries[1], 8)
+            carries = [c9, c3]
             result.append(d9 ^ d3)
         else:
-            c, digit = divmod(mode * y + carry[0], 8)
-            carry = (c,)
+            c, digit = divmod(mode * y + carries[0], 8)
+            carries = [c]
             result.append(x ^ digit)
     extent = next((i + 1 for i in reversed(range(len(result))) if result[i]), 0)
-    return result, carry, extent
+    return result, tuple(carries), extent
 
 
 @pytest.mark.parametrize("mode", (2, 3, 93))

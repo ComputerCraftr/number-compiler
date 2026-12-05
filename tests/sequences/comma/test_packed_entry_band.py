@@ -9,16 +9,20 @@ from number_compiler.sequences.comma.cycle_entry_readout import (
     ScaledEntryOffset,
 )
 from number_compiler.sequences.comma.packed_entry_band import (
+    PackedEntryBand,
     fixed_motif_carry,
-    issued_entry_band,
 )
 from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
+from tests.support.private_attributes import (
+    private_test_attribute,
+    set_private_test_attribute,
+)
 
 _RADIX = 10_000
 
 
 def literal_lanes(transfers: list[int], incoming: int) -> tuple[int, tuple[int, ...]]:
-    digits = []
+    digits: list[int] = []
     for transfer in transfers:
         incoming, output = divmod(transfer + incoming, _RADIX)
         digits.append(output)
@@ -69,11 +73,13 @@ def test_entry_band_requires_one_source_and_unchanged_phase_and_seam() -> None:
     assert owner is not None and foreign is not None
     try:
         assert owner.digit(16) == 9
-        band = owner._entry_band
-        assert band is not None and band.carry == -1
+        band = private_test_attribute(owner, "_entry_band")
+        assert isinstance(band, PackedEntryBand) and band.carry == -1
+        issue = private_test_attribute(foreign, "_issued_entry_band")
+        assert callable(issue)
         with pytest.raises(PermissionError, match="foreign Entry source"):
-            issued_entry_band(foreign, band.source)
-        foreign._entry_band = band
+            issue(band.source)
+        set_private_test_attribute(foreign, "_entry_band", band)
         with pytest.raises(PermissionError, match="foreign Entry source"):
             foreign.digit(16)
         for component, field in (
@@ -101,7 +107,7 @@ def test_unavailable_band_reservation_keeps_exact_word_path() -> None:
         owner.ledger.max_cache_entries = owner.ledger.entries
         value = 10**929 + 3 + 2 * 460 + 31 + 41 + 51
         assert owner.read_digit_band(0, 16) == tuple(map(int, str(value)[-16:][::-1]))
-        assert owner._entry_band is None
+        assert private_test_attribute(owner, "_entry_band") is None
         assert "comma_decimal_entry_band_builds" not in owner.ledger.counters
     finally:
         owner.close()
@@ -116,7 +122,7 @@ def test_later_entry_reuses_signed_action_across_physical_seams(
     )
     assert owner is not None
     try:
-        cut = owner._decimal_cut
+        cut = private_test_attribute(owner, "_decimal_cut")
         assert isinstance(cut, CycleEntryCut)
         # Independently expand this bounded example before forbidding word and
         # endpoint paths; the source supplies the checked phase correction.

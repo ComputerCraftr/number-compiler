@@ -35,22 +35,17 @@ from number_compiler.sequences.comma.decimal_collar import DecimalCollar
 from number_compiler.sequences.comma.entry_decimal import EntryOffsetCut
 from number_compiler.sequences.comma.native_tile_receiver import (
     NativeTileScratchRefusal,
-    native_decimal_band,
     native_decimal_kernel,
-    native_decimal_word,
     unpack_decimal_word,
 )
 from number_compiler.sequences.comma.packed_entry_band import (
     PackedEntryBand,
+    PackedEntryBandReceiver,
     RationalBandAction,
-    issued_entry_band,
     rational_action_digits,
-    read_entry_band,
-    read_rational_action,
 )
 from number_compiler.sequences.comma.rational_entry_readout import (
     RationalEntryCut,
-    read_wide_rational_band,
 )
 from number_compiler.sequences.comma.source_cycle_store import (
     SourceCycleLease,
@@ -91,7 +86,7 @@ def _decimal_coordinates(
     if isinstance(receipt, SignedSourceCut):
         return receipt.coefficient, receipt.exponent, receipt.correction
     if isinstance(receipt, CycleEntryCut):
-        return receipt._coordinates()
+        return receipt.source_coordinates()
     if isinstance(receipt, RationalEntryCut):
         return (
             receipt.index,
@@ -112,7 +107,7 @@ def _decimal_coordinates(
     )
 
 
-class RankFreeCommaTerm:
+class RankFreeCommaTerm(PackedEntryBandReceiver):
     """One one-based source-20 query, with a revocable ledger-owned lease."""
 
     def __init__(
@@ -607,15 +602,15 @@ class RankFreeCommaTerm:
         with self._lock:
             view = self._decimal_readout(rational=True)
             packed = (
-                read_rational_action(self, view, start, count)
+                self._read_rational_action(view, start, count)
                 if isinstance(view, RationalEntryCut)
-                else read_entry_band(self, view, start, count)
+                else self._read_entry_band(view, start, count)
             )
             if packed is not None:
                 return packed
             kernel = native_decimal_kernel() if view is not None else None
             if kernel is None and isinstance(view, RationalEntryCut):
-                wide = read_wide_rational_band(self, view, start, count)
+                wide = self._read_wide_rational_band(view, start, count)
                 if wide is not None:
                     return wide
             if kernel is not None and view is not None:
@@ -624,7 +619,7 @@ class RankFreeCommaTerm:
                         return cast(
                             "tuple[int, ...]",
                             kernel.unpack_word(
-                                native_decimal_word(self, view, start, kernel)
+                                self._native_decimal_word(view, start, kernel)
                             ),
                         )
                     except NativeTileScratchRefusal:
@@ -640,8 +635,8 @@ class RankFreeCommaTerm:
                     else:
                         try:
                             try:
-                                return native_decimal_band(
-                                    self, view, start, count, kernel
+                                return self._native_decimal_band(
+                                    view, start, count, kernel
                                 )
                             except NativeTileScratchRefusal:
                                 self.ledger.bump(comma_keys.COMMA_DECIMAL_FALLBACKS)
@@ -781,7 +776,7 @@ class RankFreeCommaTerm:
                 return None
             try:
                 self._charge((width + 15) // 16)
-                band = issued_entry_band(self, view)
+                band = self._issued_entry_band(view)
                 if band is not None:
                     result = band.render()
                 elif isinstance(view, RationalEntryCut):
@@ -795,11 +790,11 @@ class RankFreeCommaTerm:
                         digits = self._read_affine_band(view, 0, width)
                         output = bytes(48 + digit for digit in reversed(digits))
                     else:
-                        chunks = []
+                        chunks: list[bytes] = []
                         for start in range(0, width, 16):
                             count = min(16, width - start)
                             try:
-                                word = native_decimal_word(self, view, start, kernel)
+                                word = self._native_decimal_word(view, start, kernel)
                             except NativeTileScratchRefusal:
                                 self.ledger.bump(comma_keys.COMMA_DECIMAL_FALLBACKS)
                                 digits = self._read_affine_band(view, start, count)
@@ -878,7 +873,7 @@ class RankFreeCommaTerm:
                         if current > peak:
                             self.ledger.bump(name, current - peak)
 
-                band = issued_entry_band(self, view)
+                band = self._issued_entry_band(view)
                 kernel = (
                     native_decimal_kernel()
                     if view is not None and band is None
@@ -899,8 +894,8 @@ class RankFreeCommaTerm:
                         for start in range(0, width, 16):
                             count = min(16, width - start)
                             try:
-                                digits = native_decimal_band(
-                                    self, view, start, count, kernel
+                                digits = self._native_decimal_band(
+                                    view, start, count, kernel
                                 )
                             except NativeTileScratchRefusal:
                                 self.ledger.bump(comma_keys.COMMA_DECIMAL_FALLBACKS)

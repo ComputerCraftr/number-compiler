@@ -1,7 +1,9 @@
 """Authenticated compressed Entry cuts and exact signed decimal bands."""
 
+from copy import copy
 from dataclasses import replace
 from fractions import Fraction
+from importlib.resources.abc import Traversable
 from pathlib import Path
 from random import Random
 from unittest.mock import patch
@@ -11,12 +13,13 @@ import pytest
 from number_compiler.resources.process_cache import clear_process_cache
 from number_compiler.resources.temporal_diagnostic_records import TemporalCommaWork
 from number_compiler.sequences.comma.cycle_entry_readout import (
-    CycleEntryCut,
     ScaledEntryOffset,
-    _at_most_scale,
+    at_most_decimal_scale,
 )
 from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
 from number_compiler.sequences.comma.source_cycle_store import SourceCycleLease
+from tests.sequences.comma.support.entry_access import admitted_entry
+from tests.support.private_attributes import private_test_attribute
 
 
 def ignore(_: int) -> None:
@@ -30,7 +33,7 @@ def test_scaled_comparison_matches_independent_integers() -> None:
         exponent = rng.randrange(40)
         ceiling = rng.randrange(40)
         collar = rng.randrange(-1000, 1000)
-        actual = _at_most_scale(coefficient, exponent, collar, ceiling, ignore)
+        actual = at_most_decimal_scale(coefficient, exponent, collar, ceiling, ignore)
         expected = coefficient * 10**exponent + collar <= 10**ceiling
         assert actual == expected
 
@@ -38,18 +41,15 @@ def test_scaled_comparison_matches_independent_integers() -> None:
 def test_compressed_entry_matches_normal_absolute_queries() -> None:
     owner = RankFreeCommaTerm(1, shared_cache=False)
     try:
-        owner.require_certified_public_prefix()
-        assert owner._lease is not None
-        cut = owner._lease.cycle_entry_cut(
+        owner_lease, charge_work, charge_bits = admitted_entry(owner)
+        cut = owner_lease.cycle_entry_cut(
             2,
             ScaledEntryOffset(3, 50, -7),
-            charge_work=owner._charge,
-            charge_bits=owner._charge_bits,
+            charge_work=charge_work,
+            charge_bits=charge_bits,
         )
         assert cut is not None
-        clock = cut.clock_receipt(
-            charge_work=owner._charge, charge_bits=owner._charge_bits
-        )
+        clock = cut.clock_receipt(charge_work=charge_work, charge_bits=charge_bits)
         assert len(clock) == 5
         base, _, _, scale, constant = clock
         origin = Fraction(
@@ -63,7 +63,7 @@ def test_compressed_entry_matches_normal_absolute_queries() -> None:
             expected_owner = RankFreeCommaTerm(
                 int(origin) + 3 * 10**50 - 7, shared_cache=False
             )
-            selected = owner._lease.cycle_entry_cut(
+            selected = owner_lease.cycle_entry_cut(
                 cycles,
                 ScaledEntryOffset(3, 50, -7),
                 charge_work=ignore,
@@ -98,8 +98,7 @@ def test_compressed_entry_matches_normal_absolute_queries() -> None:
 def test_astronomical_offset_mutation_and_revocation() -> None:
     owner = RankFreeCommaTerm(1)
     try:
-        owner.require_certified_public_prefix()
-        assert owner._lease is not None
+        owner_lease, charge_work, charge_bits = admitted_entry(owner)
         cycles, offset_power = 10**120, 10**119
         with (
             patch.object(
@@ -107,11 +106,11 @@ def test_astronomical_offset_mutation_and_revocation() -> None:
             ),
             patch.object(SourceCycleLease, "nth", side_effect=AssertionError),
         ):
-            cut = owner._lease.cycle_entry_cut(
+            cut = owner_lease.cycle_entry_cut(
                 cycles,
                 ScaledEntryOffset(3, offset_power, -7),
-                charge_work=owner._charge,
-                charge_bits=owner._charge_bits,
+                charge_work=charge_work,
+                charge_bits=charge_bits,
             )
             assert cut is not None
             assert cut.exponent == 929 + 924 * cycles
@@ -130,28 +129,18 @@ def test_astronomical_offset_mutation_and_revocation() -> None:
                 )
                 expected += (0,) * (16 - len(expected))
                 assert got == expected
-            assert owner._value is None
+            assert private_test_attribute(owner, "_value") is None
         with pytest.raises(PermissionError, match="issued by its source"):
-            CycleEntryCut(
-                cut.lease,
-                cut.cycles,
-                cut.offset,
-                cut.base_clock,
-                cut.cycle_scale,
-                cut.cycle_constant,
-                cut.sector,
-                cut.exponent,
-                cut.multiplier,
-                cut.beta,
-                object(),
-            )
+            untrusted = copy(cut)
+            object.__setattr__(untrusted, "_issuer", object())
+            replace(untrusted)
         with pytest.raises(PermissionError, match="different coordinates"):
             replace(cut, beta=cut.beta + 1)
         foreign_owner = RankFreeCommaTerm(1)
         try:
-            foreign_owner.require_certified_public_prefix()
+            foreign_lease, _, _ = admitted_entry(foreign_owner)
             with pytest.raises(PermissionError, match="issued by its source"):
-                replace(cut, lease=foreign_owner._lease)
+                replace(cut, lease=foreign_lease)
         finally:
             foreign_owner.close()
         object.__setattr__(cut.offset, "collar", -8)
@@ -174,14 +163,13 @@ def test_entry_cut_refuses_invalid_or_outside_source_guard() -> None:
         ScaledEntryOffset(1, 1 << 4096, 0)
     owner = RankFreeCommaTerm(1, shared_cache=False)
     try:
-        owner.require_certified_public_prefix()
-        assert owner._lease is not None
+        owner_lease, charge_work, charge_bits = admitted_entry(owner)
         assert (
-            owner._lease.cycle_entry_cut(
+            owner_lease.cycle_entry_cut(
                 0,
                 ScaledEntryOffset(1, 929, 0),
-                charge_work=owner._charge,
-                charge_bits=owner._charge_bits,
+                charge_work=charge_work,
+                charge_bits=charge_bits,
             )
             is None
         )
@@ -196,32 +184,35 @@ def test_source_clock_cache_reuses_only_matching_revision_and_lease(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    def unavailable(*_args: object, **_kwargs: object) -> bool:
+        return False
+
     monkeypatch.setattr(
         "number_compiler.sequences.comma.cycle_entry_readout._checked_scoped_entry_release",
-        lambda *_args, **_kwargs: False,
+        unavailable,
     )
     clear_process_cache()
     first = RankFreeCommaTerm(1)
     try:
-        first.require_certified_public_prefix()
-        assert first._lease is not None
-        cold = first._lease.cycle_entry_cut(
+        first_lease, charge_work, charge_bits = admitted_entry(first)
+        cold = first_lease.cycle_entry_cut(
             1,
             ScaledEntryOffset(3, 50, -7),
-            charge_work=first._charge,
-            charge_bits=first._charge_bits,
+            charge_work=charge_work,
+            charge_bits=charge_bits,
         )
         assert cold is not None
         expected = cold.word(50, 16, charge_work=ignore, charge_bits=ignore)
         assert first.ledger.counters.get("comma_source_clock_cache_hits", 0) == 0
-        anchor = first._lease.cycle_entry_cut(
+        anchor = first_lease.cycle_entry_cut(
             0,
             ScaledEntryOffset(3, 50, -7),
-            charge_work=first._charge,
-            charge_bits=first._charge_bits,
+            charge_work=charge_work,
+            charge_bits=charge_bits,
         )
         assert anchor is not None
         base = anchor.base_clock
+        assert base is not None
         origin = Fraction(
             base.numerator_scale * 10**929 + base.numerator_offset, base.denominator
         )
@@ -232,20 +223,19 @@ def test_source_clock_cache_reuses_only_matching_revision_and_lease(
 
     second = RankFreeCommaTerm(1)
     try:
-        second.require_certified_public_prefix()
-        assert second._lease is not None
+        second_lease, charge_work, charge_bits = admitted_entry(second)
         with patch(
             "number_compiler.sequences.comma.source_clock_cache._fold",
             side_effect=AssertionError("cached clock refolded source actions"),
         ):
-            warm = second._lease.cycle_entry_cut(
+            warm = second_lease.cycle_entry_cut(
                 2,
                 ScaledEntryOffset(3, 50, -7),
-                charge_work=second._charge,
-                charge_bits=second._charge_bits,
+                charge_work=charge_work,
+                charge_bits=charge_bits,
             )
-            rational = second._lease.rational_cut(
-                index, charge_work=second._charge, charge_bits=second._charge_bits
+            rational = second_lease.rational_cut(
+                index, charge_work=charge_work, charge_bits=charge_bits
             )
         assert warm is not None
         assert warm.word(50, 16, charge_work=ignore, charge_bits=ignore) == expected
@@ -259,13 +249,13 @@ def test_source_clock_cache_reuses_only_matching_revision_and_lease(
         )
         assert second.ledger.counters.get("comma_index_round_decodes", 0) == 0
         assert second.ledger.counters.get("comma_writer_completions", 0) == 0
-        assert second._value is None
+        assert private_test_attribute(second, "_value") is None
         assert (
-            second._lease.cycle_entry_cut(
+            second_lease.cycle_entry_cut(
                 0,
                 ScaledEntryOffset(1, 929, 0),
-                charge_work=second._charge,
-                charge_bits=second._charge_bits,
+                charge_work=charge_work,
+                charge_bits=charge_bits,
             )
             is None
         )
@@ -278,32 +268,37 @@ def test_source_clock_cache_reuses_only_matching_revision_and_lease(
 
     third = RankFreeCommaTerm(1)
     try:
-        third.require_certified_public_prefix()
-        assert third._lease is not None
-        source = third._lease._store._require(third._lease)
+        third_lease, charge_work, charge_bits = admitted_entry(third)
         assert (
-            third._lease.cycle_entry_cut(
+            third_lease.cycle_entry_cut(
                 1,
                 ScaledEntryOffset(3, 50, -7),
-                charge_work=third._charge,
-                charge_bits=third._charge_bits,
+                charge_work=charge_work,
+                charge_bits=charge_bits,
             )
             is not None
         )
-        new_asset = tmp_path / "source-cycle.json"
-        new_asset.write_bytes(source._asset.read_bytes())
-        source._asset = new_asset
-        with patch(
-            "number_compiler.sequences.comma.source_clock_cache._fold",
-            side_effect=AssertionError("file revision requires a fresh source fold"),
-        ):
-            with pytest.raises(AssertionError, match="file revision"):
-                third._lease.cycle_entry_cut(
-                    1,
-                    ScaledEntryOffset(3, 50, -7),
-                    charge_work=third._charge,
-                    charge_bits=third._charge_bits,
-                )
+        with third_lease.checked_index() as source:
+            new_asset = tmp_path / "source-cycle.json"
+            asset = private_test_attribute(source, "_asset")
+            assert isinstance(asset, Traversable)
+            new_asset.write_bytes(asset.read_bytes())
+            with (
+                patch.object(source, "_asset", new_asset),
+                patch(
+                    "number_compiler.sequences.comma.source_clock_cache._fold",
+                    side_effect=AssertionError(
+                        "file revision requires a fresh source fold"
+                    ),
+                ),
+            ):
+                with pytest.raises(AssertionError, match="file revision"):
+                    third_lease.cycle_entry_cut(
+                        1,
+                        ScaledEntryOffset(3, 50, -7),
+                        charge_work=charge_work,
+                        charge_bits=charge_bits,
+                    )
     finally:
         third.close()
 
@@ -311,8 +306,7 @@ def test_source_clock_cache_reuses_only_matching_revision_and_lease(
 def test_scoped_entry_candidate_loads_five_blocks_and_defers_clock() -> None:
     owner = RankFreeCommaTerm(1, shared_cache=False)
     try:
-        owner.require_certified_public_prefix()
-        assert owner._lease is not None
+        owner_lease, charge_work, charge_bits = admitted_entry(owner)
         with (
             patch(
                 "number_compiler.sequences.comma.cycle_entry_readout._checked_scoped_entry_release",
@@ -323,19 +317,17 @@ def test_scoped_entry_candidate_loads_five_blocks_and_defers_clock() -> None:
                 side_effect=AssertionError("admission evaluated the absolute clock"),
             ),
         ):
-            cut = owner._lease.cycle_entry_cut(
+            cut = owner_lease.cycle_entry_cut(
                 1,
                 ScaledEntryOffset(3, 50, -7),
-                charge_work=owner._charge,
-                charge_bits=owner._charge_bits,
+                charge_work=charge_work,
+                charge_bits=charge_bits,
             )
         assert cut is not None and cut.base_clock is None
         assert owner.ledger.counters["comma_index_round_decodes"] == 5
         assert owner.ledger.counters.get("comma_writer_completions", 0) == 0
         assert owner.ledger.counters["comma_work"] < 10_000
-        clock = cut.clock_receipt(
-            charge_work=owner._charge, charge_bits=owner._charge_bits
-        )
+        clock = cut.clock_receipt(charge_work=charge_work, charge_bits=charge_bits)
         assert len(clock) == 5
         origin, exponent, sector, scale, constant = clock
         assert (exponent, sector) == (929, cut.sector)
@@ -360,22 +352,21 @@ def test_scoped_entry_candidate_loads_five_blocks_and_defers_clock() -> None:
 def test_scoped_entry_candidate_rejects_missing_crossing() -> None:
     owner = RankFreeCommaTerm(1, shared_cache=False)
     try:
-        owner.require_certified_public_prefix()
-        assert owner._lease is not None
-        source = owner._lease._store._require(owner._lease)
+        owner_lease, charge_work, charge_bits = admitted_entry(owner)
         with (
+            owner_lease.checked_index() as source,
             patch(
                 "number_compiler.sequences.comma.cycle_entry_readout._checked_scoped_entry_release",
                 return_value=True,
             ),
-            patch.object(source, "_rounds_for", return_value=iter(())),
+            patch.object(source, "clock_rounds", return_value=iter(())),
             pytest.raises(PermissionError, match="incomplete"),
         ):
-            owner._lease.cycle_entry_cut(
+            owner_lease.cycle_entry_cut(
                 0,
                 ScaledEntryOffset(0, 0, 0),
-                charge_work=owner._charge,
-                charge_bits=owner._charge_bits,
+                charge_work=charge_work,
+                charge_bits=charge_bits,
             )
     finally:
         owner.close()
