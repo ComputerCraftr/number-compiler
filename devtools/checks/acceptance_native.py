@@ -3,19 +3,20 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
+import stat
 import subprocess
 import sys
 import sysconfig
 import zipfile
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from devtools.checks.installed_distribution import validate_wheel_contents
+from devtools.checks.test_run_evidence import file_sha256
 from devtools.git_source import git_source
 from number_compiler.arithmetic.contracts.input_validation import string_keyed_mapping
 from number_compiler.kernels._native_build import EXTENSION_FLAGS
@@ -41,29 +42,50 @@ def staged_native_wheel(
     kernels = source / "number_compiler" / "kernels"
     if kernels.is_symlink() or not kernels.is_dir():
         raise ValueError("native source destination is not an ordinary directory")
-    before = hashlib.sha256(wheel.read_bytes()).hexdigest()
+    before = file_sha256(wheel)
     if before != verified_sha256:
         raise ValueError("native wheel differs from its verification receipt")
     validate_wheel_contents(wheel, source, extensions=extensions)
-    if hashlib.sha256(wheel.read_bytes()).hexdigest() != before:
+    if file_sha256(wheel) != before:
         raise ValueError("native wheel changed during source validation")
     names = tuple(name + suffix for name in extensions)
     targets = tuple(kernels / name for name in names)
     if any(path.exists() or path.is_symlink() for path in targets):
         raise ValueError("native source destination already contains an extension")
-    created: list[Path] = []
-    try:
-        with zipfile.ZipFile(wheel) as archive:
-            for name, target in zip(names, targets, strict=True):
-                with target.open("xb") as stream:
-                    created.append(target)
+    directory = kernels.lstat()
+    created: list[tuple[Path, os.stat_result]] = []
+    with ExitStack() as open_files:
+        try:
+            with zipfile.ZipFile(wheel) as archive:
+                for name, target in zip(names, targets, strict=True):
+                    stream = open_files.enter_context(target.open("xb"))
+                    # Record identity before writing so partial writes are also owned.
+                    created.append((target, os.fstat(stream.fileno())))
                     stream.write(archive.read(f"number_compiler/kernels/{name}"))
-        if hashlib.sha256(wheel.read_bytes()).hexdigest() != before:
-            raise ValueError("native wheel changed during extension staging")
-        yield before
-    finally:
-        for target in reversed(created):
-            target.unlink()
+                    stream.flush()
+                    created[-1] = (target, os.fstat(stream.fileno()))
+            if file_sha256(wheel) != before:
+                raise ValueError("native wheel changed during extension staging")
+            yield before
+        finally:
+            current_directory = kernels.lstat()
+            if not stat.S_ISDIR(current_directory.st_mode) or (
+                current_directory.st_dev,
+                current_directory.st_ino,
+            ) != (directory.st_dev, directory.st_ino):
+                raise ValueError("native staging directory was replaced")
+            for target, identity in created:
+                try:
+                    current = target.lstat()
+                except FileNotFoundError as error:
+                    raise ValueError("staged native extension disappeared") from error
+                if not stat.S_ISREG(current.st_mode) or (
+                    current.st_dev,
+                    current.st_ino,
+                ) != (identity.st_dev, identity.st_ino):
+                    raise ValueError("staged native extension was replaced")
+            for target, _identity in reversed(created):
+                target.unlink()
 
 
 @contextmanager

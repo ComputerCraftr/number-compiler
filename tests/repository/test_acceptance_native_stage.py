@@ -111,3 +111,27 @@ def test_native_stage_rejects_changed_verified_wheel(tmp_path: Path) -> None:
         ):
             pass
     assert not (kernels / name).exists()
+
+
+def test_native_stage_preserves_replaced_binary_and_original(tmp_path: Path) -> None:
+    wheel, kernels, name = _wheel_fixture(tmp_path)
+    target = kernels / name
+    displaced = kernels / "displaced-native"
+    with pytest.raises(ValueError, match="extension was replaced"):
+        with _stage(tmp_path, wheel, ("_cf_continuant",)):
+            target.rename(displaced)
+            target.write_bytes(b"foreign replacement")
+    assert target.read_bytes() == b"foreign replacement"
+    assert displaced.read_bytes() == b"source-bound native"
+
+
+def test_native_stage_preserves_replaced_directory(tmp_path: Path) -> None:
+    wheel, kernels, name = _wheel_fixture(tmp_path)
+    displaced = kernels.with_name("displaced-kernels")
+    with pytest.raises(ValueError, match="directory was replaced"):
+        with _stage(tmp_path, wheel, ("_cf_continuant",)):
+            kernels.rename(displaced)
+            kernels.mkdir()
+            (kernels / name).write_bytes(b"foreign replacement")
+    assert (kernels / name).read_bytes() == b"foreign replacement"
+    assert (displaced / name).read_bytes() == b"source-bound native"
