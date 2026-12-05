@@ -34,10 +34,9 @@ from number_compiler.sequences.comma.cycle_entry_readout import (
 from number_compiler.sequences.comma.decimal_collar import DecimalCollar
 from number_compiler.sequences.comma.entry_decimal import EntryOffsetCut
 from number_compiler.sequences.comma.native_tile_receiver import (
+    NativeTileReceiver,
     NativeTileScratchRefusal,
-    native_decimal_band,
     native_decimal_kernel,
-    native_decimal_word,
     unpack_decimal_word,
 )
 from number_compiler.sequences.comma.packed_entry_band import (
@@ -112,7 +111,7 @@ def _decimal_coordinates(
     )
 
 
-class RankFreeCommaTerm:
+class RankFreeCommaTerm(NativeTileReceiver):
     """One one-based source-20 query, with a revocable ledger-owned lease."""
 
     def __init__(
@@ -624,7 +623,7 @@ class RankFreeCommaTerm:
                         return cast(
                             "tuple[int, ...]",
                             kernel.unpack_word(
-                                native_decimal_word(self, view, start, kernel)
+                                self._native_decimal_word(view, start, kernel)
                             ),
                         )
                     except NativeTileScratchRefusal:
@@ -640,8 +639,8 @@ class RankFreeCommaTerm:
                     else:
                         try:
                             try:
-                                return native_decimal_band(
-                                    self, view, start, count, kernel
+                                return self._native_decimal_band(
+                                    view, start, count, kernel
                                 )
                             except NativeTileScratchRefusal:
                                 self.ledger.bump(comma_keys.COMMA_DECIMAL_FALLBACKS)
@@ -799,7 +798,7 @@ class RankFreeCommaTerm:
                         for start in range(0, width, 16):
                             count = min(16, width - start)
                             try:
-                                word = native_decimal_word(self, view, start, kernel)
+                                word = self._native_decimal_word(view, start, kernel)
                             except NativeTileScratchRefusal:
                                 self.ledger.bump(comma_keys.COMMA_DECIMAL_FALLBACKS)
                                 digits = self._read_affine_band(view, start, count)
@@ -899,8 +898,8 @@ class RankFreeCommaTerm:
                         for start in range(0, width, 16):
                             count = min(16, width - start)
                             try:
-                                digits = native_decimal_band(
-                                    self, view, start, count, kernel
+                                digits = self._native_decimal_band(
+                                    view, start, count, kernel
                                 )
                             except NativeTileScratchRefusal:
                                 self.ledger.bump(comma_keys.COMMA_DECIMAL_FALLBACKS)
