@@ -59,23 +59,10 @@ theorem comma_boundary_macro_defined:
   by (rule comma_boundary_macro_exists_from_checked_rank
     [OF comma_decade_rank_candidate_checked assms])
 
-corollary comma_total_macro_exists:
-  assumes "comma_boundary_valid q"
-  shows "\<exists>fuel. comma_finite_macro fuel q=Some (comma_total_macro q)"
-  by (rule comma_total_macro_correct[OF comma_boundary_macro_defined[OF assms]])
-
-corollary comma_total_weighted_macro_exists:
-  assumes "comma_boundary_valid q" "5\<le>p" "p mod 924=snd (snd q)"
-  shows "\<exists>fuel. comma_finite_weighted_macro fuel p q=
-    Some (comma_total_weighted_macro p q)"
-  by (rule comma_total_weighted_macro_correct[OF comma_macro_defined_weighted
-    [OF comma_boundary_macro_defined[OF assms(1)] assms(2,3)]])
-
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
     @{thms comma_decade_bounded_rank_candidate_checked comma_decade_rank_candidate_checked
-      comma_decade_totality comma_boundary_macro_defined comma_total_macro_exists
-      comma_total_weighted_macro_exists}) then ()
+      comma_decade_totality comma_boundary_macro_defined}) then ()
     else error "Concrete fast totality depends on an oracle";
 \<close>
 end

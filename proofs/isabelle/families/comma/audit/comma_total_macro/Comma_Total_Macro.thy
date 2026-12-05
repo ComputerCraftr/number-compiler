@@ -167,13 +167,6 @@ definition comma_total_children :: "comma_boundary_state \<Rightarrow> comma_bou
        [(Comma_N,a,(snd (snd q)+d) mod 924),
         (Comma_Z,a,(snd (snd q)+d) mod 924)])"
 
-lemma comma_total_children_agree:
-  assumes run: "comma_finite_macro fuel q=Some outcome"
-  shows "comma_finite_children fuel q=Some (comma_total_children q)"
-  using comma_total_macro_agrees[OF run] run
-  by (cases q; cases outcome)
-    (simp_all add: comma_finite_children_def comma_total_children_def)
-
 lemma comma_finite_run_shift_exists:
   assumes run: "comma_finite_run fuel ((r+k) mod 924) source=Some outcome"
   shows "\<exists>shifted. comma_finite_run fuel (r mod 924)
@@ -334,19 +327,6 @@ proof -
   then show ?thesis unfolding comma_macro_defined_def by blast
 qed
 
-corollary comma_boundary_macro_exists_from_residual_classifier:
-  assumes classifier: "comma_decade_residual_classifier_ok C"
-    and valid: "comma_boundary_valid q"
-  shows "comma_macro_defined q"
-proof (rule comma_boundary_macro_exists[OF _ valid])
-  fix s assume admitted: "comma_decade_admitted s"
-  have summary: "comma_decade_exact_summary s (fst (C s)) (snd (C s))"
-    by (rule comma_residual_classifier_sound[OF classifier admitted]) simp
-  have "comma_decade_finishes s (Suc (fst (C s)))"
-    by (rule comma_decade_exact_summary_finishes[OF summary])
-  then show "\<exists>rounds. comma_decade_finishes s rounds" by blast
-qed
-
 text \<open>The total functions above are semantic descriptions. Their
 correctness theorems require a successful domain; HOL's definite description
 outside that domain is not admission evidence and is not an executable code
@@ -360,9 +340,9 @@ ML \<open>
       comma_total_macro_agrees comma_total_weighted_macro_agrees
       comma_total_macro_correct comma_total_weighted_macro_correct
       comma_macro_defined_weighted comma_total_weighted_macro_erasure
-      comma_total_children_agree comma_finite_run_shift_exists
+      comma_finite_run_shift_exists
       comma_round_success_from_cross comma_decade_finishes_run_exists
-      comma_boundary_macro_exists comma_boundary_macro_exists_from_residual_classifier})
+      comma_boundary_macro_exists})
     then () else error "Comma total macro depends on an oracle";
 \<close>
 end
