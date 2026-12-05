@@ -25,6 +25,7 @@ from number_compiler.sequences.double_reverse.stencil_moore import stencil_cell
 from number_compiler.sequences.double_reverse.temporal_hashlife import (
     DoubleReverseTemporalHashlife,
 )
+from number_compiler.sequences.five_reverse.padded_edge import five_padded_cell
 from number_compiler.sequences.five_reverse.term import FiveReverseTerm
 from tests.support.reflected_staircase import (
     literal_staircase_row,
@@ -218,4 +219,34 @@ def test_six_station_front_charges_and_rolls_back_each_receiving_leg() -> None:
     corrupted = list(raw)
     corrupted[606 + 32 + 5 * 258 + 2] = 9
     assert law.issue(corrupted, 606, len(corrupted) - 4, ledger, owner) is None
+    assert ledger.nodes == ledger.entries == 0
+
+
+@pytest.mark.parametrize("multiplier", (2, 5))
+def test_literal_fixed_train_retains_compact_authenticated_geometry(
+    multiplier: int,
+) -> None:
+    raw = tuple(map(int, str(staircase_station_seed(multiplier, 12))[::-1]))
+    if multiplier == 2:
+        law = PaddedFrontLaw(
+            lambda a, b, c: stencil_cell(c, b, a), bytes((5, 1, 6, 6, 6, 6, 4, 8))
+        )
+        pitch, cap = 258, 4
+    else:
+        law = PaddedFrontLaw(five_padded_cell, bytes((8, 4, 6, 1, 5)))
+        pitch, cap = 259, 1
+    ledger = ResourceLedger(max_nodes=10000)
+    owner = ledger.register("front-result", "temporary_work")
+    front = law.issue(raw, 606, len(raw) - cap, ledger, owner)
+    assert front is not None and front.repeated is not None
+    assert tuple(front.stations[i] for i in range(12)) == tuple(
+        638 + pitch * i for i in range(12)
+    )
+    assert front.station_at_or_before(638 + pitch * 8 + 7) == 8
+    assert front.retained_nodes < 32 + 48 * 12
+    assert ledger.account_usage(owner) == (1, front.retained_nodes)
+    ledger.release(owner, entries=1, nodes=front.retained_nodes)
+    corrupted = list(raw)
+    corrupted[638 + pitch * 8 + 2] = 9
+    assert law.issue(corrupted, 606, len(raw) - cap, ledger, owner) is None
     assert ledger.nodes == ledger.entries == 0

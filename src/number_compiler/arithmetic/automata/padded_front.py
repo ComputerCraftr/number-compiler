@@ -331,14 +331,10 @@ class PaddedFrontLaw:
             if pitches is not None:
                 repeated = self._repeat(begin, word, stations, pitches, ledger)
                 if repeated is not None:
-                    positions: tuple[int, ...] | _PitchStations
-                    if repeated.fixed_pitch is None:
-                        offsets = tuple(accumulate(pitches, initial=0))
-                        positions = _PitchStations(
-                            stations[0], offsets[:-1], offsets[-1], len(stations)
-                        )
-                    else:
-                        positions = tuple(stations)
+                    offsets = tuple(accumulate(pitches, initial=0))
+                    positions = _PitchStations(
+                        stations[0], offsets[:-1], offsets[-1], len(stations)
+                    )
                     result = PaddedFront(begin, positions, (), repeated)
                     reservation.transfer_to(
                         owner, entries=1, nodes=result.retained_nodes
