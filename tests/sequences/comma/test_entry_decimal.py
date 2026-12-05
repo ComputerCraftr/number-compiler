@@ -49,11 +49,7 @@ def _entries() -> list[EntrySector]:
     return list(sectors)
 
 
-def test_checked_entry_actions_match_exact_sector_boundaries_and_decimal_windows() -> (
-    None
-):
-    entries = _entries()
-    assert len(entries) > 100
+def _check_entry_actions(entries: list[EntrySector]) -> None:
     negative = False
     for sector in entries:
         exponent = sector.phase if sector.phase >= 5 else sector.phase + 924
@@ -97,6 +93,28 @@ def test_checked_entry_actions_match_exact_sector_boundaries_and_decimal_windows
             is None
         )
     assert negative
+
+
+def test_checked_entry_actions_at_leading_digits_and_phase_wrap() -> None:
+    entries = _entries()
+    selected = {
+        (sector.leading, sector.phase): sector
+        for sector in reversed(entries)
+        if sector.phase in (4, 5, 923)
+    }
+    assert set(selected) == {
+        (leading, phase) for leading in range(1, 10) for phase in (4, 5, 923)
+    }
+    _check_entry_actions(list(selected.values()))
+
+
+@pytest.mark.exhaustive
+def test_checked_entry_actions_match_exact_sector_boundaries_and_decimal_windows() -> (
+    None
+):
+    entries = _entries()
+    assert len(entries) > 100
+    _check_entry_actions(entries)
 
 
 def test_signed_sparse_and_grammar_carries_match_literal_integer_arithmetic() -> None:
