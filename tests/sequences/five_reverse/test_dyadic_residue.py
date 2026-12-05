@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pytest
 
+from number_compiler.arithmetic.contracts.input_validation import is_object_tuple
 from number_compiler.arithmetic.fields.dyadic_readout import DyadicReadout
 from number_compiler.sequences.five_reverse import dyadic_residue
 from number_compiler.sequences.five_reverse.dyadic_residue import (
@@ -65,10 +66,8 @@ def test_correction_only_truncation_matches_384_literal_endpoints(seed: int) -> 
             return rows[index] % modulus
 
         result: object = correction(read, tick, 18, max_places=128, max_pairs=128)
-        assert isinstance(result, tuple)
-        items: tuple[object, ...] = result
-        assert len(items) > 0
-        assert items[0] == rows[tick] % (1 << 18)
+        assert is_object_tuple(result) and result
+        assert result[0] == rows[tick] % (1 << 18)
 
 
 def test_source_h_correction_issuance_matches_literal() -> None:
