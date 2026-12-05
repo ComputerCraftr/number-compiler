@@ -495,9 +495,11 @@ class CanonicalSequenceCompiler:
         )
 
         return resolve_compiler_theorem(
-            self,
             family,
             parameter,
+            theorem_cache=self._theorem_cache,
+            constraint_state=self._special_constraint_state,
+            refine_constraint_mask=self._refine_special_constraint_mask,
             factor_limit=factor_limit,
             use_factor_projection=use_factor_projection,
             use_terminal_certificate=use_terminal_certificate,

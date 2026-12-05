@@ -9,6 +9,7 @@ stays guarded rather than being completed by a special-form recurrence.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
@@ -25,11 +26,11 @@ from number_compiler.sequences.power_numbers.numbers import (
 )
 
 if TYPE_CHECKING:
-    from number_compiler.api.sequence_compiler import CanonicalSequenceCompiler
     from number_compiler.api.sequence_types import (
         FactoredRadixProjection,
         SpecialDepthCertificateSummary,
     )
+    from number_compiler.projection.output_quotient import SpecialBranchMask
     from number_compiler.sequences.power_numbers.admission import (
         _PrimeExponent,
     )
@@ -708,10 +709,12 @@ __all__ = ["SpecialTheoremResolution", "resolve_special_theorem"]
 
 
 def resolve_compiler_theorem(
-    self: CanonicalSequenceCompiler,
     family: str,
     parameter: int,
     *,
+    theorem_cache: dict[tuple[object, ...], SpecialTheoremResolution],
+    constraint_state: Callable[[str, int], SpecialGermConstraintState],
+    refine_constraint_mask: Callable[[str, int, SpecialBranchMask], SpecialBranchMask],
     factor_limit: int = 1000,
     use_factor_projection: bool = False,
     use_terminal_certificate: bool = True,
@@ -758,8 +761,8 @@ def resolve_compiler_theorem(
         collect_etale_factor,
         max_factor_products if collect_etale_factor else 0,
     )
-    base = self._theorem_cache.get(base_result_key)
-    state = self._special_constraint_state(family, parameter)
+    base = theorem_cache.get(base_result_key)
+    state = constraint_state(family, parameter)
     if base is None and projection_requested:
         canonical_key = (
             family,
@@ -770,7 +773,7 @@ def resolve_compiler_theorem(
             False,
             0,
         )
-        canonical = self._theorem_cache.get(canonical_key)
+        canonical = theorem_cache.get(canonical_key)
         if canonical is not None:
             validate_cached_theorem(canonical, family, parameter)
             base = replace(
@@ -779,7 +782,7 @@ def resolve_compiler_theorem(
                     family, parameter, factor_limit
                 ),
             )
-            self._theorem_cache[base_result_key] = base
+            theorem_cache[base_result_key] = base
     if base is not None:
         validate_cached_theorem(base, family, parameter)
     if base is not None and state.support_gcd is None and use_terminal_certificate:
@@ -807,8 +810,8 @@ def resolve_compiler_theorem(
     known_witness = None
     if collect_etale_factor:
         # Factor output enriches the existing theorem result without replaying it.
-        known_witness = self._theorem_cache.get(factor_witness_key)
-        cached_factor = self._theorem_cache.get(factor_cache_key)
+        known_witness = theorem_cache.get(factor_witness_key)
+        cached_factor = theorem_cache.get(factor_cache_key)
         if cached_factor is not None:
             validate_cached_theorem(cached_factor, family, parameter)
     pulled_bit = state.constraint_failure_bit
@@ -853,7 +856,7 @@ def resolve_compiler_theorem(
                 if projection is None and known_witness.factored_projection is None
                 else replace(known_witness, factored_projection=projection)
             )
-            self._theorem_cache[factor_cache_key] = result
+            theorem_cache[factor_cache_key] = result
             return result
     if pulled_bit is not None:
         result = constrained_theorem_result(family, parameter, state, base)
@@ -868,11 +871,11 @@ def resolve_compiler_theorem(
             result = _apply_projected_factor(result, factor_limit)
         if collect_etale_factor:
             result = with_etale_factor(result, max_products=max_factor_products)
-            self._theorem_cache[factor_cache_key] = result
+            theorem_cache[factor_cache_key] = result
             if result.factor_witness is not None:
-                self._theorem_cache[factor_witness_key] = result
+                theorem_cache[factor_witness_key] = result
         return result
-    old = self._theorem_cache.get(key)
+    old = theorem_cache.get(key)
     if old is not None:
         validate_cached_theorem(old, family, parameter)
         return old
@@ -895,7 +898,7 @@ def resolve_compiler_theorem(
         from number_compiler.projection.output_quotient import SpecialBranchMask
 
         theorem_mask = SpecialBranchMask(0b10 if out.source_guard.failure_bit else 0b01)
-        self._refine_special_constraint_mask(family, parameter, theorem_mask)
+        refine_constraint_mask(family, parameter, theorem_mask)
     if projection_requested and (
         out.primality is not None
         or out.quotient_factor is not None
@@ -910,8 +913,8 @@ def resolve_compiler_theorem(
             False,
             0,
         )
-        if canonical_key not in self._theorem_cache:
-            self._theorem_cache[canonical_key] = replace(
+        if canonical_key not in theorem_cache:
+            theorem_cache[canonical_key] = replace(
                 out, factored_projection=None, factor_query_status="not-requested"
             )
     if collect_etale_factor:
@@ -921,14 +924,14 @@ def resolve_compiler_theorem(
             else None
         )
         if terminal is not None:
-            self._theorem_cache[base_result_key] = terminal
+            theorem_cache[base_result_key] = terminal
         else:
             if out.quotient_factor is not None:
-                self._theorem_cache[base_result_key] = replace(
+                theorem_cache[base_result_key] = replace(
                     out, factor_query_status="not-requested"
                 )
-            self._theorem_cache[factor_cache_key] = out
+            theorem_cache[factor_cache_key] = out
             if out.factor_witness is not None:
-                self._theorem_cache[factor_witness_key] = out
-    self._theorem_cache[key] = out
+                theorem_cache[factor_witness_key] = out
+    theorem_cache[key] = out
     return out
