@@ -276,8 +276,14 @@ def test_native_receipt_reports_represented_ticks_without_portable_attempts(
     from number_compiler.arithmetic.carry import native_reverse_actions
     from number_compiler.sequences.five_reverse import packed_two_step
 
-    monkeypatch.setattr(packed_two_step, "admits_native", lambda *_args: True)
-    monkeypatch.setattr(native_reverse_actions, "diagonal_endpoint", lambda *_args: 260)
+    def admit(*_args: object, **_kwargs: object) -> bool:
+        return True
+
+    def endpoint(*_args: object, **_kwargs: object) -> int:
+        return 260
+
+    monkeypatch.setattr(packed_two_step, "admits_native", admit)
+    monkeypatch.setattr(native_reverse_actions, "diagonal_endpoint", endpoint)
     with FiveReverseTerm(5, 2, max_steps=2) as term:
         assert term.packed_value(5, 2) == 260
         counters = term.resource_ledger.counters

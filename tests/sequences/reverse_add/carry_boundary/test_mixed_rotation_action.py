@@ -7,11 +7,29 @@ from typing import Never
 
 import pytest
 
+from number_compiler.sequences.reverse_add.admission.q19_occurrence import (
+    ReversePairOutputOccurrence,
+)
 from number_compiler.sequences.reverse_add.carry_boundary.mixed_periodic_bank import (
     ControlledMixedBank,
     IncompleteMixedBorder,
     MixedPeriodicCore,
 )
+from number_compiler.sequences.reverse_add.execution import temporal_seed_morphism
+from number_compiler.sequences.reverse_add.execution.q19_output import (
+    ReversePairQ19OutputOwner,
+)
+from tests.support.private_attributes import private_test_attribute
+
+
+def _fiber(
+    owner: ReversePairQ19OutputOwner, seed: int, occurrence: ReversePairOutputOccurrence
+) -> temporal_seed_morphism.Q19WordFiber:
+    action = private_test_attribute(temporal_seed_morphism, "_fiber")
+    assert callable(action)
+    result: object = action(owner, seed, occurrence)
+    assert isinstance(result, temporal_seed_morphism.Q19WordFiber)
+    return result
 
 
 @pytest.mark.parametrize("pattern", ((0, 1), (1, 0), (1,), (0, 0, 1)))
@@ -93,7 +111,7 @@ def test_same_issued_q19_word_effect_reused_at_distinct_generations(
     owner = ReversePairQ19OutputOwner(ledger, (0,), base=10)
     try:
         first = owner.initial
-        image = morphism._fiber(owner, 0, first)
+        image = _fiber(owner, 0, first)
         target = owner.apply_pair_step(first)
         assert (
             target.root == first.root and target.temporal_steps != first.temporal_steps
@@ -103,7 +121,7 @@ def test_same_issued_q19_word_effect_reused_at_distinct_generations(
             raise AssertionError("same semantic word effect was folded again")
 
         monkeypatch.setattr(morphism, "fold_slp_dag", reject)
-        next_image = morphism._fiber(owner, 0, target)
+        next_image = _fiber(owner, 0, target)
         assert next_image.residue99 == image.residue99 == 0
         assert next_image.occurrence is target
         assert len(owner.word_fiber_cache) == 1
@@ -114,9 +132,6 @@ def test_same_issued_q19_word_effect_reused_at_distinct_generations(
 def test_word_image_rejects_same_width_mod99_cross_owner_swap() -> None:
     from number_compiler.resources.ledger import ResourceLedger
     from number_compiler.resources.payload_audit import audit_registered_payloads
-    from number_compiler.sequences.reverse_add.execution import (
-        temporal_seed_morphism as morphism,
-    )
     from number_compiler.sequences.reverse_add.execution.q19_output import (
         ReversePairQ19OutputOwner,
     )
@@ -124,8 +139,8 @@ def test_word_image_rejects_same_width_mod99_cross_owner_swap() -> None:
     left = ReversePairQ19OutputOwner(ResourceLedger(), (4, 9), base=10)
     right = ReversePairQ19OutputOwner(ResourceLedger(), (1, 2, 1), base=10)
     try:
-        left_image = morphism._fiber(left, 94, left.initial)
-        right_image = morphism._fiber(right, 121, right.initial)
+        left_image = _fiber(left, 94, left.initial)
+        right_image = _fiber(right, 121, right.initial)
         assert left_image.width == right_image.width == 3
         assert left_image.residue99 == right_image.residue99 == 44
         left_key, left_entry = next(iter(left.word_fiber_cache.items()))
@@ -134,7 +149,7 @@ def test_word_image_rejects_same_width_mod99_cross_owner_swap() -> None:
         try:
             assert audit_registered_payloads(left.ledger).forbidden_future_payloads > 0
             with pytest.raises(ValueError, match="binding"):
-                morphism._fiber(left, 94, left.initial)
+                _fiber(left, 94, left.initial)
         finally:
             left.word_fiber_cache[left_key] = left_entry
     finally:
