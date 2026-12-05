@@ -6,11 +6,11 @@ from collections.abc import Callable, Generator
 from typing import cast
 
 import pytest
+
+from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.carry.alternating_source import (
     project_alternating_return,
 )
-
-from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.hashlife.execution.dyadic_return_runs import RunArithmeticWorkspace
 from number_compiler.resources.ledger import ResourceLedger
