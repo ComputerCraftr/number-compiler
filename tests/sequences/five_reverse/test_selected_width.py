@@ -10,7 +10,6 @@ from number_compiler.arithmetic.automata.hasse_phase import (
     WidthChannel,
 )
 from number_compiler.sequences.five_reverse.selected_width import (
-    _selected_pair,
     selected_paired_width,
 )
 from number_compiler.sequences.five_reverse.term import FiveReverseTerm
@@ -131,4 +130,4 @@ def test_admission_rechecks_owner_binding() -> None:
     with FiveReverseTerm(196, 0) as owner:
         owner.seed = 169
         with pytest.raises(ValueError, match="source/action binding"):
-            _selected_pair(owner, LucasPhaseDemand(1), WidthChannel.WIDTH)
+            owner.selected_pair_width(LucasPhaseDemand(1), WidthChannel.WIDTH)

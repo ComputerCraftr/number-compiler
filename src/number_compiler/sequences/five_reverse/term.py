@@ -55,6 +55,7 @@ from .ports import (
     reverse_fixed_three,
     source_residue45,
 )
+from .selected_width import FiveSelectedWidthMixin
 from .source_adapter import (
     FiveReverseAction,
     FiveReverseSource,
@@ -65,7 +66,6 @@ from .source_window import (
     FiveFiniteSourceWindow,
     validates_seed196_source_window,
 )
-from .spatial_hermite import FiveSpatialHermiteMixin
 
 _GUARDED_WINDOW_ENTRIES = 1
 _GUARDED_WINDOW_NODES = 8
@@ -87,7 +87,7 @@ class _GuardedWindow:
     incoming_growth: int | None = None
 
 
-class FiveReverseTerm(FiveSpatialHermiteMixin):
+class FiveReverseTerm(FiveSelectedWidthMixin):
     """Source-bound, resource-limited exact term for the five-reversal map."""
 
     __slots__ = (
