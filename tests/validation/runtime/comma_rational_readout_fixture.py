@@ -294,8 +294,9 @@ def check_adjacent_actions(indices: list[int], boundary: int) -> None:
             assert original.inlet == (23 if ordinal == 0 else 4)
             assert original.settled == 45
             with (
-                patch(
-                    "number_compiler.sequences.comma.packed_entry_band._rational_action",
+                patch.object(
+                    RankFreeCommaTerm,
+                    "_rational_action",
                     side_effect=AssertionError("rebuilt the whole aperture"),
                 ),
                 patch.object(
