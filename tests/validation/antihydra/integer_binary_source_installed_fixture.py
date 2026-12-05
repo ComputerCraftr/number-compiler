@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 from number_compiler.api.cli import main
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.arithmetic.contracts.input_validation import string_keyed_mapping
 from number_compiler.hashlife.execution.dyadic_return_runs import RunArithmeticWorkspace
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.antihydra import integer_source_grammar
@@ -45,7 +46,9 @@ def _request(index: int, *, enabled: bool) -> dict[str, object]:
         check=True,
         timeout=10,
     )
-    return json.loads(process.stdout)
+    packet = string_keyed_mapping(json.loads(process.stdout))
+    assert packet is not None
+    return dict(packet)
 
 
 def _family_work(packet: dict[str, object]) -> dict[str, object]:
@@ -73,7 +76,7 @@ def _refuse(*_args: object, **_kwargs: object) -> None:
 
 
 def check(rows: list[list[int]]) -> None:
-    expected = dict(rows)
+    expected: dict[int, int] = {index: value for index, value in rows}
     for index in (3, 4, 7):
         baseline, admitted = (
             _request(index, enabled=False),
@@ -85,7 +88,8 @@ def check(rows: list[list[int]]) -> None:
         assert baseline == admitted
         assert admitted["value"] == str(expected[index])
         if index == 4:
-            assert int(baseline_work.get("run_actions", 0)) > 0
+            baseline_actions = baseline_work.get("run_actions")
+            assert type(baseline_actions) is int and baseline_actions > 0
             assert admitted_work.get("run_actions", 0) == 0
     captured = StringIO()
     actual = integer_source_grammar.opening_odd_run_value
