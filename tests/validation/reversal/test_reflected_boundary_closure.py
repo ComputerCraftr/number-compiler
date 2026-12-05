@@ -79,10 +79,26 @@ def test_two_tick_transfer_matches_independent_literal_cells() -> None:
         "shallow_context",
     ),
     [
-        (1, 1728, 9956, 434, 7770, 331),
-        (168, 1728, 9200, 423, 6937, 331),
-        (196, 2304, 19388, 436, 7674, 332),
-        (73, 1152, 11241, 430, 8087, 334),
+        pytest.param(1, 1728, 9956, 434, 7770, 331, marks=pytest.mark.exhaustive),
+        pytest.param(168, 1728, 9200, 423, 6937, 331, marks=pytest.mark.exhaustive),
+        pytest.param(
+            196,
+            2304,
+            19388,
+            436,
+            7674,
+            332,
+            marks=(pytest.mark.exhaustive, pytest.mark.explicit_exhaustive),
+        ),
+        pytest.param(
+            73,
+            1152,
+            11241,
+            430,
+            8087,
+            334,
+            marks=(pytest.mark.exhaustive, pytest.mark.explicit_exhaustive),
+        ),
     ],
 )
 def test_all_exterior_closure_on_actual_source_boundaries(
