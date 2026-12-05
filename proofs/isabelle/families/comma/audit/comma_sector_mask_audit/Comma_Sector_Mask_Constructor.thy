@@ -41,13 +41,41 @@ lemma comma_sector_mask_clause:
     (case event of
       Comma_Next target \<Rightarrow>
         if comma_round_crossing (Comma_Near f 0 (comma_entry_alphabet_endpoint f x k)) target
-        then Comma_Round_Cross target else comma_fast_round_aux (9-f) r target
+        then Comma_Round_Cross target else snd (snd (comma_round_close r target))
     | Comma_Fork a d \<Rightarrow> Comma_Round_Fork a d
     | Comma_Landmine d \<Rightarrow> Comma_Round_Landmine d
     | Comma_Invalid \<Rightarrow> Comma_Round_Invalid)"
-  unfolding comma_sector_mask_value_def
-  by (simp only: comma_sector_mask_depth(1)[OF sector(2)]
-      comma_sector_clause_refines[OF sector phase clause])
+proof -
+  let ?source = "Comma_Entry f 0 x"
+  let ?near = "Comma_Near f 0 (comma_entry_alphabet_endpoint f x k)"
+  have admitted: "comma_round_admitted ?source" using sector by simp
+  obtain n target where control: "comma_sector_control r ?source = (n,target)"
+    by (cases "comma_sector_control r ?source") auto
+  have fast: "comma_fast_sector r ?source = (n,target)"
+    using comma_fast_sector_refines[OF admitted, of r] control by simp
+  have target: "target = ?near"
+    using sector phase comma_sector_entry_alphabet[of r f 0 x]
+      comma_fast_sector_target_correct[of r ?source] fast by simp
+  have step: "comma_finite_step (r mod 924) ?near = event"
+    using clause by (simp only: comma_fast_step_correct[symmetric] comma_fast_step.simps)
+  have close: "comma_round_close r ?source =
+      (case comma_round_close r ?near of (j,t,result) \<Rightarrow> (n+j,t,result))"
+    using comma_sector_control_expand[OF control] target by simp
+  have near_close: "comma_round_close r ?near =
+      (case event of
+        Comma_Next next \<Rightarrow> if comma_round_crossing ?near next
+          then (0,?near,Comma_Round_Cross next)
+          else (let (j,t,result)=comma_round_close r next in (Suc j,t,result))
+      | Comma_Fork a d \<Rightarrow> (0,?near,Comma_Round_Fork a d)
+      | Comma_Landmine d \<Rightarrow> (0,?near,Comma_Round_Landmine d)
+      | Comma_Invalid \<Rightarrow> (0,?near,Comma_Round_Invalid))"
+    by (subst comma_round_close.simps) (simp only: step)
+  show ?thesis
+    using close near_close
+    unfolding comma_sector_mask_value_def
+    by (cases event; auto simp only: comma_finite_move.case if_True if_False
+      prod.case prod.sel Let_def split: if_splits prod.splits)
+qed
 
 lemma comma_sector_guard_phase:
   assumes period: "period=comma_short_period (comma_finite_period_fast f (x mod 10))"
@@ -126,11 +154,11 @@ lemma comma_sector_mask_successor:
 proof (rule comma_sector_rows_restrict_refines[OF child])
   fix r assume selected: "comma_phase_member bits r"
   have equation: "comma_sector_mask_value f x r=
-      comma_fast_round_aux (9-f) r (Comma_Entry (Suc f) 0 y)"
+      snd (snd (comma_round_close r (Comma_Entry (Suc f) 0 y)))"
     using comma_sector_mask_clause[OF sector guard[OF selected] clause] crossing by simp
   have target_eq: "comma_sector_mask_value (Suc f) y r=
-    comma_fast_round_aux (9-f) r (Comma_Entry (Suc f) 0 y)"
-    by (simp only: comma_sector_mask_value_def comma_sector_mask_depth(2)[OF sector(2)])
+    snd (snd (comma_round_close r (Comma_Entry (Suc f) 0 y)))"
+    by (simp only: comma_sector_mask_value_def)
   show "comma_sector_mask_value f x r=comma_sector_mask_value (Suc f) y r"
     by (rule trans[OF equation target_eq[symmetric]])
 qed
@@ -152,8 +180,7 @@ proof (rule ext)
     by (simp only: comma_entry_alphabet_phase_def period mod_by_1)
   show "comma_sector_mask_value f x r=comma_sector_mask_value (Suc f) y r"
     using comma_sector_mask_clause[OF sector phase clause] crossing
-    by (simp only: comma_finite_move.case if_False comma_sector_mask_value_def
-        comma_sector_mask_depth(2)[OF sector(2)])
+    by (simp only: comma_finite_move.case if_False comma_sector_mask_value_def)
 qed
 
 
@@ -204,12 +231,13 @@ qed
 lemma comma_sector_mask_entry_control:
   assumes rows: "comma_sector_rows_refine (comma_sector_mask_value 1 x) (mask 924) rows"
     and member: "(out,bits)\<in>set rows" "comma_phase_member bits r"
-  shows "comma_decade_decode r out=comma_fast_decade_control (Comma_Decade r x)"
+  shows "comma_decade_decode r out=comma_decade_control (Comma_Decade r x)"
 proof -
   have eq: "comma_sector_mask_value 1 x r=out"
     using rows member unfolding comma_sector_rows_refine_def by blast
   show ?thesis
-    using eq by (simp only: comma_sector_mask_value_def comma_fast_decade_control.simps; simp)
+    using eq by (cases "comma_round_close r (Comma_Entry 1 0 x)")
+      (simp add: comma_sector_mask_value_def split: prod.splits)
 qed
 
 ML \<open>
@@ -223,6 +251,13 @@ ML \<open>
       comma_sector_mask_short_coverage comma_sector_mask_entry_control
       comma_sector_round_key_injective})
     then () else error "Sector row constructor depends on an oracle";
+\<close>
+ML \<open>
+  val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
+    "Source-owned sector mask constructor"
+    @{thms comma_sector_mask_clause comma_sector_mask_fork comma_sector_mask_landmine
+      comma_sector_mask_cross comma_sector_mask_successor comma_sector_mask_period_one_forward
+      comma_sector_mask_short_coverage comma_sector_mask_entry_control};
 \<close>
 ML_file "sector_mask_constructor.ML"
 

@@ -173,7 +173,7 @@ definition comma_sector_rows_refine ::
        comma_phase_member bits r \<longrightarrow> F r=out))"
 
 definition comma_sector_mask_value :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> comma_round_result" where
-  "comma_sector_mask_value f x r=comma_fast_round_aux (10-f) r (Comma_Entry f 0 x)"
+  "comma_sector_mask_value f x r=snd (snd (comma_round_close r (Comma_Entry f 0 x)))"
 
 definition comma_sector_rows_restrict :: "nat \<Rightarrow> comma_sector_rows \<Rightarrow> comma_sector_rows" where
   "comma_sector_rows_restrict guard rows=map (\<lambda>(out,bits). (out,guard AND bits)) rows"
