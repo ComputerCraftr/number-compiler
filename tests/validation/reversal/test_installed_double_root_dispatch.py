@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import platform
 import subprocess
 from pathlib import Path
@@ -26,9 +25,7 @@ def _run(
     seed: int, ticks: int, bits: int, enabled: bool, *, pure: bool = False
 ) -> tuple[int, dict[str, Any] | str]:
     python = find_installed_interpreter("pure" if pure else "native")
-    if python is None or (
-        not pure and os.environ.get("NUMBER_COMPILER_TEST_NATIVE_ROOT") != "1"
-    ):
+    if python is None:
         pytest.skip("set the appropriate installed wheel interpreter")
     if not pure and host_platform().machine != "arm64":
         pytest.skip("automatic extended root dispatch is admitted on ARM64")
