@@ -30,6 +30,11 @@ from devtools.checks.test_run_evidence import (
 )
 from devtools.git_source import GitSource, git_source
 from devtools.paths import isabelle_root, repository_root
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_exact_object_tuple,
+    is_object_list,
+    string_keyed_mapping,
+)
 from number_compiler.resources.process_cache import (
     CacheLease,
     ImmutableValue,
@@ -44,6 +49,39 @@ pytest_plugins = ("devtools.checks.pytest_policy", "tests.support.production_ast
 _ROOT = repository_root()
 _STAMP = pytest.StashKey[GitSource]()
 _SOURCE_GRAPH_FIXTURES = frozenset(("production_ast_graph", "repository_proof_graph"))
+
+
+@pytest.fixture(scope="session")
+def production_proof_index_summary(
+    request: pytest.FixtureRequest,
+) -> tuple[int, str, tuple[str, ...]]:
+    """Share immutable release findings from this pytest process's checkout."""
+    from devtools.checks import isabelle_proof_index
+
+    if (
+        isabelle_proof_index.ROOT.resolve() != _ROOT.resolve()
+        or isabelle_proof_index.ISABELLE.resolve() != isabelle_root(_ROOT).resolve()
+        or git_source(_ROOT) != request.config.stash[_STAMP]
+    ):
+        raise ValueError("proof index fixture requires the current checkout")
+    result = isabelle_proof_index.build_index()
+    if git_source(_ROOT) != request.config.stash[_STAMP]:
+        raise ValueError("checkout changed while building the proof index")
+    gate = string_keyed_mapping(result["comma_release_owner"])
+    if gate is None:
+        raise TypeError("proof index has an invalid release owner")
+    schema, status = result["schema_version"], gate["status"]
+    violations = gate["violations"]
+    if type(schema) is not int or type(status) is not str:
+        raise TypeError("proof index has invalid release violations")
+    if not is_object_list(violations) and not is_exact_object_tuple(violations):
+        raise TypeError("proof index has invalid release violations")
+    findings: list[str] = []
+    for finding in violations:
+        if type(finding) is not str:
+            raise TypeError("proof index has invalid release violations")
+        findings.append(finding)
+    return schema, status, tuple(findings)
 
 
 @pytest.fixture(scope="session")

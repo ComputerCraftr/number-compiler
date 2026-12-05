@@ -189,8 +189,11 @@ def test_index_rejects_structural_misrepresentation(
 # Release quality builds this complete inventory; keep the exact CLI-level
 # mirror in the explicit validation selection and retain fixture adversaries as unit tests.
 @pytest.mark.validation
-def test_registered_proof_inventory_is_consistent() -> None:
-    assert index.build_index()["schema_version"] == 2
+def test_registered_proof_inventory_is_consistent(
+    production_proof_index_summary: tuple[int, str, tuple[str, ...]],
+) -> None:
+    schema, _status, _violations = production_proof_index_summary
+    assert schema == 2
 
 
 @pytest.mark.parametrize(
