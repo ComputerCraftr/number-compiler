@@ -466,6 +466,32 @@ class ReverseGeometryContext:
         self, action: GeometryAction, binding: tuple[int, ...]
     ) -> tuple[int, ...] | None:
         self._validate(action)
+        return self._observe_validated(action, binding)
+
+    def observe_all(
+        self, action: GeometryAction, bindings: tuple[tuple[int, ...], ...]
+    ) -> tuple[tuple[int, ...] | None, ...]:
+        """Evaluate one checked action on a finite immutable batch of sources.
+
+        All source bindings remain individually checked. Snapshot the action's
+        owner tables so a mutation cannot be published as a successful batch.
+        """
+        if type(bindings) is not tuple:
+            raise ValueError("immutable source bindings required")
+        self._validate(action)
+        nodes, schemas = tuple(self.expressions.nodes), tuple(self.expressions.schemas)
+        observations = tuple(
+            self._observe_validated(action, binding) for binding in bindings
+        )
+        if nodes != tuple(self.expressions.nodes) or schemas != tuple(
+            self.expressions.schemas
+        ):
+            raise ValueError("geometry changed during the observation batch")
+        return observations
+
+    def _observe_validated(
+        self, action: GeometryAction, binding: tuple[int, ...]
+    ) -> tuple[int, ...] | None:
         if len(binding) != len(self.sizes):
             raise ValueError("incomplete source binding")
         values = self.expressions.evaluate((action.admitted, *action.outputs), binding)

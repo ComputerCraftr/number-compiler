@@ -8,6 +8,7 @@ from devtools.experiments.reverse_add import reverse_geometry_context
 from devtools.experiments.reverse_add.reverse_geometry_context import (
     ReverseGeometryContext,
 )
+from devtools.verification.threshold_expressions import Expr
 from number_compiler.arithmetic.carry.event_memory import pair_step
 from number_compiler.arithmetic.formula import skew_residue_laws
 
@@ -35,15 +36,53 @@ def test_geometry_all_symmetric_fields(
     alphabets = [range(19)] * (width // 2) + ([range(0, 19, 2)] if width % 2 else [])
     if first is not None:
         alphabets[0] = range(first, first + 1)
-    count = 0
-    for half in product(*alphabets):
-        source = half + (half[:-1] if width % 2 else half)[::-1]
-        expected = pair_step(source, 10)[0]
-        assert context.observe(action, context.binding(source)) == expected
-        count += 1
-    assert count == 19 ** (width // 2) * (10 if width % 2 else 1) // (
+    sources = tuple(
+        half + (half[:-1] if width % 2 else half)[::-1] for half in product(*alphabets)
+    )
+    bindings = tuple(context.binding(source) for source in sources)
+    observed = context.observe_all(action, bindings)
+    expected = tuple(pair_step(source, 10)[0] for source in sources)
+    assert observed == expected
+    assert len(observed) == 19 ** (width // 2) * (10 if width % 2 else 1) // (
         19 if first is not None else 1
     )
+
+
+def test_batched_observation_checks_each_binding_and_rejects_mutation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    context = ReverseGeometryContext(6)
+    action = context.primitive()
+    fields = ((2, 2), (9, 12, 9), (18, 18, 18, 18))
+    bindings = tuple(context.binding(field) for field in fields)
+    reachable = context.expressions.reachable
+    validations = 0
+
+    def count_reachable(roots: tuple[Expr, ...]) -> set[int]:
+        nonlocal validations
+        validations += 1
+        return reachable(roots)
+
+    monkeypatch.setattr(context.expressions, "reachable", count_reachable)
+    batched = context.observe_all(action, bindings)
+    assert validations == 1
+    assert batched == tuple(context.observe(action, binding) for binding in bindings)
+    assert validations == 1 + len(bindings)
+    with pytest.raises(ValueError, match="incomplete source binding"):
+        context.observe_all(action, (bindings[0], ()))
+
+    evaluate = context.expressions.evaluate
+
+    def mutate_owner(
+        roots: tuple[Expr, ...], binding: tuple[int, ...]
+    ) -> tuple[int, ...]:
+        result = evaluate(roots, binding)
+        context.expressions.nodes.append(context.expressions.nodes[0])
+        return result
+
+    monkeypatch.setattr(context.expressions, "evaluate", mutate_owner)
+    with pytest.raises(ValueError, match="geometry changed"):
+        context.observe_all(action, bindings)
 
 
 @pytest.mark.parametrize("value_quotient", ("crt", "mod9"))
