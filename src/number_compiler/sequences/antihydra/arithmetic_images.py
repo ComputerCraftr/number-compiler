@@ -42,6 +42,7 @@ from number_compiler.hashlife.execution.source_image_inventory import (
 )
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.lifecycle import cleanup_all, cleanup_on_error
+from number_compiler.resources.metric_keys import antihydra as _antihydra_keys
 from number_compiler.sequences.antihydra.blocks import ArithmeticCylinder
 from number_compiler.sequences.antihydra.mahler_image_binding import (
     MahlerRootReceiptOwner,
@@ -444,8 +445,8 @@ class AntihydraArithmeticImageWorkspace(MahlerRootReceiptOwner):
                 if endpoint is not None:
                     self.validate_source(source_id)
                     self.validate_action(action)
-                    self.ledger.bump("antihydra_opening_binary_actions")
-                    self.ledger.bump("antihydra_opening_binary_ticks", span)
+                    self.ledger.bump(_antihydra_keys.ANTIHYDRA_OPENING_BINARY_ACTIONS)
+                    self.ledger.bump(_antihydra_keys.ANTIHYDRA_OPENING_BINARY_TICKS, span)
                     endpoint_d = endpoint - 1
                     odd_steps += int(span == 4)
                     delta += 2 * span - 3 * int(span == 4)

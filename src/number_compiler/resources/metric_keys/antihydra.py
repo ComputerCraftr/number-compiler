@@ -189,6 +189,8 @@ ANTIHYDRA_ARITHMETIC_DIAGONAL_WORD_PROJECTIONS: Final = (
 ANTIHYDRA_ARITHMETIC_DIAGONAL_OPERAND_BITS: Final = (
     "antihydra_arithmetic_diagonal_operand_bits"
 )
+ANTIHYDRA_OPENING_BINARY_ACTIONS: Final = "antihydra_opening_binary_actions"
+ANTIHYDRA_OPENING_BINARY_TICKS: Final = "antihydra_opening_binary_ticks"
 
 MAHLER_CF_NATIVE_GUARD_CALLS: Final = "mahler_cf_native_guard_calls"
 
