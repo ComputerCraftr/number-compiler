@@ -14,8 +14,8 @@ from hashlib import sha256
 from typing import Final, Literal
 
 from number_compiler.arithmetic.contracts.input_validation import (
+    is_object_dictionary,
     is_object_list,
-    string_keyed_mapping,
 )
 from number_compiler.sequences.comma.artifact_json import (
     decode_future_candidate_json,
@@ -79,20 +79,23 @@ def parse_source_cycle_candidate(payload: bytes) -> SourceCycleCandidate:
     rows: list[SourceCycleRow] = []
     keys: set[tuple[str, int, int]] = set()
     for raw in raw_rows:
-        raw_record = string_keyed_mapping(raw) if type(raw) is dict else None
-        if raw_record is None or set(raw_record) != _ROW_FIELDS:
+        if (
+            type(raw) is not dict
+            or not is_object_dictionary(raw)
+            or frozenset(raw) != _ROW_FIELDS
+        ):
             raise ValueError("source-cycle row shape changed")
-        kind, selected = raw_record["kind"], raw_record["selected"]
+        kind, selected = raw["kind"], raw["selected"]
         if type(kind) is not str or kind not in ("N", "Z"):
             raise ValueError("source-cycle boundary kind is invalid")
         if type(selected) is not str or selected not in ("N", "Z"):
             raise ValueError("source-cycle selected slot is invalid")
         row = SourceCycleRow(
             "N" if kind == "N" else "Z",
-            _integer(raw_record["digit"], "digit", 2, 9),
-            _integer(raw_record["phase"], "phase", 0, _PERIOD - 1),
-            _integer(raw_record["crossings"], "crossings", 0, _PERIOD),
-            _integer(raw_record["fork"], "fork", 2, 9),
+            _integer(raw["digit"], "digit", 2, 9),
+            _integer(raw["phase"], "phase", 0, _PERIOD - 1),
+            _integer(raw["crossings"], "crossings", 0, _PERIOD),
+            _integer(raw["fork"], "fork", 2, 9),
             "N" if selected == "N" else "Z",
         )
         if row.key in keys:

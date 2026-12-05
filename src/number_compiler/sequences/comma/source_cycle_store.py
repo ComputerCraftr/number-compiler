@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from hashlib import sha256
@@ -799,7 +799,7 @@ class SourceCycleLease:
         self._store.require_lease(self)
 
     @contextmanager
-    def checked_index(self) -> Iterator[IndexedSourceCycle]:
+    def checked_index(self) -> Generator[IndexedSourceCycle, None, None]:
         """Hold the store lock around one source-qualified operation."""
         with self._store.checked_index(self) as index:
             yield index
@@ -886,7 +886,9 @@ class SourceCycleStore:
         return artifact
 
     @contextmanager
-    def checked_index(self, lease: SourceCycleLease) -> Iterator[IndexedSourceCycle]:
+    def checked_index(
+        self, lease: SourceCycleLease
+    ) -> Generator[IndexedSourceCycle, None, None]:
         """Protect the already-admitted indexed source for this lease."""
         with self._lock:
             yield self._require(lease)
