@@ -175,16 +175,16 @@ def _execute_oeis(
     if command.projection is OEISProjection.COMMA_BRANCH:
         return _execute_comma_branch(request, shared_cache)
     if native is not None and command.divisor == 1:
-        rendered_value, info, boundary, unresolved = _execute(native, shared_cache)
-        if "metrics" in info:
-            info["metrics"].update(
+        rendered_value, native_info, boundary, unresolved = _execute(native, shared_cache)
+        if "metrics" in native_info:
+            native_info["metrics"].update(
                 {
                     "family": command.identifier,
                     "index": request.presentation_index,
                     "index_unit": IndexUnit.OEIS_INDEX.value,
                 }
             )
-        return rendered_value, info, boundary, unresolved
+        return rendered_value, native_info, boundary, unresolved
     ceiling = request.presentation.max_output_bits
     info: dict[str, dict[str, JsonValue]] = {}
     ledger = None
