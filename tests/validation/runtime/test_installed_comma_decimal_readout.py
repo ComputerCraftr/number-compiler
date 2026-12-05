@@ -4,12 +4,17 @@ from __future__ import annotations
 
 import json
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_object_list,
+    string_keyed_mapping,
+)
 from tests.support.installed_wheel_fixture import (
     console_command,
     fixture_command,
@@ -59,15 +64,19 @@ def test_installed_comma_decimal_cuts(
         check=True,
     )
     reports = json.loads(result.stdout)
-    assert len(reports) == 6
-    for report in reports:
+    assert is_object_list(reports) and len(reports) == 6
+    for item in reports:
+        report = string_keyed_mapping(item)
+        assert report is not None
         assert report.get("comma_writer_completions", 0) == 0
 
 
 @pytest.mark.parametrize("mode", ("native", "pure"))
 @pytest.mark.parametrize("entry", (console_command, module_command))
 def test_installed_comma_decimal_render(
-    mode: Literal["native", "pure"], entry: object, tmp_path: Path
+    mode: Literal["native", "pure"],
+    entry: Callable[..., list[str]],
+    tmp_path: Path,
 ) -> None:
     interpreter = installed_interpreter(mode)
     assert callable(entry)

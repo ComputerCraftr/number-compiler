@@ -7,17 +7,20 @@ import sys
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from time import perf_counter
-from typing import cast
 
 from number_compiler.api.cli import main as cli
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_object_list,
+    string_keyed_mapping,
+)
 
 
 def main() -> None:
     arguments: object = json.loads(sys.argv[1])
-    if type(arguments) is not list:
+    if not is_object_list(arguments):
         raise ValueError("prime benchmark requires an argument list")
     argv: list[str] = []
-    for item in cast(list[object], arguments):
+    for item in arguments:
         if type(item) is not str:
             raise ValueError("prime benchmark arguments must be strings")
         argv.append(item)
@@ -35,11 +38,14 @@ def main() -> None:
         elapsed = perf_counter() - started
         if status != 0 or stderr.getvalue():
             raise RuntimeError((status, stderr.getvalue()))
-        packet = json.loads(stdout.getvalue())
+        packet = string_keyed_mapping(json.loads(stdout.getvalue()))
+        assert packet is not None
+        info = string_keyed_mapping(packet["info"])
+        assert info is not None
         row = {
             "seconds": elapsed,
             "value": packet["value"],
-            "metrics": packet["info"]["metrics"],
+            "metrics": info["metrics"],
         }
         rows.append(row)
         if interactive:

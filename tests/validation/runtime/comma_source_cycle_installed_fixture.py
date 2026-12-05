@@ -16,6 +16,11 @@ from pathlib import Path
 from types import MappingProxyType
 from unittest.mock import patch
 
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_object_list,
+    string_keyed_mapping,
+)
+
 SESSION = "Comma_Source_Cycle_Release"
 THEOREM = "Comma_Source_Cycle_Release.comma_source_cycle_release_checked"
 ASSET = "comma_source_cycle_v4.json"
@@ -68,23 +73,23 @@ def main() -> None:
         if candidates[0].read_bytes() != original:
             raise ValueError("installed source-cycle asset differs from native export")
     digest = hashlib.sha256(original).hexdigest()
-    envelope = json.loads(original)
-    assert type(envelope) is dict and tuple(envelope) == (
+    envelope = string_keyed_mapping(json.loads(original))
+    assert envelope is not None and tuple(envelope) == (
         "schema",
         "cycle",
         "recipes",
         "prefix",
     )
-    recipes = envelope["recipes"]
-    assert type(recipes) is dict and tuple(recipes) == ("schema", "rounds")
+    recipes = string_keyed_mapping(envelope["recipes"])
+    assert recipes is not None and tuple(recipes) == ("schema", "rounds")
     assert recipes["schema"] == "comma-round-recipes-compact-v1"
     rounds = recipes["rounds"]
-    assert type(rounds) is list and rounds
+    assert is_object_list(rounds) and rounds
     for row in rounds:
-        assert type(row) is list and len(row) == 3
+        assert is_object_list(row) and len(row) == 3
         phase, programs, cross_offset = row
         assert type(phase) is int and 0 <= phase < 924
-        assert type(programs) is list and 1 <= len(programs) <= 9
+        assert is_object_list(programs) and 1 <= len(programs) <= 9
         assert cross_offset is None or (
             type(cross_offset) is int and 0 <= cross_offset <= 98
         )
@@ -145,6 +150,7 @@ def main() -> None:
     from number_compiler.sequences.comma import source_cycle_store as store
     from number_compiler.sequences.comma.arithmetic import comma_children
     from number_compiler.sequences.comma.artifact_json import canonical_json_bytes
+    from number_compiler.sequences.comma.kernel_admission import KernelInstanceAdmission
     from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
     from number_compiler.sequences.comma.source_cycle_index import INDEX_ASSET
 
@@ -191,8 +197,9 @@ def main() -> None:
     assert comma_children(FORKS[0][0]) == FORKS[0][1]
 
     # The absent registry must refuse without consulting package resources.
+    empty_releases: dict[str, KernelInstanceAdmission] = {}
     with (
-        patch.object(store, "_CYCLE_RELEASES", MappingProxyType({})),
+        patch.object(store, "_CYCLE_RELEASES", MappingProxyType(empty_releases)),
         patch.object(store, "files", side_effect=AssertionError("opened package data")),
     ):
         assert store.registered_source_cycle_release() is None

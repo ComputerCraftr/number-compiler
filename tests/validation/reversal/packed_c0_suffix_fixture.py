@@ -10,6 +10,7 @@ from time import perf_counter
 from unittest.mock import patch
 
 from number_compiler.api import cli, number_api
+from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_collection import collect_ledger_metrics
 from number_compiler.resources.metric_keys import double_reverse as keys
 from number_compiler.sequences.double_reverse import (
@@ -61,6 +62,8 @@ def main() -> None:
     )
     owners: list[c0_pointed_aperture.C0PointedOwner] = []
     acquire = c0_pointed_aperture.C0PointedOwner.acquire_packed
+    apertures: list[packed_c0_aperture.PackedC0Aperture] = []
+    issue = packed_c0_aperture.issue_packed_c0_aperture
 
     def capture(
         owner: c0_pointed_aperture.C0PointedOwner,
@@ -69,7 +72,31 @@ def main() -> None:
         owners.append(owner)
         return acquire(owner, demand)
 
+    def capture_aperture(
+        seed: int,
+        generation: int,
+        *,
+        max_steps: int,
+        max_state_bits: int,
+        ledger: ResourceLedger,
+    ) -> packed_c0_aperture.PackedC0Aperture | None:
+        aperture = issue(
+            seed,
+            generation,
+            max_steps=max_steps,
+            max_state_bits=max_state_bits,
+            ledger=ledger,
+        )
+        if aperture is not None:
+            apertures.append(aperture)
+        return aperture
+
     with ExitStack() as stack:
+        stack.enter_context(
+            patch.object(
+                packed_c0_aperture, "issue_packed_c0_aperture", capture_aperture
+            )
+        )
         stack.enter_context(
             patch.object(number_api, "NumberCompiler", return_value=compiler)
         )
@@ -145,9 +172,8 @@ def main() -> None:
             assert acquire(owner, rejected) is None
         assert ledger.snapshot() == after
 
-        stored = owner._result[0]
-        assert isinstance(stored, c0_pointed_aperture._PackedC0Point)
-        object.__setattr__(stored.aperture, "phase", 1)
+        (aperture,) = apertures
+        object.__setattr__(aperture, "phase", 1)
         try:
             acquire(owner, replace(selected, generation=11695))
         except ValueError as error:

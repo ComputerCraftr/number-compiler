@@ -27,12 +27,12 @@ def main() -> None:
     from number_compiler.api.cli import main
     from number_compiler.sequences.antihydra import mahler_cf_reciprocal_tile as tile
 
-    calls = []
-    banks = []
-    paired = []
-    indexed = []
+    calls: list[int] = []
+    banks: list[int] = []
+    paired: list[int] = []
+    indexed: list[int] = []
     fused = hasattr(native, "indexed_pair")
-    opens = []
+    opens: list[tuple[int, int, int]] = []
     select = tile.reciprocal_row_interval
 
     def watch(q: int, t: int, width: int, start: int, count: int) -> int:

@@ -12,7 +12,9 @@ from number_compiler.resources.process_cache import clear_process_cache
 from number_compiler.sequences.comma.entry_decimal import grammar_locator_carry
 from number_compiler.sequences.comma.literal_query_cut import literal_query_cut
 from number_compiler.sequences.comma.native_tile_receiver import native_decimal_kernel
+from number_compiler.sequences.comma.packed_entry_band import RationalBandAction
 from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
+from number_compiler.sequences.comma.rational_entry_readout import RationalEntryCut
 from number_compiler.sequences.comma.source_cycle_store import SourceCycleLease
 
 
@@ -112,7 +114,7 @@ def check_case(index: int, value: int) -> dict[str, int]:
         assert counters["comma_decimal_affine_tile_hits"] == 1
         assert counters.get("comma_decimal_rational_threshold_reads", 0) == 0
         assert counters.get("comma_writer_completions", 0) == 0
-        assert owner._value is None
+        assert vars(owner)["_value"] is None
         return counters
     finally:
         owner.close()
@@ -159,8 +161,9 @@ def check_scope(boundary: int) -> None:
         assert outside.ledger.counters["comma_decimal_rational_refusals"] == 1
         assert "comma_decimal_rational_admissions" not in outside.ledger.counters
         assert inside.read_digit_band(0, 16) == literal_band(10**929 + 3, 0, 16)
-        assert inside._decimal_view is not None
-        object.__setattr__(inside._decimal_view, "beta", 4)
+        view: object = vars(inside)["_decimal_view"]
+        assert isinstance(view, RationalEntryCut)
+        object.__setattr__(view, "beta", 4)
         try:
             inside.read_digit_band(0, 16)
         except PermissionError:
@@ -212,7 +215,7 @@ def check_source_actions(cases: list[tuple[int, int]]) -> None:
                         expected, 64, 64
                     )
                     if ordinal == 1:
-                        assert owner._rational_band is None
+                        assert vars(owner)["_rational_band"] is None
                         assert (
                             owner.ledger.counters[
                                 "comma_decimal_rational_action_checks"
@@ -229,8 +232,8 @@ def check_source_actions(cases: list[tuple[int, int]]) -> None:
                             == 1
                         )
                         continue
-                    action = owner._rational_band
-                    assert action is not None
+                    action: object = vars(owner)["_rational_band"]
+                    assert isinstance(action, RationalBandAction)
                     assert action.transfer == 46 * 9876543212345678
                     assert tuple(action.read(64, 64)) == literal_band(expected, 64, 64)
                     with (
@@ -281,12 +284,12 @@ def check_adjacent_actions(indices: list[int], boundary: int) -> None:
         owner = RankFreeCommaTerm(index, shared_cache=False)
         try:
             assert owner.read_digit_band(64, 64) == literal_band(expected, 64, 64)
-            original = owner._rational_band
-            assert original is not None
+            original: object = vars(owner)["_rational_band"]
+            assert isinstance(original, RationalBandAction)
             if ordinal == 2:
                 assert owner.read_digit_band(80, 64) == literal_band(expected, 80, 64)
-                assert owner._rational_band is original
-                assert owner._rational_refusal == 80
+                assert vars(owner)["_rational_band"] is original
+                assert vars(owner)["_rational_refusal"] == 80
                 continue
             assert original.inlet == (23 if ordinal == 0 else 4)
             assert original.settled == 45
@@ -311,11 +314,11 @@ def check_adjacent_actions(indices: list[int], boundary: int) -> None:
                     )
             assert owner.ledger.counters["comma_decimal_rational_action_hits"] == 4
             assert owner.ledger.counters["comma_decimal_rational_action_builds"] == 5
-            assert owner._value is None
+            assert vars(owner)["_value"] is None
             foreign = RankFreeCommaTerm(index + 10, shared_cache=False)
             try:
                 foreign.read_digit_band(64, 64)
-                foreign._rational_band = owner._rational_band
+                vars(foreign)["_rational_band"] = vars(owner)["_rational_band"]
                 try:
                     foreign.read_digit_band(144, 64)
                 except PermissionError:
@@ -324,8 +327,8 @@ def check_adjacent_actions(indices: list[int], boundary: int) -> None:
                     raise AssertionError("foreign source preserved adjacent action")
             finally:
                 foreign.close()
-            final_action = owner._rational_band
-            assert final_action is not None
+            final_action: object = vars(owner)["_rational_band"]
+            assert isinstance(final_action, RationalBandAction)
             view = final_action.source
             object.__setattr__(view, "beta", view.beta + 1)
             try:

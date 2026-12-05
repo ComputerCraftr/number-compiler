@@ -69,7 +69,7 @@ def five_literal() -> tuple[tuple[int, ...], tuple[int, ...]]:
         + "1"
     )
     value = int(inlet[::-1])
-    shifts = []
+    shifts: list[int] = []
     for _ in range(142):
         odd = 5 * int(str(value)[::-1])
         shifts.append(len(str(value)) + 1 - len(str(odd)))
