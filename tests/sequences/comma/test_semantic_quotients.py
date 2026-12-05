@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import Literal
-
 import pytest
 
 from devtools.experiments.comma.comma_semantic_quotients import (
@@ -114,16 +112,12 @@ def test_fork_q15_sharing_requires_occurrence_rebase_for_q19_timing(
     assert cycle_transfer(*left).period != cycle_transfer(*right).period
 
 
-def _terminal(
-    kind: Literal["N", "Z"], a: int, residue: int, *, grouped: bool
-) -> tuple[str, int | None, int]:
-    for chart, move in chart_moves(kind, a, residue, grouped_near=grouped):
+def _literal_terminal(state: BoundaryState) -> tuple[int | None, int]:
+    for chart, move in chart_moves(
+        state.kind, state.a, state.exponent_residue, grouped_near=False
+    ):
         if move.next_chart is None:
-            return (
-                "landmine" if move.fork_a is None else "fork",
-                move.fork_a,
-                chart.delta,
-            )
+            return move.fork_a, chart.delta
     raise AssertionError("comma chart has no terminal event")
 
 
@@ -131,11 +125,23 @@ def _terminal(
 def test_future_graph_grouped_arithmetic_matches_literal_chart_for_every_state(
     future_graph: CommaFutureGraph,
 ) -> None:
-    assert len(future_graph.states) == 2 * 8 * PERIOD == 14_784
-    for state in future_graph.states:
-        assert _terminal(
-            state.kind, state.a, state.exponent_residue, grouped=True
-        ) == _terminal(state.kind, state.a, state.exponent_residue, grouped=False)
+    states = future_graph.states
+    assert len(states) == 2 * 8 * PERIOD == 14_784
+    for state, children, delta in zip(
+        states, future_graph.transitions, future_graph.exponent_deltas, strict=True
+    ):
+        fork, expected_delta = _literal_terminal(state)
+        assert delta == expected_delta
+        if fork is None:
+            assert children == (None, None)
+        else:
+            near, zero = children
+            assert near is not None and zero is not None
+            phase = (state.exponent_residue + expected_delta) % PERIOD
+            assert (states[near], states[zero]) == (
+                BoundaryState("N", fork, phase),
+                BoundaryState("Z", fork, phase),
+            )
 
 
 @pytest.mark.validation
