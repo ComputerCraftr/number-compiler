@@ -13,6 +13,7 @@ from number_compiler.sequences.antihydra.mahler_pow5_ordered_blocks import (
     Pow5OrderedBlock,
     Pow5OrderedBlockSource,
 )
+from tests.support.private_attributes import private_test_attribute
 
 
 def _multiply(left: tuple[int, ...], right: tuple[int, ...]) -> tuple[int, ...]:
@@ -122,7 +123,7 @@ def test_context_order_source_revocation_and_budget() -> None:
         finally:
             ledger.max_nodes = available
         action = block.context_action(((0, 1),), (2, 1, 1, 0))
-        original = action._product
+        original = private_test_attribute(action, "_product")
         object.__setattr__(action, "_product", (0, 0, 0, 0))
         try:
             with pytest.raises(ValueError, match="altered"):
@@ -166,7 +167,7 @@ def test_context_lifts_match_exact_products_for_many_source_intervals() -> None:
         assert block.coefficient_count == len(digits)
         for _ in range(200):
             lengths = [rng.randrange(1, 5) for _ in range(4)]
-            cuts = []
+            cuts: list[tuple[int, int]] = []
             offset = rng.randrange(3)
             for length in lengths:
                 cuts.append((offset, length))

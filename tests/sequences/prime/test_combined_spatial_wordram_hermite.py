@@ -34,6 +34,7 @@ from number_compiler.sequences.prime.successor_action_contracts import (
 from number_compiler.sequences.prime.successor_image_adapter import (
     PrimeSuccessorImageAdapter,
 )
+from tests.support.private_attributes import private_test_attribute
 
 FACTORS = (2, 3, 5, 7, 11, 13, 17, 19, 23, 29)
 
@@ -287,7 +288,7 @@ def test_powered_word_and_spatial_hermite_no_occurrence_replay() -> None:
         assert spatial_word_hermite(dag, 1, 1, word, N, 4 * N - 10, 1) == 6
         assert spatial_word_hermite(dag, 1, 1, word, N, 4 * N - 10, -1) == 2
         for n in range(1, 9):
-            raw = []
+            raw: list[int] = []
             c = 0
             for t in word * n + (0, 0):
                 raw.append(m.raw[c][t][1])
@@ -325,7 +326,7 @@ def test_explicit_public_native_and_small_macro_before_native(
         rank.cover(169)
         monkeypatch.setattr(balanced_count.BalancedCountOwner, "count", forbid)
         assert rank.count_prime_interval(2, 170) == 39
-        assert rank._balanced_owner is None
+        assert private_test_attribute(rank, "_balanced_owner") is None
 
 
 def test_distinct_hermite_cuts_share_the_authenticated_prefix(
