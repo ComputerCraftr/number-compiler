@@ -446,7 +446,9 @@ class AntihydraArithmeticImageWorkspace(MahlerRootReceiptOwner):
                     self.validate_source(source_id)
                     self.validate_action(action)
                     self.ledger.bump(_antihydra_keys.ANTIHYDRA_OPENING_BINARY_ACTIONS)
-                    self.ledger.bump(_antihydra_keys.ANTIHYDRA_OPENING_BINARY_TICKS, span)
+                    self.ledger.bump(
+                        _antihydra_keys.ANTIHYDRA_OPENING_BINARY_TICKS, span
+                    )
                     endpoint_d = endpoint - 1
                     odd_steps += int(span == 4)
                     delta += 2 * span - 3 * int(span == 4)
