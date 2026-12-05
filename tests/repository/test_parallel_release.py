@@ -23,7 +23,7 @@ from devtools.checks.test_run_evidence import (
 )
 from devtools.checks.validation_policy import PYTHON_MEMORY_BYTES
 from devtools.git_source import git_source
-from tests.repository.test_test_run_evidence import report, save
+from tests.support.release_evidence import EvidenceReport, save
 
 
 def test_partition_keeps_files_and_serial_order() -> None:
@@ -254,8 +254,10 @@ def test_worker_outputs_and_temporary_directories_are_private(tmp_path: Path) ->
         )
 
 
-def test_merged_release_is_bound_to_partition_results_and_guard(tmp_path: Path) -> None:
-    root, _, suite, nodes = report(tmp_path)
+def test_merged_release_is_bound_to_partition_results_and_guard(
+    tmp_path: Path, report: EvidenceReport
+) -> None:
+    root, _, suite, nodes = report
     junit = tmp_path / "all.xml"
     suite.set("time", "10.0")
     properties = suite.find("properties")
