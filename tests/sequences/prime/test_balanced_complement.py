@@ -8,6 +8,7 @@ from unittest.mock import patch
 import pytest
 
 from number_compiler.sequences.prime.select import PrimePrefixRank
+from tests.sequences.prime.support.hexadecimal_oracle import literal_hex_matrix
 
 
 def _layout(histogram: tuple[int, ...]) -> str:
@@ -24,19 +25,16 @@ def _layout(histogram: tuple[int, ...]) -> str:
     return "".join(format(d, "x") * n for d, n in reversed(runs))
 
 
-def _matrix(word: str) -> tuple[int, int, int, int]:
-    a, b, c, d = 1, 0, 0, 1
-    for x in word:
-        a, b, c, d = (a * int(x, 16) + b) % 25, a, (c * int(x, 16) + d) % 25, c
-    return a, b, c, d
-
-
 def _literal(
     prime: int, histogram: tuple[int, ...]
 ) -> tuple[tuple[int, ...], tuple[int, int, int, int], str]:
     word = format(prime * int(_layout(histogram), 16), "x")
     counts = Counter(word)
-    return tuple(counts[format(i, "x")] for i in range(16)), _matrix(word), word
+    return (
+        tuple(counts[format(i, "x")] for i in range(16)),
+        literal_hex_matrix(word, 25),
+        word,
+    )
 
 
 def _source() -> PrimePrefixRank:
@@ -121,7 +119,7 @@ def _common_period() -> int:
     periods: list[int] = []
     for digit in "0123456789abcdef":
         word = digit
-        while _matrix(word) != (1, 0, 0, 1):
+        while literal_hex_matrix(word, 25) != (1, 0, 0, 1):
             word += digit
             assert len(word) <= 100
         periods.append(len(word))

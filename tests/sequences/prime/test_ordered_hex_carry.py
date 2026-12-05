@@ -16,21 +16,13 @@ from number_compiler.sequences.prime.ordered_hex_carry import (
     _repeat_pair,  # pyright: ignore[reportPrivateUsage]
     carry_run_pair,
 )
+from tests.sequences.prime.support.hexadecimal_oracle import literal_hex_matrix
 
 
 def _source(*, max_stages: int = 4096) -> PrimeHexCarry:
     return PrimeHexCarry(
         max_states=131_072, max_work=1_000_000, max_stages=max_stages, paired=True
     )
-
-
-def _matrix(word: str, modulus: int) -> tuple[int, int, int, int]:
-    product = (1, 0, 0, 1)
-    for symbol in word:
-        digit = int(symbol, 16)
-        a, b, c, d = product
-        product = ((a * digit + b) % modulus, a, (c * digit + d) % modulus, c)
-    return product
 
 
 def test_all_512_authenticated_rows_match_literal_physical_multiplication() -> None:
@@ -51,11 +43,13 @@ def test_all_512_authenticated_rows_match_literal_physical_multiplication() -> N
             packet = row.packet()
             for modulus in (5, 25):
                 assert packet[f"matrices_mod{modulus}"] == tuple(
-                    _matrix(digits, modulus) for digits in expected
+                    literal_hex_matrix(digits, modulus) for digits in expected
                 )
             if prime == 61:
                 assert expected == ("452a896ed20122c3", "2a72a896eabe122c3")
-                assert row.matrices_mod25[1] != _matrix(row.swapped[::-1], 25)
+                assert row.matrices_mod25[1] != literal_hex_matrix(
+                    row.swapped[::-1], 25
+                )
         assert source.rows_computed == 512
         assert (
             source.input_digits,
@@ -121,7 +115,8 @@ def test_repeated_ordered_responses_keep_full_hex_digits() -> None:
             for width in (0, 1, 2, 17, 99, 101, 503):
                 result = _repeat_pair(first, second, width)
                 assert result == tuple(
-                    _matrix(format(digit, "x") * width, 25) for digit in (first, second)
+                    literal_hex_matrix(format(digit, "x") * width, 25)
+                    for digit in (first, second)
                 )
     _lift_powers.cache_clear()
     _repeat_pair(0, 15, 99)

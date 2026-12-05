@@ -1,6 +1,7 @@
 """Physical-zero and source-owner controls for the bounded carry window."""
 
 from collections import Counter
+from collections.abc import Callable
 from contextlib import closing
 from unittest.mock import patch
 
@@ -10,6 +11,7 @@ from number_compiler.arithmetic.contracts.block_effect import BlockContextBudget
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.prime.balanced_count import load_kernel
 from number_compiler.sequences.prime.ordered_hex_carry import PrimeHexCarry
+from tests.sequences.prime.support.hexadecimal_oracle import literal_hex_matrix
 
 
 def _literal(prime: int, histogram: tuple[int, ...]) -> tuple[int, ...]:
@@ -19,37 +21,43 @@ def _literal(prime: int, histogram: tuple[int, ...]) -> tuple[int, ...]:
     return tuple(counts[format(d, "x")] for d in range(16))
 
 
-def _matrix(word: str) -> tuple[int, int, int, int]:
-    a, b, c, d = 1, 0, 0, 1
-    for x in word:
-        a, b, c, d = (a * int(x, 16) + b) % 25, a, (c * int(x, 16) + d) % 25, c
-    return a, b, c, d
+NativeHexWindow = Callable[
+    [tuple[int, ...], tuple[int, ...], int], tuple[tuple[int, ...] | None, int, int]
+]
 
 
-@pytest.mark.validation
-def test_p17_p257_require_the_physical_zero_lane() -> None:
+@pytest.fixture
+def native_hex_window() -> NativeHexWindow:
     kernel = load_kernel()
     if kernel is None or not hasattr(kernel, "hex_window"):
         pytest.skip("optional native window unavailable")
+    return kernel.hex_window
+
+
+@pytest.mark.validation
+def test_p17_p257_require_the_physical_zero_lane(
+    native_hex_window: NativeHexWindow,
+) -> None:
     histogram: tuple[int, ...] = (0, 1) + (0,) * 14
     outputs: list[tuple[tuple[int, ...], tuple[tuple[int, int, int, int], ...]]] = []
     for prime, words in ((17, ("11", "bb")), (257, ("101", "b0b"))):
         assert (format(prime, "x"), format(prime * 11, "x")) == words
-        observed, work, bits = kernel.hex_window((prime,), histogram, 10_000)
+        observed, work, bits = native_hex_window((prime,), histogram, 10_000)
         assert observed is not None
         assert observed == _literal(prime, histogram)
         assert (work, bits) == (2, prime.bit_length())
-        outputs.append((observed, tuple(_matrix(word) for word in words)))
+        outputs.append(
+            (observed, tuple(literal_hex_matrix(word, 25) for word in words))
+        )
     assert outputs[0][0][1:] == outputs[1][0][1:]
     assert outputs[0][0][0] == 0 and outputs[1][0][0] == 1
     assert outputs[0][1] != outputs[1][1]
 
 
 @pytest.mark.validation
-def test_window_composes_exact_widths_and_rejects_bad_factors() -> None:
-    kernel = load_kernel()
-    if kernel is None or not hasattr(kernel, "hex_window"):
-        pytest.skip("optional native window unavailable")
+def test_window_composes_exact_widths_and_rejects_bad_factors(
+    native_hex_window: NativeHexWindow,
+) -> None:
     histogram: tuple[int, ...] = (0, 1) + (0,) * 14
     factors = (17, 257, 61, 241)
     expected_work = expected_bits = 0
@@ -58,12 +66,12 @@ def test_window_composes_exact_widths_and_rejects_bad_factors() -> None:
         expected_work += width + 1
         expected_bits += width * prime.bit_length()
         histogram = _literal(prime, histogram)
-    output, work, bits = kernel.hex_window(factors, (0, 1) + (0,) * 14, 10_000)
+    output, work, bits = native_hex_window(factors, (0, 1) + (0,) * 14, 10_000)
     assert (output, work, bits) == (histogram, expected_work, expected_bits)
-    assert kernel.hex_window((17, 257), (0, 1) + (0,) * 14, 2) == (None, 2, 5)
+    assert native_hex_window((17, 257), (0, 1) + (0,) * 14, 2) == (None, 2, 5)
     for bad_factors in ((3,), (True,), (), (7,) * 65):
         with pytest.raises((ValueError, OverflowError, NotImplementedError)):
-            kernel.hex_window(bad_factors, (0, 1) + (0,) * 14, 10_000)
+            native_hex_window(bad_factors, (0, 1) + (0,) * 14, 10_000)
 
 
 def _source(*, window: bool = False) -> PrimeHexCarry:
