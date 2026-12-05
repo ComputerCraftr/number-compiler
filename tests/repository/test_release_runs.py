@@ -769,7 +769,11 @@ def test_proof_selection_keeps_required_diagnostics_and_allows_explicit_audits(
         Session("Needed_Audit", Path("families/comma/audit/needed"), "HOL", (), ()),
         Session("Optional_Audit", Path("families/comma/audit/optional"), "HOL", (), ()),
     )
-    monkeypatch.setattr(isabelle_registry, "discover_sessions", lambda _: sessions)
+
+    def selected_sessions(_root: Path) -> tuple[Session, ...]:
+        return sessions
+
+    monkeypatch.setattr(isabelle_registry, "discover_sessions", selected_sessions)
     calls: list[tuple[str, ...]] = []
     inventory = ["HOL", "Needed_Audit", "Required"]
 

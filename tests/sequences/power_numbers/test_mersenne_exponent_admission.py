@@ -10,8 +10,8 @@ from number_compiler.sequences.power_numbers.admission import (
     admit_prime_exponent,
 )
 from number_compiler.sequences.power_numbers.certificate import (
-    _mersenne_depth_for_prime_exponent,
     mersenne_depth_certificate,
+    mersenne_depth_for_prime_exponent,
 )
 from number_compiler.sequences.power_numbers.terminal_threshold import (
     terminal_threshold_probe,
@@ -70,14 +70,14 @@ def test_theorem_checks_each_exponent_once_and_keeps_symbolic_factor(
 def test_prime_admission_rejects_foreign_and_mutated_sources() -> None:
     admission = admit_prime_exponent(5)
     assert admission is not None
-    assert _mersenne_depth_for_prime_exponent(admission, 5, 5).status == "prime"
+    assert mersenne_depth_for_prime_exponent(admission, 5, 5).status == "prime"
     with pytest.raises(ValueError, match="max_candidate_bits"):
-        _mersenne_depth_for_prime_exponent(admission, 5, 4)
+        mersenne_depth_for_prime_exponent(admission, 5, 4)
     for other in (PrimeExponentAdmission(5), replace(admission), True, None):
         with pytest.raises(ValueError, match="foreign or stale"):
-            _mersenne_depth_for_prime_exponent(other, 5, 5)  # type: ignore[arg-type]
+            mersenne_depth_for_prime_exponent(other, 5, 5)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="foreign or stale"):
-        _mersenne_depth_for_prime_exponent(admission, 13, 13)
+        mersenne_depth_for_prime_exponent(admission, 13, 13)
     with pytest.raises(ValueError, match="foreign or stale"):
         terminal_threshold_probe("mersenne", 13, _prime_admission=admission)
     with pytest.raises(ValueError, match="foreign or stale"):
@@ -86,7 +86,7 @@ def test_prime_admission_rejects_foreign_and_mutated_sources() -> None:
         SpecialTransverseWindow("mersenne", 13, 26, admission)
     object.__setattr__(admission, "exponent", 13)
     with pytest.raises(ValueError, match="foreign or stale"):
-        _mersenne_depth_for_prime_exponent(admission, 13, 13)
+        mersenne_depth_for_prime_exponent(admission, 13, 13)
 
 
 def test_public_window_still_independently_checks_exponent(

@@ -439,10 +439,10 @@ def mersenne_depth_certificate(
             "composite-exponent-factor",
             scalable_construction=True,
         )
-    return _mersenne_depth_for_prime_exponent(admission, p, max_candidate_bits)
+    return mersenne_depth_for_prime_exponent(admission, p, max_candidate_bits)
 
 
-def _mersenne_depth_for_prime_exponent(
+def mersenne_depth_for_prime_exponent(
     admission: PrimeExponentAdmission, exponent: int, max_candidate_bits: int
 ) -> SpecialDepthCertificateSummary:
     """Continue only with an issued admission for this exact source."""

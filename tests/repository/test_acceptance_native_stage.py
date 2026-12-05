@@ -174,7 +174,11 @@ def test_package_release_selects_and_verifies_exact_extensions(
     output = tmp_path / "output"
     output.mkdir()
     monkeypatch.setattr(package_release, "repository_root", lambda: root)
-    monkeypatch.setattr(package_release, "report_directory", lambda _name: output)
+
+    def temporary_report(_name: str) -> Path:
+        return output
+
+    monkeypatch.setattr(package_release, "report_directory", temporary_report)
     monkeypatch.setattr(
         package_release, "requested_extensions", lambda: ("_cf_continuant",)
     )

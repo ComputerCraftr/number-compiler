@@ -5,6 +5,7 @@ from collections.abc import Callable
 import pytest
 
 from number_compiler.arithmetic.carry import five_factor_cut as cuts
+from number_compiler.arithmetic.contracts.input_validation import is_object_tuple
 from tests.support.private_attributes import private_test_attribute
 
 
@@ -81,7 +82,7 @@ def test_combined_cut_reuses_unit_phase_at_distinct_decimal_widths(
     def counted(exponent: int, depth: int) -> tuple[int, int, int]:
         factorizations.append((exponent, depth))
         result = original(exponent, depth)
-        assert isinstance(result, tuple) and len(result) == 3
+        assert is_object_tuple(result) and len(result) == 3
         first, second, third = result
         assert (
             isinstance(first, int)

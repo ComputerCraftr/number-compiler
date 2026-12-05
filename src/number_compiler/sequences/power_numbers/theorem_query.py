@@ -522,8 +522,8 @@ def resolve_special_theorem(
         )
 
     from number_compiler.sequences.power_numbers.certificate import (
-        _mersenne_depth_for_prime_exponent,
         fermat_depth_certificate,
+        mersenne_depth_for_prime_exponent,
     )
 
     if family == "fermat":
@@ -536,7 +536,7 @@ def resolve_special_theorem(
     else:
         if prime_admission is None:
             raise AssertionError("Mersenne prime admission was not issued")
-        certificate = _mersenne_depth_for_prime_exponent(
+        certificate = mersenne_depth_for_prime_exponent(
             prime_admission, parameter, max_candidate_bits
         )
     guard = SpecialSourceGuard.from_certificate_status(

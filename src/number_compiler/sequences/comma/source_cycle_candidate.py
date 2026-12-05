@@ -80,8 +80,8 @@ def parse_source_cycle_candidate(payload: bytes) -> SourceCycleCandidate:
     keys: set[tuple[str, int, int]] = set()
     for raw in raw_rows:
         if (
-            type(raw) is not dict
-            or not is_object_dictionary(raw)
+            not is_object_dictionary(raw)
+            or type(raw) is not dict
             or frozenset(raw) != _ROW_FIELDS
         ):
             raise ValueError("source-cycle row shape changed")
