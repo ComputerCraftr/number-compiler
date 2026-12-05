@@ -423,6 +423,7 @@ class X15CarryMorphism:
         if type(places) is not int or not 1 <= places <= 4096:
             raise ValueError("Laurent projection width must be in 1..4096")
         reserve_bits(24 * (self.ticks + places + self.endpoint.bit_length() + 65))
+        self.require_issued()
         target = self.endpoint + 1
         return X15LaurentCarryInProjection.from_target(target, places)
 
@@ -494,6 +495,7 @@ class X15CarryMorphism:
                     + 96
                 )
             )
+            self.require_issued()
             mask = (1 << precision) - 1
             raw = (raw_phase.multiplier_at(precision) * (source & mask)) & mask
             chunk_mask = (1 << chunk_width) - 1
@@ -549,6 +551,11 @@ class X15CarryMorphism:
                 pass
 
             reserve_bits = already_reserved
+
+        def reserve_checked(bits: int) -> None:
+            reserve_bits(bits)
+            self.require_issued()
+
         frontier = compute_dyadic_borrow_frontier(
             raw_phase,
             self.integer_source if raw_source is None else raw_source,
@@ -556,7 +563,7 @@ class X15CarryMorphism:
             self.floor_correction,
             positions,
             chunk_width=chunk_width,
-            reserve_bits=reserve_bits,
+            reserve_bits=reserve_checked,
         )
         return frontier
 

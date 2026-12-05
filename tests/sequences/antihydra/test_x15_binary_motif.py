@@ -2,6 +2,7 @@
 
 from collections.abc import Generator
 from contextlib import contextmanager
+from fractions import Fraction
 from typing import NoReturn
 from unittest.mock import patch
 
@@ -21,6 +22,9 @@ from number_compiler.sequences.antihydra.arithmetic_images import (
 )
 from number_compiler.sequences.antihydra.mahler_carry_quotient import (
     issued_weighted_carry,
+)
+from number_compiler.sequences.antihydra.mahler_finite_safety import (
+    certify_finite_safety,
 )
 from number_compiler.sequences.antihydra.mahler_x15_source_morphism import (
     X15CarryMorphism,
@@ -192,3 +196,46 @@ def test_source_mutation_during_reservation_refuses_before_probe(
                 morphism.dyadic_borrow_frontier(
                     (position,), chunk_width=width, reserve_bits=mutate
                 )
+
+
+@pytest.mark.parametrize("width", (1, 7))
+def test_borrow_rejects_source_mutation_during_reservation(width: int) -> None:
+    with _issued(7) as (morphism, _scratch):
+        assert morphism.ticks == 1
+
+        def mutate(_bits: int) -> None:
+            object.__setattr__(
+                morphism, "floor_correction", morphism.floor_correction + 1
+            )
+
+        with patch.object(
+            owner,
+            "compute_dyadic_borrow_frontier",
+            wraps=dyadic_borrow_frontier,
+        ) as fallback:
+            with pytest.raises(ValueError, match="source owner"):
+                morphism.dyadic_borrow_frontier(
+                    (0,), chunk_width=width, reserve_bits=mutate
+                )
+        assert fallback.call_count == int(width > morphism.ticks)
+
+
+def test_laurent_projection_rejects_endpoint_mutation_during_reservation() -> None:
+    with _issued(8) as (morphism, _scratch):
+
+        def mutate(_bits: int) -> None:
+            object.__setattr__(morphism, "endpoint", 17)
+
+        with pytest.raises(ValueError, match="source owner"):
+            morphism.next_laurent_carry_projection(2, reserve_bits=mutate)
+
+
+def test_physical_integer_and_fractional_guards_remain_distinct() -> None:
+    with _issued(8) as (morphism, scratch):
+        assert (morphism.source, morphism.integer_source) == (7, 8)
+        assert morphism.endpoint == 11
+        result = certify_finite_safety(
+            morphism.source, Fraction(1, 3), 2, reserve_bits=scratch.require_bits
+        )
+        assert result["first_unsafe_tick"] == 2
+        assert result["integer_endpoint"] == 11
