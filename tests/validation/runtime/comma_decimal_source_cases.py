@@ -44,7 +44,7 @@ CASES = (
 
 def first_wrap_cases() -> tuple[tuple[int, int], ...]:
     """Literal fixed-leading Entry outputs at offsets from the first wrap."""
-    cases = []
+    cases: list[tuple[int, int]] = []
     for offset in (1, 2, 23, 10**250 + 23):
         periods, residual = divmod(offset, 10)
         increment = 460 * periods
