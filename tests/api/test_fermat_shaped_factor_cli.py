@@ -12,6 +12,7 @@ from number_compiler.api.sequence_compiler import CanonicalSequenceCompiler
 from number_compiler.projection.output_quotient import SpecialSourceGuard
 from number_compiler.sequences.power_numbers import certificate
 from number_compiler.sequences.power_numbers.theorem_query import with_etale_factor
+from tests.support.private_attributes import private_test_attribute
 
 
 @pytest.mark.parametrize(
@@ -60,7 +61,9 @@ def test_bounded_factor_reaches_primality_and_factor_demands(
 
 @pytest.mark.parametrize("index", [7, 8, 10, 13, 14])
 def test_shape_miss_preserves_exact_nonfactor_fallback(index: int) -> None:
-    assert certificate._bounded_fermat_factor(index) is None
+    bounded = private_test_attribute(certificate, "_bounded_fermat_factor")
+    assert callable(bounded)
+    assert bounded(index) is None
     fallback = certificate.fermat_depth_certificate(index)
     result = certificate.fermat_depth_certificate(index, collect_gcd_packet=True)
     assert result == fallback
@@ -111,7 +114,9 @@ def test_shape_search_uses_bounded_candidate_residues(
         return modular_pow(base, exponent, modulus)
 
     monkeypatch.setattr(certificate, "pow", observed, raising=False)
-    certificate._bounded_fermat_factor(index)
+    bounded = private_test_attribute(certificate, "_bounded_fermat_factor")
+    assert callable(bounded)
+    bounded(index)
     assert len(trials) == expected_trials
 
 
