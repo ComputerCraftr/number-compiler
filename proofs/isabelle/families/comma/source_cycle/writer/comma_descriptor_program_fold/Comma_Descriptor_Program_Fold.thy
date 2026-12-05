@@ -17,6 +17,14 @@ fun comma_sector_program_checked ::
     comma_near_program_checked f h germ near"
 | "comma_sector_program_checked phase source program = False"
 
+lemma comma_sector_program_checked_admitted:
+  assumes checked: "comma_sector_program_checked phase source program"
+  shows "comma_round_admitted source"
+  using checked
+  by (cases source; cases program)
+    (auto simp: comma_sector_program_checked.simps
+      comma_entry_program_checked_def comma_near_program_checked_def)
+
 text \<open>This is the producer/consumer boundary for phase-free Entry
 program reuse. A previously checked source chart and an equal local power
 residue issue the same immutable sector program at the new phase; the
@@ -136,7 +144,7 @@ qed
 
 ML \<open>
   val checked = @{thms comma_entry_program_reuse_fold_input comma_checked_sector_program_sound
-    comma_descriptor_program_fold_exact};
+    comma_descriptor_program_fold_exact comma_sector_program_checked_admitted};
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "Finite descriptor program fold"
     (Comma_Proof_Dependency_Audit.native_paths @ Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
 \<close>
