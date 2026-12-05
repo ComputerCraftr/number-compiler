@@ -83,51 +83,57 @@ def admit_source_strip(term: DoubleReverseTerm) -> None:
     first = background_end(digits, 4, len(digits) - 4)
     try:
         contact = admit_contact_source(
-            digits, phase, first, term._ledger, term._scratch_owner
+            digits, phase, first, term.resource_ledger, term.scratch_owner
         )
     except BlockContextBudgetExceeded:
         contact = None
     if contact is not None:
-        object.__setattr__(term._source, "padded_contact", contact)
-        term._ledger.bump(_policy_keys.REFLECTED_STRIP_CONTACT_ADMISSIONS)
+        object.__setattr__(term.source_record, "padded_contact", contact)
+        term.resource_ledger.bump(_policy_keys.REFLECTED_STRIP_CONTACT_ADMISSIONS)
         return
     try:
-        with term._ledger.reservation(term._scratch_owner, entries=16, nodes=384):
+        with term.resource_ledger.reservation(
+            term.scratch_owner, entries=16, nodes=384
+        ):
             front = issue_open_staircase(
                 digits,
                 phase,
                 first,
-                term._ledger,
-                term._scratch_owner,
+                term.resource_ledger,
+                term.scratch_owner,
                 source=term.seed,
             )
     except BlockContextBudgetExceeded:
         front = None
     if front is not None:
-        object.__setattr__(term._source, "open_staircase", front)
-        term._ledger.bump(_policy_keys.REFLECTED_STRIP_FRONT_SOURCE_DIGITS, first - 4)
-        term._ledger.bump(_policy_keys.REFLECTED_STRIP_FRONT_ADMISSIONS)
+        object.__setattr__(term.source_record, "open_staircase", front)
+        term.resource_ledger.bump(
+            _policy_keys.REFLECTED_STRIP_FRONT_SOURCE_DIGITS, first - 4
+        )
+        term.resource_ledger.bump(_policy_keys.REFLECTED_STRIP_FRONT_ADMISSIONS)
         return
-    staircase = admit_staircase_slice(digits, 4, len(digits) - 4, phase, term._ledger)
+    staircase = admit_staircase_slice(
+        digits, 4, len(digits) - 4, phase, term.resource_ledger
+    )
     if staircase is not None:
-        object.__setattr__(term._source, "staircase", staircase)
-        term._ledger.bump(_policy_keys.REFLECTED_STRIP_STAIRCASE_ADMISSIONS)
+        object.__setattr__(term.source_record, "staircase", staircase)
+        term.resource_ledger.bump(_policy_keys.REFLECTED_STRIP_STAIRCASE_ADMISSIONS)
         return
     try:
         result = analyze_translating_strip(
-            term._arena,
-            term._source.root,
+            term.source_arena,
+            term.source_record.root,
             2,
             3,
             len(digits) - 3,
-            term._ledger,
-            term._scratch_owner,
+            term.resource_ledger,
+            term.scratch_owner,
         )
     except BlockContextBudgetExceeded:
-        term._ledger.bump(_policy_keys.REFLECTED_STRIP_GUARD_BUDGET_REFUSALS)
+        term.resource_ledger.bump(_policy_keys.REFLECTED_STRIP_GUARD_BUDGET_REFUSALS)
         return
     if result.translates:
-        object.__setattr__(term._source, "translating_phase", phase)
+        object.__setattr__(term.source_record, "translating_phase", phase)
     elif result.first_bad is not None and result.last_bad is not None:
         from .defect_source import issue_defect_edge
 
@@ -135,7 +141,7 @@ def admit_source_strip(term: DoubleReverseTerm) -> None:
             term, phase, result.first_bad + 3, result.last_bad + 3
         )
         if receipt is not None:
-            object.__setattr__(term._source, "defect_edge", receipt)
+            object.__setattr__(term.source_record, "defect_edge", receipt)
 
 
 def certified_power_strip(
@@ -176,9 +182,9 @@ def translated_power_tile(
 def _source_cut(
     term: DoubleReverseTerm, start: int, count: int
 ) -> tuple[int, int, tuple[int, ...], bool] | None:
-    phase = term._source.translating_phase
+    phase = term.source_record.translating_phase
     if phase is None:
-        receipt = term._source.defect_edge
+        receipt = term.source_record.defect_edge
         if receipt is None:
             return None
         phase, low, width, pair = receipt
@@ -191,7 +197,7 @@ def _source_cut(
     source_width = len(term.source_digits)
     left, right = growth_ports(phase, pairs)
     width = source_width + left + right
-    if term._adapter.width_bits(width) > term.max_state_bits:
+    if term.source_adapter.width_bits(width) > term.max_state_bits:
         return None
     # The checked C0 growth ports locate the final physical LSD in the
     # original MSD chart. The translated coefficient is h columns farther
@@ -224,7 +230,7 @@ def translated_stencil(
     if result is None:
         return None
     phase, width, (digit,), defect = result
-    term._ledger.bump(
+    term.resource_ledger.bump(
         _policy_keys.REFLECTED_STRIP_DEFECT_HITS
         if defect
         else _policy_keys.REFLECTED_STRIP_DIGIT_HITS
@@ -235,7 +241,9 @@ def translated_stencil(
 def _issued_stencil(
     term: DoubleReverseTerm, position: int, phase: int, width: int, digit: int
 ) -> PointedDigitStencil:
-    source = term._adapter.temporal_hashlife.scoped_handle(term._source.root)
+    source = term.source_adapter.temporal_hashlife.scoped_handle(
+        term.source_record.root
+    )
     return PointedDigitStencil(
         source,
         term.generation // 2,
@@ -257,44 +265,44 @@ def translated_band(
     protected = _padded_source_cut(term, start, count)
     if protected is not None:
         _, _, digits = protected
-        term._adapter.temporal_hashlife.scoped_handle(term._source.root)
+        term.source_adapter.temporal_hashlife.scoped_handle(term.source_record.root)
         _record_padded_hit(term, band=True)
-        term._ledger.bump(_policy_keys.REFLECTED_STRIP_BAND_DIGITS, count)
+        term.resource_ledger.bump(_policy_keys.REFLECTED_STRIP_BAND_DIGITS, count)
         return digits
     result = _source_cut(term, start, count)
     if result is None:
         return None
     _, _, digits, defect = result
-    term._adapter.temporal_hashlife.scoped_handle(term._source.root)
-    term._ledger.bump(
+    term.source_adapter.temporal_hashlife.scoped_handle(term.source_record.root)
+    term.resource_ledger.bump(
         _policy_keys.REFLECTED_STRIP_DEFECT_BAND_HITS
         if defect
         else _policy_keys.REFLECTED_STRIP_BAND_HITS
     )
-    term._ledger.bump(_policy_keys.REFLECTED_STRIP_BAND_DIGITS, count)
+    term.resource_ledger.bump(_policy_keys.REFLECTED_STRIP_BAND_DIGITS, count)
     return digits
 
 
 def _record_padded_hit(term: DoubleReverseTerm, *, band: bool) -> None:
-    if term._source.padded_contact is not None:
+    if term.source_record.padded_contact is not None:
         digit_key = _policy_keys.REFLECTED_STRIP_CONTACT_DIGIT_HITS
         band_key = _policy_keys.REFLECTED_STRIP_CONTACT_BAND_HITS
-    elif term._source.open_staircase is not None:
+    elif term.source_record.open_staircase is not None:
         digit_key = _policy_keys.REFLECTED_STRIP_FRONT_DIGIT_HITS
         band_key = _policy_keys.REFLECTED_STRIP_FRONT_BAND_HITS
     else:
         digit_key = _policy_keys.REFLECTED_STRIP_STAIRCASE_DIGIT_HITS
         band_key = _policy_keys.REFLECTED_STRIP_STAIRCASE_BAND_HITS
-    term._ledger.bump(band_key if band else digit_key)
+    term.resource_ledger.bump(band_key if band else digit_key)
 
 
 def _padded_source_cut(
     term: DoubleReverseTerm, start: int, count: int
 ) -> tuple[int, int, tuple[int, ...]] | None:
     source = (
-        term._source.padded_contact
-        or term._source.open_staircase
-        or term._source.staircase
+        term.source_record.padded_contact
+        or term.source_record.open_staircase
+        or term.source_record.staircase
     )
     if source is None:
         return None
@@ -309,7 +317,7 @@ def _padded_source_cut(
     if (
         raw - 2 * pairs < 4
         or raw + count > before - 4
-        or term._adapter.width_bits(width) > term.max_state_bits
+        or term.source_adapter.width_bits(width) > term.max_state_bits
     ):
         return None
     work = (
@@ -317,13 +325,15 @@ def _padded_source_cut(
     ) + count
     digits: tuple[int, ...] | None
     try:
-        with term._ledger.reservation(term._scratch_owner, entries=work, nodes=work):
+        with term.resource_ledger.reservation(
+            term.scratch_owner, entries=work, nodes=work
+        ):
             if isinstance(source, PaddedContactSource):
-                digits = padded_band(source, pairs, raw, count, term._ledger)
+                digits = padded_band(source, pairs, raw, count, term.resource_ledger)
             elif isinstance(source, DoubleOpenStaircase):
-                digits = source.read(pairs, raw, count, term._ledger)
+                digits = source.read(pairs, raw, count, term.resource_ledger)
             else:
-                digits = staircase_band(source, pairs, raw, count, term._ledger)
+                digits = staircase_band(source, pairs, raw, count, term.resource_ledger)
     except BlockContextBudgetExceeded:
         return None
     if digits is None:
