@@ -351,8 +351,7 @@ struct
                         (@{thm comma_sector_rows_filter_nonzero_refines} OF [raw])
                       val whole_row_conv = Conv.arg_conv
                         (Conv.combination_conv
-                          (Conv.fun_conv (Conv.arg_conv
-                            (Conv.rewr_conv scope_equation)))
+                          (Conv.arg_conv (Conv.rewr_conv scope_equation))
                           restrict_filter_conv)
                       val converted = certify (Conv.fconv_rule whole_row_conv filtered)
                     in branch_result converted end
