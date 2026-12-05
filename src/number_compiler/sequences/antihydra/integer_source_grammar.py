@@ -233,6 +233,7 @@ def opening_odd_run_value(
             if q != 2 or arena.nodes[centered].length + 2 - q > precision:
                 raise ArithmeticError("opening source lost its exact odd-run guard")
             requested = returns - 2
-            return (projected.unit << (q - requested)) * 3 ** (requested - 1) + 1
+            gain = 3 if requested == 2 else 1
+            return (projected.unit << (q - requested)) * gain + 1
         finally:
             arena.clear()
