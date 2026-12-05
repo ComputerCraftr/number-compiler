@@ -107,6 +107,7 @@ def test_larger_band_does_not_acquire_prime_labels() -> None:
     with closing(
         PrimePrefixRank(max_states=100_000, max_work=1_000_000, max_stages=4096)
     ) as rank:
+        retained = rank.dag.ledger.nodes
         with patch.object(
             rank.dag, "factor_at", side_effect=AssertionError("factor scan")
         ):
@@ -115,6 +116,9 @@ def test_larger_band_does_not_acquire_prime_labels() -> None:
                 assert band.first_label() == primes[0]
                 assert band.last_label() == primes[-1]
                 assert rank.dag.factor_count == 1
+            assert rank.dag.ledger.nodes == retained
+            with pytest.raises(ValueError, match="closed"):
+                band.endpoint()
 
 
 @pytest.mark.parametrize(("lower", "upper"), [(8, 10), (8, 16), (31, 62), (100, 200)])

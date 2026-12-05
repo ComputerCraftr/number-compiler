@@ -153,7 +153,13 @@ class BalancedValleyBand:
                 if lower == upper
                 else _fresh(rank, lower, upper, _primorial(rank, lower))
             )
-            self._binding = (histogram, lower, upper, center, self._product)
+            self._binding: tuple[tuple[int, ...], int, int, int, int] | None = (
+                histogram,
+                lower,
+                upper,
+                center,
+                self._product,
+            )
         except BaseException:
             self._reservation.close()
             rank.ledger.mark_disposed(self._owner)
@@ -313,6 +319,14 @@ class BalancedValleyBand:
             self._reservation.close()
             self._rank.ledger.mark_disposed(self._owner)
             self._closed = True
+            self._binding = None
+            self._histogram = ()
+            self._product = 1
+            self._inert = self._split = None
+            self._branch_binding = (None, None)
+            self._first.clear()
+            self._last.clear()
+            self._label_binding = ((), ())
 
     def __enter__(self) -> Self:
         self._check()
