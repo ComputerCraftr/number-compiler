@@ -113,7 +113,11 @@ def test_unknown_factor_cache_does_not_mask_a_later_proof(
 
     compiler = CanonicalSequenceCompiler()
     with monkeypatch.context() as absent:
-        absent.setattr(mersenne_character, "issued_mersenne_character", lambda _: None)
+
+        def unavailable(_value: object) -> None:
+            return None
+
+        absent.setattr(mersenne_character, "issued_mersenne_character", unavailable)
         result = compiler.resolve_special_theorem(
             "mersenne",
             11,

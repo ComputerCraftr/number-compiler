@@ -13,7 +13,9 @@ from number_compiler.sequences.comma import source_cycle_store
 def test_missing_source_cycle_registry_fails_closed(
     index: int, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(source_cycle_store, "_CYCLE_RELEASES", MappingProxyType({}))
+    monkeypatch.setattr(
+        source_cycle_store, "_CYCLE_RELEASES", MappingProxyType(dict[str, object]())
+    )
     assert main(["a367620", "--nth", str(index), "--format", "json"]) == 3
     payload = json.loads(capsys.readouterr().out)
     assert payload["value"] is None

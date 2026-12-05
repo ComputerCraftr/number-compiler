@@ -29,7 +29,9 @@ def test_source_cycle_missing_approval_does_not_open_asset(
     def forbidden(_: str) -> None:
         raise AssertionError("unregistered source cycle opened package data")
 
-    monkeypatch.setattr(source_cycle_store, "_CYCLE_RELEASES", MappingProxyType({}))
+    monkeypatch.setattr(
+        source_cycle_store, "_CYCLE_RELEASES", MappingProxyType(dict[str, object]())
+    )
     monkeypatch.setattr(source_cycle_store, "files", forbidden)
     with pytest.raises(PermissionError, match="no kernel-admitted"):
         source_cycle_store.load_registered_source_cycle(charge_work=_ignore_charge)
