@@ -189,6 +189,7 @@ def test_settled_mod25_source_cuts_and_guard() -> None:
             Pow5DigitReceiver.settled_mod25_period(*arguments)
 
 
+@pytest.mark.validation
 def test_native_settled_half_sheet_matches_literal_prefixes() -> None:
     from number_compiler.kernels import native_continuant_module
 

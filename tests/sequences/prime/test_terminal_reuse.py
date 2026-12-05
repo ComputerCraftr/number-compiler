@@ -11,9 +11,12 @@ import pytest
 from number_compiler.sequences.prime import balanced_count
 from number_compiler.sequences.prime.select import PrimePrefixRank
 
-pytestmark = pytest.mark.skipif(
-    not balanced_count.available(), reason="native prime extension absent"
-)
+pytestmark = [
+    pytest.mark.validation,
+    pytest.mark.skipif(
+        not balanced_count.available(), reason="native prime extension absent"
+    ),
+]
 PREFIX = "prime_balanced_"
 
 

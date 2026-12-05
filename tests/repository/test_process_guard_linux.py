@@ -119,6 +119,7 @@ def test_transient_memory_read_race_discards_exited_identity(
     assert process_guard.read_member_footprint(member, temporarily_unavailable) == 0
 
 
+@pytest.mark.validation
 @pytest.mark.skipif(sys.platform != "linux", reason="Linux subreaper and procfs")
 @pytest.mark.parametrize(
     ("tail", "outcome", "returncode"),
@@ -165,6 +166,7 @@ def test_isabelle_reaps_a_worker_orphaned_before_first_sample(
     assert worker not in original_snapshot()
 
 
+@pytest.mark.validation
 @pytest.mark.skipif(sys.platform != "linux", reason="Linux subreaper")
 def test_isabelle_containment_reports_the_command_status(tmp_path: Path) -> None:
     executable = tmp_path / "isabelle"

@@ -349,7 +349,10 @@ beside their subsystem tests carry the `validation` marker. Small correctness,
 ownership, budget, identity, poison-route and checker-fixture regressions remain
 in the unit suite. Classification changes selection, not test assertions,
 fixtures, parameter values, watchdogs or runtime budgets. New long workloads must
-declare their validation role; a failing unit test is not moved merely to hide it.
+declare their validation role. A failing unit test is not moved merely to hide it.
+Tests that require a native extension or a specific operating system run in release
+validation. Portable refusal and
+fallback cases remain in unit coverage.
 
 The default release plan runs up to twelve independent pytest processes. The
 launcher caps that number by available CPU and memory, with 512 MiB of planning

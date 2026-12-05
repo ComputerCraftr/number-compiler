@@ -12,6 +12,8 @@ import pytest
 from devtools.checks.installed_environment import installed_environment
 from tests.support.installed_wheel_fixture import console_command
 
+pytestmark = pytest.mark.validation
+
 
 def _field(
     seed: int,

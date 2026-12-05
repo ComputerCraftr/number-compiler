@@ -55,6 +55,7 @@ def context(
     )
 
 
+@pytest.mark.validation
 @native
 @pytest.mark.parametrize("hybrid", (False, True))
 def test_random_nonmonotone_cuts_and_reuse(hybrid: bool) -> None:
@@ -88,6 +89,7 @@ def test_random_nonmonotone_cuts_and_reuse(hybrid: bool) -> None:
     assert rank.dag.ledger.entries == rank.dag.ledger.nodes == 0
 
 
+@pytest.mark.validation
 @native
 def test_broad_count_and_fixed_wheel_seams(monkeypatch: pytest.MonkeyPatch) -> None:
     def forbidden(*args: object, **kwargs: object) -> None:
@@ -103,6 +105,7 @@ def test_broad_count_and_fixed_wheel_seams(monkeypatch: pytest.MonkeyPatch) -> N
         assert rank.dag.factor_count == 1
 
 
+@pytest.mark.validation
 @native
 @pytest.mark.parametrize("hybrid", (False, True))
 def test_budget_exact_boundary_and_disposal(hybrid: bool) -> None:
@@ -132,6 +135,7 @@ def test_budget_exact_boundary_and_disposal(hybrid: bool) -> None:
         assert refusal.dag.ledger.entries == refusal.dag.ledger.nodes == 0
 
 
+@pytest.mark.validation
 @native
 @pytest.mark.parametrize(
     "start,index,expected",
@@ -169,6 +173,7 @@ def test_actual_selector_both_modes(start: int, index: int, expected: int) -> No
     assert pc["prime_balanced_profile_hits"] > 0
 
 
+@pytest.mark.validation
 @native
 def test_public_balanced_millionth_and_cli_modes(
     capsys: pytest.CaptureFixture[str],
@@ -258,6 +263,7 @@ def test_auto_domain_boundary_keeps_legacy_dispatch(
         assert calls[-1] is False
 
 
+@pytest.mark.validation
 @native
 @pytest.mark.parametrize(
     "start,index,expected",
@@ -280,6 +286,7 @@ def test_auto_uses_budgeted_balanced_owner(
     assert metrics.projection_work <= 1_000_000
 
 
+@pytest.mark.validation
 @native
 def test_no_fallback_after_explicit_domain_refusal() -> None:
     with closing(context()) as rank:
@@ -288,6 +295,7 @@ def test_no_fallback_after_explicit_domain_refusal() -> None:
         assert rank.dag.factor_count == 1
 
 
+@pytest.mark.validation
 @native
 def test_native_work_is_separate_from_successor_scheduler() -> None:
     value, metrics = nth_prime_at_or_after(2, 10_000, count_mode="balanced")

@@ -21,6 +21,7 @@ def _method(name: str) -> Callable[..., tuple[int, int, int, int, int, int, int]
     return cast(Callable[..., tuple[int, int, int, int, int, int, int]], method)
 
 
+@pytest.mark.validation
 def test_batch_exact_guards() -> None:
     f = _method("fractional_batch")
     rng = Random(88)
@@ -58,6 +59,7 @@ def test_batch_exact_guards() -> None:
             f(*args)
 
 
+@pytest.mark.validation
 def test_batch_rational_recenter() -> None:
     f = _method("fractional_batch")
     rng = Random(17)
@@ -76,6 +78,7 @@ def test_batch_rational_recenter() -> None:
         assert got == ref
 
 
+@pytest.mark.validation
 def test_batch_actual_consumer(monkeypatch: pytest.MonkeyPatch) -> None:
     _method("fractional_batch")
     for k in ("DYADIC", "RECIPROCAL", "CONTINUANT", "PREPARED_PREFIX"):
@@ -109,6 +112,7 @@ def test_batch_actual_consumer(monkeypatch: pytest.MonkeyPatch) -> None:
                     assert got["coefficient_count"] == min(cap, 540)
 
 
+@pytest.mark.validation
 def test_reciprocal_cursor_reuses_partial_guard_before_recenter(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -136,7 +140,6 @@ def test_reciprocal_cursor_reuses_partial_guard_before_recenter(
 
 
 def test_batch_missing_native_method(monkeypatch: pytest.MonkeyPatch) -> None:
-    _method("fractional_batch")
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_DYADIC", "1")
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_BATCH", "0")
     ref = cf.continued_fraction_cylinder(4096, 540, ledger=ResourceLedger())
@@ -145,6 +148,7 @@ def test_batch_missing_native_method(monkeypatch: pytest.MonkeyPatch) -> None:
     assert cf.continued_fraction_cylinder(4096, 540, ledger=ResourceLedger()) == ref
 
 
+@pytest.mark.validation
 def test_batch_interruption_releases_source(monkeypatch: pytest.MonkeyPatch) -> None:
     _method("fractional_batch")
     for k in ("DYADIC", "RECIPROCAL", "CONTINUANT", "PREFIX_CURSOR", "BATCH"):

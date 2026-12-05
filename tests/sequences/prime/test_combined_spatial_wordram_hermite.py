@@ -309,6 +309,7 @@ def test_powered_word_and_spatial_hermite_no_occurrence_replay() -> None:
 @pytest.mark.skipif(
     not balanced_count.available(), reason="native prime extension absent"
 )
+@pytest.mark.validation
 def test_explicit_public_native_and_small_macro_before_native(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
