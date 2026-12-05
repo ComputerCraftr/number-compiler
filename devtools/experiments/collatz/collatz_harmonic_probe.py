@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections.abc import Sequence
 from itertools import product
 
 from devtools.experiments.collatz.collatz_harmonic_ports import (
@@ -30,7 +31,7 @@ from number_compiler.sequences.collatz.carry_boundary.raw_field import (
 )
 
 
-def spatial() -> dict[str, object]:
+def spatial(max_length: int = 8) -> dict[str, object]:
     leaves: tuple[Action, ...] = tuple(Action.digit(d) for d in (0, 21, 22, 42, 43))
     initial = Action.identity()
     current: dict[tuple[WireResponse, WireResponse], Action] = {
@@ -41,7 +42,7 @@ def spatial() -> dict[str, object]:
     witnesses: dict[tuple[WireResponse, WireResponse], tuple[int, ...]] = {
         Action.identity().response_key: ()
     }
-    for _ in range(1, 9):
+    for _ in range(max_length):
         following: dict[tuple[WireResponse, WireResponse], Action] = {}
         next_words: dict[tuple[WireResponse, WireResponse], tuple[int, ...]] = {}
         for key, before in current.items():
@@ -85,9 +86,14 @@ def spatial() -> dict[str, object]:
 def temporal(chunk: int) -> dict[str, object]:
     if not 0 <= chunk < 16:
         raise ValueError("sixteen-bit sweep uses sixteen fixed chunks")
+    sources = range(4096 * chunk + 1, 4096 * (chunk + 1), 2)
+    return {"chunk": chunk, **temporal_sources(sources)}
+
+
+def temporal_sources(sources: Sequence[int]) -> dict[str, object]:
     checked = empty = even_tails = 0
     phases: set[int] = set()
-    for n in range(4096 * chunk + 1, 4096 * (chunk + 1), 2):
+    for n in sources:
         digits = digits_lsd(n, 64)
         boundary = summarize_collatz_sentinel_boundaries(digits, base=64)
         q = boundary.length if boundary.all_sentinel else boundary.low_first_mismatch
@@ -107,8 +113,7 @@ def temporal(chunk: int) -> dict[str, object]:
         even_tails += int(m % 2 == 0)
         checked += 1
     return {
-        "chunk": chunk,
-        "sources": 2048,
+        "sources": len(sources),
         "nonempty_tails": checked,
         "empty_tails": empty,
         "even_normalized_tails": even_tails,

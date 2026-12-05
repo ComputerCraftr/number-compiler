@@ -1,4 +1,4 @@
-"""Exhaustive binary jet and spatial response evidence, explicitly opt-in."""
+"""Binary jet and spatial response controls with explicit extended sweeps."""
 
 import json
 from collections.abc import Callable
@@ -10,9 +10,32 @@ from devtools.experiments.collatz.collatz_harmonic_probe import (
     phase_normalization,
     spatial,
     temporal,
+    temporal_sources,
 )
 
 
+def test_harmonic_identities_cover_each_phase_and_sentinel_depth() -> None:
+    radix = 64
+    sentinel = 21
+    two_sentinels = sentinel * (1 + radix)
+    sources = (
+        *range(1, radix, 2),
+        sentinel + 2 * radix,
+        two_sentinels,
+        two_sentinels + 3 * radix**2,
+        (1 << 16) - 1,
+    )
+    assert temporal_sources(sources) == {
+        "sources": len(sources),
+        "nonempty_tails": len(sources) - 2,
+        "empty_tails": 2,
+        "even_normalized_tails": 1,
+        "phases": list(range(6)),
+    }
+
+
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 @pytest.mark.parametrize("chunk", range(16))
 def test_all_odd_sixteen_bit_harmonic_identities(
     chunk: int, record_testsuite_property: Callable[[str, object], None]
@@ -22,6 +45,12 @@ def test_all_odd_sixteen_bit_harmonic_identities(
     record_testsuite_property(f"collatz_temporal_chunk_{chunk}", json.dumps(result))
 
 
+def test_spatial_response_projection_composes_all_short_ports() -> None:
+    assert spatial(max_length=3)["length_counts"] == [5, 17, 53]
+
+
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_complete_spatial_response_projection(
     record_testsuite_property: Callable[[str, object], None],
 ) -> None:
