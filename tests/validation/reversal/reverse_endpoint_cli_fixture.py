@@ -10,13 +10,17 @@ def main() -> int:
     if route in ("cone", "packed_h"):
         from number_compiler.arithmetic.carry import reflected_h_power
 
-        vars(reflected_h_power)["_PACKED_H2_MIN_GENERATION"] = (
-            256 if route == "packed_h" else None
+        object.__setattr__(
+            reflected_h_power,
+            "_PACKED_H2_MIN_GENERATION",
+            256 if route == "packed_h" else None,
         )
     elif route in ("nibble", "bitplane"):
         from number_compiler.sequences.five_reverse import term
 
-        vars(term)["_BITPLANE_MIN_STEPS"] = 4096 if route == "bitplane" else None
+        object.__setattr__(
+            term, "_BITPLANE_MIN_STEPS", 4096 if route == "bitplane" else None
+        )
     else:
         raise ValueError("unknown reversal benchmark route")
     from number_compiler.api.cli import main as cli_main
