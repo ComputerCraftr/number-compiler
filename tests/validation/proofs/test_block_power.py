@@ -57,8 +57,12 @@ def test_block_power_exact_multibase_without_intermediate_generations(
     rng = random.Random(0xB10C196 + base * 9 + exponent)
     power = power_block_effect(base=base, exponent=exponent)
     source_samples = 8 if full_case else 2
+    seen_sources: set[tuple[int, ...]] = set()
     for _ in range(source_samples):
         source = symmetric_word(rng, base, rng.randint(1, 10))
+        if source in seen_sources:
+            continue
+        seen_sources.add(source)
         expected: tuple[int, ...] = source
         for _step in range(exponent):
             expected = reference_successor(expected, base)
