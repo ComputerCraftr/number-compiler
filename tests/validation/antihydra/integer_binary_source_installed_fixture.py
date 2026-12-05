@@ -13,7 +13,10 @@ from unittest.mock import patch
 
 from number_compiler.api.cli import main
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
-from number_compiler.arithmetic.contracts.input_validation import string_keyed_mapping
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_object_list,
+    string_keyed_mapping,
+)
 from number_compiler.hashlife.execution.dyadic_return_runs import RunArithmeticWorkspace
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.antihydra import integer_source_grammar
@@ -52,17 +55,19 @@ def _request(index: int, *, enabled: bool) -> dict[str, object]:
 
 
 def _family_work(packet: dict[str, object]) -> dict[str, object]:
-    info = packet["info"]
-    assert isinstance(info, dict)
-    metrics = info["metrics"]
-    assert isinstance(metrics, dict)
-    execution = metrics["execution_metrics"]
-    assert isinstance(execution, dict)
+    info = string_keyed_mapping(packet["info"])
+    assert info is not None
+    metrics = string_keyed_mapping(info["metrics"])
+    assert metrics is not None
+    execution = string_keyed_mapping(metrics["execution_metrics"])
+    assert execution is not None
     family_work = execution["family_work"]
-    assert isinstance(family_work, list)
-    return next(
-        row for row in family_work if row["counter_prefix"] == "antihydra_arithmetic"
-    )
+    assert is_object_list(family_work)
+    for raw in family_work:
+        row = string_keyed_mapping(raw)
+        if row is not None and row.get("counter_prefix") == "antihydra_arithmetic":
+            return dict(row)
+    raise AssertionError("Antihydra arithmetic work was not published")
 
 
 def _no_steps(_self: object, _source: int, width: int, _scratch: object) -> tuple[()]:
