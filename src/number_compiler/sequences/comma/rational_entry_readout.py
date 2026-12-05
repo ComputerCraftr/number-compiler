@@ -23,7 +23,6 @@ from number_compiler.sequences.comma.literal_query_cut import (
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
     from number_compiler.sequences.comma.source_sector_candidate import EntrySector
 
 
@@ -264,37 +263,6 @@ class RationalEntryCut:
         """Read normalized source digits when the inlet is already authenticated."""
         window = self._normalized_window(start, count, charge_work, charge_bits, report)
         return None if window is None else window[2]
-
-
-def read_wide_rational_band(
-    owner: RankFreeCommaTerm, view: RationalEntryCut, start: int, count: int
-) -> tuple[int, ...] | None:
-    """Read a demanded scalar band before opening any individual words."""
-    if not 16 < count <= MAX_RATIONAL_BAND_DIGITS:
-        return None
-    if owner._decimal_view is not view:
-        raise PermissionError("rational band has a foreign Entry source")
-    reservation = owner._decimal_reservation
-    if reservation is None:
-        raise PermissionError("comma rational band has no reservation")
-    nodes = 8 + 2 * count + 8 * ((view.operand_bits + 63) // 64)
-    try:
-        reservation.reserve(nodes=nodes)
-    except BlockContextBudgetExceeded:
-        return None
-    try:
-        digits = view.word(
-            start,
-            count,
-            charge_work=owner._charge,
-            charge_bits=owner._charge_bits,
-            report=owner.ledger.bump,
-        )
-        owner._validate_decimal_cut()
-        owner.ledger.bump(keys.COMMA_DECIMAL_RATIONAL_BAND_READS)
-        return digits
-    finally:
-        reservation.release(nodes=nodes)
 
 
 def admit_rational_entry(

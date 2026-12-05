@@ -34,22 +34,18 @@ from number_compiler.sequences.comma.cycle_entry_readout import (
 from number_compiler.sequences.comma.decimal_collar import DecimalCollar
 from number_compiler.sequences.comma.entry_decimal import EntryOffsetCut
 from number_compiler.sequences.comma.native_tile_receiver import (
-    NativeTileReceiver,
     NativeTileScratchRefusal,
     native_decimal_kernel,
     unpack_decimal_word,
 )
 from number_compiler.sequences.comma.packed_entry_band import (
     PackedEntryBand,
+    PackedEntryBandReceiver,
     RationalBandAction,
-    issued_entry_band,
     rational_action_digits,
-    read_entry_band,
-    read_rational_action,
 )
 from number_compiler.sequences.comma.rational_entry_readout import (
     RationalEntryCut,
-    read_wide_rational_band,
 )
 from number_compiler.sequences.comma.source_cycle_store import (
     SourceCycleLease,
@@ -111,7 +107,7 @@ def _decimal_coordinates(
     )
 
 
-class RankFreeCommaTerm(NativeTileReceiver):
+class RankFreeCommaTerm(PackedEntryBandReceiver):
     """One one-based source-20 query, with a revocable ledger-owned lease."""
 
     def __init__(
@@ -606,15 +602,15 @@ class RankFreeCommaTerm(NativeTileReceiver):
         with self._lock:
             view = self._decimal_readout(rational=True)
             packed = (
-                read_rational_action(self, view, start, count)
+                self._read_rational_action(view, start, count)
                 if isinstance(view, RationalEntryCut)
-                else read_entry_band(self, view, start, count)
+                else self._read_entry_band(view, start, count)
             )
             if packed is not None:
                 return packed
             kernel = native_decimal_kernel() if view is not None else None
             if kernel is None and isinstance(view, RationalEntryCut):
-                wide = read_wide_rational_band(self, view, start, count)
+                wide = self._read_wide_rational_band(view, start, count)
                 if wide is not None:
                     return wide
             if kernel is not None and view is not None:
@@ -780,7 +776,7 @@ class RankFreeCommaTerm(NativeTileReceiver):
                 return None
             try:
                 self._charge((width + 15) // 16)
-                band = issued_entry_band(self, view)
+                band = self._issued_entry_band(view)
                 if band is not None:
                     result = band.render()
                 elif isinstance(view, RationalEntryCut):
@@ -877,7 +873,7 @@ class RankFreeCommaTerm(NativeTileReceiver):
                         if current > peak:
                             self.ledger.bump(name, current - peak)
 
-                band = issued_entry_band(self, view)
+                band = self._issued_entry_band(view)
                 kernel = (
                     native_decimal_kernel()
                     if view is not None and band is None

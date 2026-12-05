@@ -43,8 +43,9 @@ def test_stream_and_render_fall_back_only_for_native_scratch() -> None:
     kernel = SimpleNamespace()
     try:
         with (
-            patch(
-                "number_compiler.sequences.comma.rankfree_query_owner.issued_entry_band",
+            patch.object(
+                RankFreeCommaTerm,
+                "_issued_entry_band",
                 return_value=None,
             ),
             patch(
@@ -78,8 +79,9 @@ def test_stream_preserves_lease_and_work_refusal(error: type[Exception]) -> None
     owner = _owner()
     try:
         with (
-            patch(
-                "number_compiler.sequences.comma.rankfree_query_owner.issued_entry_band",
+            patch.object(
+                RankFreeCommaTerm,
+                "_issued_entry_band",
                 return_value=None,
             ),
             patch(

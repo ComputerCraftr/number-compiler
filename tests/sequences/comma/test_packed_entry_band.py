@@ -11,7 +11,6 @@ from number_compiler.sequences.comma.cycle_entry_readout import (
 from number_compiler.sequences.comma.packed_entry_band import (
     PackedEntryBand,
     fixed_motif_carry,
-    issued_entry_band,
 )
 from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
 from tests.support.private_attributes import (
@@ -77,7 +76,7 @@ def test_entry_band_requires_one_source_and_unchanged_phase_and_seam() -> None:
         band = private_test_attribute(owner, "_entry_band")
         assert isinstance(band, PackedEntryBand) and band.carry == -1
         with pytest.raises(PermissionError, match="foreign Entry source"):
-            issued_entry_band(foreign, band.source)
+            foreign._issued_entry_band(band.source)
         set_private_test_attribute(foreign, "_entry_band", band)
         with pytest.raises(PermissionError, match="foreign Entry source"):
             foreign.digit(16)
