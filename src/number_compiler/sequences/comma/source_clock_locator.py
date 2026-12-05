@@ -31,7 +31,7 @@ from number_compiler.sequences.comma.source_sector_candidate import (
 Charge = Callable[[int], None]
 
 
-def _clock_sector(
+def clock_sector(
     sector: Sector, exponent: int, charge_work: Charge, charge_bits: Charge
 ) -> tuple[Fraction, Fraction]:
     """Separate one complete sector's source-scale and constant clock terms."""
@@ -86,7 +86,7 @@ def fold_round_clock(
             charge_work(2 + period.bit_length())
             if pow(10, exponent, period) != pow(10, exponent + 924, period):
                 raise ValueError("source-clock decimal phase does not repeat")
-        scale, constant_part = _clock_sector(sector, exponent, charge_work, charge_bits)
+        scale, constant_part = clock_sector(sector, exponent, charge_work, charge_bits)
         charge_bits(
             coefficient.numerator.bit_length()
             + coefficient.denominator.bit_length()
@@ -104,7 +104,7 @@ def fold_round_clock(
     return coefficient, constant, terminal
 
 
-def _check_fork(
+def check_fork(
     terminal: Sector, exponent: int, row: SourceCycleRow, charge_work: Charge
 ) -> None:
     """Check the selected physical fork from its bounded terminal collar."""
@@ -199,7 +199,7 @@ def source_clock_at_entry(
             if steps[-1].action != "Stop":
                 raise ValueError("source-clock first stop changed")
             row = SourceCycleRow("N", 2, 10, 0, 2, "N")
-            _check_fork(terminal, exponent, row, charge_work)
+            check_fork(terminal, exponent, row, charge_work)
             constant += 1
             source = ("Near", 1, 0, 1)
     source_cycle = cycle()
@@ -266,7 +266,7 @@ def source_clock_at_entry(
                 exponent += 1
                 coefficient /= 10
             else:
-                _check_fork(terminal, exponent, row, charge_work)
+                check_fork(terminal, exponent, row, charge_work)
                 constant += 1
                 source = (
                     ("Near", row.fork - 1, 0, 1)

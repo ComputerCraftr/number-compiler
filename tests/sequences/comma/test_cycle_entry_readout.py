@@ -19,6 +19,7 @@ from number_compiler.sequences.comma.cycle_entry_readout import (
 from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
 from number_compiler.sequences.comma.source_cycle_store import SourceCycleLease
 from tests.sequences.comma.support.entry_access import admitted_entry
+from tests.sequences.comma.support.powered_index_cases import clock_origin
 from tests.support.private_attributes import private_test_attribute
 
 
@@ -49,13 +50,7 @@ def test_compressed_entry_matches_normal_absolute_queries() -> None:
             charge_bits=charge_bits,
         )
         assert cut is not None
-        clock = cut.clock_receipt(charge_work=charge_work, charge_bits=charge_bits)
-        assert len(clock) == 5
-        base, _, _, scale, constant = clock
-        origin = Fraction(
-            base.numerator_scale * 10**929 + base.numerator_offset,
-            base.denominator,
-        )
+        origin, scale, constant = clock_origin(cut, charge_work, charge_bits)
         for cycles in range(3):
             if cycles:
                 origin += scale * 10 ** (929 + 924 * cycles) + constant

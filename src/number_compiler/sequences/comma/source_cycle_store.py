@@ -2,35 +2,22 @@
 
 from __future__ import annotations
 
-import json
-from collections.abc import Callable, Generator, Iterable, Mapping
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from hashlib import sha256
 from importlib.resources import files
-from importlib.resources.abc import Traversable
 from itertools import pairwise
-from os import SEEK_END, SEEK_SET
 from threading import RLock
 from types import MappingProxyType
-from typing import IO, Final, cast
+from typing import TYPE_CHECKING, Final, cast
 
-from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import (
     is_object_list,
     require_integer,
 )
 from number_compiler.resources.ledger import (
-    LedgerReservation,
-    OwnedMemo,
     ResourceLedger,
-)
-from number_compiler.resources.lifecycle import cleanup_all
-from number_compiler.resources.metric_keys import comma as keys
-from number_compiler.resources.process_cache import (
-    MISSING,
-    ProcessCache,
-    get_process_cache,
 )
 from number_compiler.sequences.comma.artifact_json import (
     MAX_CANDIDATE_BYTES,
@@ -43,6 +30,9 @@ from number_compiler.sequences.comma.cycle_entry_readout import (
     ScaledEntryOffset,
     source_cycle_entry_cut,
 )
+from number_compiler.sequences.comma.indexed_source_cycle import (
+    IndexedSourceCycle as IndexedSourceCycle,
+)
 from number_compiler.sequences.comma.kernel_admission import (
     KERNEL_RELEASE_SCOPE,
     KernelInstanceAdmission,
@@ -50,44 +40,32 @@ from number_compiler.sequences.comma.kernel_admission import (
 )
 from number_compiler.sequences.comma.rational_entry_readout import (
     RationalEntryCut,
-    admit_rational_entry,
 )
 from number_compiler.sequences.comma.source_cycle_candidate import (
     SourceCycleCandidate,
-    SourceCycleRow,
     parse_source_cycle_candidate,
-)
-from number_compiler.sequences.comma.source_cycle_file_revision import (
-    FileRevision,
-    file_revision,
-)
-from number_compiler.sequences.comma.source_cycle_index import (
-    INDEX_ASSET,
-    INDEX_DIRECTORY_OFFSET,
-    INDEX_SHA256,
-    MAX_INDEX_BYTES,
-    BlockSlice,
-    SourceCycleIndex,
-    decode_source_cycle_index,
 )
 from number_compiler.sequences.comma.source_descriptor_candidate import (
     DescriptorStep,
     Position,
-    Recipe,
     RoundRecipeCandidate,
-    SectorKey,
     SourceStopObservation,
     Visit,
-    parse_compact_round,
     parse_compact_round_recipes,
-    source20_cycle_cut_from_blocks,
     source20_cycle_nth_program_candidate,
 )
 from number_compiler.sequences.comma.source_sector_candidate import (
     DecimalSourceCut,
-    EntrySector,
     PhysicalFragment,
 )
+
+if TYPE_CHECKING:
+    from number_compiler.sequences.comma.compressed_index_source import (
+        GrammarEntryCut,
+        GrammarIndexQuery,
+    )
+    from number_compiler.sequences.comma.source_sector_candidate import SignedSourceCut
+    from number_compiler.sequences.comma.weighted_index_locator import WeightedClock
 
 SOURCE_CYCLE_ASSET: Final = "kernels/comma_source_cycle_v4.json"
 SOURCE_CYCLE_SESSION: Final = "Comma_Source_Cycle_Release"
@@ -124,7 +102,7 @@ _CYCLE_RELEASES: Final[Mapping[str, KernelInstanceAdmission]] = MappingProxyType
 _SMALL_PREFIX_EDGES = 1939
 _PREFIX_SCHEMA: Final[str] = "comma-source20-prefix-v1"
 _PRELUDE_OFFSETS = (3, 68, 79, 90, 27, 47)
-_PERIOD = 924
+SOURCE_PERIOD = 924
 WorkCharger = Callable[[int], None]
 Round = tuple[DescriptorStep, ...]
 CycleKey = tuple[str, int, int]
@@ -146,7 +124,7 @@ class _PrefixSector:
 
 
 @dataclass(frozen=True, slots=True)
-class _PrefixProgram:
+class PrefixProgram:
     startup: tuple[int, ...]
     sectors: tuple[_PrefixSector, ...]
 
@@ -186,7 +164,7 @@ class SourceCycleRelease:
     recipes: RoundRecipeCandidate
     descriptors: Mapping[CycleKey, tuple[Round, ...]]
     prelude: tuple[Round, ...]
-    prefix: _PrefixProgram
+    prefix: PrefixProgram
     artifact_sha256: str
 
     def nth(
@@ -258,7 +236,7 @@ def _record(value: object, fields: set[str], message: str) -> dict[str, object]:
     return record
 
 
-def parse_source20_prefix(value: object) -> _PrefixProgram:
+def parse_source20_prefix(value: object) -> PrefixProgram:
     record = _record(value, {"schema", "startup", "rows"}, "invalid source20 prefix")
     if record["schema"] != _PREFIX_SCHEMA:
         raise ValueError("unsupported source20 prefix schema")
@@ -327,7 +305,7 @@ def parse_source20_prefix(value: object) -> _PrefixProgram:
         elapsed += duration
     if expected_source != 100003 or elapsed != _SMALL_PREFIX_EDGES:
         raise ValueError("source20 prefix has a different endpoint or duration")
-    return _PrefixProgram(tuple(cast(list[int], initial)), tuple(sectors))
+    return PrefixProgram(tuple(cast(list[int], initial)), tuple(sectors))
 
 
 def _round_sequence(
@@ -357,7 +335,7 @@ def _round_sequence(
                 or next_chart[:3] != ("Entry", 1, 1)
             ):
                 raise ValueError("source-cycle release has a different crossing")
-            phase = (phase + 1) % _PERIOD
+            phase = (phase + 1) % SOURCE_PERIOD
             source = ("Entry", 1, 0, next_chart[3])
     return tuple(result)
 
@@ -441,354 +419,6 @@ def load_registered_source_cycle(*, charge_work: WorkCharger) -> SourceCycleRele
     return compiled
 
 
-_BLOCK_CACHE_VERSION: Final[str] = "comma-indexed-round-bytes-v1"
-_BLOCK_ISSUER = object()
-
-
-def _recipe_nodes(_key: SectorKey, item: Recipe) -> int:
-    recipe, programs = item
-    return (
-        1
-        + len(recipe)
-        + sum(
-            1
-            + len(program.germ_displacement)
-            + (
-                len(program.entry_displacement)
-                if isinstance(program, EntrySector)
-                else 0
-            )
-            for program in programs.values()
-        )
-    )
-
-
-class _IndexedSourceCycle:
-    """A single ledger's decoded action blocks and native export navigation."""
-
-    def __init__(
-        self,
-        ledger: ResourceLedger,
-        admission: KernelInstanceAdmission,
-        charge_work: WorkCharger,
-        shared_cache: bool,
-    ) -> None:
-        self.ledger = ledger
-        self.artifact_sha256 = admission.artifact_sha256
-        self._cache = get_process_cache() if shared_cache else None
-        self._generation = None if self._cache is None else self._cache.generation
-        root = files("number_compiler")
-        self._asset = root.joinpath(SOURCE_CYCLE_ASSET)
-        self._retained = LedgerReservation(
-            ledger, ledger.register("comma-source-cycle-index", "comma_query_artifact")
-        )
-        for counter in keys.INDEX_WORK_COUNTERS:
-            ledger.bump(counter, 0)
-        try:
-            self._index = self._admit_index(root.joinpath(INDEX_ASSET), charge_work)
-            with self._open_export() as reader:
-                self._require_export_size(reader)
-            self.require_active()
-            self._rounds: OwnedMemo[SectorKey, Recipe] = OwnedMemo(
-                ledger,
-                ledger.register("comma-source-cycle-rounds", "query_memo"),
-                node_cost=_recipe_nodes,
-            )
-        except BaseException:
-            self._retained.close()
-            raise
-        self._scratch = ledger.register("comma-source-cycle-decode", "observer-scratch")
-        self._cycle: SourceCycleCandidate | None = None
-        self._prefix: _PrefixProgram | None = None
-        self._closed = False
-
-    def _admit_index(self, path: Traversable, charge: WorkCharger) -> SourceCycleIndex:
-        try:
-            resource = path.open("rb")
-        except OSError as exc:
-            raise PermissionError("registered source-cycle index is missing") from exc
-        with resource as reader:
-            size = reader.seek(0, SEEK_END)
-            if not INDEX_DIRECTORY_OFFSET <= size <= MAX_INDEX_BYTES:
-                raise PermissionError("invalid registered source-cycle index size")
-            charge(1 + (size + 65535) // 65536)
-            self._retained.reserve(entries=1, nodes=16 + (size + 7) // 8)
-            reader.seek(0, SEEK_SET)
-            payload = reader.read(size + 1)
-        self.ledger.bump(keys.COMMA_INDEX_READ_BYTES, len(payload))
-        if len(payload) != size:
-            raise PermissionError(
-                "registered source-cycle index changed during admission"
-            )
-        return decode_source_cycle_index(payload, self.artifact_sha256)
-
-    def require_active(self) -> None:
-        if self._cache is not None and self._cache.generation != self._generation:
-            raise PermissionError("stale source-cycle lease after cache reset")
-
-    @property
-    def clock_cache(self) -> ProcessCache | None:
-        """Return this source owner's existing process cache."""
-        self.require_active()
-        return self._cache
-
-    def export_revision(self) -> FileRevision | None:
-        """Read the revision of the source's size-checked export."""
-        with self._open_export() as reader:
-            self._require_export_size(reader)
-            return file_revision(reader)
-
-    def clock_prefix(
-        self, index: int, charge_work: WorkCharger, charge_bits: WorkCharger
-    ) -> int:
-        return self._cut_prefix(index, None, charge_work, charge_bits)
-
-    def clock_round(self, key: SectorKey, charge_work: WorkCharger) -> Recipe:
-        return self._round(key, charge_work)
-
-    def clock_cycle(self, charge_work: WorkCharger) -> SourceCycleCandidate:
-        return self._load_cycle(charge_work)
-
-    def clock_rounds(
-        self, row: SourceCycleRow, position: Position, charge_work: WorkCharger
-    ) -> Iterable[Recipe]:
-        return self._rounds_for(row, position, charge_work)
-
-    def _open_export(self) -> IO[bytes]:
-        try:
-            return self._asset.open("rb")
-        except OSError as exc:
-            raise PermissionError(
-                "the registered source-cycle artifact is missing"
-            ) from exc
-
-    def _require_export_size(self, reader: IO[bytes]) -> None:
-        if reader.seek(0, SEEK_END) != self._index.export_size:
-            raise PermissionError("registered source-cycle export size changed")
-
-    def _read_verified(self, reader: IO[bytes], block: BlockSlice) -> bytes:
-        reader.seek(block.offset, SEEK_SET)
-        payload = reader.read(block.size)
-        self.ledger.bump(keys.COMMA_INDEX_BLOCK_READ_BYTES, len(payload))
-        if len(payload) != block.size or sha256(payload).digest() != block.digest:
-            raise PermissionError(
-                "demanded source-cycle block differs from its proof-bound digest"
-            )
-        return payload
-
-    def _read_shared(
-        self, reader: IO[bytes], block: BlockSlice, stamp: FileRevision
-    ) -> bytes:
-        cache = self._cache
-        if cache is None or not cache.enabled:
-            return self._read_verified(reader, block)
-        try:
-            lease = cache.acquire(
-                "comma-source-cycle-block",
-                _BLOCK_CACHE_VERSION,
-                (self.artifact_sha256, INDEX_SHA256, *stamp),
-            )
-        except BlockContextBudgetExceeded:
-            return self._read_verified(reader, block)
-        with lease:
-            key = (block.digest,)
-            stored = lease.get_issued(key, _BLOCK_ISSUER)
-            if stored is not MISSING:
-                if (
-                    type(stored) is not bytes
-                    or len(stored) != block.size
-                    or sha256(stored).digest() != block.digest
-                ):
-                    raise PermissionError(
-                        "shared source-cycle block lost its authenticated binding"
-                    )
-                self.ledger.bump(keys.COMMA_INDEX_SHARED_BLOCK_HITS)
-                return stored
-            payload = self._read_verified(reader, block)
-            if file_revision(reader) != stamp:
-                raise PermissionError(
-                    "source-cycle export changed during block admission"
-                )
-            try:
-                lease.put_issued(key, payload, _BLOCK_ISSUER)
-            except BlockContextBudgetExceeded:
-                pass
-            return payload
-
-    def _block(self, block: BlockSlice, charge: WorkCharger) -> bytes:
-        # The authenticated geometry bounds both wire size and parser nodes.
-        charge(block.json_nodes + 1 + (block.size + 65535) // 65536)
-        self.require_active()
-        with self._open_export() as reader:
-            self._require_export_size(reader)
-            stamp = file_revision(reader)
-            payload = (
-                self._read_verified(reader, block)
-                if stamp is None
-                else self._read_shared(reader, block, stamp)
-            )
-            if stamp is not None and file_revision(reader) != stamp:
-                raise PermissionError(
-                    "source-cycle export changed during block admission"
-                )
-        self.require_active()
-        return payload
-
-    def _load_cycle(self, charge: WorkCharger) -> SourceCycleCandidate:
-        if self._cycle is None:
-            block = self._index.cycle
-            with self.ledger.reservation(
-                self._scratch, nodes=block.json_nodes + 2 * ((block.size + 8) // 8)
-            ):
-                value = parse_source_cycle_candidate(self._block(block, charge) + b"\n")
-                self._retained.reserve(entries=1, nodes=1 + len(value.rows))
-                self._cycle = value
-                self.ledger.bump(keys.COMMA_INDEX_CYCLE_DECODES)
-        return self._cycle
-
-    def branch(
-        self, index: int, *, charge_work: WorkCharger, charge_bits: WorkCharger
-    ) -> int:
-        """Read the selected physical child at a one-based fork coordinate."""
-        index = require_integer(index, "comma fork index", 1)
-        cycle = self._load_cycle(charge_work)
-        charge_work(1)
-        charge_bits(index.bit_length())
-        position = (index - 1) % len(cycle.rows)
-        # The checked source-20 first fork selects the northern child at the
-        # authenticated cycle origin. Ordered adjacency ties each later
-        # selection to the next row, including the closing edge.
-        choice = (
-            cycle.rows[0].kind if position == 0 else cycle.rows[position - 1].selected
-        )
-        return 0 if choice == "N" else 1
-
-    def _cut_prefix(
-        self, index: int, visit: Visit | None, charge: WorkCharger, bits: WorkCharger
-    ) -> int:
-        if self._prefix is None:
-            block = self._index.prefix
-            with self.ledger.reservation(
-                self._scratch, nodes=block.json_nodes + (block.size + 7) // 8
-            ):
-                value = parse_source20_prefix(
-                    decode_future_candidate_json(self._block(block, charge))
-                )
-                nodes = len(value.startup) + sum(
-                    1 + len(row.displacements) for row in value.sectors
-                )
-                self._retained.reserve(entries=1, nodes=nodes)
-                self._prefix = value
-                self.ledger.bump(keys.COMMA_INDEX_PREFIX_DECODES)
-        return self._prefix.cut(index, charge, bits, visit)
-
-    def _round(self, key: SectorKey, charge: WorkCharger) -> Recipe:
-        charge(1)
-        found = self._rounds.get(key)
-        if found is not None:
-            self.ledger.bump(keys.COMMA_INDEX_ROUND_HITS)
-            return found
-        block = self._index.locate_round(key)
-        with self.ledger.reservation(
-            self._scratch, nodes=block.json_nodes + (block.size + 7) // 8
-        ):
-            raw: object = json.loads(self._block(block, charge))
-            decoded, recipe = parse_compact_round(raw)
-            if decoded != key:
-                raise PermissionError(
-                    "indexed action block has a different semantic source"
-                )
-            self._rounds[key] = recipe
-            self.ledger.bump(keys.COMMA_INDEX_ROUND_DECODES)
-            return recipe
-
-    def _rounds_for(
-        self, row: SourceCycleRow, source: Position, charge: WorkCharger
-    ) -> Iterable[Recipe]:
-        phase = row.phase
-        for number in range(row.crossings + 1):
-            recipe = self._round((phase, source), charge)
-            yield recipe
-            if number < row.crossings:
-                terminal = recipe[0][-1]
-                successor = terminal.successor
-                if (
-                    terminal.action != "Cross"
-                    or successor is None
-                    or successor[:3] != ("Entry", 1, 1)
-                ):
-                    raise ValueError("source-cycle release has a different crossing")
-                source = ("Entry", 1, 0, successor[3])
-                phase = (phase + 1) % _PERIOD
-
-    def select_cut(
-        self,
-        index: int,
-        *,
-        charge_work: WorkCharger,
-        charge_bits: WorkCharger,
-        spatial: bool,
-        visit: Visit | None = None,
-        observe_stop: Callable[[SourceStopObservation], None] | None = None,
-    ) -> DecimalSourceCut:
-        require_integer(index, "source20 literal index", 0)
-        return source20_cycle_cut_from_blocks(
-            index,
-            charge_work=charge_work,
-            charge_bits=charge_bits,
-            prefix_cut=lambda cut, visitor: self._cut_prefix(
-                cut, visitor, charge_work, charge_bits
-            ),
-            prelude=lambda number, source: self._round(
-                (5 + number, source), charge_work
-            ),
-            cycle=lambda: self._load_cycle(charge_work),
-            rounds_for=lambda row, source: self._rounds_for(row, source, charge_work),
-            visit=visit,
-            observe_stop=observe_stop,
-            spatial=spatial,
-        )
-
-    def select_rational_cut(
-        self, index: int, *, charge_work: WorkCharger, charge_bits: WorkCharger
-    ) -> RationalEntryCut | None:
-        from number_compiler.sequences.comma.source_clock_cache import (
-            issued_source_clock,
-        )
-
-        clock = issued_source_clock(
-            self,
-            repeat_action=False,
-            charge_work=charge_work,
-            charge_bits=charge_bits,
-        )
-        if len(clock) != 3:
-            raise ValueError("source-clock returned an unexpected cycle action")
-        weight, exponent, sector = clock
-        return admit_rational_entry(
-            index,
-            exponent,
-            sector,
-            weight.numerator_scale,
-            weight.numerator_offset,
-            weight.denominator,
-            charge_work=charge_work,
-            charge_bits=charge_bits,
-        )
-
-    def close(self) -> None:
-        if self._closed:
-            return
-        self._prefix = None
-        self._cycle = None
-        cleanup_all((self._rounds.dispose, self._retained.close))
-        self._closed = True
-
-
-# The same source owner is shared with its checked clock and Entry consumers.
-IndexedSourceCycle = _IndexedSourceCycle
-
-
 @dataclass(frozen=True, slots=True)
 class SourceCycleLease:
     """An installed query handle revoked with its ledger-owned store."""
@@ -848,6 +478,25 @@ class SourceCycleLease:
     ) -> RationalEntryCut | None:
         return self._store.rational_cut_lease(
             self, index, charge_work=charge_work, charge_bits=charge_bits
+        )
+
+    def require_weighted_clock(self) -> WeightedClock:
+        """Validate the published weighted source before a grammar read."""
+        with self.checked_index() as source:
+            return source.require_weighted_clock()
+
+    def grammar_cut(
+        self,
+        query: GrammarIndexQuery,
+        *,
+        charge_work: WorkCharger,
+        charge_bits: WorkCharger,
+    ) -> GrammarEntryCut | SignedSourceCut:
+        return self._store.grammar_cut_lease(
+            self,
+            query,
+            charge_work=charge_work,
+            charge_bits=charge_bits,
         )
 
     def cycle_entry_cut(
@@ -931,6 +580,24 @@ class SourceCycleStore:
                 spatial=spatial,
                 visit=visit,
                 observe_stop=observe_stop,
+            )
+            self._require(lease)
+            return result
+
+    def grammar_cut_lease(
+        self,
+        lease: SourceCycleLease,
+        query: GrammarIndexQuery,
+        *,
+        charge_work: WorkCharger,
+        charge_bits: WorkCharger,
+    ) -> GrammarEntryCut | SignedSourceCut:
+        with self._lock:
+            result = self._require(lease).select_grammar_cut(
+                lease,
+                query,
+                charge_work=charge_work,
+                charge_bits=charge_bits,
             )
             self._require(lease)
             return result

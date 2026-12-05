@@ -14,6 +14,7 @@ from number_compiler.resources.ledger import (
     ResourceLedger,
 )
 from number_compiler.resources.metric_keys import comma as comma_keys
+from number_compiler.sequences.comma.compressed_index_source import GrammarEntryCut
 from number_compiler.sequences.comma.decimal_collar import DecimalCollar
 from number_compiler.sequences.comma.entry_decimal import EntryOffsetCut
 from number_compiler.sequences.comma.rational_entry_readout import RationalEntryCut
@@ -77,6 +78,8 @@ class NativeTileReceiver:
         self, view: DecimalView, start: int, kernel: ModuleType
     ) -> int:
         """Receive one aligned word while retaining its source lease and budget."""
+        if isinstance(view, GrammarEntryCut):
+            raise ValueError("grammar entries use the guarded scalar receiver")
         width = view.width if isinstance(view, DecimalCollar) else view.exponent + 1
         if start >= width:
             return 0

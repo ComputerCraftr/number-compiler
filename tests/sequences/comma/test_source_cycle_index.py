@@ -20,6 +20,7 @@ from number_compiler.resources.process_cache import clear_process_cache
 from number_compiler.resources.temporal_diagnostics import (
     collect_temporal_diagnostics_snapshot,
 )
+from number_compiler.sequences.comma import indexed_source_cycle
 from number_compiler.sequences.comma import source_cycle_store as cycle
 from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
 from number_compiler.sequences.comma.source_cycle_index import (
@@ -56,6 +57,7 @@ def artifact(
         return tmp_path
 
     monkeypatch.setattr(cycle, "files", package_files)
+    monkeypatch.setattr(indexed_source_cycle, "files", package_files)
     return raw, index, decode_source_cycle_index(data, _DIGEST)
 
 

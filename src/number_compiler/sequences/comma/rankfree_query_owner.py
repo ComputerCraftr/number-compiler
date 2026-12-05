@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Generator
 from os import environ
 from threading import RLock
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import require_integer
@@ -27,12 +27,20 @@ from number_compiler.sequences.comma.arithmetic import (
     decimal_sector,
     sector_tropical,
 )
+from number_compiler.sequences.comma.compressed_index_source import (
+    GrammarEntryCut,
+    GrammarIndexQuery,
+)
 from number_compiler.sequences.comma.cycle_entry_readout import (
     CycleEntryCut,
     ScaledEntryOffset,
 )
 from number_compiler.sequences.comma.decimal_collar import DecimalCollar
 from number_compiler.sequences.comma.entry_decimal import EntryOffsetCut
+from number_compiler.sequences.comma.grammar_entry_issuer import GrammarEntryIssuer
+from number_compiler.sequences.comma.grammar_entry_issuer import (
+    decimal_coordinates as _decimal_coordinates,
+)
 from number_compiler.sequences.comma.native_tile_receiver import (
     NativeTileScratchRefusal,
     native_decimal_kernel,
@@ -58,8 +66,10 @@ from number_compiler.sequences.comma.source_descriptor_candidate import (
 from number_compiler.sequences.comma.source_sector_candidate import (
     DecimalSourceCut,
     PhysicalFragment,
-    SignedSourceCut,
 )
+
+if TYPE_CHECKING:
+    from number_compiler.arithmetic.automata.slp import SLPArena
 
 __all__ = ["RankFreeCommaTerm"]
 
@@ -69,45 +79,12 @@ _AFFINE_TILE_CAPACITY = 32
 # Cheap prefilter for the first 924-decade phase wrap. The locator still
 # checks the exact lower and upper cut boundaries before issuing anything.
 _RATIONAL_ENTRY_INDEX_BITS = (3081, 3082)
-DecimalView = DecimalCollar | EntryOffsetCut | RationalEntryCut | CycleEntryCut
+DecimalView = (
+    DecimalCollar | EntryOffsetCut | RationalEntryCut | CycleEntryCut | GrammarEntryCut
+)
 
 
-def _decimal_coordinates(
-    receipt: DecimalSourceCut | DecimalCollar | CycleEntryCut,
-) -> tuple[object, ...]:
-    if isinstance(receipt, DecimalCollar):
-        return (
-            receipt.low,
-            receipt.run_digit,
-            receipt.run_length,
-            receipt.high,
-            receipt.width,
-        )
-    if isinstance(receipt, SignedSourceCut):
-        return receipt.coefficient, receipt.exponent, receipt.correction
-    if isinstance(receipt, CycleEntryCut):
-        return receipt.source_coordinates()
-    if isinstance(receipt, RationalEntryCut):
-        return (
-            receipt.index,
-            receipt.coefficient,
-            receipt.exponent,
-            receipt.multiplier,
-            receipt.beta,
-            receipt.numerator,
-            receipt.offset,
-            receipt.denominator,
-        )
-    return (
-        receipt.coefficient,
-        receipt.exponent,
-        receipt.multiplier,
-        receipt.cut,
-        receipt.beta,
-    )
-
-
-class RankFreeCommaTerm(PackedEntryBandReceiver):
+class RankFreeCommaTerm(GrammarEntryIssuer, PackedEntryBandReceiver):
     """One one-based source-20 query, with a revocable ledger-owned lease."""
 
     def __init__(
@@ -145,8 +122,11 @@ class RankFreeCommaTerm(PackedEntryBandReceiver):
         self._clock_stop: tuple[int, int, int, int, int, int, int] | None = None
         self._value_reservation: LedgerReservation | None = None
         self._decimal_reservation: LedgerReservation | None = None
-        self._decimal_cut: DecimalSourceCut | CycleEntryCut | None = None
+        self._decimal_cut: DecimalSourceCut | CycleEntryCut | GrammarEntryCut | None = (
+            None
+        )
         self._cycle_entry = False
+        self._grammar_query: GrammarIndexQuery | None = None
         self._decimal_view: DecimalView | None = None
         self._decimal_authority: tuple[object, ...] | None = None
         self._affine_tiles: OwnedMemo[int, int] | None = None
@@ -173,46 +153,35 @@ class RankFreeCommaTerm(PackedEntryBandReceiver):
         owner = cls(
             1, max_states=max_states, max_work=max_work, shared_cache=shared_cache
         )
-        try:
-            owner.require_certified_public_prefix()
-            lease = owner._lease
-            if lease is None:
-                raise PermissionError("comma source admission disappeared")
-            reservation = LedgerReservation(
-                owner.ledger,
-                owner.ledger.register("comma-decimal-cut", "comma_decimal_cut"),
-            )
-            owner._decimal_reservation = reservation
-            reservation.reserve(entries=1, nodes=64 + (cycles.bit_length() + 63) // 64)
-            issuer = lease.cycle_entry_cut
-            cut = issuer(
-                cycles,
-                offset,
-                charge_work=owner._charge,
-                charge_bits=owner._charge_bits,
-            )
-            if cut is None:
-                owner.close()
-                return None
-            if type(cut) is not CycleEntryCut:
-                raise PermissionError("compressed Entry issuer returned a foreign cut")
-            reservation.reserve(nodes=(cut.operand_bits + 63) // 64)
-            cut.require_active()
-            owner._decimal_cut = owner._decimal_view = cut
-            owner._cycle_entry = True
-            owner._decimal_authority = (
-                lease,
-                owner._index,
-                id(cut),
-                _decimal_coordinates(cut),
-                id(cut),
-                _decimal_coordinates(cut),
-            )
-            owner.ledger.bump(comma_keys.COMMA_DECIMAL_ADMISSIONS)
-            return owner
-        except BaseException:
-            owner.close()
-            raise
+        return owner.issue_cycle_entry(cycles, offset)
+
+    @classmethod
+    def from_index_grammar(
+        cls,
+        arena: SLPArena,
+        root: int,
+        *,
+        max_states: int = 131_072,
+        max_work: int = 1_000_000,
+        max_context_nodes: int | None = None,
+        max_cache_entries: int | None = None,
+        shared_cache: bool = True,
+    ) -> RankFreeCommaTerm:
+        """Locate an absolute one-based LSD-first decimal grammar index.
+
+        No cycle count, relative offset, or materialized index is required.
+        The input grammar is snapshotted under this query's resource ledger;
+        its digits are not themselves evidence of source-cycle admission.
+        """
+        owner = cls(
+            1,
+            max_states=max_states,
+            max_work=max_work,
+            max_context_nodes=max_context_nodes,
+            max_cache_entries=max_cache_entries,
+            shared_cache=shared_cache,
+        )
+        return owner.issue_grammar(arena, root)
 
     @property
     def index(self) -> int:
@@ -262,7 +231,9 @@ class RankFreeCommaTerm(PackedEntryBandReceiver):
         ):
             raise PermissionError("comma decimal cut lost its source binding")
         lease.require_active()
-        if isinstance(cut, CycleEntryCut):
+        if self._grammar_query is not None:
+            self._grammar_query.require_active()
+        if isinstance(cut, (CycleEntryCut, GrammarEntryCut)):
             cut.require_active()
 
     def _decimal_readout(self, *, rational: bool = False) -> DecimalView | None:
@@ -509,7 +480,7 @@ class RankFreeCommaTerm(PackedEntryBandReceiver):
             if (
                 not collect_clock
                 and self._decimal_cut is not None
-                and not isinstance(self._decimal_cut, CycleEntryCut)
+                and not isinstance(self._decimal_cut, (CycleEntryCut, GrammarEntryCut))
             ):
                 self._validate_decimal_cut()
                 self._charge_bits(4 * self._decimal_cut.exponent + 1)
@@ -584,7 +555,9 @@ class RankFreeCommaTerm(PackedEntryBandReceiver):
             view = self._decimal_readout(rational=True)
             if isinstance(view, DecimalCollar):
                 return view.width
-            if isinstance(view, (EntryOffsetCut, RationalEntryCut, CycleEntryCut)):
+            if isinstance(
+                view, (EntryOffsetCut, RationalEntryCut, CycleEntryCut, GrammarEntryCut)
+            ):
                 return view.exponent + 1
             value = self.resolve_index()
             self._charge_bits(3 * value.bit_length())
@@ -608,7 +581,11 @@ class RankFreeCommaTerm(PackedEntryBandReceiver):
             )
             if packed is not None:
                 return packed
-            kernel = native_decimal_kernel() if view is not None else None
+            kernel = (
+                native_decimal_kernel()
+                if view is not None and not isinstance(view, GrammarEntryCut)
+                else None
+            )
             if kernel is None and isinstance(view, RationalEntryCut):
                 wide = self._read_wide_rational_band(view, start, count)
                 if wide is not None:
@@ -660,7 +637,9 @@ class RankFreeCommaTerm(PackedEntryBandReceiver):
                     return view.band(start, count)
                 finally:
                     reservation.release(nodes=3 * count)
-            if isinstance(view, (EntryOffsetCut, RationalEntryCut, CycleEntryCut)):
+            if isinstance(
+                view, (EntryOffsetCut, RationalEntryCut, CycleEntryCut, GrammarEntryCut)
+            ):
                 return self._read_affine_band(view, start, count)
             if self._decimal_cut is not None:
                 self.ledger.bump(comma_keys.COMMA_DECIMAL_FALLBACKS)
@@ -675,7 +654,7 @@ class RankFreeCommaTerm(PackedEntryBandReceiver):
 
     def _read_affine_band(
         self,
-        view: EntryOffsetCut | RationalEntryCut | CycleEntryCut,
+        view: EntryOffsetCut | RationalEntryCut | CycleEntryCut | GrammarEntryCut,
         start: int,
         count: int,
     ) -> tuple[int, ...]:
@@ -697,7 +676,7 @@ class RankFreeCommaTerm(PackedEntryBandReceiver):
             view.cut.bit_length()
             if isinstance(view, EntryOffsetCut)
             else view.operand_bits
-            if isinstance(view, RationalEntryCut)
+            if isinstance(view, (RationalEntryCut, GrammarEntryCut))
             else view.offset.coefficient.bit_length()
             + view.offset.exponent.bit_length()
             + abs(view.offset.collar).bit_length()
@@ -732,7 +711,7 @@ class RankFreeCommaTerm(PackedEntryBandReceiver):
 
     def _affine_word(
         self,
-        view: EntryOffsetCut | RationalEntryCut | CycleEntryCut,
+        view: EntryOffsetCut | RationalEntryCut | CycleEntryCut | GrammarEntryCut,
         start: int,
         count: int,
     ) -> tuple[int, ...]:
@@ -758,9 +737,14 @@ class RankFreeCommaTerm(PackedEntryBandReceiver):
             width = view.width if isinstance(view, DecimalCollar) else view.exponent + 1
             if (width - 1) * 332192 // 100000 + 1 > max_bits:
                 raise ValueError(f"output exceeds --max-output-bits ({max_bits})")
-            kernel = native_decimal_kernel()
+            kernel = (
+                None if isinstance(view, GrammarEntryCut) else native_decimal_kernel()
+            )
             if (
-                not isinstance(view, (DecimalCollar, CycleEntryCut, RationalEntryCut))
+                not isinstance(
+                    view,
+                    (DecimalCollar, CycleEntryCut, RationalEntryCut, GrammarEntryCut),
+                )
                 and kernel is None
             ) or width * 332193 // 100000 + 1 > max_bits:
                 self.ledger.bump(comma_keys.COMMA_DECIMAL_FALLBACKS)
@@ -876,7 +860,9 @@ class RankFreeCommaTerm(PackedEntryBandReceiver):
                 band = self._issued_entry_band(view)
                 kernel = (
                     native_decimal_kernel()
-                    if view is not None and band is None
+                    if view is not None
+                    and band is None
+                    and not isinstance(view, GrammarEntryCut)
                     else None
                 )
                 if band is not None:
@@ -909,7 +895,7 @@ class RankFreeCommaTerm(PackedEntryBandReceiver):
                 elif isinstance(view, DecimalCollar):
                     self._charge((view.width + 15) // 16)
                     stream = view.iter_digits()
-                elif isinstance(view, CycleEntryCut):
+                elif isinstance(view, (CycleEntryCut, GrammarEntryCut)):
 
                     def scalar_stream() -> Generator[int, None, None]:
                         for start in range(0, view.exponent + 1, 16):
@@ -943,7 +929,13 @@ class RankFreeCommaTerm(PackedEntryBandReceiver):
                             )
                         if (
                             isinstance(
-                                view, (DecimalCollar, CycleEntryCut, RationalEntryCut)
+                                view,
+                                (
+                                    DecimalCollar,
+                                    CycleEntryCut,
+                                    RationalEntryCut,
+                                    GrammarEntryCut,
+                                ),
                             )
                             or kernel is not None
                         ):
@@ -986,6 +978,9 @@ class RankFreeCommaTerm(PackedEntryBandReceiver):
             if self._value_reservation is not None:
                 self._value_reservation.close()
                 self._value_reservation = None
+            if self._grammar_query is not None:
+                self._grammar_query.close()
+                self._grammar_query = None
             if self._store is not None:
                 self._store.close()
             self._store = None

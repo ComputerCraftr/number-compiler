@@ -60,6 +60,28 @@ class RationalEntryCut:
             + 64
         )
 
+    def admits_all_band_operands(self) -> bool:
+        """Bound every requested decimal cut by its issued operand budget.
+
+        Since 10**3 < 2**10, ten thirds is an integral upper bound for
+        the number of bits per decimal place.
+        """
+        scale_bits = (10 * self.exponent + 2) // 3 + 1
+        multiplier_bits = max(1, self.multiplier.bit_length())
+        product_bits = (
+            self.index.bit_length() + self.denominator.bit_length() + multiplier_bits
+        )
+        signed_threshold_bits = 1 + max(
+            self.denominator.bit_length() + abs(self.beta).bit_length(),
+            multiplier_bits + abs(self.offset).bit_length(),
+        )
+        bound = max(
+            4 * self.exponent + 1,
+            product_bits + scale_bits,
+            1 + max(product_bits, signed_threshold_bits, scale_bits),
+        )
+        return bound <= self.operand_bits
+
     def value(self) -> int:
         """Construct the endpoint only for an explicit scalar fallback."""
         scale: int = 10**self.exponent
