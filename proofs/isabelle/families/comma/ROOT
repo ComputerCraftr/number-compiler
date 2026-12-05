@@ -192,15 +192,6 @@ session Comma_Return_Instance in "audit/comma_return_instance" = Comma_Return_En
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Return_Instance
-session Comma_Fast_Totality_Check in "audit/comma_fast_totality" = Comma_Fast_Control +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_Total_Macro
-  theories
-    Comma_Fast_Totality_Check
-session Comma_Fast_Totality_Smoke in "audit/comma_fast_totality_smoke" = Comma_Fast_Totality_Check +
-  options [document = false, quick_and_dirty = false]
-  theories
-    Comma_Fast_Totality_Smoke
 session Comma_Fast_Totality in "audit/comma_fast_totality_full" = Comma_Fast_Rank_Check +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Decade_Summary_Transport
