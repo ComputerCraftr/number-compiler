@@ -25,6 +25,10 @@ _MAX_U64 = (1 << 64) - 1
 
 
 class _Kernel(Protocol):
+    def hex_histogram(
+        self, factor: int, histogram: tuple[int, ...]
+    ) -> tuple[int, ...]: ...
+
     def create(self, mode: int = 0, capacity: int = 0) -> object: ...
 
     def count(

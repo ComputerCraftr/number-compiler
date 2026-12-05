@@ -404,10 +404,77 @@ PyObject* count(PyObject*,PyObject* args) {
         m.cache_writes,m.cache_replacements,m.shared_pair_probes,m.residual_probes,m.partial_hits,
         m.cache_discards,s->terminals.rows(),int(segment));
 }
+// One already-authenticated physical multiplier and its current histogram.
+// The caller charges the complete row before this bounded stack-only action.
+PyObject* hex_histogram(PyObject*, PyObject* args) {
+    PyObject *factor, *hist;
+    if (!PyArg_ParseTuple(args, "OO", &factor, &hist)) return nullptr;
+    if (!PyLong_CheckExact(factor) || !PyTuple_CheckExact(hist) || PyTuple_GET_SIZE(hist) != 16) {
+        PyErr_SetString(PyExc_ValueError, "invalid hexadecimal histogram packet");
+        return nullptr;
+    }
+    U p = PyLong_AsUnsignedLongLong(factor);
+    if (PyErr_Occurred()) return nullptr;
+    if (p < 1 || p > 0x7fffffffULL) {
+        PyErr_SetString(PyExc_ValueError, "unsupported hexadecimal multiplier");
+        return nullptr;
+    }
+    V input{}, output{};
+    U total = 0;
+    for (Py_ssize_t i = 0; i < 16; ++i) {
+        PyObject* item = PyTuple_GET_ITEM(hist, i);
+        if (!PyLong_CheckExact(item)) {
+            PyErr_SetString(PyExc_ValueError, "invalid hexadecimal histogram");
+            return nullptr;
+        }
+        U n = PyLong_AsUnsignedLongLong(item);
+        if (PyErr_Occurred()) return nullptr;
+        if (n > (1ULL << 55) - total) {
+            PyErr_SetString(PyExc_ValueError, "unsupported hexadecimal width");
+            return nullptr;
+        }
+        input[static_cast<std::size_t>(i)] = n;
+        total += n;
+    }
+    U carry = 0;
+    for (int i = 15; i >= 1; --i) {
+        U remaining = input[static_cast<std::size_t>(i)];
+        int d = i == 1 ? 11 : i == 11 ? 1 : i;
+        U weighted = p * static_cast<U>(d);
+        while (remaining) {
+            U value = weighted + carry;
+            U next = value / 16;
+            auto emitted = static_cast<std::size_t>(value % 16);
+            if (next == carry) {
+                output[emitted] += remaining;
+                break;
+            }
+            ++output[emitted];
+            --remaining;
+            carry = next;
+        }
+    }
+    while (carry) {
+        ++output[static_cast<std::size_t>(carry % 16)];
+        carry /= 16;
+    }
+    PyObject* result = PyTuple_New(16);
+    if (!result) return nullptr;
+    for (Py_ssize_t i = 0; i < 16; ++i) {
+        PyObject* item = PyLong_FromUnsignedLongLong(output[static_cast<std::size_t>(i)]);
+        if (!item) {
+            Py_DECREF(result);
+            return nullptr;
+        }
+        PyTuple_SET_ITEM(result, i, item);
+    }
+    return result;
+}
 PyMethodDef methods[]={{"create",create,METH_VARARGS,"Create a request-owned profile."},
     {"count",count,METH_VARARGS,"Bounded exact closed-right interval count."},
     {"wheel_band",wheel_band_packet,METH_VARARGS,"Whole bounded reciprocal wheel band."},
     {"hermite_band",hermite_band_packet,METH_VARARGS,"Selected carry-Hermite band contraction."},
+    {"hex_histogram",hex_histogram,METH_VARARGS,"One bounded swapped hexadecimal histogram."},
     {nullptr,nullptr,0,nullptr}};
 PyModuleDef module={PyModuleDef_HEAD_INIT,"_prime_count",nullptr,-1,methods};
 } // namespace

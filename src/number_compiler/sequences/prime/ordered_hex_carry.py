@@ -288,11 +288,23 @@ class PrimeHexCarry:
     """Retain one completed arithmetic row on an authenticated prime prefix."""
 
     def __init__(
-        self, *, max_states: int, max_work: int, max_stages: int, paired: bool
+        self,
+        *,
+        max_states: int,
+        max_work: int,
+        max_stages: int,
+        paired: bool,
+        native_histogram: bool = False,
     ) -> None:
         self._rank = CoprimeRankDAG((2,), max_states=max_states, max_work=max_work)
         self._max_stages = max_stages
         self._paired = paired
+        self._native_requested = native_histogram
+        self._native_checked = False
+        self._native_step: Callable[[int, tuple[int, ...]], tuple[int, ...]] | None = (
+            None
+        )
+        self.native_histogram_steps = 0
         self._source = self._rank.factor_source_identity()
         self._scratch = self._rank.ledger.register("prime-hex-carry", "temporary_work")
         self._retained = self._rank.ledger.register(
@@ -349,11 +361,26 @@ class PrimeHexCarry:
                 prime = self._factor_at(cursor + 3)
                 width = sum(histogram)
                 self._rank.charge_many(width + 1, width * prime.bit_length())
-                histogram = _advance_histogram(prime, histogram)
+                histogram = self._advance_histogram(prime, histogram, width)
         prime = self._factor_at(index + 3)
         row = self._consume_row(index, prime, sum(histogram), histogram, _paired_row)
         self.histogram_only_steps += skipped
         return row
+
+    def _advance_histogram(
+        self, prime: int, histogram: tuple[int, ...], width: int
+    ) -> tuple[int, ...]:
+        if self._native_requested and not self._native_checked:
+            from number_compiler.sequences.prime.balanced_count import load_kernel
+
+            kernel = load_kernel()
+            self._native_step = getattr(kernel, "hex_histogram", None)
+            self._native_checked = True
+        if self._native_step is not None and prime <= 0x7FFFFFFF and width <= 1 << 55:
+            result = self._native_step(prime, histogram)
+            self.native_histogram_steps += 1
+            return result
+        return _advance_histogram(prime, histogram)
 
     def _consume_row(
         self,

@@ -586,7 +586,7 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
                     "literal",
                     (ObservationId.ARITHMETIC_HEX_CARRY,),
                     value_kind=OptionValueKind.CHOICE,
-                    choices=("literal", "paired"),
+                    choices=("literal", "paired", "paired-native"),
                 ),
             ),
             (

@@ -544,11 +544,11 @@ class CommaObservationOptions:
 @dataclass(frozen=True, slots=True)
 class PrimeObservationOptions:
     info: tuple[ObservationId, ...] = ()
-    prime_hex_carry_mode: Literal["literal", "paired"] = "literal"
+    prime_hex_carry_mode: Literal["literal", "paired", "paired-native"] = "literal"
 
     def __post_init__(self) -> None:
         _validate_info_names(self.info)
-        if self.prime_hex_carry_mode not in ("literal", "paired"):
+        if self.prime_hex_carry_mode not in ("literal", "paired", "paired-native"):
             raise ValueError("invalid prime hexadecimal carry mode")
 
 

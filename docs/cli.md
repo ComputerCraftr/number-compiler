@@ -1042,6 +1042,9 @@ The default `literal` mode uses exact multiplication and digit folds.
 For long requests, `paired` advances unrequested rows by their exact swapped
 digit populations and constructs the ordered products at the requested row.
 `histogram_only_steps` reports the prefix steps that used this projection.
+The experimental `paired-native` mode uses a bounded native histogram step
+when the extension and supported word sizes are available, otherwise it uses
+the same portable step. `native_histogram_steps` counts native calls.
 The explicit `paired` mode powers repeated emits once both carries are
 fixed and lifts a pair modulo 25 only when its actual digits agree modulo
 5. Other pairs use exact separate products. Work counters count carry
