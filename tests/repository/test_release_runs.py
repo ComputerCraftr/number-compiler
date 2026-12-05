@@ -14,6 +14,7 @@ from typing import cast
 import pytest
 
 from devtools.checks.isabelle_session_watchdog import IsabelleSessionWatchdog
+from devtools.checks.pytest_commands import RELEASE_MARK
 from devtools.checks.release_workers import MAX_WORKERS
 from devtools.checks.validation_policy import (
     ISABELLE_MEMORY_BYTES,
@@ -724,7 +725,9 @@ def test_full_release_uses_one_worker_plan(
     monkeypatch.setattr(release, "execute", unexpected)
     with EvidenceRun(root=tmp_path) as run:
         assert release.pytest_suite(run, "all", acceptance=True)
-    assert calls == [(run, "all", ("tests",), "", MAX_WORKERS, PYTHON_SUITE, True)]
+    assert calls == [
+        (run, "all", ("tests",), RELEASE_MARK, MAX_WORKERS, PYTHON_SUITE, True)
+    ]
 
 
 def test_release_proof_roots_preserve_comma_artifact_dependencies() -> None:
