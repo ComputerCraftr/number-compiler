@@ -17,6 +17,44 @@ from number_compiler.sequences.collatz.carry_boundary.future_carry_bellman impor
     centered_carry_hermite,
     centered_carry_signal,
 )
+from tests.support.private_attributes import private_test_attribute
+
+
+def _first_subgroup_even(
+    source: int,
+    boundaries: list[int],
+    width: int,
+    stride: int,
+    horizon: int,
+    period: int,
+    budget: int,
+    *,
+    reserve_bits: Callable[[int], None],
+) -> int | None:
+    action = private_test_attribute(centered_carry_future, "_first_subgroup_even")
+    assert callable(action)
+    result: object = action(
+        source,
+        boundaries,
+        width,
+        stride,
+        horizon,
+        period,
+        budget,
+        reserve_bits=reserve_bits,
+    )
+    assert result is None or type(result) is int
+    return result
+
+
+def _first_packed_phase(
+    source: int, cuts: int, mask: int, step3: int, step5: int, limit: int
+) -> int | None:
+    action = private_test_attribute(centered_carry_future, "_first_packed_phase")
+    assert callable(action)
+    result: object = action(source, cuts, mask, step3, step5, limit)
+    assert result is None or type(result) is int
+    return result
 
 
 def test_bounded_joint_carry_interval_against_literal() -> None:
@@ -277,7 +315,7 @@ def test_cartier_refusal_reuses_only_the_exact_stride_phases(
         ),
         None,
     )
-    result = centered_carry_future._first_subgroup_even(
+    result = _first_subgroup_even(
         source,
         boundaries,
         width,
@@ -352,9 +390,7 @@ def test_native_sparse_fallback_receives_the_same_bounded_stride_action(
     ) -> int | None:
         observed.append((source, cuts, step3, step5, limit))
         assert all(0 <= value < 1 << 32 for value in (source, cuts, step3, step5))
-        return centered_carry_future._first_packed_phase(
-            source, cuts, 255, step3, step5, limit
-        )
+        return _first_packed_phase(source, cuts, 255, step3, step5, limit)
 
     def checked_sparse_kernel(
         _limit: int,
@@ -362,7 +398,7 @@ def test_native_sparse_fallback_receives_the_same_bounded_stride_action(
         return native
 
     monkeypatch.setattr(centered_carry_future, "_sparse_kernel", checked_sparse_kernel)
-    result = centered_carry_future._first_subgroup_even(
+    result = _first_subgroup_even(
         53, [3, 7], 8, 4, 4096, 4096, 1024, reserve_bits=lambda _: None
     )
     expected = next(
@@ -378,6 +414,6 @@ def test_native_sparse_fallback_receives_the_same_bounded_stride_action(
     assert observed == [(53, (1 << 3) | (1 << 7), 81, 113, 1024)]
 
     with pytest.raises(ValueError, match="positive power of two"):
-        centered_carry_future._first_subgroup_even(
+        _first_subgroup_even(
             53, [3, 7], 8, 6, 4096, 4096, 1024, reserve_bits=lambda _: None
         )

@@ -6,10 +6,17 @@ from collections import deque
 
 import pytest
 
-from number_compiler.sequences.double_reverse.dyadic_residue import (
-    _carry_digits,
-    two_tick_aperture,
-)
+from number_compiler.sequences.double_reverse import dyadic_residue
+from number_compiler.sequences.double_reverse.dyadic_residue import two_tick_aperture
+from tests.support.private_attributes import private_test_attribute
+
+
+def _carry_digits(source: bytes, second: bytes, quiet: int) -> bytes:
+    action = private_test_attribute(dyadic_residue, "_carry_digits")
+    assert callable(action)
+    result: object = action(source, second, quiet)
+    assert isinstance(result, bytes)
+    return result
 
 
 def _literal_step(source: bytes) -> bytes:
