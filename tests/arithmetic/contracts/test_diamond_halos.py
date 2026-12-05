@@ -34,25 +34,37 @@ def _index(
     )
 
 
-@pytest.mark.parametrize(
-    "effect",
-    [
-        CollatzPhysicalBlockEffect(),
-        BaseBlockEffect(2),
-        DigitNormalizeBlockEffect(2),
-        suffix_parity(),
-    ],
+_EFFECTS = (
+    CollatzPhysicalBlockEffect(),
+    BaseBlockEffect(2),
+    DigitNormalizeBlockEffect(2),
+    suffix_parity(),
 )
-def test_primitive_and_composed_halos_preserve_all_small_binary_inputs(
-    effect: BlockEffect,
-) -> None:
-    for values in product((0, 1), repeat=3):
+
+
+def _check_halos(effect: BlockEffect, sources: tuple[tuple[int, ...], ...]) -> None:
+    for values in sources:
         for count in (1, 2, 3):
             index = _index(effect, values, 8, count)
             expected = oracle(effect, values, 8, count)
             assert [
                 index.direct_powered_point(position) for position in (0, 2, 3, 7)
             ] == [expected[p] for p in (0, 2, 3, 7)]
+
+
+@pytest.mark.parametrize("effect", _EFFECTS)
+def test_primitive_and_composed_halos_at_binary_boundaries(
+    effect: BlockEffect,
+) -> None:
+    _check_halos(effect, ((0, 0, 0), (0, 0, 1), (1, 0, 1), (1, 1, 1)))
+
+
+@pytest.mark.exhaustive
+@pytest.mark.parametrize("effect", _EFFECTS)
+def test_primitive_and_composed_halos_preserve_all_small_binary_inputs(
+    effect: BlockEffect,
+) -> None:
+    _check_halos(effect, tuple(product((0, 1), repeat=3)))
 
 
 def test_unknown_suffix_memory_keeps_the_distant_original_context() -> None:
