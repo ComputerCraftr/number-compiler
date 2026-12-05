@@ -128,14 +128,17 @@ class BalancedValleyBand:
         )
         self._reservation = LedgerReservation(rank.ledger, self._owner)
         self._closed = False
-        self._first: dict[str, int | None] = {}
-        self._last: dict[str, int | None] = {}
+        # Three immutable slots for all/inert/split. Zero means uncomputed;
+        # None records a checked empty branch, and a positive value is a label.
+        self._first: tuple[int | None, ...] = (0, 0, 0)
+        self._last: tuple[int | None, ...] = (0, 0, 0)
         self._inert: int | None = None
         self._split: int | None = None
         self._branch_binding: tuple[int | None, int | None] = (None, None)
-        self._label_binding: tuple[
-            tuple[tuple[str, int | None], ...], tuple[tuple[str, int | None], ...]
-        ] = ((), ())
+        self._label_binding: tuple[tuple[int | None, ...], tuple[int | None, ...]] = (
+            self._first,
+            self._last,
+        )
         try:
             # Conservative word-cell allowance for support, binomial operands,
             # and the deepest balanced product tree used by label selection.
@@ -178,10 +181,7 @@ class BalancedValleyBand:
             raise ValueError("balanced valley source binding changed")
         if self._branch_binding != (self._inert, self._split):
             raise ValueError("balanced valley branch binding changed")
-        if self._label_binding != (
-            tuple(self._first.items()),
-            tuple(self._last.items()),
-        ):
+        if self._label_binding != (self._first, self._last):
             raise ValueError("balanced valley label binding changed")
         self._rank.charge()
 
@@ -244,37 +244,34 @@ class BalancedValleyBand:
             raise RuntimeError("balanced support label invariant failed")
         return lo
 
-    def first_label(
-        self, branch: Literal["all", "inert", "split"] = "all"
+    def _selected_label(
+        self, branch: Literal["all", "inert", "split"], first: bool
     ) -> int | None:
         self._check()
         support = self._support(branch)
-        if branch not in self._first:
-            known_last = self._last.get(branch)
-            self._first[branch] = (
-                known_last if known_last == support else self._label(True, support)
-            )
-            self._label_binding = (
-                tuple(self._first.items()),
-                tuple(self._last.items()),
-            )
-        return self._first[branch]
+        index = ("all", "inert", "split").index(branch)
+        own, other = (self._first, self._last) if first else (self._last, self._first)
+        value = own[index]
+        if value == 0:
+            known = other[index]
+            value = known if known == support else self._label(first, support)
+            updated = own[:index] + (value,) + own[index + 1 :]
+            if first:
+                self._first = updated
+            else:
+                self._last = updated
+            self._label_binding = (self._first, self._last)
+        return value
+
+    def first_label(
+        self, branch: Literal["all", "inert", "split"] = "all"
+    ) -> int | None:
+        return self._selected_label(branch, True)
 
     def last_label(
         self, branch: Literal["all", "inert", "split"] = "all"
     ) -> int | None:
-        self._check()
-        support = self._support(branch)
-        if branch not in self._last:
-            known_first = self._first.get(branch)
-            self._last[branch] = (
-                known_first if known_first == support else self._label(False, support)
-            )
-            self._label_binding = (
-                tuple(self._first.items()),
-                tuple(self._last.items()),
-            )
-        return self._last[branch]
+        return self._selected_label(branch, False)
 
     def first_complementary(
         self, branch: Literal["all", "inert", "split"] = "all"
@@ -324,9 +321,8 @@ class BalancedValleyBand:
             self._product = 1
             self._inert = self._split = None
             self._branch_binding = (None, None)
-            self._first.clear()
-            self._last.clear()
-            self._label_binding = ((), ())
+            self._first = self._last = (0, 0, 0)
+            self._label_binding = (self._first, self._last)
 
     def __enter__(self) -> Self:
         self._check()

@@ -171,6 +171,25 @@ def test_single_label_is_reused_across_both_demands() -> None:
                 band, "_label", side_effect=AssertionError("repeated search")
             ):
                 assert band.last_label("inert") == 7
-            with patch.object(band, "_first", {"inert": 11}):
+            with patch.object(band, "_first", (0, 11, 0)):
                 with pytest.raises(ValueError, match="label binding"):
                     band.first_label("inert")
+
+
+def test_empty_label_slots_are_reused_and_released() -> None:
+    with closing(
+        PrimePrefixRank(max_states=100_000, max_work=1_000_000, max_stages=4096)
+    ) as rank:
+        baseline = rank.dag.ledger.nodes
+        band = rank.balanced_valley((2,) * 15, 5, 7, 1)
+        assert band.first_label("split") is None
+        before = rank.dag.work
+        with patch.object(
+            band, "_label", side_effect=AssertionError("repeated search")
+        ):
+            assert band.first_label("split") is None
+        assert rank.dag.work == before + 1
+        band.close()
+        assert rank.dag.ledger.nodes == baseline
+        with pytest.raises(ValueError, match="closed"):
+            band.first_label("split")
