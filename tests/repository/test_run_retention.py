@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import py_compile
 import subprocess
 import sys
@@ -132,7 +133,9 @@ def test_apply_refuses_symlinked_run_and_substituted_cache(
 
 
 @pytest.mark.parametrize("evidence", ["cwd", "fd", "argv"])
-def test_real_process_blocks_cleanup_until_exit(tmp_path: Path, evidence: str) -> None:
+def test_real_process_blocks_cleanup_until_exit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, evidence: str
+) -> None:
     run = tmp_path / "run with spaces"
     bytecode = _bytecode(run)
     plan = bytecode_candidates(run)
@@ -152,6 +155,17 @@ def test_real_process_blocks_cleanup_until_exit(tmp_path: Path, evidence: str) -
             stdout=subprocess.PIPE,
             cwd=run if evidence == "cwd" else tmp_path,
         ) as child:
+            stdin.close()  # Leave the test file open only in the child.
+
+            def fixture_process_ids() -> set[int]:
+                ids = {os.getpid()}
+                if child.poll() is None:
+                    ids.add(child.pid)
+                return ids
+
+            # Exercise real descriptor, argument and cwd reads for this process
+            # pair. Separate refusal tests cover unrelated inaccessible PIDs.
+            monkeypatch.setattr(process_usage, "_owned_pids", fixture_process_ids)
             try:
                 assert (
                     child.stdout is not None and child.stdout.readline() == b"ready\n"
