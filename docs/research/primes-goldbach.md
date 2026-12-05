@@ -101,6 +101,15 @@ a closed or changed source cannot issue a read.
 The valley readout keeps only a lower bound on the exact zero count.
 The `prime --nth` ordered-product contract uses its own physical source.
 
+`first_complementary` reuses the first prime from the chosen support for
+one alternative layout. Paired runs of digits `d` and `15-d` flank an F
+bridge, with the remaining digits placed in descending order on the
+high side. Multiplication traverses the low side first, maintaining the
+exact inlet carry at each boundary. When a run's carry stabilizes, its
+emitted digit stays fixed and its matrix factor can be powered. The
+receiver returns the physical output histogram, including zeros, and
+the ordered mod-25 matrix, retaining the terminal high carry.
+
 ## Progression and Goldbach views
 
 [`Prime_Wheel_Skew_Actions.thy`](../../proofs/isabelle/families/prime/prime_wheel/Prime_Wheel_Skew_Actions.thy)
