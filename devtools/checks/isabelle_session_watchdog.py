@@ -25,7 +25,7 @@ _MAX_PARTIAL_LINE_BYTES = 64 * 1024
 def parse_session_inventory(
     text: str, required_sessions: tuple[str, ...]
 ) -> tuple[str, ...]:
-    """Parse Isabelle's authoritative topological `sessions -b` output."""
+    """Parse an Isabelle session inventory against its required graph scope."""
     names = tuple(
         line.strip()
         for line in text.splitlines()

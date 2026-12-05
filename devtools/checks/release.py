@@ -412,7 +412,10 @@ def proofs(
     acceptance: bool = False,
 ) -> bool:
     from devtools.checks.isabelle_registry import discover_sessions, release_proof_roots
-    from devtools.checks.isabelle_syntax import session_dependency_closure
+    from devtools.checks.isabelle_syntax import (
+        session_dependency_closure,
+        session_parent_closure,
+    )
 
     if not execute(
         run,
@@ -459,7 +462,8 @@ def proofs(
     requested = explicit or release_proof_roots(declared)
     if not requested:
         raise ValueError("no release proof roots selected")
-    closure = session_dependency_closure(declared, requested)
+    import_closure = session_dependency_closure(declared, requested)
+    build_closure = session_parent_closure(declared, requested)
     local_names = {session.name for session in declared}
     selection = (
         ("-D", str(theory_root))
@@ -471,40 +475,99 @@ def proofs(
         f"ISABELLE_TOOL_JAVA_OPTIONS={ISABELLE_JAVA_OPTIONS}",
         f"ML_OPTIONS={ISABELLE_ML_OPTIONS}",
     )
-    inventory_command = _isabelle_environment_command(
+    import_inventory_command = _isabelle_environment_command(
+        executable,
+        tool_environment[1:],
+        ("sessions", *selection),
+    )
+    if not execute(
+        run,
+        "proof-session-inventory",
+        import_inventory_command,
+        ExecutionPolicy(ISABELLE_SESSION_SECONDS, ISABELLE_MEMORY_BYTES),
+        acceptance=acceptance,
+        record_fields={
+            "inventory_request": list(selection),
+            "inventory_scope": "imports_graph",
+        },
+    ):
+        return False
+    inventory_log = run.path / "proof-session-inventory.log"
+    try:
+        import_inventory = parse_session_inventory(
+            inventory_log.read_text(encoding="utf-8"), import_closure
+        )
+        unexpected = sorted((set(import_inventory) & local_names) - set(import_closure))
+        if unexpected:
+            raise ValueError(
+                "native Isabelle imports inventory included unselected project sessions: "
+                + ", ".join(unexpected)
+            )
+    except (OSError, ValueError) as error:
+        run.record(
+            {
+                "name": "proof-session-import-inventory-parse",
+                "outcome": "rejected",
+                "detail": str(error),
+            }
+        )
+        return False
+    run.record(
+        {
+            "name": "proof-session-import-inventory-parse",
+            "outcome": "accepted",
+            "inventory_scope": "imports_graph",
+            "native_inventory": list(import_inventory),
+            "required_project_sessions": list(import_closure),
+        }
+    )
+
+    build_inventory_command = _isabelle_environment_command(
         executable,
         tool_environment[1:],
         ("sessions", "-b", *selection),
     )
     if not execute(
         run,
-        "proof-session-inventory",
-        inventory_command,
+        "proof-session-build-inventory",
+        build_inventory_command,
         ExecutionPolicy(ISABELLE_SESSION_SECONDS, ISABELLE_MEMORY_BYTES),
         acceptance=acceptance,
-        record_fields={"inventory_request": list(selection)},
+        record_fields={
+            "inventory_request": list(selection),
+            "inventory_scope": "build_graph",
+        },
     ):
         return False
-    inventory_log = run.path / "proof-session-inventory.log"
+    build_inventory_log = run.path / "proof-session-build-inventory.log"
     try:
-        inventory = parse_session_inventory(
-            inventory_log.read_text(encoding="utf-8"), closure
+        build_inventory = parse_session_inventory(
+            build_inventory_log.read_text(encoding="utf-8"), build_closure
         )
-        unexpected = sorted((set(inventory) & local_names) - set(closure))
+        unexpected = sorted((set(build_inventory) & local_names) - set(build_closure))
         if unexpected:
             raise ValueError(
-                "native Isabelle inventory included unselected project sessions: "
+                "native Isabelle build inventory included unselected project sessions: "
                 + ", ".join(unexpected)
             )
     except (OSError, ValueError) as error:
         run.record(
             {
-                "name": "proof-session-inventory-parse",
+                "name": "proof-session-build-inventory-parse",
                 "outcome": "rejected",
                 "detail": str(error),
             }
         )
         return False
+    run.record(
+        {
+            "name": "proof-session-build-inventory-parse",
+            "outcome": "accepted",
+            "inventory_scope": "build_graph",
+            "native_inventory": list(build_inventory),
+            "required_project_sessions": list(build_closure),
+        }
+    )
     # Preserve the active theory in the log even if the external guard must
     # terminate Poly/ML before Isabelle can write its session database.
     profile_path, profiling = profile_log_path(
@@ -538,7 +601,7 @@ def proofs(
                 progress_path,
                 progress_id,
                 frozenset(requested),
-                frozenset(inventory),
+                frozenset(build_inventory),
             )
     run.manifest["proof_progress_mode"] = progress_mode
     run.manifest["proof_progress_path"] = str(progress.path) if progress else None
@@ -571,18 +634,27 @@ def proofs(
         executable, build_environment, tuple(build[1:])
     )
     session_watchdog = IsabelleSessionWatchdog(
-        inventory, ISABELLE_SESSION_SECONDS, proof_progress=progress
+        build_inventory, ISABELLE_SESSION_SECONDS, proof_progress=progress
     )
     completed = execute(
         run,
         "proofs",
         command,
-        isabelle_policy(len(inventory)),
+        isabelle_policy(len(build_inventory)),
         acceptance=acceptance,
         record_fields={
-            "session_inventory_count": len(inventory),
-            "session_inventory": list(inventory),
-            "project_dependency_session_count": len(closure),
+            "selected_root_sessions": list(requested),
+            "session_import_inventory_count": len(import_inventory),
+            "session_import_inventory": list(import_inventory),
+            "project_import_dependency_session_count": len(import_closure),
+            "session_build_inventory_count": len(build_inventory),
+            "session_build_inventory": list(build_inventory),
+            "project_build_dependency_session_count": len(build_closure),
+            # Preserve the existing fields as the inventory of sessions whose
+            # process work is measured by the watchdog.
+            "session_inventory_count": len(build_inventory),
+            "session_inventory": list(build_inventory),
+            "project_dependency_session_count": len(import_closure),
             "profile_path": profile_path,
             "profile_enabled": profiling,
         },
@@ -632,11 +704,18 @@ def proofs(
     build_log = run.path / "proofs.log"
     try:
         summary = session_build_summary(
-            build_log.read_text(encoding="utf-8"), inventory, succeeded=completed
+            build_log.read_text(encoding="utf-8"),
+            build_inventory,
+            succeeded=completed,
         )
-        summary["local_dependency_session_count"] = len(closure)
+        summary["local_dependency_session_count"] = len(build_closure)
+        summary["project_import_dependency_session_count"] = len(import_closure)
+        summary["project_build_dependency_session_count"] = len(build_closure)
         summary["external_session_dependencies"] = [
-            name for name in inventory if name not in local_names
+            name for name in build_inventory if name not in local_names
+        ]
+        summary["external_import_session_dependencies"] = [
+            name for name in import_inventory if name not in local_names
         ]
         run.record(
             {

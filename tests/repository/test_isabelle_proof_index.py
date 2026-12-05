@@ -670,6 +670,28 @@ def test_session_dependency_closure_counts_project_parent_and_sessions_edges() -
         syntax.session_dependency_closure(sessions, ("Missing",))
 
 
+def test_session_parent_closure_excludes_import_only_sessions() -> None:
+    sessions = syntax.parse_sessions(
+        'session Base in base = "HOL-Number_Theory" +\n'
+        "session Helper in helper = Base +\n"
+        "  theories Helper_Theory\n"
+        "session Focus in focus = Base +\n"
+        "  sessions Helper\n"
+        "session Independent in independent = HOL +\n"
+    )
+    assert syntax.session_dependency_closure(sessions, ("Focus",)) == (
+        "Base",
+        "Helper",
+        "Focus",
+    )
+    assert syntax.session_parent_closure(sessions, ("Focus",)) == (
+        "Base",
+        "Focus",
+    )
+    with pytest.raises(ValueError, match="unknown Isabelle session"):
+        syntax.session_parent_closure(sessions, ("Missing",))
+
+
 @pytest.mark.validation
 def test_collatz_hensel_owner_has_no_reverse_ancestry(
     repository_proof_graph: _RepositoryProofGraph,

@@ -352,6 +352,10 @@ def test_release_proof_selection_preserves_aggregate_and_limits(
             (run.path / "proof-session-inventory.log").write_text(
                 "Base\nPrefix_Effect_Core\n"
             )
+        elif name == "proof-session-build-inventory":
+            (run.path / "proof-session-build-inventory.log").write_text(
+                "Base\nPrefix_Effect_Core\n"
+            )
         elif name == "proofs":
             assert progress_watchdog is not None
             progress = progress_watchdog.proof_progress
@@ -375,12 +379,21 @@ def test_release_proof_selection_preserves_aggregate_and_limits(
             elapsed == "0:00:01"
         )
     assert calls[0][1] == ("isabelle", "version")
+    assert calls[1][0] == "proof-session-inventory"
+    assert "-b" not in calls[1][1]
+    assert calls[2][0] == "proof-session-build-inventory"
+    assert "-b" in calls[2][1]
     assert "-D" in calls[1][1] and "-d" not in calls[1][1]
     assert "-D" in calls[2][1] and "-d" not in calls[2][1]
-    assert calls[3][1] == ("isabelle", "version")
-    assert "-d" in calls[4][1] and "-D" not in calls[4][1]
+    assert calls[1][1][-1] == calls[2][1][-1]
+    assert calls[4][1] == ("isabelle", "version")
+    assert calls[5][0] == "proof-session-inventory"
+    assert "-b" not in calls[5][1]
+    assert calls[6][0] == "proof-session-build-inventory"
+    assert "-b" in calls[6][1]
     assert "-d" in calls[5][1] and "-D" not in calls[5][1]
-    assert calls[5][1][-1] == "Prefix_Effect_Core"
+    assert "-d" in calls[6][1] and "-D" not in calls[6][1]
+    assert calls[5][1][-1] == calls[6][1][-1] == "Prefix_Effect_Core"
     assert len(watchdogs) == 2
     assert all(
         watchdog.limit_seconds == ISABELLE_SESSION_SECONDS for watchdog in watchdogs
@@ -403,6 +416,11 @@ def test_release_proof_selection_preserves_aggregate_and_limits(
             ISABELLE_MEMORY_BYTES // (1024**2),
         ),
         (
+            "proof-session-build-inventory",
+            ISABELLE_SESSION_SECONDS,
+            ISABELLE_MEMORY_BYTES // (1024**2),
+        ),
+        (
             "proofs",
             int(selected_policy.timeout_seconds),
             selected_policy.memory_bytes // (1024**2),
@@ -418,6 +436,11 @@ def test_release_proof_selection_preserves_aggregate_and_limits(
             ISABELLE_MEMORY_BYTES // (1024**2),
         ),
         (
+            "proof-session-build-inventory",
+            ISABELLE_SESSION_SECONDS,
+            ISABELLE_MEMORY_BYTES // (1024**2),
+        ),
+        (
             "proofs",
             int(selected_policy.timeout_seconds),
             selected_policy.memory_bytes // (1024**2),
@@ -429,7 +452,7 @@ def test_release_proof_selection_preserves_aggregate_and_limits(
         step.get("tool_versions") == {"isabelle": "Isabelle2026-1"}
         for step in manifest_steps_named(run, "isabelle-version-observation")
     )
-    for _, command, _, _ in (calls[2], calls[5]):
+    for _, command, _, _ in (calls[3], calls[7]):
         # Isabelle clears _JAVA_OPTIONS during its settings initialization.
         # Apply the actual heap limits inside that initialized environment.
         assert command[:2] == ("isabelle", "env")
@@ -469,6 +492,8 @@ def test_release_proofs_records_live_session_timeout(
             (run.path / "isabelle-version.log").write_text("Isabelle2026-1\n")
         elif name == "proof-session-inventory":
             (run.path / "proof-session-inventory.log").write_text("Base\n")
+        elif name == "proof-session-build-inventory":
+            (run.path / "proof-session-build-inventory.log").write_text("Base\n")
         elif name == "proofs":
             assert progress_watchdog is not None
             progress = progress_watchdog.proof_progress
@@ -527,6 +552,8 @@ def test_release_proofs_profiles_to_fresh_run_file_and_honors_explicit_path(
             (run.path / "isabelle-version.log").write_text("Isabelle2026-1\n")
         elif name == "proof-session-inventory":
             (run.path / "proof-session-inventory.log").write_text("Base\n")
+        elif name == "proof-session-build-inventory":
+            (run.path / "proof-session-build-inventory.log").write_text("Base\n")
         elif name == "proofs":
             assert progress_watchdog is not None
             (run.path / "proofs.log").write_text(
@@ -778,7 +805,8 @@ def test_proof_selection_keeps_required_diagnostics_and_allows_explicit_audits(
 
     monkeypatch.setattr(isabelle_registry, "discover_sessions", selected_sessions)
     calls: list[tuple[str, ...]] = []
-    inventory = ["HOL", "Needed_Audit", "Required"]
+    import_inventory = ["HOL", "Needed_Audit", "Required"]
+    build_inventory = ["HOL", "Required"]
 
     def execute(
         run: EvidenceRun,
@@ -791,7 +819,8 @@ def test_proof_selection_keeps_required_diagnostics_and_allows_explicit_audits(
         (run.path / (name + ".log")).write_text(
             {
                 "isabelle-version": "Isabelle2026\n",
-                "proof-session-inventory": "\n".join(inventory) + "\n",
+                "proof-session-inventory": "\n".join(import_inventory) + "\n",
+                "proof-session-build-inventory": "\n".join(build_inventory) + "\n",
                 "proofs": "",
             }[name]
         )
@@ -800,17 +829,119 @@ def test_proof_selection_keeps_required_diagnostics_and_allows_explicit_audits(
     monkeypatch.setattr(release, "execute", execute)
     with EvidenceRun(root=tmp_path) as run:
         assert release.proofs(run, "isabelle", ())
-        assert calls[1][-1:] == calls[2][-1:] == ("Required",)
+        assert calls[1][-1:] == calls[2][-1:] == calls[3][-1:] == ("Required",)
         assert "-d" in calls[1] and "-D" not in calls[1]
         assert "-d" in calls[2] and "-D" not in calls[2]
+        assert "-b" not in calls[1] and "-b" in calls[2]
 
         # A native inventory may include installation ancestors, not unrelated
         # project roots, and it must include every required project dependency.
-        inventory.remove("Needed_Audit")
+        import_inventory.remove("Needed_Audit")
         assert not release.proofs(run, "isabelle", ())
-        inventory.extend(("Needed_Audit", "Optional_Audit"))
+        import_inventory.extend(("Needed_Audit", "Optional_Audit"))
         assert not release.proofs(run, "isabelle", ())
 
-        inventory[:] = ["HOL", "Optional_Audit"]
+        import_inventory[:] = ["HOL", "Needed_Audit", "Required"]
+        build_inventory.remove("Required")
+        assert not release.proofs(run, "isabelle", ())
+
+        build_inventory.extend(("Required", "Optional_Audit"))
+        assert not release.proofs(run, "isabelle", ())
+
+        import_inventory[:] = ["HOL", "Optional_Audit"]
+        build_inventory[:] = ["HOL", "Optional_Audit"]
         assert release.proofs(run, "isabelle", ("Optional_Audit",))
-        assert calls[-2][-1:] == calls[-1][-1:] == ("Optional_Audit",)
+        assert calls[-3][-1:] == calls[-2][-1:] == calls[-1][-1:] == ("Optional_Audit",)
+
+
+def test_scoped_comma_proofs_accept_import_and_build_inventories_separately(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from devtools.checks import release
+    from devtools.checks.isabelle_registry import discover_sessions
+    from devtools.checks.isabelle_syntax import (
+        session_dependency_closure,
+        session_parent_closure,
+    )
+
+    source(tmp_path)
+    monkeypatch.delenv("NUMBER_COMPILER_PROOF_PROGRESS", raising=False)
+    monkeypatch.delenv("ISABELLE_PROOF_PROFILE_LOG", raising=False)
+    proof_root = Path(__file__).resolve().parents[2] / "proofs/isabelle"
+    monkeypatch.setattr(release, "isabelle_root", lambda _root: proof_root)
+
+    roots = (
+        "Comma_Symbolic_Source_Live_Cycle_Candidate",
+        "Comma_Representative_Summary_Check",
+    )
+    declared = discover_sessions(proof_root)
+    import_closure = session_dependency_closure(declared, roots)
+    build_closure = session_parent_closure(declared, roots)
+    assert len(import_closure) == 49
+    assert len(build_closure) == 27
+
+    # The local Isabelle 2026 `sessions` command includes imported sessions;
+    # `sessions -b` lists the parent-heap build chain only.
+    external_sessions = (
+        "Pure",
+        "HOL",
+        "HOL-Computational_Algebra",
+        "HOL-Number_Theory",
+    )
+    import_inventory = (*external_sessions, *import_closure)
+    build_inventory = (*external_sessions, *build_closure)
+    calls: list[tuple[str, tuple[str, ...], Mapping[str, object] | None]] = []
+
+    def execute(
+        run: EvidenceRun,
+        name: str,
+        command: tuple[str, ...],
+        _policy: ExecutionPolicy,
+        *,
+        record_fields: Mapping[str, object] | None = None,
+        progress_watchdog: IsabelleSessionWatchdog | None = None,
+        **_kwargs: object,
+    ) -> bool:
+        calls.append((name, command, record_fields))
+        if name == "isabelle-version":
+            (run.path / "isabelle-version.log").write_text("Isabelle2026-1\n")
+        elif name == "proof-session-inventory":
+            (run.path / "proof-session-inventory.log").write_text(
+                "\n".join(import_inventory) + "\n"
+            )
+        elif name == "proof-session-build-inventory":
+            (run.path / "proof-session-build-inventory.log").write_text(
+                "\n".join(build_inventory) + "\n"
+            )
+        elif name == "proofs":
+            assert progress_watchdog is not None
+            assert progress_watchdog.admitted_sessions == frozenset(build_inventory)
+            assert record_fields is not None
+            assert record_fields["selected_root_sessions"] == list(roots)
+            assert record_fields["session_import_inventory_count"] == len(
+                import_inventory
+            )
+            assert record_fields["session_build_inventory_count"] == len(
+                build_inventory
+            )
+            assert record_fields["project_import_dependency_session_count"] == len(
+                import_closure
+            )
+            assert record_fields["project_build_dependency_session_count"] == len(
+                build_closure
+            )
+            (run.path / "proofs.log").write_text("")
+            run.record({"name": "proofs", **record_fields})
+        return True
+
+    monkeypatch.setattr(release, "execute", execute)
+    with EvidenceRun(root=tmp_path) as run:
+        assert release.proofs(run, "isabelle", roots)
+
+    inventory_steps = [call for call in calls if call[0] == "proof-session-inventory"]
+    build_steps = [call for call in calls if call[0] == "proof-session-build-inventory"]
+    proof_steps = [call for call in calls if call[0] == "proofs"]
+    assert len(inventory_steps) == len(build_steps) == len(proof_steps) == 1
+    assert "-b" not in inventory_steps[0][1]
+    assert "-b" in build_steps[0][1]
+    assert proof_steps[0][1][-2:] == roots

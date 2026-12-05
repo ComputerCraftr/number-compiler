@@ -449,12 +449,34 @@ def root_option_assignments(text: str) -> tuple[RootOption, ...]:
 def session_dependency_closure(
     sessions: tuple[Session, ...], selected: Iterable[str]
 ) -> tuple[str, ...]:
-    """Return selected local sessions and their ROOT-declared dependencies.
+    """Return selected local sessions and their full ROOT-declared imports.
 
     Isabelle installation parents such as ``HOL`` are absent from ``sessions``
     and therefore do not count as project sessions.  The result follows ROOT
     declaration order, which keeps selection manifests deterministic.
     """
+    return _session_closure(sessions, selected, include_imports=True)
+
+
+def session_parent_closure(
+    sessions: tuple[Session, ...], selected: Iterable[str]
+) -> tuple[str, ...]:
+    """Return selected sessions and parent-heap ancestors only.
+
+    This matches the local Isabelle ``sessions -b`` build graph. Additional
+    ROOT ``sessions`` imports belong to the full import closure but are not
+    rebuilt as part of the selected session's parent-heap chain.
+    """
+    return _session_closure(sessions, selected, include_imports=False)
+
+
+def _session_closure(
+    sessions: tuple[Session, ...],
+    selected: Iterable[str],
+    *,
+    include_imports: bool,
+) -> tuple[str, ...]:
+    """Walk a selected session graph with optional imported-session edges."""
     by_name = {session.name: session for session in sessions}
     requested = tuple(dict.fromkeys(selected))
     missing = tuple(name for name in requested if name not in by_name)
@@ -469,9 +491,14 @@ def session_dependency_closure(
             continue
         reached.add(name)
         session = by_name[name]
+        dependencies = (
+            (session.parent, *session.dependencies)
+            if include_imports
+            else (session.parent,)
+        )
         pending.extend(
             dependency
-            for dependency in (session.parent, *session.dependencies)
+            for dependency in dependencies
             if dependency in by_name and dependency not in reached
         )
     return tuple(session.name for session in sessions if session.name in reached)
