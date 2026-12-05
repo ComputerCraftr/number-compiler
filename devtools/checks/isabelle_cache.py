@@ -10,13 +10,19 @@ import stat
 from collections.abc import Generator
 from pathlib import Path
 
-from devtools.git_source import AcceptanceCheckoutError, _git, git_source
+from devtools.git_source import (
+    AcceptanceCheckoutError,
+    GitSource,
+    git_common_directory,
+    git_source,
+)
 
 
 class IsabelleCache:
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, source: GitSource) -> None:
         self.root = root
         self.home = root / "home"
+        self.source = source
         self._retired = False
 
     def retire(self) -> None:
@@ -39,10 +45,10 @@ def isabelle_cache(
         raise AcceptanceCheckoutError("Isabelle cache requires clean committed source")
     if requested.is_symlink():
         raise AcceptanceCheckoutError("Isabelle cache root must not be a symlink")
-    requested.mkdir(parents=True, exist_ok=True, mode=0o700)
-    root = requested.resolve(strict=True)
+    root = requested.resolve()
     if root == repository or root in repository.parents or repository in root.parents:
         raise AcceptanceCheckoutError("Isabelle cache must be outside the repository")
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
     if root.stat().st_uid != os.getuid() or root.stat().st_mode & 0o077:
         raise AcceptanceCheckoutError("Isabelle cache has a different owner")
 
@@ -67,16 +73,18 @@ def isabelle_cache(
             fcntl.flock(lease.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
             raise AcceptanceCheckoutError("Isabelle cache is already in use") from error
-        common_dir = Path(
-            _git(repository, "rev-parse", "--path-format=absolute", "--git-common-dir")
-        )
-        identity = {"git_common_dir": str(common_dir.resolve(strict=True))}
+        identity = {"git_common_dir": str(git_common_directory(repository))}
         owner = root / "owner.json"
         if owner.is_symlink():
             raise AcceptanceCheckoutError(
                 "Isabelle cache identity must not be a symlink"
             )
         if owner.exists():
+            owner_stat = owner.stat()
+            if not stat.S_ISREG(owner_stat.st_mode) or owner_stat.st_uid != os.getuid():
+                raise AcceptanceCheckoutError(
+                    "Isabelle cache identity is not an owned regular file"
+                )
             try:
                 saved = json.loads(owner.read_text(encoding="utf-8"))
             except (ValueError, OSError) as error:
@@ -117,9 +125,20 @@ def isabelle_cache(
             )
         with marker.open("x", encoding="utf-8") as stream:
             json.dump({"pid": os.getpid(), "source": source.as_dict()}, stream)
-        cache = IsabelleCache(root)
+        cache = IsabelleCache(root, source)
         try:
             yield cache
         finally:
             if cache._retired:
+                receipt = root / f".last-run-{os.getpid()}.tmp"
+                with receipt.open("x", encoding="utf-8") as stream:
+                    json.dump(
+                        {
+                            "source": source.as_dict(),
+                            "cleanup_confirmed": True,
+                            "checkout_retired": True,
+                        },
+                        stream,
+                    )
+                os.replace(receipt, root / "last-run.json")
                 marker.unlink()

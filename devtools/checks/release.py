@@ -961,6 +961,13 @@ def main() -> int:
                         with acceptance_checkout(
                             repository, cache.root, stable_name=True
                         ) as checkout:
+                            if (
+                                git_source(checkout) != cache.source
+                                or git_source(repository) != cache.source
+                            ):
+                                raise ValueError(
+                                    "Isabelle cache source changed before validation"
+                                )
                             status, acceptance_run = _run(
                                 checkout, repository, options, True
                             )

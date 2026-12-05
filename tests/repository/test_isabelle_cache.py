@@ -1,5 +1,6 @@
 """Persistent Isabelle cache admission and checkout lifecycle."""
 
+import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -77,9 +78,31 @@ def test_cache_refuses_symlinked_reserved_paths(tmp_path: Path, name: str) -> No
             pytest.fail("symlinked reserved path must fail")
 
 
-@pytest.mark.parametrize("confirmed", [True, False])
+def test_cache_rejects_internal_path_without_creating_it(tmp_path: Path) -> None:
+    repository = _repository(tmp_path / "repository")
+    internal = repository / "unexpected" / "cache"
+    with pytest.raises(AcceptanceCheckoutError, match="outside the repository"):
+        with isabelle_cache(repository, internal):
+            pytest.fail("internal cache must fail")
+    assert not internal.parent.exists()
+    assert not git_source(repository).dirty
+
+
+def test_cache_rejects_nonregular_metadata_without_opening_it(tmp_path: Path) -> None:
+    repository = _repository(tmp_path / "repository")
+    cache_path = tmp_path / "cache"
+    with isabelle_cache(repository, cache_path) as cache:
+        cache.retire()
+    (cache_path / "owner.json").unlink()
+    os.mkfifo(cache_path / "owner.json")
+    with pytest.raises(AcceptanceCheckoutError, match="regular file"):
+        with isabelle_cache(repository, cache_path):
+            pytest.fail("nonregular metadata must fail")
+
+
+@pytest.mark.parametrize("confirmed", [True, False, None])
 def test_release_scopes_home_and_quarantines_unconfirmed_cleanup(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, confirmed: bool
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, confirmed: bool | None
 ) -> None:
     repository = _repository(tmp_path / "repository")
     cache_path = tmp_path / "cache"
@@ -118,11 +141,42 @@ def test_release_scopes_home_and_quarantines_unconfirmed_cleanup(
         return 0, evidence
 
     monkeypatch.setattr(release, "_run", run)
-    assert release.main() == (0 if confirmed else 1)
+    assert release.main() == (0 if confirmed is True else 1)
     import os
 
     assert os.environ["USER_HOME"] == "original-home"
     assert not (cache_path / "worktree").exists()
-    assert (cache_path / "active.json").exists() is not confirmed
-    assert bool(certified) is confirmed
-    assert bool(failed) is not confirmed
+    assert (cache_path / "active.json").exists() is (confirmed is not True)
+    assert bool(certified) is (confirmed is True)
+    assert bool(failed) is (confirmed is not True)
+
+
+def test_release_refuses_source_moved_after_cache_admission(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repository = _repository(tmp_path / "repository")
+    cache_path = tmp_path / "cache"
+    monkeypatch.setattr(release, "repository_root", lambda: repository)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "release",
+            "--suite",
+            "proofs",
+            "--acceptance",
+            "--isabelle-cache",
+            str(cache_path),
+        ],
+    )
+    original = acceptance_checkout
+
+    def changed_checkout(root: Path, parent: Path, *, stable_name: bool) -> object:
+        (root / "theory.thy").write_text("theory Changed\n")
+        commit_fixture(root, "changed")
+        return original(root, parent, stable_name=stable_name)
+
+    monkeypatch.setattr(release, "acceptance_checkout", changed_checkout)
+    monkeypatch.setattr(release, "_run", lambda *_args: pytest.fail("must not run"))
+    assert release.main() == 1
+    assert (cache_path / "active.json").exists()

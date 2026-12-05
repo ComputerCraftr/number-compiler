@@ -94,6 +94,13 @@ def same_git_revision(before: GitSource, after: GitSource) -> bool:
     )
 
 
+def git_common_directory(root: Path) -> Path:
+    """Identify the shared Git repository behind its individual worktrees."""
+    return Path(
+        _git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    ).resolve(strict=True)
+
+
 def _worktree_is_registered(root: Path, checkout: Path) -> bool:
     output = _git(root, "worktree", "list", "--porcelain")
     paths = {
