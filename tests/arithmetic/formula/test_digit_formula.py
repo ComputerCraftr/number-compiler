@@ -49,13 +49,38 @@ def test_generic_multiply_divide_monoid_formulas() -> None:
             assert root_to_int(arena, out, spec) == n
 
 
-@pytest.mark.parametrize("seed", (0, 1, 6, 22, 196))
+_BINARY_FIVE_SEEDS = (0, 1, 6, 22, 196)
+_BINARY_FIVE_UNIT_TICKS = 4
+_BINARY_FIVE_VALIDATION_TICKS = 16
+
+
+@pytest.mark.parametrize("seed", _BINARY_FIVE_SEEDS)
+def test_binary_five_reversal_composition_matches_literal_prefix(seed: int) -> None:
+    _check_binary_five_reversal_composition(seed, _BINARY_FIVE_UNIT_TICKS)
+
+
+@pytest.mark.exhaustive
+@pytest.mark.parametrize("seed", _BINARY_FIVE_SEEDS)
 def test_binary_five_reversal_composition_matches_literal_orbit(seed: int) -> None:
+    # Start at the independently acquired endpoint of the default prefix.
+    anchor = seed
+    for _ in range(_BINARY_FIVE_UNIT_TICKS):
+        anchor = _literal_binary_five_step(anchor)
+    _check_binary_five_reversal_composition(
+        anchor, _BINARY_FIVE_VALIDATION_TICKS - _BINARY_FIVE_UNIT_TICKS
+    )
+
+
+def _literal_binary_five_step(value: int) -> int:
+    return 5 * int(format(value, "b")[::-1], 2)
+
+
+def _check_binary_five_reversal_composition(seed: int, ticks: int) -> None:
     expected = value = seed
     spec = DigitSpec(2)
-    for _ in range(16):
+    for _ in range(ticks):
         assert value == expected
-        expected = 5 * int(format(expected, "b")[::-1], 2)
+        expected = _literal_binary_five_step(expected)
 
         arena = FormulaArena()
         reflected = reverse_radix_integer(value, spec.base)

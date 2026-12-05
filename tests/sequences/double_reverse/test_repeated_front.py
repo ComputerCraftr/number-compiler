@@ -25,9 +25,24 @@ def _double_cell(left: int, digit: int, right: int) -> int:
     ),
 )
 @pytest.mark.parametrize(
-    "pitches", ((17,), (18,), (17, 18), (17, 129, 23), (41, 259, 59, 37))
+    "pitches",
+    (
+        (17,),
+        (18,),
+        (17, 18),
+        (17, 129, 23),
+        pytest.param((41, 259, 59, 37), marks=pytest.mark.exhaustive),
+    ),
 )
-@pytest.mark.parametrize("rotation", (0, 1, 4, 7))
+@pytest.mark.parametrize(
+    "rotation",
+    (
+        0,
+        1,
+        pytest.param(4, marks=pytest.mark.exhaustive),
+        pytest.param(7, marks=pytest.mark.exhaustive),
+    ),
+)
 def test_closed_station_action_matches_literal_rows(
     cell: Callable[[int, int, int], int],
     station: bytes,

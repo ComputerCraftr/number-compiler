@@ -26,7 +26,11 @@ def canonical_plane_atoms() -> tuple[CanonicalWord, ...]:
 @pytest.mark.parametrize(
     ("width", "first"),
     [(width, None) for width in range(1, 7)]
-    + [(width, first) for width in (7, 8) for first in range(19)],
+    + [
+        pytest.param(width, first, marks=pytest.mark.exhaustive)
+        for width in (7, 8)
+        for first in range(19)
+    ],
 )
 def test_factored_successor_all_symmetric_fields(width: int, first: int | None) -> None:
     report = exhaustive(width, first)

@@ -15,7 +15,11 @@ from number_compiler.arithmetic.formula import skew_residue_laws
 @pytest.mark.parametrize(
     ("width", "first"),
     [(width, None) for width in range(1, 7)]
-    + [(width, first) for width in (7, 8) for first in range(19)],
+    + [
+        pytest.param(width, first, marks=pytest.mark.exhaustive)
+        for width in (7, 8)
+        for first in range(19)
+    ],
 )
 @pytest.mark.parametrize(
     ("growth_quotient", "value_quotient"),

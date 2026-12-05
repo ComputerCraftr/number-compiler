@@ -40,7 +40,9 @@ _FULL_BLOCK_POWER_CASES = tuple(product(range(2, 13), range(9)))
 _BLOCK_POWER_CASES = tuple(
     pytest.param(base, exponent, False) for base, exponent in _UNIT_BLOCK_POWER_CASES
 ) + tuple(
-    pytest.param(base, exponent, True, marks=pytest.mark.validation)
+    pytest.param(
+        base, exponent, True, marks=(pytest.mark.validation, pytest.mark.exhaustive)
+    )
     for base, exponent in _FULL_BLOCK_POWER_CASES
 )
 

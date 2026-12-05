@@ -6,6 +6,7 @@ from collections import deque
 
 import pytest
 
+from devtools.verification.oracles.sequence_arithmetic import reverse_multiply_literal
 from number_compiler.sequences.double_reverse.dyadic_residue import (
     _carry_digits,
     two_tick_aperture,
@@ -58,6 +59,26 @@ def _high_after_reverse(low: bytes) -> bytes:
     return ((bytes([carry]) if carry else b"") + high)[:_DEPTH]
 
 
+@pytest.mark.parametrize("seed", (1, 168, 196))
+def test_dyadic_aperture_matches_both_physical_width_branches(seed: int) -> None:
+    # The fixed prefix gives these sources room for two disjoint bands and
+    # lets four successive points exercise the complete physical width clock.
+    anchor = reverse_multiply_literal(seed, 32, 2)
+    width = 5
+    seen_shifts: set[int] = set()
+    for _ in range(4):
+        row = bytes(int(digit) for digit in reversed(str(anchor)))
+        assert len(row) >= 2 * (width + 1)
+        quiet = int(row[0] < 5)
+        seen_shifts.add(quiet)
+        endpoint = reverse_multiply_literal(anchor, 2, 2)
+        exact = bytes(int(digit) for digit in reversed(str(endpoint)))[:width]
+        assert two_tick_aperture(row[: width + 1], quiet, width) == exact
+        anchor = reverse_multiply_literal(anchor, 1, 2)
+    assert seen_shifts == {0, 1}
+
+
+@pytest.mark.exhaustive
 @pytest.mark.parametrize(
     ("seed", "periods", "collars", "counts"),
     [
