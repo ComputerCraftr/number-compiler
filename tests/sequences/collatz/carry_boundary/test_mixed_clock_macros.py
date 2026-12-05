@@ -4,6 +4,7 @@ from dataclasses import fields
 
 import pytest
 
+from number_compiler.arithmetic.contracts.input_validation import is_object_tuple
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.collatz.carry_boundary import mixed_clock_macros
 from number_compiler.sequences.collatz.carry_boundary.border_identity import (
@@ -56,13 +57,11 @@ def test_mixed_preview_can_require_evidence_for_a_second_copy() -> None:
     candidate = private_test_attribute(mixed_clock_macros, "_candidate_motifs")
     assert callable(candidate)
     ordinary: object = candidate(preview, 5000)
-    assert isinstance(ordinary, tuple)
-    motifs: tuple[object, ...] = ordinary
+    assert is_object_tuple(ordinary)
     lengths: set[int] = set()
-    for motif in motifs:
-        assert isinstance(motif, tuple)
-        items: tuple[object, ...] = motif
-        lengths.add(len(items))
+    for motif in ordinary:
+        assert is_object_tuple(motif)
+        lengths.add(len(motif))
     assert lengths == {31, 32}
     assert candidate(preview, 5000, minimum_preview_repeat=8) == ()
     with BoundaryActionTemplateMemo(ResourceLedger()) as memo:
