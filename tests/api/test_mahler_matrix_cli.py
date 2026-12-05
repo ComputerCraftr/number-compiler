@@ -7,6 +7,7 @@ import pytest
 from number_compiler.api.cli import main
 from number_compiler.api.cli_context import QueryContext
 from number_compiler.api.cli_requests import parse_request
+from number_compiler.api.cli_types import QueryRequest
 from number_compiler.api.number_api import NumberCompiler
 from number_compiler.api.observation_types import ObservationId
 
@@ -83,7 +84,7 @@ def test_mahler_matrix_and_trace_share_one_source_transfer(
             "4",
         ]
     )
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     context = QueryContext(request, NumberCompiler())
     original = MahlerCertifiedCenterDepthTransfer.from_source
     issued_sources: list[tuple[int, int]] = []

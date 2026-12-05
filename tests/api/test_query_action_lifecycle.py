@@ -7,6 +7,7 @@ import pytest
 from number_compiler.api.cli import main
 from number_compiler.api.cli_context import QueryContext
 from number_compiler.api.cli_requests import parse_request
+from number_compiler.api.cli_types import QueryRequest
 from number_compiler.api.number_api import NumberCompiler, PoweredCollatzTermPayload
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.collatz.carry_boundary.parity_carry_tape_actions import (
@@ -16,7 +17,7 @@ from number_compiler.sequences.collatz.carry_boundary.parity_carry_tape_actions 
 
 def _context() -> QueryContext:
     request = parse_request(["collatz", "--seed", "27", "--nth", "0"])
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     return QueryContext(request, NumberCompiler())
 
 

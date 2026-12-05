@@ -5,6 +5,7 @@ from dataclasses import replace
 import pytest
 
 from number_compiler.api.cli_requests import parse_request, parser
+from number_compiler.api.cli_types import QueryRequest
 from number_compiler.api.family_registry import CAPABILITIES
 from number_compiler.api.family_types import FamilySpec
 from number_compiler.api.matrix_contracts import (
@@ -25,7 +26,7 @@ def test_matrix_requires_physical_horizon(family: str) -> None:
     with pytest.raises(ValueError, match="--temporal-matrix-steps"):
         parse_request(args)
     request = parse_request([*args, "--temporal-matrix-steps", "4"])
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     assert isinstance(request.matrix, SourceTransferRequest)
     assert request.matrix.steps == 4
 
@@ -43,7 +44,7 @@ def test_innovation_is_explicit_and_has_no_future_horizon() -> None:
         "innovation",
     ]
     request = parse_request(args)
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     assert request.matrix == InnovationMatrixRequest()
     with pytest.raises(ValueError, match="future horizon"):
         parse_request([*args, "--temporal-matrix-steps", "4"])
@@ -89,7 +90,7 @@ def test_matrix_request_cannot_cross_coordinate_domains() -> None:
             "4",
         ]
     )
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     with pytest.raises(ValueError, match="different transfer law"):
         replace(
             request, matrix=SourceTransferRequest(4, MatrixCoordinate.DIGIT_POSITION, 1)

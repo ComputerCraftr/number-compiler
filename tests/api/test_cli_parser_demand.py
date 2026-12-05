@@ -11,6 +11,7 @@ from number_compiler.api import cli_context, cli_requests
 from number_compiler.api.cli_context import QueryContext
 from number_compiler.api.cli_types import (
     PrimeObservationOptions,
+    QueryRequest,
 )
 from number_compiler.api.family_registry import (
     CAPABILITIES,
@@ -202,8 +203,14 @@ def test_collatz_clock_spec_records_units_per_selector() -> None:
     event = cli_requests.parse_request(
         ["collatz", "--events", "3", "--seed", "27", "--info", "temporal.clock"]
     )
-    assert term is not None and term.index_unit is IndexUnit.PHYSICAL_ITERATIONS
-    assert event is not None and event.index_unit is IndexUnit.ACCELERATED_ODD_EVENTS
+    assert (
+        isinstance(term, QueryRequest)
+        and term.index_unit is IndexUnit.PHYSICAL_ITERATIONS
+    )
+    assert (
+        isinstance(event, QueryRequest)
+        and event.index_unit is IndexUnit.ACCELERATED_ODD_EVENTS
+    )
 
 
 def test_observation_specs_reference_the_canonical_packet_schema() -> None:
@@ -265,7 +272,7 @@ def test_events_reject_metrics_and_preserve_typed_term_observations() -> None:
     request = cli_requests.parse_request(
         ["collatz", "--nth", "1", "--seed", "27", "--info", "metrics"]
     )
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     assert request.observations.info == ("metrics",)
     assert isinstance(request.execution, CollatzTermQuery)
     assert request.execution.seed == 27
@@ -289,21 +296,21 @@ def test_events_reject_unused_radix_and_term_retains_it() -> None:
     request = cli_requests.parse_request(
         ["collatz", "--nth", "1", "--seed", "27", "--radix", "6"]
     )
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     assert isinstance(request.execution, CollatzTermQuery)
     assert request.execution.radix == 6
 
 
 def test_selector_coordinates_and_power10_presentation_are_separate() -> None:
     term = cli_requests.parse_request(["prime", "--nth-power10", "1"])
-    assert term is not None
+    assert isinstance(term, QueryRequest)
     assert term.index == 10
     assert term.presentation_index == {"encoding": "power10", "exponent": 1}
     assert term.index_unit == "prime_index"
     events = cli_requests.parse_request(
         ["collatz", "--events", "3", "--seed", "27", "--info", "temporal.clock"]
     )
-    assert events is not None
+    assert isinstance(events, QueryRequest)
     assert events.selector == "events"
     assert events.index == 3
     assert events.index_unit == "accelerated_odd_events"
@@ -324,7 +331,7 @@ def test_temporal_summary_is_a_compact_query_snapshot_without_projection(
             "temporal",
         ]
     )
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     assert request.family is FamilyId.COLLATZ
     assert request.selector is SelectorId.NTH
 
@@ -369,7 +376,7 @@ def test_synthetic_registry_entry_builds_a_typed_request() -> None:
         [FamilyId.PRIME.value, "--nth", "3", "--no-value", "--info", "metrics"],
         registry=registry,
     )
-    assert request is not None
+    assert isinstance(request, QueryRequest)
     assert type(request.execution) is PrimeTermQuery
     assert request.index == 3
     assert request.index_unit is IndexUnit.PRIME_INDEX
@@ -378,6 +385,6 @@ def test_synthetic_registry_entry_builds_a_typed_request() -> None:
         [FamilyId.PRIME.value, "--nth", "3", "--prime-count-mode", "balanced"],
         registry=registry,
     )
-    assert explicit is not None
+    assert isinstance(explicit, QueryRequest)
     assert type(explicit.execution) is PrimeTermQuery
     assert explicit.execution.prime_count_mode == "balanced"
