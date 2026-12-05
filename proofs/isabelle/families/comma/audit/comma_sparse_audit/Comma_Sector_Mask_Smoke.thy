@@ -17,9 +17,10 @@ local_setup \<open>
           #hits after = #hits prior + 1 andalso
           Thm.prop_of (#theorem first) aconv Thm.prop_of (#theorem repeated)
         then () else error "Sector row cache repeated construction or changed its theorem"
+      val restricted = #word engine 8 87
       val _ = Comma_Fast_Kernel.report (#report engine ())
       val (_, lthy') = Local_Theory.note
-        ((Binding.name "comma_sector_nine_mask_smoke", []), [#theorem first, crossing]) lthy
+        ((Binding.name "comma_sector_nine_mask_smoke", []), [#theorem first, crossing, #theorem restricted]) lthy
     in lthy' end
 \<close>
 
