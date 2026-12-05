@@ -426,20 +426,45 @@ class AntihydraArithmeticImageWorkspace(MahlerRootReceiptOwner):
                 "temporal_odd_macro_residual_steps",
                 node.width - macro_selection.prefix_steps - powered_extent,
             )
-        residual_source_h = endpoint_d + 1
-        for (
-            _length,
-            run_delta,
-            run_minimum,
-            run_odds,
-            residual_endpoint_d,
-        ) in self.punctured_steps(residual_source_h, remaining, scratch):
-            delta, minimum = compose_prefix_safety_values(
-                delta, minimum, run_delta, run_minimum
-            )
-            # Shared dyadic images count odd h, the complement of centered D.
-            odd_steps += run_odds
-            endpoint_d = residual_endpoint_d
+        if macro_selection is None and source_id == self.root_source and remaining >= 3:
+            from os import environ
+
+            if environ.get("NUMBER_COMPILER_ENABLE_ANTIHYDRA_BINARY_SOURCE") == "1":
+                from number_compiler.sequences.antihydra.integer_source_grammar import (
+                    opening_odd_run_value,
+                )
+
+                if source_h != 8:
+                    raise ValueError("opening binary source changed")
+                span = min(remaining, 4)
+                try:
+                    endpoint = opening_odd_run_value(self.ledger, scratch, span)
+                except BlockContextBudgetExceeded:
+                    endpoint = None
+                if endpoint is not None:
+                    self.validate_source(source_id)
+                    self.validate_action(action)
+                    self.ledger.bump("antihydra_opening_binary_actions")
+                    self.ledger.bump("antihydra_opening_binary_ticks", span)
+                    endpoint_d = endpoint - 1
+                    odd_steps += int(span == 4)
+                    delta += 2 * span - 3 * int(span == 4)
+                    remaining -= span
+        if remaining:
+            residual_source_h = endpoint_d + 1
+            for (
+                _length,
+                run_delta,
+                run_minimum,
+                run_odds,
+                residual_endpoint_d,
+            ) in self.punctured_steps(residual_source_h, remaining, scratch):
+                delta, minimum = compose_prefix_safety_values(
+                    delta, minimum, run_delta, run_minimum
+                )
+                # Shared dyadic images count odd h, the complement of centered D.
+                odd_steps += run_odds
+                endpoint_d = residual_endpoint_d
         # Every centered branch has slope 3/2. Recover the branch affine
         # intercept from its exact source and endpoint once, rather than
         # repeatedly composing coefficients against the growing prefix.
