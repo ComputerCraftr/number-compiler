@@ -48,6 +48,11 @@ def _load() -> _Kernel | None:
         return None
 
 
+def load_kernel() -> _Kernel | None:
+    """Load the optional kernel for related prime consumers."""
+    return _load()
+
+
 def available() -> bool:
     """A normal package build may install the optional C++ extension."""
     return _load() is not None
