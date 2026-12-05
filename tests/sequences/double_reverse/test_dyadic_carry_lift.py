@@ -10,11 +10,12 @@ from number_compiler.sequences.double_reverse import dyadic_residue
 from number_compiler.sequences.double_reverse.dyadic_residue import two_tick_aperture
 from tests.support.private_attributes import private_test_attribute
 
+_CARRY_ACTION = private_test_attribute(dyadic_residue, "_carry_digits")
+assert callable(_CARRY_ACTION)
+
 
 def _carry_digits(source: bytes, second: bytes, quiet: int) -> bytes:
-    action = private_test_attribute(dyadic_residue, "_carry_digits")
-    assert callable(action)
-    result: object = action(source, second, quiet)
+    result: object = _CARRY_ACTION(source, second, quiet)
     assert isinstance(result, bytes)
     return result
 
