@@ -9,11 +9,9 @@ from number_compiler.arithmetic.contracts.block_effect import BlockContextBudget
 from number_compiler.resources.metric_keys import comma as keys
 from number_compiler.sequences.comma.cycle_entry_readout import CycleEntryCut
 from number_compiler.sequences.comma.decimal_collar import DECIMAL_ASCII
+from number_compiler.sequences.comma.literal_query_cut import MAX_RATIONAL_BAND_DIGITS
 from number_compiler.sequences.comma.native_tile_receiver import NativeTileReceiver
-from number_compiler.sequences.comma.rational_entry_readout import (
-    MAX_RATIONAL_BAND_DIGITS,
-    RationalEntryCut,
-)
+from number_compiler.sequences.comma.rational_entry_readout import RationalEntryCut
 
 if TYPE_CHECKING:
     from number_compiler.sequences.comma.entry_decimal import Charge

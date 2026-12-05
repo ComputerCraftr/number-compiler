@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import subprocess
 import sys
 import sysconfig
 import zipfile
@@ -205,7 +206,7 @@ def test_package_release_selects_and_verifies_exact_extensions(
         admitted_extensions.append(extensions)
         return {"wheel": wheel.name}
 
-    monkeypatch.setattr(package_release.subprocess, "run", build)
+    monkeypatch.setattr(subprocess, "run", build)
     monkeypatch.setattr(package_release, "verify_wheel", verify)
     original = {flag: os.environ.get(flag) for flag in EXTENSION_FLAGS.values()}
     assert package_release.main() == 0

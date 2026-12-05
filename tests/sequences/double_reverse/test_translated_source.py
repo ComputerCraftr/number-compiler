@@ -53,8 +53,8 @@ def test_source_strip_projects_physical_digits_without_temporal_rows(
     expected = str(reverse_multiply_literal(int(source), ticks, 2))
     term = DoubleReverseTerm(int(source), ticks)
     try:
-        assert _issued_source(term).translating_phase is not None
         phase = _issued_source(term).translating_phase
+        assert phase is not None
         half = ticks // 2
         left, right = growth_ports(phase, half)
         assert len(expected) == len(source) + left + right
