@@ -310,8 +310,9 @@ before collection with the equivalent guarded command. The unit selection exclud
 `validation` and `exhaustive` cases. `exhaustive` runs the marked finite sweeps in
 a guarded worker plan. `all` includes validation and exhaustive cases except
 explicit-only extended sweeps, alongside the other release gates. The extended
-block-power multibase sweep and width 7–8 factored-carrier and threshold-geometry
-sweeps remain available through `exhaustive`; smaller deterministic cases remain
+block-power multibase sweep, width 7–8 factored-carrier and threshold-geometry
+sweeps, and large F4 complete-unit control remain available through `exhaustive`;
+smaller deterministic cases remain
 in `all`. Each selected node runs exactly once in the release. `all` rejects
 `--select`. Repeated `--select` arguments narrow unit and exhaustive runs or
 select cases from the canonical P0 files. An explicit unit selection can
