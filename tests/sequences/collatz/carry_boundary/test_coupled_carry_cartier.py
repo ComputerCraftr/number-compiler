@@ -1,5 +1,6 @@
 """Independent controls for coupled affine carry observations."""
 
+from collections.abc import Callable
 from math import comb
 from random import Random
 
@@ -179,7 +180,7 @@ def test_source_hermite_matches_weighted_literal_carries() -> None:
         selected = weighted = 0
         for q in range(1 << levels):
             tick = start + (q << stride)
-            bits = []
+            bits: list[int] = []
             for port, cut in demands:
                 modulus = 1 << cut
                 low = centered % modulus
@@ -242,7 +243,13 @@ def test_cartier_refusal_reuses_only_the_exact_stride_phases(
     from number_compiler.sequences.collatz.carry_boundary import coupled_carry_cartier
 
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_COLLATZ_CARTIER", "1")
-    monkeypatch.setattr(centered_carry_future, "_sparse_kernel", lambda _: None)
+
+    def unavailable_sparse_kernel(_limit: int) -> None:
+        return None
+
+    monkeypatch.setattr(
+        centered_carry_future, "_sparse_kernel", unavailable_sparse_kernel
+    )
 
     def refuse(*_args: object, **_kwargs: object) -> None:
         raise BlockContextBudgetExceeded("optional quotient refused")
@@ -349,7 +356,12 @@ def test_native_sparse_fallback_receives_the_same_bounded_stride_action(
             source, cuts, 255, step3, step5, limit
         )
 
-    monkeypatch.setattr(centered_carry_future, "_sparse_kernel", lambda _: native)
+    def checked_sparse_kernel(
+        _limit: int,
+    ) -> Callable[[int, int, int, int, int], int | None]:
+        return native
+
+    monkeypatch.setattr(centered_carry_future, "_sparse_kernel", checked_sparse_kernel)
     result = centered_carry_future._first_subgroup_even(
         53, [3, 7], 8, 4, 4096, 4096, 1024, reserve_bits=lambda _: None
     )

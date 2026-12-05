@@ -109,7 +109,7 @@ def test_cache_is_optional_scratch_reclamation() -> None:
 def test_evictions_and_nonmonotone_intervals(mode: int) -> None:
     rng = Random(210_923)
     oracle = SegmentedOracle(10**9)
-    cuts = []
+    cuts: list[tuple[int, int]] = []
     for _i in range(180):
         hi = rng.choice((10**6, 10**7, 10**8, 10**9)) - rng.randrange(0, 4096)
         lo = hi - rng.randrange(1, 32768)

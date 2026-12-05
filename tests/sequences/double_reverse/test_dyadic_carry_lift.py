@@ -101,7 +101,8 @@ def test_closed_joint_outer_and_carry_lift(
     ticks = 4 * period
     row = bytes(int(d) for d in reversed(str(seed)))
     exact = seed
-    low, high = [], []
+    low: list[bytes] = []
+    high: list[bytes] = []
     for tick in range(_ENTRY + ticks + 4):
         if tick < 64:
             assert row == bytes(int(d) for d in reversed(str(exact)))
