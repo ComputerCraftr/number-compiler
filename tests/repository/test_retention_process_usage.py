@@ -65,7 +65,8 @@ def test_darwin_retries_a_changed_file_snapshot_once(
     else:
         with pytest.raises(usage.InspectionUnavailable, match="unreported file path"):
             next(evidence)
-    assert list(pids) == list(snapshots) == []
+    assert not list(pids)
+    assert not list(snapshots)
 
 
 def test_missing_process_listing_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
