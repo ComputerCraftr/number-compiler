@@ -10,7 +10,7 @@ import subprocess
 import sys
 import sysconfig
 import zipfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 @contextmanager
 def staged_native_wheel(
     root: Path, wheel: Path, extensions: tuple[str, ...], *, verified_sha256: str
-) -> Iterator[str]:
+) -> Generator[str, None, None]:
     """Validate one wheel against its source and stage only its native ABI members."""
     suffix = sysconfig.get_config_var("EXT_SUFFIX")
     if not isinstance(suffix, str) or not suffix or not extensions:
@@ -94,7 +94,7 @@ def acceptance_native(
     execute: Callable[..., bool],
     *,
     enabled: bool,
-) -> Iterator[bool]:
+) -> Generator[bool, None, None]:
     """Stage only the verified all-extension wheel produced in this guarded run."""
     if not enabled:
         yield True
