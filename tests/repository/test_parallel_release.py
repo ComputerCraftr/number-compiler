@@ -370,3 +370,25 @@ def test_one_guard_measures_the_workers_together(
     assert result.outcome == "memory_limit"
     assert result.sampled_peak_bytes == 30
     assert result.cleanup_confirmed
+
+
+def test_symmetry_sweeps_split_without_splitting_unrelated_cases() -> None:
+    path = "tests/arithmetic/formula/test_symmetry_frame.py"
+    names = (
+        "test_symmetry_projection_is_inversion_fixed_and_removes_even_edge_factor",
+        "test_symmetry_projection_other_bases[7]",
+        "test_one_step_reverse_add_is_exact_in_the_reversal_fixed_frame_randomized",
+        "test_one_step_reverse_add_other_bases[16]",
+    )
+    nodes = tuple((f"{path}::{name}", False) for name in names)
+    for node, _ in nodes:
+        assert assignment_key(node) == node
+    workers = pytest_plan.partition_nodes(nodes, len(nodes))
+    assert {node for worker in workers for node, _ in worker.nodes} == {
+        node for node, _ in nodes
+    }
+    assert all(len(worker.nodes) == 1 for worker in workers)
+    assert (
+        assignment_key(f"{path}::test_growth_is_only_a_two_sector_symmetry_action")
+        == path
+    )

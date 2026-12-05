@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import hashlib
 import itertools
+import json
 import random
 
 import pytest
@@ -84,31 +86,69 @@ def _assert_one_step_frame(
     return target, growth
 
 
+def _assert_projection_base(base: int) -> None:
+    for width in range(1, 7):
+        half = (width + 1) // 2
+        for values in itertools.product(range(2 * base - 1), repeat=half):
+            pair = _palindrome(values, width)
+            _projection(pair, order=8, bits=5)
+
+
+def _seeded_symmetry_cases(base: int) -> list[tuple[int, list[int]]]:
+    # Replay only the inexpensive input generator so each node retains the
+    # original single RNG stream, including draws belonging to earlier bases.
+    rng = random.Random(0x5A77E7)
+    selected: list[tuple[int, list[int]]] = []
+    for current in range(3, base + 1):
+        for _ in range(80):
+            width = rng.randint(1, 20)
+            half = [rng.randrange(2 * current - 1) for _ in range((width + 1) // 2)]
+            if current == base:
+                selected.append((width, half))
+    return selected
+
+
+def _assert_randomized_base(base: int) -> None:
+    for width, half in _seeded_symmetry_cases(base):
+        pair = _palindrome(half, width)
+        for order in (2, 4, 8, 16):
+            _assert_one_step_frame(pair, base=base, order=order, bits=6)
+
+
 @pytest.mark.validation
 def test_symmetry_projection_is_inversion_fixed_and_removes_even_edge_factor() -> None:
-    for base in range(3, 8):
-        for width in range(1, 7):
-            half = (width + 1) // 2
-            for values in itertools.product(range(2 * base - 1), repeat=half):
-                pair = _palindrome(values, width)
-                _projection(pair, order=8, bits=5)
+    _assert_projection_base(3)
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("base", range(4, 8))
+def test_symmetry_projection_other_bases(base: int) -> None:
+    _assert_projection_base(base)
 
 
 @pytest.mark.validation
 def test_one_step_reverse_add_is_exact_in_the_reversal_fixed_frame_randomized() -> None:
-    rng = random.Random(0x5A77E7)
-    for base in range(3, 17):
-        for _ in range(80):
-            width = rng.randint(1, 20)
-            half = [rng.randrange(2 * base - 1) for _ in range((width + 1) // 2)]
-            pair = _palindrome(half, width)
-            for order in (2, 4, 8, 16):
-                _assert_one_step_frame(
-                    pair,
-                    base=base,
-                    order=order,
-                    bits=6,
-                )
+    _assert_randomized_base(3)
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("base", range(4, 17))
+def test_one_step_reverse_add_other_bases(base: int) -> None:
+    _assert_randomized_base(base)
+
+
+def test_symmetry_randomized_cases_preserve_original_stream() -> None:
+    cases = [
+        [base, width, half]
+        for base in range(3, 17)
+        for width, half in _seeded_symmetry_cases(base)
+    ]
+    assert len(cases) == 1120
+    assert hashlib.sha256(
+        json.dumps(cases, separators=(",", ":")).encode()
+    ).hexdigest() == (
+        "ab51d6776ef2096df0a4c461e1f243be88a64e24c243b25bd76f816c723b3c11"
+    )
 
 
 def test_symmetry_frame_small_cases_cover_sectors_growth_and_involution() -> None:

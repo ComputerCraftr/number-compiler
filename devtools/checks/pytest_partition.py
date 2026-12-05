@@ -63,6 +63,21 @@ _INDEPENDENT_REVERSE_POWER_REMAINDER = (
 )
 
 
+_SYMMETRY_FRAME = "tests/arithmetic/formula/test_symmetry_frame.py::"
+_INDEPENDENT_SYMMETRY_NODES = frozenset(
+    {
+        _SYMMETRY_FRAME
+        + "test_symmetry_projection_is_inversion_fixed_and_removes_even_edge_factor",
+        _SYMMETRY_FRAME
+        + "test_one_step_reverse_add_is_exact_in_the_reversal_fixed_frame_randomized",
+    }
+)
+_INDEPENDENT_SYMMETRY_PREFIXES = (
+    _SYMMETRY_FRAME + "test_symmetry_projection_other_bases[",
+    _SYMMETRY_FRAME + "test_one_step_reverse_add_other_bases[",
+)
+
+
 def assignment_key(node: str) -> str:
     file = node.partition("::")[0]
     if node in _SHARED_PROOF_INDEX_NODES:
@@ -71,6 +86,8 @@ def assignment_key(node: str) -> str:
         file in INDEPENDENT_CASE_FILES
         or node == _INDEPENDENT_REVERSE_POWER
         or node.startswith(_INDEPENDENT_REVERSE_POWER_REMAINDER)
+        or node in _INDEPENDENT_SYMMETRY_NODES
+        or node.startswith(_INDEPENDENT_SYMMETRY_PREFIXES)
     ):
         return node
     return file
