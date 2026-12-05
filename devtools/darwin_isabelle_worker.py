@@ -1,4 +1,8 @@
-"""Private Isabelle Bash.Process registration client for the Darwin guard."""
+"""Child-process registration protocol for the Darwin Isabelle watchdog.
+
+This worker is launched by an existing guard, which admits every connection
+before the official helper or an Isabelle script can run.
+"""
 
 from __future__ import annotations
 

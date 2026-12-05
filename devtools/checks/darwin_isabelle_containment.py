@@ -18,13 +18,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeVar
 
-from devtools.checks.darwin_isabelle_worker import (
+from devtools.darwin_isabelle_worker import (
     BOOTSTRAP_ENV,
     SOCKET_ENV,
     TOKEN_ENV,
     WRAPPER_ENV,
 )
 
+_WORKER = Path(__file__).resolve().parents[1] / "darwin_isabelle_worker.py"
 _SnapshotRow = TypeVar("_SnapshotRow")
 _PROC_PIDTBSDINFO = 3  # sys/proc_info.h
 _SOL_LOCAL = 0  # sys/un.h
@@ -99,6 +100,13 @@ class _Group:
     anchor: _Identity
     channel: socket.socket
 
+    def send_signal_request(self, request: bytes, deadline: float) -> None:
+        live = _identity(self.anchor.pid)
+        if not _same(live, self.anchor) or live.pgid != self.anchor.pgid:
+            raise RuntimeError("authenticated Isabelle anchor was lost")
+        self.channel.settimeout(max(0.001, deadline - time.monotonic()))
+        self.channel.sendall(request)
+
 
 class DarwinIsabelleContainment:
     """Register the official launch peer and pin its local Bash session groups.
@@ -130,7 +138,7 @@ class DarwinIsabelleContainment:
         self.registered = 0
         self.wrapper = root / "bash-process"
         self.bootstrap = root / "bash-env"
-        worker = str(Path(__file__).with_name("darwin_isabelle_worker.py"))
+        worker = str(_WORKER)
         python = sys.executable
         self.wrapper.write_text(
             "#!/bin/sh\n"
@@ -170,13 +178,12 @@ class DarwinIsabelleContainment:
                 BOOTSTRAP_ENV: str(self.bootstrap),
             }
         )
-        worker = str(Path(__file__).with_name("darwin_isabelle_worker.py"))
         return (
             *command[:index],
             sys.executable,
             "-I",
             "-B",
-            worker,
+            str(_WORKER),
             "setup",
             *command[index:],
         )
@@ -399,13 +406,7 @@ class DarwinIsabelleContainment:
             termination_deadline = time.monotonic() + 0.5
             for group in self.groups.values():
                 try:
-                    live = _identity(group.anchor.pid)
-                    if not _same(live, group.anchor):
-                        raise RuntimeError("authenticated Isabelle anchor was lost")
-                    group.channel.settimeout(
-                        max(0.001, termination_deadline - time.monotonic())
-                    )
-                    group.channel.sendall(b"T")
+                    group.send_signal_request(b"T", termination_deadline)
                     sent.append(group)
                 except (OSError, RuntimeError) as error:
                     errors.append(str(error))
@@ -424,13 +425,7 @@ class DarwinIsabelleContainment:
             kill_deadline = time.monotonic() + 0.5
             for group in self.groups.values():
                 try:
-                    live = _identity(group.anchor.pid)
-                    if not _same(live, group.anchor):
-                        raise RuntimeError("authenticated Isabelle anchor was lost")
-                    group.channel.settimeout(
-                        max(0.001, kill_deadline - time.monotonic())
-                    )
-                    group.channel.sendall(b"K")
+                    group.send_signal_request(b"K", kill_deadline)
                 except (OSError, RuntimeError) as error:
                     errors.append(str(error))
             for group in self.groups.values():
