@@ -39,6 +39,7 @@ from number_compiler.sequences.prime.ordered_rank import (
 )
 
 if TYPE_CHECKING:
+    from number_compiler.sequences.prime.balanced_valley import BalancedValleyBand
     from number_compiler.sequences.prime.partial_successor_image import (
         PrimePartialSuccessorQuery,
     )
@@ -517,6 +518,22 @@ class PrimePrefixRank:
             sigma,
             signed,
         )
+
+    def balanced_valley(
+        self, histogram: tuple[int, ...], lower: int, upper: int, center: int
+    ) -> BalancedValleyBand:
+        """Issue an explicit physical valley interval under this rank owner.
+
+        ``histogram`` holds counts for digits 1 through F and ``center`` is a
+        certified lower bound for the zero separator. The returned context
+        manager supplies a nonzero endpoint and first/last prime labels for
+        (lower, upper], where 5 <= lower <= upper <= 2*lower. Unsupported
+        inlets raise ValueError; the caller must choose an exact fallback.
+        This inlet is distinct from the ordinary prime observation recurrence.
+        """
+        from number_compiler.sequences.prime.balanced_valley import BalancedValleyBand
+
+        return BalancedValleyBand(self.dag, histogram, lower, upper, center)
 
     def close(self) -> None:
         # The process pin must be released even if a local owner rejects cleanup.
