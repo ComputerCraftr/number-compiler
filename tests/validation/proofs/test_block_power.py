@@ -139,6 +139,8 @@ def test_t2_residual_identity_is_exact_function_not_history() -> None:
     assert stats["provenance_path_right_states"] == 0
 
 
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_projection_memos_do_not_drop_exact_reusable_entries() -> None:
     source = (7, 18, 7)
     power = power_block_effect(base=10, exponent=64, max_cache_entries=1_000_000)

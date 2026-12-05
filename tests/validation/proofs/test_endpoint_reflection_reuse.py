@@ -41,8 +41,8 @@ def test_explicit_endpoint_preserves_semantic_reuse_between_coordinates(
 
     monkeypatch.setattr(RuntimeValueArena, "clear", forbidden_clear)
     expected: tuple[int, ...] = (7, 18, 7)
-    # The 64-tick memo workload is covered by test_projection_memos_do_not_drop_exact_reusable_entries.
-    # Sixteen ticks already require multiple distinct coordinates and a shared midpoint.
+    # Sixteen ticks require multiple distinct coordinates and a shared midpoint;
+    # the wider 64-tick workload remains an explicit exhaustive control.
     for _ in range(16):
         expected = reference_successor(expected, 10)
     result = apply_block_power(
@@ -59,6 +59,19 @@ def test_explicit_endpoint_preserves_semantic_reuse_between_coordinates(
     assert stats["tile_causal_point_parent_requests"] > 1
     assert stats["tile_causal_interface_midpoint_publications"] > 0
     assert stats["tile_causal_interface_midpoint_reuse"] > 0
+    assert stats["projection_positions_visited"] == len(expected)
+    assert stats["retained_cache_entries"] > 0
+    assert stats["tile_boundary_concat_cache_misses"] > 0
+    assert stats["tile_boundary_concat_cache_early_hits"] > 0
+    assert stats["canonical_program_word_roots"] == 0
+    assert stats["canonical_spacetime_boundary_roots"] == 0
+    assert stats["canonical_recursive_left_states"] > 0
+    assert stats["recursive_action_left_nodes"] > 0
+    assert stats["sparse_carrier_layers_left"] == 0
+    assert stats["sparse_carrier_layers_right"] == 0
+    assert stats["spacetime_tile_output_entries"] > 0
+    assert stats["provenance_path_left_states"] == 0
+    assert stats["provenance_path_right_states"] == 0
     assert stats["tile_causal_task_memo_evaluations"] < 10_000
     assert result.runtime_stats["explicitly_lowered_digits"] == len(expected)
     assert result.intermediate_pair_words == result.elementary_generations == 0
