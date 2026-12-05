@@ -522,15 +522,7 @@ class PrimePrefixRank:
     def balanced_valley(
         self, histogram: tuple[int, ...], lower: int, upper: int, center: int
     ) -> BalancedValleyBand:
-        """Issue an explicit physical valley interval under this rank owner.
-
-        ``histogram`` holds counts for digits 1 through F and ``center`` is a
-        certified lower bound for the zero separator. The returned context
-        manager supplies a nonzero endpoint and first/last prime labels for
-        (lower, upper], where 5 <= lower <= upper <= 2*lower. Unsupported
-        inlets raise ValueError; the caller must choose an exact fallback.
-        This inlet is distinct from the ordinary prime observation recurrence.
-        """
+        """Issue a guarded physical valley band owned by this rank."""
         from number_compiler.sequences.prime.balanced_valley import BalancedValleyBand
 
         return BalancedValleyBand(self.dag, histogram, lower, upper, center)

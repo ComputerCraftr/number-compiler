@@ -34,13 +34,17 @@ def _fresh(rank: CoprimeRankDAG, lower: int, upper: int, old: int) -> int:
 
 
 def _primorial(rank: CoprimeRankDAG, n: int) -> int:
-    if n == 1:
-        return 1
-    mid = (n + 1) // 2
-    old = _primorial(rank, mid)
-    fresh = _fresh(rank, mid, n, old)
-    rank.charge_many(1, old.bit_length() + fresh.bit_length())
-    return old * fresh
+    levels: list[int] = []
+    while n > 1:
+        levels.append(n)
+        n = (n + 1) // 2
+    old = 1
+    for upper in reversed(levels):
+        mid = (upper + 1) // 2
+        fresh = _fresh(rank, mid, upper, old)
+        rank.charge_many(1, old.bit_length() + fresh.bit_length())
+        old *= fresh
+    return old
 
 
 def _slice_product(
@@ -49,13 +53,40 @@ def _slice_product(
     """Product of an integer interval modulo the retained support."""
     rank.charge_many(count, count * (start + step * count).bit_length())
 
-    def fold(first: int, length: int) -> int:
-        if length <= 32:
-            return prod(range(first, first + step * length, step)) % modulus
-        half = length // 2
-        return fold(first, half) * fold(first + step * half, length - half) % modulus
+    # Explicit postorder stack preserves the balanced product tree; both
+    # stack depth and retained intermediate count are logarithmic in count.
+    pending = [(start, count, False)]
+    values: list[int] = []
+    while pending:
+        first, length, combine = pending.pop()
+        if combine:
+            right, left = values.pop(), values.pop()
+            values.append(left * right % modulus)
+        elif length <= 32:
+            values.append(prod(range(first, first + step * length, step)) % modulus)
+        else:
+            half = length // 2
+            pending.append((first, length, True))
+            pending.append((first + step * half, length - half, False))
+            pending.append((first, half, False))
+    return values[0]
 
-    return fold(start, count)
+
+class BalancedValleySource:
+    """Rank-owner interface for issuing a physical valley source."""
+
+    dag: CoprimeRankDAG
+
+    def balanced_valley(
+        self, histogram: tuple[int, ...], lower: int, upper: int, center: int
+    ) -> BalancedValleyBand:
+        """Issue one guarded valley interval; the caller closes the band.
+
+        Histogram counts correspond to digits 1 through F, and center is a
+        certified lower bound on zeros. Unsupported physical inlets refuse;
+        they do not authenticate an ordinary prime-observation recurrence.
+        """
+        return BalancedValleyBand(self.dag, histogram, lower, upper, center)
 
 
 class BalancedValleyBand:
