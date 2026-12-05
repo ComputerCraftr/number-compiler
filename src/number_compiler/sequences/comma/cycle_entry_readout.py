@@ -107,7 +107,7 @@ class CycleEntryCut:
             or self._issuer.lease is not self.lease
         ):
             raise PermissionError("compressed Entry must be issued by its source")
-        coordinates = self._coordinates()
+        coordinates = self.source_coordinates()
         if self._issuer.coordinates is None:
             self._issuer.coordinates = coordinates
         elif self._issuer.coordinates != coordinates:
@@ -116,7 +116,7 @@ class CycleEntryCut:
             )
         object.__setattr__(self, "_seal", coordinates)
 
-    def _coordinates(self) -> tuple[object, ...]:
+    def source_coordinates(self) -> tuple[object, ...]:
         sector = self.sector
         clock = self.base_clock
         return (
@@ -183,7 +183,7 @@ class CycleEntryCut:
             type(self._issuer) is not _CycleEntryAuthority
             or self._issuer.lease is not self.lease
             or self._issuer.coordinates != self._seal
-            or self._seal != self._coordinates()
+            or self._seal != self.source_coordinates()
         ):
             raise PermissionError("compressed Entry cut lost its source binding")
 

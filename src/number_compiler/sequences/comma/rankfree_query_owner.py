@@ -91,7 +91,7 @@ def _decimal_coordinates(
     if isinstance(receipt, SignedSourceCut):
         return receipt.coefficient, receipt.exponent, receipt.correction
     if isinstance(receipt, CycleEntryCut):
-        return receipt._coordinates()
+        return receipt.source_coordinates()
     if isinstance(receipt, RationalEntryCut):
         return (
             receipt.index,
@@ -795,7 +795,7 @@ class RankFreeCommaTerm:
                         digits = self._read_affine_band(view, 0, width)
                         output = bytes(48 + digit for digit in reversed(digits))
                     else:
-                        chunks = []
+                        chunks: list[bytes] = []
                         for start in range(0, width, 16):
                             count = min(16, width - start)
                             try:
