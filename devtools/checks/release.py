@@ -519,7 +519,7 @@ def proofs(
     for option in ISABELLE_OPTIONS:
         build.extend(("-o", option))
     build.extend(selection)
-    build_environment = ISABELLE_TOOL_ENVIRONMENT
+    build_environment: tuple[str, ...] = ISABELLE_TOOL_ENVIRONMENT
     if profile_path is not None:
         build_environment = (
             *build_environment,
