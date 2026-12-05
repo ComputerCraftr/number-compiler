@@ -28,6 +28,22 @@ lemma comma_dependency_smoke_retired_grandchild:
   "(0::nat) = 0"
   by (rule comma_total_macro_hidden)
 
+lemma comma_finite_macro_hidden:
+  "(0::nat) = 0"
+  by (rule comma_dependency_smoke_atom)
+
+lemma comma_finite_weighted_macro_hidden:
+  "(0::nat) = 0"
+  by (rule comma_dependency_smoke_atom)
+
+lemma comma_dependency_smoke_hidden_macro:
+  "(0::nat) = 0"
+  by (rule comma_finite_macro_hidden)
+
+lemma comma_dependency_smoke_hidden_weighted_macro:
+  "(0::nat) = 0"
+  by (rule comma_finite_weighted_macro_hidden)
+
 lemma comma_phase_class_survival_rank_hidden:
   "(0::nat) = 0"
   by (rule comma_dependency_smoke_atom)
@@ -123,6 +139,20 @@ ML \<open>
         if String.isSubstring "retired production paths" message then ()
         else error "combined retired-path gate rejected for the wrong reason"
     | _ => error "combined retired-path gate missed a named grandchild")
+
+  val hidden_finite_macros = @{thms comma_dependency_smoke_hidden_macro
+    comma_dependency_smoke_hidden_weighted_macro};
+  val _ = List.app (fn hidden =>
+    let
+      val result = Exn.capture (fn () =>
+        Comma_Proof_Dependency_Audit.require_symbolic_closed_expected_paths @{context}
+          "hidden bounded macro" ["comma_dependency_smoke_atom"] [hidden]) ()
+    in case result of
+        Exn.Exn (ERROR message) =>
+          if String.isSubstring "retired production paths" message then ()
+          else error "bounded macro gate rejected for the wrong reason"
+      | _ => error "bounded macro gate accepted a retired source"
+    end) hidden_finite_macros
 
   val _ = Comma_Proof_Dependency_Audit.require_native_closed_expected_paths @{context}
     "representation-only native dependency" ["comma_dependency_smoke_atom"]
