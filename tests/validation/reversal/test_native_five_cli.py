@@ -117,205 +117,95 @@ def _automatic_environment() -> dict[str, str]:
     return env
 
 
-def test_linux_auto_small_source_and_portable_fallback() -> None:
+def _automatic_cases() -> tuple[tuple[int, int, int, bool], ...]:
+    host = host_platform()
+    if host == HostPlatform("macos", "arm64"):
+        return (
+            (73, 1023, 8192, False),
+            (0, 1024, 8192, False),
+            (6, 1024, 4, False),
+            (1 << 512, 1024, 8192, False),
+            (73, 1024, 32768, True),
+            (196, 1024, 32768, True),
+            (73, 4096, 32768, True),
+            (1 << 511, 1024, 32768, True),
+        )
+    if host.system == "linux" and host.machine in {"arm64", "x86_64"}:
+        minimum, maximum, bits = (
+            (1024, 4096, 32768) if host.machine == "arm64" else (512, 1024, 8192)
+        )
+        cases = (
+            (73, minimum - 1, bits, False),
+            (120, minimum, bits, True),
+            (196, maximum, bits, True),
+            ((1 << 511) + 713, maximum, bits, True),
+            (1 << 512, minimum, bits, False),
+            (73, maximum + 1, bits, False),
+        )
+        if host.machine == "arm64":
+            # Conservative native growth bound can reject an exact portable trajectory.
+            cases += ((196, maximum, 8192, False),)
+        return cases
+    return ((73, 1024, 8192, False),)
+
+
+@pytest.mark.parametrize(("seed", "ticks", "bits", "admitted"), _automatic_cases())
+def test_host_automatic_five_reverse_matches_portable(
+    seed: int, ticks: int, bits: int, admitted: bool
+) -> None:
     installed = find_installed_interpreter("native")
     pure = find_installed_interpreter("pure")
-    host = host_platform()
-    if (
-        not installed
-        or not pure
-        or host not in {HostPlatform("linux", "x86_64"), HostPlatform("linux", "arm64")}
-    ):
-        pytest.skip("requires installed Linux x86-64 or ARM64 native and pure wheels")
-    minimum, maximum = (1024, 4096) if host.machine == "arm64" else (512, 1024)
+    if installed is None or pure is None:
+        pytest.skip("requires installed native and pure wheels")
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
     env = _automatic_environment()
-    state_bits = 32768 if host.machine == "arm64" else 8192
-    cases = [
-        (73, minimum - 1, state_bits, False),
-        (120, minimum, state_bits, True),
-        (196, maximum, state_bits, True),
-        ((1 << 511) + 713, maximum, state_bits, True),
-        (1 << 512, minimum, state_bits, False),
-        (73, maximum + 1, state_bits, False),
-    ]
-    if host.machine == "arm64":
-        # The native bound admits worst-case growth, even when this exact
-        # trajectory stays within a smaller state budget on the portable path.
-        cases.append((196, maximum, 8192, False))
-    for seed, ticks, state_bits, admitted in cases:
-        args = [
-            "5rev10",
-            "--seed",
-            str(seed),
-            "--nth",
-            str(ticks),
-            "--max-steps",
-            str(ticks),
-            "--max-state-bits",
-            str(state_bits),
-            "--max-output-bits",
-            "8192",
-            "--format",
-            "json",
-        ]
-        native = subprocess.run(
-            fixture_command(installed, fixture, "five", *args),
-            capture_output=True,
-            text=True,
-            timeout=60,
-            check=True,
-            env=env,
-        )
-        portable = subprocess.run(
-            console_command(pure, *args),
-            capture_output=True,
-            text=True,
-            timeout=60,
-            check=True,
-            env=env,
-        )
-        assert native.stdout == portable.stdout
-        assert json.loads(native.stdout)["value"] == str(_literal(seed, ticks))
-        calls = int(native.stderr.strip().split("NATIVE_C_CALLS ")[-1])
-        assert calls == int(admitted)
-
-
-@pytest.fixture
-def installed_arm64() -> str:
-    installed = find_installed_interpreter("native")
-    host = host_platform()
-    if installed is None or host.system != "macos":
-        pytest.skip("requires the installed macOS ARM64 native wheel")
-    if host.machine != "arm64":
-        pytest.skip("automatic dispatch is measured on ARM64")
-    return installed
-
-
-@pytest.mark.parametrize(
-    ("seed", "ticks"), ((73, 1024), (196, 1024), (73, 4096), (1 << 511, 1024))
-)
-def test_automatic_small_source_matches_portable_endpoint(
-    installed_arm64: str, seed: int, ticks: int
-) -> None:
-    fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
-    packets: list[dict[str, object]] = []
-    for disabled in (False, True):
-        env = installed_environment()
-        for flag in (
-            "NUMBER_COMPILER_ENABLE_NATIVE_REVERSE",
-            "NUMBER_COMPILER_ENABLE_5REV10_NATIVE",
-            "NUMBER_COMPILER_ENABLE_REV10_DENSE",
-            "NUMBER_COMPILER_ENABLE_REV10_FRONT",
-        ):
-            env.pop(flag, None)
-        if disabled:
-            env["NUMBER_COMPILER_ENABLE_5REV10_NATIVE"] = "0"
-        result = subprocess.run(
-            [
-                installed_arm64,
-                "-I",
-                str(fixture),
-                "five",
-                "5rev10",
-                "--seed",
-                str(seed),
-                "--nth",
-                str(ticks),
-                "--max-steps",
-                str(ticks),
-                "--max-state-bits",
-                "32768",
-                "--max-output-bits",
-                "32768",
-                "--format",
-                "json",
-            ],
-            capture_output=True,
-            text=True,
-            timeout=60,
-            check=True,
-            env=env,
-        )
-        calls = int(result.stderr.strip().split("NATIVE_C_CALLS ")[-1])
-        assert calls == (0 if disabled else 1)
-        if not disabled:
-            work = json.loads(result.stderr.split("NATIVE_WORK ")[1].splitlines()[0])
-            assert work[0] > 0 and work[2] == work[3] == 0
-        packet: dict[str, object] = json.loads(result.stdout)
-        assert packet["value"] == str(_literal(seed, ticks))
-        packets.append(packet)
-    assert packets[0] == packets[1]
-
-
-def test_automatic_dispatch_keeps_unadmitted_and_missing_native_paths(
-    installed_arm64: str,
-) -> None:
-    pure = find_installed_interpreter("pure")
-    if pure is None:
-        pytest.skip("requires both installed wheels")
-    fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
-    env = _automatic_environment()
-    for seed, ticks, bits in (
-        (73, 1023, 8192),
-        (0, 1024, 8192),
-        (6, 1024, 4),
-        (1 << 512, 1024, 8192),
-    ):
-        args = [
-            "5rev10",
-            "--seed",
-            str(seed),
-            "--nth",
-            str(ticks),
-            "--max-steps",
-            str(ticks),
-            "--max-state-bits",
-            str(bits),
-            "--max-output-bits",
-            "8192",
-            "--format",
-            "json",
-        ]
-        actual = subprocess.run(
-            [installed_arm64, "-I", str(fixture), "five", *args],
-            capture_output=True,
-            text=True,
-            timeout=60,
-            check=False,
-            env=env,
-        )
-        reference = subprocess.run(
-            console_command(pure, *args),
-            capture_output=True,
-            text=True,
-            timeout=60,
-            check=False,
-            env=env,
-        )
-        assert actual.returncode == reference.returncode
-        assert actual.stdout == reference.stdout
-        assert int(actual.stderr.strip().split("NATIVE_C_CALLS ")[-1]) == 0
-
-    args = [
+    args = (
         "5rev10",
         "--seed",
-        "73",
+        str(seed),
         "--nth",
-        "1024",
+        str(ticks),
         "--max-steps",
-        "1024",
+        str(ticks),
         "--max-state-bits",
-        "8192",
+        str(bits),
+        "--max-output-bits",
+        "32768",
         "--format",
         "json",
-    ]
-    missing = subprocess.run(
+    )
+    command = fixture_command(installed, fixture, "five", *args)
+    native = subprocess.run(
+        command, capture_output=True, text=True, timeout=60, check=False, env=env
+    )
+    portable = subprocess.run(
         console_command(pure, *args),
         capture_output=True,
         text=True,
         timeout=60,
-        check=True,
+        check=False,
         env=env,
     )
-    assert json.loads(missing.stdout)["value"] == str(_literal(73, 1024))
+    assert native.returncode == portable.returncode
+    assert native.stdout == portable.stdout
+    calls = int(native.stderr.strip().split("NATIVE_C_CALLS ")[-1])
+    assert calls == int(admitted)
+    if bits == 4:
+        assert native.returncode != 0
+    else:
+        assert native.returncode == 0
+        assert json.loads(native.stdout)["value"] == str(_literal(seed, ticks))
+    if admitted:
+        work = json.loads(native.stderr.split("NATIVE_WORK ")[1].splitlines()[0])
+        assert work[0] > 0 and work[2] == work[3] == 0
+        if seed == 73 and ticks == 1024:
+            disabled = subprocess.run(
+                command,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=True,
+                env={**env, "NUMBER_COMPILER_ENABLE_5REV10_NATIVE": "0"},
+            )
+            assert int(disabled.stderr.strip().split("NATIVE_C_CALLS ")[-1]) == 0
+            assert disabled.stdout == native.stdout
