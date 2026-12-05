@@ -60,6 +60,7 @@ def test_relative_return_is_found_after_nonmatching_prefix(prefix: int) -> None:
         (2, "1" * 1800, 144, False),
         (5, "1" * 1800, 144, False),
     ),
+    ids=("double-strip", "five-relative", "double-uniform", "five-uniform"),
 )
 def test_installed_cli_consumes_the_checked_relative_endpoint(
     multiplier: int, core: str, ticks: int, source_translation: bool
@@ -100,7 +101,10 @@ def test_installed_cli_consumes_the_checked_relative_endpoint(
         text=True,
         env=env,
     )
-    reports = dict(line.split() for line in result.stderr.splitlines())
+    reports: dict[str, str] = {}
+    for line in result.stderr.splitlines():
+        name, _, value = line.partition(" ")
+        reports[name] = value
     assert (int(reports["NATIVE_C_CALLS"]) > 0) is not source_translation
     assert (int(reports["TRANSLATED_TILES"]) > 0) is source_translation
     assert json.loads(result.stdout)["value"] == _literal(source, multiplier, ticks)
