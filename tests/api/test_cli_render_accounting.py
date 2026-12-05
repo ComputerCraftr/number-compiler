@@ -126,7 +126,7 @@ def test_formula_render_closes_reverse_iterator_on_invalid_digit(
             payload=payload,
             source_radix=2,
             estimated_bit_length=1,
-            _resource_ledger=lambda: None,
+            resource_ledger=lambda: None,
         ),
     )
     with pytest.raises(IndexError):

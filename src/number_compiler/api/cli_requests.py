@@ -259,9 +259,9 @@ def parser(
     return command
 
 
-def _add_nth_selectors(selectors: argparse._MutuallyExclusiveGroup) -> None:
-    selectors.add_argument("--nth", type=cli_index_token, action=UniqueValue)
-    selectors.add_argument(
+def _add_nth_selectors(add_argument: Callable[..., argparse.Action]) -> None:
+    add_argument("--nth", type=cli_index_token, action=UniqueValue)
+    add_argument(
         "--nth-power10",
         type=cli_index_token,
         action=UniqueValue,
@@ -276,7 +276,7 @@ def _add_oeis_options(
     command.add_argument(
         "--info", action="append", choices=route.allowed_info, default=[]
     )
-    _add_nth_selectors(command.add_mutually_exclusive_group(required=True))
+    _add_nth_selectors(command.add_mutually_exclusive_group(required=True).add_argument)
     for name, option in presentation_options().items():
         if name == "no_value" and not route.supports_no_value:
             continue
@@ -303,7 +303,7 @@ def _add_family_options(
     selectors = groups[OptionGroup.SELECTION].add_mutually_exclusive_group(
         required=True
     )
-    _add_nth_selectors(selectors)
+    _add_nth_selectors(selectors.add_argument)
     if comma_entry:
         selectors.add_argument(
             "--entry-cut",

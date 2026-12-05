@@ -20,6 +20,7 @@ from number_compiler.resources.output_stream_metrics import closing_output_strea
 
 if TYPE_CHECKING:
     from number_compiler.api.number_api import ProjectedNumberTerm
+    from number_compiler.resources.ledger import ResourceLedger
 
 _DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
 _DIGIT_BYTES = _DIGITS.encode("ascii")
@@ -141,14 +142,18 @@ def radix_string(value: int, base: int) -> str:
 def render_value(term: ProjectedNumberTerm, *, output_base: int, max_bits: int) -> str:
     output_base = _integer(output_base, "--output-base", 2, len(_DIGITS))
     max_bits = _integer(max_bits, "--max-output-bits", 1)
-    ledger = term._resource_ledger()
+    ledger = term.resource_ledger()
     if ledger is None:
-        return _render_value_body(term, output_base=output_base, max_bits=max_bits)
+        return _render_value_body(
+            term, output_base=output_base, max_bits=max_bits, ledger=ledger
+        )
     for name in ("emitted_digits", "failures", "integer_conversion_operand_bits"):
         ledger.bump("cli_render_" + name, 0)
     ledger.bump(_api_metrics.CLI_RENDER_REQUESTS)
     try:
-        result = _render_value_body(term, output_base=output_base, max_bits=max_bits)
+        result = _render_value_body(
+            term, output_base=output_base, max_bits=max_bits, ledger=ledger
+        )
     except BaseException:
         ledger.bump(_api_metrics.CLI_RENDER_FAILURES)
         raise
@@ -157,7 +162,11 @@ def render_value(term: ProjectedNumberTerm, *, output_base: int, max_bits: int) 
 
 
 def _render_value_body(
-    term: ProjectedNumberTerm, *, output_base: int, max_bits: int
+    term: ProjectedNumberTerm,
+    *,
+    output_base: int,
+    max_bits: int,
+    ledger: ResourceLedger | None,
 ) -> str:
     from number_compiler.api.number_api import (
         CommaTermPayload,
@@ -274,7 +283,6 @@ def _render_value_body(
             )
 
     value = term.materialize(max_bits=max_bits)
-    ledger = term._resource_ledger()
     if ledger is not None:
         ledger.bump(
             _api_metrics.CLI_RENDER_INTEGER_CONVERSION_OPERAND_BITS, value.bit_length()
