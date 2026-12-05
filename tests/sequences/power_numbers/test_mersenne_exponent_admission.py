@@ -60,8 +60,10 @@ def test_theorem_checks_each_exponent_once_and_keeps_symbolic_factor(
     calls.clear()
     p9 = resolve_special_theorem("mersenne", 9)
     assert calls == [9]
-    assert p9.composite_exponent_factor == numbers.MersenneNumberSpec(3)
-    assert p9.composite_exponent_factor.materialize() == 7
+    factor = p9.composite_exponent_factor
+    assert factor is not None
+    assert factor == numbers.MersenneNumberSpec(3)
+    assert factor.materialize() == 7
     calls.clear()
     assert mersenne_depth_certificate(5).status == "prime"
     assert calls == [5]
