@@ -14,7 +14,7 @@ def test_closed_rotors_in_the_periodic_reflected_chart() -> None:
         pairs: tuple[tuple[int, int], ...], grow: bool
     ) -> tuple[tuple[int, int], ...]:
         root = arena.word([8 * low + high for low, high in pairs])
-        outputs = set()
+        outputs: set[tuple[tuple[int, int], ...]] = set()
         for low_inlet in range(3):
             for high_inlet in range(3):
                 rows = action.apply_reflected(root, (low_inlet,), (high_inlet,))
@@ -96,8 +96,8 @@ def test_equal_observed_digit_does_not_identify_the_physical_successor() -> None
     action = OctalSpatialAction(arena, 3)
     scratch = ledger.register("successor-separation-work", "temporary_work")
     try:
-        observed = []
-        seam_carries = []
+        observed: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
+        seam_carries: list[tuple[int, ...]] = []
         for source in (0o162, 0o112):
             digits = tuple(map(int, format(source, "o")[::-1]))
             root = arena.word(digits)

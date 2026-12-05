@@ -5,14 +5,31 @@ from random import Random
 import pytest
 
 from devtools.verification.oracles.sequence_arithmetic import reverse_multiply_literal
-from number_compiler.arithmetic.automata.reflected_translation import _local
+from number_compiler.arithmetic.automata import reflected_translation
 from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
 from number_compiler.sequences.double_reverse.source_adapter import (
     DoubleReverseSourceAdapter,
 )
+from number_compiler.sequences.double_reverse.source_types import DoubleReverseSource
 from number_compiler.sequences.double_reverse.temporal_hashlife import (
     DoubleReverseTemporalHashlife,
 )
+from tests.support.private_attributes import private_test_attribute
+
+_LOCAL_ACTION = private_test_attribute(reflected_translation, "_local")
+assert callable(_LOCAL_ACTION)
+
+
+def _issued_source(term: DoubleReverseTerm) -> DoubleReverseSource:
+    source = private_test_attribute(term, "_source")
+    assert isinstance(source, DoubleReverseSource)
+    return source
+
+
+def _local(multiplier: int, left: int, middle: int, right: int) -> int:
+    result: object = _LOCAL_ACTION(multiplier, left, middle, right)
+    assert type(result) is int
+    return result
 
 
 def _source(first: str, last: str, pairs: int) -> str:
@@ -39,7 +56,7 @@ def test_source_defect_projects_only_edge_without_temporal_rows(
     expected = str(reverse_multiply_literal(int(source), 2 * pairs, 2))
     term = DoubleReverseTerm(int(source), 2 * pairs)
     try:
-        receipt = term._source.defect_edge
+        receipt = _issued_source(term).defect_edge
         assert receipt is not None
         phase, position, width, pair = receipt
         assert width == len(expected)
@@ -74,7 +91,7 @@ def test_source_defect_projects_only_edge_without_temporal_rows(
             after["reflected_strip_defect_interval_visits"]
             == before["reflected_strip_defect_interval_visits"]
         )
-        assert term._image is None
+        assert term.published_image is None
         assert after.get("double_reverse_pointed_stencil_tiles", 0) == 0
         assert after.get("double_reverse_native_dense_word_updates", 0) == 0
     finally:
@@ -90,7 +107,7 @@ def test_source_refuses_unrelated_defects_and_falls_back_exactly(
     altered = source[:60] + "5555" + source[64:]
     term = DoubleReverseTerm(int(altered), 32)
     try:
-        assert term._source.defect_edge is None
+        assert _issued_source(term).defect_edge is None
         expected = str(reverse_multiply_literal(int(altered), 32, 2))
         assert term.digit(60) == int(expected[-61])
         assert "reflected_strip_defect_hits" not in term.resource_ledger.counters
@@ -103,11 +120,13 @@ def test_source_receipt_tampering_is_rejected(monkeypatch: pytest.MonkeyPatch) -
     source = _source("17", "68", 16)
     term = DoubleReverseTerm(int(source), 32)
     try:
-        receipt = term._source.defect_edge
+        receipt = _issued_source(term).defect_edge
         assert receipt is not None
         phase, position, width, pair = receipt
         object.__setattr__(
-            term._source, "defect_edge", (phase, position, width, (pair + 1) % 100)
+            _issued_source(term),
+            "defect_edge",
+            (phase, position, width, (pair + 1) % 100),
         )
         with pytest.raises(ValueError, match="source binding"):
             term.digit(position)
@@ -123,14 +142,14 @@ def test_disabled_opt_in_and_tight_budget_retain_exact_result(
     monkeypatch.delenv("NUMBER_COMPILER_ENABLE_REFLECTED_DEFECT", raising=False)
     disabled = DoubleReverseTerm(int(source), 16)
     try:
-        assert disabled._source.defect_edge is None
+        assert _issued_source(disabled).defect_edge is None
         assert disabled.digit(38) == int(expected[-39])
     finally:
         disabled.dispose()
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_REFLECTED_DEFECT", "1")
     limited = DoubleReverseTerm(int(source), 16, max_context_nodes=6000)
     try:
-        assert limited._source.defect_edge is None
+        assert _issued_source(limited).defect_edge is None
         assert limited.digit(38) == int(expected[-39])
     finally:
         limited.dispose()
@@ -153,7 +172,7 @@ def test_off_edge_and_zero_suffix_preserve_exact_fallback(
     source = _source("17", "68", 16)
     term = DoubleReverseTerm(int(source), 32)
     try:
-        receipt = term._source.defect_edge
+        receipt = _issued_source(term).defect_edge
         assert receipt is not None
         position = receipt[1] + 3
         expected = str(reverse_multiply_literal(int(source), 32, 2))
@@ -164,7 +183,7 @@ def test_off_edge_and_zero_suffix_preserve_exact_fallback(
     ending_in_zero = source[:-1] + "0"
     fallback = DoubleReverseTerm(int(ending_in_zero), 32)
     try:
-        assert fallback._source.defect_edge is None
+        assert _issued_source(fallback).defect_edge is None
         expected = str(reverse_multiply_literal(int(ending_in_zero), 32, 2))
         assert fallback.digit(5) == int(expected[-6])
     finally:

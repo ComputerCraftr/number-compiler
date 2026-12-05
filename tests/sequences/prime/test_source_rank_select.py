@@ -7,6 +7,8 @@ import pytest
 
 import number_compiler.sequences.prime.select as prime_select
 from number_compiler.resources.process_cache import (
+    CacheLease,
+    CacheStats,
     ProcessCache,
     clear_process_cache,
     get_process_cache,
@@ -17,6 +19,7 @@ from number_compiler.sequences.prime.select import (
     nth_prime_at_or_after,
 )
 from tests.support.oeis import oeis_rows
+from tests.support.private_attributes import private_test_attribute
 
 pytestmark = pytest.mark.usefixtures("isolated_process_cache")
 
@@ -585,8 +588,11 @@ def test_prime_cache_snapshot_tracks_live_entries_and_request_deltas() -> None:
     try:
         owner.cover(25)
         owner.publish()
-        assert owner._lease is not None and owner._cache_start is not None
-        current = owner._lease.stats()
+        lease = private_test_attribute(owner, "_lease")
+        beginning = private_test_attribute(owner, "_cache_start")
+        assert isinstance(lease, CacheLease)
+        assert isinstance(beginning, CacheStats)
+        current = lease.stats()
         hits, misses, entries, size, evictions, bypasses, publications = (
             owner.shared_metrics()
         )
@@ -595,11 +601,12 @@ def test_prime_cache_snapshot_tracks_live_entries_and_request_deltas() -> None:
             == current.entries + current.lease_partitions + current.active_leases
         )
         assert size == current.bytes
-        assert hits == current.hits - owner._cache_start.hits
-        assert misses == current.misses - owner._cache_start.misses
-        assert evictions == current.evictions - owner._cache_start.evictions
-        assert bypasses == current.bypasses - owner._cache_start.bypasses
-        assert publications == current.puts - owner._cache_start.puts
+        assert hits == current.hits - beginning.hits
+        assert misses == current.misses - beginning.misses
+        assert evictions == current.evictions - beginning.evictions
+        assert bypasses == current.bypasses - beginning.bypasses
+        assert publications == current.puts - beginning.puts
+        assert entries is not None and size is not None
         assert publications > 0 and entries > 0 and size > 0
     finally:
         owner.close()
