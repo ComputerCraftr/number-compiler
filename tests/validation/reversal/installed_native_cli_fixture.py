@@ -278,7 +278,7 @@ def main() -> int:
         hits: list[int] = []
         translated_tiles = 0
 
-        def probe(frame: FrameType, event: str, fn: object) -> None:
+        def probe_relative(frame: FrameType, event: str, fn: object) -> None:
             nonlocal translated_tiles
             if event == "c_call" and fn is original:
                 hits.append(1)
@@ -289,7 +289,7 @@ def main() -> int:
             ):
                 translated_tiles += 1
 
-        sys.setprofile(probe)
+        sys.setprofile(probe_relative)
         try:
             return int(run(args))
         finally:
