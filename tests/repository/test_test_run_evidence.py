@@ -26,6 +26,7 @@ from devtools.checks.test_run_evidence import (
     classify_execution_mode,
     validate_evidence,
     validate_serial_release,
+    validate_worker_junit,
 )
 from devtools.git_source import git_source
 from tests.support.git_repositories import commit_fixture
@@ -111,6 +112,66 @@ def test_complete_frozen_evidence_is_reusable_without_warming_an_engine(
     save(path, suite)
     assert validate_evidence(path, root, nodes) == dict.fromkeys(nodes, 0.5)
     assert validate_evidence(path, root) == dict.fromkeys(nodes, 0.5)
+
+
+def test_worker_junit_returns_the_validated_cases_from_one_read(tmp_path: Path) -> None:
+    root, path, suite, nodes = report(tmp_path)
+    envelope = _required(suite, "properties")
+    ET.SubElement(envelope, "property", name=EXECUTION_MODE, value="parallel-worker")
+    first = _required(suite, "testcase")
+    ET.SubElement(first, "system-out").text = "retained test output"
+    wrapper = ET.Element("testsuites")
+    wrapper.append(suite)
+    save(path, wrapper)
+    with patch.object(ET, "parse", wraps=ET.parse) as parse:
+        properties, cases = validate_worker_junit(
+            path,
+            root,
+            nodes,
+            execution_mode="parallel-worker",
+            provenance_mode="acceptance",
+        )
+    parse.assert_called_once_with(path)
+    assert ET.tostring(properties) == ET.tostring(envelope)
+    assert tuple(cases) == nodes
+    assert ET.tostring(cases[nodes[0]]) == ET.tostring(first)
+
+
+@pytest.mark.parametrize("mutation", ("duplicate", "split", "wrong-mode", "extra-case"))
+def test_worker_junit_rejects_unbound_worker_evidence(
+    tmp_path: Path, mutation: str
+) -> None:
+    root, path, suite, nodes = report(tmp_path)
+    envelope = _required(suite, "properties")
+    ET.SubElement(envelope, "property", name=EXECUTION_MODE, value="parallel-worker")
+    required: tuple[str, ...] = nodes
+    if mutation == "duplicate":
+        ET.SubElement(
+            envelope, "property", name=EXECUTION_MODE, value="serial-unfiltered"
+        )
+        message = "duplicate evidence property"
+    elif mutation == "split":
+        ET.SubElement(suite, "properties")
+        message = "one provenance envelope"
+    elif mutation == "wrong-mode":
+        mode = envelope.find(f"./property[@name='{EXECUTION_MODE}']")
+        assert mode is not None
+        mode.set("value", "serial-unfiltered")
+        message = "worker execution mode"
+    else:
+        required = (nodes[0],)
+        message = "exact release partition"
+    wrapper = ET.Element("testsuites")
+    wrapper.append(suite)
+    save(path, wrapper)
+    with pytest.raises(ValueError, match=message):
+        validate_worker_junit(
+            path,
+            root,
+            required,
+            execution_mode="parallel-worker",
+            provenance_mode="acceptance",
+        )
 
 
 def test_setup_only_skips_are_reported_before_missing_provenance(

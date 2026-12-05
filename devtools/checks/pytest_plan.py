@@ -31,14 +31,12 @@ from devtools.checks.release_workers import (
 from devtools.checks.test_run_evidence import (
     EXECUTION_MODE,
     MANIFEST,
-    NODE_ID,
     PLAN_FULL,
     PLAN_SELECTED,
-    PROVENANCE_MODE,
     PROVENANCE_MODE_ENV,
     file_sha256,
-    validate_evidence,
     validate_parallel_release,
+    validate_worker_junit,
 )
 from devtools.checks.validation_policy import ExecutionPolicy
 from devtools.checks.worktree_evidence import dirty_source_digest
@@ -191,38 +189,21 @@ def _merge(
         child = directory / shard.name
         shard_xml = child / f"{suite}.xml"
         expected = tuple(node for node, _ in shard.nodes)
-        results = validate_evidence(
+        worker_properties, results = validate_worker_junit(
             shard_xml,
             Path.cwd(),
             expected,
-            require_clean=False,
-            require_acceptance=os.environ[PROVENANCE_MODE_ENV] == "acceptance",
-            require_acceptance_verified=False,
+            execution_mode=shard.mode,
+            provenance_mode=os.environ[PROVENANCE_MODE_ENV],
         )
-        if results.keys() != set(expected) or set(cases).intersection(results):
+        if cases.keys() & results.keys():
             raise ValueError(
                 "worker results differ from their exact release partitions"
             )
         validate_phases(child / f"{suite}.phases.jsonl", expected)
-        worker_suite = ET.parse(shard_xml).getroot().find("testsuite")
-        assert worker_suite is not None
-        worker_properties = worker_suite.find("properties")
-        if worker_properties is None:
-            raise ValueError("worker evidence has no provenance")
-        recorded = {
-            p.get("name"): p.get("value") for p in worker_properties.findall("property")
-        }
-        if (
-            recorded.get(EXECUTION_MODE) != shard.mode
-            or recorded.get(PROVENANCE_MODE) != os.environ[PROVENANCE_MODE_ENV]
-        ):
-            raise ValueError("worker execution mode differs from the release plan")
         if properties is None:
             properties = worker_properties
-        for case in worker_suite.findall("testcase"):
-            (identifier,) = case.findall(f"./properties/property[@name='{NODE_ID}']")
-            node = identifier.attrib["value"]
-            cases[node] = case
+        cases.update(results)
     if properties is None or set(cases) != {node for node, _ in nodes}:
         raise ValueError("parallel results do not cover the authoritative collection")
     for property_element in properties.findall("property"):

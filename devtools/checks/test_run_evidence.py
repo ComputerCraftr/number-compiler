@@ -167,11 +167,73 @@ def _validate_evidence_snapshot(
     require_acceptance: bool,
     require_acceptance_verified: bool | None,
 ) -> _EvidenceSnapshot:
+    _, suite = _read_junit_suite(path)
+    return _validate_junit_suite(
+        path,
+        suite,
+        root,
+        required,
+        require_clean=require_clean,
+        require_acceptance=require_acceptance,
+        require_acceptance_verified=require_acceptance_verified,
+    )
+
+
+def _read_junit_suite(path: Path) -> tuple[ET.Element, ET.Element]:
     tree = ET.parse(path).getroot()
     suites = tuple(tree.iter("testsuite"))
     if len(suites) != 1:
         raise ValueError("evidence requires one complete pytest suite")
-    suite = suites[0]
+    return tree, suites[0]
+
+
+def validate_worker_junit(
+    path: Path,
+    root: Path,
+    required: tuple[str, ...],
+    *,
+    execution_mode: str,
+    provenance_mode: str,
+) -> tuple[ET.Element, dict[str, ET.Element]]:
+    """Return the exact validated XML elements for in-flight worker merging."""
+    tree, suite = _read_junit_suite(path)
+    if tree.find("testsuite") is not suite:
+        raise ValueError("worker evidence requires a wrapped pytest suite")
+    envelopes = suite.findall("properties")
+    if len(envelopes) != 1:
+        raise ValueError("worker evidence requires one provenance envelope")
+    cases: dict[str, ET.Element] = {}
+    snapshot = _validate_junit_suite(
+        path,
+        suite,
+        root,
+        required,
+        require_clean=False,
+        require_acceptance=provenance_mode == "acceptance",
+        require_acceptance_verified=False,
+        case_elements=cases,
+    )
+    if (
+        snapshot.execution_mode != execution_mode
+        or snapshot.provenance_mode != provenance_mode
+    ):
+        raise ValueError("worker execution mode differs from the release plan")
+    if cases.keys() != set(required):
+        raise ValueError("worker results differ from their exact release partition")
+    return envelopes[0], cases
+
+
+def _validate_junit_suite(
+    path: Path,
+    suite: ET.Element,
+    root: Path,
+    required: tuple[str, ...] | None,
+    *,
+    require_clean: bool,
+    require_acceptance: bool,
+    require_acceptance_verified: bool | None,
+    case_elements: dict[str, ET.Element] | None = None,
+) -> _EvidenceSnapshot:
     # An entirely skipped selection may never enter the session evidence
     # fixture. Report the JUnit outcomes before checking provenance for reuse.
     errors, failures, skipped = (
@@ -233,7 +295,10 @@ def _validate_evidence_snapshot(
         duration = float(case.get("time", "0"))
         if not 0 <= duration < float("inf"):
             raise ValueError("test evidence has invalid duration")
-        tests[names[0]] = duration
+        node = names[0]
+        tests[node] = duration
+        if case_elements is not None:
+            case_elements[node] = case
     if len(tests) != int(suite.get("tests", "-1")) or set(manifest) != set(tests):
         raise ValueError("test results do not cover their complete collection manifest")
     expected_nodes = tuple(manifest) if required is None else required
