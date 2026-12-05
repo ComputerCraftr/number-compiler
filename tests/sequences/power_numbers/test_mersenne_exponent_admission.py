@@ -23,12 +23,13 @@ from number_compiler.sequences.power_numbers.transverse_pullback import (
     SpecialTransverseWindow,
     build_compact_transverse_pullback,
 )
+from number_compiler.sequences.prime.set import is_prime_u64
 
 
 def test_theorem_checks_each_exponent_once_and_keeps_symbolic_factor(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    original = numbers.is_prime_u64
+    original = is_prime_u64
     calls: list[int] = []
 
     def counted(value: int) -> bool:
@@ -91,7 +92,7 @@ def test_prime_admission_rejects_foreign_and_mutated_sources() -> None:
 def test_public_window_still_independently_checks_exponent(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    original = numbers.is_prime_u64
+    original = is_prime_u64
     calls: list[int] = []
 
     def counted(value: int) -> bool:

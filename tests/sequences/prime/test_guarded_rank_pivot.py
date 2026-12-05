@@ -9,7 +9,7 @@ import pytest
 
 from number_compiler.api import cli
 from number_compiler.resources.metric_keys import prime as prime_metrics
-from number_compiler.sequences.prime import select
+from number_compiler.sequences.prime import balanced_count, select
 from number_compiler.sequences.prime.select import (
     PrimeRankSelectMetrics,
     RankPivotMode,
@@ -128,7 +128,7 @@ def test_portable_automatic_dispatch_boundaries(
         return 2, PrimeRankSelectMetrics(0, 0, 0, 0, 0, 0)
 
     monkeypatch.setattr(select, "_nth_prime_at_or_after", capture)
-    monkeypatch.setattr(select.balanced_count, "available", lambda: False)
+    monkeypatch.setattr(balanced_count, "available", lambda: False)
     select.nth_prime_at_or_after(start, index)
     assert seen[0]["_weighted"] is weighted
     assert seen[0]["_fused_masks"] is fused

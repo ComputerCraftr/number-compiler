@@ -59,8 +59,8 @@ def test_macro_rotation_return_does_not_build_ordered_orbit() -> None:
         assert action.at(i) == frame
     # Independently reduce the complete finite ordered macro orbit for a far
     # endpoint; this is a test oracle, never an executing production path.
-    seen = {}
-    states = []
+    seen: dict[MixedPeriodicCore, int] = {}
+    states: list[MixedPeriodicCore] = []
     current = source
     while current not in seen:
         seen[current] = len(states)
