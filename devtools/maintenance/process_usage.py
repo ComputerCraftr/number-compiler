@@ -18,6 +18,10 @@ class InspectionUnavailable(ValueError):
     """Process evidence was incomplete, so a cleanup must stop."""
 
 
+class _IncompleteDarwinFiles(InspectionUnavailable):
+    """A live process may have changed its file descriptors during lsof."""
+
+
 @dataclass(frozen=True, slots=True)
 class ProcessEvidence:
     cwd: Path
@@ -132,14 +136,14 @@ def darwin_open_paths(
         descriptor = fields.get(b"f", b"")
         name = fields.get(b"n", b"")
         if descriptor == b"NOFD":
-            raise InspectionUnavailable(
+            raise _IncompleteDarwinFiles(
                 f"process inspection is unavailable: lsof could not open PID {pid}"
             )
         if descriptor == b"cwd" or descriptor.isdigit():
             if name.startswith(b"/"):
                 paths.setdefault(pid, []).append((descriptor, Path(os.fsdecode(name))))
             elif descriptor == b"cwd" or fields.get(b"t", b"") in {b"REG", b"DIR", b""}:
-                raise InspectionUnavailable(
+                raise _IncompleteDarwinFiles(
                     f"process inspection is unavailable: unreported file path for PID {pid}"
                 )
     return paths
@@ -169,7 +173,13 @@ def owned_process_evidence() -> Iterator[ProcessEvidence]:
     try:
         owned = _owned_pids()
         if sys.platform == "darwin":
-            read = _darwin_reader(owned)
+            try:
+                read = _darwin_reader(owned)
+            except _IncompleteDarwinFiles:
+                # A descriptor can close between the process and lsof snapshots.
+                # Retry once with new ownership and descriptor evidence.
+                owned = _owned_pids()
+                read = _darwin_reader(owned)
         elif sys.platform == "linux":
             if not Path("/proc/self/fd").is_dir():
                 raise InspectionUnavailable(

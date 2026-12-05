@@ -38,6 +38,36 @@ def test_darwin_open_paths_use_numeric_ownership_and_nul_fields(tmp_path: Path) 
         usage.darwin_open_paths(wrong_user, {42})
 
 
+@pytest.mark.parametrize("recovered", [True, False])
+def test_darwin_retries_a_changed_file_snapshot_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recovered: bool
+) -> None:
+    owner = os.getpid()
+    raced_pid = owner + 10_000
+    owner_line = f"p{owner}\0u{os.geteuid()}\0\n".encode()
+    raced_line = f"p{raced_pid}\0u{os.geteuid()}\0\n".encode()
+    complete = owner_line + b"fcwd\0tDIR\0n" + os.fsencode(tmp_path) + b"\0\n"
+    incomplete = complete + raced_line + b"f7\0tREG\0n(permission denied)\0\n"
+    pids = iter(({owner, raced_pid}, {owner} if recovered else {owner, raced_pid}))
+    snapshots = iter((incomplete, complete if recovered else incomplete))
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(usage, "_owned_pids", lambda: next(pids))
+
+    def lsof(*arguments: str) -> bytes:
+        assert arguments[0] == "lsof"
+        return next(snapshots)
+
+    monkeypatch.setattr(usage, "_command", lsof)
+    monkeypatch.setattr(usage, "_darwin_arguments", lambda: lambda _pid: ())
+    evidence = usage.owned_process_evidence()
+    if recovered:
+        assert tuple(evidence) == (usage.ProcessEvidence(tmp_path, (), ()),)
+    else:
+        with pytest.raises(usage.InspectionUnavailable, match="unreported file path"):
+            next(evidence)
+    assert list(pids) == list(snapshots) == []
+
+
 def test_missing_process_listing_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
     def blocked(*_arguments: str) -> bytes:
         raise PermissionError(errno.EACCES, "ps denied")
