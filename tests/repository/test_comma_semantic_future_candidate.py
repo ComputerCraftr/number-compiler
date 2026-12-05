@@ -24,6 +24,7 @@ from devtools.experiments.comma.comma_semantic_future_artifact import (
 )
 from devtools.experiments.comma.comma_semantic_future_candidate import (
     Control,
+    SemanticFutureCandidate,
     build_semantic_future_candidate,
     class_rank_candidate,
     reencode_candidate,
@@ -197,12 +198,27 @@ def test_candidate_c1_projection_matches_independent_fragment_accumulation(
         candidate_c1_return(state, macro, 1)
 
 
+@pytest.fixture(scope="module")
+def independently_rebuilt_candidate() -> SemanticFutureCandidate:
+    """One immutable source-derived graph, not a bundled candidate or runtime cache."""
+    return build_semantic_future_candidate()
+
+
+@pytest.mark.validation
+def test_candidate_source_rebuild_has_the_complete_universe(
+    independently_rebuilt_candidate: SemanticFutureCandidate,
+) -> None:
+    assert len(independently_rebuilt_candidate.states) == SOURCE_COUNT
+    assert len(independently_rebuilt_candidate.class_ids) == SOURCE_COUNT
+    assert len(independently_rebuilt_candidate.occurrence_payloads) == SOURCE_COUNT
+
+
 @pytest.mark.validation
 def test_full_candidate_m204_graph_matches_independent_source_rebuild(
-    tmp_path: Path,
+    independently_rebuilt_candidate: SemanticFutureCandidate,
 ) -> None:
     """Compare every source and ordered edge without assuming matching CID numbers."""
-    candidate = build_semantic_future_candidate()
+    candidate = independently_rebuilt_candidate
     directory = (
         isabelle_root(repository_root())
         / "families/comma/audit/comma_semantic_future_instance"
@@ -236,7 +252,22 @@ def test_full_candidate_m204_graph_matches_independent_source_rebuild(
             for child in candidate.class_children[expected]
         )
         assert row.rank == candidate.class_ranks[expected]
+    assert (
+        not {
+            "refinement_rounds",
+            "refinement_collision_witnesses",
+            "seam_is_projected_from_cid",
+            "seam_projection_collision",
+        }
+        & proposal.keys()
+    )
 
+
+@pytest.mark.validation
+def test_full_candidate_occurrence_and_codec_round_trip(
+    independently_rebuilt_candidate: SemanticFutureCandidate, tmp_path: Path
+) -> None:
+    candidate = independently_rebuilt_candidate
     v1 = candidate.certificate_record()
     occurrence = candidate.occurrence_payload_record()
     raw = {
@@ -258,18 +289,10 @@ def test_full_candidate_m204_graph_matches_independent_source_rebuild(
     occurrence_path = tmp_path / "occurrence.json"
     write_new(raw_path, json.dumps(raw, sort_keys=True, separators=(",", ":")))
     result = reencode_candidate(raw_path, runtime_path, occurrence_path)
-    assert runtime_path.read_bytes() == candidate.runtime_candidate_bytes()
-    assert result["candidate_sha256"] == candidate.runtime_candidate_sha256()
+    expected_runtime = candidate.runtime_candidate_bytes()
+    assert runtime_path.read_bytes() == expected_runtime
+    assert result["candidate_sha256"] == sha256(expected_runtime).hexdigest()
     assert json.loads(occurrence_path.read_text(encoding="utf-8")) == occurrence
-    assert (
-        not {
-            "refinement_rounds",
-            "refinement_collision_witnesses",
-            "seam_is_projected_from_cid",
-            "seam_projection_collision",
-        }
-        & proposal.keys()
-    )
 
 
 def test_runtime_candidate_exports_compact_m204_literals_without_rebuilding(
