@@ -95,6 +95,16 @@ def source_view() -> SemanticContinuation:
     return view
 
 
+@pytest.fixture
+def entry_source_view() -> SemanticContinuation:
+    """Compile the real first Entry root in a fresh owner for each consumer."""
+    source = BoundaryChart("entry", 1, 0, offset_representatives()[0])
+    view = production_semantic_owner((source,))
+    assert view.roots == (source,)
+    assert source in view.source_ids
+    return view
+
+
 @pytest.mark.validation
 def test_symbolic_returns_match_sampled_complete_controls(
     source_view: SemanticContinuation,
@@ -122,9 +132,9 @@ def test_symbolic_returns_match_sampled_complete_controls(
 
 @pytest.mark.validation
 def test_symbolic_shift_keeps_occurrence_rebase_separate(
-    source_view: SemanticContinuation,
+    entry_source_view: SemanticContinuation,
 ) -> None:
-    symbolic = build_symbolic_returns(source_view)
+    symbolic = build_symbolic_returns(entry_source_view)
     source = BoundaryChart("entry", 1, 0, offset_representatives()[0])
     function, occurrence_shift = symbolic.source_address(source, delta=1849)
     unshifted, no_occurrence_shift = symbolic.source_address(source)
@@ -132,7 +142,7 @@ def test_symbolic_shift_keeps_occurrence_rebase_separate(
     assert occurrence_shift == 1849
     assert no_occurrence_shift == 0
 
-    identifier = source_view.source_ids[source]
+    identifier = entry_source_view.source_ids[source]
     assert symbolic.shifted(identifier, 0) == symbolic.function_for(identifier)
     shifted = symbolic.shifted(identifier, 2)
     assert symbolic.shift_function(shifted, 3) == symbolic.shifted(identifier, 5)
@@ -152,7 +162,7 @@ def test_symbolic_shift_keeps_occurrence_rebase_separate(
     binding = symbolic.canonical_source_address(source, delta=1849, shifts=(1, 2))
     assert binding.input_shift == (1849 + binding.return_shift) % 924
     for phase in (0, 1, 17, 923):
-        action = source_view.evaluate(source, phase, delta=1849).action
+        action = entry_source_view.evaluate(source, phase, delta=1849).action
         if action.kind == "stop":
             assert action.stop_j is not None
             expected = ("stop", action.stop_j)
@@ -308,9 +318,9 @@ def test_known_shift_equivalent_sources_share_canonical_function(
 
 @pytest.mark.validation
 def test_output_template_forgets_labels_but_reconstructs_them_exactly(
-    source_view: SemanticContinuation,
+    entry_source_view: SemanticContinuation,
 ) -> None:
-    symbolic = build_symbolic_returns(source_view)
+    symbolic = build_symbolic_returns(entry_source_view)
     arena = symbolic.arena
     first_partition = (
         (0, ((4, 0),)),
@@ -333,7 +343,7 @@ def test_output_template_forgets_labels_but_reconstructs_them_exactly(
     assert arena.ledger.counters["comma_output_template_anchor_candidates"] > 0
     assert "comma_output_template_shift_candidates" not in arena.ledger.counters
     for phase in (0, 1, 17, 460, 923):
-        action = source_view.evaluate(source, phase).action
+        action = entry_source_view.evaluate(source, phase).action
         if action.kind == "stop":
             assert action.stop_j is not None
             expected = ("stop", action.stop_j)
@@ -341,7 +351,7 @@ def test_output_template_forgets_labels_but_reconstructs_them_exactly(
             assert action.live_root is not None
             expected = ("live", offset_orbit(action.live_root))
         assert symbolic.evaluate_template_binding(first, phase) == expected
-        rebased_action = source_view.evaluate(source, phase, delta=37).action
+        rebased_action = entry_source_view.evaluate(source, phase, delta=37).action
         if rebased_action.kind == "stop":
             assert rebased_action.stop_j is not None
             rebased_expected = ("stop", rebased_action.stop_j)
@@ -818,10 +828,10 @@ def test_b1_partition_record_constructor_requires_producer_authority() -> None:
 
 @pytest.mark.validation
 def test_source_output_template_keeps_chart_shift_as_occurrence_data(
-    source_view: SemanticContinuation,
+    entry_source_view: SemanticContinuation,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    symbolic = build_symbolic_returns(source_view)
+    symbolic = build_symbolic_returns(entry_source_view)
     source = BoundaryChart("entry", 1, 0, offset_representatives()[0])
     delta = 1849
     binding = symbolic.canonical_source_template(source, delta=delta)
@@ -847,7 +857,7 @@ def test_source_output_template_keeps_chart_shift_as_occurrence_data(
         rebased.return_shift == first_composition.return_shift == binding.return_shift
     )
     for phase in (0, 1, 17, 460, 923):
-        action = source_view.evaluate(source, phase, delta=delta).action
+        action = entry_source_view.evaluate(source, phase, delta=delta).action
         if action.kind == "stop":
             assert action.stop_j is not None
             expected = ("stop", action.stop_j)
