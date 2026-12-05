@@ -23,6 +23,7 @@ from devtools.checks import (
     pytest_policy,
     release,
 )
+from devtools.checks.pytest_commands import UNIT_MARK
 from devtools.checks.test_run_evidence import PROVENANCE_MODE_ENV
 from devtools.checks.validation_policy import (
     ISABELLE_JOBS,
@@ -111,7 +112,7 @@ def test_shared_execution_budgets_have_one_canonical_owner() -> None:
 def test_explicit_selectors_are_exact_and_default_unit_is_partitioned() -> None:
     selector = "tests/repository/test_git_source.py::test_git_source"
     assert release.pytest_selection("unit", (selector,)) == ((selector,), "")
-    assert release.pytest_selection("unit", ()) == (("tests",), "not validation")
+    assert release.pytest_selection("unit", ()) == (("tests",), UNIT_MARK)
     assert release.pytest_selection("p0", (release.P0[0],)) == ((release.P0[0],), "")
 
 
@@ -121,9 +122,9 @@ def test_selected_unit_only_run_preserves_the_default_marker_filter(
     selection = ("tests/sequences/reverse_add",)
     selectors, mark = release.pytest_selection("unit", selection, unit_only=True)
     assert selectors == selection
-    assert mark == "not validation"
+    assert mark == UNIT_MARK
     command = release.pytest_command(tmp_path, "unit", selectors, mark)
-    marker = command.index("not validation")
+    marker = command.index(UNIT_MARK)
     assert command[marker - 1] == "-m"
     assert selection[0] in command
     with pytest.raises(ValueError, match="requires --suite unit"):
@@ -150,7 +151,7 @@ def test_default_unit_skips_already_excluded_validation_tree(
     selectors, mark = release.pytest_selection("unit", ())
     command = release.pytest_command(tmp_path, "unit", selectors, mark)
 
-    assert mark == "not validation"
+    assert mark == UNIT_MARK
     assert command[command.index("--ignore") + 1] == "tests/validation"
     assert command[-2] == "tests"
     assert ("-m", mark) in tuple(pairwise(command))
@@ -179,6 +180,20 @@ def test_explicit_and_p0_selections_do_not_skip_requested_files(
     all_command = release.pytest_command(tmp_path, "all", all_selectors, all_mark)
     assert all_mark == ""
     assert "--ignore" not in all_command
+
+
+def test_exhaustive_selection_runs_only_the_explicit_sweep(
+    tmp_path: Path,
+) -> None:
+    selector = "tests/validation/proofs/test_block_power.py"
+    for request in ((), (selector,)):
+        selectors, mark = release.pytest_selection("exhaustive", request)
+        assert selectors == (request or ("tests",))
+        command = release.pytest_command(tmp_path, "exhaustive", selectors, mark)
+        assert ("-m", "exhaustive") in tuple(pairwise(command))
+        assert "--ignore" not in command
+    with pytest.raises(ValueError, match="requires --suite unit"):
+        release.pytest_selection("exhaustive", (), unit_only=True)
 
 
 def test_timeout_override_parser_handles_both_compact_spellings() -> None:

@@ -307,13 +307,16 @@ thresholds. Existing violations keep the command and repository test red.
 
 Repository pytest execution must use the shared runner. Direct invocations fail
 before collection with the equivalent guarded command. The unit selection excludes
-`validation`. `all` collects the complete Python suite and runs a bounded
-worker plan alongside the other release gates. Each node runs exactly once.
-Repeated `--select` arguments run the requested paths or node IDs, including
-validation-marked cases.
+`validation` and `exhaustive` cases. `exhaustive` runs the marked finite sweeps in
+a guarded worker plan. `all` collects the complete Python suite, including the
+exhaustive sweeps, alongside the other release gates. Each node runs exactly once
+in the full release. Repeated `--select` arguments narrow a targeted run.
+An explicit unit selection can include validation and exhaustive cases, and an
+explicit exhaustive selection keeps the exhaustive filter.
 
 ```bash
 python -m devtools.checks.release --suite unit
+python -m devtools.checks.release --suite exhaustive
 python -m devtools.checks.release --suite all --acceptance
 python -m devtools.checks.release --suite unit --workers 2 --select tests/arithmetic
 python -m devtools.checks.release --suite unit --select tests/repository/test_process_guard.py
@@ -330,7 +333,7 @@ python -m devtools.checks.process_guard --output "$evidence/probe.log" \
   --report "$evidence/probe.json" -- python /path/to/probe.py
 ```
 
-Add `--unit-only` to a selected unit run to exclude validation-marked cases,
+Add `--unit-only` to a selected unit run to exclude validation and exhaustive cases,
 matching the default unit suite's marker filter. Use this without `--profile`
 when measuring whether a subset fits the unit timing budget.
 

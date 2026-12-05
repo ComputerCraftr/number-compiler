@@ -52,9 +52,10 @@ number_compiler = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-m 'not validation' --strict-markers"
+addopts = "-m 'not validation and not exhaustive' --strict-markers"
 markers = [
-    "validation: exhaustive proofs, research sweeps, and end-to-end release workloads; run explicitly with -m validation",
+    "validation: proof checks, research sweeps, and end-to-end release workloads",
+    "exhaustive: wide finite sweeps, available through release --suite exhaustive",
     "serial: release checks that require an uncontended host or shared ordering",
     "algebra: finite semantic functions, quotient identities, and composition laws",
     "representation: source authority, lazy output, and forbidden-payload invariants",

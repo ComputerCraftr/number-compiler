@@ -7,6 +7,9 @@ from pathlib import Path
 
 from devtools.checks.validation_policy import PYTHON_TEST_SECONDS
 
+UNIT_MARK = "not validation and not exhaustive"
+EXHAUSTIVE_MARK = "exhaustive"
+
 
 def pytest_command(
     output_directory: Path,
@@ -45,9 +48,9 @@ def pytest_command(
         command.extend(("-m", mark))
     if profile:
         command.extend(("--profile-output", str(output_directory / f"{suite}.pstats")))
-    if suite == "unit" and selectors == ("tests",) and mark == "not validation":
-        # Keep the same selected manifest as ``-m 'not validation'`` while
-        # avoiding imports/collection of the explicit validation tree.
+    if suite == "unit" and selectors == ("tests",) and mark == UNIT_MARK:
+        # The validation tree is already excluded by the unit marker filter.
+        # Avoid importing and collecting it.
         command.extend(("--ignore", "tests/validation"))
     command.extend((*selectors, f"--junitxml={xml}"))
     return tuple(command)

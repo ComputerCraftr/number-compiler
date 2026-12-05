@@ -9,6 +9,7 @@ from typing import cast
 
 import pytest
 
+from devtools.checks.pytest_commands import UNIT_MARK
 from devtools.checks.test_run_evidence import (
     classify_execution_mode,
     pytest_environment,
@@ -77,6 +78,8 @@ def test_guarded_pytest_environment_drops_external_filters(
     ("expression", "expected"),
     (
         ("not validation", "serial-unit"),
+        (UNIT_MARK, "serial-unit"),
+        ("exhaustive", "serial-selected"),
         ("validation", "serial-validation"),
         ("", "serial-unfiltered"),
     ),

@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from devtools.checks.pytest_commands import UNIT_MARK
 from devtools.checks.validation_policy import PYTHON_MEMORY_BYTES, PYTHON_SUITE_SECONDS
 from devtools.git_source import GitSource, git_source
 from devtools.paths import repository_root
@@ -92,7 +93,7 @@ def classify_execution_mode(
     if keyword or deselected or last_failed or not root_selection:
         return "serial-selected"
     normalized_mark = " ".join(mark_expression.split())
-    if normalized_mark == "not validation":
+    if normalized_mark in ("not validation", UNIT_MARK):
         return "serial-unit"
     if normalized_mark == "validation":
         return "serial-validation"

@@ -42,6 +42,7 @@ from devtools.checks.pyright_runner import (
     acceptance_pyright_environment,
     run_pyright_quality,
 )
+from devtools.checks.pytest_commands import EXHAUSTIVE_MARK, UNIT_MARK
 from devtools.checks.pytest_commands import pytest_command as pytest_command
 from devtools.checks.pytest_plan import run_pytest_workers
 from devtools.checks.pytest_policy import (
@@ -345,6 +346,8 @@ def pytest_selection(
 ) -> tuple[tuple[str, ...], str]:
     if unit_only and suite != "unit":
         raise ValueError("--unit-only requires --suite unit")
+    if suite == "exhaustive":
+        return minimal_selectors(selectors) or ("tests",), EXHAUSTIVE_MARK
     if selectors:
         if suite == "all":
             raise ValueError("--select cannot narrow the full --suite all run")
@@ -354,10 +357,10 @@ def pytest_selection(
                 raise ValueError(
                     "P0 selections must remain within the canonical P0 files"
                 )
-        return minimal_selectors(selectors), "not validation" if unit_only else ""
+        return minimal_selectors(selectors), UNIT_MARK if unit_only else ""
     if suite == "p0":
         return P0, ""
-    return ("tests",), "not validation" if suite == "unit" else ""
+    return ("tests",), UNIT_MARK if suite == "unit" else ""
 
 
 def pytest_suite(
@@ -379,7 +382,7 @@ def pytest_suite(
         )
         return False
     policy = PYTHON_TEST if len(selected) == 1 and "::" in selected[0] else PYTHON_SUITE
-    if workers is not None or suite == "all":
+    if workers is not None or suite in ("all", "exhaustive"):
         return run_pytest_workers(
             run,
             suite,
@@ -764,7 +767,7 @@ def _run(
             if options.suite == "all" and workers is None:
                 workers = MAX_WORKERS
             passed = quality(run, acceptance=acceptance, workers=workers) and passed
-        if options.suite in ("unit", "p0", "all", "serial-baseline"):
+        if options.suite in ("unit", "p0", "all", "exhaustive", "serial-baseline"):
             with acceptance_native(
                 run, execute, enabled=acceptance and options.suite == "all"
             ) as native_ready:
@@ -850,7 +853,16 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument(
-        "--suite", choices=("quality", "unit", "proofs", "p0", "all", "serial-baseline")
+        "--suite",
+        choices=(
+            "quality",
+            "unit",
+            "proofs",
+            "p0",
+            "all",
+            "exhaustive",
+            "serial-baseline",
+        ),
     )
     mode.add_argument("--worker-plan", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--junitxml", type=Path, help=argparse.SUPPRESS)
@@ -915,12 +927,13 @@ def main() -> int:
         "all",
         "unit",
         "p0",
+        "exhaustive",
         "quality",
     ):
-        parser.error("--workers requires --suite all, unit, p0, or quality")
+        parser.error("--workers requires --suite all, unit, p0, exhaustive, or quality")
     if options.timings and (
-        options.suite not in ("all", "unit", "p0")
-        or (options.suite != "all" and options.workers is None)
+        options.suite not in ("all", "unit", "p0", "exhaustive")
+        or (options.suite in ("unit", "p0") and options.workers is None)
     ):
         parser.error("--timings requires a pytest worker plan")
     if options.profile and options.workers is not None:
@@ -938,7 +951,7 @@ def main() -> int:
         and (options.acceptance or options.suite not in ("unit", "p0"))
     ):
         parser.error("--profile is for development Python selections only")
-    if options.suite in ("unit", "p0", "all", "serial-baseline"):
+    if options.suite in ("unit", "p0", "all", "exhaustive", "serial-baseline"):
         forbidden = forbidden_environment_overrides(os.environ)
         if forbidden:
             parser.error(
@@ -952,7 +965,7 @@ def main() -> int:
         "all",
         "serial-baseline",
     ):
-        parser.error("--select applies only to unit or P0 pytest suites")
+        parser.error("--select applies only to unit, exhaustive, or P0 pytest suites")
     if options.session and options.suite == "all":
         parser.error("--session cannot narrow the aggregate --suite all proof build")
     previous = signal.signal(signal.SIGTERM, interrupted)
