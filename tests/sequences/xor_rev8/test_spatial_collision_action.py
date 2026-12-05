@@ -104,20 +104,20 @@ def test_fixed_width_collision_depends_on_both_packets(
 def _manual_block(
     symbols: tuple[int, ...], mode: int, inlet: tuple[int, ...]
 ) -> tuple[tuple[int, ...], tuple[int, ...]]:
-    output = []
-    carry = inlet
+    output: list[int] = []
+    carry = list(inlet)
     for symbol in symbols:
         x, y = divmod(symbol, 8)
         if mode == 93:
             carry9, digit9 = divmod(9 * y + carry[0], 8)
             carry3, digit3 = divmod(3 * y + carry[1], 8)
             output.append(digit9 ^ digit3)
-            carry = (carry9, carry3)
+            carry = [carry9, carry3]
         else:
             next_carry, digit = divmod(mode * y + carry[0], 8)
             output.append(x ^ digit)
-            carry = (next_carry,)
-    return tuple(output), carry
+            carry = [next_carry]
+    return tuple(output), tuple(carry)
 
 
 def _repeat_carry(

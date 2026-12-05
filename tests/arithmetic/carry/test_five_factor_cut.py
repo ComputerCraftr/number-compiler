@@ -1,8 +1,11 @@
 """Check shared raw/correction cuts against independent exact products."""
 
+from collections.abc import Callable
+
 import pytest
 
 from number_compiler.arithmetic.carry import five_factor_cut as cuts
+from tests.support.private_attributes import private_test_attribute
 
 
 def test_cut_across_five_primary_transient_with_signed_correction() -> None:
@@ -49,7 +52,7 @@ def test_settled_cut_uses_each_unit_phase_once_in_the_reduced_ring(
         expected_raw,
         (expected_raw - 251 * pow(5, exponent, modulus)) % modulus,
     )
-    calls = []
+    calls: list[tuple[int, int, int]] = []
 
     def reduced_power(base: int, power: int, ring: int) -> int:
         calls.append((base, power, ring))
@@ -67,12 +70,25 @@ def test_settled_cut_uses_each_unit_phase_once_in_the_reduced_ring(
 def test_combined_cut_reuses_unit_phase_at_distinct_decimal_widths(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    original = cuts._five_factor
-    factorizations = []
+    def load_factor() -> Callable[[int, int], object]:
+        factor = private_test_attribute(cuts, "_five_factor")
+        assert callable(factor)
+        return factor
+
+    original = load_factor()
+    factorizations: list[tuple[int, int]] = []
 
     def counted(exponent: int, depth: int) -> tuple[int, int, int]:
         factorizations.append((exponent, depth))
-        return original(exponent, depth)
+        result = original(exponent, depth)
+        assert isinstance(result, tuple) and len(result) == 3
+        first, second, third = result
+        assert (
+            isinstance(first, int)
+            and isinstance(second, int)
+            and isinstance(third, int)
+        )
+        return first, second, third
 
     monkeypatch.setattr(cuts, "_five_factor", counted)
     for depth in (1, 2, 3, 8, 21):
