@@ -119,77 +119,78 @@ def test_transient_memory_read_race_discards_exited_identity(
     assert process_guard.read_member_footprint(member, temporarily_unavailable) == 0
 
 
-@pytest.mark.validation
-@pytest.mark.skipif(sys.platform != "linux", reason="Linux subreaper and procfs")
-@pytest.mark.parametrize(
-    ("tail", "outcome", "returncode"),
-    [("exit 0", "descendants_retired", 0), ("exec sleep 5", "timeout", -15)],
-)
-def test_isabelle_reaps_a_worker_orphaned_before_first_sample(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    tail: str,
-    outcome: str,
-    returncode: int,
-) -> None:
-    executable = tmp_path / "isabelle"
-    executable.write_text(
-        "#!/bin/sh\n"
-        '(setsid sh -c \'trap "" TERM; printf "%s\\n" "$$" > "$1"; exec sleep 5\' '
-        'worker "$1" </dev/null >/dev/null 2>&1 &)\n'
-        f"{tail}\n",
-        encoding="utf-8",
+# Procfs reader controls above use synthetic records on every host.
+# The process containment cases below require the Linux kernel.
+if sys.platform == "linux":
+    @pytest.mark.validation
+    @pytest.mark.parametrize(
+        ("tail", "outcome", "returncode"),
+        [("exit 0", "descendants_retired", 0), ("exec sleep 5", "timeout", -15)],
     )
-    executable.chmod(0o700)
-    marker = tmp_path / "detached.pid"
-    original_snapshot = process_guard.process_snapshot
+    def test_isabelle_reaps_a_worker_orphaned_before_first_sample(
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        tail: str,
+        outcome: str,
+        returncode: int,
+    ) -> None:
+        executable = tmp_path / "isabelle"
+        executable.write_text(
+            "#!/bin/sh\n"
+            '(setsid sh -c \'trap "" TERM; printf "%s\\n" "$$" > "$1"; exec sleep 5\' '
+            'worker "$1" </dev/null >/dev/null 2>&1 &)\n'
+            f"{tail}\n",
+            encoding="utf-8",
+        )
+        executable.chmod(0o700)
+        marker = tmp_path / "detached.pid"
+        original_snapshot = process_guard.process_snapshot
 
-    def delayed_first_snapshot() -> Mapping[int, process_guard.ProcessIdentity]:
-        monkeypatch.setattr(process_guard, "process_snapshot", original_snapshot)
-        deadline = time.monotonic() + 0.5
-        while not marker.exists() and time.monotonic() < deadline:
-            time.sleep(0.005)
-        time.sleep(0.05)
-        return original_snapshot()
+        def delayed_first_snapshot() -> Mapping[int, process_guard.ProcessIdentity]:
+            monkeypatch.setattr(process_guard, "process_snapshot", original_snapshot)
+            deadline = time.monotonic() + 0.5
+            while not marker.exists() and time.monotonic() < deadline:
+                time.sleep(0.005)
+            time.sleep(0.05)
+            return original_snapshot()
 
-    monkeypatch.setattr(process_guard, "process_snapshot", delayed_first_snapshot)
-    result = process_guard.run_guarded(
-        (str(executable), str(marker)),
-        output=tmp_path / "worker.log",
-        timeout=1,
-        lock_path=tmp_path / "lock",
-    )
-    worker = int(marker.read_text(encoding="ascii"))
-    assert result.outcome == outcome
-    assert result.child_returncode == returncode
-    assert result.cleanup_confirmed
-    assert worker not in original_snapshot()
+        monkeypatch.setattr(process_guard, "process_snapshot", delayed_first_snapshot)
+        result = process_guard.run_guarded(
+            (str(executable), str(marker)),
+            output=tmp_path / "worker.log",
+            timeout=1,
+            lock_path=tmp_path / "lock",
+        )
+        worker = int(marker.read_text(encoding="ascii"))
+        assert result.outcome == outcome
+        assert result.child_returncode == returncode
+        assert result.cleanup_confirmed
+        assert worker not in original_snapshot()
 
 
-@pytest.mark.validation
-@pytest.mark.skipif(sys.platform != "linux", reason="Linux subreaper")
-def test_isabelle_containment_reports_the_command_status(tmp_path: Path) -> None:
-    executable = tmp_path / "isabelle"
-    executable.write_text(
-        "#!/bin/sh\n"
-        'test "$PWD" = "$1" && test "$PYTHONPATH" = original-import-path '
-        '&& test "$PYTHONHOME" = original-python-home || exit 8\n'
-        "exit 7\n",
-        encoding="utf-8",
-    )
-    executable.chmod(0o700)
-    environment = dict(os.environ)
-    environment.update(
-        PYTHONPATH="original-import-path", PYTHONHOME="original-python-home"
-    )
-    result = process_guard.run_guarded(
-        (str(executable), str(tmp_path)),
-        cwd=tmp_path,
-        environment=environment,
-        output=tmp_path / "worker.log",
-        timeout=2,
-        lock_path=tmp_path / "lock",
-    )
-    assert result.outcome == "child_failed"
-    assert result.child_returncode == 7
-    assert result.cleanup_confirmed
+    @pytest.mark.validation
+    def test_isabelle_containment_reports_the_command_status(tmp_path: Path) -> None:
+        executable = tmp_path / "isabelle"
+        executable.write_text(
+            "#!/bin/sh\n"
+            'test "$PWD" = "$1" && test "$PYTHONPATH" = original-import-path '
+            '&& test "$PYTHONHOME" = original-python-home || exit 8\n'
+            "exit 7\n",
+            encoding="utf-8",
+        )
+        executable.chmod(0o700)
+        environment = dict(os.environ)
+        environment.update(
+            PYTHONPATH="original-import-path", PYTHONHOME="original-python-home"
+        )
+        result = process_guard.run_guarded(
+            (str(executable), str(tmp_path)),
+            cwd=tmp_path,
+            environment=environment,
+            output=tmp_path / "worker.log",
+            timeout=2,
+            lock_path=tmp_path / "lock",
+        )
+        assert result.outcome == "child_failed"
+        assert result.child_returncode == 7
+        assert result.cleanup_confirmed

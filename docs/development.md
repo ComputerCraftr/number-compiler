@@ -386,7 +386,8 @@ stages. Use `--workers N` with `unit`, `p0`, `exhaustive`, `quality`, or `all`
 to bound their respective worker plans. Without `--workers`, `unit` and `p0`
 use one pytest process. `--suite serial-baseline` provides a complete unfiltered
 single-process check under the suite deadline. Its evidence is separate from
-release acceptance.
+release acceptance. Live Linux subreaper cases are collected on Linux.
+The simulated procfs controls run on every host.
 
 Merged `all.xml` records `parallel-plan-release` and the authoritative
 collection order. The completion summary binds every worker's exact assignment,
