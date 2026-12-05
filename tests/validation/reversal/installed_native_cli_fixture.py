@@ -266,22 +266,35 @@ def main() -> int:
         finally:
             print("Q19_RECEIPTS", json.dumps(receipts), file=sys.stderr)
     if mode == "relative":
+        from number_compiler.sequences.double_reverse.translated_source import (
+            translated_power_tile,
+        )
+
         target = native
         if args[0] == "2rev10":
             target = import_module("number_compiler.kernels._reflected_multiply")
             assert_owned_module(owned, target)
         original = target.multiply
         hits: list[int] = []
+        translated_tiles = 0
 
-        def probe(_frame: object, event: str, fn: object) -> None:
+        def probe(frame: FrameType, event: str, fn: object) -> None:
+            nonlocal translated_tiles
             if event == "c_call" and fn is original:
                 hits.append(1)
+            elif (
+                event == "return"
+                and frame.f_code is translated_power_tile.__code__
+                and fn is not None
+            ):
+                translated_tiles += 1
 
         sys.setprofile(probe)
         try:
             return int(run(args))
         finally:
             sys.setprofile(None)
+            print("TRANSLATED_TILES", translated_tiles, file=sys.stderr)
             print("NATIVE_C_CALLS", len(hits), file=sys.stderr)
     if mode == "five":
         original = native.multiply

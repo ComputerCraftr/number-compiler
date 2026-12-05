@@ -53,16 +53,16 @@ def test_relative_return_is_found_after_nonmatching_prefix(prefix: int) -> None:
 
 
 @pytest.mark.parametrize(
-    ("multiplier", "core", "ticks"),
+    ("multiplier", "core", "ticks", "source_translation"),
     (
-        (2, "0333329666667" * 90, 128),
-        (5, "7666669233330" * 90, 128),
-        (2, "1" * 1800, 144),
-        (5, "1" * 1800, 144),
+        (2, "0333329666667" * 90, 128, True),
+        (5, "7666669233330" * 90, 128, False),
+        (2, "1" * 1800, 144, False),
+        (5, "1" * 1800, 144, False),
     ),
 )
-def test_installed_cli_enters_the_checked_relative_endpoint(
-    multiplier: int, core: str, ticks: int
+def test_installed_cli_consumes_the_checked_relative_endpoint(
+    multiplier: int, core: str, ticks: int, source_translation: bool
 ) -> None:
     python = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
     if not python:
@@ -100,7 +100,9 @@ def test_installed_cli_enters_the_checked_relative_endpoint(
         text=True,
         env=env,
     )
-    assert int(result.stderr.strip().split("NATIVE_C_CALLS ")[-1]) > 0
+    reports = dict(line.split() for line in result.stderr.splitlines())
+    assert (int(reports["NATIVE_C_CALLS"]) > 0) is not source_translation
+    assert (int(reports["TRANSLATED_TILES"]) > 0) is source_translation
     assert json.loads(result.stdout)["value"] == _literal(source, multiplier, ticks)
 
 
