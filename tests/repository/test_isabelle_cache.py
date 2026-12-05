@@ -20,11 +20,33 @@ def _repository(root: Path) -> Path:
     return root
 
 
+@pytest.fixture
+def cached_proof_cli(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> tuple[Path, Path]:
+    repository = _repository(tmp_path / "repository")
+    cache_path = tmp_path / "cache"
+    monkeypatch.setattr(release, "repository_root", lambda: repository)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "release",
+            "--suite",
+            "proofs",
+            "--acceptance",
+            "--isabelle-cache",
+            str(cache_path),
+        ],
+    )
+    return repository, cache_path
+
+
 def test_cache_keeps_checkout_path_across_revisions_and_retires(tmp_path: Path) -> None:
     repository = _repository(tmp_path / "repository")
     cache_path = tmp_path / "cache"
-    paths = []
-    revisions = []
+    paths: list[Path] = []
+    revisions: list[str] = []
     for name in ("Initial", "Changed"):
         if name == "Changed":
             (repository / "theory.thy").write_text("theory Changed\n")
@@ -100,25 +122,22 @@ def test_cache_rejects_nonregular_metadata_without_opening_it(tmp_path: Path) ->
             pytest.fail("nonregular metadata must fail")
 
 
-@pytest.mark.parametrize("confirmed", [True, False, None])
+@pytest.mark.parametrize(
+    ("steps", "reusable"),
+    (
+        ([{"cleanup_confirmed": True}], True),
+        ([{"cleanup_confirmed": False}], False),
+        ([{"cleanup_confirmed": None}], False),
+        ([None], False),
+    ),
+)
 def test_release_scopes_home_and_quarantines_unconfirmed_cleanup(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, confirmed: bool | None
+    cached_proof_cli: tuple[Path, Path],
+    monkeypatch: pytest.MonkeyPatch,
+    steps: list[object],
+    reusable: bool,
 ) -> None:
-    repository = _repository(tmp_path / "repository")
-    cache_path = tmp_path / "cache"
-    monkeypatch.setattr(release, "repository_root", lambda: repository)
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            "release",
-            "--suite",
-            "proofs",
-            "--acceptance",
-            "--isabelle-cache",
-            str(cache_path),
-        ],
-    )
+    repository, cache_path = cached_proof_cli
     monkeypatch.setenv("USER_HOME", "original-home")
     certified: list[bool] = []
     failed: list[str] = []
@@ -126,49 +145,31 @@ def test_release_scopes_home_and_quarantines_unconfirmed_cleanup(
     def run(
         checkout: Path, root: Path, _options: object, acceptance: bool
     ) -> tuple[int, object]:
-        import os
-
         assert checkout == cache_path.resolve() / "worktree"
         assert root == repository.resolve()
         assert acceptance
         assert os.environ["USER_HOME"] == str(cache_path.resolve() / "home")
         assert git_source(checkout) == git_source(repository)
         evidence = SimpleNamespace(
-            manifest={"steps": [{"cleanup_confirmed": confirmed}]},
+            manifest={"steps": steps},
             mark_acceptance_complete=lambda: certified.append(True),
             mark_acceptance_failed=failed.append,
         )
         return 0, evidence
 
     monkeypatch.setattr(release, "_run", run)
-    assert release.main() == (0 if confirmed is True else 1)
-    import os
-
+    assert release.main() == (0 if reusable else 1)
     assert os.environ["USER_HOME"] == "original-home"
     assert not (cache_path / "worktree").exists()
-    assert (cache_path / "active.json").exists() is (confirmed is not True)
-    assert bool(certified) is (confirmed is True)
-    assert bool(failed) is (confirmed is not True)
+    assert (cache_path / "active.json").exists() is not reusable
+    assert bool(certified) is reusable
+    assert bool(failed) is not reusable
 
 
 def test_release_refuses_source_moved_after_cache_admission(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    cached_proof_cli: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    repository = _repository(tmp_path / "repository")
-    cache_path = tmp_path / "cache"
-    monkeypatch.setattr(release, "repository_root", lambda: repository)
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            "release",
-            "--suite",
-            "proofs",
-            "--acceptance",
-            "--isabelle-cache",
-            str(cache_path),
-        ],
-    )
+    _, cache_path = cached_proof_cli
     original = acceptance_checkout
 
     def changed_checkout(root: Path, parent: Path, *, stable_name: bool) -> object:
@@ -177,6 +178,10 @@ def test_release_refuses_source_moved_after_cache_admission(
         return original(root, parent, stable_name=stable_name)
 
     monkeypatch.setattr(release, "acceptance_checkout", changed_checkout)
-    monkeypatch.setattr(release, "_run", lambda *_args: pytest.fail("must not run"))
+
+    def unexpected_run(*_args: object) -> None:
+        pytest.fail("must not run")
+
+    monkeypatch.setattr(release, "_run", unexpected_run)
     assert release.main() == 1
     assert (cache_path / "active.json").exists()

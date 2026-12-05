@@ -868,7 +868,11 @@ def test_scoped_comma_proofs_accept_import_and_build_inventories_separately(
     monkeypatch.delenv("NUMBER_COMPILER_PROOF_PROGRESS", raising=False)
     monkeypatch.delenv("ISABELLE_PROOF_PROFILE_LOG", raising=False)
     proof_root = Path(__file__).resolve().parents[2] / "proofs/isabelle"
-    monkeypatch.setattr(release, "isabelle_root", lambda _root: proof_root)
+
+    def theory_root(_root: Path) -> Path:
+        return proof_root
+
+    monkeypatch.setattr(release, "isabelle_root", theory_root)
 
     roots = (
         "Comma_Symbolic_Source_Live_Cycle_Candidate",

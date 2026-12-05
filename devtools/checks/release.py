@@ -24,9 +24,13 @@ from devtools.checks.isabelle_proof_progress import (
     profile_log_path,
     proof_progress_mode,
 )
+from devtools.checks.isabelle_session_inventory import (
+    ISABELLE_TOOL_ENVIRONMENT,
+    check_proof_session_inventories,
+    isabelle_environment_command,
+)
 from devtools.checks.isabelle_session_watchdog import (
     IsabelleSessionWatchdog,
-    parse_session_inventory,
     session_build_summary,
 )
 from devtools.checks.native_proof_exports import NativeProofExport
@@ -59,10 +63,8 @@ from devtools.checks.test_run_evidence import (
 )
 from devtools.checks.toolchain_policy import python_toolchain_violations
 from devtools.checks.validation_policy import (
-    ISABELLE_JAVA_OPTIONS,
     ISABELLE_JOBS,
     ISABELLE_MEMORY_BYTES,
-    ISABELLE_ML_OPTIONS,
     ISABELLE_OPTIONS,
     ISABELLE_SESSION_SECONDS,
     POLICY_VERSION,
@@ -79,6 +81,7 @@ from devtools.git_source import acceptance_checkout, git_source
 from devtools.paths import isabelle_root, repository_root
 from devtools.runs import EvidenceRun, default_evidence_directory
 from number_compiler.arithmetic.contracts.input_validation import (
+    is_object_dictionary,
     is_object_list_instance,
 )
 
@@ -112,15 +115,6 @@ def _acceptance_environment(root: Path, environment: dict[str, str]) -> None:
     environment["PYTHONPATH"] = str(source)
     environment[ACCEPTANCE_ROOT_ENV] = str(root.resolve())
     environment[PROVENANCE_MODE_ENV] = "acceptance"
-
-
-def _isabelle_environment_command(
-    executable: str,
-    assignments: tuple[str, ...],
-    arguments: tuple[str, ...],
-) -> tuple[str, ...]:
-    """Run an Isabelle tool after setting its environment in Isabelle's env."""
-    return (executable, "env", *assignments, executable, *arguments)
 
 
 def execute(
@@ -412,10 +406,6 @@ def proofs(
     acceptance: bool = False,
 ) -> bool:
     from devtools.checks.isabelle_registry import discover_sessions, release_proof_roots
-    from devtools.checks.isabelle_syntax import (
-        session_dependency_closure,
-        session_parent_closure,
-    )
 
     if not execute(
         run,
@@ -462,112 +452,24 @@ def proofs(
     requested = explicit or release_proof_roots(declared)
     if not requested:
         raise ValueError("no release proof roots selected")
-    import_closure = session_dependency_closure(declared, requested)
-    build_closure = session_parent_closure(declared, requested)
     local_names = {session.name for session in declared}
     selection = (
         ("-D", str(theory_root))
         if not explicit and set(requested) == local_names
         else ("-d", str(theory_root), *requested)
     )
-    tool_environment = (
-        "env",
-        f"ISABELLE_TOOL_JAVA_OPTIONS={ISABELLE_JAVA_OPTIONS}",
-        f"ML_OPTIONS={ISABELLE_ML_OPTIONS}",
-    )
-    import_inventory_command = _isabelle_environment_command(
-        executable,
-        tool_environment[1:],
-        ("sessions", *selection),
-    )
-    if not execute(
+    inventories = check_proof_session_inventories(
         run,
-        "proof-session-inventory",
-        import_inventory_command,
-        ExecutionPolicy(ISABELLE_SESSION_SECONDS, ISABELLE_MEMORY_BYTES),
-        acceptance=acceptance,
-        record_fields={
-            "inventory_request": list(selection),
-            "inventory_scope": "imports_graph",
-        },
-    ):
-        return False
-    inventory_log = run.path / "proof-session-inventory.log"
-    try:
-        import_inventory = parse_session_inventory(
-            inventory_log.read_text(encoding="utf-8"), import_closure
-        )
-        unexpected = sorted((set(import_inventory) & local_names) - set(import_closure))
-        if unexpected:
-            raise ValueError(
-                "native Isabelle imports inventory included unselected project sessions: "
-                + ", ".join(unexpected)
-            )
-    except (OSError, ValueError) as error:
-        run.record(
-            {
-                "name": "proof-session-import-inventory-parse",
-                "outcome": "rejected",
-                "detail": str(error),
-            }
-        )
-        return False
-    run.record(
-        {
-            "name": "proof-session-import-inventory-parse",
-            "outcome": "accepted",
-            "inventory_scope": "imports_graph",
-            "native_inventory": list(import_inventory),
-            "required_project_sessions": list(import_closure),
-        }
-    )
-
-    build_inventory_command = _isabelle_environment_command(
         executable,
-        tool_environment[1:],
-        ("sessions", "-b", *selection),
-    )
-    if not execute(
-        run,
-        "proof-session-build-inventory",
-        build_inventory_command,
-        ExecutionPolicy(ISABELLE_SESSION_SECONDS, ISABELLE_MEMORY_BYTES),
+        selection,
+        declared,
+        requested,
+        execute=execute,
         acceptance=acceptance,
-        record_fields={
-            "inventory_request": list(selection),
-            "inventory_scope": "build_graph",
-        },
-    ):
-        return False
-    build_inventory_log = run.path / "proof-session-build-inventory.log"
-    try:
-        build_inventory = parse_session_inventory(
-            build_inventory_log.read_text(encoding="utf-8"), build_closure
-        )
-        unexpected = sorted((set(build_inventory) & local_names) - set(build_closure))
-        if unexpected:
-            raise ValueError(
-                "native Isabelle build inventory included unselected project sessions: "
-                + ", ".join(unexpected)
-            )
-    except (OSError, ValueError) as error:
-        run.record(
-            {
-                "name": "proof-session-build-inventory-parse",
-                "outcome": "rejected",
-                "detail": str(error),
-            }
-        )
-        return False
-    run.record(
-        {
-            "name": "proof-session-build-inventory-parse",
-            "outcome": "accepted",
-            "inventory_scope": "build_graph",
-            "native_inventory": list(build_inventory),
-            "required_project_sessions": list(build_closure),
-        }
     )
+    if inventories is None:
+        return False
+    build_inventory = inventories.built
     # Preserve the active theory in the log even if the external guard must
     # terminate Poly/ML before Isabelle can write its session database.
     profile_path, profiling = profile_log_path(
@@ -617,7 +519,7 @@ def proofs(
     for option in ISABELLE_OPTIONS:
         build.extend(("-o", option))
     build.extend(selection)
-    build_environment: tuple[str, ...] = tool_environment[1:]
+    build_environment = ISABELLE_TOOL_ENVIRONMENT
     if profile_path is not None:
         build_environment = (
             *build_environment,
@@ -630,7 +532,7 @@ def proofs(
             f"NUMBER_COMPILER_PROOF_PROGRESS_RUN={progress.progress.run_id}",
             f"NUMBER_COMPILER_PROOF_PROGRESS_PATH={progress.path}",
         )
-    command = _isabelle_environment_command(
+    command = isabelle_environment_command(
         executable, build_environment, tuple(build[1:])
     )
     session_watchdog = IsabelleSessionWatchdog(
@@ -644,17 +546,17 @@ def proofs(
         acceptance=acceptance,
         record_fields={
             "selected_root_sessions": list(requested),
-            "session_import_inventory_count": len(import_inventory),
-            "session_import_inventory": list(import_inventory),
-            "project_import_dependency_session_count": len(import_closure),
+            "session_import_inventory_count": len(inventories.imported),
+            "session_import_inventory": list(inventories.imported),
+            "project_import_dependency_session_count": inventories.project_import_count,
             "session_build_inventory_count": len(build_inventory),
             "session_build_inventory": list(build_inventory),
-            "project_build_dependency_session_count": len(build_closure),
+            "project_build_dependency_session_count": inventories.project_build_count,
             # Preserve the existing fields as the inventory of sessions whose
             # process work is measured by the watchdog.
             "session_inventory_count": len(build_inventory),
             "session_inventory": list(build_inventory),
-            "project_dependency_session_count": len(import_closure),
+            "project_dependency_session_count": inventories.project_import_count,
             "profile_path": profile_path,
             "profile_enabled": profiling,
         },
@@ -708,14 +610,18 @@ def proofs(
             build_inventory,
             succeeded=completed,
         )
-        summary["local_dependency_session_count"] = len(build_closure)
-        summary["project_import_dependency_session_count"] = len(import_closure)
-        summary["project_build_dependency_session_count"] = len(build_closure)
+        summary["local_dependency_session_count"] = inventories.project_build_count
+        summary["project_import_dependency_session_count"] = (
+            inventories.project_import_count
+        )
+        summary["project_build_dependency_session_count"] = (
+            inventories.project_build_count
+        )
         summary["external_session_dependencies"] = [
             name for name in build_inventory if name not in local_names
         ]
         summary["external_import_session_dependencies"] = [
-            name for name in import_inventory if name not in local_names
+            name for name in inventories.imported if name not in local_names
         ]
         run.record(
             {
@@ -1056,10 +962,12 @@ def main() -> int:
                         else:
                             os.environ["USER_HOME"] = previous_home
                     steps = acceptance_run.manifest["steps"]
-                    if not isinstance(steps, list) or any(
-                        isinstance(step, dict)
-                        and "cleanup_confirmed" in step
-                        and step["cleanup_confirmed"] is not True
+                    if not is_object_list_instance(steps) or any(
+                        not is_object_dictionary(step)
+                        or (
+                            "cleanup_confirmed" in step
+                            and step["cleanup_confirmed"] is not True
+                        )
                         for step in steps
                     ):
                         raise ValueError("Isabelle cache cleanup was not confirmed")

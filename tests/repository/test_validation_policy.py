@@ -24,6 +24,7 @@ from devtools.checks import (
     pytest_policy,
     release,
 )
+from devtools.checks.isabelle_session_inventory import isabelle_environment_command
 from devtools.checks.pytest_commands import RELEASE_MARK, UNIT_MARK
 from devtools.checks.test_run_evidence import PROVENANCE_MODE_ENV
 from devtools.checks.validation_policy import (
@@ -238,10 +239,7 @@ def test_native_inventory_does_not_require_syntactic_but_unbuilt_ancestors() -> 
 
 
 def test_isabelle_environment_command_executes_tool_after_assignments() -> None:
-    command = cast(
-        Callable[[str, tuple[str, ...], tuple[str, ...]], tuple[str, ...]],
-        object.__getattribute__(release, "_isabelle_environment_command"),
-    )(
+    command = isabelle_environment_command(
         "/opt/Isabelle/bin/isabelle",
         ("ML_OPTIONS=--maxheap 4096",),
         ("sessions", "-b", "-d", "proofs/isabelle", "Selected_Check"),

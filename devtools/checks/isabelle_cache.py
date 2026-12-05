@@ -25,6 +25,10 @@ class IsabelleCache:
         self.source = source
         self._retired = False
 
+    @property
+    def retired(self) -> bool:
+        return self._retired
+
     def retire(self) -> None:
         """Permit reuse only after checkout and process cleanup are verified."""
         self._retired = True
@@ -129,7 +133,7 @@ def isabelle_cache(
         try:
             yield cache
         finally:
-            if cache._retired:
+            if cache.retired:
                 receipt = root / f".last-run-{os.getpid()}.tmp"
                 with receipt.open("x", encoding="utf-8") as stream:
                     json.dump(
