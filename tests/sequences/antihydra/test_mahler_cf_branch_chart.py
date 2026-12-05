@@ -19,6 +19,12 @@ from number_compiler.sequences.antihydra import (
 from tests.support.cold_import import assert_import_stays_lazy
 
 
+@pytest.fixture(autouse=True)
+def portable_chart(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Exercise the branch chart even when the installed batch kernel is present."""
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_BATCH", "0")
+
+
 def test_fractional_source_import_keeps_physical_runtime_lazy() -> None:
     assert_import_stays_lazy(
         fractional.__name__, "number_compiler.sequences.antihydra.runtime"
