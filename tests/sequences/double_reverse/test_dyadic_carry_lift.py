@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Callable
 
 import pytest
 
@@ -10,8 +11,14 @@ from number_compiler.sequences.double_reverse import dyadic_residue
 from number_compiler.sequences.double_reverse.dyadic_residue import two_tick_aperture
 from tests.support.private_attributes import private_test_attribute
 
-_CARRY_ACTION = private_test_attribute(dyadic_residue, "_carry_digits")
-assert callable(_CARRY_ACTION)
+
+def _load_carry_action() -> Callable[[bytes, bytes, int], object]:
+    action = private_test_attribute(dyadic_residue, "_carry_digits")
+    assert callable(action)
+    return action
+
+
+_CARRY_ACTION = _load_carry_action()
 
 
 def _carry_digits(source: bytes, second: bytes, quiet: int) -> bytes:

@@ -1,5 +1,6 @@
 """Source-issued, one-pair defect edge with exact fallback controls."""
 
+from collections.abc import Callable
 from random import Random
 
 import pytest
@@ -16,8 +17,14 @@ from number_compiler.sequences.double_reverse.temporal_hashlife import (
 )
 from tests.support.private_attributes import private_test_attribute
 
-_LOCAL_ACTION = private_test_attribute(reflected_translation, "_local")
-assert callable(_LOCAL_ACTION)
+
+def _load_local_action() -> Callable[[int, int, int, int], object]:
+    action = private_test_attribute(reflected_translation, "_local")
+    assert callable(action)
+    return action
+
+
+_LOCAL_ACTION = _load_local_action()
 
 
 def _issued_source(term: DoubleReverseTerm) -> DoubleReverseSource:
