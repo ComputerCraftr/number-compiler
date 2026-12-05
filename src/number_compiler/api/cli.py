@@ -175,7 +175,9 @@ def _execute_oeis(
     if command.projection is OEISProjection.COMMA_BRANCH:
         return _execute_comma_branch(request, shared_cache)
     if native is not None and command.divisor == 1:
-        rendered_value, native_info, boundary, unresolved = _execute(native, shared_cache)
+        rendered_value, native_info, boundary, unresolved = _execute(
+            native, shared_cache
+        )
         if "metrics" in native_info:
             native_info["metrics"].update(
                 {
