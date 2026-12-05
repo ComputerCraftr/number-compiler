@@ -7,7 +7,7 @@ import io
 import json
 import os
 import sys
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import replace
 from math import comb
 from typing import TYPE_CHECKING
@@ -30,6 +30,7 @@ if TYPE_CHECKING:
 
     from number_compiler.sequences.double_reverse.reflected_boundary_return import (
         BandPhaseProjection,
+        HermiteBandAction,
         JoinedCutAction,
         JoinedCutProjection,
         SharedBandAction,
@@ -299,16 +300,12 @@ def _compare_shared(
         band.read_phase(0, _POSITIONS.stop)
 
 
-def _selected_shared_band(
+def _prepare_shared_band(
     mode: str,
     term: DoubleReverseTerm,
     parent: SharedBandParent,
-    expected: list[tuple[int, tuple[bytes, ...]]],
-) -> None:
-    ledger = term.resource_ledger
-    before = ledger.nodes, ledger.entries
+) -> SharedBandAction:
     with (
-        contextlib.nullcontext(parent),
         patch.object(
             DoubleReverseTerm,
             "issued_symbols",
@@ -334,8 +331,15 @@ def _selected_shared_band(
             finally:
                 object.__setattr__(parent, "_labels", labels)
         band = parent.prepare_band()
+    return band
+
+
+def _check_shared_band(
+    term: DoubleReverseTerm,
+    band: SharedBandAction,
+    expected: list[tuple[int, tuple[bytes, ...]]],
+) -> None:
     with (
-        band,
         patch.object(
             DoubleReverseTerm,
             "issued_symbols",
@@ -351,35 +355,38 @@ def _selected_shared_band(
         with patch.object(type(term.temporal_engine), "root_of", return_value=-1):
             with _refusal("retired"):
                 band.read_phase(0, _POSITIONS[0])
-    assert (ledger.nodes, ledger.entries) == before
 
 
-def _selected_hermite_band(
+def _prepare_hermite_band(
     term: DoubleReverseTerm,
     parent: SharedBandParent,
+) -> HermiteBandAction:
+    ledger = term.resource_ledger
+    parent_budget = (ledger.nodes, ledger.entries)
+    with (
+        patch.object(
+            DoubleReverseTerm,
+            "issued_symbols",
+            side_effect=AssertionError("opened a refused source"),
+        ),
+        _refusal("edge budget"),
+    ):
+        parent.prepare_hermite_band(max_edges=1)
+    assert (ledger.nodes, ledger.entries) == parent_budget
+    action = parent.prepare_hermite_band()
+    assert (action.checked_states, action.checked_edges) == (27924, 279240)
+    assert action.projection_work[0] == 1440
+    assert action.packed_transition_evaluations == 55848
+    return action
+
+
+def _check_hermite_band(
+    term: DoubleReverseTerm,
+    action: HermiteBandAction,
     expected: list[tuple[int, tuple[bytes, ...]]],
 ) -> None:
     positions = range(1152, 1170)
-    ledger = term.resource_ledger
-    before = ledger.nodes, ledger.entries
-    with contextlib.nullcontext(parent):
-        parent_budget = (ledger.nodes, ledger.entries)
-        with (
-            patch.object(
-                DoubleReverseTerm,
-                "issued_symbols",
-                side_effect=AssertionError("opened a refused source"),
-            ),
-            _refusal("edge budget"),
-        ):
-            parent.prepare_hermite_band(max_edges=1)
-        assert (ledger.nodes, ledger.entries) == parent_budget
-        action = parent.prepare_hermite_band()
-        assert (action.checked_states, action.checked_edges) == (27924, 279240)
-        assert action.projection_work[0] == 1440
-        assert action.packed_transition_evaluations == 55848
     with (
-        action,
         patch.object(
             DoubleReverseTerm,
             "issued_symbols",
@@ -447,7 +454,6 @@ def _selected_hermite_band(
             object.__setattr__(action, "_labels", sealed_labels)
         with _refusal("not issued"):
             replace(action)
-    assert (ledger.nodes, ledger.entries) == before
 
 
 def _selected_bands(mode: str) -> None:
@@ -462,9 +468,14 @@ def _selected_bands(mode: str) -> None:
         with _refusal("edge budget"):
             prepare_shared_band_parent(term, max_edges=1)
         assert (ledger.nodes, ledger.entries) == before
-        with prepare_shared_band_parent(term) as parent:
-            _selected_shared_band(mode, term, parent, shared)
-            _selected_hermite_band(term, parent, hermite)
+        with ExitStack() as actions:
+            with prepare_shared_band_parent(term) as parent:
+                band = actions.enter_context(_prepare_shared_band(mode, term, parent))
+                hermite_action = actions.enter_context(
+                    _prepare_hermite_band(term, parent)
+                )
+            _check_shared_band(term, band, shared)
+            _check_hermite_band(term, hermite_action, hermite)
         assert (ledger.nodes, ledger.entries) == before
 
 
