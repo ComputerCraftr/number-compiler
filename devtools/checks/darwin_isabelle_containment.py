@@ -117,7 +117,9 @@ class DarwinIsabelleContainment:
     """
 
     def __init__(self) -> None:
-        self.directory = tempfile.TemporaryDirectory(prefix="nc-isabelle-")
+        # Darwin's Unix socket address is limited to 104 bytes. A caller's
+        # temporary directory can exceed that after worker isolation.
+        self.directory = tempfile.TemporaryDirectory(prefix="nc-isabelle-", dir="/tmp")
         root = Path(self.directory.name)
         self.socket_path = str(root / "s")
         self.token = secrets.token_hex(32)

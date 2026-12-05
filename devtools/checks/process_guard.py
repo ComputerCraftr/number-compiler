@@ -30,7 +30,7 @@ from devtools.checks import linux_worker_containment
 from devtools.checks.guard_active_marker import (
     active_test_timeout as _active_test_timeout,
 )
-from devtools.checks.guard_output import GuardResult
+from devtools.checks.guard_output import GuardResult as GuardResult
 from devtools.checks.guard_output import OutputSink as _OutputSink
 from devtools.checks.validation_policy import (
     POLICY_VERSION,

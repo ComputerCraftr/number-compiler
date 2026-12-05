@@ -7,6 +7,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -52,9 +53,14 @@ def _live(pid: int) -> bool:
 
 
 def test_registered_sequential_workers_preserve_output_and_release_anchors(
-    tmp_path: Path, fake_isabelle: tuple[tuple[str, ...], dict[str, str]]
+    tmp_path: Path,
+    fake_isabelle: tuple[tuple[str, ...], dict[str, str]],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     command, environment = fake_isabelle
+    long_tmp = tmp_path / ("isolated-worker-" * 8)
+    long_tmp.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(long_tmp))
     log = tmp_path / "workers.log"
     result = process_guard.run_guarded(
         command,
