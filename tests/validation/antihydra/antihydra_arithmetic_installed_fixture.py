@@ -6,10 +6,24 @@ import json
 import os
 import subprocess
 import sys
+from contextlib import redirect_stdout
 from hashlib import sha256
 from importlib.resources import files
+from io import StringIO
 from itertools import pairwise
 from pathlib import Path
+from unittest.mock import patch
+
+from number_compiler.api.cli import main
+from number_compiler.sequences.antihydra import (
+    mahler_carry_quotient,
+    mahler_finite_safety,
+)
+from number_compiler.sequences.antihydra.runtime import AntihydraArithmeticTerm
+
+
+def _forbidden_safety(*_args: object, **_kwargs: object) -> None:
+    raise AssertionError("ordinary integer value requested fractional safety")
 
 
 def check_installed_contract(rows: list[list[int]]) -> None:
@@ -46,6 +60,27 @@ def check_installed_contract(rows: list[list[int]]) -> None:
             # This historical label counts arithmetic indices. A matching
             # physical return requires the independent ledger admission.
             assert packet["index_unit"] == "macro_returns_after_startup"
+            assert (packet["family"], packet["index"], packet["value"]) == (
+                "antihydra",
+                index,
+                str(source),
+            )
+    # Execute the installed CLI owner in this interpreter so the guards can
+    # prove that the integer entry point does not open fractional safety.
+    with (
+        patch.object(mahler_finite_safety, "certify_finite_safety", _forbidden_safety),
+        patch.object(
+            mahler_carry_quotient,
+            "root_safety_from_authenticated_image",
+            _forbidden_safety,
+        ),
+        patch.object(AntihydraArithmeticTerm, "finite_safety_guard", _forbidden_safety),
+    ):
+        for index, source in (rows[0], rows[1], rows[7], rows[-1]):
+            captured = StringIO()
+            with redirect_stdout(captured):
+                assert main(["antihydra", "--nth", str(index), "--format", "json"]) == 0
+            packet = json.loads(captured.getvalue())
             assert (packet["family"], packet["index"], packet["value"]) == (
                 "antihydra",
                 index,

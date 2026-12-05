@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Iterator
 from typing import cast
 
 import pytest
 
 from number_compiler.api.antihydra_observation import AntihydraRunKind, observe_run
+from number_compiler.api.cli import main
 from number_compiler.api.number_api import AntihydraTermPayload, NumberCompiler
 from number_compiler.api.query_types import AntihydraTermQuery
 from number_compiler.hashlife.execution.dyadic_return_records import (
@@ -41,6 +43,39 @@ def test_public_arithmetic_terms_match_oeis_a_state() -> None:
     compiler = NumberCompiler()
     for returns, expected_a in oeis_rows("A386792"):
         assert compiler.nth(AntihydraTermQuery(returns)) == expected_a
+
+
+@pytest.mark.parametrize("index", (0, 1, 7, 32))
+def test_integer_value_cli_never_demands_fractional_safety(
+    index: int, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from number_compiler.sequences.antihydra import (
+        mahler_carry_quotient,
+        mahler_finite_safety,
+    )
+
+    def forbidden(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("ordinary integer value requested fractional safety")
+
+    monkeypatch.setattr(mahler_finite_safety, "certify_finite_safety", forbidden)
+    monkeypatch.setattr(
+        mahler_carry_quotient, "root_safety_from_authenticated_image", forbidden
+    )
+    monkeypatch.setattr(AntihydraArithmeticTerm, "finite_safety_guard", forbidden)
+    assert main(["antihydra", "--nth", str(index), "--format", "json"]) == 0
+    packet = json.loads(capsys.readouterr().out)
+    expected = dict(oeis_rows("A386792"))[index]
+    assert (
+        packet["family"],
+        packet["index"],
+        packet["index_unit"],
+        packet["value"],
+    ) == (
+        "antihydra",
+        index,
+        "macro_returns_after_startup",
+        str(expected),
+    )
 
 
 def _reference(returns: int) -> tuple[int, int, int, int | None]:
