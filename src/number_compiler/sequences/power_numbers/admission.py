@@ -78,7 +78,7 @@ def require_special_candidate_budget(
 
 
 @dataclass(frozen=True, slots=True, weakref_slot=True)
-class _PrimeExponent:
+class PrimeExponentAdmission:
     exponent: int
     _issuer: object = field(default=None, init=False, repr=False, compare=False)
 
@@ -101,7 +101,7 @@ class _PrimeExponent:
 _ISSUER = object()
 
 
-def _admit_prime_exponent(exponent: int) -> _PrimeExponent | None:
+def admit_prime_exponent(exponent: int) -> PrimeExponentAdmission | None:
     """Check this exact u64 source and issue a mutation-detecting capability."""
     p = require_integer(exponent, "Mersenne exponent", 2, (1 << 64) - 1)
     from number_compiler.sequences.power_numbers.numbers import (
@@ -110,13 +110,13 @@ def _admit_prime_exponent(exponent: int) -> _PrimeExponent | None:
 
     if not mersenne_exponent_is_prime(p):
         return None
-    result = _PrimeExponent(p)
+    result = PrimeExponentAdmission(p)
     object.__setattr__(result, "_issuer", (_ISSUER, ref(result), p))
     return result
 
 
-def _validate_prime_exponent(admission: object, exponent: int) -> None:
-    if type(admission) is not _PrimeExponent or type(exponent) is not int:
+def validate_prime_exponent(admission: object, exponent: int) -> None:
+    if type(admission) is not PrimeExponentAdmission or type(exponent) is not int:
         raise ValueError("Mersenne prime exponent admission is foreign or stale")
     admission.validate(exponent)
 

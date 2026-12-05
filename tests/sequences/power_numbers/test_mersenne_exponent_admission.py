@@ -6,8 +6,8 @@ import pytest
 
 from number_compiler.sequences.power_numbers import numbers
 from number_compiler.sequences.power_numbers.admission import (
-    _admit_prime_exponent,
-    _PrimeExponent,
+    PrimeExponentAdmission,
+    admit_prime_exponent,
 )
 from number_compiler.sequences.power_numbers.certificate import (
     _mersenne_depth_for_prime_exponent,
@@ -68,12 +68,12 @@ def test_theorem_checks_each_exponent_once_and_keeps_symbolic_factor(
 
 
 def test_prime_admission_rejects_foreign_and_mutated_sources() -> None:
-    admission = _admit_prime_exponent(5)
+    admission = admit_prime_exponent(5)
     assert admission is not None
     assert _mersenne_depth_for_prime_exponent(admission, 5, 5).status == "prime"
     with pytest.raises(ValueError, match="max_candidate_bits"):
         _mersenne_depth_for_prime_exponent(admission, 5, 4)
-    for other in (_PrimeExponent(5), replace(admission), True, None):
+    for other in (PrimeExponentAdmission(5), replace(admission), True, None):
         with pytest.raises(ValueError, match="foreign or stale"):
             _mersenne_depth_for_prime_exponent(other, 5, 5)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="foreign or stale"):

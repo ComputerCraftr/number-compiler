@@ -38,10 +38,10 @@ from dataclasses import dataclass, field
 
 from number_compiler.arithmetic.contracts.input_validation import require_instance
 from number_compiler.sequences.power_numbers.admission import (
-    _admit_prime_exponent,
-    _PrimeExponent,
-    _validate_prime_exponent,
+    PrimeExponentAdmission,
+    admit_prime_exponent,
     require_special_candidate_budget,
+    validate_prime_exponent,
 )
 from number_compiler.sequences.power_numbers.frobenius_chunk import (
     SpecialFrobeniusChunkSpec,
@@ -379,7 +379,7 @@ def terminal_threshold_probe(
     parameter: int,
     *,
     max_candidate_bits: int = 1_000_000,
-    _prime_admission: _PrimeExponent | None = None,
+    _prime_admission: PrimeExponentAdmission | None = None,
 ) -> SpecialTerminalThresholdResult:
     """Return the exact terminal threshold result currently known scalably.
 
@@ -393,7 +393,7 @@ def terminal_threshold_probe(
     if _prime_admission is not None:
         if family != "mersenne":
             raise ValueError("Fermat source cannot use a Mersenne exponent admission")
-        _validate_prime_exponent(_prime_admission, parameter)
+        validate_prime_exponent(_prime_admission, parameter)
     spec = terminal_threshold_spec(family, parameter)
     if spec.family == "fermat" and spec.parameter == 2:
         return _fermat_f2_terminal_witness()
@@ -405,7 +405,7 @@ def terminal_threshold_probe(
             verify_mersenne_progression,
         )
 
-        admission = _prime_admission or _admit_prime_exponent(parameter)
+        admission = _prime_admission or admit_prime_exponent(parameter)
         if admission is not None and verify_mersenne_progression(
             admission, parameter, M13_PROGRESSION
         ):

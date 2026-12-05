@@ -24,10 +24,10 @@ from number_compiler.arithmetic.polynomials.two_primary_filtration import (
     pure_two_primary_clock_shape,
 )
 from number_compiler.sequences.power_numbers.admission import (
-    _admit_prime_exponent,
-    _PrimeExponent,
-    _validate_prime_exponent,
+    PrimeExponentAdmission,
+    admit_prime_exponent,
     require_special_candidate_budget,
+    validate_prime_exponent,
 )
 from number_compiler.sequences.power_numbers.terminal_threshold import (
     SpecialTerminalThresholdResult,
@@ -429,7 +429,7 @@ def mersenne_depth_certificate(
             scalable_construction=False,
         )
 
-    admission = _admit_prime_exponent(p)
+    admission = admit_prime_exponent(p)
     if admission is None:
         return SpecialDepthCertificateSummary(
             FamilyId.MERSENNE,
@@ -443,10 +443,10 @@ def mersenne_depth_certificate(
 
 
 def _mersenne_depth_for_prime_exponent(
-    admission: _PrimeExponent, exponent: int, max_candidate_bits: int
+    admission: PrimeExponentAdmission, exponent: int, max_candidate_bits: int
 ) -> SpecialDepthCertificateSummary:
     """Continue only with an issued admission for this exact source."""
-    _validate_prime_exponent(admission, exponent)
+    validate_prime_exponent(admission, exponent)
     require_special_candidate_budget("mersenne", exponent, max_candidate_bits)
     if exponent == 2:
         return SpecialDepthCertificateSummary(

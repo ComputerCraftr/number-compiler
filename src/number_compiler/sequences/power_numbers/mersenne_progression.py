@@ -7,8 +7,8 @@ from math import isqrt
 from typing import Final
 
 from number_compiler.sequences.power_numbers.admission import (
-    _PrimeExponent,
-    _validate_prime_exponent,
+    PrimeExponentAdmission,
+    validate_prime_exponent,
 )
 
 
@@ -29,7 +29,7 @@ M13_PROGRESSION: Final = MersenneProgressionCertificate(
 
 
 def verify_mersenne_progression(
-    admission: _PrimeExponent,
+    admission: PrimeExponentAdmission,
     exponent: int,
     certificate: MersenneProgressionCertificate,
 ) -> bool:
@@ -39,7 +39,7 @@ def verify_mersenne_progression(
     composite has a prime factor at most its square root.  These checks cover
     every progression member below that bound, including composite members.
     """
-    _validate_prime_exponent(admission, exponent)
+    validate_prime_exponent(admission, exponent)
     if type(certificate) is not MersenneProgressionCertificate:
         return False
     if (

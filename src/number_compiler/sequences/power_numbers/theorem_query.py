@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     )
     from number_compiler.projection.output_quotient import SpecialBranchMask
     from number_compiler.sequences.power_numbers.admission import (
-        _PrimeExponent,
+        PrimeExponentAdmission,
     )
     from number_compiler.sequences.power_numbers.factored_quotient import (
         FactoredQuotient,
@@ -430,14 +430,14 @@ def resolve_special_theorem(
         # deterministic u64 predicate first; produce an actual factor only on
         # the composite branch because that witness is part of this API result.
         from number_compiler.sequences.power_numbers.admission import (
-            _admit_prime_exponent,
+            admit_prime_exponent,
         )
         from number_compiler.sequences.power_numbers.numbers import (
             mersenne_composite_exponent_factor,
         )
 
         if parameter < 1 << 64:
-            prime_admission = _admit_prime_exponent(parameter)
+            prime_admission = admit_prime_exponent(parameter)
         if prime_admission is None:
             exponent_factor = mersenne_composite_exponent_factor(
                 parameter, max_divisor=1000
@@ -572,7 +572,7 @@ def with_etale_factor(
     *,
     max_products: int = 4096,
     _shape_checked: bool = False,
-    _prime_admission: _PrimeExponent | None = None,
+    _prime_admission: PrimeExponentAdmission | None = None,
 ) -> SpecialTheoremResolution:
     """Demand a separate, budgeted coefficient-gcd witness.
 
@@ -589,12 +589,12 @@ def with_etale_factor(
         raise ValueError(f"foreign {result.family.capitalize()} factor source")
     if _prime_admission is not None:
         from number_compiler.sequences.power_numbers.admission import (
-            _validate_prime_exponent,
+            validate_prime_exponent,
         )
 
         if result.family != "mersenne":
             raise ValueError("Fermat source cannot use a Mersenne exponent admission")
-        _validate_prime_exponent(_prime_admission, result.parameter)
+        validate_prime_exponent(_prime_admission, result.parameter)
     if result.factor_witness is not None:
         return replace(result, factor_query_status="available")
     if (
