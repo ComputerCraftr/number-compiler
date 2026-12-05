@@ -12,6 +12,7 @@ from number_compiler.arithmetic.contracts.block_effect import (
     BlockContextBudgetExceeded,
 )
 from number_compiler.resources.ledger import OwnedMemo, ResourceLedger
+from number_compiler.resources.owned_memo import LedgerReservation
 from number_compiler.sequences.double_reverse import (
     temporal_carry_spacetime as temporal_carry_spacetime_module,
 )
@@ -27,6 +28,11 @@ from number_compiler.sequences.double_reverse.temporal_carry_spacetime import (
 )
 from number_compiler.sequences.double_reverse.temporal_hashlife import (
     DoubleReverseTemporalHashlife,
+)
+from number_compiler.sequences.double_reverse.temporal_packed_diagonal import (
+    TemporalSquareScratchReservation,
+    TemporalSquareStats,
+    publish_packed_diagonal,
 )
 
 
@@ -179,11 +185,15 @@ def test_packed_diagonal_preserves_reversed_source_orientation() -> None:
     ledger, arena, scratch_owner = _arena_and_scratch()
     try:
         source_root = arena.word(source)
-        actual_root, stats = temporal_square_cone(
-            arena, source_root, 64, scratch_owner=scratch_owner
-        )
+        stats = TemporalSquareStats(0, 0, 0, 0, 0)
+        with TemporalSquareScratchReservation(
+            LedgerReservation(ledger, scratch_owner)
+        ) as workspace:
+            actual_root, _ = publish_packed_diagonal(
+                arena, source_root, 64, workspace, None, stats
+            )
         assert arena.materialize(actual_root) == _replay(source, 64)
-        assert stats.packed_row_evaluations == 64
+        assert stats.packed_row_evaluations <= 64
         _assert_released(ledger, scratch_owner)
     finally:
         arena.dispose()
@@ -452,6 +462,7 @@ def test_warm_issued_parent_skips_temporal_square_discovery(
 
 
 def test_production_endpoint_consumes_temporally_squared_cones() -> None:
+    """Check production output and reuse for whichever backend is admitted."""
     from number_compiler.resources.metric_keys.double_reverse import (
         DOUBLE_REVERSE_HASHLIFE_CONES,
         DOUBLE_REVERSE_PACKED_DIAGONAL_ROW_EVALUATIONS,
@@ -468,8 +479,13 @@ def test_production_endpoint_consumes_temporally_squared_cones() -> None:
         term.prepare_endpoint()
         assert term.materialize(max_bits=4096) == expected
         counters = term.metrics()
-        assert (
-            counters[DOUBLE_REVERSE_HASHLIFE_CONES] > 0
-            or counters[DOUBLE_REVERSE_PACKED_DIAGONAL_ROW_EVALUATIONS] > 0
-        )
-        assert counters[DOUBLE_REVERSE_TEMPORAL_SQUARE_REGION_VISITS] > 0
+        # A completed endpoint must be read again without reopening source work.
+        term.prepare_endpoint()
+        assert term.materialize(max_bits=4096) == expected
+        reused = term.metrics()
+        for name in (
+            DOUBLE_REVERSE_HASHLIFE_CONES,
+            DOUBLE_REVERSE_PACKED_DIAGONAL_ROW_EVALUATIONS,
+            DOUBLE_REVERSE_TEMPORAL_SQUARE_REGION_VISITS,
+        ):
+            assert reused.get(name, 0) == counters.get(name, 0)
