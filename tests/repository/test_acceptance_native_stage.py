@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import sysconfig
 import zipfile
+from contextlib import AbstractContextManager
 from pathlib import Path
 
 import pytest
@@ -27,9 +29,16 @@ def _wheel_fixture(root: Path) -> tuple[Path, Path, str]:
     return wheel, kernels, name
 
 
+def _stage(
+    root: Path, wheel: Path, extensions: tuple[str, ...]
+) -> AbstractContextManager[str]:
+    digest = hashlib.sha256(wheel.read_bytes()).hexdigest()
+    return staged_native_wheel(root, wheel, extensions, verified_sha256=digest)
+
+
 def test_checked_native_wheel_is_staged_and_removed(tmp_path: Path) -> None:
     wheel, kernels, name = _wheel_fixture(tmp_path)
-    with staged_native_wheel(tmp_path, wheel, ("_cf_continuant",)) as digest:
+    with _stage(tmp_path, wheel, ("_cf_continuant",)) as digest:
         assert len(digest) == 64
         assert (kernels / name).read_bytes() == b"source-bound native"
     assert not (kernels / name).exists()
@@ -38,7 +47,7 @@ def test_checked_native_wheel_is_staged_and_removed(tmp_path: Path) -> None:
 def test_native_stage_releases_files_after_interruption(tmp_path: Path) -> None:
     wheel, kernels, name = _wheel_fixture(tmp_path)
     with pytest.raises(RuntimeError, match="interrupted"):
-        with staged_native_wheel(tmp_path, wheel, ("_cf_continuant",)):
+        with _stage(tmp_path, wheel, ("_cf_continuant",)):
             raise RuntimeError("interrupted")
     assert not (kernels / name).exists()
 
@@ -49,12 +58,12 @@ def test_native_stage_refuses_changed_source_and_existing_binary(
     wheel, kernels, name = _wheel_fixture(tmp_path)
     (kernels / "__init__.py").write_text("# changed\n")
     with pytest.raises(ValueError, match="stale package content"):
-        with staged_native_wheel(tmp_path, wheel, ("_cf_continuant",)):
+        with _stage(tmp_path, wheel, ("_cf_continuant",)):
             pass
     (kernels / "__init__.py").write_text("# source\n")
     (kernels / name).write_bytes(b"existing")
     with pytest.raises(ValueError, match="already contains"):
-        with staged_native_wheel(tmp_path, wheel, ("_cf_continuant",)):
+        with _stage(tmp_path, wheel, ("_cf_continuant",)):
             pass
     assert (kernels / name).read_bytes() == b"existing"
 
@@ -63,10 +72,10 @@ def test_native_stage_rejects_wrong_extensions_and_abi(tmp_path: Path) -> None:
     wheel, kernels, name = _wheel_fixture(tmp_path)
     for selection in ((), ("_cf_continuant", "_cf_continuant"), ("_foreign",)):
         with pytest.raises(ValueError):
-            with staged_native_wheel(tmp_path, wheel, selection):
+            with _stage(tmp_path, wheel, selection):
                 pass
     with pytest.raises(ValueError, match="missing_package_files"):
-        with staged_native_wheel(tmp_path, wheel, ("_reverse_quotients",)):
+        with _stage(tmp_path, wheel, ("_reverse_quotients",)):
             pass
     assert not (kernels / name).exists()
 
@@ -89,3 +98,16 @@ def test_native_acceptance_never_stages_an_unverified_package(
         assert not ready
     assert calls == ["failed"]
     assert not (tmp_path / "package-native").exists()
+
+
+def test_native_stage_rejects_changed_verified_wheel(tmp_path: Path) -> None:
+    wheel, kernels, name = _wheel_fixture(tmp_path)
+    digest = hashlib.sha256(wheel.read_bytes()).hexdigest()
+    with zipfile.ZipFile(wheel, "a") as archive:
+        archive.writestr("unexpected-member", b"tampered")
+    with pytest.raises(ValueError, match="differs from its verification receipt"):
+        with staged_native_wheel(
+            tmp_path, wheel, ("_cf_continuant",), verified_sha256=digest
+        ):
+            pass
+    assert not (kernels / name).exists()

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import subprocess
@@ -173,6 +174,8 @@ def verify_wheel(
     When a native export directory is provided, also bind its exact bytes.
     """
     wheel = wheel.resolve(strict=True)
+    with wheel.open("rb") as stream:
+        wheel_sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
     from devtools.paths import repository_root
 
     _report_stage("wheel-content-validation:start")
@@ -729,8 +732,12 @@ def verify_wheel(
                     "unknown family did not produce an ordinary parser error"
                 )
         _report_stage("cold-cli:complete")
+        with wheel.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != wheel_sha256:
+                raise ValueError("wheel changed during installed verification")
         return {
             "wheel": wheel.name,
+            "wheel_sha256": wheel_sha256,
             "kernel_resources": [
                 required_cycle_asset,
                 *sorted(required_fermat_assets),

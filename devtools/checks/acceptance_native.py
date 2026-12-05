@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 
 @contextmanager
 def staged_native_wheel(
-    root: Path, wheel: Path, extensions: tuple[str, ...]
+    root: Path, wheel: Path, extensions: tuple[str, ...], *, verified_sha256: str
 ) -> Iterator[str]:
     """Validate one wheel against its source and stage only its native ABI members."""
     suffix = sysconfig.get_config_var("EXT_SUFFIX")
@@ -42,6 +42,8 @@ def staged_native_wheel(
     if kernels.is_symlink() or not kernels.is_dir():
         raise ValueError("native source destination is not an ordinary directory")
     before = hashlib.sha256(wheel.read_bytes()).hexdigest()
+    if before != verified_sha256:
+        raise ValueError("native wheel differs from its verification receipt")
     validate_wheel_contents(wheel, source, extensions=extensions)
     if hashlib.sha256(wheel.read_bytes()).hexdigest() != before:
         raise ValueError("native wheel changed during source validation")
@@ -95,12 +97,17 @@ def acceptance_native(
         len(wheels) != 1
         or verification is None
         or verification.get("wheel") != wheels[0].name
+        or type(verification.get("wheel_sha256")) is not str
     ):
         raise ValueError("native package stage did not verify exactly one wheel")
     source = git_source(run.root)
     if source.dirty or source.as_dict() != run.manifest.get("git_source_before"):
         raise ValueError("native package source changed before staging")
-    with staged_native_wheel(run.root, wheels[0], tuple(EXTENSION_FLAGS)) as digest:
+    verified_sha256 = verification["wheel_sha256"]
+    assert isinstance(verified_sha256, str)
+    with staged_native_wheel(
+        run.root, wheels[0], tuple(EXTENSION_FLAGS), verified_sha256=verified_sha256
+    ) as digest:
         run.record(
             {
                 "name": "native-source-stage",
