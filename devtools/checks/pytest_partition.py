@@ -31,11 +31,12 @@ SERIAL_FILES = frozenset(
 )
 
 
-# These exhaustive modules construct fresh contexts and oracles per parameter
-# case. Their width/base sweeps are independent within the file.
+# These modules use fresh contexts per case, or launch an isolated installed
+# interpreter per case. Their checks require no shared file-level setup.
 INDEPENDENT_CASE_FILES = frozenset(
     {
         "tests/validation/proofs/test_block_power.py",
+        "tests/validation/reversal/test_parent_relative_installed.py",
         "tests/validation/proofs/reverse_add/test_factored_carrier_exhaustive.py",
         "tests/validation/proofs/reverse_add/test_threshold_geometry_exhaustive.py",
     }
