@@ -10,10 +10,7 @@ import pytest
 
 from number_compiler.api.cli import main
 from number_compiler.sequences.prime.balanced_count import load_kernel
-from number_compiler.sequences.prime.ordered_hex_carry import (
-    PrimeHexCarry,
-    _advance_histogram,  # pyright: ignore[reportPrivateUsage]
-)
+from number_compiler.sequences.prime.ordered_hex_carry import PrimeHexCarry
 
 
 def test_native_histogram_matches_literal_and_long_runs() -> None:
@@ -32,8 +29,17 @@ def test_native_histogram_matches_literal_and_long_runs() -> None:
             assert kernel.hex_histogram(p, h) == tuple(
                 expected[format(i, "x")] for i in range(16)
             )
-        huge = (0,) + (10**12,) * 15
-        assert kernel.hex_histogram(p, huge) == _advance_histogram(p, huge)
+        # p * (16**L - 1) = (p - 1) * 16**L + (16**L - p).
+        # The low L digits are the nibble complement of p - 1, padded by F.
+        width = 10**12
+        upper = format(p - 1, "x")
+        expected = Counter(upper)
+        expected["f"] += width - len(upper)
+        expected.update(format(15 - int(d, 16), "x") for d in upper)
+        huge = (0,) * 15 + (width,)
+        assert kernel.hex_histogram(p, huge) == tuple(
+            expected[format(i, "x")] for i in range(16)
+        )
 
 
 def test_native_histogram_rejects_invalid_packets() -> None:
