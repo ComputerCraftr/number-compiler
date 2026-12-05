@@ -42,7 +42,7 @@ from devtools.checks.pyright_runner import (
     acceptance_pyright_environment,
     run_pyright_quality,
 )
-from devtools.checks.pytest_commands import EXHAUSTIVE_MARK, UNIT_MARK
+from devtools.checks.pytest_commands import EXHAUSTIVE_MARK, RELEASE_MARK, UNIT_MARK
 from devtools.checks.pytest_commands import pytest_command as pytest_command
 from devtools.checks.pytest_plan import run_pytest_workers
 from devtools.checks.pytest_policy import (
@@ -360,7 +360,8 @@ def pytest_selection(
         return minimal_selectors(selectors), UNIT_MARK if unit_only else ""
     if suite == "p0":
         return P0, ""
-    return ("tests",), UNIT_MARK if suite == "unit" else ""
+    mark = UNIT_MARK if suite == "unit" else RELEASE_MARK if suite == "all" else ""
+    return ("tests",), mark
 
 
 def pytest_suite(

@@ -17,7 +17,11 @@ from number_compiler.arithmetic.formula import skew_residue_laws
     ("width", "first"),
     [(width, None) for width in range(1, 7)]
     + [
-        pytest.param(width, first, marks=pytest.mark.exhaustive)
+        pytest.param(
+            width,
+            first,
+            marks=(pytest.mark.exhaustive, pytest.mark.explicit_exhaustive),
+        )
         for width in (7, 8)
         for first in range(19)
     ],
@@ -46,6 +50,31 @@ def test_geometry_all_symmetric_fields(
     assert len(observed) == 19 ** (width // 2) * (10 if width % 2 else 1) // (
         19 if first is not None else 1
     )
+
+
+@pytest.mark.parametrize(
+    ("growth_quotient", "value_quotient"),
+    ((False, "crt"), (True, "crt"), (False, "mod9")),
+)
+def test_geometry_wide_boundary_fields(
+    growth_quotient: bool, value_quotient: str
+) -> None:
+    # Odd centers and even seams exercise both ends of the decimal pair range.
+    fields = (
+        (0, 9, 18, 0, 18, 9, 0),
+        (18, 0, 9, 18, 9, 0, 18),
+        (0, 9, 18, 0, 0, 18, 9, 0),
+        (18, 0, 9, 18, 18, 9, 0, 18),
+    )
+    for width in (7, 8):
+        context = ReverseGeometryContext(
+            width + 1, growth_quotient=growth_quotient, value_quotient=value_quotient
+        )
+        selected = tuple(field for field in fields if len(field) == width)
+        actual = context.observe_all(
+            context.primitive(), tuple(map(context.binding, selected))
+        )
+        assert actual == tuple(pair_step(field, 10)[0] for field in selected)
 
 
 def test_batched_observation_checks_each_binding_and_rejects_mutation(

@@ -33,9 +33,16 @@ _UNIT_BLOCK_POWER_CASES = (
     (2, 8),
     (3, 2),
     (3, 8),
+    (4, 3),
+    (5, 3),
+    (6, 3),
+    (7, 3),
+    (8, 3),
+    (9, 3),
     (10, 0),
     (10, 4),
     (10, 8),
+    (11, 3),
     (12, 1),
     (12, 8),
 )
@@ -44,7 +51,14 @@ _BLOCK_POWER_CASES = tuple(
     pytest.param(base, exponent, False) for base, exponent in _UNIT_BLOCK_POWER_CASES
 ) + tuple(
     pytest.param(
-        base, exponent, True, marks=(pytest.mark.validation, pytest.mark.exhaustive)
+        base,
+        exponent,
+        True,
+        marks=(
+            pytest.mark.validation,
+            pytest.mark.exhaustive,
+            pytest.mark.explicit_exhaustive,
+        ),
     )
     for base, exponent in _FULL_BLOCK_POWER_CASES
 )

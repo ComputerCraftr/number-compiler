@@ -24,7 +24,7 @@ from devtools.checks import (
     pytest_policy,
     release,
 )
-from devtools.checks.pytest_commands import UNIT_MARK
+from devtools.checks.pytest_commands import RELEASE_MARK, UNIT_MARK
 from devtools.checks.test_run_evidence import PROVENANCE_MODE_ENV
 from devtools.checks.validation_policy import (
     ISABELLE_JOBS,
@@ -179,7 +179,7 @@ def test_explicit_and_p0_selections_do_not_skip_requested_files(
 
     all_selectors, all_mark = release.pytest_selection("all", ())
     all_command = release.pytest_command(tmp_path, "all", all_selectors, all_mark)
-    assert all_mark == ""
+    assert all_mark == RELEASE_MARK
     assert "--ignore" not in all_command
 
 

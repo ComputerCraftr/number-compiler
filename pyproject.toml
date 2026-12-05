@@ -56,6 +56,7 @@ addopts = "-m 'not validation and not exhaustive' --strict-markers"
 markers = [
     "validation: proof checks, research sweeps, and end-to-end release workloads",
     "exhaustive: wide finite sweeps, available through release --suite exhaustive",
+    "explicit_exhaustive: extended sweep reserved for the explicit exhaustive suite",
     "serial: release checks that require an uncontended host or shared ordering",
     "algebra: finite semantic functions, quotient identities, and composition laws",
     "representation: source authority, lazy output, and forbidden-payload invariants",

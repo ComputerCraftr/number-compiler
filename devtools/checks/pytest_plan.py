@@ -336,7 +336,9 @@ def run_plan(request: Mapping[str, Any], junit: Path) -> int:
     write_json(directory / "outcomes.json", [asdict(result) for result in results])
     if len(results) != len(shards) or any(result.returncode for result in results):
         return 1
-    full = suite == "all" and selectors == ("tests",) and not mark
+    from devtools.checks.pytest_commands import RELEASE_MARK
+
+    full = suite == "all" and selectors == ("tests",) and mark == RELEASE_MARK
     mode = PLAN_FULL if full else PLAN_SELECTED
     _merge(junit, directory, suite, nodes, shards, mode, started)
     if (

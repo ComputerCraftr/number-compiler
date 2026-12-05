@@ -12,6 +12,7 @@ import pytest
 
 from devtools.checks import process_guard, pytest_plan, release_workers
 from devtools.checks.process_guard import MEMORY_BUDGET_ENV
+from devtools.checks.pytest_commands import RELEASE_MARK
 from devtools.checks.pytest_partition import assignment_key
 from devtools.checks.pytest_weights import load_weights
 from devtools.checks.test_run_evidence import (
@@ -288,7 +289,7 @@ def test_merged_release_is_bound_to_partition_results_and_guard(
         "provenance_mode": "acceptance",
         "source": source,
         "selectors": ["tests"],
-        "mark": "",
+        "mark": RELEASE_MARK,
         "workers": 1,
         "tests": len(nodes),
         "collection_sha256": file_sha256(collector / "nodes.json"),
@@ -328,6 +329,21 @@ def test_merged_release_is_bound_to_partition_results_and_guard(
     content["steps"] = [guard, sealed]
     manifest.write_text(json.dumps(content))
     assert validate_parallel_release(junit, root, require_acceptance=True)["tests"] == 2
+    summary["mark"] = ""
+    pytest_plan.write_json(summary_path, summary)
+    forged = {
+        "name": "all-evidence",
+        "outcome": "validated",
+        "detail": {**summary, "summary_sha256": file_sha256(summary_path)},
+    }
+    content["steps"] = [guard, forged]
+    manifest.write_text(json.dumps(content))
+    with pytest.raises(ValueError, match="completion summary"):
+        validate_parallel_release(junit, root, require_acceptance=True)
+    summary["mark"] = RELEASE_MARK
+    pytest_plan.write_json(summary_path, summary)
+    content["steps"] = [guard, sealed]
+    manifest.write_text(json.dumps(content))
     with pytest.raises(ValueError, match="unfiltered serial"):
         validate_serial_release(junit, root, require_acceptance=True)
     content["steps"] = [guard, guard, sealed]

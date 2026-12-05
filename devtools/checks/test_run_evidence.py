@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from devtools.checks.pytest_commands import UNIT_MARK
+from devtools.checks.pytest_commands import RELEASE_MARK, UNIT_MARK
 from devtools.checks.validation_policy import PYTHON_MEMORY_BYTES, PYTHON_SUITE_SECONDS
 from devtools.git_source import GitSource, git_source
 from devtools.paths import repository_root
@@ -33,7 +33,7 @@ PROVENANCE_MODE_ENV = "NUMBER_COMPILER_EVIDENCE_MODE"
 MANIFEST = "number_compiler_test_manifest"
 NODE_ID = "number_compiler_nodeid"
 EXECUTION_MODE = "number_compiler_execution_mode"
-PLAN_FULL = "parallel-plan-unfiltered"
+PLAN_FULL = "parallel-plan-release"
 PLAN_SELECTED = "parallel-plan-selected"
 
 
@@ -476,7 +476,7 @@ def validate_parallel_release(
             and (
                 path.name != "all.xml"
                 or summary.get("selectors") != ["tests"]
-                or summary.get("mark") != ""
+                or summary.get("mark") != RELEASE_MARK
             )
         )
     ):

@@ -308,9 +308,11 @@ thresholds. Existing violations keep the command and repository test red.
 Repository pytest execution must use the shared runner. Direct invocations fail
 before collection with the equivalent guarded command. The unit selection excludes
 `validation` and `exhaustive` cases. `exhaustive` runs the marked finite sweeps in
-a guarded worker plan. `all` collects the complete Python suite, including the
-exhaustive sweeps, alongside the other release gates. Each node runs exactly once
-in the full release. `all` always uses the complete collection and rejects
+a guarded worker plan. `all` includes validation and exhaustive cases except
+explicit-only extended sweeps, alongside the other release gates. The extended
+block-power multibase sweep and width 7–8 factored-carrier and threshold-geometry
+sweeps remain available through `exhaustive`; smaller deterministic cases remain
+in `all`. Each selected node runs exactly once in the release. `all` rejects
 `--select`. Repeated `--select` arguments narrow unit and exhaustive runs or
 select cases from the canonical P0 files. An explicit unit selection can
 include validation and exhaustive cases. An explicit exhaustive selection
@@ -384,7 +386,7 @@ use one pytest process. `--suite serial-baseline` provides a complete unfiltered
 single-process check under the suite deadline. Its evidence is separate from
 release acceptance.
 
-Merged `all.xml` records `parallel-plan-unfiltered` and the authoritative
+Merged `all.xml` records `parallel-plan-release` and the authoritative
 collection order. The completion summary binds every worker's exact assignment,
 timing, JUnit and exit outcome to the same revision. Failed, skipped, duplicated,
 missing or timed-out work invalidates the run. Selected worker plans use

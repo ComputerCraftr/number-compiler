@@ -32,7 +32,11 @@ def canonical_plane_atoms() -> tuple[CanonicalWord, ...]:
     ("width", "first"),
     [(width, None) for width in range(1, 7)]
     + [
-        pytest.param(width, first, marks=pytest.mark.exhaustive)
+        pytest.param(
+            width,
+            first,
+            marks=(pytest.mark.exhaustive, pytest.mark.explicit_exhaustive),
+        )
         for width in (7, 8)
         for first in range(19)
     ],
@@ -44,6 +48,15 @@ def test_factored_successor_all_symmetric_fields(width: int, first: int | None) 
         expected //= 19
     assert report["complete_partition"]
     assert report["cases"] == expected
+
+
+@pytest.mark.parametrize("width", (7, 8))
+@pytest.mark.parametrize("first", (0, 9, 18))
+def test_factored_successor_wide_boundary_samples(width: int, first: int) -> None:
+    # The shared oracle forbids reconstructing a pair word in the receiver.
+    report = exhaustive(width, first, limit=2)
+    assert report["cases"] == 2
+    assert not report["complete_partition"]
 
 
 @pytest.mark.parametrize(
