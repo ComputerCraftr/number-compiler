@@ -64,6 +64,18 @@ def test_cold_installed_band_modes_can_run_in_different_workers() -> None:
     assert tuple(shard.nodes for shard in shards) == tuple((node,) for node in nodes)
 
 
+def test_c0_installed_modes_are_separate_without_splitting_other_cases() -> None:
+    path = "tests/validation/reversal/test_installed_c0_pointed_aperture.py"
+    nodes = tuple(
+        (f"{path}::test_installed_c0_pointed_aperture[{mode}]", False)
+        for mode in ("native", "pure")
+    )
+    assert all(assignment_key(node) == node for node, _ in nodes)
+    assert assignment_key(f"{path}::test_other") == path
+    shards = pytest_plan.partition_nodes(nodes, 2)
+    assert tuple(shard.nodes for shard in shards) == tuple((node,) for node in nodes)
+
+
 def test_reverse_power_radices_are_independent_while_other_cases_share_a_file() -> None:
     path = "tests/arithmetic/fields/test_reverse_powered_term.py"
     original = (

@@ -54,6 +54,11 @@ _SHARED_PROOF_INDEX_NODES = frozenset(
 )
 _SHARED_PROOF_INDEX_KEY = "shared-production-proof-index"
 
+_INDEPENDENT_C0_INSTALLED = (
+    "tests/validation/reversal/test_installed_c0_pointed_aperture.py::"
+    "test_installed_c0_pointed_aperture["
+)
+
 _INDEPENDENT_REVERSE_POWER = (
     "tests/arithmetic/fields/test_reverse_powered_term.py::"
     "test_binary_powered_term_is_exact_across_small_radices_and_seeds"
@@ -85,6 +90,7 @@ def assignment_key(node: str) -> str:
         return _SHARED_PROOF_INDEX_KEY
     if (
         file in INDEPENDENT_CASE_FILES
+        or node.startswith(_INDEPENDENT_C0_INSTALLED)
         or node == _INDEPENDENT_REVERSE_POWER
         or node.startswith(_INDEPENDENT_REVERSE_POWER_REMAINDER)
         or node in _INDEPENDENT_SYMMETRY_NODES
