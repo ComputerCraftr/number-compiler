@@ -12,6 +12,7 @@ import pytest
 
 from devtools.checks import process_guard, pytest_plan, release_workers
 from devtools.checks.process_guard import MEMORY_BUDGET_ENV
+from devtools.checks.pytest_partition import assignment_key
 from devtools.checks.pytest_weights import load_weights
 from devtools.checks.test_run_evidence import (
     EXECUTION_MODE,
@@ -50,6 +51,38 @@ def test_audited_exhaustive_cases_are_distributed_without_changing_ids() -> None
     right = (f"{path}::test_case[5-4-True]", False)
     workers = pytest_plan.partition_nodes((left, right), 2)
     assert tuple(worker.nodes for worker in workers) == ((left,), (right,))
+
+
+def test_reverse_power_radices_are_independent_while_other_cases_share_a_file() -> None:
+    path = "tests/arithmetic/fields/test_reverse_powered_term.py"
+    original = (
+        f"{path}::test_binary_powered_term_is_exact_across_small_radices_and_seeds",
+        False,
+    )
+    base_three = (
+        f"{path}::test_binary_powered_term_remaining_radices_and_seeds[3]",
+        False,
+    )
+    unrelated = (
+        f"{path}::test_huge_nth_term_construction_is_logarithmic_and_does_not_project",
+        False,
+    )
+    other = (f"{path}::test_number_api_keeps_reverse_add_width_exact_and_lazy", False)
+    assert assignment_key(original[0]) == original[0]
+    assert assignment_key(base_three[0]) == base_three[0]
+    assert assignment_key(unrelated[0]) == path
+    assert assignment_key(other[0]) == path
+    workers = pytest_plan.partition_nodes((original, base_three, unrelated, other), 3)
+    assert {node for worker in workers for node, _ in worker.nodes} == {
+        original[0],
+        base_three[0],
+        unrelated[0],
+        other[0],
+    }
+    assert all(
+        not {original[0], base_three[0]}.issubset({node for node, _ in worker.nodes})
+        for worker in workers
+    )
 
 
 def test_phase_costs_balance_whole_files_and_preserve_lane_order() -> None:

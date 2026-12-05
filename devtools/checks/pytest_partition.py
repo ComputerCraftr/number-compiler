@@ -41,10 +41,25 @@ INDEPENDENT_CASE_FILES = frozenset(
     }
 )
 
+_INDEPENDENT_REVERSE_POWER = (
+    "tests/arithmetic/fields/test_reverse_powered_term.py::"
+    "test_binary_powered_term_is_exact_across_small_radices_and_seeds"
+)
+_INDEPENDENT_REVERSE_POWER_REMAINDER = (
+    "tests/arithmetic/fields/test_reverse_powered_term.py::"
+    "test_binary_powered_term_remaining_radices_and_seeds["
+)
+
 
 def assignment_key(node: str) -> str:
     file = node.partition("::")[0]
-    return node if file in INDEPENDENT_CASE_FILES else file
+    if (
+        file in INDEPENDENT_CASE_FILES
+        or node == _INDEPENDENT_REVERSE_POWER
+        or node.startswith(_INDEPENDENT_REVERSE_POWER_REMAINDER)
+    ):
+        return node
+    return file
 
 
 def takes_serial_lane(item: pytest.Item) -> bool:

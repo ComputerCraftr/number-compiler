@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import random
+from hashlib import sha256
+from json import dumps
 from typing import Never
 
 import pytest
@@ -32,18 +34,44 @@ def test_binary_powered_196_term_matches_scalar_orbit_and_random_digits() -> Non
             assert term.digit(position) == digits[position]
 
 
-@pytest.mark.validation  # All 308 seeded multibase generation endpoints.
-def test_binary_powered_term_is_exact_across_small_radices_and_seeds() -> None:
+def _seeded_reverse_power_cases() -> tuple[tuple[int, ...], ...]:
+    """Preserve the original single RNG stream across all eleven radices."""
     rng = random.Random(0x196B1A)
-    for base in range(2, 13):
-        for _ in range(4):
-            seed = rng.randrange(1, base**4)
-            value = seed
-            for generation in range(7):
-                if generation:
-                    value = _reverse_add(value, base)
-                term = ReverseAddPoweredTerm(seed, generation, base=base)
-                assert term.materialize(max_bits=10_000) == value
+    return tuple(
+        tuple(rng.randrange(1, base**4) for _ in range(4)) for base in range(2, 13)
+    )
+
+
+def _check_seeded_reverse_power_cases(base: int) -> None:
+    for seed in _seeded_reverse_power_cases()[base - 2]:
+        value = seed
+        for generation in range(7):
+            if generation:
+                value = _reverse_add(value, base)
+            term = ReverseAddPoweredTerm(seed, generation, base=base)
+            assert term.materialize(max_bits=10_000) == value
+
+
+@pytest.mark.validation
+def test_binary_powered_term_is_exact_across_small_radices_and_seeds() -> None:
+    """Keep the original test ID as the base-two slice."""
+    _check_seeded_reverse_power_cases(2)
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("base", range(3, 13))
+def test_binary_powered_term_remaining_radices_and_seeds(base: int) -> None:
+    _check_seeded_reverse_power_cases(base)
+
+
+def test_seeded_reverse_power_cases_preserve_the_original_draw_stream() -> None:
+    cases = _seeded_reverse_power_cases()
+    assert len(cases) == 11 and all(len(seeds) == 4 for seeds in cases)
+    assert sum(len(seeds) for seeds in cases) * 7 == 308
+    encoded = dumps(cases, separators=(",", ":")).encode("ascii")
+    assert sha256(encoded).hexdigest() == (
+        "d6f8d8fe232328c8bf48006aa1db33068cb92192210148133aec9387db149731"
+    )
 
 
 def test_huge_nth_term_construction_is_logarithmic_and_does_not_project() -> None:
