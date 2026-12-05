@@ -22,7 +22,7 @@ from number_compiler.sequences.double_reverse.temporal_hashlife_types import (
 class TemporalHashlifeActions(TemporalHashlifeAuditBase):
     """Source-owned issuance, lookup, and transactional publication."""
 
-    __slots__ = ()
+    __slots__ = ("_prefix_binding_snapshot", "_prefix_issued", "_transaction_actions")
     scratch_owner: int
     _transaction_actions: (
         list[
