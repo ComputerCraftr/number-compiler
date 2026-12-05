@@ -203,6 +203,7 @@ def test_composition_certification_requires_the_actual_registered_bound_record()
     records.append(replace(action, kernel=replace(action.kernel, local_id=1 << 1000)))
     report = index.metrics()
     audit = collect_ledger_metrics(ledger)
+    assert audit.forbidden_future_payloads is not None
     assert audit.forbidden_future_payloads > 0
     assert audit.representation_boundary_complete == 0
 

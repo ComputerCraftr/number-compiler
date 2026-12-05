@@ -221,7 +221,9 @@ def test_suffix_source_audit_rejects_geometry_alias() -> None:
     del arena.sources[key]
     arena.sources[wrong] = encoding
     before = term.resource_ledger.snapshot()
-    assert collect_ledger_metrics(term.resource_ledger).forbidden_future_payloads > 0
+    report = collect_ledger_metrics(term.resource_ledger)
+    assert report.forbidden_future_payloads is not None
+    assert report.forbidden_future_payloads > 0
     assert term.resource_ledger.snapshot() == before
 
 

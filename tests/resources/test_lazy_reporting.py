@@ -28,6 +28,7 @@ def test_payload_audit_detects_future_digits_and_unbounded_arithmetic() -> None:
     memo[0] = _BadFuture((1, 0, 1), 1 << 100)
     memo[1] = source_span((1, 0), blank=0, logical_length=2)
     report = collect_ledger_metrics(ledger)
+    assert report.forbidden_future_payloads is not None
     assert report.forbidden_future_payloads >= 2
     assert report.retained_unbounded_future_integers == 1
     assert report.resource_accounting_mismatch == 0
@@ -125,6 +126,7 @@ def test_radix_registry_audits_actual_projection_and_rejects_hidden_payloads() -
     vars(projection)["digits"] = (1, 2, 0)
     vars(projection)["offset"] = 1 << 100
     bad = collect_ledger_metrics(term.resource_ledger)
+    assert bad.forbidden_future_payloads is not None
     assert bad.forbidden_future_payloads >= 1
     assert bad.retained_unbounded_future_integers == 1
 

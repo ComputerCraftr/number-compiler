@@ -148,6 +148,7 @@ def test_substitution_payload_audit_rejects_unowned_or_unallocated_component(
     before = arena.ledger.snapshot()
     report = collect_ledger_metrics(arena.ledger)
     assert arena.ledger.snapshot() == before
+    assert report.forbidden_future_payloads is not None
     assert report.forbidden_future_payloads > 0
     assert report.resource_accounting_mismatch == 0
 
@@ -181,7 +182,9 @@ def test_private_substitution_numeric_alias_corruption_is_audited() -> None:
     )
     key = next(iter(substitution.memo))
     substitution.memo[key] = True
-    assert collect_ledger_metrics(arena.ledger).forbidden_future_payloads > 0
+    report = collect_ledger_metrics(arena.ledger)
+    assert report.forbidden_future_payloads is not None
+    assert report.forbidden_future_payloads > 0
 
 
 def test_substitution_request_units_separate_direct_results_hits_and_rejected_work() -> (

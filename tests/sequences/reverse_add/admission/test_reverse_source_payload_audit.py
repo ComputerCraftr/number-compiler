@@ -137,6 +137,7 @@ def test_explicit_metrics_audit_rechecks_nested_issued_border_certificate() -> N
             (1 - growth_word[0],) + growth_word[1:],
         )
         poisoned = collect_ledger_metrics(ledger, audit_payloads=True)
+        assert poisoned.forbidden_future_payloads is not None
         assert poisoned.forbidden_future_payloads > 0
     finally:
         if certificate is not None and original_growth is not None:

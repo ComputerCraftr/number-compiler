@@ -115,6 +115,7 @@ def test_same_width_corrupt_temporal_memo_value_fails_payload_audit(
         memo[key] = replacement
         metrics = collect_ledger_metrics(term.resource_ledger)
         assert metrics.resource_audit_complete == 1
+        assert metrics.forbidden_future_payloads is not None
         assert metrics.forbidden_future_payloads > 0
         assert metrics.representation_boundary_complete == 0
 

@@ -348,12 +348,9 @@ def test_source_views_are_bound_to_one_issued_width_and_owner(
     original = point.source_low
     object.__setattr__(point, "source_low", bytes((5, 0, 8, 5, 2, 8)))
     try:
-        assert (
-            collect_ledger_metrics(
-                owner.ledger, audit_payloads=True
-            ).forbidden_future_payloads
-            > 0
-        )
+        altered_audit = collect_ledger_metrics(owner.ledger, audit_payloads=True)
+        assert altered_audit.forbidden_future_payloads is not None
+        assert altered_audit.forbidden_future_payloads > 0
         with pytest.raises(ValueError, match="stale or altered"):
             owner.paired_source_views(demand, 20)
     finally:

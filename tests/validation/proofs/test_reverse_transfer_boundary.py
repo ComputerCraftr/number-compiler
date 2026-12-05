@@ -261,6 +261,7 @@ def test_short_lossless_history_encodings_are_not_bounded_transfer_summaries(
     ledger.reserve(owner, entries=1, nodes=1)
     stored.append(payload)
     report = collect_ledger_metrics(ledger)
+    assert report.forbidden_future_payloads is not None
     assert report.forbidden_future_payloads > 0
     assert report.retained_unbounded_future_integers == 0
 
@@ -274,7 +275,9 @@ def test_source_role_cannot_admit_a_quarantined_proof_record() -> None:
     stored = ledger.make_list(owner)
     ledger.reserve(owner, entries=1, nodes=1)
     stored.append(RenamedWitness(proof))
-    assert collect_ledger_metrics(ledger).forbidden_future_payloads > 0
+    report = collect_ledger_metrics(ledger)
+    assert report.forbidden_future_payloads is not None
+    assert report.forbidden_future_payloads > 0
 
 
 def test_diamond_summary_ids_are_checked_against_their_actual_state_arena() -> None:
@@ -319,7 +322,9 @@ def test_diamond_summary_ids_are_checked_against_their_actual_state_arena() -> N
     )
     # A typed range key alone does not turn an arbitrary packed scalar into an
     # arena ID; its result must resolve in this application's actual state list.
-    assert collect_ledger_metrics(ledger).forbidden_future_payloads > 0
+    report = collect_ledger_metrics(ledger)
+    assert report.forbidden_future_payloads is not None
+    assert report.forbidden_future_payloads > 0
 
 
 def test_public_reverse_point_and_width_cannot_use_oracle_packing_or_output_tapes(
