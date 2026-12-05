@@ -134,6 +134,7 @@ class DarwinIsabelleContainment:
         self.root: _Identity | None = None
         self.setup_process: _Identity | None = None
         self.failed: str | None = None
+        self._relay_failure: str | None = None
         self.initialized = False
         self.registered = 0
         self.wrapper = root / "bash-process"
@@ -274,9 +275,14 @@ class DarwinIsabelleContainment:
             self.groups[leader.pid] = _Group(peer, channel)
             self.registered += 1
             channel.sendall(b"1")
-            launcher[1].sendall(f"G{leader.pid}\n".encode("ascii"))
-            launcher[1].close()
+            # Cleanup now belongs to the published anchor. A failed reply to
+            # the launcher still fails the run.
             del self.launchers[parent.pid]
+            with launcher[1] as relay:
+                try:
+                    relay.sendall(f"G{leader.pid}\n".encode("ascii"))
+                except OSError as error:
+                    self._relay_failure = f"Isabelle group relay failed: {error}"
             return True
 
     def _serve(self) -> None:
@@ -313,8 +319,9 @@ class DarwinIsabelleContainment:
     def members(self, snapshot: Mapping[int, object]) -> tuple[int, ...]:
         """Capture only groups pinned by an exact still-live anchor."""
         with self.lock:
-            if self.failed:
-                raise RuntimeError(self.failed)
+            failure = self.failed or self._relay_failure
+            if failure:
+                raise RuntimeError(failure)
             members: list[int] = []
             for group_id, group in tuple(self.groups.items()):
                 live = _identity(group.anchor.pid)
@@ -391,13 +398,14 @@ class DarwinIsabelleContainment:
             except ProcessLookupError:
                 return True
 
-    def terminate(self, reader: Callable[[], Mapping[int, object]]) -> None:
+    def terminate(self, reader: Callable[[], Mapping[int, object]]) -> str | None:
+        """Verify group cleanup and return any independently failed relay reply."""
         try:
-            self._terminate(reader)
+            return self._terminate(reader)
         finally:
             self.close()
 
-    def _terminate(self, reader: Callable[[], Mapping[int, object]]) -> None:
+    def _terminate(self, reader: Callable[[], Mapping[int, object]]) -> str | None:
         self._stop_listener()
         with self.lock:
             errors = [self.failed] if self.failed else []
@@ -463,6 +471,7 @@ class DarwinIsabelleContainment:
                 errors.append("an Isabelle launcher has no authenticated session")
             if errors:
                 raise RuntimeError("; ".join(errors))
+            return self._relay_failure
 
     def close(self) -> None:
         self._stop_listener()

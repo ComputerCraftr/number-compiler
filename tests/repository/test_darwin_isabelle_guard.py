@@ -8,7 +8,7 @@ import socket
 import subprocess
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import cast
 from unittest.mock import patch
@@ -137,12 +137,15 @@ def test_registered_worker_timeout_retires_the_group(
         unrelated.wait(timeout=2)
 
 
-def test_disconnected_relay_keeps_published_anchor_until_cleanup(
+@pytest.mark.parametrize("failure_point", ["receipt", "registration", "verification"])
+def test_disconnected_relay_requires_authenticated_and_verified_cleanup(
     tmp_path: Path,
     fake_isabelle: tuple[tuple[str, ...], dict[str, str]],
     monkeypatch: pytest.MonkeyPatch,
+    failure_point: str,
 ) -> None:
     command, environment = fake_isabelle
+    authenticated_groups: set[int] = set()
     admit = cast(
         Callable[[DarwinIsabelleContainment, socket.socket], bool],
         private_test_attribute(DarwinIsabelleContainment, "_admit"),
@@ -154,9 +157,30 @@ def test_disconnected_relay_keeps_published_anchor_until_cleanup(
         if channel.recv(1, socket.MSG_PEEK) == b"A":
             relay = next(iter(owner.launchers.values()))[1]
             relay.shutdown(socket.SHUT_RDWR)
+            if failure_point == "registration":
+                raise OSError("relay disconnected before anchor admission")
+            try:
+                return admit(owner, channel)
+            finally:
+                authenticated_groups.update(owner.groups)
         return admit(owner, channel)
 
     monkeypatch.setattr(DarwinIsabelleContainment, "_admit", disconnect_relay)
+    if failure_point == "verification":
+        terminate = DarwinIsabelleContainment.terminate
+
+        def unavailable_snapshot() -> Mapping[int, object]:
+            raise OSError("cleanup snapshot unavailable")
+
+        def stop_without_snapshot(
+            owner: DarwinIsabelleContainment,
+            _reader: Callable[[], Mapping[int, object]],
+        ) -> str | None:
+            return terminate(owner, unavailable_snapshot)
+
+        monkeypatch.setattr(
+            DarwinIsabelleContainment, "terminate", stop_without_snapshot
+        )
     result = process_guard.run_guarded(
         command,
         output=tmp_path / "disconnected.log",
@@ -164,9 +188,24 @@ def test_disconnected_relay_keeps_published_anchor_until_cleanup(
         lock_path=tmp_path / "guard.lock",
         environment={**environment, "NC_FAKE_MODE": "orphan"},
     )
-    assert result.authenticated_isabelle_groups == 1
     assert result.outcome == "measurement_failed"
-    assert not result.cleanup_confirmed
+    if failure_point == "registration":
+        assert result.authenticated_isabelle_groups == 0
+        assert not result.cleanup_confirmed
+        assert "no authenticated session" in result.detail
+        return
+    assert result.authenticated_isabelle_groups == 1
+    assert "relay failed" in result.detail
+    if failure_point == "verification":
+        assert not result.cleanup_confirmed
+        assert "cleanup snapshot unavailable" in result.detail
+        return
+    assert authenticated_groups
+    assert all(
+        record.pgid not in authenticated_groups or record.state.startswith("Z")
+        for record in process_guard.process_snapshot().values()
+    )
+    assert result.cleanup_confirmed, result.detail
 
 
 def test_unsupported_containment_refuses_before_starting_a_worker(

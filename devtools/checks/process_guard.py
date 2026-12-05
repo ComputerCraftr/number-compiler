@@ -853,7 +853,12 @@ def run_guarded(
                 darwin_error: Exception | None = None
                 if darwin_isabelle is not None:
                     try:
-                        darwin_isabelle.terminate(process_snapshot)
+                        relay_failure = darwin_isabelle.terminate(process_snapshot)
+                        if relay_failure is not None:
+                            outcome, detail = (
+                                "measurement_failed",
+                                detail or relay_failure,
+                            )
                     except (OSError, RuntimeError, subprocess.SubprocessError) as error:
                         darwin_error = error
                 try:
