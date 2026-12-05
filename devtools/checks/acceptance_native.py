@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import stat
-import subprocess
 import sys
 import sysconfig
 import zipfile
@@ -103,8 +101,9 @@ def acceptance_native(
     command = (
         sys.executable,
         "-m",
-        "devtools.checks.acceptance_native",
-        "--build",
+        "devtools.checks.package_release",
+        "--all-native-extensions",
+        "--output-dir",
         str(destination),
     )
     if not execute(run, "package-native", command, acceptance=True):
@@ -140,25 +139,3 @@ def acceptance_native(
             }
         )
         yield True
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--build", type=Path, required=True)
-    arguments = parser.parse_args()
-    environment = {**os.environ, **dict.fromkeys(EXTENSION_FLAGS.values(), "1")}
-    return subprocess.run(
-        (
-            sys.executable,
-            "-m",
-            "devtools.checks.package_release",
-            "--output-dir",
-            str(arguments.build),
-        ),
-        env=environment,
-        check=False,
-    ).returncode
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

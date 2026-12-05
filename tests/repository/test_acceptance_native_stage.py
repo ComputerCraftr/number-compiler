@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import os
+import sys
 import sysconfig
 import zipfile
 from contextlib import AbstractContextManager
@@ -11,8 +13,10 @@ from pathlib import Path
 import pytest
 
 from devtools.checks import acceptance_native as native_stage
+from devtools.checks import package_release
 from devtools.checks.acceptance_native import staged_native_wheel
 from devtools.runs import EvidenceRun
+from number_compiler.kernels._native_build import EXTENSION_FLAGS
 
 
 def _wheel_fixture(root: Path) -> tuple[Path, Path, str]:
@@ -85,10 +89,17 @@ def test_native_acceptance_never_stages_an_unverified_package(
 ) -> None:
     run = EvidenceRun.__new__(EvidenceRun)
     run.path = tmp_path
-    calls: list[str] = []
+    calls: list[tuple[str, tuple[str, ...], bool]] = []
 
-    def fail(*_args: object, **_kwargs: object) -> bool:
-        calls.append("failed")
+    def fail(
+        actual_run: EvidenceRun,
+        name: str,
+        command: tuple[str, ...],
+        *,
+        acceptance: bool,
+    ) -> bool:
+        assert actual_run is run
+        calls.append((name, command, acceptance))
         return False
 
     with native_stage.acceptance_native(run, fail, enabled=False) as ready:
@@ -96,7 +107,20 @@ def test_native_acceptance_never_stages_an_unverified_package(
     assert not calls
     with native_stage.acceptance_native(run, fail, enabled=True) as ready:
         assert not ready
-    assert calls == ["failed"]
+    assert calls == [
+        (
+            "package-native",
+            (
+                sys.executable,
+                "-m",
+                "devtools.checks.package_release",
+                "--all-native-extensions",
+                "--output-dir",
+                str(tmp_path / "package-native"),
+            ),
+            True,
+        )
+    ]
     assert not (tmp_path / "package-native").exists()
 
 
@@ -135,3 +159,62 @@ def test_native_stage_preserves_replaced_directory(tmp_path: Path) -> None:
             (kernels / name).write_bytes(b"foreign replacement")
     assert (kernels / name).read_bytes() == b"foreign replacement"
     assert (displaced / name).read_bytes() == b"source-bound native"
+
+
+@pytest.mark.parametrize("all_native", [False, True])
+def test_package_release_selects_and_verifies_exact_extensions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, all_native: bool
+) -> None:
+    root = tmp_path / "source"
+    root.mkdir()
+    for name in ("pyproject.toml", "setup.py", "MANIFEST.in", "README.md", "LICENSE"):
+        (root / name).write_text(name, encoding="utf-8")
+    (root / "src").mkdir()
+    output = tmp_path / "output"
+    output.mkdir()
+    monkeypatch.setattr(package_release, "repository_root", lambda: root)
+    monkeypatch.setattr(package_release, "report_directory", lambda _name: output)
+    monkeypatch.setattr(
+        package_release, "requested_extensions", lambda: ("_cf_continuant",)
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["package_release", *(["--all-native-extensions"] if all_native else [])],
+    )
+    build_environments: list[dict[str, str] | None] = []
+    admitted_extensions: list[tuple[str, ...]] = []
+
+    def build(
+        command: tuple[str, ...], *, check: bool, env: dict[str, str] | None
+    ) -> None:
+        assert command[:5] == (sys.executable, "-m", "pip", "wheel", "--no-deps")
+        assert command[5:7] == ("--wheel-dir", str(output))
+        assert check
+        build_environments.append(env)
+        (output / "package.whl").write_bytes(b"wheel")
+
+    def verify(
+        wheel: Path,
+        *,
+        extensions: tuple[str, ...],
+        source_cycle_native_export: Path | None,
+    ) -> dict[str, object]:
+        assert wheel == output / "package.whl"
+        assert source_cycle_native_export is None
+        admitted_extensions.append(extensions)
+        return {"wheel": wheel.name}
+
+    monkeypatch.setattr(package_release.subprocess, "run", build)
+    monkeypatch.setattr(package_release, "verify_wheel", verify)
+    original = {flag: os.environ.get(flag) for flag in EXTENSION_FLAGS.values()}
+    assert package_release.main() == 0
+    assert {flag: os.environ.get(flag) for flag in EXTENSION_FLAGS.values()} == original
+    if all_native:
+        environment = build_environments[0]
+        assert environment is not None
+        assert all(environment[flag] == "1" for flag in EXTENSION_FLAGS.values())
+        assert admitted_extensions == [tuple(EXTENSION_FLAGS)]
+    else:
+        assert build_environments == [None]
+        assert admitted_extensions == [("_cf_continuant",)]
