@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Literal, Self
 from number_compiler.resources.owned_memo import LedgerReservation
 
 if TYPE_CHECKING:
+    from number_compiler.sequences.prime.balanced_complement import ComplementaryReadout
     from number_compiler.sequences.prime.coprime_rank import CoprimeRankDAG
 
 
@@ -237,6 +238,44 @@ class BalancedValleyBand:
                 tuple(self._last.items()),
             )
         return self._last[branch]
+
+    def first_complementary(
+        self, branch: Literal["all", "inert", "split"] = "all"
+    ) -> ComplementaryReadout | None:
+        """Read one alternative-layout product at the issued first prime.
+
+        In units-first order, paired d/15-d runs surround an F bridge and
+        are followed by remaining digits in descending order. Zero digits
+        are dropped. This is separate from the valley endpoint; its output
+        counts and most-significant-first mod-25 matrix describe just the
+        one selected physical multiplication, not a chronological product.
+        """
+        from number_compiler.sequences.prime.balanced_complement import (
+            read_complementary,
+        )
+
+        prime = self.first_label(branch)
+        if prime is None:
+            return None
+        width = (prime.bit_length() + 3) // 4
+        count_bits = (sum(self._histogram) + width).bit_length()
+        cells = 256 + 32 * (width + 2) + 32 * ((count_bits + 63) // 64)
+        if (
+            self._rank.max_states is not None
+            and self._rank.ledger.nodes + cells > self._rank.max_states
+        ):
+            raise ValueError("prime state budget exceeded (--max-prime-states)")
+        owner = self._rank.ledger.register(
+            f"prime-balanced-complement-{self._rank.ledger.owner_count}",
+            "temporary_work",
+        )
+        try:
+            with self._rank.ledger.reservation(owner, nodes=cells):
+                result = read_complementary(self._rank, prime, self._histogram)
+                self._check()
+                return result
+        finally:
+            self._rank.ledger.mark_disposed(owner)
 
     def close(self) -> None:
         if not self._closed:

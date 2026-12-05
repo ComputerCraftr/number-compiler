@@ -98,6 +98,18 @@ def _repeat_digit(digit: int, count: int) -> MatrixEntries:
     return powers[count % len(powers)]
 
 
+def repeat_hex_digit(digit: int, count: int) -> MatrixEntries:
+    """Power one emitted hexadecimal coefficient in the mod-25 ring."""
+    if (
+        type(digit) is not int
+        or not 0 <= digit < 16
+        or type(count) is not int
+        or count < 0
+    ):
+        raise ValueError("invalid hexadecimal matrix run")
+    return _repeat_digit(digit, count)
+
+
 @lru_cache(maxsize=256)
 def _lift_powers(a: int, b: int) -> tuple[int, tuple[_Lift, ...]]:
     """Return fixed-ring powers for one ordered pair of congruent digits."""
