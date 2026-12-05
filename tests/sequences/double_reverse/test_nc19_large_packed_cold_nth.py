@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from typing import NamedTuple
+from collections.abc import Callable, Iterator
+from typing import NamedTuple, cast
 
 import pytest
 
@@ -15,11 +15,15 @@ from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
 from number_compiler.sequences.double_reverse.temporal_carry_spacetime import (
     try_source_bound_square_cone,
 )
+from number_compiler.sequences.double_reverse.temporal_hashlife import (
+    DoubleReverseTemporalHashlife,
+)
 from number_compiler.sequences.double_reverse.temporal_packed_diagonal import (
     TemporalSquareScratchReservation,
     TemporalSquareStats,
     publish_packed_diagonal,
 )
+from tests.support.private_attributes import private_test_attribute
 
 
 class _PackedWorkspace(NamedTuple):
@@ -102,11 +106,37 @@ def test_cold_large_packed_endpoint_matches_exact_scalar(
 ) -> None:
     # Exercise the packed fallback even when the release stages native modules.
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", "0")
+    original = cast(
+        Callable[[DoubleReverseTemporalHashlife, int, int, int], int],
+        private_test_attribute(DoubleReverseTemporalHashlife, "_power_of_two"),
+    )
+    covered_rows = 0
+
+    def bounded_cones(
+        engine: DoubleReverseTemporalHashlife, root: int, horizon: int, phase: int
+    ) -> int:
+        nonlocal covered_rows
+        counters = engine.ledger.counters
+        rows_key = metric_keys.DOUBLE_REVERSE_PACKED_DIAGONAL_ROW_EVALUATIONS
+        tiles_key = metric_keys.DOUBLE_REVERSE_HASHLIFE_TILE_SELECTIONS
+        before_rows = counters.get(rows_key, 0)
+        before_tiles = counters.get(tiles_key, 0)
+        result = original(engine, root, horizon, phase)
+        rows = counters.get(rows_key, 0) - before_rows
+        tiles = counters.get(tiles_key, 0) - before_tiles
+        # Each selected spatial cone has its own bounded temporal horizon.
+        # Several cones can be needed to cover the physical output width.
+        assert rows <= tiles * horizon
+        covered_rows += rows
+        return result
+
+    monkeypatch.setattr(DoubleReverseTemporalHashlife, "_power_of_two", bounded_cones)
     with DoubleReverseTerm(seed, steps, max_steps=steps, max_state_bits=100000) as term:
         assert term.materialize(max_bits=100000) == _literal(seed, steps)
         counters = term.metrics()
         assert (
-            counters.get("double_reverse_packed_diagonal_row_evaluations", 0) <= steps
+            counters.get(metric_keys.DOUBLE_REVERSE_PACKED_DIAGONAL_ROW_EVALUATIONS, 0)
+            == covered_rows
         )
         assert counters["double_reverse_temporal_hashlife_publications"] > 0
 
