@@ -147,6 +147,7 @@ def main() -> None:
         assert work["writer_completions"] == 1
 
     from number_compiler.resources.metric_keys import comma as keys
+    from number_compiler.sequences.comma import indexed_source_cycle
     from number_compiler.sequences.comma import source_cycle_store as store
     from number_compiler.sequences.comma.arithmetic import comma_children
     from number_compiler.sequences.comma.artifact_json import canonical_json_bytes
@@ -201,6 +202,11 @@ def main() -> None:
     with (
         patch.object(store, "_CYCLE_RELEASES", MappingProxyType(empty_releases)),
         patch.object(store, "files", side_effect=AssertionError("opened package data")),
+        patch.object(
+            indexed_source_cycle,
+            "files",
+            side_effect=AssertionError("opened indexed package data"),
+        ),
     ):
         assert store.registered_source_cycle_release() is None
         reject(

@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from number_compiler.api.cli import main
+from number_compiler.sequences.comma import indexed_source_cycle
 from number_compiler.sequences.comma import source_cycle_store as store
 from number_compiler.sequences.comma.source_cycle_index import (
     INDEX_ASSET,
@@ -27,7 +28,10 @@ def query() -> tuple[int, str, str]:
 
 
 def reject_mutation(root: Path, message: str) -> None:
-    with patch.object(store, "files", return_value=root):
+    with (
+        patch.object(store, "files", return_value=root),
+        patch.object(indexed_source_cycle, "files", return_value=root),
+    ):
         status, output, error = query()
         assert status == 2 and not output and message in error, (status, output, error)
 
