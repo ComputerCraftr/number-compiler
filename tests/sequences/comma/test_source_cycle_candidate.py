@@ -1,6 +1,7 @@
 """Untrusted cycle proposals never acquire runtime authority by parsing."""
 
 import json
+from typing import TypedDict
 
 import pytest
 
@@ -15,8 +16,14 @@ from number_compiler.sequences.comma.source_descriptor_candidate import (
 )
 
 
-def _payload() -> dict:
-    rows = [
+class RawSourceCycle(TypedDict):
+    schema: str
+    origin: list[str | int]
+    rows: list[dict[str, object]]
+
+
+def _payload() -> RawSourceCycle:
+    rows: list[dict[str, object]] = [
         {
             "kind": "N",
             "digit": 2,
@@ -30,7 +37,7 @@ def _payload() -> dict:
     return {"schema": "comma-source-cycle-v4", "origin": ["N", 2, 10], "rows": rows}
 
 
-def _bytes(value: dict) -> bytes:
+def _bytes(value: object) -> bytes:
     return (json.dumps(value, separators=(",", ":")) + "\n").encode()
 
 
@@ -79,7 +86,9 @@ def test_noncanonical_and_unclosed_proposals_are_rejected() -> None:
     proposal = _payload()
     with pytest.raises(ValueError, match="canonical"):
         parse_source_cycle_candidate(json.dumps(proposal).encode())
-    proposal["rows"][-1]["crossings"] -= 1
+    crossings = proposal["rows"][-1]["crossings"]
+    assert type(crossings) is int
+    proposal["rows"][-1]["crossings"] = crossings - 1
     with pytest.raises(ValueError, match="ordered child"):
         parse_source_cycle_candidate(_bytes(proposal))
     proposal = _payload()
@@ -98,14 +107,19 @@ def test_source20_early_prefix_and_weighted_visits() -> None:
             base + digit for digit in range(1, 10) if str(base + digit)[0] == str(digit)
         )
         expected[index] = value
+    visits: list[int] = []
+
+    def record_visit(_fragment: object, count: int) -> None:
+        visits.append(count)
+
     for index in (0, 1, 4, 24):
-        visits: list[int] = []
+        visits.clear()
         actual = source20_cycle_nth_candidate(
             candidate,
             index,
             charge_work=lambda _: None,
             charge_bits=lambda _: None,
-            visit=lambda _fragment, count, items=visits: items.append(count),
+            visit=record_visit,
         )
         assert actual == expected[index]
         assert sum(visits) == index

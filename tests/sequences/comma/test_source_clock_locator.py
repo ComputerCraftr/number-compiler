@@ -45,6 +45,7 @@ def _run(
             charge_bits=charge_bits,
         )
     lease.require_active()
+    assert len(result) == 3
     return result
 
 

@@ -6,6 +6,11 @@ from math import isqrt
 import pytest
 
 from devtools.experiments.power_numbers import mersenne_preterminal_pair as pair
+from devtools.experiments.power_numbers.special_power_monoid import SpecialPowerProgram
+from devtools.experiments.power_numbers.special_power_reference import (
+    SpecialPowerApplication,
+    apply_special_power_fold,
+)
 
 
 def literal_lucas_lehmer(exponent: int) -> tuple[int, int]:
@@ -60,24 +65,29 @@ def test_pair_refuses_invalid_or_insufficient_acquisition(budget: int) -> None:
 
 
 @pytest.mark.parametrize(
-    "changes",
-    [
-        {"family": "fermat"},
-        {"parameter": 13},
-        {"steps": 7},
-        {"source": 5},
-        {"value": 2047},
-        {"nonlinear_squarings": 7},
-    ],
+    "field",
+    ["family", "parameter", "steps", "source", "value", "nonlinear_squarings"],
+    ids=[f"changes{i}" for i in range(6)],
 )
 def test_pair_checks_acquired_source_metadata(
-    monkeypatch: pytest.MonkeyPatch, changes: dict[str, object]
+    monkeypatch: pytest.MonkeyPatch, field: str
 ) -> None:
-    original = pair.apply_special_power_fold
-
-    def wrong_source(*args: object, **kwargs: object) -> object:
-        result = original(*args, **kwargs)
-        return replace(result, **changes)
+    def wrong_source(
+        program: SpecialPowerProgram, source: int | None = None
+    ) -> SpecialPowerApplication:
+        result = apply_special_power_fold(program, source)
+        if field == "family":
+            return replace(result, family="fermat")
+        if field == "parameter":
+            return replace(result, parameter=13)
+        if field == "steps":
+            return replace(result, steps=7)
+        if field == "source":
+            return replace(result, source=5)
+        if field == "value":
+            return replace(result, value=2047)
+        assert field == "nonlinear_squarings"
+        return replace(result, nonlinear_squarings=7)
 
     monkeypatch.setattr(pair, "apply_special_power_fold", wrong_source)
     with pytest.raises(ValueError, match="inconsistent"):

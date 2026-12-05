@@ -201,7 +201,7 @@ def test_half_angle_acquires_one_prefix_and_refuses_before_over_budget_work(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls: list[int] = []
-    apply = special_primality.apply_special_power_fold
+    apply = apply_special_power_fold
 
     def counted(program: SpecialPowerProgram) -> SpecialPowerApplication:
         calls.append(program.steps)
@@ -240,7 +240,7 @@ def test_matching_pepin_band_requires_exact_no_restart_fallback(
     index: int, band_bits: int, passes: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls: list[tuple[int, int | None]] = []
-    apply = special_primality.apply_special_power_fold
+    apply = apply_special_power_fold
 
     def counted(
         program: SpecialPowerProgram, source: int | None = None

@@ -7,6 +7,7 @@ import pytest
 
 from number_compiler.sequences.comma.source_descriptor_candidate import (
     DescriptorStep,
+    Position,
     SectorKey,
     descriptor_duration_and_cut,
     parse_compact_round_recipes,
@@ -67,9 +68,9 @@ def test_native_record_shape_and_phase_key() -> None:
 
 
 def test_descriptor_fold_cuts_and_invalid_keys() -> None:
-    position = ("Near", 1, 0, 1)
+    position: Position = ("Near", 1, 0, 1)
     program = NearSector(1, 0, 1, 0, (0,))
-    programs = {(5, position): program}
+    programs: dict[SectorKey, Sector] = {(5, position): program}
     stop = (DescriptorStep(position, "Stop"),)
     assert _run(stop, programs, 0) == (0, 199999)
     cross = (DescriptorStep(position, "Cross", ("Entry", 1, 1, 0)),)
@@ -116,7 +117,7 @@ def test_bounded_round_recipe_candidate() -> None:
     record = {"schema": "comma-round-recipes-v1", "rounds": [row]}
     payload = (json.dumps(record, separators=(",", ":")) + "\n").encode()
     candidate = parse_round_recipes_candidate(payload)
-    key = (5, ("Near", 1, 0, 1))
+    key: SectorKey = (5, ("Near", 1, 0, 1))
     assert len(candidate.artifact_sha256) == 64
     assert _run(candidate.rounds[key], candidate.programs, 0) == (0, 199999)
     program["phase"] = 6
@@ -126,8 +127,8 @@ def test_bounded_round_recipe_candidate() -> None:
 
 
 def test_compact_round_recovers_implicit_sources_and_crossing() -> None:
-    first = ("Entry", 8, 0, 20)
-    last = ("Near", 9, 0, 1)
+    first: Position = ("Entry", 8, 0, 20)
+    last: Position = ("Near", 9, 0, 1)
     candidate = parse_compact_round_recipes(
         {
             "schema": "comma-round-recipes-compact-v1",
