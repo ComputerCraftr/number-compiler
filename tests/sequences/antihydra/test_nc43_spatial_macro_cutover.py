@@ -4,16 +4,79 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from random import Random
+from typing import Literal
 
 import pytest
 
 from number_compiler.arithmetic.automata import carry_spacetime_trace as traces
 from number_compiler.arithmetic.automata import ordered_spatial_band as bands
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_exact_integer_tuple,
+    object_mapping,
+    require_integer,
+)
 from number_compiler.arithmetic.fields import ordered_matrix as matrices
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.antihydra.mahler_pow5_ordered_blocks import (
+    Pow5OrderedBlock,
     Pow5OrderedBlockSource,
 )
+from tests.support.private_attributes import (
+    private_test_attribute,
+    set_private_test_attribute,
+)
+
+
+def _source_integer(
+    source: Pow5OrderedBlockSource, name: Literal["_exponent", "_width", "_value"]
+) -> int:
+    return require_integer(private_test_attribute(source, name), name, 0)
+
+
+def _source_trace(source: Pow5OrderedBlockSource) -> traces.Pow5SpatialTrace:
+    trace = private_test_attribute(source, "_spatial_trace")
+    assert isinstance(trace, traces.Pow5SpatialTrace)
+    return trace
+
+
+def _macro(source: Pow5OrderedBlockSource) -> bands.OrderedSpatialBand | None:
+    action = private_test_attribute(source, "_macro")
+    assert action is None or isinstance(action, bands.OrderedSpatialBand)
+    return action
+
+
+def _band_key(value: object) -> bands.BandKey:
+    assert is_exact_integer_tuple(value) and len(value) == 4
+    inlet, width, below, span = value
+    return inlet, width, below, span
+
+
+def _raw_keys(trace: traces.Pow5SpatialTrace) -> tuple[bands.BandKey, ...]:
+    memo = object_mapping(private_test_attribute(trace, "_memo"))
+    assert memo is not None
+    return tuple(_band_key(key) for key in memo)
+
+
+def _capture_trace_leaf() -> Callable[[int, int, int, int], tuple[int, ...]]:
+    leaf = private_test_attribute(traces, "_trace_leaf")
+    assert callable(leaf)
+
+    def run(inlet: int, width: int, below: int, span: int) -> tuple[int, ...]:
+        output: object = leaf(inlet, width, below, span)
+        assert is_exact_integer_tuple(output)
+        return output
+
+    return run
+
+
+def _action_key(raw: bands.BandKey) -> bands.BandKey:
+    key = private_test_attribute(bands, "_action_key")
+    assert callable(key)
+    return _band_key(key(raw))
+
+
+def _ignore_charge(*_values: int) -> None:
+    pass
 
 
 def _packed(value: int) -> int:
@@ -86,11 +149,13 @@ def test_nonterminal_child_hit_under_changed_parent(
     lower = prior.root.children[0]
     assert lower.children is not None
     protected = {child.key for child in lower.children}
-    leaf = traces._trace_leaf
-    join = bands._join
+    leaf = _capture_trace_leaf()
+    join = private_test_attribute(bands, "_join")
+    assert callable(join)
     hits: list[bands.BandKey] = []
 
-    def checked_leaf(*key: int) -> tuple[int, ...]:
+    def checked_leaf(inlet: int, width: int, below: int, span: int) -> tuple[int, ...]:
+        key = inlet, width, below, span
         assert key not in protected, "child leaf dispatched on a whole macro hit"
         return leaf(*key)
 
@@ -99,7 +164,9 @@ def test_nonterminal_child_hit_under_changed_parent(
     ) -> bands.SpatialBand:
         assert key != lower.key, "complete nonterminal child reconstructed"
         hits.append(key)
-        return join(key, low, high)
+        result: object = join(key, low, high)
+        assert isinstance(result, bands.SpatialBand)
+        return result
 
     monkeypatch.setattr(traces, "_trace_leaf", checked_leaf)
     monkeypatch.setattr(bands, "_join", checked_join)
@@ -117,23 +184,24 @@ def test_raw_trace_retains_whole_nonterminal_for_promotion(
     ledger = ResourceLedger()
     with traces.Pow5SpatialTrace(ledger, ordered_cache=True) as trace:
         trace.issue(_packed(source), 32, 4)
-        retained = {key for key in trace._memo if key[1] > 16}
+        retained = {key for key in _raw_keys(trace) if key[1] > 16}
         assert len(retained) == 1
         assert trace.has_ordered_hit(_packed(following), 32, 4, None)
-        original = traces._trace_leaf
+        original = _capture_trace_leaf()
         protected = next(iter(retained))
         # The retained lower parent must be promoted, not recursively opened.
         protected_inlet, length, _, span = protected
         half = length // 2
         low_key = (protected_inlet & ((1 << (24 * half)) - 1), half, 0, span)
 
-        def checked(*key: int) -> tuple[int, ...]:
+        def checked(inlet: int, width: int, below: int, span: int) -> tuple[int, ...]:
+            key = inlet, width, below, span
             assert key != low_key, "promoted nonterminal reopened a leaf"
             return original(*key)
 
         monkeypatch.setattr(traces, "_trace_leaf", checked)
         response = trace.issue_ordered(_packed(following), 32, 4, None)
-        assert bands._action_key(protected) in dict(response.cache)
+        assert _action_key(protected) in dict(response.cache)
         _check(response, following, 4)
     assert ledger.nodes == ledger.entries == 0
 
@@ -144,13 +212,15 @@ def test_live_source_promotes_before_physical_dispatch(
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_SPATIAL_MACRO", "1")
     ledger = ResourceLedger(max_nodes=10000)
     with Pow5OrderedBlockSource(ledger, spatial=True) as source:
-        while source._exponent < 8:
+        while _source_integer(source, "_exponent") < 8:
             source.next_block(1, 100)
-        assert source._spatial_trace is not None and source._spatial_value
+        assert private_test_attribute(source, "_spatial_value") is True
         # Warm a completed response at the exact authenticated physical inlet.
-        assert source._value == _packed(5**8)
-        source._spatial_trace.issue(source._value, source._width, 4)
-        before = source._block
+        assert _source_integer(source, "_value") == _packed(5**8)
+        _source_trace(source).issue(
+            _source_integer(source, "_value"), _source_integer(source, "_width"), 4
+        )
+        before = private_test_attribute(source, "_block")
 
         def forbidden(*_args: object, **_kwargs: object) -> None:
             pytest.fail("live source dispatched an already completed physical tile")
@@ -162,11 +232,14 @@ def test_live_source_promotes_before_physical_dispatch(
             block = source.next_block(4, 100)
             word = "".join(str(5**t) for t in range(9, 13))
             assert block.product == _literal(word)
-            assert source._macro is not None and source._word is None
-            assert source._value == _packed(5**12)
+            assert (
+                _macro(source) is not None
+                and private_test_attribute(source, "_word") is None
+            )
+            assert _source_integer(source, "_value") == _packed(5**12)
             for i in range(len(word) + 1):
                 assert block.prefix(i) == _literal(word[:i])
-            assert before is not None
+            assert isinstance(before, Pow5OrderedBlock)
             with pytest.raises(ValueError, match="stale"):
                 _ = before.product
         next_block = source.next_block(1, 100)
@@ -181,12 +254,13 @@ def test_macro_promotion_refusal_preserves_exact_terminal(
     # The original raw trace owns 22 entries; no extra candidate entries fit.
     ledger = ResourceLedger(max_nodes=10000, max_cache_entries=22)
     with Pow5OrderedBlockSource(ledger, spatial=True) as source:
-        while source._exponent < 8:
+        while _source_integer(source, "_exponent") < 8:
             source.next_block(1, 100)
-        assert source._spatial_trace is not None
-        source._spatial_trace.issue(source._value, source._width, 4)
+        _source_trace(source).issue(
+            _source_integer(source, "_value"), _source_integer(source, "_width"), 4
+        )
         block = source.next_block(4, 100)
-        assert source._macro is None
+        assert _macro(source) is None
         assert block.product == _literal("".join(str(5**t) for t in range(9, 13)))
     assert ledger.nodes == ledger.entries == 0
 
@@ -201,7 +275,7 @@ def test_completed_parent_is_probed_before_reopening_dyadic_children(
     count = 512
     key = (q % (5 << 128), 128)
     assert ((q >> 256) % (5 << 128), 128) == key
-    calls = []
+    calls: list[tuple[int, int]] = []
     period = matrices.dyadic_band_period
 
     def checked(value: int, rows: int, width: int, odd: int) -> int:
@@ -210,7 +284,7 @@ def test_completed_parent_is_probed_before_reopening_dyadic_children(
 
     monkeypatch.setattr(matrices, "dyadic_band_period", checked)
     got = matrices.compile_dyadic_ordered_band(
-        q, count, 1, lambda *_: None, use_memo=True, reuse_completed=True
+        q, count, 1, _ignore_charge, use_memo=True, reuse_completed=True
     )
     assert got == _literal("".join(str((q >> i) % 10) for i in range(count)))
     assert calls.count(key) == 1
@@ -226,7 +300,7 @@ def test_repeated_eight_row_admission_precedes_wordram_table(
 
     monkeypatch.setattr(dyadic_eight_rows, "eight_row_interval", forbidden)
     assert matrices.compile_dyadic_ordered_band(
-        0, 8, 1, lambda *_: None, use_memo=True
+        0, 8, 1, _ignore_charge, use_memo=True
     ) == _literal("0" * 8)
 
 
@@ -235,9 +309,12 @@ def test_raw_macro_binding_refuses_mutated_memo() -> None:
     source = 12345678901234567890123456789012
     with traces.Pow5SpatialTrace(ledger, ordered_cache=True) as trace:
         trace.issue(_packed(source), 32, 4)
-        key = next(iter(trace._memo))
-        trace._memo[key] = (0,) * 4
-        trace._key = None
+        key = _raw_keys(trace)[0]
+        memo = private_test_attribute(trace, "_memo")
+        overwrite = private_test_attribute(memo, "__setitem__")
+        assert callable(overwrite)
+        overwrite(key, (0,) * 4)
+        set_private_test_attribute(trace, "_key", None)
         with pytest.raises(ValueError, match="macro binding"):
             trace.issue_ordered(_packed(source), 32, 4, None)
     assert ledger.nodes == ledger.entries == 0
@@ -249,14 +326,20 @@ def test_macro_publication_replaces_the_prior_word_binding(
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_SPATIAL_MACRO", "1")
     ledger = ResourceLedger(max_nodes=10000)
     with Pow5OrderedBlockSource(ledger, spatial=True) as source:
-        while source._exponent < 9:
+        while _source_integer(source, "_exponent") < 9:
             source.next_block(1, 100)
-        assert source._word_binding is not None
-        assert source._spatial_trace is not None
-        value, width, exponent = source._value, source._width, source._exponent
-        source._spatial_trace.issue(value, width, 4)
+        assert private_test_attribute(source, "_word_binding") is not None
+        value, width, exponent = (
+            _source_integer(source, "_value"),
+            _source_integer(source, "_width"),
+            _source_integer(source, "_exponent"),
+        )
+        _source_trace(source).issue(value, width, 4)
         block = source.next_block(4, 100)
-        assert source._macro is not None and source._word_binding is None
+        assert (
+            _macro(source) is not None
+            and private_test_attribute(source, "_word_binding") is None
+        )
         assert block.product == _literal(
             "".join(str(5**t) for t in range(exponent + 1, exponent + 5))
         )
@@ -282,24 +365,29 @@ def test_macro_binding_rejects_recycled_ids_and_changed_children(
     )
 
     # Simulate recycled object addresses throughout publication and lookup.
-    monkeypatch.setattr(ordered_blocks, "id", lambda _value: 1, raising=False)
+    def recycled_id(_value: object) -> int:
+        return 1
+
+    monkeypatch.setattr(ordered_blocks, "id", recycled_id, raising=False)
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_SPATIAL_MACRO", "1")
     ledger = ResourceLedger(max_nodes=100000)
     with Pow5OrderedBlockSource(ledger, spatial=True) as source:
-        while source._exponent < 20:
+        while _source_integer(source, "_exponent") < 20:
             source.next_block(1, 100)
-        assert source._spatial_trace is not None
-        inlet, width = source._value, source._width
-        source._spatial_trace.issue(inlet, width, 4)
+        inlet, width = (
+            _source_integer(source, "_value"),
+            _source_integer(source, "_width"),
+        )
+        _source_trace(source).issue(inlet, width, 4)
         block = source.next_block(4, 100)
-        macro = source._macro
+        macro = _macro(source)
         assert macro is not None
         root = macro.root
         independent = bands.compile_ordered_spatial_band(inlet, width, 4, None)
         children = independent.root.children
         assert children is not None
         changed = root._replace(children=(children[1], children[0]))
-        source._macro = macro._replace(root=changed)
+        set_private_test_attribute(source, "_macro", macro._replace(root=changed))
         with pytest.raises(ValueError, match="macro source binding changed"):
             block.segment(1, 2)
     assert ledger.nodes == ledger.entries == 0
@@ -311,9 +399,10 @@ def test_ordered_macro_builds_each_complete_leaf_key_once(
     monkeypatch.delenv("NUMBER_COMPILER_ENABLE_CF_CONTINUANT", raising=False)
     source = 11111111111111111111111111111111
     seen: set[tuple[int, ...]] = set()
-    leaf = traces._trace_leaf
+    leaf = _capture_trace_leaf()
 
-    def checked(*key: int) -> tuple[int, ...]:
+    def checked(inlet: int, width: int, below: int, span: int) -> tuple[int, ...]:
+        key = inlet, width, below, span
         assert key not in seen
         seen.add(key)
         return leaf(*key)
@@ -341,7 +430,7 @@ def test_fused_spatial_leaf_matches_literal_and_whole_hit(
         )
         return
     run_native: Callable[..., object] = native
-    calls = []
+    calls: list[tuple[object, ...]] = []
 
     class Module:
         @staticmethod
@@ -380,7 +469,7 @@ def test_lower_halo_quotient_preserves_each_incoming_carry() -> None:
                     int(d) << (24 * i)
                     for i, d in enumerate(f"{lower:0{below}d}"[::-1][:below])
                 )
-                action = bands._action_key((packed, 1, below, span))
+                action = _action_key((packed, 1, below, span))
                 carries = tuple(
                     (5**tick * lower) // 10**below for tick in range(1, span + 1)
                 )
@@ -407,13 +496,18 @@ def test_live_wide_macro_successor_uses_authenticated_packed_source(
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_SPATIAL_MACRO", "1")
     ledger = ResourceLedger(max_nodes=1_000_000)
     with Pow5OrderedBlockSource(ledger, spatial=True) as source:
-        while source._width < 32:
+        while _source_integer(source, "_width") < 32:
             source.next_block(1, 200)
-        assert source._spatial_trace is not None and source._spatial_value
-        source._spatial_trace.issue(source._value, source._width, 4)
+        assert private_test_attribute(source, "_spatial_value") is True
+        _source_trace(source).issue(
+            _source_integer(source, "_value"), _source_integer(source, "_width"), 4
+        )
         source.next_block(4, 1000)
-        assert source._width == 35 and source._exponent == 49
-        assert source._macro is not None
+        assert (
+            _source_integer(source, "_width") == 35
+            and _source_integer(source, "_exponent") == 49
+        )
+        assert _macro(source) is not None
 
         def forbidden(*_args: object, **_kwargs: object) -> None:
             pytest.fail("wide packed successor fell back to physical rows")
@@ -423,8 +517,10 @@ def test_live_wide_macro_successor_uses_authenticated_packed_source(
             guard.setattr(Pow5OrderedBlockSource, "_geometric_rows", forbidden)
             block = source.next_block(4, 1000)
             assert block.product == _literal("".join(str(5**n) for n in range(50, 54)))
-            assert source._macro is not None and source._spatial_value
-            assert source._value == _packed(5**53)
+            assert _macro(source) is not None and private_test_attribute(
+                source, "_spatial_value"
+            )
+            assert _source_integer(source, "_value") == _packed(5**53)
     assert ledger.nodes == ledger.entries == 0
 
 
@@ -434,15 +530,19 @@ def test_live_wide_macro_budget_refusal_falls_back_exactly(
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_SPATIAL_MACRO", "1")
     ledger = ResourceLedger(max_nodes=1_000_000)
     with Pow5OrderedBlockSource(ledger, spatial=True) as source:
-        while source._width < 32:
+        while _source_integer(source, "_width") < 32:
             source.next_block(1, 200)
-        assert source._spatial_trace is not None
-        source._spatial_trace.issue(source._value, source._width, 4)
+        _source_trace(source).issue(
+            _source_integer(source, "_value"), _source_integer(source, "_width"), 4
+        )
         source.next_block(4, 1000)
         ledger.max_cache_entries = ledger.entries
         block = source.next_block(4, 1000)
         assert block.product == _literal("".join(str(5**n) for n in range(50, 54)))
-        assert not source._spatial_value and source._macro is None
+        assert (
+            not private_test_attribute(source, "_spatial_value")
+            and _macro(source) is None
+        )
     assert ledger.nodes == ledger.entries == 0
 
 
@@ -452,18 +552,22 @@ def test_cold_settled_source_enters_wide_macro_without_preissued_response(
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_SPATIAL_MACRO", "1")
     ledger = ResourceLedger(max_nodes=1_000_000)
     with Pow5OrderedBlockSource(ledger, spatial=True) as source:
-        while source._width < 26:
+        while _source_integer(source, "_width") < 26:
             source.next_block(1, 200)
-        assert source._macro is None
+        assert _macro(source) is None
         for width_threshold in (26, 33):
-            while source._width < width_threshold:
+            while _source_integer(source, "_width") < width_threshold:
                 source.next_block(4, 1000)
-            first = source._exponent + 1
+            first = _source_integer(source, "_exponent") + 1
             block = source.next_block(4, 1000)
             assert block.product == _literal(
                 "".join(str(5**n) for n in range(first, first + 4))
             )
-            assert source._macro is not None
-        assert source._macro is not None and source._spatial_value
-        assert source._value == _packed(5**source._exponent)
+            assert _macro(source) is not None
+        assert _macro(source) is not None and private_test_attribute(
+            source, "_spatial_value"
+        )
+        assert _source_integer(source, "_value") == _packed(
+            5 ** _source_integer(source, "_exponent")
+        )
     assert ledger.nodes == ledger.entries == 0
