@@ -1,0 +1,196 @@
+"""Physical-zero and source-owner controls for the bounded carry window."""
+
+from collections import Counter
+from contextlib import closing
+from unittest.mock import patch
+
+import pytest
+
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.sequences.prime.balanced_count import load_kernel
+from number_compiler.sequences.prime.ordered_hex_carry import PrimeHexCarry
+
+
+def _literal(prime: int, histogram: tuple[int, ...]) -> tuple[int, ...]:
+    digits = "".join(format(d, "x") * histogram[d] for d in range(1, 16))
+    swapped = digits.translate(str.maketrans("1b", "b1"))
+    counts = Counter(format(prime * int(swapped, 16), "x"))
+    return tuple(counts[format(d, "x")] for d in range(16))
+
+
+def _matrix(word: str) -> tuple[int, int, int, int]:
+    a, b, c, d = 1, 0, 0, 1
+    for x in word:
+        a, b, c, d = (a * int(x, 16) + b) % 25, a, (c * int(x, 16) + d) % 25, c
+    return a, b, c, d
+
+
+def test_p17_p257_require_the_physical_zero_lane() -> None:
+    kernel = load_kernel()
+    if kernel is None or not hasattr(kernel, "hex_window"):
+        pytest.skip("optional native window unavailable")
+    histogram: tuple[int, ...] = (0, 1) + (0,) * 14
+    outputs: list[tuple[tuple[int, ...], tuple[tuple[int, int, int, int], ...]]] = []
+    for prime, words in ((17, ("11", "bb")), (257, ("101", "b0b"))):
+        assert (format(prime, "x"), format(prime * 11, "x")) == words
+        observed, work, bits = kernel.hex_window((prime,), histogram, 10_000)
+        assert observed is not None
+        assert observed == _literal(prime, histogram)
+        assert (work, bits) == (2, prime.bit_length())
+        outputs.append((observed, tuple(_matrix(word) for word in words)))
+    assert outputs[0][0][1:] == outputs[1][0][1:]
+    assert outputs[0][0][0] == 0 and outputs[1][0][0] == 1
+    assert outputs[0][1] != outputs[1][1]
+
+
+def test_window_composes_exact_widths_and_rejects_bad_factors() -> None:
+    kernel = load_kernel()
+    if kernel is None or not hasattr(kernel, "hex_window"):
+        pytest.skip("optional native window unavailable")
+    histogram: tuple[int, ...] = (0, 1) + (0,) * 14
+    factors = (17, 257, 61, 241)
+    expected_work = expected_bits = 0
+    for prime in factors:
+        width = sum(histogram)
+        expected_work += width + 1
+        expected_bits += width * prime.bit_length()
+        histogram = _literal(prime, histogram)
+    output, work, bits = kernel.hex_window(factors, (0, 1) + (0,) * 14, 10_000)
+    assert (output, work, bits) == (histogram, expected_work, expected_bits)
+    assert kernel.hex_window((17, 257), (0, 1) + (0,) * 14, 2) == (None, 2, 5)
+    for bad_factors in ((3,), (True,), (), (7,) * 65):
+        with pytest.raises((ValueError, OverflowError, NotImplementedError)):
+            kernel.hex_window(bad_factors, (0, 1) + (0,) * 14, 10_000)
+
+
+def _source(*, window: bool = False) -> PrimeHexCarry:
+    return PrimeHexCarry(
+        max_states=131_072,
+        max_work=10_000_000,
+        max_stages=4096,
+        paired=True,
+        native_window=window,
+    )
+
+
+class _LiteralWindow:
+    def __init__(self, *, inflate: bool = False) -> None:
+        self.inflate = inflate
+
+    def hex_window(
+        self, factors: tuple[int, ...], histogram: tuple[int, ...], allowance: int
+    ) -> tuple[tuple[int, ...] | None, int, int]:
+        if self.inflate:
+            return None, 0, 0
+        work = bits = 0
+        for prime in factors:
+            width = sum(histogram)
+            if work + width + 1 > allowance:
+                return None, work, bits
+            work += width + 1
+            bits += width * prime.bit_length()
+            histogram = _literal(prime, histogram)
+        return histogram, work, bits
+
+
+def test_live_dispatch_and_postcomputation_budget_rollback() -> None:
+    with patch(
+        "number_compiler.sequences.prime.balanced_count.load_kernel",
+        return_value=_LiteralWindow(),
+    ):
+        with closing(_source(window=True)) as candidate, closing(_source()) as baseline:
+            assert candidate.read(128) == baseline.read(128)
+            assert candidate.native_window_steps == 128
+            assert candidate.native_window_batches == 2
+    with patch(
+        "number_compiler.sequences.prime.balanced_count.load_kernel",
+        return_value=_LiteralWindow(inflate=True),
+    ):
+        with closing(_source(window=True)) as candidate:
+            first = candidate.read(0)
+            with pytest.raises(ValueError, match="work budget"):
+                candidate.read(128)
+            assert candidate.read(0) is first
+            assert candidate.native_window_batches == candidate.native_window_steps == 0
+
+
+def test_window_refusal_and_scratch_denial_descend_exactly() -> None:
+    class RefusedWindow:
+        def hex_window(self, *_args: object) -> None:
+            raise NotImplementedError
+
+    with patch(
+        "number_compiler.sequences.prime.balanced_count.load_kernel",
+        return_value=RefusedWindow(),
+    ):
+        with closing(_source(window=True)) as candidate, closing(_source()) as baseline:
+            assert candidate.read(128) == baseline.read(128)
+            assert candidate.native_window_batches == candidate.native_window_steps == 0
+    with patch(
+        "number_compiler.sequences.prime.balanced_count.load_kernel",
+        return_value=_LiteralWindow(),
+    ):
+        with closing(_source(window=True)) as candidate, closing(_source()) as baseline:
+            expected = baseline.read(128)
+            reserve = ResourceLedger.reserve
+            outer = False
+
+            def deny_extra(
+                ledger: ResourceLedger, owner: int, entries: int = 0, nodes: int = 0
+            ) -> None:
+                nonlocal outer
+                if nodes == 64:
+                    if outer:
+                        raise BlockContextBudgetExceeded("test scratch denial")
+                    outer = True
+                reserve(ledger, owner, entries=entries, nodes=nodes)
+
+            with patch.object(
+                ResourceLedger, "reserve", autospec=True, side_effect=deny_extra
+            ):
+                assert candidate.read(128) == expected
+            assert candidate.native_window_batches == candidate.native_window_steps == 0
+
+
+def test_live_window_and_exact_portable_fallback() -> None:
+    kernel = load_kernel()
+    with closing(_source()) as baseline, closing(_source(window=True)) as candidate:
+        for index in (0, 128, 511):
+            assert candidate.read(index) == baseline.read(index)
+        expected_steps = (
+            509 if kernel is not None and hasattr(kernel, "hex_window") else 0
+        )
+        assert candidate.native_window_steps == expected_steps
+        assert candidate.native_window_batches == (8 if expected_steps else 0)
+    with patch(
+        "number_compiler.sequences.prime.balanced_count.load_kernel", return_value=None
+    ):
+        with closing(_source(window=True)) as candidate, closing(_source()) as baseline:
+            assert candidate.read(128) == baseline.read(128)
+            assert candidate.native_window_steps == 0
+
+
+def test_budget_or_final_row_failure_does_not_publish_window() -> None:
+    with closing(_source(window=True)) as source:
+        first = source.read(0)
+        with patch(
+            "number_compiler.sequences.prime.ordered_hex_carry._paired_row",
+            side_effect=InterruptedError,
+        ):
+            with pytest.raises(InterruptedError):
+                source.read(128)
+        assert source.read(0) is first
+        assert source.native_window_batches == source.native_window_steps == 0
+    with closing(
+        PrimeHexCarry(
+            max_states=131_072,
+            max_work=1,
+            max_stages=4096,
+            paired=True,
+            native_window=True,
+        )
+    ) as source:
+        with pytest.raises(ValueError, match="work budget"):
+            source.read(128)
+        assert source.native_window_batches == source.native_window_steps == 0

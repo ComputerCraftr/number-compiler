@@ -25,6 +25,10 @@ _MAX_U64 = (1 << 64) - 1
 
 
 class _Kernel(Protocol):
+    def hex_window(
+        self, factors: tuple[int, ...], histogram: tuple[int, ...], allowance: int
+    ) -> tuple[tuple[int, ...] | None, int, int]: ...
+
     def hex_histogram(
         self, factor: int, histogram: tuple[int, ...]
     ) -> tuple[int, ...]: ...

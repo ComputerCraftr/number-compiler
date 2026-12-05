@@ -1045,6 +1045,11 @@ digit populations and constructs the ordered products at the requested row.
 The experimental `paired-native` mode uses a bounded native histogram step
 when the extension and supported word sizes are available, otherwise it uses
 the same portable step. `native_histogram_steps` counts native calls.
+The experimental `paired-window` mode composes bounded source-issued prime
+windows in native code when available; otherwise it follows the same exact
+histogram fallback. It still acquires each prime and builds one transfer per
+factor; batching reduces Python/native crossings. Its window counters report
+admitted batches and factors, not an unopened interval or a temporal jump.
 The explicit `paired` mode powers repeated emits once both carries are
 fixed and lifts a pair modulo 25 only when its actual digits agree modulo
 5. Other pairs use exact separate products. Work counters count carry

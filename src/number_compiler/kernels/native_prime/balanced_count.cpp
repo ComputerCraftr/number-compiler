@@ -404,6 +404,7 @@ PyObject* count(PyObject*,PyObject* args) {
         m.cache_writes,m.cache_replacements,m.shared_pair_probes,m.residual_probes,m.partial_hits,
         m.cache_discards,s->terminals.rows(),int(segment));
 }
+#include "hex_window.hpp"
 // One already-authenticated physical multiplier and its current histogram.
 // The caller charges the complete row before this bounded stack-only action.
 PyObject* hex_histogram(PyObject*, PyObject* args) {
@@ -475,6 +476,7 @@ PyMethodDef methods[]={{"create",create,METH_VARARGS,"Create a request-owned pro
     {"wheel_band",wheel_band_packet,METH_VARARGS,"Whole bounded reciprocal wheel band."},
     {"hermite_band",hermite_band_packet,METH_VARARGS,"Selected carry-Hermite band contraction."},
     {"hex_histogram",hex_histogram,METH_VARARGS,"One bounded swapped hexadecimal histogram."},
+    {"hex_window",hex_window::packet,METH_VARARGS,"Finite guarded hexadecimal carry window."},
     {nullptr,nullptr,0,nullptr}};
 PyModuleDef module={PyModuleDef_HEAD_INIT,"_prime_count",nullptr,-1,methods};
 } // namespace

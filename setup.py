@@ -114,6 +114,7 @@ if "_prime_count" in requested:
             sources=["src/number_compiler/kernels/native_prime/balanced_count.cpp"],
             depends=[
                 "src/number_compiler/kernels/native_prime/wordram_band.hpp",
+                "src/number_compiler/kernels/native_prime/hex_window.hpp",
                 shared_hash,
             ],
             define_macros=[("PY_SSIZE_T_CLEAN", None)],

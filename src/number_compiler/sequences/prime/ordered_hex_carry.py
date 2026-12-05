@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from math import lcm
 
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.fields.ordered_matrix import (
     MatrixEntries,
     multiply_entries,
@@ -307,16 +308,26 @@ class PrimeHexCarry:
         max_stages: int,
         paired: bool,
         native_histogram: bool = False,
+        native_window: bool = False,
     ) -> None:
         self._rank = CoprimeRankDAG((2,), max_states=max_states, max_work=max_work)
         self._max_stages = max_stages
         self._paired = paired
-        self._native_requested = native_histogram
+        self._native_requested = native_histogram or native_window
+        self._native_window_requested = native_window
         self._native_checked = False
         self._native_step: Callable[[int, tuple[int, ...]], tuple[int, ...]] | None = (
             None
         )
+        self._native_window_step: (
+            Callable[
+                [tuple[int, ...], tuple[int, ...], int],
+                tuple[tuple[int, ...] | None, int, int],
+            ]
+            | None
+        ) = None
         self.native_histogram_steps = 0
+        self.native_window_batches = self.native_window_steps = 0
         self._source = self._rank.factor_source_identity()
         self._scratch = self._rank.ledger.register("prime-hex-carry", "temporary_work")
         self._retained = self._rank.ledger.register(
@@ -366,28 +377,102 @@ class PrimeHexCarry:
 
     def _read_projected_prefix(self, index: int) -> HexCarryRow:
         skipped = index - self._index - 1
+        batches = window_steps = 0
         with self._rank.ledger.reservation(self._scratch, nodes=64):
             counts = Counter("2" if self._row is None else self._row.swapped)
             histogram = tuple(counts[digit] for digit in _HEX)
-            for cursor in range(self._index + 1, index):
-                prime = self._factor_at(cursor + 3)
+            cursor = self._index + 1
+            if self._native_window_requested:
+                self._load_native()
+            while cursor < index:
                 width = sum(histogram)
+                attempt = self._try_window(cursor, index, histogram, width)
+                if attempt is not None:
+                    histogram, size = attempt
+                    batches += 1
+                    window_steps += size
+                    cursor += size
+                    continue
+                prime = self._factor_at(cursor + 3)
                 self._rank.charge_many(width + 1, width * prime.bit_length())
                 histogram = self._advance_histogram(prime, histogram, width)
+                cursor += 1
         prime = self._factor_at(index + 3)
         row = self._consume_row(index, prime, sum(histogram), histogram, _paired_row)
         self.histogram_only_steps += skipped
+        self.native_window_batches += batches
+        self.native_window_steps += window_steps
         return row
 
-    def _advance_histogram(
-        self, prime: int, histogram: tuple[int, ...], width: int
-    ) -> tuple[int, ...]:
+    def _try_window(
+        self, cursor: int, index: int, histogram: tuple[int, ...], width: int
+    ) -> tuple[tuple[int, ...], int] | None:
+        native = self._native_window_step
+        if native is None or width > 1 << 40:
+            return None
+        ledger = self._rank.ledger
+        if (
+            self._rank.max_states is not None
+            and ledger.nodes + 64 > self._rank.max_states
+        ):
+            return None
+        try:
+            ledger.reserve(self._scratch, nodes=64)
+        except BlockContextBudgetExceeded:
+            return None
+        try:
+            end = min(index, cursor + 64)
+            factors = tuple(self._factor_at(i + 3) for i in range(cursor, end))
+            if not self._rank.is_current_factor_source(self._source):
+                raise ValueError("hexadecimal carry source changed")
+            maximum = self._rank.max_work
+            allowance = (
+                (1 << 64) - 1
+                if maximum is None
+                else min((1 << 64) - 1, maximum - self._rank.work)
+            )
+            try:
+                projected, work, bit_work = native(factors, histogram, allowance)
+            except NotImplementedError:
+                return None
+            if (
+                type(work) is not int
+                or not 0 <= work <= allowance
+                or type(bit_work) is not int
+                or bit_work < 0
+            ):
+                raise ValueError("invalid native hexadecimal window response")
+            self._rank.charge_many(work, bit_work)
+            if projected is None:
+                raise ValueError("prime work budget exceeded (--max-prime-work)")
+            if (
+                type(projected) is not tuple
+                or len(projected) != 16
+                or any(type(x) is not int or x < 0 for x in projected)
+                or work < len(factors)
+            ):
+                raise ValueError("invalid native hexadecimal window response")
+            return projected, len(factors)
+        finally:
+            ledger.release(self._scratch, nodes=64)
+
+    def _load_native(self) -> None:
         if self._native_requested and not self._native_checked:
             from number_compiler.sequences.prime.balanced_count import load_kernel
 
             kernel = load_kernel()
             self._native_step = getattr(kernel, "hex_histogram", None)
+            self._native_window_step = (
+                getattr(kernel, "hex_window", None)
+                if self._native_window_requested
+                else None
+            )
             self._native_checked = True
+
+    def _advance_histogram(
+        self, prime: int, histogram: tuple[int, ...], width: int
+    ) -> tuple[int, ...]:
+        self._load_native()
         if self._native_step is not None and prime <= 0x7FFFFFFF and width <= 1 << 55:
             result = self._native_step(prime, histogram)
             self.native_histogram_steps += 1
