@@ -329,8 +329,9 @@ def test_merged_release_is_bound_to_partition_results_and_guard(
     content["steps"] = [guard, sealed]
     manifest.write_text(json.dumps(content))
     assert validate_parallel_release(junit, root, require_acceptance=True)["tests"] == 2
+    original_summary = summary_path.read_bytes()
     summary["mark"] = ""
-    pytest_plan.write_json(summary_path, summary)
+    summary_path.write_text(json.dumps(summary))
     forged = {
         "name": "all-evidence",
         "outcome": "validated",
@@ -340,10 +341,10 @@ def test_merged_release_is_bound_to_partition_results_and_guard(
     manifest.write_text(json.dumps(content))
     with pytest.raises(ValueError, match="completion summary"):
         validate_parallel_release(junit, root, require_acceptance=True)
-    summary["mark"] = RELEASE_MARK
-    pytest_plan.write_json(summary_path, summary)
+    summary_path.write_bytes(original_summary)
     content["steps"] = [guard, sealed]
     manifest.write_text(json.dumps(content))
+    assert validate_parallel_release(junit, root, require_acceptance=True)["tests"] == 2
     with pytest.raises(ValueError, match="unfiltered serial"):
         validate_serial_release(junit, root, require_acceptance=True)
     content["steps"] = [guard, guard, sealed]
