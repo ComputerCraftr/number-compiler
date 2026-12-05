@@ -134,7 +134,7 @@ def _automatic_cases() -> tuple[tuple[int, int, int, bool], ...]:
         minimum, maximum, bits = (
             (1024, 4096, 32768) if host.machine == "arm64" else (512, 1024, 8192)
         )
-        cases = (
+        cases: tuple[tuple[int, int, int, bool], ...] = (
             (73, minimum - 1, bits, False),
             (120, minimum, bits, True),
             (196, maximum, bits, True),
