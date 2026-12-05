@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, NamedTuple
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.metric_keys import comma as keys
 from number_compiler.sequences.comma.cycle_entry_readout import CycleEntryCut
-from number_compiler.sequences.comma.decimal_collar import _DECIMAL_ASCII
+from number_compiler.sequences.comma.decimal_collar import DECIMAL_ASCII
 from number_compiler.sequences.comma.native_tile_receiver import NativeTileReceiver
 from number_compiler.sequences.comma.rational_entry_readout import (
     MAX_RATIONAL_BAND_DIGITS,
@@ -111,9 +111,7 @@ class PackedEntryBand(NamedTuple):
         return b"".join(blocks)
 
     def render(self) -> str:
-        return (
-            self.read(0, self.top + 1)[::-1].translate(_DECIMAL_ASCII).decode("ascii")
-        )
+        return self.read(0, self.top + 1)[::-1].translate(DECIMAL_ASCII).decode("ascii")
 
     def stream(self, charge: Charge) -> Generator[int, None, None]:
         for at, end, part in self._pieces():

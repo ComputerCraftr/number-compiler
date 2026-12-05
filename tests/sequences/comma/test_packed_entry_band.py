@@ -75,8 +75,10 @@ def test_entry_band_requires_one_source_and_unchanged_phase_and_seam() -> None:
         assert owner.digit(16) == 9
         band = private_test_attribute(owner, "_entry_band")
         assert isinstance(band, PackedEntryBand) and band.carry == -1
+        issue = private_test_attribute(foreign, "_issued_entry_band")
+        assert callable(issue)
         with pytest.raises(PermissionError, match="foreign Entry source"):
-            foreign._issued_entry_band(band.source)
+            issue(band.source)
         set_private_test_attribute(foreign, "_entry_band", band)
         with pytest.raises(PermissionError, match="foreign Entry source"):
             foreign.digit(16)
