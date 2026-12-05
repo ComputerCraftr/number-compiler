@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from itertools import product
 from random import Random
 
 import pytest
@@ -27,17 +28,12 @@ def test_masks_keep_each_center_digit_correlated() -> None:
     random = Random(1764)
     for _ in range(2500):
         masks = tuple(random.randrange(1, 1024) for _ in range(3))
+        supports = tuple(
+            tuple(digit for digit in range(10) if mask & (1 << digit)) for mask in masks
+        )
         expected = 0
-        for left in range(10):
-            for center in range(10):
-                for right in range(10):
-                    if all(
-                        mask & (1 << digit)
-                        for mask, digit in zip(
-                            masks, (left, center, right), strict=True
-                        )
-                    ):
-                        expected |= 1 << _literal_g(left, center, right)
+        for left, center, right in product(*supports):
+            expected |= 1 << _literal_g(left, center, right)
         assert action(*masks) == expected
 
 
