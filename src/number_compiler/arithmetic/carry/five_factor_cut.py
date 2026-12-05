@@ -6,8 +6,9 @@ from __future__ import annotations
 def _five_factor(exponent: int, depth: int) -> tuple[int, int, int]:
     """Factor out the guaranteed common 5-primary part before powering."""
     cancelled = min(exponent, depth)
-    scale = 5**cancelled
-    ring = (1 << depth) * 5 ** (depth - cancelled)
+    scale: int = 5**cancelled
+    five_primary: int = 5 ** (depth - cancelled)
+    ring = (1 << depth) * five_primary
     remaining = exponent - cancelled
     if cancelled == depth:
         remaining %= 1 << max(0, depth - 2)  # 5 has order 2^(depth-2) for depth >= 2.
