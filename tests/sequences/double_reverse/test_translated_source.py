@@ -18,12 +18,20 @@ from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
 from number_compiler.sequences.double_reverse.source_adapter import (
     DoubleReverseSourceAdapter,
 )
+from number_compiler.sequences.double_reverse.source_types import DoubleReverseSource
 from number_compiler.sequences.double_reverse.temporal_hashlife import (
     DoubleReverseTemporalHashlife,
 )
 from number_compiler.sequences.double_reverse.temporal_hashlife_borders import (
     growth_ports,
 )
+from tests.support.private_attributes import private_test_attribute
+
+
+def _issued_source(term: DoubleReverseTerm) -> DoubleReverseSource:
+    source = private_test_attribute(term, "_source")
+    assert isinstance(source, DoubleReverseSource)
+    return source
 
 
 def _source(first: str, last: str, choices: list[int]) -> str:
@@ -45,8 +53,8 @@ def test_source_strip_projects_physical_digits_without_temporal_rows(
     expected = str(reverse_multiply_literal(int(source), ticks, 2))
     term = DoubleReverseTerm(int(source), ticks)
     try:
-        assert term._source.translating_phase is not None
-        phase = term._source.translating_phase
+        assert _issued_source(term).translating_phase is not None
+        phase = _issued_source(term).translating_phase
         half = ticks // 2
         left, right = growth_ports(phase, half)
         assert len(expected) == len(source) + left + right
@@ -75,7 +83,7 @@ def test_source_strip_projects_physical_digits_without_temporal_rows(
             "double_reverse_native_dense_word_updates",
         ):
             assert term.resource_ledger.counters[name] == 0
-        assert term._image is None
+        assert term.published_image is None
     finally:
         term.dispose()
 
@@ -105,7 +113,7 @@ def test_guard_refuses_mutated_seam_and_preserves_exact_fallback() -> None:
     altered = source[:75] + "5555" + source[79:]
     term = DoubleReverseTerm(int(altered), 32)
     try:
-        assert term._source.translating_phase is None
+        assert _issued_source(term).translating_phase is None
         expected = str(reverse_multiply_literal(int(altered), 32, 2))
         assert term.digit(60) == int(expected[-61])
         assert "reflected_strip_digit_hits" not in term.resource_ledger.counters
@@ -118,8 +126,8 @@ def test_mutated_issued_source_is_rejected() -> None:
     source = _source("17", "42", [0, 1] * 22)
     term = DoubleReverseTerm(int(source), 32)
     try:
-        assert term._source.translating_phase is not None
-        object.__setattr__(term._source, "translating_phase", 3)
+        assert _issued_source(term).translating_phase is not None
+        object.__setattr__(_issued_source(term), "translating_phase", 3)
         with pytest.raises(ValueError, match="source binding"):
             term.digit(100)
     finally:
@@ -172,7 +180,7 @@ def test_tight_strip_budget_uses_the_existing_exact_fallback() -> None:
         int(source), 32, max_context_nodes=600, max_cache_entries=600
     )
     try:
-        assert term._source.translating_phase is None
+        assert _issued_source(term).translating_phase is None
         assert (
             term.resource_ledger.counters["reflected_strip_guard_budget_refusals"] == 1
         )
@@ -189,7 +197,7 @@ def test_outside_certified_cone_uses_the_existing_exact_fallback() -> None:
     source = _source("17", "42", [index.bit_count() % 2 for index in range(30)])
     term = DoubleReverseTerm(int(source), 32)
     try:
-        assert term._source.translating_phase is not None
+        assert _issued_source(term).translating_phase is not None
         expected = str(reverse_multiply_literal(int(source), 32, 2))
         assert term.digit(0) == int(expected[-1])
         assert "reflected_strip_digit_hits" not in term.resource_ledger.counters

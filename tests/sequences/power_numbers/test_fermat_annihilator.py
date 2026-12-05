@@ -17,6 +17,7 @@ from number_compiler.sequences.power_numbers.fermat_order_witness import (
 from number_compiler.sequences.power_numbers.theorem_query import (
     resolve_special_theorem,
 )
+from tests.support.private_attributes import private_test_attribute
 
 
 @pytest.mark.parametrize(
@@ -87,8 +88,10 @@ def test_f4_source_rotation_uses_only_issued_export_or_counted_fallback(
     )
 
     evidence = owner.F4_BASE_THREE_SIGNED_ROTATION
-    payload = owner._read_fermat_four_anchor()
-    assert payload is not None
+    read_anchor = private_test_attribute(owner, "_read_fermat_four_anchor")
+    assert callable(read_anchor)
+    payload: object = read_anchor()
+    assert isinstance(payload, bytes)
     assert owner.decode_fermat_four_anchor(payload) == evidence
     assert pow(3, 1 << 11, 65537) == 65529 == pow(2, 19, 65537)
     phase = evidence.phase
@@ -158,12 +161,19 @@ def test_f4_warm_theorem_retains_issued_certificate_and_rejects_mutation(
     assert enriched.primality == first.primality
     assert enriched.factor_query_status == "not-applicable"
     assert enriched.etale_ring_multiplications is None
+    refine = private_test_attribute(compiler, "_refine_special_constraint_mask")
+    assert callable(refine)
     with pytest.raises(ValueError):
-        compiler._refine_special_constraint_mask("fermat", 4, SpecialBranchMask(0b10))
+        refine("fermat", 4, SpecialBranchMask(0b10))
     key = ("fermat", 4, 0, False, True, False, 0)
-    compiler._theorem_cache[key] = replace(
-        first,
-        primality=replace(first.primality, construction_raw_squarings=1),
+    cache = private_test_attribute(compiler, "_theorem_cache")
+    put = private_test_attribute(cache, "__setitem__")
+    assert callable(put)
+    put(
+        key,
+        replace(
+            first, primality=replace(first.primality, construction_raw_squarings=1)
+        ),
     )
     with pytest.raises(ValueError, match="invalid cached Fermat"):
         compiler.resolve_special_theorem("fermat", 4)
@@ -175,12 +185,11 @@ def test_f4_unavailable_rotation_retains_unknown_cache(
     from number_compiler.api.sequence_compiler import CanonicalSequenceCompiler
     from number_compiler.sequences.power_numbers import fermat_order_witness as owner
 
-    monkeypatch.setattr(
-        owner, "check_fermat_signed_rotation", lambda _evidence: (False, 0)
-    )
-    monkeypatch.setattr(
-        owner, "check_fermat_four_joint_rotation", lambda _evidence: (False, 0)
-    )
+    def unavailable(_evidence: owner.FermatSignedRotationEvidence) -> tuple[bool, int]:
+        return False, 0
+
+    monkeypatch.setattr(owner, "check_fermat_signed_rotation", unavailable)
+    monkeypatch.setattr(owner, "check_fermat_four_joint_rotation", unavailable)
     compiler = CanonicalSequenceCompiler()
     first = compiler.resolve_special_theorem("fermat", 4)
     assert first.primality is not None and first.primality.status == "unknown"
