@@ -1,0 +1,203 @@
+"""Native ownership checks for Isabelle's local Darwin process groups."""
+
+from __future__ import annotations
+
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import cast
+from unittest.mock import patch
+
+import pytest
+
+from devtools.checks import process_guard
+from devtools.checks.darwin_isabelle_containment import DarwinIsabelleContainment
+from devtools.checks.guard_output import OutputObserver, OutputSink
+from tests.support.private_attributes import private_test_attribute
+
+pytestmark = pytest.mark.skipif(
+    sys.platform != "darwin", reason="Darwin kernel peer identity"
+)
+
+
+@pytest.fixture
+def fake_isabelle(tmp_path: Path) -> tuple[tuple[str, ...], dict[str, str]]:
+    support = Path(__file__).resolve().parents[1] / "support"
+    fixture = support / "darwin_isabelle_fixture.py"
+    home = tmp_path / "isabelle-home"
+    helper = home / "contrib" / "bash_process"
+    helper.parent.mkdir(parents=True)
+    shutil.copy2(fixture, helper)
+    helper.chmod(0o700)
+    executable = tmp_path / "isabelle"
+    executable.symlink_to(fixture)
+    environment = dict(
+        os.environ,
+        NC_FAKE_HOME=str(home),
+        NC_FAKE_HELPER=str(helper),
+        NC_FAKE_JOB=str(support / "darwin_isabelle_job.sh"),
+        NC_FAKE_MARKER=str(tmp_path / "worker-pid"),
+    )
+    return (str(executable), "env", str(executable), "build"), environment
+
+
+def _live(pid: int) -> bool:
+    record = process_guard.process_snapshot().get(pid)
+    return record is not None and not record.state.startswith("Z")
+
+
+def test_registered_sequential_workers_preserve_output_and_release_anchors(
+    tmp_path: Path, fake_isabelle: tuple[tuple[str, ...], dict[str, str]]
+) -> None:
+    command, environment = fake_isabelle
+    log = tmp_path / "workers.log"
+    result = process_guard.run_guarded(
+        command,
+        output=log,
+        timeout=10,
+        interval=0.05,
+        lock_path=tmp_path / "guard.lock",
+        environment={
+            **environment,
+            "NC_FAKE_MODE": "sequential",
+            "NC_FAKE_TIMING": "timing",
+        },
+    )
+    assert result.outcome == "completed" and result.cleanup_confirmed
+    assert result.authenticated_isabelle_groups == 3
+    assert log.read_text().count("first output\nsecond output\n") == 3
+
+
+def test_orphan_worker_is_pinned_before_observation(
+    tmp_path: Path, fake_isabelle: tuple[tuple[str, ...], dict[str, str]]
+) -> None:
+    command, environment = fake_isabelle
+    marker = Path(environment["NC_FAKE_MARKER"])
+    original = OutputSink.drain
+    delayed = False
+    reparented = False
+
+    def after_worker_started(
+        self: OutputSink, descriptor: int, observer: OutputObserver | None = None
+    ) -> bool:
+        nonlocal delayed, reparented
+        if not delayed:
+            delayed = True
+            until = time.monotonic() + 5
+            while time.monotonic() < until:
+                if marker.exists():
+                    process = process_guard.process_snapshot().get(
+                        int(marker.read_text())
+                    )
+                    if process is not None and process.ppid == 1:
+                        reparented = True
+                        break
+                time.sleep(0.01)
+        return original(self, descriptor, observer)
+
+    with patch.object(OutputSink, "drain", after_worker_started):
+        result = process_guard.run_guarded(
+            command,
+            output=tmp_path / "orphan.log",
+            timeout=10,
+            interval=0.05,
+            lock_path=tmp_path / "guard.lock",
+            environment={**environment, "NC_FAKE_MODE": "orphan"},
+        )
+    assert marker.exists() and reparented
+    assert result.outcome == "descendants_retired" and result.cleanup_confirmed
+    assert result.authenticated_isabelle_groups == 1
+    assert not _live(int(marker.read_text()))
+
+
+def test_registered_worker_timeout_retires_the_group(
+    tmp_path: Path, fake_isabelle: tuple[tuple[str, ...], dict[str, str]]
+) -> None:
+    command, environment = fake_isabelle
+    unrelated = subprocess.Popen(("sleep", "30"), start_new_session=True)
+    try:
+        result = process_guard.run_guarded(
+            command,
+            output=tmp_path / "timeout.log",
+            timeout=3,
+            lock_path=tmp_path / "guard.lock",
+            environment={**environment, "NC_FAKE_MODE": "timeout"},
+        )
+        assert result.outcome == "timeout" and result.cleanup_confirmed
+        assert result.authenticated_isabelle_groups == 1
+        assert not _live(int(Path(environment["NC_FAKE_MARKER"]).read_text()))
+        assert unrelated.poll() is None
+    finally:
+        unrelated.kill()
+        unrelated.wait(timeout=2)
+
+
+def test_disconnected_relay_keeps_published_anchor_until_cleanup(
+    tmp_path: Path,
+    fake_isabelle: tuple[tuple[str, ...], dict[str, str]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    command, environment = fake_isabelle
+    admit = cast(
+        Callable[[DarwinIsabelleContainment, socket.socket], bool],
+        private_test_attribute(DarwinIsabelleContainment, "_admit"),
+    )
+
+    def disconnect_relay(
+        owner: DarwinIsabelleContainment, channel: socket.socket
+    ) -> bool:
+        if channel.recv(1, socket.MSG_PEEK) == b"A":
+            relay = next(iter(owner.launchers.values()))[1]
+            relay.shutdown(socket.SHUT_RDWR)
+        return admit(owner, channel)
+
+    monkeypatch.setattr(DarwinIsabelleContainment, "_admit", disconnect_relay)
+    result = process_guard.run_guarded(
+        command,
+        output=tmp_path / "disconnected.log",
+        timeout=5,
+        lock_path=tmp_path / "guard.lock",
+        environment={**environment, "NC_FAKE_MODE": "orphan"},
+    )
+    assert result.authenticated_isabelle_groups == 1
+    assert result.outcome == "measurement_failed"
+    assert not result.cleanup_confirmed
+
+
+def test_unsupported_containment_refuses_before_starting_a_worker(
+    tmp_path: Path,
+) -> None:
+    result = process_guard.run_guarded(
+        (sys.executable, "-c", "raise SystemExit(99)"),
+        output=tmp_path / "unsupported.log",
+        timeout=3,
+        lock_path=tmp_path / "guard.lock",
+        contain_orphans=True,
+    )
+    assert result.outcome == "measurement_failed"
+    assert result.cleanup_confirmed
+    assert result.child_returncode == -1
+    assert "requires the local Isabelle build" in result.detail
+
+
+def test_malformed_isabelle_entry_refuses_before_worker_start(
+    tmp_path: Path, fake_isabelle: tuple[tuple[str, ...], dict[str, str]]
+) -> None:
+    command, environment = fake_isabelle
+    malformed = (command[0], "env", "/usr/bin/false", "build")
+    result = process_guard.run_guarded(
+        malformed,
+        output=tmp_path / "malformed.log",
+        timeout=3,
+        lock_path=tmp_path / "guard.lock",
+        environment={**environment, "NC_FAKE_MODE": "success"},
+    )
+    assert result.outcome == "measurement_failed"
+    assert result.cleanup_confirmed
+    assert result.child_returncode == -1
+    assert "missing Isabelle env entry" in result.detail

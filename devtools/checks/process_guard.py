@@ -23,16 +23,20 @@ from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from types import FrameType, MappingProxyType
-from typing import BinaryIO, Protocol
+from typing import Protocol
 from uuid import UUID, uuid4
 
 from devtools.checks import linux_worker_containment
+from devtools.checks.guard_active_marker import (
+    active_test_timeout as _active_test_timeout,
+)
+from devtools.checks.guard_output import GuardResult
+from devtools.checks.guard_output import OutputSink as _OutputSink
 from devtools.checks.validation_policy import (
     POLICY_VERSION,
     PYTHON_COMMAND_SECONDS,
     PYTHON_MEMORY_BYTES,
 )
-from number_compiler.arithmetic.contracts.input_validation import string_keyed_mapping
 
 PROOF_GENERATION_ENV = "NUMBER_COMPILER_PROOF_GENERATION"
 GUARDED_COMMAND_ENV = "NUMBER_COMPILER_GUARDED_COMMAND"
@@ -556,53 +560,6 @@ def retire_process(
     return code
 
 
-class _OutputSink:
-    """Drain bounded pipe chunks; never write beyond the retained log cap."""
-
-    def __init__(self, stream: BinaryIO, limit: int) -> None:
-        self.stream = stream
-        self.limit = limit
-        self.observed = 0
-        self.eof = False
-
-    def drain(self, descriptor: int, observer: ProgressWatchdog | None = None) -> bool:
-        for _ in range(16):
-            try:
-                data = os.read(descriptor, min(65536, self.limit - self.observed + 1))
-            except BlockingIOError:
-                return False
-            if not data:
-                self.eof = True
-                if observer is not None:
-                    observer.finish_output(time.monotonic())
-                return False
-            remaining = self.limit - self.observed
-            self.stream.write(data[:remaining])
-            self.stream.flush()
-            self.observed += len(data)
-            if observer is not None:
-                observer.observe_output(data, time.monotonic())
-            if self.observed > self.limit:
-                return True
-        return False
-
-
-@dataclass(frozen=True)
-class GuardResult:
-    schema: int
-    outcome: str
-    child_returncode: int
-    elapsed_seconds: float
-    sampled_peak_bytes: int | None
-    memory_limit_bytes: int
-    memory_measurement: str
-    sample_interval_seconds: float
-    samples: int
-    output_bytes: int
-    detail: str
-    cleanup_confirmed: bool = True
-
-
 def run_guarded(
     command: tuple[str, ...],
     *,
@@ -704,11 +661,59 @@ def run_guarded(
                     detail,
                 )
             containment = None
+            darwin_isabelle = None
             if sys.platform == "linux" and (
                 contain_orphans or Path(command[0]).name == "isabelle"
             ):
                 child, containment = linux_worker_containment.launch(
                     command, cwd, child_environment
+                )
+            elif (
+                sys.platform == "darwin"
+                and Path(command[0]).name == "isabelle"
+                and "build" in command
+            ):
+                from devtools.checks.darwin_isabelle_containment import (
+                    DarwinIsabelleLaunchError,
+                    launch,
+                )
+
+                try:
+                    child, darwin_isabelle = launch(command, cwd, child_environment)
+                except (
+                    OSError,
+                    RuntimeError,
+                    ValueError,
+                    subprocess.SubprocessError,
+                ) as error:
+                    return GuardResult(
+                        1,
+                        "measurement_failed",
+                        -1,
+                        time.monotonic() - guard_started,
+                        None,
+                        memory_bytes,
+                        metric,
+                        interval,
+                        0,
+                        0,
+                        f"Darwin Isabelle startup could not be confirmed: {error}",
+                        not isinstance(error, DarwinIsabelleLaunchError)
+                        or not error.started,
+                    )
+            elif sys.platform == "darwin" and contain_orphans:
+                return GuardResult(
+                    1,
+                    "measurement_failed",
+                    -1,
+                    time.monotonic() - guard_started,
+                    None,
+                    memory_bytes,
+                    metric,
+                    interval,
+                    0,
+                    0,
+                    "Darwin containment requires the local Isabelle build entry",
                 )
             else:
                 child = subprocess.Popen(
@@ -736,7 +741,11 @@ def run_guarded(
                     if time.monotonic() - started >= timeout:
                         outcome = "timeout"
                         break
-                    snapshot = process_snapshot()
+                    snapshot, registered = (
+                        (process_snapshot(), ())
+                        if darwin_isabelle is None
+                        else darwin_isabelle.capture(process_snapshot)
+                    )
                     if root_identity is None:
                         root_identity = snapshot.get(child.pid)
                     if sink.drain(descriptor, progress_watchdog):
@@ -753,6 +762,7 @@ def run_guarded(
                     members = _snapshot_members(
                         root_identity, tracked, group_anchors, snapshot
                     )
+                    members = tuple(dict.fromkeys((*members, *registered)))
                     footprint = sum(
                         read_member_footprint(snapshot[pid], read_memory)
                         for pid in members
@@ -803,11 +813,23 @@ def run_guarded(
                         # The previous membership view predates waitpid. Refresh
                         # after observing leader exit so a descendant that died
                         # between ps and poll cannot cause a stale refusal.
-                        exit_snapshot = process_snapshot()
+                        exit_snapshot, registered = (
+                            (process_snapshot(), ())
+                            if darwin_isabelle is None
+                            else darwin_isabelle.capture(process_snapshot)
+                        )
                         members = _snapshot_members(
                             root_identity, tracked, group_anchors, exit_snapshot
                         )
-                        if any(pid != child.pid for pid in members):
+                        members = tuple(dict.fromkeys((*members, *registered)))
+                        if any(
+                            pid != child.pid
+                            and (
+                                darwin_isabelle is None
+                                or not darwin_isabelle.is_anchor(pid)
+                            )
+                            for pid in members
+                        ):
                             outcome = "descendants_retired"
                             break
                         if sink.eof:
@@ -828,8 +850,16 @@ def run_guarded(
             except KeyboardInterrupt as error:
                 outcome, detail = "interrupted", str(error)
             finally:
+                darwin_error: Exception | None = None
+                if darwin_isabelle is not None:
+                    try:
+                        darwin_isabelle.terminate(process_snapshot)
+                    except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+                        darwin_error = error
                 try:
-                    if containment is None:
+                    if darwin_isabelle is not None:
+                        returncode = child.wait(timeout=2)
+                    elif containment is None:
                         returncode = retire_process(
                             child, tracked, root_identity, group_anchors
                         )
@@ -841,6 +871,8 @@ def run_guarded(
                                 outcome = "child_failed"
                             elif completion.retired_descendants:
                                 outcome = "descendants_retired"
+                    if darwin_error is not None:
+                        raise RuntimeError(str(darwin_error))
                 except (OSError, RuntimeError, subprocess.SubprocessError) as error:
                     cleanup_confirmed = False
                     outcome = "measurement_failed"
@@ -871,7 +903,7 @@ def run_guarded(
                             returncode = -1
                     else:
                         returncode = child.returncode
-                        if tracked:
+                        if tracked and darwin_isabelle is None:
                             try:
                                 _signal_tracked(tracked, signal.SIGKILL)
                             except (OSError, RuntimeError, subprocess.SubprocessError):
@@ -894,46 +926,8 @@ def run_guarded(
                 sink.observed,
                 detail,
                 cleanup_confirmed,
+                0 if darwin_isabelle is None else darwin_isabelle.registered,
             )
-
-
-def _active_test_timeout(
-    path: Path, timeout_seconds: float | None
-) -> tuple[str, float] | None:
-    """Read the atomic pytest node marker and return its elapsed duration."""
-    if timeout_seconds is None:
-        raise ValueError("active-test timeout is missing")
-    try:
-        raw = path.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        return None
-    marker_value: object = json.loads(raw)
-    marker = string_keyed_mapping(marker_value)
-    if marker is None:
-        raise TypeError("active-test marker must contain an object")
-    nodeid = marker.get("nodeid")
-    started = marker.get("started_monotonic")
-    deadline = marker.get("deadline_monotonic")
-    if not isinstance(nodeid, str) or not nodeid:
-        raise ValueError("active-test marker has no node ID")
-    if type(started) is int:
-        started_value = float(started)
-    elif type(started) is float:
-        started_value = started
-    else:
-        raise ValueError("active-test marker has invalid timing fields")
-    if type(deadline) is int:
-        deadline_value = float(deadline)
-    elif type(deadline) is float:
-        deadline_value = deadline
-    else:
-        raise ValueError("active-test marker has invalid timing fields")
-    if not math.isfinite(started_value) or not math.isfinite(deadline_value):
-        raise ValueError("active-test marker timing must be finite")
-    expected_deadline = started_value + timeout_seconds
-    if not math.isclose(deadline_value, expected_deadline, rel_tol=0, abs_tol=0.01):
-        raise ValueError("active-test marker deadline does not match policy")
-    return nodeid, max(0.0, time.monotonic() - started_value)
 
 
 def _interrupted(number: int, frame: FrameType | None) -> None:
