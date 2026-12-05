@@ -8,6 +8,7 @@ import sys
 from collections.abc import Callable
 from contextlib import ExitStack, redirect_stderr, redirect_stdout
 from dataclasses import asdict
+from decimal import Context, Decimal, Inexact
 from importlib.metadata import distribution
 from io import StringIO
 from typing import Protocol, cast
@@ -78,9 +79,11 @@ def main(expect_native: bool) -> None:
     def forbidden(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("point query opened the full term")
 
-    # Digit extraction from the complete literal row is independent of the
-    # clipped gate and the receiving response bank. Avoid process decimal
-    # limit changes by reversing and multiplying decimal bytes directly.
+    # The literal oracle multiplies the complete reflected decimal value.
+    # Use a local context so the CLI runs with the usual integer conversion cap.
+    literal_context = Context()
+    literal_context.traps[Inexact] = True
+    multiplier = Decimal(2)
     wanted: dict[tuple[int, int], tuple[int, int]] = {}
     literal_sources: dict[tuple[int, int], bytes] = {}
     for source_seed in (1, 4, 168, 196):
@@ -90,14 +93,10 @@ def main(expect_native: bool) -> None:
                 wanted[source_seed, tick] = (row[414] - 48, len(row))
             if tick in (9959, 9961, 9963, 9965, 9967):
                 literal_sources[source_seed, tick] = bytes(digit - 48 for digit in row)
-            carry = 0
-            digits = bytearray()
-            for digit in reversed(row):
-                carry, emitted = divmod(2 * (digit - 48) + carry, 10)
-                digits.append(48 + emitted)
-            if carry:
-                digits.append(48 + carry)
-            row = bytes(digits).rstrip(b"0")
+            # Doubling can add at most one digit.
+            literal_context.prec = len(row) + 1
+            product = literal_context.multiply(multiplier, Decimal(row.decode("ascii")))
+            row = format(product, "f").encode("ascii")[::-1]
 
     zero_extended_seed = 10**1300
     zero_extended_168 = 168 * zero_extended_seed
