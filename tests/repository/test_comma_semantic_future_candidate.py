@@ -40,6 +40,7 @@ from number_compiler.sequences.comma.boundary_quotient import (
     construct_completed_return,
     construct_macro,
 )
+from number_compiler.sequences.comma.future_codec_common import future_candidate_sha256
 from number_compiler.sequences.comma.occurrence import (
     BoundaryOccurrence,
     OccurrencePrefixReturn,
@@ -164,9 +165,7 @@ def test_runtime_candidate_bytes_use_the_consumer_digest_contract() -> None:
     assert decoded["format"] == future_provider.FUTURE_CANDIDATE_FORMAT
     assert decoded["authority"] == "untrusted-source-derived-candidate"
     assert runtime_candidate_sha256(record) == sha256(payload).hexdigest()
-    assert (
-        future_provider.future_candidate_sha256(decoded) == sha256(payload).hexdigest()
-    )
+    assert future_candidate_sha256(decoded) == sha256(payload).hexdigest()
     with pytest.raises(ValueError, match="requires a v1"):
         runtime_candidate_bytes(
             {**record, "format": future_provider.FUTURE_CANDIDATE_FORMAT}

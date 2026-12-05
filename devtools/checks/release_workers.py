@@ -7,7 +7,7 @@ import selectors
 import subprocess
 import tempfile
 import time
-from collections.abc import Sequence
+from collections.abc import Sequence, Sized
 from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
@@ -68,8 +68,12 @@ def worker_limit(requested: int) -> int:
     if not 1 <= requested <= MAX_WORKERS:
         raise ValueError(f"worker count must be between 1 and {MAX_WORKERS}")
     cpu = os.cpu_count() or 1
-    if hasattr(os, "sched_getaffinity"):
-        cpu = min(cpu, len(os.sched_getaffinity(0)))
+    affinity = getattr(os, "sched_getaffinity", None)
+    if callable(affinity):
+        assigned_cpus: object = affinity(0)
+        if not isinstance(assigned_cpus, Sized):
+            raise TypeError("CPU affinity must report its size")
+        cpu = min(cpu, len(assigned_cpus))
     memory = int(os.environ[MEMORY_BUDGET_ENV])
     quota, remaining = _linux_limits()
     if quota is not None:

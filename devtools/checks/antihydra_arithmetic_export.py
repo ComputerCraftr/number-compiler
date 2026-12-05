@@ -7,6 +7,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from devtools.checks.native_proof_exports import NativeProofExport, exact_native_payload
+from number_compiler.arithmetic.contracts.input_validation import string_keyed_mapping
 
 ASSET = "kernels/antihydra_arithmetic_v1.json"
 EXPORT = "antihydra-arithmetic-v1.json"
@@ -28,12 +29,12 @@ def decode_arithmetic_contract(payload: bytes) -> dict[str, object]:
     if type(payload) is not bytes or sha256(payload).hexdigest() != DIGEST:
         raise ValueError("Antihydra arithmetic contract is not the registered export")
     try:
-        parsed = json.loads(payload)
+        parsed = string_keyed_mapping(json.loads(payload))
     except (ValueError, UnicodeDecodeError) as error:
         raise ValueError("Antihydra arithmetic contract is malformed") from error
-    if type(parsed) is not dict or parsed != EXPECTED:
+    if parsed is None or parsed != EXPECTED:
         raise ValueError("Antihydra arithmetic contract has a different source")
-    return parsed
+    return dict(parsed)
 
 
 def verify_arithmetic_native_export(export_root: Path, packaged_asset: Path) -> str:

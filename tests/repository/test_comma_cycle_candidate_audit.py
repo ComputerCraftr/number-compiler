@@ -6,6 +6,7 @@ import pytest
 
 from devtools.checks import isabelle_proof_index as index
 from devtools.checks.isabelle_syntax import Session
+from number_compiler.arithmetic.contracts.input_validation import is_object_tuple
 
 _CYCLE_ROOT = "Comma_Source_Cycle_Release"
 _ENTRY_ROOT = "Comma_Source_Entry_Release"
@@ -16,10 +17,10 @@ _COMPILED_WRITER = "Comma_Source_Cycle_Compiled_Writer"
 def _audit(tmp_path: Path, fault: str = "") -> dict[str, object]:
     directory = tmp_path / "comma"
     registered = {
-        owner: session for owner, session in index._COMMA_RELEASE_AUTHORITIES.values()
+        owner: session for owner, session in index.comma_release_authorities().values()
     }
     theorem_owners = {
-        name: [owner] for name, (owner, _) in index._COMMA_RELEASE_AUTHORITIES.items()
+        name: [owner] for name, (owner, _) in index.comma_release_authorities().items()
     }
     dependencies = set(registered.values()) - {_CYCLE_ROOT}
     omitted = {"global-closure": _GLOBAL_ROOT, "compiled-writer": _COMPILED_WRITER}
@@ -126,9 +127,10 @@ def test_cycle_candidate_rejects_incomplete_or_foreign_authority(
     result = _audit(tmp_path, fault)
     assert result["status"] == "FAIL"
     violations = result["violations"]
-    assert isinstance(violations, tuple)
+    assert is_object_tuple(violations)
+    assert all(isinstance(row, str) for row in violations)
     for finding in findings:
-        assert any(finding in row for row in violations)
+        assert any(isinstance(row, str) and finding in row for row in violations)
 
 
 def test_release_cli_reports_and_enforces_cycle_owner(

@@ -46,3 +46,6 @@ class _ExactProgramWidth:
             or self.width <= 0
         ):
             raise ValueError("invalid exact Collatz program extent")
+
+
+ExactProgramWidth = _ExactProgramWidth

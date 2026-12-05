@@ -186,13 +186,16 @@ def test_optional_profile_records_executed_calls_without_changing_phase_output(
     path = tmp_path / "phases.jsonl"
     profile = tmp_path / "calls.pstats"
     # An outer --profile run occupies the interpreter's cProfile tool slot.
-    command = (
-        "import sys\n"
-        "from pathlib import Path\n"
-        "from tests.repository.test_pytest_timing import _record_profile\n"
-        "_record_profile(Path(sys.argv[1]), Path(sys.argv[2]))\n"
+    subprocess.run(
+        (
+            sys.executable,
+            "-m",
+            "tests.repository.test_pytest_timing",
+            str(path),
+            str(profile),
+        ),
+        check=True,
     )
-    subprocess.run((sys.executable, "-c", command, str(path), str(profile)), check=True)
     assert pstats.Stats(str(profile)).get_stats_profile().func_profiles
     assert _read_records(path)[0]["failure_longrepr"] == "measured failure"
     assert _read_records(path)[-1]["exitstatus"] == 1
@@ -219,3 +222,7 @@ def test_diagnostic_limits_are_bound_to_each_recorder(
     assert row["outcome"] == "failed"
     assert row["failure_longrepr"] == "full diagnostic " * 10
     assert not recorder.truncated
+
+
+if __name__ == "__main__":
+    _record_profile(Path(sys.argv[1]), Path(sys.argv[2]))

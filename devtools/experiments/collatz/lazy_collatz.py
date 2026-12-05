@@ -20,6 +20,9 @@ from devtools.experiments.collatz.collatz_carry_ranges import (
     CarryRangeTransfer as _CarryRangeTransfer,
 )
 from devtools.experiments.collatz.lazy_collatz_keys import (
+    ExactProgramWidth,
+)
+from devtools.experiments.collatz.lazy_collatz_keys import (
     ResultKey as _ResultKey,
 )
 from devtools.experiments.collatz.lazy_collatz_keys import (
@@ -27,9 +30,6 @@ from devtools.experiments.collatz.lazy_collatz_keys import (
 )
 from devtools.experiments.collatz.lazy_collatz_keys import (
     SummaryKey as _SummaryKey,
-)
-from devtools.experiments.collatz.lazy_collatz_keys import (
-    _ExactProgramWidth,
 )
 from devtools.experiments.collatz.lazy_collatz_metrics import (
     collect_lazy_collatz_metrics,
@@ -289,7 +289,7 @@ class LazyCollatzApplication:
             self.ledger.make_dict(self._transfer_owner, nodes_per_entry=1)
         )
         self._exact_program_widths: MutableMapping[
-            ActionProgramID, _ExactProgramWidth
+            ActionProgramID, ExactProgramWidth
         ] = self.ledger.make_dict(
             self._width_owner,
         )
@@ -613,7 +613,7 @@ class LazyCollatzApplication:
             raise ValueError("Collatz exact program width must be positive")
         program = ActionProgramID(self.token, "program", program_id)
         program.validate(self.token, "program", size=len(self._programs))
-        record = _ExactProgramWidth(program, width)
+        record = ExactProgramWidth(program, width)
         prior = self._exact_program_widths.get(program)
         if prior is not None:
             if prior.width != width:
@@ -962,7 +962,7 @@ class LazyCollatzApplication:
 register_proof_geometry_fields(
     {
         _Program: frozenset(("left", "right", "shift")),
-        _ExactProgramWidth: frozenset(("width",)),
+        ExactProgramWidth: frozenset(("width",)),
         _ResultKey: frozenset(("steps",)),
         _SummaryKey: frozenset(("width",)),
         _SourceRangeKey: frozenset(("width",)),

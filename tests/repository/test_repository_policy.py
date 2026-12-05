@@ -12,8 +12,8 @@ from devtools.checks.policy_report_handoff import load_policy_report
 from devtools.checks.python_clones import duplicate_bodies
 from devtools.checks.repository_policy import (
     MAX_SOURCE_LINES,
-    _parsed_python_sources,
     isabelle_session_option_violations,
+    parsed_python_sources,
     physical_line_count,
     recursion_cycles,
     repository_policy_report,
@@ -206,7 +206,7 @@ def test_repository_has_no_substantial_alpha_equivalent_logic(
         _policy_gate(
             policy_report,
             "duplicate_bodies",
-            lambda: duplicate_bodies(ROOT, _parsed_python_sources(ROOT)),
+            lambda: duplicate_bodies(ROOT, parsed_python_sources(ROOT)),
         )
         == ()
     ), (

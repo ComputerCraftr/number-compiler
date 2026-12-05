@@ -248,6 +248,11 @@ def _release_proof_replay_findings(source: str) -> tuple[str, ...]:
     return tuple(findings)
 
 
+def comma_release_authorities() -> dict[str, tuple[str, str]]:
+    """Snapshot the required theorem owners and their registered sessions."""
+    return dict(_COMMA_RELEASE_AUTHORITIES)
+
+
 def comma_release_owner_audit(
     *,
     sessions: tuple[Session, ...],
@@ -402,7 +407,7 @@ def comma_release_owner_audit(
                 root_findings.append(
                     {"resource": relative_resource, "finding": finding}
                 )
-        authorities = dict(_COMMA_RELEASE_AUTHORITIES)
+        authorities = comma_release_authorities()
         if root_name == SOURCE_ENTRY_SESSION:
             owner, _, theorem = SOURCE_ENTRY_THEOREM.rpartition(".")
             authorities[theorem] = (owner, SOURCE_ENTRY_SESSION)

@@ -17,6 +17,7 @@ from uuid import uuid4
 import pytest
 
 from devtools import runs
+from devtools.benchmarks.pytest_timing import phase_summary
 from devtools.checks import (
     isabelle_session_watchdog,
     process_guard,
@@ -331,7 +332,7 @@ def test_phase_summary_rejects_missing_or_truncated_phase_data(tmp_path: Path) -
         {"status": "finished", "exitstatus": 0},
     ]
     path.write_text("".join(json.dumps(row) + "\n" for row in rows))
-    summary = release.phase_summary(path)
+    summary = phase_summary(path)
     assert summary["complete"] is True
     assert summary["slowest_test_nodes"] == [
         {"nodeid": "tests/a.py::test_a", "seconds": 0.45}
@@ -344,7 +345,7 @@ def test_phase_summary_rejects_missing_or_truncated_phase_data(tmp_path: Path) -
         + json.dumps(rows[-1])
         + "\n"
     )
-    summary = release.phase_summary(path)
+    summary = phase_summary(path)
     assert summary["complete"] is False
     assert summary["truncated"] is True
 
@@ -366,7 +367,7 @@ def test_phase_summary_retains_failed_test_classification_and_excerpt(
         {"status": "finished", "exitstatus": 1},
     ]
     path.write_text("".join(json.dumps(row) + "\n" for row in rows))
-    summary = release.phase_summary(path)
+    summary = phase_summary(path)
     assert summary["failure_report_count"] == 1
     assert summary["failure_reports"] == [
         {
