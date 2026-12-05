@@ -17,6 +17,30 @@ fun comma_sector_program_checked ::
     comma_near_program_checked f h germ near"
 | "comma_sector_program_checked phase source program = False"
 
+text \<open>This is the producer/consumer boundary for phase-free Entry
+program reuse. A previously checked source chart and an equal local power
+residue issue the same immutable sector program at the new phase; the
+result is exactly the per-sector fact consumed by the existing ordered fold.
+The absolute exponents remain separate parameters to the exact interpreter.\<close>
+
+lemma comma_entry_program_reuse_fold_input:
+  assumes checked:
+      "comma_entry_program_checked phase f delta offset h period width germ entry near"
+    and phase_bound: "phase < 924" and phase'_bound: "phase' < 924"
+    and phase_power:
+      "comma_power_residue_fast period ((phase + delta) mod 924) = residue"
+    and phase'_power:
+      "comma_power_residue_fast period ((phase' + delta) mod 924) = residue"
+  shows "comma_sector_program_checked phase' (Comma_Entry f delta offset)
+      (Comma_Entry_Program h period width germ entry near)"
+proof -
+  have rebased:
+      "comma_entry_program_checked phase' f delta offset h period width germ entry near"
+    by (rule comma_entry_program_checked_phase_residue_rebase
+      [OF checked phase_bound phase'_bound phase_power phase'_power])
+  show ?thesis using rebased by simp
+qed
+
 lemma comma_checked_sector_program_sound:
   assumes checked: "comma_sector_program_checked phase source program"
     and exponent: "5 \<le> p" and phase: "p mod 924 = phase"
@@ -111,7 +135,8 @@ proof -
 qed
 
 ML \<open>
-  val checked = @{thms comma_checked_sector_program_sound comma_descriptor_program_fold_exact};
+  val checked = @{thms comma_entry_program_reuse_fold_input comma_checked_sector_program_sound
+    comma_descriptor_program_fold_exact};
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "Finite descriptor program fold"
     (Comma_Proof_Dependency_Audit.native_paths @ Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
 \<close>

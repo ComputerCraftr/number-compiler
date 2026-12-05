@@ -151,6 +151,11 @@ struct
             else error "Compiled round certificate changed proposition"
         in (index,proof,programs,checked,HOLogic.mk_prod (Thm.term_of (Thm.rhs_of descriptor),table)) end)
       val compiled = map_index round rows
+      val (entry_programs_issued,entry_programs_reused) = #entry_stats owner ()
+      val _ = Comma_Proof_Profile.report
+        ("writer_entry_program_cache session=" ^ session ^
+          " issued=" ^ Int.toString entry_programs_issued ^
+          " reused=" ^ Int.toString entry_programs_reused)
       val descriptors = map #2 compiled
       val programs = maps #3 compiled
       val checked = map #4 compiled

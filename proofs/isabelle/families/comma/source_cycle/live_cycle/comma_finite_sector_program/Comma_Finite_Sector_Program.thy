@@ -44,6 +44,163 @@ definition comma_near_program_checked ::
     fst (comma_near_closed_germ f h) = germ \<and> List.length near = Suc germ \<and>
     (\<forall>i\<le>germ. comma_period_displacement f ((10-h mod 10) mod 10) i = near!i)"
 
+text \<open>An Entry program's table shape is reusable across exponents when
+the chart and its one local power residue agree. The exponent guard remains
+separate: the residue projection is only exact from exponent 5 onward. The
+program payload is shared, while each occurrence keeps its own phase check
+and its own exponent-indexed numeric interpretation. This guard cannot be
+lowered to 4: for leading digit 3 and entering digit 0, the local modulus is
+480, while at exponent 4 the exact power residue is 400 and the eventual
+projected clock gives 160.\<close>
+
+lemma comma_finite_headroom_same_power_residue:
+  fixes f p q delta offset :: nat
+  assumes sector: "1 \<le> f" "f \<le> 9"
+    and p_exponent: "5 \<le> p" and q_exponent: "5 \<le> q"
+    and offset: "offset \<le> 98"
+    and p_power:
+      "10 ^ (p + delta) mod comma_finite_period f (offset mod 10) =
+       residue"
+    and q_power:
+      "10 ^ (q + delta) mod comma_finite_period f (offset mod 10) =
+       residue"
+  shows "comma_finite_headroom f (p mod 924) delta offset =
+    comma_finite_headroom f (q mod 924) delta offset"
+proof -
+  have p_refines:
+      "comma_finite_headroom f (p mod 924) delta offset =
+       1 + comma_finite_guard_extra f +
+         nat ((int (10 ^ (p + delta) mod comma_finite_period f (offset mod 10)) -
+           int offset - int (1 + comma_finite_guard_extra f)) mod
+             int (comma_finite_period f (offset mod 10)))"
+    using comma_finite_headroom_refines[OF sector p_exponent, of delta offset]
+    by simp
+  have q_refines:
+      "comma_finite_headroom f (q mod 924) delta offset =
+       1 + comma_finite_guard_extra f +
+         nat ((int (10 ^ (q + delta) mod comma_finite_period f (offset mod 10)) -
+           int offset - int (1 + comma_finite_guard_extra f)) mod
+             int (comma_finite_period f (offset mod 10)))"
+    using comma_finite_headroom_refines[OF sector q_exponent, of delta offset]
+    by simp
+  show ?thesis using p_refines q_refines p_power q_power by simp
+qed
+
+lemma comma_entry_sector_power_action_rebase:
+  fixes f p q delta offset :: nat
+  assumes sector: "1 \<le> f" "f \<le> 9"
+    and p_exponent: "5 \<le> p" and q_exponent: "5 \<le> q"
+    and offset: "offset \<le> 98"
+    and p_power:
+      "10 ^ (p + delta) mod comma_finite_period f (offset mod 10) =
+       residue"
+    and q_power:
+      "10 ^ (q + delta) mod comma_finite_period f (offset mod 10) =
+       residue"
+  shows "comma_weighted_step (p mod 924) (Comma_Entry f delta offset) =
+      comma_weighted_step (q mod 924) (Comma_Entry f delta offset)"
+    "fst (snd (comma_source_first_sector f p delta offset)) =
+      fst (snd (comma_source_first_sector f q delta offset))"
+    "snd (snd (comma_source_first_sector f p delta offset)) =
+      snd (snd (comma_source_first_sector f q delta offset))"
+    "comma_round_crossing
+       (Comma_Near f delta (fst (snd (comma_source_first_sector f p delta offset)))) successor =
+     comma_round_crossing
+       (Comma_Near f delta (fst (snd (comma_source_first_sector f q delta offset)))) successor"
+proof -
+  have headroom:
+    "comma_finite_headroom f (p mod 924) delta offset =
+     comma_finite_headroom f (q mod 924) delta offset"
+    by (rule comma_finite_headroom_same_power_residue[OF sector p_exponent q_exponent offset p_power q_power])
+  show "comma_weighted_step (p mod 924) (Comma_Entry f delta offset) =
+      comma_weighted_step (q mod 924) (Comma_Entry f delta offset)"
+    using headroom by (simp add: comma_weighted_step_def Let_def)
+  show "fst (snd (comma_source_first_sector f p delta offset)) =
+      fst (snd (comma_source_first_sector f q delta offset))"
+    using headroom by (simp add: comma_source_first_sector_def Let_def split: prod.splits)
+  show "snd (snd (comma_source_first_sector f p delta offset)) =
+      snd (snd (comma_source_first_sector f q delta offset))"
+    using headroom by (simp add: comma_source_first_sector_def Let_def
+      comma_finite_step_def comma_weighted_step_def split: prod.splits)
+  show "comma_round_crossing
+       (Comma_Near f delta (fst (snd (comma_source_first_sector f p delta offset)))) successor =
+     comma_round_crossing
+       (Comma_Near f delta (fst (snd (comma_source_first_sector f q delta offset)))) successor"
+    using headroom by (simp add: comma_source_first_sector_def Let_def split: prod.splits)
+qed
+
+lemma comma_entry_program_checked_power_rebase:
+  assumes checked:
+      "comma_entry_program_checked phase f delta offset h period width germ entry near"
+    and p_exponent: "5 \<le> p" and q_exponent: "5 \<le> q"
+    and p_phase: "phase = p mod 924"
+    and q_phase: "phase' = q mod 924"
+    and p_power: "10 ^ (p + delta) mod period = residue"
+    and q_power: "10 ^ (q + delta) mod period = residue"
+  shows "comma_entry_program_checked phase' f delta offset h period width germ entry near"
+proof -
+  have sector: "1 \<le> f" "f \<le> 9"
+    and bound: "offset \<le> 98"
+    and period: "period = comma_finite_period f (offset mod 10)"
+    and headroom: "comma_finite_headroom f phase delta offset = h"
+    using checked by (auto simp: comma_entry_program_checked_def)
+  have source_power:
+      "10 ^ (p + delta) mod comma_finite_period f (offset mod 10) =
+       residue"
+    using p_power period by simp
+  have target_power:
+      "10 ^ (q + delta) mod comma_finite_period f (offset mod 10) =
+       residue"
+    using q_power period by simp
+  have rebased:
+      "comma_finite_headroom f (p mod 924) delta offset =
+       comma_finite_headroom f (q mod 924) delta offset"
+    by (rule comma_finite_headroom_same_power_residue[OF sector p_exponent q_exponent bound source_power target_power])
+  have q_headroom: "comma_finite_headroom f phase' delta offset = h"
+    using headroom rebased p_phase q_phase by simp
+  show ?thesis
+    using checked q_phase q_headroom
+    by (auto simp: comma_entry_program_checked_def)
+qed
+
+lemma comma_entry_program_checked_phase_residue_rebase:
+  assumes checked:
+      "comma_entry_program_checked phase f delta offset h period width germ entry near"
+    and phase_bound: "phase < 924" and phase'_bound: "phase' < 924"
+    and phase_power:
+      "comma_power_residue_fast period ((phase + delta) mod 924) = residue"
+    and phase'_power:
+      "comma_power_residue_fast period ((phase' + delta) mod 924) = residue"
+  shows "comma_entry_program_checked phase' f delta offset h period width germ entry near"
+proof -
+  have sector: "1 \<le> f" "f \<le> 9"
+    and bound: "offset \<le> 98"
+    and period: "period = comma_finite_period f (offset mod 10)"
+    and headroom: "comma_finite_headroom f phase delta offset = h"
+    using checked by (auto simp: comma_entry_program_checked_def)
+  have f_admitted: "f \<in> {1..<10}" using sector by auto
+  have digit_admitted: "offset mod 10 \<in> {0..<10}" by simp
+  have catalog_source:
+      "comma_finite_period f (offset mod 10) \<in> comma_cycle_displacements"
+    using comma_finite_period_in_catalog f_admitted digit_admitted by blast
+  have catalog: "period \<in> comma_cycle_displacements"
+    using catalog_source period by simp
+  have phase_power_exact:
+      "comma_power_residue period ((phase + delta) mod 924) = residue"
+    using comma_power_residue_fast_correct[OF catalog, of "(phase + delta) mod 924"]
+      phase_power by simp
+  have phase'_power_exact:
+      "comma_power_residue period ((phase' + delta) mod 924) = residue"
+    using comma_power_residue_fast_correct[OF catalog, of "(phase' + delta) mod 924"]
+      phase'_power by simp
+  have q_headroom: "comma_finite_headroom f phase' delta offset = h"
+    using headroom phase_power_exact phase'_power_exact period
+    by (simp add: comma_finite_headroom_def Let_def)
+  show ?thesis
+    using checked phase'_bound q_headroom
+    by (auto simp: comma_entry_program_checked_def)
+qed
+
 theorem comma_entry_program_exact:
   assumes checked: "comma_entry_program_checked phase f delta offset h period width germ entry near"
     and exponent: "5 \<le> p" and phase: "p mod 924 = phase"
@@ -71,6 +228,51 @@ proof -
   show "comma_finite_program_point p source program j = comma_symbolic_sector_point p source j"
     using data phase entry near by (auto simp: source_def program_def
       comma_descriptor_sector_formulas_exact[symmetric] Let_def)
+qed
+
+theorem comma_entry_program_power_reuse:
+  assumes checked:
+      "comma_entry_program_checked phase f delta offset h period width germ entry near"
+    and p_exponent: "5 \<le> p" and q_exponent: "5 \<le> q"
+    and p_phase: "phase = p mod 924"
+    and q_phase: "phase' = q mod 924"
+    and p_power: "10 ^ (p + delta) mod period = residue"
+    and q_power: "10 ^ (q + delta) mod period = residue"
+  defines "source \<equiv> Comma_Entry f delta offset"
+    and "program \<equiv> Comma_Entry_Program h period width germ entry near"
+  shows "comma_entry_program_checked phase' f delta offset h period width germ entry near"
+    "comma_finite_program_duration p source program = comma_symbolic_sector_duration p source"
+    "j \<le> comma_finite_program_duration p source program \<Longrightarrow>
+      comma_finite_program_point p source program j = comma_symbolic_sector_point p source j"
+    "comma_finite_program_duration q source program = comma_symbolic_sector_duration q source"
+    "j \<le> comma_finite_program_duration q source program \<Longrightarrow>
+      comma_finite_program_point q source program j = comma_symbolic_sector_point q source j"
+proof -
+  have p_phase_exact: "p mod 924 = phase"
+    by (rule sym[OF p_phase])
+  have q_phase_exact: "q mod 924 = phase'"
+    by (rule sym[OF q_phase])
+  have q_checked:
+    "comma_entry_program_checked phase' f delta offset h period width germ entry near"
+    by (rule comma_entry_program_checked_power_rebase[OF checked p_exponent q_exponent
+      p_phase q_phase p_power q_power])
+  show checked':
+    "comma_entry_program_checked phase' f delta offset h period width germ entry near"
+    by (rule q_checked)
+  show "comma_finite_program_duration p source program = comma_symbolic_sector_duration p source"
+    using comma_entry_program_exact(1)[OF checked p_exponent p_phase_exact]
+    unfolding source_def program_def by simp
+  show "j \<le> comma_finite_program_duration p source program \<Longrightarrow>
+      comma_finite_program_point p source program j = comma_symbolic_sector_point p source j"
+    using comma_entry_program_exact(2)[OF checked p_exponent p_phase_exact]
+    unfolding source_def program_def by simp
+  show "comma_finite_program_duration q source program = comma_symbolic_sector_duration q source"
+    using comma_entry_program_exact(1)[OF q_checked q_exponent q_phase_exact]
+    unfolding source_def program_def by simp
+  show "j \<le> comma_finite_program_duration q source program \<Longrightarrow>
+      comma_finite_program_point q source program j = comma_symbolic_sector_point q source j"
+    using comma_entry_program_exact(2)[OF q_checked q_exponent q_phase_exact]
+    unfolding source_def program_def by simp
 qed
 
 theorem comma_near_program_exact:
@@ -108,7 +310,10 @@ ML_file "finite_sector_auto_issuer.ML"
 
 
 ML \<open>
-  val checked = @{thms comma_entry_program_exact comma_near_program_exact};
+  val checked = @{thms comma_finite_headroom_same_power_residue
+    comma_entry_sector_power_action_rebase comma_entry_program_checked_power_rebase
+    comma_entry_program_checked_phase_residue_rebase
+    comma_entry_program_exact comma_entry_program_power_reuse comma_near_program_exact};
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "Finite sector program"
     (Comma_Proof_Dependency_Audit.native_paths @ Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
 \<close>
