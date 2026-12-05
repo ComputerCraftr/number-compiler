@@ -33,3 +33,11 @@ A guard or source-binding failure raises rather than manufacturing a result;
 the caller can choose an exact physical fallback. The API neither issues a
 chronological product nor authenticates an inlet obtained from another
 recurrence. A band must be closed before its owning rank workspace.
+
+The same band accepts `"inert"` and `"split"` as optional arguments to
+`endpoint`, `first_label` and `last_label`. These select, respectively,
+primes congruent to 3 and 1 modulo 4. The two branch supports are derived
+once from the already issued all-prime support using a charged progression
+product and GCD. The interval bound makes every selected prime its only
+multiple in the interval. These are local residue selectors; they do not
+establish a global theta-lift or ordered chronological matrix action.

@@ -115,3 +115,58 @@ def test_larger_band_does_not_acquire_prime_labels() -> None:
                 assert band.first_label() == primes[0]
                 assert band.last_label() == primes[-1]
                 assert rank.dag.factor_count == 1
+
+
+@pytest.mark.parametrize(("lower", "upper"), [(8, 10), (8, 16), (31, 62), (100, 200)])
+def test_inert_and_split_reuse_issued_support(lower: int, upper: int) -> None:
+    center = (upper.bit_length() + 3) // 4
+    histogram = tuple(range(2 * center + 1, 2 * center + 16))
+    primes = _primes(lower, upper)
+    with closing(
+        PrimePrefixRank(max_states=100_000, max_work=1_000_000, max_stages=4096)
+    ) as rank:
+        with rank.balanced_valley(histogram, lower, upper, center) as band:
+            with patch(
+                "number_compiler.sequences.prime.balanced_valley._fresh",
+                side_effect=AssertionError("support reacquired"),
+            ):
+                for branch, residue in (("inert", 3), ("split", 1)):
+                    # Keep the branch narrowed to the API's supported literals.
+                    selected = [p for p in primes if p % 4 == residue]
+                    physical = (center,) + histogram
+                    for p in selected:
+                        physical = _physical_step(physical, p)
+                    if branch == "inert":
+                        endpoint = band.endpoint("inert")
+                        first, last = (
+                            band.first_label("inert"),
+                            band.last_label("inert"),
+                        )
+                    else:
+                        endpoint = band.endpoint("split")
+                        first, last = (
+                            band.first_label("split"),
+                            band.last_label("split"),
+                        )
+                    assert endpoint == physical[1:]
+                    assert first == (selected[0] if selected else None)
+                    assert last == (selected[-1] if selected else None)
+                assert rank.dag.factor_count == 1
+            with patch.object(band, "_inert", 9):
+                with pytest.raises(ValueError, match="branch binding"):
+                    band.endpoint("inert")
+
+
+def test_single_label_is_reused_across_both_demands() -> None:
+    with closing(
+        PrimePrefixRank(max_states=100_000, max_work=1_000_000, max_stages=4096)
+    ) as rank:
+        with rank.balanced_valley((4,) * 15, 5, 7, 1) as band:
+            assert band.first_label("inert") == 7
+            with patch.object(
+                band, "_label", side_effect=AssertionError("repeated search")
+            ):
+                assert band.last_label("inert") == 7
+            with patch.object(band, "_first", {"inert": 11}):
+                with pytest.raises(ValueError, match="label binding"):
+                    band.first_label("inert")

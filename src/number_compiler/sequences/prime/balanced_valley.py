@@ -10,7 +10,7 @@ is not claimed to be sublinear in the endpoint.
 from __future__ import annotations
 
 from math import comb, gcd, prod
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING, Literal, Self
 
 from number_compiler.resources.owned_memo import LedgerReservation
 
@@ -42,15 +42,17 @@ def _primorial(rank: CoprimeRankDAG, n: int) -> int:
     return old * fresh
 
 
-def _slice_product(rank: CoprimeRankDAG, start: int, count: int, modulus: int) -> int:
+def _slice_product(
+    rank: CoprimeRankDAG, start: int, count: int, modulus: int, step: int = 1
+) -> int:
     """Product of an integer interval modulo the retained support."""
-    rank.charge_many(count, count * (start + count).bit_length())
+    rank.charge_many(count, count * (start + step * count).bit_length())
 
     def fold(first: int, length: int) -> int:
         if length <= 32:
-            return prod(range(first, first + length)) % modulus
+            return prod(range(first, first + step * length, step)) % modulus
         half = length // 2
-        return fold(first, half) * fold(first + half, length - half) % modulus
+        return fold(first, half) * fold(first + step * half, length - half) % modulus
 
     return fold(start, count)
 
@@ -94,9 +96,14 @@ class BalancedValleyBand:
         )
         self._reservation = LedgerReservation(rank.ledger, self._owner)
         self._closed = False
-        self._first: int | None = None
-        self._last: int | None = None
-        self._first_done = self._last_done = False
+        self._first: dict[str, int | None] = {}
+        self._last: dict[str, int | None] = {}
+        self._inert: int | None = None
+        self._split: int | None = None
+        self._branch_binding: tuple[int | None, int | None] = (None, None)
+        self._label_binding: tuple[
+            tuple[tuple[str, int | None], ...], tuple[tuple[str, int | None], ...]
+        ] = ((), ())
         try:
             # Conservative word-cell allowance for support, binomial operands,
             # and the deepest balanced product tree used by label selection.
@@ -131,13 +138,44 @@ class BalancedValleyBand:
             self._product,
         ):
             raise ValueError("balanced valley source binding changed")
+        if self._branch_binding != (self._inert, self._split):
+            raise ValueError("balanced valley branch binding changed")
+        if self._label_binding != (
+            tuple(self._first.items()),
+            tuple(self._last.items()),
+        ):
+            raise ValueError("balanced valley label binding changed")
         self._rank.charge()
 
-    def endpoint(self) -> tuple[int, ...]:
+    def _support(self, branch: Literal["all", "inert", "split"]) -> int:
+        if branch not in ("all", "inert", "split"):
+            raise ValueError("invalid balanced valley branch")
+        if branch == "all":
+            return self._product
+        if self._inert is None:
+            first = self._lower + 1 + (3 - self._lower - 1) % 4
+            count = max(0, (self._upper - first) // 4 + 1)
+            if self._product == 1:
+                inert = 1
+            else:
+                candidates = _slice_product(self._rank, first, count, self._product, 4)
+                self._rank.charge_many(1, 2 * self._product.bit_length())
+                inert = gcd(self._product, candidates)
+            self._inert, self._split = inert, self._product // inert
+            self._branch_binding = (self._inert, self._split)
+        selected = self._inert if branch == "inert" else self._split
+        if selected is None:
+            raise RuntimeError("balanced valley branch was not issued")
+        return selected
+
+    def endpoint(
+        self, branch: Literal["all", "inert", "split"] = "all"
+    ) -> tuple[int, ...]:
         """Return nonzero digit counts after the complete guarded interval."""
         self._check()
-        self._rank.charge_many(15, self._product.bit_length())
-        multiplier = self._product % 15
+        support = self._support(branch)
+        self._rank.charge_many(15, support.bit_length())
+        multiplier = support % 15
         result = [0] * 15
         for digit, count in enumerate(self._histogram, 1):
             result[(multiplier * digit - 1) % 15] = count
@@ -147,11 +185,10 @@ class BalancedValleyBand:
         self._check()
         return self._center
 
-    def _label(self, first: bool) -> int | None:
-        self._check()
-        if self._product == 1:
+    def _label(self, first: bool, support: int) -> int | None:
+        if support == 1:
             return None
-        lo, hi, support = self._lower + 1, self._upper, self._product
+        lo, hi = self._lower + 1, self._upper
         while lo < hi:
             mid = (lo + hi) // 2
             self._rank.charge_many(1, support.bit_length())
@@ -169,19 +206,37 @@ class BalancedValleyBand:
             raise RuntimeError("balanced support label invariant failed")
         return lo
 
-    def first_label(self) -> int | None:
+    def first_label(
+        self, branch: Literal["all", "inert", "split"] = "all"
+    ) -> int | None:
         self._check()
-        if not self._first_done:
-            self._first = self._label(True)
-            self._first_done = True
-        return self._first
+        support = self._support(branch)
+        if branch not in self._first:
+            known_last = self._last.get(branch)
+            self._first[branch] = (
+                known_last if known_last == support else self._label(True, support)
+            )
+            self._label_binding = (
+                tuple(self._first.items()),
+                tuple(self._last.items()),
+            )
+        return self._first[branch]
 
-    def last_label(self) -> int | None:
+    def last_label(
+        self, branch: Literal["all", "inert", "split"] = "all"
+    ) -> int | None:
         self._check()
-        if not self._last_done:
-            self._last = self._label(False)
-            self._last_done = True
-        return self._last
+        support = self._support(branch)
+        if branch not in self._last:
+            known_first = self._first.get(branch)
+            self._last[branch] = (
+                known_first if known_first == support else self._label(False, support)
+            )
+            self._label_binding = (
+                tuple(self._first.items()),
+                tuple(self._last.items()),
+            )
+        return self._last[branch]
 
     def close(self) -> None:
         if not self._closed:
