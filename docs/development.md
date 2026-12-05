@@ -653,7 +653,14 @@ drained through a bounded pipe and the log never exceeds its cap; reported
 output bytes count bytes observed before the writer is stopped.
 
 The guard owns and cleans up its process group, including surviving children
-after the leader exits. Diagnostic children must not detach into new groups.
+after the leader exits. Guarded macOS Isabelle builds authenticate local sessions
+created by Isabelle's bundled Bash process helper before the worker executes its
+script. An anchor in each authenticated group keeps its identity available for
+memory accounting and cleanup if the leader exits. A missing registration or
+unconfirmed cleanup fails the run. Custom detachment and remote work require
+their own supervision.
+
+Diagnostic children must not detach into new groups.
 This is supervision of cooperative developer commands, not a sandbox capable
 of preventing `setsid`/`setpgid` escapes. Detached or externally killed workers
 require a separate process audit. A leader that leaves live group members is

@@ -10,10 +10,10 @@ import sys
 import time
 from pathlib import Path
 
-_SOCKET = "NC_DARWIN_ISABELLE_SOCKET"
-_TOKEN = "NC_DARWIN_ISABELLE_TOKEN"
-_WRAPPER = "NC_DARWIN_ISABELLE_WRAPPER"
-_BOOTSTRAP = "NC_DARWIN_ISABELLE_BOOTSTRAP"
+SOCKET_ENV = "NC_DARWIN_ISABELLE_SOCKET"
+TOKEN_ENV = "NC_DARWIN_ISABELLE_TOKEN"
+WRAPPER_ENV = "NC_DARWIN_ISABELLE_WRAPPER"
+BOOTSTRAP_ENV = "NC_DARWIN_ISABELLE_BOOTSTRAP"
 _ORIGINAL = "NC_DARWIN_ISABELLE_ORIGINAL"
 
 
@@ -25,8 +25,8 @@ def connect(role: bytes) -> socket.socket:
     if remaining <= 0:
         raise TimeoutError("Isabelle registration deadline expired")
     client.settimeout(remaining)
-    client.connect(os.environ[_SOCKET])
-    client.sendall(role + os.environ[_TOKEN].encode("ascii") + b"\n")
+    client.connect(os.environ[SOCKET_ENV])
+    client.sendall(role + os.environ[TOKEN_ENV].encode("ascii") + b"\n")
     if client.recv(1) != b"1":
         raise RuntimeError("Isabelle worker registration refused")
     return client
@@ -44,7 +44,7 @@ def setup(arguments: list[str]) -> None:
         raise ValueError("Isabelle Bash.Process is not the local bundled component")
     os.environ[_ORIGINAL] = original
     os.environ["NC_DARWIN_ISABELLE_OLD_BASH_ENV"] = os.environ.get("BASH_ENV", "")
-    os.environ["ISABELLE_BASH_PROCESS"] = os.environ[_WRAPPER]
+    os.environ["ISABELLE_BASH_PROCESS"] = os.environ[WRAPPER_ENV]
     with connect(b"S"):
         pass
     spawn_anchor("R")
@@ -54,7 +54,7 @@ def setup(arguments: list[str]) -> None:
 def launcher(arguments: list[str]) -> None:
     with connect(b"L") as channel:
         env = dict(os.environ)
-        env["BASH_ENV"] = env[_BOOTSTRAP]
+        env["BASH_ENV"] = env[BOOTSTRAP_ENV]
         process = subprocess.Popen(
             (env[_ORIGINAL], *arguments),
             env=env,

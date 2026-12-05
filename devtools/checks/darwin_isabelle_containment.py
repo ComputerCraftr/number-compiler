@@ -19,13 +19,16 @@ from pathlib import Path
 from typing import TypeVar
 
 from devtools.checks.darwin_isabelle_worker import (
-    _BOOTSTRAP,
-    _SOCKET,
-    _TOKEN,
-    _WRAPPER,
+    BOOTSTRAP_ENV,
+    SOCKET_ENV,
+    TOKEN_ENV,
+    WRAPPER_ENV,
 )
 
 _SnapshotRow = TypeVar("_SnapshotRow")
+_PROC_PIDTBSDINFO = 3  # sys/proc_info.h
+_SOL_LOCAL = 0  # sys/un.h
+_LOCAL_PEERPID = 2
 
 
 class DarwinIsabelleLaunchError(RuntimeError):
@@ -81,7 +84,7 @@ def _identity(pid: int) -> _Identity:
     )
     proc.restype = ctypes.c_int
     info = _BSDInfo()
-    size = proc(pid, 3, 0, ctypes.byref(info), ctypes.sizeof(info))
+    size = proc(pid, _PROC_PIDTBSDINFO, 0, ctypes.byref(info), ctypes.sizeof(info))
     if size != ctypes.sizeof(info) or info.pid != pid:
         raise ProcessLookupError(f"cannot authenticate Darwin process {pid}")
     return _Identity(pid, info.ppid, info.pgid, (info.start_sec, info.start_usec))
@@ -94,7 +97,6 @@ def _same(a: _Identity, b: _Identity) -> bool:
 @dataclass(slots=True)
 class _Group:
     anchor: _Identity
-    leader: _Identity
     channel: socket.socket
 
 
@@ -126,7 +128,6 @@ class DarwinIsabelleContainment:
         self.failed: str | None = None
         self.initialized = False
         self.registered = 0
-        self.retired = 0
         self.wrapper = root / "bash-process"
         self.bootstrap = root / "bash-env"
         worker = str(Path(__file__).with_name("darwin_isabelle_worker.py"))
@@ -163,10 +164,10 @@ class DarwinIsabelleContainment:
             raise ValueError("missing Isabelle env entry") from error
         environment.update(
             {
-                _SOCKET: self.socket_path,
-                _TOKEN: self.token,
-                _WRAPPER: str(self.wrapper),
-                _BOOTSTRAP: str(self.bootstrap),
+                SOCKET_ENV: self.socket_path,
+                TOKEN_ENV: self.token,
+                WRAPPER_ENV: str(self.wrapper),
+                BOOTSTRAP_ENV: str(self.bootstrap),
             }
         )
         worker = str(Path(__file__).with_name("darwin_isabelle_worker.py"))
@@ -208,7 +209,8 @@ class DarwinIsabelleContainment:
             payload[1:-1], self.token.encode("ascii")
         ):
             raise PermissionError("untrusted Isabelle registration")
-        return payload[:1], _identity(channel.getsockopt(0, 2))
+        peer_pid = channel.getsockopt(_SOL_LOCAL, _LOCAL_PEERPID)
+        return payload[:1], _identity(peer_pid)
 
     def _admit(self, channel: socket.socket) -> bool:
         role, peer = self._receive(channel)
@@ -237,7 +239,7 @@ class DarwinIsabelleContainment:
                     or self.root.pid in self.groups
                 ):
                     raise ValueError("Isabelle root anchor has another owner")
-                self.groups[self.root.pid] = _Group(peer, self.root, channel)
+                self.groups[self.root.pid] = _Group(peer, channel)
                 self.initialized = True
                 channel.sendall(b"1")
                 return True
@@ -262,7 +264,7 @@ class DarwinIsabelleContainment:
                 raise ValueError("duplicate Isabelle session registration")
             if len(self.groups) >= 512:
                 raise ValueError("too many active Isabelle sessions")
-            self.groups[leader.pid] = _Group(peer, leader, channel)
+            self.groups[leader.pid] = _Group(peer, channel)
             self.registered += 1
             channel.sendall(b"1")
             launcher[1].sendall(f"G{leader.pid}\n".encode("ascii"))
@@ -330,7 +332,6 @@ class DarwinIsabelleContainment:
                     group.channel.close()
                     del self.groups[group_id]
                     self.retired_anchors[group.anchor.pid] = group.anchor
-                    self.retired += 1
                 else:
                     members.extend(pids)
             for pid, identity in self.retired_anchors.items():
@@ -443,7 +444,7 @@ class DarwinIsabelleContainment:
                     for item in snapshot.values()
                     if not str(getattr(item, "state", "")).startswith("Z")
                 }
-                retired_live = []
+                retired_live: list[int] = []
                 for pid, identity in self.retired_anchors.items():
                     item = snapshot.get(pid)
                     if item is None or str(getattr(item, "state", "")).startswith("Z"):
