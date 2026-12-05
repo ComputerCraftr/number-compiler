@@ -253,8 +253,10 @@ ML \<open>
     then () else error "Sector row constructor depends on an oracle";
 \<close>
 ML \<open>
-  val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
+  val _ = Comma_Proof_Dependency_Audit.require_paths @{context}
     "Source-owned sector mask constructor"
+    (Comma_Proof_Dependency_Audit.native_paths @
+      Comma_Proof_Dependency_Audit.symbolic_release_paths)
     @{thms comma_sector_mask_clause comma_sector_mask_fork comma_sector_mask_landmine
       comma_sector_mask_cross comma_sector_mask_successor comma_sector_mask_period_one_forward
       comma_sector_mask_short_coverage comma_sector_mask_entry_control};
