@@ -310,9 +310,11 @@ before collection with the equivalent guarded command. The unit selection exclud
 `validation` and `exhaustive` cases. `exhaustive` runs the marked finite sweeps in
 a guarded worker plan. `all` collects the complete Python suite, including the
 exhaustive sweeps, alongside the other release gates. Each node runs exactly once
-in the full release. Repeated `--select` arguments narrow a targeted run.
-An explicit unit selection can include validation and exhaustive cases, and an
-explicit exhaustive selection keeps the exhaustive filter.
+in the full release. `all` always uses the complete collection and rejects
+`--select`. Repeated `--select` arguments narrow unit and exhaustive runs or
+select cases from the canonical P0 files. An explicit unit selection can
+include validation and exhaustive cases. An explicit exhaustive selection
+keeps the exhaustive filter.
 
 ```bash
 python -m devtools.checks.release --suite unit
@@ -354,12 +356,14 @@ Tests that require a native extension or a specific operating system run in rele
 validation. Portable refusal and
 fallback cases remain in unit coverage.
 
-The default release plan runs up to twelve independent pytest processes. The
-launcher caps that number by available CPU and memory, with 512 MiB of planning
-headroom for the controller and 288 MiB per worker. The outer guard measures the
-complete process tree against the existing 4 GiB cap, including collection,
-workers, their descendants and the ordered serial subset. Each test keeps its
-60-second watchdog. Workers use private scratch directories outside the checkout.
+The `all` and `exhaustive` suites use a worker plan by default, including a
+targeted exhaustive selection. The plan can run up to twelve pytest workers
+concurrently. The launcher caps concurrency by available CPU and memory,
+using 512 MiB of planning headroom for the controller and 288 MiB per worker.
+These are scheduling allowances. The outer guard measures the complete Python
+process tree against one 4 GiB cap, including collection, workers, their
+descendants and the ordered serial subset. Each test keeps its 60-second
+watchdog. Workers use private scratch directories outside the checkout.
 Their cache, log, active-test, timing and JUnit paths stay with the run evidence.
 Test files stay together except for audited exhaustive modules
 whose parameter cases construct independent contexts. The scheduler balances
@@ -371,14 +375,14 @@ determines which tests run. Timing and resource probes and explicitly marked
 Mark a test `serial` when it needs an uncontended host or shared ordering.
 
 Read-only dependency, Ruff, documentation and proof-index checks also overlap
-during the release under one existing 60-second command envelope. Toolchain
-installation, typing, repository-policy publication, packaging and proof builds
-keep their ordered stages. Use `--workers N` with `unit`, `p0`, or `quality` for
-the same developer scheduling, and with `all` to bound release concurrency.
-Omit `--workers` to reproduce a selected test in one pytest process. Use
-`--suite serial-baseline` periodically to detect single-worker regressions in a
-complete unfiltered run. It retains the 300-second requirement and is separate
-from release acceptance.
+during `all` under one 60-second command envelope. Standalone `quality` overlaps
+those checks only when `--workers` is supplied. Toolchain installation, typing,
+repository-policy publication, packaging and proof builds keep their ordered
+stages. Use `--workers N` with `unit`, `p0`, `exhaustive`, `quality`, or `all`
+to bound their respective worker plans. Without `--workers`, `unit` and `p0`
+use one pytest process. `--suite serial-baseline` provides a complete unfiltered
+single-process check under the suite deadline. Its evidence is separate from
+release acceptance.
 
 Merged `all.xml` records `parallel-plan-unfiltered` and the authoritative
 collection order. The completion summary binds every worker's exact assignment,
@@ -409,21 +413,24 @@ certify the current commit.
 ## Reproducible release commands
 
 Use `python -m devtools.checks.release --suite SUITE`, choosing `quality`, `unit`,
-`proofs`, `p0`, `all` or `serial-baseline`. Optional `--output-dir PATH` must be a fresh directory.
+`proofs`, `p0`, `exhaustive`, `all` or `serial-baseline`. An optional
+`--output-dir PATH` must be a fresh directory.
 The authoritative limits live in
 [`validation_policy.py`](../devtools/checks/validation_policy.py).
 
 | Run | Wall-clock ceiling | Aggregate process-tree memory |
 | --- | --- | --- |
 | Individual Python test, including fixtures and teardown | 60 seconds | 4 GiB |
-| Python selection or full suite | 300 seconds; each test still 60 seconds | 4 GiB |
+| Python test selection or full Python test plan | 300 seconds; each test still 60 seconds | 4 GiB |
 | Standalone Python validation or probe command | 60 seconds | 4 GiB |
 | Each Isabelle session | 300 seconds | 6 GiB across the build tree |
 | Isabelle version or session-inventory probe | 300 seconds | 6 GiB across the build tree |
 
-A single explicit test-node invocation also has a 60-second outer deadline.
-Collection and initialization count toward invocation limits. A Python worker plan
-shares the suite limits across all of its phases.
+A single explicit test-node selection has a 60-second outer deadline, including
+when `exhaustive` runs it through a worker plan. Other Python selections have
+the suite deadline above. Collection and initialization count toward the outer
+deadline, and a worker plan shares it across all phases. Release quality,
+packaging, and Isabelle each have their own guarded stages.
 The pinned `pytest-timeout` plugin uses thread termination with debugger suppression
 disabled; an interrupted report is incomplete evidence. Nested commands inherit the
 remaining deadline. Timeout markers, environment overrides and competing settings
@@ -432,7 +439,9 @@ workload latency assertions remain measured assertions; they do not install
 separate signal alarms or reset the test deadline.
 
 Isabelle uses four prover threads, `parallel_proofs=1`, `timeout_scale=1`, and one
-building session (`-j 1`). Java has a 1-GiB maximum; Poly/ML has a 4-GiB maximum.
+building session (`-j 1`). Its process guard measures the whole build tree against
+the 6 GiB cap above. Separately, Java has a 1-GiB maximum heap and Poly/ML has a
+4-GiB maximum heap.
 One dependency-aware build applies the native 300-second timeout to each session.
 The process guard also times each inventory-admitted session from its build-start
 event, so delayed native cancellation cannot use the orchestration allowance.
