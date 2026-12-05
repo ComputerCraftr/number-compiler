@@ -154,6 +154,8 @@ def test_timeout_unknown_does_not_fall_back_to_certificate(
     }
 
 
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 @_requires_z3
 @pytest.mark.parametrize(("anchor", "first_mismatch"), ((16_384, 143), (24_576, 39)))
 def test_real_collar_miter_and_synthetic_counterexample(
@@ -181,6 +183,8 @@ def test_real_collar_miter_and_synthetic_counterexample(
     assert word not in record["entry_support"][0]
 
 
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 @_requires_z3
 @pytest.mark.parametrize(("seed", "period"), ((1, 90), (168, 30), (196, 90)))
 def test_source_issued_projection_checks_astronomical_multiple_and_proper_divisors(
