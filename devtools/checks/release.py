@@ -859,6 +859,11 @@ def main() -> int:
     )
     parser.add_argument("--acceptance", action="store_true")
     parser.add_argument(
+        "--isabelle-cache",
+        type=Path,
+        help="dedicated persistent Isabelle home and stable acceptance checkout",
+    )
+    parser.add_argument(
         "--profile",
         action="store_true",
         help="Profile Python calls or collect detailed Comma proof work",
@@ -872,6 +877,8 @@ def main() -> int:
     )
     parser.add_argument("--session", action="append", default=[])
     options = parser.parse_args()
+    if options.isabelle_cache is not None and not options.acceptance:
+        parser.error("--isabelle-cache requires --acceptance")
     if options.worker_plan is not None:
         from devtools.checks.pytest_plan import run_plan
 
@@ -941,8 +948,35 @@ def main() -> int:
     acceptance_run: EvidenceRun | None = None
     try:
         if options.acceptance or options.comma_stage in ("kernel", "export", "release"):
-            with acceptance_checkout(repository) as checkout:
-                status, acceptance_run = _run(checkout, repository, options, True)
+            if options.isabelle_cache is None:
+                with acceptance_checkout(repository) as checkout:
+                    status, acceptance_run = _run(checkout, repository, options, True)
+            else:
+                from devtools.checks.isabelle_cache import isabelle_cache
+
+                with isabelle_cache(repository, options.isabelle_cache) as cache:
+                    previous_home = os.environ.get("USER_HOME")
+                    os.environ["USER_HOME"] = str(cache.home)
+                    try:
+                        with acceptance_checkout(
+                            repository, cache.root, stable_name=True
+                        ) as checkout:
+                            status, acceptance_run = _run(
+                                checkout, repository, options, True
+                            )
+                    finally:
+                        if previous_home is None:
+                            os.environ.pop("USER_HOME", None)
+                        else:
+                            os.environ["USER_HOME"] = previous_home
+                    steps = acceptance_run.manifest["steps"]
+                    if not isinstance(steps, list) or any(
+                        isinstance(step, dict)
+                        and step.get("cleanup_confirmed") is False
+                        for step in steps
+                    ):
+                        raise ValueError("Isabelle cache cleanup was not confirmed")
+                    cache.retire()
             assert acceptance_run is not None
             if status == 0 and options.comma_stage is None:
                 acceptance_run.mark_acceptance_complete()

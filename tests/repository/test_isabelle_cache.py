@@ -1,0 +1,128 @@
+"""Persistent Isabelle cache admission and checkout lifecycle."""
+
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from devtools.checks import release
+from devtools.checks.isabelle_cache import isabelle_cache
+from devtools.git_source import AcceptanceCheckoutError, acceptance_checkout, git_source
+from tests.support.git_repositories import commit_fixture
+
+
+def _repository(root: Path) -> Path:
+    root.mkdir()
+    (root / "theory.thy").write_text("theory Initial\n")
+    commit_fixture(root, "initial")
+    return root
+
+
+def test_cache_keeps_checkout_path_across_revisions_and_retires(tmp_path: Path) -> None:
+    repository = _repository(tmp_path / "repository")
+    cache_path = tmp_path / "cache"
+    paths = []
+    revisions = []
+    for name in ("Initial", "Changed"):
+        if name == "Changed":
+            (repository / "theory.thy").write_text("theory Changed\n")
+            commit_fixture(repository, "changed")
+        with isabelle_cache(repository, cache_path) as cache:
+            with acceptance_checkout(
+                repository, cache.root, stable_name=True
+            ) as checkout:
+                paths.append(checkout)
+                revisions.append(git_source(checkout).commit)
+                (cache.home / "heap").write_text("retained")
+            cache.retire()
+    assert paths[0] == paths[1]
+    assert revisions[0] != revisions[1]
+    assert not paths[0].exists()
+    assert (cache_path / "home" / "heap").read_text() == "retained"
+
+
+def test_cache_refuses_concurrent_abandoned_and_foreign_repositories(
+    tmp_path: Path,
+) -> None:
+    repository = _repository(tmp_path / "first")
+    foreign = _repository(tmp_path / "second")
+    cache_path = tmp_path / "cache"
+    with isabelle_cache(repository, cache_path) as cache:
+        with pytest.raises(AcceptanceCheckoutError, match="already in use"):
+            with isabelle_cache(repository, cache_path):
+                pytest.fail("concurrent access must fail")
+        cache.retire()
+    with pytest.raises(AcceptanceCheckoutError, match="another repository"):
+        with isabelle_cache(foreign, cache_path):
+            pytest.fail("foreign repository must fail")
+    with isabelle_cache(repository, cache_path):
+        pass
+    with pytest.raises(AcceptanceCheckoutError, match="unresolved prior run"):
+        with isabelle_cache(repository, cache_path):
+            pytest.fail("unconfirmed cleanup must fail")
+
+
+@pytest.mark.parametrize("name", ["home", "worktree", "active.json"])
+def test_cache_refuses_symlinked_reserved_paths(tmp_path: Path, name: str) -> None:
+    repository = _repository(tmp_path / "repository")
+    cache_path = tmp_path / "cache"
+    with isabelle_cache(repository, cache_path) as cache:
+        cache.retire()
+    if name == "home":
+        (cache_path / name).rmdir()
+    (cache_path / name).symlink_to(tmp_path / "missing")
+    with pytest.raises(AcceptanceCheckoutError):
+        with isabelle_cache(repository, cache_path):
+            pytest.fail("symlinked reserved path must fail")
+
+
+@pytest.mark.parametrize("confirmed", [True, False])
+def test_release_scopes_home_and_quarantines_unconfirmed_cleanup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, confirmed: bool
+) -> None:
+    repository = _repository(tmp_path / "repository")
+    cache_path = tmp_path / "cache"
+    monkeypatch.setattr(release, "repository_root", lambda: repository)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "release",
+            "--suite",
+            "proofs",
+            "--acceptance",
+            "--isabelle-cache",
+            str(cache_path),
+        ],
+    )
+    monkeypatch.setenv("USER_HOME", "original-home")
+    certified: list[bool] = []
+    failed: list[str] = []
+
+    def run(
+        checkout: Path, root: Path, _options: object, acceptance: bool
+    ) -> tuple[int, object]:
+        import os
+
+        assert checkout == cache_path.resolve() / "worktree"
+        assert root == repository.resolve()
+        assert acceptance
+        assert os.environ["USER_HOME"] == str(cache_path.resolve() / "home")
+        assert git_source(checkout) == git_source(repository)
+        evidence = SimpleNamespace(
+            manifest={"steps": [{"cleanup_confirmed": confirmed}]},
+            mark_acceptance_complete=lambda: certified.append(True),
+            mark_acceptance_failed=failed.append,
+        )
+        return 0, evidence
+
+    monkeypatch.setattr(release, "_run", run)
+    assert release.main() == (0 if confirmed else 1)
+    import os
+
+    assert os.environ["USER_HOME"] == "original-home"
+    assert not (cache_path / "worktree").exists()
+    assert (cache_path / "active.json").exists() is not confirmed
+    assert bool(certified) is confirmed
+    assert bool(failed) is not confirmed

@@ -485,6 +485,12 @@ and dirty status. They cannot certify a commit or supply reusable release eviden
 worktree for the selected run, checking Git cleanliness before and after execution.
 The runner never stages, commits or discards user work. Generated output stays
 ignored and separate. Changed acceptance sources invalidate the evidence.
+For repeated proof acceptance runs, `--isabelle-cache` can name an exclusive
+directory outside the repository. The runner uses a stable detached checkout
+path and a dedicated Isabelle home there, while Isabelle checks heap freshness
+against the current sources and dependencies. A run whose checkout or process
+cleanup cannot be confirmed leaves the cache unavailable for reuse until its
+state has been inspected. The cache does not change the acceptance requirements.
 No recursive source fingerprint, inode snapshot or filesystem watcher substitutes
 for Git. Artifact integrity checksums and Isabelle dependency checking remain valid.
 Developer code locates proofs through `devtools.paths.isabelle_root()`.

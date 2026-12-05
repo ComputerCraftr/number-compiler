@@ -106,7 +106,7 @@ def _worktree_is_registered(root: Path, checkout: Path) -> bool:
 
 @contextlib.contextmanager
 def acceptance_checkout(
-    root: Path, worktree_parent: Path | None = None
+    root: Path, worktree_parent: Path | None = None, *, stable_name: bool = False
 ) -> Generator[Path, None, None]:
     """Yield one clean detached worktree and preserve it if a run changes it.
 
@@ -129,7 +129,9 @@ def acceptance_checkout(
             )
         parent.mkdir(parents=True, exist_ok=True)
         owns_parent = False
-    checkout = parent / f"worktree-{baseline.commit[:12]}"
+    checkout = parent / (
+        "worktree" if stable_name else f"worktree-{baseline.commit[:12]}"
+    )
     if checkout.exists():
         if owns_parent:
             parent.rmdir()
