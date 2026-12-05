@@ -21,6 +21,7 @@ from devtools.checks.fermat_source_exports import (
 )
 from devtools.checks.installed_environment import installed_environment
 from devtools.checks.package_contracts import DEVELOPER_ROOTS
+from devtools.checks.test_run_evidence import file_sha256
 from number_compiler.api.family_registry import family_spec
 from number_compiler.arithmetic.contracts.family_identity import family_id
 from number_compiler.arithmetic.contracts.input_validation import string_keyed_mapping
@@ -173,6 +174,7 @@ def verify_wheel(
     When a native export directory is provided, also bind its exact bytes.
     """
     wheel = wheel.resolve(strict=True)
+    wheel_sha256 = file_sha256(wheel)
     from devtools.paths import repository_root
 
     _report_stage("wheel-content-validation:start")
@@ -729,8 +731,11 @@ def verify_wheel(
                     "unknown family did not produce an ordinary parser error"
                 )
         _report_stage("cold-cli:complete")
+        if file_sha256(wheel) != wheel_sha256:
+            raise ValueError("wheel changed during installed verification")
         return {
             "wheel": wheel.name,
+            "wheel_sha256": wheel_sha256,
             "kernel_resources": [
                 required_cycle_asset,
                 *sorted(required_fermat_assets),

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -16,6 +17,7 @@ from devtools.checks.installed_distribution import (
 )
 from devtools.paths import report_directory, repository_root
 from devtools.runs import run_reported
+from number_compiler.kernels._native_build import EXTENSION_FLAGS
 
 
 def _report_stage(stage: str) -> None:
@@ -26,7 +28,22 @@ def _report_stage(stage: str) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-cycle-native-export", type=Path)
+    parser.add_argument(
+        "--all-native-extensions",
+        action="store_true",
+        help="build and verify all available native extensions",
+    )
     options = parser.parse_args()
+    extensions = (
+        tuple(EXTENSION_FLAGS)
+        if options.all_native_extensions
+        else requested_extensions()
+    )
+    environment = (
+        {**os.environ, **dict.fromkeys(EXTENSION_FLAGS.values(), "1")}
+        if options.all_native_extensions
+        else None
+    )
     root = repository_root()
     output = report_directory("devtools.checks.package_release")
     with tempfile.TemporaryDirectory(prefix="number-compiler-package-") as directory:
@@ -61,6 +78,7 @@ def main() -> int:
                 str(staging),
             ),
             check=True,
+            env=environment,
         )
         _report_stage("wheel-build:complete")
     wheels = tuple(output.glob("*.whl"))
@@ -69,7 +87,7 @@ def main() -> int:
     _report_stage("wheel-verification:start")
     result = verify_wheel(
         wheels[0],
-        extensions=requested_extensions(),
+        extensions=extensions,
         source_cycle_native_export=options.source_cycle_native_export,
     )
     _report_stage("wheel-verification:complete")
