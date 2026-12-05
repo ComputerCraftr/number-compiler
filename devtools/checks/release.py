@@ -449,7 +449,7 @@ def proofs(
     *,
     acceptance: bool = False,
 ) -> bool:
-    from devtools.checks.isabelle_registry import discover_sessions
+    from devtools.checks.isabelle_registry import discover_sessions, release_proof_roots
     from devtools.checks.isabelle_syntax import session_dependency_closure
 
     if not execute(
@@ -493,15 +493,16 @@ def proofs(
 
     theory_root = isabelle_root(run.root)
     declared = discover_sessions(theory_root)
-    requested = tuple(dict.fromkeys(sessions))
-    closure = (
-        session_dependency_closure(declared, requested)
-        if requested
-        else tuple(session.name for session in declared)
-    )
+    explicit = tuple(dict.fromkeys(sessions))
+    requested = explicit or release_proof_roots(declared)
+    if not requested:
+        raise ValueError("no release proof roots selected")
+    closure = session_dependency_closure(declared, requested)
     local_names = {session.name for session in declared}
     selection = (
-        ("-d", str(theory_root), *requested) if requested else ("-D", str(theory_root))
+        ("-D", str(theory_root))
+        if not explicit and set(requested) == local_names
+        else ("-d", str(theory_root), *requested)
     )
     tool_environment = (
         "env",
@@ -524,10 +525,16 @@ def proofs(
         return False
     inventory_log = run.path / "proof-session-inventory.log"
     try:
-        inventory_roots = requested or tuple(session.name for session in declared)
+        inventory_roots = requested
         inventory = parse_session_inventory(
-            inventory_log.read_text(encoding="utf-8"), inventory_roots
+            inventory_log.read_text(encoding="utf-8"), closure
         )
+        unexpected = sorted((set(inventory) & local_names) - set(closure))
+        if unexpected:
+            raise ValueError(
+                "native Isabelle inventory included unselected project sessions: "
+                + ", ".join(unexpected)
+            )
     except (OSError, ValueError) as error:
         run.record(
             {

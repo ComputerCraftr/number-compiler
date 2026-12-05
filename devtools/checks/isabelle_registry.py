@@ -80,3 +80,21 @@ def discover_sessions(
         raise ValueError("duplicate canonical Isabelle session directory")
     validate_sessions(result)
     return result
+
+
+_OPT_IN_COMMA_SESSION_DIRECTORIES = frozenset(
+    {("families", "comma", "audit"), ("families", "comma", "bounded_decade")}
+)
+
+
+def release_proof_roots(sessions: tuple[Session, ...]) -> tuple[str, ...]:
+    """Select release roots without elevating diagnostic registration to a gate.
+
+    A diagnostic session that becomes a dependency of a release root is still
+    built by Isabelle. These exclusions affect roots, not dependency closure.
+    """
+    return tuple(
+        session.name
+        for session in sessions
+        if session.directory.parts[:3] not in _OPT_IN_COMMA_SESSION_DIRECTORIES
+    )

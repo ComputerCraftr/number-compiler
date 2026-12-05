@@ -460,7 +460,10 @@ Run the proof, export comparison and installed-wheel checks with
 [`Comma_Bounded_Decade_Regression`](../proofs/isabelle/families/comma/bounded_decade/ROOT) and
 [`Comma_Bounded_Decade_Regression_Level2`](../proofs/isabelle/families/comma/bounded_decade/ROOT) sessions check bounded decade
 occurrences independently of the production release dependency graph.
-An aggregate build also includes registered diagnostic sessions.
+Comma's legacy audits and bounded decade regressions remain registered but are
+not default proof roots. Run them explicitly with `--suite proofs --session SESSION`.
+The aggregate release still checks the source-cycle and packed-entry proof
+dependencies and both packaged Comma exports.
 
 Development runs allow dirty work and record Git HEAD, tree object, object format
 and dirty status. They cannot certify a commit or supply reusable release evidence.

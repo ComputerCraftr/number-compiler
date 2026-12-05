@@ -725,3 +725,85 @@ def test_full_release_uses_one_worker_plan(
     with EvidenceRun(root=tmp_path) as run:
         assert release.pytest_suite(run, "all", acceptance=True)
     assert calls == [(run, "all", ("tests",), "", MAX_WORKERS, PYTHON_SUITE, True)]
+
+
+def test_release_proof_roots_preserve_comma_artifact_dependencies() -> None:
+    from devtools.checks.isabelle_registry import discover_sessions, release_proof_roots
+    from devtools.checks.isabelle_syntax import session_dependency_closure
+
+    root = Path(__file__).resolve().parents[2] / "proofs/isabelle"
+    sessions = discover_sessions(root)
+    release = release_proof_roots(sessions)
+    closure = set(session_dependency_closure(sessions, release))
+    for artifact in (
+        "Comma_Source_Cycle_Release",
+        "Comma_Source_Entry_Release",
+        "Comma_Packed_Entry_Band",
+    ):
+        assert artifact in release
+        assert set(session_dependency_closure(sessions, (artifact,))) <= closure
+    assert all(
+        session.name in closure
+        for session in sessions
+        if session.directory.parts[:2] != ("families", "comma")
+    )
+    for optional in (
+        "Comma_Decade_Summary_Checked",
+        "Comma_Future_Structural_Instance",
+        "Comma_Bounded_Decade_Regression",
+        "Comma_Bounded_Decade_Regression_Level2",
+    ):
+        assert optional not in closure
+        assert optional in session_dependency_closure(sessions, (optional,))
+
+
+def test_proof_selection_keeps_required_diagnostics_and_allows_explicit_audits(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from devtools.checks import isabelle_registry, release
+    from devtools.checks.isabelle_syntax import Session
+
+    source(tmp_path)
+    sessions = (
+        Session("Required", Path("shared"), "HOL", ("Needed_Audit",), ()),
+        Session("Needed_Audit", Path("families/comma/audit/needed"), "HOL", (), ()),
+        Session("Optional_Audit", Path("families/comma/audit/optional"), "HOL", (), ()),
+    )
+    monkeypatch.setattr(isabelle_registry, "discover_sessions", lambda _: sessions)
+    calls: list[tuple[str, ...]] = []
+    inventory = ["HOL", "Needed_Audit", "Required"]
+
+    def execute(
+        run: EvidenceRun,
+        name: str,
+        command: tuple[str, ...],
+        _policy: ExecutionPolicy,
+        **_kwargs: object,
+    ) -> bool:
+        calls.append(command)
+        (run.path / (name + ".log")).write_text(
+            {
+                "isabelle-version": "Isabelle2026\n",
+                "proof-session-inventory": "\n".join(inventory) + "\n",
+                "proofs": "",
+            }[name]
+        )
+        return True
+
+    monkeypatch.setattr(release, "execute", execute)
+    with EvidenceRun(root=tmp_path) as run:
+        assert release.proofs(run, "isabelle", ())
+        assert calls[1][-1:] == calls[2][-1:] == ("Required",)
+        assert "-d" in calls[1] and "-D" not in calls[1]
+        assert "-d" in calls[2] and "-D" not in calls[2]
+
+        # A native inventory may include installation ancestors, not unrelated
+        # project roots, and it must include every required project dependency.
+        inventory.remove("Needed_Audit")
+        assert not release.proofs(run, "isabelle", ())
+        inventory.extend(("Needed_Audit", "Optional_Audit"))
+        assert not release.proofs(run, "isabelle", ())
+
+        inventory[:] = ["HOL", "Optional_Audit"]
+        assert release.proofs(run, "isabelle", ("Optional_Audit",))
+        assert calls[-2][-1:] == calls[-1][-1:] == ("Optional_Audit",)
