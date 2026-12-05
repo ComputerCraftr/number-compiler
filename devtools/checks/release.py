@@ -972,7 +972,8 @@ def main() -> int:
                     steps = acceptance_run.manifest["steps"]
                     if not isinstance(steps, list) or any(
                         isinstance(step, dict)
-                        and step.get("cleanup_confirmed") is False
+                        and "cleanup_confirmed" in step
+                        and step["cleanup_confirmed"] is not True
                         for step in steps
                     ):
                         raise ValueError("Isabelle cache cleanup was not confirmed")
