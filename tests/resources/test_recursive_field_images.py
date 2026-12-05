@@ -406,6 +406,7 @@ def test_field_image_metrics_match_the_owned_arena_and_interface_population() ->
     # The fixture intentionally uses synthetic action/output owners; the
     # population counters remain independently observable despite that failed
     # production-authority audit.
+    assert report.forbidden_future_payloads is not None
     assert report.forbidden_future_payloads > 0
 
 

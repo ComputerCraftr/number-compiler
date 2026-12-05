@@ -310,7 +310,9 @@ def test_private_choice_cache_numeric_alias_corruption_is_audited() -> None:
     )
     storage[key] = True
     arena.ledger.note_store_mutation()
-    assert collect_ledger_metrics(arena.ledger).forbidden_future_payloads > 0
+    report = collect_ledger_metrics(arena.ledger)
+    assert report.forbidden_future_payloads is not None
+    assert report.forbidden_future_payloads > 0
 
 
 @pytest.mark.parametrize("corruption", ("wrong-node", "boolean-index", "mutated-key"))
@@ -330,7 +332,9 @@ def test_private_integer_interner_is_independently_linked_to_semantic_nodes(
         storage = cast("dict[object, object]", object.__getattribute__(arena, "_keys"))
         storage[key] = second.local_id if corruption == "wrong-node" else True
     arena.ledger.note_store_mutation()
-    assert collect_ledger_metrics(arena.ledger).forbidden_future_payloads > 0
+    report = collect_ledger_metrics(arena.ledger)
+    assert report.forbidden_future_payloads is not None
+    assert report.forbidden_future_payloads > 0
 
 
 @pytest.mark.parametrize("corruption", ("redundant", "unordered", "terminal-payload"))
@@ -354,4 +358,6 @@ def test_integer_interner_audit_checks_reduction_order_and_terminals(
         object.__setattr__(key, "low", low)
         object.__setattr__(node, "low", low)
     arena.ledger.note_store_mutation()
-    assert collect_ledger_metrics(arena.ledger).forbidden_future_payloads > 0
+    report = collect_ledger_metrics(arena.ledger)
+    assert report.forbidden_future_payloads is not None
+    assert report.forbidden_future_payloads > 0

@@ -129,6 +129,7 @@ def test_memo_injection_rejects_wrong_semantics_scope_and_replacement_declaratio
     _replace_composition(arena, key, result)
     before = arena.ledger.snapshot()
     report = collect_ledger_metrics(arena.ledger)
+    assert report.forbidden_future_payloads is not None
     assert report.forbidden_future_payloads > 0
     assert report.representation_boundary_complete == 0
     assert arena.ledger.snapshot() == before
@@ -188,5 +189,7 @@ def test_late_source_bit_arguments_are_cofactored_in_external_variable_order(
     )
     _replace_composition(arena, key, bad)
     before = arena.ledger.snapshot()
-    assert collect_ledger_metrics(arena.ledger).forbidden_future_payloads > 0
+    report = collect_ledger_metrics(arena.ledger)
+    assert report.forbidden_future_payloads is not None
+    assert report.forbidden_future_payloads > 0
     assert arena.ledger.snapshot() == before

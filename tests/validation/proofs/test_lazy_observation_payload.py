@@ -52,6 +52,7 @@ def app_and_future() -> tuple[LazyCollatzApplication, CollatzLazyView]:
 def assert_forbidden(ledger: ResourceLedger) -> None:
     before = ledger.snapshot()
     report = collect_ledger_metrics(ledger)
+    assert report.forbidden_future_payloads is not None
     assert report.forbidden_future_payloads > 0
     assert report.representation_boundary_complete == 0
     assert report.resource_accounting_mismatch == 0

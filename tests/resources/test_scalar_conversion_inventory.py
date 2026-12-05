@@ -72,6 +72,7 @@ def test_actual_scalar_conversion_binding_rejects_foreign_or_inequivalent_target
     scalar_sources[source] = result
     before = arena.ledger.snapshot()
     report = collect_ledger_metrics(arena.ledger)
+    assert report.forbidden_future_payloads is not None
     assert report.forbidden_future_payloads > 0
     assert report.representation_boundary_complete == 0
     assert arena.ledger.snapshot() == before

@@ -152,6 +152,7 @@ def test_injected_declaration_binding_requires_actual_owner_interface_and_values
         _replace_declaration(arena, key, result)
     before = arena.ledger.snapshot()
     report = collect_ledger_metrics(arena.ledger)
+    assert report.forbidden_future_payloads is not None
     assert report.forbidden_future_payloads > 0
     assert report.representation_boundary_complete == 0
     assert arena.ledger.snapshot() == before
@@ -168,7 +169,9 @@ def test_declaration_audit_rejects_unmasked_extra_port_storage_codes() -> None:
     bad = arena.atom(arena.bits.publish_circuit(circuit, (raw,))[0])
     _replace_declaration(arena, key, bad)
     before = arena.ledger.snapshot()
-    assert collect_ledger_metrics(arena.ledger).forbidden_future_payloads > 0
+    report = collect_ledger_metrics(arena.ledger)
+    assert report.forbidden_future_payloads is not None
+    assert report.forbidden_future_payloads > 0
     assert arena.ledger.snapshot() == before
 
 
@@ -187,5 +190,7 @@ def test_declaration_audit_rejects_wrong_function_body_with_identical_complete_s
     )
     _replace_declaration(arena, key, wrong)
     before = arena.ledger.snapshot()
-    assert collect_ledger_metrics(arena.ledger).forbidden_future_payloads > 0
+    report = collect_ledger_metrics(arena.ledger)
+    assert report.forbidden_future_payloads is not None
+    assert report.forbidden_future_payloads > 0
     assert arena.ledger.snapshot() == before

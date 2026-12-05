@@ -44,6 +44,7 @@ def test_correctly_encoded_original_suffix_is_forbidden_retained_payload(
     before = term.resource_ledger.snapshot()
     report = collect_ledger_metrics(term.resource_ledger)
     assert term.resource_ledger.snapshot() == before
+    assert report.forbidden_future_payloads is not None
     assert report.forbidden_future_payloads > 0
     assert report.representation_boundary_complete == 0
 
@@ -63,7 +64,9 @@ def test_source_start_boolean_cannot_alias_full_original_coordinate(
     )
     arena.sources[malformed_key] = malformed_record
     before = term.resource_ledger.snapshot()
-    assert collect_ledger_metrics(term.resource_ledger).forbidden_future_payloads > 0
+    report = collect_ledger_metrics(term.resource_ledger)
+    assert report.forbidden_future_payloads is not None
+    assert report.forbidden_future_payloads > 0
     assert term.resource_ledger.snapshot() == before
 
 
@@ -91,5 +94,7 @@ def test_radix_parameter_map_cannot_alias_a_different_execution_context() -> Non
     term.resource_ledger.reserve(store.owner, entries=1)
     store[6] = store[3]
     before = term.resource_ledger.snapshot()
-    assert collect_ledger_metrics(term.resource_ledger).forbidden_future_payloads > 0
+    report = collect_ledger_metrics(term.resource_ledger)
+    assert report.forbidden_future_payloads is not None
+    assert report.forbidden_future_payloads > 0
     assert term.resource_ledger.snapshot() == before

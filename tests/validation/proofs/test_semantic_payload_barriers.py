@@ -251,6 +251,7 @@ def test_every_semantic_field_rejects_a_numeric_four_limb_substitution(
     ledger.reserve(owner, entries=4, nodes=4)
     storage.extend(forged)
     report = collect_ledger_metrics(ledger)
+    assert report.forbidden_future_payloads is not None
     assert report.forbidden_future_payloads > 0, (type(record).__name__, field_name)
 
 
@@ -284,7 +285,9 @@ def test_raw_numeric_words_cannot_pose_as_finite_states_or_local_ids(
     storage = ledger.make_list(owner)
     ledger.reserve(owner, entries=4, nodes=4)
     storage.extend(make((1 << 62) + i) for i in range(4))
-    assert collect_ledger_metrics(ledger).forbidden_future_payloads > 0
+    report = collect_ledger_metrics(ledger)
+    assert report.forbidden_future_payloads is not None
+    assert report.forbidden_future_payloads > 0
 
 
 @pytest.mark.parametrize(
@@ -300,7 +303,9 @@ def test_unknown_operation_strings_are_not_semantic_programs(record: object) -> 
     storage = ledger.make_list(owner)
     ledger.reserve(owner, entries=1, nodes=1)
     storage.append(forged)
-    assert collect_ledger_metrics(ledger).forbidden_future_payloads > 0
+    report = collect_ledger_metrics(ledger)
+    assert report.forbidden_future_payloads is not None
+    assert report.forbidden_future_payloads > 0
 
 
 def test_metric_snapshot_resolves_each_record_type_annotation_once(

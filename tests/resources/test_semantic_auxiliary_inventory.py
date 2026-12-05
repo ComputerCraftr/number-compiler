@@ -160,6 +160,7 @@ def test_actual_fused_binding_must_match_stage_and_source_mode() -> None:
     term.resource_ledger.reserve(fused_snapshot.owner, entries=1)
     store[key] = value
     report = collect_ledger_metrics(term.resource_ledger)
+    assert report.forbidden_future_payloads is not None
     assert report.forbidden_future_payloads > 0
     assert report.representation_boundary_complete == 0
 
@@ -194,6 +195,7 @@ def test_exact_source_role_cannot_launder_a_future_radix_encoding() -> None:
     try:
         assert not registry(term.resource_ledger).valid(record)
         report = collect_ledger_metrics(term.resource_ledger)
+        assert report.forbidden_future_payloads is not None
         assert report.forbidden_future_payloads > 0
         assert report.representation_boundary_complete == 0
     finally:

@@ -85,6 +85,7 @@ def test_four_bounded_limbs_cannot_masquerade_as_an_aggregate_summary(
         ledger.observe_arithmetic(piece.value)
     report = collect_ledger_metrics(ledger)
     assert report.maximum_arithmetic_bits <= 64
+    assert report.forbidden_future_payloads is not None
     assert report.forbidden_future_payloads > 0
     assert report.resource_accounting_mismatch == 0
 
@@ -101,7 +102,9 @@ def test_payload_callbacks_cannot_erase_the_aggregate_relationship() -> None:
     ledger.register_container(
         owner, storage, node_count=lambda: 4, payloads=lambda: iter(storage)
     )
-    assert collect_ledger_metrics(ledger).forbidden_future_payloads > 0
+    report = collect_ledger_metrics(ledger)
+    assert report.forbidden_future_payloads is not None
+    assert report.forbidden_future_payloads > 0
 
 
 def test_an_arbitrary_symbolic_anchor_cannot_hide_nested_numeric_limbs() -> None:

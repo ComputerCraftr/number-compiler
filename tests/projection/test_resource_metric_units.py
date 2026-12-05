@@ -209,6 +209,7 @@ def test_node_categories_follow_observed_records_not_unpublished_reservations() 
     metrics = collect_ledger_metrics(ledger)
     assert metrics.resource_ledger_nodes == 1
     assert metrics.resource_observed_nodes == metrics.temporal_program_nodes == 0
+    assert metrics.resource_accounting_mismatch is not None
     assert metrics.resource_accounting_mismatch > 0
 
 
