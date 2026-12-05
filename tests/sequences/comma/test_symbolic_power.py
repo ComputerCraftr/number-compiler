@@ -28,13 +28,6 @@ def _memo(powers: SymbolicDecadePowers, attribute: str) -> OwnedMemo[object, obj
     return cast(OwnedMemo[object, object], object.__getattribute__(powers, attribute))
 
 
-def _power_labels(
-    powers: SymbolicDecadePowers, level: int, root: int
-) -> tuple[int, ...]:
-    view: Mapping[object, object] = _memo(powers, "_powers").audit_payload_view()
-    return cast(_PowerBinding, view[level, root]).labels
-
-
 def _workspace_owner(powers: SymbolicDecadePowers) -> int:
     owner = object.__getattribute__(powers, "_composition_workspace_owner")
     if type(owner) is not int:
@@ -49,18 +42,26 @@ def _lifecycle_flag(powers: SymbolicDecadePowers, name: str) -> bool:
     return value
 
 
-def _reference(
-    view: SemanticContinuation, root: int, phase: int, span: int
-) -> tuple[str, int]:
-    for elapsed in range(span):
-        identifier, _ = view.source_address(view.roots[root])
-        action = view.evaluate_id(identifier, (phase + elapsed) % 924)
-        if action.kind == "stop":
-            assert action.stop_j is not None
-            return "stop", 9 * elapsed + action.stop_j
-        assert action.live_root is not None
-        root = canonical_offset_orbit(action.live_root)
-    return "live", root
+def _reference_levels(
+    view: SemanticContinuation, root: int, phase: int, levels: int
+) -> tuple[tuple[str, int], ...]:
+    """Read one literal continuation through each requested power boundary."""
+    results: list[tuple[str, int]] = []
+    stopped: tuple[str, int] | None = None
+    boundaries = {1 << level for level in range(levels)}
+    for elapsed in range(1 << (levels - 1)):
+        if stopped is None:
+            identifier, _ = view.source_address(view.roots[root])
+            action = view.evaluate_id(identifier, (phase + elapsed) % 924)
+            if action.kind == "stop":
+                assert action.stop_j is not None
+                stopped = ("stop", 9 * elapsed + action.stop_j)
+            else:
+                assert action.live_root is not None
+                root = canonical_offset_orbit(action.live_root)
+        if elapsed + 1 in boundaries:
+            results.append(stopped if stopped is not None else ("live", root))
+    return tuple(results)
 
 
 @pytest.mark.validation
@@ -75,8 +76,10 @@ def test_completed_columns_square_without_point_replay(
         for phase in (0, 1, 42, 460, 923)
     )
     expected = {
-        sample: _reference(view, sample[1], sample[2], 1 << sample[0])
-        for sample in samples
+        (level, root, phase): result
+        for root in (0, 7, 24, 45)
+        for phase in (0, 1, 42, 460, 923)
+        for level, result in enumerate(_reference_levels(view, root, phase, 6))
     }
 
     def forbidden(*_args: object, **_kwargs: object) -> None:
@@ -100,15 +103,17 @@ def test_completed_columns_square_without_point_replay(
         # The bounded B32 decade regression stops at fiber 24, phase 42, Fork 5.
         assert powers.evaluate(5, 24, 42) == ("stop", 9 * 26 + 3)
         powers.construct(5)
-        b32_offsets = tuple(
-            label - 46 for root in range(46) for label in _power_labels(powers, 5, root)
-        )
-        assert b32_offsets
-        assert all(
-            label >= 46
+        bindings: Mapping[object, object] = _memo(
+            powers, "_powers"
+        ).audit_payload_view()
+        labels = tuple(
+            label
             for root in range(46)
-            for label in _power_labels(powers, 5, root)
+            for label in cast(_PowerBinding, bindings[5, root]).labels
         )
+        assert labels
+        assert all(label >= 46 for label in labels)
+        b32_offsets = tuple(label - 46 for label in labels)
         assert max(offset // 9 for offset in b32_offsets) == 26
         publications = view.ledger.counters["comma_power_publications"]
         substitution_states = view.ledger.counters["comma_power_substitution_states"]
