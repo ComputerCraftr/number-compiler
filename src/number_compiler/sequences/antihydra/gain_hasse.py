@@ -3,13 +3,20 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from os import environ
 from typing import TYPE_CHECKING
 
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.fields.gain_coefficient import (
     GainWork,
     contract_gain_coefficient,
+    gain_covector,
     gain_prefix_extent,
     uses_short_gain_binomial,
+)
+from number_compiler.arithmetic.fields.weighted_carry_adjoint import (
+    adjoint_work,
+    contract_carry_adjoint,
 )
 from number_compiler.hashlife.execution.dyadic_return_runs import RunArithmeticWorkspace
 
@@ -63,24 +70,63 @@ def issue_gain_coefficient(
             (precision - 1) // size + 1 for size in range(1, precision + 1)
         )
         scratch_bits += coefficients * (precision + 256) + 128 * (2 * precision + 256)
+    use_adjoint = (
+        extent >= 8
+        and max_work >= 100_000
+        and environ.get("NUMBER_COMPILER_ENABLE_ANTIHYDRA_GAIN_ADJOINT") == "1"
+    )
     scratch_owner = RunArithmeticWorkspace.for_ledger(
         term.ledger, "antihydra_gain_hasse"
     )
     with scratch_owner.scope() as scratch:
         scratch.require_bits(scratch_bits)
-        prefix = [0 if shifted else 8]
-        if extent:
-            _append_source_prefix(term, extent, 8 if shifted else 0, prefix)
-        value, factorial_steps, block_reads, algorithm = contract_gain_coefficient(
-            tuple(prefix), horizon, order, precision, work=work
-        )
+        if use_adjoint:
+            workspace = term.arithmetic_image()
+            workspace.validate_payload(workspace.root_payload)
+            transfer = workspace.summary().transfer
+            if transfer.upper != 3**extent or transfer.lower != 1 << extent:
+                raise ValueError("gain source has another homogeneous transfer")
+            weights, factorial_steps, block_reads, algorithm = gain_covector(
+                horizon, order, precision, work=work
+            )
+            use_adjoint = work.used + adjoint_work(extent) <= work.limit
+            if use_adjoint:
+                try:
+                    scratch.require_bits(scratch_bits + 8 * 512 * 64)
+                except BlockContextBudgetExceeded:
+                    use_adjoint = False
+            if use_adjoint:
+                initial, innovation = (0, 8) if shifted else (8, 0)
+                value = initial * weights[0]
+                if innovation:
+                    value += innovation * sum(v << i for i, v in enumerate(weights[1:]))
+                value -= contract_carry_adjoint(
+                    -transfer.offset, weights[1:], precision, work=work
+                )
+                value %= 1 << precision
+                workspace.validate_payload(workspace.root_payload)
+            else:
+                prefix = [0 if shifted else 8]
+                _append_source_prefix(term, extent, 8 if shifted else 0, prefix)
+                value = sum(a * b for a, b in zip(prefix, weights, strict=True))
+                value %= 1 << precision
+            prefix_length = extent + 1
+        else:
+            prefix = [0 if shifted else 8]
+            if extent:
+                _append_source_prefix(term, extent, 8 if shifted else 0, prefix)
+            value, factorial_steps, block_reads, algorithm = contract_gain_coefficient(
+                tuple(prefix), horizon, order, precision, work=work
+            )
+            prefix_length = len(prefix)
+
     result = GainCoefficient(
-        value, extent, len(prefix), algorithm, factorial_steps, block_reads, work.used
+        value, extent, prefix_length, algorithm, factorial_steps, block_reads, work.used
     )
     term.engine.count("antihydra_gain_hasse_work_units", work.used)
     term.engine.count("antihydra_gain_hasse_demands")
     term.engine.count("antihydra_gain_hasse_source_bits", extent)
-    term.engine.count("antihydra_gain_hasse_coefficient_terms", len(prefix))
+    term.engine.count("antihydra_gain_hasse_coefficient_terms", prefix_length)
     term.engine.count("antihydra_gain_hasse_factorial_steps", factorial_steps)
     term.engine.count("antihydra_gain_hasse_block_reads", block_reads)
     term.engine.count("antihydra_gain_hasse_" + algorithm.replace("-", "_") + "_calls")

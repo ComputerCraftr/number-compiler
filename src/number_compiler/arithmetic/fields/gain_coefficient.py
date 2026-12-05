@@ -187,26 +187,30 @@ def contract_gain_coefficient(
         raise TypeError("gain prefix must be an integer tuple")
     if len(prefix) - 1 != required:
         raise ValueError("gain prefix has another source extent")
-    modulus = 1 << precision
-    mask = modulus - 1
+    coefficients, factorial_steps, block_reads, algorithm = gain_covector(
+        horizon, order, precision, work=work
+    )
+    value = sum(a * b for a, b in zip(prefix, coefficients, strict=True))
+    return value % (1 << precision), factorial_steps, block_reads, algorithm
+
+
+def gain_covector(
+    horizon: int, order: int, precision: int, *, work: GainWork
+) -> tuple[list[int], int, int, str]:
+    """Compute the exact receiving coefficients for one gain demand."""
+    length = gain_prefix_extent(horizon, order, precision) + 1
     if order > horizon:
-        return 0, 0, 0, "zero"
+        return [0], 0, 0, "zero"
     if uses_short_gain_binomial(horizon, order, precision):
         work.charge(min(order, horizon - order) + 1)
-        unit, valuation = _small_unit_binomial(horizon, order, modulus)
+        unit, valuation = _small_unit_binomial(horizon, order, 1 << precision)
         coefficients = _descending_coefficients(
-            horizon, order, len(prefix), precision, unit, valuation, work
+            horizon, order, length, precision, unit, valuation, work
         )
-        return (
-            sum(a * b for a, b in zip(prefix, coefficients, strict=True)) & mask,
-            0,
-            0,
-            "edge",
-        )
+        return coefficients, 0, 0, "edge"
     binomial = DyadicBinomial(precision, work)
-    coefficients = binomial.descending_coefficients(horizon, order, len(prefix))
-    value = sum(a * b for a, b in zip(prefix, coefficients, strict=True)) & mask
-    return value, binomial.factorial_steps, binomial.block_reads, "dyadic-block"
+    coefficients = binomial.descending_coefficients(horizon, order, length)
+    return coefficients, binomial.factorial_steps, binomial.block_reads, "dyadic-block"
 
 
 def gain_prefix_extent(horizon: int, order: int, precision: int) -> int:
