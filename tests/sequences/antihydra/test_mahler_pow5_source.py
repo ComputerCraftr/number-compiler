@@ -4,22 +4,30 @@ from dataclasses import replace
 
 import pytest
 
+from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.fields.ordered_matrix import Matrix2
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.antihydra.mahler_pow5_source import Pow5CFSource
+from tests.support.private_attributes import private_test_attribute
 
 
 def test_all_decimal_digits_and_carry_seams_match_literal_multiplication() -> None:
     ledger = ResourceLedger()
     with Pow5CFSource(ledger) as source:
-        arena = source._arena
+        arena = private_test_attribute(source, "_arena")
+        assert isinstance(arena, LedgerSLPArena)
+        successor = private_test_attribute(source, "_pointed_successor")
+        assert callable(successor)
         for digit in range(10):
             for inlet in range(5):
                 # A lower digit with the requested outgoing carry supplies the
                 # inlet to the next digit in physical multiplication order.
                 root = arena.word((2 * inlet, digit))
-                result, carry = source._pointed_successor(root)
+                pair: object = successor(root)
+                assert isinstance(pair, tuple) and len(pair) == 2
+                result, carry = pair
+                assert isinstance(result, int) and isinstance(carry, int)
                 value = 2 * inlet + 10 * digit
                 expected = 5 * value
                 assert list(arena.materialize(result)) == [
@@ -31,7 +39,7 @@ def test_all_decimal_digits_and_carry_seams_match_literal_multiplication() -> No
 
 def test_ordered_source_keeps_modulo_25_carry_and_interior_bits() -> None:
     with Pow5CFSource(ResourceLedger()) as source:
-        rows = {}
+        rows: dict[int, tuple[int, ...]] = {}
         for exponent in range(1, 38):
             row = source.next_row()
             if exponent == 12:
