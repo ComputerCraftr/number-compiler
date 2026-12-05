@@ -311,10 +311,9 @@ before collection with the equivalent guarded command. The unit selection exclud
 a guarded worker plan. `all` includes validation and exhaustive cases except
 explicit-only extended sweeps, alongside the other release gates. The extended
 block-power multibase and 64-tick memo sweeps, width 7–8 factored-carrier and threshold-geometry
-sweeps, large F4 complete-unit control, and extra reflected boundary seeds remain
-available through `exhaustive`;
-smaller deterministic cases remain
-in `all`. Each selected node runs exactly once in the release. `all` rejects
+sweeps, the full 16-bit Collatz occurrence sweep, the large F4 complete-unit
+control, and extra reflected boundary seeds remain available through `exhaustive`;
+smaller deterministic cases remain in `all`. Each selected node runs exactly once in the release. `all` rejects
 `--select`. Repeated `--select` arguments narrow unit and exhaustive runs or
 select cases from the canonical P0 files. An explicit unit selection can
 include validation and exhaustive cases. An explicit exhaustive selection
