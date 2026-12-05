@@ -15,7 +15,7 @@ from number_compiler.sequences.comma.kernel_admission import (
     KernelInstanceAdmission,
 )
 from tests.sequences.comma.support.comma_source20_prefix_fixture import (
-    _SOURCE20_SMALL_SECTORS,
+    SOURCE20_SMALL_SECTORS,
 )
 
 
@@ -68,7 +68,7 @@ def test_source_cycle_checks_digest_before_parsing() -> None:
 
 def prefix_record() -> dict[str, object]:
     rows: list[dict[str, object]] = []
-    for source, duration, target in _SOURCE20_SMALL_SECTORS:
+    for source, duration, target in SOURCE20_SMALL_SECTORS:
         leading = int(str(source)[0])
         width = 10 // gcd(leading, 10)
         current = source

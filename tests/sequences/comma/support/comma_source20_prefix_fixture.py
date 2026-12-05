@@ -1,6 +1,6 @@
 """Independent small source20 prefix examples for decoder tests."""
 
-_SOURCE20_SMALL_SECTORS: tuple[tuple[int, int, int], ...] = (
+SOURCE20_SMALL_SECTORS: tuple[tuple[int, int, int], ...] = (
     (107, 2, 260),
     (260, 3, 327),
     (327, 1, 401),

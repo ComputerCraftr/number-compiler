@@ -14,6 +14,7 @@ from number_compiler.sequences.power_numbers.factored_quotient import (
     mersenne_predecessor_quotient,
 )
 from number_compiler.sequences.power_numbers.predecessor_source import PredecessorRecipe
+from tests.support.private_attributes import private_test_attribute
 
 
 @pytest.mark.parametrize(("index", "k", "factor"), [(5, 0, 641), (12, 0, 114689)])
@@ -208,10 +209,11 @@ def test_specific_fermat_predecessor_norms(
 def test_powered_geometric_action_matches_literal_companion() -> None:
     from random import Random
 
-    from number_compiler.sequences.power_numbers.factored_quotient import (
-        _geometric_polynomial,
-        _Work,
-    )
+    from number_compiler.sequences.power_numbers import factored_quotient
+
+    geometric = private_test_attribute(factored_quotient, "_geometric_polynomial")
+    work = private_test_attribute(factored_quotient, "_Work")
+    assert callable(geometric) and callable(work)
 
     random = Random(11347)
     modulus = 127
@@ -231,7 +233,7 @@ def test_powered_geometric_action_matches_literal_companion() -> None:
             ]
         while expected and expected[-1] == 0:
             expected.pop()
-        got = _geometric_polynomial(exponent, source, inverse, modulus, _Work(100000))
+        got: object = geometric(exponent, source, inverse, modulus, work(100000))
         assert got == expected
 
 
