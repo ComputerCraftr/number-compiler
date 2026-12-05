@@ -252,11 +252,14 @@ def test_complete_shift_orbit_has_one_owner_local_representative(
     support_period = symbolic.translation_period(symbolic.function_for(identifier))
     canonical = symbolic.canonical_shift(identifier)
     explicit = symbolic.canonical_shift(identifier, shifts=tuple(range(support_period)))
+    # Each rotation addresses the same finite clock values. Evaluate each
+    # phase once, then compare every rotation of that complete sequence.
+    clock = tuple(
+        symbolic.evaluate(identifier, phase) for phase in range(support_period)
+    )
+    doubled = clock + clock
     rotations = {
-        shift: tuple(
-            symbolic.evaluate(identifier, (shift + phase) % support_period)
-            for phase in range(support_period)
-        )
+        shift: doubled[shift : shift + support_period]
         for shift in range(support_period)
     }
     expected_shift, expected_row = min(rotations.items(), key=lambda item: item[1])
