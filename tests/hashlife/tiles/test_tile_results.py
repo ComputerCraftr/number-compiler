@@ -10,6 +10,12 @@ from typing import cast
 import pytest
 
 from number_compiler.arithmetic.contracts.scoped_handles import ArenaToken
+from number_compiler.arithmetic.functions.finite_function_types import (
+    BOOL,
+    FinitePort,
+    FunctionSignature,
+)
+from number_compiler.arithmetic.functions.finite_port_action import PortVariable
 from number_compiler.hashlife.actions.field_actions import FieldCellActionID
 from number_compiler.hashlife.tiles.tile_result_records import (
     PoweredInterfaceKey,
@@ -20,13 +26,18 @@ from number_compiler.hashlife.tiles.tile_result_types import (
 from number_compiler.hashlife.tiles.tile_result_types import (
     ReverseValue as _ReverseValue,
 )
+from number_compiler.hashlife.tiles.tile_result_validation import (
+    validate_ports_readonly,
+)
 from number_compiler.hashlife.tiles.tile_results import (
     CompletedResultArena,
     ResultLease,
 )
 from number_compiler.hashlife.tiles.tiles import TileID
+from number_compiler.resources.metric_keys import hashlife_tiles as tile_metrics
 from number_compiler.resources.stores import LedgerDict
 from tests.support.assertions import assert_rejected_atomically
+from tests.support.diamond_quotient import setup_arena
 from tests.support.tile_results import (
     assert_retention_and_peaks_unchanged,
     published_setup,
@@ -40,6 +51,65 @@ def _reverse_store(results: CompletedResultArena) -> LedgerDict[object, object]:
     if type(store) is not LedgerDict:
         raise TypeError("completed result reverse index is not ledgered")
     return cast(LedgerDict[object, object], store)
+
+
+def test_port_validation_accounts_completed_decisions_on_all_exits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ledger, functions, interfaces, first, signature, *_ = setup_arena()
+    second = FinitePort(PortVariable(0, 1, "carry", 0), 2)
+    ports = (first, second)
+    domain = FunctionSignature(ports, BOOL)
+    left = functions.variable(ports, first, BOOL)
+    right = functions.variable(ports, second, BOOL)
+    denied = functions.atom(domain, 0)
+    admitted = functions.ite(left, right, denied)
+    signature = interfaces.intern_interface(
+        replace(interfaces.interface(signature), inputs=ports, admissible=admitted)
+    )
+    requests = tile_metrics.COMPLETED_RESULT_PORT_VALIDATION_REQUESTS
+    visits = tile_metrics.COMPLETED_RESULT_PORT_VALIDATION_VISITS
+
+    assert validate_ports_readonly(interfaces, signature, (1, 1), ledger=ledger) == 2
+    assert ledger.counters[requests] == 1
+    assert ledger.counters[visits] == 2
+    with pytest.raises(ValueError, match="inadmissible"):
+        validate_ports_readonly(interfaces, signature, (1, 0), ledger=ledger)
+    assert ledger.counters[requests] == 2
+    assert ledger.counters[visits] == 4
+    with pytest.raises(ValueError, match="outside its finite domain"):
+        validate_ports_readonly(interfaces, signature, (1, 2), ledger=ledger)
+    assert ledger.counters[requests] == 2
+    assert ledger.counters[visits] == 4
+
+    root = functions.resolve(admitted)
+    child = functions.nodes[root.high]
+    assert child.variable is not None
+    old_bit = child.variable.bit
+    object.__setattr__(child.variable, "bit", -1)
+    try:
+        with pytest.raises(ValueError, match="invalid finite port coordinate"):
+            validate_ports_readonly(interfaces, signature, (1, 1), ledger=ledger)
+        assert ledger.counters[requests] == 3
+        assert ledger.counters[visits] == 5
+    finally:
+        object.__setattr__(child.variable, "bit", old_bit)
+
+    original = ledger.bump
+    calls: list[int] = []
+
+    def fail_visit_counter(name: str, amount: int = 1) -> None:
+        if name == visits:
+            calls.append(amount)
+            raise RuntimeError("injected visit accounting failure")
+        original(name, amount)
+
+    monkeypatch.setattr(ledger, "bump", fail_visit_counter)
+    with pytest.raises(RuntimeError, match="visit accounting"):
+        validate_ports_readonly(interfaces, signature, (1, 1), ledger=ledger)
+    assert calls == [2]
+    assert ledger.counters[requests] == 4
+    assert ledger.counters[visits] == 5
 
 
 def test_completed_result_warm_lookup_pins_output_and_retires_with_input() -> None:

@@ -316,19 +316,21 @@ def validate_ports_readonly(
             raise ValueError("port validation ledger belongs to another index")
         ledger.bump(_tiles_keys.COMPLETED_RESULT_PORT_VALIDATION_REQUESTS)
     visits = 0
-    while node.variable is not None:
-        variable = node.variable
-        PortVariable.__post_init__(variable)
-        # Only the base coordinates select an assignment. Constructing and
-        # validating a new PortVariable for every decision bit repeats work on
-        # an already admitted signature and decision DAG.
-        base = variable.time, variable.side, variable.role, 0
-        node = interfaces.functions.nodes[
-            node.high if (assignment[base] >> variable.bit) & 1 else node.low
-        ]
-        visits += 1
-        if ledger is not None:
-            ledger.bump(_tiles_keys.COMPLETED_RESULT_PORT_VALIDATION_VISITS)
+    try:
+        while node.variable is not None:
+            variable = node.variable
+            PortVariable.__post_init__(variable)
+            # Only the base coordinates select an assignment. Constructing and
+            # validating a new PortVariable for every decision bit repeats work on
+            # an already admitted signature and decision DAG.
+            base = variable.time, variable.side, variable.role, 0
+            node = interfaces.functions.nodes[
+                node.high if (assignment[base] >> variable.bit) & 1 else node.low
+            ]
+            visits += 1
+    finally:
+        if ledger is not None and visits:
+            ledger.bump(_tiles_keys.COMPLETED_RESULT_PORT_VALIDATION_VISITS, visits)
     terminal = node.terminal
     if terminal is None or terminal.kind != "atom" or terminal.value != 1:
         raise ValueError("result ports are inadmissible")
