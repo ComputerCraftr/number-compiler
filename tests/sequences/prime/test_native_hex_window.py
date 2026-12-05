@@ -26,6 +26,7 @@ def _matrix(word: str) -> tuple[int, int, int, int]:
     return a, b, c, d
 
 
+@pytest.mark.validation
 def test_p17_p257_require_the_physical_zero_lane() -> None:
     kernel = load_kernel()
     if kernel is None or not hasattr(kernel, "hex_window"):
@@ -44,6 +45,7 @@ def test_p17_p257_require_the_physical_zero_lane() -> None:
     assert outputs[0][1] != outputs[1][1]
 
 
+@pytest.mark.validation
 def test_window_composes_exact_widths_and_rejects_bad_factors() -> None:
     kernel = load_kernel()
     if kernel is None or not hasattr(kernel, "hex_window"):
