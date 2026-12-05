@@ -127,11 +127,11 @@ def test_program_candidate_requires_checked_prefix_callback() -> None:
 
 
 def test_program_candidate_fails_closed_on_missing_rounds() -> None:
-    from number_compiler.sequences.comma.source_cycle_store import _parse_prefix
-    from tests.sequences.comma.test_source_cycle_store import _prefix_record
+    from number_compiler.sequences.comma.source_cycle_store import parse_source20_prefix
+    from tests.sequences.comma.test_source_cycle_store import prefix_record
 
     candidate = parse_source_cycle_candidate(_bytes(_payload()))
-    prefix = _parse_prefix(_prefix_record())
+    prefix = parse_source20_prefix(prefix_record())
 
     def prefix_cut(index: int, visitor: Visit | None) -> int:
         return prefix.cut(index, lambda _: None, lambda _: None, visitor)

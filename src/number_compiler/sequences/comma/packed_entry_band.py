@@ -92,7 +92,7 @@ class PackedEntryBand(NamedTuple):
             and stop <= self.top
         ):
             return bytes(count)
-        blocks = []
+        blocks: list[bytes] = []
         for at, end, part in self._pieces():
             first, last = max(at, start), min(end, stop)
             if first < last:

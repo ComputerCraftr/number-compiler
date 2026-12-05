@@ -64,7 +64,7 @@ def test_source_cycle_checks_digest_before_parsing() -> None:
         )
 
 
-def _prefix_record() -> dict[str, object]:
+def prefix_record() -> dict[str, object]:
     rows: list[dict[str, object]] = []
     for source, duration, target in _SOURCE20_SMALL_SECTORS:
         leading = int(str(source)[0])
@@ -94,7 +94,7 @@ def _prefix_record() -> dict[str, object]:
 
 
 def test_prefix_decoder_uses_its_period_table_and_crossing() -> None:
-    prefix = source_cycle_store._parse_prefix(_prefix_record())
+    prefix = source_cycle_store.parse_source20_prefix(prefix_record())
     assert [
         prefix.cut(index, _ignore_charge, _ignore_charge)
         for index in (0, 3, 4, 5, 1939)
@@ -102,12 +102,12 @@ def test_prefix_decoder_uses_its_period_table_and_crossing() -> None:
 
 
 def test_prefix_decoder_rejects_a_missing_crossing() -> None:
-    prefix = _prefix_record()
+    prefix = prefix_record()
     rows = prefix["rows"]
     assert isinstance(rows, list)
     rows[0]["target"] = 261
     with pytest.raises(ValueError, match="different checked crossing"):
-        source_cycle_store._parse_prefix(prefix)
+        source_cycle_store.parse_source20_prefix(prefix)
 
 
 def test_source_cycle_reentrant_load_does_not_retain_nodes() -> None:

@@ -10,12 +10,12 @@ from typing import TYPE_CHECKING
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.sequences.comma.boundary_quotient import AffineWeight
-from number_compiler.sequences.comma.entry_decimal import Charge, _floor_decimal
+from number_compiler.sequences.comma.entry_decimal import Charge, floor_decimal_scale
 
 if TYPE_CHECKING:
     from number_compiler.sequences.comma.source_cycle_store import (
+        IndexedSourceCycle,
         SourceCycleLease,
-        _IndexedSourceCycle,
     )
     from number_compiler.sequences.comma.source_descriptor_candidate import Position
     from number_compiler.sequences.comma.source_sector_candidate import EntrySector
@@ -58,18 +58,18 @@ class ScaledEntryOffset:
                 raise ValueError("Entry offset cannot be negative")
 
 
-def _at_most_scale(
+def at_most_decimal_scale(
     coefficient: int, exponent: int, collar: int, ceiling: int, charge_bits: Charge
 ) -> bool:
     """Compare a*10**s+b <= 10**ceiling without expanding a distant scale."""
     if not coefficient:
-        return collar <= 0 or _floor_decimal(collar - 1, ceiling, charge_bits) == 0
+        return collar <= 0 or floor_decimal_scale(collar - 1, ceiling, charge_bits) == 0
     if exponent < abs(collar).bit_length():
         charge_bits(4 * exponent + coefficient.bit_length() + abs(collar).bit_length())
         value = coefficient * 10**exponent + collar
         if value <= 0:
             return True
-        return _floor_decimal(value - 1, ceiling, charge_bits) == 0
+        return floor_decimal_scale(value - 1, ceiling, charge_bits) == 0
     if exponent > ceiling:
         return False
     distance = ceiling - exponent
@@ -214,13 +214,13 @@ class CycleEntryCut:
         b = self.multiplier * self.offset.collar + self.beta
         shift = self.offset.exponent
         if start < shift:
-            low = _floor_decimal(b, start, charge_bits)
+            low = floor_decimal_scale(b, start, charge_bits)
             distance = shift - start
             if distance < low_count:
                 low += a * 10**distance
         else:
-            carry = _floor_decimal(b, shift, charge_bits)
-            low = _floor_decimal(a + carry, start - shift, charge_bits)
+            carry = floor_decimal_scale(b, shift, charge_bits)
+            low = floor_decimal_scale(a + carry, start - shift, charge_bits)
         value = low % radix
         if low_count < count:
             value += self.sector.leading * radix
@@ -247,9 +247,7 @@ class CycleEntryCut:
         )
 
         self.require_active()
-        store = self.lease._store
-        with store._lock:
-            source = store._require(self.lease)
+        with self.lease.checked_index() as source:
             clock = issued_source_clock(
                 source,
                 repeat_action=self.cycles != 0,
@@ -294,7 +292,9 @@ def _admit_cycle_entry(
     edge = multiplier * (-phase % length) + sector.offset + sector.headroom
     coefficient = multiplier * offset.coefficient
     collar = multiplier * offset.collar + edge
-    if not _at_most_scale(coefficient, offset.exponent, collar, exponent, charge_bits):
+    if not at_most_decimal_scale(
+        coefficient, offset.exponent, collar, exponent, charge_bits
+    ):
         return None
     beta = sector.offset + sector.entry_displacement[phase] - multiplier * phase
     result = CycleEntryCut(
@@ -333,9 +333,7 @@ def source_cycle_entry_cut(
     if type(offset) is not ScaledEntryOffset:
         raise TypeError("compressed Entry requires a scaled offset")
     offset.__post_init__()
-    store = lease._store
-    with store._lock:
-        source = store._require(lease)
+    with lease.checked_index() as source:
         charge_work(1)
         charge_bits(
             cycles.bit_length()
@@ -343,7 +341,7 @@ def source_cycle_entry_cut(
             + offset.exponent.bit_length()
             + abs(offset.collar).bit_length()
         )
-        if not _at_most_scale(
+        if not at_most_decimal_scale(
             offset.coefficient,
             offset.exponent,
             offset.collar + 1,
@@ -379,12 +377,12 @@ def source_cycle_entry_cut(
             charge_work=charge_work,
             charge_bits=charge_bits,
         )
-        store._require(lease)
+        lease.require_active()
         return result
 
 
 def _checked_scoped_entry_release(
-    source: _IndexedSourceCycle, charge_work: Charge, charge_bits: Charge
+    source: IndexedSourceCycle, charge_work: Charge, charge_bits: Charge
 ) -> bool:
     """Require the separate scoped theorem receipt under this source lease."""
     from number_compiler.sequences.comma.source_entry_receipt import (
@@ -397,7 +395,7 @@ def _checked_scoped_entry_release(
 
 
 def _scoped_entry_sector(
-    source: _IndexedSourceCycle, charge_work: Charge
+    source: IndexedSourceCycle, charge_work: Charge
 ) -> EntrySector:
     """Authenticate the cyclic source and the four Entry-crossing actions."""
     from number_compiler.sequences.comma.source_descriptor_candidate import (
@@ -405,7 +403,7 @@ def _scoped_entry_sector(
     )
     from number_compiler.sequences.comma.source_sector_candidate import EntrySector
 
-    cycle = source._load_cycle(charge_work)
+    cycle = source.clock_cycle(charge_work)
     row = cycle.rows[-1]
     if (row.kind, row.digit, row.phase, row.crossings) != ("Z", 8, 1, 9):
         raise PermissionError("checked source-cycle wrap has a different entry row")
@@ -415,7 +413,7 @@ def _scoped_entry_sector(
         raise PermissionError("checked source-cycle wrap has a different exponent")
     position: Position = ("Entry", 8, 0, 0)
     for number, (steps, programs) in enumerate(
-        islice(source._rounds_for(row, position, charge_work), 5)
+        islice(source.clock_rounds(row, position, charge_work), 5)
     ):
         if not steps or steps[0].source != position:
             raise PermissionError("source-cycle Entry path lost its successor")

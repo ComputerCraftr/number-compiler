@@ -22,10 +22,10 @@ from number_compiler.sequences.comma.source_sector_candidate import (
 
 def test_source20_fixed_sector_prefix_matches_literal_steps() -> None:
     from number_compiler.sequences.comma.arithmetic import comma_children
-    from number_compiler.sequences.comma.source_cycle_store import _parse_prefix
-    from tests.sequences.comma.test_source_cycle_store import _prefix_record
+    from number_compiler.sequences.comma.source_cycle_store import parse_source20_prefix
+    from tests.sequences.comma.test_source_cycle_store import prefix_record
 
-    prefix = _parse_prefix(_prefix_record())
+    prefix = parse_source20_prefix(prefix_record())
     current = 20
     for index in range(1940):
         assert prefix.cut(index, lambda _: None, lambda _: None) == current

@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from hashlib import sha256
 from importlib.resources import files
 from importlib.resources.abc import Traversable
 from itertools import pairwise
-from os import SEEK_END, SEEK_SET, fstat
-from stat import S_ISREG
+from os import SEEK_END, SEEK_SET
 from threading import RLock
 from types import MappingProxyType
 from typing import IO, Final, cast
@@ -27,7 +27,11 @@ from number_compiler.resources.ledger import (
 )
 from number_compiler.resources.lifecycle import cleanup_all
 from number_compiler.resources.metric_keys import comma as keys
-from number_compiler.resources.process_cache import MISSING, get_process_cache
+from number_compiler.resources.process_cache import (
+    MISSING,
+    ProcessCache,
+    get_process_cache,
+)
 from number_compiler.sequences.comma.artifact_json import (
     MAX_CANDIDATE_BYTES,
     canonical_json_bytes,
@@ -52,6 +56,10 @@ from number_compiler.sequences.comma.source_cycle_candidate import (
     SourceCycleCandidate,
     SourceCycleRow,
     parse_source_cycle_candidate,
+)
+from number_compiler.sequences.comma.source_cycle_file_revision import (
+    FileRevision,
+    file_revision,
 )
 from number_compiler.sequences.comma.source_cycle_index import (
     INDEX_ASSET,
@@ -250,7 +258,7 @@ def _record(value: object, fields: set[str], message: str) -> dict[str, object]:
     return record
 
 
-def _parse_prefix(value: object) -> _PrefixProgram:
+def parse_source20_prefix(value: object) -> _PrefixProgram:
     record = _record(value, {"schema", "startup", "rows"}, "invalid source20 prefix")
     if record["schema"] != _PREFIX_SCHEMA:
         raise ValueError("unsupported source20 prefix schema")
@@ -388,7 +396,7 @@ def decode_source_cycle_release(
         canonical_json_bytes(cycle_table, sort_keys=False)
     )
     recipes = parse_compact_round_recipes(recipe_table)
-    prefix = _parse_prefix(data["prefix"])
+    prefix = parse_source20_prefix(data["prefix"])
     used: set[tuple[int, Position]] = set()
     prelude = _round_sequence(recipes, used, 5, ("Entry", 1, 0, 3), 5)
     if any(
@@ -435,25 +443,6 @@ def load_registered_source_cycle(*, charge_work: WorkCharger) -> SourceCycleRele
 
 _BLOCK_CACHE_VERSION: Final[str] = "comma-indexed-round-bytes-v1"
 _BLOCK_ISSUER = object()
-FileRevision = tuple[int, int, int, int, int]
-
-
-def _file_revision(reader: IO[bytes]) -> FileRevision | None:
-    try:
-        stamp = fstat(reader.fileno())
-    except (OSError, AttributeError, ValueError):
-        # Resources without a filesystem descriptor may still be read and
-        # authenticated by digest. Their bytes do not cross store boundaries.
-        return None
-    if not S_ISREG(stamp.st_mode):
-        return None
-    return (
-        stamp.st_dev,
-        stamp.st_ino,
-        stamp.st_size,
-        stamp.st_mtime_ns,
-        stamp.st_ctime_ns,
-    )
 
 
 def _recipe_nodes(_key: SectorKey, item: Recipe) -> int:
@@ -537,6 +526,34 @@ class _IndexedSourceCycle:
         if self._cache is not None and self._cache.generation != self._generation:
             raise PermissionError("stale source-cycle lease after cache reset")
 
+    @property
+    def clock_cache(self) -> ProcessCache | None:
+        """Return this source owner's existing process cache."""
+        self.require_active()
+        return self._cache
+
+    def export_revision(self) -> FileRevision | None:
+        """Read the revision of the source's size-checked export."""
+        with self._open_export() as reader:
+            self._require_export_size(reader)
+            return file_revision(reader)
+
+    def clock_prefix(
+        self, index: int, charge_work: WorkCharger, charge_bits: WorkCharger
+    ) -> int:
+        return self._cut_prefix(index, None, charge_work, charge_bits)
+
+    def clock_round(self, key: SectorKey, charge_work: WorkCharger) -> Recipe:
+        return self._round(key, charge_work)
+
+    def clock_cycle(self, charge_work: WorkCharger) -> SourceCycleCandidate:
+        return self._load_cycle(charge_work)
+
+    def clock_rounds(
+        self, row: SourceCycleRow, position: Position, charge_work: WorkCharger
+    ) -> Iterable[Recipe]:
+        return self._rounds_for(row, position, charge_work)
+
     def _open_export(self) -> IO[bytes]:
         try:
             return self._asset.open("rb")
@@ -588,7 +605,7 @@ class _IndexedSourceCycle:
                 self.ledger.bump(keys.COMMA_INDEX_SHARED_BLOCK_HITS)
                 return stored
             payload = self._read_verified(reader, block)
-            if _file_revision(reader) != stamp:
+            if file_revision(reader) != stamp:
                 raise PermissionError(
                     "source-cycle export changed during block admission"
                 )
@@ -604,13 +621,13 @@ class _IndexedSourceCycle:
         self.require_active()
         with self._open_export() as reader:
             self._require_export_size(reader)
-            stamp = _file_revision(reader)
+            stamp = file_revision(reader)
             payload = (
                 self._read_verified(reader, block)
                 if stamp is None
                 else self._read_shared(reader, block, stamp)
             )
-            if stamp is not None and _file_revision(reader) != stamp:
+            if stamp is not None and file_revision(reader) != stamp:
                 raise PermissionError(
                     "source-cycle export changed during block admission"
                 )
@@ -654,7 +671,7 @@ class _IndexedSourceCycle:
             with self.ledger.reservation(
                 self._scratch, nodes=block.json_nodes + (block.size + 7) // 8
             ):
-                value = _parse_prefix(
+                value = parse_source20_prefix(
                     decode_future_candidate_json(self._block(block, charge))
                 )
                 nodes = len(value.startup) + sum(
@@ -768,6 +785,10 @@ class _IndexedSourceCycle:
         self._closed = True
 
 
+# The same source owner is shared with its checked clock and Entry consumers.
+IndexedSourceCycle = _IndexedSourceCycle
+
+
 @dataclass(frozen=True, slots=True)
 class SourceCycleLease:
     """An installed query handle revoked with its ledger-owned store."""
@@ -776,6 +797,12 @@ class SourceCycleLease:
 
     def require_active(self) -> None:
         self._store.require_lease(self)
+
+    @contextmanager
+    def checked_index(self) -> Iterator[IndexedSourceCycle]:
+        """Hold the store lock around one source-qualified operation."""
+        with self._store.checked_index(self) as index:
+            yield index
 
     def branch(
         self, index: int, *, charge_work: WorkCharger, charge_bits: WorkCharger
@@ -845,10 +872,10 @@ class SourceCycleStore:
         self._lock = RLock()
         self._closed = False
         self._loading = False
-        self._artifact: _IndexedSourceCycle | None = None
+        self._artifact: IndexedSourceCycle | None = None
         self._lease: SourceCycleLease | None = None
 
-    def _require(self, lease: SourceCycleLease) -> _IndexedSourceCycle:
+    def _require(self, lease: SourceCycleLease) -> IndexedSourceCycle:
         artifact = self._artifact
         if self._closed or lease is not self._lease or artifact is None:
             raise PermissionError("source-cycle lease is no longer active")
@@ -857,6 +884,12 @@ class SourceCycleStore:
             raise PermissionError("source-cycle lease lost its native approval")
         artifact.require_active()
         return artifact
+
+    @contextmanager
+    def checked_index(self, lease: SourceCycleLease) -> Iterator[IndexedSourceCycle]:
+        """Protect the already-admitted indexed source for this lease."""
+        with self._lock:
+            yield self._require(lease)
 
     def require_lease(self, lease: SourceCycleLease) -> None:
         with self._lock:
@@ -931,7 +964,7 @@ class SourceCycleStore:
                 )
             self._loading = True
             try:
-                artifact = _IndexedSourceCycle(
+                artifact = IndexedSourceCycle(
                     self.ledger, admission, charge_work, self._shared_cache
                 )
             finally:

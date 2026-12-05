@@ -11,8 +11,12 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from hashlib import sha256
-from typing import Final, Literal, cast
+from typing import Final, Literal
 
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_object_list,
+    string_keyed_mapping,
+)
 from number_compiler.sequences.comma.artifact_json import (
     decode_future_candidate_json,
 )
@@ -61,7 +65,7 @@ def parse_source_cycle_candidate(payload: bytes) -> SourceCycleCandidate:
         raise ValueError("unsupported source-cycle schema")
     origin = record["origin"]
     if (
-        type(origin) is not list
+        not is_object_list(origin)
         or len(origin) != 3
         or type(origin[0]) is not str
         or type(origin[1]) is not int
@@ -70,25 +74,26 @@ def parse_source_cycle_candidate(payload: bytes) -> SourceCycleCandidate:
     ):
         raise ValueError("source-cycle origin changed")
     raw_rows = record["rows"]
-    if type(raw_rows) is not list or len(raw_rows) != CYCLE_SIZE:
+    if not is_object_list(raw_rows) or len(raw_rows) != CYCLE_SIZE:
         raise ValueError("source-cycle must contain exactly 314 rows")
     rows: list[SourceCycleRow] = []
     keys: set[tuple[str, int, int]] = set()
     for raw in raw_rows:
-        if type(raw) is not dict or set(raw) != _ROW_FIELDS:
+        raw_record = string_keyed_mapping(raw) if type(raw) is dict else None
+        if raw_record is None or set(raw_record) != _ROW_FIELDS:
             raise ValueError("source-cycle row shape changed")
-        kind, selected = raw["kind"], raw["selected"]
+        kind, selected = raw_record["kind"], raw_record["selected"]
         if type(kind) is not str or kind not in ("N", "Z"):
             raise ValueError("source-cycle boundary kind is invalid")
         if type(selected) is not str or selected not in ("N", "Z"):
             raise ValueError("source-cycle selected slot is invalid")
         row = SourceCycleRow(
-            cast(Literal["N", "Z"], kind),
-            _integer(raw["digit"], "digit", 2, 9),
-            _integer(raw["phase"], "phase", 0, _PERIOD - 1),
-            _integer(raw["crossings"], "crossings", 0, _PERIOD),
-            _integer(raw["fork"], "fork", 2, 9),
-            cast(Literal["N", "Z"], selected),
+            "N" if kind == "N" else "Z",
+            _integer(raw_record["digit"], "digit", 2, 9),
+            _integer(raw_record["phase"], "phase", 0, _PERIOD - 1),
+            _integer(raw_record["crossings"], "crossings", 0, _PERIOD),
+            _integer(raw_record["fork"], "fork", 2, 9),
+            "N" if selected == "N" else "Z",
         )
         if row.key in keys:
             raise ValueError("source-cycle repeats a boundary state")

@@ -10,9 +10,10 @@ from number_compiler.sequences.comma.boundary_quotient import AffineWeight
 from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
 from number_compiler.sequences.comma.source_clock_locator import source_clock_at_entry
 from number_compiler.sequences.comma.source_cycle_candidate import SourceCycleRow
-from number_compiler.sequences.comma.source_cycle_store import _IndexedSourceCycle
 from number_compiler.sequences.comma.source_descriptor_candidate import Position, Recipe
 from number_compiler.sequences.comma.source_sector_candidate import EntrySector
+from tests.sequences.comma.support.entry_access import admitted_entry
+from tests.support.private_attributes import private_test_attribute
 
 
 def _run(
@@ -21,34 +22,28 @@ def _run(
     rounds_override: Callable[[SourceCycleRow, Position], Iterable[Recipe]]
     | None = None,
 ) -> tuple[AffineWeight, int, EntrySector]:
-    term.require_certified_public_prefix()
-    assert term._store is not None and term._lease is not None
-    lease = term._lease
-    indexed = term._store._require(lease)
-    assert isinstance(indexed, _IndexedSourceCycle)
+    lease, charge_work, charge_bits = admitted_entry(term)
+    with lease.checked_index() as indexed:
 
-    def prefix(index: int) -> int:
-        lease.require_active()
-        return indexed._cut_prefix(index, None, term._charge, term._charge_bits)
+        def prefix(index: int) -> int:
+            return indexed.clock_prefix(index, charge_work, charge_bits)
 
-    def prelude(number: int, source: Position) -> Recipe:
-        lease.require_active()
-        return indexed._round((5 + number, source), term._charge)
+        def prelude(number: int, source: Position) -> Recipe:
+            return indexed.clock_round((5 + number, source), charge_work)
 
-    def rounds(row: SourceCycleRow, source: Position) -> Iterable[Recipe]:
-        lease.require_active()
-        if rounds_override is not None:
-            return rounds_override(row, source)
-        return indexed._rounds_for(row, source, term._charge)
+        def rounds(row: SourceCycleRow, source: Position) -> Iterable[Recipe]:
+            if rounds_override is not None:
+                return rounds_override(row, source)
+            return indexed.clock_rounds(row, source, charge_work)
 
-    result = source_clock_at_entry(
-        prefix_cut=prefix,
-        prelude=prelude,
-        cycle=lambda: indexed._load_cycle(term._charge),
-        rounds_for=rounds,
-        charge_work=term._charge,
-        charge_bits=term._charge_bits,
-    )
+        result = source_clock_at_entry(
+            prefix_cut=prefix,
+            prelude=prelude,
+            cycle=lambda: indexed.clock_cycle(charge_work),
+            rounds_for=rounds,
+            charge_work=charge_work,
+            charge_bits=charge_bits,
+        )
     lease.require_active()
     return result
 
@@ -72,7 +67,7 @@ def test_first_wrap_clock_is_bound_to_source_and_avoids_endpoint_creation(
             3,
             5,
         )
-        assert term._value is None
+        assert private_test_attribute(term, "_value") is None
         assert weight.denominator.bit_length() > 3000
         # Derive an independent literal index from the known 924-decade
         # affine relation for source 100003; expansion is test-only.

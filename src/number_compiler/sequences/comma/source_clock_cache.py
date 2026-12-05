@@ -2,20 +2,35 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from fractions import Fraction
-from typing import TYPE_CHECKING, Final
+from typing import Final, Protocol
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_exact_integer_tuple,
+    is_exact_object_tuple,
+)
+from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import comma as keys
-from number_compiler.resources.process_cache import MISSING
+from number_compiler.resources.process_cache import (
+    MISSING,
+    ImmutableValue,
+    ProcessCache,
+)
 from number_compiler.sequences.comma.boundary_quotient import AffineWeight
 from number_compiler.sequences.comma.source_clock_locator import source_clock_at_entry
+from number_compiler.sequences.comma.source_cycle_candidate import (
+    SourceCycleCandidate,
+    SourceCycleRow,
+)
 from number_compiler.sequences.comma.source_cycle_index import INDEX_SHA256
+from number_compiler.sequences.comma.source_descriptor_candidate import (
+    Position,
+    Recipe,
+    SectorKey,
+)
 from number_compiler.sequences.comma.source_sector_candidate import EntrySector
-
-if TYPE_CHECKING:
-    from number_compiler.sequences.comma.source_cycle_store import _IndexedSourceCycle
 
 Clock = (
     tuple[AffineWeight, int, EntrySector]
@@ -26,9 +41,35 @@ _CLOCK_ISSUER = object()
 _CLOCK_VERSION: Final[str] = "comma-source-entry-clock-v1"
 
 
-def _encode(clock: Clock) -> tuple[object, ...]:
+class SourceClockOwner(Protocol):
+    """Operations issued by the active indexed source-cycle owner."""
+
+    artifact_sha256: str
+    ledger: ResourceLedger
+
+    @property
+    def clock_cache(self) -> ProcessCache | None: ...
+
+    def require_active(self) -> None: ...
+
+    def export_revision(self) -> tuple[int, int, int, int, int] | None: ...
+
+    def clock_prefix(
+        self, index: int, charge_work: Charge, charge_bits: Charge
+    ) -> int: ...
+
+    def clock_round(self, key: SectorKey, charge_work: Charge) -> Recipe: ...
+
+    def clock_cycle(self, charge_work: Charge) -> SourceCycleCandidate: ...
+
+    def clock_rounds(
+        self, row: SourceCycleRow, position: Position, charge_work: Charge
+    ) -> Iterable[Recipe]: ...
+
+
+def _encode(clock: Clock) -> tuple[ImmutableValue, ...]:
     weight, exponent, sector = clock[:3]
-    fields: tuple[object, ...] = (
+    fields: tuple[ImmutableValue, ...] = (
         weight.numerator_scale,
         weight.numerator_offset,
         weight.denominator,
@@ -56,32 +97,46 @@ def _encode(clock: Clock) -> tuple[object, ...]:
 
 
 def _decode(record: object, repeat_action: bool) -> Clock:
-    if type(record) is not tuple or len(record) != (18 if repeat_action else 14):
+    if not is_exact_object_tuple(record) or len(record) != (
+        18 if repeat_action else 14
+    ):
         raise PermissionError("shared Entry clock has invalid shape")
-    if any(type(value) is not int for value in record[:12]):
+    fields = record[:12]
+    if not is_exact_integer_tuple(fields):
         raise PermissionError("shared Entry clock has invalid fields")
-    if (
-        type(record[12]) is not tuple
-        or type(record[13]) is not tuple
-        or any(type(value) is not int for value in (*record[12], *record[13]))
+    entry_displacement, germ_displacement = record[12:14]
+    if not is_exact_integer_tuple(entry_displacement) or not is_exact_integer_tuple(
+        germ_displacement
     ):
         raise PermissionError("shared Entry clock has invalid displacement")
-    weight = AffineWeight(record[0], record[1], record[2])
+    weight = AffineWeight(fields[0], fields[1], fields[2])
     if (weight.numerator_scale, weight.numerator_offset, weight.denominator) != record[
         :3
     ] or record[3] != 929:
         raise PermissionError("shared Entry clock has invalid origin")
-    sector = EntrySector(*record[4:14])
+    sector = EntrySector(
+        fields[4],
+        fields[5],
+        fields[6],
+        fields[7],
+        fields[8],
+        fields[9],
+        fields[10],
+        fields[11],
+        entry_displacement,
+        germ_displacement,
+    )
     if (sector.leading, sector.delta, sector.offset, sector.phase) != (1, 0, 3, 5):
         raise PermissionError("shared Entry clock has a foreign sector")
     if not repeat_action:
         return weight, 929, sector
-    if any(type(value) is not int for value in record[14:]):
+    cycle_fields = record[14:]
+    if not is_exact_integer_tuple(cycle_fields):
         raise PermissionError("shared Entry cycle clock has invalid fields")
-    if record[15] <= 0 or record[17] <= 0:
+    if cycle_fields[1] <= 0 or cycle_fields[3] <= 0:
         raise PermissionError("shared Entry cycle clock has invalid denominator")
-    scale = Fraction(record[14], record[15])
-    constant = Fraction(record[16], record[17])
+    scale = Fraction(cycle_fields[0], cycle_fields[1])
+    constant = Fraction(cycle_fields[2], cycle_fields[3])
     if (
         scale.numerator,
         scale.denominator,
@@ -93,16 +148,16 @@ def _decode(record: object, repeat_action: bool) -> Clock:
 
 
 def _fold(
-    source: _IndexedSourceCycle,
+    source: SourceClockOwner,
     repeat_action: bool,
     charge_work: Charge,
     charge_bits: Charge,
 ) -> Clock:
     return source_clock_at_entry(
-        prefix_cut=lambda cut: source._cut_prefix(cut, None, charge_work, charge_bits),
-        prelude=lambda number, pos: source._round((5 + number, pos), charge_work),
-        cycle=lambda: source._load_cycle(charge_work),
-        rounds_for=lambda row, pos: source._rounds_for(row, pos, charge_work),
+        prefix_cut=lambda cut: source.clock_prefix(cut, charge_work, charge_bits),
+        prelude=lambda number, pos: source.clock_round((5 + number, pos), charge_work),
+        cycle=lambda: source.clock_cycle(charge_work),
+        rounds_for=lambda row, pos: source.clock_rounds(row, pos, charge_work),
         charge_work=charge_work,
         charge_bits=charge_bits,
         repeat_action=repeat_action,
@@ -110,22 +165,18 @@ def _fold(
 
 
 def issued_source_clock(
-    source: _IndexedSourceCycle,
+    source: SourceClockOwner,
     *,
     repeat_action: bool,
     charge_work: Charge,
     charge_bits: Charge,
 ) -> Clock:
     """Issue one summary or reuse a release- and file-revision-bound summary."""
-    from number_compiler.sequences.comma.source_cycle_store import _file_revision
-
     source.require_active()
-    cache = source._cache
+    cache = source.clock_cache
     if cache is None or not cache.enabled:
         return _fold(source, repeat_action, charge_work, charge_bits)
-    with source._open_export() as reader:
-        source._require_export_size(reader)
-        stamp = _file_revision(reader)
+    stamp = source.export_revision()
     if stamp is None:
         return _fold(source, repeat_action, charge_work, charge_bits)
     try:
@@ -142,28 +193,20 @@ def issued_source_clock(
         stored = lease.get_issued(key, _CLOCK_ISSUER)
         if stored is not MISSING:
             result = _decode(stored, repeat_action)
-            with source._open_export() as reader:
-                source._require_export_size(reader)
-                if _file_revision(reader) != stamp:
-                    raise PermissionError(
-                        "source-cycle export changed during clock reuse"
-                    )
+            if source.export_revision() != stamp:
+                raise PermissionError("source-cycle export changed during clock reuse")
             source.require_active()
             charge_work(1)
             source.ledger.bump(keys.COMMA_SOURCE_CLOCK_CACHE_HITS)
             return result
         result = _fold(source, repeat_action, charge_work, charge_bits)
-        with source._open_export() as reader:
-            source._require_export_size(reader)
-            if _file_revision(reader) != stamp:
-                raise PermissionError(
-                    "source-cycle export changed during clock admission"
-                )
+        if source.export_revision() != stamp:
+            raise PermissionError("source-cycle export changed during clock admission")
         source.require_active()
         encoded = _encode(result)
         try:
             # _encode produces only canonical exact integers and tuples.
-            lease.put_issued(key, encoded, _CLOCK_ISSUER)  # type: ignore[arg-type]
+            lease.put_issued(key, encoded, _CLOCK_ISSUER)
         except BlockContextBudgetExceeded:
             pass
         return result

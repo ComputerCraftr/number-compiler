@@ -15,7 +15,7 @@ from number_compiler.sequences.comma.source_sector_candidate import EntrySector
 Charge = Callable[[int], None]
 
 
-def _floor_decimal(value: int, places: int, charge_bits: Charge) -> int:
+def floor_decimal_scale(value: int, places: int, charge_bits: Charge) -> int:
     """Compute floor(value / 10**places) without allocating a distant scale."""
     if places and 3 * places >= abs(value).bit_length():
         return -int(value < 0)
@@ -104,7 +104,7 @@ class EntryOffsetCut:
                 + self.multiplier.bit_length()
                 + abs(self.beta).bit_length()
             )
-            portion = _floor_decimal(
+            portion = floor_decimal_scale(
                 self.multiplier * tail + self.beta, start, charge_bits
             )
             value = portion % 10**low_count
@@ -205,7 +205,7 @@ def rational_low_parts(
     )
     if (coefficient * pow(10, exponent, denominator) + offset) % denominator:
         raise ValueError("sparse rational locator is not integral")
-    quotient = _floor_decimal(offset, places, charge_bits)
+    quotient = floor_decimal_scale(offset, places, charge_bits)
     phase = (
         coefficient * pow(10, exponent - places, denominator) + quotient
     ) % denominator
@@ -249,7 +249,7 @@ def compact_locator_carry(
     high = multiplier * (index_low[0] - entry_low[0])
     low = multiplier * (index_low[1] - entry_low[1]) + denominator * beta
     charge_bits(high.bit_length() + abs(low).bit_length() + denominator.bit_length())
-    return (high + _floor_decimal(low, places, charge_bits)) // denominator
+    return (high + floor_decimal_scale(low, places, charge_bits)) // denominator
 
 
 def grammar_locator_carry(
@@ -292,7 +292,7 @@ def grammar_locator_carry(
     h, ell = entry_low
     low = denominator * beta - multiplier * ell
     charge_bits(quotient.bit_length() + abs(low).bit_length() + abs(h).bit_length())
-    q = _floor_decimal(low, places, charge_bits)
+    q = floor_decimal_scale(low, places, charge_bits)
     a = quotient + q - multiplier * h
     result, residue = divmod(a, denominator)
     if residue != denominator - 1:
