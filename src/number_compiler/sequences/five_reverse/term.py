@@ -8,7 +8,7 @@ does not grant an unbounded temporal cycle.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
-from contextlib import ExitStack
+from contextlib import AbstractContextManager, ExitStack
 from dataclasses import dataclass
 from threading import RLock
 from typing import Self
@@ -182,6 +182,14 @@ class FiveReverseTerm(FiveSelectedWidthMixin):
     @property
     def estimated_bit_length(self) -> int:
         return max(1, 4 * self.maximum_width + 3)
+
+    def reserve_scratch(
+        self, *, entries: int, nodes: int
+    ) -> AbstractContextManager[None]:
+        """Charge a bounded source operation to this term's scratch owner."""
+        return self.resource_ledger.reservation(
+            self._scratch_owner, entries=entries, nodes=nodes
+        )
 
     def check_open(self) -> None:
         if self._closed:

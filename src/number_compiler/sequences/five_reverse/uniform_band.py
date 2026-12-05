@@ -19,7 +19,7 @@ def _five_digit(digit: int, carry: int) -> int:
 
 def _multiply_fringe(fringe: str, carry: int) -> tuple[str, int]:
     """Multiply the ordered receiving digits and issue the outgoing carry."""
-    digits = []
+    digits: list[str] = []
     for symbol in fringe:
         digit = ord(symbol) - 48
         digits.append(chr(48 + _five_digit(digit, carry)))
@@ -64,7 +64,7 @@ def uniform_band_endpoint(
     ledger = adapter.ledger
     nodes = 8 * (width_bound + steps + 2)
     try:
-        with ledger.reservation(term._scratch_owner, entries=nodes, nodes=nodes):
+        with term.reserve_scratch(entries=nodes, nodes=nodes):
             digits = format(Decimal(source), "f")
             middle = len(digits) // 2
             marker = digits[middle]
