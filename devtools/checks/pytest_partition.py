@@ -41,6 +41,18 @@ INDEPENDENT_CASE_FILES = frozenset(
     }
 )
 
+_SHARED_PROOF_INDEX_NODES = frozenset(
+    {
+        "tests/repository/test_comma_release_owner.py::"
+        "test_production_proof_index_summary_is_built_once_per_session",
+        "tests/repository/test_comma_release_owner.py::"
+        "test_production_comma_release_uses_only_symbolic_authority",
+        "tests/repository/test_isabelle_proof_index.py::"
+        "test_registered_proof_inventory_is_consistent",
+    }
+)
+_SHARED_PROOF_INDEX_KEY = "shared-production-proof-index"
+
 _INDEPENDENT_REVERSE_POWER = (
     "tests/arithmetic/fields/test_reverse_powered_term.py::"
     "test_binary_powered_term_is_exact_across_small_radices_and_seeds"
@@ -53,6 +65,8 @@ _INDEPENDENT_REVERSE_POWER_REMAINDER = (
 
 def assignment_key(node: str) -> str:
     file = node.partition("::")[0]
+    if node in _SHARED_PROOF_INDEX_NODES:
+        return _SHARED_PROOF_INDEX_KEY
     if (
         file in INDEPENDENT_CASE_FILES
         or node == _INDEPENDENT_REVERSE_POWER

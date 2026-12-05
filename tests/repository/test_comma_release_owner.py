@@ -544,7 +544,17 @@ def test_symbolic_release_recognizes_checked_ml_publication_bindings(
 
 
 @pytest.mark.validation
-def test_production_comma_release_uses_only_symbolic_authority() -> None:
-    gate = string_keyed_mapping(index.build_index()["comma_release_owner"])
-    assert gate is not None
-    assert gate["status"] == "PASS", gate["violations"]
+def test_production_proof_index_summary_is_built_once_per_session(
+    request: pytest.FixtureRequest,
+) -> None:
+    first = request.getfixturevalue("production_proof_index_summary")
+    second = request.getfixturevalue("production_proof_index_summary")
+    assert first is second
+
+
+@pytest.mark.validation
+def test_production_comma_release_uses_only_symbolic_authority(
+    production_proof_index_summary: tuple[int, str, tuple[str, ...]],
+) -> None:
+    _schema, status, violations = production_proof_index_summary
+    assert status == "PASS", violations

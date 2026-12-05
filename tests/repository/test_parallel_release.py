@@ -85,6 +85,42 @@ def test_reverse_power_radices_are_independent_while_other_cases_share_a_file() 
     )
 
 
+def test_production_proof_index_consumers_share_a_worker() -> None:
+    nodes = (
+        (
+            "tests/repository/test_comma_release_owner.py::"
+            "test_production_proof_index_summary_is_built_once_per_session",
+            False,
+        ),
+        (
+            "tests/repository/test_comma_release_owner.py::"
+            "test_production_comma_release_uses_only_symbolic_authority",
+            False,
+        ),
+        (
+            "tests/repository/test_isabelle_proof_index.py::"
+            "test_registered_proof_inventory_is_consistent",
+            False,
+        ),
+        ("tests/repository/test_other.py::test_case", False),
+    )
+    synthetic = (
+        "tests/repository/test_comma_release_owner.py::"
+        "test_release_audit_follows_indirect_imports_and_renamed_ml_resources"
+    )
+    assert assignment_key(synthetic) == "tests/repository/test_comma_release_owner.py"
+    assert (
+        assignment_key(
+            "tests/repository/test_isabelle_proof_index.py::"
+            "test_index_accepts_unregistered_theory_reached_from_registered_root"
+        )
+        == "tests/repository/test_isabelle_proof_index.py"
+    )
+    workers = pytest_plan.partition_nodes(nodes, 2)
+    assert any(worker.nodes == nodes[:3] for worker in workers)
+    assert any(worker.nodes == nodes[3:] for worker in workers)
+
+
 def test_phase_costs_balance_whole_files_and_preserve_lane_order() -> None:
     nodes = tuple((f"tests/test_{letter}.py::test_case", False) for letter in "abcdef")
     serial = ("tests/test_serial.py::test_case", True)
