@@ -57,18 +57,6 @@ def _raw_keys(trace: traces.Pow5SpatialTrace) -> tuple[bands.BandKey, ...]:
     return tuple(_band_key(key) for key in memo)
 
 
-def _capture_trace_leaf() -> Callable[[int, int, int, int], tuple[int, ...]]:
-    leaf = private_test_attribute(traces, "_trace_leaf")
-    assert callable(leaf)
-
-    def run(inlet: int, width: int, below: int, span: int) -> tuple[int, ...]:
-        output: object = leaf(inlet, width, below, span)
-        assert is_exact_integer_tuple(output)
-        return output
-
-    return run
-
-
 def _action_key(raw: bands.BandKey) -> bands.BandKey:
     key = private_test_attribute(bands, "_action_key")
     assert callable(key)
@@ -130,7 +118,7 @@ def test_complete_ordered_band_hit_forbids_terminal_and_join(
         pytest.fail("completed macro was reconstructed")
 
     with monkeypatch.context() as guard:
-        guard.setattr(traces, "_trace_leaf", forbidden)
+        guard.setattr(traces, "trace_leaf", forbidden)
         guard.setattr(bands, "_fold", forbidden)
         guard.setattr(bands, "_join", forbidden)
         same = bands.compile_ordered_spatial_band(_packed(source), 32, 4, prior)
@@ -149,7 +137,7 @@ def test_nonterminal_child_hit_under_changed_parent(
     lower = prior.root.children[0]
     assert lower.children is not None
     protected = {child.key for child in lower.children}
-    leaf = _capture_trace_leaf()
+    leaf = traces.trace_leaf
     join = private_test_attribute(bands, "_join")
     assert callable(join)
     hits: list[bands.BandKey] = []
@@ -168,7 +156,7 @@ def test_nonterminal_child_hit_under_changed_parent(
         assert isinstance(result, bands.SpatialBand)
         return result
 
-    monkeypatch.setattr(traces, "_trace_leaf", checked_leaf)
+    monkeypatch.setattr(traces, "trace_leaf", checked_leaf)
     monkeypatch.setattr(bands, "_join", checked_join)
     response = bands.compile_ordered_spatial_band(_packed(following), 32, 4, prior)
     assert response.root.children is not None and response.root.children[0] is lower
@@ -187,7 +175,7 @@ def test_raw_trace_retains_whole_nonterminal_for_promotion(
         retained = {key for key in _raw_keys(trace) if key[1] > 16}
         assert len(retained) == 1
         assert trace.has_ordered_hit(_packed(following), 32, 4, None)
-        original = _capture_trace_leaf()
+        original = traces.trace_leaf
         protected = next(iter(retained))
         # The retained lower parent must be promoted, not recursively opened.
         protected_inlet, length, _, span = protected
@@ -199,7 +187,7 @@ def test_raw_trace_retains_whole_nonterminal_for_promotion(
             assert key != low_key, "promoted nonterminal reopened a leaf"
             return original(*key)
 
-        monkeypatch.setattr(traces, "_trace_leaf", checked)
+        monkeypatch.setattr(traces, "trace_leaf", checked)
         response = trace.issue_ordered(_packed(following), 32, 4, None)
         assert _action_key(protected) in dict(response.cache)
         _check(response, following, 4)
@@ -226,7 +214,7 @@ def test_live_source_promotes_before_physical_dispatch(
             pytest.fail("live source dispatched an already completed physical tile")
 
         with monkeypatch.context() as guard:
-            guard.setattr(traces, "_trace_leaf", forbidden)
+            guard.setattr(traces, "trace_leaf", forbidden)
             guard.setattr(traces.Pow5SpatialTrace, "issue", forbidden)
             guard.setattr(Pow5OrderedBlockSource, "_geometric_rows", forbidden)
             block = source.next_block(4, 100)
@@ -399,7 +387,7 @@ def test_ordered_macro_builds_each_complete_leaf_key_once(
     monkeypatch.delenv("NUMBER_COMPILER_ENABLE_CF_CONTINUANT", raising=False)
     source = 11111111111111111111111111111111
     seen: set[tuple[int, ...]] = set()
-    leaf = _capture_trace_leaf()
+    leaf = traces.trace_leaf
 
     def checked(inlet: int, width: int, below: int, span: int) -> tuple[int, ...]:
         key = inlet, width, below, span
@@ -407,7 +395,7 @@ def test_ordered_macro_builds_each_complete_leaf_key_once(
         seen.add(key)
         return leaf(*key)
 
-    monkeypatch.setattr(traces, "_trace_leaf", checked)
+    monkeypatch.setattr(traces, "trace_leaf", checked)
     response = bands.compile_ordered_spatial_band(_packed(source), 32, 4, None)
     assert seen
     _check(response, source, 4)

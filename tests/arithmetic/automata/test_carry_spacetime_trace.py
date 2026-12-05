@@ -127,7 +127,7 @@ def test_shared_child_probed_before_convolution_and_halo_is_part_of_key(
         )
 
     monkeypatch.setattr(
-        "number_compiler.arithmetic.automata.carry_spacetime_trace._trace_leaf", observe
+        "number_compiler.arithmetic.automata.carry_spacetime_trace.trace_leaf", observe
     )
     with Pow5SpatialTrace(ResourceLedger()) as owner:
         owner.issue(first, width, 4)
@@ -170,7 +170,7 @@ def test_failed_tile_construction_preserves_completed_trace(
 
         with monkeypatch.context() as faults:
             faults.setattr(
-                "number_compiler.arithmetic.automata.carry_spacetime_trace._trace_leaf",
+                "number_compiler.arithmetic.automata.carry_spacetime_trace.trace_leaf",
                 fail_tile,
             )
             with pytest.raises(RuntimeError, match="injected tile failure"):

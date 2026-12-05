@@ -1,12 +1,13 @@
 """Source-issued, one-pair defect edge with exact fallback controls."""
 
-from collections.abc import Callable
 from random import Random
 
 import pytest
 
 from devtools.verification.oracles.sequence_arithmetic import reverse_multiply_literal
-from number_compiler.arithmetic.automata import reflected_translation
+from number_compiler.arithmetic.automata.reflected_translation import (
+    reflected_pair_digit,
+)
 from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
 from number_compiler.sequences.double_reverse.source_adapter import (
     DoubleReverseSourceAdapter,
@@ -18,25 +19,10 @@ from number_compiler.sequences.double_reverse.temporal_hashlife import (
 from tests.support.private_attributes import private_test_attribute
 
 
-def _load_local_action() -> Callable[[int, int, int, int], object]:
-    action = private_test_attribute(reflected_translation, "_local")
-    assert callable(action)
-    return action
-
-
-_LOCAL_ACTION = _load_local_action()
-
-
 def _issued_source(term: DoubleReverseTerm) -> DoubleReverseSource:
     source = private_test_attribute(term, "_source")
     assert isinstance(source, DoubleReverseSource)
     return source
-
-
-def _local(multiplier: int, left: int, middle: int, right: int) -> int:
-    result: object = _LOCAL_ACTION(multiplier, left, middle, right)
-    assert type(result) is int
-    return result
 
 
 def _source(first: str, last: str, pairs: int) -> str:
@@ -167,7 +153,8 @@ def test_bad_triples_confined_to_one_pair_are_locally_verified() -> None:
     bad = [
         i
         for i in range(4, len(source) - 4)
-        if _local(2, *map(int, source[i - 1 : i + 2])) != int(source[i + 1])
+        if reflected_pair_digit(2, *map(int, source[i - 1 : i + 2]))
+        != int(source[i + 1])
     ]
     assert bad and max(bad) - min(bad) <= 3
 

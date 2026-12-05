@@ -197,7 +197,7 @@ def _leaf(key: BandKey, values: tuple[int, ...] | None = None) -> SpatialBand:
             )
             values = tuple(int.from_bytes(row[0], "little") for row in native_rows)
     if values is None:
-        values = packed._trace_leaf(inlet, width, below, span)
+        values = packed.trace_leaf(inlet, width, below, span)
     actions: list[_RowAction] = []
     for index, value in enumerate(values):
         significant = (value.bit_length() + 23) // 24

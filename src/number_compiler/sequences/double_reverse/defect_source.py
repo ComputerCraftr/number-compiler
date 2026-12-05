@@ -12,7 +12,9 @@ from number_compiler.arithmetic.automata.reflected_defect_ports import (
     pair_port,
     stationary_defect_arena,
 )
-from number_compiler.arithmetic.automata.reflected_translation import _local
+from number_compiler.arithmetic.automata.reflected_translation import (
+    reflected_pair_digit,
+)
 from number_compiler.arithmetic.automata.slp_interval import (
     fold_slp_dag,
     fold_slp_interval,
@@ -123,7 +125,9 @@ def _source_defect(
 
             def checked(j: int) -> bool:
                 ledger.bump(_policy_keys.REFLECTED_STRIP_DEFECT_LOCAL_CHECKS)
-                return _local(2, digit(j - 1), digit(j), digit(j + 1)) == digit(j + 1)
+                return reflected_pair_digit(
+                    2, digit(j - 1), digit(j), digit(j + 1)
+                ) == digit(j + 1)
 
             if all(
                 checked(j) for j in range(max(4, lo - 1), min(width - 5, hi + 1) + 1)

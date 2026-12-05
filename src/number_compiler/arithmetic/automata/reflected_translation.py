@@ -26,7 +26,8 @@ class _Strip:
 _EMPTY = _Strip(0, (), (), True)
 
 
-def _local(multiplier: int, left: int, middle: int, right: int) -> int:
+def reflected_pair_digit(multiplier: int, left: int, middle: int, right: int) -> int:
+    """Apply the two-tick digit equation to an ordered three-cell source."""
     first = multiplier * middle % 10 + multiplier * left // 10
     second = multiplier * right % 10 + multiplier * middle // 10
     return multiplier * first % 10 + multiplier * second // 10
@@ -47,7 +48,7 @@ def _join(multiplier: int, left: _Strip, right: _Strip) -> _Strip:
     for center in (start - 1, start):
         if 0 < center < len(seam) - 1:
             a, b, c = seam[center - 1 : center + 2]
-            if _local(multiplier, a, b, c) != c:
+            if reflected_pair_digit(multiplier, a, b, c) != c:
                 bad.append(left.length - len(left.last) + center)
     return _Strip(
         left.length + right.length,
@@ -141,4 +142,4 @@ def translated_source_range(
 
 def constant_translates(multiplier: int, digit: int) -> bool:
     """Check the only seam of a uniform repeat."""
-    return _local(multiplier, digit, digit, digit) == digit
+    return reflected_pair_digit(multiplier, digit, digit, digit) == digit
