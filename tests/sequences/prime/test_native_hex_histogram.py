@@ -13,6 +13,7 @@ from number_compiler.sequences.prime.balanced_count import load_kernel
 from number_compiler.sequences.prime.ordered_hex_carry import PrimeHexCarry
 
 
+@pytest.mark.validation
 def test_native_histogram_matches_literal_and_long_runs() -> None:
     kernel = load_kernel()
     if kernel is None:
@@ -42,6 +43,7 @@ def test_native_histogram_matches_literal_and_long_runs() -> None:
         )
 
 
+@pytest.mark.validation
 def test_native_histogram_rejects_invalid_packets() -> None:
     kernel = load_kernel()
     if kernel is None:
