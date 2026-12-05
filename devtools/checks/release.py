@@ -42,17 +42,17 @@ from devtools.checks.pyright_runner import (
     acceptance_pyright_environment,
     run_pyright_quality,
 )
-from devtools.checks.pytest_commands import EXHAUSTIVE_MARK, RELEASE_MARK, UNIT_MARK
 from devtools.checks.pytest_commands import pytest_command as pytest_command
 from devtools.checks.pytest_plan import run_pytest_workers
 from devtools.checks.pytest_policy import (
     ACTIVE_TEST_ENV,
     forbidden_environment_overrides,
 )
+from devtools.checks.pytest_selection import P0 as P0
+from devtools.checks.pytest_selection import pytest_selection as pytest_selection
 from devtools.checks.release_workers import MAX_WORKERS
 from devtools.checks.test_run_evidence import (
     PROVENANCE_MODE_ENV,
-    minimal_selectors,
     pytest_environment,
     validate_evidence,
     validate_serial_release,
@@ -82,22 +82,6 @@ from number_compiler.arithmetic.contracts.input_validation import (
     is_object_list_instance,
 )
 
-# Canonical P0 owners. Runtime gates live with their family or shared runtime,
-# while theorem/release obligations retain their proof-owner modules.
-P0 = (
-    "tests/validation/proofs/test_comma_cli_release.py",
-    "tests/sequences/collatz/execution/test_source_image_runtime.py",
-    "tests/sequences/reverse_add/execution/test_source_image_runtime.py",
-    "tests/validation/runtime/test_cross_family_runtime_reporting.py",
-    "tests/hashlife/observation/test_runtime_reporting.py",
-    "tests/validation/proofs/test_antihydra_release.py",
-    "tests/validation/proofs/test_family_digit_cylinder_cutover.py",
-    "tests/validation/proofs/test_reverse_generic_range_constructor.py",
-    "tests/validation/proofs/test_reverse_temporal_publisher_cutover.py",
-    "tests/validation/proofs/test_shadow_jet_primality_release.py",
-    "tests/validation/proofs/reverse_add/test_symbolic_primitive_alphabet.py",
-    "tests/validation/research/collatz/test_harmonic_ports.py",
-)
 ACCEPTANCE_ROOT_ENV = "NUMBER_COMPILER_ACCEPTANCE_ROOT"
 
 
@@ -339,29 +323,6 @@ def quality(
         str(run.path / "package"),
     )
     return execute(run, "package", package, acceptance=acceptance) and passed
-
-
-def pytest_selection(
-    suite: str, selectors: tuple[str, ...], *, unit_only: bool = False
-) -> tuple[tuple[str, ...], str]:
-    if unit_only and suite != "unit":
-        raise ValueError("--unit-only requires --suite unit")
-    if suite == "exhaustive":
-        return minimal_selectors(selectors) or ("tests",), EXHAUSTIVE_MARK
-    if selectors:
-        if suite == "all":
-            raise ValueError("--select cannot narrow the full --suite all run")
-        if suite == "p0":
-            allowed = set(P0)
-            if any(selector.split("::", 1)[0] not in allowed for selector in selectors):
-                raise ValueError(
-                    "P0 selections must remain within the canonical P0 files"
-                )
-        return minimal_selectors(selectors), UNIT_MARK if unit_only else ""
-    if suite == "p0":
-        return P0, ""
-    mark = UNIT_MARK if suite == "unit" else RELEASE_MARK if suite == "all" else ""
-    return ("tests",), mark
 
 
 def pytest_suite(

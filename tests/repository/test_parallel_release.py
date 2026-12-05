@@ -326,9 +326,16 @@ def test_merged_release_is_bound_to_partition_results_and_guard(
     }
     manifest = tmp_path / "manifest.json"
     content = json.loads(manifest.read_text())
-    content["steps"] = [guard, sealed]
-    manifest.write_text(json.dumps(content))
-    assert validate_parallel_release(junit, root, require_acceptance=True)["tests"] == 2
+
+    def validate_sealed() -> None:
+        content["steps"] = [guard, sealed]
+        manifest.write_text(json.dumps(content))
+        assert (
+            validate_parallel_release(junit, root, require_acceptance=True)["tests"]
+            == 2
+        )
+
+    validate_sealed()
     original_summary = summary_path.read_bytes()
     summary["mark"] = ""
     summary_path.write_text(json.dumps(summary))
@@ -342,9 +349,7 @@ def test_merged_release_is_bound_to_partition_results_and_guard(
     with pytest.raises(ValueError, match="completion summary"):
         validate_parallel_release(junit, root, require_acceptance=True)
     summary_path.write_bytes(original_summary)
-    content["steps"] = [guard, sealed]
-    manifest.write_text(json.dumps(content))
-    assert validate_parallel_release(junit, root, require_acceptance=True)["tests"] == 2
+    validate_sealed()
     with pytest.raises(ValueError, match="unfiltered serial"):
         validate_serial_release(junit, root, require_acceptance=True)
     content["steps"] = [guard, guard, sealed]
