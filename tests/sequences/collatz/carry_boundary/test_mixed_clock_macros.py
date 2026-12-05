@@ -57,10 +57,12 @@ def test_mixed_preview_can_require_evidence_for_a_second_copy() -> None:
     assert callable(candidate)
     ordinary: object = candidate(preview, 5000)
     assert isinstance(ordinary, tuple)
+    motifs: tuple[object, ...] = ordinary
     lengths: set[int] = set()
-    for motif in ordinary:
+    for motif in motifs:
         assert isinstance(motif, tuple)
-        lengths.add(len(motif))
+        items: tuple[object, ...] = motif
+        lengths.add(len(items))
     assert lengths == {31, 32}
     assert candidate(preview, 5000, minimum_preview_repeat=8) == ()
     with BoundaryActionTemplateMemo(ResourceLedger()) as memo:

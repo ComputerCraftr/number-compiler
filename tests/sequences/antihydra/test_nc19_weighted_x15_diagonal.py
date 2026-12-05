@@ -971,8 +971,10 @@ def test_diagonal_unit_clock_uses_same_issued_cut(
     def counted(exponent: int, depth: int) -> tuple[int, int, int]:
         factorizations.append((exponent, depth))
         result: object = original(exponent, depth)
-        assert isinstance(result, tuple) and len(result) == 3
-        a, b, c = result
+        assert isinstance(result, tuple)
+        items: tuple[object, ...] = result
+        assert len(items) == 3
+        a, b, c = items
         assert isinstance(a, int) and isinstance(b, int) and isinstance(c, int)
         return a, b, c
 

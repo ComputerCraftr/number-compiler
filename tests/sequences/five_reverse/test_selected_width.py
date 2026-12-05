@@ -16,7 +16,7 @@ from number_compiler.sequences.five_reverse.term import FiveReverseTerm
 
 
 def _literal(seed: int, ticks: int) -> tuple[int, ...]:
-    widths = []
+    widths: list[int] = []
     for _ in range(ticks):
         successor = 5 * int(str(seed)[::-1])
         widths.append(len(str(successor)) - len(str(seed)))

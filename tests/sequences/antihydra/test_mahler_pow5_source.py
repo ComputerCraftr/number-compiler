@@ -25,8 +25,10 @@ def test_all_decimal_digits_and_carry_seams_match_literal_multiplication() -> No
                 # inlet to the next digit in physical multiplication order.
                 root = arena.word((2 * inlet, digit))
                 pair: object = successor(root)
-                assert isinstance(pair, tuple) and len(pair) == 2
-                result, carry = pair
+                assert isinstance(pair, tuple)
+                items: tuple[object, ...] = pair
+                assert len(items) == 2
+                result, carry = items
                 assert isinstance(result, int) and isinstance(carry, int)
                 value = 2 * inlet + 10 * digit
                 expected = 5 * value

@@ -13,6 +13,7 @@ from number_compiler.sequences.comma.native_tile_receiver import (
     NativeTileScratchRefusal,
 )
 from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
+from tests.support.private_attributes import private_test_attribute
 
 
 def _scratch_refused(*_args: object, **_kwargs: object) -> None:
@@ -69,7 +70,8 @@ def test_stream_and_render_fall_back_only_for_native_scratch() -> None:
             assert owner.ledger.counters["comma_decimal_fallbacks"] > 0
             with pytest.raises(ValueError, match="max-output-bits"):
                 owner.render_decimal(max_bits=1)
-        assert owner._value is None and owner._active_streams == 0
+        assert private_test_attribute(owner, "_value") is None
+        assert private_test_attribute(owner, "_active_streams") == 0
     finally:
         owner.close()
 
@@ -99,6 +101,6 @@ def test_stream_preserves_lease_and_work_refusal(error: type[Exception]) -> None
             with pytest.raises(error, match="required authority"):
                 next(stream)
             stream.close()
-        assert owner._active_streams == 0
+        assert private_test_attribute(owner, "_active_streams") == 0
     finally:
         owner.close()

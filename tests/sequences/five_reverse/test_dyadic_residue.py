@@ -65,8 +65,10 @@ def test_correction_only_truncation_matches_384_literal_endpoints(seed: int) -> 
             return rows[index] % modulus
 
         result: object = correction(read, tick, 18, max_places=128, max_pairs=128)
-        assert isinstance(result, tuple) and len(result) > 0
-        assert result[0] == rows[tick] % (1 << 18)
+        assert isinstance(result, tuple)
+        items: tuple[object, ...] = result
+        assert len(items) > 0
+        assert items[0] == rows[tick] % (1 << 18)
 
 
 def test_source_h_correction_issuance_matches_literal() -> None:
