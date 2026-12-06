@@ -50,7 +50,7 @@ struct
       val goal = HOLogic.mk_Trueprop (Envir.beta_norm (p $ clock))
     in Goal.prove ctxt ["crt_clock"] [premise] goal tactic end
 
-  fun compare_counted reserve ctxt masks output current receiving =
+  fun make_counted reserve ctxt output current receiving =
     let
       val cache = Unsynchronized.ref Proofs.empty
       val shared = Unsynchronized.ref 0
@@ -119,20 +119,30 @@ struct
               | _ => Cofactor.join ctxt box axis cases p)
             end
         end
-      val proof = check masks current receiving
-    in {proof=proof,issued=Proofs.size (!cache),reused= !shared} end
+      fun run masks =
+        let
+          val issued = Proofs.size (!cache)
+          val reused = !shared
+          val _ = Cofactor.guard masks
+          val proof = check masks current receiving
+        in {proof=proof,issued=Proofs.size (!cache)-issued,reused= !shared-reused} end
+    in run end
+
+  fun compare_counted reserve ctxt masks output current receiving =
+    make_counted reserve ctxt output current receiving masks
 
   fun compare ctxt = compare_counted (K ()) ctxt
 
-  fun under_guard_counted reserve ctxt masks (current: reader) (receiving: reader) =
+  fun make_under_guard reserve ctxt (current: reader) (receiving: reader) =
     if #kind (node current) = Summary andalso #kind (node receiving) = Summary andalso
         not (#receiving current) andalso #receiving receiving then
-      compare_counted reserve ctxt masks (fn value =>
+      make_counted reserve ctxt (fn value =>
         @{term "map_option (\<lambda>(h,l :: comma_decade_terminal). (Suc h,l))"} $ value)
         current receiving
     else error "CRT successor comparison requires current and transported summaries"
 
-  fun under_guard ctxt = under_guard_counted (K ()) ctxt
+  fun under_guard ctxt masks current receiving =
+    make_under_guard (K ()) ctxt current receiving masks
 
   fun same_clock ctxt masks (current: reader) (successor: reader) =
     if #kind (node current) = Control andalso #kind (node successor) = Control andalso

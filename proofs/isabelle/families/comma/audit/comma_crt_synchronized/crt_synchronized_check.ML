@@ -74,20 +74,30 @@ struct
           val current = #summary state
           val table = #receivers state
           val stopped = Unsynchronized.ref Inttab.empty
+          val crossings = Unsynchronized.ref Inttab.empty
           val checked = Unsynchronized.ref Facts.empty
           val projections = Unsynchronized.ref Inttab.empty
           val receiving = Unsynchronized.ref 0
           val reused = Unsynchronized.ref 0
+          val receiving_hits = Unsynchronized.ref 0
           val control_count = Unsynchronized.ref 0
           fun charge counter () =
             if !control_count + !receiving < limit then counter := !counter+1
             else error "CRT recurrence exceeds its control and receiving obligation budget"
+          fun compare cache key build box =
+            let
+              val verify = (case Inttab.lookup (!cache) key of SOME ready => ready
+                | NONE => let val ready = build ()
+                  in cache := Inttab.update_new (key,ready) (!cache); ready end)
+              val {proof,reused,...} = verify box
+              val _ = receiving_hits := !receiving_hits+reused
+            in proof end
           fun lookup y =
             (case Inttab.lookup (!projections) y of SOME proof => proof
               | NONE => let val proof = projection table y
                 in projections := Inttab.update_new (y,proof) (!projections); proof end)
           fun view selected = property {control=selected,summary=current,receivers=table}
-          fun stop label =
+          fun stop box label =
             (case label of Const (name,_) $ terminal =>
               if name <> @{const_name Comma_Summary_Stop} then
                 error "Unsupported CRT stopping outcome"
@@ -100,14 +110,11 @@ struct
                         if name = @{const_name Comma_Terminal_Fork}
                         then snd (HOLogic.dest_number d) else error "Invalid CRT fork"
                     | _ => error "Malformed CRT stopping payload")
-                in (case Inttab.lookup (!stopped) code of SOME row => row
-                  | NONE => let
-                      val arena = materialize ctxt 1
-                        [Items [String "summary",Number 0,Number code]]
-                      val row = make_read arena false 0
-                      val _ = stopped := Inttab.update_new (code,row) (!stopped)
-                    in row end)
-                end
+                  fun build () =
+                    let val arena = materialize ctxt 1
+                      [Items [String "summary",Number 0,Number code]]
+                    in Read.make_counted (charge receiving) ctxt I current (make_read arena false 0) end
+                in compare stopped code build box end
             | _ => error "Malformed CRT stopping outcome")
           fun finish selected box label =
             Read.prove_here ctxt box (view selected) (fn {context,prems} =>
@@ -122,7 +129,8 @@ struct
                   let
                     val incoming = (case AList.lookup (op =) table y of SOME reader => reader
                       | NONE => error "A selected crossing lacks its exact receiver")
-                    val {proof,...} = Read.under_guard_counted (charge receiving) ctxt box current incoming
+                    val proof = compare crossings (#id incoming)
+                      (fn () => Read.make_under_guard (charge receiving) ctxt current incoming) box
                     val rule = bind (("y",nat y)::("child",read incoming)::common)
                       @{thm comma_crt_summary_indexed_view_cross}
                     val representatives = context |> Simplifier.add_simps
@@ -135,7 +143,7 @@ struct
               | NONE =>
                   let
                     val Const (_,_) $ terminal = label
-                    val {proof,...} = Read.compare_counted (charge receiving) ctxt box I current (stop label)
+                    val proof = stop box label
                     val rule = bind (("terminal",terminal)::common)
                       @{thm comma_crt_summary_indexed_view_stop}
                   in resolve_tac context [rule] 1 THEN only THEN resolve_tac context [proof OF prems] 1 end)
@@ -181,7 +189,7 @@ struct
               | _ => Cofactor.join ctxt box axis parts (view selected))
               end)
           val proof = prove initial_box (#control state)
-        in {proof=proof,issued= !control_count,receiving= !receiving,reused= !reused} end
+        in {proof=proof,issued= !control_count,receiving= !receiving,reused= !reused,receiving_reused= !receiving_hits} end
     in check_control end
 
   fun make ctxt control_graph summary_graph =
@@ -205,7 +213,7 @@ struct
       val control = materialize ctxt 3 decisions
       val responses_limit = 8
       val summary = materialize ctxt responses_limit responses
-      val {proof,issued,...} = make ctxt control summary 2 4 [(68,5),(2,5)]
+      val {proof,issued,receiving_reused,...} = make ctxt control summary 2 4 [(68,5),(2,5)]
       val (compact_control,control_ctxt) = materialize_in true ctxt 3 decisions
       val (compact_summary,compact_ctxt) = materialize_in true control_ctxt responses_limit responses
       fun compact roots = make compact_ctxt compact_control compact_summary 2 4 roots
@@ -217,6 +225,8 @@ struct
           Exn.Exn (ERROR _) => ()
         | _ => error "Compact CRT readers accepted a changed receiving fork")
       val _ = if issued <= 7 then () else error "Guarded recurrence rebuilt a discharged state"
+      val _ = if receiving_reused > 0 then ()
+        else error "An ordered receiver was proved again after its relevant axes closed"
       val _ = (case Exn.capture (fn () => make ctxt control summary 2 4 [(68,5),(2,6)]) () of
           Exn.Exn (ERROR _) => ()
         | _ => error "CRT synchronized wrap changed the receiving fork")
