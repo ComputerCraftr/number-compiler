@@ -14,6 +14,10 @@ struct
     val ord = prod_ord (prod_ord int_ord int_ord)
       (prod_ord (list_ord (prod_ord int_ord int_ord)) (list_ord int_ord))
   )
+  structure Projections = Table (
+    type key = int * (int * int) list
+    val ord = prod_ord int_ord (list_ord (prod_ord int_ord int_ord))
+  )
 
   val full = [15,7,127,2047]
   val clock = Free ("crt_clock",clockT)
@@ -32,6 +36,7 @@ struct
     let
       val range = Comma_CRT_Reachable_Labels.make ctxt control_graph
       val memo = Unsynchronized.ref Facts.empty
+      val projections = Unsynchronized.ref Projections.empty
       val reused = Unsynchronized.ref 0
       fun choose key read other =
         Const (@{const_name If},HOLogic.boolT --> summaryT --> summaryT --> summaryT) $
@@ -39,6 +44,31 @@ struct
       fun read ({id,arena,...}: Read.reader) = Thm.term_of (#read (get arena id))
       fun receivers table = lambda target
         (fold_rev (fn (y,node) => choose y (read node)) table missing)
+      (* The ground label lookup holds for every clock.  Reuse it on any
+         guard within this invocation's fixed receiving summary arena. *)
+      fun projection table y =
+        let
+          val _ = List.app (fn (_,reader: Read.reader) =>
+            if #receiving reader then () else error "CRT projection lost receiver orientation") table
+          val association = map (apsnd (fn r => #id (r: Read.reader))) table
+          val key = (y,association)
+          fun issue () =
+            let
+              val reader = (case AList.lookup (op =) table y of SOME r => r
+                | NONE => error "CRT receiving projection has no matching label")
+              val next = @{term comma_summary_clock_next} $ clock
+              val lhs = receivers table $ nat y $ next |> Envir.beta_norm
+              val rhs = read reader $ next |> Envir.beta_norm
+              val result = HOLogic.mk_Trueprop (HOLogic.mk_eq (lhs,rhs))
+              val lookup = put_simpset HOL_basic_ss ctxt |> Simplifier.add_simps
+                @{thms if_True if_False numeral_eq_iff numeral_neq_zero zero_neq_numeral
+                  num.simps simp_thms}
+            in Goal.prove ctxt ["crt_clock"] [] result
+              (fn {context,...} => SOLVED' (simp_tac lookup) 1) end
+        in (case Projections.lookup (!projections) key of SOME proof => proof
+          | NONE => let val proof = issue ()
+              in projections := Projections.update_new (key,proof) (!projections); proof end)
+        end
       fun property ({control,summary,receivers=table}: state) =
         lambda clock (@{term comma_crt_summary_indexed_view} $
           read control $ read summary $ receivers table $ clock)
@@ -53,6 +83,8 @@ struct
         in map locate (sort_distinct int_ord need) end
       fun initial control summary roots =
         let
+          val _ = if length (distinct (op =) (map fst roots)) = length roots then ()
+            else error "CRT recurrence contains duplicate receiving labels"
           val ctr = make_read control_graph false control
           val output = make_read summary_graph false summary
           val _ = if #kind (Read.node ctr) = Control andalso #kind (Read.node output) = Summary
@@ -90,6 +122,9 @@ struct
             edge box (#summary parent) (#summary child)]
           val ports = lift_offsets box (#receivers parent) (#receivers child)
           val {theorem=label_range,labels} = range (#id (#control child))
+          val demanded = sort_distinct int_ord (map_filter offset labels)
+          val lookups = maps (fn y => [projection (#receivers parent) y,
+            projection (#receivers child) y]) demanded
           val selector = read (#control child) $ clock
           val optionT = fastype_of selector
           val some = Const (@{const_name Some}, label_type Control --> optionT)
@@ -105,7 +140,8 @@ struct
           val equal = Goal.prove ctxt ["crt_clock"] [membership] (HOLogic.mk_Trueprop claimed)
             (fn {context,prems} =>
               let
-                val selected = map (fn fact => fact OF prems) (left @ ports)
+                val edges = map (fn fact => fact OF prems) (left @ ports)
+                val selected = edges @ lookups
                 val connect = Drule.infer_instantiate context
                   [(("actions",0),Thm.cterm_of context (HOLogic.mk_list (label_type Control) labels))]
                   @{thm comma_crt_summary_indexed_view_transport_range}
@@ -214,6 +250,14 @@ struct
           make ctxt zero_control summary hints 2 4 [(0,5),(10,6)] 2) () of
           Exn.Exn (ERROR _) => ()
         | _ => error "CRT zero/ten dispatch lost its receiving fork")
+      val _ = (case Exn.capture (fn () =>
+          make ctxt zero_control summary hints 2 4 [(0,6),(10,5)] 2) () of
+          Exn.Exn (ERROR _) => ()
+        | _ => error "CRT zero/ten dispatch reused a different label binding")
+      val _ = (case Exn.capture (fn () =>
+          make ctxt zero_control summary hints 2 4 [(0,5),(0,6),(10,5)] 2) () of
+          Exn.Exn (ERROR _) => ()
+        | _ => error "CRT receiver association accepted a duplicate label")
       val stop = materialize ctxt 1 [Items [String "stop",Number 0]]
       val zero = materialize ctxt 1 [Items [String "summary",Number 0,Number 0]]
       val {proof=stop_proof,...} = make ctxt stop zero hints 0 0 [] 0
