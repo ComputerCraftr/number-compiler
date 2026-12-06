@@ -1,6 +1,6 @@
 theory Comma_Branch_Period
   imports Comma_Semantic_Branch_Induction.Comma_Semantic_Branch_Induction
-    Comma_Return_Induction.Comma_Return_Induction
+    Comma_Return_Path.Comma_Return_Path
 begin
 
 text \<open>Literal branch termination and exponent transport are proved by the shared induction theory. The selected-return relation consumes those certificates directly, avoiding a duplicate macro-path encoding.\<close>

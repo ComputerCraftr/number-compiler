@@ -136,14 +136,18 @@ session Comma_Powered_Boundary in "audit/comma_powered_boundary" = Comma_Decade_
   sessions Comma_Semantic_Boundary
   theories
     Comma_Powered_Boundary
-session Comma_Return_Induction in "audit/comma_return_induction" = Comma_Semantic_Literal_Bridge +
+session Comma_Return_Path in "audit/comma_return_path" = Comma_Semantic_Literal_Bridge +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Return_Path
+session Comma_Return_Induction in "audit/comma_return_induction" = Comma_Return_Path +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Decade_Helix
   theories
     Comma_Return_Induction
 session Comma_Branch_Period in "audit/comma_branch_period" = Comma_Semantic_Branch_Induction +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Return_Induction
+  sessions Comma_Return_Path
   theories
     Comma_Branch_Period
 session Comma_Selected_Return_Blocks in "audit/comma_selected_return_blocks" = Comma_Return_Engine +

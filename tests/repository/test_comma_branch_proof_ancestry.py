@@ -20,7 +20,7 @@ from tests.support.isabelle_proof_graph import RepositoryProofGraph, session_anc
         ),
         (
             "Comma_Branch_Period",
-            {"Comma_Semantic_Branch_Induction", "Comma_Return_Induction"},
+            {"Comma_Semantic_Branch_Induction", "Comma_Return_Path"},
         ),
         ("Comma_Selected_Return_Blocks", {"Comma_Branch_Period"}),
         (
@@ -77,6 +77,18 @@ def test_complete_crt_summary_uses_checked_source_and_receiving_guards(
             "Comma_Total_Macro",
         }
     )
+
+
+@pytest.mark.validation
+def test_generic_branch_period_uses_semantic_return_without_round_executor(
+    repository_proof_graph: RepositoryProofGraph,
+) -> None:
+    ancestors = session_ancestors(
+        repository_proof_graph.sessions, "Comma_Branch_Period"
+    )
+    assert "Comma_Return_Path" in ancestors
+    assert "Comma_Return_Induction" not in ancestors
+    assert "Comma_Return_Engine" not in ancestors
 
 
 @pytest.mark.validation
