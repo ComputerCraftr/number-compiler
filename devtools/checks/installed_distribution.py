@@ -5,12 +5,14 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import stat
 import subprocess
 import sys
 import sysconfig
 import tempfile
 import zipfile
 from collections import Counter
+from contextlib import nullcontext
 from hashlib import sha256
 from pathlib import Path
 from time import perf_counter
@@ -162,12 +164,21 @@ def validate_wheel_contents(
     return members
 
 
+def wheel_file_identity(wheel: Path) -> tuple[int, int, int]:
+    """Return the filesystem identity of the actual tested archive."""
+    info = wheel.lstat()
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError(f"tested wheel is not a regular file: {wheel.name}")
+    return info.st_dev, info.st_ino, info.st_ctime_ns
+
+
 def verify_wheel(
     wheel: Path,
     *,
     python_executable: Path | None = None,
     extensions: tuple[str, ...] = (),
     source_cycle_native_export: Path | None = None,
+    retained_installation: Path | None = None,
 ) -> dict[str, object]:
     """Check package contents, resource admission, public imports, and the CLI.
 
@@ -175,6 +186,7 @@ def verify_wheel(
     """
     wheel = wheel.resolve(strict=True)
     wheel_sha256 = file_sha256(wheel)
+    wheel_identity = wheel_file_identity(wheel)
     from devtools.paths import repository_root
 
     _report_stage("wheel-content-validation:start")
@@ -223,8 +235,12 @@ def verify_wheel(
     } <= set(members):
         raise ValueError("installed distribution lacks an Antihydra release contract")
     environment = installed_environment()
-    with tempfile.TemporaryDirectory(
-        prefix="number-compiler-wheel-check-"
+    if retained_installation is not None:
+        retained_installation.mkdir(mode=0o700)
+    with (
+        nullcontext(str(retained_installation))
+        if retained_installation is not None
+        else tempfile.TemporaryDirectory(prefix="number-compiler-wheel-check-")
     ) as directory:
         work = Path(directory)
         venv = work / "environment"
@@ -731,11 +747,22 @@ def verify_wheel(
                     "unknown family did not produce an ordinary parser error"
                 )
         _report_stage("cold-cli:complete")
-        if file_sha256(wheel) != wheel_sha256:
+        if (
+            wheel_file_identity(wheel) != wheel_identity
+            or file_sha256(wheel) != wheel_sha256
+        ):
             raise ValueError("wheel changed during installed verification")
         return {
             "wheel": wheel.name,
             "wheel_sha256": wheel_sha256,
+            **(
+                {
+                    "installed_python": str(python),
+                    "wheel_file_identity": list(wheel_identity),
+                }
+                if retained_installation is not None
+                else {}
+            ),
             "kernel_resources": [
                 required_cycle_asset,
                 *sorted(required_fermat_assets),

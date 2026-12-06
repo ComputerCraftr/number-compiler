@@ -10,10 +10,14 @@ import sysconfig
 import zipfile
 from collections.abc import Callable, Generator
 from contextlib import ExitStack, contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from devtools.checks.installed_distribution import validate_wheel_contents
+from devtools.checks.installed_distribution import (
+    validate_wheel_contents,
+    wheel_file_identity,
+)
 from devtools.checks.test_run_evidence import file_sha256
 from devtools.git_source import git_source
 from number_compiler.arithmetic.contracts.input_validation import string_keyed_mapping
@@ -86,29 +90,53 @@ def staged_native_wheel(
                 target.unlink()
 
 
-@contextmanager
-def acceptance_native(
+@dataclass(frozen=True)
+class _VerifiedWheel:
+    path: Path
+    sha256: str
+    identity: tuple[int, int, int]
+    installed_python: Path | None
+
+    def check_current(self) -> None:
+        if (
+            wheel_file_identity(self.path) != self.identity
+            or file_sha256(self.path) != self.sha256
+        ):
+            raise ValueError(f"tested wheel changed: {self.path.name}")
+
+    def receipt(
+        self, run: EvidenceRun, extensions: tuple[str, ...]
+    ) -> dict[str, object]:
+        self.check_current()
+        return {
+            "path": self.path.relative_to(run.path).as_posix(),
+            "sha256": self.sha256,
+            "extensions": list(extensions),
+            "file_identity": list(self.identity),
+        }
+
+
+def _build_verified_wheel(
     run: EvidenceRun,
     execute: Callable[..., bool],
+    kind: str,
     *,
-    enabled: bool,
-) -> Generator[bool, None, None]:
-    """Stage only the verified all-extension wheel produced in this guarded run."""
-    if not enabled:
-        yield True
-        return
-    destination = run.path / "package-native"
+    retain_installation: bool,
+) -> _VerifiedWheel | None:
+    step = f"package-{kind}"
+    destination = run.path / step
+    mode = "--all-native-extensions" if kind == "native" else "--pure-python"
     command = (
         sys.executable,
         "-m",
         "devtools.checks.package_release",
-        "--all-native-extensions",
+        mode,
+        *(("--retain-installation",) if retain_installation else ()),
         "--output-dir",
         str(destination),
     )
-    if not execute(run, "package-native", command, acceptance=True):
-        yield False
-        return
+    if not execute(run, step, command, acceptance=True):
+        return None
     artifacts = destination / "checks" / "package_release"
     wheels = tuple(artifacts.glob("*.whl"))
     verification = string_keyed_mapping(
@@ -118,16 +146,85 @@ def acceptance_native(
         len(wheels) != 1
         or verification is None
         or verification.get("wheel") != wheels[0].name
-        or type(verification.get("wheel_sha256")) is not str
     ):
-        raise ValueError("native package stage did not verify exactly one wheel")
+        raise ValueError(f"{step} did not verify exactly one wheel")
+    digest = verification.get("wheel_sha256")
+    if not isinstance(digest, str):
+        raise ValueError(f"{step} did not record its wheel digest")
+    wheel = wheels[0]
+    interpreter = None
+    if retain_installation:
+        venv = artifacts / "installed" / "environment"
+        interpreter = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+        if (
+            verification.get("installed_python") != str(interpreter)
+            or not interpreter.is_file()
+            or not (venv / "pyvenv.cfg").is_file()
+        ):
+            raise ValueError(f"{step} has no verified installed interpreter")
+    result = _VerifiedWheel(wheel, digest, wheel_file_identity(wheel), interpreter)
+    if retain_installation:
+        if verification.get("wheel_file_identity") != list(result.identity):
+            raise ValueError(f"{step} wheel was replaced after verification")
+        result.check_current()
+    return result
+
+
+@contextmanager
+def _installed_test_pair(
+    native: _VerifiedWheel, pure: _VerifiedWheel
+) -> Generator[None, None, None]:
+    if native.installed_python is None or pure.installed_python is None:
+        raise ValueError("installed tests require both verified interpreters")
+    native_python = str(native.installed_python)
+    values = {
+        "NUMBER_COMPILER_INSTALLED_PYTHON": native_python,
+        "NUMBER_COMPILER_INSTALLED_COLLATZ_PYTHON": native_python,
+        "NUMBER_COMPILER_INSTALLED_PURE_PYTHON": str(pure.installed_python),
+    }
+    previous = {key: os.environ.get(key) for key in values}
+    os.environ.update(values)
+    try:
+        yield
+    finally:
+        for key, value in previous.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+
+@contextmanager
+def acceptance_native(
+    run: EvidenceRun,
+    execute: Callable[..., bool],
+    *,
+    enabled: bool,
+    installed_pair: bool = False,
+) -> Generator[bool, None, None]:
+    """Stage the verified native wheel and optionally own both installed test lanes."""
+    if not enabled:
+        if installed_pair:
+            raise ValueError("installed wheel pairing requires acceptance staging")
+        yield True
+        return
+    native = _build_verified_wheel(
+        run, execute, "native", retain_installation=installed_pair
+    )
+    if native is None:
+        yield False
+        return
+    pure = None
+    if installed_pair:
+        pure = _build_verified_wheel(run, execute, "pure", retain_installation=True)
+        if pure is None:
+            yield False
+            return
     source = git_source(run.root)
     if source.dirty or source.as_dict() != run.manifest.get("git_source_before"):
         raise ValueError("native package source changed before staging")
-    verified_sha256 = verification["wheel_sha256"]
-    assert isinstance(verified_sha256, str)
     with staged_native_wheel(
-        run.root, wheels[0], tuple(EXTENSION_FLAGS), verified_sha256=verified_sha256
+        run.root, native.path, tuple(EXTENSION_FLAGS), verified_sha256=native.sha256
     ) as digest:
         run.record(
             {
@@ -138,4 +235,18 @@ def acceptance_native(
                 "git_source": source.as_dict(),
             }
         )
-        yield True
+        if pure is None:
+            yield True
+        else:
+            with _installed_test_pair(native, pure):
+                yield True
+    if pure is not None:
+        run.record(
+            {
+                "name": "installed-wheel-pair",
+                "outcome": "completed",
+                "git_source": source.as_dict(),
+                "native_wheel": native.receipt(run, tuple(EXTENSION_FLAGS)),
+                "pure_wheel": pure.receipt(run, ()),
+            }
+        )

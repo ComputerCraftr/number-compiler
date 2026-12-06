@@ -28,22 +28,31 @@ def _report_stage(stage: str) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-cycle-native-export", type=Path)
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
         "--all-native-extensions",
         action="store_true",
         help="build and verify all available native extensions",
     )
+    mode.add_argument(
+        "--pure-python", action="store_true", help="build without any native extensions"
+    )
+    parser.add_argument(
+        "--retain-installation",
+        action="store_true",
+        help="keep the verified environment for this run's installed tests",
+    )
     options = parser.parse_args()
-    extensions = (
-        tuple(EXTENSION_FLAGS)
-        if options.all_native_extensions
-        else requested_extensions()
-    )
-    environment = (
-        {**os.environ, **dict.fromkeys(EXTENSION_FLAGS.values(), "1")}
-        if options.all_native_extensions
-        else None
-    )
+    if options.all_native_extensions:
+        extensions = tuple(EXTENSION_FLAGS)
+        overrides = dict.fromkeys(EXTENSION_FLAGS.values(), "1")
+    elif options.pure_python:
+        extensions = ()
+        overrides = dict.fromkeys(EXTENSION_FLAGS.values(), "0")
+    else:
+        extensions = requested_extensions()
+        overrides = {}
+    environment = {**os.environ, **overrides} if overrides else None
     root = repository_root()
     output = report_directory("devtools.checks.package_release")
     with tempfile.TemporaryDirectory(prefix="number-compiler-package-") as directory:
@@ -89,6 +98,9 @@ def main() -> int:
         wheels[0],
         extensions=extensions,
         source_cycle_native_export=options.source_cycle_native_export,
+        retained_installation=output / "installed"
+        if options.retain_installation
+        else None,
     )
     _report_stage("wheel-verification:complete")
     _report_stage("report-write:start")
