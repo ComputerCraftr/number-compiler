@@ -420,3 +420,10 @@ session Comma_CRT_Synchronized in "audit/comma_crt_synchronized" = Comma_CRT_Gua
   sessions Comma_CRT_MDD
   theories
     Comma_CRT_Synchronized
+
+(* Bounded consumer of two physical CRT source/summary roots. *)
+session Comma_CRT_Summary_Region_Consumption in "audit/comma_crt_summary_region_consumption" = Comma_CRT_Synchronized +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Semantic_Summary
+  theories
+    Comma_CRT_Summary_Region_Consumption
