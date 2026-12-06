@@ -53,18 +53,21 @@ let
           [("c",clock),("here",Comma_CRT_Guarded_Cofactor.guard left_masks),
            ("receiving",Comma_CRT_Guarded_Cofactor.guard right_masks)])
         @{thm comma_crt_next_box}
+      val rotated = Goal.prove ctxt ["crt_phase"] [original] (Thm.concl_of transport)
+        (fn {context,prems} =>
+          let
+            val scalar = context |> Simplifier.add_simps @{thms comma_crt_all_four
+              list.set nth_Cons' fst_conv snd_conv}
+          in
+            resolve_tac context [transport] 1 THEN resolve_tac context prems 1 THEN
+            simp_tac scalar 1 THEN auto_tac scalar
+          end)
       val received = Goal.prove ctxt ["crt_phase"] [original] arriving (fn {context,prems} =>
         let
-          val scalar = context |> Simplifier.add_simps @{thms comma_crt_all_four
-            list.set nth_Cons' fst_conv snd_conv}
-          val same_destination = Simplifier.simplify
-            (put_simpset HOL_basic_ss context |> Simplifier.add_simps
-              @{thms comma_summary_clock_next_exact comma_summary_clock_924 mod_add_left_eq})
-            transport
-        in
-          resolve_tac context [same_destination] 1 THEN resolve_tac context prems 1 THEN
-          simp_tac scalar 1 THEN auto_tac scalar
-        end)
+          val normalize = put_simpset HOL_basic_ss context |> Simplifier.add_simps
+            @{thms comma_summary_clock_next_exact comma_summary_clock_924 mod_add_left_eq}
+          val known = Simplifier.simplify normalize (bind_phase phase rotated OF prems)
+        in SOLVED' (simp_tac (normalize |> Simplifier.add_simps [known])) 1 end)
       val exact = HOLogic.mk_Trueprop (@{term comma_decade_exact_summary} $ root $ nat 1 $
         (@{term Comma_Terminal_Fork} $ nat 4))
       val guarded_summary = Goal.prove ctxt ["crt_phase"] [original] exact (fn {context,prems} =>
