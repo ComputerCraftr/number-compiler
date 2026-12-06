@@ -417,3 +417,8 @@ session Comma_CRT_Summary_Region_Consumption in "audit/comma_crt_summary_region_
 session Comma_CRT_Receipt_Interface in "audit/comma_crt_receipt_interface" = Comma_CRT_Summary_Region_Consumption +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Receipt_Interface
+
+(* Optional common arena for independently checked semantic guard batches. *)
+session Comma_CRT_Arena_Publisher in "audit/comma_crt_arena_publisher" = Comma_CRT_Receipt_Interface +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Arena_Publisher
