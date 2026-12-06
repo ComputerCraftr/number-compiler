@@ -22,7 +22,7 @@ struct
       Termtab.merge (fn (x,y) => Thm.prop_of x aconv Thm.prop_of y) (left,right)
   )
 
-  fun prepare ctxt prepared graph bindings =
+  fun prepare_with link ctxt prepared graph bindings =
     let
       val {phase,clock,condition,read,move=physical_move,...} = Source.source ctxt prepared
       val arithmetic = Comma_Entry_Arithmetic.natural_context ctxt |> Simplifier.add_simps
@@ -88,6 +88,7 @@ struct
           val local_work = Unsynchronized.ref 0
           val local_peak = Unsynchronized.ref 0
           val receiving = Unsynchronized.ref 0
+          val symbolic_links = Unsynchronized.ref 0
           val weaken = Cofactor.make_weaken ctxt
           val membership = lambda Compare.clock (HOLogic.mk_mem (Compare.clock,
             @{term comma_crt_box} $ Cofactor.guard full))
@@ -142,7 +143,11 @@ struct
               val parent = chart_reader chart
               val child = chart_reader next
               val _ = located "ordered-reader-comparison" chart box
-              val agreement = if parent = child then NONE else SOME (compare box (parent,child))
+              val agreement =
+                if parent = child then NONE
+                else (case link (chart,next,box) of
+                    SOME proof => (symbolic_links := !symbolic_links + 1; SOME (at_clock proof))
+                  | NONE => SOME (compare box (parent,child)))
             in under box chart (fn {context,prems} =>
               let
                 val child_fact = tail OF prems
@@ -217,8 +222,33 @@ struct
             end
           val proof = prove Termtab.empty full start
           val _ = local_peak := Int.max (!local_peak,!local_work)
-        in {proof=proof,issued= !issued,local_peak= !local_peak,receiving= !receiving} end
+        in {proof=proof,issued= !issued,local_peak= !local_peak,receiving= !receiving,
+            symbolic_links= !symbolic_links} end
 
+      fun check_candidates limit f candidates =
+        let
+          val _ = if null candidates then error "Empty physical source sector" else ()
+          val prior = Termtab.size (!completed_charts)
+          fun check_chart (index,(id,chart)) =
+            let val result = check f limit id chart
+                val _ = if (index+1) mod 32 = 0 then
+                  Comma_Fast_Kernel.report ("CRT source sector=" ^ Int.toString f ^
+                    " checked_roots=" ^ Int.toString (index+1)) else ()
+            in result end
+          val results = map_index check_chart candidates
+          val proofs = map #proof results
+          val uses = fold (fn result => fn n => #symbolic_links result + n) results 0
+          val _ = writeln ("CRT physical sector=" ^ Int.toString f ^
+            " source_charts=" ^ Int.toString (length candidates) ^
+            " new_charts=" ^ Int.toString (Termtab.size (!completed_charts) - prior) ^
+            " work=" ^ Int.toString (fold (fn result => fn n => #issued result + n) results 0) ^
+            " receiving=" ^ Int.toString (fold (fn result => fn n => #receiving result + n) results 0) ^
+            " local_peak=" ^ Int.toString (fold (fn result => fn n => Int.max (#local_peak result,n)) results 0) ^
+            " symbolic_links=" ^ Int.toString uses ^
+            " cofactor_issued=" ^ Int.toString (#issued source_comparisons ()) ^
+            " cofactor_reused=" ^ Int.toString (#reused source_comparisons ()))
+        in {proofs=proofs,symbolic_links=uses,
+          publish=Local_Theory.background_theory (Sector_Receipts.put (!completed_charts))} end
       fun sector limit f =
         let
           fun decode term =
@@ -234,28 +264,12 @@ struct
             end
           val candidates = map_filter (fn (term,id) => Option.map (pair id) (decode term))
             (Termtab.dest declared)
-          val _ = if null candidates then error "Empty physical source sector" else ()
-          val prior = Termtab.size (!completed_charts)
-          fun check_chart (index,(id,chart)) =
-            let val result = check f limit id chart
-                val _ = if (index+1) mod 32 = 0 then
-                  Comma_Fast_Kernel.report ("CRT source sector=" ^ Int.toString f ^
-                    " checked_roots=" ^ Int.toString (index+1)) else ()
-            in result end
-          val results = map_index check_chart candidates
-          val proofs = map #proof results
-          val _ = writeln ("CRT physical sector=" ^ Int.toString f ^
-            " source_charts=" ^ Int.toString (length candidates) ^
-            " new_charts=" ^ Int.toString (Termtab.size (!completed_charts) - prior) ^
-            " work=" ^ Int.toString (fold (fn result => fn n => #issued result + n) results 0) ^
-            " receiving=" ^ Int.toString (fold (fn result => fn n => #receiving result + n) results 0) ^
-            " local_peak=" ^ Int.toString (fold (fn result => fn n => Int.max (#local_peak result,n)) results 0) ^
-            " cofactor_issued=" ^ Int.toString (#issued source_comparisons ()) ^
-            " cofactor_reused=" ^ Int.toString (#reused source_comparisons ()))
-        in (proofs,Local_Theory.background_theory (Sector_Receipts.put (!completed_charts))) end
-    in sector end
+        in check_candidates limit f candidates end
+      fun selected limit f charts =
+        check_candidates limit f (map (fn chart => (chart_reader chart,chart)) charts)
+    in {sector=sector,selected=selected} end
 
-  fun publish f lthy =
+  fun prepare_current link lthy =
     let
       val ctxt = Local_Theory.target_of lthy
       val thy = Proof_Context.theory_of ctxt
@@ -267,7 +281,10 @@ struct
         | _ => error "Malformed physical chart source")
       val bindings = (case field "bindings" source of Items rows => rows
         | _ => error "Missing physical chart bindings")
-      val sector = prepare ctxt (Comma_CRT_Entry_Guard.prepare ctxt) graph bindings
-      val (proofs,publish_sector) = sector 250 f
+    in prepare_with link ctxt (Comma_CRT_Entry_Guard.prepare ctxt) graph bindings end
+
+  fun publish f lthy =
+    let val {sector,...} = prepare_current (K NONE) lthy
+        val {proofs,publish=publish_sector,...} = sector 250 f
     in (proofs,publish_sector lthy) end
 end

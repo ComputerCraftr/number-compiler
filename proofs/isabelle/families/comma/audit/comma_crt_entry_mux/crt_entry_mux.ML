@@ -8,6 +8,20 @@ struct
   structure Compare = Comma_CRT_Summary_Compare
   structure Source = Comma_CRT_Source_Read
 
+  structure Link_Keys = Table (type key = term * term * int list
+    val ord = prod_ord Term_Ord.fast_term_ord (prod_ord Term_Ord.fast_term_ord (list_ord int_ord))
+      |> (fn order => fn ((origin,target,box),(origin',target',box')) =>
+          order ((origin,(target,box)),(origin',(target',box')))))
+  structure Links = Theory_Data
+  (
+    type T = thm Link_Keys.table
+    val empty = Link_Keys.empty
+    fun merge tables = Link_Keys.merge (fn (a,b) => Thm.eq_thm_prop (a,b)) tables
+  )
+
+  fun receiving thy (origin,target,box) =
+    Link_Keys.lookup (Links.get thy) (chart_term origin,chart_term target,box)
+
   fun check lthy =
     let
       val ctxt = Local_Theory.target_of lthy
@@ -156,7 +170,8 @@ struct
               fun receive receiver = respond {mux=mux,selector=selector,origin=origin,receiver=receiver,
                 clock_selector=proof,selector_value=selected,box=box,residue=residue}
               val receiver = fst (reader (target_of residue))
-            in (receiver,receive,receive receiver) end
+              val equal = receive receiver
+            in (receiver,receive,((chart_term position,chart_term (target_of residue),box),equal)) end
           val issued = map consuming regions
           val _ = (case issued of (receiver,read,_) :: _ =>
               (case get_first (fn (other,_,_) =>
@@ -165,10 +180,14 @@ struct
                     else error "Typed Entry accepted a different ordered readout"
               | NONE => error "Missing distinct typed Entry receiving responses")
             | [] => error "Empty typed Entry query")
-          val receiving_equalities = map #3 issued
+          val links = map #3 issued
+          val receiving_equalities = map snd links
           val _ = Comma_Proof_Profile.report ("CRT bound typed Entry ports=" ^
             Int.toString (length typed) ^ " issued=" ^ Int.toString (binding_count ()) ^
             " authorized_receivers=" ^ Int.toString (length receiving_equalities))
-        in mux :: proof :: physical_equations @ receiving_equalities end
-    in (maps verify targets,scope) end
+        in (mux :: proof :: physical_equations @ receiving_equalities,links) end
+      val (facts,links) = split_list (map verify targets)
+      val table = fold Link_Keys.update_new (flat links) Link_Keys.empty
+      val published = Local_Theory.background_theory (Links.put table) scope
+    in (flat facts,published) end
 end

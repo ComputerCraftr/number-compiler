@@ -849,3 +849,8 @@ session Comma_CRT_Entry_Mux in "audit/comma_crt_entry_mux" = Comma_CRT_Future_Al
   options [document = false, quick_and_dirty = false]
   sessions Comma_CRT_MDD_Mux
   theories Comma_CRT_Entry_Mux
+
+session Comma_CRT_Physical_Entry_Mux in "audit/comma_crt_physical_entry_mux" = Comma_CRT_Physical_Upper_Heads +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Entry_Mux
+  theories Comma_CRT_Physical_Entry_Mux
