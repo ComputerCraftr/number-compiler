@@ -53,6 +53,72 @@ proof -
     by (simp add: comma_boundary_summary_semantics_def comma_finite_initial_def)
 qed
 
+lemma comma_crt_indexed_less_two_iff:
+  "(i::nat) < 2 \<longleftrightarrow> i = 0 \<or> i = 1"
+  by arith
+
+lemma comma_crt_indexed_key_two:
+  fixes row_at :: "nat \<Rightarrow> nat comma_future_class_row"
+  assumes row_zero: "comma_future_class_key (row_at 0) = 0"
+    and row_one: "comma_future_class_key (row_at 1) = 1"
+  shows "i < 2 \<Longrightarrow> comma_future_class_key (row_at i) = i"
+proof -
+  assume bound: "i < 2"
+  then have "i = 0 \<or> i = 1"
+    using comma_crt_indexed_less_two_iff by blast
+  then show "comma_future_class_key (row_at i) = i"
+    using row_zero row_one by auto
+qed
+
+lemma comma_crt_indexed_map_of:
+  "map_of (map (\<lambda>i. (i,value i)) xs) q =
+    (if q \<in> set xs then Some (value q) else None)"
+proof (induction xs)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons i xs)
+  then show ?case by (cases "i=q") auto
+qed
+
+lemma comma_crt_indexed_class_lookup:
+  assumes key: "\<And>i. i < bound \<Longrightarrow>
+      comma_future_class_key (row_at i) = i"
+  shows "comma_future_class_lookup (map row_at [0..<bound]) q =
+    (if q < bound then Some (comma_future_class_live (row_at q),
+      comma_future_class_slots (row_at q)) else None)"
+proof -
+  have pairs:
+    "map (\<lambda>row. (comma_future_class_key row,
+        (comma_future_class_live row, comma_future_class_slots row)))
+      (map row_at [0..<bound]) =
+     map (\<lambda>i. (i, (comma_future_class_live (row_at i),
+        comma_future_class_slots (row_at i)))) [0..<bound]"
+  proof -
+    have "map (\<lambda>row. (comma_future_class_key row,
+        (comma_future_class_live row, comma_future_class_slots row)))
+        (map row_at [0..<bound]) =
+      map (\<lambda>i. (comma_future_class_key (row_at i),
+        (comma_future_class_live (row_at i), comma_future_class_slots (row_at i))))
+        [0..<bound]"
+      by (simp only: map_map comp_def)
+    also have "... = map (\<lambda>i. (i,
+        (comma_future_class_live (row_at i), comma_future_class_slots (row_at i))))
+        [0..<bound]"
+    proof (rule map_cong[OF refl])
+      fix i assume "i \<in> set [0..<bound]"
+      then show "(comma_future_class_key (row_at i),
+          (comma_future_class_live (row_at i), comma_future_class_slots (row_at i))) =
+        (i, (comma_future_class_live (row_at i), comma_future_class_slots (row_at i)))"
+        using key by auto
+    qed
+    finally show ?thesis .
+  qed
+  show ?thesis
+    unfolding comma_future_class_lookup_def pairs
+    by (simp add: comma_crt_indexed_map_of)
+qed
+
 ML_file "../comma_crt_ordered_real_future/crt_future_class_graph_verifier.ML"
 ML_file "crt_class_zero_isolate.ML"
 
@@ -70,18 +136,18 @@ local_setup \<open>fn lthy =>
   let
     val thy = Proof_Context.theory_of (Local_Theory.target_of lthy)
     val {proposal,...} = Comma_CRT_Real_Head_Inputs.require thy
-    val (proofs,updated) = Comma_CRT_Class_Zero_Isolate.indexed_graph_bridge lthy proposal
+    val (proofs,updated) = Comma_CRT_Class_Zero_Isolate.indexed_table_fixture lthy proposal
   in #2 (Local_Theory.note
-    ((Binding.name "comma_crt_class_indexed_bridge",[]),proofs) updated) end
+    ((Binding.name "comma_crt_class_indexed_table_fixture",[]),proofs) updated) end
 \<close>
 
 ML \<open>
-  val checked = @{thms comma_crt_class_zero_isolate comma_crt_class_indexed_bridge};
+  val checked = @{thms comma_crt_class_zero_isolate comma_crt_class_indexed_table_fixture};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
-    "N2 class-zero and indexed graph isolate" checked;
+    "N2 class-zero and indexed table fixture" checked;
   val _ = if null (Thm_Deps.all_oracles checked) andalso
       not (Thm_Deps.has_skip_proof checked) then ()
-    else error "N2 class-zero/indexed graph isolate depends on an oracle or skipped proof";
+    else error "N2 class-zero/indexed table fixture depends on an oracle or skipped proof";
 \<close>
 
 end
