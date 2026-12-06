@@ -145,20 +145,23 @@ session Comma_Powered_Boundary in "audit/comma_powered_boundary" = Comma_Decade_
   sessions Comma_Semantic_Boundary
   theories
     Comma_Powered_Boundary
-session Comma_Future_Check in "audit/comma_future_instance" = Comma_Total_Macro +
+session Comma_Future_Literal in "audit/comma_future_literal" = Comma_Total_Macro +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Literal_Bridge Comma_Semantic_Literal_Bridge
   theories
     Comma_Fast_Future_Check
     Comma_Future_Cycle_Check
     Comma_Future_Literal_Bridge
+session Comma_Future_Check in "audit/comma_future_instance" = Comma_Future_Literal +
+  options [document = false, quick_and_dirty = false]
+  theories
     Comma_Future_Losing_Lift
     Comma_Future_Infinite_Lift
 session Comma_Branch_Induction in "audit/comma_branch_induction" = Comma_Future_Check +
   options [quick_and_dirty = false]
   theories
     Comma_Branch_Induction
-session Comma_Return_Induction in "audit/comma_return_induction" = Comma_Future_Check +
+session Comma_Return_Induction in "audit/comma_return_induction" = Comma_Future_Literal +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Return_Induction

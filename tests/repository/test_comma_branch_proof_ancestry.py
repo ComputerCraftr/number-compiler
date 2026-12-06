@@ -10,6 +10,7 @@ from tests.support.isabelle_proof_graph import RepositoryProofGraph, session_anc
     ("target", "required"),
     [
         ("Comma_Branch_Induction", {"Comma_Future_Check"}),
+        ("Comma_Return_Induction", {"Comma_Future_Literal"}),
         (
             "Comma_Branch_Instance",
             {"Comma_Semantic_Branch_Z2"},
@@ -35,6 +36,8 @@ def test_local_induction_does_not_require_global_rank_or_summary_instances(
     sessions = repository_proof_graph.sessions
     ancestors = session_ancestors(sessions, target)
     assert required <= ancestors
+    if target == "Comma_Return_Induction":
+        assert "Comma_Future_Check" not in ancestors
     assert ancestors.isdisjoint(
         {
             "Comma_Future_Rank_Data",

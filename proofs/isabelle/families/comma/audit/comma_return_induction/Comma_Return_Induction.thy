@@ -1,5 +1,5 @@
 theory Comma_Return_Induction
-  imports Comma_Future_Check.Comma_Future_Infinite_Lift
+  imports Comma_Future_Literal.Comma_Future_Literal_Bridge
 begin
 
 text \<open>A return carries its actual exponent displacement. Neither its

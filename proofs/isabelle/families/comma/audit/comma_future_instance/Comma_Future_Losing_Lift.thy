@@ -1,5 +1,5 @@
 theory Comma_Future_Losing_Lift
-  imports Comma_Future_Literal_Bridge Comma_Arithmetic.Comma_Literal_Path
+  imports Comma_Future_Literal.Comma_Future_Literal_Bridge Comma_Arithmetic.Comma_Literal_Path
 begin
 
 lemma comma_indexed_trace_terminal_landmine:
