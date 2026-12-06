@@ -54,7 +54,7 @@ struct
   fun successor_output value =
     @{term "map_option (\<lambda>(h,l :: comma_decade_terminal). (Suc h,l))"} $ value
 
-  fun make_counted_using reserve ctxt output current receiving
+  fun make_counted_using weaken reserve ctxt output current receiving
       (current_edges: Cofactor.edge_issuer) (receiving_edges: Cofactor.edge_issuer) =
     let
       val cache = Unsynchronized.ref Proofs.empty
@@ -83,7 +83,7 @@ struct
                 cache := Proofs.update_new (key,proved) (!cache);
                 proved
               end)
-        in Cofactor.weaken ctxt box active (predicate left right) fact end
+        in weaken box active (predicate left right) fact end
       and issue box left right =
         let
           val axis = Int.min (decide left,decide right)
@@ -136,7 +136,7 @@ struct
 
   in
   fun make_counted reserve ctxt output (current: reader) (receiving: reader) =
-    make_counted_using reserve ctxt output current receiving
+    make_counted_using (Cofactor.make_weaken ctxt) reserve ctxt output current receiving
       (Cofactor.make_edges ctxt (#arena current)) (Cofactor.make_edges ctxt (#arena receiving))
 
   (* The factory constructs both readers itself, so its shared edge issuer
@@ -144,6 +144,7 @@ struct
   fun summary_scope ctxt arena =
     let
       val raw_edges = Cofactor.make_edges ctxt arena
+      val weaken = Cofactor.make_weaken ctxt
       (* A fixed finite arena has at most one key per edge and nonempty lane.
          This bound adds no new request or proof-budget policy. *)
       fun edge_bound (_,row: node) total = (case #shape row of
@@ -163,13 +164,13 @@ struct
             val _ = if #kind row = Summary then () else error "CRT summary scope needs Summary readers"
         in {arena=arena,id=id,receiving=receiving} end
       fun under reserve current_id receiving_id =
-        make_counted_using reserve ctxt successor_output
+        make_counted_using weaken reserve ctxt successor_output
           (read current_id false) (read receiving_id true) shared shared
       fun stop reserve current_id code =
         let
           val literal = materialize ctxt 1 [Items [String "summary",Number 0,Number code]]
           val child: reader = {arena=literal,id=0,receiving=false}
-        in make_counted_using reserve ctxt I (read current_id false) child
+        in make_counted_using weaken reserve ctxt I (read current_id false) child
           shared (Cofactor.make_edges ctxt literal) end
     in {under=under,stop=stop,stats= #stats shared} end
 

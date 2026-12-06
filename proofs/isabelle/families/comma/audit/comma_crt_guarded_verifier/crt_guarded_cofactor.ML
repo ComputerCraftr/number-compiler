@@ -162,31 +162,62 @@ struct
   (* Projection leaves a variable-independent guard coordinate free.
      A certificate proved for the resulting larger box can only be used
      after the kernel validates inclusion of the actual queried rectangle. *)
-  fun weaken ctxt narrow wide property fact =
-    if narrow = wide then fact
-    else
-      let
-        val outer = guard wide
-        val inner = guard narrow
-        val clock = Free ("crt_clock",clockT)
-        val queried = HOLogic.mk_Trueprop (HOLogic.mk_mem
-          (clock, @{term comma_crt_box} $ inner))
-        val result = HOLogic.mk_Trueprop (Envir.beta_norm (property $ clock))
-        val transport = Drule.infer_instantiate ctxt
-          (map (fn (key,t) => ((key,0),Thm.cterm_of ctxt t))
-            [("c",clock),("narrow",inner),("wide",outer)])
-          @{thm comma_crt_weaken_box}
-      in
-        Goal.prove ctxt ["crt_clock"] [queried] result (fn {context,prems} =>
+  structure Box_Pairs = Table (
+    type key = int list * int list
+    val ord = prod_ord (list_ord int_ord) (list_ord int_ord)
+  )
+
+  (* Inclusion depends only on the concrete masks, not on the output being
+     compared. Retain its checked theorem within the issuing proof scope. *)
+  fun make_weaken ctxt =
+    let
+      val inclusions = Unsynchronized.ref Box_Pairs.empty
+      fun scalar narrow wide =
+        (case Box_Pairs.lookup (!inclusions) (narrow,wide) of
+          SOME th => th
+        | NONE =>
+            let
+              val inner = guard narrow
+              val outer = guard wide
+              val goal = HOLogic.mk_Trueprop
+                (@{term "(\<and>)"} $
+                  (@{term "length :: nat set list \<Rightarrow> nat"} $ outer
+                    |> (fn t => HOLogic.mk_eq (t,HOLogic.mk_number @{typ nat} 4))) $
+                  (@{term "\<lambda>narrow wide :: nat set list. \<forall>i<4. narrow ! i \<subseteq> wide ! i"}
+                    $ inner $ outer))
+              val th = Goal.prove ctxt [] [] goal (fn {context,...} =>
+                let val ss = context |> Simplifier.add_simps
+                  @{thms list.set nth_Cons' comma_crt_all_four}
+                in simp_tac ss 1 THEN auto_tac ss end)
+              val _ = inclusions := Box_Pairs.update_new ((narrow,wide),th) (!inclusions)
+            in th end)
+      fun weaken narrow wide property fact =
+        if narrow = wide then fact
+        else
           let
-            val scalar = context |> Simplifier.add_simps
-              @{thms list.set nth_Cons' comma_crt_all_four}
+            val outer = guard wide
+            val inner = guard narrow
+            val clock = Free ("crt_clock",clockT)
+            val queried = HOLogic.mk_Trueprop (HOLogic.mk_mem
+              (clock, @{term comma_crt_box} $ inner))
+            val result = HOLogic.mk_Trueprop (Envir.beta_norm (property $ clock))
+            val transport = Drule.infer_instantiate ctxt
+              (map (fn (key,t) => ((key,0),Thm.cterm_of ctxt t))
+                [("c",clock),("narrow",inner),("wide",outer)])
+              @{thm comma_crt_weaken_box}
+            val checked = scalar narrow wide
+            val size = checked RS @{thm conjunct1}
+            val subsets = checked RS @{thm conjunct2}
           in
-            resolve_tac context [fact] 1 THEN
-            resolve_tac context [transport] 1 THEN
-            resolve_tac context prems 1 THEN
-            simp_tac scalar 1 THEN
-            auto_tac scalar
-          end)
-      end
+            Goal.prove ctxt ["crt_clock"] [queried] result (fn {context,prems} =>
+              resolve_tac context [fact] 1 THEN
+              resolve_tac context [transport] 1 THEN
+              resolve_tac context prems 1 THEN
+              resolve_tac context [size] 1 THEN
+              resolve_tac context [subsets] 1)
+          end
+    in weaken end
+
+  fun weaken ctxt = make_weaken ctxt
+
 end

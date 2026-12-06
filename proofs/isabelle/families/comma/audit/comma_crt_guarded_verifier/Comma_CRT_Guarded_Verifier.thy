@@ -110,6 +110,11 @@ local_setup \<open>fn lthy =>
       else error "A common receiving proof was issued again under a discharged coordinate"
     val _ = (case Exn.capture (compare 10) 12 of Exn.Exn (ERROR _) => ()
       | _ => error "CRT summary comparison lost the receiving terminal")
+    val weaken = Comma_CRT_Guarded_Cofactor.make_weaken ctxt
+    val _ = (case Exn.capture
+        (fn () => weaken [15,7,127,2047] [3,7,127,2047] range joined) () of
+        Exn.Exn _ => ()
+      | _ => error "CRT guard inclusion accepted a wider queried box")
     val covered = Comma_CRT_Reader_Coverage.make ctxt compare_arena 16 10
     val _ = (case Thm.prems_of covered of
       [premise] => if Term.head_of (HOLogic.dest_Trueprop premise) aconv
