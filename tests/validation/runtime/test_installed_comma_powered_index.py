@@ -34,6 +34,7 @@ def test_installed_powered_index_matches_source_and_refuses_budget(
     )
     plain = installed_environment()
     plain.pop("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX", None)
+    plain.pop("NUMBER_COMPILER_ENABLE_COMMA_WEIGHTED_ARC", None)
     enabled = {**plain, "NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX": "1"}
 
     def run(
@@ -74,13 +75,22 @@ def test_installed_powered_index_matches_source_and_refuses_budget(
     )
 
     default = run(command, plain)
-    powered = run(command, enabled)
+    packing = {**enabled, "NUMBER_COMPILER_ENABLE_NATIVE_COMMA": "1"}
+    powered = run(command, packing)
     assert default.returncode == powered.returncode == 0
     expected, actual = json.loads(default.stdout), json.loads(powered.stdout)
     rounds, cycles, operations = check_powered_packet(expected, actual)
     assert cycles == 1
     assert rounds == 1239
     assert operations > 0
+
+    arc_route = run(command, {**packing, "NUMBER_COMPILER_ENABLE_COMMA_WEIGHTED_ARC": "1"})
+    assert arc_route.returncode == 0, arc_route.stderr
+    arc_packet = json.loads(arc_route.stdout)
+    arc_work = arc_packet["info"]["metrics"]["execution_metrics"]["comma"]
+    arcs = arc_work.pop("weighted_native_arcs", 0)
+    assert (arcs > 0) == (mode == "native")
+    assert arc_packet == actual
 
     refused = run([*command, "--max-comma-work", "50"], enabled)
     assert refused.returncode == 2
