@@ -61,8 +61,8 @@ corollary comma_summary_boundary_candidate_correct:
     "comma_fast_total_boundary comma_decade_rank_candidate_on_valid
       comma_decade_terminal_candidate_on_valid q = Some outcome"
     "comma_boundary_summary_semantics q outcome"
-  by (rule comma_fast_total_boundary_semantic
-    [OF comma_decade_summary_candidate_checked assms]) (rule that)
+  by (rule comma_summary_candidate_boundary_from_check
+    [OF comma_decade_summary_candidate_checked assms that])
 
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles

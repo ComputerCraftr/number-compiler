@@ -134,9 +134,22 @@ local_setup \<open>fn lthy =>
   in #2 (Local_Theory.note
     ((Binding.name "comma_summary_orbit_phase_zero_checked", []), [first]) lthy) end\<close>
 
+text \<open>The exact candidate adapter is independent of how its checked
+summary is issued.  The complete table audit is a separate optional gate.\<close>
+
+lemma comma_summary_candidate_boundary_from_check:
+  assumes checked: "comma_decade_summary_checked comma_decade_rank_candidate_on_valid
+      comma_decade_terminal_candidate_on_valid"
+    and valid: "comma_boundary_valid q"
+  obtains outcome where
+    "comma_fast_total_boundary comma_decade_rank_candidate_on_valid
+      comma_decade_terminal_candidate_on_valid q = Some outcome"
+    "comma_boundary_summary_semantics q outcome"
+  by (rule comma_fast_total_boundary_semantic[OF checked valid that])
+
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
-    @{thms comma_summary_orbit_phase_zero_checked}) then ()
+    @{thms comma_summary_orbit_phase_zero_checked comma_summary_candidate_boundary_from_check}) then ()
     else error "Summary smoke depends on an oracle";
 \<close>
 
