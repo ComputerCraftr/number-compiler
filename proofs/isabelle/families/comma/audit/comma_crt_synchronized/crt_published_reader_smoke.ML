@@ -23,15 +23,29 @@ struct
       val ctxt = Local_Theory.target_of lthy2
       val prepared = Comma_CRT_Entry_Guard.prepare ctxt
       val guard = [10,4,127,1]
-      val {proof=source,...} =
-        Comma_CRT_Source_Read.authenticate_control ctxt prepared control guard 2 0 68
       val receiving_boxes = [[5,1,63,2],[5,1,64,2]]
+      fun batch regions roots src_budget rec_budget =
+        Comma_CRT_Guard_Batch.issue ctxt control summary src_budget rec_budget
+          [{offset=68,control=2,summary=4,guards=[guard],receivers=roots,regions=regions}]
+      val issued = batch [(90,receiving_boxes)] [(90,1)] 100 20
+      val {source,joint} = (case #receipts issued of
+          [{source=[src],recurrence=[rec],...}] => {source=src,joint=rec}
+        | _ => error "CRT batch lost the published guard")
+      val _ = if #source_used issued > 0 andalso #recurrence_used issued > 0 then ()
+        else error "CRT batch did not charge its checked work"
       fun issue regions limit roots =
         Replay.make_closed_guards regions ctxt control summary limit [guard] 2 4 roots
-      val {proofs,closure,...} = issue [(90,receiving_boxes)] 20 [(90,1)]
-      val joint = (case proofs of [checked] => checked
-        | _ => error "Published CRT reader lost its checked guard")
-      val _ = if closure = 3 then () else error "CRT receiving union did not charge exact splits"
+      val _ = (case Exn.capture (fn () => batch [(90,receiving_boxes)] [(90,1)] 1 20) () of
+          Exn.Exn (ERROR _) => () | _ => error "CRT batch ignored its source budget")
+      val _ = (case Exn.capture (fn () => batch [(90,receiving_boxes)] [(90,1)] 100 1) () of
+          Exn.Exn (ERROR _) => () | _ => error "CRT batch ignored its recurrence budget")
+      val _ = (case Exn.capture (fn () =>
+          Comma_CRT_Guard_Batch.issue ctxt control summary 200 40
+            [{offset=68,control=2,summary=4,guards=[guard],receivers=[(90,1)],
+              regions=[(90,receiving_boxes)]},
+             {offset=90,control=2,summary=4,guards=[guard],receivers=[(90,2)],
+              regions=[(90,receiving_boxes)]}]) () of
+          Exn.Exn (ERROR _) => () | _ => error "CRT batch accepted a late invalid request")
       val _ = (case Exn.capture (fn () =>
           Comma_CRT_Source_Read.authenticate_control ctxt prepared control guard 2 1 68) () of
           Exn.Exn (ERROR _) => ()
