@@ -897,3 +897,8 @@ session Comma_Future_Termination_Bridge in "audit/comma_future_termination_bridg
   theories
     Comma_Future_Termination_Bridge
     Comma_Future_Termination_Bridge_Smoke
+
+session Comma_CRT_Terminating_Future in "audit/comma_crt_terminating_future" = Comma_Future_Termination_Bridge +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Future_Class_Receiver
+  theories Comma_CRT_Terminating_Future
