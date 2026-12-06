@@ -10,10 +10,9 @@ ML_file "crt_receipt_interface.ML"
 
 local_setup \<open>fn lthy =>
   let
-    structure Fixture = Comma_CRT_Published_Reader_Smoke
-    val ((control,summary),lthy2) = Fixture.publish lthy
+    val ((control,summary),lthy2) = Comma_CRT_Published_Reader_Smoke.publish lthy
     val ctxt = Local_Theory.target_of lthy2
-    val roots = Fixture.roots
+    val roots = Comma_CRT_Published_Reader_Smoke.roots
     val request = Comma_CRT_Guard_Batch.prepare ctxt control summary roots
     val receipts = #receipts (request 250 40 [68]) @ #receipts (request 250 40 [90])
     val consumer = Comma_CRT_Receipt_Interface.prepare ctxt control summary roots
