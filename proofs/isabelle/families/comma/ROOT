@@ -48,7 +48,7 @@ session Comma_Future_Selector in "audit/comma_future_selector" = Comma_Cylinder 
     Comma_Future_Selector
 session Comma_Literal_Bridge in "audit/comma_literal" = Comma_Chart_Bridge +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Cylinder Comma_Literal_Unique
+  sessions Comma_Cylinder Comma_Chart_Fragment
   theories
     Comma_Weighted_Selection
     Comma_Macro_Selection

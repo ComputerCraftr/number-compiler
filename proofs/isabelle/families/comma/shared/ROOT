@@ -170,3 +170,8 @@ session Comma_CRT_Selector_Coverage in "path_laws/comma_crt_selector_coverage" =
   options [document = false, quick_and_dirty = false]
   theories
     Comma_CRT_Selector_Coverage
+
+session Comma_Chart_Fragment in "path_laws/comma_chart_fragment" = Comma_Chart_Bridge +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Literal_Unique
+  theories Comma_Chart_Fragment
