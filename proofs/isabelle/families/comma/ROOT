@@ -866,3 +866,11 @@ session Comma_CRT_Physical_Heads_4_5_Receivers in "audit/comma_crt_physical_head
 session Comma_CRT_Physical_Heads_4_5 in "audit/comma_crt_physical_heads_4_5" = Comma_CRT_Physical_Heads_4_5_Receivers +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Physical_Heads_4_5
+
+session Comma_CRT_Physical_Demand_Receivers in "audit/comma_crt_physical_demand_receivers" = Comma_CRT_Physical_Heads_4_5 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Physical_Demand_Receivers
+
+session Comma_CRT_Physical_Demand_Heads in "audit/comma_crt_physical_demand_heads" = Comma_CRT_Physical_Demand_Receivers +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Physical_Demand_Heads
