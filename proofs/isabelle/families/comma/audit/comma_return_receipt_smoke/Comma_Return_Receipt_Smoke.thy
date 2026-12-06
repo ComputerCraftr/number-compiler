@@ -38,4 +38,10 @@ ML \<open>
       val _ = reject (Thm.trivial @{cprop True})
     in () end;
 \<close>
+ML \<open>
+  val facts = @{thms comma_n3_source_semantics comma_source_boundary_receipt};
+  val _ = if null (Thm_Deps.all_oracles facts) andalso not (Thm_Deps.has_skip_proof facts)
+    then () else error "Return receipt fixture depends on an oracle or skipped proof";
+\<close>
+
 end
