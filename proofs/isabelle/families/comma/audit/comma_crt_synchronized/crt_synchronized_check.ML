@@ -92,6 +92,7 @@ struct
           val state = initial control summary roots
           val current = #summary state
           val table = #receivers state
+          val summary_scope = Read.summary_scope ctxt summary_graph
           val stopped = Unsynchronized.ref Inttab.empty
           val crossings = Unsynchronized.ref Inttab.empty
           val checked = Unsynchronized.ref Facts.empty
@@ -136,10 +137,7 @@ struct
                         if name = @{const_name Comma_Terminal_Fork}
                         then snd (HOLogic.dest_number d) else error "Invalid CRT fork"
                     | _ => error "Malformed CRT stopping payload")
-                  fun build () =
-                    let val arena = materialize ctxt 1
-                      [Items [String "summary",Number 0,Number code]]
-                    in Read.make_counted (charge receiving) ctxt I current (make_read arena false 0) end
+                  fun build () = #stop summary_scope (charge receiving) (#id current) code
                 in compare stopped code build box end
             | _ => error "Malformed CRT stopping outcome")
           fun finish_row selected box label =
@@ -154,7 +152,7 @@ struct
                     val incoming = (case AList.lookup (op =) table y of SOME reader => reader
                       | NONE => error "A selected crossing lacks its exact receiver")
                     val proof = compare crossings (#id incoming)
-                      (fn () => Read.make_under_guard (charge receiving) ctxt current incoming) box
+                      (fn () => #under summary_scope (charge receiving) (#id current) (#id incoming)) box
                     val rule = bind context (("y",nat y)::("child",read incoming)::common)
                       @{thm comma_crt_summary_indexed_view_cross}
                     val representatives = context |> Simplifier.add_simps
@@ -285,6 +283,21 @@ struct
       val control = materialize ctxt 3 decisions
       val responses_limit = 8
       val summary = materialize ctxt responses_limit responses
+      val shared_summary = Read.summary_scope ctxt summary
+      val edge_first = #under shared_summary (K ()) 4 5 full
+      val first_stats = #stats shared_summary ()
+      val edge_second = #under shared_summary (K ()) 4 5 full
+      val second_stats = #stats shared_summary ()
+      val _ = if #issued first_stats = 4 andalso #issued second_stats = 4
+          andalso #reused second_stats - #reused first_stats = 4 andalso
+          Thm.prop_of (#proof edge_first) aconv Thm.prop_of (#proof edge_second)
+        then () else error "CRT summary comparisons did not share their fixed-arena edges"
+      val _ = (case Exn.capture (fn () => #under shared_summary (K ()) 4 6 full) () of
+          Exn.Exn (ERROR _) => () | _ => error "CRT shared summary scope accepted a wrong terminal")
+      val _ = (case Exn.capture (fn () => #under shared_summary (K ()) 4 999 full) () of
+          Exn.Exn (ERROR _) => () | _ => error "CRT shared summary scope accepted a foreign reader")
+      val _ = writeln ("CRT shared summary edge checks=" ^ Int.toString (#issued first_stats) ^
+        " reused=" ^ Int.toString (#reused second_stats - #reused first_stats))
       val {proof,issued,receiving_reused,...} = make ctxt control summary 2 4 [(68,5),(2,5)]
       val one = make_guarded ctxt control summary 100000 full 2 4 [(68,5),(2,5)]
       val many = make_guards ctxt control summary 100000 [full,full] 2 4 [(68,5),(2,5)]
@@ -354,5 +367,5 @@ struct
         | _ => error "CRT recurrence did not charge its receiving comparison")
       val {proof=stop_proof,...} = make ctxt stop zero 0 0 []
       val _ = writeln ("CRT synchronized compact obligations=" ^ Int.toString issued)
-    in [exported,zero_dispatch,stop_proof] end
+    in [exported,zero_dispatch,stop_proof,#proof edge_first,#proof edge_second] end
 end

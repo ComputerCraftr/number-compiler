@@ -50,10 +50,13 @@ struct
       val goal = HOLogic.mk_Trueprop (Envir.beta_norm (p $ clock))
     in Goal.prove ctxt ["crt_clock"] [premise] goal tactic end
 
-  fun make_counted reserve ctxt output current receiving =
+  local
+  fun successor_output value =
+    @{term "map_option (\<lambda>(h,l :: comma_decade_terminal). (Suc h,l))"} $ value
+
+  fun make_counted_using reserve ctxt output current receiving
+      (current_edges: Cofactor.edge_issuer) (receiving_edges: Cofactor.edge_issuer) =
     let
-      val current_edges = Cofactor.make_edges ctxt (#arena (current: reader))
-      val receiving_edges = Cofactor.make_edges ctxt (#arena (receiving: reader))
       val cache = Unsynchronized.ref Proofs.empty
       val shared = Unsynchronized.ref 0
       val full = map (fn width => IntInf.toInt (IntInf.<< (1,Word.fromInt width)) - 1) domains
@@ -131,6 +134,45 @@ struct
         in {proof=proof,issued=Proofs.size (!cache)-issued,reused= !shared-reused} end
     in run end
 
+  in
+  fun make_counted reserve ctxt output (current: reader) (receiving: reader) =
+    make_counted_using reserve ctxt output current receiving
+      (Cofactor.make_edges ctxt (#arena current)) (Cofactor.make_edges ctxt (#arena receiving))
+
+  (* The factory constructs both readers itself, so its shared edge issuer
+     cannot be paired with a foreign arena. Its lifetime is one root check. *)
+  fun summary_scope ctxt arena =
+    let
+      val raw_edges = Cofactor.make_edges ctxt arena
+      (* A fixed finite arena has at most one key per edge and nonempty lane.
+         This bound adds no new request or proof-budget policy. *)
+      fun edge_bound (_,row: node) total = (case #shape row of
+          Literal _ => total
+        | Decision (axis,edges) => total + IntInf.fromInt (length edges) *
+            (IntInf.<< (1,Word.fromInt (nth domains axis)) - 1))
+      val capacity = Inttab.fold edge_bound arena (0: IntInf.int)
+      fun bounded issue masks parent child =
+        let val proof = issue masks parent child
+            val _ = if IntInf.fromInt (#issued (#stats raw_edges ())) <= capacity then ()
+              else error "CRT summary edge scope exceeded its finite arena bound"
+        in proof end
+      val shared: Cofactor.edge_issuer = {selected=bounded (#selected raw_edges),
+        receiving=bounded (#receiving raw_edges),stats= #stats raw_edges}
+      fun read id receiving: reader =
+        let val row = get arena id
+            val _ = if #kind row = Summary then () else error "CRT summary scope needs Summary readers"
+        in {arena=arena,id=id,receiving=receiving} end
+      fun under reserve current_id receiving_id =
+        make_counted_using reserve ctxt successor_output
+          (read current_id false) (read receiving_id true) shared shared
+      fun stop reserve current_id code =
+        let
+          val literal = materialize ctxt 1 [Items [String "summary",Number 0,Number code]]
+          val child: reader = {arena=literal,id=0,receiving=false}
+        in make_counted_using reserve ctxt I (read current_id false) child
+          shared (Cofactor.make_edges ctxt literal) end
+    in {under=under,stop=stop,stats= #stats shared} end
+
   fun compare_counted reserve ctxt masks output current receiving =
     make_counted reserve ctxt output current receiving masks
 
@@ -139,9 +181,7 @@ struct
   fun make_under_guard reserve ctxt (current: reader) (receiving: reader) =
     if #kind (node current) = Summary andalso #kind (node receiving) = Summary andalso
         not (#receiving current) andalso #receiving receiving then
-      make_counted reserve ctxt (fn value =>
-        @{term "map_option (\<lambda>(h,l :: comma_decade_terminal). (Suc h,l))"} $ value)
-        current receiving
+      make_counted reserve ctxt successor_output current receiving
     else error "CRT successor comparison requires current and transported summaries"
 
   fun under_guard ctxt masks current receiving =
@@ -153,4 +193,5 @@ struct
       compare ctxt masks I current successor
     else error "CRT same-clock comparison requires ordered Control responses"
 
+  end
 end
