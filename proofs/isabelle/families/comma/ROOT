@@ -383,6 +383,14 @@ session Comma_Semantic_Branch_Near in "audit/comma_semantic_branch_near" = Comma
   options [document = false, quick_and_dirty = false]
   theories Comma_Semantic_Branch_Near
 
+session Comma_Semantic_Branch_Residual in "audit/comma_semantic_branch_residual" = Comma_Semantic_Branch_Near +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Semantic_Branch_Residual
+
+session Comma_Semantic_Branch_Z5 in "audit/comma_semantic_branch_z5" = Comma_Semantic_Branch_Residual +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Semantic_Branch_Z5
+
 (* Bounded cofactor recurrence audit; independent of the release writer. *)
 session Comma_CRT_Synchronized in "audit/comma_crt_synchronized" = Comma_CRT_Guarded_Verifier +
   options [document = false, quick_and_dirty = false]
