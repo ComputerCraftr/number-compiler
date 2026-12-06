@@ -7,12 +7,14 @@ fork neighborhoods, then poisons both old clock builders on admitted queries.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
 from contextlib import redirect_stderr, redirect_stdout
 from fractions import Fraction
 from io import StringIO
+from time import perf_counter_ns
 from unittest.mock import patch
 
 from number_compiler.api.cli import main as cli_main
@@ -21,7 +23,11 @@ from number_compiler.arithmetic.contracts.input_validation import (
 )
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.process_cache import clear_process_cache
-from number_compiler.sequences.comma import indexed_source_cycle, weighted_index_locator
+from number_compiler.sequences.comma import (
+    indexed_source_cycle,
+    rankfree_query_owner,
+    weighted_index_locator,
+)
 from number_compiler.sequences.comma.cycle_entry_readout import ScaledEntryOffset
 from number_compiler.sequences.comma.source_cycle_store import SourceCycleStore
 
@@ -70,6 +76,11 @@ def _run_arguments(
                         "source20_cycle_cut_from_blocks",
                         side_effect=AssertionError("legacy source-clock visitor"),
                     ),
+                    patch.object(
+                        rankfree_query_owner,
+                        "read_legacy_clock",
+                        side_effect=AssertionError("legacy clock observer"),
+                    ),
                 ):
                     status = cli_main(arguments, shared_cache=False)
             else:
@@ -87,6 +98,36 @@ def _run_arguments(
     if parsed is None:
         raise AssertionError("installed Comma CLI returned a non-object packet")
     return dict(parsed)
+
+
+def _run_value(
+    index: int, *, powered: bool, poison_legacy: bool = False
+) -> dict[str, object]:
+    return _run_arguments(
+        ["a367620", "--nth", str(index), "--info", "metrics", "--format", "json"],
+        powered=powered,
+        poison_legacy=poison_legacy,
+    )
+
+
+def _assert_contracted_value(
+    index: int, expected: dict[str, object], *, native: bool
+) -> None:
+    actual = _run_value(index, powered=True, poison_legacy=True)
+    if _packet_without_metrics(actual) != _packet_without_metrics(expected):
+        raise AssertionError(f"powered value packet changed at index {index}")
+    counters = _comma_metrics(actual)
+    rounds = counters.get("index_round_decodes", 0)
+    if type(rounds) is not int or rounds > 1:
+        raise AssertionError("powered value reopened chronological source rounds")
+    phases = counters.get("crt_selected_phases", 0)
+    if type(phases) is not int or phases < 1:
+        raise AssertionError(
+            "powered value did not issue its source-qualified CRT clock"
+        )
+    arcs = counters.get("weighted_native_arcs", 0)
+    if type(arcs) is not int or (arcs > 0) != native:
+        raise AssertionError("powered value selected the wrong weighted-arc backend")
 
 
 def _run_cli(
@@ -128,6 +169,70 @@ def _comma_metrics(packet: dict[str, object]) -> dict[str, object]:
     if comma is None:
         raise AssertionError("installed Comma packet has no Comma counters")
     return dict(comma)
+
+
+def _same_owner_value(index: int, expected: str, *, native: bool) -> dict[str, int]:
+    clear_process_cache()
+    with (
+        patch.dict(os.environ, {"NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX": "1"}),
+        patch.object(
+            weighted_index_locator,
+            "build_weighted_clock",
+            side_effect=AssertionError("legacy weighted-clock builder"),
+        ),
+        patch.object(
+            indexed_source_cycle,
+            "source20_cycle_cut_from_blocks",
+            side_effect=AssertionError("legacy source-clock visitor"),
+        ),
+        patch.object(
+            rankfree_query_owner,
+            "read_legacy_clock",
+            side_effect=AssertionError("legacy clock observer"),
+        ),
+    ):
+        started = perf_counter_ns()
+        owner = rankfree_query_owner.RankFreeCommaTerm(index, shared_cache=False)
+        initialized = perf_counter_ns()
+        try:
+            first = owner.resolve_index()
+            rendered = str(first)
+            cold_done = perf_counter_ns()
+            counters = dict(owner.ledger.counters)
+            second = owner.resolve_index()
+            warm_rendered = str(second)
+            warm_done = perf_counter_ns()
+            if rendered != expected or warm_rendered != expected:
+                raise AssertionError("same-owner value differs from the legacy packet")
+            for key in (
+                "comma_crt_selected_phases",
+                "comma_index_round_decodes",
+                "comma_weighted_native_arcs",
+            ):
+                if owner.ledger.counters.get(key, 0) != counters.get(key, 0):
+                    raise AssertionError(f"same-owner value reacquired {key}")
+            rounds = counters.get("comma_index_round_decodes", 0)
+            if rounds > 1 or counters.get("comma_crt_selected_phases", 0) < 1:
+                raise AssertionError("same-owner value did not use the bounded clock")
+            if (counters.get("comma_weighted_native_arcs", 0) > 0) != native:
+                raise AssertionError(
+                    "same-owner value selected the wrong native backend"
+                )
+            timings = {
+                "initialization_ns": initialized - started,
+                "cold_with_render_ns": cold_done - initialized,
+                "warm_with_render_ns": warm_done - cold_done,
+                "source_work": counters.get("comma_work", 0),
+                "round_decodes": rounds,
+                "native_arcs": counters.get("comma_weighted_native_arcs", 0),
+            }
+        finally:
+            owner.close()
+        if owner.ledger.nodes or owner.ledger.entries:
+            raise AssertionError(
+                "same-owner Comma value leaked its source reservations"
+            )
+    return timings
 
 
 def _certificate(packet: dict[str, object]) -> dict[str, object]:
@@ -184,12 +289,60 @@ def _second_wrap_index() -> int:
         store.close()
 
 
+def _run_value_checks(first_wrap: int, *, native: bool) -> dict[str, object]:
+    # Independent flag-off packets cover the exact admission boundary and
+    # both wrap coordinates. The large decimal address also has a retained
+    # digest so this comparison cannot silently bless an identical bad route.
+    plain_origin = 412_987_860
+    prior = _run_value(plain_origin - 1, powered=False)
+    prior_powered = _run_value(plain_origin - 1, powered=True)
+    if _packet_without_metrics(prior) != _packet_without_metrics(prior_powered):
+        raise AssertionError("powered admission changed the pre-origin value")
+
+    value_indices = (
+        plain_origin,
+        plain_origin + 1,
+        10**900,
+        first_wrap + 1230,
+        _second_wrap_index(),
+    )
+    large_expected = ""
+    for index in value_indices:
+        clear_process_cache()
+        expected = _run_value(index, powered=False)
+        value = expected.get("value")
+        if index == 10**900:
+            if not isinstance(value, str) or hashlib.sha256(
+                value.encode("ascii")
+            ).hexdigest() != (
+                "1229914df75c655e9b2b86a771616bee4900d4683d1b99e016e28405f37387e7"
+            ):
+                raise AssertionError("independent large-index value digest changed")
+            large_expected = value
+        clear_process_cache()
+        _assert_contracted_value(index, expected, native=native)
+
+    timings = _same_owner_value(10**900, large_expected, native=native)
+    return {
+        "poisoned_value_count": len(value_indices),
+        "weighted_arc_backend": "native" if native else "pure",
+        "same_owner": timings,
+    }
+
+
 def main() -> None:
     payload = string_keyed_mapping(json.loads(sys.stdin.read()))
     first_wrap_token = None if payload is None else payload.get("first_wrap_index")
-    if not isinstance(first_wrap_token, str):
-        raise ValueError("fixture input must contain a decimal first-wrap index")
+    mode = None if payload is None else payload.get("mode")
+    if not isinstance(first_wrap_token, str) or mode not in ("native", "pure"):
+        raise ValueError(
+            "fixture input must contain the first-wrap index and wheel mode"
+        )
     first_wrap = int(first_wrap_token)
+    native = mode == "native"
+    if payload is not None and payload.get("scope") == "value":
+        print(json.dumps(_run_value_checks(first_wrap, native=native), sort_keys=True))
+        return
 
     # No saved fourteen-packet snapshot was found. Generate fourteen separate
     # flag-off CLI packets from the seven retained clock controls, the second
@@ -231,7 +384,9 @@ def main() -> None:
     ]
     clear_process_cache()
     relative_legacy = _run_arguments(relative_arguments, powered=False)
-    relative_powered = _run_arguments(relative_arguments, powered=True)
+    relative_powered = _run_arguments(
+        relative_arguments, powered=True, poison_legacy=True
+    )
     if _packet_without_metrics(relative_legacy) != _packet_without_metrics(
         relative_powered
     ):

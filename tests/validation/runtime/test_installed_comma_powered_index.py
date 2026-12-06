@@ -111,9 +111,9 @@ def test_installed_powered_index_matches_source_and_refuses_budget(
     clock_fixture = Path(__file__).with_name("comma_powered_clock_installed_fixture.py")
     clock_checks = subprocess.run(
         fixture_command(interpreter, clock_fixture),
-        input=json.dumps({"first_wrap_index": str(N)}),
+        input=json.dumps({"first_wrap_index": str(N), "mode": mode}),
         cwd=tmp_path,
-        env=packing,
+        env=use_arc,
         capture_output=True,
         text=True,
         timeout=60,
@@ -123,3 +123,18 @@ def test_installed_powered_index_matches_source_and_refuses_budget(
     clock_summary = json.loads(clock_checks.stdout)
     assert clock_summary["legacy_clock_packet_count"] == 14
     assert clock_summary["poisoned_admitted_clock_count"] == 4
+
+    value_checks = subprocess.run(
+        fixture_command(interpreter, clock_fixture),
+        input=json.dumps({"first_wrap_index": str(N), "mode": mode, "scope": "value"}),
+        cwd=tmp_path,
+        env=use_arc,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert value_checks.returncode == 0, value_checks.stderr
+    value_summary = json.loads(value_checks.stdout)
+    assert value_summary["poisoned_value_count"] == 5
+    assert value_summary["weighted_arc_backend"] == mode
