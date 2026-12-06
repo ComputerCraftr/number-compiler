@@ -41,13 +41,36 @@ let
         Comma_Round_Cross (Comma_Entry 1 1 68)"}
       val initial = Goal.prove ctxt [] [] expected (fn {context,...} =>
         simp_tac (put_simpset HOL_basic_ss context |> Simplifier.add_simps [initial_read]) 1)
+      val declarations =
+        [Items [String "cross",Number 90],Items [String "cross",Number 68],
+         Items [String "branch",Number 0,
+           Items [Items [Number 10,Number 0],Items [Number 5,Number 1]]]]
+      val (graph,reader_ctxt) = materialize_in true ctxt 3 declarations
+      val bind = Comma_CRT_Source_Read.authenticate_control reader_ctxt prepared
+      val {proof=bound,...} = bind graph [10,4,127,1] 2 0 68
+      val observed = Assumption.export reader_ctxt ctxt bound
+      fun refuse clip node offset =
+        (case Exn.capture (fn () => bind graph clip 2 node offset) () of
+          Exn.Exn (ERROR _) => ()
+        | _ => error "CRT reader accepted a mismatched source or guard")
+      val _ = refuse [10,4,127,1] 1 68
+      val _ = refuse [15,4,127,1] 0 68
+      val mutant = materialize ctxt 3
+        [Items [String "cross",Number 68],Items [String "cross",Number 90],
+         Items [String "branch",Number 0,
+           Items [Items [Number 10,Number 0],Items [Number 5,Number 1]]]]
+      val _ = (case Exn.capture (fn () =>
+          Comma_CRT_Source_Read.authenticate_control ctxt prepared mutant [10,4,127,1] 2 0 68) () of
+        Exn.Exn (ERROR _) => ()
+        | _ => error "An internally consistent control graph changed the physical receiving offset")
       val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
-        "Exact source-derived first crossing and ordered terminal" [initial,cross,stop,summary]
+        "Exact source-derived first crossing and ordered terminal"
+        [initial,cross,stop,summary,observed]
       val _ = (case Exn.capture (issue [15,7,127,2047]) (Comma_CRT_Source_Charts.Entry (1,0,68)) of
         Exn.Exn (ERROR _) => ()
         | _ => error "A multivalued source guard issued one Entry destination")
     in writeln ("Verified exact source summary over " ^ Int.toString (entry+first+second) ^
-      " ordered chart actions"); [initial,cross,stop,summary] end
+      " ordered chart actions"); [initial,cross,stop,summary,observed] end
 
 in
   #2 (Local_Theory.note ((Binding.name "comma_crt_source_boundary_actions", []),

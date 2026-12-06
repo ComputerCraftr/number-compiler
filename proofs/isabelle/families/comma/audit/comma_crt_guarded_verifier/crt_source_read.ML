@@ -7,6 +7,7 @@ struct
   open Comma_CRT_Source_Charts
   structure Entry_Guard = Comma_CRT_Entry_Guard
   structure Cofactor = Comma_CRT_Guarded_Cofactor
+  structure Compare = Comma_CRT_Summary_Compare
 
   fun equality lhs rhs = HOLogic.mk_Trueprop (HOLogic.mk_eq (lhs,rhs))
 
@@ -114,4 +115,55 @@ struct
         end
       val (result,chart_actions) = compile Termtab.empty start
     in {action=result,chart_actions=chart_actions} end
+
+  (* Tie an admitted chart action to the exact Control reader on the same
+     physical CRT guard. The proposed literal also has to match both sides. *)
+  fun authenticate_control ctxt prepared graph masks root label offset =
+    let
+      val _ = if 0 <= offset andalso offset <= 90 then ()
+        else error "CRT source offset is outside the admitted decade"
+      val phase = Free ("crt_phase",@{typ nat})
+      val clock = @{term comma_summary_clock_of} $
+        Envir.beta_norm (@{term "\<lambda>r::nat. r mod 924"} $ phase)
+      val inside = HOLogic.mk_Trueprop
+        (HOLogic.mk_mem (clock,@{term comma_crt_box} $ Cofactor.guard masks))
+      val source = Entry (1,0,offset)
+      val {action,chart_actions} = issue ctxt prepared masks source
+      val exact = @{thm comma_crt_chart_readout} OF [action]
+      fun reader id: Compare.reader = {arena=graph,id=id,receiving=false}
+      val literal = Compare.node (reader label)
+      val _ = (case #shape literal of Literal _ => ()
+        | _ => error "CRT physical action requires a constant checked control")
+      val {proof=agreement,...} = Compare.same_clock ctxt masks (reader root) (reader label)
+      fun at variable value = Drule.infer_instantiate ctxt
+        [((variable,0),Thm.cterm_of ctxt value)]
+      val compare = at "crt_clock" clock agreement
+      val physical = at "crt_phase" phase exact
+      val projected = @{term comma_project_summary_control} $
+        (@{term comma_decade_control} $ (@{term Comma_Decade} $ phase $ nat offset))
+      val some = Const (@{const_name Some}, label_type Control -->
+        Type (@{type_name option}, [label_type Control]))
+      val result = equality (Compare.expression (reader root) clock) (some $ projected)
+      val proof = Goal.prove ctxt ["crt_phase"] [inside] result (fn {context,prems} =>
+        let
+          val matched = @{thm trans} OF [compare OF prems]
+          val transfer = put_simpset HOL_basic_ss context |>
+            Simplifier.add_simps [physical OF prems]
+          val scalar = Comma_Entry_Arithmetic.signed_context context |>
+            Simplifier.add_simps @{thms comma_decade_decode.simps
+              comma_project_summary_control.simps comma_decade_root_admitted_def
+              comma_finite_position.case
+              comma_offset_representative_def comma_digit_orbit_sum_def
+              comma_offset_orbit_def comma_offset_representatives_def nth_Cons'
+              power2_eq_square of_nat_numeral of_nat_0 of_nat_1 zmod_zminus1_eq_if
+              zmod_zminus2_eq_if Let_def}
+          fun stage label tactic state =
+            (case Seq.pull (tactic state) of SOME (first,rest) => Seq.cons first rest
+              | NONE => error ("CRT source " ^ label ^ ": " ^ Thm.string_of_thm context state))
+        in stage "match" (resolve_tac context [matched] 1) THEN
+          simp_tac transfer 1 THEN simp_tac scalar 1 THEN
+          (fn state => if Thm.nprems_of state = 0 then Seq.single state
+            else error ("Unresolved physical CRT projection: " ^ Thm.string_of_thm context state))
+        end)
+    in {proof=proof,chart_actions=chart_actions} end
 end
