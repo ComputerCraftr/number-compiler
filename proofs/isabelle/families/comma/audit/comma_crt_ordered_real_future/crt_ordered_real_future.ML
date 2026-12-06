@@ -163,7 +163,29 @@ struct
         (fn () => issue_ports [4,2,8,1024] 0 (#selector n5,4355) (#selector z5,798))
       val _ = reject "the phase-25 swapped N/Z slots"
         (fn () => issue_ports [2,2,16,8] 0 (#selector n5,3645) (#selector z5,0))
+      (* The crossed source has its own exact singleton clock. Its children
+         are selected at the successor clock, not at the requesting clock. *)
+      val n7 = head "N" 7 heads
+      val z7 = head "Z" 7 heads
+      val _ = if is_source_chart (#source n7) "N" 7 andalso
+          is_source_chart (#source z7) "Z" 7 then ()
+        else error "Crossed N3 future has foreign N7/Z7 source charts"
+      val _ = List.app (fn root => require_kind graph root Selector)
+        [#selector n7,#selector z7]
+      val cross_masks = phase_masks 57
+      val _ = if cross_masks = [2,1,2,4] andalso
+          Ports.rotate 1 cross_masks = phase_masks 58 then ()
+        else error "Crossed N3 singleton or successor clock differs"
+      val before_cross = !comparisons
+      val parent57 = readout reserve ctxt graph cross_masks (#selector n3) 1905
+      val children58 = issue_ports cross_masks 1 (#selector n7,1571) (#selector z7,798)
+      val _ = reject "the phase-57 swapped shifted N7/Z7 slots"
+        (fn () => issue_ports cross_masks 1 (#selector n7,798) (#selector z7,1571))
+      val _ = writeln ("Real ordered future crossed N3 phase=57 class=1905 " ^
+        "successor_phase=58 slots=(N:1571,Z:798) comparisons=" ^
+        Int.toString (!comparisons - before_cross))
       val bind_clock = Thm.forall_intr
         (Thm.cterm_of ctxt Comma_CRT_Ordered_Future_Ports.clock)
-    in map bind_clock proofs end
+      val crossed = [#proof parent57,#1 (#north children58),#1 (#zero children58)]
+    in (map bind_clock proofs,map bind_clock crossed) end
 end
