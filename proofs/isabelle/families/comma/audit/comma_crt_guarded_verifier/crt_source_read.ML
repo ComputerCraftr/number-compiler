@@ -23,12 +23,9 @@ struct
       val arithmetic = signed |> Simplifier.add_simps
         @{thms comma_finite_guard_extra_def comma_near_control_formula}
       fun numeral t = snd (HOLogic.dest_number t)
+      val orders = Entry_Guard.issued_orders prepared
       fun period displacement =
-        (case get_first (fn th =>
-          let val (_,arg) = Term.dest_comb (Thm.term_of (Thm.lhs_of th)) in
-            if numeral arg = displacement then SOME (numeral (Thm.term_of (Thm.rhs_of th)))
-            else NONE
-          end) (#short_periods prepared) of
+        (case AList.lookup (op =) orders displacement of
             SOME known => known | NONE => error "No certified short order for the source displacement")
       fun scalar t = numeral (Thm.term_of (Thm.rhs_of
         (Simplifier.rewrite arithmetic (Thm.cterm_of ctxt t))))

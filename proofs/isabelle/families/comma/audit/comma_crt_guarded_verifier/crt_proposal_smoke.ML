@@ -145,6 +145,13 @@ local
       val _ = writeln ("Checked " ^ Int.toString (length equations) ^
         " source chart bindings in " ^ Time.toString (Time.- (Time.now (), started)) ^ "s")
       val links = Comma_CRT_Source_Charts.link_local @{context} control source
+      val prepared = Comma_CRT_Entry_Guard.prepare @{context}
+      val selectors = Comma_CRT_Full_Selector.catalogue @{context} prepared (#nodes control) source
+      val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
+        "source-owned local residue selectors" (map #proof selectors)
+      val _ = writeln ("CRT source selector catalogue: displacements=" ^
+        Int.toString (length selectors) ^ ", proved cofactors=" ^
+        Int.toString (fold (fn row => fn total => #leaves row + total) selectors 0))
       val _ = checked_entry @{context} control source
       val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
         "ordered CRT chart links" links
@@ -213,6 +220,15 @@ in
   val _ = (case Exn.capture literal_view @{term "\<lambda>_::comma_summary_clock. Some (1::nat,Comma_Terminal_Fork 5)"} of
       Exn.Exn (ERROR _) => ()
     | _ => error "CRT crossing accepted a changed receiving fork")
+  val mutated_selector = materialize @{context} 3
+    [Items [String "residue",Number 100],Items [String "residue",Number 120],
+      Items [String "branch",Number 0,Items
+        [Items [Number 5,Number 1],Items [Number 10,Number 0]]]]
+  val _ = (case Exn.capture (fn () =>
+      Comma_CRT_Full_Selector.issue @{context}
+        (Comma_CRT_Entry_Guard.prepare @{context}) mutated_selector 220 2 2) () of
+        Exn.Exn (ERROR _) => ()
+      | _ => error "CRT source selector accepted swapped parity outputs")
   val _ = (case getenv "COMMA_CRT_PROPOSAL" of "" => ()
     | path => check_receipts path)
 end

@@ -8,6 +8,7 @@ ML_file "crt_summary_compare.ML"
 ML_file "crt_source_chart_check.ML"
 ML_file "crt_entry_guard.ML"
 ML_file "crt_entry_guard_smoke.ML"
+ML_file "crt_full_selector.ML"
 ML_file "crt_source_read.ML"
 ML_file "crt_source_read_smoke.ML"
 local_setup \<open>prove_crt_source_boundary\<close>

@@ -25,7 +25,16 @@ struct
 
   (* `period` and `p` are source-issued inputs, not authority. The closed
      arithmetic goal below proves their exact relation before any join. *)
+  type prepared = {cycle_lengths: thm list, periods: thm list,
+    short_periods: thm list, powers: thm list}
   val prepare = Comma_Entry_Arithmetic.build
+
+  fun issued_orders (prepared: prepared) =
+    map (fn fact =>
+      let
+        fun number ct = snd (HOLogic.dest_number (Thm.term_of ct))
+        val (_,modulus) = Thm.dest_comb (Thm.lhs_of fact)
+      in (number modulus,number (Thm.rhs_of fact)) end) (#short_periods prepared)
 
   fun power_context ctxt powers =
     ctxt |> fold Simplifier.del_simp @{thms eval_mod_exp eval_mod_exp_aux}
@@ -46,8 +55,7 @@ struct
       val eq = Simplifier.rewrite (power_context ctxt powers) (Thm.cterm_of ctxt t)
     in snd (HOLogic.dest_number (Thm.term_of (Thm.rhs_of eq))) end
 
-  fun issue ctxt (prepared: {cycle_lengths: thm list, periods: thm list,
-        short_periods: thm list, powers: thm list}) p period masks expected =
+  fun issue ctxt (prepared: prepared) p period masks expected =
     let
       val axes = relevant period
       val _ = if p > 0 andalso expected >= 0 andalso expected < p then ()
