@@ -299,6 +299,30 @@ struct
       val exact = Simplifier.full_simplify publish result
     in Goal.prove ctxt [] [] goal (fn {context,...} => resolve_tac context [exact] 1) end
 
+  fun assemble ctxt control_graph summary_graph (roots: Batch.root list) receipts =
+    let
+      fun index (receipt as {offset,...}: Batch.receipt) known =
+        if Inttab.defined known offset then error "CRT region repeats a source receipt"
+        else Inttab.update_new (offset,receipt) known
+      val by_root = fold index receipts Inttab.empty
+      val _ = if not (null roots) andalso sort int_ord (map #offset roots) = Inttab.keys by_root
+        then () else error "CRT region receipts do not cover the declared roots"
+      fun align (root: Batch.root) =
+        let
+          val {guards,source,recurrence,...} = the (Inttab.lookup by_root (#offset root))
+          val _ = if #guards root = guards andalso not (null guards) andalso
+              length guards = length source andalso length guards = length recurrence then ()
+            else error "CRT region receipt does not match its declared source guard"
+        in (root, guards ~~ (source ~~ recurrence)) end
+      val aligned = map align roots
+      val covered = Comma_CRT_Reader_Coverage.make ctxt summary_graph (Inttab.size summary_graph)
+      fun check (root: Batch.root, guards) =
+        report (SOME (#offset root)) "guarded-slices" (fn () =>
+          map (fn (guard,(source,recurrence)) =>
+            prove_slice ctxt control_graph summary_graph covered roots root guard source recurrence) guards)
+      val checked = maps check aligned
+    in prove_region ctxt control_graph summary_graph roots checked end
+
   fun check lthy =
     let
       val ((control_graph,summary_graph),lthy2) = Fixture.publish lthy
@@ -310,23 +334,7 @@ struct
       val _ = if forall (fn batch => #source_used batch > 0 andalso #recurrence_used batch > 0) batches
           andalso map #offset receipts = [68,90,6,20,58] then ()
         else error "CRT region consumer lost a charged source or receiving batch"
-      fun receipt_for offset =
-        (case find_first (fn ({offset=known,...}: Batch.receipt) => known = offset) receipts of
-          SOME receipt => receipt
-        | NONE => error "CRT region batch omitted a declared root")
-      fun aligned (root: Batch.root) =
-        let
-          val {offset,guards,source,recurrence,...} = receipt_for (#offset root)
-          val _ = if #offset root = offset andalso #guards root = guards andalso
-              length guards = length source andalso length guards = length recurrence then ()
-            else error "CRT receipt differs from its exact graph/root/guard declaration"
-        in map (fn (g,(s,r)) => (g,s,r)) (guards ~~ (source ~~ recurrence)) end
-      val covered = Comma_CRT_Reader_Coverage.make ctxt summary_graph (Inttab.size summary_graph)
-      val checked_slices = maps (fn (root: Batch.root) =>
-        report (SOME (#offset root)) "guarded-slices" (fn () => map (fn (guard,source,recurrence) =>
-          prove_slice ctxt control_graph summary_graph covered roots root guard source recurrence)
-          (aligned root))) roots
-      val region_checked = prove_region ctxt control_graph summary_graph roots checked_slices
+      val region_checked = assemble ctxt control_graph summary_graph roots receipts
       val {control,summary,region,...} = functions control_graph summary_graph roots
       val rules = simp_rules control_graph summary_graph
       val state68 = @{term Comma_Decade} $ nat 11 $ nat 68
@@ -343,6 +351,10 @@ struct
         (case Exn.capture work () of
           Exn.Exn (ERROR _) => ()
         | _ => error ("CRT summary accepted " ^ description))
+      val _ = refuse "a missing source receipt" (fn () =>
+        assemble ctxt control_graph summary_graph roots (tl receipts))
+      val _ = refuse "a duplicate source receipt" (fn () =>
+        assemble ctxt control_graph summary_graph roots (hd receipts :: receipts))
       val _ = refuse "a phase outside its declared source guard" (fn () =>
         prove_source_state ctxt rules region (@{term "Comma_Decade 11 90"}))
       val _ = refuse "a different ordered terminal" (fn () =>
@@ -360,8 +372,8 @@ struct
         (fn {context,...} =>
           simp_tac (context |> Simplifier.add_simps
             (rules @ @{thms fst_conv snd_conv})) 1)
-      val _ = if Thm.nprems_of region_checked = 0 andalso
-          Thm.nprems_of exact68 = 0 andalso Thm.nprems_of exact90 = 0 then ()
+      val _ = if forall (fn proof => Thm.nprems_of proof = 0)
+          [region_checked,exact68,exact90,exact6] then ()
         else error "CRT summary consumer retained open proof premises"
       val (_,lthy3) = Local_Theory.note
         ((Binding.name "comma_crt_region_example_summary_receipts",[]),[region_checked]) lthy2
