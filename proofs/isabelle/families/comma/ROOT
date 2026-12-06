@@ -930,3 +930,7 @@ session Comma_CRT_N3_Row_Join in "audit/comma_crt_n3_row_join" = Comma_CRT_Physi
   options [document = false, quick_and_dirty = false]
   sessions Comma_Future_Dead_Issuer
   theories Comma_CRT_N3_Row_Join
+
+session Comma_Future_Dead_1905 in "audit/comma_future_dead_1905" = Comma_Future_Dead_Issuer +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Future_Dead_1905
