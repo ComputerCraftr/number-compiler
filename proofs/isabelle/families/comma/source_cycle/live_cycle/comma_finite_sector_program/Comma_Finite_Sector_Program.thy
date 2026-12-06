@@ -129,6 +129,45 @@ proof -
     using headroom by (simp add: comma_source_first_sector_def Let_def split: prod.splits)
 qed
 
+text \<open>The exact source selector evaluates the reusable Entry weight at the
+source exponent, then adds the duration of the bounded Near germ.\<close>
+
+lemma comma_entry_source_first_hit_weighted:
+  fixes f p delta offset :: nat
+  assumes sector: "1 \<le> f" "f \<le> 9"
+    and exponent: "5 \<le> p"
+    and offset: "offset \<le> 98"
+  defines "h \<equiv> comma_finite_headroom f (p mod 924) delta offset"
+    and "period \<equiv> comma_finite_period f (offset mod 10)"
+    and "width \<equiv> comma_cycle_length f"
+  shows "fst (comma_source_first_sector f p delta offset) =
+      comma_chart_weight_value p
+        (Comma_Chart_Weight width delta (- int (width * (offset + h))) period) +
+        fst (comma_near_closed_germ f h)"
+proof -
+  let ?weight = "Comma_Chart_Weight width delta (- int (width * (offset + h))) period"
+  have entry_weight:
+      "comma_finite_next_weight p (Comma_Entry f delta offset) =
+       (((10 ^ (p + delta) - offset - h) div period) * width)"
+    using comma_entry_chart_exact_literal_path(2)
+      [OF sector exponent offset, of delta]
+    by (simp add: h_def period_def width_def)
+  have weighted_action:
+      "comma_weighted_step (p mod 924) (Comma_Entry f delta offset) =
+       Comma_WNext (Comma_Near f delta h) ?weight"
+    using comma_entry_chart_exact_literal_path(7)
+      [OF sector exponent offset, of delta]
+    by (simp add: h_def period_def width_def)
+  have action_value:
+      "comma_chart_weight_value p ?weight =
+       comma_finite_next_weight p (Comma_Entry f delta offset)"
+    using weighted_action by (simp add: comma_finite_next_weight_def)
+  show ?thesis
+    using entry_weight action_value
+    by (simp add: comma_source_first_sector_def h_def period_def width_def
+      Let_def split: prod.splits)
+qed
+
 lemma comma_entry_program_checked_power_rebase:
   assumes checked:
       "comma_entry_program_checked phase f delta offset h period width germ entry near"
@@ -311,7 +350,8 @@ ML_file "finite_sector_auto_issuer.ML"
 
 ML \<open>
   val checked = @{thms comma_finite_headroom_same_power_residue
-    comma_entry_sector_power_action_rebase comma_entry_program_checked_power_rebase
+    comma_entry_sector_power_action_rebase comma_entry_source_first_hit_weighted
+    comma_entry_program_checked_power_rebase
     comma_entry_program_checked_phase_residue_rebase
     comma_entry_program_exact comma_entry_program_power_reuse comma_near_program_exact};
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "Finite sector program"
