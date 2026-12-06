@@ -341,3 +341,9 @@ session Comma_Semantic_Total_Macro in "audit/comma_semantic_total_macro" = Comma
   sessions Comma_Semantic_Boundary
   theories
     Comma_Semantic_Total_Macro
+
+session Comma_CRT_Guarded_Verifier in "audit/comma_crt_guarded_verifier" = Comma_CRT_Summary_Interface +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Selector_Coverage
+  theories
+    Comma_CRT_Guarded_Verifier
