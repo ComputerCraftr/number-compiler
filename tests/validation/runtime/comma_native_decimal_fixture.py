@@ -147,6 +147,13 @@ def main() -> None:
         assert kernel is not None and kernel.backend() == backend
         assert kernel.pack_collar(b"", 0, 0, b"", 1, 0) == 0
         assert kernel.render_word(0, 1) == b"0"
+        # The same local seam is not a complete weighted future action.
+        lower = kernel.weighted_arc(5, 0, 40, 1)
+        upper = kernel.weighted_arc(5, 60, 40, 1)
+        assert lower[:4] == upper[:4] == (0, 20, 2, 60)
+        assert (10**6 + lower[11]) // lower[12] == 33334
+        assert (10**6 + upper[11]) // upper[12] == 33332
+        assert kernel.weighted_arc(5, 1, 0, 0)[-1] == 1
         mixed_index, mixed_value = data["mixed"]
         check_native_mixed(int(mixed_index), mixed_value)
         collar_index, collar_value = data["collar"]

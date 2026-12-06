@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <numeric>
 
 #if defined(__SSE2__)
 #include <emmintrin.h>
@@ -192,6 +193,112 @@ PyObject *render_word(PyObject *, PyObject *args) {
     return PyBytes_FromStringAndSize(output, count);
 }
 
+// Bounded local geometry only.  The source owner must authenticate its
+// chart, clock residue and receiving action before this result is consumed.
+int positive_mod(int value, int modulus) {
+    const int residue = value % modulus;
+    return residue < 0 ? residue + modulus : residue;
+}
+
+int floor_div(int value, int divisor) {
+    const int quotient = value / divisor;
+    return value < 0 && value % divisor != 0 ? quotient - 1 : quotient;
+}
+
+PyObject *weighted_arc(PyObject *, PyObject *args) {
+    PyObject *raw_f = nullptr, *raw_x = nullptr, *raw_r = nullptr, *raw_entry = nullptr;
+    if (!PyArg_ParseTuple(args, "OOOO:weighted_arc", &raw_f, &raw_x, &raw_r, &raw_entry)) {
+        return nullptr;
+    }
+    if (!PyLong_CheckExact(raw_f) || !PyLong_CheckExact(raw_x) ||
+        !PyLong_CheckExact(raw_r) || !PyLong_CheckExact(raw_entry)) {
+        PyErr_SetString(PyExc_TypeError, "weighted arc requires exact integer coordinates");
+        return nullptr;
+    }
+    const long f_long = PyLong_AsLong(raw_f), x_long = PyLong_AsLong(raw_x);
+    const long r_long = PyLong_AsLong(raw_r), entry_long = PyLong_AsLong(raw_entry);
+    if (PyErr_Occurred()) return nullptr;
+    if (f_long < 1 || f_long > 9 || entry_long < 0 || entry_long > 1 ||
+        x_long < (entry_long ? 0 : 1) || x_long > (entry_long ? 89 + f_long : 540) ||
+        r_long < 0 || r_long > 540) {
+        PyErr_SetString(PyExc_ValueError, "weighted arc chart is outside its admitted envelope");
+        return nullptr;
+    }
+    const int f = static_cast<int>(f_long), x = static_cast<int>(x_long);
+    const int r = static_cast<int>(r_long), entry = static_cast<int>(entry_long);
+    const int z = entry ? x : -x;
+    const int divisor = std::gcd(f, 10), anchor = positive_mod(z, divisor);
+    const int period = 10 / divisor;
+    int prefix[10] = {}, digits[10] = {}, entering = -1, displacement = 0;
+    for (int i = 0; i < period; ++i) {
+        digits[i] = (anchor + i * f) % 10;
+        if (digits[i] == positive_mod(z, 10)) entering = i;
+        prefix[i] = displacement;
+        displacement += 10 * digits[i] + f;
+    }
+    if (entering < 0 || displacement % period != 0 || r < 0 || r >= displacement ||
+        (!entry && r != 0)) {
+        PyErr_SetString(PyExc_ValueError, "weighted arc residue does not match its orbit");
+        return nullptr;
+    }
+    const int multiplier = displacement / period;
+    int seam = 0, tick = 0, headroom = x, constant_numerator = multiplier;
+    const int immediate = !entry && x <= (f < 9 ? 1 : 0);
+    if (!immediate) {
+        seam = positive_mod(z - r - prefix[entering], displacement);
+        int first = 1000000;
+        for (int i = 0; i < period; ++i) {
+            const int candidate = -((seam + prefix[i] + (f < 9 ? 1 : 0)) /
+                                    displacement) * period + i;
+            first = std::min(first, candidate);
+        }
+        tick = first - 1;
+        const int q = floor_div(tick, period), i = tick - q * period;
+        headroom = -(seam + q * displacement + prefix[i]);
+        const int difference = z - r - seam - prefix[entering];
+        if (difference % displacement != 0) {
+            PyErr_SetString(PyExc_ArithmeticError, "weighted arc transport does not close");
+            return nullptr;
+        }
+        const int start = (difference / displacement) * period + entering;
+        constant_numerator = (tick - start + 1) * multiplier - r;
+        if (!entry && constant_numerator <= 0) {
+            PyErr_SetString(PyExc_ArithmeticError, "weighted arc has nonpositive Near duration");
+            return nullptr;
+        }
+    }
+    if (headroom < 1 || headroom > 540) {
+        PyErr_SetString(PyExc_ArithmeticError, "weighted arc has invalid seam headroom");
+        return nullptr;
+    }
+    const int digit = positive_mod(-headroom, 10);
+    const int low = 10 * digit + f;
+    int increment = 0, fork = -1;
+    if (f < 9) {
+        if (headroom > low + 1) increment = low;
+        else if (headroom == low + 1) fork = f + 1;
+        else increment = low + 1;
+    } else if (headroom > low) increment = low;
+    else if (headroom <= 10 * digit + 1) increment = 10 * digit + 1;
+    else fork = 0;
+    int next_f = 0, next_x = 0, advance = 0;
+    if (fork < 0) {
+        next_f = f % 9 + 1;
+        next_x = increment - headroom;
+        advance = (f == 9);
+        if (next_x < 0 || next_x > 89 + next_f) {
+            PyErr_SetString(PyExc_ArithmeticError, "weighted arc has invalid receiving chart");
+            return nullptr;
+        }
+    }
+    // anchor, seam, period, displacement, tick, headroom, receiving sector,
+    // receiving coordinate, fork (-1 means crossing), exponent advance,
+    // affine scale numerator, affine constant numerator, common denominator,
+    // and an immediate-Near marker (whose seam coordinate is not issued).
+    return Py_BuildValue("(iiiiiiiiiiiiii)", anchor, seam, period, displacement,
+        tick, headroom, next_f, next_x, fork, advance, entry, constant_numerator, multiplier, immediate);
+}
+
 PyObject *backend(PyObject *, PyObject *) {
 #if defined(__SSE2__)
     return PyUnicode_FromString("sse2");
@@ -204,6 +311,7 @@ PyObject *backend(PyObject *, PyObject *) {
 
 PyMethodDef methods[] = {
     {"backend", backend, METH_NOARGS, "Identify the compiled packing kernel."},
+    {"weighted_arc", weighted_arc, METH_VARARGS, "Evaluate bounded local weighted arc arithmetic; caller authenticates the source."},
     {"pack_collar", pack_collar, METH_VARARGS, "Pack a guarded collar cut."},
     {"render_word", render_word, METH_VARARGS, "Render a packed decimal word."},
     {"unpack_word", unpack_word, METH_VARARGS, "Receive a packed decimal tile."},
