@@ -14,6 +14,7 @@ struct
       val {proposal,...} = Comma_CRT_Real_Head_Inputs.require thy
       val inputs = Real.object_fields proposal
       val heads = Real.list_field "readers" inputs
+      val classes = Real.list_field "classes" inputs
       val (selectors,_) = materialize_in false ctxt 10000 (Real.list_field "nodes" inputs)
       val {graph=control,heads=admitted} = Comma_CRT_Future_Head_Registry.require thy
       val control_root = (case find_first
@@ -46,15 +47,6 @@ struct
             | Some action \<Rightarrow> comma_crt_boundary_summary summary c action)
         else None"} $ actual_control $ summary |> Envir.beta_norm
       val mask = [2,2,16,168]
-      val part = @{term "comma_crt_guarded_row_receipt ::
-        nat comma_future_labeled_class_row list \<Rightarrow>
-        (comma_summary_clock \<Rightarrow> nat option) \<Rightarrow>
-        (comma_boundary_kind \<Rightarrow> nat \<Rightarrow> comma_summary_clock \<Rightarrow> nat option) \<Rightarrow>
-        (comma_boundary_kind \<Rightarrow> nat \<Rightarrow> comma_summary_clock \<Rightarrow>
-          (nat \<times> comma_decade_terminal) option) \<Rightarrow>
-        comma_boundary_kind \<Rightarrow> nat \<Rightarrow> comma_summary_clock \<Rightarrow> bool"} $ rows
-      fun proposition selected =
-        lambda clk (part $ selected $ receiving $ output $ north $ nat 3 $ clk)
       val work = Unsynchronized.ref 0
       fun reserve () =
         if !work < 250 then work := !work+1 else error "N3 joined responses exceed the proof budget"
@@ -72,34 +64,44 @@ struct
       fun instantiate ctx pairs theorem =
         Drule.infer_instantiate ctx
           (map (fn (key,value) => ((key,0),Thm.cterm_of ctx value)) pairs) theorem
-      fun leaf box key (row: node) =
+      fun row key =
         let
-          val (checked,target) = (case key of 7 => (checked7,2427) | 8 => (checked8,3645)
+          val checked = (case key of 7 => checked7 | 8 => checked8
             | _ => error "N3 cofactor selects a class outside the authorized alias scope")
-          val label = hd checked
+          val parsed = Comma_CRT_Future_Class_Graph_Verifier.parse_row key (nth classes key)
           val slots = @{thm comma_crt_n3_checked_slots} OF [nth checked 1]
-          val selected = Thm.term_of (#read row)
-          val inputs = [("rows",rows),("selector",selected),("receiving",receiving),
-            ("output",output),("kind",north),("digit",nat 3),("a",nat 5),
-            ("c",clk),("cid",nat key),("n",nat 0),("z",nat target)]
-          val available = ports box 0 (p5,0) (z5,target)
-          val rule = instantiate context inputs @{thm comma_crt_guarded_row_immediate_fork}
-          val matching_output = guard_proof box mask output_equals checked_output
-        in Compare.prove_here context box (proposition selected) (fn {context,prems} =>
+        in {row=parsed,label=hd checked,slots=slots}: Comma_CRT_Full_Head_Compiler.checked_row end
+      fun output_fact box height terminal =
+        if (height,terminal) = (0,5) then guard_proof box mask output_equals checked_output
+        else error "N3 guarded compiler rejected a changed output"
+      fun port_facts box height digit near far =
+        if height <> 0 orelse digit <> 5 orelse near <> 0 then
+          error "N3 guarded compiler rejected changed ports"
+        else
           let
-            val output_fact = matching_output OF prems
-            val receive = put_simpset HOL_basic_ss context |> Simplifier.add_simps
-              ([receiver_def,#1 (#north available) OF prems,#1 (#zero available) OF prems] @
-               @{thms if_True if_False numeral_eq_iff numeral_neq_zero zero_neq_numeral
-                 num.simps simp_thms comma_boundary_kind.distinct})
-          in
-            resolve_tac context [rule] 1 THEN SOLVED' (simp_tac context) 1 THEN
-            resolve_tac context [output_fact] 1 THEN resolve_tac context [label] 1 THEN
-            SOLVED' (simp_tac receive) 1 THEN SOLVED' (simp_tac receive) 1 THEN
-            resolve_tac context [slots] 1
-          end) end
-      val check = Comma_CRT_Guarded_Row_Fold.make context selectors 250 proposition leaf
-      val {proof,issued,reused} = check mask p3
+            val available = ports box height (p5,near) (z5,far)
+            val shift = @{term comma_crt_shifted_clock} $
+              HOLogic.mk_number @{typ int} height $ clk
+            fun one side expected fact =
+              let
+                val result = Const (@{const_name Some}, @{typ nat} --> @{typ "nat option"}) $ nat expected
+                val proposition = lambda clk (HOLogic.mk_eq (receiving $ side $ nat digit $ shift,result))
+              in Compare.prove_here context box proposition (fn {context,prems} =>
+                let val receive = put_simpset HOL_basic_ss context |> Simplifier.add_simps
+                  ([receiver_def,fact OF prems] @
+                   @{thms if_True if_False numeral_eq_iff numeral_neq_zero zero_neq_numeral
+                     num.simps simp_thms comma_boundary_kind.distinct})
+                in SOLVED' (simp_tac receive) 1 end) end
+          in {north=one north near (#1 (#north available)),
+              zero=one zero far (#1 (#zero available))} end
+      val check = Comma_CRT_Full_Head_Compiler.make context selectors rows receiving output
+        north 3 p3 250 row output_fact port_facts
+      fun reject name action = (case Exn.capture action () of
+          Exn.Exn (ERROR _) => () | Exn.Exn failure => Exn.reraise failure
+        | _ => error ("N3 guarded compiler accepted " ^ name))
+      val _ = reject "changed output" (fn () => output_fact mask 1 5)
+      val _ = reject "changed north port" (fn () => port_facts mask 0 5 1 2427)
+      val {proof,issued,reused} = check mask
       val phase = Free ("phase",@{typ nat})
       val physical_clock = @{term comma_summary_clock_of} $ phase
       val inside = HOLogic.mk_Trueprop (HOLogic.mk_mem
@@ -129,7 +131,7 @@ struct
             resolve_tac context [physical] 1 THEN SOLVED' (simp_tac context) 1 end)
       val _ = Comma_Proof_Profile.report ("N3 joined class nodes=" ^ Int.toString issued ^
         " reused=" ^ Int.toString reused ^ " receiver_work=" ^ Int.toString (!work))
-      val _ = (case Exn.capture (check [2,2,16,232]) p3 of
+      val _ = (case Exn.capture check [2,2,16,232] of
           Exn.Exn (ERROR message) =>
             if message = "N3 cofactor selects a class outside the authorized alias scope"
             then () else error ("N3 foreign guard refusal: " ^ message)

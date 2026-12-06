@@ -18,6 +18,7 @@ lemma comma_crt_guarded_row_immediate_fork:
   by (rule comma_crt_guarded_row_fork[where height=0]) (use assms in simp_all)
 
 ML_file "crt_guarded_row_fold.ML"
+ML_file "crt_full_head_compiler.ML"
 ML_file "crt_n3_alias_guard.ML"
 local_setup \<open>Comma_CRT_N3_Alias_Guard.issue\<close>
 
