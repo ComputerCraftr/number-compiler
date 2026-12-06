@@ -393,6 +393,58 @@ def test_join_cli_records_malformed_receipts_as_failed_acceptance(
     assert manifest.get("outcome") == "failed"
 
 
+def test_escaped_guard_interrupt_records_unconfirmed_cleanup_and_preserves_checkout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from devtools.git_source import (
+        PreserveAcceptanceCheckoutError,
+        acceptance_checkout,
+    )
+
+    repository = tmp_path / "repo"
+    repository.mkdir()
+    _committed_repository(repository)
+    worktree_parent = tmp_path / "acceptance"
+    checkout: Path | None = None
+    evidence: EvidenceRun | None = None
+
+    def interrupted_guard(*_args: object, **_kwargs: object) -> None:
+        raise KeyboardInterrupt("interrupted during cleanup")
+
+    monkeypatch.setattr(release, "run_guarded", interrupted_guard)
+    with pytest.raises(PreserveAcceptanceCheckoutError, match="cleanup could not"):
+        with acceptance_checkout(repository, worktree_parent) as active:
+            checkout = active
+            with EvidenceRun(root=active, evidence_mode="acceptance") as run:
+                evidence = run
+                release.execute(
+                    run,
+                    "cleanup-interrupted",
+                    ("probe",),
+                    acceptance=True,
+                )
+
+    try:
+        assert checkout is not None and checkout.is_dir()
+        assert evidence is not None
+        records = evidence.manifest["steps"]
+        assert is_object_list(records)
+        refusal = [
+            row
+            for row in records
+            if isinstance(row, dict) and row.get("name") == "cleanup-interrupted"
+        ]
+        assert len(refusal) == 1
+        assert refusal[0].get("cleanup_confirmed") is False
+        assert refusal[0].get("git_source_after") is None
+        assert evidence.manifest.get("outcome") == "failed"
+    finally:
+        if checkout is not None and checkout.exists():
+            git(repository, "worktree", "remove", "--force", str(checkout))
+        if worktree_parent.exists():
+            worktree_parent.rmdir()
+
+
 def test_receipt_paths_cannot_escape_or_follow_symlinks(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

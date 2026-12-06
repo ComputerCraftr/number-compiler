@@ -14,7 +14,7 @@ from devtools.checks.test_run_evidence import (
     file_sha256,
     validate_parallel_release,
 )
-from devtools.git_source import git_source
+from devtools.git_source import PreserveAcceptanceCheckoutError, git_source
 from devtools.runs import EvidenceRun
 from number_compiler.arithmetic.contracts.input_validation import (
     is_object_list,
@@ -50,6 +50,37 @@ def record_lane_contract(
             **dict(details),
         }
     )
+
+
+def record_guard_interruption(
+    run: EvidenceRun,
+    name: str,
+    source_before: Mapping[str, object],
+    detail: str,
+    *,
+    acceptance: bool,
+) -> None:
+    """Record an escaped interrupt as unverified descendant cleanup."""
+    try:
+        run.record(
+            {
+                "name": name,
+                "outcome": "measurement_failed",
+                "process_outcome": "interrupted",
+                "detail": f"guard cleanup unconfirmed after KeyboardInterrupt: {detail}",
+                "cleanup_confirmed": False,
+                "git_source_before": source_before,
+                "git_source_after": None,
+                "git_state_stable_for_mode": False if acceptance else None,
+            }
+        )
+    except BaseException as error:
+        if acceptance:
+            raise PreserveAcceptanceCheckoutError(
+                f"guard cleanup is unconfirmed and refusal evidence could not be "
+                f"saved; preserving checkout at {run.root}"
+            ) from error
+        raise
 
 
 def _identity(path: Path) -> list[int]:

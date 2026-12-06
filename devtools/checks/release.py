@@ -53,6 +53,7 @@ from devtools.checks.pytest_selection import pytest_selection as pytest_selectio
 from devtools.checks.release_lane_evidence import (
     issue_lane_origin,
     join_release_lanes,
+    record_guard_interruption,
     record_lane_contract,
     validate_lane_output_path,
 )
@@ -164,20 +165,29 @@ def execute(
         environment[ACTIVE_TEST_ENV] = str(active_path)
     if acceptance:
         _acceptance_environment(run.root, environment)
-    result = run_guarded(
-        command,
-        output=run.path / f"{name}.log",
-        cwd=run.root,
-        timeout=policy.timeout_seconds,
-        memory_bytes=memory_bytes,
-        environment=environment,
-        output_bytes=output_limit_bytes,
-        active_test_path=active_path if pytest_run else None,
-        active_test_paths=worker_active_paths,
-        active_test_timeout=PYTHON_TEST_SECONDS if pytest_context else None,
-        progress_watchdog=progress_watchdog,
-        contain_orphans=progress_watchdog is not None,
-    )
+    try:
+        result = run_guarded(
+            command,
+            output=run.path / f"{name}.log",
+            cwd=run.root,
+            timeout=policy.timeout_seconds,
+            memory_bytes=memory_bytes,
+            environment=environment,
+            output_bytes=output_limit_bytes,
+            active_test_path=active_path if pytest_run else None,
+            active_test_paths=worker_active_paths,
+            active_test_timeout=PYTHON_TEST_SECONDS if pytest_context else None,
+            progress_watchdog=progress_watchdog,
+            contain_orphans=progress_watchdog is not None,
+        )
+    except KeyboardInterrupt as error:
+        record_guard_interruption(run, name, before, str(error), acceptance=acceptance)
+        if acceptance:
+            raise PreserveAcceptanceCheckoutError(
+                f"cleanup could not be confirmed for {name}; preserving checkout "
+                f"at {run.root}"
+            ) from error
+        raise
     after = git_source(run.root).as_dict()
     git_revision_stable = _git_revision_stable(before, after)
     git_stable = _git_stable_for_mode(before, after, acceptance=acceptance)
