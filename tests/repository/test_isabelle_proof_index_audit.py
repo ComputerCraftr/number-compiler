@@ -21,6 +21,8 @@ def test_symbolic_release_audit_counts_only_the_checked_endpoint() -> None:
     "paths",
     [
         "Comma_Proof_Dependency_Audit.symbolic_release_paths",
+        "(Comma_Proof_Dependency_Audit.fuel_forest_paths @ "
+        "Comma_Proof_Dependency_Audit.symbolic_release_paths)",
         "(Comma_Proof_Dependency_Audit.native_paths @ "
         'Comma_Proof_Dependency_Audit.symbolic_release_paths @ ["Comma_C1_"])',
     ],
