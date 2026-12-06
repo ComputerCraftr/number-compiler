@@ -5,10 +5,11 @@ begin
 
 text \<open>
 The local arithmetic selector, guarded physical moves and ordered receiving
-shape are checked. A full chart receipt also needs the typed equality
-between the original reader and the encoded mux.
+shape are checked with bindings to the original typed readers. Closing a
+full chart still requires the checked physical receipts for the receivers.
 \<close>
 
+ML_file "crt_entry_reader_binding.ML"
 ML_file "crt_entry_mux.ML"
 
 local_setup \<open>fn lthy =>

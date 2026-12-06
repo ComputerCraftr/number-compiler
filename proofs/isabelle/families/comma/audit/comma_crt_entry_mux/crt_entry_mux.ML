@@ -88,11 +88,21 @@ struct
             else error "Entry mux result does not match the proposed reader"
           val key = (index root,index fallback,map (apsnd index) ordered)
           val receiving_charts = map (fn (residue,owned,_) => (residue,owned)) receiving
-        in {position=pos,displacement=displacement,selector=selector,key=key,receiving=receiving_charts} end
+          val sources = parent :: selector :: map (fn (_,owned,_) => fst (reader owned)) receiving
+        in {position=pos,displacement=displacement,selector=selector,origin=parent,key=key,receiving=receiving_charts,
+            sources=sources} end
       val targets = map bind [Entry (6,0,0),Entry (6,0,42)]
       val nodes = Arena.node_count arena
       val _ = Comma_Proof_Profile.report ("CRT Entry mux prepare roots=2 nodes=" ^ Int.toString nodes)
-      val ({check,stats,...},scope) = Comma_CRT_MDD_Mux_Replay.make "comma_sector_six_mux" arena lthy
+      val ({check,stats,table,radices,lookup,bound,selected_edge,...},scope) =
+        Comma_CRT_MDD_Mux_Replay.make "comma_sector_six_mux" arena lthy
+      val binder_context = Local_Theory.target_of scope
+      fun number id = (case Inttab.lookup (!known) id of
+          SOME root => Arena.action_index arena root
+        | NONE => error "The named reader is outside the frozen Entry mux")
+      val {prove,respond,stats=binding_count} = Comma_CRT_Entry_Reader_Binding.make binder_context graph number
+        {table=table,radices=radices,lookup=lookup,bound=bound,selected_edge=selected_edge}
+        (!control_labels)
       val prepared = Comma_CRT_Entry_Guard.prepare ctxt
       val orders = Comma_CRT_Entry_Guard.issued_orders prepared
       fun order displacement = (case AList.lookup (op =) orders displacement of
@@ -102,7 +112,7 @@ struct
         (case outcome of Source.Step (SOME actual,proof) =>
           if actual = expected then proof else error "Entry arm has a different physical target"
         | _ => error "Entry arm does not have a single checked physical target")
-      fun verify {position,displacement,selector,key,receiving} =
+      fun verify {position,displacement,selector,origin,key,receiving,sources} =
         let
           val remaining = Unsynchronized.ref 250
           fun reserve () = if !remaining > 0 then remaining := !remaining - 1
@@ -118,10 +128,9 @@ struct
                   let val common = Compare.overlap mask (nth masks axis)
                   in if common = 0 then [] else local_edges (Compare.select masks axis common) child end)
                   edges)
-          fun physical (masks,residue) =
-            let val target = (case AList.lookup (op =) receiving residue of
-                      SOME known => known | NONE => error "Checked Entry residue lacks a receiving chart")
-            in require_target target (move masks position) end
+          fun target_of residue = (case AList.lookup (op =) receiving residue of
+            SOME known => known | NONE => error "Checked Entry residue lacks a receiving chart")
+          fun physical (masks,residue) = require_target (target_of residue) (move masks position)
           val regions = local_edges Comma_CRT_Full_Selector.full selector
           val physical_equations = map physical regions
           val _ = if length regions = leaves then () else error "Physical Entry arm coverage changed"
@@ -139,6 +148,27 @@ struct
             Int.toString leaves ^ " local_claims=" ^ Int.toString (250 - !remaining) ^
             " shared_claims=" ^ Int.toString claims ^ " hits=" ^ Int.toString hits ^
             " last_ports=" ^ Int.toString last_ports)
-        in mux :: proof :: physical_equations end
+          val typed = map prove sources
+          fun consuming (box,residue) =
+            let
+              val selected = Comma_CRT_Entry_Guard.issue ctxt prepared displacement
+                (order displacement) box residue
+              fun receive receiver = respond {mux=mux,selector=selector,origin=origin,receiver=receiver,
+                clock_selector=proof,selector_value=selected,box=box,residue=residue}
+              val receiver = fst (reader (target_of residue))
+            in (receiver,receive,receive receiver) end
+          val issued = map consuming regions
+          val _ = (case issued of (receiver,read,_) :: _ =>
+              (case get_first (fn (other,_,_) =>
+                  if number other <> number receiver then SOME other else NONE) issued of
+                SOME wrong => if is_none (try read wrong) then ()
+                    else error "Typed Entry accepted a different ordered readout"
+              | NONE => error "Missing distinct typed Entry receiving responses")
+            | [] => error "Empty typed Entry query")
+          val receiving_equalities = map #3 issued
+          val _ = Comma_Proof_Profile.report ("CRT bound typed Entry ports=" ^
+            Int.toString (length typed) ^ " issued=" ^ Int.toString (binding_count ()) ^
+            " authorized_receivers=" ^ Int.toString (length receiving_equalities))
+        in mux :: proof :: physical_equations @ receiving_equalities end
     in (maps verify targets,scope) end
 end

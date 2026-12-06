@@ -175,9 +175,30 @@ struct
                 Simplifier.add_simps (child_facts :: @{thms list.map snd_conv}))
               (nth (Thm.prems_of rule) 6)
           in rule OF [wf,labels_exact,bound,positive,keys,transition,bodies] end)
+      fun node_bound id =
+        boolean "mux node bound" (Terms.mk_less (nat id)
+          (Const (@{const_name size},fastype_of table --> natT) $ table))
+      fun selected_edge clock masks axis root child =
+        let
+          val guard = Comma_CRT_Guarded_Cofactor.guard masks
+          val width = nth (Arena.radices arena) axis
+          val selected = nth masks axis
+          val indices = filter (fn slot => IntInf.andb (IntInf.fromInt selected,
+             IntInf.<< (1,Word.fromInt slot)) <> 0) (0 upto (width-1))
+          val _ = if null indices then error "Mux cofactor has an empty physical port" else ()
+          val rule = specialize [("radices",radices),("nodes",table),("axis",nat axis),
+            ("masks",guard),("slots",naturals indices),("root",nat root),("child",nat child),
+            ("c",clock)] @{thm comma_crt_mdd_mux_guarded_edge}
+          val axis_bound = by_simp "mux typed axis bound" numeric (nth (Thm.prems_of rule) 1)
+          val lane_match = by_simp "mux typed lane mask" numeric (nth (Thm.prems_of rule) 2)
+          val predicate = Term.strip_comb (HOLogic.dest_Trueprop (nth (Thm.prems_of rule) 3))
+            |> snd |> hd
+          val slots = ordered "mux typed slot binding" predicate (map nat indices)
+        in rule OF [wf,axis_bound,lane_match,slots] end
       val _ = writeln ("CRT mux table rows=" ^ Int.toString (length rows) ^
         " elapsed_ms=" ^ LargeInt.toString (Time.toMilliseconds (Time.- (Time.now (),started))))
-    in ({check=check,table=table,wellformed=wf,support=labels_exact,
+    in ({check=check,table=table,wellformed=wf,support=labels_exact,radices=radices,
+      lookup=number_of,bound=node_bound,selected_edge=selected_edge,
       stats=fn () => {claims=Requests.size (!issued),hits= !cache_hits,last_ports= !closed_ports}},lthy'')
     end
 end

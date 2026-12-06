@@ -324,10 +324,47 @@ lemma comma_crt_mdd_mux_table_checked:
     comma_crt_mdd_table_wellformed_def comma_crt_mdd_mux_support_def
     split: comma_crt_mdd_node.splits)
 
+lemma comma_crt_mdd_mux_typed_response:
+  assumes mux: "comma_crt_mdd_mux_request_exact radices nodes (selector,fallback,arms,result)"
+    and selected: "comma_crt_mdd_eval_raw radices nodes coordinate selector = Some key"
+    and receiving: "map_of arms key = Some child"
+    and source: "map_option decode (comma_crt_mdd_eval_raw radices nodes coordinate result) = parent"
+    and target: "map_option decode (comma_crt_mdd_eval_raw radices nodes coordinate child) = output"
+  shows "parent = output"
+proof -
+  have "comma_crt_mdd_eval_raw radices nodes coordinate result =
+      comma_crt_mdd_eval_raw radices nodes coordinate child"
+    using mux selected receiving unfolding comma_crt_mdd_mux_request_exact_def
+      comma_crt_mdd_mux_exact_def comma_crt_mdd_mux_pick_def by auto
+  then show ?thesis using source target by simp
+qed
+
+lemma comma_crt_mdd_mux_guarded_edge:
+  assumes wf: "comma_crt_mdd_table_wellformed radices nodes"
+    and axis: "axis < 4"
+    and lanes: "masks ! axis = set slots"
+    and local: "list_all (\<lambda>slot. slot < radices ! axis \<and>
+      comma_crt_mdd_mux_cofactor nodes axis slot root = Some child) slots"
+    and inside: "c \<in> comma_crt_box masks"
+  shows "comma_crt_mdd_eval_raw radices nodes (comma_crt_axis c) root =
+    comma_crt_mdd_eval_raw radices nodes (comma_crt_axis c) child"
+proof -
+  have "comma_crt_axis c axis \<in> set slots"
+    using comma_crt_box_lane[OF inside axis] lanes by simp
+  then have bound: "comma_crt_axis c axis < radices ! axis"
+    and edge: "comma_crt_mdd_mux_cofactor nodes axis (comma_crt_axis c axis) root = Some child"
+    using local by (auto simp: list_all_iff)
+  have mod: "comma_crt_axis c axis mod radices ! axis = comma_crt_axis c axis"
+    by (rule mod_less[OF bound])
+  show ?thesis
+    by (rule comma_crt_mdd_mux_cofactor_exact[where coordinate="comma_crt_axis c", OF wf mod edge])
+qed
+
 ML \<open>
   val checked = @{thms comma_crt_mdd_mux_cofactor_exact comma_crt_mdd_mux_literal
     comma_crt_mdd_mux_support_exact comma_crt_mdd_mux_branch comma_crt_mdd_mux_last_port
-    comma_crt_mdd_mux_branch_indexed comma_crt_mdd_mux_table_checked};
+    comma_crt_mdd_mux_branch_indexed comma_crt_mdd_mux_table_checked
+    comma_crt_mdd_mux_guarded_edge comma_crt_mdd_mux_typed_response};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "ordered CRT mux cofactor rules" checked;
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
