@@ -48,11 +48,6 @@ Charge = Callable[[int], None]
 ORIGIN_INDEX = 412987860  # admitted v4 first northern child, one-based
 ORIGIN_EXPONENT = 10
 PERIOD = 924
-# A complete first cycle ends at 2*10**(10+924)-1. Each physical step
-# increases the value by at most 99. Thus below 10**924 no complete wrap
-# can have occurred. Short literal queries can retain the demand-only
-# prefix/first-cycle reader without a cold full-catalog fold.
-POWERED_INDEX_FLOOR = 10**PERIOD
 
 
 def clock_words(*values: int) -> int:

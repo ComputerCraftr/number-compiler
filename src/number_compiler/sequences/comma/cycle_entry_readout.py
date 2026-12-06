@@ -435,7 +435,7 @@ def _try_issued_relative_clock(
 
     prior = source.existing_weighted_clock()
     try:
-        receipt = source.weighted_clock(charge_work, charge_bits)
+        receipt = source.weighted_clock(charge_work, charge_bits, contracted_only=True)
     except BlockContextBudgetExceeded:
         return None
     if type(receipt) is not CRTWeightedClock:

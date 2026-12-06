@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
+from hashlib import sha256
 from random import Random
 from unittest.mock import patch
 
@@ -557,3 +558,127 @@ def test_opt_in_public_cli_falls_back_when_rational_operand_is_too_wide(
         assert actual["value"] == "1" + "0" * (4625 - 5) + "56583"
     finally:
         fixture.close()
+
+
+@pytest.mark.parametrize(
+    ("index", "value", "selected"),
+    [
+        (412_987_859, 19_999_999_918, False),
+        (412_987_860, 19_999_999_999, True),
+        (412_987_861, 20_000_000_091, True),
+    ],
+)
+def test_opt_in_literal_origin_uses_authenticated_source_boundary(
+    monkeypatch: pytest.MonkeyPatch, index: int, value: int, selected: bool
+) -> None:
+    """The public index is one-based and the source cut is zero-based."""
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX", "1")
+    owner = RankFreeCommaTerm(index, shared_cache=False)
+    try:
+        if selected:
+            with (
+                patch(
+                    "number_compiler.sequences.comma.indexed_source_cycle.source20_cycle_cut_from_blocks",
+                    side_effect=AssertionError("legacy source walk"),
+                ),
+                patch(
+                    "number_compiler.sequences.comma.weighted_index_locator.build_weighted_clock",
+                    side_effect=AssertionError("legacy weighted clock"),
+                ),
+            ):
+                assert owner.materialize() == value
+            assert owner.ledger.counters["comma_crt_selected_phases"] == 1
+            assert owner.ledger.counters["comma_index_round_decodes"] == 1
+        else:
+            with patch(
+                "number_compiler.sequences.comma.indexed_source_cycle.IndexedSourceCycle.weighted_clock",
+                side_effect=AssertionError("pre-origin clock acquisition"),
+            ):
+                assert owner.materialize() == value
+            assert owner.ledger.counters.get("comma_crt_selected_phases", 0) == 0
+    finally:
+        owner.close()
+    assert owner.ledger.nodes == owner.ledger.entries == 0
+
+
+def test_opt_in_plain_value_below_first_wrap_never_opens_legacy_builders(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The public 10**900 value lies within the first source cycle."""
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX", "1")
+    owner = RankFreeCommaTerm(10**900, shared_cache=False)
+    try:
+        with (
+            patch(
+                "number_compiler.sequences.comma.indexed_source_cycle.source20_cycle_cut_from_blocks",
+                side_effect=AssertionError("legacy source walk"),
+            ),
+            patch(
+                "number_compiler.sequences.comma.weighted_index_locator.build_weighted_clock",
+                side_effect=AssertionError("legacy weighted clock"),
+            ),
+        ):
+            value = owner.materialize()
+        assert sha256(str(value).encode()).hexdigest() == (
+            "1229914df75c655e9b2b86a771616bee4900d4683d1b99e016e28405f37387e7"
+        )
+        assert owner.ledger.counters["comma_index_round_decodes"] == 1
+        assert owner.ledger.counters["comma_crt_selected_phases"] == 1
+    finally:
+        owner.close()
+    assert owner.ledger.nodes == owner.ledger.entries == 0
+
+
+def test_refused_contracted_clock_uses_exact_source_fallback_without_legacy_clock(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX", "1")
+    owner = RankFreeCommaTerm(412_987_860, shared_cache=False)
+    try:
+        with (
+            patch(
+                "number_compiler.sequences.comma.crt_weighted_clock.build_crt_weighted_clock",
+                side_effect=BlockContextBudgetExceeded("clock reservation refused"),
+            ),
+            patch(
+                "number_compiler.sequences.comma.weighted_index_locator.build_weighted_clock",
+                side_effect=AssertionError("legacy weighted clock"),
+            ),
+        ):
+            assert owner.materialize() == 19_999_999_999
+        with access.lease(owner).checked_index() as source:
+            assert source.existing_weighted_clock() is None
+        assert owner.ledger.counters.get("comma_crt_selected_phases", 0) == 0
+    finally:
+        owner.close()
+    assert owner.ledger.nodes == owner.ledger.entries == 0
+
+
+@pytest.mark.parametrize("preissued", [False, True])
+def test_literal_locator_failure_retires_only_its_new_clock(
+    monkeypatch: pytest.MonkeyPatch, preissued: bool
+) -> None:
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX", "1")
+    owner = RankFreeCommaTerm(412_987_860, shared_cache=False)
+    try:
+        owner.require_certified_public_prefix()
+        lease = access.lease(owner)
+        with lease.checked_index() as source:
+            existing = (
+                source.weighted_clock(ignore, ignore, contracted_only=True)
+                if preissued
+                else None
+            )
+        with patch(
+            "number_compiler.sequences.comma.weighted_index_locator.locate_source",
+            side_effect=BlockContextBudgetExceeded("selected cut refused"),
+        ):
+            with pytest.raises(
+                BlockContextBudgetExceeded, match="selected cut refused"
+            ):
+                lease.nth(412_987_859, charge_work=ignore, charge_bits=ignore)
+        with lease.checked_index() as source:
+            assert source.existing_weighted_clock() is existing
+    finally:
+        owner.close()
+    assert owner.ledger.nodes == owner.ledger.entries == 0

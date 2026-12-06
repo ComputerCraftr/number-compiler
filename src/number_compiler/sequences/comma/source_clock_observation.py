@@ -56,7 +56,7 @@ def try_crt_clock(
     with lease.checked_index() as source:
         prior = source.existing_weighted_clock()
         try:
-            clock = source.weighted_clock(work, bits)
+            clock = source.weighted_clock(work, bits, contracted_only=True)
         except BlockContextBudgetExceeded:
             return None
         if type(clock) is not CRTWeightedClock:

@@ -501,7 +501,11 @@ class IndexedSourceCycle:
         self._weighted_revision = None
 
     def weighted_clock(
-        self, work: authority.WorkCharger, bits: authority.WorkCharger
+        self,
+        work: authority.WorkCharger,
+        bits: authority.WorkCharger,
+        *,
+        contracted_only: bool = False,
     ) -> WeightedClock | CRTWeightedClock:
         from number_compiler.sequences.comma.weighted_index_locator import (
             build_weighted_clock,
@@ -528,7 +532,10 @@ class IndexedSourceCycle:
 
         reservation = reserve_clock()
         try:
-            if environ.get("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX") == "1":
+            if (
+                contracted_only
+                or environ.get("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX") == "1"
+            ):
                 from number_compiler.sequences.comma.crt_weighted_clock import (
                     build_crt_weighted_clock,
                 )
@@ -538,6 +545,8 @@ class IndexedSourceCycle:
                         self, work, bits, lambda nodes: reservation.reserve(nodes=nodes)
                     )
                 except BlockContextBudgetExceeded:
+                    if contracted_only:
+                        raise
                     reservation.close()
                     reservation = reserve_clock()
                     clock = build_weighted_clock(
@@ -605,37 +614,60 @@ class IndexedSourceCycle:
             and observe_stop is None
         ):
             from number_compiler.sequences.comma.weighted_index_locator import (
-                POWERED_INDEX_FLOOR,
+                ORIGIN_INDEX,
                 LiteralIndexQuery,
                 literal_cut,
                 locate_source,
             )
 
-            if index + 1 >= POWERED_INDEX_FLOOR:
+            if index + 1 >= ORIGIN_INDEX:
+                from number_compiler.sequences.comma.crt_weighted_clock import (
+                    CRTWeightedClock,
+                )
+
                 prior_clock = self._weighted_clock
-                clock = self.weighted_clock(charge_work, charge_bits)
-                with self.ledger.reservation(
-                    self._scratch,
-                    nodes=64
-                    + 8
-                    * (
-                        (index.bit_length() + clock.denominator.bit_length() + 63) // 64
-                    ),
-                ):
-                    query = LiteralIndexQuery(index + 1, charge_work, charge_bits)
-                    located = locate_source(
-                        clock, self, query, charge_work, charge_bits
+                try:
+                    clock = self.weighted_clock(
+                        charge_work, charge_bits, contracted_only=True
                     )
-                    result = literal_cut(located, index + 1, charge_work, charge_bits)
-                self.require_active()
-                if not isinstance(result, RationalEntryCut) or (
-                    result.admits_all_band_operands()
-                ):
-                    return result
-                if prior_clock is None:
-                    # The provisional clock cannot be referenced by an older
-                    # cut. Release it before the exact fallback is admitted.
-                    self.retire_provisional_clock(clock)
+                except BlockContextBudgetExceeded:
+                    clock = None
+                if type(clock) is CRTWeightedClock:
+                    try:
+                        with self.ledger.reservation(
+                            self._scratch,
+                            nodes=64
+                            + 8
+                            * (
+                                (
+                                    index.bit_length()
+                                    + clock.denominator.bit_length()
+                                    + 63
+                                )
+                                // 64
+                            ),
+                        ):
+                            query = LiteralIndexQuery(
+                                index + 1, charge_work, charge_bits
+                            )
+                            located = locate_source(
+                                clock, self, query, charge_work, charge_bits
+                            )
+                            result = literal_cut(
+                                located, index + 1, charge_work, charge_bits
+                            )
+                        self.require_active()
+                    except BaseException:
+                        if prior_clock is None:
+                            self.retire_provisional_clock(clock)
+                        raise
+                    if not isinstance(result, RationalEntryCut) or (
+                        result.admits_all_band_operands()
+                    ):
+                        return result
+                    if prior_clock is None:
+                        # No earlier cut can reference this provisional clock.
+                        self.retire_provisional_clock(clock)
         return source20_cycle_cut_from_blocks(
             index,
             charge_work=charge_work,
