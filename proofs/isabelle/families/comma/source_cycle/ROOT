@@ -3,7 +3,6 @@ session Comma_Symbolic_Future_Graph in "live_cycle/comma_symbolic_future_graph" 
   theories
     Comma_Symbolic_Future_Graph
     Comma_Symbolic_Future_Source_Lift
-    Comma_Symbolic_Future_Elimination
 session Comma_Symbolic_Entry_Source in "source/comma_symbolic_entry_source" = Comma_Chart_Bridge +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_Entry_Cut

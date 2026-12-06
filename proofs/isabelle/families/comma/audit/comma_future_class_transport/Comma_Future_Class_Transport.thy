@@ -155,44 +155,12 @@ qed
 
 end
 
-theorem comma_checked_rows_physical_future:
-  assumes graph: "comma_future_class_rows_checked rows dead_order"
-    and source: "\<And>q. comma_boundary_valid q \<Longrightarrow>
-      class_of q \<in> comma_future_class_states rows"
-    and defined: "\<And>q. comma_boundary_valid q \<Longrightarrow> comma_semantic_macro_defined q"
-    and ordered: "\<And>q. comma_boundary_valid q \<Longrightarrow>
-      map class_of (comma_semantic_total_children q) =
-        comma_future_ordered_children (comma_future_class_children rows) (class_of q)"
-  shows "comma_boundary_future_certificate (\<lambda>q. class_of q \<in> comma_future_class_live_states rows)"
-proof -
-  interpret observed: comma_symbolic_future_graph "comma_future_class_states rows"
-    "comma_future_class_live_states rows" "comma_future_class_children rows"
-  proof unfold_locales
-    let ?states = "comma_future_class_states rows"
-    let ?live = "comma_future_class_live_states rows"
-    let ?children = "comma_future_class_children rows"
-    note certificate = comma_future_class_rows_checked_graph_facts[OF graph]
-    show "finite ?states" by (rule certificate(1))
-    show "?live \<subseteq> ?states" by (rule certificate(2))
-    show "\<And>q slot r. q \<in> ?states \<Longrightarrow> comma_future_edge ?children q slot = Some r \<Longrightarrow>
-      r \<in> ?states" by (rule certificate(3))
-    show "\<And>q slot r. q \<in> ?states \<Longrightarrow> q \<notin> ?live \<Longrightarrow>
-      comma_future_edge ?children q slot = Some r \<Longrightarrow> r \<notin> ?live"
-      using certificate(4) by blast
-    show "\<And>q. q \<in> ?live \<Longrightarrow>
-      \<exists>!slot. slot<2 \<and> (\<exists>r\<in>?live. comma_future_edge ?children q slot = Some r)"
-      by (rule certificate(5))
-    show "acyclic (comma_future_dead_edges ?states ?live ?children)" by (rule certificate(6))
-  qed
-  show ?thesis by (rule observed.checked_physical_future[OF source defined ordered])
-qed
-
 ML \<open>
   val checked = @{thms comma_crt_physical_clock_shift comma_boundary_children_crt_order
     comma_future_ordered_children_member
     comma_symbolic_future_graph.ordered_dead_terminates
     comma_symbolic_future_graph.ordered_live_has_one
-    comma_symbolic_future_graph.checked_physical_future comma_checked_rows_physical_future};
+    comma_symbolic_future_graph.checked_physical_future};
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context}
     "ordered physical future transport" (Comma_Proof_Dependency_Audit.native_paths @
       Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;

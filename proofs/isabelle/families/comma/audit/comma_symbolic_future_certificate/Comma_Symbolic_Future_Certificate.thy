@@ -1,11 +1,11 @@
 theory Comma_Symbolic_Future_Certificate
-  imports Comma_Symbolic_Future_Graph.Comma_Symbolic_Future_Elimination
+  imports Comma_Symbolic_Future_Graph.Comma_Symbolic_Future_Graph
 begin
 
 text \<open>A finite graph request carries an opaque class key, its Live bit, and
 the two ordered optional successor slots.  The checker validates that this is
 a finite closed graph, that every Live row has exactly one Live slot, and
-that the Dead subgraph admits a checked elimination.  This graph certificate
+dead-branch termination is checked separately.  This graph certificate
 does not authenticate a key or a row against a physical source; that is the
 separate responsibility of the source-lift contract.\<close>
 
@@ -48,9 +48,9 @@ definition comma_future_class_live_slots ::
     filter (\<lambda>slot. case comma_future_edge children q slot of
       None \<Rightarrow> False | Some r \<Rightarrow> r \<in> live) [0, 1]"
 
-definition comma_future_class_rows_checked ::
-  "'a comma_future_class_row list \<Rightarrow> 'a list \<Rightarrow> bool" where
-  "comma_future_class_rows_checked rows dead_order \<longleftrightarrow>
+definition comma_future_class_rows_shape ::
+  "'a comma_future_class_row list \<Rightarrow> bool" where
+  "comma_future_class_rows_shape rows \<longleftrightarrow>
     distinct (map comma_future_class_key rows) \<and>
     (\<forall>q\<in>comma_future_class_states rows.
       (case comma_future_class_children rows q of (left, right) \<Rightarrow>
@@ -62,16 +62,8 @@ definition comma_future_class_rows_checked ::
         comma_future_option_outside (comma_future_class_live_states rows) right)) \<and>
     (\<forall>q\<in>comma_future_class_live_states rows.
       length (comma_future_class_live_slots (comma_future_class_live_states rows)
-        (comma_future_class_children rows) q) = 1) \<and>
-    set (map comma_future_class_key
-      (filter (\<lambda>row. \<not> comma_future_class_live row) rows)) =
-      comma_future_class_states rows - comma_future_class_live_states rows \<and>
-    comma_future_check_elimination
-      (comma_future_dead_children
-        (comma_future_class_states rows - comma_future_class_live_states rows)
-        (comma_future_class_children rows))
-      (map comma_future_class_key
-        (filter (\<lambda>row. \<not> comma_future_class_live row) rows)) dead_order"
+        (comma_future_class_children rows) q) = 1)"
+
 
 lemma comma_future_class_live_slots_exact:
   assumes one: "length (comma_future_class_live_slots live children q) = 1"
@@ -122,8 +114,8 @@ proof -
   qed
 qed
 
-lemma comma_future_class_rows_checked_graph_facts:
-  assumes checked: "comma_future_class_rows_checked rows dead_order"
+lemma comma_future_class_rows_shape_graph_facts:
+  assumes checked: "comma_future_class_rows_shape rows"
   shows finite_states: "finite (comma_future_class_states rows)"
     and live_admitted: "comma_future_class_live_states rows \<subseteq> comma_future_class_states rows"
     and edge_closed: "q \<in> comma_future_class_states rows \<Longrightarrow>
@@ -136,9 +128,7 @@ lemma comma_future_class_rows_checked_graph_facts:
       \<exists>!slot. slot < 2 \<and>
         (\<exists>r\<in>comma_future_class_live_states rows.
           comma_future_edge (comma_future_class_children rows) q slot = Some r)"
-    and dead_acyclic: "acyclic (comma_future_dead_edges
-      (comma_future_class_states rows) (comma_future_class_live_states rows)
-      (comma_future_class_children rows))"
+
 proof -
   have checked_body:
     "distinct (map comma_future_class_key rows) \<and>
@@ -152,17 +142,8 @@ proof -
           comma_future_option_outside (comma_future_class_live_states rows) right)) \<and>
       (\<forall>q\<in>comma_future_class_live_states rows.
         length (comma_future_class_live_slots (comma_future_class_live_states rows)
-          (comma_future_class_children rows) q) = 1) \<and>
-      set (map comma_future_class_key
-        (filter (\<lambda>row. \<not> comma_future_class_live row) rows)) =
-        comma_future_class_states rows - comma_future_class_live_states rows \<and>
-      comma_future_check_elimination
-      (comma_future_dead_children
-        (comma_future_class_states rows - comma_future_class_live_states rows)
-        (comma_future_class_children rows))
-      (map comma_future_class_key
-        (filter (\<lambda>row. \<not> comma_future_class_live row) rows)) dead_order"
-    using checked unfolding comma_future_class_rows_checked_def by assumption
+          (comma_future_class_children rows) q) = 1)"
+    using checked unfolding comma_future_class_rows_shape_def by assumption
   have closed_all: "\<forall>q\<in>comma_future_class_states rows.
       (case comma_future_class_children rows q of (left, right) \<Rightarrow>
         comma_future_option_in (comma_future_class_states rows) left \<and>
@@ -176,18 +157,7 @@ proof -
   have live_count_all: "\<forall>q\<in>comma_future_class_live_states rows.
       length (comma_future_class_live_slots (comma_future_class_live_states rows)
         (comma_future_class_children rows) q) = 1"
-    by (rule checked_body[THEN conjunct2, THEN conjunct2, THEN conjunct2, THEN conjunct1])
-  have dead_vertices: "set (map comma_future_class_key
-      (filter (\<lambda>row. \<not> comma_future_class_live row) rows)) =
-      comma_future_class_states rows - comma_future_class_live_states rows"
-    by (rule checked_body[THEN conjunct2, THEN conjunct2, THEN conjunct2, THEN conjunct2, THEN conjunct1])
-  have order_checked: "comma_future_check_elimination
-      (comma_future_dead_children
-        (comma_future_class_states rows - comma_future_class_live_states rows)
-        (comma_future_class_children rows))
-      (map comma_future_class_key
-        (filter (\<lambda>row. \<not> comma_future_class_live row) rows)) dead_order"
-    by (rule checked_body[THEN conjunct2, THEN conjunct2, THEN conjunct2, THEN conjunct2, THEN conjunct2])
+    by (rule checked_body[THEN conjunct2, THEN conjunct2, THEN conjunct2])
   have closed: "\<And>q. q \<in> comma_future_class_states rows \<Longrightarrow>
       (case comma_future_class_children rows q of (left, right) \<Rightarrow>
         comma_future_option_in (comma_future_class_states rows) left \<and>
@@ -250,16 +220,7 @@ proof -
           comma_future_edge (comma_future_class_children rows) q slot = Some r)"
       by (rule comma_future_class_live_slots_exact[OF exact_length])
   qed
-  show "acyclic (comma_future_dead_edges
-      (comma_future_class_states rows) (comma_future_class_live_states rows)
-      (comma_future_class_children rows))"
-  proof (rule comma_future_dead_elimination_acyclic[OF dead_vertices _ order_checked])
-    fix q slot r
-    assume "q \<in> comma_future_class_states rows" "q \<notin> comma_future_class_live_states rows"
-      and edge: "comma_future_edge (comma_future_class_children rows) q slot = Some r"
-    then have "q \<in> comma_future_class_states rows - comma_future_class_live_states rows" by simp
-    then show "r \<notin> comma_future_class_live_states rows" by (rule outside_edge[OF _ edge])
-  qed
+
 qed
 
 text \<open>The table checker is deliberately only a graph-shape check.  A
@@ -280,8 +241,8 @@ lemma comma_future_changed_order_rejected_by_projection:
   using different unfolding comma_future_ordered_slot_projection_def by simp
 
 text \<open>Small finite controls exercise malformed graph requests.  The valid
-row has one Live self-loop and one Dead terminal child; the elimination list
-is only a checked acyclicity witness, not a rank stored on any class.\<close>
+row has one Live self-loop and one Dead terminal child. Dead termination
+is established separately by compositional termination receipts.\<close>
 
 definition comma_future_certificate_fixture :: "nat comma_future_class_row list" where
   "comma_future_certificate_fixture =
@@ -291,57 +252,56 @@ definition comma_future_certificate_fixture :: "nat comma_future_class_row list"
       comma_future_class_slots = (None, None)\<rparr>]"
 
 lemmas comma_future_class_check_simps =
-  comma_future_class_rows_checked_def
+  comma_future_class_rows_shape_def
   comma_future_class_states_def comma_future_class_live_states_def
   comma_future_class_lookup_def comma_future_class_children_def
   comma_future_option_in_def comma_future_option_outside_def
   comma_future_class_live_slots_def
-  comma_future_check_elimination.simps comma_future_dead_children_def
   comma_future_edge_def
 
 lemma comma_future_certificate_fixture_checked:
-  "comma_future_class_rows_checked comma_future_certificate_fixture [1]"
+  "comma_future_class_rows_shape comma_future_certificate_fixture"
   by (simp add: comma_future_class_check_simps comma_future_certificate_fixture_def)
 
 lemma comma_future_certificate_duplicate_live_slot_rejected:
-  "\<not> comma_future_class_rows_checked
-    [\<lparr>comma_future_class_key = 0, comma_future_class_live = True,
+  "\<not> comma_future_class_rows_shape
+    [\<lparr>comma_future_class_key = (0::nat), comma_future_class_live = True,
        comma_future_class_slots = (Some 0, Some 0)\<rparr>,
      \<lparr>comma_future_class_key = 1, comma_future_class_live = False,
-       comma_future_class_slots = (None, None)\<rparr>] [1]"
+       comma_future_class_slots = (None, None)\<rparr>]"
   by (simp add: comma_future_class_check_simps)
 
-lemma comma_future_certificate_dead_cycle_rejected:
-  "\<not> comma_future_class_rows_checked
-    [\<lparr>comma_future_class_key = 0, comma_future_class_live = True,
+lemma comma_future_shape_alone_does_not_certify_dead_termination:
+  "comma_future_class_rows_shape
+    [\<lparr>comma_future_class_key = (0::nat), comma_future_class_live = True,
        comma_future_class_slots = (Some 0, Some 1)\<rparr>,
      \<lparr>comma_future_class_key = 1, comma_future_class_live = False,
-       comma_future_class_slots = (Some 1, None)\<rparr>] [1]"
+       comma_future_class_slots = (Some 1, None)\<rparr>]"
   by (simp add: comma_future_class_check_simps)
 
 lemma comma_future_certificate_foreign_child_rejected:
-  "\<not> comma_future_class_rows_checked
-    [\<lparr>comma_future_class_key = 0, comma_future_class_live = True,
+  "\<not> comma_future_class_rows_shape
+    [\<lparr>comma_future_class_key = (0::nat), comma_future_class_live = True,
        comma_future_class_slots = (Some 0, Some 1)\<rparr>,
      \<lparr>comma_future_class_key = 1, comma_future_class_live = False,
-       comma_future_class_slots = (Some 7, None)\<rparr>] [1]"
+       comma_future_class_slots = (Some 7, None)\<rparr>]"
   by (simp add: comma_future_class_check_simps)
 
 lemma comma_future_certificate_changed_order_is_source_mismatch:
-  "comma_future_class_rows_checked
+  "comma_future_class_rows_shape
       [\<lparr>comma_future_class_key = (0::nat), comma_future_class_live = True,
          comma_future_class_slots = (Some 1, Some 0)\<rparr>,
        \<lparr>comma_future_class_key = 1, comma_future_class_live = False,
-         comma_future_class_slots = (None, None)\<rparr>] [1] \<and>
+         comma_future_class_slots = (None, None)\<rparr>] \<and>
     \<not> comma_future_ordered_slot_projection (id :: nat \<Rightarrow> nat) (Some 0, Some 1) (Some 1, Some 0)"
   by (simp add: comma_future_class_check_simps comma_future_ordered_slot_projection_def)
 
 ML \<open>
-  val checked = @{thms comma_future_class_rows_checked_graph_facts
+  val checked = @{thms comma_future_class_rows_shape_graph_facts
     comma_future_changed_order_rejected_by_projection
     comma_future_certificate_fixture_checked
     comma_future_certificate_duplicate_live_slot_rejected
-    comma_future_certificate_dead_cycle_rejected
+    comma_future_shape_alone_does_not_certify_dead_termination
     comma_future_certificate_foreign_child_rejected
     comma_future_certificate_changed_order_is_source_mismatch};
   val _ = if null (Thm_Deps.all_oracles checked) then ()

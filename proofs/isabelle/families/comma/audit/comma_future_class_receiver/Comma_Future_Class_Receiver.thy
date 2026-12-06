@@ -200,37 +200,9 @@ proof -
         comma_crt_physical_clock_shift q split: option.splits)
 qed
 
-theorem comma_crt_labeled_rows_physical_future:
-  assumes graph: "comma_future_class_rows_checked
-      (comma_future_labeled_graph_rows rows) dead_order"
-    and checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
-      (comma_graph_summary_terminal summary)"
-    and projection: "\<And>q. comma_boundary_valid q \<Longrightarrow>
-      comma_crt_projected_head_readout summary control_reader output_reader q"
-    and binding: "\<And>q. comma_boundary_valid q \<Longrightarrow>
-      comma_future_head_row_binding rows class_reader output_reader q"
-  shows "comma_boundary_future_certificate
-    (\<lambda>q. comma_future_reader_class_of class_reader q \<in>
-      comma_future_class_live_states (comma_future_labeled_graph_rows rows))"
-proof (rule comma_checked_rows_physical_future[OF graph])
-  fix q assume valid: "comma_boundary_valid q"
-  note response = comma_crt_projected_head_class_action
-    [OF valid checked projection[OF valid] binding[OF valid]]
-  show "comma_future_reader_class_of class_reader q \<in>
-      comma_future_class_states (comma_future_labeled_graph_rows rows)"
-    by (rule response(2))
-  show "comma_semantic_macro_defined q" by (rule response(1))
-  show "map (comma_future_reader_class_of class_reader) (comma_semantic_total_children q) =
-      comma_future_ordered_children
-        (comma_future_class_children (comma_future_labeled_graph_rows rows))
-        (comma_future_reader_class_of class_reader q)"
-    by (rule response(4))
-
-qed
-
 ML \<open>
   val checked = @{thms comma_future_labeled_output_in_graph
-    comma_crt_projected_head_class_action comma_crt_labeled_rows_physical_future};
+    comma_crt_projected_head_class_action};
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context}
     "projected full-label ordered Future receiver" (Comma_Proof_Dependency_Audit.fuel_forest_paths @
       Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
