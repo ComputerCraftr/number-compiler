@@ -832,3 +832,7 @@ session Comma_CRT_Physical_Source_Closure in "audit/comma_crt_physical_source_cl
 session Comma_CRT_Physical_Source_Sector_8 in "audit/comma_crt_physical_source_sector_8" = Comma_CRT_Physical_Source_Closure +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Physical_Source_Sector_8
+
+session Comma_CRT_Physical_Source_Sector_7 in "audit/comma_crt_physical_source_sector_7" = Comma_CRT_Physical_Source_Sector_8 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Physical_Source_Sector_7
