@@ -21,10 +21,10 @@ _COMMAND_START = re.compile(
 )
 _LEMMAS_START = re.compile(r"(?m)^[ \t]*lemmas\b")
 _LOCAL_DECLARATION_BOUNDARY = re.compile(r"\b(?:val|fun|in)\b")
-_COMMA_PATH_SETS = frozenset({"fuel_forest_paths", "native_paths", "symbolic_release_paths"})
-_COMMA_PATH_SET = (
-    r"\bComma_Proof_Dependency_Audit\s*\.\s*(?:fuel_forest_paths|native_paths|symbolic_release_paths)\b"
+_COMMA_PATH_SETS = frozenset(
+    {"fuel_forest_paths", "native_paths", "symbolic_release_paths"}
 )
+_COMMA_PATH_SET = r"\bComma_Proof_Dependency_Audit\s*\.\s*(?:fuel_forest_paths|native_paths|symbolic_release_paths)\b"
 _LITERAL_AUTHORITY_LIST = r'\[\s*""(?:\s*,\s*"")*\s*\]'
 _AUTHORITY_PART = rf"(?:{_LITERAL_AUTHORITY_LIST}|{_COMMA_PATH_SET})"
 _CLOSED_PATHS = (
