@@ -221,7 +221,8 @@ ML \<open>
 ML_file "crt_proposal.ML"
 
 ML \<open>
-  local
+  val _ = let
+    val ctxt = @{context}
     open Comma_CRT_Proposals
     val input = XML.parse
       ("<array><array><string>residue</string><int>11</int></array>" ^
@@ -242,8 +243,6 @@ ML \<open>
       end
     val traces = [checked @{term "(1,0,0,0) :: comma_summary_clock"} @{term "Some (11::nat)"},
       checked @{term "(3,0,0,0) :: comma_summary_clock"} @{term "Some (13::nat)"}]
-    val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
-      "typed CRT proposal parser" traces
     fun rejected left right =
       let
         val mutated = take 2 data @
@@ -257,8 +256,8 @@ ML \<open>
     val _ = rejected 7 12
     val _ = rejected 1 12
   in
-    val _ = ()
-  end
+    Comma_Proof_Dependency_Audit.require_native_clean ctxt "typed CRT proposal parser" traces
+  end;
 \<close>
 
 ML_file "crt_source_chart_check.ML"
