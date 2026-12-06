@@ -442,4 +442,12 @@ proof -
 qed
 
 
+ML \<open>
+  val _ = if null (Thm_Deps.all_oracles
+    @{thms comma_admitted_entry_partial_selection
+      comma_admitted_weighted_step_refined comma_source_chart_step_unique
+      comma_source_chart_unique_path})
+    then () else error "Comma chart fragment depends on an oracle";
+\<close>
+
 end
