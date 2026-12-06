@@ -8,7 +8,7 @@ from math import gcd
 from typing import TYPE_CHECKING, NamedTuple
 
 from number_compiler.sequences.comma.arithmetic import sector_child_increments
-from number_compiler.sequences.comma.crt_source_geometry import Chart
+from number_compiler.sequences.comma.crt_source_geometry import Chart, SectorArc
 from number_compiler.sequences.comma.crt_weighted_clock import (
     Charge,
     CRTContraction,
@@ -206,7 +206,7 @@ def _clock_at_selected(
     )
     if next_phase != stop_phase or next_chart != expected_next:
         raise PermissionError("CRT stop does not lead to its ordered successor")
-    stops = []
+    stops: list[SectorArc] = []
     for arc in phase_arcs(data, stop_phase, work):
         if arc.fork != row.fork or chart_order(arc.chart) >= chart_order(next_chart):
             continue

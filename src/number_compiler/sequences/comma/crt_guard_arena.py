@@ -98,89 +98,128 @@ class CRTGuardArena:
         return result
 
     def combine(self, union: bool, u: int, v: int) -> int:
-        if u > v:
-            u, v = v, u
-        if u == v:
-            return u
-        if u == 0:
-            return v if union else 0
-        if u == 1:
-            return 1 if union else v
-        key = (union, u, v)
-        found = self.binary.get(key)
-        if found is not None:
-            return found
-        self.work(1)
-        self.operations += 1
-        a, us = self.get(u)
-        b, vs = self.get(v)
-        axis = min(a, b)
-        left = us if a == axis else (u,) * AXES[axis]
-        right = vs if b == axis else (v,) * AXES[axis]
-        result = self.node(
-            axis,
-            tuple(self.combine(union, x, y) for x, y in zip(left, right, strict=True)),
-        )
-        # A bounded *local algebra* memo, not an occurrence-history cache.
-        if len(self.binary) >= 4096:
-            self.drop(2 * len(self.binary))
-            self.binary.clear()
-        self.hold(2)
-        self.binary[key] = result
-        return result
+        # Postorder tasks retain the same ordered child visitation as the
+        # recursive algebra, with depth bounded by the four CRT axes.
+        tasks: list[tuple[bool, int, int, int]] = [(False, u, v, 0)]
+        values: list[int] = []
+        while tasks:
+            finish, u, v, axis = tasks.pop()
+            if u > v:
+                u, v = v, u
+            key = (union, u, v)
+            if finish:
+                size = AXES[axis]
+                children = tuple(values[-size:])
+                del values[-size:]
+                result = self.node(axis, children)
+                if len(self.binary) >= 4096:
+                    self.drop(2 * len(self.binary))
+                    self.binary.clear()
+                self.hold(2)
+                self.binary[key] = result
+                values.append(result)
+                continue
+            if u == v:
+                values.append(u)
+            elif u == 0:
+                values.append(v if union else 0)
+            elif u == 1:
+                values.append(1 if union else v)
+            elif key in self.binary:
+                values.append(self.binary[key])
+            else:
+                self.work(1)
+                self.operations += 1
+                a, us = self.get(u)
+                b, vs = self.get(v)
+                axis = min(a, b)
+                left = us if a == axis else (u,) * AXES[axis]
+                right = vs if b == axis else (v,) * AXES[axis]
+                tasks.append((True, u, v, axis))
+                for x, y in reversed(tuple(zip(left, right, strict=True))):
+                    tasks.append((False, x, y, 0))
+        if len(values) != 1:
+            raise ArithmeticError("CRT combine traversal did not close")
+        return values[0]
 
     def partition(self, u: int, period: int, axis: int = 0) -> tuple[int, ...]:
         """Pull back the small-period selector in one factored operation."""
-        if period == 1:
-            return (u,)
-        if u == 0:
-            return (0,) * period
-        if u == 1:
-            return tuple(self.scope(period, r) for r in range(period))
-        if self.get(u)[0] > axis and gcd(period, AXES[axis]) == 1:
-            return self.partition(u, period, axis + 1)
-        key = (u, period, axis)
-        found = self.parts.get(key)
-        if found is not None:
-            return found
-        self.work(1)
-        self.operations += 1
-        radix = AXES[axis]
-        q = gcd(period, radix)
-        tail = period // q
-        children = self.get(u)[1] if u > 1 and self.get(u)[0] == axis else (u,) * radix
-        parts = tuple(self.partition(v, tail, axis + 1) for v in children)
-        result = tuple(
-            self.node(
-                axis,
-                tuple(
-                    parts[j][r % tail] if j % q == r % q else 0 for j in range(radix)
-                ),
-            )
-            for r in range(period)
-        )
-        if len(self.parts) >= 4096:
-            self.drop(3 * len(self.parts))
-            self.parts.clear()
-        self.hold(3)
-        self.parts[key] = result
-        return result
+        tasks: list[tuple[bool, int, int, int]] = [(False, u, period, axis)]
+        values: list[tuple[int, ...]] = []
+        while tasks:
+            finish, u, period, axis = tasks.pop()
+            key = (u, period, axis)
+            if finish:
+                radix = AXES[axis]
+                q = gcd(period, radix)
+                tail = period // q
+                parts = values[-radix:]
+                del values[-radix:]
+                result = tuple(
+                    self.node(
+                        axis,
+                        tuple(
+                            parts[j][r % tail] if j % q == r % q else 0
+                            for j in range(radix)
+                        ),
+                    )
+                    for r in range(period)
+                )
+                if len(self.parts) >= 4096:
+                    self.drop(3 * len(self.parts))
+                    self.parts.clear()
+                self.hold(3)
+                self.parts[key] = result
+                values.append(result)
+            elif period == 1:
+                values.append((u,))
+            elif u == 0:
+                values.append((0,) * period)
+            elif u == 1:
+                values.append(tuple(self.scope(period, r) for r in range(period)))
+            elif self.get(u)[0] > axis and gcd(period, AXES[axis]) == 1:
+                tasks.append((False, u, period, axis + 1))
+            elif key in self.parts:
+                values.append(self.parts[key])
+            else:
+                self.work(1)
+                self.operations += 1
+                radix = AXES[axis]
+                q = gcd(period, radix)
+                tail = period // q
+                children = self.get(u)[1] if self.get(u)[0] == axis else (u,) * radix
+                tasks.append((True, u, period, axis))
+                for child in reversed(children):
+                    tasks.append((False, child, tail, axis + 1))
+        if len(values) != 1:
+            raise ArithmeticError("CRT partition traversal did not close")
+        return values[0]
 
     def shift(self, u: int) -> int:
         """The simultaneous CRT translation r -> r+1, not an occurrence index."""
-        if u <= 1:
-            return u
-        found = self.shifts.get(u)
-        if found is not None:
-            return found
-        self.work(1)
-        axis, children = self.get(u)
-        result = self.node(
-            axis,
-            tuple(
-                self.shift(children[(j - 1) % AXES[axis]]) for j in range(AXES[axis])
-            ),
-        )
-        self.hold(1)
-        self.shifts[u] = result
-        return result
+        tasks: list[tuple[bool, int]] = [(False, u)]
+        values: list[int] = []
+        while tasks:
+            finish, node = tasks.pop()
+            if node <= 1:
+                values.append(node)
+            elif finish:
+                axis, _ = self.get(node)
+                size = AXES[axis]
+                children = tuple(values[-size:])
+                del values[-size:]
+                result = self.node(axis, children)
+                self.hold(1)
+                self.shifts[node] = result
+                values.append(result)
+            elif node in self.shifts:
+                values.append(self.shifts[node])
+            else:
+                self.work(1)
+                axis, children = self.get(node)
+                tasks.append((True, node))
+                for j in range(AXES[axis] - 1, -1, -1):
+                    tasks.append((False, children[(j - 1) % AXES[axis]]))
+        if len(values) != 1:
+            raise ArithmeticError("CRT shift traversal did not close")
+        return values[0]
