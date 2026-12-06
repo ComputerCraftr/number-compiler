@@ -29,6 +29,20 @@ lemma comma_crt_summary_indexed_view_control:
     comma_crt_summary_indexed_view child current receiving c"
   using assms by (simp add: comma_crt_summary_indexed_view_def)
 
+lemma comma_crt_summary_indexed_view_stop:
+  assumes "control c = Some (Comma_Summary_Stop terminal)"
+    and "current c = Some (0,terminal)"
+  shows "comma_crt_summary_indexed_view control current receiving c"
+  using assms by (simp add: comma_crt_summary_indexed_view_def)
+
+lemma comma_crt_summary_indexed_view_cross:
+  assumes "control c = Some (Comma_Summary_Cross y)"
+    and "y \<in> set comma_offset_representatives"
+    and "current c = map_option (\<lambda>(h,t). (Suc h,t)) (child (comma_summary_clock_next c))"
+    and "receiving y (comma_summary_clock_next c) = child (comma_summary_clock_next c)"
+  shows "comma_crt_summary_indexed_view control current receiving c"
+  using assms by (simp add: comma_crt_summary_indexed_view_def)
+
 ML_file "crt_synchronized_check.ML"
 
 local_setup \<open>fn lthy =>

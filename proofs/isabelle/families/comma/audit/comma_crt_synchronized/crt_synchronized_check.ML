@@ -110,24 +110,36 @@ struct
                 end
             | _ => error "Malformed CRT stopping outcome")
           fun finish selected box label =
-            let
-              val (agreement,lookups) = (case offset label of
+            Read.prove_here ctxt box (view selected) (fn {context,prems} =>
+              let
+                val only = resolve_tac context @{thms refl} 1
+                fun bind inputs rule = Drule.infer_instantiate context
+                  (map (fn (key,t) => ((key,0),Thm.cterm_of context t)) inputs) rule
+                val common = [("control",read selected),("current",read current),
+                  ("receiving",receivers table),("c",clock)]
+              in (case offset label of
                 SOME y =>
                   let
                     val incoming = (case AList.lookup (op =) table y of SOME reader => reader
                       | NONE => error "A selected crossing lacks its exact receiver")
                     val {proof,...} = Read.under_guard_counted (charge receiving) ctxt box current incoming
-                  in (proof,[lookup y]) end
-              | NONE => let val {proof,...} = Read.compare_counted (charge receiving) ctxt box I current (stop label)
-                  in (proof,[]) end)
-            in Read.prove_here ctxt box (view selected) (fn {context,prems} =>
-              let
-                val exact = [agreement OF prems] @ lookups
-                val scalar = context |> Simplifier.add_simps
-                  (@{thms comma_crt_summary_indexed_view_def
-                    comma_offset_representatives_def} @ exact)
-              in SOLVED' (simp_tac scalar) 1 end)
-            end
+                    val rule = bind (("y",nat y)::("child",read incoming)::common)
+                      @{thm comma_crt_summary_indexed_view_cross}
+                    val representatives = context |> Simplifier.add_simps
+                      @{thms comma_offset_representatives_def}
+                  in resolve_tac context [rule] 1 THEN only THEN
+                    SOLVED' (simp_tac representatives) 1 THEN
+                    resolve_tac context [proof OF prems] 1 THEN
+                    resolve_tac context [lookup y] 1
+                  end
+              | NONE =>
+                  let
+                    val Const (_,_) $ terminal = label
+                    val {proof,...} = Read.compare_counted (charge receiving) ctxt box I current (stop label)
+                    val rule = bind (("terminal",terminal)::common)
+                      @{thm comma_crt_summary_indexed_view_stop}
+                  in resolve_tac context [rule] 1 THEN only THEN resolve_tac context [proof OF prems] 1 end)
+              end)
           fun prove box selected =
             let
               val identity = (#id (selected: Read.reader),box)
