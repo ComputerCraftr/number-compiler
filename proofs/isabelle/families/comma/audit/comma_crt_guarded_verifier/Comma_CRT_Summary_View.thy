@@ -88,8 +88,17 @@ lemma comma_crt_summary_indexed_view_sound:
     and receiving: "\<And>y. y \<in> set comma_offset_representatives \<Longrightarrow>
       receiver y (comma_summary_clock_next c) = Some (summary (comma_summary_clock_next c) y)"
   shows "comma_summary_graph_step control summary c x"
-  by (rule comma_crt_summary_indexed_view_selected_sound[OF view control current])
-    (rule receiving)
+proof (rule comma_crt_summary_indexed_view_selected_sound
+    [where control_read=control_read and current_read=current_read and receiver=receiver])
+  show "comma_crt_summary_indexed_view control_read current_read receiver c" by (rule view)
+  show "control_read c = Some (control c x)" by (rule control)
+  show "current_read c = Some (summary c x)" by (rule current)
+  fix y assume "control c x = Comma_Summary_Cross y"
+    and representative: "y \<in> set comma_offset_representatives"
+  show "receiver y (comma_summary_clock_next c) =
+      Some (summary (comma_summary_clock_next c) y)"
+    by (rule receiving[OF representative])
+qed
 
 text \<open>The local recurrence is separate from reader coverage. In particular,
 equality of two absent summaries at a crossing supplies neither payload.\<close>
