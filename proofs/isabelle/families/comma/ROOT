@@ -799,3 +799,17 @@ session Comma_Ordered_Future_Literal in "audit/comma_ordered_future_literal" = C
   options [document = false, quick_and_dirty = false]
   sessions Comma_Semantic_Literal_Bridge
   theories Comma_Ordered_Future_Literal
+
+session Comma_CRT_Ordered_Future_Ports in "audit/comma_crt_ordered_future_ports" = Comma_CRT_Guarded_Verifier +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Selector_Coverage
+  theories Comma_CRT_Ordered_Future_Ports
+
+session Comma_CRT_Real_Heads_Source in "audit/comma_crt_real_heads_source" = Comma_CRT_Guarded_Verifier +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Real_Heads_Source
+
+session Comma_CRT_Ordered_Real_Future in "audit/comma_crt_ordered_real_future" = Comma_CRT_Real_Heads_Source +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Ordered_Future_Ports
+  theories Comma_CRT_Ordered_Real_Future

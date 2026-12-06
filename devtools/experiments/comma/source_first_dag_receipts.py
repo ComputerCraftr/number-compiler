@@ -168,7 +168,7 @@ def summary_recurrence_document(dag: SourceFirstSummaryDAG) -> dict[str, object]
     }
 
 
-def xml_document(document: dict[str, object]) -> str:
+def xml_document(document: object) -> str:
     """Encode ordered typed data as inert XML for Isabelle's XML parser."""
     root = ET.Element("object")
     pending: list[tuple[ET.Element, object]] = [(root, document)]
@@ -198,30 +198,24 @@ def xml_document(document: dict[str, object]) -> str:
     return ET.tostring(root, encoding="unicode", short_empty_elements=True)
 
 
-def write_documents(
-    control: Path,
-    summary: Path,
-    control_document: dict[str, object],
-    summary_document: dict[str, object],
+def write_receipts(
+    receipts: tuple[tuple[Path, object], ...],
     *,
-    encoding_format: str = "json",
+    encoding_format: str,
 ) -> None:
-    """Reserve both receipt paths before writing and roll back failed writes."""
+    """Reserve all receipt paths before writing and roll back failed writes."""
     if encoding_format not in ("json", "xml"):
         raise ValueError("receipt format must be json or xml")
-    paths = (control, summary)
     created: list[tuple[Path, int, int]] = []
     try:
         with ExitStack() as stack:
             streams = []
-            for path in paths:
+            for path, _ in receipts:
                 stream = stack.enter_context(path.open("x", encoding="utf-8"))
                 identity = path.stat()
                 created.append((path, identity.st_dev, identity.st_ino))
                 streams.append(stream)
-            for stream, document in zip(
-                streams, (control_document, summary_document), strict=True
-            ):
+            for stream, (_, document) in zip(streams, receipts, strict=True):
                 if encoding_format == "json":
                     json.dump(document, stream, separators=(",", ":"), sort_keys=True)
                 else:
@@ -236,6 +230,21 @@ def write_documents(
             except FileNotFoundError:
                 pass
         raise
+
+
+def write_documents(
+    control: Path,
+    summary: Path,
+    control_document: dict[str, object],
+    summary_document: dict[str, object],
+    *,
+    encoding_format: str = "json",
+) -> None:
+    """Write the control and summary together under their requested format."""
+    write_receipts(
+        ((control, control_document), (summary, summary_document)),
+        encoding_format=encoding_format,
+    )
 
 
 def main() -> None:

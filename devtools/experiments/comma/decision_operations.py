@@ -262,3 +262,40 @@ __all__ = [
     "decision_choose",
     "decision_translate_coordinates",
 ]
+
+
+def compact_decision_roots(
+    roots: Sequence[ArenaRoot], *, node_limit: int
+) -> tuple[ArenaRoot, ...]:
+    """Copy exactly the reachable shared DAG into a fresh bounded arena.
+
+    Both arenas remain allocated during copying, so the limit counts their
+    simultaneous nodes. Terminal payloads and ordered masks are unchanged.
+    """
+    if not roots or type(node_limit) is not int or node_limit <= 0:
+        raise ValueError("decision compaction requires roots and a positive node limit")
+    source = roots[0].arena
+    if any(type(root) is not ArenaRoot or root.arena is not source for root in roots):
+        raise ValueError("decision compaction requires one source arena")
+    output = MultiTerminalDecisionArena(source.domains, source.order)
+    mapped: dict[int, int] = {}
+    stack = [(root.node, False) for root in reversed(roots)]
+    while stack:
+        node, ready = stack.pop()
+        if node in mapped:
+            continue
+        record = source.decision_record(node)
+        if record[0] == "T":
+            result = output.terminal(record[1])
+        elif not ready:
+            stack.append((node, True))
+            stack.extend((child, False) for child, _ in reversed(record[2]))
+            continue
+        else:
+            result = output.intern_partition(
+                record[1], {mapped[child]: mask for child, mask in record[2]}
+            )
+        if source.node_count + output.node_count > node_limit:
+            raise ValueError("decision compaction exceeds the simultaneous node limit")
+        mapped[node] = result
+    return tuple(arena_root(output, mapped[root.node]) for root in roots)

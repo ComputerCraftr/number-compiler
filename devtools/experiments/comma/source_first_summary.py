@@ -35,6 +35,7 @@ from number_compiler.sequences.comma.arithmetic import (
 from number_compiler.sequences.comma.boundary_chart import (
     BoundaryChart,
     NearChartTarget,
+    initial_chart,
     near_chart_target,
     validate_chart,
 )
@@ -286,7 +287,9 @@ def _lift_summary(values: tuple[object, ...]) -> object:
     return DecadeSummary(value.height + 1, value.terminal)
 
 
-def build_source_first_summary_dag() -> SourceFirstSummaryDAG:
+def build_source_first_summary_dag(
+    *, include_boundary_sources: bool = False
+) -> SourceFirstSummaryDAG:
     """Construct the exact 46-root summary DAG from checked chart arithmetic.
 
     Construction begins with local Entry characters over only the required
@@ -295,6 +298,8 @@ def build_source_first_summary_dag() -> SourceFirstSummaryDAG:
     unresolved admitted leaf, construction fails closed instead of assigning
     a guessed height or exposing a partial table.
     """
+    if type(include_boundary_sources) is not bool:
+        raise TypeError("comma boundary source selection must be boolean")
     arena = MultiTerminalDecisionArena(_CLOCK_DOMAINS)
     offsets = _canonical_offsets()
     representatives = _representative_map(offsets)
@@ -389,6 +394,10 @@ def build_source_first_summary_dag() -> SourceFirstSummaryDAG:
         compile_chart(BoundaryChart("entry", 1, 0, offset)) for offset in offsets
     )
     control_metrics = _root_metrics(arena, control_roots)
+    if include_boundary_sources:
+        for kind in ("N", "Z"):
+            for leading in range(2, 10):
+                compile_chart(initial_chart(kind, leading))
     bindings: list[SourceBinding] = []
     ordered_sources = sorted(
         compiled,

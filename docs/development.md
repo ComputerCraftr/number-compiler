@@ -486,6 +486,13 @@ using the two output paths and `--format xml`. Place both files in
 Select `Comma_CRT_All_Representatives` in the guarded proof command. The
 summary gives the crossing count and terminal event. Physical writer weight
 has its own checked source path.
+
+The optional `Comma_CRT_Ordered_Real_Future` audit checks a pair of source
+contexts whose current outcomes agree and whose ordered successor classes
+differ. Generate its untrusted XML components with
+`python -m devtools.experiments.comma.source_structural_receipts`, passing an
+existing `comma-head-source-input` directory under the same proof cache.
+The audit checks the two contexts and rejects swapped slots.
 The aggregate release still checks the source-cycle and packed-entry proof
 dependencies and both packaged Comma exports.
 
