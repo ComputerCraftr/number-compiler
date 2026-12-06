@@ -374,3 +374,7 @@ session Comma_Semantic_Branch_Source in "audit/comma_semantic_branch_source" = C
   options [document = false, quick_and_dirty = false]
   sessions Comma_Semantic_Branch_Induction
   theories Comma_Semantic_Branch_Source
+
+session Comma_Semantic_Branch_Child in "audit/comma_semantic_branch_child" = Comma_Semantic_Branch_Source +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Semantic_Branch_Child
