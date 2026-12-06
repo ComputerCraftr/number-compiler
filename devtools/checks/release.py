@@ -48,12 +48,10 @@ from devtools.checks.pyright_runner import (
 )
 from devtools.checks.pytest_commands import pytest_command as pytest_command
 from devtools.checks.pytest_plan import run_pytest_workers
-from devtools.checks.pytest_policy import (
-    ACTIVE_TEST_ENV,
-    forbidden_environment_overrides,
-)
+from devtools.checks.pytest_policy import ACTIVE_TEST_ENV
 from devtools.checks.pytest_selection import P0 as P0
 from devtools.checks.pytest_selection import pytest_selection as pytest_selection
+from devtools.checks.release_options import validate_release_options
 from devtools.checks.release_workers import MAX_WORKERS
 from devtools.checks.test_run_evidence import (
     PROVENANCE_MODE_ENV,
@@ -714,6 +712,8 @@ def _run(
     if acceptance and output_dir is not None and output_dir.is_relative_to(root):
         raise ValueError("acceptance output must be outside its temporary worktree")
     comma_stage = getattr(options, "comma_stage", None)
+    lane = options.suite
+    full_python = lane in ("all", "python")
     with EvidenceRun(
         root=root,
         output_dir=output_dir,
@@ -729,20 +729,23 @@ def _run(
                 {"name": "comma-stage", "stage": comma_stage, "outcome": "selected"}
             )
             passed = check_stage(run, comma_stage, options.isabelle)
-        if options.suite in ("quality", "all"):
+        if full_python or lane == "quality":
             workers = getattr(options, "workers", None)
-            if options.suite == "all" and workers is None:
+            if full_python and workers is None:
                 workers = MAX_WORKERS
             passed = quality(run, acceptance=acceptance, workers=workers) and passed
-        if options.suite in ("unit", "p0", "all", "exhaustive", "serial-baseline"):
+        if full_python or lane in ("unit", "p0", "exhaustive", "serial-baseline"):
             with acceptance_native(
-                run, execute, enabled=acceptance and options.suite == "all"
+                run,
+                execute,
+                enabled=acceptance and full_python,
+                installed_pair=lane == "python",
             ) as native_ready:
                 passed = native_ready and passed
                 passed = (
                     pytest_suite(
                         run,
-                        options.suite,
+                        "all" if full_python else lane,
                         tuple(options.select),
                         acceptance=acceptance,
                         profile=getattr(options, "profile", False),
@@ -752,7 +755,7 @@ def _run(
                     )
                     and passed
                 )
-        if options.suite in ("proofs", "all"):
+        if lane in ("proofs", "proof-release", "all"):
             proof_passed = proofs(
                 run,
                 options.isabelle,
@@ -796,7 +799,7 @@ def _run(
                         )
                         and passed
                     )
-            if proof_passed and acceptance and options.suite == "all":
+            if proof_passed and acceptance and lane in ("all", "proof-release"):
                 passed = comma_release_export(run, options.isabelle) and passed
         run.finish("completed" if passed else "failed")
         print(run.path)
@@ -817,6 +820,8 @@ def main() -> int:
             "quality",
             "unit",
             "proofs",
+            "proof-release",
+            "python",
             "p0",
             "all",
             "exhaustive",
@@ -887,53 +892,7 @@ def main() -> int:
         except (OSError, RuntimeError, ValueError) as error:
             print(f"pytest worker plan failed: {error}", file=sys.stderr)
             return 1
-    if options.junitxml is not None:
-        parser.error("--junitxml is reserved for the worker plan")
-    if options.workers is not None and options.suite not in (
-        "all",
-        "unit",
-        "p0",
-        "exhaustive",
-        "quality",
-    ):
-        parser.error("--workers requires --suite all, unit, p0, exhaustive, or quality")
-    if options.timings and (
-        options.suite not in ("all", "unit", "p0", "exhaustive")
-        or (options.suite in ("unit", "p0") and options.workers is None)
-    ):
-        parser.error("--timings requires a pytest worker plan")
-    if options.profile and options.workers is not None:
-        parser.error("--profile requires a serial selection")
-    if options.comma_stage is not None:
-        if options.select or options.session or options.unit_only:
-            parser.error("Comma stages have fixed selections")
-        if options.profile:
-            os.environ["NUMBER_COMPILER_PROOF_PROGRESS"] = "detailed"
-    if options.unit_only and options.suite != "unit":
-        parser.error("--unit-only requires --suite unit")
-    if (
-        options.profile
-        and options.comma_stage is None
-        and (options.acceptance or options.suite not in ("unit", "p0"))
-    ):
-        parser.error("--profile is for development Python selections only")
-    if options.suite in ("unit", "p0", "all", "exhaustive", "serial-baseline"):
-        forbidden = forbidden_environment_overrides(os.environ)
-        if forbidden:
-            parser.error(
-                "pytest environment overrides are disabled: " + ", ".join(forbidden)
-            )
-    if options.session and options.suite not in ("proofs", "all"):
-        parser.error("--session is only valid with --suite proofs or all")
-    if options.select and options.suite in (
-        "proofs",
-        "quality",
-        "all",
-        "serial-baseline",
-    ):
-        parser.error("--select applies only to unit, exhaustive, or P0 pytest suites")
-    if options.session and options.suite == "all":
-        parser.error("--session cannot narrow the aggregate --suite all proof build")
+    validate_release_options(parser, options)
     previous = signal.signal(signal.SIGTERM, interrupted)
     repository = repository_root().resolve()
     acceptance_run: EvidenceRun | None = None

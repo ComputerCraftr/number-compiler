@@ -697,8 +697,20 @@ builds a fresh wheel through the normal package check. Use `--comma-stage releas
 to run the ownership audit, kernel build, export comparison, and fresh wheel
 checks against one clean commit. Each run records
 wall time and peak memory with the standard limits. Add `--profile` to collect
-the available detailed native work counters. Full release acceptance still uses
-`--suite all --acceptance`.
+the available detailed native work counters.
+
+Run the complete release lanes independently with:
+
+```sh
+python -m devtools.checks.release --suite python --acceptance
+python -m devtools.checks.release --suite proof-release --acceptance
+```
+
+The Python lane runs quality and the full guarded pytest selection, including
+installed native and pure wheels and the serial partition. `--workers` controls
+the worker plan. The proof lane builds the registered release roots and verifies
+the packaged bytes against the checked exports. Either lane can run first.
+The combined release gate remains `--suite all --acceptance`.
 
 Canonical probe entry points accept `--output-dir PATH`. Choose a fresh directory for every invocation. If you omit the option, the runner creates a unique local results directory. It writes the command, tool versions, schema, effective limits, source revision, and outcome alongside the reports. An interrupted or dirty run supplies diagnostic evidence. Keep raw results local and summarize the findings in the owning sprint topic.
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from argparse import Namespace
+import sys
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
@@ -52,51 +52,72 @@ def _patch_native_exports(monkeypatch: pytest.MonkeyPatch, called: list[str]) ->
 
 
 @pytest.mark.parametrize(
-    ("quality_passed", "python_passed"),
-    ((False, False), (True, False), (False, True), (True, True)),
+    ("suite", "quality_passed", "python_passed", "proof_passed"),
+    (
+        ("all", False, False, True),
+        ("all", True, False, True),
+        ("all", False, True, True),
+        ("all", True, True, True),
+        ("python", True, True, True),
+        ("python", True, False, True),
+        ("proof-release", False, False, True),
+        ("proof-release", False, False, False),
+        ("all", True, True, False),
+    ),
 )
-def test_full_gate_runs_both_lanes_after_ordinary_failures(
+def test_release_gate_runs_the_selected_lanes(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    suite: str,
     quality_passed: bool,
     python_passed: bool,
+    proof_passed: bool,
 ) -> None:
     _committed_source(tmp_path)
     called: list[str] = []
 
-    def quality_gate(
-        *_args: object, acceptance: bool = False, **_kwargs: object
-    ) -> bool:
+    def quality_gate(_run: EvidenceRun, *, acceptance: bool, workers: int) -> bool:
         assert acceptance
+        assert workers == (3 if suite == "python" else release.MAX_WORKERS)
         called.append("quality")
         return quality_passed
 
     def python_gate(
-        *_args: object, acceptance: bool = False, **_kwargs: object
+        _run: EvidenceRun,
+        selection: str,
+        selectors: tuple[str, ...],
+        *,
+        acceptance: bool,
+        workers: int | None,
+        **_kwargs: object,
     ) -> bool:
         assert acceptance
+        assert selection == "all" and not selectors
+        assert workers == (3 if suite == "python" else None)
         called.append("python")
         return python_passed
 
     @contextmanager
     def native_gate(
-        *_args: object, enabled: bool, **_kwargs: object
+        *_args: object, enabled: bool, installed_pair: bool
     ) -> Generator[bool, None, None]:
-        assert enabled
+        assert enabled and installed_pair == (suite == "python")
         called.append("native")
         yield True
 
     def attempt_proofs(
         run: EvidenceRun,
         _executable: str,
-        _sessions: tuple[str, ...],
+        sessions: tuple[str, ...],
         *,
         acceptance: bool = False,
     ) -> bool:
-        assert acceptance
+        assert acceptance and not sessions
         called.append("proofs")
-        run.record({"name": "proofs", "outcome": "completed"})
-        return True
+        run.record(
+            {"name": "proofs", "outcome": "completed" if proof_passed else "failed"}
+        )
+        return proof_passed
 
     _patch_native_exports(monkeypatch, called)
     monkeypatch.setattr(release, "quality", quality_gate)
@@ -110,31 +131,56 @@ def test_full_gate_runs_both_lanes_after_ordinary_failures(
 
     monkeypatch.setattr(release, "comma_release_export", comma_export)
 
-    options = Namespace(
-        output_dir=tmp_path.parent / f"{tmp_path.name}-evidence",
-        comma_stage=None,
-        suite="all",
-        workers=None,
-        isabelle="isabelle",
-        select=(),
-        profile=False,
-        unit_only=False,
-        timings=(),
-        session=(),
-    )
-    status, run = release._run(tmp_path, tmp_path, options, True)
+    output = tmp_path.parent / f"{tmp_path.name}-evidence"
+    command = ["release", "--suite", suite, "--acceptance", "--output-dir", str(output)]
+    if suite == "python":
+        command.extend(("--workers", "3"))
+    monkeypatch.setattr(sys, "argv", command)
+    monkeypatch.setattr(release, "repository_root", lambda: tmp_path)
 
-    expected_passed = quality_passed and python_passed
-    assert status == (0 if expected_passed else 1)
-    assert called == [
-        "quality",
-        "native",
-        "python",
-        "proofs",
-        *("export",) * 4,
-        "comma-export",
-    ]
-    assert run.manifest["outcome"] == ("completed" if expected_passed else "failed")
+    expected = []
+    passed = True
+    if suite in ("all", "python"):
+        expected.extend(("quality", "native", "python"))
+        passed = quality_passed and python_passed
+    if suite in ("all", "proof-release"):
+        expected.append("proofs")
+        if proof_passed:
+            expected.extend(("export",) * 4 + ("comma-export",))
+        passed = proof_passed and passed
+    assert release.main() == int(not passed)
+    assert called == expected
+
+
+@pytest.mark.parametrize(
+    ("suite", "options", "message"),
+    (
+        ("python", (), "require --acceptance"),
+        ("python", ("--acceptance", "--select", "tests"), "--select applies only"),
+        (
+            "proof-release",
+            ("--acceptance", "--session", "Demo"),
+            "--session is only valid",
+        ),
+        (
+            "python",
+            ("--acceptance", "--isabelle-cache", "cache"),
+            "only applies to Isabelle",
+        ),
+    ),
+)
+def test_standalone_release_rejects_incomplete_or_inapplicable_options(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    suite: str,
+    options: tuple[str, ...],
+    message: str,
+) -> None:
+    monkeypatch.setattr(sys, "argv", ["release", "--suite", suite, *options])
+    with pytest.raises(SystemExit) as stopped:
+        release.main()
+    assert stopped.value.code == 2
+    assert message in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("unsafe_state", ("cleanup", "source"))
