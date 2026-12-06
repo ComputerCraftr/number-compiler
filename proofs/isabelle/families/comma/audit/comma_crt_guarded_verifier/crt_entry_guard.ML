@@ -55,18 +55,26 @@ struct
       val eq = Simplifier.rewrite (power_context ctxt powers) (Thm.cterm_of ctxt t)
     in snd (HOLogic.dest_number (Thm.term_of (Thm.rhs_of eq))) end
 
+  fun parity_port period axis = axis = 0 andalso member (op =) [2,6,22] period
+
+  fun port_parts period axis mask =
+    if parity_port period axis then map_filter (fn lane =>
+      let val common = Comma_CRT_Summary_Compare.overlap mask lane
+      in if common = 0 then NONE else SOME common end) [5,10]
+    else map one (bits (nth domains axis) mask)
+
+  fun first_split period masks =
+    get_first (fn axis =>
+      let val parts = port_parts period axis (nth masks axis)
+      in if length parts > 1 then SOME (axis,parts) else NONE end) (relevant period)
+
   fun issue ctxt (prepared: prepared) p period masks expected =
     let
       val axes = relevant period
       val _ = if p > 0 andalso expected >= 0 andalso expected < p then ()
         else error "Entry selector source or residue is outside its domain"
       val _ = Cofactor.guard masks
-      fun parity axis = axis = 0 andalso member (op =) [2,6,22] period
-      fun parts axis mask =
-        if parity axis then map_filter (fn lane =>
-          let val common = Comma_CRT_Summary_Compare.overlap mask lane
-          in if common = 0 then NONE else SOME common end) [5,10]
-        else map one (bits (nth domains axis) mask)
+      val parts = port_parts period
       val leaf_count = fold (fn axis => fn n => n * length (parts axis (nth masks axis))) axes 1
       val _ = if leaf_count <= period then ()
         else error "Entry selector cover exceeds its exact local period"
@@ -101,7 +109,7 @@ struct
           fun coordinate axis =
             let
               val sample = hd (bits (nth domains axis) (nth current axis))
-              val (observe,value) = if parity axis then
+              val (observe,value) = if parity_port period axis then
                   (@{term "\<lambda>v :: nat. v mod 2"},sample mod 2)
                 else (@{term "id :: nat \<Rightarrow> nat"},sample)
               val guard = Cofactor.guard current

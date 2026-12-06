@@ -63,14 +63,30 @@ let
           Comma_CRT_Source_Read.authenticate_control ctxt prepared mutant [10,4,127,1] 2 0 68) () of
         Exn.Exn (ERROR _) => ()
         | _ => error "An internally consistent control graph changed the physical receiving offset")
+      (* Both physical responses occur, while the mod-7 coordinate is free. *)
+      fun fork_or_cross other = materialize ctxt 3
+        [Items [String "stop",Number other],Items [String "cross",Number 36],
+         Items [String "branch",Number 3,
+           Items [Items [Number 1983,Number 0],Items [Number 64,Number 1]]]]
+      val mixed = [4,1,127,66]
+      val {proof=partition,splits,...} =
+        Comma_CRT_Source_Partition.check ctxt prepared (fork_or_cross 2) 250 2 mixed 6
+      val _ = if splits > 0 then () else error "Mixed Entry guard did not open its selector"
+      fun refuse_partition graph limit =
+        (case Exn.capture (fn () =>
+            Comma_CRT_Source_Partition.check ctxt prepared graph limit 2 mixed 6) () of
+          Exn.Exn (ERROR _) => ()
+        | _ => error "CRT source partition accepted an incorrect or unbudgeted response")
+      val _ = refuse_partition (fork_or_cross 5) 250
+      val _ = refuse_partition (fork_or_cross 2) 1
       val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
         "Exact source-derived first crossing and ordered terminal"
-        [initial,cross,stop,summary,observed]
+        [initial,cross,stop,summary,observed,partition]
       val _ = (case Exn.capture (issue [15,7,127,2047]) (Comma_CRT_Source_Charts.Entry (1,0,68)) of
         Exn.Exn (ERROR _) => ()
         | _ => error "A multivalued source guard issued one Entry destination")
     in writeln ("Verified exact source summary over " ^ Int.toString (entry+first+second) ^
-      " ordered chart actions"); [initial,cross,stop,summary,observed] end
+      " ordered chart actions"); [initial,cross,stop,summary,observed,partition] end
 
 in
   #2 (Local_Theory.note ((Binding.name "comma_crt_source_boundary_actions", []),

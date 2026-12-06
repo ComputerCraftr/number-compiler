@@ -57,14 +57,13 @@ struct
         end)
     end
 
-  fun join ctxt masks axis parts property =
+  fun join_on ctxt fixes clock masks axis parts property =
     let
       val port_set = HOLogic.mk_setT @{typ nat}
       val domain = if 0 <= axis andalso axis < length domains then nth domains axis
         else error "CRT join names a foreign clock coordinate"
       val lanes = HOLogic.mk_list port_set (map (residues domain o fst) parts)
       val masks_term = guard masks
-      val clock = Free ("crt_clock",clockT)
       val condition = HOLogic.mk_Trueprop (HOLogic.mk_mem
         (clock, @{term comma_crt_box} $ masks_term))
       val result = HOLogic.mk_Trueprop (Envir.beta_norm (property $ clock))
@@ -75,7 +74,7 @@ struct
         (map (fn (key,t) => ((key,0),Thm.cterm_of ctxt t)) inputs)
         @{thm comma_crt_guarded_join_list}
     in
-      Goal.prove ctxt ["crt_clock"] [condition] result (fn {context,prems} =>
+      Goal.prove ctxt fixes [condition] result (fn {context,prems} =>
         let
           val scalar = context |> Simplifier.add_simps @{thms list.set nth_Cons'}
           val clauses = put_simpset HOL_basic_ss context |> Simplifier.add_simps
@@ -101,6 +100,8 @@ struct
           checkpoint "the queried guard" (resolve_tac context prems 1)
         end)
     end
+
+  fun join ctxt = join_on ctxt ["crt_clock"] (Free ("crt_clock",clockT))
 
   fun advance_mask domain mask =
     let
