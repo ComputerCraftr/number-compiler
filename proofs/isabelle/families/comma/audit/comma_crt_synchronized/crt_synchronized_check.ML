@@ -26,10 +26,13 @@ struct
       else error "Unsupported CRT summary control label"
     | _ => error "Malformed CRT summary control label")
 
-  fun make_guarded ctxt control_graph summary_graph limit initial_box =
+  (* All memoized facts below are scoped to these exact arenas, roots, and
+     labelled receivers. Boxes remain part of every checked proof key. *)
+  fun make_guards ctxt control_graph summary_graph limit initial_boxes =
     let
       val _ = if limit > 0 then () else error "CRT recurrence limit must be positive"
-      val _ = Cofactor.guard initial_box
+      val _ = if null initial_boxes then error "CRT recurrence has no guards" else ()
+      val _ = List.app (fn box => ignore (Cofactor.guard box)) initial_boxes
       fun choose key read other =
         Const (@{const_name If},HOLogic.boolT --> summaryT --> summaryT --> summaryT) $
           HOLogic.mk_eq (target,nat key) $ read $ other
@@ -188,9 +191,17 @@ struct
               | [] => error "CRT control has an empty guard"
               | _ => Cofactor.join ctxt box axis parts (view selected))
               end)
-          val proof = prove initial_box (#control state)
-        in {proof=proof,issued= !control_count,receiving= !receiving,reused= !reused,receiving_reused= !receiving_hits} end
+          val proofs = map (fn box => prove box (#control state)) initial_boxes
+        in {proofs=proofs,issued= !control_count,receiving= !receiving,reused= !reused,receiving_reused= !receiving_hits} end
     in check_control end
+
+  fun make_guarded ctxt control_graph summary_graph limit box control summary roots =
+    let
+      val {proofs,issued,receiving,reused,receiving_reused} =
+        make_guards ctxt control_graph summary_graph limit [box] control summary roots
+      val proof = (case proofs of [one] => one | _ => error "CRT recurrence lost its single guard")
+    in {proof=proof,issued=issued,receiving=receiving,reused=reused,
+      receiving_reused=receiving_reused} end
 
   fun make ctxt control_graph summary_graph =
     make_guarded ctxt control_graph summary_graph 100000 full
@@ -214,6 +225,35 @@ struct
       val responses_limit = 8
       val summary = materialize ctxt responses_limit responses
       val {proof,issued,receiving_reused,...} = make ctxt control summary 2 4 [(68,5),(2,5)]
+      val one = make_guarded ctxt control summary 100000 full 2 4 [(68,5),(2,5)]
+      val many = make_guards ctxt control summary 100000 [full,full] 2 4 [(68,5),(2,5)]
+      val _ = if #issued many = #issued one andalso #receiving many = #receiving one
+          andalso #reused many > 0 andalso length (#proofs many) = 2 then ()
+        else error "CRT repeated guard did not reuse its complete checked proof"
+      val left_box = [15,7,1,2047]
+      val right_box = [15,7,126,2047]
+      val left = make_guarded ctxt control summary 100000 left_box 2 4 [(68,5),(2,5)]
+      val right = make_guarded ctxt control summary 100000 right_box 2 4 [(68,5),(2,5)]
+      val pair = make_guards ctxt control summary 100000 [left_box,right_box] 2 4 [(68,5),(2,5)]
+      val _ = (case #proofs pair of [a,b] =>
+          if Thm.prop_of a aconv Thm.prop_of (#proof left) andalso
+              Thm.prop_of b aconv Thm.prop_of (#proof right) andalso
+              #issued pair + #receiving pair <=
+                #issued left + #receiving left + #issued right + #receiving right then ()
+          else error "CRT multi-guard proof changed a guarded obligation"
+        | _ => error "CRT multi-guard proof omitted a guard")
+      val _ = (case Exn.capture (fn () =>
+          make_guards ctxt control summary 100000 [full,[0,7,127,2047]] 2 4 [(68,5),(2,5)]) () of
+          Exn.Exn (ERROR _) => ()
+        | _ => error "CRT recurrence accepted an empty later guard")
+      val _ = (case Exn.capture (fn () =>
+          make_guards ctxt control summary 100000 [full,full] 2 4 [(68,5),(2,6)]) () of
+          Exn.Exn (ERROR _) => ()
+        | _ => error "CRT recurrence reused a foreign receiving label")
+      val _ = (case Exn.capture (fn () =>
+          make_guards ctxt control summary 1 [full,full] 2 4 [(68,5),(2,5)]) () of
+          Exn.Exn (ERROR _) => ()
+        | _ => error "CRT recurrence did not enforce its shared work limit")
       val (compact_control,control_ctxt) = materialize_in true ctxt 3 decisions
       val (compact_summary,compact_ctxt) = materialize_in true control_ctxt responses_limit responses
       fun compact roots = make compact_ctxt compact_control compact_summary 2 4 roots
