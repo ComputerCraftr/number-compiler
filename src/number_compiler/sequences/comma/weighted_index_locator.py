@@ -11,7 +11,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
-from math import lcm
+from math import gcd, lcm
+from os import environ
+from types import ModuleType
 from typing import TYPE_CHECKING, Protocol
 
 from number_compiler.resources.metric_keys import comma as keys
@@ -19,17 +21,20 @@ from number_compiler.sequences.comma.arithmetic import decimal_sector
 from number_compiler.sequences.comma.entry_decimal import floor_decimal_scale
 from number_compiler.sequences.comma.rational_entry_readout import admit_rational_entry
 from number_compiler.sequences.comma.source_clock_locator import (
+    _clock_sector_preflight,
     check_fork,
     clock_sector,
     fold_round_clock,
 )
 from number_compiler.sequences.comma.source_descriptor_candidate import (
+    DescriptorStep,
     Position,
     SectorKey,
     validated_descriptor_sectors,
 )
 from number_compiler.sequences.comma.source_sector_candidate import (
     EntrySector,
+    Sector,
     SignedSourceCut,
 )
 
@@ -367,6 +372,79 @@ class LocatedEntry:
     beta: int
 
 
+def _native_sector_clock(
+    kernel: ModuleType,
+    step: DescriptorStep,
+    sector: Sector,
+    exponent: int,
+    work: Charge,
+    bits: Charge,
+) -> tuple[Fraction, Fraction]:
+    """Consume a native arc only after the same source-sector admission."""
+    preflight = _clock_sector_preflight(sector, exponent, work, bits)
+    entry = isinstance(sector, EntrySector)
+    coordinate = sector.offset if entry else sector.headroom
+    residue = preflight[2] if preflight is not None else 0
+    receipt = kernel.weighted_arc(sector.leading, coordinate, residue, int(entry))
+    if (
+        type(receipt) is not tuple
+        or len(receipt) != 14
+        or any(type(value) is not int for value in receipt)
+    ):
+        raise PermissionError("native weighted arc returned a malformed receipt")
+    (
+        anchor,
+        seam,
+        length,
+        displacement,
+        _last,
+        headroom,
+        next_f,
+        next_x,
+        fork,
+        advance,
+        scale,
+        constant,
+        denominator,
+        immediate,
+    ) = receipt
+    divisor = gcd(sector.leading, 10)
+    expected_anchor = (coordinate if entry else -coordinate) % divisor
+    if (
+        anchor != expected_anchor
+        or length != 10 // divisor
+        or displacement <= 0
+        or displacement % length
+        or denominator != displacement // length
+        or scale != int(entry)
+        or immediate != int(not entry and coordinate <= int(sector.leading < 9))
+        or (not immediate and not 0 <= seam < displacement)
+        or (
+            entry
+            and (
+                displacement != sector.period
+                or length != sector.cycle_length
+                or preflight is None
+                or preflight[0] != denominator
+            )
+        )
+        or headroom != sector.headroom - sector.germ_displacement[-1]
+    ):
+        raise PermissionError("native weighted arc lost its source geometry")
+    if step.action == "Stop":
+        if step.successor is not None or fork != sector.leading + 1 or advance != 0:
+            raise PermissionError("native weighted arc changed its terminal fork")
+    elif (
+        fork != -1
+        or advance != int(step.action == "Cross")
+        or step.successor != ("Entry", next_f, advance, next_x)
+    ):
+        raise PermissionError("native weighted arc changed its ordered receiver")
+    # Native receipts include the physical crossing/fork edge; the locator
+    # composes that edge separately after the sector's strict-run duration.
+    return Fraction(scale, denominator), Fraction(constant, denominator) - 1
+
+
 def locate_source(
     clock: WeightedClock,
     source: IndexedSourceCycle,
@@ -375,6 +453,17 @@ def locate_source(
     bits: Charge,
 ) -> LocatedEntry | SignedSourceCut:
     """Select a guarded sector; the Entry result retains an absolute origin."""
+    from number_compiler.sequences.comma.native_tile_receiver import (
+        native_decimal_kernel,
+    )
+
+    source.require_active()
+    kernel = (
+        native_decimal_kernel()
+        if environ.get("NUMBER_COMPILER_ENABLE_COMMA_WEIGHTED_ARC") == "1"
+        else None
+    )
+    native = kernel if kernel is not None and hasattr(kernel, "weighted_arc") else None
     h, node, prefix = clock.locate_round(query, source.ledger.bump)
     if node.key is None:
         raise ArithmeticError("weighted clock has no selected source")
@@ -386,8 +475,12 @@ def locate_source(
     constant = prefix.constant
     factor = 10**base_delta
     steps, programs = source.clock_round(node.key, work)
-    for _step, sector in validated_descriptor_sectors(steps, programs, exponent, work):
-        a, b = clock_sector(sector, exponent, work, bits)
+    for step, sector in validated_descriptor_sectors(steps, programs, exponent, work):
+        if native is None:
+            a, b = clock_sector(sector, exponent, work, bits)
+        else:
+            a, b = _native_sector_clock(native, step, sector, exponent, work, bits)
+            source.ledger.bump("comma_weighted_native_arcs")
         after_scale = scale + a * factor
         after_constant = constant + b + 1
         end = clock.origin(h, after_scale, after_constant)
