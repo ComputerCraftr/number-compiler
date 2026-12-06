@@ -80,3 +80,16 @@ def test_checked_rank_issues_semantic_boundary_without_fuel_sessions(
         ancestors = session_ancestors(sessions, target)
         assert "Comma_Semantic_Total_Macro" in ancestors
         assert ancestors.isdisjoint({"Comma_Total_Macro", "Comma_Cylinder"})
+
+
+@pytest.mark.validation
+def test_z7_source_termination_excludes_legacy_fuel_sessions(
+    repository_proof_graph: RepositoryProofGraph,
+) -> None:
+    ancestors = session_ancestors(
+        repository_proof_graph.sessions, "Comma_Semantic_Z7_5"
+    )
+    assert "Comma_Semantic_Branch_Induction" in ancestors
+    assert ancestors.isdisjoint(
+        {"Comma_Cylinder", "Comma_Total_Macro", "Comma_Quotient_Totality"}
+    )
