@@ -6,7 +6,10 @@ struct
     Object of value Symtab.table
   datatype kind = Selector | Control | Summary
   datatype shape = Literal of term | Decision of int * (int * int) list
-  type node = {id: int, kind: kind, shape: shape, read: cterm}
+  type node = {id: int, kind: kind, shape: shape, read: cterm, definition: thm option}
+
+  fun body ({read,definition,...}: node) =
+    (case definition of SOME equation => Thm.rhs_of equation | NONE => read)
   val domains = [4, 3, 7, 11]
 
   fun decimal input =
@@ -52,16 +55,15 @@ struct
     (case Inttab.lookup rows index of SOME node => node
       | NONE => error "CRT edge does not point to an admitted prior node")
 
-  fun materialize ctxt max_nodes declarations =
+  fun materialize_in compact ctxt max_nodes declarations =
     let
       val _ = if length declarations <= max_nodes then ()
         else error "CRT receipt exceeds the decision node budget"
-      fun ct t = Thm.cterm_of ctxt t
-      val clock = ct (Free ("clock", clockT))
+      fun clock ct = ct (Free ("clock", clockT))
       fun optionT sort = Type (@{type_name option}, [label_type sort])
-      fun constant_read (sort, payload) =
+      fun constant_read ct (sort, payload) =
         let val some = ct (Const (@{const_name Some}, label_type sort --> optionT sort))
-        in Thm.lambda clock (Thm.apply some (ct payload)) end
+        in Thm.lambda (clock ct) (Thm.apply some (ct payload)) end
 
       fun bit index = IntInf.<< (1, Word.fromInt index)
       fun admitted_mask domain bits =
@@ -86,7 +88,7 @@ struct
               (bit_pattern,child,child_node) :: edges) end
         | _ => error "CRT branch edge is malformed")
 
-      fun choose axis domain sort entries =
+      fun choose ct axis domain sort entries =
         let
           val maskT = HOLogic.mk_setT @{typ nat}
           val pairT = HOLogic.mk_prodT (maskT, read_type sort)
@@ -104,9 +106,24 @@ struct
             in Thm.apply (Thm.apply cons entry) tail end
         in Thm.apply (Thm.apply dispatch (ct (nat axis))) (fold_rev prepend entries empty_cases) end
 
-      fun add (index, declaration) rows =
+      (* A compact reader names exactly one ordered decision. Its definition is
+         a local kernel equality, expanded only when that decision is selected
+         or the checked result leaves this context. *)
+      fun bind index sort read local_ctxt =
+        if not compact then ((read,NONE),local_ctxt)
+        else
+          let
+            val prefix = (case sort of Selector => "crt_selector" | Control => "crt_control"
+              | Summary => "crt_summary")
+            val name = Binding.name (prefix ^ Int.toString index)
+            val ([(alias,(_,equation))],defined) = Local_Defs.define
+              [((name,NoSyn),((Binding.empty,[]),Thm.term_of read))] local_ctxt
+          in ((Thm.cterm_of defined alias,SOME equation),defined) end
+
+      fun add (index, declaration) (rows,local_ctxt) =
         let
-          val node = (case declaration of
+          val ct = Thm.cterm_of local_ctxt
+          val (sort,shape,body) = (case declaration of
             Items (String "branch" :: Number axis :: [Items edges]) =>
               let
                 val _ = if 0 <= axis andalso axis < length domains then ()
@@ -121,13 +138,18 @@ struct
                 val (_,_,first) = hd entries
                 val sort = #kind first
                 val links = map (fn (bits,id,_) => (bits,id)) entries
-              in {id=index,kind=sort,shape=Decision (axis,links),read=choose axis domain sort entries}: node end
+              in (sort,Decision (axis,links),choose ct axis domain sort entries) end
           | Items label =>
-              let val (sort, payload) = leaf label
-              in {id=index,kind=sort,shape=Literal payload,read=constant_read (sort,payload)}: node end
+              let val (sort,payload) = leaf label
+              in (sort,Literal payload,constant_read ct (sort,payload)) end
           | _ => error "CRT decision is malformed")
-        in Inttab.update_new (index,node) rows end
-    in fold_index add declarations Inttab.empty end
+          val ((read,definition),updated) = (case shape of
+            Decision _ => bind index sort body local_ctxt | Literal _ => ((body,NONE),local_ctxt))
+          val node = {id=index,kind=sort,shape=shape,read=read,definition=definition}: node
+        in (Inttab.update_new (index,node) rows,updated) end
+    in fold_index add declarations (Inttab.empty,ctxt) end
+
+  fun materialize ctxt max_nodes = fst o materialize_in false ctxt max_nodes
 
   type proposal = {roots: (int * node) list, nodes: node Inttab.table, bindings: value list}
 
@@ -135,7 +157,7 @@ struct
     (case Symtab.lookup table name of SOME result => result
       | NONE => error ("Missing CRT proposal field " ^ name))
 
-  fun document ctxt max_nodes sort tree: proposal =
+  fun document_in compact ctxt max_nodes sort tree =
     let
       val (schema, fields) = (case sort of
           Control => ("comma-crt-source-control-dag-v1", ["bindings","domains","nodes","roots","schema"])
@@ -149,7 +171,7 @@ struct
       val _ = (case field "domains" table of Items [Number 4,Number 3,Number 7,Number 11] => ()
         | _ => error "CRT proposal clock coordinates differ")
       val Items rows = field "nodes" table
-      val nodes = materialize ctxt max_nodes rows
+      val (nodes,local_ctxt) = materialize_in compact ctxt max_nodes rows
       fun root (Items [Number offset,Number id]) =
             let val node: node = get nodes id in
               if offset <= 90 andalso #kind node = sort then (offset,node)
@@ -162,5 +184,7 @@ struct
         else error "CRT proposal does not contain 46 distinct source roots"
       val bindings = (case sort of Control => (case field "bindings" table of
           Items rows => rows | _ => error "Malformed CRT chart binding list") | _ => [])
-    in {roots=roots,nodes=nodes,bindings=bindings} end
+    in ({roots=roots,nodes=nodes,bindings=bindings}: proposal,local_ctxt) end
+
+  fun document ctxt max_nodes sort = fst o document_in false ctxt max_nodes sort
 end

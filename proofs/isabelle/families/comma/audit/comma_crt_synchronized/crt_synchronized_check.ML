@@ -223,10 +223,10 @@ struct
     let
       fun decision axis edges = Items [String "branch",Number axis,Items
         (map (fn (mask,node) => Items [Number mask,Number node]) edges)]
-      val control = materialize ctxt 3
+      val decisions =
         [Items [String "cross",Number 68],Items [String "cross",Number 2],
          decision 2 [(1,0),(126,1)]]
-      val summary = materialize ctxt 8
+      val responses =
         [Items [String "summary",Number 0,Number 4],
          Items [String "summary",Number 1,Number 4],
          Items [String "summary",Number 2,Number 4],
@@ -237,7 +237,20 @@ struct
       val hints = Inttab.make [(0,Hints.Close Hints.Terminal),
         (1,Hints.Split (2,[(1,0),(126,0)])),
         (2,Hints.Split (0,[(3,1),(12,1)]))]
+      val control = materialize ctxt 3 decisions
+      val responses_limit = 8
+      val summary = materialize ctxt responses_limit responses
       val {proof,issued,...} = make ctxt control summary hints 2 4 [(68,5),(2,5)] 2
+      val (compact_control,control_ctxt) = materialize_in true ctxt 3 decisions
+      val (compact_summary,compact_ctxt) = materialize_in true control_ctxt responses_limit responses
+      fun compact roots = make compact_ctxt compact_control compact_summary hints 2 4 roots 2
+      val {proof=named,...} = compact [(68,5),(2,5)]
+      val exported = Assumption.export compact_ctxt ctxt named
+      val _ = if Thm.prop_of proof aconv Thm.prop_of exported andalso null (Thm.hyps_of exported)
+        then () else error "Compact CRT readers changed the exported recurrence"
+      val _ = (case Exn.capture compact [(68,5),(2,6)] of
+          Exn.Exn (ERROR _) => ()
+        | _ => error "Compact CRT readers accepted a changed receiving fork")
       val _ = if issued <= 7 then () else error "Guarded recurrence rebuilt a discharged state"
       val _ = (case Exn.capture (fn () => make ctxt control summary hints 2 4 [(68,5),(2,6)] 2) () of
           Exn.Exn (ERROR _) => ()
@@ -262,5 +275,5 @@ struct
       val zero = materialize ctxt 1 [Items [String "summary",Number 0,Number 0]]
       val {proof=stop_proof,...} = make ctxt stop zero hints 0 0 [] 0
       val _ = writeln ("CRT synchronized compact obligations=" ^ Int.toString issued)
-    in [proof,zero_dispatch,stop_proof] end
+    in [exported,zero_dispatch,stop_proof] end
 end

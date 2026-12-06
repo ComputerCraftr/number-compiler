@@ -29,7 +29,7 @@ struct
         SOME bits => bits | NONE => error "CRT decision does not have the requested edge")
       val parent_read = Thm.term_of (#read parent)
       val child_read = Thm.term_of (#read child)
-      val (_, edges) = Term.dest_comb parent_read
+      val (_, edges) = Term.dest_comb (Thm.term_of (body parent))
       val active = residues (nth domains axis) selected
       val masks_term = guard masks
       val lane = IntInf.fromInt (nth masks axis)
@@ -50,6 +50,7 @@ struct
           val scalar = context |> Simplifier.add_simps
             @{thms list.set insert_iff empty_iff fst_conv snd_conv nth_Cons' Let_def}
         in
+          Local_Defs.unfold0_tac context (the_list (#definition parent)) THEN
           resolve_tac context [introduce] 1 THEN
           resolve_tac context prems 1 THEN
           auto_tac scalar
