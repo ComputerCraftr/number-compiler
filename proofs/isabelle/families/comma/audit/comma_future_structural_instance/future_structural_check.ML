@@ -76,8 +76,8 @@ local
     let
       val summary = Comma_Decade_Summary_Kernel.make ctxt
       val source: summary_source = {
-        height=@{term comma_decade_rank_candidate_on_valid},
-        terminal=@{term comma_decade_terminal_candidate_on_valid},
+        height = @{term comma_decade_rank_candidate_on_valid},
+        terminal = @{term comma_decade_terminal_candidate_on_valid},
         evaluation_context= #context summary,
         stats= #stats summary}
     in source end
