@@ -365,3 +365,7 @@ session Comma_Semantic_Literal_Bridge in "audit/comma_semantic_literal_bridge" =
   sessions Comma_Chart_Fragment
   theories
     Comma_Semantic_Literal_Bridge
+
+session Comma_Semantic_Branch_Induction in "audit/comma_semantic_branch_induction" = Comma_Semantic_Literal_Bridge +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Semantic_Branch_Induction
