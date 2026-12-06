@@ -185,3 +185,8 @@ session Comma_Future_Graph in "path_laws/comma_future_graph" = Comma_Arithmetic 
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Future_Safety
+
+session Comma_CRT_Semantic_Summary in "path_laws/comma_crt_semantic_summary" = Comma_CRT_Summary_Interface +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Semantic_Boundary
+  theories Comma_CRT_Semantic_Summary
