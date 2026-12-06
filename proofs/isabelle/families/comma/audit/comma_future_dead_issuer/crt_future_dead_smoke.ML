@@ -1,5 +1,5 @@
-(* The three declarations below are copied from the actual proposal by their
-   original class keys. The balanced table is a checked two-edge local scope;
+(* The bounded declarations below are copied from the actual proposal by their
+   original class keys. The balanced table is a checked local scope;
    this smoke does not claim physical source admission for these classes. *)
 structure Comma_Future_Dead_Smoke =
 struct
@@ -14,11 +14,20 @@ struct
       | _ => error "Dead smoke needs proposal classes")
     val _ = if length declarations > 2427 then () else error "Dead smoke misses source classes"
     fun parse key = Graph.parse_row key (nth declarations key)
-    val rows = map parse [0,7,2427]
+    val keys = [0,7,2427,8,3645,39,798,4355,5718,1727,6053]
+    val rows = map parse keys
     val _ = (case rows of
         [{key=0,height=0,terminal=0,live=false,children=Graph.No_Children},
          {key=7,height=0,terminal=5,live=false,children=Graph.Ordered_Children (0,2427)},
-         {key=2427,height=2,terminal=0,live=false,children=Graph.No_Children}] => ()
+         {key=2427,height=2,terminal=0,live=false,children=Graph.No_Children},
+         {key=8,height=0,terminal=5,live=false,children=Graph.Ordered_Children (0,3645)},
+         {key=3645,height=3,terminal=0,live=false,children=Graph.No_Children},
+         {key=39,height=0,terminal=5,live=false,children=Graph.Ordered_Children (798,4355)},
+         {key=798,height=1,terminal=0,live=false,children=Graph.No_Children},
+         {key=4355,height=3,terminal=7,live=false,children=Graph.Ordered_Children (5718,0)},
+         {key=5718,height=6,terminal=0,live=false,children=Graph.No_Children},
+         {key=1727,height=1,terminal=6,live=false,children=Graph.Ordered_Children (3645,6053)},
+         {key=6053,height=7,terminal=0,live=false,children=Graph.No_Children}] => ()
       | _ => error "Dead smoke source rows or ordered slots changed")
     val terms = HOLogic.dest_list (Graph.record_terms rows)
     val row_type = fastype_of (hd terms)
@@ -27,7 +36,7 @@ struct
     val table_term = #table table
     val nth_row = Const (@{const_name nth},fastype_of table_term --> @{typ nat} --> row_type) $ table_term
     val nat = Comma_CRT_Proposals.nat
-    val selected_rows = HOLogic.mk_list row_type (map (fn n => nth_row $ nat n) [0,1,2])
+    val selected_rows = HOLogic.mk_list row_type (map (fn n => nth_row $ nat n) (0 upto (length keys - 1)))
     val graph_rows = Graph.graph_rows_of $ selected_rows
     val children = @{term "comma_future_ordered_children ::
       (nat \<Rightarrow> nat option \<times> nat option) \<Rightarrow> nat \<Rightarrow> nat list"} $
@@ -36,7 +45,7 @@ struct
     val live = @{term "\<lambda>(rows :: nat comma_future_class_row list) (q :: nat).
       case comma_future_class_lookup rows q of
       None \<Rightarrow> True | Some (flag,slots) \<Rightarrow> flag"} $ graph_rows |> Envir.beta_norm
-    val table_facts = map (#lookup table) [0,1,2]
+    val table_facts = map (#lookup table) (0 upto (length keys - 1))
     val simplifications =
       @{thms comma_future_labeled_graph_rows_def comma_future_class_children_def
         comma_future_class_lookup_def comma_future_ordered_children_def comma_future_edge_def
@@ -51,16 +60,28 @@ struct
         in (simp_tac lookup_context THEN' finish) 1 end)
     fun lookup key =
       let
-        val targets = (case key of 0 => [] | 7 => [0,2427] | 2427 => []
+        val targets = (case key of 0 => [] | 7 => [0,2427] | 2427 => [] | 8 => [0,3645]
+          | 3645 => [] | 39 => [798,4355] | 798 => [] | 4355 => [5718,0]
+          | 5718 => [] | 1727 => [3645,6053] | 6053 => []
           | _ => error "Dead smoke requested an unbound source class")
         val child_fact = prove (HOLogic.mk_eq (children $ nat key,
           HOLogic.mk_list @{typ nat} (map nat targets)))
         val dead_fact = prove (HOLogic.mk_not (live $ nat key))
       in {children=child_fact,dead=dead_fact} end
-    val issuer = Comma_Future_Dead_Issuer.make context children live lookup 3
+    val issuer = Comma_Future_Dead_Issuer.make context children live lookup (length keys + 1)
     val root = #issue issuer 7
     val _ = #issue issuer 0
     val _ = if #issued issuer () = 3 then () else error "Dead-class memo did not share its leaf"
+    val root8 = #issue issuer 8
+    val _ = if #issued issuer () = 5 then () else error "Dead-class root 8 did not reuse class 0"
+    val root39 = #issue issuer 39
+    val _ = if #issued issuer () = 9 then () else error "Dead-class root 39 did not reuse class 0"
+    val root1727 = #issue issuer 1727
+    val _ = if #issued issuer () = 11 then () else error "Dead-class root 1727 did not reuse class 3645"
+    val _ = (case Exn.capture (#issue issuer) 1905 of
+        Exn.Exn (ERROR message) => if message = "Dead smoke requested an unbound source class" then ()
+          else error "Dead smoke refused outside scope for a different reason"
+      | _ => error "Dead smoke accepted an out-of-scope class")
     val swapped = Exn.capture (fn () => prove (HOLogic.mk_eq (children $ nat 7,
       HOLogic.mk_list @{typ nat} (map nat [2427,0])))) ()
     val _ = (case swapped of Exn.Exn (ERROR _) => ()
@@ -82,7 +103,7 @@ struct
           else error "Dead smoke refused cycle for a different reason"
       | _ => error "Dead smoke accepted a cyclic successor")
     val _ = Comma_Proof_Dependency_Audit.require_native_clean context
-      "actual dead class compositional smoke" [root]
-    val _ = writeln "Future dead-class smoke root=7, ordered children=0/2427, issued=3"
+      "actual dead class compositional smoke" [root,root8,root39,root1727]
+    val _ = writeln "Future dead-class smoke roots=7/8/39/1727, issued=11"
   in #2 (Local_Theory.note ((Binding.name "comma_future_dead_actual_smoke",[]),[root]) updated) end
 end
