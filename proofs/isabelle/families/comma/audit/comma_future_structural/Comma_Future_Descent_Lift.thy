@@ -169,23 +169,6 @@ next
   qed
 qed
 
-theorem comma_structural_loser_no_infinite_literal_path:
-  assumes checked: "comma_future_structural_witness rank"
-    and valid: "comma_boundary_valid q" and ranked: "rank q=Some n"
-    and exponent: "5\<le>p" and phase: "p mod 924=snd (snd q)"
-  shows "\<not>(\<exists>path :: nat \<Rightarrow> nat. path 0=comma_boundary_value q p \<and>
-    (\<forall>j. comma_child (path j) (path (Suc j))))"
-proof -
-  have cert: "comma_descent_witness comma_semantic_total_children (set comma_boundary_states) rank"
-    by (rule comma_future_structural_descent[OF checked])
-  have state: "q \<in> set comma_boundary_states"
-    using valid by (simp add: comma_boundary_states_set)
-  have terminated: "comma_all_branches_terminate comma_semantic_total_children q"
-    by (rule comma_descent_ranked_state_terminates[OF cert state ranked])
-  show ?thesis by (rule comma_semantic_terminating_no_infinite_literal_path
-    [OF comma_future_structural_defined[OF checked] terminated valid exponent phase])
-qed
-
 text \<open>Infinitude needs a closed surviving set, not a census of its
 cycle. Induction extends any admitted survivor by one complete macro with
 strictly positive literal weight. Actual exponents are transported on each
@@ -235,35 +218,15 @@ next
   then show ?case using path by blast
 qed
 
-lemma comma_structural_survivor_conditions:
-  assumes checked: "comma_future_structural_witness rank"
-  shows "\<And>q. comma_boundary_valid q \<Longrightarrow> rank q=None \<Longrightarrow>
+lemma comma_future_certificate_survivor_conditions:
+  assumes checked: "comma_boundary_future_certificate live"
+  shows "\<And>q. comma_boundary_valid q \<Longrightarrow> live q \<Longrightarrow>
       comma_semantic_macro_defined q"
-    and "\<And>q. comma_boundary_valid q \<Longrightarrow> rank q=None \<Longrightarrow>
+    and "\<And>q. comma_boundary_valid q \<Longrightarrow> live q \<Longrightarrow>
       \<exists>child. child\<in>set (comma_semantic_total_children q) \<and>
-        rank child=None"
-proof -
-  show "\<And>q. comma_boundary_valid q \<Longrightarrow> rank q=None \<Longrightarrow>
-      comma_semantic_macro_defined q"
-    using comma_future_structural_defined[OF checked] by blast
-  have cert: "comma_descent_witness comma_semantic_total_children
-      (set comma_boundary_states) rank"
-    by (rule comma_future_structural_descent[OF checked])
-  show "\<And>q. comma_boundary_valid q \<Longrightarrow> rank q=None \<Longrightarrow>
-      \<exists>child. child\<in>set (comma_semantic_total_children q) \<and>
-        rank child=None"
-  proof -
-    fix q assume valid: "comma_boundary_valid q" and live: "rank q=None"
-    have state: "q \<in> set comma_boundary_states"
-      using valid by (simp add: comma_boundary_states_set)
-    have successor: "\<exists>!child. child \<in> set (comma_semantic_total_children q) \<and>
-        child \<in> set comma_boundary_states \<and> rank child=None"
-      by (rule comma_descent_witness_unranked_child[OF cert state live])
-    show "\<exists>child. child\<in>set (comma_semantic_total_children q) \<and>
-        rank child=None"
-      using successor unfolding comma_boundary_states_set by blast
-  qed
-qed
+        live child"
+  using comma_future_certificate_defined[OF checked]
+    comma_future_certificate_choice[OF checked] by blast+
 
 lemma comma_structural_survivor_literal_prefix:
   assumes checked: "comma_future_structural_witness rank"
@@ -272,7 +235,8 @@ lemma comma_structural_survivor_literal_prefix:
   shows "\<exists>weight\<ge>n. \<exists>target.
     comma_literal_path weight (comma_boundary_value q p) target"
   by (rule comma_semantic_survivor_literal_prefix
-    [OF comma_structural_survivor_conditions[OF checked] valid live exponent phase])
+    [OF comma_future_certificate_survivor_conditions[OF comma_legacy_future_certificate[OF checked]]
+      valid live exponent phase])
 
 theorem comma_semantic_survivor_infinite_literal_path:
   assumes defined_all: "\<And>q. comma_boundary_valid q \<Longrightarrow> live q \<Longrightarrow>
@@ -292,14 +256,41 @@ proof -
   then show ?thesis by (rule comma_literal_unbounded_infinite_path)
 qed
 
+theorem comma_future_certificate_literal_path_iff:
+  assumes cert: "comma_boundary_future_certificate live"
+    and valid: "comma_boundary_valid q"
+    and exponent: "5\<le>p" and phase: "p mod 924=snd (snd q)"
+  shows "live q \<longleftrightarrow> (\<exists>path :: nat \<Rightarrow> nat. path 0=comma_boundary_value q p \<and>
+    (\<forall>j. comma_child (path j) (path (Suc j))))"
+proof (cases "live q")
+  case True
+  then show ?thesis using comma_semantic_survivor_infinite_literal_path
+    [OF comma_future_certificate_survivor_conditions[OF cert] valid True exponent phase] by blast
+next
+  case False
+  have dead: "comma_all_branches_terminate comma_semantic_total_children q"
+    by (rule comma_future_certificate_terminates[OF cert valid False])
+  show ?thesis using comma_semantic_terminating_no_infinite_literal_path
+    [OF comma_future_certificate_defined[OF cert] dead valid exponent phase] False by blast
+qed
+
+theorem comma_structural_loser_no_infinite_literal_path:
+  assumes checked: "comma_future_structural_witness rank"
+    and valid: "comma_boundary_valid q" and ranked: "rank q=Some n"
+    and exponent: "5\<le>p" and phase: "p mod 924=snd (snd q)"
+  shows "\<not>(\<exists>path :: nat \<Rightarrow> nat. path 0=comma_boundary_value q p \<and>
+    (\<forall>j. comma_child (path j) (path (Suc j))))"
+  using comma_future_certificate_literal_path_iff
+    [OF comma_legacy_future_certificate[OF checked] valid exponent phase] ranked by simp
+
 theorem comma_structural_survivor_infinite_literal_path:
   assumes "comma_future_structural_witness rank"
     "comma_boundary_valid q" "rank q=None"
     "5\<le>p" "p mod 924=snd (snd q)"
   shows "\<exists>path :: nat \<Rightarrow> nat. path 0=comma_boundary_value q p \<and>
     (\<forall>j. comma_child (path j) (path (Suc j)))"
-  by (rule comma_semantic_survivor_infinite_literal_path
-    [OF comma_structural_survivor_conditions[OF assms(1)] assms(2-5)])
+  using comma_future_certificate_literal_path_iff
+    [OF comma_legacy_future_certificate[OF assms(1)] assms(2,4,5)] assms(3) by simp
 
 text \<open>
 The existing weighted literal bridge needs only child closure from the
@@ -355,6 +346,7 @@ corollary comma_structural_descent_cycle_infinite_literal_path:
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
     @{thms comma_structural_loser_no_infinite_literal_path
+      comma_future_certificate_literal_path_iff
       comma_semantic_survivor_literal_prefix
       comma_semantic_survivor_infinite_literal_path
       comma_structural_survivor_literal_prefix
@@ -375,6 +367,7 @@ ML \<open>
     (Comma_Proof_Dependency_Audit.fuel_forest_paths @
       Comma_Proof_Dependency_Audit.symbolic_release_paths)
     @{thms comma_structural_loser_no_infinite_literal_path
+      comma_future_certificate_literal_path_iff
       comma_semantic_survivor_literal_prefix
       comma_semantic_survivor_infinite_literal_path
       comma_structural_survivor_literal_prefix
