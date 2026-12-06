@@ -6,35 +6,76 @@ let
     let
       val prepared = Comma_CRT_Entry_Guard.prepare ctxt
       val issue = Comma_CRT_Source_Read.issue ctxt prepared
-      fun exact_at phase start masks =
+      val phase = Free ("crt_phase",@{typ nat})
+      fun bind_phase r theorem = Drule.infer_instantiate ctxt
+        [(("crt_phase",0),Thm.cterm_of ctxt r)] theorem
+      fun at_phase r theorem =
         let
-          val {action,chart_actions} =
-            issue masks start
-          val concrete = Drule.infer_instantiate ctxt
-            [(("crt_phase",0),Thm.cterm_of ctxt (nat phase))] action
+          val concrete = bind_phase (nat r) theorem
           val admitted = Goal.prove ctxt [] [] (hd (Thm.prems_of concrete))
             (fn {context,...} => simp_tac (context |> Simplifier.add_simps
               @{thms comma_summary_clock_of_def comma_crt_box_def comma_crt_axis_def
                 comma_crt_all_four nth_Cons'}) 1)
-        in (concrete OF [admitted],chart_actions) end
-      fun control_at phase offset masks expected =
+        in concrete OF [admitted] end
+      fun exact_at r start masks =
+        let val {action,chart_actions} = issue masks start
+        in (at_phase r action,chart_actions) end
+
+      val left_masks = [10,4,127,1]
+      val right_masks = [5,1,127,2]
+      val following = Envir.beta_norm (@{term "\<lambda>r::nat. (r+1) mod 924"} $ phase)
+      val root = @{term Comma_Decade} $ phase $ nat 68
+      val receiver = @{term Comma_Decade} $ following $ nat 90
+      fun guarded_control offset r masks expected =
         let
-          val (action,chart_actions) =
-            exact_at phase (Comma_CRT_Source_Charts.Entry (1,0,offset)) masks
-          val exact = @{thm comma_crt_chart_readout} OF [action]
-          val state = @{term Comma_Decade} $ nat phase $ nat offset
+          val {action,chart_actions} = issue masks (Comma_CRT_Source_Charts.Entry (1,0,offset))
+          val exact = @{thm comma_crt_chart_readout} OF [bind_phase r action]
+          val state = @{term Comma_Decade} $ r $ nat offset
           val readout = HOLogic.mk_Trueprop (HOLogic.mk_eq
             (@{term comma_decade_control} $ state,expected))
-          val control_fact = Goal.prove ctxt [] [] readout (fn {context,...} =>
-            resolve_tac context [@{thm trans} OF [exact]] 1 THEN
-            simp_tac (context |> Simplifier.add_simps @{thms comma_decade_root_admitted_def}) 1)
+          val control_fact = Goal.prove ctxt ["crt_phase"] [hd (Thm.prems_of exact)] readout
+            (fn {context,prems} =>
+              resolve_tac context [@{thm trans} OF [exact OF prems]] 1 THEN
+              simp_tac (context |> Simplifier.add_simps @{thms comma_decade_root_admitted_def}) 1)
         in (control_fact,chart_actions) end
-      val (cross,first) = control_at 11 68 [10,4,127,1]
-        (@{term Comma_Decade_Continue} $ (@{term Comma_Decade} $ nat 12 $ nat 90))
-      val (stop,second) = control_at 12 90 [5,1,127,2]
+      val (cross_guard,first) = guarded_control 68 phase left_masks
+        (@{term Comma_Decade_Continue} $ receiver)
+      val (stop_guard,second) = guarded_control 90 following right_masks
         (@{term Comma_Decade_Fork} $ nat 4 $ nat 0)
-      val summary = @{thm comma_decade_exact_summary.crossing} OF
-        [cross, @{thm comma_decade_exact_summary.fork} OF [stop]]
+      val original = hd (Thm.prems_of cross_guard)
+      val arriving = hd (Thm.prems_of stop_guard)
+      val clock = @{term comma_summary_clock_of} $
+        Envir.beta_norm (@{term "\<lambda>r::nat. r mod 924"} $ phase)
+      val transport = Drule.infer_instantiate ctxt
+        (map (fn (key,t) => ((key,0),Thm.cterm_of ctxt t))
+          [("c",clock),("here",Comma_CRT_Guarded_Cofactor.guard left_masks),
+           ("receiving",Comma_CRT_Guarded_Cofactor.guard right_masks)])
+        @{thm comma_crt_next_box}
+      val received = Goal.prove ctxt ["crt_phase"] [original] arriving (fn {context,prems} =>
+        let
+          val scalar = context |> Simplifier.add_simps @{thms comma_crt_all_four
+            list.set nth_Cons' fst_conv snd_conv}
+          val same_destination = Simplifier.simplify
+            (put_simpset HOL_basic_ss context |> Simplifier.add_simps
+              @{thms comma_summary_clock_next_exact comma_summary_clock_924 mod_add_left_eq})
+            transport
+        in
+          resolve_tac context [same_destination] 1 THEN resolve_tac context prems 1 THEN
+          simp_tac scalar 1 THEN auto_tac scalar
+        end)
+      val exact = HOLogic.mk_Trueprop (@{term comma_decade_exact_summary} $ root $ nat 1 $
+        (@{term Comma_Terminal_Fork} $ nat 4))
+      val guarded_summary = Goal.prove ctxt ["crt_phase"] [original] exact (fn {context,prems} =>
+        let
+          val next_guard = received OF prems
+          val next_result = @{thm comma_decade_exact_summary.fork} OF [stop_guard OF [next_guard]]
+        in
+          resolve_tac context
+            [@{thm comma_decade_exact_summary.crossing} OF [cross_guard OF prems,next_result]] 1
+        end)
+      val cross = at_phase 11 cross_guard
+      val stop = at_phase 11 stop_guard
+      val summary = at_phase 11 guarded_summary
       val (initial_read,entry) =
         exact_at 10 (Comma_CRT_Source_Charts.Entry (2,0,0)) [4,2,8,1024]
       val expected = @{prop "comma_summary_chart_control 10 (Comma_Entry 2 0 0) =
@@ -87,12 +128,12 @@ let
       val _ = refuse_partition (fn () => check 250 1 [10,4,127,1] 68)
       val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
         "Exact source-derived first crossing and ordered terminal"
-        [initial,cross,stop,summary,observed,partition,narrow,other_root]
+        [initial,cross,stop,summary,guarded_summary,observed,partition,narrow,other_root]
       val _ = (case Exn.capture (issue [15,7,127,2047]) (Comma_CRT_Source_Charts.Entry (1,0,68)) of
         Exn.Exn (ERROR _) => ()
         | _ => error "A multivalued source guard issued one Entry destination")
     in writeln ("Verified exact source summary over " ^ Int.toString (entry+first+second) ^
-      " ordered chart actions"); [initial,cross,stop,summary,observed,partition,narrow,other_root] end
+      " ordered chart actions"); [initial,cross,stop,summary,guarded_summary,observed,partition,narrow,other_root] end
 
 in
   #2 (Local_Theory.note ((Binding.name "comma_crt_source_boundary_actions", []),
