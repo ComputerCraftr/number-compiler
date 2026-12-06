@@ -72,11 +72,68 @@ lemma comma_crt_tuple_selector_guard_constant:
   shows "\<forall>c\<in>G. comma_crt_entry_selector P (comma_crt_clock_record c) shift = residue"
   using comma_crt_tuple_selector_cong[OF period] guard at_anchor by blast
 
+definition comma_crt_selector_clock ::
+  "nat \<Rightarrow> comma_summary_clock \<Rightarrow> comma_summary_clock" where
+  "comma_crt_selector_clock T c =
+    (if T \<in> {2,6,22} then (fst c mod 2,snd c) else c)"
+
+lemma comma_crt_difference_parity:
+  "(int (a mod 2) - int b) mod 2 = (int a - int b) mod 2"
+  by (simp add: zmod_int mod_diff_left_eq)
+
+lemma comma_crt_selector_clock_read:
+  "comma_crt_entry_selector P (comma_crt_clock_record
+    (comma_crt_selector_clock (comma_short_period P) c)) shift =
+    comma_crt_entry_selector P (comma_crt_clock_record c) shift"
+proof -
+  let ?T = "comma_short_period P"
+  have phases:
+    "comma_cyclotomic_phase (comma_crt_clock_record (comma_crt_selector_clock ?T c)) ?T shift =
+      comma_cyclotomic_phase (comma_crt_clock_record c) ?T shift"
+  proof (cases "?T \<in> {2,6,22}")
+    case True
+    then show ?thesis
+      by (elim insertE singletonE; cases c; simp add: comma_crt_selector_clock_def
+        comma_crt_clock_record_def comma_cyclotomic_phase_def comma_crt_difference_parity
+        split: prod.splits)
+  next
+    case False
+    then show ?thesis by (simp add: comma_crt_selector_clock_def)
+  qed
+  show ?thesis by (simp add: comma_crt_entry_selector_def phases)
+qed
+
+lemma comma_crt_tuple_selector_projected_cong:
+  assumes order: "comma_short_period P \<in> {1,2,3,6,22,28}"
+    and agrees: "comma_crt_selector_agrees (comma_short_period P)
+      (comma_crt_selector_clock (comma_short_period P) c)
+      (comma_crt_selector_clock (comma_short_period P) d)"
+  shows "comma_crt_entry_selector P (comma_crt_clock_record c) shift =
+    comma_crt_entry_selector P (comma_crt_clock_record d) shift"
+  using comma_crt_tuple_selector_cong[OF order agrees, of shift]
+  by (simp only: comma_crt_selector_clock_read)
+
+lemma comma_crt_selector_clock_axes:
+  "comma_crt_axis (comma_crt_selector_clock T c) 0 =
+    (if T \<in> {2,6,22} then comma_crt_axis c 0 mod 2 else comma_crt_axis c 0)"
+  "comma_crt_axis (comma_crt_selector_clock T c) 1 = comma_crt_axis c 1"
+  "comma_crt_axis (comma_crt_selector_clock T c) 2 = comma_crt_axis c 2"
+  "comma_crt_axis (comma_crt_selector_clock T c) 3 = comma_crt_axis c 3"
+  by (cases c; simp_all add: comma_crt_selector_clock_def comma_crt_axis_def split: prod.splits)+
+
+lemma comma_crt_guarded_observation:
+  assumes "c \<in> comma_crt_box masks" "i < 4"
+    and "\<forall>v\<in>masks ! i. observe v = value"
+  shows "observe (comma_crt_axis c i) = value"
+  using assms by (auto simp: comma_crt_box_def)
+
 ML \<open>
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "CRT selector clock and guarded source equality"
     @{thms comma_crt_clock_record_of comma_crt_tuple_selector_source comma_crt_record_axes
-      comma_crt_tuple_selector_cong comma_crt_tuple_selector_guard_constant};
+      comma_crt_tuple_selector_cong comma_crt_tuple_selector_guard_constant
+      comma_crt_selector_clock_read comma_crt_tuple_selector_projected_cong
+      comma_crt_selector_clock_axes comma_crt_guarded_observation};
 \<close>
 
 end

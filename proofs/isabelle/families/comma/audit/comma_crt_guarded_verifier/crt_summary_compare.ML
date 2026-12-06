@@ -50,18 +50,14 @@ struct
       val goal = HOLogic.mk_Trueprop (Envir.beta_norm (p $ clock))
     in Goal.prove ctxt ["crt_clock"] [premise] goal tactic end
 
-  fun under_guard ctxt masks current receiving =
+  fun compare ctxt masks output current receiving =
     let
       val cache = Unsynchronized.ref Proofs.empty
       val shared = Unsynchronized.ref 0
       val full = map (fn width => IntInf.toInt (IntInf.<< (1,Word.fromInt width)) - 1) domains
-      val some = @{term "map_option (\<lambda>(h,l :: comma_decade_terminal). (Suc h,l))"}
       val result_type = fastype_of (expression current clock)
-      val _ = if #kind (node current) = Summary andalso #kind (node receiving) = Summary andalso
-        not (#receiving current) andalso #receiving receiving then ()
-        else error "CRT successor comparison requires current and transported summaries"
       fun predicate left right = lambda clock
-        (HOLogic.eq_const result_type $ expression left clock $ (some $ expression right clock))
+        (HOLogic.eq_const result_type $ expression left clock $ output (expression right clock))
       fun restrict box (parent: reader) (child: reader) =
         if #id parent = #id child then NONE
         else SOME ((if #receiving parent then Cofactor.receiving_edge else Cofactor.selected_edge)
@@ -85,7 +81,9 @@ struct
           val axis = Int.min (decide left,decide right)
           val p = predicate left right
         in
-          if axis = length domains then
+          if axis = length domains orelse
+            (Thm.term_of (#read (node left)) aconv Thm.term_of (#read (node right)) andalso
+              #receiving left = #receiving right) then
             prove_here ctxt box p (fn {context,...} => simp_tac context 1)
           else
             let
@@ -120,4 +118,19 @@ struct
         end
       val proof = check masks current receiving
     in {proof=proof,issued=Proofs.size (!cache),reused= !shared} end
+
+  fun under_guard ctxt masks (current: reader) (receiving: reader) =
+    if #kind (node current) = Summary andalso #kind (node receiving) = Summary andalso
+        not (#receiving current) andalso #receiving receiving then
+      compare ctxt masks (fn value =>
+        @{term "map_option (\<lambda>(h,l :: comma_decade_terminal). (Suc h,l))"} $ value)
+        current receiving
+    else error "CRT successor comparison requires current and transported summaries"
+
+  fun same_clock ctxt masks (current: reader) (successor: reader) =
+    if #kind (node current) = Control andalso #kind (node successor) = Control andalso
+        not (#receiving current) andalso not (#receiving successor) then
+      compare ctxt masks I current successor
+    else error "CRT same-clock comparison requires ordered Control responses"
+
 end

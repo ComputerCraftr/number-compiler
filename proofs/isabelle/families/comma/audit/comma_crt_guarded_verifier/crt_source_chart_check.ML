@@ -6,7 +6,7 @@ struct
 
   datatype chart = Entry of int * int * int | Near of int * int * int
   datatype continuation = Next of chart | Stop of int
-  datatype action = Entry_Action | Near_Action of continuation | Cross_Action of int
+  datatype action = Entry_Action of int * (int * chart) list | Near_Action of continuation | Cross_Action of int
   type local_result =
     {observation: node, selector: node option, action: action, equations: thm list}
 
@@ -67,11 +67,13 @@ struct
               fun arm (Items [Number residue,target]) =
                     if residue < displacement andalso
                        (case chart target of Near (next,0,_) => next = sector | _ => false)
-                    then () else error "CRT Entry selector arm does not remain in its source sector"
+                    then (residue,chart target) else error "CRT Entry selector arm does not remain in its source sector"
                 | arm _ = error "Malformed CRT Entry residue arm"
-              val _ = List.app arm arms
+              val targets = map arm arms
+              val _ = if length (distinct (op =) (map fst targets)) = length targets then ()
+                else error "CRT Entry repeats a selected residue"
             in (source,{observation=observed id Control,
-              selector=SOME (observed selector Selector),action=Entry_Action,equations=[equation]}: local_result) end
+              selector=SOME (observed selector Selector),action=Entry_Action (displacement,targets),equations=[equation]}: local_result) end
         | entry _ _ _ _ _ _ = error "CRT Entry record does not start in the source decade"
 
       fun near source (Near (sector,0,headroom)) id increment outcome =
@@ -123,7 +125,7 @@ struct
         in expect_read observed (Abs ("clock",sourceT,some $ payload)) end
       fun linked (_, {action,observation,...}: local_result) =
         (case action of
-          Entry_Action => NONE
+          Entry_Action _ => NONE
         | Near_Action (Next chart) =>
             SOME (expect_read observation (Thm.term_of (#read (#observation (find chart)))))
         | Near_Action (Stop label) =>

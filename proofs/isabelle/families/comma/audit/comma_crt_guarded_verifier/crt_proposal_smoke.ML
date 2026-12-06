@@ -63,6 +63,59 @@ local
     in writeln ("CRT receiving comparisons issued=" ^ Int.toString (#issued compared) ^
       ", reused=" ^ Int.toString (#reused compared)) end
 
+  fun checked_entry ctxt ({nodes,...}: proposal) bindings =
+    let
+      open Comma_CRT_Source_Charts
+      val source = Entry (4,0,2)
+      val source_term = chart_term source
+      fun binding chart =
+        (case Termtab.lookup bindings (chart_term chart) of SOME found => found
+          | NONE => error "Missing demanded Entry or Near chart")
+      val {action,observation,equations,...} = binding source
+      val (displacement,arms) = (case action of Entry_Action issued => issued
+        | _ => error "CRT selector was issued from the wrong chart")
+      val residue = 100
+      val successor = (case AList.lookup (op =) arms residue of SOME chart => chart
+        | NONE => error "The proved residue has no receiving chart")
+      val headroom = (case successor of Near (4,0,h) => h
+        | _ => error "A selected CRT Entry arm left the source sector")
+      val masks = [5,7,127,2047]
+      val guard_read = Comma_CRT_Entry_Guard.issue ctxt (Comma_CRT_Entry_Guard.prepare ctxt) displacement 2 masks residue
+      val successor_node = #observation (binding successor)
+      val observed = Comma_CRT_Summary_Compare.same_clock ctxt masks
+        {arena=nodes,id= #id observation,receiving=false}
+        {arena=nodes,id= #id successor_node,receiving=false}
+      val phase = Free ("crt_phase",@{typ nat})
+      val clock = @{term comma_summary_clock_of} $
+        Envir.beta_norm (@{term "\<lambda>r::nat. r mod 924"} $ phase)
+      val rectangle = Comma_CRT_Guarded_Cofactor.guard masks
+      val predicate = @{term comma_crt_box} $ rectangle
+      val incoming = HOLogic.mk_Trueprop (HOLogic.mk_mem (clock,predicate))
+      val readout = @{term comma_summary_chart_control} $ phase
+      val conclusion = HOLogic.mk_Trueprop (HOLogic.mk_eq
+        (readout $ source_term,readout $ chart_term successor))
+      val bind = [("r",phase),("masks",rectangle),("P",nat displacement),("f",nat 4),
+        ("d",nat 0),("x",nat 2),("h",nat headroom),("residue",nat residue)]
+      val rule = Drule.infer_instantiate ctxt
+        (map (fn (name,value) => ((name,0),Thm.cterm_of ctxt value)) bind)
+        @{thm comma_crt_source_entry_box}
+      val exact_entry = Goal.prove ctxt ["crt_phase"] [incoming] conclusion
+        (fn {context,prems} =>
+          let
+            val arithmetic = Comma_Entry_Arithmetic.signed_context context
+              |> Simplifier.add_simps (@{thms comma_finite_guard_extra_def} @ equations)
+          in
+            resolve_tac context [rule] 1 THEN
+            resolve_tac context prems 1 THEN
+            resolve_tac context [guard_read] 1 THEN
+            ALLGOALS (simp_tac arithmetic)
+          end)
+      val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
+        "source-owned CRT Entry action and ordered receiving readout" [exact_entry,#proof observed]
+    in writeln ("CRT source Entry comparisons issued=" ^ Int.toString (#issued observed) ^
+      ", reused=" ^ Int.toString (#reused observed)) end
+
+
   fun check_receipts path =
     let
       val directory = Path.explode path
@@ -81,6 +134,7 @@ local
       val _ = writeln ("Checked " ^ Int.toString (length equations) ^
         " source chart bindings in " ^ Time.toString (Time.- (Time.now (), started)) ^ "s")
       val links = Comma_CRT_Source_Charts.link_local @{context} control source
+      val _ = checked_entry @{context} control source
       val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
         "ordered CRT chart links" links
       val _ = writeln ("Checked " ^ Int.toString (length links) ^ " ordered CRT chart links")

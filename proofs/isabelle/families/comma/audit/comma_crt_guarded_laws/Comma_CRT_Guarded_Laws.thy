@@ -246,6 +246,24 @@ proof -
     by (simp add: comma_round_crossing_def)
 qed
 
+lemma comma_crt_source_entry_box:
+  fixes f d x h residue :: nat
+  assumes guard: "comma_summary_clock_of (r mod 924) \<in> comma_crt_box masks"
+    and read: "\<And>c. c \<in> comma_crt_box masks \<Longrightarrow>
+      comma_crt_entry_selector P (comma_crt_clock_record c) d = residue"
+    and sector: "1 \<le> f" "f \<le> 9" and offset: "x \<le> 98"
+    and period: "P = comma_finite_period f (x mod 10)" "P > 0"
+    and destination: "h = 1 + comma_finite_guard_extra f + nat
+      ((int residue - int x - int (1 + comma_finite_guard_extra f)) mod int P)"
+  shows "comma_summary_chart_control r (Comma_Entry f d x) =
+    comma_summary_chart_control r (Comma_Near f d h)"
+proof -
+  have issued:
+    "comma_crt_entry_selector P (comma_cyclotomic_clock_of (r mod 924)) d = residue"
+    using read[OF guard] by simp
+  show ?thesis by (rule comma_crt_source_entry[OF sector offset period issued destination])
+qed
+
 lemma comma_crt_source_near:
   assumes step: "comma_finite_step 0 (Comma_Near f d h) = move"
   shows "comma_summary_chart_control r (Comma_Near f d h) =
@@ -362,7 +380,7 @@ ML \<open>
     comma_crt_full_clock_box
     comma_crt_next_clock_shift comma_crt_next_axis comma_crt_next_box
     comma_crt_summary_stop_region comma_crt_summary_cross_region
-    comma_crt_source_move comma_crt_source_entry comma_crt_source_near comma_crt_near_increment_exact
+    comma_crt_source_move comma_crt_source_entry comma_crt_source_entry_box comma_crt_source_near comma_crt_near_increment_exact
     comma_crt_chart_projection_certificate comma_crt_chart_certificate_root};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "guarded CRT decision and output transport" guarded;
