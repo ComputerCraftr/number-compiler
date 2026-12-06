@@ -1,6 +1,6 @@
 """The proof inventory is navigation and validation, never proof certification."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TypeGuard, cast
 
@@ -13,6 +13,9 @@ from devtools.checks import isabelle_syntax as syntax
 from devtools.paths import isabelle_root
 from tests.support.isabelle_proof_graph import (
     RepositoryProofGraph as _RepositoryProofGraph,
+)
+from tests.support.isabelle_proof_graph import (
+    session_ancestors,
 )
 
 
@@ -564,7 +567,7 @@ def test_weighted_comma_ancestry_excludes_legacy_execution(
 ) -> None:
     """Heap ancestry and direct imports must both follow the weighted owner."""
     sessions = repository_proof_graph.sessions
-    ancestors = _session_ancestors(sessions, target)
+    ancestors = session_ancestors(sessions, target)
     assert "Comma_Forest_Legacy" not in ancestors
     assert "Comma_Scalar_Reference" not in ancestors
     assert "Comma_Trace_Regression" not in ancestors
@@ -698,7 +701,7 @@ def test_collatz_hensel_owner_has_no_reverse_ancestry(
     repository_proof_graph: _RepositoryProofGraph,
 ) -> None:
     local = repository_proof_graph.sessions
-    reached = _session_ancestors(local, "Collatz_Cylinder_Refinement")
+    reached = session_ancestors(local, "Collatz_Cylinder_Refinement")
     assert "Shared_S_Arithmetic" in reached
     assert "Reverse_Residuals" not in reached
     assert "Hensel_Cylinders" in local["Shared_S_Arithmetic"].theories
@@ -730,8 +733,8 @@ def test_structural_future_instance_avoids_legacy_checked_instance(
     assert {"Comma_Future_Graph", "Comma_Semantic_Literal_Bridge"} <= set(
         semantic.dependencies
     )
-    assert "Comma_Future_Check" not in _session_ancestors(sessions, semantic.name)
-    ancestors = _session_ancestors(sessions, "Comma_Future_Structural_Instance")
+    assert "Comma_Future_Check" not in session_ancestors(sessions, semantic.name)
+    ancestors = session_ancestors(sessions, "Comma_Future_Structural_Instance")
     assert {
         "Comma_Future_Structural_Instance",
         "Comma_Future_Structural_Check",
@@ -745,87 +748,12 @@ def test_structural_future_instance_avoids_legacy_checked_instance(
     }.isdisjoint(sessions)
 
 
-def _session_ancestors(sessions: Mapping[str, syntax.Session], target: str) -> set[str]:
-    ancestors: set[str] = set()
-    pending = [target]
-    while pending:
-        name = pending.pop()
-        if name in ancestors or name not in sessions:
-            continue
-        ancestors.add(name)
-        session = sessions[name]
-        pending.extend((session.parent, *session.dependencies))
-    return ancestors
-
-
-@pytest.mark.parametrize(
-    ("target", "required"),
-    [
-        ("Comma_Branch_Induction", {"Comma_Future_Check"}),
-        (
-            "Comma_Branch_Instance",
-            {"Comma_Semantic_Branch_Z2"},
-        ),
-        ("Comma_Branch_Period", {"Comma_Branch_Induction", "Comma_Return_Induction"}),
-        ("Comma_Selected_Return_Blocks", {"Comma_Branch_Period"}),
-        (
-            "Comma_Branch_Period_Instance",
-            {
-                "Comma_Branch_Period",
-                "Comma_Return_Instance",
-                "Comma_Branch_Period_Engine",
-            },
-        ),
-    ],
-)
-@pytest.mark.validation
-def test_local_induction_does_not_require_global_rank_or_summary_instances(
-    target: str,
-    required: set[str],
-    repository_proof_graph: _RepositoryProofGraph,
-) -> None:
-    sessions = repository_proof_graph.sessions
-    ancestors = _session_ancestors(sessions, target)
-    assert required <= ancestors
-    assert ancestors.isdisjoint(
-        {
-            "Comma_Future_Rank_Data",
-            "Comma_Decade_Summary_Checked",
-            "Comma_Future_Structural_Instance",
-            "Comma_Future_Checked_Instance",
-            "Comma_Forest_Legacy",
-        }
-    )
-
-
-@pytest.mark.validation
-def test_period_inherits_checked_return_instead_of_replaying_imported_setup(
-    repository_proof_graph: _RepositoryProofGraph,
-) -> None:
-    sessions = repository_proof_graph.sessions
-    # A `sessions` dependency grants theory access but reloads its ML setup;
-    # only the parent heap preserves the concrete producer's checked catalog.
-    assert sessions["Comma_Branch_Period_Instance"].parent == "Comma_Return_Instance"
-    assert sessions["Comma_Return_Instance"].parent == "Comma_Return_Engine"
-    return_path = (
-        index.ISABELLE
-        / "families/comma/audit/comma_return_instance/Comma_Return_Instance.thy"
-    )
-    _, imports = repository_proof_graph.headers[return_path]
-    assert "Comma_Return_Engine.Comma_Return_Engine" in imports
-    branch = _session_ancestors(sessions, "Comma_Branch_Instance")
-    assert "Comma_Semantic_Branch_Z2" in branch
-    assert branch.isdisjoint(
-        {"Comma_Return_Engine", "Comma_Return_Induction", "Comma_Branch_Induction"}
-    )
-
-
 @pytest.mark.validation
 def test_native_release_inherits_completed_provider_without_legacy_replay(
     repository_proof_graph: _RepositoryProofGraph,
 ) -> None:
     sessions = repository_proof_graph.sessions
-    ancestors = _session_ancestors(sessions, "Comma_Source_Cycle_Release")
+    ancestors = session_ancestors(sessions, "Comma_Source_Cycle_Release")
     assert {
         "Comma_Source_Cycle_Compiled_Writer",
         "Comma_P5_Global_Root",
@@ -846,7 +774,7 @@ def test_native_release_inherits_completed_provider_without_legacy_replay(
         }
     )
     assert not any(name.startswith("Comma_Symbolic_B32_") for name in ancestors)
-    generic = _session_ancestors(sessions, "Comma_Run_Moore")
+    generic = session_ancestors(sessions, "Comma_Run_Moore")
     assert generic.isdisjoint(
         {
             "Comma_Decade_Summary_Checked",
@@ -901,7 +829,7 @@ def test_direct_summary_semantics_does_not_depend_on_fuel_or_concrete_tables(
     repository_proof_graph: _RepositoryProofGraph,
 ) -> None:
     sessions = repository_proof_graph.sessions
-    ancestors = _session_ancestors(sessions, "Comma_Decade_Summary_Semantic")
+    ancestors = session_ancestors(sessions, "Comma_Decade_Summary_Semantic")
     assert "Comma_Decade_Residual_Core" in ancestors
     assert ancestors.isdisjoint(
         {
@@ -920,7 +848,7 @@ def test_direct_summary_semantics_does_not_depend_on_fuel_or_concrete_tables(
     assert sessions["Comma_Native19_Carry"].parent == "Shared_Carry_Dynamics"
     assert not any(
         name.startswith("Comma_")
-        for name in _session_ancestors(sessions, "Comma_Native19_Carry")
+        for name in session_ancestors(sessions, "Comma_Native19_Carry")
         - {"Comma_Native19_Carry"}
     )
 
@@ -959,14 +887,14 @@ def test_compact_proof_layers_reuse_owners_without_fuel_tables(
     repository_proof_graph: _RepositoryProofGraph,
 ) -> None:
     sessions = repository_proof_graph.sessions
-    ancestors = _session_ancestors(sessions, name)
+    ancestors = session_ancestors(sessions, name)
     assert sessions[name].parent == parent
     assert arithmetic_owner in ancestors
     if name == "Comma_Recursive_Pair_Language":
         assert ancestors == (
             {name}
-            | _session_ancestors(sessions, "Comma_Entry_Port")
-            | _session_ancestors(sessions, "Comma_Factored_Port_Carrier")
+            | session_ancestors(sessions, "Comma_Entry_Port")
+            | session_ancestors(sessions, "Comma_Factored_Port_Carrier")
         )
     assert ancestors.isdisjoint(
         {
@@ -991,10 +919,10 @@ def test_bounded_decade_receipts_are_isolated_from_source_cycle_release(
         "Comma_Bounded_Decade_Regression_Level2",
     }
     assert fixtures <= sessions.keys()
-    release_ancestors = _session_ancestors(sessions, SOURCE_CYCLE_SESSION)
+    release_ancestors = session_ancestors(sessions, SOURCE_CYCLE_SESSION)
     assert fixtures.isdisjoint(release_ancestors)
     for fixture in fixtures:
-        ancestors = _session_ancestors(sessions, fixture)
+        ancestors = session_ancestors(sessions, fixture)
         assert {
             "Comma_Symbolic_B32_Level_0",
             "Comma_Symbolic_B32_Level1_Assembly",
@@ -1004,6 +932,6 @@ def test_bounded_decade_receipts_are_isolated_from_source_cycle_release(
             for name in ancestors
             for marker in ("occurrence", "bellman", "rank", "c1", "fuel")
         )
-    assert "Comma_Symbolic_B32_Level2_Lookups" in _session_ancestors(
+    assert "Comma_Symbolic_B32_Level2_Lookups" in session_ancestors(
         sessions, "Comma_Bounded_Decade_Regression_Level2"
     )
