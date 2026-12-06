@@ -53,6 +53,42 @@ definition comma_crt_receiving_closed ::
      | Some (Comma_Summary_Stop _) \<Rightarrow> True
      | _ \<Rightarrow> False)"
 
+(* Keep a concrete batch of receiving rectangles behind one opaque, typed
+   lookup.  The checker proves indexed projections once instead of reducing
+   the complete 46-target union in every recursive control goal. *)
+definition comma_crt_receiving_scope ::
+  "(nat \<times> comma_summary_clock set) list \<Rightarrow>
+    nat \<Rightarrow> comma_summary_clock set" where
+  "comma_crt_receiving_scope entries y =
+    (case map_of entries y of None \<Rightarrow> {} | Some region \<Rightarrow> region)"
+
+lemma comma_crt_receiving_scope_project:
+  assumes "map_of entries y = Some region"
+  shows "comma_crt_receiving_scope entries y = region"
+  using assms by (simp add: comma_crt_receiving_scope_def)
+
+lemma comma_crt_receiving_scope_equations:
+  "comma_crt_receiving_scope [] y = {}"
+  "comma_crt_receiving_scope ((offset,region) # entries) y =
+    (if y = offset then region else comma_crt_receiving_scope entries y)"
+  by (auto simp: comma_crt_receiving_scope_def map_of_Cons_code)
+
+lemma comma_crt_receiving_scope_slice_cover:
+  assumes "c \<in> comma_crt_receiving_scope entries x"
+  shows "\<exists>part\<in>set (map (\<lambda>(y,S) d z. z = y \<and> d \<in> S) entries). part c x"
+proof -
+  obtain region where selected: "map_of entries x = Some region" and inside: "c \<in> region"
+    using assms by (cases "map_of entries x") (auto simp: comma_crt_receiving_scope_def)
+  have member: "(x,region) \<in> set entries" by (rule map_of_SomeD[OF selected])
+  let ?slice = "(\<lambda>(y,S) (d :: comma_summary_clock) (z :: nat). z = y \<and> d \<in> S)"
+  have mapped: "?slice (x,region) \<in> set (map ?slice entries)"
+    unfolding set_map by (rule imageI[OF member])
+  show ?thesis
+  proof (rule bexI[OF _ mapped])
+    show "?slice (x,region) c x" using inside by simp
+  qed
+qed
+
 lemma comma_crt_receiving_closed_control:
   assumes "parent c = child c"
   shows "(comma_crt_summary_indexed_view parent current receiving c \<and>
@@ -74,6 +110,13 @@ lemma comma_crt_receiving_closed_cross:
     and "comma_summary_clock_next c \<in> regions y"
   shows "comma_crt_receiving_closed control regions c"
   using assms by (simp add: comma_crt_receiving_closed_def)
+
+lemma comma_crt_receiving_closed_cross_project:
+  assumes "control c = Some (Comma_Summary_Cross y)"
+    and "regions y = region"
+    and "comma_summary_clock_next c \<in> region"
+  shows "comma_crt_receiving_closed control regions c"
+  using assms by (auto simp: comma_crt_receiving_closed_def)
 
 lemma comma_crt_receiving_closed_stop:
   assumes "control c = Some (Comma_Summary_Stop terminal)"

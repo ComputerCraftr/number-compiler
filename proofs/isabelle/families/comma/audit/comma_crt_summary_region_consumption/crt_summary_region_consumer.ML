@@ -6,6 +6,7 @@ struct
   structure Batch = Comma_CRT_Guard_Batch
   structure Cofactor = Comma_CRT_Guarded_Cofactor
   structure Region = Comma_CRT_Guard_Union
+  structure Replay = Comma_CRT_Synchronized_Replay
   structure Fixture = Comma_CRT_Published_Reader_Smoke
 
   fun report root stage work =
@@ -43,19 +44,12 @@ struct
         select target (#offset root) (read graph (node root)) tail
     in Term.lambda target (fold_rev entry roots fallback) end
 
-  fun receiving_scope roots =
-    let
-      val target = Free ("receiving_offset", offsetT)
-      fun entry (root: Batch.root) tail =
-        let val {offset,guards,...} = root
-        in select target offset (Region.region guards) tail end
-    in Term.lambda target (fold_rev entry roots (HOLogic.mk_set clockT [])) end
+  val scope_simps = @{thms comma_crt_receiving_scope_equations}
 
-  fun semantic_region roots =
+  fun semantic_region scope =
     let
       val c = Free ("crt_region_clock", clockT)
       val x = Free ("crt_region_offset", offsetT)
-      val scope = receiving_scope roots
     in Term.lambda c (Term.lambda x (HOLogic.mk_mem (c, scope $ x))) end
 
   fun source_slice (root: Batch.root) clock_set =
@@ -71,7 +65,7 @@ struct
     |> map_filter (fn (_,node: node) => Option.map Lazy.force (#definition node))
 
   fun simp_rules control_graph summary_graph =
-    definitions control_graph @ definitions summary_graph @
+    definitions control_graph @ definitions summary_graph @ scope_simps @
       @{thms comma_crt_choose.simps comma_crt_axis_def comma_crt_box_def
         comma_summary_clock_of_def
         comma_summary_clock_next_def comma_summary_clock_next_exact
@@ -87,6 +81,8 @@ struct
     let
       val c = Free ("crt_semantic_clock", clockT)
       val x = Free ("crt_semantic_offset", offsetT)
+      val (scope,_) = Replay.prepare_regions
+        (map (fn ({offset,guards,...}: Batch.root) => (offset,guards)) roots)
       val control_options = indexed_reads controlT #control control_graph roots
       val summary_options = indexed_reads summaryT #summary summary_graph roots
       val control = Term.lambda c (Term.lambda x
@@ -95,7 +91,7 @@ struct
         (defaulted default_summary (summary_options $ x $ c)))
     in {control=control,summary=summary,
       controls=control_options, summaries=summary_options,
-      region=semantic_region roots, scope=receiving_scope roots} end
+      region=semantic_region scope, scope=scope} end
 
   fun prove_slice ctxt rules ({control,summary,controls,summaries,region,scope}: readers)
     covered roots root guard source recurrence =
@@ -156,7 +152,7 @@ struct
                 Drule.infer_instantiate context
                   [(("crt_clock",0),Thm.cterm_of context next_clock)] (covered summary) OF [admitted]
               val receive = selected |> Simplifier.add_simps
-                (@{thms empty_iff} @ map presence roots)
+                (scope_simps @ @{thms empty_iff} @ map presence roots)
                 |> Splitter.add_split @{thm if_split_asm}
               fun step label work state =
                 (case Seq.pull (work state) of
@@ -205,7 +201,7 @@ struct
         end)
     in (slice,checked) end
 
-  fun compose_slices ctxt ({control,summary,region,...}: readers) root enclosing checked_slices =
+  fun compose_slices ctxt ({control,summary,region,scope,...}: readers) root enclosing checked_slices =
     let
       val (composition, target) = (case enclosing of
           NONE => (@{thm comma_crt_summary_region_from_slices}, [])
@@ -225,9 +221,19 @@ struct
           let
             val unions = put_simpset HOL_ss context |> Simplifier.add_simps
               @{thms list.set image_insert image_empty Union_insert Union_empty
-                Un_iff insert_iff empty_iff Bex_def simp_thms}
+                Un_iff insert_iff empty_iff Bex_def prod.inject simp_thms}
               |> Splitter.add_split @{thm if_split_asm}
-          in auto_tac unions end))
+            fun indexed () =
+              let
+                val entries = snd (Term.dest_comb scope)
+                val rule = Drule.infer_instantiate context
+                  [(("entries",0),Thm.cterm_of context entries)]
+                  @{thm comma_crt_receiving_scope_slice_cover}
+                val expand = put_simpset HOL_basic_ss context |>
+                  Simplifier.add_simps @{thms list.map prod.case}
+                val bound = Simplifier.full_simplify expand rule |> normalize_theorem
+              in resolve_tac context [bound] 1 THEN assume_tac context 1 end
+          in if is_some root then auto_tac unions else indexed () end))
       val s = Free ("slice",sliceT)
       val slice_check = @{term comma_crt_summary_slice_checked} $ s $ region $ control $ summary
       val all_slices = HOLogic.mk_Trueprop
@@ -328,13 +334,8 @@ struct
           val checked = report (SOME offset) "guarded-slices" (fn () =>
             map (fn (guard,(source,recurrence)) =>
               prove_slice ctxt rules readers covered roots root guard source recurrence) guards)
-          val (slice,proof) = (case checked of
-              [single] => single
-            | _ =>
-                let
-                  val union = source_slice root (Region.region (#guards root))
-                  val proof = compose_slices ctxt readers (SOME offset) (SOME union) checked
-                in (union,proof) end)
+          val slice = source_slice root (Region.region (#guards root))
+          val proof = compose_slices ctxt readers (SOME offset) (SOME slice) checked
         in {offset=offset,slice=slice,checked=proof}: checked_root end
       fun group (receipts: Batch.receipt list) =
         let
@@ -347,8 +348,11 @@ struct
         let
           val _ = if sort int_ord (map #offset checked) = Inttab.keys by_root
             then () else error "CRT checked slices do not cover the declared roots"
-        in compose_slices ctxt readers NONE NONE
-          (map (fn {slice,checked,...}: checked_root => (slice,checked)) checked) end
+          val by_offset = Inttab.make (map (fn (receipt: checked_root) => (#offset receipt,receipt)) checked)
+          fun select (root: Batch.root) =
+            let val {slice,checked,...} = the (Inttab.lookup by_offset (#offset root))
+            in (slice,checked) end
+        in compose_slices ctxt readers NONE NONE (map select roots) end
     in {group=group,finish=finish,readers=readers,rules=rules} end
 
   fun check lthy =

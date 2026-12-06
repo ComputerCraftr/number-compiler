@@ -31,13 +31,20 @@ struct
     Const (@{const_name If},HOLogic.boolT --> resultT --> resultT --> resultT) $
       HOLogic.mk_eq (target,nat key) $ read $ other
 
+  fun encoded_scope_entries boxes =
+    let
+      val entryT = @{typ "nat \<times> comma_summary_clock set"}
+      val entries = map (fn (y,rectangles) =>
+        HOLogic.mk_prod (nat y,Region.region rectangles)) boxes
+    in HOLogic.mk_list entryT entries end
+
   fun prepare_regions boxes =
     let
       val _ = if length (distinct (op =) (map fst boxes)) = length boxes then ()
         else error "CRT receiving region has duplicate labels"
-      val clock_set = HOLogic.mk_setT clockT
-      fun install (y,guard) = choose clock_set y (Region.region guard)
-    in (lambda target (fold_rev install boxes (HOLogic.mk_set clockT [])),boxes) end
+      val entries = encoded_scope_entries boxes
+      val scope = @{term comma_crt_receiving_scope} $ entries
+    in (scope,boxes) end
 
   (* All memoized facts below are scoped to these exact arenas, roots, and
      labelled receivers. Boxes remain part of every checked proof key. *)
@@ -52,6 +59,16 @@ struct
         (fold_rev (fn (y,node) => choose summaryT y (read node)) table missing)
       val regions = Option.map fst receiving_scope
       val region_boxes = Option.map snd receiving_scope
+      val scope_entries = Option.map (fn (scope,_) =>
+        let
+          val (head,entries) = Term.dest_comb scope
+          val _ = if head aconv @{term comma_crt_receiving_scope} then ()
+            else error "CRT receiving scope has an unexpected constructor"
+        in entries end) receiving_scope
+      val scope_projections = Unsynchronized.ref
+        (Inttab.empty: (int list list * term * thm) Inttab.table)
+      val scope_projection_issued = Unsynchronized.ref 0
+      val scope_projection_reused = Unsynchronized.ref 0
       fun bind context inputs rule = Drule.infer_instantiate context
         (map (fn (key,t) => ((key,0),Thm.cterm_of context t)) inputs) rule
       fun lookup_simps context = put_simpset HOL_basic_ss context |> Simplifier.add_simps
@@ -70,6 +87,33 @@ struct
           val lookup = lookup_simps ctxt
         in Goal.prove ctxt ["crt_clock"] [] result
           (fn {context,...} => SOLVED' (simp_tac lookup) 1) end
+      fun receiving_projection y =
+        (case Inttab.lookup (!scope_projections) y of
+          SOME cached =>
+            (scope_projection_reused := !scope_projection_reused + 1; cached)
+        | NONE =>
+            let
+              val boxes = (case AList.lookup (op =) (the region_boxes) y of
+                SOME valid => valid
+              | NONE => error "CRT receiving projection has no matching label")
+              val entries = the scope_entries
+              val scope = the regions
+              val region = Region.region boxes
+              val scope_at = scope $ nat y
+              val result = HOLogic.mk_Trueprop (HOLogic.mk_eq (scope_at,region))
+              val selected = Drule.infer_instantiate ctxt
+                [(("entries",0),Thm.cterm_of ctxt entries),
+                 (("y",0),Thm.cterm_of ctxt (nat y)),
+                 (("region",0),Thm.cterm_of ctxt region)]
+                @{thm comma_crt_receiving_scope_project}
+              val fact = Goal.prove ctxt [] [] result (fn {context,...} =>
+                resolve_tac context [selected] 1 THEN
+                SOLVED' (simp_tac (lookup_simps context |> Simplifier.add_simps
+                  @{thms map_of_Cons_code})) 1)
+              val cached = (boxes,region,fact)
+              val _ = scope_projections := Inttab.update_new (y,cached) (!scope_projections)
+              val _ = scope_projection_issued := !scope_projection_issued + 1
+            in cached end)
       fun property ({control,summary,receivers=table}: state) =
         lambda clock (@{term comma_crt_summary_indexed_view} $
           read control $ read summary $ receivers table $ clock)
@@ -102,17 +146,54 @@ struct
           val reused = Unsynchronized.ref 0
           val receiving_hits = Unsynchronized.ref 0
           val control_count = Unsynchronized.ref 0
+          val active_stage = Unsynchronized.ref "control_composition"
+          val active_started = Unsynchronized.ref (Time.now ())
+          val profile = Comma_Proof_Profile.make_stage_totals "crt_synchronized"
+            ["comparison", "closure_rotate", "control_composition"]
+          val invocation_started = Time.now ()
+          fun timed stage work =
+            let
+              val previous = !active_stage
+              val previous_started = !active_started
+              val _ = active_stage := stage
+              val _ = active_started := Time.now ()
+              val result = Exn.capture
+                (fn () => Comma_Proof_Profile.time_stage profile stage work) ()
+              val _ = active_stage := previous
+              val _ = active_started := previous_started
+            in Exn.release result end
+          fun progress () =
+            let val obligations = !control_count + !receiving + !closure_count
+            in if Comma_Proof_Profile.enabled () andalso obligations > 0 andalso
+                obligations mod 256 = 0 then
+              Comma_Proof_Profile.report
+                ("crt_synchronized stage=" ^ !active_stage ^
+                 " obligations=" ^ Int.toString obligations ^
+                 " issued=" ^ Int.toString (!control_count) ^
+                 " compared=" ^ Int.toString (!receiving) ^
+                 " closure_rotate=" ^ Int.toString (!closure_count) ^
+                 " reused=" ^ Int.toString (!reused) ^
+                 " receiving_reused=" ^ Int.toString (!receiving_hits) ^
+                 " scope_projection_issued=" ^ Int.toString (!scope_projection_issued) ^
+                 " scope_projection_reused=" ^ Int.toString (!scope_projection_reused) ^
+                 " active_ms=" ^ LargeInt.toString
+                   (Time.toMilliseconds (Time.- (Time.now (), !active_started))) ^
+                 " elapsed_ms=" ^ LargeInt.toString
+                   (Time.toMilliseconds (Time.- (Time.now (), invocation_started))) ^
+                 " " ^ Comma_Proof_Profile.stage_profile_stats profile)
+            else () end
           fun charge counter () =
-            if !control_count + !receiving + !closure_count < limit then counter := !counter+1
+            if !control_count + !receiving + !closure_count < limit then
+              (counter := !counter+1; progress ())
             else error "CRT recurrence exceeds its control and receiving obligation budget"
-          fun compare cache key build box =
+          fun compare cache key build box = timed "comparison" (fn () =>
             let
               val verify = (case Inttab.lookup (!cache) key of SOME ready => ready
                 | NONE => let val ready = build ()
                   in cache := Inttab.update_new (key,ready) (!cache); ready end)
               val {proof,reused,...} = verify box
               val _ = receiving_hits := !receiving_hits+reused
-            in proof end
+            in proof end)
           fun lookup y =
             (case Inttab.lookup (!projections) y of SOME proof => proof
               | NONE => let val proof = projection table y
@@ -170,7 +251,7 @@ struct
                       @{thm comma_crt_summary_indexed_view_stop}
                   in resolve_tac context [rule] 1 THEN only THEN resolve_tac context [proof OF prems] 1 end)
               end)
-          fun finish_closure selected box label scope =
+          fun finish_closure selected box label scope = timed "closure_rotate" (fn () =>
             Read.prove_here ctxt box (closure selected scope) (fn {context,prems} =>
               let
                 val common = [("control",read selected),("regions",scope),("c",clock)]
@@ -184,14 +265,14 @@ struct
                   in resolve_tac context [rule] 1 THEN select_literal end
               | SOME y =>
                   let
-                    val boxes = (case AList.lookup (op =) (the region_boxes) y of
-                      SOME valid => valid | NONE => error "Selected Cross has no declared receiving region")
+                    val (boxes,region,projection_fact) = receiving_projection y
                     val inside = Region.cover_receiving_counted (charge closure_count) ctxt box boxes OF prems
-                    val rule = bind context (("y",nat y)::common)
-                      @{thm comma_crt_receiving_closed_cross}
-                    val exact = lookup_simps context |> Simplifier.add_simps [inside]
-                  in resolve_tac context [rule] 1 THEN select_literal THEN SOLVED' (simp_tac exact) 1 end)
-              end)
+                    val rule = bind context (("y",nat y)::("region",region)::common)
+                      @{thm comma_crt_receiving_closed_cross_project}
+                  in resolve_tac context [rule] 1 THEN select_literal THEN
+                    resolve_tac context [projection_fact] 1 THEN
+                    resolve_tac context [inside] 1 end)
+              end))
 
           fun finish selected box label =
             let val row_proof = finish_row selected box label in
@@ -227,7 +308,8 @@ struct
                     val equality = #selected control_edges section
                       (#id selected) (#id child)
                     val fact = prove section child
-                    val proof = Read.prove_here ctxt section (view selected) (fn {context,prems} =>
+                  val proof = timed "control_composition" (fn () =>
+                    Read.prove_here ctxt section (view selected) (fn {context,prems} =>
                       let
                         val bindings = [("parent",read selected),("child",read child),
                           ("current",read current),("receiving",receivers table),("c",clock)]
@@ -236,18 +318,34 @@ struct
                           | SOME scope => bind context (("regions",scope)::bindings)
                               @{thm comma_crt_receiving_closed_control})
                         val aligned = rule OF [equality OF prems]
-                      in resolve_tac context [@{thm iffD2} OF [aligned, fact OF prems]] 1 end)
+                      in resolve_tac context [@{thm iffD2} OF [aligned, fact OF prems]] 1 end))
                   in (mask,proof) end
                 val parts = map part (Read.edge_of axis lane selected)
               in (case parts of
                 [(only,proof)] => if only = lane then proof
                   else error "A selected CRT control edge did not cover its guard"
               | [] => error "CRT control has an empty guard"
-              | _ => Cofactor.join ctxt box axis parts (view selected))
+              | _ => timed "control_composition"
+                  (fn () => Cofactor.join ctxt box axis parts (view selected)))
               end)
           val proofs = map (fn box => prove box (#control state)) initial_boxes
+          val elapsed = Time.toMilliseconds (Time.- (Time.now (),invocation_started))
+          val _ = Comma_Proof_Profile.report
+            ("crt_synchronized stage=complete obligations=" ^
+             Int.toString (!control_count + !receiving + !closure_count) ^
+             " issued=" ^ Int.toString (!control_count) ^
+             " compared=" ^ Int.toString (!receiving) ^
+             " closure_rotate=" ^ Int.toString (!closure_count) ^
+             " reused=" ^ Int.toString (!reused) ^
+             " receiving_reused=" ^ Int.toString (!receiving_hits) ^
+             " scope_projection_issued=" ^ Int.toString (!scope_projection_issued) ^
+             " scope_projection_reused=" ^ Int.toString (!scope_projection_reused) ^
+             " elapsed_ms=" ^ LargeInt.toString elapsed ^ " " ^
+             Comma_Proof_Profile.stage_profile_stats profile)
         in {proofs=proofs,issued= !control_count,receiving= !receiving,closure= !closure_count,
-          reused= !reused,receiving_reused= !receiving_hits} end
+          reused= !reused,receiving_reused= !receiving_hits,
+          scope_projection_issued= !scope_projection_issued,
+          scope_projection_reused= !scope_projection_reused} end
     in check_control end
 
   fun make_guards ctxt = make_regions NONE ctxt
