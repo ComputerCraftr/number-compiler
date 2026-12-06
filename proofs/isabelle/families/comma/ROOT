@@ -182,9 +182,12 @@ session Comma_Branch_Instance in "audit/comma_branch_instance" = Comma_Semantic_
   options [quick_and_dirty = false]
   theories
     Comma_Branch_Instance
+session Comma_Branch_Period_Engine in "audit/comma_branch_period_engine" = Comma_Selected_Return_Blocks +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Branch_Period_Engine
 session Comma_Branch_Period_Instance in "audit/comma_branch_period_instance" = Comma_Return_Instance +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Selected_Return_Blocks
+  sessions Comma_Branch_Period_Engine
   theories
     Comma_Branch_Period_Instance
 session Comma_Return_Instance in "audit/comma_return_instance" = Comma_Return_Engine +

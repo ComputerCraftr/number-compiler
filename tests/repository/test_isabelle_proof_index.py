@@ -770,7 +770,11 @@ def _session_ancestors(sessions: Mapping[str, syntax.Session], target: str) -> s
         ("Comma_Selected_Return_Blocks", {"Comma_Branch_Period"}),
         (
             "Comma_Branch_Period_Instance",
-            {"Comma_Branch_Period", "Comma_Return_Instance"},
+            {
+                "Comma_Branch_Period",
+                "Comma_Return_Instance",
+                "Comma_Branch_Period_Engine",
+            },
         ),
     ],
 )
