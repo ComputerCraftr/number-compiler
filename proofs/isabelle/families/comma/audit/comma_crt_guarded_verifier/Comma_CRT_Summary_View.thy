@@ -98,11 +98,11 @@ proof (rule comma_crt_summary_indexed_view_sound[OF view])
   show "summaries x c = Some (the (summaries x c))"
     using summary[OF representative clock] by (cases "summaries x c") simp_all
   fix y assume y: "y \<in> set comma_offset_representatives"
-  have next: "comma_summary_clock_admitted (comma_summary_clock_next c)"
+  have advanced: "comma_summary_clock_admitted (comma_summary_clock_next c)"
     by (simp add: comma_summary_clock_admitted_def comma_summary_clock_next_def)
   show "summaries y (comma_summary_clock_next c) =
       Some (the (summaries y (comma_summary_clock_next c)))"
-    using summary[OF y next] by (cases "summaries y (comma_summary_clock_next c)") simp_all
+    using summary[OF y advanced] by (cases "summaries y (comma_summary_clock_next c)") simp_all
 qed
 
 ML \<open>
