@@ -218,20 +218,6 @@ lemma comma_round_cross_consumed:
     (comma_round_consumed_steps n (Comma_Round_Cross q)) r p q"
   using comma_round_close_cross_prefix[OF assms] by simp
 
-lemma comma_round_terminal_inspection:
-  assumes "comma_round_close r p = (n,t,Comma_Round_Fork a d)"
-  shows "comma_finite_run
-    (comma_round_consumed_steps n (Comma_Round_Fork a d))
-    (r mod 924) p = Some (Comma_Fork_At a d)"
-  using comma_round_close_fork_finite_run[OF assms] by simp
-
-lemma comma_round_landmine_inspection:
-  assumes "comma_round_close r p = (n,t,Comma_Round_Landmine d)"
-  shows "comma_finite_run
-    (comma_round_consumed_steps n (Comma_Round_Landmine d))
-    (r mod 924) p = Some (Comma_Landmine_At d)"
-  using comma_round_close_landmine_finite_run[OF assms] by simp
-
 fun comma_shift_round_result :: "nat \<Rightarrow> comma_round_result \<Rightarrow> comma_round_result" where
   "comma_shift_round_result k (Comma_Round_Fork a d) = Comma_Round_Fork a (d+k)"
 | "comma_shift_round_result k (Comma_Round_Landmine d) = Comma_Round_Landmine (d+k)"

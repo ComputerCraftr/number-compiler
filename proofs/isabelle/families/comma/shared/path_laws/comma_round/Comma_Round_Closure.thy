@@ -200,41 +200,6 @@ proof (induction residue position arbitrary: steps terminal result
         comma_round_result.splits)
 qed
 
-lemma comma_round_prefix_finite_run:
-  assumes path: "comma_round_prefix_steps steps residue source terminal"
-  shows "comma_finite_run (steps + fuel) (residue mod 924) source =
-    comma_finite_run fuel (residue mod 924) terminal"
-  using path
-proof (induction steps arbitrary: source)
-  case 0
-  then show ?case by simp
-next
-  case (Suc steps)
-  then obtain successor where step:
-      "comma_finite_step (residue mod 924) source = Comma_Next successor"
-    and suffix: "comma_round_prefix_steps steps residue successor terminal"
-    by auto
-  show ?case using Suc.IH[OF suffix] step by simp
-qed
-
-lemma comma_round_close_fork_finite_run:
-  assumes close: "comma_round_close residue source =
-    (steps,terminal,Comma_Round_Fork a delta)"
-  shows "comma_finite_run (Suc steps) (residue mod 924) source =
-    Some (Comma_Fork_At a delta)"
-  using comma_round_close_refines_trace[OF close]
-    comma_round_prefix_finite_run[of steps residue source terminal 1]
-  by simp
-
-lemma comma_round_close_landmine_finite_run:
-  assumes close: "comma_round_close residue source =
-    (steps,terminal,Comma_Round_Landmine delta)"
-  shows "comma_finite_run (Suc steps) (residue mod 924) source =
-    Some (Comma_Landmine_At delta)"
-  using comma_round_close_refines_trace[OF close]
-    comma_round_prefix_finite_run[of steps residue source terminal 1]
-  by simp
-
 lemma comma_round_prefix_append_one:
   assumes path: "comma_round_prefix_steps steps residue source terminal"
     and step: "comma_finite_step (residue mod 924) terminal =
@@ -265,8 +230,6 @@ ML \<open>
     @{thms comma_round_entry_headroom_bound
       comma_round_crossing_offset_bound comma_round_next_decreases
       comma_round_close_refines_trace
-      comma_round_prefix_finite_run comma_round_close_fork_finite_run
-      comma_round_close_landmine_finite_run
       comma_round_prefix_append_one
       comma_round_close_cross_prefix})
     then () else error "Comma round closure depends on an oracle";

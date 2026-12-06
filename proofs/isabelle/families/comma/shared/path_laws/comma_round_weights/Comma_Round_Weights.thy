@@ -131,37 +131,6 @@ proof -
   show ?thesis by (rule exI[of _ weight], rule conjI[OF path extended])
 qed
 
-lemma comma_round_fork_inspection_zero_literal:
-  assumes close: "comma_round_close (p mod 924) source =
-    (n,terminal,Comma_Round_Fork a d)"
-  shows "comma_finite_weighted_run 1 p terminal =
-    Some (Comma_Fork_At a d,0,terminal)"
-proof -
-  have event: "comma_finite_step (p mod 924) terminal = Comma_Fork a d"
-    using comma_round_close_refines_trace[OF close] by simp
-  obtain t where step: "comma_weighted_step (p mod 924) terminal = Comma_WFork t a d"
-    using event by (cases "comma_weighted_step (p mod 924) terminal")
-      (auto simp: comma_finite_step_def simp del: comma_weighted_step_def)
-  have "t = terminal" using comma_weighted_terminal_is_source step by blast
-  then show ?thesis using step by (simp del: comma_weighted_step_def)
-qed
-
-lemma comma_round_landmine_inspection_zero_literal:
-  assumes close: "comma_round_close (p mod 924) source =
-    (n,terminal,Comma_Round_Landmine d)"
-  shows "comma_finite_weighted_run 1 p terminal =
-    Some (Comma_Landmine_At d,0,terminal)"
-proof -
-  have event: "comma_finite_step (p mod 924) terminal = Comma_Landmine d"
-    using comma_round_close_refines_trace[OF close] by simp
-  obtain t where step: "comma_weighted_step (p mod 924) terminal = Comma_WLandmine t d"
-    using event by (cases "comma_weighted_step (p mod 924) terminal")
-      (auto simp: comma_finite_step_def simp del: comma_weighted_step_def)
-  have "t = terminal" using comma_weighted_terminal_is_source step by blast
-  then show ?thesis using step by (simp del: comma_weighted_step_def)
-qed
-
-
 text \<open>The abstract weight observation above allows arbitrary p and r.
 Literal interpretation requires their phases to agree, an admitted chart,
 and the exponent bound used by the Entry and Near refinement theorems.\<close>
@@ -260,8 +229,7 @@ corollary comma_round_crossing_literal_prefix:
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
     @{thms comma_round_weighted_prefix_concat comma_round_weighted_prefix_erasure comma_round_close_has_weighted_prefix
-      comma_round_crossing_adds_one_literal comma_round_fork_inspection_zero_literal
-      comma_round_landmine_inspection_zero_literal
+      comma_round_crossing_adds_one_literal
       comma_round_weighted_step_literal comma_round_weighted_prefix_literal
       comma_round_close_literal_prefix comma_round_crossing_literal_prefix})
     then () else error "Comma round weights depend on an oracle";
