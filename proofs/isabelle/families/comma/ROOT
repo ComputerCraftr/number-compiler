@@ -269,6 +269,11 @@ session Comma_CRT_Boundary_Action in "audit/comma_crt_boundary_action" = Comma_F
   sessions Comma_CRT_Summary_Interface
   theories Comma_CRT_Boundary_Action
 
+session Comma_CRT_Projected_Boundary in "audit/comma_crt_projected_boundary" = Comma_CRT_Boundary_Action +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Guarded_Laws
+  theories Comma_CRT_Projected_Boundary
+
 session Comma_CRT_Guarded_Boundary_Action in "audit/comma_crt_guarded_boundary_action" = Comma_Symbolic_Boundary_Round_Guards +
   options [document = false, quick_and_dirty = false]
   sessions Comma_CRT_Boundary_Action
