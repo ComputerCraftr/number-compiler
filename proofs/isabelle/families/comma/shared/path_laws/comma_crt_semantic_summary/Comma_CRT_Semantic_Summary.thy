@@ -16,13 +16,28 @@ definition comma_crt_summary_state_region ::
       comma_decade_admitted s \<and>
       region (comma_summary_clock_of r) (comma_offset_representative x))"
 
-text \<open>This proposition describes a closed, source-restricted graph. Its
-control clause binds each admitted physical phase and canonical offset to the
-actual decade control. Its row clause carries both the exact crossing height
-and the full ordered terminal label. Its final clause requires every Cross
-receiver to remain in the same admitted region at the advanced CRT clock.
-The proposition is a conditional interface, not by itself a certificate that
-any concrete graph or source root has been checked.\<close>
+text \<open>A slice checks source rows against a common graph and receiving region.
+A Cross may leave its source slice, but must remain in the receiving region.
+The region is checked when these obligations hold for every row it covers.\<close>
+
+definition comma_crt_summary_slice_checked ::
+  "(comma_summary_clock \<Rightarrow> nat \<Rightarrow> bool) \<Rightarrow>
+   (comma_summary_clock \<Rightarrow> nat \<Rightarrow> bool) \<Rightarrow>
+   (comma_summary_clock \<Rightarrow> nat \<Rightarrow> comma_summary_control) \<Rightarrow>
+   (comma_summary_clock \<Rightarrow> nat \<Rightarrow> nat \<times> comma_decade_terminal) \<Rightarrow> bool"
+  where
+  "comma_crt_summary_slice_checked slice region control summary \<longleftrightarrow>
+    (\<forall>r x. r < 924 \<longrightarrow> x \<in> set comma_offset_representatives \<longrightarrow>
+      slice (comma_summary_clock_of r) x \<longrightarrow>
+      control (comma_summary_clock_of r) x =
+        comma_project_summary_control (comma_decade_control (Comma_Decade r x))) \<and>
+    (\<forall>c x. comma_summary_clock_admitted c \<longrightarrow>
+      x \<in> set comma_offset_representatives \<longrightarrow> slice c x \<longrightarrow>
+      comma_summary_graph_step control summary c x) \<and>
+    (\<forall>c x y. comma_summary_clock_admitted c \<longrightarrow>
+      x \<in> set comma_offset_representatives \<longrightarrow> slice c x \<longrightarrow>
+      control c x = Comma_Summary_Cross y \<longrightarrow>
+      region (comma_summary_clock_next c) y)"
 
 definition comma_crt_summary_region_checked ::
   "(comma_summary_clock \<Rightarrow> nat \<Rightarrow> bool) \<Rightarrow>
@@ -30,17 +45,15 @@ definition comma_crt_summary_region_checked ::
    (comma_summary_clock \<Rightarrow> nat \<Rightarrow> nat \<times> comma_decade_terminal) \<Rightarrow> bool"
   where
   "comma_crt_summary_region_checked region control summary \<longleftrightarrow>
-    (\<forall>r x. r < 924 \<longrightarrow> x \<in> set comma_offset_representatives \<longrightarrow>
-      region (comma_summary_clock_of r) x \<longrightarrow>
-      control (comma_summary_clock_of r) x =
-        comma_project_summary_control (comma_decade_control (Comma_Decade r x))) \<and>
-    (\<forall>c x. comma_summary_clock_admitted c \<longrightarrow>
-      x \<in> set comma_offset_representatives \<longrightarrow> region c x \<longrightarrow>
-      comma_summary_graph_step control summary c x) \<and>
-    (\<forall>c x y. comma_summary_clock_admitted c \<longrightarrow>
-      x \<in> set comma_offset_representatives \<longrightarrow> region c x \<longrightarrow>
-      control c x = Comma_Summary_Cross y \<longrightarrow>
-      region (comma_summary_clock_next c) y)"
+    comma_crt_summary_slice_checked region region control summary"
+
+lemma comma_crt_summary_region_from_slices:
+  assumes cover: "\<And>c x. region c x \<Longrightarrow> \<exists>slice\<in>set slices. slice c x"
+    and checked: "\<And>slice. slice \<in> set slices \<Longrightarrow>
+      comma_crt_summary_slice_checked slice region control summary"
+  shows "comma_crt_summary_region_checked region control summary"
+  using cover checked unfolding comma_crt_summary_region_checked_def
+    comma_crt_summary_slice_checked_def by blast
 
 lemma comma_crt_summary_region_continue_closed:
   assumes checked: "comma_crt_summary_region_checked region control summary"
@@ -64,13 +77,13 @@ proof -
       region (comma_summary_clock_of p) z \<Longrightarrow>
       control (comma_summary_clock_of p) z =
         comma_project_summary_control (comma_decade_control (Comma_Decade p z))"
-    using checked by (auto simp: comma_crt_summary_region_checked_def)
+    using checked by (auto simp: comma_crt_summary_region_checked_def comma_crt_summary_slice_checked_def)
   have cross_closed:
     "\<And>c z w. comma_summary_clock_admitted c \<Longrightarrow>
       z \<in> set comma_offset_representatives \<Longrightarrow>
       region c z \<Longrightarrow> control c z = Comma_Summary_Cross w \<Longrightarrow>
       region (comma_summary_clock_next c) w"
-    using checked by (auto simp: comma_crt_summary_region_checked_def)
+    using checked by (auto simp: comma_crt_summary_region_checked_def comma_crt_summary_slice_checked_def)
   have orbit:
     "comma_decade_control (Comma_Decade r x) =
       comma_decade_control (Comma_Decade r ?y)"
@@ -123,12 +136,12 @@ proof -
       region (comma_summary_clock_of r) x \<Longrightarrow>
       control (comma_summary_clock_of r) x =
         comma_project_summary_control (comma_decade_control (Comma_Decade r x))"
-    using checked by (auto simp: comma_crt_summary_region_checked_def)
+    using checked by (auto simp: comma_crt_summary_region_checked_def comma_crt_summary_slice_checked_def)
   have recurrence:
     "\<And>c x. comma_summary_clock_admitted c \<Longrightarrow>
       x \<in> set comma_offset_representatives \<Longrightarrow>
       region c x \<Longrightarrow> comma_summary_graph_step control summary c x"
-    using checked by (auto simp: comma_crt_summary_region_checked_def)
+    using checked by (auto simp: comma_crt_summary_region_checked_def comma_crt_summary_slice_checked_def)
   show ?thesis by (rule comma_summary_graph_recurrence_on_region
     [OF control recurrence in_region admitted])
 qed
@@ -184,7 +197,8 @@ theorem comma_crt_graph_exact_summary:
   by (rule comma_summary_graph_exact[OF control recurrence admitted])
 
 ML \<open>
-  val checked = @{thms comma_crt_summary_region_continue_closed
+  val checked = @{thms comma_crt_summary_region_from_slices
+    comma_crt_summary_region_continue_closed
     comma_crt_graph_recurrence_on_region comma_crt_graph_exact_summary_on_region
     comma_crt_graph_semantic_summary_checked comma_crt_graph_exact_summary};
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context}
