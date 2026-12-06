@@ -1,5 +1,5 @@
 theory Comma_CRT_Guarded_Verifier
-  imports Comma_CRT_Guarded_Laws.Comma_CRT_Guarded_Laws
+  imports Comma_CRT_Summary_View
 begin
 
 ML_file "crt_proposal.ML"

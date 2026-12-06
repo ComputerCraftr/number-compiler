@@ -58,8 +58,19 @@ local
       val compared = Comma_CRT_Summary_Compare.under_guard ctxt mask
         {arena=arena,id= #id (root summary 0),receiving=false}
         {arena=arena,id= #id (root summary next_offset),receiving=true}
+      val view = @{term comma_crt_summary_step_view} $
+        Thm.term_of (#read old_read) $ Thm.term_of (#read (root summary 0)) $ nat next_offset $
+        Thm.term_of (#read (root summary next_offset)) $ clock
+      val step = Goal.prove ctxt ["crt_clock"] [condition] (HOLogic.mk_Trueprop view)
+        (fn {context,prems} =>
+          let val source_offsets = context |> Simplifier.add_simps
+              @{thms comma_offset_representatives_def list.set}
+          in resolve_tac context @{thms comma_crt_summary_step_view_cross} 1 THEN
+            resolve_tac context [control_proof OF prems] 1 THEN
+            simp_tac source_offsets 1 THEN
+            resolve_tac context [#proof compared OF prems] 1 end)
       val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
-        "guarded CRT fixture crossing and its exact successor summary" [control_proof,#proof compared]
+        "guarded CRT fixture crossing and its exact successor summary" [step]
     in writeln ("CRT receiving comparisons issued=" ^ Int.toString (#issued compared) ^
       ", reused=" ^ Int.toString (#reused compared)) end
 
@@ -182,6 +193,26 @@ in
   val _ = (case Exn.capture (Comma_CRT_Source_Charts.load @{context}) (single_near 1) of
     Exn.Exn (ERROR _) => ()
     | _ => error "CRT source check mistook elapsed weight for the literal increment")
+  fun literal_view receiving =
+    let
+      val clock = @{term "(0,0,0,0) :: comma_summary_clock"}
+      val control = @{term "\<lambda>_::comma_summary_clock. Some (Comma_Summary_Cross 68)"}
+      val current = @{term "\<lambda>_::comma_summary_clock. Some (2,Comma_Terminal_Fork 4)"}
+      val goal = @{term comma_crt_summary_step_view} $ control $ current $ nat 68 $ receiving $ clock
+    in Goal.prove @{context} [] [] (HOLogic.mk_Trueprop goal)
+      (fn {context,...} => SOLVED' (simp_tac (context |> Simplifier.add_simps
+        @{thms comma_crt_summary_step_view_def comma_offset_representatives_def list.set})) 1) end
+  val stop = Goal.prove @{context} [] []
+    @{prop "comma_crt_summary_step_view (\<lambda>_. Some (Comma_Summary_Stop Comma_Terminal_Landmine))
+      (\<lambda>_. Some (0,Comma_Terminal_Landmine)) 68 (\<lambda>_. None) (0,0,0,0)"}
+    (fn {context,...} => SOLVED' (simp_tac (context |> Simplifier.add_simps
+      @{thms comma_crt_summary_step_view_def})) 1)
+  val cross = literal_view @{term "\<lambda>_::comma_summary_clock. Some (1,Comma_Terminal_Fork 4)"}
+  val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
+    "independent CRT stop and cross terminal controls" [stop,cross]
+  val _ = (case Exn.capture literal_view @{term "\<lambda>_::comma_summary_clock. Some (1,Comma_Terminal_Fork 5)"} of
+      Exn.Exn (ERROR _) => ()
+    | _ => error "CRT crossing accepted a changed receiving fork")
   val _ = (case getenv "COMMA_CRT_PROPOSAL" of "" => ()
     | path => check_receipts path)
 end
