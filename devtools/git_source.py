@@ -19,6 +19,10 @@ class AcceptanceCheckoutError(RuntimeError):
     """An acceptance checkout was dirty, moved, or could not be retired safely."""
 
 
+class PreserveAcceptanceCheckoutError(AcceptanceCheckoutError):
+    """A child could still mutate this checkout, so preserve it for inspection."""
+
+
 @dataclass(frozen=True)
 class GitSource:
     commit: str
@@ -144,6 +148,7 @@ def acceptance_checkout(
             parent.rmdir()
         raise AcceptanceCheckoutError(f"acceptance path already exists: {checkout}")
     added = False
+    preserve = False
     try:
         _git(root, "worktree", "add", "--detach", str(checkout), baseline.commit)
         added = True
@@ -154,8 +159,11 @@ def acceptance_checkout(
                 "new acceptance worktree is not a clean detached checkout"
             )
         yield checkout
+    except PreserveAcceptanceCheckoutError:
+        preserve = True
+        raise
     finally:
-        if added:
+        if added and not preserve:
             after = git_source(checkout)
             detached = not _git(checkout, "symbolic-ref", "-q", "HEAD", check=False)
             safe_to_remove = (
@@ -173,5 +181,5 @@ def acceptance_checkout(
                     "acceptance worktree changed and was preserved at "
                     f"{checkout}; inspect it before cleanup"
                 )
-        elif owns_parent and parent.exists():
+        elif not added and owns_parent and parent.exists():
             parent.rmdir()

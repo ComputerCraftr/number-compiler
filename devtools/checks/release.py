@@ -77,7 +77,11 @@ from devtools.checks.validation_policy import (
     evidence_limits,
     isabelle_policy,
 )
-from devtools.git_source import acceptance_checkout, git_source
+from devtools.git_source import (
+    PreserveAcceptanceCheckoutError,
+    acceptance_checkout,
+    git_source,
+)
 from devtools.paths import isabelle_root, repository_root
 from devtools.runs import EvidenceRun, default_evidence_directory
 from number_compiler.arithmetic.contracts.input_validation import (
@@ -221,6 +225,16 @@ def execute(
     (run.path / f"{name}.json").write_text(json.dumps(record, indent=2) + "\n")
     run.record(record)
     print(f"{name}: {record['outcome']}", flush=True)
+    if acceptance and not git_stable:
+        raise PreserveAcceptanceCheckoutError(
+            f"acceptance source changed during {name}; aborting remaining gates; "
+            f"preserving checkout at {run.root}"
+        )
+    if acceptance and result.cleanup_confirmed is not True:
+        raise PreserveAcceptanceCheckoutError(
+            f"descendant cleanup was not confirmed for {name}; aborting remaining "
+            f"gates and preserving checkout at {run.root}"
+        )
     return (
         (not acceptance or git_stable)
         and result.outcome == "completed"
@@ -738,15 +752,7 @@ def _run(
                     )
                     and passed
                 )
-        if acceptance and options.suite == "all" and not passed:
-            run.record(
-                {
-                    "name": "proofs",
-                    "outcome": "blocked",
-                    "detail": "Complete release acceptance requires passing source and package gates",
-                }
-            )
-        elif options.suite in ("proofs", "all"):
+        if options.suite in ("proofs", "all"):
             proof_passed = proofs(
                 run,
                 options.isabelle,
