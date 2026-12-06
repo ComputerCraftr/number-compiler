@@ -59,6 +59,14 @@ proof -
   qed
 qed
 
+lemma comma_crt_selected_receiver_missing_refused:
+  assumes view: "comma_crt_summary_indexed_view control current receiving c"
+    and selected: "control c = Some (Comma_Summary_Cross y)"
+    and present: "current c \<noteq> None"
+    and missing: "receiving y (comma_summary_clock_next c) = None"
+  shows False
+  using assms by (auto simp: comma_crt_summary_indexed_view_def)
+
 ML_file "crt_summary_region_consumer.ML"
 
 local_setup \<open>Comma_CRT_Summary_Region_Consumer.check\<close>
@@ -89,7 +97,7 @@ lemma comma_crt_region_example_physical_macro_iff:
 ML \<open>
   val checked = @{thms comma_crt_region_example_summary_receipts
     comma_crt_region_example_exact_summary comma_crt_region_example_responses_distinct
-    comma_crt_region_example_physical_macro_iff};
+    comma_crt_region_example_physical_macro_iff comma_crt_selected_receiver_missing_refused};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "source-closed CRT summary consumer" checked;
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context}
