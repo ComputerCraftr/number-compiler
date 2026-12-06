@@ -48,20 +48,6 @@ next
   qed
 qed
 
-lemma comma_crt_choose_covered:
-  assumes guard: "c \<in> comma_crt_box masks" and axis: "axis < 4"
-    and cover: "\<Union>(fst ` set edges) = masks ! axis"
-    and children: "list_all (\<lambda>entry. snd entry c \<noteq> None) edges"
-  shows "comma_crt_choose axis edges c \<noteq> None"
-proof -
-  have "comma_crt_axis c axis \<in> masks ! axis"
-    using guard axis by (auto simp: comma_crt_box_def)
-  then have "\<exists>(m,f)\<in>set edges. comma_crt_axis c axis \<in> m"
-    using cover by force
-  with children show ?thesis
-    by (induction edges) (auto split: prod.splits)
-qed
-
 lemma comma_crt_weaken_box:
   assumes "c \<in> comma_crt_box narrow" "length wide = 4"
     and wider: "\<forall>i<4. narrow ! i \<subseteq> wide ! i"
@@ -139,6 +125,24 @@ lemma comma_crt_choose_on_edge:
       \<Longrightarrow> f = read"
   shows "comma_crt_choose axis edges c = read c"
   by (rule comma_crt_choose_on_lane[OF comma_crt_box_lane[OF inside axis] child covers unique])
+
+lemma comma_crt_choose_covered:
+  assumes guard: "c \<in> comma_crt_box masks" and axis: "axis < 4"
+    and cover: "\<Union>(fst ` set edges) = masks ! axis"
+    and children: "list_all (\<lambda>entry. snd entry c \<noteq> None) edges"
+  shows "comma_crt_choose axis edges c \<noteq> None"
+proof -
+  have "comma_crt_axis c axis \<in> masks ! axis"
+    by (rule comma_crt_box_lane[OF guard axis])
+  then have "comma_crt_axis c axis \<in> \<Union>(fst ` set edges)"
+    by (simp only: cover)
+  then have "\<exists>entry\<in>set edges. comma_crt_axis c axis \<in> fst entry"
+    unfolding Union_iff image_iff by blast
+  then have "\<exists>(m,f)\<in>set edges. comma_crt_axis c axis \<in> m"
+    by (simp only: split_beta)
+  with children show ?thesis
+    by (induction edges) (auto split: prod.splits)
+qed
 
 lemma comma_crt_box_lane_into:
   assumes inside: "c \<in> comma_crt_box masks" and axis: "axis < 4"
