@@ -21,7 +21,7 @@ struct
       val regions = map (fn ({offset,guards,...}: root) => (offset,guards)) roots
       val checkers = Lazy.lazy (fn () =>
         let
-          val recurrence = Comma_CRT_Synchronized_Replay.make_closed_guards regions ctxt
+          val recurrence = Comma_CRT_Synchronized_Replay.make_batched_guards regions ctxt
             control_graph summary_graph
           val entries = Comma_CRT_Entry_Guard.prepare ctxt
           val source = Comma_CRT_Source_Partition.make ctxt entries control_graph

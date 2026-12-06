@@ -90,6 +90,32 @@ lemma comma_crt_receiving_scope_equations:
     (if y = offset then region else comma_crt_receiving_scope entries y)"
   by (auto simp: comma_crt_receiving_scope_def map_of_Cons_code)
 
+lemma comma_crt_uniform_receiving_scope:
+  "comma_crt_receiving_scope (map (\<lambda>y. (y,S)) keys) x =
+    (if x \<in> set keys then S else {})"
+  by (induction keys) (auto simp: comma_crt_receiving_scope_equations)
+
+lemma comma_crt_complete_receiving_scope:
+  "comma_crt_receiving_scope (map (\<lambda>y. (y,
+    \<Union>m\<in>set [[{0,1,2,3}, {0,1,2}, {0,1,2,3,4,5,6},{0,1,2,3,4,5,6,7,8,9,10}]].
+      comma_crt_box m)) comma_offset_representatives) = comma_crt_full_receiving_scope"
+proof -
+  have singleton: "(\<Union>m\<in>set [masks]. comma_crt_box m) = comma_crt_box masks" for masks by simp
+  have box: "(\<Union>m\<in>set [[{0,1,2,3}, {0,1,2}, {0,1,2,3,4,5,6},
+    {0,1,2,3,4,5,6,7,8,9,10}]]. comma_crt_box m) = {c. comma_summary_clock_admitted c}"
+    by (rule set_eqI) (simp only: singleton comma_crt_full_box_admitted mem_Collect_eq)
+  show ?thesis by (rule ext)
+    (simp only: comma_crt_uniform_receiving_scope comma_crt_full_receiving_scope_def box)
+qed
+
+lemma comma_crt_receiving_view_scope:
+  assumes "scope' = scope"
+    "comma_crt_summary_indexed_view control summary receiving c \<and>
+      comma_crt_receiving_closed control scope c"
+  shows "comma_crt_summary_indexed_view control summary receiving c \<and>
+    comma_crt_receiving_closed control scope' c"
+  using assms by simp
+
 lemma comma_crt_receiving_scope_slice_cover:
   assumes "c \<in> comma_crt_receiving_scope entries x"
   shows "\<exists>part\<in>set (map (\<lambda>(y,S) d z. z = y \<and> d \<in> S) entries). part c x"

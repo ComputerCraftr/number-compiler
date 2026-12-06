@@ -438,6 +438,30 @@ struct
     in {proofs=closed,issued=issued,receiving=receiving,closure=0,reused=reused,
       receiving_reused=receiving_reused} end
 
+  val representative_offsets = @{thm comma_offset_representatives_def}
+    |> Thm.concl_of |> HOLogic.dest_Trueprop |> HOLogic.dest_eq |> snd
+    |> HOLogic.dest_list |> map (snd o HOLogic.dest_number)
+
+  fun make_batched_guards regions ctxt control_graph summary_graph =
+    if regions = map (fn y => (y,[full])) representative_offsets then
+      let
+        val (scope,_) = prepare_regions regions
+        val unfold = put_simpset HOL_basic_ss ctxt |>
+          Simplifier.add_simps @{thms list.map comma_offset_representatives_def}
+        val full_scope = Simplifier.simplify unfold @{thm comma_crt_complete_receiving_scope}
+        val goal = HOLogic.mk_Trueprop (HOLogic.mk_eq (scope,@{term comma_crt_full_receiving_scope}))
+        val exact = Goal.prove ctxt [] [] goal (fn {context,...} =>
+          resolve_tac context [full_scope] 1)
+        val restore = @{thm comma_crt_receiving_view_scope} OF [exact]
+        fun check limit boxes control summary roots =
+          let val {proofs,issued,receiving,closure,reused,receiving_reused} =
+            make_full_guards ctxt control_graph summary_graph limit boxes control summary roots
+          in {proofs=map (fn proof => restore OF [proof]) proofs,issued=issued,
+            receiving=receiving,closure=closure,reused=reused,receiving_reused=receiving_reused,
+            scope_projection_issued=0,scope_projection_reused=0} end
+      in check end
+    else make_closed_guards regions ctxt control_graph summary_graph
+
   fun make_guarded ctxt control_graph summary_graph limit box control summary roots =
     let
       val {proofs,issued,receiving,reused,receiving_reused,...} =
@@ -491,6 +515,14 @@ struct
             make_full_guards ctxt control summary 40 [full] 2 4 [(68,5),(2,6)]) () of
           Exn.Exn (ERROR _) => ()
         | _ => error "Complete CRT domain accepted a changed receiver")
+      val complete_regions = map (fn y => (y,[full])) representative_offsets
+      val {proofs=[batched],closure=0,...} =
+        make_batched_guards complete_regions ctxt control summary 40 [full] 2 4 [(68,5),(2,5)]
+      val {proofs=[explicit],closure=explicit_cover,...} =
+        make_closed_guards complete_regions ctxt control summary 40 [full] 2 4 [(68,5),(2,5)]
+      val _ = if explicit_cover > 0 then () else error "Explicit CRT cover did not check closure"
+      val _ = Thm.match (Thm.cprop_of batched,Thm.cprop_of explicit)
+      val _ = Thm.match (Thm.cprop_of explicit,Thm.cprop_of batched)
       val one = make_guarded ctxt control summary 100000 full 2 4 [(68,5),(2,5)]
       val many = make_guards ctxt control summary 100000 [full,full] 2 4 [(68,5),(2,5)]
       val _ = if #issued many = #issued one andalso #receiving many = #receiving one
