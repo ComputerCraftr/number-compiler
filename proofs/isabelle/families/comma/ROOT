@@ -157,8 +157,9 @@ session Comma_Branch_Induction in "audit/comma_branch_induction" = Comma_Future_
   options [quick_and_dirty = false]
   theories
     Comma_Branch_Induction
-session Comma_Return_Induction in "audit/comma_return_induction" = Comma_Future_Literal +
+session Comma_Return_Induction in "audit/comma_return_induction" = Comma_Semantic_Literal_Bridge +
   options [document = false, quick_and_dirty = false]
+  sessions Comma_Decade_Helix
   theories
     Comma_Return_Induction
 session Comma_Branch_Period in "audit/comma_branch_period" = Comma_Branch_Induction +

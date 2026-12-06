@@ -13,7 +13,7 @@ struct
       val (certify, certification) = Comma_Entry_Arithmetic.make_certifier ctxt
       val arithmetic = Comma_Entry_Arithmetic.natural_context ctxt |> Simplifier.add_simps
         @{thms comma_boundary_valid_def comma_finite_initial_def
-          comma_total_children_def comma_boundary_kind.case comma_boundary_kind.distinct
+          comma_semantic_total_children_def comma_boundary_kind.case comma_boundary_kind.distinct
           comma_finite_outcome.case list.set insert_iff empty_iff
           comma_round_admitted.simps comma_round_delta.simps
           comma_shift_position.simps comma_return_shift_outcome.simps}

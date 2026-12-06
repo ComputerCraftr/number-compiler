@@ -1,5 +1,6 @@
 theory Comma_Return_Induction
-  imports Comma_Future_Literal.Comma_Future_Literal_Bridge
+  imports Comma_Semantic_Literal_Bridge.Comma_Semantic_Literal_Bridge
+    Comma_Decade_Helix.Comma_Decade_Helix
 begin
 
 text \<open>A return carries its actual exponent displacement. Neither its
@@ -159,43 +160,158 @@ corollary comma_round_reaches_entry_rebased:
   using comma_round_reaches_phase_transport[OF tail, rule_format, of r d]
     valid by simp
 
-lemma comma_round_reaches_run:
-  assumes "comma_round_reaches r source outcome"
-  shows "\<exists>rounds. comma_fast_boundary_run rounds r source=Some outcome"
-  using assms
-proof (induction rule: comma_round_reaches.induct)
-  case (fork source a d)
-  show ?case by (rule exI[of _ 1]) (simp add: fork)
+lemma comma_return_normalized_round:
+  assumes offset: "x \<le> 90"
+  obtains n t event where
+    "comma_round_close ((r+d) mod 924) (Comma_Entry 1 0 x) = (n,t,event)"
+    "comma_fast_round_aux 9 r (Comma_Entry 1 d x) =
+      comma_shift_round_result d event"
+    "comma_decade_control (Comma_Decade ((r+d) mod 924) x) =
+      comma_decade_decode ((r+d) mod 924) event"
+proof -
+  let ?phase = "(r+d) mod 924"
+  have valid: "comma_round_admitted (Comma_Entry 1 0 x)" using offset by simp
+  obtain n t event where close:
+    "comma_round_close ?phase (Comma_Entry 1 0 x) = (n,t,event)"
+    by (cases "comma_round_close ?phase (Comma_Entry 1 0 x)") auto
+  have normalized: "comma_fast_round_aux 9 ?phase (Comma_Entry 1 0 x) = event"
+    using comma_fast_round_aux_correct[OF valid comma_return_round_budget[OF valid],
+      of ?phase] close by simp
+  have shifted: "comma_fast_round_aux 9 r (Comma_Entry 1 d x) =
+      comma_shift_round_result d event"
+    using comma_return_fast_round_shift[OF valid, of r d] normalized by simp
+  show thesis by (rule that[OF close shifted])
+    (simp only: comma_decade_control.simps close prod.case)
+qed
+
+lemma comma_round_reaches_entry_summary:
+  assumes reaches: "comma_round_reaches r source outcome"
+    and entry: "source = Comma_Entry 1 d x" and offset: "x \<le> 90"
+  shows "\<exists>height terminal. comma_decade_exact_summary
+    (Comma_Decade ((r+d) mod 924) x) height terminal \<and>
+    outcome = comma_summary_outcome (height+d) terminal"
+  using reaches entry offset
+proof (induction arbitrary: d x rule: comma_round_reaches.induct)
+  case (fork source a stop)
+  let ?s = "Comma_Decade ((r+d) mod 924) x"
+  obtain n t event where shifted:
+    "comma_fast_round_aux 9 r (Comma_Entry 1 d x) = comma_shift_round_result d event"
+    and control: "comma_decade_control ?s = comma_decade_decode ((r+d) mod 924) event"
+    using comma_return_normalized_round[OF fork.prems(2), of r d] by blast
+  obtain delta where event: "event = Comma_Round_Fork a delta" and stop: "stop = delta+d"
+    using shifted fork.hyps fork.prems(1)
+    by (cases event) auto
+  have admitted: "comma_decade_admitted ?s" using fork.prems(2) by simp
+  have fork_control: "comma_decade_control ?s = Comma_Decade_Fork a delta"
+    using control event by simp
+  have "delta=0" using comma_decade_terminal_delta(1)[OF admitted fork_control] .
+  then have summary: "comma_decade_exact_summary ?s 0 (Comma_Terminal_Fork a)"
+    using fork_control by (intro comma_decade_exact_summary.fork) simp
+  show ?case using summary stop \<open>delta=0\<close> by auto
 next
-  case (landmine source d)
-  show ?case by (rule exI[of _ 1]) (simp add: landmine)
+  case (landmine source stop)
+  let ?s = "Comma_Decade ((r+d) mod 924) x"
+  obtain n t event where shifted:
+    "comma_fast_round_aux 9 r (Comma_Entry 1 d x) = comma_shift_round_result d event"
+    and control: "comma_decade_control ?s = comma_decade_decode ((r+d) mod 924) event"
+    using comma_return_normalized_round[OF landmine.prems(2), of r d] by blast
+  obtain delta where event: "event = Comma_Round_Landmine delta" and stop: "stop = delta+d"
+    using shifted landmine.hyps landmine.prems(1)
+    by (cases event) auto
+  have admitted: "comma_decade_admitted ?s" using landmine.prems(2) by simp
+  have landmine_control: "comma_decade_control ?s = Comma_Decade_Landmine delta"
+    using control event by simp
+  have "delta=0" using comma_decade_terminal_delta(2)[OF admitted landmine_control] .
+  then have summary: "comma_decade_exact_summary ?s 0 Comma_Terminal_Landmine"
+    using landmine_control by (intro comma_decade_exact_summary.landmine) simp
+  show ?case using summary stop \<open>delta=0\<close> by auto
 next
   case (crossing source target outcome)
-  obtain rounds where tail: "comma_fast_boundary_run rounds r target=Some outcome"
-    using crossing.IH by blast
-  show ?case by (rule exI[of _ "Suc rounds"]) (simp add: crossing.hyps(1) tail)
+  let ?phase = "(r+d) mod 924"
+  let ?s = "Comma_Decade ?phase x"
+  obtain n t event where close:
+    "comma_round_close ?phase (Comma_Entry 1 0 x) = (n,t,event)"
+    and shifted:
+    "comma_fast_round_aux 9 r (Comma_Entry 1 d x) = comma_shift_round_result d event"
+    and control: "comma_decade_control ?s = comma_decade_decode ?phase event"
+    using comma_return_normalized_round[OF crossing.prems(2), of r d] by blast
+  obtain receiver where event: "event = Comma_Round_Cross receiver"
+    and target: "target = comma_shift_position d receiver"
+    using shifted crossing.hyps(1) crossing.prems(1)
+    by (cases event) auto
+  have valid: "comma_round_admitted (Comma_Entry 1 0 x)" using crossing.prems(2) by simp
+  obtain y where bound: "y \<le> 90" and receiver: "receiver=Comma_Entry 1 1 y"
+    using comma_round_close_crossing_phase[OF _ valid] close event by force
+  have receiving: "target = Comma_Entry 1 (Suc d) y"
+    using target receiver by simp
+  let ?next = "Comma_Decade ((r+Suc d) mod 924) y"
+  have step: "comma_decade_control ?s = Comma_Decade_Continue ?next"
+    using control event receiver bound by (simp add: mod_Suc_eq)
+  obtain h terminal where summary: "comma_decade_exact_summary ?next h terminal"
+    and outcome: "outcome = comma_summary_outcome (h+Suc d) terminal"
+    using crossing.IH[OF receiving bound] by blast
+  have "comma_decade_exact_summary ?s (Suc h) terminal"
+    by (rule comma_decade_exact_summary.crossing[OF step summary])
+  then show ?case using outcome by auto
+qed
+
+lemma comma_round_reaches_semantic:
+  assumes reaches: "comma_round_reaches r source outcome"
+    and valid: "comma_round_admitted source"
+  shows "comma_semantic_round_outcome r source outcome"
+proof -
+  obtain n t event where close: "comma_round_close r source = (n,t,event)"
+    by (cases "comma_round_close r source") auto
+  have fast: "comma_fast_round_aux 9 r source = event"
+    using comma_fast_round_aux_correct[OF valid comma_return_round_budget[OF valid], of r]
+      close by simp
+  have resume: "comma_semantic_resume r event outcome"
+    using reaches
+  proof (cases rule: comma_round_reaches.cases)
+    case (fork a d)
+    then show ?thesis using fast by simp
+  next
+    case (landmine d)
+    then show ?thesis using fast by simp
+  next
+    case (crossing target)
+    have event: "event = Comma_Round_Cross target" using fast crossing by simp
+    have crossed: "comma_round_close r source = (n,t,Comma_Round_Cross target)"
+      using close event by simp
+    obtain x where offset: "x \<le> 90"
+      and target: "target = Comma_Entry 1 (Suc (comma_round_delta source)) x"
+      using comma_round_close_crossing_phase[OF crossed valid] by blast
+    have "\<exists>height terminal. comma_decade_exact_summary
+      (Comma_Decade ((r+Suc (comma_round_delta source)) mod 924) x) height terminal \<and>
+      outcome = comma_summary_outcome (height+Suc (comma_round_delta source)) terminal"
+      by (rule comma_round_reaches_entry_summary[OF crossing(2) target offset])
+    then show ?thesis using event target offset by simp
+  qed
+  show ?thesis using close resume by (simp add: comma_semantic_round_outcome_def)
 qed
 
 lemma comma_round_reaches_macro:
   assumes valid: "comma_boundary_valid q"
     and trace: "comma_round_reaches (snd (snd q)) (comma_finite_initial q) outcome"
-  shows "comma_macro_defined q" "comma_total_macro q=outcome"
+  shows "comma_semantic_macro_defined q" "comma_semantic_total_macro q=outcome"
 proof -
-  obtain rounds where run: "comma_fast_boundary_run rounds (snd (snd q))
-      (comma_finite_initial q)=Some outcome"
-    using comma_round_reaches_run[OF trace] by blast
-  have macro: "comma_fast_boundary_macro rounds q=Some outcome"
-    using valid run by (simp add: comma_fast_boundary_macro_def)
-  show "comma_macro_defined q" "comma_total_macro q=outcome"
-    using comma_fast_boundary_macro_total[OF macro] by auto
+  have admitted: "comma_round_admitted (comma_finite_initial q)"
+    using valid by (cases q; auto simp: comma_boundary_valid_def
+      comma_finite_initial_def split: comma_boundary_kind.splits)
+  have semantic: "comma_boundary_summary_semantics q outcome"
+    using comma_round_reaches_semantic[OF trace admitted] valid
+    by (simp add: comma_boundary_summary_semantics_iff)
+  then show "comma_semantic_macro_defined q" "comma_semantic_total_macro q=outcome"
+    using comma_semantic_total_macro_agrees
+    by (auto simp: comma_semantic_macro_defined_def)
 qed
 
 inductive comma_return_path ::
   "nat \<Rightarrow> comma_boundary_state \<Rightarrow> comma_boundary_state \<Rightarrow> nat \<Rightarrow> bool" where
   empty: "comma_boundary_valid q \<Longrightarrow> comma_return_path 0 q q 0"
-| step: "comma_boundary_valid q \<Longrightarrow> comma_macro_defined q \<Longrightarrow>
-    comma_total_macro q=Comma_Fork_At a d \<Longrightarrow>
-    target\<in>set (comma_total_children q) \<Longrightarrow>
+| step: "comma_boundary_valid q \<Longrightarrow> comma_semantic_macro_defined q \<Longrightarrow>
+    comma_semantic_total_macro q=Comma_Fork_At a d \<Longrightarrow>
+    target\<in>set (comma_semantic_total_children q) \<Longrightarrow>
     comma_return_path n target final_state delta \<Longrightarrow>
     comma_return_path (Suc n) q final_state (d+delta)"
 
@@ -235,10 +351,10 @@ next
   obtain head where positive: "0<head" and head:
     "comma_literal_path head (comma_boundary_value q p)
       (comma_boundary_value middle (p+d))"
-    using comma_total_macro_selected_literal_path(1)
+    using comma_semantic_macro_selected_literal_path(1)
       [OF step.hyps(2,1) step.prems step.hyps(3,4)] by blast
   have phase: "(p+d) mod 924=snd (snd middle)"
-    by (rule comma_total_macro_selected_literal_path(2)
+    by (rule comma_semantic_macro_selected_literal_path(2)
       [OF step.hyps(2,1) step.prems step.hyps(3,4)])
   have large: "5\<le>p+d" using step.prems(1) by arith
   obtain tail where bound: "n\<le>tail" and tail:
@@ -287,7 +403,7 @@ ML \<open>
     @{thms comma_return_shift_admitted comma_return_round_budget
       comma_return_fast_round_shift
       comma_round_reaches_phase_transport comma_round_reaches_entry_rebased
-      comma_round_reaches_run comma_round_reaches_macro
+      comma_round_reaches_entry_summary comma_round_reaches_semantic comma_round_reaches_macro
       comma_return_path_append comma_return_path_repeat comma_return_path_literal
       comma_return_unbounded comma_nine_return_infinite})
     then () else error "Comma return induction depends on an oracle";

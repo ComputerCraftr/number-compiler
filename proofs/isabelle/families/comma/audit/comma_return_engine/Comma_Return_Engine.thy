@@ -13,13 +13,13 @@ named_theorems comma_completed_boundary_traces
 
 lemma comma_checked_return_edge:
   assumes valid: "comma_boundary_valid q"
-    and defined: "comma_macro_defined q"
-    and macro: "comma_total_macro q=Comma_Fork_At a d"
+    and defined: "comma_semantic_macro_defined q"
+    and macro: "comma_semantic_total_macro q=Comma_Fork_At a d"
     and target: "comma_boundary_valid (kind,a,(snd (snd q)+d) mod 924)"
   shows "comma_return_path 1 q (kind,a,(snd (snd q)+d) mod 924) d"
 proof -
-  have child: "(kind,a,(snd (snd q)+d) mod 924)\<in>set (comma_total_children q)"
-    using macro by (cases kind) (simp_all add: comma_total_children_def)
+  have child: "(kind,a,(snd (snd q)+d) mod 924)\<in>set (comma_semantic_total_children q)"
+    using macro by (cases kind) (simp_all add: comma_semantic_total_children_def)
   show ?thesis
     using comma_return_path.step[OF valid defined macro child
       comma_return_path.empty[OF target]] by simp
