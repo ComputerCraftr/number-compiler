@@ -375,13 +375,25 @@ lemma comma_crt_chart_certificate_root:
   using assms comma_summary_chart_decade_control_exact
   unfolding comma_summary_chart_decade_control_def comma_crt_chart_projection_def by simp
 
+lemma comma_crt_chart_readout:
+  assumes chart: "comma_summary_chart_control r (Comma_Entry 1 0 x) = result"
+  shows "comma_decade_control (Comma_Decade r x) = comma_decade_decode r result"
+proof -
+  obtain n t out where close:
+    "comma_round_close r (Comma_Entry 1 0 x) = (n,t,out)"
+    by (cases "comma_round_close r (Comma_Entry 1 0 x)") auto
+  have "out = result" using chart comma_summary_chart_control_refines[of r "Comma_Entry 1 0 x"]
+    by (simp only: close prod.sel)
+  then show ?thesis by (simp only: comma_decade_control.simps close prod.case)
+qed
+
 ML \<open>
   val guarded = @{thms comma_crt_weaken_box comma_crt_choose_box comma_crt_choose_on_edge comma_crt_guarded_join comma_crt_guarded_join_list
     comma_crt_full_clock_box
     comma_crt_next_clock_shift comma_crt_next_axis comma_crt_next_box
     comma_crt_summary_stop_region comma_crt_summary_cross_region
     comma_crt_source_move comma_crt_source_entry comma_crt_source_entry_box comma_crt_source_near comma_crt_near_increment_exact
-    comma_crt_chart_projection_certificate comma_crt_chart_certificate_root};
+    comma_crt_chart_projection_certificate comma_crt_chart_certificate_root comma_crt_chart_readout};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "guarded CRT decision and output transport" guarded;
 \<close>

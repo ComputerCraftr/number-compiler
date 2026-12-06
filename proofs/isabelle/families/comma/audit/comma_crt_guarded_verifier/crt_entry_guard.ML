@@ -25,9 +25,29 @@ struct
 
   (* `period` and `p` are source-issued inputs, not authority. The closed
      arithmetic goal below proves their exact relation before any join. *)
-  fun prepare ctxt = #powers (Comma_Entry_Arithmetic.build ctxt)
+  val prepare = Comma_Entry_Arithmetic.build
 
-  fun issue ctxt powers p period masks expected =
+  fun power_context ctxt powers =
+    ctxt |> fold Simplifier.del_simp @{thms eval_mod_exp eval_mod_exp_aux}
+      |> Simplifier.add_simps (powers @ @{thms comma_crt_entry_selector_def
+        comma_short_period_def comma_cyclotomic_phase_def comma_crt_record_axes
+        comma_crt_axis_def})
+
+  fun anchor masks =
+    let
+      val _ = Cofactor.guard masks
+      val coordinates = map2 (fn domain => fn mask => nat (hd (bits domain mask))) domains masks
+    in HOLogic.mk_tuple coordinates end
+
+  fun closed_read ctxt powers displacement masks =
+    let
+      val t = @{term comma_crt_entry_selector} $ nat displacement $
+        (@{term comma_crt_clock_record} $ anchor masks) $ nat 0
+      val eq = Simplifier.rewrite (power_context ctxt powers) (Thm.cterm_of ctxt t)
+    in snd (HOLogic.dest_number (Thm.term_of (Thm.rhs_of eq))) end
+
+  fun issue ctxt (prepared: {cycle_lengths: thm list, periods: thm list,
+        short_periods: thm list, powers: thm list}) p period masks expected =
     let
       val axes = relevant period
       val _ = if p > 0 andalso expected >= 0 andalso expected < p then ()
@@ -56,16 +76,12 @@ struct
         (HOLogic.mk_Trueprop (HOLogic.mk_eq (@{term comma_short_period} $ source,nat period)))
         (fn {context,...} => SOLVED' (simp_tac (context |>
           Simplifier.add_simps @{thms comma_short_period_def})) 1)
-      fun tuple [a,b,c,d] = HOLogic.mk_prod (nat a,HOLogic.mk_prod (nat b,
-            HOLogic.mk_prod (nat c,nat d)))
-        | tuple _ = error "Entry selector needs four coordinates"
       fun leaf current =
         let
-          val anchor = tuple (map (hd o snd) (map2 (fn domain => fn mask =>
-            (domain,bits domain mask)) domains current))
+          val sample_clock = anchor current
           val anchor_read = @{term comma_crt_entry_selector} $ source $
-            (@{term comma_crt_clock_record} $ anchor) $ nat 0
-          val inputs = [("P",source),("c",clock),("d",anchor),("shift",nat 0)]
+            (@{term comma_crt_clock_record} $ sample_clock) $ nat 0
+          val inputs = [("P",source),("c",clock),("d",sample_clock),("shift",nat 0)]
           val congruence = Drule.infer_instantiate ctxt
             (map (fn (name,t) => ((name,0),Thm.cterm_of ctxt t)) inputs)
             @{thm comma_crt_tuple_selector_projected_cong}
@@ -97,7 +113,7 @@ struct
             let
               val value = hd (bits (nth domains axis) (nth current axis))
               val goal = HOLogic.mk_Trueprop (HOLogic.mk_eq
-                (@{term comma_crt_axis} $ anchor $ nat axis,nat value))
+                (@{term comma_crt_axis} $ sample_clock $ nat axis,nat value))
             in Goal.prove ctxt [] [] goal (fn {context,...} =>
               simp_tac (context |> Simplifier.add_simps @{thms comma_crt_axis_def}) 1) end
           val anchor_facts = map anchor_coordinate axes
@@ -108,22 +124,27 @@ struct
                 SOME (first,rest) => Seq.cons first rest
               | NONE => error ("CRT Entry failed to check " ^ label ^ ": " ^
                   Syntax.string_of_term context (Thm.term_of (Thm.cprem_of state 1))))
-            val power = context
-              |> fold Simplifier.del_simp @{thms eval_mod_exp eval_mod_exp_aux}
-              |> Simplifier.add_simps (powers @ @{thms comma_crt_entry_selector_def
-                comma_short_period_def comma_cyclotomic_phase_def comma_crt_record_axes
-                comma_crt_axis_def})
+            fun simplify_guard rules i state =
+              (case Seq.pull (simp_tac rules i state) of
+                SOME (result,_) =>
+                  if Thm.nprems_of result < Thm.nprems_of state then Seq.single result
+                  else error ("CRT unresolved source guard: " ^
+                    Syntax.string_of_term context (Thm.term_of (Thm.cprem_of result i)))
+              | NONE => Seq.empty)
+            val numerals = put_simpset HOL_basic_ss context |>
+              Simplifier.add_simps @{thms One_nat_def id_apply}
+            val coordinates = map (Simplifier.full_simplify numerals)
+              (@{thms comma_crt_selector_clock_axes} @ anchor_facts @
+                map (fn fact => fact OF prems) facts)
+            val selectors = context |> Simplifier.add_simps
+              (@{thms comma_short_period_def comma_crt_selector_agrees_def} @ coordinates)
+            val power = power_context context (#powers prepared)
           in
             checkpoint "the chosen representative" (resolve_tac context [trans] 1) THEN
             checkpoint "the source selector congruence" (resolve_tac context [congruence] 1) THEN
             checkpoint "the local order" (SOLVED' (simp_tac arithmetic) 1) THEN
             checkpoint "the relevant coordinate guards"
-              (SOLVED' (simp_tac (context |> Simplifier.add_simps
-                (@{thms comma_short_period_def comma_crt_selector_clock_axes
-                   comma_crt_selector_agrees_def id_apply} @ anchor_facts @
-                   map (fn fact => Simplifier.full_simplify
-                     (put_simpset HOL_basic_ss context |> Simplifier.add_simps @{thms id_apply})
-                     (fact OF prems)) facts))) 1) THEN
+              (simplify_guard selectors 1) THEN
             checkpoint "the closed power residue" (SOLVED' (simp_tac power) 1)
           end)
         end
