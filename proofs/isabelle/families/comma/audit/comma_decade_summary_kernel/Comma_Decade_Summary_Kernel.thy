@@ -1,6 +1,6 @@
 theory Comma_Decade_Summary_Kernel
   imports Comma_Decade_Orbit.Comma_Decade_Orbit_Quotient
-    Comma_Decade_Summary_Semantic.Comma_Decade_Summary_Semantic
+    Comma_Semantic_Boundary.Comma_Semantic_Boundary
     Comma_Decade_Terminal_Data.Comma_Decade_Terminal_Data
 begin
 
@@ -138,14 +138,14 @@ text \<open>The exact candidate adapter is independent of how its checked
 summary is issued.  The complete table audit is a separate optional gate.\<close>
 
 lemma comma_summary_candidate_boundary_from_check:
-  assumes checked: "comma_decade_summary_checked comma_decade_rank_candidate_on_valid
+  assumes checked: "comma_semantic_summary_checked comma_decade_rank_candidate_on_valid
       comma_decade_terminal_candidate_on_valid"
     and valid: "comma_boundary_valid q"
   obtains outcome where
-    "comma_fast_total_boundary comma_decade_rank_candidate_on_valid
+    "comma_semantic_total_boundary comma_decade_rank_candidate_on_valid
       comma_decade_terminal_candidate_on_valid q = Some outcome"
     "comma_boundary_summary_semantics q outcome"
-  by (rule comma_fast_total_boundary_semantic[OF checked valid that])
+  by (rule comma_semantic_total_boundary_checked[OF checked valid that])
 
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles

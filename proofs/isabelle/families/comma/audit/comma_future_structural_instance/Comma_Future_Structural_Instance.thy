@@ -53,7 +53,7 @@ local_setup \<open>fn lthy =>
 lemma comma_legacy_candidate_semantic_summary:
   "comma_semantic_summary_checked comma_decade_rank_candidate_on_valid
     comma_decade_terminal_candidate_on_valid"
-  by (rule comma_legacy_summary_semantic_checked[OF comma_decade_summary_candidate_checked])
+  by (rule comma_checked_summary_to_semantic[OF comma_decade_summary_candidate_checked])
 
 theorem comma_future_structural_candidate_checked:
   "comma_future_structural_witness comma_rank_candidate_on_valid"

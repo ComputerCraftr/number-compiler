@@ -838,7 +838,8 @@ def test_direct_summary_semantics_does_not_depend_on_fuel_or_concrete_tables(
     )
     assert "Comma_Decade_Summary_Transport" not in sessions
     kernel = session_ancestors(sessions, "Comma_Decade_Summary_Kernel")
-    assert "Comma_Decade_Summary_Semantic" in kernel
+    assert "Comma_Semantic_Boundary" in kernel
+    assert "Comma_Decade_Summary_Semantic" not in kernel
     assert "Comma_Total_Macro" not in kernel
     # Native19 consumes the family-independent decimal split laws directly,
     # without acquiring comma trajectory or future-certificate dependencies.

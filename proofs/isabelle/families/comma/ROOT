@@ -211,7 +211,7 @@ session Comma_Decade_Terminal_Data in "audit/comma_decade_terminal_data" = Comma
     Comma_Decade_Terminal_Data
 session Comma_Decade_Summary_Kernel in "audit/comma_decade_summary_kernel" = Comma_Decade_Orbit +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Decade_Summary_Semantic Comma_Decade_Terminal_Data
+  sessions Comma_Semantic_Boundary Comma_Decade_Terminal_Data
   theories
     Comma_Decade_Summary_Kernel
 session Comma_Representative_Summary in "audit/comma_representative_summary_generic" = Comma_Decade_Orbit +

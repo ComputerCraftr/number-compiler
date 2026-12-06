@@ -9,17 +9,6 @@ registered.  Its premises are the old checked candidate and its conclusion
 is consumed only by that audit instance.
 \<close>
 
-lemma comma_legacy_summary_semantic_checked:
-  assumes checked: "comma_decade_summary_checked height terminal"
-  shows "comma_semantic_summary_checked height terminal"
-proof (unfold comma_semantic_summary_checked_def, intro allI impI)
-  fix s assume admitted: "comma_decade_admitted s"
-  have fast: "comma_fast_decade_summary_step height terminal s"
-    by (rule comma_decade_summary_row[OF checked admitted])
-  show "comma_decade_summary_step height terminal s"
-    by (rule comma_fast_decade_summary_step_to_canonical[OF admitted fast])
-qed
-
 lemma comma_legacy_boundary_semantic_eq:
   "comma_semantic_total_boundary height terminal q = comma_fast_total_boundary height terminal q"
 proof (cases "comma_boundary_valid q")
@@ -45,7 +34,7 @@ lemma comma_legacy_case_one: "(case (1::nat) of 0 \<Rightarrow> a | Suc n \<Righ
   by simp
 
 ML \<open>
-  val checked = @{thms comma_legacy_summary_semantic_checked comma_legacy_boundary_semantic_eq comma_legacy_case_one};
+  val checked = @{thms comma_legacy_boundary_semantic_eq comma_legacy_case_one};
   val _ = if null (Thm_Deps.all_oracles checked) andalso
       not (Thm_Deps.has_skip_proof checked) then ()
     else error "Legacy structural audit depends on an untrusted proof";

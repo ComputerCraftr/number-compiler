@@ -110,6 +110,20 @@ definition comma_semantic_summary_checked ::
     (\<forall>s. comma_decade_admitted s \<longrightarrow>
       comma_decade_summary_step height terminal s)"
 
+text \<open>This compatibility conversion concerns an independently checked
+legacy rectangle.  Its fast-control refinement is not native source authority.\<close>
+
+lemma comma_checked_summary_to_semantic:
+  assumes checked: "comma_decade_summary_checked height terminal"
+  shows "comma_semantic_summary_checked height terminal"
+proof (unfold comma_semantic_summary_checked_def, intro allI impI)
+  fix s assume admitted: "comma_decade_admitted s"
+  have fast: "comma_fast_decade_summary_step height terminal s"
+    by (rule comma_decade_summary_row[OF checked admitted])
+  show "comma_decade_summary_step height terminal s"
+    by (rule comma_fast_decade_summary_step_to_canonical[OF admitted fast])
+qed
+
 definition comma_semantic_total_boundary ::
   "(comma_decade_state \<Rightarrow> nat) \<Rightarrow>
     (comma_decade_state \<Rightarrow> comma_decade_terminal) \<Rightarrow>
@@ -164,6 +178,60 @@ proof -
     using comma_semantic_summary_resume[OF checked resume]
     by (simp add: comma_semantic_round_outcome_def)
   then show ?thesis using valid by (simp add: comma_boundary_summary_semantics_iff)
+qed
+
+theorem comma_semantic_total_boundary_defined:
+  assumes valid: "comma_boundary_valid q"
+  obtains outcome where "comma_semantic_total_boundary height terminal q = Some outcome"
+proof -
+  obtain kind a r where q: "q=(kind,a,r)" by (cases q) auto
+  let ?source = "comma_finite_initial q"
+  have admitted: "comma_round_admitted ?source"
+    and delta: "comma_round_delta ?source=0"
+    using valid by (cases kind; auto simp: q comma_boundary_valid_def comma_finite_initial_def)+
+  obtain n t event where close: "comma_round_close r ?source=(n,t,event)"
+    by (cases "comma_round_close r ?source") auto
+  have not_invalid: "event\<noteq>Comma_Round_Invalid"
+    by (rule comma_round_close_admitted(2)[OF close admitted])
+  show thesis
+  proof (cases event)
+    case (Comma_Round_Fork b d)
+    have computed: "comma_semantic_total_boundary height terminal q = Some (Comma_Fork_At b d)"
+      using valid close Comma_Round_Fork by (simp add: comma_semantic_total_boundary_def q)
+    show thesis by (rule that[OF computed])
+  next
+    case (Comma_Round_Landmine d)
+    have computed: "comma_semantic_total_boundary height terminal q = Some (Comma_Landmine_At d)"
+      using valid close Comma_Round_Landmine by (simp add: comma_semantic_total_boundary_def q)
+    show thesis by (rule that[OF computed])
+  next
+    case (Comma_Round_Cross target)
+    obtain x where x: "x\<le>90" "target=Comma_Entry 1 1 x"
+      using comma_round_close_crossing_phase[of r ?source n t target]
+        close Comma_Round_Cross admitted delta by auto
+    let ?s = "Comma_Decade ((r+1) mod 924) x"
+    let ?outcome = "comma_summary_outcome (height ?s+1) (terminal ?s)"
+    have computed: "comma_semantic_total_boundary height terminal q = Some ?outcome"
+      using valid close Comma_Round_Cross x
+      by (simp add: comma_semantic_total_boundary_def q Let_def)
+    show thesis by (rule that[OF computed])
+  next
+    case Comma_Round_Invalid
+    then show thesis using not_invalid by contradiction
+  qed
+qed
+
+theorem comma_semantic_total_boundary_checked:
+  assumes checked: "comma_semantic_summary_checked height terminal"
+    and valid: "comma_boundary_valid q"
+  obtains outcome where
+    "comma_semantic_total_boundary height terminal q = Some outcome"
+    "comma_boundary_summary_semantics q outcome"
+proof -
+  obtain outcome where computed:
+    "comma_semantic_total_boundary height terminal q = Some outcome"
+    by (rule comma_semantic_total_boundary_defined[OF valid]) blast
+  show thesis by (rule that[OF computed comma_semantic_total_boundary_refines[OF checked computed]])
 qed
 
 text \<open>
@@ -428,9 +496,17 @@ ML \<open>
     @{thms comma_decade_exact_summary_unique comma_semantic_resume_unique
       comma_semantic_round_outcome_unique comma_semantic_macro_unique
       comma_semantic_round_source_weight comma_semantic_total_boundary_refines
+      comma_semantic_total_boundary_defined comma_semantic_total_boundary_checked
       comma_semantic_weighted_round_first_prefix comma_semantic_weighted_macro_outcome
       comma_semantic_weighted_macro_unique comma_semantic_weighted_round_terminal
       comma_decade_exact_summary_weighted comma_semantic_macro_has_weight};
+\<close>
+
+ML \<open>
+  val checked = @{thms comma_checked_summary_to_semantic};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+      not (Thm_Deps.has_skip_proof checked) then ()
+    else error "Checked-summary compatibility uses an untrusted proof";
 \<close>
 
 end
