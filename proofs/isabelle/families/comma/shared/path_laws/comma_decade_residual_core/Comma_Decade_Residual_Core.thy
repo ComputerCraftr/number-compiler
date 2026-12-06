@@ -176,16 +176,22 @@ text \<open>The induction consumes the local recurrence law directly. A domain
 classifier may prove that law symbolically; enumerating the source rectangle
 is only one optional way of establishing it. No rank premise is needed.\<close>
 
-theorem comma_decade_summary_recurrence_sound:
-  assumes recurrence: "\<And>s. comma_decade_admitted s \<Longrightarrow>
+theorem comma_decade_summary_recurrence_sound_on_region:
+  fixes region :: "comma_decade_state \<Rightarrow> bool"
+  assumes region_admitted: "\<And>s. region s \<Longrightarrow> comma_decade_admitted s"
+    and source_closed: "\<And>s t. region s \<Longrightarrow>
+      comma_decade_control s = Comma_Decade_Continue t \<Longrightarrow> region t"
+    and recurrence: "\<And>s. comma_decade_admitted s \<Longrightarrow> region s \<Longrightarrow>
       comma_decade_summary_step height terminal s"
-    and valid: "comma_decade_admitted s"
+    and source: "region s"
   shows "comma_decade_exact_summary s (height s) (terminal s)"
-  using valid
+  using source
 proof (induction "height s" arbitrary: s rule: less_induct)
   case less
+  have in_region: "region s" using less.prems .
+  have valid: "comma_decade_admitted s" by (rule region_admitted[OF in_region])
   have row: "comma_decade_summary_step height terminal s"
-    by (rule recurrence[OF less.prems])
+    by (rule recurrence[OF valid in_region])
   show ?case
   proof (cases "comma_decade_control s")
     case (Comma_Decade_Continue t)
@@ -193,8 +199,9 @@ proof (induction "height s" arbitrary: s rule: less_induct)
       using row by (simp_all add: comma_decade_summary_step_def
           comma_decade_summary_step_for_def Comma_Decade_Continue)
     have decrease: "height t<height s" using t by simp
+    have in_region_t: "region t" by (rule source_closed[OF in_region Comma_Decade_Continue])
     have ih: "comma_decade_exact_summary t (height t) (terminal t)"
-      by (rule less.hyps[OF decrease t(1)])
+      by (rule less.hyps[OF decrease in_region_t])
     show ?thesis using comma_decade_exact_summary.crossing[OF Comma_Decade_Continue ih] t by simp
   next
     case (Comma_Decade_Fork a d)
@@ -221,6 +228,33 @@ proof (induction "height s" arbitrary: s rule: less_induct)
     then show ?thesis using row
       by (simp add: comma_decade_summary_step_def comma_decade_summary_step_for_def)
   qed
+qed
+
+corollary comma_decade_summary_recurrence_sound:
+  assumes recurrence: "\<And>s. comma_decade_admitted s \<Longrightarrow>
+      comma_decade_summary_step height terminal s"
+    and valid: "comma_decade_admitted s"
+  shows "comma_decade_exact_summary s (height s) (terminal s)"
+proof -
+  have source_closed: "\<And>q t. comma_decade_admitted q \<Longrightarrow>
+      comma_decade_control q = Comma_Decade_Continue t \<Longrightarrow> comma_decade_admitted t"
+  proof -
+    fix q t
+    assume q_valid: "comma_decade_admitted q"
+      and continue: "comma_decade_control q = Comma_Decade_Continue t"
+    have row: "comma_decade_summary_step height terminal q"
+      by (rule recurrence[OF q_valid])
+    show "comma_decade_admitted t"
+      using row continue by (simp add: comma_decade_summary_step_def
+        comma_decade_summary_step_for_def)
+  qed
+  have recurrence_region: "\<And>q. comma_decade_admitted q \<Longrightarrow>
+      comma_decade_admitted q \<Longrightarrow>
+      comma_decade_summary_step height terminal q"
+    using recurrence by blast
+  show ?thesis
+    by (rule comma_decade_summary_recurrence_sound_on_region
+      [where region=comma_decade_admitted, OF _ source_closed recurrence_region valid]) simp
 qed
 
 theorem comma_fast_decade_summary_recurrence_sound:
@@ -692,8 +726,8 @@ proof -
 qed
 
 ML \<open>
-  val _ = if null (Thm_Deps.all_oracles
-    @{thms comma_decade_rectangle comma_decade_summary_recurrence_sound
+  val checked = @{thms comma_decade_rectangle
+      comma_decade_summary_recurrence_sound_on_region comma_decade_summary_recurrence_sound
       comma_decade_summary_checked_sound comma_decade_summary_checked_exact_height
       comma_decade_block_then_associative comma_decade_block_run_add
       comma_decade_block_square_refines comma_decade_block_power_stop
@@ -702,7 +736,9 @@ ML \<open>
       comma_decade_exact_summary_block_stop comma_decade_exact_summary_block_live
       comma_decade_exact_summary_block comma_decade_finishes_exact_summary
       comma_decade_checked_rank_residual comma_decade_checked_rank_B32
-      comma_residual_classifier_sound comma_residual_classifier_B32})
-    then () else error "Canonical decade residual core depends on an oracle";
+      comma_residual_classifier_sound comma_residual_classifier_B32};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+      not (Thm_Deps.has_skip_proof checked)
+    then () else error "Canonical decade residual core depends on an oracle or skipped proof";
 \<close>
 end

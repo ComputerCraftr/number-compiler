@@ -104,6 +104,13 @@ definition comma_summary_graph_step ::
          summary c x = (0, terminal)
      | Comma_Summary_Invalid \<Rightarrow> False)"
 
+definition comma_summary_graph_state_region ::
+  "(comma_summary_clock \<Rightarrow> nat \<Rightarrow> bool) \<Rightarrow>
+    comma_decade_state \<Rightarrow> bool" where
+  "comma_summary_graph_state_region region s =
+    (case s of Comma_Decade r x \<Rightarrow>
+      region (comma_summary_clock_of r) (comma_offset_representative x))"
+
 text \<open>The control producer composes local Entry and Near actions in
 physical chart order. It stops at the first reflected sector crossing or
 terminal event, retaining the exact fork label and chart offset. The ordinary
@@ -175,15 +182,19 @@ text \<open>The checker establishes a single graph recurrence for every clock
 valuation and representative, plus the source-derived local control equation.
 The theorem below then supplies the existing exact-summary consumer.\<close>
 
-theorem comma_summary_graph_recurrence:
+theorem comma_summary_graph_recurrence_on_region:
+  fixes region :: "comma_summary_clock \<Rightarrow> nat \<Rightarrow> bool"
   assumes control:
       "\<And>r x. r < 924 \<Longrightarrow> x \<in> set comma_offset_representatives \<Longrightarrow>
+        region (comma_summary_clock_of r) x \<Longrightarrow>
         control (comma_summary_clock_of r) x =
           comma_project_summary_control (comma_decade_control (Comma_Decade r x))"
     and recurrence:
       "\<And>c x. comma_summary_clock_admitted c \<Longrightarrow>
         x \<in> set comma_offset_representatives \<Longrightarrow>
+        region c x \<Longrightarrow>
         comma_summary_graph_step control summary c x"
+    and in_region: "comma_summary_graph_state_region region s"
     and admitted: "comma_decade_admitted s"
   shows "comma_decade_summary_step (comma_graph_summary_height summary)
     (comma_graph_summary_terminal summary) s"
@@ -194,14 +205,16 @@ proof -
   have y: "?y \<in> set comma_offset_representatives"
     by (rule comma_offset_representative_in_list)
   have y_bound: "?y \<le> 90" by (rule comma_offset_representative_admitted(1))
+  have in_region_y: "region (comma_summary_clock_of r) ?y"
+    using in_region by (simp add: state comma_summary_graph_state_region_def)
   have equal_control: "comma_decade_control (Comma_Decade r x) =
       comma_decade_control (Comma_Decade r ?y)"
     by (rule comma_decade_control_orbit_representative[OF bounds(2)])
   have graph: "comma_summary_graph_step control summary (comma_summary_clock_of r) ?y"
-    by (rule recurrence[OF comma_summary_clock_of_admitted y])
+    by (rule recurrence[OF comma_summary_clock_of_admitted y in_region_y])
   have matching: "control (comma_summary_clock_of r) ?y =
       comma_project_summary_control (comma_decade_control (Comma_Decade r ?y))"
-    by (rule control[OF bounds(1) y])
+    by (rule control[OF bounds(1) y in_region_y])
   have valid: "comma_decade_admitted (Comma_Decade r x)"
     using bounds by simp
   have helix: "\<And>r' x'. comma_decade_control (Comma_Decade r x) =
@@ -222,6 +235,35 @@ proof -
         split: comma_decade_state.splits nat.splits)
 qed
 
+theorem comma_summary_graph_recurrence:
+  assumes control:
+      "\<And>r x. r < 924 \<Longrightarrow> x \<in> set comma_offset_representatives \<Longrightarrow>
+        control (comma_summary_clock_of r) x =
+          comma_project_summary_control (comma_decade_control (Comma_Decade r x))"
+    and recurrence:
+      "\<And>c x. comma_summary_clock_admitted c \<Longrightarrow>
+        x \<in> set comma_offset_representatives \<Longrightarrow>
+        comma_summary_graph_step control summary c x"
+    and admitted: "comma_decade_admitted s"
+  shows "comma_decade_summary_step (comma_graph_summary_height summary)
+    (comma_graph_summary_terminal summary) s"
+proof -
+  have control_region:
+    "\<And>r x. r < 924 \<Longrightarrow> x \<in> set comma_offset_representatives \<Longrightarrow>
+      (\<lambda>_ _. True) (comma_summary_clock_of r) x \<Longrightarrow>
+      control (comma_summary_clock_of r) x =
+        comma_project_summary_control (comma_decade_control (Comma_Decade r x))"
+    by (rule control) simp
+  have recurrence_region:
+    "\<And>c x. comma_summary_clock_admitted c \<Longrightarrow>
+      x \<in> set comma_offset_representatives \<Longrightarrow>
+      (\<lambda>_ _. True) c x \<Longrightarrow> comma_summary_graph_step control summary c x"
+    by (rule recurrence) simp
+  show ?thesis
+    by (rule comma_summary_graph_recurrence_on_region
+      [where region="\<lambda>_ _. True", OF control_region recurrence_region _ admitted]) simp
+qed
+
 theorem comma_summary_graph_exact:
   assumes "\<And>r x. r < 924 \<Longrightarrow> x \<in> set comma_offset_representatives \<Longrightarrow>
         control (comma_summary_clock_of r) x =
@@ -240,8 +282,8 @@ ML \<open>
   val checked = @{thms comma_summary_clock_of_admitted comma_summary_clock_succ
     comma_summary_clock_924 comma_summary_clock_next_exact comma_summary_clock_advance
     comma_offset_representative_in_list comma_summary_chart_control_refines
-    comma_summary_chart_decade_control_exact comma_summary_graph_recurrence
-    comma_summary_graph_exact};
+    comma_summary_chart_decade_control_exact comma_summary_graph_recurrence_on_region
+    comma_summary_graph_recurrence comma_summary_graph_exact};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "CRT chart and summary certificate" checked;
 \<close>

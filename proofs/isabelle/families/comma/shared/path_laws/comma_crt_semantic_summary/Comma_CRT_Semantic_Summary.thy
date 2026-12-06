@@ -8,6 +8,141 @@ ordered terminal to the semantic boundary consumer.  The hypotheses require
 source control and recurrence over the same graph; they are not certificates
 that a particular graph has been issued.\<close>
 
+definition comma_crt_summary_state_region ::
+  "(comma_summary_clock \<Rightarrow> nat \<Rightarrow> bool) \<Rightarrow>
+    comma_decade_state \<Rightarrow> bool" where
+  "comma_crt_summary_state_region region s =
+    (case s of Comma_Decade r x \<Rightarrow>
+      comma_decade_admitted s \<and>
+      region (comma_summary_clock_of r) (comma_offset_representative x))"
+
+text \<open>This proposition describes a closed, source-restricted graph. Its
+control clause binds each admitted physical phase and canonical offset to the
+actual decade control. Its row clause carries both the exact crossing height
+and the full ordered terminal label. Its final clause requires every Cross
+receiver to remain in the same admitted region at the advanced CRT clock.
+The proposition is a conditional interface, not by itself a certificate that
+any concrete graph or source root has been checked.\<close>
+
+definition comma_crt_summary_region_checked ::
+  "(comma_summary_clock \<Rightarrow> nat \<Rightarrow> bool) \<Rightarrow>
+   (comma_summary_clock \<Rightarrow> nat \<Rightarrow> comma_summary_control) \<Rightarrow>
+   (comma_summary_clock \<Rightarrow> nat \<Rightarrow> nat \<times> comma_decade_terminal) \<Rightarrow> bool"
+  where
+  "comma_crt_summary_region_checked region control summary \<longleftrightarrow>
+    (\<forall>r x. r < 924 \<longrightarrow> x \<in> set comma_offset_representatives \<longrightarrow>
+      region (comma_summary_clock_of r) x \<longrightarrow>
+      control (comma_summary_clock_of r) x =
+        comma_project_summary_control (comma_decade_control (Comma_Decade r x))) \<and>
+    (\<forall>c x. comma_summary_clock_admitted c \<longrightarrow>
+      x \<in> set comma_offset_representatives \<longrightarrow> region c x \<longrightarrow>
+      comma_summary_graph_step control summary c x) \<and>
+    (\<forall>c x y. comma_summary_clock_admitted c \<longrightarrow>
+      x \<in> set comma_offset_representatives \<longrightarrow> region c x \<longrightarrow>
+      control c x = Comma_Summary_Cross y \<longrightarrow>
+      region (comma_summary_clock_next c) y)"
+
+lemma comma_crt_summary_region_continue_closed:
+  assumes checked: "comma_crt_summary_region_checked region control summary"
+    and source: "comma_crt_summary_state_region region s"
+    and continued: "comma_decade_control s = Comma_Decade_Continue t"
+  shows "comma_crt_summary_state_region region t"
+proof -
+  obtain r x where state: "s = Comma_Decade r x" by (cases s) auto
+  obtain r' x' where target: "t = Comma_Decade r' x'" by (cases t) auto
+  have admitted: "comma_decade_admitted (Comma_Decade r x)"
+    using source by (simp add: state comma_crt_summary_state_region_def)
+  have phase_bound: "r < 924" and offset_bound: "x \<le> 90"
+    using admitted by (simp_all add: comma_decade_admitted.simps)
+  let ?y = "comma_offset_representative x"
+  have representative: "?y \<in> set comma_offset_representatives"
+    by (rule comma_offset_representative_in_list)
+  have canonical_region: "region (comma_summary_clock_of r) ?y"
+    using source by (simp add: state comma_crt_summary_state_region_def)
+  have orbit:
+    "comma_decade_control (Comma_Decade r x) =
+      comma_decade_control (Comma_Decade r ?y)"
+    by (rule comma_decade_control_orbit_representative[OF offset_bound])
+  have source_control:
+    "comma_decade_control (Comma_Decade r ?y) =
+      Comma_Decade_Continue (Comma_Decade r' x')"
+    using orbit continued state target by simp
+  have physical_control:
+    "comma_project_summary_control (comma_decade_control (Comma_Decade r ?y)) =
+      Comma_Summary_Cross (comma_offset_representative x')"
+    using source_control by simp
+  have control_ok:
+    "control (comma_summary_clock_of r) ?y =
+      comma_project_summary_control (comma_decade_control (Comma_Decade r ?y))"
+    using checked phase_bound representative canonical_region
+    by (auto simp: comma_crt_summary_region_checked_def)
+  have selected:
+    "control (comma_summary_clock_of r) ?y =
+      Comma_Summary_Cross (comma_offset_representative x')"
+    using control_ok physical_control by simp
+  have target_region:
+    "region (comma_summary_clock_next (comma_summary_clock_of r))
+      (comma_offset_representative x')"
+    using checked phase_bound representative canonical_region selected
+    by (auto simp: comma_crt_summary_region_checked_def)
+  have helix: "r' = (r + 1) mod 924" "x' \<le> 90"
+    using comma_decade_continue_helix[OF admitted] continued state target by blast+
+  have next_clock: "comma_summary_clock_next (comma_summary_clock_of r) =
+      comma_summary_clock_of r'"
+    using helix(1) by (simp add: comma_summary_clock_next_exact)
+  show ?thesis
+    using target_region helix(2) next_clock target
+    by (simp add: comma_crt_summary_state_region_def comma_decade_admitted.simps)
+qed
+
+theorem comma_crt_graph_recurrence_on_region:
+  assumes checked: "comma_crt_summary_region_checked region control summary"
+    and source: "comma_crt_summary_state_region region s"
+  shows "comma_decade_summary_step (comma_graph_summary_height summary)
+    (comma_graph_summary_terminal summary) s"
+proof -
+  have admitted: "comma_decade_admitted s"
+    using source by (simp add: comma_crt_summary_state_region_def split: comma_decade_state.splits)
+  have in_region: "comma_summary_graph_state_region region s"
+    using source by (simp add: comma_crt_summary_state_region_def
+      comma_summary_graph_state_region_def split: comma_decade_state.splits)
+  have control:
+    "\<And>r x. r < 924 \<Longrightarrow> x \<in> set comma_offset_representatives \<Longrightarrow>
+      region (comma_summary_clock_of r) x \<Longrightarrow>
+      control (comma_summary_clock_of r) x =
+        comma_project_summary_control (comma_decade_control (Comma_Decade r x))"
+    using checked by (auto simp: comma_crt_summary_region_checked_def)
+  have recurrence:
+    "\<And>c x. comma_summary_clock_admitted c \<Longrightarrow>
+      x \<in> set comma_offset_representatives \<Longrightarrow>
+      region c x \<Longrightarrow> comma_summary_graph_step control summary c x"
+    using checked by (auto simp: comma_crt_summary_region_checked_def)
+  show ?thesis by (rule comma_summary_graph_recurrence_on_region
+    [OF control recurrence in_region admitted])
+qed
+
+theorem comma_crt_graph_exact_summary_on_region:
+  assumes checked: "comma_crt_summary_region_checked region control summary"
+    and source: "comma_crt_summary_state_region region s"
+  shows "comma_decade_exact_summary s
+    (comma_graph_summary_height summary s) (comma_graph_summary_terminal summary s)"
+proof (rule comma_decade_summary_recurrence_sound_on_region
+    [where region="comma_crt_summary_state_region region"])
+  show "\<And>q. comma_crt_summary_state_region region q \<Longrightarrow>
+      comma_decade_admitted q"
+    by (auto simp: comma_crt_summary_state_region_def split: comma_decade_state.splits)
+  show "\<And>q t. comma_crt_summary_state_region region q \<Longrightarrow>
+      comma_decade_control q = Comma_Decade_Continue t \<Longrightarrow>
+      comma_crt_summary_state_region region t"
+    by (rule comma_crt_summary_region_continue_closed[OF checked])
+  show "\<And>q. comma_decade_admitted q \<Longrightarrow>
+      comma_crt_summary_state_region region q \<Longrightarrow>
+      comma_decade_summary_step (comma_graph_summary_height summary)
+        (comma_graph_summary_terminal summary) q"
+    by (rule comma_crt_graph_recurrence_on_region[OF checked])
+  show "comma_crt_summary_state_region region s" by (rule source)
+qed
+
 theorem comma_crt_graph_semantic_summary_checked:
   assumes control:
       "\<And>r x. r < 924 \<Longrightarrow> x \<in> set comma_offset_representatives \<Longrightarrow>
@@ -37,11 +172,17 @@ theorem comma_crt_graph_exact_summary:
   by (rule comma_summary_graph_exact[OF control recurrence admitted])
 
 ML \<open>
+  val checked = @{thms comma_crt_summary_region_continue_closed
+    comma_crt_graph_recurrence_on_region comma_crt_graph_exact_summary_on_region
+    comma_crt_graph_semantic_summary_checked comma_crt_graph_exact_summary};
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context}
     "CRT semantic summary fuel and legacy dependencies"
     (Comma_Proof_Dependency_Audit.native_paths @
       Comma_Proof_Dependency_Audit.symbolic_release_paths)
-    @{thms comma_crt_graph_semantic_summary_checked comma_crt_graph_exact_summary};
+    checked;
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+      not (Thm_Deps.has_skip_proof checked)
+    then () else error "CRT region summary proof depends on an oracle or skipped proof";
 \<close>
 
 end
