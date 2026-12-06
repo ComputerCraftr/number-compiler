@@ -48,6 +48,20 @@ next
   qed
 qed
 
+lemma comma_crt_choose_covered:
+  assumes guard: "c \<in> comma_crt_box masks" and axis: "axis < 4"
+    and cover: "\<Union>(fst ` set edges) = masks ! axis"
+    and children: "list_all (\<lambda>entry. snd entry c \<noteq> None) edges"
+  shows "comma_crt_choose axis edges c \<noteq> None"
+proof -
+  have "comma_crt_axis c axis \<in> masks ! axis"
+    using guard axis by (auto simp: comma_crt_box_def)
+  then have "\<exists>(m,f)\<in>set edges. comma_crt_axis c axis \<in> m"
+    using cover by force
+  with children show ?thesis
+    by (induction edges) (auto split: prod.splits)
+qed
+
 lemma comma_crt_weaken_box:
   assumes "c \<in> comma_crt_box narrow" "length wide = 4"
     and wider: "\<forall>i<4. narrow ! i \<subseteq> wide ! i"
@@ -164,6 +178,17 @@ lemma comma_crt_full_clock_box:
   "comma_crt_box [{..<4}, {..<3}, {..<7}, {..<11}] = Collect comma_summary_clock_admitted"
   by (auto simp: comma_crt_box_def comma_crt_all_four comma_crt_axis_def
     comma_summary_clock_admitted_def split: prod.splits)
+
+lemma comma_crt_full_box_admitted:
+  "c \<in> comma_crt_box [{0,1,2,3}, {0,1,2}, {0,1,2,3,4,5,6},
+      {0,1,2,3,4,5,6,7,8,9,10}] \<longleftrightarrow> comma_summary_clock_admitted c"
+proof -
+  have ports: "({..<4} :: nat set) = {0,1,2,3}" "({..<3} :: nat set) = {0,1,2}"
+    "({..<7} :: nat set) = {0,1,2,3,4,5,6}"
+    "({..<11} :: nat set) = {0,1,2,3,4,5,6,7,8,9,10}"
+    by (auto; arith)+
+  show ?thesis by (simp only: ports[symmetric] comma_crt_full_clock_box mem_Collect_eq)
+qed
 
 lemma comma_crt_next_clock_shift:
   "comma_crt_shifted_clock 1 c = comma_summary_clock_next c"
@@ -417,7 +442,10 @@ lemma comma_crt_range_lift:
   using assms by blast
 
 ML \<open>
-  val guarded = @{thms comma_crt_range_lift comma_crt_weaken_box comma_crt_choose_box comma_crt_choose_on_edge comma_crt_choose_on_lane comma_crt_box_lane comma_crt_box_lane_into comma_crt_next_lane comma_crt_guarded_join comma_crt_guarded_join_list
+  val guarded = @{thms comma_crt_range_lift comma_crt_choose_covered comma_crt_full_box_admitted
+    comma_crt_weaken_box comma_crt_choose_box comma_crt_choose_on_edge comma_crt_choose_on_lane
+    comma_crt_box_lane comma_crt_box_lane_into comma_crt_next_lane
+    comma_crt_guarded_join comma_crt_guarded_join_list
     comma_crt_full_clock_box
     comma_crt_next_clock_shift comma_crt_next_axis comma_crt_next_box
     comma_crt_summary_stop_region comma_crt_summary_cross_region

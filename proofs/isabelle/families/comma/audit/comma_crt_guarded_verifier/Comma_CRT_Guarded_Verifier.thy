@@ -4,6 +4,7 @@ begin
 
 ML_file "crt_proposal.ML"
 ML_file "crt_guarded_cofactor.ML"
+ML_file "crt_reader_coverage.ML"
 ML_file "crt_summary_compare.ML"
 ML_file "crt_source_chart_check.ML"
 ML_file "crt_entry_guard.ML"
@@ -99,8 +100,25 @@ local_setup \<open>fn lthy =>
       else error "A common receiving proof was issued again under a discharged coordinate"
     val _ = (case Exn.capture (compare 10) 12 of Exn.Exn (ERROR _) => ()
       | _ => error "CRT summary comparison lost the receiving terminal")
+    val covered = Comma_CRT_Reader_Coverage.make ctxt compare_arena 16 10
+    val _ = (case Thm.prems_of covered of
+      [premise] => if Term.head_of (HOLogic.dest_Trueprop premise) aconv
+        @{term comma_summary_clock_admitted}
+        then () else error "CRT reader coverage lost its admitted clock"
+      | _ => error "CRT reader coverage has an unexpected guard")
+    val _ = (case Exn.capture (Comma_CRT_Reader_Coverage.make ctxt compare_arena 2) 10 of
+      Exn.Exn (ERROR "CRT reader coverage exceeds its node budget") => ()
+      | _ => error "CRT reader coverage did not charge its reachable nodes")
+    val literal = get compare_arena 0
+    val wrong: node = {id=0,kind=Summary,shape= #shape literal,
+      read=Thm.cterm_of ctxt @{term "\<lambda>c :: comma_summary_clock.
+        None :: (nat \<times> comma_decade_terminal) option"},definition=NONE}
+    val missing = Inttab.update (0,wrong) compare_arena
+    val _ = (case Exn.capture (Comma_CRT_Reader_Coverage.make ctxt missing 16) 0 of
+      Exn.Exn (ERROR _) => ()
+      | _ => error "CRT reader coverage certified an absent payload")
     val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
-      "typed CRT proposals and guarded cofactors" (traces @ [cofactor,other,wrapped,joined,shifted_join])
+      "typed CRT proposals and guarded cofactors" (traces @ [cofactor,other,wrapped,joined,shifted_join,covered])
   in
     #2 (Local_Theory.note
       ((Binding.name "comma_crt_guarded_receiving_smoke", []), [wrapped,shifted_join]) lthy)
