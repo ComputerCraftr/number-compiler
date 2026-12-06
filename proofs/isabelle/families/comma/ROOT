@@ -142,7 +142,7 @@ session Comma_Sector_Mask_Audit in "audit/comma_sector_mask_audit" = Comma_Spars
     Comma_Sector_Mask_Constructor
 session Comma_Powered_Boundary in "audit/comma_powered_boundary" = Comma_Decade_Blocks +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Decade_Summary_Transport Comma_Semantic_Boundary
+  sessions Comma_Semantic_Boundary
   theories
     Comma_Powered_Boundary
 session Comma_Future_Check in "audit/comma_future_instance" = Comma_Total_Macro +

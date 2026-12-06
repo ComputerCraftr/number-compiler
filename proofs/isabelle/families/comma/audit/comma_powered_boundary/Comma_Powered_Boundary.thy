@@ -1,6 +1,5 @@
 theory Comma_Powered_Boundary
   imports Comma_Decade_Blocks.Comma_Decade_Blocks
-    Comma_Decade_Summary_Transport.Comma_Decade_Summary_Transport
     Comma_Semantic_Boundary.Comma_Semantic_Boundary
 begin
 
