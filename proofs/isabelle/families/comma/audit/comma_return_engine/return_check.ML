@@ -1,9 +1,5 @@
 structure Comma_Return_Check =
 struct
-  (* Sole owner of the checked 314-choice witness. *)
-  val nine_choices =
-    "01110011101100001100101111110000110010010000110101000100001110010110001100111000111111110010111001111100101111110000011000000001011111011111010111011111110110100110011000101100100111100011111000110111011001001000110101101110010010110001100001111101110001000101110000111111101010100001110010001111010111011111010110"
-
   (* The shared engine turns one admitted boundary into a checked macro and
      its complete ordered child list.  Both the selected return and local
      losing-branch certificates use this same arithmetic owner. *)
@@ -177,64 +173,4 @@ struct
        boundary_traces=fn () => map #2 (Termtab.dest (!boundaries))}
     end
 
-  fun check ctxt choices =
-    let
-      val _ = if size choices = 314 andalso
-          List.all (fn c => c = #"0" orelse c = #"1") (String.explode choices)
-        then () else error "Return witness must contain 314 binary choices"
-      val engine = make_engine ctxt
-      val boundary = #boundary engine
-      val arithmetic = #arithmetic engine
-      val certify = #certify engine
-      fun nat n = HOLogic.mk_number @{typ nat} n
-      fun number t = snd (HOLogic.dest_number t)
-      val q0 = @{term "(Comma_N,2,10)::comma_boundary_state"}
-      fun state kind a r = HOLogic.mk_prod (kind, HOLogic.mk_prod (nat a,nat r))
-      fun edge choice q =
-        let
-          val {valid,trace,defined,macro,outcome,...} = boundary q
-          val (constructor,args) = Term.strip_comb outcome
-          val _ = if constructor = @{term Comma_Round_Fork} then ()
-            else error "Candidate return chose a landmine"
-          val a = number (hd args)
-          val d = number (nth args 1)
-          val r = number (Thm.term_of (Thm.rhs_of
-            (Simplifier.rewrite arithmetic (Thm.cterm_of ctxt
-              (@{term "snd :: nat * nat => nat"} $
-                (@{term "snd :: comma_boundary_kind * (nat * nat) => nat * nat"} $ q))))))
-          val kind = if choice = #"0" then @{term Comma_N}
-            else if choice = #"1" then @{term Comma_Z}
-            else error "Invalid return choice"
-          val target = state kind a ((r+d) mod 924)
-          val rule = Drule.infer_instantiate ctxt
-            [(("kind",0),Thm.cterm_of ctxt kind)] @{thm comma_checked_return_edge}
-          (* Membership and the empty suffix are proved once in the generic
-             edge lemma; only the concrete target admission is simplified. *)
-          val result = (rule OF [valid,defined,macro])
-            |> Simplifier.full_simplify arithmetic |> certify
-        in (target,result) end
-      fun next choice (q,count,edges) =
-        let
-          val (target,proof) = edge choice q
-          val _ = if count mod 32 = 31 then
-            Comma_Fast_Kernel.report ("Return edges=" ^ Int.toString (count+1))
-            else ()
-        in (target,count+1,proof::edges) end
-      val (last,_,backwards) = fold next (String.explode choices) (q0,0,[])
-      val _ = if last aconv q0 then () else error "Candidate return does not close"
-      fun join left right = (@{thm comma_return_path_append} OF [left,right])
-        |> Simplifier.simplify arithmetic |> certify
-      fun reduce [theorem] = theorem
-        | reduce [] = error "Empty candidate return"
-        | reduce theorems =
-            let fun pairs (a::b::rest) = join a b :: pairs rest
-                  | pairs rest = rest
-            in reduce (pairs theorems) end
-      val result = reduce (rev backwards)
-      val expected = @{prop "comma_return_path 314 (Comma_N,2,10) (Comma_N,2,10) 924"}
-      val _ = if Thm.prop_of result aconv expected andalso Thm.nprems_of result=0
-          andalso null (Thm.hyps_of result) then ()
-        else error "Candidate return has wrong exact displacement or edge count"
-      val _ = Comma_Fast_Kernel.report ("Return check " ^ #report engine ())
-    in (certify result,#boundary_traces engine ()) end
 end

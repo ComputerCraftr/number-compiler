@@ -556,7 +556,7 @@ def test_header_rejects_unquoted_hyphens_and_keeps_quoted_symbols() -> None:
         "Comma_Source_Entry_Witness",
         "Comma_Decade_Residual_Core",
         "Comma_Decade_Blocks",
-        "Comma_Total_Macro",
+        "Comma_Semantic_Total_Macro",
         "Comma_Powered_Boundary",
     ],
 )
@@ -573,7 +573,7 @@ def test_weighted_comma_ancestry_excludes_legacy_execution(
     rank_free = target in {
         "Comma_Decade_Residual_Core",
         "Comma_Decade_Blocks",
-        "Comma_Total_Macro",
+        "Comma_Semantic_Total_Macro",
         "Comma_Powered_Boundary",
     }
     if rank_free:
@@ -602,6 +602,7 @@ def test_weighted_comma_ancestry_excludes_legacy_execution(
         "Comma_Round_Phase_Slice",
         "Comma_Decade_Residual_Core",
         "Comma_Decade_Blocks",
+        "Comma_Semantic_Total_Macro",
         "Comma_Powered_Boundary",
     }
     if source_owned:

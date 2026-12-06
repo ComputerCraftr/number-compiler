@@ -9,13 +9,19 @@ from tests.support.isabelle_proof_graph import RepositoryProofGraph, session_anc
 @pytest.mark.parametrize(
     ("target", "required"),
     [
-        ("Comma_Branch_Induction", {"Comma_Future_Check"}),
-        ("Comma_Return_Induction", {"Comma_Future_Literal"}),
+        ("Comma_Semantic_Branch_Induction", {"Comma_Semantic_Literal_Bridge"}),
+        (
+            "Comma_Return_Induction",
+            {"Comma_Semantic_Literal_Bridge", "Comma_Decade_Helix"},
+        ),
         (
             "Comma_Branch_Instance",
             {"Comma_Semantic_Branch_Z2"},
         ),
-        ("Comma_Branch_Period", {"Comma_Branch_Induction", "Comma_Return_Induction"}),
+        (
+            "Comma_Branch_Period",
+            {"Comma_Semantic_Branch_Induction", "Comma_Return_Induction"},
+        ),
         ("Comma_Selected_Return_Blocks", {"Comma_Branch_Period"}),
         (
             "Comma_Branch_Period_Instance",
@@ -36,8 +42,9 @@ def test_local_induction_does_not_require_global_rank_or_summary_instances(
     sessions = repository_proof_graph.sessions
     ancestors = session_ancestors(sessions, target)
     assert required <= ancestors
-    if target == "Comma_Return_Induction":
-        assert "Comma_Future_Check" not in ancestors
+    assert ancestors.isdisjoint(
+        {"Comma_Cylinder", "Comma_Total_Macro", "Comma_Future_Check"}
+    )
     assert ancestors.isdisjoint(
         {
             "Comma_Future_Rank_Data",
@@ -58,7 +65,13 @@ def test_concrete_return_consumes_checked_cycle_without_occurrence_replay(
     # it no longer runs the separate 314-occurrence return or branch checker.
     assert sessions["Comma_Branch_Period_Instance"].parent == "Comma_Return_Instance"
     assert sessions["Comma_Return_Instance"].parent == "Comma_Source_Cycle_Sibling"
-    assert "Comma_Branch_Period_Engine" not in sessions
+    assert {
+        "Comma_Branch_Period_Engine",
+        "Comma_Total_Macro",
+        "Comma_Future_Literal",
+        "Comma_Future_Check",
+        "Comma_Branch_Induction",
+    }.isdisjoint(sessions)
     concrete = session_ancestors(sessions, "Comma_Branch_Period_Instance")
     assert "Comma_Ordered_Cycle_Path" in concrete
     assert "Comma_Source_Entry_Release" not in concrete
@@ -108,7 +121,7 @@ def test_generic_return_and_selected_block_proofs_remain_registered(
         / "families/comma/audit/comma_branch_period/Comma_Branch_Period.thy"
     ).read_text(encoding="utf-8")
     assert "inductive comma_earliest_return_path" in generic_return
-    assert "comma_boundary_terminates" in generic_return
+    assert "comma_semantic_boundary_terminates" in generic_return
 
     selected_blocks = (
         index.ISABELLE / "families/comma/audit/comma_selected_return_blocks/"

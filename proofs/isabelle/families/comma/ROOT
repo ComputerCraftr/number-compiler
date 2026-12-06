@@ -83,11 +83,6 @@ session Comma_Weighted_Round in "audit/comma_weighted_round" = Comma_Weighted_Ru
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Weighted_Round
-session Comma_Total_Macro in "audit/comma_total_macro" = Comma_Decade_Residual_Core +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_Cylinder
-  theories
-    Comma_Total_Macro
 session Comma_Decade_Rank_Data in "audit/comma_decade_rank_data" = Comma_Decade_Totality +
   options [document = false, quick_and_dirty = false]
   theories
@@ -141,22 +136,6 @@ session Comma_Powered_Boundary in "audit/comma_powered_boundary" = Comma_Decade_
   sessions Comma_Semantic_Boundary
   theories
     Comma_Powered_Boundary
-session Comma_Future_Literal in "audit/comma_future_literal" = Comma_Total_Macro +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_Literal_Bridge Comma_Semantic_Literal_Bridge
-  theories
-    Comma_Fast_Future_Check
-    Comma_Future_Cycle_Check
-    Comma_Future_Literal_Bridge
-session Comma_Future_Check in "audit/comma_future_instance" = Comma_Future_Literal +
-  options [document = false, quick_and_dirty = false]
-  theories
-    Comma_Future_Losing_Lift
-    Comma_Future_Infinite_Lift
-session Comma_Branch_Induction in "audit/comma_branch_induction" = Comma_Future_Check +
-  options [quick_and_dirty = false]
-  theories
-    Comma_Branch_Induction
 session Comma_Return_Induction in "audit/comma_return_induction" = Comma_Semantic_Literal_Bridge +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Decade_Helix
