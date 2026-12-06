@@ -72,13 +72,14 @@ ML_file "crt_physical_fork_ports.ML"
 
 local_setup \<open>fn lthy =>
   let
-    val proofs = Comma_CRT_Physical_Fork_Ports.issue (Local_Theory.target_of lthy)
-  in #2 (Local_Theory.note ((Binding.name "comma_crt_n3_physical_ordered_class_images", []),
-    proofs) lthy) end
+    val (proofs,readers) = Comma_CRT_Physical_Fork_Ports.issue (Local_Theory.target_of lthy)
+    val (_,updated) = Local_Theory.note
+      ((Binding.name "comma_crt_n3_physical_ordered_class_images", []),proofs) lthy
+  in #2 (Local_Theory.note ((Binding.name "comma_crt_n3_exact_readers", []),readers) updated) end
 \<close>
 
 ML \<open>
-  val checked = @{thms comma_crt_n3_physical_ordered_class_images};
+  val checked = @{thms comma_crt_n3_physical_ordered_class_images comma_crt_n3_exact_readers};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "N3 physical ordered class binding" checked;
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)

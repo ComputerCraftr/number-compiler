@@ -87,6 +87,7 @@ struct
           val refusal = instantiate [("ordered_results",fst (equal_sides matches)),("n",n),("z",z)]
             @{thm comma_crt_physical_fork_refuses_swapped_image}
           val refused_swap = refusal OF [matches,distinct]
-        in [macro,children,matches,refused_swap] end
-    in maps one [(10,[4,2,8,1024],0),(25,[2,2,16,8],4)] end
+        in ([macro,children,matches,refused_swap],[projected,port (offset + 1),north,zero]) end
+      val pairs = map one [(10,[4,2,8,1024],0),(25,[2,2,16,8],4)]
+    in (maps fst pairs,maps snd pairs) end
 end
