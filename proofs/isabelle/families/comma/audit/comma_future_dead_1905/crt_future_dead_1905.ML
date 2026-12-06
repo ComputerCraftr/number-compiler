@@ -48,7 +48,7 @@ struct
         graph_rows |> Envir.beta_norm
       val table_facts = map (#lookup table) indices
       val simplifications = @{thms comma_future_labeled_graph_rows_def comma_future_class_children_def
-        comma_future_class_lookup_def comma_future_ordered_children_def comma_future_edge_def
+        comma_future_class_lookup_def comma_future_labeled_output_lookup_def comma_future_ordered_children_def comma_future_edge_def
         list.map list.set map_filter_simps map_of_Cons_code option.case prod.case simp_thms}
       fun prove proposition = Goal.prove context [] [] (HOLogic.mk_Trueprop proposition)
         (fn {context,...} =>
@@ -75,6 +75,13 @@ struct
       val _ = (case swapped of Exn.Exn (ERROR _) => ()
         | Exn.Exn failure => Exn.reraise failure
         | _ => error "Dead 1905 accepted swapped ordered ports")
+      fun some value = Const (@{const_name Some}, fastype_of value -->
+        Type (@{type_name option},[fastype_of value])) $ value
+      val label = HOLogic.mk_prod (nat 1,Graph.terminal 7)
+      val output = prove (HOLogic.mk_eq (Graph.output_at $ selected_rows $ nat 1905, some label))
+      val ports = HOLogic.mk_prod (Graph.nat_option (SOME 1571),Graph.nat_option (SOME 798))
+      val row = HOLogic.mk_prod (@{term False},ports)
+      val slots = prove (HOLogic.mk_eq (Graph.class_at $ graph_rows $ nat 1905, some row))
       val issuer = Comma_Future_Dead_Issuer.make context children live lookup 38
       val root = #issue issuer 1905
       val _ = if #issued issuer () = 37 then () else error "Dead 1905 did not issue each class once"
@@ -86,5 +93,8 @@ struct
         | _ => error "Dead 1905 accepted a foreign class")
       val _ = Comma_Proof_Dependency_Audit.require_native_clean context "bounded dead 1905" [root]
       val _ = writeln "Future dead-class root=1905, issued=37"
-    in #2 (Local_Theory.note ((Binding.name "comma_future_dead_1905",[]),[root]) updated) end
+    val (_,updated_root) = Local_Theory.note
+        ((Binding.name "comma_future_dead_1905",[]),[root]) updated
+    in #2 (Local_Theory.note ((Binding.name "comma_future_dead_scoped_1905",[]),
+      [output,slots,root]) updated_root) end
 end
