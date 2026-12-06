@@ -5,7 +5,8 @@ struct
   datatype value = Number of int | String of string | Items of value list |
     Object of value Symtab.table
   datatype kind = Selector | Control | Summary
-  type node = {kind: kind, first_axis: int option, read: cterm}
+  datatype shape = Literal of term | Decision of int * (int * int) list
+  type node = {kind: kind, shape: shape, read: cterm}
   val domains = [4, 3, 7, 11]
 
   fun decimal input =
@@ -78,11 +79,11 @@ struct
                   not (Intset.member seen child) then ()
                 else error "CRT branch has overlapping masks or an unmerged child"
               val child_node: node = get rows child
-              val _ = (case #first_axis child_node of
-                  SOME first => if axis < first then () else error "CRT child reopens an axis"
-                | NONE => ())
+              val _ = (case #shape child_node of
+                  Decision (first,_) => if axis < first then () else error "CRT child reopens an axis"
+                | Literal _ => ())
             in (IntInf.orb (covered,bits), Intset.insert child seen,
-              (bits,child_node) :: edges) end
+              (bit_pattern,child,child_node) :: edges) end
         | _ => error "CRT branch edge is malformed")
 
       fun choose axis domain sort entries =
@@ -95,10 +96,10 @@ struct
           val pair = ct (Const (@{const_name Pair}, maskT --> read_type sort --> pairT))
           val dispatch = ct (Const (@{const_name comma_crt_choose},
               @{typ nat} --> casesT --> read_type sort))
-          fun prepend (bits, child: node) tail =
+          fun prepend (bits, _, child: node) tail =
             let
               val _ = if #kind child = sort then () else error "CRT branch mixes output types"
-              val residues = ct (HOLogic.mk_set @{typ nat} (map nat (select_residues domain bits)))
+              val residues = ct (HOLogic.mk_set @{typ nat} (map nat (select_residues domain (IntInf.fromInt bits))))
               val entry = Thm.apply (Thm.apply pair residues) (#read child)
             in Thm.apply (Thm.apply cons entry) tail end
         in Thm.apply (Thm.apply dispatch (ct (nat axis))) (fold_rev prepend entries empty_cases) end
@@ -117,11 +118,13 @@ struct
                 val _ = if covered = bit domain - 1 then ()
                   else error "CRT decisions omit part of the clock coordinate"
                 val entries = rev reversed
-                val sort = #kind (snd (hd entries))
-              in {kind=sort,first_axis=SOME axis,read=choose axis domain sort entries}: node end
+                val (_,_,first) = hd entries
+                val sort = #kind first
+                val links = map (fn (bits,id,_) => (bits,id)) entries
+              in {kind=sort,shape=Decision (axis,links),read=choose axis domain sort entries}: node end
           | Items label =>
               let val (sort, payload) = leaf label
-              in {kind=sort,first_axis=NONE,read=constant_read (sort,payload)}: node end
+              in {kind=sort,shape=Literal payload,read=constant_read (sort,payload)}: node end
           | _ => error "CRT decision is malformed")
         in Inttab.update_new (index,node) rows end
     in fold_index add declarations Inttab.empty end

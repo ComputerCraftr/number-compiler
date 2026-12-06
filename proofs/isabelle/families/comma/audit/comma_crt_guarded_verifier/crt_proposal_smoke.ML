@@ -2,12 +2,32 @@
 local
   open Comma_CRT_Proposals
 
+  fun bounded_xml bytes path =
+    let
+      val input = File_Stream.open_input (Bytes.read_stream (bytes+1)) path
+      val _ = if Bytes.size input <= bytes then () else error "CRT file budget exceeded"
+    in XML.parse (Bytes.content input) end
+
+  fun check_hint_shapes entry_target representative_targets path =
+    let
+      val dir = Path.explode path
+      val limits = {xml_nodes=50000,xml_chars=500000,xml_depth=16,
+        nodes=2000,edges=10000,roots=1000}
+      fun load basename demand =
+        let
+          val body = bounded_xml 500000 (Path.append dir (Path.basic basename))
+          val decoded = Comma_CRT_Cofactor_Hints.document limits demand body
+        in writeln (basename ^ " contains " ^ Int.toString (Inttab.size (#nodes decoded)) ^
+          " typed proof hints") end
+      val _ = load "entry.xml" (Comma_CRT_Cofactor_Hints.Entries entry_target)
+    in load "summary.xml" (Comma_CRT_Cofactor_Hints.Summaries representative_targets) end
+
   fun check_receipts path =
     let
       val directory = Path.explode path
       fun load basename sort =
         let
-          val tree = XML.parse (File.read (Path.append directory (Path.basic basename)))
+          val tree = bounded_xml 5000000 (Path.append directory (Path.basic basename))
           val proposal = document @{context} 100000 sort tree
           val _ = writeln (basename ^ ": typed nodes=" ^ Int.toString (Inttab.size (#nodes proposal)))
         in proposal end
@@ -19,7 +39,18 @@ local
         "local CRT source chart equations" equations
       val _ = writeln ("Checked " ^ Int.toString (length equations) ^
         " source chart bindings in " ^ Time.toString (Time.- (Time.now (), started)) ^ "s")
+      val links = Comma_CRT_Source_Charts.link_local @{context} control source
+      val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
+        "ordered CRT chart links" links
+      val _ = writeln ("Checked " ^ Int.toString (length links) ^ " ordered CRT chart links")
       val summary = load "summary.xml" Summary
+      fun entry (Items [String "entry",Items [String "entry",Number f,Number d,Number x],
+                       Number _,Number _,Number _,Items _]) = SOME (f,d,x)
+        | entry _ = NONE
+      val _ = (case getenv "COMMA_CRT_HINTS" of "" => ()
+        | path => check_hint_shapes (map_filter entry (#bindings control))
+            (map fst (#roots control)) path)
+
       val node = (case AList.lookup (op =) (#roots summary) 0 of
         SOME selected => selected
         | NONE => error "CRT proposal has no representative zero")

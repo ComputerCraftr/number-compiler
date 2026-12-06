@@ -1,6 +1,5 @@
 theory Comma_CRT_Guarded_Verifier
-  imports Comma_CRT_Summary_Interface.Comma_CRT_Summary_Interface
-    Comma_CRT_Selector_Coverage.Comma_CRT_Selector_Coverage
+  imports Comma_CRT_Selector_Clock_Bridge
 begin
 
 text \<open>The checker composes theorems over whole guarded clock products.
@@ -81,6 +80,58 @@ proof (rule comma_crt_choose_hit)
   qed
 qed
 
+lemma comma_crt_choose_on_edge:
+  assumes inside: "c \<in> comma_crt_box masks" and axis: "axis < 4"
+    and child: "(active, read) \<in> set edges"
+    and covers: "masks ! axis \<subseteq> active"
+    and unique: "\<And>m f. (m,f) \<in> set edges \<Longrightarrow> m \<inter> masks ! axis \<noteq> {}
+      \<Longrightarrow> f = read"
+  shows "comma_crt_choose axis edges c = read c"
+proof (rule comma_crt_choose_hit)
+  have allowed: "comma_crt_axis c axis \<in> masks ! axis"
+    using inside axis unfolding comma_crt_box_def by blast
+  have selected: "comma_crt_axis c axis \<in> active"
+    by (rule subsetD[OF covers allowed])
+  show "\<exists>(m,f)\<in>set edges. comma_crt_axis c axis \<in> m"
+  proof (rule bexI[where x="(active,read)"])
+    show "case (active,read) of (m,f) \<Rightarrow> comma_crt_axis c axis \<in> m" using selected by simp
+    show "(active,read) \<in> set edges" by (rule child)
+  qed
+  fix m f
+  assume stored: "(m,f) \<in> set edges" and contender: "comma_crt_axis c axis \<in> m"
+  have "f = read"
+    by (rule unique[OF stored]) (use allowed contender in blast)
+  then show "f c = read c" by simp
+qed
+
+lemma comma_crt_guarded_join:
+  assumes len: "length masks = 4" and axis: "axis < 4"
+    and cover: "\<Union>children = masks ! axis"
+    and checked: "\<And>part c. part \<in> children \<Longrightarrow>
+      c \<in> comma_crt_child masks axis part \<Longrightarrow> P c"
+    and inside: "c \<in> comma_crt_box masks"
+  shows "P c"
+proof -
+  have "c \<in> (\<Union>part\<in>children. comma_crt_child masks axis part)"
+    using inside by (simp only: comma_crt_partition_covers[OF len axis cover])
+  then obtain part where "part \<in> children" "c \<in> comma_crt_child masks axis part" by blast
+  then show ?thesis by (rule checked)
+qed
+
+
+lemma comma_crt_guarded_join_list:
+  assumes len: "length masks = 4" and axis: "axis < 4"
+    and cover: "\<Union>(set parts) = masks ! axis"
+    and checked: "list_all (\<lambda>part. c \<in> comma_crt_child masks axis part \<longrightarrow> P c) parts"
+    and inside: "c \<in> comma_crt_box masks"
+  shows "P c"
+proof -
+  have "c \<in> (\<Union>part\<in>set parts. comma_crt_child masks axis part)"
+    using inside by (simp only: comma_crt_partition_covers[OF len axis cover])
+  then obtain part where "part \<in> set parts" "c \<in> comma_crt_child masks axis part" by blast
+  then show ?thesis using checked by (auto simp: list_all_iff)
+qed
+
 lemma comma_crt_full_clock_box:
   "comma_crt_box [{..<4}, {..<3}, {..<7}, {..<11}] = Collect comma_summary_clock_admitted"
   by (auto simp: comma_crt_box_def comma_crt_all_four comma_crt_axis_def
@@ -94,6 +145,29 @@ proof -
   show ?thesis by (cases c)
     (simp add: comma_crt_shifted_clock_def comma_crt_shifted_axis_def
       comma_crt_axis_def comma_summary_clock_next_def nat_mod_distrib nat_step split: prod.splits)
+qed
+
+lemma comma_crt_next_axis:
+  assumes "axis < 4"
+  shows "comma_crt_axis (comma_summary_clock_next c) axis =
+    (comma_crt_axis c axis + 1) mod ([4,3,7,11] ! axis)"
+proof -
+  have "axis = 0 \<or> axis = 1 \<or> axis = 2 \<or> axis = 3" using assms by arith
+  then show ?thesis by (cases c)
+    (auto simp: comma_crt_axis_def comma_summary_clock_next_def split: prod.splits)
+qed
+
+lemma comma_crt_next_box:
+  assumes "c \<in> comma_crt_box here" "length receiving = 4"
+    and selected: "\<And>i a. i < 4 \<Longrightarrow> a \<in> here ! i \<Longrightarrow>
+      (a+1) mod ([4,3,7,11] ! i) \<in> receiving ! i"
+  shows "comma_summary_clock_next c \<in> comma_crt_box receiving"
+proof -
+  have "\<And>i. i < 4 \<Longrightarrow>
+      comma_crt_axis (comma_summary_clock_next c) i \<in> receiving ! i"
+    using assms(1) selected
+    by (auto simp: comma_crt_box_def comma_crt_next_axis)
+  then show ?thesis using assms(2) by (simp add: comma_crt_box_def)
 qed
 
 lemma comma_crt_summary_stop_region:
@@ -210,15 +284,83 @@ proof -
     using observed comma_near_chart_next_literal(3)[OF f exp headroom step] by simp
 qed
 
+definition comma_crt_chart_projection ::
+  "nat \<Rightarrow> comma_round_result \<Rightarrow> comma_summary_control" where
+  "comma_crt_chart_projection r result =
+    comma_project_summary_control (comma_decade_decode r result)"
+
+text \<open>Only the checked local equations and closure of the source charts
+are used by this certificate lemma. The measure establishes uniqueness of
+the projection and is independent of the proposed decision nodes.\<close>
+
+lemma comma_crt_chart_projection_certificate:
+  fixes read :: "comma_finite_position \<Rightarrow> comma_summary_control"
+  assumes member: "source \<in> charts"
+    and rows: "\<And>current. current \<in> charts \<Longrightarrow>
+      (case comma_finite_step (r mod 924) current of
+         Comma_Next target \<Rightarrow>
+           if comma_round_crossing current target then
+             read current = comma_crt_chart_projection r (Comma_Round_Cross target)
+           else target \<in> charts \<and> read current = read target
+       | Comma_Fork a delta \<Rightarrow>
+           read current = comma_crt_chart_projection r (Comma_Round_Fork a delta)
+       | Comma_Landmine delta \<Rightarrow>
+           read current = comma_crt_chart_projection r (Comma_Round_Landmine delta)
+       | Comma_Invalid \<Rightarrow>
+           read current = comma_crt_chart_projection r Comma_Round_Invalid)"
+  shows "read source = comma_crt_chart_projection r (comma_summary_chart_control r source)"
+  using member
+proof (induction source rule: measure_induct_rule[where f=comma_round_measure])
+  case (less current)
+  note local = rows[OF less.prems]
+  note control = comma_summary_chart_control.simps[of r current]
+  show ?case
+  proof (cases "comma_finite_step (r mod 924) current")
+    case (Comma_Next target)
+    show ?thesis
+    proof (cases "comma_round_crossing current target")
+      case True
+      show ?thesis using local control
+        by (simp only: Comma_Next comma_finite_move.case True if_True)
+    next
+      case False
+      have successor: "target \<in> charts" "read current = read target"
+        using local by (simp_all only: Comma_Next comma_finite_move.case False if_False)
+      have decrease: "comma_round_measure target < comma_round_measure current"
+        by (rule comma_round_next_decreases[OF Comma_Next False])
+      have child: "read target =
+        comma_crt_chart_projection r (comma_summary_chart_control r target)"
+        by (rule less.IH[OF decrease successor(1)])
+      show ?thesis
+        by (simp only: control Comma_Next comma_finite_move.case False if_False successor(2) child)
+    qed
+  qed (use local control in \<open>auto simp only: comma_finite_move.case\<close>)+
+qed
+
+lemma comma_crt_chart_certificate_root:
+  assumes "read (Comma_Entry 1 0 x) =
+    comma_crt_chart_projection r (comma_summary_chart_control r (Comma_Entry 1 0 x))"
+  shows "read (Comma_Entry 1 0 x) =
+    comma_project_summary_control (comma_decade_control (Comma_Decade r x))"
+  using assms comma_summary_chart_decade_control_exact
+  unfolding comma_summary_chart_decade_control_def comma_crt_chart_projection_def by simp
+
 ML \<open>
-  val guarded = @{thms comma_crt_choose_box comma_crt_full_clock_box
-    comma_crt_next_clock_shift comma_crt_summary_stop_region comma_crt_summary_cross_region
-    comma_crt_source_move comma_crt_source_entry comma_crt_source_near comma_crt_near_increment_exact};
+  val guarded = @{thms comma_crt_choose_box comma_crt_choose_on_edge comma_crt_guarded_join comma_crt_guarded_join_list
+    comma_crt_full_clock_box
+    comma_crt_next_clock_shift comma_crt_next_axis comma_crt_next_box
+    comma_crt_summary_stop_region comma_crt_summary_cross_region
+    comma_crt_source_move comma_crt_source_entry comma_crt_source_near comma_crt_near_increment_exact
+    comma_crt_chart_projection_certificate comma_crt_chart_certificate_root};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "guarded CRT decision and output transport" guarded;
 \<close>
 
 ML_file "crt_proposal.ML"
+ML_file "crt_guarded_cofactor.ML"
+ML_file "crt_source_chart_check.ML"
+ML_file "crt_cofactor_hints.ML"
+ML_file "crt_proposal_smoke.ML"
 
 ML \<open>
   val _ = let
@@ -231,7 +373,8 @@ ML \<open>
        "<array><int>3</int><int>0</int></array>" ^
        "<array><int>12</int><int>1</int></array></array></array></array>")
     val Items data = decode input
-    val read = Thm.term_of (#read (get (materialize @{context} 3 data) 2))
+    val graph = materialize @{context} 3 data
+    val read = Thm.term_of (#read (get graph 2))
     fun checked c expected =
       let
         val equation = HOLogic.mk_Trueprop (HOLogic.mk_eq (read $ c, expected))
@@ -255,12 +398,32 @@ ML \<open>
       end
     val _ = rejected 7 12
     val _ = rejected 1 12
+    val cofactor = Comma_CRT_Guarded_Cofactor.selected_edge @{context} graph [3,7,127,2047] 2 0
+    val other = Comma_CRT_Guarded_Cofactor.selected_edge @{context} graph [12,7,127,2047] 2 1
+    val range = @{term "\<lambda>f :: comma_summary_clock \<Rightarrow> nat option. \<lambda>c.
+      f c = Some 11 \<or> f c = Some 13"} $ read |> Envir.beta_norm
+    fun in_range masks edge =
+      let
+        val c = Free ("crt_clock", clockT)
+        val guarded = @{term comma_crt_box} $ Comma_CRT_Guarded_Cofactor.guard masks
+        val premise = HOLogic.mk_Trueprop (HOLogic.mk_mem (c,guarded))
+        val conclusion = HOLogic.mk_Trueprop (Envir.beta_norm (range $ c))
+      in
+        Goal.prove @{context} ["crt_clock"] [premise] conclusion
+          (fn {context,prems} =>
+            resolve_tac context @{thms disjI1 disjI2} 1 THEN
+            resolve_tac context [edge] 1 THEN resolve_tac context prems 1)
+      end
+    val joined = Comma_CRT_Guarded_Cofactor.join @{context} [15,7,127,2047] 0
+      [(3,in_range [3,7,127,2047] cofactor),(12,in_range [12,7,127,2047] other)] range
+    val _ = (case Exn.capture
+        (Comma_CRT_Guarded_Cofactor.selected_edge @{context} graph [15,7,127,2047] 2) 0 of
+      Exn.Exn (ERROR _) => ()
+      | _ => error "CRT cofactor accepted a guard that spans different responses")
   in
-    Comma_Proof_Dependency_Audit.require_native_clean ctxt "typed CRT proposal parser" traces
+    Comma_Proof_Dependency_Audit.require_native_clean ctxt
+      "typed CRT proposals and guarded cofactors" (traces @ [cofactor,other,joined])
   end;
 \<close>
-
-ML_file "crt_source_chart_check.ML"
-ML_file "crt_proposal_smoke.ML"
 
 end
