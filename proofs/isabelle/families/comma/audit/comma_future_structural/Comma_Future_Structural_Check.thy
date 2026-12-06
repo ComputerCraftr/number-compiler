@@ -1,6 +1,6 @@
 theory Comma_Future_Structural_Check
-  imports Comma_Future_Check.Comma_Future_Infinite_Lift
-    Comma_Decade_Summary_Transport.Comma_Decade_Summary_Transport
+  imports Comma_Future_Graph.Comma_Future_Safety
+    Comma_Semantic_Total_Macro.Comma_Semantic_Total_Macro
 begin
 
 text \<open>The future release checker consumes a certified decade summary.
@@ -98,29 +98,25 @@ definition comma_summary_boundary_children ::
      | Comma_Fork_At a d \<Rightarrow>
        [(Comma_N,a,(snd (snd q)+d) mod 924),
         (Comma_Z,a,(snd (snd q)+d) mod 924)])
-      (comma_fast_total_boundary height terminal q)"
+      (comma_semantic_total_boundary height terminal q)"
 
 lemma comma_summary_boundary_children_sound:
-  assumes checked: "comma_decade_summary_checked height terminal"
+  assumes checked: "comma_semantic_summary_checked height terminal"
     and computed: "comma_summary_boundary_children height terminal q = Some children"
-  shows "comma_macro_defined q" "comma_total_children q = children"
+  shows "comma_semantic_macro_defined q" "comma_semantic_total_children q = children"
 proof -
-  obtain outcome where macro: "comma_fast_total_boundary height terminal q = Some outcome"
-    using computed by (cases "comma_fast_total_boundary height terminal q")
+  obtain outcome where macro: "comma_semantic_total_boundary height terminal q = Some outcome"
+    using computed by (cases "comma_semantic_total_boundary height terminal q")
       (auto simp: comma_summary_boundary_children_def)
-  have valid: "comma_boundary_valid q"
-    using macro by (auto simp: comma_fast_total_boundary_def split: if_splits)
-  obtain fuel result where refined:
-      "comma_fast_total_boundary height terminal q=Some result"
-      "comma_finite_macro fuel q=Some result"
-    using comma_fast_total_boundary_refines[OF checked valid] by blast
-  show "comma_macro_defined q"
-    using refined(2) by (auto simp: comma_macro_defined_def)
-  have total: "comma_total_macro q=outcome"
-    using comma_fast_total_boundary_correct[OF checked valid] macro by simp
-  show "comma_total_children q=children"
+  have semantic: "comma_boundary_summary_semantics q outcome"
+    by (rule comma_semantic_total_boundary_refines[OF checked macro])
+  show "comma_semantic_macro_defined q"
+    using semantic by (auto simp: comma_semantic_macro_defined_def)
+  have total: "comma_semantic_total_macro q=outcome"
+    by (rule comma_semantic_total_macro_agrees[OF semantic])
+  show "comma_semantic_total_children q=children"
     using computed macro total by (cases outcome)
-      (simp_all add: comma_summary_boundary_children_def comma_total_children_def)
+      (simp_all add: comma_summary_boundary_children_def comma_semantic_total_children_def)
 qed
 
 definition comma_future_descent_row ::
@@ -171,44 +167,44 @@ lemma comma_future_descent_phase_range_full:
 definition comma_future_structural_witness ::
   "(comma_boundary_state \<Rightarrow> nat option) \<Rightarrow> bool" where
   "comma_future_structural_witness rank =
-    ((\<forall>q\<in>set comma_boundary_states. comma_macro_defined q) \<and>
-     comma_descent_witness comma_total_children (set comma_boundary_states) rank)"
+    ((\<forall>q\<in>set comma_boundary_states. comma_semantic_macro_defined q) \<and>
+     comma_descent_witness comma_semantic_total_children (set comma_boundary_states) rank)"
 
 lemma comma_future_descent_row_sound:
-  assumes summary: "comma_decade_summary_checked height terminal"
+  assumes summary: "comma_semantic_summary_checked height terminal"
     and row: "comma_future_descent_row height terminal rank q"
-  shows "comma_macro_defined q" and
-    "set (comma_total_children q) \<subseteq> set comma_boundary_states \<and>
+  shows "comma_semantic_macro_defined q" and
+    "set (comma_semantic_total_children q) \<subseteq> set comma_boundary_states \<and>
      (case rank q of
-       None \<Rightarrow> (\<exists>!r. r \<in> set (comma_total_children q) \<and> rank r=None)
-     | Some n \<Rightarrow> (\<forall>r\<in>set (comma_total_children q). \<exists>m<n. rank r=Some m))"
+       None \<Rightarrow> (\<exists>!r. r \<in> set (comma_semantic_total_children q) \<and> rank r=None)
+     | Some n \<Rightarrow> (\<forall>r\<in>set (comma_semantic_total_children q). \<exists>m<n. rank r=Some m))"
 proof -
   obtain children where children:
       "comma_summary_boundary_children height terminal q=Some children"
     using row by (auto simp: comma_future_descent_row_def split: option.splits)
-  show "comma_macro_defined q"
+  show "comma_semantic_macro_defined q"
     by (rule comma_summary_boundary_children_sound(1)[OF summary children])
-  have equals: "comma_total_children q=children"
+  have equals: "comma_semantic_total_children q=children"
     by (rule comma_summary_boundary_children_sound(2)[OF summary children])
-  show "set (comma_total_children q) \<subseteq> set comma_boundary_states \<and>
+  show "set (comma_semantic_total_children q) \<subseteq> set comma_boundary_states \<and>
      (case rank q of
-       None \<Rightarrow> (\<exists>!r. r \<in> set (comma_total_children q) \<and> rank r=None)
-     | Some n \<Rightarrow> (\<forall>r\<in>set (comma_total_children q). \<exists>m<n. rank r=Some m))"
+       None \<Rightarrow> (\<exists>!r. r \<in> set (comma_semantic_total_children q) \<and> rank r=None)
+     | Some n \<Rightarrow> (\<forall>r\<in>set (comma_semantic_total_children q). \<exists>m<n. rank r=Some m))"
     using row by (auto simp: comma_future_descent_row_def children equals
       list_all_iff list_ex_iff comma_boundary_states_set split: option.splits)
 qed
 
 theorem comma_future_descent_check_sound:
-  assumes summary: "comma_decade_summary_checked height terminal"
+  assumes summary: "comma_semantic_summary_checked height terminal"
     and checked: "comma_future_descent_check height terminal rank"
   shows "comma_future_structural_witness rank"
 proof -
   have rows: "\<And>q. q\<in>set comma_boundary_states \<Longrightarrow>
     comma_future_descent_row height terminal rank q"
     using checked by (auto simp: comma_future_descent_check_def list_all_iff)
-  have defined: "\<forall>q\<in>set comma_boundary_states. comma_macro_defined q"
+  have defined: "\<forall>q\<in>set comma_boundary_states. comma_semantic_macro_defined q"
     using comma_future_descent_row_sound(1)[OF summary] rows by blast
-  have descent: "comma_descent_witness comma_total_children
+  have descent: "comma_descent_witness comma_semantic_total_children
       (set comma_boundary_states) rank"
     unfolding comma_descent_witness_def
     using comma_future_descent_row_sound(2)[OF summary] rows by blast
@@ -218,7 +214,7 @@ qed
 
 lemma comma_future_structural_defined:
   assumes "comma_future_structural_witness rank" "comma_boundary_valid q"
-  shows "comma_macro_defined q"
+  shows "comma_semantic_macro_defined q"
 proof -
   have "q \<in> set comma_boundary_states"
     using assms(2) by (simp add: comma_boundary_states_set)
@@ -228,7 +224,7 @@ qed
 
 lemma comma_future_structural_descent:
   assumes "comma_future_structural_witness rank"
-  shows "comma_descent_witness comma_total_children (set comma_boundary_states) rank"
+  shows "comma_descent_witness comma_semantic_total_children (set comma_boundary_states) rank"
   using assms by (simp add: comma_future_structural_witness_def)
 
 ML \<open>
@@ -237,6 +233,17 @@ ML \<open>
       comma_future_descent_check_sound comma_future_structural_defined
       comma_future_structural_descent})
     then () else error "Future structural checker depends on an oracle";
+\<close>
+
+
+ML \<open>
+  val _ = Comma_Proof_Dependency_Audit.require_paths @{context}
+    "structural future fuel dependencies"
+    (Comma_Proof_Dependency_Audit.fuel_forest_paths @
+      Comma_Proof_Dependency_Audit.symbolic_release_paths)
+    @{thms comma_summary_boundary_children_sound comma_future_descent_row_sound
+      comma_future_descent_check_sound comma_future_structural_defined
+      comma_future_structural_descent};
 \<close>
 
 end

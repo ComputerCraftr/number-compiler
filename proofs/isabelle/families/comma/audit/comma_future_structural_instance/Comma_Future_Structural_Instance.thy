@@ -1,5 +1,5 @@
 theory Comma_Future_Structural_Instance
-  imports Comma_Future_Structural_Check.Comma_Future_Structural_Check
+  imports Comma_Structural_Legacy_Bridge.Comma_Structural_Legacy_Bridge
     Comma_Decade_Summary_Checked.Comma_Decade_Summary_Checked
     Comma_Future_Rank_Data.Comma_Rank_Data
 begin
@@ -50,13 +50,18 @@ local_setup \<open>fn lthy =>
   in #2 (Local_Theory.note
     ((Binding.name "comma_future_structural_candidate_check", []), [full]) lthy) end\<close>
 
+lemma comma_legacy_candidate_semantic_summary:
+  "comma_semantic_summary_checked comma_decade_rank_candidate_on_valid
+    comma_decade_terminal_candidate_on_valid"
+  by (rule comma_legacy_summary_semantic_checked[OF comma_decade_summary_candidate_checked])
+
 theorem comma_future_structural_candidate_checked:
   "comma_future_structural_witness comma_rank_candidate_on_valid"
   by (rule comma_future_descent_check_sound
-    [OF comma_decade_summary_candidate_checked comma_future_structural_candidate_check])
+    [OF comma_legacy_candidate_semantic_summary comma_future_structural_candidate_check])
 
 corollary comma_future_structural_candidate_descent:
-  "comma_descent_witness comma_total_children (set comma_boundary_states)
+  "comma_descent_witness comma_semantic_total_children (set comma_boundary_states)
     comma_rank_candidate_on_valid"
   by (rule comma_future_structural_descent[OF comma_future_structural_candidate_checked])
 

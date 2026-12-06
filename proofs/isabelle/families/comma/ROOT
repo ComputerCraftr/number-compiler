@@ -274,15 +274,21 @@ session Comma_Decade_Summary_Checked in "audit/comma_decade_summary_checked" = C
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Decade_Summary_Checked
-session Comma_Future_Structural_Check in "audit/comma_future_structural" = Comma_Future_Check +
+session Comma_Future_Structural_Check in "audit/comma_future_structural" = Comma_Semantic_Total_Macro +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Decade_Summary_Transport
+  sessions Comma_Future_Graph Comma_Semantic_Literal_Bridge
   theories
     Comma_Future_Structural_Check
     Comma_Future_Descent_Lift
+session Comma_Structural_Legacy_Bridge in "audit/comma_future_structural_legacy_bridge" = Comma_Future_Structural_Check +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Decade_Summary_Kernel Comma_Future_Rank_Data
+  theories
+    Comma_Structural_Legacy_Bridge
+    Comma_Structural_Legacy_Checker_Smoke
 session Comma_Future_Structural_Instance in "audit/comma_future_structural_instance" = Comma_Decade_Summary_Checked +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Future_Structural_Check Comma_Future_Rank_Data
+  sessions Comma_Structural_Legacy_Bridge Comma_Future_Rank_Data
   theories
     Comma_Future_Structural_Instance
 session Comma_Run_Cycle_Data in "audit/comma_run_cycle_data" = HOL +

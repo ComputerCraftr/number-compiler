@@ -723,8 +723,12 @@ def test_structural_future_instance_avoids_legacy_checked_instance(
     ):
         assert sessions[part].parent == parent
     assert sessions["Comma_Decade_Summary_Kernel"].parent == "Comma_Decade_Orbit"
-    assert "Comma_Future_Structural_Check" in structural.dependencies
+    assert "Comma_Structural_Legacy_Bridge" in structural.dependencies
     assert "Comma_Decade_Summary_Checked" not in structural.dependencies
+    semantic = sessions["Comma_Future_Structural_Check"]
+    assert semantic.parent == "Comma_Semantic_Total_Macro"
+    assert {"Comma_Future_Graph", "Comma_Semantic_Literal_Bridge"} <= set(semantic.dependencies)
+    assert "Comma_Future_Check" not in _session_ancestors(sessions, semantic.name)
     ancestors = _session_ancestors(sessions, "Comma_Future_Structural_Instance")
     assert {
         "Comma_Future_Structural_Instance",
