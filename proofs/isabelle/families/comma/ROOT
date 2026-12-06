@@ -902,3 +902,8 @@ session Comma_CRT_Terminating_Future in "audit/comma_crt_terminating_future" = C
   options [document = false, quick_and_dirty = false]
   sessions Comma_Future_Class_Receiver
   theories Comma_CRT_Terminating_Future
+
+session Comma_Future_Dead_Issuer in "audit/comma_future_dead_issuer" = Comma_Future_Termination_Bridge +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Real_Heads_Source Comma_CRT_Synchronized Comma_Future_Class_Receiver
+  theories Comma_Future_Dead_Issuer
