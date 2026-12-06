@@ -23,4 +23,12 @@ ML \<open>
     Comma_CRT_Arena_Publisher.combine first wrong);
 \<close>
 
+ML \<open>
+  val checked = @{thms comma_offset_representative_in_list};
+  val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
+    "CRT representative source theorem" checked;
+  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
+    then () else error "CRT representative theorem depends on an oracle or skip";
+\<close>
+
 end

@@ -67,6 +67,11 @@ struct
       val roots = map declare (control_roots ~~ summary_roots ~~ guard_sets)
       val ctxt = Local_Theory.target_of lthy2
       val representatives = Comma_CRT_Receipt_Interface.representatives ctxt roots
+      val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
+        "CRT arena representative coverage" [representatives]
+      val _ = if null (Thm_Deps.all_oracles [representatives]) andalso
+          not (Thm_Deps.has_skip_proof [representatives]) then ()
+        else error "CRT arena representative coverage depends on an oracle or skip"
     in ({control=control,summary=summary,roots=roots,representatives=representatives}: publication,lthy2) end
 
   fun prepare ctxt ({control,summary,roots,...}: publication) =
