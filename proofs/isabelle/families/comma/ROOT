@@ -819,3 +819,7 @@ session Comma_Future_Class_Receiver in "audit/comma_future_class_receiver" = Com
   options [document = false, quick_and_dirty = false]
   sessions Comma_CRT_Projected_Boundary Comma_CRT_Ordered_Future_Ports
   theories Comma_Future_Class_Receiver
+
+session Comma_CRT_Physical_Source_Closure in "audit/comma_crt_physical_source_closure" = Comma_CRT_Future_All_Heads +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Physical_Source_Closure

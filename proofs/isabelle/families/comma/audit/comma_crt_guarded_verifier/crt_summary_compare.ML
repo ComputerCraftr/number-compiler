@@ -54,11 +54,9 @@ struct
   fun successor_output value =
     @{term "map_option (\<lambda>(h,l :: comma_decade_terminal). (Suc h,l))"} $ value
 
-  fun make_counted_using weaken reserve ctxt output current receiving
+  fun make_counted_using cache shared trivial weaken reserve ctxt output current receiving
       (current_edges: Cofactor.edge_issuer) (receiving_edges: Cofactor.edge_issuer) =
     let
-      val cache = Unsynchronized.ref Proofs.empty
-      val shared = Unsynchronized.ref 0
       val full = map (fn width => IntInf.toInt (IntInf.<< (1,Word.fromInt width)) - 1) domains
       val result_type = fastype_of (expression current clock)
       val value = Free ("crt_output_value",fastype_of (expression receiving clock))
@@ -75,7 +73,7 @@ struct
          Both operands and their direction are fixed by this invocation. *)
       fun check box left right =
         let
-          val first = Int.min (decide left,decide right)
+          val first = if trivial left right then length domains else Int.min (decide left,decide right)
           val active = map_index (fn (axis,mask) => if axis < first then nth full axis else mask) box
           val key = (#id left,(#id right,active))
           val fact = (case Proofs.lookup (!cache) key of
@@ -145,9 +143,12 @@ struct
         in {proof=proof,issued=Proofs.size (!cache)-issued,reused= !shared-reused} end
     in run end
 
+  fun make_fresh weaken reserve ctxt output current receiving current_edges receiving_edges =
+    make_counted_using (Unsynchronized.ref Proofs.empty) (Unsynchronized.ref 0) (K (K false))
+      weaken reserve ctxt output current receiving current_edges receiving_edges
   in
   fun make_counted reserve ctxt output (current: reader) (receiving: reader) =
-    make_counted_using (Cofactor.make_weaken ctxt) reserve ctxt output current receiving
+    make_fresh (Cofactor.make_weaken ctxt) reserve ctxt output current receiving
       (Cofactor.make_edges ctxt (#arena current)) (Cofactor.make_edges ctxt (#arena receiving))
 
   (* The factory constructs both readers itself, so its shared edge issuer
@@ -175,15 +176,38 @@ struct
             val _ = if #kind row = Summary then () else error "CRT summary scope needs Summary readers"
         in {arena=arena,id=id,receiving=receiving} end
       fun under reserve current_id receiving_id =
-        make_counted_using weaken reserve ctxt successor_output
+        make_fresh weaken reserve ctxt successor_output
           (read current_id false) (read receiving_id true) shared shared
       fun stop reserve current_id code =
         let
           val literal = materialize ctxt 1 [Items [String "summary",Number 0,Number code]]
           val child: reader = {arena=literal,id=0,receiving=false}
-        in make_counted_using weaken reserve ctxt I (read current_id false) child
+        in make_fresh weaken reserve ctxt I (read current_id false) child
           shared (Cofactor.make_edges ctxt literal) end
     in {under=under,stop=stop,stats= #stats shared} end
+
+  (* Both sides have the same clock and the same output type and operation.
+     Therefore a solved reader pair/cofactor can be shared across source joins. *)
+  fun control_scope ctxt arena capacity =
+    let
+      val cache = Unsynchronized.ref Proofs.empty
+      val reused = Unsynchronized.ref 0
+      val edges = Cofactor.make_edges ctxt arena
+      val claimed = Unsynchronized.ref 0
+      val weaken = Cofactor.make_weaken ctxt
+      fun read id: reader =
+        let val row = get arena id
+            val _ = if #kind row = Control then () else error "CRT control scope needs Control readers"
+        in {arena=arena,id=id,receiving=false} end
+      fun compare reserve current receiving =
+        let
+          fun same (left: reader) (right: reader) = #id left = #id right
+          fun charge () =
+            if !claimed < capacity then (reserve (); claimed := !claimed+1)
+            else error "CRT control scope exceeds its pair proof capacity"
+        in make_counted_using cache reused same weaken charge ctxt I
+          (read current) (read receiving) edges edges end
+    in {compare=compare,issued=fn () => Proofs.size (!cache),reused=fn () => !reused} end
 
   fun compare_counted reserve ctxt masks output current receiving =
     make_counted reserve ctxt output current receiving masks
