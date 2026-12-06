@@ -177,7 +177,7 @@ session Comma_Return_Engine in "audit/comma_return_engine" = Comma_Return_Induct
   sessions Comma_Fast_Control
   theories
     Comma_Return_Engine
-session Comma_Source_Cycle_Return_Replacement in "audit/comma_source_cycle_return_replacement" = Comma_Source_Entry_Release +
+session Comma_Source_Cycle_Return_Replacement in "audit/comma_source_cycle_return_replacement" = Comma_Ordered_Cycle_Path +
   options [document = false, quick_and_dirty = false]
   theories Comma_Source_Cycle_Return_Replacement
 session Comma_Source_Cycle_Sibling in "audit/comma_source_cycle_sibling" = Comma_Source_Cycle_Return_Replacement +

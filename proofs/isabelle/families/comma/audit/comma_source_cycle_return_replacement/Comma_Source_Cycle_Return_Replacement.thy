@@ -1,5 +1,5 @@
 theory Comma_Source_Cycle_Return_Replacement
-  imports Comma_Source_Entry_Release.Comma_Ordered_Cycle_Path
+  imports Comma_Ordered_Cycle_Path.Comma_Ordered_Cycle_Path
 begin
 
 text \<open>A physical return bound follows from the checked ordered source

@@ -647,9 +647,14 @@ session Comma_Source_Cycle_Decimal_Cut in "writer/comma_source_cycle_decimal_cut
   sessions Comma_Symbolic_Entry_Source
   theories Comma_Source_Cycle_Decimal_Cut
 
+session Comma_Ordered_Cycle_Path in "source/comma_ordered_cycle_path" = Comma_Source20_Query_Contract +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Ordered_Cycle_Path
+
 session Comma_Source_Entry_Release in "release/comma_source_entry_release" = Comma_Source_Cycle_Decimal_Cut +
   options [document = false, quick_and_dirty = false]
-  theories Comma_Ordered_Cycle_Path Comma_Entry_Crossing_Prefix Comma_Source_Entry_Release
+  sessions Comma_Ordered_Cycle_Path
+  theories Comma_Entry_Crossing_Prefix Comma_Source_Entry_Release
 
 session Comma_Packed_Entry_Band in "writer/comma_packed_entry_band" = Comma_Source_Entry_Release +
   options [document = false, quick_and_dirty = false]

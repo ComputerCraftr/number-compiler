@@ -59,6 +59,12 @@ def test_concrete_return_consumes_checked_cycle_without_occurrence_replay(
     assert sessions["Comma_Branch_Period_Instance"].parent == "Comma_Return_Instance"
     assert sessions["Comma_Return_Instance"].parent == "Comma_Source_Cycle_Sibling"
     assert "Comma_Branch_Period_Engine" not in sessions
+    concrete = session_ancestors(sessions, "Comma_Branch_Period_Instance")
+    assert "Comma_Ordered_Cycle_Path" in concrete
+    assert "Comma_Source_Entry_Release" not in concrete
+    assert "Comma_Ordered_Cycle_Path" in session_ancestors(
+        sessions, "Comma_Source_Entry_Release"
+    )
     return_path = (
         index.ISABELLE
         / "families/comma/audit/comma_return_instance/Comma_Return_Instance.thy"

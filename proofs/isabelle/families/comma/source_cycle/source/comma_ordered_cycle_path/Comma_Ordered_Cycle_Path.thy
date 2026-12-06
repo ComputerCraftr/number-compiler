@@ -1,5 +1,5 @@
 theory Comma_Ordered_Cycle_Path
-  imports Comma_Source_Cycle_Release.Comma_Source_Cycle_Release
+  imports Comma_Source20_Query_Contract.Comma_Source20_Query_Contract
 begin
 
 definition row_state where "row_state row = fst row"

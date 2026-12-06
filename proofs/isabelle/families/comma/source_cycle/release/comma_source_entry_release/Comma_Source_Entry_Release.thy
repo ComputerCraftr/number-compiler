@@ -1,6 +1,6 @@
 theory Comma_Source_Entry_Release
   imports Comma_Source_Cycle_Decimal_Cut.Comma_Source_Cycle_Decimal_Cut
-    Comma_Ordered_Cycle_Path Comma_Entry_Crossing_Prefix
+    Comma_Ordered_Cycle_Path.Comma_Ordered_Cycle_Path Comma_Entry_Crossing_Prefix
 begin
 
 text \<open>The relative Entry clock is the unique source-20 index of the
