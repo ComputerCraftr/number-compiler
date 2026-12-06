@@ -67,6 +67,31 @@ let
 
       val left_masks = [10,4,127,1]
       val right_masks = [5,1,127,2]
+      val {phase=segment_phase,move=segment_move,...} =
+        Comma_CRT_Source_Read.source ctxt prepared
+      val segments = Comma_CRT_Source_Read.make_near_segment ctxt segment_phase segment_move
+      val charged = Unsynchronized.ref 0
+      fun charge_segment () = charged := !charged + 1
+      val start = Comma_CRT_Source_Charts.Entry (1,0,68)
+      val near_start = (case segment_move left_masks start of
+          Comma_CRT_Source_Read.Step (SOME (near as Comma_CRT_Source_Charts.Near _),_) => near
+        | _ => error "Expected a source-issued Near chart")
+      val (successor,source_tail) = #issue segments charge_segment near_start
+      val first_charge = !charged
+      val (again,same_tail) = #issue segments charge_segment near_start
+      val _ = if successor = again andalso !charged = first_charge andalso
+          Thm.prop_of source_tail aconv Thm.prop_of same_tail andalso
+          #segment_reused (#stats segments ()) > 0 then ()
+        else error "Source-only Near segment was not shared across clients"
+      val before_entry = #stats segments ()
+      val _ = (case Exn.capture (#issue segments charge_segment) start of
+          Exn.Exn (ERROR _) => () | _ => error "Near segment accepted an Entry source")
+      val _ = (case Exn.capture (#issue segments charge_segment)
+          (Comma_CRT_Source_Charts.Near (1,1,1)) of
+          Exn.Exn (ERROR _) => () | _ => error "Near segment accepted a foreign source shift")
+      val after_entry = #stats segments ()
+      val _ = if #segment_issued before_entry = #segment_issued after_entry then ()
+        else error "A refused Entry or foreign source published a segment"
       val following = Envir.beta_norm (@{term "\<lambda>r::nat. (r+1) mod 924"} $ phase)
       val root = @{term Comma_Decade} $ phase $ nat 68
       val receiver = @{term Comma_Decade} $ following $ nat 90
@@ -165,7 +190,8 @@ let
       val {proof=partition,splits,...} = check 250 2 mixed 6
       val _ = if splits > 0 then () else error "Mixed Entry guard did not open its selector"
       val {proof=narrow,source_work,...} = check 250 1 [4,1,127,64] 6
-      val _ = if #near_issued source_work = 0 andalso #near_reused source_work > 0 then ()
+      val _ = if #near_issued source_work = 0 andalso #segment_issued source_work = 0 andalso
+          #near_reused source_work + #segment_reused source_work > 0 then ()
         else error "A covered source branch reissued authenticated Near steps"
       val {proof=other_root,...} = check 250 3 [10,4,127,1] 68
       fun refuse_partition f =
@@ -178,12 +204,12 @@ let
       val _ = refuse_partition (fn () => check 250 1 [10,4,127,1] 68)
       val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
         "Exact source-derived first crossing and ordered terminal"
-        [initial,cross,stop,summary,guarded_summary,observed,partition,narrow,other_root]
+        [initial,cross,stop,summary,guarded_summary,observed,partition,narrow,other_root,source_tail,same_tail]
       val _ = (case Exn.capture (issue [15,7,127,2047]) (Comma_CRT_Source_Charts.Entry (1,0,68)) of
         Exn.Exn (ERROR _) => ()
         | _ => error "A multivalued source guard issued one Entry destination")
     in writeln ("Verified exact source summary over " ^ Int.toString (entry+first+second) ^
-      " ordered chart actions"); [initial,cross,stop,summary,guarded_summary,observed,partition,narrow,other_root] end
+      " ordered chart actions"); [initial,cross,stop,summary,guarded_summary,observed,partition,narrow,other_root,source_tail,same_tail] end
 
 in
   #2 (Local_Theory.note ((Binding.name "comma_crt_source_boundary_actions", []),

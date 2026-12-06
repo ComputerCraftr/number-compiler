@@ -137,19 +137,63 @@ struct
         | _ => error "Source chart action has a foreign decade shift")
     in {phase=phase,clock=clock,condition=condition,read=read,move=move,stats=stats} end
 
+  (* Compose checked chart actions without tying them to a reader. *)
+  fun compose ctxt phase premises first last =
+    let
+      fun sides proof = HOLogic.dest_eq
+        (HOLogic.dest_Trueprop (Thm.concl_of (at_phase ctxt phase proof)))
+      val (left,_) = sides first
+      val (_,right) = sides last
+    in Goal.prove ctxt ["crt_phase"] premises (equality left right)
+      (fn {context,prems} => resolve_tac context
+        [@{thm trans} OF [guarded_step ctxt phase prems first,
+          guarded_step ctxt phase prems last]] 1) end
+
+  (* A Near segment stops before the next Entry selector. Near steps are
+     clock-independent; the exact successor is kept with the theorem. *)
+  fun make_near_segment ctxt phase move =
+    let
+      val facts = Unsynchronized.ref Termtab.empty
+      val hits = Unsynchronized.ref 0
+      val issued = Unsynchronized.ref 0
+      val capacity = 4096
+      val full = [15,7,127,2047]
+      fun issue reserve start =
+        let
+          fun compile visited first current =
+            let val identity = chart_term current in
+              (case Termtab.lookup (!facts) identity of
+                SOME result => (hits := !hits + 1; result)
+              | NONE =>
+                  let
+                    val _ = (case current of Near _ => ()
+                      | _ => error "CRT Near segment requires a Near source")
+                    val _ = if Termtab.defined visited identity
+                      then error "Source has a cyclic Near segment" else ()
+                    val _ = if first then () else reserve ()
+                    val known = Termtab.update_new (identity,()) visited
+                    val (target,step) = (case move full current of Step pair => pair
+                      | Partition _ => error "A Near action unexpectedly requested an Entry guard")
+                    val _ = if Thm.nprems_of step = 0 then ()
+                      else error "A Near action unexpectedly depends on an Entry guard"
+                    val result = (case target of SOME (next as Near _) =>
+                        let val (successor,last) = compile known false next
+                        in (successor,compose ctxt phase [] step last) end
+                      | _ => (target,step))
+                    val _ = if Termtab.size (!facts) < capacity then
+                        (facts := Termtab.update_new (identity,result) (!facts); issued := !issued + 1)
+                      else ()
+                  in result end)
+            end
+        in issue_guard start; compile Termtab.empty true start end
+      and issue_guard (Near _) = ()
+        | issue_guard _ = error "CRT Near segment requires a Near source"
+      fun stats () = {segment_issued= !issued,segment_reused= !hits}
+    in {issue=issue,stats=stats} end
+
   fun issue ctxt prepared masks start =
     let
       val {phase,condition,move,...} = source ctxt prepared
-      fun combine first last =
-        let
-          fun bound proof = Drule.infer_instantiate ctxt
-            [(("crt_phase",0),Thm.cterm_of ctxt phase)] proof
-          fun sides proof = HOLogic.dest_eq (HOLogic.dest_Trueprop (Thm.concl_of (bound proof)))
-          val (source,_) = sides first
-          val (_,result) = sides last
-        in Goal.prove ctxt ["crt_phase"] [condition masks] (equality source result)
-          (fn {context,prems} =>
-            resolve_tac context [@{thm trans} OF [guarded_step ctxt phase prems first,guarded_step ctxt phase prems last]] 1) end
       fun compile visited current =
         let
           val identity = chart_term current
@@ -161,7 +205,7 @@ struct
         in (case target of
             NONE => (first,1)
           | SOME next => let val (last,count) = compile known next
-            in (combine first last,count+1) end)
+            in (compose ctxt phase [condition masks] first last,count+1) end)
         end
       val (result,chart_actions) = compile Termtab.empty start
       val guarded = if Thm.nprems_of result = 0 then

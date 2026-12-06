@@ -15,6 +15,7 @@ struct
   fun make ctxt prepared graph =
     let
       val {phase,clock,condition,read,move,stats} = Source.source ctxt prepared
+      val source_segment = Source.make_near_segment ctxt phase move
       fun leaf (id,node: node) known =
         (case (#kind node,#shape node) of
           (Control,Literal label) => Termtab.default (label,id) known | _ => known)
@@ -37,6 +38,7 @@ struct
           val decoded = Source.projection_context ctxt |>
             Simplifier.add_simps @{thms comma_crt_chart_projection_def}
           val prior = stats ()
+          val prior_segment = #stats source_segment ()
           val checked = Unsynchronized.ref Checked.empty
           val issued = Unsynchronized.ref 0
           val reused = Unsynchronized.ref 0
@@ -87,7 +89,11 @@ struct
                   val _ = if Termtab.defined visited term
                     then error "Source partition has a cyclic chart action" else ()
                   val _ = charge ()
-                  val proof = (case move box chart of
+                  val action = (case chart of Near _ =>
+                      let val (target,step) = #issue source_segment charge chart
+                      in Source.Step (target,step) end
+                    | _ => move box chart)
+                  val proof = (case action of
                     Source.Partition (axis,parts) =>
                       let
                         val _ = splits := !splits+1
@@ -113,7 +119,10 @@ struct
                   comma_summary_chart_decade_control_exact}
               in resolve_tac context [Simplifier.simplify exact (chart OF prems)] 1 end)
           val spent = stats ()
-          val source_work = {near_issued= #near_issued spent - #near_issued prior,
+          val segment_spent = #stats source_segment ()
+          val source_work = {segment_issued= #segment_issued segment_spent - #segment_issued prior_segment,
+            segment_reused= #segment_reused segment_spent - #segment_reused prior_segment,
+            near_issued= #near_issued spent - #near_issued prior,
             near_reused= #near_reused spent - #near_reused prior,
             selector_issued= #selector_issued spent - #selector_issued prior,
             selector_reused= #selector_reused spent - #selector_reused prior}
