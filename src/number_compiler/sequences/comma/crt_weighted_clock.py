@@ -327,6 +327,20 @@ def _solve(
     return result
 
 
+@dataclass(slots=True)
+class _MomentFrame:
+    guard: int
+    stride: int
+    offset: int
+    length: int
+    key: tuple[int, int, int, int] | None = None
+    children: tuple[int, ...] = ()
+    radix: int = 0
+    next_child: int = 0
+    total: int = 0
+    count: int = 0
+
+
 class CRTContraction:
     """Exact weighted CRT pullback to the smaller remaining circle.
 
@@ -367,95 +381,126 @@ class CRTContraction:
         return q
 
     def period(self, u: int) -> int:
-        p = self.periods.get(u)
-        if p is not None:
-            return p
-        branch = self.data.nodes[u]
-        if branch is None:
-            raise ArithmeticError("CRT contraction has malformed guard")
-        _, children = branch
-        q = self.radix(u)
-        p = lcm(q, *(self.period(v) for v in set(children)))
-        self.periods[u] = p
-        return p
+        pending = [u]
+        while pending:
+            guard = pending[-1]
+            if guard in self.periods:
+                pending.pop()
+                continue
+            branch = self.data.nodes[guard]
+            if branch is None:
+                raise ArithmeticError("CRT contraction has malformed guard")
+            _, children = branch
+            unresolved = next((v for v in children if v not in self.periods), None)
+            if unresolved is None:
+                self.periods[guard] = lcm(
+                    self.radix(guard), *(self.periods[v] for v in set(children))
+                )
+                pending.pop()
+            else:
+                pending.append(unresolved)
+        return self.periods[u]
 
     def moment(self, u: int, stride: int, offset: int, length: int) -> tuple[int, int]:
+        frames = [_MomentFrame(u, stride, offset, length)]
+        weight = count = 0
+        while frames:
+            frame = frames[-1]
+            if frame.key is None:
+                found = self._start_moment(frame)
+                if found is None:
+                    continue
+                weight, count = found
+            elif frame.next_child < min(frame.radix, frame.length):
+                j = frame.next_child
+                frame.next_child += 1
+                offset = frame.offset + frame.stride * j
+                child = frame.children[offset % frame.radix]
+                if child:
+                    # j = k + q*l, with the remaining guard evaluated at l.
+                    frames.append(
+                        _MomentFrame(
+                            child,
+                            frame.stride * frame.radix,
+                            offset,
+                            1 + (frame.length - 1 - j) // frame.radix,
+                        )
+                    )
+                continue
+            else:
+                weight, count = frame.total, frame.count
+                cost = 4 + clock_words(weight, count)
+                if self.memo_words + cost <= 10_240:
+                    self.memo[frame.key] = (weight, count)
+                    self.memo_words += cost
+            frames.pop()
+            if frames:
+                parent = frames[-1]
+                parent.total += (
+                    self.power(parent.stride * (parent.next_child - 1)) * weight
+                )
+                parent.count += count
+        return weight, count
+
+    def _start_moment(self, frame: _MomentFrame) -> tuple[int, int] | None:
+        u, stride, length = frame.guard, frame.stride, frame.length
         if not u or length <= 0:
             return 0, 0
         if u == 1:
             self.work(1)
             return (self.power(stride * length) - 1) // (self.power(stride) - 1), length
-        key = (u, stride, offset % self.period(u), length)
-        found = self.memo.get(key)
-        if found is not None:
-            return found
-        self.work(1)
-        self.calls += 1
+        key = (u, stride, frame.offset % self.period(u), length)
+        known = self.memo.get(key)
+        if known is not None:
+            return known
         branch = self.data.nodes[u]
         if branch is None:
             raise ArithmeticError("CRT contraction has malformed guard")
-        _, children = branch
-        q = self.radix(u)
-        # j = k+q*l.  Pull the remaining guard back by the affine CRT map,
-        # coarsening offset modulo its actual support period before memoizing.
-        total = count = 0
-        for j in range(min(q, length)):
-            child = children[(offset + stride * j) % q]
-            if child:
-                weight, n = self.moment(
-                    child, stride * q, offset + stride * j, 1 + (length - 1 - j) // q
-                )
-                total += self.power(stride * j) * weight
-                count += n
-        cost = 4 + clock_words(total, count)
-        if self.memo_words + cost <= 10_240:
-            self.memo[key] = (total, count)
-            self.memo_words += cost
-        return total, count
+        self.work(1)
+        self.calls += 1
+        frame.key = key
+        frame.children = branch[1]
+        frame.radix = self.radix(u)
+        return None
 
-    def prefix(self, phase: int) -> tuple[Fraction, Fraction]:
+    def _sum_channels(
+        self,
+        phase: int,
+        terms: Sequence[tuple[int, ...]],
+        wrap: tuple[int, ...],
+    ) -> list[int]:
+        # Contract the shared guard and transport the wrap in physical order.
         if not 0 <= phase <= PERIOD + 1:
             raise ValueError("CRT prefix outside its circle")
+        totals = [0] * len(wrap)
         if phase == 0:
-            return Fraction(0), Fraction(0)
-        a = b = 0
-        for guard, scale, constant in self.data.terms:
+            return totals
+        for guard, *weights in terms:
             self.work(1)
-            w, n = self.moment(guard, 1, 0, min(phase, PERIOD))
-            a += scale * w
-            b += constant * n
+            weight, count = self.moment(guard, 1, 0, min(phase, PERIOD))
+            totals[0] += weights[0] * weight
+            for channel, coefficient in enumerate(weights[1:], start=1):
+                totals[channel] += coefficient * count
         # The phase-zero sources below the physical origin belong to the
-        # next revolution. Move their exact affine cocycle, not a phase ID.
-        a -= self.data.wrap_scale
-        b -= self.data.wrap_constant
+        # next revolution. Move their exact affine cocycle.
+        for channel, coefficient in enumerate(wrap):
+            totals[channel] -= coefficient
         if phase > PERIOD:
-            a += self.data.wrap_scale * self.power(PERIOD)
-            b += self.data.wrap_constant
+            totals[0] += wrap[0] * self.power(PERIOD)
+            for channel, coefficient in enumerate(wrap[1:], start=1):
+                totals[channel] += coefficient
+        return totals
+
+    def prefix(self, phase: int) -> tuple[Fraction, Fraction]:
+        a, b = self._sum_channels(
+            phase, self.data.terms, (self.data.wrap_scale, self.data.wrap_constant)
+        )
         return Fraction(a, self.data.denominator), Fraction(b, self.data.denominator)
 
     def group_prefix(self, phase: int) -> GroupingAction:
-        if not 0 <= phase <= PERIOD + 1:
-            raise ValueError("CRT group prefix outside its circle")
-        if phase == 0:
-            return GroupingAction((0, 1), (0, 1), 0, 0, 0)
-        cycle_a = cycle_b = prefix = seams = 0
-        for guard, scale, constant, partial, edges in self.data.group_terms:
-            self.work(1)
-            weight, count = self.moment(guard, 1, 0, min(phase, PERIOD))
-            cycle_a += scale * weight
-            cycle_b += constant * count
-            prefix += partial * count
-            seams += edges * count
-        wa, wb, wp, ws = self.data.group_wrap
-        cycle_a -= wa
-        cycle_b -= wb
-        prefix -= wp
-        seams -= ws
-        if phase > PERIOD:
-            cycle_a += wa * self.power(PERIOD)
-            cycle_b += wb
-            prefix += wp
-            seams += ws
+        cycle_a, cycle_b, prefix, seams = self._sum_channels(
+            phase, self.data.group_terms, self.data.group_wrap
+        )
         den = self.data.denominator
         prefix_value, prefix_rem = divmod(prefix, den)
         seam_value, seam_rem = divmod(seams, den)
@@ -723,7 +768,7 @@ def _read_admitted_arc(
             check_a, check_b = native_sector_clock(
                 native, step, sector, physical, work, bits
             )
-            source.ledger.bump("comma_weighted_native_arcs")
+            source.ledger.bump(keys.COMMA_WEIGHTED_NATIVE_ARCS)
         if (check_a, check_b + 1) != (arc.scale, arc.constant):
             raise PermissionError(
                 "CRT selected affine clock differs from admitted recipe"
@@ -786,7 +831,7 @@ def locate_crt_selection(
     data = clock.data
 
     def reached(h: int, a: Fraction = Fraction(0), b: Fraction = Fraction(0)) -> bool:
-        source.ledger.bump("comma_weighted_locator_comparisons", 1)
+        source.ledger.bump(keys.COMMA_WEIGHTED_LOCATOR_COMPARISONS, 1)
         return query.ge(clock.origin(h, a, b))
 
     lo = max(0, (query.length - 1 - clock.upper_digits) // PERIOD)
@@ -831,7 +876,7 @@ def locate_crt_selection(
             a, b = end_a, end_b
         else:
             raise ArithmeticError("CRT phase upper bound escaped the guard")
-    source.ledger.bump("comma_weighted_locator_queries", 1)
+    source.ledger.bump(keys.COMMA_WEIGHTED_LOCATOR_QUERIES, 1)
     source.ledger.bump(keys.COMMA_CRT_SELECTED_PHASES, 1)
     physical = exponent + phase
     factor = 10**phase
