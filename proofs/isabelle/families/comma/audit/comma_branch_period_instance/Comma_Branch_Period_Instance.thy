@@ -8,7 +8,7 @@ the corresponding N child for every admitted physical exponent in that
 phase. This gives the no-infinite-continuation assertion for each
 corresponding N child.\<close>
 
-theorem comma_nine_selected_z_sibling_no_infinite_path:
+theorem comma_nine_all_selected_z_siblings_no_infinite_path:
   assumes index: "i < length comma_source_live_cycle_candidate"
     and selected: "fst (comma_source_live_cycle_candidate !
       (Suc i mod length comma_source_live_cycle_candidate)) = (Comma_Z,a,r)"
@@ -35,16 +35,6 @@ proof
   show False using unbounded rejected by contradiction
 qed
 
-theorem comma_nine_all_selected_z_siblings_no_infinite_path:
-  "\<forall>i < length comma_source_live_cycle_candidate. \<forall>a r p.
-    fst (comma_source_live_cycle_candidate !
-      (Suc i mod length comma_source_live_cycle_candidate)) = (Comma_Z,a,r) \<longrightarrow>
-    5 \<le> p \longrightarrow> p mod 924 = r \longrightarrow>
-    (\<not> (\<exists>path :: nat \<Rightarrow> nat.
-      path 0=comma_boundary_value (Comma_N,a,r) p \<and>
-      (\<forall>j. comma_child (path j) (path (Suc j)))))"
-  by (intro allI impI; blast intro: comma_nine_selected_z_sibling_no_infinite_path)
-
 theorem comma_nine_return_has_infinite_continuation:
   "\<exists>path :: nat \<Rightarrow> nat. path 0=19999999999 \<and>
     (\<forall>j. comma_child (path j) (path (Suc j)))"
@@ -52,8 +42,7 @@ theorem comma_nine_return_has_infinite_continuation:
 
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
-    @{thms comma_nine_selected_z_sibling_no_infinite_path
-      comma_nine_all_selected_z_siblings_no_infinite_path
+    @{thms comma_nine_all_selected_z_siblings_no_infinite_path
       comma_nine_return_has_infinite_continuation})
     then () else error "Concrete comma safe source cycle depends on an oracle";
 \<close>
