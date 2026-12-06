@@ -67,7 +67,15 @@ struct
                   end)
             end)
       fun covered id =
-        Simplifier.rewrite_rule (put_simpset HOL_basic_ss ctxt)
-          @{thms comma_crt_full_box_admitted} (check id)
+        let
+          val checked = check id
+          val admitted = HOLogic.mk_Trueprop (@{term comma_summary_clock_admitted} $ clock)
+        in
+          Goal.prove ctxt ["crt_clock"] [admitted] (proposition (get graph id))
+            (fn {context,prems} =>
+              resolve_tac context [checked] 1 THEN
+              resolve_tac context @{thms comma_crt_full_box_admitted[THEN iffD2]} 1 THEN
+              resolve_tac context prems 1)
+        end
     in covered end
 end
