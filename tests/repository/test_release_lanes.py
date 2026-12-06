@@ -21,7 +21,10 @@ from devtools.checks.release_export_catalog import release_exports
 from devtools.checks.validation_policy import evidence_limits
 from devtools.git_source import git_source
 from devtools.runs import EvidenceRun
-from number_compiler.arithmetic.contracts.input_validation import is_object_list
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_object_list,
+    string_keyed_mapping,
+)
 from tests.support.git_repositories import commit_fixture, git
 
 _EXPORTS = tuple(
@@ -137,10 +140,12 @@ def _receipt(
             # Rebuild one tested wheel with an obsolete proof payload before sealing.
             wheel_path = directory / f"package-{stale_wheel}" / f"{stale_wheel}.whl"
             wheel_path.unlink()
-            raw_wheels = result["wheels"]
-            assert isinstance(raw_wheels, dict)
-            raw_wheel = _wheel(wheel_path, stale=True)
-            result["wheels"][stale_wheel] = raw_wheel
+            issued_wheels = string_keyed_mapping(result["wheels"])
+            assert issued_wheels is not None
+            result["wheels"] = {
+                **issued_wheels,
+                stale_wheel: _wheel(wheel_path, stale=True),
+            }
             artifact_rows = result["artifacts"]
             assert isinstance(artifact_rows, list)
             artifact_rows[:] = [

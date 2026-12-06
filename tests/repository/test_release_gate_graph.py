@@ -12,6 +12,7 @@ import pytest
 
 from devtools.checks import release
 from devtools.checks.guard_output import GuardResult
+from devtools.checks.release_workers import MAX_WORKERS
 from devtools.checks.validation_policy import PYTHON_COMMAND
 from devtools.git_source import (
     PreserveAcceptanceCheckoutError,
@@ -79,7 +80,7 @@ def test_release_gate_runs_the_selected_lanes(
 
     def quality_gate(_run: EvidenceRun, *, acceptance: bool, workers: int) -> bool:
         assert acceptance
-        assert workers == (3 if suite == "python" else release.MAX_WORKERS)
+        assert workers == (3 if suite == "python" else MAX_WORKERS)
         called.append("quality")
         return quality_passed
 
@@ -157,7 +158,7 @@ def test_release_gate_runs_the_selected_lanes(
     monkeypatch.setattr(sys, "argv", command)
     monkeypatch.setattr(release, "repository_root", lambda: tmp_path)
 
-    expected = []
+    expected: list[str] = []
     passed = True
     if suite in ("all", "python"):
         expected.extend(("quality", "native", "python"))
