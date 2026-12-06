@@ -41,12 +41,12 @@ let
             comma_residue_exponent_def comma_chart_weight_value_def Let_def})
       val weighted_steps = map (fn goal => Goal.prove ctxt [] [] goal
         (fn _ => SOLVED' (simp_tac weight_context) 1))
-        @{props "comma_weighted_step 5 (Comma_Entry 5 0 0) =
-          Comma_WNext (Comma_Near 5 0 40) (Comma_Chart_Weight 2 0 (-80) 60)"
-          "comma_weighted_step 5 (Comma_Entry 5 0 60) =
-          Comma_WNext (Comma_Near 5 0 40) (Comma_Chart_Weight 2 0 (-200) 60)"
-          "comma_chart_weight_value 5 (Comma_Chart_Weight 2 0 (-80) 60) =
-           Suc (Suc (comma_chart_weight_value 5 (Comma_Chart_Weight 2 0 (-200) 60)))"}
+        [@{prop "comma_weighted_step 5 (Comma_Entry 5 0 0) =
+          Comma_WNext (Comma_Near 5 0 40) (Comma_Chart_Weight 2 0 (-80) 60)"},
+         @{prop "comma_weighted_step 5 (Comma_Entry 5 0 60) =
+          Comma_WNext (Comma_Near 5 0 40) (Comma_Chart_Weight 2 0 (-200) 60)"},
+         @{prop "comma_chart_weight_value 5 (Comma_Chart_Weight 2 0 (-80) 60) =
+           Suc (Suc (comma_chart_weight_value 5 (Comma_Chart_Weight 2 0 (-200) 60)))"}]
       val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
         "Equal Entry receiver with different durations" weighted_steps
       val phase = Free ("crt_phase",@{typ nat})
