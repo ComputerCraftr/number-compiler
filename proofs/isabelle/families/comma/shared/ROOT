@@ -180,3 +180,8 @@ session Comma_Chart_Fragment in "path_laws/comma_chart_fragment" = Comma_Chart_B
 session Comma_Boundary_Summary_Semantics in "path_laws/comma_boundary_summary" = Comma_Decade_Residual_Core +
   options [document = false, quick_and_dirty = false]
   theories Comma_Boundary_Summary_Semantics
+
+session Comma_Future_Graph in "path_laws/comma_future_graph" = Comma_Arithmetic +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Future_Safety

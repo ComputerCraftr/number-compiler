@@ -38,9 +38,9 @@ session Comma_Scalar_Reference in "audit/comma_scalar" = Comma_Arithmetic +
     Comma_Weighted_Macro
 session Comma_Cylinder in "audit/comma_cutover" = Comma_Chart_Arithmetic +
   options [document = false, quick_and_dirty = false]
+  sessions Comma_Future_Graph
   theories
     Comma_Finite_Transition
-    Comma_Future_Safety
     Comma_Checked_Ranks
 session Comma_Future_Selector in "audit/comma_future_selector" = Comma_Cylinder +
   options [document = false, quick_and_dirty = false]

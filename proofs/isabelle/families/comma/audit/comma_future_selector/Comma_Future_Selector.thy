@@ -1,5 +1,5 @@
 theory Comma_Future_Selector
-  imports Comma_Cylinder.Comma_Future_Safety
+  imports Comma_Future_Graph.Comma_Future_Safety
 begin
 
 text \<open>Representation-independent selector completeness.  No numeric rank,

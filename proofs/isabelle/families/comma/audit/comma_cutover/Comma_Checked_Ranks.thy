@@ -1,5 +1,5 @@
 theory Comma_Checked_Ranks
-  imports Comma_Future_Safety
+  imports Comma_Future_Graph.Comma_Future_Safety
 begin
 
 text \<open>A candidate rank table is proof data, never an assumption about
