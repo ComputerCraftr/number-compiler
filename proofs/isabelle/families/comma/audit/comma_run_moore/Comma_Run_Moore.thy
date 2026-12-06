@@ -113,18 +113,18 @@ theorem comma_nine_run_cycle_moore_minimal:
       comma_nine_run_cycle_moore_fixed]) (use assms in simp_all)
 
 text \<open>
-The checked run step follows the unique unranked child and simultaneously
-checks that the other child is ranked.  Thus rejected-sibling safety is part of
-the same finite transition check; no losing subtree is reconstructed.
+The checked run step follows the selected live child and simultaneously
+checks that the opposite child is not live.  Termination of that child
+requires a separate certificate for the live predicate's complement.
 \<close>
 
 definition comma_summary_survivor_step ::
   "(comma_decade_state \<Rightarrow> nat) \<Rightarrow>
    (comma_decade_state \<Rightarrow> comma_decade_terminal) \<Rightarrow>
-   (comma_boundary_state \<Rightarrow> nat option) \<Rightarrow>
+   (comma_boundary_state \<Rightarrow> bool) \<Rightarrow>
    bool \<Rightarrow> comma_boundary_state \<Rightarrow>
    (comma_boundary_state \<times> nat) option" where
-  "comma_summary_survivor_step height terminal rank choice q =
+  "comma_summary_survivor_step height terminal live choice q =
     (case comma_semantic_total_boundary height terminal q of
        None \<Rightarrow> None
      | Some (Comma_Landmine_At d) \<Rightarrow> None
@@ -133,62 +133,47 @@ definition comma_summary_survivor_step ::
               left=(Comma_N,a,phase); right=(Comma_Z,a,phase);
               selected=(if choice then right else left);
               other=(if choice then left else right)
-          in if rank q=None \<and> rank selected=None \<and> rank other\<noteq>None
+          in if live q \<and> live selected \<and> \<not> live other
              then Some (selected,d) else None))"
 
-fun comma_summary_survivor_run ::
-  "(comma_decade_state \<Rightarrow> nat) \<Rightarrow>
-   (comma_decade_state \<Rightarrow> comma_decade_terminal) \<Rightarrow>
-   (comma_boundary_state \<Rightarrow> nat option) \<Rightarrow>
-   bool \<Rightarrow> nat \<Rightarrow> comma_boundary_state \<Rightarrow>
-   (comma_boundary_state \<times> nat) option" where
-  "comma_summary_survivor_run height terminal rank choice 0 q =
-    (if comma_boundary_valid q \<and> rank q=None then Some (q,0) else None)"
-| "comma_summary_survivor_run height terminal rank choice (Suc k) q =
-    (case comma_summary_survivor_step height terminal rank choice q of
-       None \<Rightarrow> None
-     | Some (target,d) \<Rightarrow>
-         map_option (\<lambda>(final_state,rest). (final_state,d+rest))
-           (comma_summary_survivor_run height terminal rank choice k target))"
-
 definition comma_safe_choice_edge ::
-  "(comma_boundary_state \<Rightarrow> nat option) \<Rightarrow> bool \<Rightarrow>
+  "(comma_boundary_state \<Rightarrow> bool) \<Rightarrow> bool \<Rightarrow>
     comma_boundary_state \<Rightarrow> comma_boundary_state \<Rightarrow> nat \<Rightarrow> bool" where
-  "comma_safe_choice_edge rank choice q target d =
-    (comma_boundary_valid q \<and> comma_semantic_macro_defined q \<and> rank q=None \<and>
+  "comma_safe_choice_edge live choice q target d =
+    (comma_boundary_valid q \<and> comma_semantic_macro_defined q \<and> live q \<and>
      (\<exists>a. comma_semantic_total_macro q=Comma_Fork_At a d \<and>
        (let phase=(snd (snd q)+d) mod 924;
             left=(Comma_N,a,phase); right=(Comma_Z,a,phase);
             selected=(if choice then right else left);
             other=(if choice then left else right)
-        in target=selected \<and> rank target=None \<and> rank other\<noteq>None)))"
+        in target=selected \<and> live target \<and> \<not> live other)))"
 
 inductive comma_safe_choice_path ::
-  "(comma_boundary_state \<Rightarrow> nat option) \<Rightarrow> bool list \<Rightarrow> nat \<Rightarrow>
+  "(comma_boundary_state \<Rightarrow> bool) \<Rightarrow> bool list \<Rightarrow> nat \<Rightarrow>
     comma_boundary_state \<Rightarrow> comma_boundary_state \<Rightarrow> nat \<Rightarrow> bool"
-  for rank where
-  empty: "comma_boundary_valid q \<Longrightarrow> rank q=None \<Longrightarrow>
-    comma_safe_choice_path rank [] 0 q q 0"
-| step: "comma_safe_choice_edge rank choice q target d \<Longrightarrow>
-    comma_safe_choice_path rank choices n target final_state rest \<Longrightarrow>
-    comma_safe_choice_path rank (choice#choices) (Suc n) q final_state (d+rest)"
+  for live where
+  empty: "comma_boundary_valid q \<Longrightarrow> live q \<Longrightarrow>
+    comma_safe_choice_path live [] 0 q q 0"
+| step: "comma_safe_choice_edge live choice q target d \<Longrightarrow>
+    comma_safe_choice_path live choices n target final_state rest \<Longrightarrow>
+    comma_safe_choice_path live (choice#choices) (Suc n) q final_state (d+rest)"
 
 lemma comma_safe_choice_edge_member:
-  assumes edge: "comma_safe_choice_edge rank choice q target d"
+  assumes edge: "comma_safe_choice_edge live choice q target d"
   shows "target \<in> set (comma_semantic_total_children q)"
   using edge
   by (auto simp: comma_safe_choice_edge_def comma_semantic_total_children_def Let_def
     split: if_splits)
 
 lemma comma_safe_choice_edge_target_live:
-  assumes "comma_safe_choice_edge rank choice q target d"
-  shows "rank target=None"
+  assumes "comma_safe_choice_edge live choice q target d"
+  shows "live target"
   using assms by (auto simp: comma_safe_choice_edge_def Let_def split: if_splits)
 
 lemma comma_safe_choice_path_append:
-  assumes first: "comma_safe_choice_path rank choices n q middle delta"
-    and second: "comma_safe_choice_path rank choices' m middle final_state delta'"
-  shows "comma_safe_choice_path rank (choices@choices') (n+m) q final_state
+  assumes first: "comma_safe_choice_path live choices n q middle delta"
+    and second: "comma_safe_choice_path live choices' m middle final_state delta'"
+  shows "comma_safe_choice_path live (choices@choices') (n+m) q final_state
     (delta+delta')"
   using first second
   by (induction rule: comma_safe_choice_path.induct)
@@ -196,8 +181,8 @@ lemma comma_safe_choice_path_append:
 
 
 lemma comma_safe_choice_path_is_surviving_delta_path:
-  assumes "comma_safe_choice_path rank choices n q final_state delta"
-  shows "comma_semantic_surviving_delta_path (\<lambda>r. rank r=None) n q final_state delta"
+  assumes "comma_safe_choice_path live choices n q final_state delta"
+  shows "comma_semantic_surviving_delta_path live n q final_state delta"
   using assms
 proof (induction rule: comma_safe_choice_path.induct)
   case (empty q)
@@ -210,7 +195,7 @@ next
     by (auto simp: comma_safe_choice_edge_def Let_def)
   have member: "target \<in> set (comma_semantic_total_children q)"
     by (rule comma_safe_choice_edge_member[OF step.hyps(1)])
-  have live: "rank target=None"
+  have live: "live target"
     by (rule comma_safe_choice_edge_target_live[OF step.hyps(1)])
   show ?case
     by (rule comma_semantic_surviving_delta_path.step
@@ -220,9 +205,9 @@ qed
 
 lemma comma_summary_survivor_step_sound:
   assumes summary: "comma_semantic_summary_checked height terminal"
-    and computed: "comma_summary_survivor_step height terminal rank choice q =
+    and computed: "comma_summary_survivor_step height terminal live choice q =
       Some (target,d)"
-  shows "comma_safe_choice_edge rank choice q target d"
+  shows "comma_safe_choice_edge live choice q target d"
 proof -
   obtain a e where fast_result:
       "comma_semantic_total_boundary height terminal q=Some (Comma_Fork_At a e)"
@@ -234,25 +219,25 @@ proof -
   let ?selected="if choice then (Comma_Z,a,?phase) else (Comma_N,a,?phase)"
   let ?other="if choice then (Comma_N,a,?phase) else (Comma_Z,a,?phase)"
   have branch:
-      "(if rank q=None \<and> rank ?selected=None \<and> rank ?other\<noteq>None
+      "(if live q \<and> live ?selected \<and> \<not> live ?other
         then Some (?selected,e) else None)=Some (target,d)"
     using computed
     by (simp only: comma_summary_survivor_step_def fast_result
       option.case comma_finite_outcome.case Let_def)
-  have guard: "rank q=None \<and> rank ?selected=None \<and> rank ?other\<noteq>None"
+  have guard: "live q \<and> live ?selected \<and> \<not> live ?other"
     and binding: "?selected=target" "e=d"
     using branch by (auto split: if_splits)
   have fast: "comma_semantic_total_boundary height terminal q=Some (Comma_Fork_At a d)"
     using fast_result binding(2) by simp
-  have current_live: "rank q=None" and target_live: "rank target=None"
+  have current_live: "live q" and target_live: "live target"
     using guard binding(1) by auto
   have selected: "target=(if choice then
         (Comma_Z,a,(snd (snd q)+d) mod 924)
       else (Comma_N,a,(snd (snd q)+d) mod 924))"
     using binding by (cases choice) auto
-  have other_losing: "rank (if choice then
+  have other_losing: "\<not> live (if choice then
         (Comma_N,a,(snd (snd q)+d) mod 924)
-      else (Comma_Z,a,(snd (snd q)+d) mod 924)) \<noteq> None"
+      else (Comma_Z,a,(snd (snd q)+d) mod 924))"
     using guard binding(2) by (cases choice) auto
   have semantic: "comma_boundary_summary_semantics q (Comma_Fork_At a d)"
     by (rule comma_semantic_total_boundary_refines[OF summary fast])
@@ -268,39 +253,6 @@ proof -
 qed
 
 
-lemma comma_summary_survivor_run_sound:
-  assumes summary: "comma_semantic_summary_checked height terminal"
-    and computed: "comma_summary_survivor_run height terminal rank choice k q =
-      Some (target,delta)"
-  shows "comma_safe_choice_path rank (replicate k choice) k q target delta"
-  using computed
-proof (induction k arbitrary: q target delta)
-  case 0
-  then show ?case
-    by (auto intro: comma_safe_choice_path.empty split: if_splits)
-next
-  case (Suc k)
-  obtain middle d rest where edge:
-      "comma_summary_survivor_step height terminal rank choice q=Some (middle,d)"
-    and tail:
-      "comma_summary_survivor_run height terminal rank choice k middle=
-        Some (target,rest)"
-    and delta: "delta=d+rest"
-    using Suc.prems by (auto split: option.splits prod.splits)
-  have safe_edge: "comma_safe_choice_edge rank choice q middle d"
-    by (rule comma_summary_survivor_step_sound[OF summary edge])
-  have safe_tail:
-      "comma_safe_choice_path rank (replicate k choice) k middle target rest"
-    by (rule Suc.IH[OF tail])
-  have joined:
-      "comma_safe_choice_path rank (choice#replicate k choice) (Suc k)
-        q target (d+rest)"
-    by (rule comma_safe_choice_path.step[OF safe_edge safe_tail])
-  show ?case using joined delta by simp
-qed
-
-
-
 text \<open>
 The release proof is built in maximal homogeneous runs.  A run certificate is
 one already-proved homogeneous safe-choice action, so the concrete source-20
@@ -310,40 +262,40 @@ output, not occurrence syntax that may be discarded.
 \<close>
 
 inductive comma_safe_run_path ::
-  "(comma_boundary_state \<Rightarrow> nat option) \<Rightarrow> comma_branch_run list \<Rightarrow> nat \<Rightarrow>
+  "(comma_boundary_state \<Rightarrow> bool) \<Rightarrow> comma_branch_run list \<Rightarrow> nat \<Rightarrow>
     comma_boundary_state \<Rightarrow> comma_boundary_state \<Rightarrow> nat \<Rightarrow> bool"
-  for rank where
-  empty: "comma_boundary_valid q \<Longrightarrow> rank q=None \<Longrightarrow>
-    comma_safe_run_path rank [] 0 q q 0"
+  for live where
+  empty: "comma_boundary_valid q \<Longrightarrow> live q \<Longrightarrow>
+    comma_safe_run_path live [] 0 q q 0"
 | step: "0<k \<Longrightarrow>
-    comma_safe_choice_path rank (replicate k choice) k q middle delta \<Longrightarrow>
-    comma_safe_run_path rank runs n middle final_state rest \<Longrightarrow>
-    comma_safe_run_path rank ((choice,k)#runs) (k+n) q final_state (delta+rest)"
+    comma_safe_choice_path live (replicate k choice) k q middle delta \<Longrightarrow>
+    comma_safe_run_path live runs n middle final_state rest \<Longrightarrow>
+    comma_safe_run_path live ((choice,k)#runs) (k+n) q final_state (delta+rest)"
 
 lemma comma_safe_run_path_is_surviving_delta_path:
-  assumes "comma_safe_run_path rank runs n q final_state delta"
-  shows "comma_semantic_surviving_delta_path (\<lambda>r. rank r=None) n q final_state delta"
+  assumes "comma_safe_run_path live runs n q final_state delta"
+  shows "comma_semantic_surviving_delta_path live n q final_state delta"
   using assms
 proof (induction rule: comma_safe_run_path.induct)
   case (empty q)
   show ?case by (rule comma_semantic_surviving_delta_path.empty)
 next
   case (step k choice q middle delta runs n final_state rest)
-  have first: "comma_semantic_surviving_delta_path (\<lambda>r. rank r=None) k q middle delta"
+  have first: "comma_semantic_surviving_delta_path live k q middle delta"
     by (rule comma_safe_choice_path_is_surviving_delta_path[OF step.hyps(2)])
-  have joined: "comma_semantic_surviving_delta_path (\<lambda>r. rank r=None) (k+n) q final_state (delta+rest)"
+  have joined: "comma_semantic_surviving_delta_path live (k+n) q final_state (delta+rest)"
     by (rule comma_semantic_surviving_delta_path_append[OF first step.IH])
   then show ?case .
 qed
 
 
-lemma comma_safe_choice_edge_other_ranked:
-  assumes edge: "comma_safe_choice_edge rank choice q target d"
+lemma comma_safe_choice_edge_other_not_live:
+  assumes edge: "comma_safe_choice_edge live choice q target d"
   obtains a other where
     "comma_semantic_total_macro q=Comma_Fork_At a d"
     "other=(if choice then (Comma_N,a,(snd (snd q)+d) mod 924)
       else (Comma_Z,a,(snd (snd q)+d) mod 924))"
-    "rank other \<noteq> None"
+    "\<not> live other"
   using edge
   by (auto simp: comma_safe_choice_edge_def Let_def split: if_splits)
 
@@ -395,10 +347,10 @@ ML \<open>
       comma_nine_run_cycle_moore_minimal
       comma_nine_run_cycle_cyclic_moore_minimal
       comma_nine_run_cycle_has_140_moore_states
-      comma_summary_survivor_step_sound comma_summary_survivor_run_sound
+      comma_summary_survivor_step_sound
       comma_safe_choice_path_is_surviving_delta_path
       comma_safe_run_path_is_surviving_delta_path
-      comma_safe_choice_edge_other_ranked})
+      comma_safe_choice_edge_other_not_live})
     then () else error "Comma run-Moore layer depends on an oracle";
 \<close>
 
@@ -408,10 +360,10 @@ ML \<open>
     "run Moore fuel dependencies"
     (Comma_Proof_Dependency_Audit.fuel_forest_paths @
       Comma_Proof_Dependency_Audit.symbolic_release_paths)
-    @{thms comma_summary_survivor_step_sound comma_summary_survivor_run_sound
+    @{thms comma_summary_survivor_step_sound
       comma_safe_choice_path_is_surviving_delta_path
       comma_safe_run_path_is_surviving_delta_path
-      comma_safe_choice_edge_other_ranked};
+      comma_safe_choice_edge_other_not_live};
 \<close>
 
 end
