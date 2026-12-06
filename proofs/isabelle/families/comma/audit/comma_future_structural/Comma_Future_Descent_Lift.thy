@@ -208,7 +208,7 @@ lemma comma_semantic_survivor_literal_prefix:
     and exponent: "5\<le>p" and phase: "p mod 924=snd (snd q)"
   shows "\<exists>weight\<ge>n. \<exists>target.
     comma_literal_path weight (comma_boundary_value q p) target"
-  using valid live exponent phase
+  using valid initial_live exponent phase
 proof (induction n arbitrary: q p)
   case 0
   show ?case by (auto intro: comma_literal_path.zero)
