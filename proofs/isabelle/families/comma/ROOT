@@ -907,3 +907,8 @@ session Comma_Future_Dead_Issuer in "audit/comma_future_dead_issuer" = Comma_Fut
   options [document = false, quick_and_dirty = false]
   sessions Comma_CRT_Real_Heads_Source Comma_CRT_Synchronized Comma_Future_Class_Receiver
   theories Comma_Future_Dead_Issuer
+
+session Comma_CRT_Future_Head_Outcomes in "audit/comma_crt_future_head_outcomes" = Comma_CRT_Source_Head_Projection +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Rep35_Publisher
+  theories Comma_CRT_Future_Head_Outcomes
