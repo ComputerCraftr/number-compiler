@@ -21,6 +21,7 @@ from devtools.checks.pyright_policy import (
     pyright_sources,
     validate_pyright_output,
 )
+from devtools.checks.test_run_evidence import file_sha256
 from devtools.checks.validation_policy import PYTHON_COMMAND, ExecutionPolicy
 from number_compiler.arithmetic.contracts.input_validation import (
     is_object_list,
@@ -213,6 +214,7 @@ def run_pyright_quality(
             else (None, "Pyright output cannot be validated without a pinned version")
         )
         diagnostics_complete = payload_parsed and validation_error is None
+        diagnostics_digest = file_sha256(diagnostics_path) if payload_parsed else None
         if parse_error is None and validation_error is not None:
             parse_error = validation_error
         diagnostic_data = string_keyed_mapping(payload)
@@ -242,6 +244,7 @@ def run_pyright_quality(
                 "output_limit_reached": output_limit_reached,
                 "parse_error": parse_error,
                 "diagnostics_file": diagnostics_path.name if payload_parsed else None,
+                "diagnostics_sha256": diagnostics_digest,
                 "diagnostic_summary": summary,
             }
         )
@@ -256,6 +259,7 @@ def run_pyright_quality(
                 "parse_error": parse_error,
                 "diagnostic_summary": summary,
                 "diagnostics_file": diagnostics_path.name if payload_parsed else None,
+                "diagnostics_sha256": diagnostics_digest,
             }
         )
         passed = process_passed and clean and passed
@@ -309,6 +313,7 @@ def run_pyright_quality(
             "batch_count": len(batches),
             "batch_size_limit": MAX_PYRIGHT_BATCH_FILES,
             "diagnostics_path": str(run.path / "pyright-diagnostics.json"),
+            "diagnostics_sha256": file_sha256(run.path / "pyright-diagnostics.json"),
         }
     )
     return passed and complete

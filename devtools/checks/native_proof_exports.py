@@ -82,6 +82,8 @@ class NativeProofExport:
                 "name": package_identity,
                 "outcome": "verified",
                 "artifact_sha256": digest,
+                "export_name": self.export_name,
+                "package_path": self.package_path,
             }
         )
         return True

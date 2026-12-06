@@ -33,7 +33,6 @@ from devtools.checks.isabelle_session_watchdog import (
     IsabelleSessionWatchdog,
     session_build_summary,
 )
-from devtools.checks.native_proof_exports import NativeProofExport
 from devtools.checks.process_guard import (
     DEADLINE_ENV,
     MEMORY_BUDGET_ENV,
@@ -51,6 +50,12 @@ from devtools.checks.pytest_plan import run_pytest_workers
 from devtools.checks.pytest_policy import ACTIVE_TEST_ENV
 from devtools.checks.pytest_selection import P0 as P0
 from devtools.checks.pytest_selection import pytest_selection as pytest_selection
+from devtools.checks.release_lane_evidence import (
+    issue_lane_origin,
+    join_release_lanes,
+    record_lane_contract,
+    validate_lane_output_path,
+)
 from devtools.checks.release_options import validate_release_options
 from devtools.checks.release_workers import MAX_WORKERS
 from devtools.checks.test_run_evidence import (
@@ -668,31 +673,11 @@ def proofs(
 
 def comma_release_export(run: EvidenceRun, executable: str) -> bool:
     """Compare both checked Comma exports against their packaged bytes."""
-    from devtools.checks.comma_source_cycle_index import (
-        SOURCE_CYCLE_NATIVE_EXPORT,
-        verify_source_cycle_native_export,
-    )
-    from devtools.checks.comma_source_entry_export import (
-        comma_source_entry_native_export,
-    )
-    from number_compiler.sequences.comma.source_cycle_store import (
-        SOURCE_CYCLE_ASSET,
-        SOURCE_CYCLE_SESSION,
-        SOURCE_CYCLE_THEOREM,
-    )
+    from devtools.checks.release_export_catalog import comma_source_exports
 
-    source = NativeProofExport(
-        "comma",
-        SOURCE_CYCLE_SESSION,
-        SOURCE_CYCLE_THEOREM,
-        SOURCE_CYCLE_NATIVE_EXPORT,
-        SOURCE_CYCLE_ASSET,
-        verify_source_cycle_native_export,
-    )
-    return source.check(
-        run, executable, execute, acceptance=True
-    ) and comma_source_entry_native_export().check(
-        run, executable, execute, acceptance=True
+    return all(
+        export.check(run, executable, execute, acceptance=True)
+        for export in comma_source_exports()
     )
 
 
@@ -722,6 +707,44 @@ def _run(
         evidence_mode="acceptance" if acceptance else "development",
     ) as run:
         passed = True
+        if acceptance and lane == "python":
+            record_lane_contract(
+                run,
+                "python",
+                details={
+                    "scope": "full",
+                    "policy_inputs": {"limits": evidence_limits()},
+                    "pytest_suite": "all",
+                    "pytest_selectors": ["tests"],
+                    "pytest_mark": "not explicit_exhaustive",
+                    "quality_workers": options.workers or MAX_WORKERS,
+                    "pytest_workers": options.workers or MAX_WORKERS,
+                },
+            )
+        if acceptance and lane == "proof-release":
+            record_lane_contract(
+                run,
+                "proofs",
+                details={
+                    "scope": "full",
+                    "policy_inputs": {"limits": evidence_limits()},
+                    "session_selection": "all registered release roots",
+                },
+            )
+        if lane == "join":
+            try:
+                join_release_lanes(
+                    run, repository, options.python_receipt, options.proof_receipt
+                )
+            except (OSError, RuntimeError, ValueError) as error:
+                run.record(
+                    {
+                        "name": "release-lane-join",
+                        "outcome": "rejected",
+                        "detail": str(error),
+                    }
+                )
+                passed = False
         if comma_stage is not None:
             from devtools.checks.comma_stages import check_stage
 
@@ -764,26 +787,12 @@ def _run(
             )
             passed = proof_passed and passed
             if proof_passed:
-                from devtools.checks.antihydra_arithmetic_export import (
-                    antihydra_arithmetic_native_export,
-                )
-                from devtools.checks.antihydra_physical_export import (
-                    antihydra_physical_native_export,
-                )
-                from devtools.checks.comma_source_entry_export import (
-                    comma_source_entry_native_export,
-                )
-                from devtools.checks.fermat_source_exports import (
-                    fermat_four_native_export,
-                    fermat_tripling_native_export,
+                from devtools.checks.release_export_catalog import (
+                    comma_entry_export,
+                    family_release_exports,
                 )
 
-                for export_receipt in (
-                    fermat_four_native_export(),
-                    fermat_tripling_native_export(),
-                    antihydra_arithmetic_native_export(),
-                    antihydra_physical_native_export(),
-                ):
+                for export_receipt in family_release_exports():
                     if not options.session or export_receipt.session in options.session:
                         passed = (
                             export_receipt.check(
@@ -791,7 +800,7 @@ def _run(
                             )
                             and passed
                         )
-                entry = comma_source_entry_native_export()
+                entry = comma_entry_export()
                 if options.session and entry.session in options.session:
                     passed = (
                         entry.check(
@@ -822,6 +831,7 @@ def main() -> int:
             "proofs",
             "proof-release",
             "python",
+            "join",
             "p0",
             "all",
             "exhaustive",
@@ -872,6 +882,8 @@ def main() -> int:
         ),
     )
     parser.add_argument("--session", action="append", default=[])
+    parser.add_argument("--python-receipt", type=Path)
+    parser.add_argument("--proof-receipt", type=Path)
     options = parser.parse_args()
     if options.isabelle_cache is not None and not options.acceptance:
         parser.error("--isabelle-cache requires --acceptance")
@@ -897,6 +909,8 @@ def main() -> int:
     repository = repository_root().resolve()
     acceptance_run: EvidenceRun | None = None
     try:
+        if options.acceptance and options.suite in ("python", "proof-release"):
+            validate_lane_output_path(options.output_dir, repository)
         if options.acceptance or options.comma_stage in ("kernel", "export", "release"):
             if options.isabelle_cache is None:
                 with acceptance_checkout(repository) as checkout:
@@ -940,6 +954,10 @@ def main() -> int:
             assert acceptance_run is not None
             if status == 0 and options.comma_stage is None:
                 acceptance_run.mark_acceptance_complete()
+                if options.suite == "python":
+                    issue_lane_origin(repository, acceptance_run.path, "python")
+                elif options.suite == "proof-release":
+                    issue_lane_origin(repository, acceptance_run.path, "proofs")
             return status
         status, _run_evidence = _run(repository, repository, options, False)
         return status

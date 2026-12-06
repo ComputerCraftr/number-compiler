@@ -66,7 +66,21 @@ def validate_release_options(parser: ArgumentParser, options: Namespace) -> None
         parser.error("--select applies only to unit, exhaustive, or P0 pytest suites")
     if options.session and options.suite == "all":
         parser.error("--session cannot narrow the aggregate --suite all proof build")
-    if options.suite in ("python", "proof-release") and not options.acceptance:
+    if options.suite in ("python", "proof-release", "join") and not options.acceptance:
         parser.error("full release lanes require --acceptance")
-    if options.suite == "python" and options.isabelle_cache is not None:
+    if options.suite in ("python", "join") and options.isabelle_cache is not None:
         parser.error("--isabelle-cache only applies to Isabelle validation")
+    if options.suite == "join":
+        if options.python_receipt is None or options.proof_receipt is None:
+            parser.error("--suite join requires both lane receipt directories")
+        if (
+            options.session
+            or options.select
+            or options.unit_only
+            or options.profile
+            or options.timings
+            or options.workers is not None
+        ):
+            parser.error("--suite join accepts only its two receipt paths")
+    elif options.python_receipt is not None or options.proof_receipt is not None:
+        parser.error("lane receipts are only accepted by --suite join")

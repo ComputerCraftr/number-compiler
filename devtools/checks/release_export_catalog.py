@@ -1,0 +1,65 @@
+"""The native proof artifacts required by the complete release lane."""
+
+from __future__ import annotations
+
+from devtools.checks.native_proof_exports import NativeProofExport
+
+
+def family_release_exports() -> tuple[NativeProofExport, ...]:
+    """Return the four family source/physical proof exports."""
+    from devtools.checks.antihydra_arithmetic_export import (
+        antihydra_arithmetic_native_export,
+    )
+    from devtools.checks.antihydra_physical_export import (
+        antihydra_physical_native_export,
+    )
+    from devtools.checks.fermat_source_exports import (
+        fermat_four_native_export,
+        fermat_tripling_native_export,
+    )
+
+    return (
+        fermat_four_native_export(),
+        fermat_tripling_native_export(),
+        antihydra_arithmetic_native_export(),
+        antihydra_physical_native_export(),
+    )
+
+
+def comma_source_exports() -> tuple[NativeProofExport, ...]:
+    """Return the two exact Comma source exports."""
+    from devtools.checks.comma_source_cycle_index import (
+        SOURCE_CYCLE_NATIVE_EXPORT,
+        verify_source_cycle_native_export,
+    )
+    from number_compiler.sequences.comma.source_cycle_store import (
+        SOURCE_CYCLE_ASSET,
+        SOURCE_CYCLE_SESSION,
+        SOURCE_CYCLE_THEOREM,
+    )
+
+    return (
+        NativeProofExport(
+            "comma",
+            SOURCE_CYCLE_SESSION,
+            SOURCE_CYCLE_THEOREM,
+            SOURCE_CYCLE_NATIVE_EXPORT,
+            SOURCE_CYCLE_ASSET,
+            verify_source_cycle_native_export,
+        ),
+        comma_entry_export(),
+    )
+
+
+def comma_entry_export() -> NativeProofExport:
+    """Return the separately selectable source Entry receipt."""
+    from devtools.checks.comma_source_entry_export import (
+        comma_source_entry_native_export,
+    )
+
+    return comma_source_entry_native_export()
+
+
+def release_exports() -> tuple[NativeProofExport, ...]:
+    """Return all checked family and Comma source export authorities."""
+    return (*family_release_exports(), *comma_source_exports())
