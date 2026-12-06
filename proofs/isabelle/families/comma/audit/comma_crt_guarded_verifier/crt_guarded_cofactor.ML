@@ -67,7 +67,8 @@ struct
       val condition = HOLogic.mk_Trueprop (HOLogic.mk_mem
         (clock, @{term comma_crt_box} $ masks_term))
       val result = HOLogic.mk_Trueprop (Envir.beta_norm (property $ clock))
-      val inputs = [("c",clock),("masks",masks_term),("axis",nat axis),
+      val coordinate = fold (fn _ => fn n => @{term Suc} $ n) (1 upto axis) (nat 0)
+      val inputs = [("c",clock),("masks",masks_term),("axis",coordinate),
         ("parts",lanes),("P",property)]
       val introduce = Drule.infer_instantiate ctxt
         (map (fn (key,t) => ((key,0),Thm.cterm_of ctxt t)) inputs)
@@ -99,4 +100,78 @@ struct
           checkpoint "the queried guard" (resolve_tac context prems 1)
         end)
     end
+
+  fun advance_mask domain mask =
+    let
+      val bits = IntInf.fromInt mask
+      fun bit i = IntInf.<< (1, Word.fromInt i)
+      fun rotate i acc =
+        if IntInf.andb (bits,bit i) <> 0
+        then IntInf.orb (acc,bit ((i+1) mod domain))
+        else acc
+    in IntInf.toInt (fold rotate (0 upto (domain-1)) 0) end
+
+  (* Pull back the receiving cofactor, including the wrap at each port.
+     Both the old and new rectangles are certified by the kernel. *)
+  fun receiving_edge ctxt graph masks parent child =
+    let
+      val before_box = guard masks
+      val receiving = map2 advance_mask domains masks
+      val after_box = guard receiving
+      val edge = selected_edge ctxt graph receiving parent child
+      val clock = Free ("crt_clock",clockT)
+      val advanced = @{term comma_summary_clock_next} $ clock
+      val proof = Drule.infer_instantiate ctxt
+        [(("crt_clock",0),Thm.cterm_of ctxt advanced)] edge
+      val proposition = Thm.concl_of proof
+      val premise = HOLogic.mk_Trueprop (HOLogic.mk_mem
+        (clock,@{term comma_crt_box} $ before_box))
+      val transport = Drule.infer_instantiate ctxt
+        (map (fn (key,t) => ((key,0),Thm.cterm_of ctxt t))
+          [("c",clock),("here",before_box),("receiving",after_box)])
+        @{thm comma_crt_next_box}
+    in
+      Goal.prove ctxt ["crt_clock"] [premise] proposition (fn {context,prems} =>
+        let
+          val scalar = context |> Simplifier.add_simps
+            @{thms comma_crt_all_four list.set nth_Cons' fst_conv snd_conv}
+        in
+          resolve_tac context [proof] 1 THEN
+          resolve_tac context [transport] 1 THEN
+          resolve_tac context prems 1 THEN
+          simp_tac scalar 1 THEN
+          auto_tac scalar
+        end)
+    end
+
+  (* Projection leaves a variable-independent guard coordinate free.
+     A certificate proved for the resulting larger box can only be used
+     after the kernel validates inclusion of the actual queried rectangle. *)
+  fun weaken ctxt narrow wide property fact =
+    if narrow = wide then fact
+    else
+      let
+        val outer = guard wide
+        val inner = guard narrow
+        val clock = Free ("crt_clock",clockT)
+        val queried = HOLogic.mk_Trueprop (HOLogic.mk_mem
+          (clock, @{term comma_crt_box} $ inner))
+        val result = HOLogic.mk_Trueprop (Envir.beta_norm (property $ clock))
+        val transport = Drule.infer_instantiate ctxt
+          (map (fn (key,t) => ((key,0),Thm.cterm_of ctxt t))
+            [("c",clock),("narrow",inner),("wide",outer)])
+          @{thm comma_crt_weaken_box}
+      in
+        Goal.prove ctxt ["crt_clock"] [queried] result (fn {context,prems} =>
+          let
+            val scalar = context |> Simplifier.add_simps
+              @{thms list.set nth_Cons' comma_crt_all_four}
+          in
+            resolve_tac context [fact] 1 THEN
+            resolve_tac context [transport] 1 THEN
+            resolve_tac context prems 1 THEN
+            simp_tac scalar 1 THEN
+            auto_tac scalar
+          end)
+      end
 end

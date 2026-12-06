@@ -348,9 +348,14 @@ session Comma_Semantic_Total_Macro in "audit/comma_semantic_total_macro" = Comma
   theories
     Comma_Semantic_Total_Macro
 
-session Comma_CRT_Guarded_Verifier in "audit/comma_crt_guarded_verifier" = Comma_CRT_Summary_Interface +
+session Comma_CRT_Guarded_Laws in "audit/comma_crt_guarded_laws" = Comma_CRT_Summary_Interface +
   options [document = false, quick_and_dirty = false]
   sessions Comma_CRT_Selector_Coverage
+  theories
+    Comma_CRT_Guarded_Laws
+
+session Comma_CRT_Guarded_Verifier in "audit/comma_crt_guarded_verifier" = Comma_CRT_Guarded_Laws +
+  options [document = false, quick_and_dirty = false]
   theories
     Comma_CRT_Guarded_Verifier
 

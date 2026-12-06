@@ -1,0 +1,123 @@
+(* Local recurrence certificates compare issued ordered readouts on the same
+   guard. The receiving operand is evaluated on the next CRT clock. *)
+structure Comma_CRT_Summary_Compare =
+struct
+  open Comma_CRT_Proposals
+  structure Cofactor = Comma_CRT_Guarded_Cofactor
+  structure Proofs = Table (type key = int * (int * int list)
+    val ord = prod_ord int_ord (prod_ord int_ord (list_ord int_ord)))
+
+  fun overlap left right =
+    IntInf.toInt (IntInf.andb (IntInf.fromInt left,IntInf.fromInt right))
+
+  fun pullback domain mask =
+    (* Inverse of the one-step rotation used by receiving_edge. *)
+    fold (fn _ => Cofactor.advance_mask domain) (1 upto (domain-1)) mask
+
+  fun select parts index value =
+    map_index (fn (i,entry) => if i = index then value else entry) parts
+
+  type reader = {arena: node Inttab.table, id: int, receiving: bool}
+
+  fun node ({arena,id,...}: reader): node = get arena id
+  fun decide reader =
+    (case #shape (node reader) of Decision (axis,_) => axis | Literal _ => length domains)
+
+  fun expression (reader: reader) c =
+    Thm.term_of (#read (node reader)) $
+      (if #receiving reader then @{term comma_summary_clock_next} $ c else c)
+
+  fun edge_of axis lane (reader as {arena,id,receiving}: reader) =
+    (case #shape (node reader) of
+      Decision (selected,edges) =>
+        if selected > axis then [(lane,reader)]
+        else if selected < axis then error "CRT comparison skipped an unresolved port"
+        else
+          let
+            val domain = nth domains axis
+            fun section (mask,target) =
+              let val part = overlap lane (if receiving then pullback domain mask else mask)
+              in if part = 0 then NONE
+                 else SOME (part,{arena=arena,id=target,receiving=receiving}: reader) end
+          in map_filter section edges end
+    | Literal _ => [(lane,reader)])
+
+  val clock = Free ("crt_clock",clockT)
+  fun prove_here ctxt masks p tactic =
+    let
+      val guard = @{term comma_crt_box} $ Cofactor.guard masks
+      val premise = HOLogic.mk_Trueprop (HOLogic.mk_mem (clock,guard))
+      val goal = HOLogic.mk_Trueprop (Envir.beta_norm (p $ clock))
+    in Goal.prove ctxt ["crt_clock"] [premise] goal tactic end
+
+  fun under_guard ctxt masks current receiving =
+    let
+      val cache = Unsynchronized.ref Proofs.empty
+      val shared = Unsynchronized.ref 0
+      val full = map (fn width => IntInf.toInt (IntInf.<< (1,Word.fromInt width)) - 1) domains
+      val some = @{term "map_option (\<lambda>(h,l :: comma_decade_terminal). (Suc h,l))"}
+      val result_type = fastype_of (expression current clock)
+      val _ = if #kind (node current) = Summary andalso #kind (node receiving) = Summary andalso
+        not (#receiving current) andalso #receiving receiving then ()
+        else error "CRT successor comparison requires current and transported summaries"
+      fun predicate left right = lambda clock
+        (HOLogic.eq_const result_type $ expression left clock $ (some $ expression right clock))
+      fun restrict box (parent: reader) (child: reader) =
+        if #id parent = #id child then NONE
+        else SOME ((if #receiving parent then Cofactor.receiving_edge else Cofactor.selected_edge)
+          ctxt (#arena parent) box (#id parent) (#id child))
+      (* No discharged input coordinate is retained as a proof identifier.
+         Both operands and their direction are fixed by this invocation. *)
+      fun check box left right =
+        let
+          val first = Int.min (decide left,decide right)
+          val active = map_index (fn (axis,mask) => if axis < first then nth full axis else mask) box
+          val key = (#id left,(#id right,active))
+          val fact = (case Proofs.lookup (!cache) key of
+              SOME proved => (shared := !shared + 1; proved)
+            | NONE => let val proved = issue active left right in
+                cache := Proofs.update_new (key,proved) (!cache);
+                proved
+              end)
+        in Cofactor.weaken ctxt box active (predicate left right) fact end
+      and issue box left right =
+        let
+          val axis = Int.min (decide left,decide right)
+          val p = predicate left right
+        in
+          if axis = length domains then
+            prove_here ctxt box p (fn {context,...} => simp_tac context 1)
+          else
+            let
+              val lane = nth box axis
+              val inputs = edge_of axis lane left
+              val outputs = edge_of axis lane right
+              fun group (left_mask,left_child) (right_mask,right_child) =
+                let val mask = overlap left_mask right_mask
+                in if mask = 0 then NONE else SOME (mask,left_child,right_child) end
+              fun lift (mask,left_child,right_child) =
+                let
+                  val child_box = select box axis mask
+                  val child = check child_box left_child right_child
+                  val equalities = map_filter I
+                    [restrict child_box left left_child,restrict child_box right right_child]
+                  val lifted = prove_here ctxt child_box p (fn {context,prems} =>
+                    let
+                      val facts = map (fn proof => proof OF prems) equalities
+                      val sc = put_simpset HOL_basic_ss context |> Simplifier.add_simps facts
+                      val expected = child OF prems
+                    in SOLVED' (simp_tac sc THEN' (TRY o resolve_tac context [expected])) 1 end)
+                in (mask,lifted) end
+              val parts = maps (fn input => map_filter (group input) outputs) inputs
+              val cases = map lift parts
+            in
+              (case cases of
+                [(mask,proof)] => if mask = lane then proof
+                  else error "CRT comparison failed to cover the only child"
+              | [] => error "CRT comparison has no live cofactor"
+              | _ => Cofactor.join ctxt box axis cases p)
+            end
+        end
+      val proof = check masks current receiving
+    in {proof=proof,issued=Proofs.size (!cache),reused= !shared} end
+end

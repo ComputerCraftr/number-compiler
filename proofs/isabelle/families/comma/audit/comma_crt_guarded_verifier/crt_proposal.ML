@@ -6,7 +6,7 @@ struct
     Object of value Symtab.table
   datatype kind = Selector | Control | Summary
   datatype shape = Literal of term | Decision of int * (int * int) list
-  type node = {kind: kind, shape: shape, read: cterm}
+  type node = {id: int, kind: kind, shape: shape, read: cterm}
   val domains = [4, 3, 7, 11]
 
   fun decimal input =
@@ -121,10 +121,10 @@ struct
                 val (_,_,first) = hd entries
                 val sort = #kind first
                 val links = map (fn (bits,id,_) => (bits,id)) entries
-              in {kind=sort,shape=Decision (axis,links),read=choose axis domain sort entries}: node end
+              in {id=index,kind=sort,shape=Decision (axis,links),read=choose axis domain sort entries}: node end
           | Items label =>
               let val (sort, payload) = leaf label
-              in {kind=sort,shape=Literal payload,read=constant_read (sort,payload)}: node end
+              in {id=index,kind=sort,shape=Literal payload,read=constant_read (sort,payload)}: node end
           | _ => error "CRT decision is malformed")
         in Inttab.update_new (index,node) rows end
     in fold_index add declarations Inttab.empty end

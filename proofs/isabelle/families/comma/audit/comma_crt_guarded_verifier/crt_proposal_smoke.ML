@@ -22,6 +22,47 @@ local
       val _ = load "entry.xml" (Comma_CRT_Cofactor_Hints.Entries entry_target)
     in load "summary.xml" (Comma_CRT_Cofactor_Hints.Summaries representative_targets) end
 
+  fun checked_cross ctxt control summary =
+    let
+      fun root ({roots,...}: proposal) offset =
+        (case AList.lookup (op =) roots offset of SOME selected => selected
+          | NONE => error "CRT recurrence is missing a demanded root")
+      val mask = [1,2,4,768]
+      val old_read = root control 0
+      val next_offset = 79
+      val expected = @{term Comma_Summary_Cross} $ nat next_offset
+      val control_nodes = #nodes (control: proposal)
+      val clock = Free ("crt_clock",clockT)
+      fun selected (current: node) =
+        (case #shape current of
+          Literal actual => if actual aconv expected then []
+            else error "CRT fixture crossed to a different receiving chart"
+        | Decision (axis,links) =>
+            let
+              val lane = nth mask axis
+              val (_,child) = the (find_first (fn (bits,_) =>
+                Comma_CRT_Summary_Compare.overlap lane bits = lane) links)
+              val edge = Comma_CRT_Guarded_Cofactor.selected_edge ctxt control_nodes mask (#id current) child
+            in edge :: selected (get control_nodes child) end)
+      val path = selected old_read
+      val query = @{term comma_crt_box} $ Comma_CRT_Guarded_Cofactor.guard mask
+      val condition = HOLogic.mk_Trueprop (HOLogic.mk_mem (clock,query))
+      val cross = HOLogic.mk_Trueprop (HOLogic.mk_eq
+        (Thm.term_of (#read old_read) $ clock,
+         @{term "Some :: comma_summary_control \<Rightarrow> comma_summary_control option"} $ expected))
+      val control_proof = Goal.prove ctxt ["crt_clock"] [condition] cross
+        (fn {context,prems} =>
+          simp_tac (put_simpset HOL_basic_ss context |> Simplifier.add_simps
+            (map (fn edge => edge OF prems) path)) 1)
+      val arena = #nodes (summary: proposal)
+      val compared = Comma_CRT_Summary_Compare.under_guard ctxt mask
+        {arena=arena,id= #id (root summary 0),receiving=false}
+        {arena=arena,id= #id (root summary next_offset),receiving=true}
+      val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
+        "guarded CRT fixture crossing and its exact successor summary" [control_proof,#proof compared]
+    in writeln ("CRT receiving comparisons issued=" ^ Int.toString (#issued compared) ^
+      ", reused=" ^ Int.toString (#reused compared)) end
+
   fun check_receipts path =
     let
       val directory = Path.explode path
@@ -44,6 +85,7 @@ local
         "ordered CRT chart links" links
       val _ = writeln ("Checked " ^ Int.toString (length links) ^ " ordered CRT chart links")
       val summary = load "summary.xml" Summary
+      val _ = checked_cross @{context} control summary
       fun entry (Items [String "entry",Items [String "entry",Number f,Number d,Number x],
                        Number _,Number _,Number _,Items _]) = SOME (f,d,x)
         | entry _ = NONE
