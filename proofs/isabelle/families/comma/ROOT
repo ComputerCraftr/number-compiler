@@ -304,7 +304,7 @@ session Comma_Fast_Rank_Check in "audit/comma_fast_rank_check" = Comma_Fast_Deca
   sessions Comma_Decade_Rank_Data
   theories
     Comma_Fast_Rank_Check
-session Comma_Decade_Summary_Semantic in "audit/comma_summary_semantic" = Comma_Decade_Residual_Core +
+session Comma_Decade_Summary_Semantic in "audit/comma_summary_semantic" = Comma_Boundary_Summary_Semantics +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Decade_Summary_Semantic
@@ -329,8 +329,15 @@ session Comma_Response_Rows in "audit/comma_response_base" = Comma_Sparse_Core +
   theories
     Comma_Response_Rows
 
-session Comma_Semantic_Boundary in "shared/path_laws/comma_semantic_boundary" = Comma_Decade_Summary_Semantic +
+session Comma_Semantic_Boundary in "shared/path_laws/comma_semantic_boundary" = Comma_Boundary_Summary_Semantics +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Round_Weights
   theories
     Comma_Semantic_Boundary
+
+
+session Comma_Semantic_Total_Macro in "audit/comma_semantic_total_macro" = Comma_Decade_Residual_Core +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Semantic_Boundary
+  theories
+    Comma_Semantic_Total_Macro

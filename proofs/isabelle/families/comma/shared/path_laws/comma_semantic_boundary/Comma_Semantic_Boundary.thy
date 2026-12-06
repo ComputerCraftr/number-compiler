@@ -1,5 +1,5 @@
 theory Comma_Semantic_Boundary
-  imports Comma_Decade_Summary_Semantic.Comma_Decade_Summary_Semantic
+  imports Comma_Boundary_Summary_Semantics.Comma_Boundary_Summary_Semantics
     Comma_Round_Weights.Comma_Round_Weights
 begin
 
