@@ -805,3 +805,12 @@ session Comma_CRT_Future_All_Heads in "audit/comma_crt_future_all_heads" = Comma
 session Comma_CRT_Head_N2_Lane in "audit/comma_crt_head_n2_lane" = Comma_CRT_Future_All_Heads +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Head_N2_Lane
+
+session Comma_Symbolic_Future_Certificate in "audit/comma_symbolic_future_certificate" = Comma_Symbolic_Future_Graph +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_Future_Certificate
+
+session Comma_Future_Class_Transport in "audit/comma_future_class_transport" = Comma_CRT_Guarded_Laws +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Ordered_Future Comma_Symbolic_Future_Certificate
+  theories Comma_Future_Class_Transport
