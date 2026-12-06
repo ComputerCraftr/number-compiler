@@ -74,7 +74,7 @@ local
     in writeln ("CRT receiving comparisons issued=" ^ Int.toString (#issued compared) ^
       ", reused=" ^ Int.toString (#reused compared)) end
 
-  fun checked_entry ctxt ({nodes,...}: proposal) bindings =
+  fun checked_entry ctxt prepared ({nodes,...}: proposal) bindings =
     let
       open Comma_CRT_Source_Charts
       val source = Entry (4,0,2)
@@ -91,7 +91,7 @@ local
       val headroom = (case successor of Near (4,0,h) => h
         | _ => error "A selected CRT Entry arm left the source sector")
       val masks = [5,7,127,2047]
-      val guard_read = Comma_CRT_Entry_Guard.issue ctxt (Comma_CRT_Entry_Guard.prepare ctxt) displacement 2 masks residue
+      val guard_read = Comma_CRT_Entry_Guard.issue ctxt prepared displacement 2 masks residue
       val successor_node = #observation (binding successor)
       val observed = Comma_CRT_Summary_Compare.same_clock ctxt masks
         {arena=nodes,id= #id observation,receiving=false}
@@ -152,7 +152,7 @@ local
       val _ = writeln ("CRT source selector catalogue: displacements=" ^
         Int.toString (length selectors) ^ ", proved cofactors=" ^
         Int.toString (fold (fn row => fn total => #leaves row + total) selectors 0))
-      val _ = checked_entry @{context} control source
+      val _ = checked_entry @{context} prepared control source
       val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
         "ordered CRT chart links" links
       val _ = writeln ("Checked " ^ Int.toString (length links) ^ " ordered CRT chart links")
