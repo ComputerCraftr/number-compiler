@@ -59,10 +59,6 @@ session Comma_Trace_Regression in "audit/comma_regression" = Comma_Cylinder +
   theories
     Comma_Trace_Regression
     Comma_Padic_Event_Transport
-session Comma_Quotient_Totality in "audit/comma_totality" = Comma_Cylinder +
-  options [document = false, quick_and_dirty = false]
-  theories
-    Comma_Quotient_Totality
 session Comma_Source_Entry_Witness in "audit/comma_entry_witness" = Comma_Literal_Bridge +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Entry_Arithmetic

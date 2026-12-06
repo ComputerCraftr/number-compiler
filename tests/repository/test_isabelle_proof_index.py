@@ -546,7 +546,7 @@ def test_header_rejects_unquoted_hyphens_and_keeps_quoted_symbols() -> None:
     [
         "Comma_Cylinder",
         "Comma_Literal_Bridge",
-        "Comma_Quotient_Totality",
+        "Comma_Semantic_Z7_5",
         "Comma_Round_Totality",
         "Comma_Decade_Totality",
         "Comma_Round_Witness_Check",
@@ -593,6 +593,7 @@ def test_weighted_comma_ancestry_excludes_legacy_execution(
         )
     assert "Comma_Chart_Arithmetic" in reached
     source_owned = target in {
+        "Comma_Semantic_Z7_5",
         "Comma_Round_Totality",
         "Comma_Decade_Totality",
         "Comma_Round_Witness_Check",
