@@ -854,3 +854,7 @@ session Comma_CRT_Physical_Entry_Mux in "audit/comma_crt_physical_entry_mux" = C
   options [document = false, quick_and_dirty = false]
   sessions Comma_CRT_Entry_Mux
   theories Comma_CRT_Physical_Entry_Mux
+
+session Comma_CRT_Physical_Middle_Heads in "audit/comma_crt_physical_middle_heads" = Comma_CRT_Physical_Entry_Mux +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Physical_Middle_Heads
