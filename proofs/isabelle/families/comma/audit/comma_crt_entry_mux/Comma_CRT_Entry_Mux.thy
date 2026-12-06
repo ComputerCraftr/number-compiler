@@ -13,7 +13,10 @@ ML_file "crt_entry_reader_binding.ML"
 ML_file "crt_entry_mux.ML"
 
 local_setup \<open>fn lthy =>
-  let val (facts,scope) = Comma_CRT_Entry_Mux.check lthy
+  let
+    open Comma_CRT_Source_Charts
+    val (facts,scope) = Comma_CRT_Entry_Mux.check "comma_sector_six_mux"
+      [Entry (6,0,0),Entry (6,0,42)] lthy
   in #2 (Local_Theory.note ((Binding.name "comma_crt_sector_six_mux_components", []), facts)
     scope) end
 \<close>

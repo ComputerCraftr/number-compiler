@@ -22,7 +22,7 @@ struct
   fun receiving thy (origin,target,box) =
     Link_Keys.lookup (Links.get thy) (chart_term origin,chart_term target,box)
 
-  fun check lthy =
+  fun check name positions lthy =
     let
       val ctxt = Local_Theory.target_of lthy
       val thy = Proof_Context.theory_of ctxt
@@ -105,11 +105,14 @@ struct
           val sources = parent :: selector :: map (fn (_,owned,_) => fst (reader owned)) receiving
         in {position=pos,displacement=displacement,selector=selector,origin=parent,key=key,receiving=receiving_charts,
             sources=sources} end
-      val targets = map bind [Entry (6,0,0),Entry (6,0,42)]
+      val _ = if not (null positions) andalso length positions = length (distinct (op =) positions)
+        then () else error "Entry mux requires distinct physical source roots"
+      val targets = map bind positions
       val nodes = Arena.node_count arena
-      val _ = Comma_Proof_Profile.report ("CRT Entry mux prepare roots=2 nodes=" ^ Int.toString nodes)
+      val _ = Comma_Proof_Profile.report ("CRT Entry mux prepare roots=" ^
+        Int.toString (length targets) ^ " nodes=" ^ Int.toString nodes)
       val ({check,stats,table,radices,lookup,bound,selected_edge,...},scope) =
-        Comma_CRT_MDD_Mux_Replay.make "comma_sector_six_mux" arena lthy
+        Comma_CRT_MDD_Mux_Replay.make name arena lthy
       val binder_context = Local_Theory.target_of scope
       fun number id = (case Inttab.lookup (!known) id of
           SOME root => Arena.action_index arena root
@@ -187,7 +190,7 @@ struct
             " authorized_receivers=" ^ Int.toString (length receiving_equalities))
         in (mux :: proof :: physical_equations @ receiving_equalities,links) end
       val (facts,links) = split_list (map verify targets)
-      val table = fold Link_Keys.update_new (flat links) Link_Keys.empty
+      val table = fold Link_Keys.update_new (flat links) (Links.get thy)
       val published = Local_Theory.background_theory (Links.put table) scope
     in (flat facts,published) end
 end

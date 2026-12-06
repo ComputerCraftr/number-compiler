@@ -858,3 +858,11 @@ session Comma_CRT_Physical_Entry_Mux in "audit/comma_crt_physical_entry_mux" = C
 session Comma_CRT_Physical_Middle_Heads in "audit/comma_crt_physical_middle_heads" = Comma_CRT_Physical_Entry_Mux +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Physical_Middle_Heads
+
+session Comma_CRT_Physical_Heads_4_5_Receivers in "audit/comma_crt_physical_heads_4_5_receivers" = Comma_CRT_Physical_Middle_Heads +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Physical_Heads_4_5_Receivers
+
+session Comma_CRT_Physical_Heads_4_5 in "audit/comma_crt_physical_heads_4_5" = Comma_CRT_Physical_Heads_4_5_Receivers +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Physical_Heads_4_5

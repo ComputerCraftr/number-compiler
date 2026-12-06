@@ -8,14 +8,23 @@ their sector-six receivers. The guarded compiler determines and checks
 the actual receiver of each source chart.
 \<close>
 
+ML \<open>
+structure Comma_CRT_Physical_Head_Receipt_Batch =
+struct
+  fun check_with link sector charts scope =
+    let
+      val {selected,...} = Comma_CRT_Physical_Source_Closure.prepare_current link scope
+      val {proofs,publish,...} = selected 250 sector charts
+    in (proofs,publish scope) end
+
+  fun check sector = check_with (K NONE) sector
+end
+\<close>
+
 local_setup \<open>fn lthy =>
   let
     open Comma_CRT_Source_Charts
-    fun check sector charts scope =
-      let
-        val {selected,...} = Comma_CRT_Physical_Source_Closure.prepare_current (K NONE) scope
-        val {proofs,publish,...} = selected 250 sector charts
-      in (proofs,publish scope) end
+    val check = Comma_CRT_Physical_Head_Receipt_Batch.check
     val (receiving,updated) = check 6 [Entry (6,0,21),Entry (6,0,95)] lthy
     val (sources,scope) = check 5 [Entry (5,0,0),Near (5,0,1)] updated
     val context = Local_Theory.target_of scope
