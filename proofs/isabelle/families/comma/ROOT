@@ -972,3 +972,7 @@ session Comma_CRT_Future_Head_North_Six_Eight in "audit/comma_crt_future_head_no
 session Comma_CRT_Future_Head_North_Two in "audit/comma_crt_future_head_north_two" = Comma_CRT_Future_Head_Seven +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Future_Head_North_Two
+
+session Comma_CRT_Future_Head_Zero_Six in "audit/comma_crt_future_head_zero_six" = Comma_CRT_Future_Head_Seven +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Future_Head_Zero_Six
