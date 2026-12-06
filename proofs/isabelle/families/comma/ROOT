@@ -436,3 +436,23 @@ session Comma_CRT_Receipt_Interface in "audit/comma_crt_receipt_interface" = Com
 session Comma_CRT_Arena_Publisher in "audit/comma_crt_arena_publisher" = Comma_CRT_Receipt_Interface +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Arena_Publisher
+
+session Comma_CRT_Rep35_Publisher in "audit/comma_crt_rep35_publisher" = Comma_CRT_Arena_Publisher +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Rep35_Publisher
+
+session Comma_CRT_Rep35_Source in "audit/comma_crt_rep35_source" = Comma_CRT_Rep35_Publisher +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Rep35_Source
+
+session Comma_CRT_Rep35_Recurrence in "audit/comma_crt_rep35_recurrence" = Comma_CRT_Rep35_Source +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Rep35_Recurrence
+
+session Comma_CRT_Rep35_Slice in "audit/comma_crt_rep35_slice" = Comma_CRT_Rep35_Recurrence +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Rep35_Slice
+
+session Comma_CRT_Height_Bounds in "audit/comma_crt_height_bounds" = Comma_CRT_Rep35_Publisher +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Height_Bounds

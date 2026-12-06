@@ -61,6 +61,10 @@ struct
       val shared = Unsynchronized.ref 0
       val full = map (fn width => IntInf.toInt (IntInf.<< (1,Word.fromInt width)) - 1) domains
       val result_type = fastype_of (expression current clock)
+      val value = Free ("crt_output_value",fastype_of (expression receiving clock))
+      val function = Term.lambda value (output value)
+      val congruence = Drule.infer_instantiate ctxt
+        [(("f",0),Thm.cterm_of ctxt function)] @{thm arg_cong}
       fun predicate left right = lambda clock
         (HOLogic.eq_const result_type $ expression left clock $ output (expression right clock))
       fun restrict (edges: Cofactor.edge_issuer) box (parent: reader) (child: reader) =
@@ -105,15 +109,22 @@ struct
                 let
                   val child_box = select box axis mask
                   val child = check child_box left_child right_child
-                  val equalities = map_filter I
-                    [restrict current_edges child_box left left_child,
-                     restrict receiving_edges child_box right right_child]
+                  val left_edge = restrict current_edges child_box left left_child
+                  val right_edge = restrict receiving_edges child_box right right_child
                   val lifted = prove_here ctxt child_box p (fn {context,prems} =>
                     let
-                      val facts = map (fn proof => proof OF prems) equalities
-                      val sc = put_simpset HOL_basic_ss context |> Simplifier.add_simps facts
-                      val expected = child OF prems
-                    in SOLVED' (simp_tac sc THEN' (TRY o resolve_tac context [expected])) 1 end)
+                      val middle = child OF prems
+                      val with_left = (case left_edge of NONE => middle
+                        | SOME proof => @{thm trans} OF [proof OF prems,middle])
+                      val result = (case right_edge of NONE => with_left
+                        | SOME proof =>
+                            let
+                              val output_edge = (congruence OF [proof OF prems])
+                                |> Conv.fconv_rule Drule.beta_eta_conversion
+                              val reversed = @{thm sym} OF [output_edge]
+                            in @{thm trans} OF [with_left,reversed] end)
+                      val normalized = Conv.fconv_rule Drule.beta_eta_conversion result
+                    in SOLVED' (resolve_tac context [normalized]) 1 end)
                 in (mask,lifted) end
               val parts = maps (fn input => map_filter (group input) outputs) inputs
               val cases = map lift parts
