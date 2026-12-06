@@ -114,7 +114,8 @@ struct
                   @{thms list.set image_insert image_empty}
                 val scalar = put_simpset HOL_basic_ss context |> Simplifier.add_simps
                   (@{thms list_all_Nil_iff list_all_Cons_iff comma_summary_control.simps
-                    if_True if_False numeral_eq_iff num.simps simp_thms} @ selected)
+                    if_True if_False numeral_eq_iff numeral_neq_zero zero_neq_numeral
+                    num.simps simp_thms} @ selected)
                 fun stage message tactic = tactic ORELSE (fn state =>
                   error ("CRT lift: " ^ message ^ "\n" ^ Thm.string_of_thm context state))
               in
@@ -205,9 +206,17 @@ struct
       val _ = (case Exn.capture (fn () => make ctxt control summary hints 2 4 [(68,5),(2,6)] 2) () of
           Exn.Exn (ERROR _) => ()
         | _ => error "CRT synchronized wrap changed the receiving fork")
+      val zero_control = materialize ctxt 3
+        [Items [String "cross",Number 0],Items [String "cross",Number 10],
+         decision 2 [(1,0),(126,1)]]
+      val {proof=zero_dispatch,...} = make ctxt zero_control summary hints 2 4 [(0,5),(10,5)] 2
+      val _ = (case Exn.capture (fn () =>
+          make ctxt zero_control summary hints 2 4 [(0,5),(10,6)] 2) () of
+          Exn.Exn (ERROR _) => ()
+        | _ => error "CRT zero/ten dispatch lost its receiving fork")
       val stop = materialize ctxt 1 [Items [String "stop",Number 0]]
       val zero = materialize ctxt 1 [Items [String "summary",Number 0,Number 0]]
       val {proof=stop_proof,...} = make ctxt stop zero hints 0 0 [] 0
       val _ = writeln ("CRT synchronized compact obligations=" ^ Int.toString issued)
-    in [proof,stop_proof] end
+    in [proof,zero_dispatch,stop_proof] end
 end
