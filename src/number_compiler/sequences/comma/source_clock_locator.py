@@ -31,7 +31,7 @@ from number_compiler.sequences.comma.source_sector_candidate import (
 Charge = Callable[[int], None]
 
 
-def _clock_sector_preflight(
+def clock_sector_preflight(
     sector: Sector, exponent: int, charge_work: Charge, charge_bits: Charge
 ) -> tuple[int, int, int] | None:
     """Authenticate and charge a sector before either exact clock arithmetic."""
@@ -62,7 +62,7 @@ def clock_sector(
     sector: Sector, exponent: int, charge_work: Charge, charge_bits: Charge
 ) -> tuple[Fraction, Fraction]:
     """Separate one complete sector's source-scale and constant clock terms."""
-    admitted = _clock_sector_preflight(sector, exponent, charge_work, charge_bits)
+    admitted = clock_sector_preflight(sector, exponent, charge_work, charge_bits)
     if admitted is None:
         assert isinstance(sector, NearSector)
         return Fraction(0), Fraction(sector.germ_duration)

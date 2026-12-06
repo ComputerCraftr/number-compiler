@@ -14,16 +14,17 @@ from fractions import Fraction
 from math import gcd, lcm
 from os import environ
 from types import ModuleType
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, cast
 
+from number_compiler.arithmetic.contracts.input_validation import is_object_tuple
 from number_compiler.resources.metric_keys import comma as keys
 from number_compiler.sequences.comma.arithmetic import decimal_sector
 from number_compiler.sequences.comma.entry_decimal import floor_decimal_scale
 from number_compiler.sequences.comma.rational_entry_readout import admit_rational_entry
 from number_compiler.sequences.comma.source_clock_locator import (
-    _clock_sector_preflight,
     check_fork,
     clock_sector,
+    clock_sector_preflight,
     fold_round_clock,
 )
 from number_compiler.sequences.comma.source_descriptor_candidate import (
@@ -372,8 +373,39 @@ class LocatedEntry:
     beta: int
 
 
-def _native_sector_clock(
-    kernel: ModuleType,
+WeightedArc = Callable[[int, int, int, int], object]
+WeightedArcReceipt = tuple[
+    int, int, int, int, int, int, int, int, int, int, int, int, int, int
+]
+
+
+def weighted_arc_callable(kernel: ModuleType | None) -> WeightedArc | None:
+    """Resolve the optional four-integer native boundary without loading it."""
+    if kernel is None:
+        return None
+    value: object = getattr(kernel, "weighted_arc", None)
+    if value is None:
+        return None
+    if not callable(value):
+        raise PermissionError("native weighted arc is not callable")
+    # The extension ABI takes four integers; its output is checked separately.
+    return cast(WeightedArc, value)
+
+
+def checked_weighted_arc_receipt(value: object) -> WeightedArcReceipt:
+    """Check the complete native tuple before exposing its typed fields."""
+    if (
+        not is_object_tuple(value)
+        or len(value) != 14
+        or any(type(field) is not int for field in value)
+    ):
+        raise PermissionError("native weighted arc returned a malformed receipt")
+    # Every element and the exact tuple width have just been checked.
+    return cast(WeightedArcReceipt, value)
+
+
+def native_sector_clock(
+    arc: WeightedArc,
     step: DescriptorStep,
     sector: Sector,
     exponent: int,
@@ -381,17 +413,17 @@ def _native_sector_clock(
     bits: Charge,
 ) -> tuple[Fraction, Fraction]:
     """Consume a native arc only after the same source-sector admission."""
-    preflight = _clock_sector_preflight(sector, exponent, work, bits)
-    entry = isinstance(sector, EntrySector)
-    coordinate = sector.offset if entry else sector.headroom
+    preflight = clock_sector_preflight(sector, exponent, work, bits)
+    if isinstance(sector, EntrySector):
+        entry = True
+        coordinate = sector.offset
+    else:
+        entry = False
+        coordinate = sector.headroom
     residue = preflight[2] if preflight is not None else 0
-    receipt = kernel.weighted_arc(sector.leading, coordinate, residue, int(entry))
-    if (
-        type(receipt) is not tuple
-        or len(receipt) != 14
-        or any(type(value) is not int for value in receipt)
-    ):
-        raise PermissionError("native weighted arc returned a malformed receipt")
+    receipt = checked_weighted_arc_receipt(
+        arc(sector.leading, coordinate, residue, int(entry))
+    )
     (
         anchor,
         seam,
@@ -420,7 +452,7 @@ def _native_sector_clock(
         or immediate != int(not entry and coordinate <= int(sector.leading < 9))
         or (not immediate and not 0 <= seam < displacement)
         or (
-            entry
+            isinstance(sector, EntrySector)
             and (
                 displacement != sector.period
                 or length != sector.cycle_length
@@ -431,8 +463,8 @@ def _native_sector_clock(
         or headroom != sector.headroom - sector.germ_displacement[-1]
     ):
         raise PermissionError("native weighted arc lost its source geometry")
-    if entry:
-        assert isinstance(sector, EntrySector) and preflight is not None
+    if isinstance(sector, EntrySector):
+        assert preflight is not None
         multiplier, edge, residue = preflight
         expected_constant = (
             (sector.germ_duration + 1) * multiplier
@@ -466,15 +498,13 @@ def locate_source(
 ) -> LocatedEntry | SignedSourceCut:
     """Select a guarded sector; the Entry result retains an absolute origin."""
     source.require_active()
-    native = None
+    native: WeightedArc | None = None
     if environ.get("NUMBER_COMPILER_ENABLE_COMMA_WEIGHTED_ARC") == "1":
         from number_compiler.sequences.comma.native_tile_receiver import (
             native_decimal_kernel,
         )
 
-        kernel = native_decimal_kernel()
-        if kernel is not None and hasattr(kernel, "weighted_arc"):
-            native = kernel
+        native = weighted_arc_callable(native_decimal_kernel())
     h, node, prefix = clock.locate_round(query, source.ledger.bump)
     if node.key is None:
         raise ArithmeticError("weighted clock has no selected source")
@@ -490,7 +520,7 @@ def locate_source(
         if native is None:
             a, b = clock_sector(sector, exponent, work, bits)
         else:
-            a, b = _native_sector_clock(native, step, sector, exponent, work, bits)
+            a, b = native_sector_clock(native, step, sector, exponent, work, bits)
             source.ledger.bump(keys.COMMA_WEIGHTED_NATIVE_ARCS)
         after_scale = scale + a * factor
         after_constant = constant + b + 1
