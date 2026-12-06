@@ -6,6 +6,29 @@ let
     let
       val prepared = Comma_CRT_Entry_Guard.prepare ctxt
       val issue = Comma_CRT_Source_Read.issue ctxt prepared
+      val selector_probe_start = Time.now ()
+      val {move=probe_move,stats=probe_stats,...} = Comma_CRT_Source_Read.source ctxt prepared
+      fun selected masks =
+        (case probe_move masks (Comma_CRT_Source_Charts.Entry (4,0,0)) of
+          Comma_CRT_Source_Read.Step (SOME target,thm) =>
+            if null (Thm.prems_of thm) then error "Physical Entry step lost its source guard"
+            else (Comma_CRT_Source_Charts.chart_term target,thm)
+        | _ => error "Expected a single selected Entry step")
+      val (even0,even0_fact) = selected [1,1,127,2047]
+      val (even2,even2_fact) = selected [4,2,127,2047]
+      val shared = probe_stats ()
+      val (odd,odd_fact) = selected [2,1,127,2047]
+      val separated = probe_stats ()
+      val probe_elapsed = Time.toMilliseconds (Time.- (Time.now (),selector_probe_start))
+      val _ = if even0 aconv even2 andalso not (odd aconv even0) andalso
+          not (Thm.prop_of even0_fact aconv Thm.prop_of even2_fact) then ()
+        else error "Entry selector did not preserve geometry and separate source guards"
+      val _ = writeln ("CRT Entry selector work: equal-response issues=" ^
+        Int.toString (#selector_issued shared) ^ " hits=" ^ Int.toString (#selector_reused shared) ^
+        " after distinct residue=" ^ Int.toString (#selector_issued separated) ^
+        " acquisition_ms=" ^ LargeInt.toString probe_elapsed)
+      val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
+        "Guarded Entry selector comparison" [even0_fact,even2_fact,odd_fact]
       val phase = Free ("crt_phase",@{typ nat})
       fun bind_phase r theorem = Drule.infer_instantiate ctxt
         [(("crt_phase",0),Thm.cterm_of ctxt r)] theorem
