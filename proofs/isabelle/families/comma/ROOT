@@ -921,3 +921,7 @@ session Comma_CRT_Physical_Fork_Ports in "audit/comma_crt_physical_fork_ports" =
 session Comma_CRT_Future_Head_North_Nine in "audit/comma_crt_future_head_north_nine" = Comma_CRT_Future_Head_Outcomes +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Future_Head_North_Nine
+
+session Comma_CRT_Future_Head_Upper_Zero in "audit/comma_crt_future_head_upper_zero" = Comma_CRT_Future_Head_North_Nine +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Future_Head_Upper_Zero
