@@ -59,6 +59,18 @@ proof -
     by (rule comma_offset_representative_in_list)
   have canonical_region: "region (comma_summary_clock_of r) ?y"
     using source by (simp add: state comma_crt_summary_state_region_def)
+  have control_on_region:
+    "\<And>p z. p < 924 \<Longrightarrow> z \<in> set comma_offset_representatives \<Longrightarrow>
+      region (comma_summary_clock_of p) z \<Longrightarrow>
+      control (comma_summary_clock_of p) z =
+        comma_project_summary_control (comma_decade_control (Comma_Decade p z))"
+    using checked by (auto simp: comma_crt_summary_region_checked_def)
+  have cross_closed:
+    "\<And>c z w. comma_summary_clock_admitted c \<Longrightarrow>
+      z \<in> set comma_offset_representatives \<Longrightarrow>
+      region c z \<Longrightarrow> control c z = Comma_Summary_Cross w \<Longrightarrow>
+      region (comma_summary_clock_next c) w"
+    using checked by (auto simp: comma_crt_summary_region_checked_def)
   have orbit:
     "comma_decade_control (Comma_Decade r x) =
       comma_decade_control (Comma_Decade r ?y)"
@@ -74,8 +86,7 @@ proof -
   have control_ok:
     "control (comma_summary_clock_of r) ?y =
       comma_project_summary_control (comma_decade_control (Comma_Decade r ?y))"
-    using checked phase_bound representative canonical_region
-    by (auto simp: comma_crt_summary_region_checked_def)
+    by (rule control_on_region[OF phase_bound representative canonical_region])
   have selected:
     "control (comma_summary_clock_of r) ?y =
       Comma_Summary_Cross (comma_offset_representative x')"
@@ -83,8 +94,8 @@ proof -
   have target_region:
     "region (comma_summary_clock_next (comma_summary_clock_of r))
       (comma_offset_representative x')"
-    using checked phase_bound representative canonical_region selected
-    by (auto simp: comma_crt_summary_region_checked_def)
+    by (rule cross_closed[OF comma_summary_clock_of_admitted representative
+      canonical_region selected])
   have helix: "r' = (r + 1) mod 924" "x' \<le> 90"
     using comma_decade_continue_helix[OF admitted] continued state target by blast+
   have next_clock: "comma_summary_clock_next (comma_summary_clock_of r) =
