@@ -999,3 +999,7 @@ session Comma_CRT_Complete_Source_Outputs in "audit/comma_crt_complete_source_ou
   options [document = false, quick_and_dirty = false]
   sessions Comma_CRT_Source_Output_Transport
   theories Comma_CRT_Complete_Source_Outputs
+
+session Comma_CRT_Class_Readers in "audit/comma_crt_class_readers" = Comma_CRT_Source_Head_Projection +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Class_Readers

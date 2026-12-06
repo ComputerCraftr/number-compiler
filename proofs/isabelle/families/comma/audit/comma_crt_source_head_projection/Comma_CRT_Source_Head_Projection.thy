@@ -9,6 +9,17 @@ is derived from that reader and the chosen decade summary. A class row
 must still authenticate its complete output and ordered successor slots.
 \<close>
 
+definition comma_crt_registered_head_reader ::
+  "((comma_boundary_kind \<times> nat) \<times> (comma_summary_clock \<Rightarrow> 'a option)) list
+    \<Rightarrow> comma_boundary_kind \<Rightarrow> nat \<Rightarrow> comma_summary_clock \<Rightarrow> 'a option" where
+  "comma_crt_registered_head_reader rows kind digit clock =
+    (case map_of rows (kind,digit) of None \<Rightarrow> None | Some read \<Rightarrow> read clock)"
+
+lemma comma_crt_registered_head_reader_on_row:
+  assumes "map_of rows (kind,digit) = Some read"
+  shows "comma_crt_registered_head_reader rows kind digit c = read c"
+  using assms by (simp add: comma_crt_registered_head_reader_def)
+
 type_synonym comma_crt_head_controls =
   "((comma_boundary_kind \<times> nat) \<times> (comma_summary_clock \<Rightarrow> comma_summary_control option)) list"
 
@@ -56,7 +67,7 @@ ML_file "crt_source_head_projection.ML"
 local_setup \<open>Comma_CRT_Source_Head_Projection.issue\<close>
 
 ML \<open>
-  val checked = @{thms comma_crt_source_head_projection};
+  val checked = @{thms comma_crt_source_head_projection comma_crt_registered_head_reader_on_row};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "source-defined boundary summary readout" checked;
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
