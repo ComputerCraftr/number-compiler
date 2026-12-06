@@ -875,7 +875,7 @@ def test_scoped_comma_proofs_accept_import_and_build_inventories_separately(
 
     roots = (
         "Comma_Symbolic_Source_Live_Cycle_Candidate",
-        "Comma_Representative_Summary_Check",
+        "Comma_CRT_Ordered_Real_Future",
     )
     declared = discover_sessions(proof_root)
     import_closure = session_dependency_closure(declared, roots)
@@ -883,7 +883,7 @@ def test_scoped_comma_proofs_accept_import_and_build_inventories_separately(
     imports = set(import_closure)
     builds = set(build_closure)
     assert set(roots) <= builds < imports
-    assert "Comma_Boundary_Summary_Semantics" in imports - builds
+    assert "Comma_CRT_Ordered_Future_Ports" in imports - builds
 
     # The local Isabelle 2026 `sessions` command includes imported sessions;
     # `sessions -b` lists the parent-heap build chain only.
