@@ -68,22 +68,22 @@ proof -
   qed
 qed
 
-ML_file "crt_two_point_summary_consumption.ML"
+ML_file "crt_summary_region_consumer.ML"
 
-local_setup \<open>Comma_CRT_Two_Point_Summary_Consumption.check\<close>
+local_setup \<open>Comma_CRT_Summary_Region_Consumer.check\<close>
 
 ML \<open>
-  val checked = @{thms comma_crt_two_point_summary_receipts
-    comma_crt_two_point_exact_summary comma_crt_two_point_responses_distinct};
+  val checked = @{thms comma_crt_region_example_summary_receipts
+    comma_crt_region_example_exact_summary comma_crt_region_example_responses_distinct};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
-    "two-point source-closed CRT summary consumer" checked;
+    "source-closed CRT summary consumer" checked;
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context}
-    "two-point CRT summary legacy dependencies"
+    "CRT summary legacy dependencies"
     (Comma_Proof_Dependency_Audit.native_paths @
       Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
   val _ = if null (Thm_Deps.all_oracles checked) andalso
       not (Thm_Deps.has_skip_proof checked)
-    then () else error "Two-point CRT consumer depends on an oracle or skipped proof";
+    then () else error "CRT region consumer depends on an oracle or skipped proof";
 \<close>
 
 end

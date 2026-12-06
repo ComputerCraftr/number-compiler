@@ -1,6 +1,6 @@
 (* Consume source and recurrence receipts from one guarded CRT batch as a
    source-closed semantic-summary region. *)
-structure Comma_CRT_Two_Point_Summary_Consumption =
+structure Comma_CRT_Summary_Region_Consumer =
 struct
   open Comma_CRT_Proposals
   structure Batch = Comma_CRT_Guard_Batch
@@ -313,7 +313,7 @@ struct
       fun receipt_for offset =
         (case find_first (fn ({offset=known,...}: Batch.receipt) => known = offset) receipts of
           SOME receipt => receipt
-        | NONE => error "Two-point CRT batch omitted a declared root")
+        | NONE => error "CRT region batch omitted a declared root")
       fun aligned (root: Batch.root) =
         let
           val {offset,guards,source,recurrence,...} = receipt_for (#offset root)
@@ -362,13 +362,13 @@ struct
             (rules @ @{thms fst_conv snd_conv})) 1)
       val _ = if Thm.nprems_of region_checked = 0 andalso
           Thm.nprems_of exact68 = 0 andalso Thm.nprems_of exact90 = 0 then ()
-        else error "Two-point summary consumer retained open proof premises"
+        else error "CRT summary consumer retained open proof premises"
       val (_,lthy3) = Local_Theory.note
-        ((Binding.name "comma_crt_two_point_summary_receipts",[]),[region_checked]) lthy2
+        ((Binding.name "comma_crt_region_example_summary_receipts",[]),[region_checked]) lthy2
       val (_,lthy4) = Local_Theory.note
-        ((Binding.name "comma_crt_two_point_exact_summary",[]),[exact68,exact90,exact6]) lthy3
+        ((Binding.name "comma_crt_region_example_exact_summary",[]),[exact68,exact90,exact6]) lthy3
       val (_,lthy5) = Local_Theory.note
-        ((Binding.name "comma_crt_two_point_responses_distinct",[]),[responses_distinct]) lthy4
+        ((Binding.name "comma_crt_region_example_responses_distinct",[]),[responses_distinct]) lthy4
     in
       lthy5
     end
