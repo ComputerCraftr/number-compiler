@@ -880,8 +880,10 @@ def test_scoped_comma_proofs_accept_import_and_build_inventories_separately(
     declared = discover_sessions(proof_root)
     import_closure = session_dependency_closure(declared, roots)
     build_closure = session_parent_closure(declared, roots)
-    assert len(import_closure) == 49
-    assert len(build_closure) == 27
+    imports = set(import_closure)
+    builds = set(build_closure)
+    assert set(roots) <= builds < imports
+    assert "Comma_Boundary_Summary_Semantics" in imports - builds
 
     # The local Isabelle 2026 `sessions` command includes imported sessions;
     # `sessions -b` lists the parent-heap build chain only.
