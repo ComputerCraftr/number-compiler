@@ -32,18 +32,12 @@ lemma comma_crt_closed_reader_transport:
 lemma comma_crt_slice_row_from_view:
   assumes view: "comma_crt_summary_indexed_view (controls x) (summaries x) summaries c"
     and closed: "comma_crt_receiving_closed (controls x) scope c"
-    and present: "\<And>y. controls x c = Some (Comma_Summary_Cross y) \<Longrightarrow>
-      comma_summary_clock_next c \<in> scope y \<Longrightarrow>
-      summaries y (comma_summary_clock_next c) \<noteq> None"
+    and current: "summaries x c \<noteq> None"
   shows "comma_summary_graph_step (\<lambda>q i. case_option Comma_Summary_Invalid id (controls i q))
     (\<lambda>q i. case_option fallback id (summaries i q)) c x"
 proof -
   obtain response where read: "controls x c = Some response"
     using closed by (cases "controls x c") (auto simp: comma_crt_receiving_closed_def)
-  have current: "summaries x c \<noteq> None"
-    using view closed present read
-    by (cases response; auto simp: comma_crt_receiving_closed_def
-      comma_crt_summary_indexed_view_def split: option.splits)
   show ?thesis
   proof (rule comma_crt_summary_indexed_view_selected_sound[OF view])
     show "controls x c =
@@ -56,11 +50,12 @@ proof -
       "y \<in> set comma_offset_representatives"
     then have cross: "controls x c = Some (Comma_Summary_Cross y)"
       using read by auto
-    have inside: "comma_summary_clock_next c \<in> scope y"
-      using closed cross by (simp add: comma_crt_receiving_closed_def)
+    have receiver: "summaries y (comma_summary_clock_next c) \<noteq> None"
+      using view cross current
+      by (auto simp: comma_crt_summary_indexed_view_def split: option.splits prod.splits)
     show "summaries y (comma_summary_clock_next c) =
         Some (case_option fallback id (summaries y (comma_summary_clock_next c)))"
-      using present[OF cross inside] by (cases "summaries y (comma_summary_clock_next c)") simp_all
+      using receiver by (cases "summaries y (comma_summary_clock_next c)") simp_all
   qed
 qed
 

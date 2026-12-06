@@ -145,15 +145,10 @@ struct
                   zero_neq_numeral num.simps option.case id_apply simp_thms} @ [offset])
               val current_view = Simplifier.full_simplify selected view
               val current_closed = Simplifier.full_simplify selected closed
-              val next_clock = @{term comma_summary_clock_next} $ Thm.term_of clock
-              val admitted = Drule.infer_instantiate context [(("c",0),clock)]
-                @{thm comma_crt_next_clock_admitted}
-              fun presence ({summary,...}: Batch.root) =
+              val present = report (SOME (#offset root)) "current-reader-coverage" (fn () =>
                 Drule.infer_instantiate context
-                  [(("crt_clock",0),Thm.cterm_of context next_clock)] (covered summary) OF [admitted]
-              val receive = selected |> Simplifier.add_simps
-                (scope_simps @ @{thms empty_iff} @ map presence roots)
-                |> Splitter.add_split @{thm if_split_asm}
+                  [(("crt_clock",0),clock)] (covered (#summary root)) OF [hd prems])
+              val current = selected |> Simplifier.add_simp present
               fun step label work state =
                 (case Seq.pull (work state) of
                   SOME (result,rest) => Seq.cons result rest
@@ -162,7 +157,7 @@ struct
             in step "row rule" (resolve_tac context [rule] 1) THEN
               step "indexed view" (SOLVED' (simp_tac (selected |> Simplifier.add_simp current_view)) 1) THEN
               step "closure guard" (SOLVED' (simp_tac (selected |> Simplifier.add_simp current_closed)) 1) THEN
-              step "payload presence" (SOLVED' (SELECT_GOAL (auto_tac receive)) 1)
+              step "payload presence" (SOLVED' (simp_tac current) 1)
             end
           fun close_region {context,params,prems,...} =
             let
@@ -189,10 +184,11 @@ struct
                 else SOLVED' (simp_tac (selected |> Simplifier.add_simp identified)) 1)
             in resolve_tac context [transition OF [bound_cross]] 1 end
           fun require stage step state =
-            (case Seq.pull (step state) of
-              SOME (result,rest) => Seq.cons result rest
-            | NONE => error ("CRT slice " ^ Int.toString (#offset root) ^ " failed at " ^ stage ^
-                ": " ^ Syntax.string_of_term context (Thm.term_of (Thm.cprem_of state 1))))
+            report (SOME (#offset root)) stage (fn () =>
+              case Seq.pull (step state) of
+                SOME (result,rest) => Seq.cons result rest
+              | NONE => error ("CRT slice " ^ Int.toString (#offset root) ^ " failed at " ^ stage ^
+                  ": " ^ Syntax.string_of_term context (Thm.term_of (Thm.cprem_of state 1))))
         in
           resolve_tac context [@{thm comma_crt_summary_sliceI}] 1 THEN
           require "physical source" (Subgoal.FOCUS bound_source context 1) THEN
