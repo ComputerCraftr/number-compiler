@@ -244,9 +244,6 @@ struct
             in result end
           val results = map_index check_chart candidates
           val proofs = map #proof results
-          val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt "physical source sector" proofs
-          val _ = if null (Thm_Deps.all_oracles proofs) andalso not (Thm_Deps.has_skip_proof proofs)
-            then () else error "Physical source sector used an oracle or skip"
           val _ = writeln ("CRT physical sector=" ^ Int.toString f ^
             " source_charts=" ^ Int.toString (length candidates) ^
             " new_charts=" ^ Int.toString (Termtab.size (!completed_charts) - prior) ^
@@ -255,8 +252,7 @@ struct
             " local_peak=" ^ Int.toString (fold (fn result => fn n => Int.max (#local_peak result,n)) results 0) ^
             " cofactor_issued=" ^ Int.toString (#issued source_comparisons ()) ^
             " cofactor_reused=" ^ Int.toString (#reused source_comparisons ()))
-        in Local_Theory.background_theory
-          (Sector_Receipts.put (!completed_charts)) end
+        in (proofs,Local_Theory.background_theory (Sector_Receipts.put (!completed_charts))) end
     in sector end
 
   fun publish f lthy =
@@ -272,5 +268,6 @@ struct
       val bindings = (case field "bindings" source of Items rows => rows
         | _ => error "Missing physical chart bindings")
       val sector = prepare ctxt (Comma_CRT_Entry_Guard.prepare ctxt) graph bindings
-    in sector 250 f lthy end
+      val (proofs,publish_sector) = sector 250 f
+    in (proofs,publish_sector lthy) end
 end
