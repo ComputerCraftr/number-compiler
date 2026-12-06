@@ -19,7 +19,7 @@ struct
       val control = reader root
       val _ = if #kind (Compare.node control) = Control then ()
         else error "Source partition needs a control reader"
-      val {phase,clock,condition,read,move} = Source.source ctxt prepared
+      val {phase,clock,condition,read,move,stats} = Source.source ctxt prepared
       val start = Entry (1,0,offset)
       val project = @{term comma_crt_chart_projection} $ phase
       val some = Const (@{const_name Some}, label_type Control -->
@@ -57,13 +57,13 @@ struct
           let
             val matched = @{thm trans} OF [agreement OF prems]
             val rewrite = put_simpset HOL_basic_ss context |>
-              Simplifier.add_simps [physical OF prems,expected]
+              Simplifier.add_simps [Source.guarded_step context phase prems physical,expected]
           in resolve_tac context [matched] 1 THEN SOLVED' (simp_tac rewrite) 1 end)
         end
       fun compose box chart step tail =
         under box chart (fn {context,prems} =>
           let val rewrite = put_simpset HOL_basic_ss context |>
-            Simplifier.add_simps [step OF prems]
+            Simplifier.add_simps [Source.guarded_step context phase prems step]
           in SOLVED' (simp_tac rewrite THEN'
             (TRY o resolve_tac context [tail OF prems])) 1 end)
       fun prove visited box chart =
@@ -102,5 +102,5 @@ struct
               comma_summary_chart_decade_control_def[symmetric]
               comma_summary_chart_decade_control_exact}
           in resolve_tac context [Simplifier.simplify exact (chart OF prems)] 1 end)
-    in {proof=proof,issued= !issued,splits= !splits,reused= !reused} end
+    in {proof=proof,issued= !issued,splits= !splits,reused= !reused,source_work=stats ()} end
 end

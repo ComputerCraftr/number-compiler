@@ -13,6 +13,15 @@ struct
 
   datatype move = Partition of int * int list | Step of chart option * thm
 
+  structure Selector_Facts = Table (type key = int * int list
+    val ord = prod_ord int_ord (list_ord int_ord))
+
+  fun at_phase ctxt phase fact = Drule.infer_instantiate ctxt
+    [(("crt_phase",0),Thm.cterm_of ctxt phase)] fact
+
+  fun guarded_step ctxt phase premises fact =
+    if Thm.nprems_of fact = 0 then at_phase ctxt phase fact else fact OF premises
+
   fun source ctxt prepared =
     let
       val phase = Free ("crt_phase",@{typ nat})
@@ -29,6 +38,29 @@ struct
       fun period displacement =
         (case AList.lookup (op =) orders displacement of
             SOME known => known | NONE => error "No certified short order for the source displacement")
+      val near_facts = Unsynchronized.ref Termtab.empty
+      val selectors = Unsynchronized.ref Selector_Facts.empty
+      val near_hits = Unsynchronized.ref 0
+      val selector_hits = Unsynchronized.ref 0
+      fun selector displacement order masks residue =
+        let
+          val required = Entry_Guard.relevant order
+          val normalized = map_index (fn (axis,mask) =>
+            if member (op =) required axis then mask
+            else IntInf.toInt (IntInf.<< (1,Word.fromInt (nth domains axis))) - 1) masks
+          val key = (displacement,normalized)
+          val proof = (case Selector_Facts.lookup (!selectors) key of
+              SOME fact => (selector_hits := !selector_hits+1; fact)
+            | NONE =>
+                let val fact = Entry_Guard.issue ctxt prepared displacement order normalized residue
+                in selectors := Selector_Facts.update_new (key,fact) (!selectors); fact end)
+          val c = Compare.clock
+          val wanted = @{term comma_crt_entry_selector} $ nat displacement $
+            (@{term comma_crt_clock_record} $ c) $ nat 0
+          val proposition = lambda c (HOLogic.mk_eq (wanted,nat residue))
+        in Cofactor.weaken ctxt masks normalized proposition proof end
+      fun stats () = {near_issued=Termtab.size (!near_facts),near_reused= !near_hits,
+        selector_issued=Selector_Facts.size (!selectors),selector_reused= !selector_hits}
       fun scalar t = numeral (Thm.term_of (Thm.rhs_of
         (Simplifier.rewrite arithmetic (Thm.cterm_of ctxt t))))
       fun entry current f x masks =
@@ -48,7 +80,7 @@ struct
                       ((int residue - int x - int (1 + comma_finite_guard_extra f)) mod int P)"} $
                    nat f $ nat displacement $ nat residue $ nat x |> Envir.beta_norm)
               val target = Near (f,0,headroom)
-              val admitted = Entry_Guard.issue ctxt prepared displacement order masks residue
+              val admitted = selector displacement order masks residue
               val rule = Drule.infer_instantiate ctxt
                 (map (fn (name,t) => ((name,0), Thm.cterm_of ctxt t))
                   [("r",phase),("masks",rectangle),("P",nat displacement),("f",nat f),
@@ -62,7 +94,7 @@ struct
             in Step (SOME target,proof) end
         in (case Entry_Guard.first_split order masks of
           SOME part => Partition part | NONE => selected ()) end
-      fun near current masks =
+      fun evaluate_near current =
         let
           val source = chart_term current
           val evaluated = Simplifier.rewrite arithmetic
@@ -86,20 +118,27 @@ struct
             | _ => error "Source chart action is invalid")
           val rule = Drule.infer_instantiate ctxt
             [(("r",0), Thm.cterm_of ctxt phase)] (@{thm comma_crt_source_near} OF [step])
-          val proof = Goal.prove ctxt ["crt_phase"] [condition masks] (equality (read $ source) tail)
+          val proof = Goal.prove ctxt ["crt_phase"] [] (equality (read $ source) tail)
             (fn {context,...} => simp_tac (Comma_Entry_Arithmetic.natural_context context
               |> Simplifier.add_simps (@{thms comma_finite_move.case comma_finite_position.case
                 comma_round_crossing_def prod.case if_True if_False simp_thms nat.inject
                 nat.distinct Suc_1} @ [rule])) 1)
         in Step (next,proof) end
+      fun near current =
+        let val source = chart_term current in
+          (case Termtab.lookup (!near_facts) source of
+            SOME fact => (near_hits := !near_hits+1; fact)
+          | NONE => let val fact = evaluate_near current
+              in near_facts := Termtab.update_new (source,fact) (!near_facts); fact end)
+        end
       fun move masks current =
         (case current of
           Entry (f,0,x) => if 1 <= f andalso f <= 9 andalso x <= 98
             then entry current f x masks else error "Source Entry lies outside the checked chart"
         | Near (f,0,h) => if 1 <= f andalso f <= 9 andalso 1 <= h andalso h <= 540
-            then near current masks else error "Source Near lies outside the checked chart"
+            then near current else error "Source Near lies outside the checked chart"
         | _ => error "Source chart action has a foreign decade shift")
-    in {phase=phase,clock=clock,condition=condition,read=read,move=move} end
+    in {phase=phase,clock=clock,condition=condition,read=read,move=move,stats=stats} end
 
   fun issue ctxt prepared masks start =
     let
@@ -113,7 +152,7 @@ struct
           val (_,result) = sides last
         in Goal.prove ctxt ["crt_phase"] [condition masks] (equality source result)
           (fn {context,prems} =>
-            resolve_tac context [@{thm trans} OF [first OF prems,last OF prems]] 1) end
+            resolve_tac context [@{thm trans} OF [guarded_step ctxt phase prems first,guarded_step ctxt phase prems last]] 1) end
       fun compile visited current =
         let
           val identity = chart_term current
@@ -128,7 +167,12 @@ struct
             in (combine first last,count+1) end)
         end
       val (result,chart_actions) = compile Termtab.empty start
-    in {action=result,chart_actions=chart_actions} end
+      val guarded = if Thm.nprems_of result = 0 then
+          Goal.prove ctxt ["crt_phase"] [condition masks]
+            (Thm.concl_of (at_phase ctxt phase result))
+            (fn {context,...} => resolve_tac context [result] 1)
+        else result
+    in {action=guarded,chart_actions=chart_actions} end
 
   fun projection_context ctxt = Comma_Entry_Arithmetic.signed_context ctxt |>
     Simplifier.add_simps @{thms comma_decade_decode.simps
