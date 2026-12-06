@@ -98,11 +98,12 @@ proof -
       canonical_region selected])
   have helix: "r' = (r + 1) mod 924" "x' \<le> 90"
     using comma_decade_continue_helix[OF admitted] continued state target by blast+
+  have next_phase_bound: "r' < 924" using helix(1) by simp
   have next_clock: "comma_summary_clock_next (comma_summary_clock_of r) =
       comma_summary_clock_of r'"
     using helix(1) by (simp add: comma_summary_clock_next_exact)
   show ?thesis
-    using target_region helix(2) next_clock target
+    using target_region helix(2) next_phase_bound next_clock target
     by (simp add: comma_crt_summary_state_region_def comma_decade_admitted.simps)
 qed
 
