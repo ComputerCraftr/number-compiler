@@ -12,6 +12,7 @@ import sysconfig
 import tempfile
 import zipfile
 from collections import Counter
+from collections.abc import Mapping
 from contextlib import nullcontext
 from hashlib import sha256
 from pathlib import Path
@@ -162,6 +163,25 @@ def validate_wheel_contents(
             if archive.read(name) != path.read_bytes():
                 raise ValueError(f"wheel contains stale package content: {name}")
     return members
+
+
+def verify_wheel_proof_payloads(wheel: Path, expected: Mapping[str, str]) -> None:
+    """Match the tested archive's proof payloads to checked export digests."""
+    if not expected:
+        raise ValueError("wheel proof verification requires checked exports")
+    try:
+        with zipfile.ZipFile(wheel) as archive:
+            members = Counter(archive.namelist())
+            for package_path, digest in expected.items():
+                member = f"number_compiler/{package_path}"
+                if members[member] != 1:
+                    raise ValueError(f"tested wheel requires exactly one {member}")
+                if sha256(archive.read(member)).hexdigest() != digest:
+                    raise ValueError(
+                        f"tested wheel proof bytes differ from the checked export: {member}"
+                    )
+    except zipfile.BadZipFile as error:
+        raise ValueError("tested wheel archive is invalid") from error
 
 
 def wheel_file_identity(wheel: Path) -> tuple[int, int, int]:

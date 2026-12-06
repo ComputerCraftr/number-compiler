@@ -381,3 +381,32 @@ def test_wheel_packages_the_reviewed_comma_name_from_project_metadata(
         assert not {f"number_compiler/kernels/{name}" for name in retired}.intersection(
             archive.namelist()
         )
+
+
+@pytest.mark.parametrize("fault", ("none", "stale", "missing", "duplicate"))
+def test_tested_wheel_requires_exact_checked_proof_bytes(
+    tmp_path: Path, fault: str
+) -> None:
+    from number_compiler.sequences.comma.source_cycle_store import SOURCE_CYCLE_ASSET
+
+    verified_bytes = b'{"checked":4}\n'
+    manifest = {SOURCE_CYCLE_ASSET: sha256(verified_bytes).hexdigest()}
+    member = f"number_compiler/{SOURCE_CYCLE_ASSET}"
+    wheel = tmp_path / "tested.whl"
+    with ZipFile(wheel, "w") as archive:
+        if fault != "missing":
+            content = b'{"checked":3}\n' if fault == "stale" else verified_bytes
+            archive.writestr(member, content)
+        if fault == "duplicate":
+            with pytest.warns(UserWarning, match="Duplicate name"):
+                archive.writestr(member, verified_bytes)
+    if fault == "none":
+        installed_distribution.verify_wheel_proof_payloads(wheel, manifest)
+    else:
+        expected_error = (
+            "proof bytes differ from the checked export"
+            if fault == "stale"
+            else "requires exactly one"
+        )
+        with pytest.raises(ValueError, match=expected_error):
+            installed_distribution.verify_wheel_proof_payloads(wheel, manifest)
