@@ -1,6 +1,5 @@
 theory Comma_Branch_Period_Instance
   imports Comma_Selected_Return_Blocks.Comma_Selected_Return_Blocks
-    Comma_Branch_Instance.Comma_Branch_Instance
     Comma_Return_Instance.Comma_Return_Instance
 begin
 
@@ -11,6 +10,7 @@ below establishes an infinite continuation from its initial value by unbounded
 positive-weight repetition; it does not yet identify the produced literal path
 with the recorded choice word or prove global lexicographic minimality.\<close>
 
+ML_file "branch_termination_check.ML"
 ML_file "../comma_branch_period/branch_period_check.ML"
 
 local_setup \<open>fn lthy =>

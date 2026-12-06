@@ -26,12 +26,6 @@ struct
       fun lookup q visited = Termtab.lookup visited q
 
       val _ = Comma_Fast_Kernel.report ("Concrete safe-return checker: engine ready " ^ report ())
-      val seed_theorem = @{thm comma_zero_child_terminates}
-      val seed_state = @{term "(Comma_Z,2,10)::comma_boundary_state"}
-      val _ = if theorem_ok seed_theorem andalso
-          Thm.prop_of seed_theorem aconv state_prop seed_state
-        then () else error "The checked zero-child theorem has the wrong root"
-      val initial_memo = Termtab.update (seed_state,seed_theorem) Termtab.empty
 
       fun inspect choice (q,rows,roots,exponent_gain,completed) =
         let
@@ -109,9 +103,7 @@ struct
       val _ = if length rejected_roots = 171 then ()
         else error "The checked choice word does not contain all 171 larger-branch selections"
 
-      val (memo,forks,terminals) = check_roots rejected_roots initial_memo
-      val _ = if Termtab.defined memo seed_state then ()
-        else error "Shared losing memo lost the initial zero-tail certificate"
+      val (memo,forks,terminals) = check_roots rejected_roots Termtab.empty
 
       val builder = Comma_Selected_Block_Builder.make arithmetic certify
       fun leaf edge =
@@ -141,7 +133,7 @@ struct
       val _ = Comma_Fast_Kernel.report
         ("Safe branch return: choices=" ^ Int.toString (size choices) ^
          " rejected-N-roots=" ^ Int.toString (length rejected_roots) ^
-         " losing-nodes=" ^ Int.toString (Termtab.size memo-1) ^
+         " losing-nodes=" ^ Int.toString (Termtab.size memo) ^
          " forks=" ^ Int.toString forks ^ " landmines=" ^ Int.toString terminals)
     in (certify block,certify theorem) end
 end

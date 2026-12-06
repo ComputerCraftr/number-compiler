@@ -111,32 +111,4 @@ struct
         in (visited,forks,terminals) end
     in {engine=engine, children=children, check_roots=check_roots} end
 
-  fun check ctxt =
-    let
-      val checker = make ctxt
-      val check_roots = #check_roots checker
-      val root = @{term "(Comma_Z,2,10)::comma_boundary_state"}
-      val terminates = @{term comma_boundary_terminates}
-      fun state_prop q = HOLogic.mk_Trueprop (terminates $ q)
-      fun theorem_ok theorem =
-        Thm.nprems_of theorem = 0 andalso null (Thm.hyps_of theorem)
-      val (visited,forks,terminals) = check_roots [root] Termtab.empty
-      val proof =
-        (case Termtab.lookup visited root of
-          SOME theorem => theorem
-        | NONE => error "Local losing root was not included in the visited memo")
-      val node_count = Termtab.size visited
-      val _ = if node_count = 17 andalso forks = 8 andalso terminals = 9 then ()
-        else error ("Unexpected local losing graph size: nodes=" ^ Int.toString node_count ^
-          " forks=" ^ Int.toString forks ^ " terminals=" ^ Int.toString terminals)
-      val expected = @{prop "comma_boundary_terminates (Comma_Z,2,10)"}
-      val _ = if Thm.prop_of proof aconv expected then ()
-        else error "The checked local termination theorem has the wrong root"
-      val _ = Comma_Fast_Kernel.report
-        ("Losing boundary check: nodes=" ^ Int.toString node_count ^
-          " forks=" ^ Int.toString forks ^ " landmines=" ^ Int.toString terminals)
-    in
-      if theorem_ok proof andalso Thm.prop_of proof aconv state_prop root
-      then proof else error "The checked local theorem has an unexpected root or assumptions"
-    end
 end

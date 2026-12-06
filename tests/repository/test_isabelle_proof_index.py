@@ -762,12 +762,15 @@ def _session_ancestors(sessions: Mapping[str, syntax.Session], target: str) -> s
     ("target", "required"),
     [
         ("Comma_Branch_Induction", {"Comma_Future_Check"}),
-        ("Comma_Branch_Instance", {"Comma_Branch_Induction", "Comma_Return_Induction"}),
+        (
+            "Comma_Branch_Instance",
+            {"Comma_Semantic_Branch_Z2"},
+        ),
         ("Comma_Branch_Period", {"Comma_Branch_Induction", "Comma_Return_Induction"}),
         ("Comma_Selected_Return_Blocks", {"Comma_Branch_Period"}),
         (
             "Comma_Branch_Period_Instance",
-            {"Comma_Branch_Period", "Comma_Branch_Instance", "Comma_Return_Instance"},
+            {"Comma_Branch_Period", "Comma_Return_Instance"},
         ),
     ],
 )
@@ -800,13 +803,17 @@ def test_period_inherits_checked_return_instead_of_replaying_imported_setup(
     # only the parent heap preserves the concrete producer's checked catalog.
     assert sessions["Comma_Branch_Period_Instance"].parent == "Comma_Return_Instance"
     assert sessions["Comma_Return_Instance"].parent == "Comma_Return_Engine"
-    for relative in (
-        "families/comma/audit/comma_return_instance/Comma_Return_Instance.thy",
-        "families/comma/audit/comma_branch_instance/Comma_Branch_Instance.thy",
-    ):
-        path = index.ISABELLE / relative
-        _, imports = repository_proof_graph.headers[path]
-        assert "Comma_Return_Engine.Comma_Return_Engine" in imports
+    return_path = (
+        index.ISABELLE
+        / "families/comma/audit/comma_return_instance/Comma_Return_Instance.thy"
+    )
+    _, imports = repository_proof_graph.headers[return_path]
+    assert "Comma_Return_Engine.Comma_Return_Engine" in imports
+    branch = _session_ancestors(sessions, "Comma_Branch_Instance")
+    assert "Comma_Semantic_Branch_Z2" in branch
+    assert branch.isdisjoint(
+        {"Comma_Return_Engine", "Comma_Return_Induction", "Comma_Branch_Induction"}
+    )
 
 
 @pytest.mark.validation

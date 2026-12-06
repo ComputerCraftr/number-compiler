@@ -43,4 +43,7 @@ struct
 
   fun next phase offset = @{term Comma_Decade_Continue} $
     (@{term Comma_Decade} $ nat phase $ nat offset)
+
+  fun crossed offset = @{term Comma_Round_Cross} $
+    (@{term Comma_Entry} $ nat 1 $ nat 1 $ nat offset)
 end

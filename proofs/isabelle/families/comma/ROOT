@@ -178,14 +178,13 @@ session Comma_Return_Engine in "audit/comma_return_engine" = Comma_Return_Induct
   sessions Comma_Fast_Control
   theories
     Comma_Return_Engine
-session Comma_Branch_Instance in "audit/comma_branch_instance" = Comma_Branch_Induction +
+session Comma_Branch_Instance in "audit/comma_branch_instance" = Comma_Semantic_Branch_Z2 +
   options [quick_and_dirty = false]
-  sessions Comma_Return_Engine
   theories
     Comma_Branch_Instance
 session Comma_Branch_Period_Instance in "audit/comma_branch_period_instance" = Comma_Return_Instance +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Selected_Return_Blocks Comma_Branch_Instance
+  sessions Comma_Selected_Return_Blocks
   theories
     Comma_Branch_Period_Instance
 session Comma_Return_Instance in "audit/comma_return_instance" = Comma_Return_Engine +
@@ -390,6 +389,30 @@ session Comma_Semantic_Branch_Residual in "audit/comma_semantic_branch_residual"
 session Comma_Semantic_Branch_Z5 in "audit/comma_semantic_branch_z5" = Comma_Semantic_Branch_Residual +
   options [document = false, quick_and_dirty = false]
   theories Comma_Semantic_Branch_Z5
+
+session Comma_Semantic_Branch_8 in "audit/comma_semantic_branch_8" = Comma_Semantic_Branch_Z5 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Semantic_Branch_8
+
+session Comma_Semantic_Branch_4 in "audit/comma_semantic_branch_4" = Comma_Semantic_Branch_8 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Semantic_Branch_4
+
+session Comma_Semantic_Branch_N3 in "audit/comma_semantic_branch_n3" = Comma_Semantic_Branch_4 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Semantic_Branch_N3
+
+session Comma_Semantic_Branch_Z3 in "audit/comma_semantic_branch_z3" = Comma_Semantic_Branch_N3 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Semantic_Branch_Z3
+
+session Comma_Semantic_Branch_Z2_Tail in "audit/comma_semantic_branch_z2_tail" = Comma_Semantic_Branch_Z3 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Semantic_Branch_Z2_Tail
+
+session Comma_Semantic_Branch_Z2 in "audit/comma_semantic_branch_z2" = Comma_Semantic_Branch_Z2_Tail +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Semantic_Branch_Z2
 
 (* Bounded cofactor recurrence audit; independent of the release writer. *)
 session Comma_CRT_Synchronized in "audit/comma_crt_synchronized" = Comma_CRT_Guarded_Verifier +
