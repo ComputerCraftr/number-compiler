@@ -259,9 +259,11 @@ proof -
       x \<in> set comma_offset_representatives \<Longrightarrow>
       (\<lambda>_ _. True) c x \<Longrightarrow> comma_summary_graph_step control summary c x"
     by (rule recurrence) simp
+  have in_region: "comma_summary_graph_state_region (\<lambda>_ _. True) s"
+    by (cases s) (simp add: comma_summary_graph_state_region_def)
   show ?thesis
     by (rule comma_summary_graph_recurrence_on_region
-      [where region="\<lambda>_ _. True", OF control_region recurrence_region _ admitted]) simp
+      [where region="\<lambda>_ _. True", OF control_region recurrence_region in_region admitted])
 qed
 
 theorem comma_summary_graph_exact:
