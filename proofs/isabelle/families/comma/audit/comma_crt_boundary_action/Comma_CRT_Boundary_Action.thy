@@ -44,8 +44,7 @@ ML \<open>
   val _ = if null (Thm_Deps.all_oracles boundary_actions) then ()
     else error "CRT boundary action depends on an oracle";
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context}
-    "CRT boundary action" (Comma_Proof_Dependency_Audit.fuel_forest_paths @
-      Comma_Proof_Dependency_Audit.structural_paths @
+    "CRT boundary action" (Comma_Proof_Dependency_Audit.native_paths @
       Comma_Proof_Dependency_Audit.symbolic_release_paths) boundary_actions;
 \<close>
 
