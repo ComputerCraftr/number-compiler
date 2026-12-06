@@ -708,6 +708,8 @@ def _run(
     ) as run:
         passed = True
         if acceptance and lane == "python":
+            from devtools.checks.pytest_commands import RELEASE_MARK
+
             record_lane_contract(
                 run,
                 "python",
@@ -716,7 +718,7 @@ def _run(
                     "policy_inputs": {"limits": evidence_limits()},
                     "pytest_suite": "all",
                     "pytest_selectors": ["tests"],
-                    "pytest_mark": "not explicit_exhaustive",
+                    "pytest_mark": RELEASE_MARK,
                     "quality_workers": options.workers or MAX_WORKERS,
                     "pytest_workers": options.workers or MAX_WORKERS,
                 },

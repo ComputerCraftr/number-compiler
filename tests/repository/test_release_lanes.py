@@ -17,6 +17,7 @@ import pytest
 from devtools.checks import release
 from devtools.checks import release_lane_evidence as lanes
 from devtools.checks.installed_distribution import wheel_file_identity
+from devtools.checks.pytest_commands import RELEASE_MARK
 from devtools.checks.release_export_catalog import release_exports
 from devtools.checks.validation_policy import evidence_limits
 from devtools.git_source import git_source
@@ -28,6 +29,22 @@ _EXPORTS = tuple(
     (item.name, item.package_path, f"payload-{index}".encode())
     for index, item in enumerate(release_exports())
 )
+
+
+def test_full_python_worker_receipt_binds_request_and_allows_host_cap() -> None:
+    request = {
+        "suite": "all",
+        "selectors": ["tests"],
+        "mark": RELEASE_MARK,
+        "workers": 12,
+    }
+    lanes._validate_python_worker_plan(12, request, {"workers": 8})
+    with pytest.raises(ValueError, match="worker request"):
+        lanes._validate_python_worker_plan(
+            12, {**request, "selectors": ["tests/partial"]}, {"workers": 8}
+        )
+    with pytest.raises(ValueError, match="worker request"):
+        lanes._validate_python_worker_plan(12, request, {"workers": 13})
 
 
 def _committed_repository(root: Path) -> None:
@@ -351,9 +368,9 @@ def test_join_cli_records_malformed_receipts_as_failed_acceptance(
             "join",
             "--acceptance",
             "--python-receipt",
-            "results/runs/missing-python",
+            str(tmp_path / "results" / "runs" / "missing-python"),
             "--proof-receipt",
-            "results/runs/missing-proofs",
+            str(tmp_path / "results" / "runs" / "missing-proofs"),
             "--output-dir",
             str(output),
         ],

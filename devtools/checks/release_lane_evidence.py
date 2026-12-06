@@ -288,11 +288,32 @@ def _wheel_pair(
     return wheels, paths
 
 
+def _validate_python_worker_plan(
+    requested_workers: int,
+    request: Mapping[str, object] | None,
+    report: Mapping[str, object],
+) -> None:
+    from devtools.checks.pytest_commands import RELEASE_MARK
+
+    effective = report.get("workers")
+    if (
+        request is None
+        or request.get("suite") != "all"
+        or request.get("selectors") != ["tests"]
+        or request.get("mark") != RELEASE_MARK
+        or request.get("workers") != requested_workers
+        or type(effective) is not int
+        or not 1 <= effective <= requested_workers
+    ):
+        raise ValueError("Python pytest worker request or effective plan is invalid")
+
+
 def _validate_python(
     directory: Path, repository: Path, manifest: Mapping[str, object]
 ) -> dict[str, object]:
     import json
 
+    from devtools.checks.pytest_commands import RELEASE_MARK
     from devtools.checks.quality_workers import INDEPENDENT_QUALITY
     from devtools.checks.release_workers import MAX_WORKERS
     from devtools.checks.validation_policy import evidence_limits
@@ -310,6 +331,7 @@ def _validate_python(
         or quality_workers != configured_workers
         or contract.get("pytest_suite") != "all"
         or contract.get("pytest_selectors") != ["tests"]
+        or contract.get("pytest_mark") != RELEASE_MARK
     ):
         raise ValueError("Python receipt used a narrowed or inconsistent worker plan")
     required = {
@@ -320,9 +342,9 @@ def _validate_python(
         "mypy": "completed",
         "pyright-coverage": "complete",
         "policy": "completed",
-        "docs": "completed",
         "package": "completed",
         "package-native": "completed",
+        "package-pure": "completed",
         "native-source-stage": "completed",
         "installed-wheel-pair": "completed",
         "all": "completed",
@@ -392,8 +414,9 @@ def _validate_python(
         require_acceptance=True,
         require_acceptance_verified=True,
     )
-    if report.get("workers") != configured_workers:
-        raise ValueError("Python pytest worker count differs from its declared plan")
+    request_path = directory / "all-request.json"
+    all_request = string_keyed_mapping(json.loads(request_path.read_text()))
+    _validate_python_worker_plan(configured_workers, all_request, report)
     pyright_path = directory / "pyright-diagnostics.json"
     pyright_report = string_keyed_mapping(json.loads(pyright_path.read_bytes()))
     coverage = _one_step(steps, "pyright-coverage")
@@ -416,6 +439,7 @@ def _validate_python(
         raise ValueError("Python worker report has no shard inventory")
     artifact_paths = [
         junit,
+        request_path,
         workers / "summary.json",
         workers / "outcomes.json",
         workers / "weights.json",
