@@ -415,7 +415,11 @@ def test_escaped_guard_interrupt_records_unconfirmed_cleanup_and_preserves_check
     with pytest.raises(PreserveAcceptanceCheckoutError, match="cleanup could not"):
         with acceptance_checkout(repository, worktree_parent) as active:
             checkout = active
-            with EvidenceRun(root=active, evidence_mode="acceptance") as run:
+            with EvidenceRun(
+                root=active,
+                output_dir=tmp_path / "interrupted-acceptance-evidence",
+                evidence_mode="acceptance",
+            ) as run:
                 evidence = run
                 release.execute(
                     run,
@@ -440,7 +444,7 @@ def test_escaped_guard_interrupt_records_unconfirmed_cleanup_and_preserves_check
         assert evidence.manifest.get("outcome") == "failed"
     finally:
         if checkout is not None and checkout.exists():
-            git(repository, "worktree", "remove", "--force", str(checkout))
+            git(repository, "worktree", "remove", str(checkout))
         if worktree_parent.exists():
             worktree_parent.rmdir()
 

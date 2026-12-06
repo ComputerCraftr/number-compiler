@@ -419,6 +419,7 @@ def _validate_python(
         or set(command_names) != set(expected_quality)
         or len(worker_rows) != len(expected_quality)
         or any(row is None for row in worker_rows)
+        or any(type(name) is not str for name in outcome_names)
         or len(set(outcome_names)) != len(expected_quality)
         or set(outcome_names) != set(expected_quality)
         or any(
