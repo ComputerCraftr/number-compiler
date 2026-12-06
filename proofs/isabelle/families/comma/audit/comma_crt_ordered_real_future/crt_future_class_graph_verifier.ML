@@ -218,7 +218,7 @@ struct
         (fn {context,...} =>
           let val ss = context |> Simplifier.add_simps
             (@{thms comma_future_class_check_simps} @
-              [@{thm comma_future_labeled_graph_rows_def}])
+              @{thms comma_future_labeled_graph_rows_def insert_Diff_if})
           in simp_tac ss 1 end)
     in {labeled_rows=labeled_rows,theorem=theorem}: certificate end
 

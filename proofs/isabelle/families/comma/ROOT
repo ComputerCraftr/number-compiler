@@ -836,3 +836,7 @@ session Comma_CRT_Physical_Source_Sector_8 in "audit/comma_crt_physical_source_s
 session Comma_CRT_Physical_Source_Sector_7 in "audit/comma_crt_physical_source_sector_7" = Comma_CRT_Physical_Source_Sector_8 +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Physical_Source_Sector_7
+
+session Comma_CRT_Physical_Upper_Heads in "audit/comma_crt_physical_upper_heads" = Comma_CRT_Physical_Source_Sector_7 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Physical_Upper_Heads

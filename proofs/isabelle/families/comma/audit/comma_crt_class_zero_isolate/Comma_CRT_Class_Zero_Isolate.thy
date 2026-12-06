@@ -66,13 +66,22 @@ local_setup \<open>fn lthy =>
     ((Binding.name "comma_crt_class_zero_isolate",[]),proofs) lthy) end
 \<close>
 
+local_setup \<open>fn lthy =>
+  let
+    val thy = Proof_Context.theory_of (Local_Theory.target_of lthy)
+    val {proposal,...} = Comma_CRT_Real_Head_Inputs.require thy
+    val (proofs,updated) = Comma_CRT_Class_Zero_Isolate.indexed_graph_bridge lthy proposal
+  in #2 (Local_Theory.note
+    ((Binding.name "comma_crt_class_indexed_bridge",[]),proofs) updated) end
+\<close>
+
 ML \<open>
-  val checked = @{thms comma_crt_class_zero_isolate};
+  val checked = @{thms comma_crt_class_zero_isolate comma_crt_class_indexed_bridge};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
-    "N2 class-zero isolate" checked;
+    "N2 class-zero and indexed graph isolate" checked;
   val _ = if null (Thm_Deps.all_oracles checked) andalso
       not (Thm_Deps.has_skip_proof checked) then ()
-    else error "N2 class-zero isolate depends on an oracle or skipped proof";
+    else error "N2 class-zero/indexed graph isolate depends on an oracle or skipped proof";
 \<close>
 
 end

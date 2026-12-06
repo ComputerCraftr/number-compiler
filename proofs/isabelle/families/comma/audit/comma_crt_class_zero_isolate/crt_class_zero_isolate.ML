@@ -140,4 +140,83 @@ struct
         " graph_rows=1 label=(0,Landmine) live=false slots=none" ^
         " physical_control=7073 mask=[10,2,2,2]")
     in proofs end
+
+  (* Exercise the production balanced-table selector on a tiny graph using the
+     real dead class zero and a local live ordered row. The latter checks only
+     graph shape/indexing; it carries no physical source authority. The
+     transient dead order is a proof witness only. *)
+  fun indexed_graph_bridge lthy proposal =
+    let
+      val fields = (case proposal of Object fields => fields
+        | _ => error "Indexed graph bridge needs the typed real-head proposal")
+      val source_classes = list_field "classes" fields
+      val real_dead_row = (case source_classes of row::_ => row
+        | [] => error "Indexed graph bridge received an empty source class table")
+      val _ = (case real_dead_row of
+          Items [Number 0,Number 0,Number 0,Items [Items [String "none"]]] => ()
+        | _ => error "Indexed graph bridge source row zero changed")
+      val live_ordered_row = Items [Number 0,Number 5,Number 1,
+        Items [Items [String "N",Number 1],Items [String "Z",Number 0]]]
+      val declarations = [real_dead_row,live_ordered_row]
+      val (rows,indexed,_) = Graph.typed_rows declarations
+      val elimination = Graph.dead_elimination indexed
+      val dead_order = #order elimination
+      val _ = if dead_order = [0] then ()
+        else error "Indexed class fixture produced an unexpected dead elimination"
+      val labeled_rows = HOLogic.dest_list (Graph.record_terms rows)
+      val row_type = fastype_of (hd labeled_rows)
+      val (table,lthy') = Comma_CRT_Balanced_Table.make
+        "crt_class_indexed_rows" row_type labeled_rows lthy
+      val table_term = #table table
+      val table_type = fastype_of table_term
+      val nat_type = @{typ nat}
+      val row_list_type = HOLogic.listT row_type
+      val table_nth = Const (@{const_name nth},table_type --> nat_type --> row_type) $
+        table_term
+      val row_at_zero = #lookup table 0
+      val row_at_one = #lookup table 1
+      val indices = HOLogic.mk_list nat_type [nat 0,nat 1]
+      val indexed_rows = Const (@{const_name map},
+        (nat_type --> row_type) --> HOLogic.listT nat_type --> row_list_type) $
+        table_nth $ indices
+      val literal_rows = HOLogic.mk_list row_type labeled_rows
+      val selected_rows_goal = HOLogic.mk_Trueprop
+        (HOLogic.mk_eq (indexed_rows,literal_rows))
+      val named_ctxt = Local_Theory.target_of lthy'
+      val selected_rows = Goal.prove named_ctxt [] [] selected_rows_goal
+        (fn {context,...} =>
+          let val ss = put_simpset HOL_basic_ss context |> Simplifier.add_simps
+            ([row_at_zero,row_at_one] @ @{thms list.map})
+          in simp_tac ss 1 end)
+      val literal_certificate = #theorem (Graph.certify named_ctxt declarations)
+      val dead_terms = HOLogic.mk_list nat_type (map nat dead_order)
+      val rows = Free ("selected_class_rows",row_list_type)
+      val predicate = Term.lambda rows
+        (HOLogic.mk_Trueprop (Graph.rows_checked $ (Graph.graph_rows_of $ rows) $ dead_terms))
+      val indexed_equality = selected_rows RS @{thm eq_reflection}
+      val predicate_equality = Thm.combination
+        (Thm.reflexive (Thm.cterm_of named_ctxt predicate)) indexed_equality
+        |> Conv.fconv_rule Drule.beta_eta_conversion
+      val checked = Thm.equal_elim (Thm.symmetric predicate_equality) literal_certificate
+      val swapped_declaration =
+        [Items [Number 0,Number 0,Number 0,Items [Items [String "none"]]],
+         Items [Number 0,Number 5,Number 1,
+           Items [Items [String "N",Number 0],Items [String "Z",Number 1]]]]
+      val (swapped_rows,_,_) = Graph.typed_rows swapped_declaration
+      val swapped_labeled = nth (HOLogic.dest_list (Graph.record_terms swapped_rows)) 1
+      val swapped_goal = HOLogic.mk_Trueprop (HOLogic.mk_not
+        (HOLogic.mk_eq (table_nth $ nat 1,swapped_labeled)))
+      val swapped_mismatch = Goal.prove named_ctxt [] [] swapped_goal
+        (fn {context,...} =>
+          let val exact = put_simpset HOL_basic_ss context |> Simplifier.add_simps [row_at_one]
+          in simp_tac exact 1 THEN SOLVED' (simp_tac context) 1 end)
+      val proofs = [row_at_zero,row_at_one,selected_rows,checked,swapped_mismatch]
+      val _ = Comma_Proof_Dependency_Audit.require_native_clean named_ctxt
+        "balanced indexed finite Future graph bridge" proofs
+      val _ = if null (Thm_Deps.all_oracles proofs) andalso
+          not (Thm_Deps.has_skip_proof proofs) then ()
+        else error "Indexed finite Future graph bridge depends on an oracle or skip"
+      val _ = writeln ("Indexed finite Future graph rows=2 dead=1 live=1 " ^
+        "selected_rows=2 actual_row0=true ordered_slots=N1/Z0")
+    in (proofs,lthy') end
 end
