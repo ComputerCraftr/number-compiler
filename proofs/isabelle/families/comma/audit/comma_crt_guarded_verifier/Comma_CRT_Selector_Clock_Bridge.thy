@@ -72,4 +72,11 @@ lemma comma_crt_tuple_selector_guard_constant:
   shows "\<forall>c\<in>G. comma_crt_entry_selector P (comma_crt_clock_record c) shift = residue"
   using comma_crt_tuple_selector_cong[OF period] guard at_anchor by blast
 
+ML \<open>
+  val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
+    "CRT selector clock and guarded source equality"
+    @{thms comma_crt_clock_record_of comma_crt_tuple_selector_source comma_crt_record_axes
+      comma_crt_tuple_selector_cong comma_crt_tuple_selector_guard_constant};
+\<close>
+
 end
