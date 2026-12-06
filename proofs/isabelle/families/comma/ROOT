@@ -912,3 +912,8 @@ session Comma_CRT_Future_Head_Outcomes in "audit/comma_crt_future_head_outcomes"
   options [document = false, quick_and_dirty = false]
   sessions Comma_CRT_Rep35_Publisher
   theories Comma_CRT_Future_Head_Outcomes
+
+session Comma_CRT_Physical_Fork_Ports in "audit/comma_crt_physical_fork_ports" = Comma_CRT_Source_Head_Projection +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Ordered_Real_Future
+  theories Comma_CRT_Physical_Fork_Ports
