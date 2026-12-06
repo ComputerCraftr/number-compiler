@@ -147,7 +147,7 @@ session Comma_Powered_Boundary in "audit/comma_powered_boundary" = Comma_Decade_
     Comma_Powered_Boundary
 session Comma_Future_Check in "audit/comma_future_instance" = Comma_Total_Macro +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Literal_Bridge
+  sessions Comma_Literal_Bridge Comma_Semantic_Literal_Bridge
   theories
     Comma_Fast_Future_Check
     Comma_Future_Cycle_Check
@@ -347,3 +347,10 @@ session Comma_CRT_Guarded_Verifier in "audit/comma_crt_guarded_verifier" = Comma
   sessions Comma_CRT_Selector_Coverage
   theories
     Comma_CRT_Guarded_Verifier
+
+
+session Comma_Semantic_Literal_Bridge in "audit/comma_semantic_literal_bridge" = Comma_Semantic_Total_Macro +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Chart_Fragment
+  theories
+    Comma_Semantic_Literal_Bridge

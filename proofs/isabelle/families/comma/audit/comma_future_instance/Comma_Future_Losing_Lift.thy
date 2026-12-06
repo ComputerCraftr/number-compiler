@@ -8,23 +8,7 @@ lemma comma_indexed_trace_terminal_landmine:
   using assms by (induction p source rows "Comma_Landmine_At d" terminal
     rule: comma_indexed_trace.induct) auto
 
-lemma comma_weighted_landmine_no_literal_child:
-  assumes exponent: "5\<le>p"
-    and stop: "comma_weighted_step (p mod 924) terminal = Comma_WLandmine terminal d"
-  shows "\<nexists>v. comma_child (comma_chart_value p terminal) v"
-proof -
-  obtain f h where terminal: "terminal = Comma_Near f d h"
-    and valid: "1\<le>f" "f\<le>9" "1\<le>h" "h\<le>540"
-    using stop by (cases terminal)
-      (auto simp: comma_weighted_step_def Let_def split: if_splits)
-  have step: "comma_finite_step (p mod 924) (Comma_Near f d h) = Comma_Landmine d"
-    using stop by (simp add: terminal comma_finite_step_def)
-  have sector: "comma_sector f (p+d) (comma_chart_value p (Comma_Near f d h))"
-    by (rule comma_near_chart_checked_sector[OF valid(1,2) exponent valid(3,4)])
-  have large: "2\<le>p+d" using exponent by arith
-  show ?thesis using comma_near_chart_landmine(2)[OF sector large refl refl step]
-    by (simp add: terminal)
-qed
+
 
 lemma comma_total_macro_unique_landmine_prefix:
   assumes defined: "comma_macro_defined q"

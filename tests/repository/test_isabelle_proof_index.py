@@ -600,6 +600,7 @@ def test_weighted_comma_ancestry_excludes_legacy_execution(
         "Comma_Round_Phase_Slice",
         "Comma_Decade_Residual_Core",
         "Comma_Decade_Blocks",
+        "Comma_Powered_Boundary",
     }
     if source_owned:
         assert "Comma_Finite_Transition" not in reached

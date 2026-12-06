@@ -1,5 +1,6 @@
 theory Comma_Future_Literal_Bridge
   imports Comma_Future_Cycle_Check
+    Comma_Semantic_Literal_Bridge.Comma_Semantic_Literal_Bridge
     Comma_Literal_Bridge.Comma_Unique_Path
 begin
 
@@ -8,35 +9,17 @@ text \<open>A selected boundary edge has a strictly positive literal length:
  literal edge. Thus positivity does not require evaluating a gigantic decimal
  weight. Exact weight formulas remain a separate refinement interface.\<close>
 
+
 lemma comma_indexed_trace_terminal_fork:
   assumes "comma_indexed_trace p source rows (Comma_Fork_At a d) terminal"
   shows "comma_weighted_step (p mod 924) terminal = Comma_WFork terminal a d"
   using assms by (induction p source rows "Comma_Fork_At a d" terminal
     rule: comma_indexed_trace.induct) auto
 
-lemma comma_weighted_fork_literal_children:
-  assumes exponent: "5 \<le> p"
-    and fork: "comma_weighted_step (p mod 924) terminal = Comma_WFork terminal a d"
-  shows "comma_child (comma_chart_value p terminal) v \<longleftrightarrow>
-    v = comma_near_boundary a (p+d) \<or> v = comma_zero_boundary a (p+d)"
-proof -
-  obtain f h where terminal: "terminal = Comma_Near f d h"
-    and valid: "1\<le>f" "f\<le>9" "1\<le>h" "h\<le>540"
-    using fork by (cases terminal)
-      (auto simp: comma_weighted_step_def Let_def split: if_splits)
-  have step: "comma_finite_step (p mod 924) (Comma_Near f d h) = Comma_Fork a d"
-    using fork by (simp add: terminal comma_finite_step_def)
-  have sector: "comma_sector f (p+d) (comma_chart_value p (Comma_Near f d h))"
-    by (rule comma_near_chart_checked_sector[OF valid(1,2) exponent valid(3,4)])
-  have large: "2\<le>p+d" using exponent by arith
-  have children: "comma_large_children f (p+d)
-      (comma_chart_value p (Comma_Near f d h)) =
-      [comma_near_boundary a (p+d),comma_zero_boundary a (p+d)]"
-    by (rule comma_near_chart_fork(3)[OF sector large refl refl step])
-  show ?thesis
-    using comma_large_children_complete[OF sector large, of v]
-    by (simp add: terminal children)
-qed
+
+
+
+
 
 lemma comma_total_macro_unique_fork_prefix:
   assumes defined: "comma_macro_defined q"
@@ -73,6 +56,8 @@ proof -
       comma_indexed_trace_terminal_fork[OF trace]] by blast
   show ?thesis using unique children by blast
 qed
+
+
 
 theorem comma_total_macro_selected_literal_path:
   assumes defined: "comma_macro_defined q"
