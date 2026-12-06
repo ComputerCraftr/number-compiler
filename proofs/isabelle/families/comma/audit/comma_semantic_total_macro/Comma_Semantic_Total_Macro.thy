@@ -96,6 +96,40 @@ definition comma_semantic_total_children :: "comma_boundary_state \<Rightarrow> 
        [(Comma_N,a,(snd (snd q)+d) mod 924),
         (Comma_Z,a,(snd (snd q)+d) mod 924)])"
 
+
+lemma comma_semantic_total_children_valid:
+  assumes defined: "comma_semantic_macro_defined q"
+    and valid: "comma_boundary_valid q"
+  shows "set (comma_semantic_total_children q) \<subseteq> {r. comma_boundary_valid r}"
+proof -
+  let ?p = "comma_boundary_sample_exponent q"
+  have exponent: "5\<le>?p" by (rule comma_boundary_sample_admitted(1)[OF valid])
+  have phase: "?p mod 924 = snd (snd q)"
+    using comma_boundary_sample_admitted(2)[OF valid] by (cases q; auto split: prod.splits)
+  obtain outcome weight terminal where weighted:
+      "comma_semantic_weighted_macro ?p q outcome weight terminal"
+    and result: "comma_semantic_total_weighted_macro ?p q=(outcome,weight,terminal)"
+    using comma_semantic_total_weighted_macro_correct
+      [OF comma_semantic_macro_defined_weighted[OF defined exponent phase]] by blast
+  have outcome: "outcome=comma_semantic_total_macro q"
+    using comma_semantic_total_weighted_macro_erasure[OF defined exponent phase] result by simp
+  show ?thesis
+  proof (cases "comma_semantic_total_macro q")
+    case (Comma_Landmine_At d)
+    then show ?thesis by (simp add: comma_semantic_total_children_def)
+  next
+    case (Comma_Fork_At a d)
+    have trace: "comma_semantic_weighted_round ?p (snd (snd q)) (comma_finite_initial q)
+        (Comma_Fork_At a d) weight terminal"
+      using weighted outcome Comma_Fork_At by (simp add: comma_semantic_weighted_macro_def)
+    have finite: "comma_finite_step (snd (snd q) mod 924) terminal = Comma_Fork a d"
+      using comma_semantic_weighted_round_terminal[OF trace] by simp
+    have bounds: "2\<le>a \<and> a\<le>9" by (rule comma_finite_fork_digit_bounds[OF finite])
+    show ?thesis using bounds Comma_Fork_At
+      by (auto simp: comma_semantic_total_children_def comma_boundary_valid_def)
+  qed
+qed
+
 lemma comma_semantic_boundary_macro_exists:
   assumes total: "\<And>s. comma_decade_admitted s \<Longrightarrow>
       \<exists>rounds. comma_decade_finishes s rounds"
@@ -162,6 +196,7 @@ ML \<open>
     @{thms comma_semantic_total_macro_agrees comma_semantic_total_weighted_macro_agrees
       comma_semantic_total_macro_correct comma_semantic_total_weighted_macro_correct
       comma_semantic_macro_defined_weighted comma_semantic_total_weighted_macro_erasure
+      comma_semantic_total_children_valid
       comma_semantic_boundary_macro_exists comma_semantic_boundary_macro_exists_from_residual_classifier};
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "Semantic boundary macro"
     (Comma_Proof_Dependency_Audit.native_paths @

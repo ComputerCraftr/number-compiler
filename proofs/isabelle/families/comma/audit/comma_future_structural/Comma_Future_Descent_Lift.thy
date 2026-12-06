@@ -45,8 +45,6 @@ qed
 
 theorem comma_semantic_surviving_delta_path_literal:
   assumes path: "comma_semantic_surviving_delta_path survivor steps q final_state delta"
-    and closed: "\<And>q. comma_boundary_valid q \<Longrightarrow>
-      set (comma_semantic_total_children q) \<subseteq> {r. comma_boundary_valid r}"
     and valid: "comma_boundary_valid q"
     and exponent: "5\<le>p" and phase: "p mod 924 = snd (snd q)"
   shows "\<exists>weight\<ge>steps. comma_literal_path weight
@@ -63,7 +61,8 @@ next
     using comma_semantic_macro_selected_literal_path(1)
       [OF step.hyps(1) step.prems step.hyps(2,3)] by blast
   have target: "comma_boundary_valid target"
-    using closed[OF step.prems(1)] step.hyps(3) by blast
+    using comma_semantic_total_children_valid[OF step.hyps(1) step.prems(1)]
+      step.hyps(3) by blast
   have large: "5\<le>p+d" using step.prems(2) by arith
   have phase: "(p+d) mod 924 = snd (snd target)"
     by (rule comma_semantic_macro_selected_literal_path(2)
@@ -82,14 +81,12 @@ qed
 
 lemma comma_semantic_surviving_cycle_literal_returns:
   assumes cycle: "comma_semantic_surviving_delta_path survivor 314 q q 924"
-    and closed: "\<And>q. comma_boundary_valid q \<Longrightarrow>
-      set (comma_semantic_total_children q) \<subseteq> {r. comma_boundary_valid r}"
     and valid: "comma_boundary_valid q" and exponent: "5\<le>p"
     and phase: "p mod 924 = snd (snd q)"
   shows "\<exists>weight\<ge>k*314. comma_literal_path weight
     (comma_boundary_value q p) (comma_boundary_value q (p+k*924))"
   by (rule comma_semantic_surviving_delta_path_literal
-    [OF comma_semantic_surviving_cycle_repeats[OF cycle] closed valid exponent phase])
+    [OF comma_semantic_surviving_cycle_repeats[OF cycle] valid exponent phase])
 
 
 lemma comma_structural_descent_ranked_no_infinite_path:
@@ -139,8 +136,6 @@ the next ordered fork retains its physical weight and exponent transport.\<close
 
 theorem comma_semantic_terminating_no_infinite_literal_path:
   assumes defined_all: "\<And>q. comma_boundary_valid q \<Longrightarrow> comma_semantic_macro_defined q"
-    and closed: "\<And>q r. comma_boundary_valid q \<Longrightarrow>
-      r \<in> set (comma_semantic_total_children q) \<Longrightarrow> comma_boundary_valid r"
     and terminates: "comma_all_branches_terminate comma_semantic_total_children q"
     and valid: "comma_boundary_valid q" and exponent: "5\<le>p"
     and phase: "p mod 924 = snd (snd q)"
@@ -164,7 +159,9 @@ next
         (\<forall>j. comma_child (path j) (path (Suc j)))"
       using comma_semantic_infinite_literal_has_child
         [OF defined_all[OF branch.prems(1)] branch.prems infinite] by blast
-    have valid: "comma_boundary_valid target" by (rule closed[OF branch.prems(1) child])
+    have valid: "comma_boundary_valid target"
+      using comma_semantic_total_children_valid[OF defined_all[OF branch.prems(1)] branch.prems(1)]
+        child by blast
     have "\<not>(\<exists>path :: nat \<Rightarrow> nat. path 0=comma_boundary_value target p' \<and>
         (\<forall>j. comma_child (path j) (path (Suc j))))"
       by (rule branch.IH[OF child valid exponent phase])
@@ -185,12 +182,8 @@ proof -
     using valid by (simp add: comma_boundary_states_set)
   have terminated: "comma_all_branches_terminate comma_semantic_total_children q"
     by (rule comma_descent_ranked_state_terminates[OF cert state ranked])
-  have closed: "\<And>q r. comma_boundary_valid q \<Longrightarrow>
-      r \<in> set (comma_semantic_total_children q) \<Longrightarrow> comma_boundary_valid r"
-    using comma_descent_witness_closed[OF cert]
-    by (auto simp: comma_boundary_states_set)
   show ?thesis by (rule comma_semantic_terminating_no_infinite_literal_path
-    [OF comma_future_structural_defined[OF checked] closed terminated valid exponent phase])
+    [OF comma_future_structural_defined[OF checked] terminated valid exponent phase])
 qed
 
 text \<open>Infinitude needs a closed surviving set, not a census of its
@@ -203,7 +196,7 @@ lemma comma_semantic_survivor_literal_prefix:
       comma_semantic_macro_defined q"
     and next_live: "\<And>q. comma_boundary_valid q \<Longrightarrow> live q \<Longrightarrow>
       \<exists>child. child\<in>set (comma_semantic_total_children q) \<and>
-        comma_boundary_valid child \<and> live child"
+        live child"
     and valid: "comma_boundary_valid q" and initial_live: "live q"
     and exponent: "5\<le>p" and phase: "p mod 924=snd (snd q)"
   shows "\<exists>weight\<ge>n. \<exists>target.
@@ -215,10 +208,12 @@ proof (induction n arbitrary: q p)
 next
   case (Suc n)
   obtain child where edge: "child\<in>set (comma_semantic_total_children q)"
-    and child_valid: "comma_boundary_valid child" and child_live: "live child"
+    and child_live: "live child"
     using next_live[OF Suc.prems(1,2)] by blast
   have defined: "comma_semantic_macro_defined q"
     by (rule defined_all[OF Suc.prems(1,2)])
+  have child_valid: "comma_boundary_valid child"
+    using comma_semantic_total_children_valid[OF defined Suc.prems(1)] edge by blast
   obtain a d where outcome: "comma_semantic_total_macro q=Comma_Fork_At a d"
     using edge by (cases "comma_semantic_total_macro q")
       (auto simp: comma_semantic_total_children_def)
@@ -246,7 +241,7 @@ lemma comma_structural_survivor_conditions:
       comma_semantic_macro_defined q"
     and "\<And>q. comma_boundary_valid q \<Longrightarrow> rank q=None \<Longrightarrow>
       \<exists>child. child\<in>set (comma_semantic_total_children q) \<and>
-        comma_boundary_valid child \<and> rank child=None"
+        rank child=None"
 proof -
   show "\<And>q. comma_boundary_valid q \<Longrightarrow> rank q=None \<Longrightarrow>
       comma_semantic_macro_defined q"
@@ -256,7 +251,7 @@ proof -
     by (rule comma_future_structural_descent[OF checked])
   show "\<And>q. comma_boundary_valid q \<Longrightarrow> rank q=None \<Longrightarrow>
       \<exists>child. child\<in>set (comma_semantic_total_children q) \<and>
-        comma_boundary_valid child \<and> rank child=None"
+        rank child=None"
   proof -
     fix q assume valid: "comma_boundary_valid q" and live: "rank q=None"
     have state: "q \<in> set comma_boundary_states"
@@ -265,7 +260,7 @@ proof -
         child \<in> set comma_boundary_states \<and> rank child=None"
       by (rule comma_descent_witness_unranked_child[OF cert state live])
     show "\<exists>child. child\<in>set (comma_semantic_total_children q) \<and>
-        comma_boundary_valid child \<and> rank child=None"
+        rank child=None"
       using successor unfolding comma_boundary_states_set by blast
   qed
 qed
@@ -284,7 +279,7 @@ theorem comma_semantic_survivor_infinite_literal_path:
       comma_semantic_macro_defined q"
     and next_live: "\<And>q. comma_boundary_valid q \<Longrightarrow> live q \<Longrightarrow>
       \<exists>child. child\<in>set (comma_semantic_total_children q) \<and>
-        comma_boundary_valid child \<and> live child"
+        live child"
     and valid: "comma_boundary_valid q" and initial_live: "live q"
     and exponent: "5\<le>p" and phase: "p mod 924=snd (snd q)"
   shows "\<exists>path :: nat \<Rightarrow> nat. path 0=comma_boundary_value q p \<and>
@@ -321,24 +316,7 @@ theorem comma_structural_descent_cycle_literal_returns:
     and phase: "p mod 924 = snd (snd q)"
   shows "\<exists>weight\<ge>k*314. comma_literal_path weight
     (comma_boundary_value q p) (comma_boundary_value q (p+k*924))"
-proof -
-  have closed: "\<And>q. comma_boundary_valid q \<Longrightarrow>
-      set (comma_semantic_total_children q) \<subseteq> {r. comma_boundary_valid r}"
-  proof -
-    fix q assume q_valid: "comma_boundary_valid q"
-    have state: "q \<in> set comma_boundary_states"
-      using q_valid by (simp add: comma_boundary_states_set)
-    have state_children: "set (comma_semantic_total_children q) \<subseteq>
-        set comma_boundary_states"
-      by (rule comma_descent_witness_closed[OF cert state])
-    show "set (comma_semantic_total_children q) \<subseteq>
-        {r. comma_boundary_valid r}"
-      using state_children by (simp only: comma_boundary_states_set)
-  qed
-  show ?thesis
-    by (rule comma_semantic_surviving_cycle_literal_returns
-      [OF cycle closed valid exponent phase])
-qed
+  by (rule comma_semantic_surviving_cycle_literal_returns[OF cycle valid exponent phase])
 
 theorem comma_structural_descent_cycle_unbounded:
   assumes cert: "comma_descent_witness comma_semantic_total_children
