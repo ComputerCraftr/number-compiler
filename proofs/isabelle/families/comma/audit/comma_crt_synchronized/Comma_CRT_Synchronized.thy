@@ -44,11 +44,39 @@ lemma comma_crt_summary_indexed_view_cross:
   shows "comma_crt_summary_indexed_view control current receiving c"
   using assms by (simp add: comma_crt_summary_indexed_view_def)
 
+definition comma_crt_receiving_closed ::
+  "(comma_summary_clock \<Rightarrow> comma_summary_control option) \<Rightarrow>
+    (nat \<Rightarrow> comma_summary_clock set) \<Rightarrow> comma_summary_clock \<Rightarrow> bool" where
+  "comma_crt_receiving_closed control regions c \<longleftrightarrow>
+    (case control c of
+       Some (Comma_Summary_Cross y) \<Rightarrow> comma_summary_clock_next c \<in> regions y
+     | Some (Comma_Summary_Stop _) \<Rightarrow> True
+     | _ \<Rightarrow> False)"
+
+lemma comma_crt_receiving_closed_control:
+  assumes "parent c = child c"
+  shows "(comma_crt_summary_indexed_view parent current receiving c \<and>
+          comma_crt_receiving_closed parent regions c) =
+         (comma_crt_summary_indexed_view child current receiving c \<and>
+          comma_crt_receiving_closed child regions c)"
+  using assms by (simp add: comma_crt_summary_indexed_view_control comma_crt_receiving_closed_def)
+
+lemma comma_crt_receiving_closed_cross:
+  assumes "control c = Some (Comma_Summary_Cross y)"
+    and "comma_summary_clock_next c \<in> regions y"
+  shows "comma_crt_receiving_closed control regions c"
+  using assms by (simp add: comma_crt_receiving_closed_def)
+
+lemma comma_crt_receiving_closed_stop:
+  assumes "control c = Some (Comma_Summary_Stop terminal)"
+  shows "comma_crt_receiving_closed control regions c"
+  using assms by (simp add: comma_crt_receiving_closed_def)
+
 ML_file "../comma_crt_mdd/crt_mdd_proof_utils.ML"
 ML_file "../comma_crt_mdd/crt_balanced_table.ML"
 ML_file "crt_published_proposal.ML"
-ML_file "crt_synchronized_check.ML"
 ML_file "crt_guard_union.ML"
+ML_file "crt_synchronized_check.ML"
 ML_file "crt_published_reader_smoke.ML"
 
 local_setup \<open>fn lthy =>

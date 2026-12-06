@@ -5,6 +5,7 @@ struct
   open Comma_CRT_Proposals
   structure Cofactor = Comma_CRT_Guarded_Cofactor
   structure Read = Comma_CRT_Summary_Compare
+  structure Region = Comma_CRT_Guard_Union
   type receiver = int * Read.reader
   type state = {control: Read.reader, summary: Read.reader, receivers: receiver list}
 
@@ -28,17 +29,30 @@ struct
 
   (* All memoized facts below are scoped to these exact arenas, roots, and
      labelled receivers. Boxes remain part of every checked proof key. *)
-  fun make_guards ctxt control_graph summary_graph limit initial_boxes =
+  fun make_regions region_boxes ctxt control_graph summary_graph limit initial_boxes =
     let
       val _ = if limit > 0 then () else error "CRT recurrence limit must be positive"
       val _ = if null initial_boxes then error "CRT recurrence has no guards" else ()
       val _ = List.app (fn box => ignore (Cofactor.guard box)) initial_boxes
-      fun choose key read other =
-        Const (@{const_name If},HOLogic.boolT --> summaryT --> summaryT --> summaryT) $
+      fun choose resultT key read other =
+        Const (@{const_name If},HOLogic.boolT --> resultT --> resultT --> resultT) $
           HOLogic.mk_eq (target,nat key) $ read $ other
       fun read ({id,arena,...}: Read.reader) = Thm.term_of (#read (get arena id))
       fun receivers table = lambda target
-        (fold_rev (fn (y,node) => choose y (read node)) table missing)
+        (fold_rev (fn (y,node) => choose summaryT y (read node)) table missing)
+      fun exact_regions boxes =
+        let
+          val _ = if length (distinct (op =) (map fst boxes)) = length boxes then ()
+            else error "CRT receiving region has duplicate labels"
+          val clock_set = HOLogic.mk_setT clockT
+          fun install (y,guard) = choose clock_set y (Region.region guard)
+        in lambda target (fold_rev install boxes (HOLogic.mk_set clockT [])) end
+      val regions = Option.map exact_regions region_boxes
+      fun bind context inputs rule = Drule.infer_instantiate context
+        (map (fn (key,t) => ((key,0),Thm.cterm_of context t)) inputs) rule
+      fun lookup_simps context = put_simpset HOL_basic_ss context |> Simplifier.add_simps
+        @{thms if_True if_False numeral_eq_iff numeral_neq_zero zero_neq_numeral
+          num.simps simp_thms}
       (* The ground label lookup holds for every clock.  Reuse it on any
          guard within this invocation's fixed receiving summary arena. *)
       fun projection table y =
@@ -49,9 +63,7 @@ struct
           val lhs = receivers table $ nat y $ next |> Envir.beta_norm
           val rhs = Read.expression reader clock |> Envir.beta_norm
           val result = HOLogic.mk_Trueprop (HOLogic.mk_eq (lhs,rhs))
-          val lookup = put_simpset HOL_basic_ss ctxt |> Simplifier.add_simps
-            @{thms if_True if_False numeral_eq_iff numeral_neq_zero zero_neq_numeral
-              num.simps simp_thms}
+          val lookup = lookup_simps ctxt
         in Goal.prove ctxt ["crt_clock"] [] result
           (fn {context,...} => SOLVED' (simp_tac lookup) 1) end
       fun property ({control,summary,receivers=table}: state) =
@@ -81,11 +93,12 @@ struct
           val checked = Unsynchronized.ref Facts.empty
           val projections = Unsynchronized.ref Inttab.empty
           val receiving = Unsynchronized.ref 0
+          val closure_count = Unsynchronized.ref 0
           val reused = Unsynchronized.ref 0
           val receiving_hits = Unsynchronized.ref 0
           val control_count = Unsynchronized.ref 0
           fun charge counter () =
-            if !control_count + !receiving < limit then counter := !counter+1
+            if !control_count + !receiving + !closure_count < limit then counter := !counter+1
             else error "CRT recurrence exceeds its control and receiving obligation budget"
           fun compare cache key build box =
             let
@@ -99,7 +112,13 @@ struct
             (case Inttab.lookup (!projections) y of SOME proof => proof
               | NONE => let val proof = projection table y
                 in projections := Inttab.update_new (y,proof) (!projections); proof end)
-          fun view selected = property {control=selected,summary=current,receivers=table}
+          fun row selected = property {control=selected,summary=current,receivers=table}
+          fun closure selected scope =
+            lambda clock (@{term comma_crt_receiving_closed} $ read selected $ scope $ clock)
+          fun view selected =
+            (case regions of NONE => row selected
+            | SOME scope => lambda clock (HOLogic.mk_conj
+                (row selected $ clock,closure selected scope $ clock)))
           fun stop box label =
             (case label of Const (name,_) $ terminal =>
               if name <> @{const_name Comma_Summary_Stop} then
@@ -119,12 +138,10 @@ struct
                     in Read.make_counted (charge receiving) ctxt I current (make_read arena false 0) end
                 in compare stopped code build box end
             | _ => error "Malformed CRT stopping outcome")
-          fun finish selected box label =
-            Read.prove_here ctxt box (view selected) (fn {context,prems} =>
+          fun finish_row selected box label =
+            Read.prove_here ctxt box (row selected) (fn {context,prems} =>
               let
                 val only = resolve_tac context @{thms refl} 1
-                fun bind inputs rule = Drule.infer_instantiate context
-                  (map (fn (key,t) => ((key,0),Thm.cterm_of context t)) inputs) rule
                 val common = [("control",read selected),("current",read current),
                   ("receiving",receivers table),("c",clock)]
               in (case offset label of
@@ -134,7 +151,7 @@ struct
                       | NONE => error "A selected crossing lacks its exact receiver")
                     val proof = compare crossings (#id incoming)
                       (fn () => Read.make_under_guard (charge receiving) ctxt current incoming) box
-                    val rule = bind (("y",nat y)::("child",read incoming)::common)
+                    val rule = bind context (("y",nat y)::("child",read incoming)::common)
                       @{thm comma_crt_summary_indexed_view_cross}
                     val representatives = context |> Simplifier.add_simps
                       @{thms comma_offset_representatives_def}
@@ -147,10 +164,44 @@ struct
                   let
                     val Const (_,_) $ terminal = label
                     val proof = stop box label
-                    val rule = bind (("terminal",terminal)::common)
+                    val rule = bind context (("terminal",terminal)::common)
                       @{thm comma_crt_summary_indexed_view_stop}
                   in resolve_tac context [rule] 1 THEN only THEN resolve_tac context [proof OF prems] 1 end)
               end)
+          fun finish_closure selected box label scope =
+            Read.prove_here ctxt box (closure selected scope) (fn {context,prems} =>
+              let
+                val common = [("control",read selected),("regions",scope),("c",clock)]
+                val select_literal = resolve_tac context @{thms refl} 1
+              in (case offset label of
+                NONE =>
+                  let
+                    val Const (_,_) $ terminal = label
+                    val rule = bind context (("terminal",terminal)::common)
+                      @{thm comma_crt_receiving_closed_stop}
+                  in resolve_tac context [rule] 1 THEN select_literal end
+              | SOME y =>
+                  let
+                    val boxes = (case AList.lookup (op =) (the region_boxes) y of
+                      SOME valid => valid | NONE => error "Selected Cross has no declared receiving region")
+                    val inside = Region.cover_receiving_counted (charge closure_count) ctxt box boxes OF prems
+                    val rule = bind context (("y",nat y)::common)
+                      @{thm comma_crt_receiving_closed_cross}
+                    val exact = lookup_simps context |> Simplifier.add_simps [inside]
+                  in resolve_tac context [rule] 1 THEN select_literal THEN SOLVED' (simp_tac exact) 1 end)
+              end)
+
+          fun finish selected box label =
+            let val row_proof = finish_row selected box label in
+              (case regions of NONE => row_proof
+              | SOME scope =>
+                  let val closure_proof = finish_closure selected box label scope
+                  in Read.prove_here ctxt box (view selected) (fn {context,prems} =>
+                    resolve_tac context @{thms conjI} 1 THEN
+                    resolve_tac context [row_proof OF prems] 1 THEN
+                    resolve_tac context [closure_proof OF prems] 1)
+                  end)
+            end
           fun prove box selected =
             let
               val identity = (#id (selected: Read.reader),box)
@@ -178,9 +229,10 @@ struct
                       let
                         val bindings = [("parent",read selected),("child",read child),
                           ("current",read current),("receiving",receivers table),("c",clock)]
-                        val rule = Drule.infer_instantiate context
-                          (map (fn (key,t) => ((key,0),Thm.cterm_of context t)) bindings)
-                          @{thm comma_crt_summary_indexed_view_control}
+                        val rule = (case regions of NONE =>
+                            bind context bindings @{thm comma_crt_summary_indexed_view_control}
+                          | SOME scope => bind context (("regions",scope)::bindings)
+                              @{thm comma_crt_receiving_closed_control})
                         val aligned = rule OF [equality OF prems]
                       in resolve_tac context [@{thm iffD2} OF [aligned, fact OF prems]] 1 end)
                   in (mask,proof) end
@@ -192,12 +244,17 @@ struct
               | _ => Cofactor.join ctxt box axis parts (view selected))
               end)
           val proofs = map (fn box => prove box (#control state)) initial_boxes
-        in {proofs=proofs,issued= !control_count,receiving= !receiving,reused= !reused,receiving_reused= !receiving_hits} end
+        in {proofs=proofs,issued= !control_count,receiving= !receiving,closure= !closure_count,
+          reused= !reused,receiving_reused= !receiving_hits} end
     in check_control end
+
+  fun make_guards ctxt = make_regions NONE ctxt
+
+  fun make_closed_guards regions ctxt = make_regions (SOME regions) ctxt
 
   fun make_guarded ctxt control_graph summary_graph limit box control summary roots =
     let
-      val {proofs,issued,receiving,reused,receiving_reused} =
+      val {proofs,issued,receiving,reused,receiving_reused,...} =
         make_guards ctxt control_graph summary_graph limit [box] control summary roots
       val proof = (case proofs of [one] => one | _ => error "CRT recurrence lost its single guard")
     in {proof=proof,issued=issued,receiving=receiving,reused=reused,

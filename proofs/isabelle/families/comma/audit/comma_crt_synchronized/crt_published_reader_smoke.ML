@@ -25,30 +25,32 @@ struct
       val guard = [10,4,127,1]
       val {proof=source,...} =
         Comma_CRT_Source_Read.authenticate_control ctxt prepared control guard 2 0 68
-      val {proof=recurrence,...} =
-        Replay.make_guarded ctxt control summary 20 guard 2 4 [(90,1)]
+      val receiving_boxes = [[5,1,63,2],[5,1,64,2]]
+      fun issue regions limit roots =
+        Replay.make_closed_guards regions ctxt control summary limit [guard] 2 4 roots
+      val {proofs,closure,...} = issue [(90,receiving_boxes)] 20 [(90,1)]
+      val joint = (case proofs of [checked] => checked
+        | _ => error "Published CRT reader lost its checked guard")
+      val _ = if closure = 3 then () else error "CRT receiving union did not charge exact splits"
       val _ = (case Exn.capture (fn () =>
           Comma_CRT_Source_Read.authenticate_control ctxt prepared control guard 2 1 68) () of
           Exn.Exn (ERROR _) => ()
         | _ => error "Published CRT reader accepted a mismatched physical source label")
       val _ = (case Exn.capture (fn () =>
-          Replay.make_guarded ctxt control summary 20 guard 2 4 [(90,2)]) () of
+          issue [(90,receiving_boxes)] 20 [(90,2)]) () of
           Exn.Exn (ERROR _) => ()
         | _ => error "Published CRT reader accepted a changed receiving terminal")
       val _ = (case Exn.capture (fn () =>
           Replay.make_guarded ctxt control summary 20 [0,4,127,1] 2 4 [(90,1)]) () of
           Exn.Exn (ERROR _) => ()
         | _ => error "Published CRT reader accepted an empty guard")
-      val receiving_boxes = [[5,1,63,2],[5,1,64,2]]
-      val covered = Comma_CRT_Guard_Union.cover_receiving ctxt 3 guard receiving_boxes
       fun refuse_cover work =
         (case Exn.capture work () of Exn.Exn (ERROR _) => ()
           | _ => error "CRT guard union accepted an uncovered or unbudgeted region")
-      val _ = refuse_cover (fn () =>
-        Comma_CRT_Guard_Union.cover_receiving ctxt 1 guard receiving_boxes)
-      val _ = refuse_cover (fn () =>
-        Comma_CRT_Guard_Union.cover_receiving ctxt 3 guard [[5,1,63,2]])
+      val _ = refuse_cover (fn () => issue [(90,[[5,1,63,2]])] 20 [(90,1)])
+      val _ = refuse_cover (fn () => issue [(68,receiving_boxes)] 20 [(90,1)])
+      val _ = refuse_cover (fn () => issue [(90,receiving_boxes)] 1 [(90,1)])
       val _ = refuse_cover (fn () =>
         Comma_CRT_Guard_Union.cover ctxt 3 [1,2,1,2047] [[1,1,1,2047],[1,2,2,2047]])
-    in ([source,recurrence,covered],lthy2) end
+    in ([source,joint],lthy2) end
 end
