@@ -557,7 +557,6 @@ def test_header_rejects_unquoted_hyphens_and_keeps_quoted_symbols() -> None:
         "Comma_Decade_Residual_Core",
         "Comma_Decade_Blocks",
         "Comma_Total_Macro",
-        "Comma_Decade_Summary_Transport",
         "Comma_Powered_Boundary",
     ],
 )
@@ -575,7 +574,6 @@ def test_weighted_comma_ancestry_excludes_legacy_execution(
         "Comma_Decade_Residual_Core",
         "Comma_Decade_Blocks",
         "Comma_Total_Macro",
-        "Comma_Decade_Summary_Transport",
         "Comma_Powered_Boundary",
     }
     if rank_free:
@@ -739,7 +737,6 @@ def test_structural_future_instance_avoids_legacy_checked_instance(
         "Comma_Future_Structural_Instance",
         "Comma_Future_Structural_Check",
         "Comma_Decade_Summary_Checked",
-        "Comma_Decade_Summary_Transport",
         "Comma_Future_Rank_Data",
     } <= ancestors
     assert {
@@ -839,10 +836,10 @@ def test_direct_summary_semantics_does_not_depend_on_fuel_or_concrete_tables(
             "Comma_Future_Rank_Data",
         }
     )
-    assert (
-        sessions["Comma_Decade_Summary_Transport"].parent
-        == "Comma_Decade_Summary_Semantic"
-    )
+    assert "Comma_Decade_Summary_Transport" not in sessions
+    kernel = session_ancestors(sessions, "Comma_Decade_Summary_Kernel")
+    assert "Comma_Decade_Summary_Semantic" in kernel
+    assert "Comma_Total_Macro" not in kernel
     # Native19 consumes the family-independent decimal split laws directly,
     # without acquiring comma trajectory or future-certificate dependencies.
     assert sessions["Comma_Native19_Carry"].parent == "Shared_Carry_Dynamics"

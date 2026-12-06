@@ -196,7 +196,6 @@ session Comma_Return_Instance in "audit/comma_return_instance" = Comma_Return_En
     Comma_Return_Instance
 session Comma_Fast_Totality in "audit/comma_fast_totality_full" = Comma_Fast_Rank_Check +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Decade_Summary_Transport
   theories
     Comma_Fast_Totality
 session Comma_Future_Rank_Data in "audit/comma_future_rank_data" = Comma_Arithmetic +
@@ -212,7 +211,7 @@ session Comma_Decade_Terminal_Data in "audit/comma_decade_terminal_data" = Comma
     Comma_Decade_Terminal_Data
 session Comma_Decade_Summary_Kernel in "audit/comma_decade_summary_kernel" = Comma_Decade_Orbit +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Decade_Summary_Transport Comma_Decade_Terminal_Data
+  sessions Comma_Decade_Summary_Semantic Comma_Decade_Terminal_Data
   theories
     Comma_Decade_Summary_Kernel
 session Comma_Representative_Summary in "audit/comma_representative_summary_generic" = Comma_Decade_Orbit +
@@ -316,11 +315,6 @@ session Comma_Decade_Summary_Semantic in "audit/comma_summary_semantic" = Comma_
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Decade_Summary_Semantic
-session Comma_Decade_Summary_Transport in "audit/comma_summary_transport" = Comma_Decade_Summary_Semantic +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_Total_Macro
-  theories
-    Comma_Decade_Summary_Transport
 session Comma_Sparse_Audit in "audit/comma_sparse_audit" = Comma_Sparse_Power_Algebra +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Sector_Mask_Audit

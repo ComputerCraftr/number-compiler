@@ -1,6 +1,5 @@
 theory Comma_Fast_Totality
   imports Comma_Fast_Rank_Check.Comma_Fast_Rank_Check
-    Comma_Decade_Summary_Transport.Comma_Decade_Summary_Transport
 begin
 
 text \<open>The release computation checks one actual decade successor and

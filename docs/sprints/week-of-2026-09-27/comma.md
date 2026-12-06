@@ -282,14 +282,10 @@ This is proof-path work; production comma admission is unchanged.
 
 **Established results.** `Comma_Fast_Decade_Rank` proves one-step checking
 implies the existing semantic rank condition, bounded termination, and exact
-height/terminal-label induction. `Comma_Decade_Summary_Transport` derives actual
-exponent gain from the canonical crossing and refines a boundary constructor
-using one initial round plus one summary lookup to `comma_total_macro`.
-The latter theorem explicitly requires a checked complete summary table;
-no such concrete table has yet been certified. Terminal delta zero is checked
-in each terminal-summary row, not assumed from residue-phase equality.
-Existential fuel remains only in the refinement statement connecting to the
-existing reference semantics; the new boundary function has no fuel argument.
+height/terminal-label induction. The summary semantic theorem connects a
+checked boundary result to its exact ordered terminal label and exponent gain.
+The legacy bounded-run transport has since been retired; checked source and
+semantic proofs retain their separate admission conditions.
 
 **Measurements and rejected closure.** The rank-only first-phase evaluator
 performed exactly 91 decade observations, with zero decade memo hits: no hidden

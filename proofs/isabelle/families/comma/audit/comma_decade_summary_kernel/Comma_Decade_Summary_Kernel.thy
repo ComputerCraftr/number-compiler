@@ -1,6 +1,6 @@
 theory Comma_Decade_Summary_Kernel
   imports Comma_Decade_Orbit.Comma_Decade_Orbit_Quotient
-    Comma_Decade_Summary_Transport.Comma_Decade_Summary_Transport
+    Comma_Decade_Summary_Semantic.Comma_Decade_Summary_Semantic
     Comma_Decade_Terminal_Data.Comma_Decade_Terminal_Data
 begin
 

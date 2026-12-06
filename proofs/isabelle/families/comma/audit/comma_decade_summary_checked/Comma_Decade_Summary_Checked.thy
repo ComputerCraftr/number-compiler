@@ -57,10 +57,12 @@ corollary comma_decade_summary_candidate_exact:
 
 corollary comma_summary_boundary_candidate_correct:
   assumes "comma_boundary_valid q"
-  shows "comma_fast_total_boundary comma_decade_rank_candidate_on_valid
-    comma_decade_terminal_candidate_on_valid q = Some (comma_total_macro q)"
-  by (rule comma_fast_total_boundary_correct
-    [OF comma_decade_summary_candidate_checked assms])
+  obtains outcome where
+    "comma_fast_total_boundary comma_decade_rank_candidate_on_valid
+      comma_decade_terminal_candidate_on_valid q = Some outcome"
+    "comma_boundary_summary_semantics q outcome"
+  by (rule comma_fast_total_boundary_semantic
+    [OF comma_decade_summary_candidate_checked assms]) (rule that)
 
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
