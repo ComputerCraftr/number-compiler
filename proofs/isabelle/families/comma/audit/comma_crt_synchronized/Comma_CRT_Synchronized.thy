@@ -48,6 +48,7 @@ ML_file "../comma_crt_mdd/crt_mdd_proof_utils.ML"
 ML_file "../comma_crt_mdd/crt_balanced_table.ML"
 ML_file "crt_published_proposal.ML"
 ML_file "crt_synchronized_check.ML"
+ML_file "crt_guard_union.ML"
 ML_file "crt_published_reader_smoke.ML"
 
 local_setup \<open>fn lthy =>

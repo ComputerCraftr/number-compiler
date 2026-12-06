@@ -39,5 +39,16 @@ struct
           Replay.make_guarded ctxt control summary 20 [0,4,127,1] 2 4 [(90,1)]) () of
           Exn.Exn (ERROR _) => ()
         | _ => error "Published CRT reader accepted an empty guard")
-    in ([source,recurrence],lthy2) end
+      val receiving_boxes = [[5,1,63,2],[5,1,64,2]]
+      val covered = Comma_CRT_Guard_Union.cover_receiving ctxt 3 guard receiving_boxes
+      fun refuse_cover work =
+        (case Exn.capture work () of Exn.Exn (ERROR _) => ()
+          | _ => error "CRT guard union accepted an uncovered or unbudgeted region")
+      val _ = refuse_cover (fn () =>
+        Comma_CRT_Guard_Union.cover_receiving ctxt 1 guard receiving_boxes)
+      val _ = refuse_cover (fn () =>
+        Comma_CRT_Guard_Union.cover_receiving ctxt 3 guard [[5,1,63,2]])
+      val _ = refuse_cover (fn () =>
+        Comma_CRT_Guard_Union.cover ctxt 3 [1,2,1,2047] [[1,1,1,2047],[1,2,2,2047]])
+    in ([source,recurrence,covered],lthy2) end
 end
