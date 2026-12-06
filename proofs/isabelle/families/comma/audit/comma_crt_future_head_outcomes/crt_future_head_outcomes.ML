@@ -12,7 +12,7 @@ struct
 
   fun side_name Source.North = "N" | side_name Source.Zero = "Z"
 
-  fun outcome_roots proposal (heads: Head.head list) demand =
+  fun outcome_roots proposal (heads: Head.head list) demands =
     let
       val fields = (case proposal of Object value => value
         | _ => error "Future outcomes need a typed proposal")
@@ -27,11 +27,14 @@ struct
             if kind = side_name side andalso n = digit andalso Head.matches side digit chart
             then outcome else error "Future outcome reader has a foreign boundary source"
         | one _ = error "Malformed Future outcome reader"
-      val originals = map_filter (fn (row, head) =>
-        if demand = (#side row,#digit row) then SOME (row,one (row,head)) else NONE)
-        (heads ~~ rows)
-      val _ = if length originals = 1 then ()
-        else error "Future outcome scope did not resolve the requested heads"
+      val indexed = heads ~~ rows
+      val _ = if not (null demands) andalso length (distinct (op =) demands) = length demands
+        then () else error "Future outcome scope requires distinct admitted heads"
+      fun select key =
+        (case find_first (fn (row,_) => key = (#side row,#digit row)) indexed of
+          SOME pair => (fst pair,one pair)
+        | NONE => error "Future outcome scope contains an unregistered head")
+      val originals = map select demands
       val reached = Unsynchronized.ref Intset.empty
       fun visit id =
         if Intset.member (!reached) id then () else
@@ -75,7 +78,7 @@ struct
       val joined = Inttab.fold renumber second first
     in (joined,offset) end
 
-  fun issue lthy =
+  fun issue demands lthy =
     let
       fun stage label = Comma_Proof_Profile.report ("CRT future head output stage=" ^ label)
       val ctxt = Local_Theory.target_of lthy
@@ -86,7 +89,7 @@ struct
         | NONE => error "Missing checked CRT receiving arena")
       val {summary,roots,...} = publication
       val _ = stage "select-outcome-roots"
-      val (declarations,head_roots) = outcome_roots proposal heads (Source.North,3)
+      val (declarations,head_roots) = outcome_roots proposal heads demands
       val _ = stage "publish-outcome-readers"
       val (outputs,registered) =
         Comma_CRT_Published_Proposals.materialize_definitions lthy 10000 declarations
@@ -149,9 +152,5 @@ struct
           val _ = Comma_Proof_Dependency_Audit.require_native_clean local_ctxt
             "Future head exact receiving outcome" [readout]
         in (proof,readout) end
-      val pairs = map one head_roots
-      val (_,with_views) = Local_Theory.note
-        ((Binding.name "comma_crt_future_head_outcome_views",[]),map fst pairs) registered
-    in #2 (Local_Theory.note
-      ((Binding.name "comma_crt_future_head_outcome_named",[]),map snd pairs) with_views) end
+    in (map one head_roots,registered) end
 end

@@ -45,7 +45,15 @@ next
 qed
 
 ML_file "crt_future_head_outcomes.ML"
-local_setup \<open>Comma_CRT_Future_Head_Outcomes.issue\<close>
+local_setup \<open>fn lthy =>
+  let
+    val demands = [(Comma_CRT_Source_Partition.North,3)]
+    val (pairs,registered) = Comma_CRT_Future_Head_Outcomes.issue demands lthy
+    val (_,with_views) = Local_Theory.note
+      ((Binding.name "comma_crt_future_head_outcome_views",[]),map fst pairs) registered
+  in #2 (Local_Theory.note
+    ((Binding.name "comma_crt_future_head_outcome_named",[]),map snd pairs) with_views) end
+\<close>
 
 ML \<open>
   val views = @{thms comma_crt_future_head_outcome_views comma_crt_future_head_outcome_named};
