@@ -1,0 +1,37 @@
+theory Comma_CRT_Synchronized
+  imports Comma_CRT_Guarded_Verifier.Comma_CRT_Guarded_Verifier
+begin
+
+lemma comma_crt_summary_indexed_view_transport_range:
+  assumes selected: "control c = child_control c"
+    and current: "summary c = child_summary c"
+    and range: "child_control c \<in> Some ` set actions"
+    and equal: "list_all (\<lambda>a. case a of
+      Comma_Summary_Cross y \<Rightarrow>
+        receivers y (comma_summary_clock_next c) = child_receivers y (comma_summary_clock_next c)
+    | _ \<Rightarrow> True) actions"
+  shows "comma_crt_summary_indexed_view control summary receivers c =
+    comma_crt_summary_indexed_view child_control child_summary child_receivers c"
+proof (rule comma_crt_summary_indexed_view_transport)
+  show "control c = child_control c" by (rule selected)
+  show "summary c = child_summary c" by (rule current)
+  fix y assume crossing: "child_control c = Some (Comma_Summary_Cross y)"
+  have "Comma_Summary_Cross y \<in> set actions" using range crossing by auto
+  then show "receivers y (comma_summary_clock_next c) =
+      child_receivers y (comma_summary_clock_next c)"
+    using equal by (auto simp: list_all_iff)
+qed
+
+
+ML_file "crt_synchronized_check.ML"
+
+local_setup \<open>fn lthy =>
+  let
+    val ctxt = Local_Theory.target_of lthy
+    val proofs = Comma_CRT_Synchronized_Replay.smoke ctxt
+    val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
+      "bounded synchronized CRT recurrence" proofs
+  in #2 (Local_Theory.note ((Binding.name "comma_crt_synchronized_smoke", []), proofs) lthy) end
+\<close>
+
+end

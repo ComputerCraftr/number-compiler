@@ -7,7 +7,7 @@ struct
   type certificate = {labels: term list, theorem: thm}
   val full = [15,7,127,2047]
 
-  fun compile ctxt graph root: certificate =
+  fun make ctxt graph =
     let
       val cache = Unsynchronized.ref (Inttab.empty: certificate Inttab.table)
       val clock = Free ("crt_clock",clockT)
@@ -56,5 +56,7 @@ struct
                     in {labels=labels,theorem=theorem}: certificate end)
               val _ = cache := Inttab.update_new (id,result) (!cache)
             in result end)
-    in collect root end
+    in collect end
+
+  fun compile ctxt graph root: certificate = make ctxt graph root
 end
