@@ -229,3 +229,31 @@ def test_z7_source_termination_excludes_legacy_fuel_sessions(
     assert ancestors.isdisjoint(
         {"Comma_Cylinder", "Comma_Total_Macro", "Comma_Quotient_Totality"}
     )
+
+
+@pytest.mark.validation
+def test_complete_crt_outputs_consume_all_physical_head_families(
+    repository_proof_graph: RepositoryProofGraph,
+) -> None:
+    ancestors = session_ancestors(
+        repository_proof_graph.sessions, "Comma_CRT_Complete_Source_Outputs"
+    )
+    assert {
+        "Comma_CRT_Source_Head_Projection",
+        "Comma_CRT_Future_Head_Outcomes",
+        "Comma_CRT_Future_Head_North_Nine",
+        "Comma_CRT_Future_Head_Upper_Zero",
+        "Comma_CRT_Future_Head_Five",
+        "Comma_CRT_Future_Head_Four",
+        "Comma_CRT_Future_Head_Seven",
+        "Comma_CRT_Future_Head_North_Two",
+        "Comma_CRT_Future_Head_North_Six_Eight",
+        "Comma_CRT_Future_Head_Zero_Two_Three",
+        "Comma_CRT_Future_Head_Zero_Six",
+    } <= ancestors
+    assert {
+        "Comma_Decade_Summary_Checked",
+        "Comma_Future_Structural_Instance",
+        "Comma_Future_Rank_Data",
+        "Comma_Total_Macro",
+    }.isdisjoint(ancestors)

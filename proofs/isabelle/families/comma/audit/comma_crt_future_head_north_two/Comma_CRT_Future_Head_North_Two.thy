@@ -1,5 +1,5 @@
 theory Comma_CRT_Future_Head_North_Two
-  imports Comma_CRT_Future_Head_Seven.Comma_CRT_Future_Head_Seven
+  imports Comma_CRT_Future_Head_North_Six_Eight.Comma_CRT_Future_Head_North_Six_Eight
 begin
 
 local_setup \<open>fn lthy =>
