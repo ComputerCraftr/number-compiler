@@ -140,7 +140,12 @@ def test_clock_scratch_refusal_retires_only_new_receipt(preissued: bool) -> None
                 existing = (
                     source.weighted_clock(_ignore, _ignore) if preissued else None
                 )
-                before = source.ledger.nodes
+                # Source acquisition legitimately retains its checked cycle and
+                # prefix.  Isolate the provisional clock's reservation from
+                # those source-owned caches before checking rollback.
+                cycle = source.clock_cycle(_ignore)
+                prefix = source.clock_prefix_program(_ignore)
+                before = source.ledger.snapshot()
             with patch.object(
                 CRTWeightedClock,
                 "clock_at",
@@ -151,7 +156,18 @@ def test_clock_scratch_refusal_retires_only_new_receipt(preissued: bool) -> None
                 )
             with owner_lease.checked_index() as source:
                 assert source.existing_weighted_clock() is existing
-                assert source.ledger.nodes == before
+                assert source.clock_cycle(_ignore) is cycle
+                assert source.clock_prefix_program(_ignore) is prefix
+                after = source.ledger.snapshot()
+                assert (after.nodes, after.entries) == (before.nodes, before.entries)
+                if not preissued:
+                    clocks = [
+                        item
+                        for item in after.inventory
+                        if item.name == "comma-weighted-clock"
+                    ]
+                    assert len(clocks) == 1
+                    assert (clocks[0].nodes, clocks[0].entries) == (0, 0)
     finally:
         owner.close()
     assert owner.ledger.nodes == owner.ledger.entries == 0
