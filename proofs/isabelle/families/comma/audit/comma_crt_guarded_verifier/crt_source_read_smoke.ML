@@ -74,10 +74,11 @@ let
         let
           val next_guard = bind_phase phase received OF prems
           val next_result = @{thm comma_decade_exact_summary.fork} OF [receiver_stop OF [next_guard]]
-        in
-          resolve_tac context
-            [@{thm comma_decade_exact_summary.crossing} OF [source_crossing OF prems,next_result]] 1
-        end)
+          val first_result = @{thm comma_decade_exact_summary.crossing} OF
+            [source_crossing OF prems,next_result]
+          val arithmetic = put_simpset HOL_basic_ss context |>
+            Simplifier.add_simps (@{thms One_nat_def} @ [first_result])
+        in SOLVED' (simp_tac arithmetic) 1 end)
       val cross = at_phase 11 cross_guard
       val stop = at_phase 11 stop_guard
       val summary = at_phase 11 guarded_summary
