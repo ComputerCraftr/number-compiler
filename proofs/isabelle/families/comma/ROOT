@@ -162,7 +162,7 @@ session Comma_Return_Induction in "audit/comma_return_induction" = Comma_Semanti
   sessions Comma_Decade_Helix
   theories
     Comma_Return_Induction
-session Comma_Branch_Period in "audit/comma_branch_period" = Comma_Branch_Induction +
+session Comma_Branch_Period in "audit/comma_branch_period" = Comma_Semantic_Branch_Induction +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Return_Induction
   theories
