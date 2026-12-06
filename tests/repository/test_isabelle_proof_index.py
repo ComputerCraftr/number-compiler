@@ -774,9 +774,11 @@ def test_native_release_inherits_completed_provider_without_legacy_replay(
     )
     assert not any(name.startswith("Comma_Symbolic_B32_") for name in ancestors)
     generic = session_ancestors(sessions, "Comma_Run_Moore")
+    assert {"Comma_Ordered_Future", "Comma_Ordered_Future_Literal"} <= generic
     assert generic.isdisjoint(
         {
             "Comma_Decade_Summary_Checked",
+            "Comma_Future_Structural_Check",
             "Comma_Future_Structural_Instance",
             "Comma_Future_Rank_Data",
         }

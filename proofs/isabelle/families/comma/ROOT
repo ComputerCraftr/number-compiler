@@ -255,7 +255,7 @@ session Comma_Decade_Summary_Checked in "audit/comma_decade_summary_checked" = C
     Comma_Decade_Summary_Checked
 session Comma_Future_Structural_Check in "audit/comma_future_structural" = Comma_Semantic_Total_Macro +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Future_Graph Comma_Semantic_Literal_Bridge
+  sessions Comma_Future_Graph Comma_Semantic_Literal_Bridge Comma_Ordered_Future Comma_Ordered_Future_Literal
   theories
     Comma_Future_Structural_Check
     Comma_Future_Descent_Lift
@@ -293,7 +293,7 @@ session Comma_Run_Cycle_Data in "audit/comma_run_cycle_data" = HOL +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Run_Cycle_Data
-session Comma_Run_Moore in "audit/comma_run_moore" = Comma_Future_Structural_Check +
+session Comma_Run_Moore in "audit/comma_run_moore" = Comma_Ordered_Future_Literal +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Run_Cycle_Data
   theories
@@ -780,3 +780,13 @@ session Comma_CRT_B32_Source_Provider in "audit/comma_crt_b32_source_provider" =
   options [document = false, quick_and_dirty = false]
   sessions Comma_CRT_Guarded_Stop_Laws
   theories Comma_CRT_B32_Source_Provider
+
+session Comma_Ordered_Future in "shared/path_laws/comma_ordered_future" = Comma_Semantic_Total_Macro +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Future_Graph
+  theories Comma_Ordered_Future
+
+session Comma_Ordered_Future_Literal in "shared/path_laws/comma_ordered_future_literal" = Comma_Ordered_Future +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Semantic_Literal_Bridge
+  theories Comma_Ordered_Future_Literal

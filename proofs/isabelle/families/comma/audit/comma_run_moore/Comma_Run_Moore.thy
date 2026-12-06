@@ -1,5 +1,5 @@
 theory Comma_Run_Moore
-  imports Comma_Future_Structural_Check.Comma_Future_Descent_Lift
+  imports Comma_Ordered_Future_Literal.Comma_Ordered_Future_Literal
     Comma_Run_Cycle_Data.Comma_Run_Cycle_Data
 begin
 
