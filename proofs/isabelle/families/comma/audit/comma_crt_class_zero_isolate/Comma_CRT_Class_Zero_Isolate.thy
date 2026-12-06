@@ -119,6 +119,36 @@ proof -
     by (simp add: comma_crt_indexed_map_of)
 qed
 
+definition comma_crt_n2_head_gate where
+  "comma_crt_n2_head_gate read kind digit c =
+    (if kind = Comma_N \<and> digit = 2 then read c else None)"
+
+lemma comma_crt_n2_head_selected:
+  "comma_crt_n2_head_gate read Comma_N 2 c = read c"
+  by (simp add: comma_crt_n2_head_gate_def)
+
+lemma comma_crt_n2_checked_stop_projection:
+  assumes control: "control Comma_N 2 (comma_summary_clock_of p) =
+    Some (Comma_Summary_Stop Comma_Terminal_Landmine)"
+    and source: "comma_crt_chart_projection p
+      (comma_summary_chart_control p (comma_finite_initial (Comma_N,2,p))) =
+      Comma_Summary_Stop Comma_Terminal_Landmine"
+    and emit: "emit Comma_N 2 (comma_summary_clock_of p) =
+      Some (0,Comma_Terminal_Landmine)"
+  shows "comma_crt_projected_head_readout summary control emit (Comma_N,2,p)"
+  using assms by (auto simp: comma_crt_projected_head_readout_def)
+
+lemma comma_crt_n2_checked_terminal_row:
+  fixes rows :: "nat comma_future_labeled_class_row list"
+  assumes selected: "read Comma_N 2 (comma_summary_clock_of p) = Some 0"
+    and emit: "emit Comma_N 2 (comma_summary_clock_of p) = Some (0,Comma_Terminal_Landmine)"
+    and label: "comma_future_labeled_output_lookup rows 0 = Some (0,Comma_Terminal_Landmine)"
+    and row: "comma_future_class_lookup (comma_future_labeled_graph_rows rows) 0 =
+      Some (False,(None,None))"
+  shows "comma_future_head_row_binding rows read emit (Comma_N,2,p)"
+  using assms by (auto simp: comma_future_head_row_binding_def
+    comma_future_class_children_def comma_summary_outcome.simps)
+
 ML_file "../comma_crt_ordered_real_future/crt_future_class_graph_verifier.ML"
 ML_file "crt_class_zero_isolate.ML"
 

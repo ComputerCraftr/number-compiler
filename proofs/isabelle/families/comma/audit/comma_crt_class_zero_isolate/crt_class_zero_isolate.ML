@@ -74,9 +74,30 @@ struct
       val control = Compare.compare_counted reserve ctxt masks I
         actual_control expected_control
       val control_match = control
-      val singleton = Graph.certify ctxt [row0]
-      val (label,slots) = Graph.demand_facts ctxt singleton
+      fun checkpoint stage = Comma_Proof_Profile.report ("N2 exact class zero stage=" ^ stage)
+      val _ = checkpoint "checked-readers-ready"
+      val _ = Graph.check_negative_controls ()
+      val (rows,_,_) = Graph.typed_rows [row0]
+      val labeled_rows = Graph.record_terms rows
+      val (label,slots) = Graph.demand_facts ctxt labeled_rows
         (0,0,0,false,Graph.No_Children)
+      val children = @{term "comma_future_ordered_children ::
+        (nat \<Rightarrow> nat option \<times> nat option) \<Rightarrow> nat \<Rightarrow> nat list"} $
+        (@{term "comma_future_class_children :: nat comma_future_class_row list \<Rightarrow>
+          nat \<Rightarrow> nat option \<times> nat option"} $ (Graph.graph_rows_of $ labeled_rows))
+      val empty_goal = HOLogic.mk_Trueprop (HOLogic.mk_eq (children $ nat 0,
+        HOLogic.mk_list @{typ nat} []))
+      val empty = Goal.prove ctxt [] [] empty_goal (fn {context,...} =>
+        let val ss = context |> Simplifier.add_simps
+          @{thms comma_future_labeled_graph_rows_def comma_future_class_children_def
+            comma_future_class_lookup_def comma_future_ordered_children_def comma_future_edge_def
+            list.map map_filter_simps map_of_Cons_code option.case prod.case simp_thms}
+        in SOLVED' (simp_tac ss) 1 end)
+      val terminal_rule = Drule.infer_instantiate ctxt
+        [( ("children",0), Thm.cterm_of ctxt children), (("q",0), Thm.cterm_of ctxt (nat 0))]
+        @{thm comma_all_branches_terminate.terminal}
+      val terminal = terminal_rule OF [empty]
+      val _ = checkpoint "checked-terminal-ready"
       val source = @{thm comma_crt_n2_class_guard_source}
       val phase = Free ("n2_phase",@{typ nat})
       val range = HOLogic.mk_Trueprop
@@ -129,8 +150,47 @@ struct
           let val phase_fact = List.nth (prems,0)
               val projection_fact = source_projection OF prems
           in resolve_tac context [semantic_rule OF [phase_fact,projection_fact]] 1 end)
+      (* Compose the source and typed row receipts without simplifying the
+         bodies of the guarded selector and output graphs. *)
+      val phase_clock = @{term comma_summary_clock_of} $ phase
+      val physical_read = Thm.term_of (#read (get source_graph (#control physical_n2)))
+      val summary_read = Thm.term_of (#read (get reader_graph (#summary n2)))
+      val selector_read = Thm.term_of (#read (get reader_graph (#selector n2)))
+      val source_summary = Free ("n2_summary",@{typ "comma_summary_clock \<Rightarrow>
+        nat \<Rightarrow> nat \<times> comma_decade_terminal"})
+      fun specialize context pairs theorem =
+        Drule.infer_instantiate context
+          (map (fn (name,t) => ((name,0),Thm.cterm_of context t)) pairs) theorem
+      fun gated read = specialize ctxt [("read",read),("c",phase_clock)] @{thm comma_crt_n2_head_selected}
+      fun guarded read =
+        let val func = fastype_of read
+            val scope = @{typ comma_boundary_kind} --> @{typ nat} --> func
+        in Const (@{const_name comma_crt_n2_head_gate},func --> scope) $ read end
+      val projected_rule = specialize ctxt [("summary",source_summary),("p",phase),
+        ("control",guarded physical_read),("emit",guarded summary_read)]
+        @{thm comma_crt_n2_checked_stop_projection}
+      val row_rule = specialize ctxt [("rows",labeled_rows),("p",phase),
+        ("read",guarded selector_read),("emit",guarded summary_read)]
+        @{thm comma_crt_n2_checked_terminal_row}
+      fun witnessed context assumptions read raw =
+        let
+          val selected = specialize context [("crt_clock",phase_clock)] raw OF [nth assumptions 1]
+        in @{thm trans} OF [gated read,selected] end
+      val _ = checkpoint "projected-head-start"
+      val projected_readout_fact = Goal.prove ctxt ["n2_phase","n2_summary"] [range,in_box]
+        (Thm.concl_of projected_rule) (fn {context,prems,...} =>
+          let val observed = witnessed context prems physical_read (#proof control_match)
+              val emit = witnessed context prems summary_read (#proof summary)
+          in resolve_tac context [projected_rule OF [observed,source_projection OF prems,emit]] 1 end)
+      val _ = checkpoint "projected-head-complete"
+      val row_binding_fact = Goal.prove ctxt ["n2_phase"] [range,in_box]
+        (Thm.concl_of row_rule) (fn {context,prems,...} =>
+          let val selected = witnessed context prems selector_read (#proof selector)
+              val emit = witnessed context prems summary_read (#proof summary)
+          in resolve_tac context [row_rule OF [selected,emit,label,slots]] 1 end)
+      val _ = checkpoint "ordered-row-complete"
       val proofs = [source,#proof control_match,#proof summary,#proof selector,
-        #theorem singleton,label,slots,source_projection,semantics]
+        terminal,label,slots,source_projection,semantics,projected_readout_fact,row_binding_fact]
       val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
         "N2 full-label class-zero Stop isolate" proofs
       val _ = if null (Thm_Deps.all_oracles proofs) andalso
