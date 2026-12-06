@@ -248,6 +248,23 @@ next
   qed
 qed
 
+lemma comma_semantic_weighted_round_terminal:
+  assumes trace: "comma_semantic_weighted_round p r source outcome elapsed terminal"
+  shows "case outcome of
+    Comma_Fork_At a d \<Rightarrow> comma_finite_step (r mod 924) terminal = Comma_Fork a d
+  | Comma_Landmine_At d \<Rightarrow> comma_finite_step (r mod 924) terminal = Comma_Landmine d"
+  using trace
+proof (induction rule: comma_semantic_weighted_round.induct)
+  case (fork r source n t a d p w)
+  then show ?case using comma_round_close_refines_trace[OF fork.hyps(1)] by simp
+next
+  case (landmine r source n t d p w)
+  then show ?case using comma_round_close_refines_trace[OF landmine.hyps(1)] by simp
+next
+  case crossing
+  then show ?case by simp
+qed
+
 lemma comma_semantic_weighted_macro_unique:
   assumes "comma_semantic_weighted_macro p q outcome weight terminal"
     "comma_semantic_weighted_macro p q outcome' weight' terminal'"
@@ -412,7 +429,7 @@ ML \<open>
       comma_semantic_round_outcome_unique comma_semantic_macro_unique
       comma_semantic_round_source_weight comma_semantic_total_boundary_refines
       comma_semantic_weighted_round_first_prefix comma_semantic_weighted_macro_outcome
-      comma_semantic_weighted_macro_unique
+      comma_semantic_weighted_macro_unique comma_semantic_weighted_round_terminal
       comma_decade_exact_summary_weighted comma_semantic_macro_has_weight};
 \<close>
 
