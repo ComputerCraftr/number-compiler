@@ -58,6 +58,34 @@ def check_proof_session_inventories(
     """Validate both native graphs before starting the checked build."""
     import_closure = session_dependency_closure(declared, requested)
     build_closure = session_parent_closure(declared, requested)
+    if acceptance:
+        from devtools.checks.isabelle_cache import active_isabelle_cache
+
+        if active_isabelle_cache() is not None:
+            from devtools.checks.isabelle_head_inputs import (
+                stage,
+                stage_representatives,
+            )
+
+            stages = (
+                ("Comma_CRT_Real_Heads_Source", stage),
+                ("Comma_CRT_Rep35_Publisher", stage_representatives),
+            )
+            for dependency, issue in stages:
+                if dependency not in import_closure:
+                    continue
+                try:
+                    if not issue(run, acceptance=acceptance, execute=execute):
+                        return None
+                except (OSError, ValueError) as error:
+                    run.record(
+                        {
+                            "name": "crt-inputs",
+                            "outcome": "rejected",
+                            "detail": str(error),
+                        }
+                    )
+                    return None
     local_names = {session.name for session in declared}
 
     def check(

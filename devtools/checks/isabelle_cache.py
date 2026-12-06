@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import fcntl
 import json
 import os
@@ -32,6 +33,16 @@ class IsabelleCache:
     def retire(self) -> None:
         """Permit reuse only after checkout and process cleanup are verified."""
         self._retired = True
+
+
+_ACTIVE_CACHE: contextvars.ContextVar[IsabelleCache | None] = contextvars.ContextVar(
+    "active_isabelle_cache", default=None
+)
+
+
+def active_isabelle_cache() -> IsabelleCache | None:
+    """Return the cache lease owned by this validation context, if any."""
+    return _ACTIVE_CACHE.get()
 
 
 @contextlib.contextmanager
@@ -130,9 +141,11 @@ def isabelle_cache(
         with marker.open("x", encoding="utf-8") as stream:
             json.dump({"pid": os.getpid(), "source": source.as_dict()}, stream)
         cache = IsabelleCache(root, source)
+        active = _ACTIVE_CACHE.set(cache)
         try:
             yield cache
         finally:
+            _ACTIVE_CACHE.reset(active)
             if cache.retired:
                 receipt = root / f".last-run-{os.getpid()}.tmp"
                 with receipt.open("x", encoding="utf-8") as stream:
