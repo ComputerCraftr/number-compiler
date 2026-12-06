@@ -313,9 +313,8 @@ explicit-only extended sweeps, alongside the other release gates. The extended
 block-power multibase and 64-tick memo sweeps, width 7–8 factored-carrier and threshold-geometry
 sweeps, the extended Collatz occurrence and harmonic response sweeps, the large
 F4 complete-unit control, and extra reflected boundary seeds remain available
-through `exhaustive`. Smaller deterministic cases remain in `all`, which runs
-each selected node exactly once and rejects
-`--select`. Repeated `--select` arguments narrow unit and exhaustive runs or
+through `exhaustive`. The `all` and `python` suites run each selected release
+node exactly once and reject `--select`. Repeated `--select` arguments narrow unit and exhaustive runs or
 select cases from the canonical P0 files. An explicit unit selection can
 include validation and exhaustive cases. An explicit exhaustive selection
 keeps the exhaustive filter.
@@ -360,8 +359,8 @@ Tests that require a native extension or a specific operating system run in rele
 validation. Portable refusal and
 fallback cases remain in unit coverage.
 
-The `all` and `exhaustive` suites use a worker plan by default, including a
-targeted exhaustive selection. The plan can run up to twelve pytest workers
+The `all`, `python` and `exhaustive` suites use a worker plan by default,
+including a targeted exhaustive selection. The plan can run up to twelve pytest workers
 concurrently. The launcher caps concurrency by available CPU and memory,
 using 512 MiB of planning headroom for the controller and 288 MiB per worker.
 These are scheduling allowances. The outer guard measures the complete Python
@@ -379,10 +378,10 @@ determines which tests run. Timing and resource probes and explicitly marked
 Mark a test `serial` when it needs an uncontended host or shared ordering.
 
 Read-only dependency, Ruff, documentation and proof-index checks also overlap
-during `all` under one 60-second command envelope. Standalone `quality` overlaps
+during `all` and `python` under one 60-second command envelope. Standalone `quality` overlaps
 those checks only when `--workers` is supplied. Toolchain installation, typing,
 repository-policy publication, packaging and proof builds keep their ordered
-stages. Use `--workers N` with `unit`, `p0`, `exhaustive`, `quality`, or `all`
+stages. Use `--workers N` with `unit`, `p0`, `exhaustive`, `quality`, `python` or `all`
 to bound their respective worker plans. Without `--workers`, `unit` and `p0`
 use one pytest process. `--suite serial-baseline` provides a complete unfiltered
 single-process check under the suite deadline. Its evidence is separate from
@@ -704,13 +703,20 @@ Run the complete release lanes independently with:
 ```sh
 python -m devtools.checks.release --suite python --acceptance
 python -m devtools.checks.release --suite proof-release --acceptance
+python -m devtools.checks.release --suite join --acceptance \
+  --python-receipt results/runs/PYTHON_RUN \
+  --proof-receipt results/runs/PROOF_RUN
 ```
 
 The Python lane runs quality and the full guarded pytest selection, including
 installed native and pure wheels and the serial partition. `--workers` controls
 the worker plan. The proof lane builds the registered release roots and verifies
 the packaged bytes against the checked exports. Either lane can run first.
-The combined release gate remains `--suite all --acceptance`.
+Join the two run directories printed by the standalone commands. The join
+requires one current clean revision, both runner-issued local origins and
+matching checked export bytes in the exact tested native and pure wheels.
+The origin store assumes a trusted repository owner. The combined release
+gate remains available through `--suite all --acceptance`.
 
 Canonical probe entry points accept `--output-dir PATH`. Choose a fresh directory for every invocation. If you omit the option, the runner creates a unique local results directory. It writes the command, tool versions, schema, effective limits, source revision, and outcome alongside the reports. An interrupted or dirty run supplies diagnostic evidence. Keep raw results local and summarize the findings in the owning sprint topic.
 

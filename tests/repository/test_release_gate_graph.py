@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager
@@ -131,7 +132,25 @@ def test_release_gate_runs_the_selected_lanes(
 
     monkeypatch.setattr(release, "comma_release_export", comma_export)
 
-    output = tmp_path.parent / f"{tmp_path.name}-evidence"
+    def seal_lane(repository: Path, directory: Path, lane: str) -> None:
+        assert repository == tmp_path.resolve() and directory == output.resolve()
+        assert (
+            git(repository, "worktree", "list", "--porcelain").count("worktree ") == 1
+        )
+        manifest = json.loads((directory / "manifest.json").read_text())
+        assert manifest["acceptance_verified"] is True
+        assert any(
+            step.get("name") == "release-lane-contract"
+            and step.get("lane") == lane
+            and step.get("scope") == "full"
+            for step in manifest["steps"]
+        )
+        called.append(f"seal-{lane}")
+
+    monkeypatch.setattr(release, "issue_lane_origin", seal_lane)
+    runs = tmp_path / "results" / "runs"
+    runs.mkdir(parents=True)
+    output = runs / "acceptance"
     command = ["release", "--suite", suite, "--acceptance", "--output-dir", str(output)]
     if suite == "python":
         command.extend(("--workers", "3"))
@@ -148,6 +167,8 @@ def test_release_gate_runs_the_selected_lanes(
         if proof_passed:
             expected.extend(("export",) * 4 + ("comma-export",))
         passed = proof_passed and passed
+    if passed and suite in ("python", "proof-release"):
+        expected.append("seal-python" if suite == "python" else "seal-proofs")
     assert release.main() == int(not passed)
     assert called == expected
 

@@ -1,4 +1,4 @@
-"""Exercise full-lane selection, receipt ownership and cross-lane proof binding."""
+"""Exercise receipt ownership and cross-lane proof binding."""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ import json
 import shutil
 import sys
 import zipfile
-from argparse import Namespace
 from collections.abc import Generator
 from contextlib import contextmanager
 from hashlib import sha256
@@ -194,71 +193,6 @@ def _receipt(
     run.mark_acceptance_complete()
     lanes.issue_lane_origin(root, directory, lane)
     return directory
-
-
-def test_python_lane_selects_full_quality_native_and_release_tests(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _committed_repository(tmp_path)
-    calls: list[str] = []
-
-    def quality(*_args: object, acceptance: bool, workers: int | None) -> bool:
-        assert acceptance and workers == 8
-        calls.append("quality")
-        return True
-
-    @contextmanager
-    def native(
-        *_args: object, enabled: bool, installed_pair: bool
-    ) -> Generator[bool, None, None]:
-        assert enabled and installed_pair
-        calls.append("native-pair")
-        yield True
-
-    def pytest_lane(
-        _run: EvidenceRun,
-        suite: str,
-        selectors: tuple[str, ...],
-        *,
-        acceptance: bool,
-        workers: int | None,
-        **_kwargs: object,
-    ) -> bool:
-        assert (suite, selectors, acceptance, workers) == ("all", (), True, 8)
-        calls.append("pytest-all")
-        return True
-
-    monkeypatch.setattr(release, "quality", quality)
-    monkeypatch.setattr(release, "acceptance_native", native)
-    monkeypatch.setattr(release, "pytest_suite", pytest_lane)
-    options = Namespace(
-        output_dir=tmp_path.parent / f"{tmp_path.name}-evidence",
-        comma_stage=None,
-        suite="python",
-        workers=8,
-        isabelle="isabelle",
-        select=(),
-        profile=False,
-        unit_only=False,
-        timings=(),
-        session=(),
-        python_receipt=None,
-        proof_receipt=None,
-    )
-
-    status, run = release._run(tmp_path, tmp_path, options, True)
-
-    assert status == 0
-    assert calls == ["quality", "native-pair", "pytest-all"]
-    steps = run.manifest["steps"]
-    assert is_object_list(steps)
-    assert any(
-        isinstance(step, dict)
-        and step.get("name") == lanes.LANE_CONTRACT_STEP
-        and step.get("lane") == "python"
-        and step.get("scope") == "full"
-        for step in steps
-    )
 
 
 def test_receipt_requires_runner_issued_origin_and_exact_manifest(
