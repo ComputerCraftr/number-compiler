@@ -58,12 +58,12 @@ struct
       val scope = receiving_scope roots
     in Term.lambda c (Term.lambda x (HOLogic.mk_mem (c, scope $ x))) end
 
-  fun guard_slice (root: Batch.root) guard =
+  fun source_slice (root: Batch.root) clock_set =
     let
       val c = Free ("crt_slice_clock", clockT)
       val x = Free ("crt_slice_offset", offsetT)
       val selected = HOLogic.mk_eq (x, nat (#offset root))
-      val inside = HOLogic.mk_mem (c, @{term comma_crt_box} $ Cofactor.guard guard)
+      val inside = HOLogic.mk_mem (c, clock_set)
     in Term.lambda c (Term.lambda x (HOLogic.mk_conj (selected,inside))) end
 
   fun definitions graph =
@@ -79,7 +79,11 @@ struct
         if_True if_False list.set insert_iff empty_iff nth_Cons' Let_def
         option.simps fst_conv snd_conv simp_thms}
 
-  fun functions control_graph summary_graph roots =
+  type readers = {control: term, summary: term, controls: term, summaries: term,
+    region: term, scope: term}
+  type checked_root = {offset: int, slice: term, checked: thm}
+
+  fun functions control_graph summary_graph roots: readers =
     let
       val c = Free ("crt_semantic_clock", clockT)
       val x = Free ("crt_semantic_offset", offsetT)
@@ -93,14 +97,12 @@ struct
       controls=control_options, summaries=summary_options,
       region=semantic_region roots, scope=receiving_scope roots} end
 
-  fun prove_slice ctxt control_graph summary_graph covered roots root guard source recurrence =
+  fun prove_slice ctxt rules ({control,summary,controls,summaries,region,scope}: readers)
+    covered roots root guard source recurrence =
     let
-      val {control,summary,controls,summaries,region,scope} =
-        functions control_graph summary_graph roots
-      val slice = guard_slice root guard
+      val slice = source_slice root (@{term comma_crt_box} $ Cofactor.guard guard)
       val goal = HOLogic.mk_Trueprop
         (@{term comma_crt_summary_slice_checked} $ slice $ region $ control $ summary)
-      val rules = simp_rules control_graph summary_graph
       val checked = Goal.prove ctxt [] [] goal (fn {context,...} =>
         let
           fun bound_source {context,params,prems,...} =
@@ -203,20 +205,22 @@ struct
         end)
     in (slice,checked) end
 
-  fun prove_region ctxt control_graph summary_graph roots checked_slices =
+  fun compose_slices ctxt ({control,summary,region,...}: readers) root enclosing checked_slices =
     let
-      val {control,summary,region,...} = functions control_graph summary_graph roots
+      val (composition, target) = (case enclosing of
+          NONE => (@{thm comma_crt_summary_region_from_slices}, [])
+        | SOME slice => (@{thm comma_crt_summary_slice_from_slices}, [("slice",slice)]))
       val slices = map #1 checked_slices
       val checks = map #2 checked_slices
       val sliceT = fastype_of (hd slices)
       val slices_list = HOLogic.mk_list sliceT slices
       val rule = Drule.infer_instantiate ctxt
         (map (fn (name,t) => ((name,0),Thm.cterm_of ctxt t))
-          [("slices",slices_list),("region",region),("control",control),("summary",summary)])
-        @{thm comma_crt_summary_region_from_slices} |> normalize_theorem
+          ([("slices",slices_list),("region",region),("control",control),("summary",summary)] @ target))
+        composition |> normalize_theorem
       val cover_prop = Thm.term_of (Thm.cprem_of rule 1)
       val family_prop = Thm.term_of (Thm.cprem_of rule 2)
-      val cover = report NONE "slice-cover" (fn () =>
+      val cover = report root "slice-cover" (fn () =>
         Goal.prove ctxt [] [] cover_prop (fn {context,...} =>
           let
             val unions = put_simpset HOL_ss context |> Simplifier.add_simps
@@ -229,7 +233,7 @@ struct
       val all_slices = HOLogic.mk_Trueprop
         (Const (@{const_name list_all},(sliceT --> HOLogic.boolT) -->
           HOLogic.listT sliceT --> HOLogic.boolT) $ Term.lambda s slice_check $ slices_list)
-      val family = report NONE "slice-family" (fn () =>
+      val family = report root "slice-family" (fn () =>
         let
           val all = Goal.prove ctxt [] [] all_slices (fn {context,...} =>
             let
@@ -256,7 +260,7 @@ struct
           val _ = if Thm.prop_of exact aconv expected then ()
             else error "CRT regional receipt has a different quantified scope"
         in exact end
-    in report NONE "region-composition" (fn () =>
+    in report root "slice-composition" (fn () =>
       Thm.implies_elim (Thm.implies_elim rule (bind cover_prop cover)) (bind family_prop family)) end
 
   fun prove_source_state ctxt rules region state =
@@ -299,29 +303,53 @@ struct
       val exact = Simplifier.full_simplify publish result
     in Goal.prove ctxt [] [] goal (fn {context,...} => resolve_tac context [exact] 1) end
 
-  fun assemble ctxt control_graph summary_graph (roots: Batch.root list) receipts =
+  fun prepare ctxt control_graph summary_graph (roots: Batch.root list) =
     let
-      fun index (receipt as {offset,...}: Batch.receipt) known =
-        if Inttab.defined known offset then error "CRT region repeats a source receipt"
-        else Inttab.update_new (offset,receipt) known
-      val by_root = fold index receipts Inttab.empty
-      val _ = if not (null roots) andalso sort int_ord (map #offset roots) = Inttab.keys by_root
-        then () else error "CRT region receipts do not cover the declared roots"
-      fun align (root: Batch.root) =
+      fun index (root: Batch.root) known =
+        if Inttab.defined known (#offset root) then error "CRT region repeats a declared root"
+        else Inttab.update_new (#offset root, root) known
+      val by_root = fold index roots Inttab.empty
+      val _ = if null roots then error "CRT summary region has no declared roots" else ()
+      val readers = functions control_graph summary_graph roots
+      val rules = simp_rules control_graph summary_graph
+      val covered = Comma_CRT_Reader_Coverage.make ctxt summary_graph (Inttab.size summary_graph)
+      fun align ({offset,guards,source,recurrence,...}: Batch.receipt) =
         let
-          val {guards,source,recurrence,...} = the (Inttab.lookup by_root (#offset root))
+          val root = (case Inttab.lookup by_root offset of
+              SOME root => root
+            | NONE => error "CRT receipt names an undeclared source root")
           val _ = if #guards root = guards andalso not (null guards) andalso
               length guards = length source andalso length guards = length recurrence then ()
             else error "CRT region receipt does not match its declared source guard"
         in (root, guards ~~ (source ~~ recurrence)) end
-      val aligned = map align roots
-      val covered = Comma_CRT_Reader_Coverage.make ctxt summary_graph (Inttab.size summary_graph)
       fun check (root: Batch.root, guards) =
-        report (SOME (#offset root)) "guarded-slices" (fn () =>
-          map (fn (guard,(source,recurrence)) =>
-            prove_slice ctxt control_graph summary_graph covered roots root guard source recurrence) guards)
-      val checked = maps check aligned
-    in prove_region ctxt control_graph summary_graph roots checked end
+        let
+          val offset = #offset root
+          val checked = report (SOME offset) "guarded-slices" (fn () =>
+            map (fn (guard,(source,recurrence)) =>
+              prove_slice ctxt rules readers covered roots root guard source recurrence) guards)
+          val (slice,proof) = (case checked of
+              [single] => single
+            | _ =>
+                let
+                  val union = source_slice root (Region.region (#guards root))
+                  val proof = compose_slices ctxt readers (SOME offset) (SOME union) checked
+                in (union,proof) end)
+        in {offset=offset,slice=slice,checked=proof}: checked_root end
+      fun group (receipts: Batch.receipt list) =
+        let
+          val offsets = map #offset receipts
+          val _ = if not (null offsets) andalso length (distinct (op =) offsets) = length offsets
+            then () else error "CRT group needs distinct source receipts"
+          val aligned = map align receipts
+        in map check aligned end
+      fun finish (checked: checked_root list) =
+        let
+          val _ = if sort int_ord (map #offset checked) = Inttab.keys by_root
+            then () else error "CRT checked slices do not cover the declared roots"
+        in compose_slices ctxt readers NONE NONE
+          (map (fn {slice,checked,...}: checked_root => (slice,checked)) checked) end
+    in {group=group,finish=finish,readers=readers,rules=rules} end
 
   fun check lthy =
     let
@@ -334,9 +362,10 @@ struct
       val _ = if forall (fn batch => #source_used batch > 0 andalso #recurrence_used batch > 0) batches
           andalso map #offset receipts = [68,90,6,20,58] then ()
         else error "CRT region consumer lost a charged source or receiving batch"
-      val region_checked = assemble ctxt control_graph summary_graph roots receipts
-      val {control,summary,region,...} = functions control_graph summary_graph roots
-      val rules = simp_rules control_graph summary_graph
+      val {group,finish,readers={control,summary,region,...},rules} =
+        prepare ctxt control_graph summary_graph roots
+      val checked = maps (group o #receipts) batches
+      val region_checked = finish checked
       val state68 = @{term Comma_Decade} $ nat 11 $ nat 68
       val state90 = @{term Comma_Decade} $ nat 12 $ nat 90
       val fork4 = @{term "Comma_Terminal_Fork 4"}
@@ -351,10 +380,8 @@ struct
         (case Exn.capture work () of
           Exn.Exn (ERROR _) => ()
         | _ => error ("CRT summary accepted " ^ description))
-      val _ = refuse "a missing source receipt" (fn () =>
-        assemble ctxt control_graph summary_graph roots (tl receipts))
-      val _ = refuse "a duplicate source receipt" (fn () =>
-        assemble ctxt control_graph summary_graph roots (hd receipts :: receipts))
+      val _ = refuse "a missing checked source group" (fn () => finish (tl checked))
+      val _ = refuse "a duplicate source receipt" (fn () => group (hd receipts :: receipts))
       val _ = refuse "a phase outside its declared source guard" (fn () =>
         prove_source_state ctxt rules region (@{term "Comma_Decade 11 90"}))
       val _ = refuse "a different ordered terminal" (fn () =>

@@ -47,13 +47,20 @@ definition comma_crt_summary_region_checked ::
   "comma_crt_summary_region_checked region control summary \<longleftrightarrow>
     comma_crt_summary_slice_checked region region control summary"
 
+lemma comma_crt_summary_slice_from_slices:
+  assumes cover: "\<And>c x. slice c x \<Longrightarrow> \<exists>part\<in>set slices. part c x"
+    and checked: "\<And>part. part \<in> set slices \<Longrightarrow>
+      comma_crt_summary_slice_checked part region control summary"
+  shows "comma_crt_summary_slice_checked slice region control summary"
+  using cover checked unfolding comma_crt_summary_slice_checked_def by blast
+
 lemma comma_crt_summary_region_from_slices:
   assumes cover: "\<And>c x. region c x \<Longrightarrow> \<exists>slice\<in>set slices. slice c x"
     and checked: "\<And>slice. slice \<in> set slices \<Longrightarrow>
       comma_crt_summary_slice_checked slice region control summary"
   shows "comma_crt_summary_region_checked region control summary"
-  using cover checked unfolding comma_crt_summary_region_checked_def
-    comma_crt_summary_slice_checked_def by blast
+  unfolding comma_crt_summary_region_checked_def
+  by (rule comma_crt_summary_slice_from_slices[OF cover checked])
 
 lemma comma_crt_summary_region_continue_closed:
   assumes checked: "comma_crt_summary_region_checked region control summary"
@@ -197,7 +204,7 @@ theorem comma_crt_graph_exact_summary:
   by (rule comma_summary_graph_exact[OF control recurrence admitted])
 
 ML \<open>
-  val checked = @{thms comma_crt_summary_region_from_slices
+  val checked = @{thms comma_crt_summary_slice_from_slices comma_crt_summary_region_from_slices
     comma_crt_summary_region_continue_closed
     comma_crt_graph_recurrence_on_region comma_crt_graph_exact_summary_on_region
     comma_crt_graph_semantic_summary_checked comma_crt_graph_exact_summary};
