@@ -42,12 +42,8 @@ struct
       val selectors = Unsynchronized.ref Selector_Facts.empty
       val near_hits = Unsynchronized.ref 0
       val selector_hits = Unsynchronized.ref 0
-      fun selector displacement order masks residue =
+      fun selector displacement order masks normalized residue =
         let
-          val required = Entry_Guard.relevant order
-          val normalized = map_index (fn (axis,mask) =>
-            if member (op =) required axis then mask
-            else IntInf.toInt (IntInf.<< (1,Word.fromInt (nth domains axis))) - 1) masks
           val key = (displacement,normalized)
           val proof = (case Selector_Facts.lookup (!selectors) key of
               SOME fact => (selector_hits := !selector_hits+1; fact)
@@ -74,13 +70,14 @@ struct
           fun selected () =
             let
               val rectangle = Cofactor.guard masks
-              val residue = Entry_Guard.closed_read ctxt (#powers prepared) displacement masks
+              val normalized = Entry_Guard.selector_scope order masks
+              val residue = Entry_Guard.closed_read ctxt (#powers prepared) displacement normalized
               val headroom = scalar
                 (@{term "\<lambda>f P residue x :: nat. 1 + comma_finite_guard_extra f + nat
                       ((int residue - int x - int (1 + comma_finite_guard_extra f)) mod int P)"} $
                    nat f $ nat displacement $ nat residue $ nat x |> Envir.beta_norm)
               val target = Near (f,0,headroom)
-              val admitted = selector displacement order masks residue
+              val admitted = selector displacement order masks normalized residue
               val rule = Drule.infer_instantiate ctxt
                 (map (fn (name,t) => ((name,0), Thm.cterm_of ctxt t))
                   [("r",phase),("masks",rectangle),("P",nat displacement),("f",nat f),

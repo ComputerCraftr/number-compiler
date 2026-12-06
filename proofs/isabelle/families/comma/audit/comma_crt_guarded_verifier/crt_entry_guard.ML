@@ -68,6 +68,20 @@ struct
       let val parts = port_parts period axis (nth masks axis)
       in if length parts > 1 then SOME (axis,parts) else NONE end) (relevant period)
 
+  (* The local selector sees a parity port for orders 2, 6 and 22.
+     Keep the actual rectangle for transport to the requesting source. *)
+  fun selector_scope period masks =
+    let
+      val relevant_axes = relevant period
+      fun scope (axis,mask) =
+        if not (member (op =) relevant_axes axis) then one (nth domains axis) - 1
+        else if parity_port period axis then
+          (case filter (fn lane => Comma_CRT_Summary_Compare.overlap mask lane = mask) [5,10] of
+            [lane] => lane
+          | _ => error "Entry selector parity is not fixed by its source guard")
+        else mask
+    in map_index scope masks end
+
   fun issue ctxt (prepared: prepared) p period masks expected =
     let
       val axes = relevant period

@@ -20,6 +20,9 @@ let
       val (odd,odd_fact) = selected [2,1,127,2047]
       val separated = probe_stats ()
       val probe_elapsed = Time.toMilliseconds (Time.- (Time.now (),selector_probe_start))
+      val _ = if #selector_issued shared = 1 andalso #selector_reused shared = 1 andalso
+          #selector_issued separated = 2 then ()
+        else error "Equivalent Entry selectors did not share exactly one canonical proof"
       val _ = if even0 aconv even2 andalso not (odd aconv even0) andalso
           not (Thm.prop_of even0_fact aconv Thm.prop_of even2_fact) then ()
         else error "Entry selector did not preserve geometry and separate source guards"
