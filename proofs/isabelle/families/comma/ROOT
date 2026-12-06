@@ -955,3 +955,8 @@ session Comma_CRT_N3_Crossed_Row in "audit/comma_crt_n3_crossed_row" = Comma_CRT
   options [document = false, quick_and_dirty = false]
   sessions Comma_CRT_N3_Row_Join Comma_Future_Dead_1905
   theories Comma_CRT_N3_Crossed_Row
+
+session Comma_Scoped_Physical_Termination in "audit/comma_scoped_physical_termination" = Comma_CRT_Class_Zero_Isolate +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Semantic_Branch_Induction
+  theories Comma_Scoped_Physical_Termination
