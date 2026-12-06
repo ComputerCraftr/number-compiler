@@ -23,7 +23,10 @@ from number_compiler.sequences.comma.source_cycle_store import SourceCycleLease
 from number_compiler.sequences.comma.source_descriptor_candidate import (
     source20_cycle_cut_from_blocks,
 )
-from number_compiler.sequences.comma.weighted_index_locator import RationalOrigin
+from number_compiler.sequences.comma.weighted_index_locator import (
+    RationalOrigin,
+    WeightedClock,
+)
 from tests.sequences.comma.support import powered_index_access as access
 from tests.sequences.comma.support.powered_index_cases import (
     check_powered_packet,
@@ -371,7 +374,14 @@ def test_weighted_publication_reuse_and_faults() -> None:
         with pytest.raises(PermissionError):
             foreign_lease.grammar_cut(query, charge_work=ignore, charge_bits=ignore)
         with owner_lease.checked_index() as source:
-            first = source.weighted_clock(ignore, ignore)
+            # This mutation test exercises the legacy tree receipt. Pin its
+            # issuer mode so ambient opt-in configuration cannot return the
+            # distinct CRT receipt type.
+            with patch.dict(
+                "os.environ", {"NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX": "0"}
+            ):
+                first = source.weighted_clock(ignore, ignore)
+            assert isinstance(first, WeightedClock)
             count = owner.ledger.counters["comma_index_round_decodes"]
             assert source.weighted_clock(ignore, ignore) is first
             assert owner.ledger.counters["comma_index_round_decodes"] == count == 1239

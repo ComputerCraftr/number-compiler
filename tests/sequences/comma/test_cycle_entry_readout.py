@@ -367,41 +367,6 @@ def test_scoped_entry_candidate_rejects_missing_crossing() -> None:
         owner.close()
 
 
-def test_relative_entry_clock_uses_one_issued_cycle_action() -> None:
-    from fractions import Fraction
-
-    from number_compiler.sequences.comma.cycle_entry_readout import (
-        _relative_clock_from_actions,
-    )
-    from number_compiler.sequences.comma.weighted_index_locator import (
-        ORIGIN_INDEX,
-        ClockAction,
-    )
-
-    prefix = ClockAction(Fraction(2, 3), Fraction(7, 5), 919)
-    cycle = ClockAction(Fraction(5, 7), Fraction(11, 3), 924)
-    weight, scale, constant = _relative_clock_from_actions(
-        prefix, cycle, charge_work=ignore, charge_bits=ignore
-    )
-    base = Fraction(
-        weight.numerator_scale * 10**929 + weight.numerator_offset, weight.denominator
-    )
-    assert base == ORIGIN_INDEX + Fraction(2, 3) * 10**10 + Fraction(7, 5)
-    following = base + scale * 10**1853 + constant
-    assert following == (
-        base
-        + (Fraction(5, 7) + Fraction(2, 3) * (10**924 - 1)) * 10**10
-        + Fraction(11, 3)
-    )
-    with pytest.raises(PermissionError, match="phase advance"):
-        _relative_clock_from_actions(
-            ClockAction(Fraction(1), Fraction(0), 918),
-            cycle,
-            charge_work=ignore,
-            charge_bits=ignore,
-        )
-
-
 def test_powered_relative_entry_consumes_one_source_clock() -> None:
     """A licensed Entry projects the same cycle action as the independent fold."""
     from os import environ

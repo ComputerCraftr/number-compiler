@@ -13,7 +13,6 @@ import sys
 from contextlib import redirect_stderr, redirect_stdout
 from fractions import Fraction
 from io import StringIO
-from typing import cast
 from unittest.mock import patch
 
 from number_compiler.api.cli import main as cli_main
@@ -23,10 +22,8 @@ from number_compiler.arithmetic.contracts.input_validation import (
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.process_cache import clear_process_cache
 from number_compiler.sequences.comma import indexed_source_cycle, weighted_index_locator
-from number_compiler.sequences.comma.boundary_quotient import AffineWeight
 from number_compiler.sequences.comma.cycle_entry_readout import ScaledEntryOffset
 from number_compiler.sequences.comma.source_cycle_store import SourceCycleStore
-from number_compiler.sequences.comma.source_sector_candidate import EntrySector
 
 
 def _ignore(_amount: int) -> None:
@@ -60,22 +57,28 @@ def _run_arguments(
         redirect_stdout(output),
         redirect_stderr(errors),
     ):
-        if poison_legacy:
-            with (
-                patch.object(
-                    weighted_index_locator,
-                    "build_weighted_clock",
-                    side_effect=AssertionError("legacy weighted-clock builder"),
-                ),
-                patch.object(
-                    indexed_source_cycle,
-                    "source20_cycle_cut_from_blocks",
-                    side_effect=AssertionError("legacy source-clock visitor"),
-                ),
-            ):
+        try:
+            if poison_legacy:
+                with (
+                    patch.object(
+                        weighted_index_locator,
+                        "build_weighted_clock",
+                        side_effect=AssertionError("legacy weighted-clock builder"),
+                    ),
+                    patch.object(
+                        indexed_source_cycle,
+                        "source20_cycle_cut_from_blocks",
+                        side_effect=AssertionError("legacy source-clock visitor"),
+                    ),
+                ):
+                    status = cli_main(arguments, shared_cache=False)
+            else:
                 status = cli_main(arguments, shared_cache=False)
-        else:
-            status = cli_main(arguments, shared_cache=False)
+        except SystemExit as error:
+            raise AssertionError(
+                f"installed Comma CLI parser exited {error.code} for "
+                f"{arguments!r}: {errors.getvalue()}"
+            ) from error
     if status != 0:
         raise AssertionError(
             f"installed Comma CLI refused {arguments!r}: {errors.getvalue()}"
@@ -83,7 +86,7 @@ def _run_arguments(
     parsed = string_keyed_mapping(json.loads(output.getvalue()))
     if parsed is None:
         raise AssertionError("installed Comma CLI returned a non-object packet")
-    return parsed
+    return dict(parsed)
 
 
 def _run_cli(
@@ -107,7 +110,7 @@ def _run_cli(
         "json",
     ]
     if no_value:
-        arguments.insert(2, "--no-value")
+        arguments.append("--no-value")
     return _run_arguments(arguments, powered=powered, poison_legacy=poison_legacy)
 
 
@@ -124,7 +127,7 @@ def _comma_metrics(packet: dict[str, object]) -> dict[str, object]:
     comma = string_keyed_mapping(execution.get("comma"))
     if comma is None:
         raise AssertionError("installed Comma packet has no Comma counters")
-    return comma
+    return dict(comma)
 
 
 def _certificate(packet: dict[str, object]) -> dict[str, object]:
@@ -141,7 +144,7 @@ def _certificate(packet: dict[str, object]) -> dict[str, object]:
         or value.get("isabelle_instance_checked") is not True
     ):
         raise AssertionError("installed Comma proof receipt changed")
-    return value
+    return dict(value)
 
 
 def _second_wrap_index() -> int:
@@ -164,9 +167,7 @@ def _second_wrap_index() -> int:
             receipt = cut.clock_receipt(charge_work=_ignore, charge_bits=_ignore)
             if len(receipt) != 5:
                 raise AssertionError("second-wrap Entry has no affine clock receipt")
-            base, exponent, _sector, scale, constant = cast(
-                tuple[AffineWeight, int, EntrySector, Fraction, Fraction], receipt
-            )
+            base, exponent, _sector, scale, constant = receipt
             if exponent != 929:
                 raise AssertionError("Entry clock origin exponent changed")
             first = Fraction(
@@ -185,9 +186,10 @@ def _second_wrap_index() -> int:
 
 def main() -> None:
     payload = string_keyed_mapping(json.loads(sys.stdin.read()))
-    if payload is None or not isinstance(payload.get("first_wrap_index"), str):
+    first_wrap_token = None if payload is None else payload.get("first_wrap_index")
+    if not isinstance(first_wrap_token, str):
         raise ValueError("fixture input must contain a decimal first-wrap index")
-    first_wrap = int(payload["first_wrap_index"])
+    first_wrap = int(first_wrap_token)
 
     # No saved fourteen-packet snapshot was found. Generate fourteen separate
     # flag-off CLI packets from the seven retained clock controls, the second
