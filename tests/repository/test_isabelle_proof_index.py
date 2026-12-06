@@ -861,7 +861,7 @@ def test_direct_summary_semantics_does_not_depend_on_fuel_or_concrete_tables(
         ("Comma_C1_Borrow_Cocycle", "Comma_C1_Phase_Power", "Comma_Arithmetic"),
         ("Comma_C1_Phase_Power", "Comma_C1_Carry_Generator", "Comma_Arithmetic"),
         ("Comma_Prefix_Selection", "Comma_Closed_Near", "Comma_Closed_Near"),
-        ("Comma_Future_Selector", "Comma_Cylinder", "Comma_Arithmetic"),
+        ("Comma_Future_Selector", "Comma_Future_Graph", "Comma_Arithmetic"),
         ("Comma_Native19_Carry", "Shared_Carry_Dynamics", "Shared_Carry_Dynamics"),
         ("Comma_Reset_Germ", "Reverse_Residuals", "Reverse_Residuals"),
         ("Comma_Factored_Port_Carrier", "Comma_Vieta_Root", "Shared_Carry_Dynamics"),
@@ -888,6 +888,8 @@ def test_compact_proof_layers_reuse_owners_without_fuel_tables(
     ancestors = session_ancestors(sessions, name)
     assert sessions[name].parent == parent
     assert arithmetic_owner in ancestors
+    if name == "Comma_Future_Selector":
+        assert "Comma_Cylinder" not in ancestors
     if name == "Comma_Recursive_Pair_Language":
         assert ancestors == (
             {name}

@@ -42,7 +42,7 @@ session Comma_Cylinder in "audit/comma_cutover" = Comma_Chart_Arithmetic +
   theories
     Comma_Finite_Transition
     Comma_Checked_Ranks
-session Comma_Future_Selector in "audit/comma_future_selector" = Comma_Cylinder +
+session Comma_Future_Selector in "audit/comma_future_selector" = Comma_Future_Graph +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Future_Selector
