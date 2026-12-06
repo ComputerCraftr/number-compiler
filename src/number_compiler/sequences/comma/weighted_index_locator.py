@@ -465,17 +465,16 @@ def locate_source(
     bits: Charge,
 ) -> LocatedEntry | SignedSourceCut:
     """Select a guarded sector; the Entry result retains an absolute origin."""
-    from number_compiler.sequences.comma.native_tile_receiver import (
-        native_decimal_kernel,
-    )
-
     source.require_active()
-    kernel = (
-        native_decimal_kernel()
-        if environ.get("NUMBER_COMPILER_ENABLE_COMMA_WEIGHTED_ARC") == "1"
-        else None
-    )
-    native = kernel if kernel is not None and hasattr(kernel, "weighted_arc") else None
+    native = None
+    if environ.get("NUMBER_COMPILER_ENABLE_COMMA_WEIGHTED_ARC") == "1":
+        from number_compiler.sequences.comma.native_tile_receiver import (
+            native_decimal_kernel,
+        )
+
+        kernel = native_decimal_kernel()
+        if kernel is not None and hasattr(kernel, "weighted_arc"):
+            native = kernel
     h, node, prefix = clock.locate_round(query, source.ledger.bump)
     if node.key is None:
         raise ArithmeticError("weighted clock has no selected source")

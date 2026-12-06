@@ -102,6 +102,21 @@ def test_equal_seam_does_not_identify_elapsed_weight(native_arc: WeightedArc) ->
     assert (10**6 + right[11]) // right[12] == 33332
 
 
+def test_immediate_near_has_a_distinct_terminal(native_arc: WeightedArc) -> None:
+    # Sector five's 4/9 orbit has the displacement 140 and the prefix 45.
+    # Translating by one orbit would equate the seam if the immediate guard were lost.
+    period_displacement, prefix = 140, 45
+    immediate_headroom, interior_headroom = 1, 1 + period_displacement
+    assert (-immediate_headroom - prefix) % period_displacement == (
+        -interior_headroom - prefix
+    ) % period_displacement
+    immediate = native_arc(5, immediate_headroom, 0, 0)
+    interior = native_arc(5, interior_headroom, 0, 0)
+    assert immediate[6:9] == (6, 95, -1)
+    assert interior[6:9] == (0, 0, 6)
+    assert (immediate[13], interior[13]) == (1, 0)
+
+
 @pytest.mark.parametrize(
     "args", [(0, 0, 0, 1), (5, 95, 0, 1), (5, 0, 60, 1), (5, 1, 1, 0), (5, 0, 0, 2)]
 )
