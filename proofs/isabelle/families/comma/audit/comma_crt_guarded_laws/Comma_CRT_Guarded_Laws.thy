@@ -387,8 +387,13 @@ proof -
   then show ?thesis by (simp only: comma_decade_control.simps close prod.case)
 qed
 
+lemma comma_crt_range_lift:
+  assumes "x = y" "y \<in> child" "child \<subseteq> parent"
+  shows "x \<in> parent"
+  using assms by blast
+
 ML \<open>
-  val guarded = @{thms comma_crt_weaken_box comma_crt_choose_box comma_crt_choose_on_edge comma_crt_guarded_join comma_crt_guarded_join_list
+  val guarded = @{thms comma_crt_range_lift comma_crt_weaken_box comma_crt_choose_box comma_crt_choose_on_edge comma_crt_guarded_join comma_crt_guarded_join_list
     comma_crt_full_clock_box
     comma_crt_next_clock_shift comma_crt_next_axis comma_crt_next_box
     comma_crt_summary_stop_region comma_crt_summary_cross_region
