@@ -283,7 +283,7 @@ session Comma_Future_Structural_Check in "audit/comma_future_structural" = Comma
     Comma_Future_Descent_Lift
 session Comma_Structural_Legacy_Bridge in "audit/comma_future_structural_legacy_bridge" = Comma_Future_Structural_Check +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Decade_Summary_Kernel Comma_Future_Rank_Data
+  sessions Comma_Decade_Summary_Kernel Comma_Decade_Summary_Semantic Comma_Future_Rank_Data
   theories
     Comma_Structural_Legacy_Bridge
     Comma_Structural_Legacy_Checker_Smoke
