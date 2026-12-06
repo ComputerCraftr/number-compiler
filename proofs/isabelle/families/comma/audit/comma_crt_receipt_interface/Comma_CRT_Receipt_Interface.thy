@@ -8,14 +8,14 @@ alone does not establish full-clock coverage.\<close>
 
 lemma comma_crt_complete_region_summary:
   assumes coverage: "scope = comma_crt_full_receiving_scope"
-    and checked: "comma_crt_summary_region_checked (<lambda>c y. c <in> scope y) control summary"
+    and checked: "comma_crt_summary_region_checked (\<lambda>c y. c \<in> scope y) control summary"
   shows "comma_semantic_summary_checked (comma_graph_summary_height summary)
     (comma_graph_summary_terminal summary)"
   unfolding comma_semantic_summary_checked_def
 proof (intro allI impI)
   fix state
   assume admitted: "comma_decade_admitted state"
-  have source: "comma_crt_summary_state_region (<lambda>c y. c <in> scope y) state"
+  have source: "comma_crt_summary_state_region (\<lambda>c y. c \<in> scope y) state"
     using admitted coverage
     by (cases state) (simp add: comma_crt_summary_state_region_def
       comma_crt_full_receiving_scope_def comma_offset_representative_in_list
