@@ -84,17 +84,22 @@ def test_installed_powered_index_matches_source_and_refuses_budget(
     assert rounds == 1239
     assert operations > 0
 
-    arc_route = run(
-        command, {**packing, "NUMBER_COMPILER_ENABLE_COMMA_WEIGHTED_ARC": "1"}
-    )
+    use_arc = {**packing, "NUMBER_COMPILER_ENABLE_COMMA_WEIGHTED_ARC": "1"}
+    arc_route = run(command, use_arc)
     assert arc_route.returncode == 0, arc_route.stderr
     arc_packet = json.loads(arc_route.stdout)
-    arc_work = arc_packet["info"]["metrics"]["execution_metrics"]["comma"]
-    arcs = arc_work.pop("weighted_native_arcs", 0)
+    arc_metrics = arc_packet["info"]["metrics"]["execution_metrics"]
+    prior_reporting = actual["info"]["metrics"]["execution_metrics"]["reporting"]
+    arcs = arc_metrics["comma"].pop("weighted_native_arcs", 0)
     assert (arcs > 0) == (mode == "native")
+    reporting = arc_metrics["reporting"]
+    assert reporting["captured_counter_items"] == prior_reporting[
+        "captured_counter_items"
+    ] + int(arcs > 0)
+    reporting["captured_counter_items"] -= int(arcs > 0)
     assert arc_packet == actual
 
-    refused = run([*command, "--max-comma-work", "50"], enabled)
+    refused = run([*command, "--max-comma-work", "50"], use_arc)
     assert refused.returncode == 2
     assert not refused.stdout
     assert "comma construction exceeds --max-comma-work" in refused.stderr
