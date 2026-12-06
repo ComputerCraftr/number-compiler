@@ -12,7 +12,9 @@ struct
 
   (* The physical Entry/Near facts belong to this fixed theory context.
      A new root gets its own graph-bound proof, budget, and comparisons. *)
-  fun make ctxt prepared graph =
+  datatype boundary_side = North | Zero
+
+  fun prepare ctxt prepared graph =
     let
       val {phase,clock,condition,read,move,stats} = Source.source ctxt prepared
       val source_segment = Source.make_near_segment ctxt phase move
@@ -20,16 +22,15 @@ struct
         (case (#kind node,#shape node) of
           (Control,Literal label) => Termtab.default (label,id) known | _ => known)
       val labels = fold leaf (Inttab.dest graph) Termtab.empty
-      fun check limit root masks offset =
+      fun check limit root masks start finish_source =
         let
-          val _ = if 0 <= offset andalso offset <= 90 andalso limit > 0 then ()
+          val _ = if limit > 0 then ()
             else error "Invalid CRT source-partition extent"
           val _ = Cofactor.guard masks
           fun reader id: Compare.reader = {arena=graph,id=id,receiving=false}
           val control = reader root
           val _ = if #kind (Compare.node control) = Control then ()
             else error "Source partition needs a control reader"
-          val start = Entry (1,0,offset)
           val project = @{term comma_crt_chart_projection} $ phase
           val some = Const (@{const_name Some}, label_type Control -->
             Type (@{type_name option}, [label_type Control]))
@@ -109,15 +110,7 @@ struct
                 in proof end)
             end
           val chart = prove Termtab.empty masks start
-          val wanted = @{term comma_project_summary_control} $
-            (@{term comma_decade_control} $ (@{term Comma_Decade} $ phase $ nat offset))
-          val proof = Goal.prove ctxt ["crt_phase"] [condition masks]
-            (HOLogic.mk_Trueprop (observe wanted clock)) (fn {context,prems} =>
-              let val exact = put_simpset HOL_basic_ss context |>
-                Simplifier.add_simps @{thms comma_crt_chart_projection_def
-                  comma_summary_chart_decade_control_def[symmetric]
-                  comma_summary_chart_decade_control_exact}
-              in resolve_tac context [Simplifier.simplify exact (chart OF prems)] 1 end)
+          val proof = finish_source observe chart
           val spent = stats ()
           val segment_spent = #stats source_segment ()
           val source_work = {segment_issued= #segment_issued segment_spent - #segment_issued prior_segment,
@@ -127,7 +120,47 @@ struct
             selector_issued= #selector_issued spent - #selector_issued prior,
             selector_reused= #selector_reused spent - #selector_reused prior}
         in {proof=proof,issued= !issued,splits= !splits,reused= !reused,source_work=source_work} end
-    in check end
+
+      fun transport masks wanted rules observe chart =
+        Goal.prove ctxt ["crt_phase"] [condition masks]
+          (HOLogic.mk_Trueprop (observe wanted clock)) (fn {context,prems} =>
+            let val exact = put_simpset HOL_basic_ss context |> Simplifier.add_simps rules
+            in resolve_tac context [Simplifier.simplify exact (chart OF prems)] 1 end)
+
+      fun decade limit root masks offset =
+        let
+          val _ = if 0 <= offset andalso offset <= 90 then ()
+            else error "CRT source offset is outside the admitted decade"
+          val wanted = @{term comma_project_summary_control} $
+            (@{term comma_decade_control} $ (@{term Comma_Decade} $ phase $ nat offset))
+        in check limit root masks (Entry (1,0,offset)) (transport masks wanted
+          @{thms comma_crt_chart_projection_def comma_summary_chart_decade_control_def[symmetric]
+            comma_summary_chart_decade_control_exact}) end
+
+      fun boundary limit root masks side digit =
+        let
+          val _ = if 2 <= digit andalso digit <= 9 then ()
+            else error "CRT source coefficient is outside the admitted boundary"
+          val (kind,start) = (case side of
+            North => (@{term Comma_N},Near (digit-1,0,1))
+          | Zero => (@{term Comma_Z},Entry (digit,0,0)))
+          val source = HOLogic.mk_prod (kind,HOLogic.mk_prod (nat digit,phase))
+          val initial = @{term comma_finite_initial} $ source
+          val wanted = @{term comma_crt_chart_projection} $ phase $ (read $ initial)
+          val rules = Comma_Entry_Arithmetic.natural_context ctxt |> Simplifier.add_simps
+            @{thms comma_finite_initial_def prod.case comma_boundary_kind.distinct
+              simp_thms if_True if_False}
+          val exact = Simplifier.rewrite rules (Thm.cterm_of ctxt initial)
+          val known = Thm.term_of (Thm.rhs_of exact)
+          val expected = chart_term start
+          val _ = if known aconv expected then ()
+            else error ("CRT initial chart differs from its named boundary: " ^
+              Syntax.string_of_term ctxt known ^ " vs " ^ Syntax.string_of_term ctxt expected)
+          val target = Thm.symmetric exact
+        in check limit root masks start (transport masks wanted [target]) end
+    in {boundary=boundary,decade=decade} end
+
+  fun make ctxt prepared graph = #decade (prepare ctxt prepared graph)
 
   fun check ctxt prepared graph = make ctxt prepared graph
 end

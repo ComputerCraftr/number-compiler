@@ -202,14 +202,61 @@ let
         Comma_CRT_Source_Partition.check ctxt prepared (fork_or_cross 5) 250 2 mixed 6)
       val _ = refuse_partition (fn () => check 1 2 mixed 6)
       val _ = refuse_partition (fn () => check 250 1 [10,4,127,1] 68)
+      val boundary = #boundary (Comma_CRT_Source_Partition.prepare reader_ctxt prepared graph)
+      val zero = Comma_CRT_Source_Partition.Zero
+      val north = Comma_CRT_Source_Partition.North
+      val physical_guard = [4,2,8,1024]
+      val {proof=boundary_fact,...} = boundary 250 2 physical_guard zero 2
+      val boundary_proof = Assumption.export reader_ctxt ctxt boundary_fact
+      val _ = refuse_partition (fn () => boundary 250 0 physical_guard zero 2)
+      val _ = refuse_partition (fn () => boundary 250 2 physical_guard north 2)
+      val _ = refuse_partition (fn () => boundary 250 2 physical_guard zero 1)
+      (* The sixteen declared identities are proposals; only the selected
+         source-issued head obtains a guarded equality. *)
+      val heads = maps (fn kind => map (fn digit => (kind,digit)) (2 upto 9)) ["N","Z"]
+      fun head_chart (kind,digit) = if kind = "N" then
+          Items [String "near",Number (digit-1),Number 0,Number 1]
+        else Items [String "entry",Number digit,Number 0,Number 0]
+      fun proposed_reader (kind,digit) = Items
+        [String kind,Number digit,head_chart (kind,digit),Number 0,Number 0]
+      fun proposed_binding wrong (kind,digit) =
+        let val source = head_chart (kind,digit)
+            val id = if wrong andalso kind = "Z" andalso digit = 2 then 0 else 2
+        in if kind = "N" then Items
+            [String "near",source,Number id,Number 0,Items [String "stop",Number 0]]
+          else Items [String "entry",source,Number id,Number 1,Number 0,Items []] end
+      fun document wrong readers = Object (Symtab.make
+        [("schema",String "comma-crt-boundary-future-proposal-v1"),
+         ("domains",Items (map Number [4,3,7,11])),
+         ("nodes",Items []),("classes",Items []),
+         ("readers",Items readers),
+         ("source_control",Object (Symtab.make
+          [("schema",String "comma-crt-source-control-dag-v1"),
+           ("domains",Items (map Number [4,3,7,11])),("nodes",Items declarations),
+           ("roots",Items []),("bindings",Items (map (proposed_binding wrong) heads))]))])
+      val readers = map proposed_reader heads
+      val proposal = document false readers
+      val adapted = Comma_CRT_Boundary_Head_Adapter.prepare ctxt prepared 3 proposal
+      val _ = if length (#heads adapted) = 16 then () else error "Boundary head coverage changed"
+      val bound = #issue adapted 250 physical_guard zero 2
+      val bound_proof = Assumption.export (#context adapted) ctxt (#proof bound)
+      val _ = if #digit (#head bound) = 2 andalso #side (#head bound) = zero then ()
+        else error "Boundary adapter returned the wrong physical source"
+      val _ = refuse_partition (fn () => #issue adapted 250 physical_guard north 2)
+      val _ = refuse_partition (fn () => #issue adapted 250 [0,2,8,1024] zero 2)
+      val wrong_label = Comma_CRT_Boundary_Head_Adapter.prepare ctxt prepared 3 (document true readers)
+      val _ = refuse_partition (fn () => #issue wrong_label 250 physical_guard zero 2)
+      val _ = refuse_partition (fn () => Comma_CRT_Boundary_Head_Adapter.prepare ctxt prepared 3
+        (document false (tl readers @ [hd readers])))
+      val source_proofs = [initial,cross,stop,summary,guarded_summary,observed,
+        partition,narrow,other_root,source_tail,same_tail,boundary_proof,bound_proof]
       val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
-        "Exact source-derived first crossing and ordered terminal"
-        [initial,cross,stop,summary,guarded_summary,observed,partition,narrow,other_root,source_tail,same_tail]
+        "Exact source-derived first crossing and ordered terminal" source_proofs
       val _ = (case Exn.capture (issue [15,7,127,2047]) (Comma_CRT_Source_Charts.Entry (1,0,68)) of
         Exn.Exn (ERROR _) => ()
         | _ => error "A multivalued source guard issued one Entry destination")
     in writeln ("Verified exact source summary over " ^ Int.toString (entry+first+second) ^
-      " ordered chart actions"); [initial,cross,stop,summary,guarded_summary,observed,partition,narrow,other_root,source_tail,same_tail] end
+      " ordered chart actions"); source_proofs end
 
 in
   #2 (Local_Theory.note ((Binding.name "comma_crt_source_boundary_actions", []),
