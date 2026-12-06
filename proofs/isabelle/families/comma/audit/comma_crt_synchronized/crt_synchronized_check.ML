@@ -27,27 +27,30 @@ struct
       else error "Unsupported CRT summary control label"
     | _ => error "Malformed CRT summary control label")
 
+  fun choose resultT key read other =
+    Const (@{const_name If},HOLogic.boolT --> resultT --> resultT --> resultT) $
+      HOLogic.mk_eq (target,nat key) $ read $ other
+
+  fun prepare_regions boxes =
+    let
+      val _ = if length (distinct (op =) (map fst boxes)) = length boxes then ()
+        else error "CRT receiving region has duplicate labels"
+      val clock_set = HOLogic.mk_setT clockT
+      fun install (y,guard) = choose clock_set y (Region.region guard)
+    in (lambda target (fold_rev install boxes (HOLogic.mk_set clockT [])),boxes) end
+
   (* All memoized facts below are scoped to these exact arenas, roots, and
      labelled receivers. Boxes remain part of every checked proof key. *)
-  fun make_regions region_boxes ctxt control_graph summary_graph limit initial_boxes =
+  fun make_regions receiving_scope ctxt control_graph summary_graph limit initial_boxes =
     let
       val _ = if limit > 0 then () else error "CRT recurrence limit must be positive"
       val _ = if null initial_boxes then error "CRT recurrence has no guards" else ()
       val _ = List.app (fn box => ignore (Cofactor.guard box)) initial_boxes
-      fun choose resultT key read other =
-        Const (@{const_name If},HOLogic.boolT --> resultT --> resultT --> resultT) $
-          HOLogic.mk_eq (target,nat key) $ read $ other
       fun read ({id,arena,...}: Read.reader) = Thm.term_of (#read (get arena id))
       fun receivers table = lambda target
         (fold_rev (fn (y,node) => choose summaryT y (read node)) table missing)
-      fun exact_regions boxes =
-        let
-          val _ = if length (distinct (op =) (map fst boxes)) = length boxes then ()
-            else error "CRT receiving region has duplicate labels"
-          val clock_set = HOLogic.mk_setT clockT
-          fun install (y,guard) = choose clock_set y (Region.region guard)
-        in lambda target (fold_rev install boxes (HOLogic.mk_set clockT [])) end
-      val regions = Option.map exact_regions region_boxes
+      val regions = Option.map fst receiving_scope
+      val region_boxes = Option.map snd receiving_scope
       fun bind context inputs rule = Drule.infer_instantiate context
         (map (fn (key,t) => ((key,0),Thm.cterm_of context t)) inputs) rule
       fun lookup_simps context = put_simpset HOL_basic_ss context |> Simplifier.add_simps
@@ -250,7 +253,7 @@ struct
 
   fun make_guards ctxt = make_regions NONE ctxt
 
-  fun make_closed_guards regions ctxt = make_regions (SOME regions) ctxt
+  fun make_closed_guards regions = make_regions (SOME (prepare_regions regions))
 
   fun make_guarded ctxt control_graph summary_graph limit box control summary roots =
     let

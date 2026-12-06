@@ -27,6 +27,8 @@ struct
       val regions = map (fn ({offset,guards,...}: root) => (offset,guards)) roots
       val requested = map (fn offset => case Inttab.lookup graph offset of SOME root => root
         | NONE => error "CRT guard batch requests an undeclared representative") offsets
+      val recurrence = Comma_CRT_Synchronized_Replay.make_closed_guards regions ctxt
+        control_graph summary_graph
       val prepared = Comma_CRT_Entry_Guard.prepare ctxt
       val source = Comma_CRT_Source_Partition.make ctxt prepared control_graph
       val source_left = Unsynchronized.ref source_limit
@@ -48,8 +50,7 @@ struct
             in proof end
           val sources = map check_source guards
           val {proofs,issued,receiving,closure,...} =
-            Comma_CRT_Synchronized_Replay.make_closed_guards regions ctxt
-              control_graph summary_graph (!recurrence_left) guards control summary receivers
+            recurrence (!recurrence_left) guards control summary receivers
           val _ = reserve recurrence_left (issued + receiving + closure)
           val _ = if length sources = length proofs then ()
             else error "CRT guard batch lost a source or recurrence guard"
