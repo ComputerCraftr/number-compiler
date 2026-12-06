@@ -191,7 +191,12 @@ def test_source_totality_consumes_the_checked_summary_and_readout_bound(
         "Comma_Semantic_Rank_Bridge",
         "Comma_Cylinder",
     }.isdisjoint(ancestors)
-    assert "Comma_Fast_Totality" not in sessions
+    assert {
+        "Comma_Fast_Totality",
+        "Comma_Fast_Decade_Rank",
+        "Comma_Fast_Rank_Check",
+        "Comma_Semantic_Rank_Bridge",
+    }.isdisjoint(sessions)
 
 @pytest.mark.validation
 def test_z7_source_termination_excludes_legacy_fuel_sessions(

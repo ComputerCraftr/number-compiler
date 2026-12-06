@@ -49,12 +49,18 @@ ML \<open>
     val _ = refuse "the swapped physical slots" (fn () => issue source 10 (3,21) (4,17))
   in
     val comma_crt_ordered_future_port_controls =
-      maps (fn {north,zero} => [#1 north,#1 zero]) [crossed,backwards,aliased]
+      map (Thm.forall_intr
+        (Thm.cterm_of @{context} Comma_CRT_Ordered_Future_Ports.clock))
+        (maps (fn {north,zero} => [#1 north,#1 zero]) [crossed,backwards,aliased])
   end;
 \<close>
 
+local_setup \<open>fn lthy => #2 (Local_Theory.note
+  ((Binding.name "comma_crt_ordered_port_controls_checked",[]),
+    comma_crt_ordered_future_port_controls) lthy)\<close>
+
 ML \<open>
-  val facts = @{thms comma_crt_ordered_port_box} @ comma_crt_ordered_future_port_controls;
+  val facts = @{thms comma_crt_ordered_port_box comma_crt_ordered_port_controls_checked};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "ordered future receiving guards" facts;
   val _ = if null (Thm_Deps.all_oracles facts) andalso not (Thm_Deps.has_skip_proof facts)
