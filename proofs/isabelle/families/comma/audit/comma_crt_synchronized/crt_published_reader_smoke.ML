@@ -83,5 +83,24 @@ struct
       val _ = refuse (fn () => Replay.make_guarded ctxt control summary 20 [0,4,127,1] 2 4 [(90,1)])
       val _ = refuse (fn () =>
         Comma_CRT_Guard_Union.cover ctxt 3 [1,2,1,2047] [[1,1,1,2047],[1,2,2,2047]])
-    in (verified,lthy2) end
+      val declared = roots @ longer_region
+      val regions = map (fn ({offset,guards,...}: Comma_CRT_Guard_Batch.root) =>
+        (offset,guards)) declared
+      val receivers = map (fn ({offset,summary,...}: Comma_CRT_Guard_Batch.root) =>
+        (offset,summary)) declared
+      val (raw_scope,_) = Replay.prepare_regions regions
+      val ((named,(_,definition)),lthy3) = Local_Theory.define
+        ((Binding.name "crt_bounded_scope",NoSyn),
+          ((Binding.name "crt_bounded_scope_def",[]),raw_scope)) lthy2
+      val scoped = Replay.prepare_named_scope lthy3 named definition regions
+      val _ = Replay.reject_wrong_named_scope lthy3 named definition regions
+      val {proofs=[named_cross],...} = Replay.make_closed_guards_named scoped lthy3
+        control summary 40 [guard] 2 4 receivers
+      val expected = hd (#recurrence (hd (#receipts cross_only)))
+      val scope_context = Local_Theory.target_of lthy3
+      val scope_def = Morphism.thm (Local_Theory.target_morphism lthy3) definition
+      val actual = Local_Defs.unfold scope_context [scope_def] named_cross
+      val _ = if Thm.prop_of actual aconv Thm.prop_of expected then ()
+        else error "CRT named scope changed the checked recurrence"
+    in (verified @ [named_cross],lthy3) end
 end

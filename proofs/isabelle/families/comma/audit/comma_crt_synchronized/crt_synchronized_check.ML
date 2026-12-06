@@ -38,6 +38,54 @@ struct
         HOLogic.mk_prod (nat y,Region.region rectangles)) boxes
     in HOLogic.mk_list entryT entries end
 
+  type scope_boxes = (int * int list list) list
+  structure Prepared_Scope:
+  sig
+    type t
+    val prepare: local_theory -> term -> thm -> scope_boxes -> t
+    val unpack: t -> term * thm * scope_boxes
+  end =
+  struct
+    datatype t = Prepared of {scope: term, definition: thm, boxes: scope_boxes}
+
+    fun prepare lthy local_scope local_definition boxes =
+      let
+        val _ = if length (distinct (op =) (map fst boxes)) = length boxes then ()
+          else error "CRT receiving region has duplicate labels"
+        val _ = List.app (fn (_,rectangles) =>
+          List.app (fn rectangle => ignore (Cofactor.guard rectangle)) rectangles) boxes
+        val morphism = Local_Theory.target_morphism lthy
+        val scope = Morphism.term morphism local_scope
+        val definition = Morphism.thm morphism local_definition
+        val entries = encoded_scope_entries boxes
+        val raw_scope = @{term comma_crt_receiving_scope} $ entries
+        val expected = Logic.mk_equals (scope,raw_scope)
+        val _ = if fastype_of scope = fastype_of raw_scope andalso
+            Thm.prop_of definition aconv expected andalso
+            Thm.nprems_of definition = 0 andalso null (Thm.hyps_of definition) andalso
+            null (Thm_Deps.all_oracles [definition]) andalso
+            not (Thm_Deps.has_skip_proof [definition]) then ()
+          else error "CRT named receiving scope is not the exact checked region definition"
+      in Prepared {scope=scope,definition=definition,boxes=boxes} end
+
+    fun unpack (Prepared {scope,definition,boxes}) = (scope,definition,boxes)
+  end
+
+  val prepare_named_scope = Prepared_Scope.prepare
+
+  fun reject_wrong_named_scope lthy named definition boxes =
+    let
+      val wrong = (case boxes of
+          (offset,(mask::tail)::rest) :: remaining =>
+            (offset,((if mask = 1 then 2 else 1)::tail)::rest)::remaining
+        | _ => error "CRT wrong-scope regression requires a nonempty first rectangle")
+      val result = Exn.capture
+        (fn () => prepare_named_scope lthy named definition wrong) ()
+    in (case result of
+      Exn.Exn (ERROR _) => ()
+    | Exn.Exn exn => Exn.reraise exn
+    | Exn.Res _ => error "CRT named receiving scope accepted a changed rectangle") end
+
   fun prepare_regions boxes =
     let
       val _ = if length (distinct (op =) (map fst boxes)) = length boxes then ()
@@ -48,7 +96,7 @@ struct
 
   (* All memoized facts below are scoped to these exact arenas, roots, and
      labelled receivers. Boxes remain part of every checked proof key. *)
-  fun make_regions receiving_scope ctxt control_graph summary_graph limit initial_boxes =
+  fun make_regions receiving_scope named_definition ctxt control_graph summary_graph limit initial_boxes =
     let
       val control_edges = Cofactor.make_edges ctxt control_graph
       val _ = if limit > 0 then () else error "CRT recurrence limit must be positive"
@@ -59,12 +107,15 @@ struct
         (fold_rev (fn (y,node) => choose summaryT y (read node)) table missing)
       val regions = Option.map fst receiving_scope
       val region_boxes = Option.map snd receiving_scope
-      val scope_entries = Option.map (fn (scope,_) =>
+      val scope_data = Option.map (fn (scope,_) =>
         let
-          val (head,entries) = Term.dest_comb scope
+          val raw_scope = (case named_definition of
+            SOME definition => Thm.term_of (Thm.rhs_of definition)
+          | NONE => scope)
+          val (head,entries) = Term.dest_comb raw_scope
           val _ = if head aconv @{term comma_crt_receiving_scope} then ()
             else error "CRT receiving scope has an unexpected constructor"
-        in entries end) receiving_scope
+        in (raw_scope,entries) end) receiving_scope
       val scope_projections = Unsynchronized.ref
         (Inttab.empty: (int list list * term * thm) Inttab.table)
       val scope_projection_issued = Unsynchronized.ref 0
@@ -96,20 +147,38 @@ struct
               val boxes = (case AList.lookup (op =) (the region_boxes) y of
                 SOME valid => valid
               | NONE => error "CRT receiving projection has no matching label")
-              val entries = the scope_entries
+              val (_,entries) = the scope_data
               val scope = the regions
               val region = Region.region boxes
-              val scope_at = scope $ nat y
-              val result = HOLogic.mk_Trueprop (HOLogic.mk_eq (scope_at,region))
+              val result = HOLogic.mk_Trueprop
+                (HOLogic.mk_eq (scope $ nat y,region))
+              val lookup_goal = HOLogic.mk_Trueprop (HOLogic.mk_eq
+                (Const (@{const_name map_of}, fastype_of entries --> @{typ nat} -->
+                  Type (@{type_name option},[fastype_of region])) $ entries $ nat y,
+                  Const (@{const_name Some}, fastype_of region -->
+                    Type (@{type_name option},[fastype_of region])) $ region))
+              val lookup_fact = Goal.prove ctxt [] [] lookup_goal (fn {context,...} =>
+                SOLVED' (simp_tac (lookup_simps context |> Simplifier.add_simps
+                  @{thms map_of_Cons_code})) 1)
               val selected = Drule.infer_instantiate ctxt
                 [(("entries",0),Thm.cterm_of ctxt entries),
                  (("y",0),Thm.cterm_of ctxt (nat y)),
                  (("region",0),Thm.cterm_of ctxt region)]
                 @{thm comma_crt_receiving_scope_project}
-              val fact = Goal.prove ctxt [] [] result (fn {context,...} =>
-                resolve_tac context [selected] 1 THEN
-                SOLVED' (simp_tac (lookup_simps context |> Simplifier.add_simps
-                  @{thms map_of_Cons_code})) 1)
+              val raw_projection = selected OF [lookup_fact]
+              val fact = (case named_definition of
+                NONE => raw_projection
+              | SOME definition =>
+                  let
+                    val at = Thm.combination definition
+                      (Thm.reflexive (Thm.cterm_of ctxt (nat y)))
+                    val projected = Thm.transitive at (mk_meta_eq raw_projection)
+                  in projected RS @{thm meta_eq_to_obj_eq} end)
+              val expected_projection = HOLogic.mk_Trueprop (HOLogic.mk_eq
+                (scope $ nat y,region))
+              val _ = if Thm.prop_of fact aconv expected_projection andalso
+                  Thm.nprems_of fact = 0 andalso null (Thm.hyps_of fact) then ()
+                else error "CRT receiving projection changed its named target"
               val cached = (boxes,region,fact)
               val _ = scope_projections := Inttab.update_new (y,cached) (!scope_projections)
               val _ = scope_projection_issued := !scope_projection_issued + 1
@@ -147,7 +216,7 @@ struct
           val receiving_hits = Unsynchronized.ref 0
           val control_count = Unsynchronized.ref 0
           val active_stage = Unsynchronized.ref "control_composition"
-          val active_started = Unsynchronized.ref (Time.now ())
+          val active_started = Unsynchronized.ref (NONE: Time.time option)
           val profile = Comma_Proof_Profile.make_stage_totals "crt_synchronized"
             ["comparison", "closure_rotate", "control_composition"]
           val invocation_started = Time.now ()
@@ -156,7 +225,7 @@ struct
               val previous = !active_stage
               val previous_started = !active_started
               val _ = active_stage := stage
-              val _ = active_started := Time.now ()
+              val _ = active_started := SOME (Time.now ())
               val result = Exn.capture
                 (fn () => Comma_Proof_Profile.time_stage profile stage work) ()
               val _ = active_stage := previous
@@ -177,7 +246,8 @@ struct
                  " scope_projection_issued=" ^ Int.toString (!scope_projection_issued) ^
                  " scope_projection_reused=" ^ Int.toString (!scope_projection_reused) ^
                  " active_ms=" ^ LargeInt.toString
-                   (Time.toMilliseconds (Time.- (Time.now (), !active_started))) ^
+                   (case !active_started of NONE => 0
+                    | SOME started => Time.toMilliseconds (Time.- (Time.now (),started))) ^
                  " elapsed_ms=" ^ LargeInt.toString
                    (Time.toMilliseconds (Time.- (Time.now (), invocation_started))) ^
                  " " ^ Comma_Proof_Profile.stage_profile_stats profile)
@@ -348,9 +418,14 @@ struct
           scope_projection_reused= !scope_projection_reused} end
     in check_control end
 
-  fun make_guards ctxt = make_regions NONE ctxt
+  fun make_guards ctxt = make_regions NONE NONE ctxt
 
-  fun make_closed_guards regions = make_regions (SOME (prepare_regions regions))
+  fun make_closed_guards regions = make_regions (SOME (prepare_regions regions)) NONE
+
+  fun make_closed_guards_named prepared lthy =
+    let val (scope,definition,boxes) = Prepared_Scope.unpack prepared
+    in make_regions (SOME (scope,boxes)) (SOME definition)
+      (Local_Theory.target_of lthy) end
 
   fun make_guarded ctxt control_graph summary_graph limit box control summary roots =
     let
