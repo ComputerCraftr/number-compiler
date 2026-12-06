@@ -197,7 +197,7 @@ lemma comma_safe_choice_path_append:
 
 lemma comma_safe_choice_path_is_surviving_delta_path:
   assumes "comma_safe_choice_path rank choices n q final_state delta"
-  shows "comma_semantic_surviving_delta_path rank n q final_state delta"
+  shows "comma_semantic_surviving_delta_path (\<lambda>r. rank r=None) n q final_state delta"
   using assms
 proof (induction rule: comma_safe_choice_path.induct)
   case (empty q)
@@ -322,16 +322,16 @@ inductive comma_safe_run_path ::
 
 lemma comma_safe_run_path_is_surviving_delta_path:
   assumes "comma_safe_run_path rank runs n q final_state delta"
-  shows "comma_semantic_surviving_delta_path rank n q final_state delta"
+  shows "comma_semantic_surviving_delta_path (\<lambda>r. rank r=None) n q final_state delta"
   using assms
 proof (induction rule: comma_safe_run_path.induct)
   case (empty q)
   show ?case by (rule comma_semantic_surviving_delta_path.empty)
 next
   case (step k choice q middle delta runs n final_state rest)
-  have first: "comma_semantic_surviving_delta_path rank k q middle delta"
+  have first: "comma_semantic_surviving_delta_path (\<lambda>r. rank r=None) k q middle delta"
     by (rule comma_safe_choice_path_is_surviving_delta_path[OF step.hyps(2)])
-  have joined: "comma_semantic_surviving_delta_path rank (k+n) q final_state (delta+rest)"
+  have joined: "comma_semantic_surviving_delta_path (\<lambda>r. rank r=None) (k+n) q final_state (delta+rest)"
     by (rule comma_semantic_surviving_delta_path_append[OF first step.IH])
   then show ?case .
 qed

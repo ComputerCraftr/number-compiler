@@ -12,39 +12,39 @@ root.
 \<close>
 
 inductive comma_semantic_surviving_delta_path ::
-  "(comma_boundary_state \<Rightarrow> nat option) \<Rightarrow> nat \<Rightarrow>
+  "(comma_boundary_state \<Rightarrow> bool) \<Rightarrow> nat \<Rightarrow>
     comma_boundary_state \<Rightarrow> comma_boundary_state \<Rightarrow> nat \<Rightarrow> bool"
-  for rank where
-  empty: "comma_semantic_surviving_delta_path rank 0 q q 0"
+  for survivor where
+  empty: "comma_semantic_surviving_delta_path survivor 0 q q 0"
 | step: "comma_semantic_macro_defined q \<Longrightarrow>
     comma_semantic_total_macro q = Comma_Fork_At a d \<Longrightarrow>
-    target \<in> set (comma_semantic_total_children q) \<Longrightarrow> rank target = None \<Longrightarrow>
-    comma_semantic_surviving_delta_path rank steps target final_state rest \<Longrightarrow>
-    comma_semantic_surviving_delta_path rank (Suc steps) q final_state (d+rest)"
+    target \<in> set (comma_semantic_total_children q) \<Longrightarrow> survivor target \<Longrightarrow>
+    comma_semantic_surviving_delta_path survivor steps target final_state rest \<Longrightarrow>
+    comma_semantic_surviving_delta_path survivor (Suc steps) q final_state (d+rest)"
 
 lemma comma_semantic_surviving_delta_path_append:
-  assumes first: "comma_semantic_surviving_delta_path rank n q middle a"
-    and second: "comma_semantic_surviving_delta_path rank m middle final_state b"
-  shows "comma_semantic_surviving_delta_path rank (n+m) q final_state (a+b)"
+  assumes first: "comma_semantic_surviving_delta_path survivor n q middle a"
+    and second: "comma_semantic_surviving_delta_path survivor m middle final_state b"
+  shows "comma_semantic_surviving_delta_path survivor (n+m) q final_state (a+b)"
   using first second
   by (induction rule: comma_semantic_surviving_delta_path.induct)
     (auto intro: comma_semantic_surviving_delta_path.intros simp: add.assoc)
 
 corollary comma_semantic_surviving_cycle_repeats:
-  assumes cycle: "comma_semantic_surviving_delta_path rank 314 q q 924"
-  shows "comma_semantic_surviving_delta_path rank (k*314) q q (k*924)"
+  assumes cycle: "comma_semantic_surviving_delta_path survivor 314 q q 924"
+  shows "comma_semantic_surviving_delta_path survivor (k*314) q q (k*924)"
 proof (induction k)
   case 0
   then show ?case by (simp add: comma_semantic_surviving_delta_path.empty)
 next
   case (Suc k)
-  have "comma_semantic_surviving_delta_path rank (k*314+314) q q (k*924+924)"
+  have "comma_semantic_surviving_delta_path survivor (k*314+314) q q (k*924+924)"
     by (rule comma_semantic_surviving_delta_path_append[OF Suc.IH cycle])
   then show ?case by (simp add: algebra_simps)
 qed
 
 theorem comma_semantic_surviving_delta_path_literal:
-  assumes path: "comma_semantic_surviving_delta_path rank steps q final_state delta"
+  assumes path: "comma_semantic_surviving_delta_path survivor steps q final_state delta"
     and closed: "\<And>q. comma_boundary_valid q \<Longrightarrow>
       set (comma_semantic_total_children q) \<subseteq> {r. comma_boundary_valid r}"
     and valid: "comma_boundary_valid q"
@@ -78,6 +78,18 @@ next
   have "Suc steps\<le>head+tail" using head(1) tail(1) by arith
   then show ?case using path by blast
 qed
+
+
+lemma comma_semantic_surviving_cycle_literal_returns:
+  assumes cycle: "comma_semantic_surviving_delta_path survivor 314 q q 924"
+    and closed: "\<And>q. comma_boundary_valid q \<Longrightarrow>
+      set (comma_semantic_total_children q) \<subseteq> {r. comma_boundary_valid r}"
+    and valid: "comma_boundary_valid q" and exponent: "5\<le>p"
+    and phase: "p mod 924 = snd (snd q)"
+  shows "\<exists>weight\<ge>k*314. comma_literal_path weight
+    (comma_boundary_value q p) (comma_boundary_value q (p+k*924))"
+  by (rule comma_semantic_surviving_delta_path_literal
+    [OF comma_semantic_surviving_cycle_repeats[OF cycle] closed valid exponent phase])
 
 
 lemma comma_structural_descent_ranked_no_infinite_path:
@@ -254,7 +266,7 @@ the exact-rank witness.  The cycle itself remains an explicit premise.
 theorem comma_structural_descent_cycle_literal_returns:
   assumes cert: "comma_descent_witness comma_semantic_total_children
       (set comma_boundary_states) rank"
-    and cycle: "comma_semantic_surviving_delta_path rank 314 q q 924"
+    and cycle: "comma_semantic_surviving_delta_path (\<lambda>r. rank r=None) 314 q q 924"
     and valid: "comma_boundary_valid q"
     and exponent: "5\<le>p"
     and phase: "p mod 924 = snd (snd q)"
@@ -275,14 +287,14 @@ proof -
       using state_children by (simp only: comma_boundary_states_set)
   qed
   show ?thesis
-    by (rule comma_semantic_surviving_delta_path_literal
-      [OF comma_semantic_surviving_cycle_repeats[OF cycle] closed valid exponent phase])
+    by (rule comma_semantic_surviving_cycle_literal_returns
+      [OF cycle closed valid exponent phase])
 qed
 
 theorem comma_structural_descent_cycle_unbounded:
   assumes cert: "comma_descent_witness comma_semantic_total_children
       (set comma_boundary_states) rank"
-    and cycle: "comma_semantic_surviving_delta_path rank 314 q q 924"
+    and cycle: "comma_semantic_surviving_delta_path (\<lambda>r. rank r=None) 314 q q 924"
     and valid: "comma_boundary_valid q"
     and exponent: "5\<le>p"
     and phase: "p mod 924 = snd (snd q)"
@@ -304,7 +316,7 @@ qed
 corollary comma_structural_descent_cycle_infinite_literal_path:
   assumes cert: "comma_descent_witness comma_semantic_total_children
       (set comma_boundary_states) rank"
-    and cycle: "comma_semantic_surviving_delta_path rank 314 q q 924"
+    and cycle: "comma_semantic_surviving_delta_path (\<lambda>r. rank r=None) 314 q q 924"
     and valid: "comma_boundary_valid q"
     and exponent: "5\<le>p"
     and phase: "p mod 924 = snd (snd q)"
