@@ -669,6 +669,17 @@ def observe_collatz(context: QueryContext, name: ObservationId) -> Packet:
     raise ValueError("observation has no Collatz handler")
 
 
+def prepare_comma(context: QueryContext, term: ProjectedNumberTerm) -> None:
+    options = observation_options(context, CommaObservationOptions)
+    if ObservationId.TEMPORAL_CLOCK not in options.info:
+        return
+    from number_compiler.api.number_api import CommaTermPayload
+
+    if not isinstance(term.payload, CommaTermPayload):
+        raise TypeError("comma query published a foreign term payload")
+    term.payload.term.prepare_clock()
+
+
 def admit_comma(context: QueryContext) -> None:
     from number_compiler.api.number_api import CommaTermPayload
     from number_compiler.arithmetic.contracts.unresolved_term import (
@@ -936,6 +947,7 @@ __all__ = [
     "admit_reverse",
     "observe_collatz",
     "observe_comma",
+    "prepare_comma",
     "observe_noop",
     "observe_reverse",
     "observe_special",

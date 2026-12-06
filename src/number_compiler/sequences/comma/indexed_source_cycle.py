@@ -75,6 +75,7 @@ if TYPE_CHECKING:
         GrammarEntryCut,
         GrammarIndexQuery,
     )
+    from number_compiler.sequences.comma.crt_weighted_clock import CRTWeightedClock
     from number_compiler.sequences.comma.source_cycle_store import SourceCycleLease
     from number_compiler.sequences.comma.source_sector_candidate import SignedSourceCut
     from number_compiler.sequences.comma.weighted_index_locator import WeightedClock
@@ -140,7 +141,7 @@ class IndexedSourceCycle:
         self._cycle: SourceCycleCandidate | None = None
         self._prefix: authority.PrefixProgram | None = None
         self._closed = False
-        self._weighted_clock: WeightedClock | None = None
+        self._weighted_clock: WeightedClock | CRTWeightedClock | None = None
         self._weighted_seal: tuple[object, ...] | None = None
         self._weighted_reservation: LedgerReservation | None = None
         self._weighted_revision: FileRevision | None = None
@@ -200,6 +201,13 @@ class IndexedSourceCycle:
     def clock_workspace(self, *, nodes: int) -> AbstractContextManager[None]:
         """Reserve temporary traversal space in this source's own ledger."""
         return self.ledger.reservation(self._scratch, nodes=nodes)
+
+    def clock_scratch(self) -> LedgerReservation:
+        """Reserve incrementally against this live source's scratch owner."""
+        self.require_active()
+        if self._closed:
+            raise PermissionError("closed source cannot issue clock scratch")
+        return LedgerReservation(self.ledger, self._scratch)
 
     def clock_rounds(
         self,
@@ -322,20 +330,20 @@ class IndexedSourceCycle:
         )
         return 0 if choice == "N" else 1
 
-    def _cut_prefix(
-        self,
-        index: int,
-        visit: Visit | None,
-        charge: authority.WorkCharger,
-        bits: authority.WorkCharger,
-    ) -> int:
+    def clock_prefix_program(
+        self, charge_work: authority.WorkCharger
+    ) -> authority.PrefixProgram:
+        """Return the checked short source program under this live owner."""
+        self.require_active()
+        if self._closed:
+            raise PermissionError("closed source cannot issue its prefix program")
         if self._prefix is None:
             block = self._index.prefix
             with self.ledger.reservation(
                 self._scratch, nodes=block.json_nodes + (block.size + 7) // 8
             ):
                 value = authority.parse_source20_prefix(
-                    decode_future_candidate_json(self._block(block, charge))
+                    decode_future_candidate_json(self._block(block, charge_work))
                 )
                 nodes = len(value.startup) + sum(
                     1 + len(row.displacements) for row in value.sectors
@@ -343,7 +351,17 @@ class IndexedSourceCycle:
                 self._retained.reserve(entries=1, nodes=nodes)
                 self._prefix = value
                 self.ledger.bump(keys.COMMA_INDEX_PREFIX_DECODES)
-        return self._prefix.cut(index, charge, bits, visit)
+        self.require_active()
+        return self._prefix
+
+    def _cut_prefix(
+        self,
+        index: int,
+        visit: Visit | None,
+        charge: authority.WorkCharger,
+        bits: authority.WorkCharger,
+    ) -> int:
+        return self.clock_prefix_program(charge).cut(index, charge, bits, visit)
 
     def _round(self, key: SectorKey, charge: authority.WorkCharger) -> Recipe:
         charge(1)
@@ -387,14 +405,63 @@ class IndexedSourceCycle:
             self.ledger.bump(keys.COMMA_INDEX_ROUND_DECODES)
             yield recipe
 
-    def require_weighted_clock(self) -> WeightedClock:
+    @staticmethod
+    def _clock_seal(clock: WeightedClock | CRTWeightedClock) -> tuple[object, ...]:
+        from number_compiler.sequences.comma.weighted_index_locator import WeightedClock
+
+        if type(clock) is WeightedClock:
+            return (
+                id(clock),
+                id(clock.root),
+                clock.root.action,
+                clock.denominator,
+                clock.geometric,
+                clock.lower_digits,
+                clock.upper_digits,
+                clock.rounds,
+            )
+        from number_compiler.sequences.comma.crt_weighted_clock import CRTWeightedClock
+
+        if type(clock) is not CRTWeightedClock:
+            raise PermissionError("weighted clock has a foreign receipt type")
+        return (
+            id(clock),
+            id(clock.owner),
+            clock.revision,
+            id(clock.data),
+            id(clock.data.nodes),
+            id(clock.data.arcs),
+            id(clock.data.starts),
+            id(clock.data.graph),
+            id(clock.data.terms),
+            id(clock.data.group_terms),
+            clock.data.denominator,
+            clock.data.wrap_scale,
+            clock.data.wrap_constant,
+            clock.data.group_wrap,
+            clock.scale,
+            clock.constant,
+            clock.denominator,
+            clock.geometric,
+            clock.lower_digits,
+            clock.upper_digits,
+            clock.cycle_group.cycles_scale,
+            clock.cycle_group.cycles_constant,
+            clock.cycle_group.prefix,
+            clock.cycle_group.seams,
+            clock.cycle_group.advance,
+            clock.origin_group,
+        )
+
+    def require_weighted_clock(self) -> WeightedClock | CRTWeightedClock:
         """Validate a previously issued clock without constructing one."""
         self.require_active()
         clock = self._weighted_clock
-        if clock is None or self._weighted_reservation is None:
+        if self._closed or clock is None or self._weighted_reservation is None:
             raise PermissionError("weighted source clock has not been issued")
         if self._weighted_reservation.retired:
             raise PermissionError("weighted source clock reservation has been retired")
+        self.ledger.tighten_limits(None, None)
         try:
             self.ledger.validate_reservation(self._weighted_reservation)
         except (ValueError, RuntimeError) as error:
@@ -406,23 +473,36 @@ class IndexedSourceCycle:
             stamp = file_revision(reader)
         if stamp is None or stamp != self._weighted_revision:
             raise PermissionError("weighted clock source revision changed")
-        if self._weighted_seal != (
-            id(clock),
-            id(clock.root),
-            clock.root.action,
-            clock.denominator,
-            clock.geometric,
-            clock.lower_digits,
-            clock.upper_digits,
-            clock.rounds,
-        ):
+        if self._weighted_seal != self._clock_seal(clock):
             raise PermissionError("weighted clock lost its source geometry")
         self.require_active()
         return clock
 
+    def existing_weighted_clock(self) -> WeightedClock | CRTWeightedClock | None:
+        """Return the current validated receipt without issuing one."""
+        self.require_active()
+        if self._weighted_clock is None:
+            return None
+        return self.require_weighted_clock()
+
+    def retire_provisional_clock(self, clock: WeightedClock | CRTWeightedClock) -> None:
+        """Release a newly issued receipt before an exact fallback."""
+        self.require_active()
+        reservation = self._weighted_reservation
+        if self._weighted_clock is not clock or reservation is None:
+            raise PermissionError("provisional weighted clock changed")
+        if reservation.retired or self._weighted_seal != self._clock_seal(clock):
+            raise PermissionError("provisional weighted clock lost its authority")
+        self.ledger.validate_reservation(reservation)
+        reservation.close()
+        self._weighted_clock = None
+        self._weighted_seal = None
+        self._weighted_reservation = None
+        self._weighted_revision = None
+
     def weighted_clock(
         self, work: authority.WorkCharger, bits: authority.WorkCharger
-    ) -> WeightedClock:
+    ) -> WeightedClock | CRTWeightedClock:
         from number_compiler.sequences.comma.weighted_index_locator import (
             build_weighted_clock,
         )
@@ -432,19 +512,41 @@ class IndexedSourceCycle:
             work(1)
             return clock
         self.require_active()
+        if self._closed:
+            raise PermissionError("closed source cannot issue a weighted clock")
         with self._open_export() as reader:
             self._require_export_size(reader)
             stamp = file_revision(reader)
         if stamp is None:
             raise PermissionError("weighted clock requires a stable source revision")
-        reservation = LedgerReservation(
-            self.ledger,
-            self.ledger.register("comma-weighted-clock", "comma_query_artifact"),
-        )
-        try:
-            clock = build_weighted_clock(
-                self, work, bits, lambda nodes: reservation.reserve(nodes=nodes)
+
+        def reserve_clock() -> LedgerReservation:
+            return LedgerReservation(
+                self.ledger,
+                self.ledger.register("comma-weighted-clock", "comma_query_artifact"),
             )
+
+        reservation = reserve_clock()
+        try:
+            if environ.get("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX") == "1":
+                from number_compiler.sequences.comma.crt_weighted_clock import (
+                    build_crt_weighted_clock,
+                )
+
+                try:
+                    clock = build_crt_weighted_clock(
+                        self, work, bits, lambda nodes: reservation.reserve(nodes=nodes)
+                    )
+                except BlockContextBudgetExceeded:
+                    reservation.close()
+                    reservation = reserve_clock()
+                    clock = build_weighted_clock(
+                        self, work, bits, lambda nodes: reservation.reserve(nodes=nodes)
+                    )
+            else:
+                clock = build_weighted_clock(
+                    self, work, bits, lambda nodes: reservation.reserve(nodes=nodes)
+                )
             with self._open_export() as reader:
                 self._require_export_size(reader)
                 if file_revision(reader) != stamp:
@@ -452,21 +554,17 @@ class IndexedSourceCycle:
                         "weighted clock source changed during construction"
                     )
             self.require_active()
+            if self._closed:
+                raise PermissionError(
+                    "source closed during weighted clock construction"
+                )
+            seal = self._clock_seal(clock)
             reservation.reserve(entries=1)
         except BaseException:
             reservation.close()
             raise
         self._weighted_clock = clock
-        self._weighted_seal = (
-            id(clock),
-            id(clock.root),
-            clock.root.action,
-            clock.denominator,
-            clock.geometric,
-            clock.lower_digits,
-            clock.upper_digits,
-            clock.rounds,
-        )
+        self._weighted_seal = seal
         self._weighted_reservation = reservation
         self._weighted_revision = stamp
         return clock
@@ -537,14 +635,7 @@ class IndexedSourceCycle:
                 if prior_clock is None:
                     # The provisional clock cannot be referenced by an older
                     # cut. Release it before the exact fallback is admitted.
-                    reservation = self._weighted_reservation
-                    if reservation is None or self._weighted_clock is not clock:
-                        raise PermissionError("provisional weighted clock changed")
-                    reservation.close()
-                    self._weighted_clock = None
-                    self._weighted_seal = None
-                    self._weighted_reservation = None
-                    self._weighted_revision = None
+                    self.retire_provisional_clock(clock)
         return source20_cycle_cut_from_blocks(
             index,
             charge_work=charge_work,

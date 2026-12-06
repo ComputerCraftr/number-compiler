@@ -1,0 +1,157 @@
+"""Guarded CRT clock uses issued source geometry and bounded source receipts."""
+
+from fractions import Fraction
+from os import environ
+from unittest.mock import patch
+
+import pytest
+
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.resources.ledger import LedgerReservation
+from number_compiler.sequences.comma.crt_weighted_clock import (
+    CRTWeightedClock,
+    build_crt_weighted_clock,
+)
+from number_compiler.sequences.comma.indexed_source_cycle import IndexedSourceCycle
+from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
+from number_compiler.sequences.comma.weighted_index_locator import (
+    ORIGIN_INDEX,
+    LiteralIndexQuery,
+    literal_cut,
+    locate_source,
+)
+from tests.sequences.comma.support.powered_index_access import lease
+from tests.sequences.comma.support.powered_index_cases import issued_clock_origin
+
+
+def _ignore(_: int) -> None:
+    pass
+
+
+def test_guarded_clock_issues_one_source_and_reuses_projected_entry() -> None:
+    owner = RankFreeCommaTerm(1, shared_cache=False)
+    baseline = RankFreeCommaTerm(1, shared_cache=False)
+    foreign = RankFreeCommaTerm(1, shared_cache=False)
+    try:
+        expected_origin, _, _ = issued_clock_origin(baseline, _ignore)
+        owner.require_certified_public_prefix()
+        foreign.require_certified_public_prefix()
+        with (
+            lease(owner).checked_index() as source,
+            lease(foreign).checked_index() as other,
+        ):
+            with patch.dict(
+                environ, {"NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX": "1"}
+            ):
+                with patch.object(
+                    IndexedSourceCycle,
+                    "clock_round",
+                    side_effect=AssertionError("cold clock opened a round"),
+                ):
+                    clock = source.weighted_clock(_ignore, _ignore)
+                assert isinstance(clock, CRTWeightedClock)
+                assert source.ledger.counters.get("comma_index_round_decodes", 0) == 0
+                assert clock.cycle_action.advance == 924
+                prefix, sector = clock.project_entry(
+                    source, 919, ("Entry", 1, 3), _ignore, _ignore
+                )
+                assert (
+                    prefix.advance,
+                    sector.leading,
+                    sector.offset,
+                    sector.phase,
+                ) == (919, 1, 3, 5)
+                origin = clock.origin(0, prefix.scale, prefix.constant)
+                assert (
+                    Fraction(origin.a * 10**origin.exponent + origin.c, origin.d)
+                    == expected_origin
+                )
+                assert source.ledger.counters["comma_index_round_decodes"] == 1
+                observation = clock.clock_at(source, ORIGIN_INDEX, _ignore, _ignore)
+                assert (
+                    observation.value,
+                    observation.cycles,
+                    observation.prefix,
+                    observation.seams,
+                    observation.represented,
+                ) == (19_999_999_999, 56_774_245, 197, 76, ORIGIN_INDEX - 1)
+                assert (
+                    source.ledger.counters.get("comma_crt_clock_observations", 0) == 0
+                )
+                with pytest.raises(ValueError, match="before the authenticated origin"):
+                    clock.clock_at(source, ORIGIN_INDEX - 1, _ignore, _ignore)
+                with pytest.raises(PermissionError, match="different source owner"):
+                    clock.require_binding(other)
+                for index, expected in (
+                    (ORIGIN_INDEX, 19_999_999_999),
+                    (ORIGIN_INDEX + 1, 20_000_000_091),
+                ):
+                    cut = locate_source(
+                        clock,
+                        source,
+                        LiteralIndexQuery(index, _ignore, _ignore),
+                        _ignore,
+                        _ignore,
+                    )
+                    assert literal_cut(cut, index, _ignore, _ignore).value() == expected
+                with pytest.raises(ArithmeticError, match="exact guard"):
+                    locate_source(
+                        clock,
+                        source,
+                        LiteralIndexQuery(ORIGIN_INDEX - 1, _ignore, _ignore),
+                        _ignore,
+                        _ignore,
+                    )
+    finally:
+        foreign.close()
+        baseline.close()
+        owner.close()
+    assert owner.ledger.nodes == owner.ledger.entries == 0
+
+
+def test_guarded_clock_refusal_releases_scratch() -> None:
+    owner = RankFreeCommaTerm(1, max_states=10_000, shared_cache=False)
+    try:
+        owner.require_certified_public_prefix()
+        with lease(owner).checked_index() as source:
+            before = source.ledger.nodes
+            handle = source.ledger.register("test-crt-refusal", "comma_query_artifact")
+            with LedgerReservation(source.ledger, handle) as reservation:
+                with pytest.raises(BlockContextBudgetExceeded):
+                    build_crt_weighted_clock(
+                        source, _ignore, _ignore, lambda n: reservation.reserve(nodes=n)
+                    )
+            assert source.ledger.nodes == before
+    finally:
+        owner.close()
+    assert owner.ledger.nodes == owner.ledger.entries == 0
+
+
+@pytest.mark.parametrize("preissued", [False, True])
+def test_clock_scratch_refusal_retires_only_new_receipt(preissued: bool) -> None:
+    from number_compiler.sequences.comma.source_clock_observation import try_crt_clock
+
+    owner = RankFreeCommaTerm(ORIGIN_INDEX, shared_cache=False)
+    try:
+        owner.require_certified_public_prefix()
+        owner_lease = lease(owner)
+        with patch.dict(environ, {"NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX": "1"}):
+            with owner_lease.checked_index() as source:
+                existing = (
+                    source.weighted_clock(_ignore, _ignore) if preissued else None
+                )
+                before = source.ledger.nodes
+            with patch.object(
+                CRTWeightedClock,
+                "clock_at",
+                side_effect=BlockContextBudgetExceeded("test scratch refusal"),
+            ):
+                assert (
+                    try_crt_clock(owner_lease, ORIGIN_INDEX, _ignore, _ignore) is None
+                )
+            with owner_lease.checked_index() as source:
+                assert source.existing_weighted_clock() is existing
+                assert source.ledger.nodes == before
+    finally:
+        owner.close()
+    assert owner.ledger.nodes == owner.ledger.entries == 0

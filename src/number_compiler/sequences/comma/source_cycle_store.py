@@ -64,6 +64,7 @@ if TYPE_CHECKING:
         GrammarEntryCut,
         GrammarIndexQuery,
     )
+    from number_compiler.sequences.comma.crt_weighted_clock import CRTWeightedClock
     from number_compiler.sequences.comma.source_sector_candidate import SignedSourceCut
     from number_compiler.sequences.comma.weighted_index_locator import WeightedClock
 
@@ -480,7 +481,7 @@ class SourceCycleLease:
             self, index, charge_work=charge_work, charge_bits=charge_bits
         )
 
-    def require_weighted_clock(self) -> WeightedClock:
+    def require_weighted_clock(self) -> WeightedClock | CRTWeightedClock:
         """Validate the published weighted source before a grammar read."""
         with self.checked_index() as source:
             return source.require_weighted_clock()

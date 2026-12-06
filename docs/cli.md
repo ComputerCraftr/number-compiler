@@ -1159,6 +1159,13 @@ The `comma` metrics lane reports indexed reads, decoded blocks and writer
 work when the source owner publishes those measurements. The lane is omitted
 until the owner supplies counters. [Comma mathematics](research/comma.md)
 
+Set `NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX=1` to request the guarded
+weighted clock from the first selected northern child at index `412987860`.
+When admitted, it uses the source-cycle graph and normalized sector actions
+to locate the cut and its surrounding fork. The clock packet and its value
+use the same source receipt. Queries before that boundary and requests outside
+the guarded resource scope retain the existing exact path or refusal.
+
 ### Compressed Entry cuts
 
 `--entry-cut WRAPS,OFFSET` selects the term at an offset from the checked
@@ -1178,6 +1185,9 @@ compressed Entry address as its index. Omit the band to render a feasible full
 decimal result under the output cap. The source owner checks the Entry phase,
 offset, and headroom against the checked Entry receipt. It authenticates the
 five demanded round blocks without folding the absolute elapsed clock.
+When the guarded weighted clock is issued, an absolute origin for the Entry
+is projected from that same clock and its ordered return advances the exponent
+by 924.
 An address that crosses into the germ reports
 `unknown` and exits 3. The regular `--nth` selector continues to accept
 ordinary absolute indices and their exact fallbacks.

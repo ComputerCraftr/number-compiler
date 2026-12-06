@@ -55,3 +55,40 @@ def test_checked_index_releases_the_owner_lock_after_an_exception() -> None:
     finally:
         if worker is None or not worker.is_alive():
             store.close()
+
+
+def test_clock_scratch_is_source_owned_and_rolls_back() -> None:
+    ledger = ResourceLedger()
+    store = SourceCycleStore(ledger, shared_cache=False)
+    lease = store.load_registered(charge_work=_ignore)
+    try:
+        with lease.checked_index() as source:
+            baseline = ledger.nodes
+            with pytest.raises(RuntimeError, match="interrupted"):
+                with source.clock_scratch() as scratch:
+                    scratch.reserve(nodes=3)
+                    assert ledger.nodes == baseline + 3
+                    raise RuntimeError("interrupted")
+            assert ledger.nodes == baseline
+        store.close()
+        with pytest.raises(PermissionError):
+            source.clock_scratch()
+    finally:
+        store.close()
+
+
+def test_clock_prefix_program_is_source_owned_and_reused() -> None:
+    ledger = ResourceLedger()
+    store = SourceCycleStore(ledger, shared_cache=False)
+    lease = store.load_registered(charge_work=_ignore)
+    try:
+        with lease.checked_index() as source:
+            program = source.clock_prefix_program(_ignore)
+            assert source.clock_prefix_program(_ignore) is program
+            assert source.clock_prefix(1939, _ignore, _ignore) == 100003
+            assert ledger.counters["comma_index_prefix_decodes"] == 1
+        store.close()
+        with pytest.raises(PermissionError, match="closed source"):
+            source.clock_prefix_program(_ignore)
+    finally:
+        store.close()

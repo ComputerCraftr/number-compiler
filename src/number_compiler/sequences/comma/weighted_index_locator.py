@@ -40,6 +40,7 @@ from number_compiler.sequences.comma.source_sector_candidate import (
 )
 
 if TYPE_CHECKING:
+    from number_compiler.sequences.comma.crt_weighted_clock import CRTWeightedClock
     from number_compiler.sequences.comma.indexed_source_cycle import IndexedSourceCycle
     from number_compiler.sequences.comma.rational_entry_readout import RationalEntryCut
 
@@ -54,7 +55,7 @@ PERIOD = 924
 POWERED_INDEX_FLOOR = 10**PERIOD
 
 
-def _words(*values: int) -> int:
+def clock_words(*values: int) -> int:
     return sum(max(1, (abs(v).bit_length() + 63) // 64) for v in values)
 
 
@@ -160,7 +161,7 @@ class ClockAction:
 
     @property
     def words(self) -> int:
-        return 8 + _words(
+        return 8 + clock_words(
             self.scale.numerator,
             self.scale.denominator,
             self.constant.numerator,
@@ -360,7 +361,7 @@ def build_weighted_clock(
     upper_digits = max(0, len(str(upper.numerator)) - len(str(upper.denominator)) + 2)
     if a < 10**lower_digits or upper > 10**upper_digits:
         raise ArithmeticError("weighted cycle length bound failed")
-    retain(16 + _words(denominator, geom.numerator, geom.denominator))
+    retain(16 + clock_words(denominator, geom.numerator, geom.denominator))
     return WeightedClock(root, denominator, geom, lower_digits, upper_digits, count)
 
 
@@ -490,13 +491,22 @@ def native_sector_clock(
 
 
 def locate_source(
-    clock: WeightedClock,
+    clock: WeightedClock | CRTWeightedClock,
     source: IndexedSourceCycle,
     query: IndexQuery,
     work: Charge,
     bits: Charge,
 ) -> LocatedEntry | SignedSourceCut:
     """Select a guarded sector; the Entry result retains an absolute origin."""
+    if not isinstance(clock, WeightedClock):
+        from number_compiler.sequences.comma.crt_weighted_clock import (
+            CRTWeightedClock,
+            locate_crt_source,
+        )
+
+        if type(clock) is not CRTWeightedClock:
+            raise PermissionError("weighted clock has a foreign receipt type")
+        return locate_crt_source(clock, source, query, work, bits)
     source.require_active()
     native: WeightedArc | None = None
     if environ.get("NUMBER_COMPILER_ENABLE_COMMA_WEIGHTED_ARC") == "1":

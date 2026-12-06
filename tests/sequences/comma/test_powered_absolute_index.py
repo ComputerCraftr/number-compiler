@@ -465,7 +465,8 @@ def test_opt_in_literal_index_uses_same_checked_source(
     owner = RankFreeCommaTerm(N + 1230, shared_cache=False)
     try:
         assert owner.read_digit_band(0, 16) == band(10**929 + 3 + 46 * 1230, 0, 16)
-        assert owner.ledger.counters["comma_index_round_decodes"] == 1239
+        assert owner.ledger.counters["comma_crt_selected_phases"] == 1
+        assert owner.ledger.counters["comma_index_round_decodes"] == 1
     finally:
         owner.close()
     assert owner.ledger.nodes == owner.ledger.entries == 0
@@ -496,8 +497,10 @@ def test_opt_in_public_cli_matches_exact_source_without_occurrence_walk(
     ):
         assert main(arguments, shared_cache=False) == 0
     actual = json.loads(capsys.readouterr().out)
+    work = actual["info"]["metrics"]["execution_metrics"]["comma"]
+    assert work["crt_selected_phases"] == 1
     rounds, cycles, _ = check_powered_packet(expected, actual)
-    assert rounds == 1239
+    assert rounds == 1
     assert cycles == 1
     assert main([*arguments, "--max-comma-work", "50"], shared_cache=False) == 2
     refused = capsys.readouterr()

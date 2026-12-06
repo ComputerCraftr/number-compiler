@@ -300,6 +300,12 @@ class TemporalCommaWork:
     decimal_rational_refusals: int | None = None
     decimal_fallbacks: int | None = None
     weighted_native_arcs: int | None = field(default=None, kw_only=True)
+    crt_guard_visits: int | None = field(default=None, kw_only=True)
+    crt_guard_nodes: int | None = field(default=None, kw_only=True)
+    crt_weight_contractions: int | None = field(default=None, kw_only=True)
+    crt_graph_action_bindings: int | None = field(default=None, kw_only=True)
+    crt_selected_phases: int | None = field(default=None, kw_only=True)
+    crt_clock_observations: int | None = field(default=None, kw_only=True)
 
     @classmethod
     def from_counters(cls, counters: Mapping[str, int]) -> TemporalCommaWork:
@@ -337,6 +343,18 @@ class TemporalCommaWork:
             index_round_decodes=_count(counters, _comma_keys.COMMA_INDEX_ROUND_DECODES),
             weighted_native_arcs=_count(
                 counters, _comma_keys.COMMA_WEIGHTED_NATIVE_ARCS
+            ),
+            crt_guard_visits=_count(counters, _comma_keys.COMMA_CRT_GUARD_VISITS),
+            crt_guard_nodes=_count(counters, _comma_keys.COMMA_CRT_GUARD_NODES),
+            crt_weight_contractions=_count(
+                counters, _comma_keys.COMMA_CRT_WEIGHT_CONTRACTIONS
+            ),
+            crt_graph_action_bindings=_count(
+                counters, _comma_keys.COMMA_CRT_GRAPH_ACTION_BINDINGS
+            ),
+            crt_selected_phases=_count(counters, _comma_keys.COMMA_CRT_SELECTED_PHASES),
+            crt_clock_observations=_count(
+                counters, _comma_keys.COMMA_CRT_CLOCK_OBSERVATIONS
             ),
             source_clock_cache_hits=_count(
                 counters, _comma_keys.COMMA_SOURCE_CLOCK_CACHE_HITS

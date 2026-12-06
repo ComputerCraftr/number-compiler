@@ -365,3 +365,80 @@ def test_scoped_entry_candidate_rejects_missing_crossing() -> None:
             )
     finally:
         owner.close()
+
+
+def test_relative_entry_clock_uses_one_issued_cycle_action() -> None:
+    from fractions import Fraction
+
+    from number_compiler.sequences.comma.cycle_entry_readout import (
+        _relative_clock_from_actions,
+    )
+    from number_compiler.sequences.comma.weighted_index_locator import (
+        ORIGIN_INDEX,
+        ClockAction,
+    )
+
+    prefix = ClockAction(Fraction(2, 3), Fraction(7, 5), 919)
+    cycle = ClockAction(Fraction(5, 7), Fraction(11, 3), 924)
+    weight, scale, constant = _relative_clock_from_actions(
+        prefix, cycle, charge_work=ignore, charge_bits=ignore
+    )
+    base = Fraction(
+        weight.numerator_scale * 10**929 + weight.numerator_offset, weight.denominator
+    )
+    assert base == ORIGIN_INDEX + Fraction(2, 3) * 10**10 + Fraction(7, 5)
+    following = base + scale * 10**1853 + constant
+    assert following == (
+        base
+        + (Fraction(5, 7) + Fraction(2, 3) * (10**924 - 1)) * 10**10
+        + Fraction(11, 3)
+    )
+    with pytest.raises(PermissionError, match="phase advance"):
+        _relative_clock_from_actions(
+            ClockAction(Fraction(1), Fraction(0), 918),
+            cycle,
+            charge_work=ignore,
+            charge_bits=ignore,
+        )
+
+
+def test_powered_relative_entry_consumes_one_source_clock() -> None:
+    """A licensed Entry projects the same cycle action as the independent fold."""
+    from os import environ
+
+    from tests.sequences.comma.support.powered_index_cases import issued_clock_origin
+
+    legacy = RankFreeCommaTerm(1, shared_cache=False)
+    try:
+        with patch.dict(environ, {"NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX": "0"}):
+            expected = issued_clock_origin(legacy, ignore)
+    finally:
+        legacy.close()
+
+    owner = RankFreeCommaTerm(1, shared_cache=False)
+    try:
+        lease, work, bits = admitted_entry(owner)
+        with (
+            patch.dict(environ, {"NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX": "1"}),
+            patch(
+                "number_compiler.sequences.comma.source_clock_cache._fold",
+                side_effect=AssertionError("CRT Entry reopened the legacy clock fold"),
+            ),
+            patch(
+                "number_compiler.sequences.comma.cycle_entry_readout._scoped_entry_sector",
+                side_effect=AssertionError(
+                    "CRT Entry reopened the legacy Entry rounds"
+                ),
+            ),
+        ):
+            cut = lease.cycle_entry_cut(
+                2, ScaledEntryOffset(0, 0, 0), charge_work=work, charge_bits=bits
+            )
+            assert cut is not None and cut.base_clock is not None
+            assert owner.ledger.counters["comma_index_round_decodes"] == 1
+            actual = clock_origin(cut, work, bits)
+        assert actual == expected
+        assert owner.ledger.counters["comma_crt_projected_bindings"] > 0
+        assert owner.ledger.counters.get("comma_writer_completions", 0) == 0
+    finally:
+        owner.close()

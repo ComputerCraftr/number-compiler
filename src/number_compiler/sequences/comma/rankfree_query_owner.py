@@ -23,7 +23,6 @@ from number_compiler.resources.output_stream_metrics import (
 )
 from number_compiler.resources.process_cache import get_process_cache
 from number_compiler.sequences.comma.arithmetic import (
-    cycle_transfer,
     decimal_sector,
     sector_tropical,
 )
@@ -55,17 +54,17 @@ from number_compiler.sequences.comma.packed_entry_band import (
 from number_compiler.sequences.comma.rational_entry_readout import (
     RationalEntryCut,
 )
+from number_compiler.sequences.comma.source_clock_observation import (
+    read_legacy_clock,
+    try_crt_clock,
+)
 from number_compiler.sequences.comma.source_cycle_store import (
     SourceCycleLease,
     SourceCycleStore,
     registered_source_cycle_release,
 )
-from number_compiler.sequences.comma.source_descriptor_candidate import (
-    SourceStopObservation,
-)
 from number_compiler.sequences.comma.source_sector_candidate import (
     DecimalSourceCut,
-    PhysicalFragment,
 )
 
 if TYPE_CHECKING:
@@ -422,6 +421,22 @@ class RankFreeCommaTerm(GrammarEntryIssuer, PackedEntryBandReceiver):
                 index, charge_work=self._charge, charge_bits=self._charge_bits
             )
 
+    def _crt_clock_eligible(self) -> bool:
+        if (
+            environ.get("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX") != "1"
+            or self._cycle_entry
+            or self._grammar_query is not None
+        ):
+            return False
+        from number_compiler.sequences.comma.weighted_index_locator import ORIGIN_INDEX
+
+        return self._index >= ORIGIN_INDEX
+
+    def prepare_clock(self) -> None:
+        """Prepare a demanded powered clock before optional value rendering."""
+        if self._crt_clock_eligible():
+            self.resolve_index(collect_clock=True)
+
     def resolve_index(self, *, collect_clock: bool = False) -> int:
         with self._lock:
             self._require_open()
@@ -440,47 +455,29 @@ class RankFreeCommaTerm(GrammarEntryIssuer, PackedEntryBandReceiver):
                 self.ledger.bump(comma_keys.COMMA_RESOLVED_VALUE_HITS)
                 return self._value
 
-            # These are writer-group units, not the legacy image-action counts:
-            # complete cycles and residual steps within each represented
-            # non-scalar fragment, plus strict scalar/fork edges. Only the
-            # requested prefix is visited; ordinary nth queries do not scan it.
             cycles = prefix = seams = represented = 0
-
-            def visit(fragment: PhysicalFragment | None, steps: int) -> None:
-                nonlocal cycles, prefix, seams, represented
-                self._charge(1)
-                self._charge_bits(steps.bit_length() + 8)
-                represented += steps
-                if fragment is None or fragment.strict_increment is not None:
-                    seams += steps
-                else:
-                    transfer = cycle_transfer(fragment.leading, fragment.source % 10)
-                    whole, residual = divmod(steps, transfer.period)
-                    cycles += whole
-                    prefix += residual
-
             stop_details: tuple[int, int, int, int, int, int, int] | None = None
-
-            def observe_stop(observation: SourceStopObservation) -> None:
-                nonlocal stop_details
-                if type(observation) is not SourceStopObservation:
-                    raise PermissionError("source-cycle clock returned a foreign stop")
-                self._charge(1)
-                stop_details = (
-                    observation.source,
-                    observation.terminal,
-                    observation.duration,
-                    observation.cut_offset,
-                    observation.elapsed_decades,
-                    observation.stop_exponent,
-                    observation.fork_digit,
+            used_crt = False
+            if collect_clock:
+                observation = (
+                    try_crt_clock(lease, self._index, self._charge, self._charge_bits)
+                    if self._crt_clock_eligible()
+                    else None
                 )
-                self._charge_bits(sum(part.bit_length() for part in stop_details))
-
-            if (
-                not collect_clock
-                and self._decimal_cut is not None
-                and not isinstance(self._decimal_cut, (CycleEntryCut, GrammarEntryCut))
+                if observation is None:
+                    observation = read_legacy_clock(
+                        lease, self._index, self._charge, self._charge_bits
+                    )
+                value = observation.value
+                cycles, prefix, seams = (
+                    observation.cycles,
+                    observation.prefix,
+                    observation.seams,
+                )
+                represented, stop_details = observation.represented, observation.stop
+                used_crt = observation.contracted
+            elif self._decimal_cut is not None and not isinstance(
+                self._decimal_cut, (CycleEntryCut, GrammarEntryCut)
             ):
                 self._validate_decimal_cut()
                 self._charge_bits(4 * self._decimal_cut.exponent + 1)
@@ -490,8 +487,6 @@ class RankFreeCommaTerm(GrammarEntryIssuer, PackedEntryBandReceiver):
                     self._index - 1,
                     charge_work=self._charge,
                     charge_bits=self._charge_bits,
-                    visit=visit if collect_clock else None,
-                    observe_stop=observe_stop if collect_clock else None,
                 )
             lease.require_active()
             if collect_clock and represented != self._index - 1:
@@ -538,6 +533,8 @@ class RankFreeCommaTerm(GrammarEntryIssuer, PackedEntryBandReceiver):
                 self.ledger.bump(comma_keys.COMMA_PHASE_CYCLES, cycles)
                 self.ledger.bump(comma_keys.COMMA_PHASE_PREFIX_TRANSITIONS, prefix)
                 self.ledger.bump(comma_keys.COMMA_SCALAR_SEAM_STEPS, seams)
+                if used_crt:
+                    self.ledger.bump(comma_keys.COMMA_CRT_CLOCK_OBSERVATIONS)
             self.ledger.bump(comma_keys.COMMA_WRITER_COMPLETIONS)
             return value
 

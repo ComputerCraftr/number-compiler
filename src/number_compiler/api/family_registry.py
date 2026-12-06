@@ -555,7 +555,7 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
         ),
         CommaTermQuery,
         AdapterBinding("number_compiler.api.projections.comma", "project"),
-        _observation("prepare_noop", "admit_comma", "observe_comma"),
+        _observation("prepare_comma", "admit_comma", "observe_comma"),
         term_observation=ObservationValueBinding(CommaObservationOptions),
         description=(
             "comma: one-based OEIS index; fixed decimal source 20. "

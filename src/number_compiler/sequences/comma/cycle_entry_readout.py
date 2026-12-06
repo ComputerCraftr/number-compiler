@@ -5,8 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from fractions import Fraction
 from itertools import islice
+from math import lcm
+from os import environ
 from typing import TYPE_CHECKING
 
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.sequences.comma.boundary_quotient import AffineWeight
@@ -248,12 +251,19 @@ class CycleEntryCut:
 
         self.require_active()
         with self.lease.checked_index() as source:
-            clock = issued_source_clock(
+            clock = _try_issued_relative_clock(
                 source,
                 repeat_action=self.cycles != 0,
                 charge_work=charge_work,
                 charge_bits=charge_bits,
             )
+            if clock is None:
+                clock = issued_source_clock(
+                    source,
+                    repeat_action=self.cycles != 0,
+                    charge_work=charge_work,
+                    charge_bits=charge_bits,
+                )
             self.require_active()
             return clock
 
@@ -314,6 +324,136 @@ def _admit_cycle_entry(
     return result
 
 
+def _relative_clock_from_actions(
+    prefix: object, cycle: object, *, charge_work: Charge, charge_bits: Charge
+) -> tuple[AffineWeight, Fraction, Fraction]:
+    """Project issued row-zero actions into the existing Entry clock frame."""
+    from number_compiler.sequences.comma.weighted_index_locator import (
+        ORIGIN_INDEX,
+        ClockAction,
+    )
+
+    if type(prefix) is not ClockAction or type(cycle) is not ClockAction:
+        raise PermissionError("relative Entry requires exact issued clock actions")
+    if (
+        type(prefix.advance) is not int
+        or type(cycle.advance) is not int
+        or prefix.advance != 919
+        or cycle.advance != 924
+        or any(
+            type(value) is not Fraction
+            for action in (prefix, cycle)
+            for value in (action.scale, action.constant)
+        )
+    ):
+        raise PermissionError(
+            "relative Entry clock has a foreign phase advance or weight"
+        )
+    if not callable(charge_work) or not callable(charge_bits):
+        raise TypeError("relative Entry clock requires resource chargers")
+    charge_work(2)
+    charge_bits(
+        4 * (919 + 924)
+        + sum(
+            abs(part).bit_length()
+            for action in (prefix, cycle)
+            for value in (action.scale, action.constant)
+            for part in (value.numerator, value.denominator)
+        )
+    )
+    phase_scale = 10**924
+    entry_shift = 10**919
+    coefficient = prefix.scale / entry_shift
+    constant = Fraction(ORIGIN_INDEX) + prefix.constant
+    denominator = lcm(coefficient.denominator, constant.denominator)
+    weight = AffineWeight(
+        int(coefficient * denominator), int(constant * denominator), denominator
+    )
+    cycle_scale = (cycle.scale + prefix.scale * (phase_scale - 1)) / (
+        entry_shift * phase_scale
+    )
+    return weight, cycle_scale, cycle.constant
+
+
+def _issued_relative_clock(
+    source: IndexedSourceCycle,
+    receipt: object,
+    *,
+    repeat_action: bool,
+    charge_work: Charge,
+    charge_bits: Charge,
+) -> (
+    tuple[AffineWeight, int, EntrySector]
+    | tuple[AffineWeight, int, EntrySector, Fraction, Fraction]
+):
+    """Project only the currently published, source-owned CRT receipt."""
+    from number_compiler.sequences.comma.crt_weighted_clock import CRTWeightedClock
+    from number_compiler.sequences.comma.source_sector_candidate import EntrySector
+
+    source.require_active()
+    if (
+        type(receipt) is not CRTWeightedClock
+        or source.require_weighted_clock() is not receipt
+    ):
+        raise PermissionError("relative Entry clock has a foreign source receipt")
+    prefix, sector = receipt.project_entry(
+        source, 919, ("Entry", 1, 3), charge_work, charge_bits
+    )
+    if type(sector) is not EntrySector or (
+        sector.leading,
+        sector.delta,
+        sector.offset,
+        sector.phase,
+    ) != (1, 0, 3, 5):
+        raise PermissionError("relative Entry clock selected a foreign sector")
+    weight, scale, constant = _relative_clock_from_actions(
+        prefix, receipt.cycle_action, charge_work=charge_work, charge_bits=charge_bits
+    )
+    if source.require_weighted_clock() is not receipt:
+        raise PermissionError("relative Entry clock changed during projection")
+    source.require_active()
+    if repeat_action:
+        return weight, 929, sector, scale, constant
+    return weight, 929, sector
+
+
+def _try_issued_relative_clock(
+    source: IndexedSourceCycle,
+    *,
+    repeat_action: bool,
+    charge_work: Charge,
+    charge_bits: Charge,
+) -> (
+    tuple[AffineWeight, int, EntrySector]
+    | tuple[AffineWeight, int, EntrySector, Fraction, Fraction]
+    | None
+):
+    """Use the source's powered clock when that optional receipt is admitted."""
+    if environ.get("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX") != "1":
+        return None
+    from number_compiler.sequences.comma.crt_weighted_clock import CRTWeightedClock
+
+    prior = source.existing_weighted_clock()
+    try:
+        receipt = source.weighted_clock(charge_work, charge_bits)
+    except BlockContextBudgetExceeded:
+        return None
+    if type(receipt) is not CRTWeightedClock:
+        return None
+    try:
+        return _issued_relative_clock(
+            source,
+            receipt,
+            repeat_action=repeat_action,
+            charge_work=charge_work,
+            charge_bits=charge_bits,
+        )
+    except BlockContextBudgetExceeded:
+        if prior is None:
+            source.retire_provisional_clock(receipt)
+        return None
+
+
 def source_cycle_entry_cut(
     lease: SourceCycleLease,
     cycles: int,
@@ -349,16 +489,25 @@ def source_cycle_entry_cut(
             charge_bits,
         ):
             return None
-        if _checked_scoped_entry_release(source, charge_work, charge_bits):
+        clock = _try_issued_relative_clock(
+            source,
+            repeat_action=cycles != 0,
+            charge_work=charge_work,
+            charge_bits=charge_bits,
+        )
+        if clock is None and _checked_scoped_entry_release(
+            source, charge_work, charge_bits
+        ):
             sector = _scoped_entry_sector(source, charge_work)
             origin, scale, constant = None, None, None
         else:
-            clock = issued_source_clock(
-                source,
-                charge_work=charge_work,
-                charge_bits=charge_bits,
-                repeat_action=cycles != 0,
-            )
+            if clock is None:
+                clock = issued_source_clock(
+                    source,
+                    charge_work=charge_work,
+                    charge_bits=charge_bits,
+                    repeat_action=cycles != 0,
+                )
             if len(clock) == 3 and cycles == 0:
                 origin, _exponent, sector = clock
                 scale, constant = None, None

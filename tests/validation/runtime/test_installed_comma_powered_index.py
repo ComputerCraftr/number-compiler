@@ -11,7 +11,11 @@ import pytest
 
 from devtools.checks.installed_environment import installed_environment
 from tests.sequences.comma.support.powered_index_cases import check_powered_packet
-from tests.support.installed_wheel_fixture import console_command, installed_interpreter
+from tests.support.installed_wheel_fixture import (
+    console_command,
+    fixture_command,
+    installed_interpreter,
+)
 from tests.validation.runtime.comma_decimal_source_cases import N
 
 pytestmark = pytest.mark.validation
@@ -81,7 +85,7 @@ def test_installed_powered_index_matches_source_and_refuses_budget(
     expected, actual = json.loads(default.stdout), json.loads(powered.stdout)
     rounds, cycles, operations = check_powered_packet(expected, actual)
     assert cycles == 1
-    assert rounds == 1239
+    assert rounds <= 1
     assert operations > 0
 
     use_arc = {**packing, "NUMBER_COMPILER_ENABLE_COMMA_WEIGHTED_ARC": "1"}
@@ -103,3 +107,19 @@ def test_installed_powered_index_matches_source_and_refuses_budget(
     assert refused.returncode == 2
     assert not refused.stdout
     assert "comma construction exceeds --max-comma-work" in refused.stderr
+
+    clock_fixture = Path(__file__).with_name("comma_powered_clock_installed_fixture.py")
+    clock_checks = subprocess.run(
+        fixture_command(interpreter, clock_fixture),
+        input=json.dumps({"first_wrap_index": str(N)}),
+        cwd=tmp_path,
+        env=packing,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert clock_checks.returncode == 0, clock_checks.stderr
+    clock_summary = json.loads(clock_checks.stdout)
+    assert clock_summary["legacy_clock_packet_count"] == 14
+    assert clock_summary["poisoned_admitted_clock_count"] == 4
