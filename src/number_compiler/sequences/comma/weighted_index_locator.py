@@ -431,6 +431,18 @@ def _native_sector_clock(
         or headroom != sector.headroom - sector.germ_displacement[-1]
     ):
         raise PermissionError("native weighted arc lost its source geometry")
+    if entry:
+        assert isinstance(sector, EntrySector) and preflight is not None
+        multiplier, edge, residue = preflight
+        expected_constant = (
+            (sector.germ_duration + 1) * multiplier
+            - edge
+            - (residue - edge) % sector.period
+        )
+    else:
+        expected_constant = (sector.germ_duration + 1) * denominator
+    if constant != expected_constant:
+        raise PermissionError("native weighted arc changed its elapsed weight")
     if step.action == "Stop":
         if step.successor is not None or fork != sector.leading + 1 or advance != 0:
             raise PermissionError("native weighted arc changed its terminal fork")

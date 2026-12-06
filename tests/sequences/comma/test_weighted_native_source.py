@@ -67,6 +67,16 @@ def test_native_arc_consumes_source_bound_ordered_sectors() -> None:
                         fake, first_step, first_sector, 10, _ignore, _ignore
                     )
 
+                def forged_elapsed(*args: int) -> tuple[int, ...]:
+                    receipt = list(kernel.weighted_arc(*args))
+                    receipt[11] += 1
+                    return tuple(receipt)
+
+                fake.weighted_arc = forged_elapsed
+                for step, sector in sectors[:2]:
+                    with pytest.raises(PermissionError, match="elapsed weight"):
+                        _native_sector_clock(fake, step, sector, 10, _ignore, _ignore)
+
                 def refuse(_: int) -> None:
                     raise RuntimeError("work budget")
 

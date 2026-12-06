@@ -84,7 +84,9 @@ def test_installed_powered_index_matches_source_and_refuses_budget(
     assert rounds == 1239
     assert operations > 0
 
-    arc_route = run(command, {**packing, "NUMBER_COMPILER_ENABLE_COMMA_WEIGHTED_ARC": "1"})
+    arc_route = run(
+        command, {**packing, "NUMBER_COMPILER_ENABLE_COMMA_WEIGHTED_ARC": "1"}
+    )
     assert arc_route.returncode == 0, arc_route.stderr
     arc_packet = json.loads(arc_route.stdout)
     arc_work = arc_packet["info"]["metrics"]["execution_metrics"]["comma"]
