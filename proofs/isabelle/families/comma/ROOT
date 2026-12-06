@@ -886,3 +886,8 @@ session Comma_CRT_Physical_Final_Head_Receivers in "audit/comma_crt_physical_fin
 session Comma_CRT_Physical_All_Heads in "audit/comma_crt_physical_all_heads" = Comma_CRT_Physical_Final_Head_Receivers +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Physical_All_Heads
+
+session Comma_CRT_Source_Head_Projection in "audit/comma_crt_source_head_projection" = Comma_CRT_Physical_All_Heads +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Future_Class_Receiver
+  theories Comma_CRT_Source_Head_Projection
