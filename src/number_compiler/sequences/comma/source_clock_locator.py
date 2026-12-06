@@ -31,17 +31,17 @@ from number_compiler.sequences.comma.source_sector_candidate import (
 Charge = Callable[[int], None]
 
 
-def clock_sector(
+def _clock_sector_preflight(
     sector: Sector, exponent: int, charge_work: Charge, charge_bits: Charge
-) -> tuple[Fraction, Fraction]:
-    """Separate one complete sector's source-scale and constant clock terms."""
+) -> tuple[int, int, int] | None:
+    """Authenticate and charge a sector before either exact clock arithmetic."""
     charge_work(1)
     if type(sector) not in (EntrySector, NearSector):
         raise ValueError("source-clock has a foreign sector")
     if sector.delta != 0:
         raise ValueError("source-clock sector uses an unsupported exponent shift")
     if type(sector) is NearSector:
-        return Fraction(0), Fraction(sector.germ_duration)
+        return None
     if type(sector) is not EntrySector or sector.phase != exponent % 924:
         raise ValueError("source-clock Entry does not match the exponent")
     multiplier, remainder = divmod(sector.period, sector.cycle_length)
@@ -54,7 +54,21 @@ def clock_sector(
     )
     if edge.bit_length() > 3 * places and edge > 10**places:
         raise ValueError("source-clock Entry begins outside its decimal sector")
-    remainder = (pow(10, places, sector.period) - edge) % sector.period
+    residue = pow(10, places, sector.period)
+    return multiplier, edge, residue
+
+
+def clock_sector(
+    sector: Sector, exponent: int, charge_work: Charge, charge_bits: Charge
+) -> tuple[Fraction, Fraction]:
+    """Separate one complete sector's source-scale and constant clock terms."""
+    admitted = _clock_sector_preflight(sector, exponent, charge_work, charge_bits)
+    if admitted is None:
+        assert isinstance(sector, NearSector)
+        return Fraction(0), Fraction(sector.germ_duration)
+    assert isinstance(sector, EntrySector)
+    multiplier, edge, residue = admitted
+    remainder = (residue - edge) % sector.period
     # (10**places - edge - remainder) / multiplier is the exact
     # number of Entry physical ticks, followed by its bounded germ.
     return (
