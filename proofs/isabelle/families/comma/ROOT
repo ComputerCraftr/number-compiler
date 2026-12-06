@@ -814,3 +814,8 @@ session Comma_Future_Class_Transport in "audit/comma_future_class_transport" = C
   options [document = false, quick_and_dirty = false]
   sessions Comma_Ordered_Future Comma_Symbolic_Future_Certificate
   theories Comma_Future_Class_Transport
+
+session Comma_Future_Class_Receiver in "audit/comma_future_class_receiver" = Comma_Future_Class_Transport +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Projected_Boundary Comma_CRT_Ordered_Future_Ports
+  theories Comma_Future_Class_Receiver

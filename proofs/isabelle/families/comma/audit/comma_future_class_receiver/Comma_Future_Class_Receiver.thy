@@ -1,0 +1,241 @@
+theory Comma_Future_Class_Receiver
+  imports Comma_Future_Class_Transport.Comma_Future_Class_Transport
+    Comma_CRT_Projected_Boundary.Comma_CRT_Projected_Boundary
+    Comma_CRT_Ordered_Future_Ports.Comma_CRT_Ordered_Future_Ports
+begin
+
+text \<open>A class row carries the complete output label separately from the
+finite graph row.  Its key is only a reference into the checked graph; the
+label and ordered N/Z slots are authenticated by source readers below.\<close>
+
+type_synonym 'a comma_future_labeled_class_row =
+  "'a comma_future_class_row \<times> (nat \<times> comma_decade_terminal)"
+
+definition comma_future_labeled_graph_rows ::
+    "'a comma_future_labeled_class_row list \<Rightarrow> 'a comma_future_class_row list" where
+  "comma_future_labeled_graph_rows rows = map fst rows"
+
+definition comma_future_labeled_output_lookup ::
+    "'a comma_future_labeled_class_row list \<Rightarrow> 'a \<Rightarrow>
+      (nat \<times> comma_decade_terminal) option" where
+  "comma_future_labeled_output_lookup rows cid =
+    map_of (map (\<lambda>(row,label). (comma_future_class_key row,label)) rows) cid"
+
+definition comma_future_reader_class_at ::
+    "(comma_boundary_kind \<Rightarrow> nat \<Rightarrow> comma_summary_clock \<Rightarrow> 'a option) \<Rightarrow>
+      comma_boundary_state \<Rightarrow> 'a option" where
+  "comma_future_reader_class_at reader q = (case q of (kind,digit,phase) \<Rightarrow>
+    reader kind digit (comma_summary_clock_of phase))"
+
+definition comma_future_reader_output_at ::
+    "(comma_boundary_kind \<Rightarrow> nat \<Rightarrow> comma_summary_clock \<Rightarrow>
+      (nat \<times> comma_decade_terminal) option) \<Rightarrow>
+      comma_boundary_state \<Rightarrow> (nat \<times> comma_decade_terminal) option" where
+  "comma_future_reader_output_at reader q = (case q of (kind,digit,phase) \<Rightarrow>
+    reader kind digit (comma_summary_clock_of phase))"
+
+definition comma_future_reader_class_of ::
+    "(comma_boundary_kind \<Rightarrow> nat \<Rightarrow> comma_summary_clock \<Rightarrow> 'a option) \<Rightarrow>
+      comma_boundary_state \<Rightarrow> 'a" where
+  "comma_future_reader_class_of reader q = the (comma_future_reader_class_at reader q)"
+
+lemma comma_future_labeled_output_in_graph:
+  assumes lookup: "comma_future_labeled_output_lookup rows cid = Some label"
+  shows "cid \<in> comma_future_class_states (comma_future_labeled_graph_rows rows)"
+proof -
+  have "(cid,label) \<in> set (map (\<lambda>(row,out). (comma_future_class_key row,out)) rows)"
+    using lookup unfolding comma_future_labeled_output_lookup_def by (rule map_of_SomeD)
+  then obtain entry where entry: "entry \<in> set rows" and
+    binding: "(cid,label) = (case entry of (row,out) \<Rightarrow> (comma_future_class_key row,out))"
+    by (simp only: set_map; elim imageE)
+  have key: "cid = comma_future_class_key (fst entry)"
+    using binding by (cases entry) simp
+  show ?thesis
+    unfolding comma_future_class_states_def comma_future_labeled_graph_rows_def set_map image_image
+    unfolding key comp_def by (rule imageI[OF entry])
+qed
+
+text \<open>The head receipt binds one projected summary output to the selected
+class's full label. A fork keeps separate ordered N and Z slots even when
+both readers return the same class key. The physical exponent advance is
+represented by a shifted CRT clock, not by a class identifier.\<close>
+
+definition comma_future_head_row_binding ::
+    "'a comma_future_labeled_class_row list \<Rightarrow>
+      (comma_boundary_kind \<Rightarrow> nat \<Rightarrow> comma_summary_clock \<Rightarrow> 'a option) \<Rightarrow>
+      (comma_boundary_kind \<Rightarrow> nat \<Rightarrow> comma_summary_clock \<Rightarrow>
+        (nat \<times> comma_decade_terminal) option) \<Rightarrow>
+      comma_boundary_state \<Rightarrow> bool" where
+  "comma_future_head_row_binding rows class_reader output_reader q \<longleftrightarrow>
+    (case q of (kind,digit,phase) \<Rightarrow>
+      (\<exists>height terminal cid.
+        class_reader kind digit (comma_summary_clock_of phase) = Some cid \<and>
+        output_reader kind digit (comma_summary_clock_of phase) = Some (height,terminal) \<and>
+        comma_future_labeled_output_lookup rows cid = Some (height,terminal) \<and>
+        (case comma_summary_outcome height terminal of
+          Comma_Landmine_At _ \<Rightarrow>
+            comma_future_class_children (comma_future_labeled_graph_rows rows) cid = (None,None)
+        | Comma_Fork_At a delta \<Rightarrow>
+            (\<exists>north zero.
+              class_reader Comma_N a (comma_crt_shifted_clock (int delta)
+                (comma_summary_clock_of phase)) = Some north \<and>
+              class_reader Comma_Z a (comma_crt_shifted_clock (int delta)
+                (comma_summary_clock_of phase)) = Some zero \<and>
+              comma_future_class_children (comma_future_labeled_graph_rows rows) cid =
+                (Some north,Some zero)))))"
+
+definition comma_crt_projected_head_readout ::
+    "(comma_summary_clock \<Rightarrow> nat \<Rightarrow> nat \<times> comma_decade_terminal) \<Rightarrow>
+      (comma_boundary_kind \<Rightarrow> nat \<Rightarrow> comma_summary_clock \<Rightarrow>
+        comma_summary_control option) \<Rightarrow>
+      (comma_boundary_kind \<Rightarrow> nat \<Rightarrow> comma_summary_clock \<Rightarrow>
+        (nat \<times> comma_decade_terminal) option) \<Rightarrow>
+      comma_boundary_state \<Rightarrow> bool" where
+  "comma_crt_projected_head_readout summary control_reader output_reader q \<longleftrightarrow>
+    (case q of (kind,digit,phase) \<Rightarrow>
+      (\<exists>control.
+        control_reader kind digit (comma_summary_clock_of phase) = Some control \<and>
+        comma_crt_chart_projection phase
+          (comma_summary_chart_control phase (comma_finite_initial q)) = control \<and>
+        output_reader kind digit (comma_summary_clock_of phase) =
+          comma_crt_boundary_summary summary (comma_summary_clock_of phase) control))"
+
+lemma comma_crt_projected_head_class_action:
+  fixes q :: comma_boundary_state
+  assumes valid: "comma_boundary_valid q"
+    and checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
+      (comma_graph_summary_terminal summary)"
+    and projection: "comma_crt_projected_head_readout summary control_reader output_reader q"
+    and binding: "comma_future_head_row_binding rows class_reader output_reader q"
+  shows "comma_semantic_macro_defined q"
+    and "comma_future_reader_class_of class_reader q \<in>
+      comma_future_class_states (comma_future_labeled_graph_rows rows)"
+    and "comma_future_labeled_output_lookup rows
+      (comma_future_reader_class_of class_reader q) =
+        comma_future_reader_output_at output_reader q"
+    and "map (comma_future_reader_class_of class_reader)
+        (comma_semantic_total_children q) =
+      comma_future_ordered_children
+        (comma_future_class_children (comma_future_labeled_graph_rows rows))
+        (comma_future_reader_class_of class_reader q)"
+proof -
+  obtain kind digit phase where q: "q=(kind,digit,phase)"
+    by (cases q) auto
+  obtain control where control_read:
+      "control_reader kind digit (comma_summary_clock_of phase) = Some control"
+    and projected:
+      "comma_crt_chart_projection phase
+        (comma_summary_chart_control phase (comma_finite_initial q)) = control"
+    and output_exact:
+      "output_reader kind digit (comma_summary_clock_of phase) =
+        comma_crt_boundary_summary summary (comma_summary_clock_of phase) control"
+    using projection by (auto simp: comma_crt_projected_head_readout_def q)
+  obtain height terminal cid where class_read:
+      "class_reader kind digit (comma_summary_clock_of phase) = Some cid"
+    and output_read:
+      "output_reader kind digit (comma_summary_clock_of phase) = Some (height,terminal)"
+    and label:
+      "comma_future_labeled_output_lookup rows cid = Some (height,terminal)"
+    and slots:
+      "case comma_summary_outcome height terminal of
+        Comma_Landmine_At _ \<Rightarrow>
+          comma_future_class_children (comma_future_labeled_graph_rows rows) cid = (None,None)
+      | Comma_Fork_At a delta \<Rightarrow>
+          (\<exists>north zero.
+            class_reader Comma_N a (comma_crt_shifted_clock (int delta)
+              (comma_summary_clock_of phase)) = Some north \<and>
+            class_reader Comma_Z a (comma_crt_shifted_clock (int delta)
+              (comma_summary_clock_of phase)) = Some zero \<and>
+            comma_future_class_children (comma_future_labeled_graph_rows rows) cid =
+              (Some north,Some zero))"
+    using binding by (auto simp: comma_future_head_row_binding_def q)
+  have readout:
+    "comma_crt_boundary_summary summary (comma_summary_clock_of phase) control =
+      Some (height,terminal)"
+    using output_exact output_read by simp
+  have physical_phase: "snd (snd q) = phase" unfolding q by simp
+  have source_bound: "comma_crt_chart_projection (snd (snd q))
+      (comma_summary_chart_control (snd (snd q)) (comma_finite_initial q)) = control"
+    using projected by (simp only: physical_phase)
+  have read_bound: "comma_crt_boundary_summary summary (comma_summary_clock_of (snd (snd q))) control =
+      Some (height,terminal)"
+    using readout by (simp only: physical_phase)
+  have action_defined: "comma_semantic_macro_defined q"
+    by (rule comma_crt_projected_boundary_action(1)[OF valid checked source_bound read_bound])
+  have action_macro:
+    "comma_semantic_total_macro q = comma_summary_outcome height terminal"
+    by (rule comma_crt_projected_boundary_action(2)[OF valid checked source_bound read_bound])
+  show "comma_semantic_macro_defined q" by (rule action_defined)
+  have selected: "comma_future_reader_class_of class_reader q = cid"
+    by (simp add: comma_future_reader_class_of_def comma_future_reader_class_at_def q class_read)
+  show "comma_future_reader_class_of class_reader q \<in>
+      comma_future_class_states (comma_future_labeled_graph_rows rows)"
+    unfolding selected by (rule comma_future_labeled_output_in_graph[OF label])
+  show "comma_future_labeled_output_lookup rows
+      (comma_future_reader_class_of class_reader q) =
+        comma_future_reader_output_at output_reader q"
+    unfolding selected by (simp add: comma_future_reader_output_at_def q output_read label)
+  have physical_reads:
+    "map (\<lambda>(kind,digit,phase). class_reader kind digit (comma_summary_clock_of phase))
+        (comma_semantic_total_children q) =
+      (case comma_summary_outcome height terminal of
+        Comma_Landmine_At _ \<Rightarrow> []
+      | Comma_Fork_At a delta \<Rightarrow>
+          [class_reader Comma_N a (comma_crt_shifted_clock (int delta)
+              (comma_summary_clock_of phase)),
+           class_reader Comma_Z a (comma_crt_shifted_clock (int delta)
+              (comma_summary_clock_of phase))])"
+    using comma_boundary_children_crt_order[OF action_macro, where read=class_reader]
+    by (simp only: physical_phase Let_def)
+  show "map (comma_future_reader_class_of class_reader)
+        (comma_semantic_total_children q) =
+      comma_future_ordered_children
+        (comma_future_class_children (comma_future_labeled_graph_rows rows))
+        (comma_future_reader_class_of class_reader q)"
+    using physical_reads slots class_read selected
+    by (cases "comma_summary_outcome height terminal")
+      (auto simp: comma_future_reader_class_of_def comma_future_reader_class_at_def
+        comma_future_reader_output_at_def comma_future_ordered_children_def
+        comma_future_labeled_graph_rows_def comma_future_edge_def
+        comma_crt_physical_clock_shift q split: option.splits)
+qed
+
+theorem comma_crt_labeled_rows_physical_future:
+  assumes graph: "comma_future_class_rows_checked
+      (comma_future_labeled_graph_rows rows) dead_order"
+    and checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
+      (comma_graph_summary_terminal summary)"
+    and projection: "\<And>q. comma_boundary_valid q \<Longrightarrow>
+      comma_crt_projected_head_readout summary control_reader output_reader q"
+    and binding: "\<And>q. comma_boundary_valid q \<Longrightarrow>
+      comma_future_head_row_binding rows class_reader output_reader q"
+  shows "comma_boundary_future_certificate
+    (\<lambda>q. comma_future_reader_class_of class_reader q \<in>
+      comma_future_class_live_states (comma_future_labeled_graph_rows rows))"
+proof (rule comma_checked_rows_physical_future[OF graph])
+  fix q assume valid: "comma_boundary_valid q"
+  note response = comma_crt_projected_head_class_action
+    [OF valid checked projection[OF valid] binding[OF valid]]
+  show "comma_future_reader_class_of class_reader q \<in>
+      comma_future_class_states (comma_future_labeled_graph_rows rows)"
+    by (rule response(2))
+  show "comma_semantic_macro_defined q" by (rule response(1))
+  show "map (comma_future_reader_class_of class_reader) (comma_semantic_total_children q) =
+      comma_future_ordered_children
+        (comma_future_class_children (comma_future_labeled_graph_rows rows))
+        (comma_future_reader_class_of class_reader q)"
+    by (rule response(4))
+
+qed
+
+ML \<open>
+  val checked = @{thms comma_future_labeled_output_in_graph
+    comma_crt_projected_head_class_action comma_crt_labeled_rows_physical_future};
+  val _ = Comma_Proof_Dependency_Audit.require_paths @{context}
+    "projected full-label ordered Future receiver" (Comma_Proof_Dependency_Audit.fuel_forest_paths @
+      Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
+  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
+    then () else error "Projected full-label Future receiver depends on an oracle or skip";
+\<close>
+
+end
