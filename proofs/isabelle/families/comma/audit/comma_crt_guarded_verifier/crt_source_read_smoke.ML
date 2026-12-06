@@ -32,6 +32,23 @@ let
         " acquisition_ms=" ^ LargeInt.toString probe_elapsed)
       val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
         "Guarded Entry selector comparison" [even0_fact,even2_fact,odd_fact]
+      (* The same receiving chart can carry two different physical weights.
+         The offsets differ by one 60-unit, two-step cycle. *)
+      val weight_context = Comma_Entry_Arithmetic.signed_context ctxt
+        |> Simplifier.add_simps (#periods prepared @ #cycle_lengths prepared @ #powers prepared @
+          @{thms comma_weighted_step_def comma_weighted_step_with_headroom_def
+            comma_finite_headroom_def comma_finite_guard_extra_def comma_power_residue_def
+            comma_residue_exponent_def comma_chart_weight_value_def Let_def})
+      val weighted_steps = map (fn goal => Goal.prove ctxt [] [] goal
+        (fn _ => SOLVED' (simp_tac weight_context) 1))
+        @{props "comma_weighted_step 5 (Comma_Entry 5 0 0) =
+          Comma_WNext (Comma_Near 5 0 40) (Comma_Chart_Weight 2 0 (-80) 60)"
+          "comma_weighted_step 5 (Comma_Entry 5 0 60) =
+          Comma_WNext (Comma_Near 5 0 40) (Comma_Chart_Weight 2 0 (-200) 60)"
+          "comma_chart_weight_value 5 (Comma_Chart_Weight 2 0 (-80) 60) =
+           Suc (Suc (comma_chart_weight_value 5 (Comma_Chart_Weight 2 0 (-200) 60)))"}
+      val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
+        "Equal Entry receiver with different durations" weighted_steps
       val phase = Free ("crt_phase",@{typ nat})
       fun bind_phase r theorem = Drule.infer_instantiate ctxt
         [(("crt_phase",0),Thm.cterm_of ctxt r)] theorem
