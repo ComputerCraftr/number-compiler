@@ -840,3 +840,12 @@ session Comma_CRT_Physical_Source_Sector_7 in "audit/comma_crt_physical_source_s
 session Comma_CRT_Physical_Upper_Heads in "audit/comma_crt_physical_upper_heads" = Comma_CRT_Physical_Source_Sector_7 +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Physical_Upper_Heads
+
+session Comma_CRT_MDD_Mux in "audit/comma_crt_mdd_mux" = Comma_CRT_Synchronized +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_MDD_Mux
+
+session Comma_CRT_Entry_Mux in "audit/comma_crt_entry_mux" = Comma_CRT_Future_All_Heads +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_MDD_Mux
+  theories Comma_CRT_Entry_Mux
