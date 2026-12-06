@@ -160,15 +160,26 @@ def test_generic_return_and_selected_block_proofs_remain_registered(
 
 
 @pytest.mark.validation
-def test_checked_rank_issues_semantic_boundary_without_fuel_sessions(
+def test_source_totality_consumes_the_checked_summary_and_readout_bound(
     repository_proof_graph: RepositoryProofGraph,
 ) -> None:
     sessions = repository_proof_graph.sessions
-    for target in ("Comma_Semantic_Rank_Bridge", "Comma_Fast_Totality"):
-        ancestors = session_ancestors(sessions, target)
-        assert "Comma_Semantic_Total_Macro" in ancestors
-        assert ancestors.isdisjoint({"Comma_Total_Macro", "Comma_Cylinder"})
-
+    ancestors = session_ancestors(sessions, "Comma_CRT_B32_Source_Provider")
+    assert {
+        "Comma_CRT_All_Representatives",
+        "Comma_CRT_Height_Bounds",
+        "Comma_CRT_Compact_Summary",
+        "Comma_Semantic_Total_Macro",
+    } <= ancestors
+    assert {
+        "Comma_Total_Macro",
+        "Comma_Fast_Rank_Check",
+        "Comma_Future_Rank_Data",
+        "Comma_Decade_Summary_Checked",
+        "Comma_Semantic_Rank_Bridge",
+        "Comma_Cylinder",
+    }.isdisjoint(ancestors)
+    assert "Comma_Fast_Totality" not in sessions
 
 @pytest.mark.validation
 def test_z7_source_termination_excludes_legacy_fuel_sessions(

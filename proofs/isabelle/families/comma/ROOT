@@ -176,11 +176,6 @@ session Comma_Return_Instance in "audit/comma_return_instance" = Comma_Source_Cy
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Return_Instance
-session Comma_Fast_Totality in "audit/comma_fast_totality_full" = Comma_Fast_Rank_Check +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_Semantic_Rank_Bridge
-  theories
-    Comma_Fast_Totality
 session Comma_Future_Rank_Data in "audit/comma_future_rank_data" = Comma_Arithmetic +
   options [document = false, quick_and_dirty = false]
   theories
@@ -780,3 +775,8 @@ session Comma_CRT_Compact_Summary in "audit/comma_crt_compact_summary" = Comma_C
   options [document = false, quick_and_dirty = false]
   sessions Comma_CRT_Height_Bounds
   theories Comma_CRT_Compact_Summary
+
+session Comma_CRT_B32_Source_Provider in "audit/comma_crt_b32_source_provider" = Comma_CRT_Compact_Summary +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Guarded_Stop_Laws
+  theories Comma_CRT_B32_Source_Provider
