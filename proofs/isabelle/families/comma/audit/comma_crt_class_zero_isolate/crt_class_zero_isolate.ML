@@ -141,32 +141,35 @@ struct
         " physical_control=7073 mask=[10,2,2,2]")
     in proofs end
 
-  (* Exercise the production balanced-table selector on a tiny graph using the
-     real dead class zero and a local live ordered row. The latter checks only
-     graph shape/indexing; it carries no physical source authority. The
-     transient dead order is a proof witness only. *)
-  fun indexed_graph_bridge lthy proposal =
+  (* Exercise the production balanced-table selector on two exact rows. The
+     second row only checks ordered slot preservation; it carries no physical
+     source authority and makes no whole-graph closure claim. *)
+  fun indexed_table_fixture lthy proposal =
     let
+      fun checkpoint stage = Comma_Proof_Profile.report
+        ("Indexed table fixture stage=" ^ stage)
+      val _ = checkpoint "proposal-rows-start"
       val fields = (case proposal of Object fields => fields
-        | _ => error "Indexed graph bridge needs the typed real-head proposal")
+        | _ => error "Indexed table fixture needs the typed real-head proposal")
       val source_classes = list_field "classes" fields
+      val _ = checkpoint ("proposal-rows-ready count=" ^ Int.toString (length source_classes))
       val real_dead_row = (case source_classes of row::_ => row
-        | [] => error "Indexed graph bridge received an empty source class table")
+        | [] => error "Indexed table fixture received an empty source class table")
       val _ = (case real_dead_row of
           Items [Number 0,Number 0,Number 0,Items [Items [String "none"]]] => ()
-        | _ => error "Indexed graph bridge source row zero changed")
+        | _ => error "Indexed table fixture source row zero changed")
       val live_ordered_row = Items [Number 0,Number 5,Number 1,
         Items [Items [String "N",Number 1],Items [String "Z",Number 0]]]
       val declarations = [real_dead_row,live_ordered_row]
-      val (rows,indexed,_) = Graph.typed_rows declarations
-      val elimination = Graph.dead_elimination indexed
-      val dead_order = #order elimination
-      val _ = if dead_order = [0] then ()
-        else error "Indexed class fixture produced an unexpected dead elimination"
+      val _ = checkpoint "two-demanded-rows-parse-start"
+      val (rows,_,_) = Graph.typed_rows declarations
       val labeled_rows = HOLogic.dest_list (Graph.record_terms rows)
+      val _ = checkpoint "two-demanded-rows-parse-complete"
       val row_type = fastype_of (hd labeled_rows)
+      val _ = checkpoint "balanced-table-build-start"
       val (table,lthy') = Comma_CRT_Balanced_Table.make
         "crt_class_indexed_rows" row_type labeled_rows lthy
+      val _ = checkpoint "balanced-table-build-complete"
       val table_term = #table table
       val table_type = fastype_of table_term
       val nat_type = @{typ nat}
@@ -183,21 +186,133 @@ struct
       val selected_rows_goal = HOLogic.mk_Trueprop
         (HOLogic.mk_eq (indexed_rows,literal_rows))
       val named_ctxt = Local_Theory.target_of lthy'
+      val _ = checkpoint "selected-rows-proof-start"
       val selected_rows = Goal.prove named_ctxt [] [] selected_rows_goal
         (fn {context,...} =>
           let val ss = put_simpset HOL_basic_ss context |> Simplifier.add_simps
             ([row_at_zero,row_at_one] @ @{thms list.map})
           in simp_tac ss 1 end)
-      val literal_certificate = #theorem (Graph.certify named_ctxt declarations)
-      val dead_terms = HOLogic.mk_list nat_type (map nat dead_order)
-      val rows = Free ("selected_class_rows",row_list_type)
-      val predicate = Term.lambda rows
-        (HOLogic.mk_Trueprop (Graph.rows_checked $ (Graph.graph_rows_of $ rows) $ dead_terms))
-      val indexed_equality = selected_rows RS @{thm eq_reflection}
-      val predicate_equality = Thm.combination
-        (Thm.reflexive (Thm.cterm_of named_ctxt predicate)) indexed_equality
-        |> Conv.fconv_rule Drule.beta_eta_conversion
-      val checked = Thm.equal_elim (Thm.symmetric predicate_equality) literal_certificate
+      val _ = checkpoint "selected-rows-proof-complete"
+      val class_row_type = @{typ "nat comma_future_class_row"}
+      val class_projection = Const (@{const_name fst},row_type --> class_row_type)
+      val row_at = Abs ("class_index",nat_type,
+        class_projection $ (table_nth $ Bound 0))
+      val class_row_zero = Goal.prove named_ctxt [] []
+        (HOLogic.mk_Trueprop (HOLogic.mk_eq
+          (class_projection $ (table_nth $ nat 0),
+            class_projection $ (List.nth (labeled_rows,0)))))
+        (fn {context,...} =>
+          let val ss = put_simpset HOL_basic_ss context
+            |> Simplifier.add_simps [row_at_zero,@{thm fst_conv}]
+          in simp_tac ss 1 end)
+      val _ = checkpoint "class-row-zero-lookup-complete"
+      val class_row_one = Goal.prove named_ctxt [] []
+        (HOLogic.mk_Trueprop (HOLogic.mk_eq
+          (class_projection $ (table_nth $ nat 1),
+            class_projection $ (List.nth (labeled_rows,1)))))
+        (fn {context,...} =>
+          let val ss = put_simpset HOL_basic_ss context
+            |> Simplifier.add_simps [row_at_one,@{thm fst_conv}]
+          in simp_tac ss 1 end)
+      val _ = checkpoint "class-row-one-lookup-complete"
+      val key_selector = Const (@{const_name comma_future_class_key},
+        class_row_type --> nat_type)
+      val live_selector = Const (@{const_name comma_future_class_live},
+        class_row_type --> @{typ bool})
+      val slots_type = HOLogic.mk_prodT (@{typ "nat option"},@{typ "nat option"})
+      val slots_selector = Const (@{const_name comma_future_class_slots},
+        class_row_type --> slots_type)
+      val none = Const (@{const_name None},@{typ "nat option"})
+      fun some value = Const (@{const_name Some},
+        nat_type --> @{typ "nat option"}) $ nat value
+      val row_zero_slots = HOLogic.mk_prod (none,none)
+      val row_one_slots = HOLogic.mk_prod (some 1,some 0)
+      val field_selector_simps = @{thms comma_future_class_row.select_convs}
+      fun field_fact label index projected selector value =
+        let
+          val _ = checkpoint ("field-" ^ label ^ "-start")
+          val fact = Goal.prove named_ctxt [] []
+          (HOLogic.mk_Trueprop (HOLogic.mk_eq
+            (selector $ (class_projection $ (table_nth $ nat
+              index)),value)))
+          (fn {context,...} =>
+            let
+              val lookup_ss = put_simpset HOL_basic_ss context
+                |> Simplifier.add_simps
+                  [projected,@{thm fst_conv},@{thm snd_conv}]
+              val record_ss = context |> Simplifier.add_simps field_selector_simps
+            in simp_tac lookup_ss 1 THEN simp_tac record_ss 1 end)
+          val _ = checkpoint ("field-" ^ label ^ "-complete")
+        in fact end
+      val key_zero = field_fact "row0-key" 0 class_row_zero key_selector (nat 0)
+      val live_zero = field_fact "row0-live" 0 class_row_zero live_selector @{term False}
+      val slots_zero = field_fact "row0-slots" 0 class_row_zero slots_selector row_zero_slots
+      val key_one = field_fact "row1-key" 1 class_row_one key_selector (nat 1)
+      val live_one = field_fact "row1-live" 1 class_row_one live_selector @{term True}
+      val slots_one = field_fact "row1-slots" 1 class_row_one slots_selector row_one_slots
+      val key_cases = Drule.infer_instantiate named_ctxt
+        [(("row_at",0),Thm.cterm_of named_ctxt row_at)]
+        @{thm comma_crt_indexed_key_two}
+      val key_cases_normalized = Conv.fconv_rule
+        (Conv.top_sweep_conv (K (Thm.beta_conversion true)) named_ctxt) key_cases
+      val key_cases_row_zero = Thm.implies_elim key_cases_normalized key_zero
+      val bounded_key = Thm.implies_elim key_cases_row_zero key_one
+      val interval = Const (@{const_name upt},nat_type --> nat_type -->
+        HOLogic.listT nat_type) $ nat 0 $ nat 2
+      val class_row_list_type = HOLogic.listT class_row_type
+      val indexed_class_rows = Const (@{const_name map},
+        (nat_type --> class_row_type) --> HOLogic.listT nat_type -->
+          HOLogic.listT class_row_type) $ row_at $ interval
+      val class_read_type = HOLogic.mk_prodT (@{typ bool},slots_type)
+      val class_read_option_type = Type (@{type_name option},[class_read_type])
+      val class_lookup = Const (@{const_name comma_future_class_lookup},
+        class_row_list_type --> nat_type --> class_read_option_type) $ indexed_class_rows
+      val lookup_law = @{thm comma_crt_indexed_class_lookup}
+      fun lookup_law_at index =
+        let
+          val raw = Drule.infer_instantiate named_ctxt
+            [(("row_at",0),Thm.cterm_of named_ctxt row_at),
+             (("bound",0),Thm.cterm_of named_ctxt (nat 2)),
+             (("q",0),Thm.cterm_of named_ctxt (nat index))] lookup_law
+          val normalized = Conv.fconv_rule
+            (Conv.top_sweep_conv (K (Thm.beta_conversion true)) named_ctxt) raw
+          val exact = Goal.prove named_ctxt [] [] (Thm.concl_of normalized)
+            (fn {context,...} =>
+              resolve_tac context [normalized] 1 THEN
+              resolve_tac context [bounded_key] 1 THEN
+              assume_tac context 1)
+        in exact end
+      fun expected_read live slots =
+        Const (@{const_name Some},class_read_type --> class_read_option_type) $
+          HOLogic.mk_prod (live,slots)
+      fun exact_indexed_read label index live slots field_facts =
+        let
+          val _ = checkpoint ("ordered-read-" ^ label ^ "-start")
+          val target = HOLogic.mk_Trueprop (HOLogic.mk_eq
+            (class_lookup $ nat index,expected_read live slots))
+          val law = lookup_law_at index
+          val index_bound = Goal.prove named_ctxt [] []
+            (HOLogic.mk_Trueprop (HOLogic.mk_binrel @{const_name less}
+              (nat index,nat 2)))
+            (fn {context,...} => Arith_Data.arith_tac context 1)
+          val fact = Goal.prove named_ctxt [] [] target
+            (fn {context,...} =>
+              let
+                val exact = put_simpset HOL_basic_ss context
+                  |> Simplifier.add_simps (law::field_facts)
+                val conditional = put_simpset HOL_basic_ss context
+                  |> Simplifier.add_simps @{thms if_True if_False}
+              in
+                simp_tac exact 1 THEN
+                Method.insert_tac context [index_bound] 1 THEN
+                asm_full_simp_tac conditional 1
+              end)
+          val _ = checkpoint ("ordered-read-" ^ label ^ "-complete")
+        in fact end
+      val read_zero = exact_indexed_read "row-zero" 0 @{term False}
+        row_zero_slots [live_zero,slots_zero]
+      val read_one = exact_indexed_read "row-one" 1 @{term True}
+        row_one_slots [live_one,slots_one]
       val swapped_declaration =
         [Items [Number 0,Number 0,Number 0,Items [Items [String "none"]]],
          Items [Number 0,Number 5,Number 1,
@@ -210,13 +325,17 @@ struct
         (fn {context,...} =>
           let val exact = put_simpset HOL_basic_ss context |> Simplifier.add_simps [row_at_one]
           in simp_tac exact 1 THEN SOLVED' (simp_tac context) 1 end)
-      val proofs = [row_at_zero,row_at_one,selected_rows,checked,swapped_mismatch]
+      val proofs = [row_at_zero,row_at_one,class_row_zero,class_row_one,
+        key_zero,live_zero,slots_zero,key_one,live_one,slots_one,bounded_key,
+        selected_rows,read_zero,read_one,swapped_mismatch,
+        @{thm comma_crt_indexed_key_two},@{thm comma_crt_indexed_class_lookup},
+        @{thm comma_crt_indexed_map_of}]
       val _ = Comma_Proof_Dependency_Audit.require_native_clean named_ctxt
-        "balanced indexed finite Future graph bridge" proofs
+        "balanced indexed two-row table and ordered-read fixture" proofs
       val _ = if null (Thm_Deps.all_oracles proofs) andalso
           not (Thm_Deps.has_skip_proof proofs) then ()
-        else error "Indexed finite Future graph bridge depends on an oracle or skip"
-      val _ = writeln ("Indexed finite Future graph rows=2 dead=1 live=1 " ^
-        "selected_rows=2 actual_row0=true ordered_slots=N1/Z0")
+        else error "Indexed table and ordered-read fixture depends on an oracle or skip"
+      val _ = writeln ("Indexed two-row table reads=2 actual_row0=true " ^
+        "ordered_slots=N1/Z0 swapped_order_refused=true")
     in (proofs,lthy') end
 end
