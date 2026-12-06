@@ -105,5 +105,5 @@ struct
     val _ = Comma_Proof_Dependency_Audit.require_native_clean context
       "actual dead class compositional smoke" [root,root8,root39,root1727]
     val _ = writeln "Future dead-class smoke roots=7/8/39/1727, issued=11"
-  in #2 (Local_Theory.note ((Binding.name "comma_future_dead_actual_smoke",[]),[root]) updated) end
+  in #2 (Local_Theory.note ((Binding.name "comma_future_dead_actual_smoke",[]),[root,root8,root39,root1727]) updated) end
 end

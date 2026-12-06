@@ -32,4 +32,13 @@ ML_file "crt_future_dead_issuer.ML"
 ML_file "crt_future_dead_smoke.ML"
 local_setup \<open>Comma_Future_Dead_Smoke.issue\<close>
 
+ML \<open>
+  val checked = @{thms comma_dead_issuer_zero comma_dead_issuer_one comma_dead_issuer_two
+    comma_future_dead_actual_smoke};
+  val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
+    "ordered dead-class termination receipts" checked;
+  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
+    then () else error "Dead-class termination depends on an oracle or skipped proof";
+\<close>
+
 end
