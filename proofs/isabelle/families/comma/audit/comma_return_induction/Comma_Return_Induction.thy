@@ -207,7 +207,9 @@ proof (induction arbitrary: d x rule: comma_round_reaches.induct)
   have "delta=0" using comma_decade_terminal_delta(1)[OF admitted fork_control] .
   then have summary: "comma_decade_exact_summary ?s 0 (Comma_Terminal_Fork a)"
     using fork_control by (intro comma_decade_exact_summary.fork) simp
-  show ?case using summary stop \<open>delta=0\<close> by auto
+  show ?case
+    by (intro exI[where x=0] exI[where x="Comma_Terminal_Fork a"] conjI)
+      (use summary stop \<open>delta=0\<close> in simp_all)
 next
   case (landmine source stop)
   let ?s = "Comma_Decade ((r+d) mod 924) x"
@@ -224,7 +226,9 @@ next
   have "delta=0" using comma_decade_terminal_delta(2)[OF admitted landmine_control] .
   then have summary: "comma_decade_exact_summary ?s 0 Comma_Terminal_Landmine"
     using landmine_control by (intro comma_decade_exact_summary.landmine) simp
-  show ?case using summary stop \<open>delta=0\<close> by auto
+  show ?case
+    by (intro exI[where x=0] exI[where x=Comma_Terminal_Landmine] conjI)
+      (use summary stop \<open>delta=0\<close> in simp_all)
 next
   case (crossing source target outcome)
   let ?phase = "(r+d) mod 924"
@@ -250,9 +254,11 @@ next
   obtain h terminal where summary: "comma_decade_exact_summary ?next h terminal"
     and outcome: "outcome = comma_summary_outcome (h+Suc d) terminal"
     using crossing.IH[OF receiving bound] by blast
-  have "comma_decade_exact_summary ?s (Suc h) terminal"
+  have result: "comma_decade_exact_summary ?s (Suc h) terminal"
     by (rule comma_decade_exact_summary.crossing[OF step summary])
-  then show ?case using outcome by auto
+  show ?case
+    by (intro exI[where x="Suc h"] exI[where x=terminal] conjI)
+      (use result outcome in simp_all)
 qed
 
 lemma comma_round_reaches_semantic:
