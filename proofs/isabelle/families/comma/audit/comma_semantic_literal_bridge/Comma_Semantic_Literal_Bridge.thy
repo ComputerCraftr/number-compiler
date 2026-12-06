@@ -224,98 +224,81 @@ proof -
   show ?thesis using unique no_child by blast
 qed
 
-theorem comma_semantic_descending_loser_no_infinite_literal_path:
-  assumes defined_all: "\<And>q. comma_boundary_valid q \<Longrightarrow> comma_semantic_macro_defined q"
-    and lower: "\<And>q n child. comma_boundary_valid q \<Longrightarrow> rank q=Some n \<Longrightarrow>
-      child\<in>set (comma_semantic_total_children q) \<Longrightarrow>
-      comma_boundary_valid child \<and> (\<exists>m<n. rank child=Some m)"
-    and valid: "comma_boundary_valid q" and ranked: "rank q = Some (n::nat)"
+lemma comma_semantic_infinite_literal_has_child:
+  assumes defined: "comma_semantic_macro_defined q"
+    and valid: "comma_boundary_valid q"
     and exponent: "5\<le>p" and phase: "p mod 924 = snd (snd q)"
-  shows "\<not>(\<exists>path :: nat \<Rightarrow> nat.
-    path 0 = comma_boundary_value q p \<and>
-    (\<forall>j. comma_child (path j) (path (Suc j))))"
-  using valid ranked exponent phase
-proof (induction n arbitrary: q p rule: less_induct)
-  case (less n)
-  have defined: "comma_semantic_macro_defined q"
-    by (rule defined_all[OF less.prems(1)])
-  show ?case
-  proof
-    assume "\<exists>path :: nat \<Rightarrow> nat.
-      path 0 = comma_boundary_value q p \<and>
+    and infinite: "\<exists>path :: nat \<Rightarrow> nat. path 0=comma_boundary_value q p \<and>
       (\<forall>j. comma_child (path j) (path (Suc j)))"
-    then obtain path :: "nat \<Rightarrow> nat" where initial:
-        "path 0 = comma_boundary_value q p"
-      and edges: "\<And>j. comma_child (path j) (path (Suc j))" by blast
-    show False
-    proof (cases "comma_semantic_total_macro q")
-      case (Comma_Landmine_At d)
-      obtain weight terminal where prefix:
-          "comma_unique_literal_path weight (comma_boundary_value q p) terminal"
-        and stop: "\<nexists>v. comma_child terminal v"
-        using comma_semantic_macro_unique_landmine_prefix
-          [OF defined less.prems(1,3,4) Comma_Landmine_At] by blast
-      have actual: "comma_literal_path weight (comma_boundary_value q p) (path weight)"
-        using comma_infinite_literal_prefix[where path=path and n=weight, OF edges] initial by simp
-      have "path weight = terminal"
-        by (rule comma_unique_literal_path_endpoint[OF prefix actual])
-      then show False using stop edges[of weight] by simp
+  shows "\<exists>target p'. target \<in> set (comma_semantic_total_children q) \<and>
+    5\<le>p' \<and> p' mod 924 = snd (snd target) \<and>
+    (\<exists>path :: nat \<Rightarrow> nat. path 0=comma_boundary_value target p' \<and>
+      (\<forall>j. comma_child (path j) (path (Suc j))))"
+proof -
+  obtain path :: "nat \<Rightarrow> nat" where initial:
+      "path 0=comma_boundary_value q p"
+    and edges: "\<And>j. comma_child (path j) (path (Suc j))"
+    using infinite by blast
+  show ?thesis
+  proof (cases "comma_semantic_total_macro q")
+    case (Comma_Landmine_At d)
+    obtain weight terminal where prefix:
+        "comma_unique_literal_path weight (comma_boundary_value q p) terminal"
+      and stop: "\<nexists>v. comma_child terminal v"
+      using comma_semantic_macro_unique_landmine_prefix
+        [OF defined valid exponent phase Comma_Landmine_At] by blast
+    have actual: "comma_literal_path weight (comma_boundary_value q p) (path weight)"
+      using comma_infinite_literal_prefix[where path=path and n=weight, OF edges] initial by simp
+    have "path weight = terminal"
+      by (rule comma_unique_literal_path_endpoint[OF prefix actual])
+    then show ?thesis using stop edges[of weight] by simp
+  next
+    case (Comma_Fork_At a d)
+    obtain weight terminal where prefix:
+        "comma_unique_literal_path weight (comma_boundary_value q p) terminal"
+      and children: "\<forall>v. comma_child terminal v \<longleftrightarrow>
+        v = comma_near_boundary a (p+d) \<or> v = comma_zero_boundary a (p+d)"
+      using comma_semantic_macro_unique_fork_prefix
+        [OF defined valid exponent phase Comma_Fork_At] by blast
+    have actual: "comma_literal_path weight (comma_boundary_value q p) (path weight)"
+      using comma_infinite_literal_prefix[where path=path and n=weight, OF edges] initial by simp
+    have terminal: "path weight = terminal"
+      by (rule comma_unique_literal_path_endpoint[OF prefix actual])
+    have literal_child: "comma_child terminal (path (Suc weight))"
+      using edges[of weight] by (simp only: terminal)
+    have alternatives: "path (Suc weight) = comma_near_boundary a (p+d) \<or>
+        path (Suc weight) = comma_zero_boundary a (p+d)"
+      by (rule iffD1[OF spec[OF children, of "path (Suc weight)"] literal_child])
+    have target_exists: "\<exists>target. target \<in> set (comma_semantic_total_children q) \<and>
+        path (Suc weight) = comma_boundary_value target (p+d)"
+    proof (cases "path (Suc weight) = comma_near_boundary a (p+d)")
+      case True
+      show ?thesis
+        by (rule exI[of _ "(Comma_N,a,(snd (snd q)+d) mod 924)"])
+          (use True in \<open>simp add: comma_semantic_total_children_def Comma_Fork_At
+            comma_boundary_value_def comma_near_boundary_def\<close>)
     next
-      case (Comma_Fork_At a d)
-      obtain weight terminal where prefix:
-          "comma_unique_literal_path weight (comma_boundary_value q p) terminal"
-        and children: "\<forall>v. comma_child terminal v \<longleftrightarrow>
-          v = comma_near_boundary a (p+d) \<or> v = comma_zero_boundary a (p+d)"
-        using comma_semantic_macro_unique_fork_prefix
-          [OF defined less.prems(1,3,4) Comma_Fork_At] by blast
-      have actual: "comma_literal_path weight (comma_boundary_value q p) (path weight)"
-        using comma_infinite_literal_prefix[where path=path and n=weight, OF edges] initial by simp
-      have terminal: "path weight = terminal"
-        by (rule comma_unique_literal_path_endpoint[OF prefix actual])
-      have literal_child: "comma_child terminal (path (Suc weight))"
-        using edges[of weight] by (simp only: terminal)
-      have alternatives: "path (Suc weight) = comma_near_boundary a (p+d) \<or>
-          path (Suc weight) = comma_zero_boundary a (p+d)"
-        by (rule iffD1[OF spec[OF children, of "path (Suc weight)"] literal_child])
-      have target_exists: "\<exists>target. target \<in> set (comma_semantic_total_children q) \<and>
-          path (Suc weight) = comma_boundary_value target (p+d)"
-      proof (cases "path (Suc weight) = comma_near_boundary a (p+d)")
-        case True
-        show ?thesis
-          by (rule exI[of _ "(Comma_N,a,(snd (snd q)+d) mod 924)"])
-            (use True in \<open>simp add: comma_semantic_total_children_def Comma_Fork_At
-              comma_boundary_value_def comma_near_boundary_def\<close>)
-      next
-        case False
-        have zero: "path (Suc weight) = comma_zero_boundary a (p+d)"
-          using alternatives False by blast
-        show ?thesis
-          by (rule exI[of _ "(Comma_Z,a,(snd (snd q)+d) mod 924)"])
-            (use zero in \<open>simp add: comma_semantic_total_children_def Comma_Fork_At
-              comma_boundary_value_def comma_zero_boundary_def\<close>)
-      qed
-      obtain target where child: "target \<in> set (comma_semantic_total_children q)"
-        and successor_value: "path (Suc weight) = comma_boundary_value target (p+d)"
-        using target_exists by blast
-      obtain m where below: "m<n" and ranked: "rank target = Some m"
-        using lower[OF less.prems(1,2) child] by blast
-      have valid: "comma_boundary_valid target"
-        using lower[OF less.prems(1,2) child] by blast
-      have exponent: "5\<le>p+d" using less.prems(3) by arith
-      have phase: "(p+d) mod 924 = snd (snd target)"
-        by (rule comma_semantic_macro_selected_literal_path(2)
-          [OF defined less.prems(1,3,4) Comma_Fork_At child])
-      have impossible: "\<not>(\<exists>tail :: nat \<Rightarrow> nat.
-        tail 0 = comma_boundary_value target (p+d) \<and>
-        (\<forall>j. comma_child (tail j) (tail (Suc j))))"
-        by (rule less.IH[OF below valid ranked exponent phase])
-      have "\<exists>tail :: nat \<Rightarrow> nat.
+      case False
+      have zero: "path (Suc weight) = comma_zero_boundary a (p+d)"
+        using alternatives False by blast
+      show ?thesis
+        by (rule exI[of _ "(Comma_Z,a,(snd (snd q)+d) mod 924)"])
+          (use zero in \<open>simp add: comma_semantic_total_children_def Comma_Fork_At
+            comma_boundary_value_def comma_zero_boundary_def\<close>)
+    qed
+    obtain target where child: "target \<in> set (comma_semantic_total_children q)"
+      and successor: "path (Suc weight) = comma_boundary_value target (p+d)"
+      using target_exists by blast
+    have next_phase: "(p+d) mod 924 = snd (snd target)"
+      by (rule comma_semantic_macro_selected_literal_path(2)
+        [OF defined valid exponent phase Comma_Fork_At child])
+    have tail: "\<exists>tail :: nat \<Rightarrow> nat.
         tail 0 = comma_boundary_value target (p+d) \<and>
         (\<forall>j. comma_child (tail j) (tail (Suc j)))"
-        by (rule exI[of _ "\<lambda>j. path (Suc weight+j)"])
-          (use successor_value edges in simp)
-      then show False using impossible by contradiction
-    qed
+      by (rule exI[of _ "\<lambda>j. path (Suc weight+j)"])
+        (use successor edges in simp)
+    have "5\<le>p+d" using exponent by arith
+    then show ?thesis using child next_phase tail by blast
   qed
 qed
 
@@ -324,7 +307,7 @@ ML \<open>
     @{thms comma_semantic_prefix_unique_literal comma_semantic_round_unique_literal
       comma_semantic_macro_unique_fork_prefix comma_semantic_macro_selected_literal_path
       comma_semantic_macro_unique_landmine_prefix
-      comma_semantic_descending_loser_no_infinite_literal_path};
+      comma_semantic_infinite_literal_has_child};
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "Semantic literal bridge"
     (Comma_Proof_Dependency_Audit.native_paths @
       Comma_Proof_Dependency_Audit.symbolic_release_paths) semantic_literal_authority;
