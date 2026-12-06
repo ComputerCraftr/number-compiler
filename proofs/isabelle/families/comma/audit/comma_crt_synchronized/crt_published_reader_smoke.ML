@@ -31,6 +31,12 @@ struct
       fun batch src_budget rec_budget scope demand =
         Comma_CRT_Guard_Batch.issue ctxt control summary src_budget rec_budget scope demand
       val issued = batch 250 40 roots [68,90]
+      val request = Comma_CRT_Guard_Batch.prepare ctxt control summary roots
+      val cross_only = request 250 40 [68]
+      val stop_only = request 250 40 [90]
+      val _ = if map #offset (#receipts cross_only @ #receipts stop_only) = [68,90]
+          andalso #source_used cross_only > 0 andalso #recurrence_used stop_only > 0 then ()
+        else error "A prepared CRT graph did not retain its exact receiving scope"
       val verified = (case #receipts issued of
           [{source=[_],recurrence=[_],...},
            {source=[_,_],recurrence=[_,_],...}] =>
@@ -42,7 +48,8 @@ struct
       fun refuse work =
         (case Exn.capture work () of Exn.Exn (ERROR _) => ()
           | _ => error "CRT batch accepted an incorrect, uncovered or unbudgeted request")
-      val _ = refuse (fn () => batch 1 40 roots [68])
+      val _ = refuse (fn () => request 1 40 [68])
+      val _ = refuse (fn () => request 250 40 [68,71])
       val _ = refuse (fn () => batch 250 1 roots [68])
       val _ = refuse (fn () => batch 250 40 [left 1,right 3 1 receiving_boxes] [68])
       val _ = refuse (fn () => batch 250 40 [left 2,right 3 2 receiving_boxes] [68])

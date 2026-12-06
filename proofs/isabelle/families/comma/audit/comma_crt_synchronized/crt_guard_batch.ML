@@ -7,14 +7,8 @@ struct
   type receipt = {offset: int, guards: int list list, representative: thm,
     source: thm list, recurrence: thm list}
 
-  fun issue ctxt control_graph summary_graph source_limit recurrence_limit roots offsets =
+  fun prepare ctxt control_graph summary_graph roots =
     let
-      val _ = if source_limit > 0 andalso recurrence_limit > 0 andalso not (null offsets)
-        then () else error "CRT guard batch requires requests and positive budgets"
-      val _ = if length offsets <= source_limit andalso length offsets <= recurrence_limit
-        then () else error "CRT guard batch exceeds its request budget"
-      val _ = if length (distinct (op =) offsets) = length offsets
-        then () else error "CRT guard batch repeats a representative"
       fun declare (root as {offset,guards,...}: root) known =
         let
           val _ = if 0 <= offset andalso offset <= 90 andalso not (null guards)
@@ -25,38 +19,54 @@ struct
       val graph = fold declare roots Inttab.empty
       val receivers = map (fn ({offset,summary,...}: root) => (offset,summary)) roots
       val regions = map (fn ({offset,guards,...}: root) => (offset,guards)) roots
-      val requested = map (fn offset => case Inttab.lookup graph offset of SOME root => root
-        | NONE => error "CRT guard batch requests an undeclared representative") offsets
-      val recurrence = Comma_CRT_Synchronized_Replay.make_closed_guards regions ctxt
-        control_graph summary_graph
-      val prepared = Comma_CRT_Entry_Guard.prepare ctxt
-      val source = Comma_CRT_Source_Partition.make ctxt prepared control_graph
-      val source_left = Unsynchronized.ref source_limit
-      val recurrence_left = Unsynchronized.ref recurrence_limit
-      fun reserve remaining spent =
-        if spent <= !remaining then remaining := !remaining - spent
-        else error "CRT guard batch exceeds its invocation budget"
-      fun check ({offset,control,summary,guards}: root) =
+      val checkers = Lazy.lazy (fn () =>
         let
-          val representative = Goal.prove ctxt [] [] (HOLogic.mk_Trueprop
-            (HOLogic.mk_mem (Comma_CRT_Proposals.nat offset,
-              @{term "set comma_offset_representatives"})))
-            (fn {context,...} => SOLVED' (simp_tac (context |> Simplifier.add_simps
-              @{thms comma_offset_representatives_def})) 1)
-          fun check_source guard =
+          val recurrence = Comma_CRT_Synchronized_Replay.make_closed_guards regions ctxt
+            control_graph summary_graph
+          val entries = Comma_CRT_Entry_Guard.prepare ctxt
+          val source = Comma_CRT_Source_Partition.make ctxt entries control_graph
+        in (source,recurrence) end)
+      fun issue source_limit recurrence_limit offsets =
+        let
+          val _ = if source_limit > 0 andalso recurrence_limit > 0 andalso not (null offsets)
+            then () else error "CRT guard batch requires requests and positive budgets"
+          val _ = if length offsets <= source_limit andalso length offsets <= recurrence_limit
+            then () else error "CRT guard batch exceeds its request budget"
+          val _ = if length (distinct (op =) offsets) = length offsets
+            then () else error "CRT guard batch repeats a representative"
+          val requested = map (fn offset => case Inttab.lookup graph offset of SOME root => root
+            | NONE => error "CRT guard batch requests an undeclared representative") offsets
+          val (source,recurrence) = Lazy.force checkers
+          val source_left = Unsynchronized.ref source_limit
+          val recurrence_left = Unsynchronized.ref recurrence_limit
+          fun reserve remaining spent =
+            if spent <= !remaining then remaining := !remaining - spent
+            else error "CRT guard batch exceeds its invocation budget"
+          fun check ({offset,control,summary,guards}: root) =
             let
-              val {proof,issued,...} = source (!source_left) control guard offset
-              val _ = reserve source_left issued
-            in proof end
-          val sources = map check_source guards
-          val {proofs,issued,receiving,closure,...} =
-            recurrence (!recurrence_left) guards control summary receivers
-          val _ = reserve recurrence_left (issued + receiving + closure)
-          val _ = if length sources = length proofs then ()
-            else error "CRT guard batch lost a source or recurrence guard"
-        in {offset=offset,guards=guards,representative=representative,source=sources,
-          recurrence=proofs}: receipt end
-      val receipts = map check requested
-    in {receipts=receipts,source_used=source_limit - !source_left,
-      recurrence_used=recurrence_limit - !recurrence_left} end
+              val representative = Goal.prove ctxt [] [] (HOLogic.mk_Trueprop
+                (HOLogic.mk_mem (Comma_CRT_Proposals.nat offset,
+                  @{term "set comma_offset_representatives"})))
+                (fn {context,...} => SOLVED' (simp_tac (context |> Simplifier.add_simps
+                  @{thms comma_offset_representatives_def})) 1)
+              fun check_source guard =
+                let
+                  val {proof,issued,...} = source (!source_left) control guard offset
+                  val _ = reserve source_left issued
+                in proof end
+              val sources = map check_source guards
+              val {proofs,issued,receiving,closure,...} =
+                recurrence (!recurrence_left) guards control summary receivers
+              val _ = reserve recurrence_left (issued + receiving + closure)
+              val _ = if length sources = length proofs then ()
+                else error "CRT guard batch lost a source or recurrence guard"
+            in {offset=offset,guards=guards,representative=representative,source=sources,
+              recurrence=proofs}: receipt end
+          val receipts = map check requested
+        in {receipts=receipts,source_used=source_limit - !source_left,
+          recurrence_used=recurrence_limit - !recurrence_left} end
+    in issue end
+
+  fun issue ctxt control_graph summary_graph source_limit recurrence_limit roots offsets =
+    prepare ctxt control_graph summary_graph roots source_limit recurrence_limit offsets
 end
