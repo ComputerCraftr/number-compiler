@@ -775,3 +775,8 @@ session Comma_CRT_Guarded_Stop_Laws in "audit/comma_crt_guarded_stop_laws" = Com
   options [document = false, quick_and_dirty = false]
   sessions Comma_Guarded_Orbit_Transport
   theories Comma_CRT_Guarded_Stop_Laws
+
+session Comma_CRT_Compact_Summary in "audit/comma_crt_compact_summary" = Comma_CRT_All_Representatives +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Height_Bounds
+  theories Comma_CRT_Compact_Summary
