@@ -121,6 +121,121 @@ proof -
   show ?thesis by (rule exI[of _ ?lifted]) (use initial edges in blast)
 qed
 
+text \<open>A terminating semantic child tree excludes an infinite physical
+path, independently of how the terminating tree was certified.  The prefix to
+the next ordered fork retains its physical weight and exponent transport.\<close>
+
+lemma comma_semantic_infinite_literal_has_child:
+  assumes defined: "comma_semantic_macro_defined q"
+    and valid: "comma_boundary_valid q"
+    and exponent: "5\<le>p" and phase: "p mod 924 = snd (snd q)"
+    and infinite: "\<exists>path :: nat \<Rightarrow> nat. path 0=comma_boundary_value q p \<and>
+      (\<forall>j. comma_child (path j) (path (Suc j)))"
+  shows "\<exists>target p'. target \<in> set (comma_semantic_total_children q) \<and>
+    5\<le>p' \<and> p' mod 924 = snd (snd target) \<and>
+    (\<exists>path :: nat \<Rightarrow> nat. path 0=comma_boundary_value target p' \<and>
+      (\<forall>j. comma_child (path j) (path (Suc j))))"
+proof -
+  obtain path :: "nat \<Rightarrow> nat" where initial:
+      "path 0=comma_boundary_value q p"
+    and edges: "\<And>j. comma_child (path j) (path (Suc j))"
+    using infinite by blast
+  show ?thesis
+  proof (cases "comma_semantic_total_macro q")
+    case (Comma_Landmine_At d)
+    obtain weight terminal where prefix:
+        "comma_unique_literal_path weight (comma_boundary_value q p) terminal"
+      and stop: "\<nexists>v. comma_child terminal v"
+      using comma_semantic_macro_unique_landmine_prefix
+        [OF defined valid exponent phase Comma_Landmine_At] by blast
+    have actual: "comma_literal_path weight (comma_boundary_value q p) (path weight)"
+      using comma_infinite_literal_prefix[where path=path and n=weight, OF edges] initial by simp
+    have "path weight = terminal"
+      by (rule comma_unique_literal_path_endpoint[OF prefix actual])
+    then show ?thesis using stop edges[of weight] by simp
+  next
+    case (Comma_Fork_At a d)
+    obtain weight terminal where prefix:
+        "comma_unique_literal_path weight (comma_boundary_value q p) terminal"
+      and children: "\<forall>v. comma_child terminal v \<longleftrightarrow>
+        v = comma_near_boundary a (p+d) \<or> v = comma_zero_boundary a (p+d)"
+      using comma_semantic_macro_unique_fork_prefix
+        [OF defined valid exponent phase Comma_Fork_At] by blast
+    have actual: "comma_literal_path weight (comma_boundary_value q p) (path weight)"
+      using comma_infinite_literal_prefix[where path=path and n=weight, OF edges] initial by simp
+    have terminal: "path weight = terminal"
+      by (rule comma_unique_literal_path_endpoint[OF prefix actual])
+    have alternatives: "path (Suc weight) = comma_near_boundary a (p+d) \<or>
+        path (Suc weight) = comma_zero_boundary a (p+d)"
+      using edges[of weight] children terminal by blast
+    have target_exists: "\<exists>target. target \<in> set (comma_semantic_total_children q) \<and>
+        path (Suc weight) = comma_boundary_value target (p+d)"
+    proof (cases "path (Suc weight) = comma_near_boundary a (p+d)")
+      case True
+      show ?thesis
+        by (rule exI[of _ "(Comma_N,a,(snd (snd q)+d) mod 924)"])
+          (use True in \<open>simp add: comma_semantic_total_children_def Comma_Fork_At
+            comma_boundary_value_def comma_near_boundary_def\<close>)
+    next
+      case False
+      have zero: "path (Suc weight) = comma_zero_boundary a (p+d)"
+        using alternatives False by blast
+      show ?thesis
+        by (rule exI[of _ "(Comma_Z,a,(snd (snd q)+d) mod 924)"])
+          (use zero in \<open>simp add: comma_semantic_total_children_def Comma_Fork_At
+            comma_boundary_value_def comma_zero_boundary_def\<close>)
+    qed
+    obtain target where child: "target \<in> set (comma_semantic_total_children q)"
+      and successor: "path (Suc weight) = comma_boundary_value target (p+d)"
+      using target_exists by blast
+    have next_phase: "(p+d) mod 924 = snd (snd target)"
+      by (rule comma_semantic_macro_selected_literal_path(2)
+        [OF defined valid exponent phase Comma_Fork_At child])
+    have tail: "\<exists>tail :: nat \<Rightarrow> nat.
+        tail 0 = comma_boundary_value target (p+d) \<and>
+        (\<forall>j. comma_child (tail j) (tail (Suc j)))"
+      by (rule exI[of _ "\<lambda>j. path (Suc weight+j)"])
+        (use successor edges in simp)
+    have "5\<le>p+d" using exponent by arith
+    then show ?thesis using child next_phase tail by blast
+  qed
+qed
+
+theorem comma_semantic_terminating_no_infinite_literal_path:
+  assumes defined_all: "\<And>q. comma_boundary_valid q \<Longrightarrow> comma_semantic_macro_defined q"
+    and closed: "\<And>q r. comma_boundary_valid q \<Longrightarrow>
+      r \<in> set (comma_semantic_total_children q) \<Longrightarrow> comma_boundary_valid r"
+    and terminates: "comma_all_branches_terminate comma_semantic_total_children q"
+    and valid: "comma_boundary_valid q" and exponent: "5\<le>p"
+    and phase: "p mod 924 = snd (snd q)"
+  shows "\<not>(\<exists>path :: nat \<Rightarrow> nat. path 0=comma_boundary_value q p \<and>
+    (\<forall>j. comma_child (path j) (path (Suc j))))"
+  using terminates valid exponent phase
+proof (induction arbitrary: p rule: comma_all_branches_terminate.induct)
+  case (terminal q)
+  show ?case
+    using comma_semantic_infinite_literal_has_child
+      [OF defined_all[OF terminal.prems(1)] terminal.prems] terminal.hyps by auto
+next
+  case (branch q)
+  show ?case
+  proof
+    assume infinite: "\<exists>path :: nat \<Rightarrow> nat. path 0=comma_boundary_value q p \<and>
+      (\<forall>j. comma_child (path j) (path (Suc j)))"
+    obtain target p' where child: "target \<in> set (comma_semantic_total_children q)"
+      and exponent: "5\<le>p'" and phase: "p' mod 924 = snd (snd target)"
+      and infinite: "\<exists>path :: nat \<Rightarrow> nat. path 0=comma_boundary_value target p' \<and>
+        (\<forall>j. comma_child (path j) (path (Suc j)))"
+      using comma_semantic_infinite_literal_has_child
+        [OF defined_all[OF branch.prems(1)] branch.prems infinite] by blast
+    have valid: "comma_boundary_valid target" by (rule closed[OF branch.prems(1) child])
+    have "\<not>(\<exists>path :: nat \<Rightarrow> nat. path 0=comma_boundary_value target p' \<and>
+        (\<forall>j. comma_child (path j) (path (Suc j))))"
+      by (rule branch.IH[OF child valid exponent phase])
+    then show False using infinite by contradiction
+  qed
+qed
+
 theorem comma_structural_loser_no_infinite_literal_path:
   assumes checked: "comma_future_structural_witness rank"
     and valid: "comma_boundary_valid q" and ranked: "rank q=Some n"
@@ -130,25 +245,16 @@ theorem comma_structural_loser_no_infinite_literal_path:
 proof -
   have cert: "comma_descent_witness comma_semantic_total_children (set comma_boundary_states) rank"
     by (rule comma_future_structural_descent[OF checked])
-  have lower: "\<And>q n child. comma_boundary_valid q \<Longrightarrow> rank q=Some n \<Longrightarrow>
-      child\<in>set (comma_semantic_total_children q) \<Longrightarrow>
-      comma_boundary_valid child \<and> (\<exists>m<n. rank child=Some m)"
-  proof -
-    fix q n child
-    assume valid: "comma_boundary_valid q" and ranked: "rank q=Some n"
-      and child: "child\<in>set (comma_semantic_total_children q)"
-    have state: "q\<in>set comma_boundary_states"
-      using valid by (simp add: comma_boundary_states_set)
-    have descent: "\<exists>m<n. rank child=Some m"
-      using comma_descent_witness_ranked_children[OF cert state ranked] child by blast
-    have closed: "comma_boundary_valid child"
-      using comma_descent_witness_closed[OF cert state] child
-      by (auto simp: comma_boundary_states_set)
-    show "comma_boundary_valid child \<and> (\<exists>m<n. rank child=Some m)"
-      using descent closed by blast
-  qed
-  show ?thesis by (rule comma_semantic_descending_loser_no_infinite_literal_path
-    [OF comma_future_structural_defined[OF checked] lower valid ranked exponent phase])
+  have state: "q \<in> set comma_boundary_states"
+    using valid by (simp add: comma_boundary_states_set)
+  have terminated: "comma_all_branches_terminate comma_semantic_total_children q"
+    by (rule comma_descent_ranked_state_terminates[OF cert state ranked])
+  have closed: "\<And>q r. comma_boundary_valid q \<Longrightarrow>
+      r \<in> set (comma_semantic_total_children q) \<Longrightarrow> comma_boundary_valid r"
+    using comma_descent_witness_closed[OF cert]
+    by (auto simp: comma_boundary_states_set)
+  show ?thesis by (rule comma_semantic_terminating_no_infinite_literal_path
+    [OF comma_future_structural_defined[OF checked] closed terminated valid exponent phase])
 qed
 
 text \<open>Infinitude needs a closed surviving set, not a census of its
