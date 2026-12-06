@@ -263,7 +263,7 @@ session Comma_Future_Structural_Check in "audit/comma_future_structural" = Comma
   theories
     Comma_Future_Structural_Check
     Comma_Future_Descent_Lift
-session Comma_CRT_Boundary_Action in "audit/comma_crt_boundary_action" = Comma_Future_Structural_Check +
+session Comma_CRT_Boundary_Action in "audit/comma_crt_boundary_action" = Comma_Semantic_Total_Macro +
   options [document = false, quick_and_dirty = false]
   sessions Comma_CRT_Summary_Interface
   theories Comma_CRT_Boundary_Action

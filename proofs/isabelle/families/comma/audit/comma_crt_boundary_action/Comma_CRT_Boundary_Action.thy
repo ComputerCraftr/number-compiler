@@ -1,5 +1,5 @@
 theory Comma_CRT_Boundary_Action
-  imports Comma_Future_Structural_Check.Comma_Future_Structural_Check
+  imports Comma_Semantic_Total_Macro.Comma_Semantic_Total_Macro
     Comma_CRT_Summary_Interface.Comma_CRT_Summary_Interface
 begin
 
@@ -45,6 +45,7 @@ ML \<open>
     else error "CRT boundary action depends on an oracle";
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context}
     "CRT boundary action" (Comma_Proof_Dependency_Audit.fuel_forest_paths @
+      Comma_Proof_Dependency_Audit.structural_paths @
       Comma_Proof_Dependency_Audit.symbolic_release_paths) boundary_actions;
 \<close>
 

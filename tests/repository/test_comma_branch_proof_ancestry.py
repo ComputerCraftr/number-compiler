@@ -253,6 +253,7 @@ def test_complete_crt_outputs_consume_all_physical_head_families(
     } <= ancestors
     assert {
         "Comma_Decade_Summary_Checked",
+        "Comma_Future_Structural_Check",
         "Comma_Future_Structural_Instance",
         "Comma_Future_Rank_Data",
         "Comma_Total_Macro",
