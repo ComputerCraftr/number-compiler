@@ -491,7 +491,7 @@ def locate_source(
             a, b = clock_sector(sector, exponent, work, bits)
         else:
             a, b = _native_sector_clock(native, step, sector, exponent, work, bits)
-            source.ledger.bump("comma_weighted_native_arcs")
+            source.ledger.bump(keys.COMMA_WEIGHTED_NATIVE_ARCS)
         after_scale = scale + a * factor
         after_constant = constant + b + 1
         end = clock.origin(h, after_scale, after_constant)
