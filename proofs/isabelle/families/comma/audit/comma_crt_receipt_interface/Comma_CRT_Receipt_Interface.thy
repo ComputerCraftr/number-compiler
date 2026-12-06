@@ -49,9 +49,18 @@ local_setup \<open>fn lthy =>
       Comma_CRT_Receipt_Interface.representatives ctxt roots)
     val _ = refuse "incomplete full-clock scope" (fn () => #finish_full consumer numbered)
     val joined = #finish consumer numbered
-    val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
-      "independent CRT source and recurrence slices" [joined]
   in #2 (Local_Theory.note ((Binding.name "comma_crt_receipt_example_region",[]),[joined]) lthy2) end
+\<close>
+
+ML \<open>
+  val checked = @{thms comma_crt_complete_region_summary comma_crt_receipt_example_region};
+  val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
+    "independent CRT source and recurrence slices" checked;
+  val _ = Comma_Proof_Dependency_Audit.require_paths @{context}
+    "CRT receipt legacy dependencies" Comma_Proof_Dependency_Audit.symbolic_release_paths checked;
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+      not (Thm_Deps.has_skip_proof checked)
+    then () else error "CRT receipt depends on an oracle or skipped proof";
 \<close>
 
 end
