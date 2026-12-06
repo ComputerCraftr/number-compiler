@@ -139,44 +139,10 @@ proof (induction n arbitrary: q p rule: less_induct)
   qed
 qed
 
-corollary comma_checked_loser_no_infinite_literal_path:
-  assumes checked: "comma_future_rank_check rounds rank"
-    and valid: "comma_boundary_valid q" and ranked: "rank q = Some n"
-    and exponent: "5\<le>p" and phase: "p mod 924 = snd (snd q)"
-  shows "\<not>(\<exists>path :: nat \<Rightarrow> nat.
-    path 0 = comma_boundary_value q p \<and>
-    (\<forall>j. comma_child (path j) (path (Suc j))))"
-proof -
-  have cert: "comma_rank_witness comma_total_children (set comma_boundary_states) rank"
-    by (rule comma_future_rank_check_sound[OF checked])
-  have lower: "\<And>q n child. comma_boundary_valid q \<Longrightarrow> rank q=Some n \<Longrightarrow>
-      child\<in>set (comma_total_children q) \<Longrightarrow>
-      comma_boundary_valid child \<and> (\<exists>m<n. rank child=Some m)"
-  proof -
-    fix q n child
-    assume valid: "comma_boundary_valid q" and ranked: "rank q=Some n"
-      and child: "child\<in>set (comma_total_children q)"
-    have state: "q\<in>set comma_boundary_states"
-      using valid by (simp add: comma_boundary_states_set)
-    have positive: "0<n"
-      using comma_rank_zero_terminal[OF cert state] ranked child by (cases n) auto
-    have descent: "\<exists>m<n. rank child=Some m"
-      using comma_rank_positive_children(2)[OF cert state ranked positive] child by blast
-    have closed: "comma_boundary_valid child"
-      using comma_rank_witness_closed[OF cert state] child
-      by (auto simp: comma_boundary_states_set)
-    show "comma_boundary_valid child \<and> (\<exists>m<n. rank child=Some m)"
-      using descent closed by blast
-  qed
-  show ?thesis by (rule comma_descending_loser_no_infinite_literal_path
-    [OF comma_future_rank_check_defined[OF checked] lower valid ranked exponent phase])
-qed
-
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
     @{thms comma_descending_loser_no_infinite_literal_path
-      comma_total_macro_unique_landmine_prefix
-      comma_checked_loser_no_infinite_literal_path})
+      comma_total_macro_unique_landmine_prefix})
     then () else error "Comma losing lift depends on an oracle";
 \<close>
 end
