@@ -138,10 +138,14 @@ proof -
     by (simp only: cover)
   then have "\<exists>entry\<in>set edges. comma_crt_axis c axis \<in> fst entry"
     unfolding Union_iff image_iff by blast
-  then have "\<exists>(m,f)\<in>set edges. comma_crt_axis c axis \<in> m"
-    by (simp only: split_beta)
   with children show ?thesis
-    by (induction edges) (auto split: prod.splits)
+  proof (induction edges)
+    case Nil
+    then show ?case by simp
+  next
+    case (Cons entry rest)
+    then show ?case by (cases entry) (auto simp: list_all_iff)
+  qed
 qed
 
 lemma comma_crt_box_lane_into:
