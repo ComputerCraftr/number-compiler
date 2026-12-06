@@ -5,10 +5,8 @@ begin
 text \<open>The ordered source-cycle row is the selected branch.  When its
 next row is Z, the checked marker sibling theorem rules out unboundedness of
 the corresponding N child for every admitted physical exponent in that
-phase.  The bridge below states the legacy consumer's actual safety
-semantics (no infinite literal continuation), without rebuilding a separate
-314-choice occurrence tree or requiring a structural termination proof for
-each losing child.\<close>
+phase. This gives the no-infinite-continuation assertion for each
+corresponding N child.\<close>
 
 theorem comma_nine_selected_z_sibling_no_infinite_path:
   assumes index: "i < length comma_source_live_cycle_candidate"

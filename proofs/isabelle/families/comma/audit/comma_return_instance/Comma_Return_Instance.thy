@@ -4,9 +4,8 @@ begin
 
 text \<open>The concrete return authority is the checked ordered physical
 source cycle.  Its 314 ordered rows transport the exact source and exponent
-phase; repetition advances the exponent by 924 and each cycle contributes at
-least 314 literal steps.  This instance does not reconstruct the same return
-from a separate occurrence-by-occurrence macro-choice checker.\<close>
+phase. Repetition advances the exponent by 924 per cycle, and each cycle
+contributes at least 314 literal steps.\<close>
 
 theorem comma_nine_ray_returns:
   "\<exists>weight\<ge>k*314. comma_literal_path weight
@@ -28,8 +27,8 @@ proof -
         (comma_boundary_value (Comma_N,2,10) 10)
         (comma_boundary_value (Comma_N,2,10) (10+bound*924))"
       using comma_nine_ray_returns by blast
-    have "bound \<le> bound*314"
-      by (simp add: mult_le_cancel_left1)
+    have "bound*1 \<le> bound*314" by (rule mult_le_mono2) simp
+    then have "bound \<le> bound*314" by simp
     then show "\<exists>weight\<ge>bound. \<exists>target.
         comma_literal_path weight
           (comma_boundary_value (Comma_N,2,10) 10) target"
