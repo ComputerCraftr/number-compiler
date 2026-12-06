@@ -118,7 +118,9 @@ lemma comma_crt_summary_source_view_covered:
     and summary: "\<And>y q. y \<in> set comma_offset_representatives \<Longrightarrow>
       comma_summary_clock_admitted q \<Longrightarrow> summaries y q \<noteq> None"
   shows "comma_summary_graph_step physical (\<lambda>q y. the (summaries y q)) c x"
-proof (rule comma_crt_summary_indexed_view_sound[OF view source])
+proof (rule comma_crt_summary_indexed_view_sound)
+  show "comma_crt_summary_indexed_view (controls x) (summaries x) summaries c" by (rule view)
+  show "controls x c = Some (physical c x)" by (rule source)
   show "summaries x c = Some (the (summaries x c))"
     using summary[OF representative clock] by (cases "summaries x c") simp_all
   fix y assume y: "y \<in> set comma_offset_representatives"

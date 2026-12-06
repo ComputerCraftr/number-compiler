@@ -18,8 +18,8 @@ struct
          Items [String "summary",Number 0,Number 5],
          Items [String "summary",Number 2,Number 4],
          decision 0 [(10,0),(5,3)]]
-      val (control,lthy1) = materialize_definitions lthy 3 control_rows
-      val (summary,lthy2) = materialize_definitions lthy1 5 summary_rows
+      val (control,lthy1) = Comma_CRT_Published_Proposals.materialize_definitions lthy 3 control_rows
+      val (summary,lthy2) = Comma_CRT_Published_Proposals.materialize_definitions lthy1 5 summary_rows
       val ctxt = Local_Theory.target_of lthy2
       val prepared = Comma_CRT_Entry_Guard.prepare ctxt
       val guard = [10,4,127,1]

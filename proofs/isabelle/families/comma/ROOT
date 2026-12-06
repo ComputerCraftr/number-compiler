@@ -414,5 +414,6 @@ session Comma_Semantic_Branch_Z2 in "audit/comma_semantic_branch_z2" = Comma_Sem
 (* Bounded cofactor recurrence audit; independent of the release writer. *)
 session Comma_CRT_Synchronized in "audit/comma_crt_synchronized" = Comma_CRT_Guarded_Verifier +
   options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_MDD
   theories
     Comma_CRT_Synchronized

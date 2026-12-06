@@ -1,5 +1,6 @@
 theory Comma_CRT_Synchronized
   imports Comma_CRT_Guarded_Verifier.Comma_CRT_Guarded_Verifier
+    Comma_CRT_MDD.Comma_CRT_MDD
 begin
 
 lemma comma_crt_summary_indexed_view_transport_range:
@@ -43,6 +44,9 @@ lemma comma_crt_summary_indexed_view_cross:
   shows "comma_crt_summary_indexed_view control current receiving c"
   using assms by (simp add: comma_crt_summary_indexed_view_def)
 
+ML_file "../comma_crt_mdd/crt_mdd_proof_utils.ML"
+ML_file "../comma_crt_mdd/crt_balanced_table.ML"
+ML_file "crt_published_proposal.ML"
 ML_file "crt_synchronized_check.ML"
 ML_file "crt_published_reader_smoke.ML"
 
