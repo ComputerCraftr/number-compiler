@@ -1,5 +1,5 @@
 theory Comma_CRT_Future_Head_Four
-  imports Comma_CRT_Future_Head_Five.Comma_CRT_Future_Head_Five
+  imports Comma_CRT_Future_Head_Zero_Five.Comma_CRT_Future_Head_Zero_Five
 begin
 
 text \<open>The north and zero heads retain their distinct physical controls

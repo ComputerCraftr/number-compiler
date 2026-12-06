@@ -244,6 +244,7 @@ def test_complete_crt_outputs_consume_all_physical_head_families(
         "Comma_CRT_Future_Head_North_Nine",
         "Comma_CRT_Future_Head_Upper_Zero",
         "Comma_CRT_Future_Head_Five",
+        "Comma_CRT_Future_Head_Zero_Five",
         "Comma_CRT_Future_Head_Four",
         "Comma_CRT_Future_Head_Seven",
         "Comma_CRT_Future_Head_North_Two",

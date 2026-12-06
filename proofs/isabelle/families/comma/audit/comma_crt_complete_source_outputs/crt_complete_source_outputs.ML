@@ -14,28 +14,12 @@ struct
           SOME arena => arena | NONE => error "Complete output scope needs the checked summary arena")
       val {summary=underlying,...} =
         Comma_CRT_Summary_Region_Consumer.functions control summary roots
-      val receipts = [
-        nth @{thms comma_crt_future_north_two_outcomes} 1,
-        @{thm Comma_CRT_Future_Head_Outcomes.comma_crt_future_head_outcome_named},
-        nth @{thms comma_crt_future_four_outcomes} 1,
-        nth @{thms comma_crt_future_five_outcomes} 1,
-        nth @{thms comma_crt_future_north_six_eight_outcomes} 1,
-        nth @{thms comma_crt_future_seven_outcomes} 1,
-        nth @{thms comma_crt_future_north_six_eight_outcomes} 3,
-        nth @{thms comma_crt_future_north_nine_outcome} 1,
-        nth @{thms comma_crt_future_zero_two_three_outcomes} 1,
-        nth @{thms comma_crt_future_zero_two_three_outcomes} 3,
-        nth @{thms comma_crt_future_four_outcomes} 3,
-        nth @{thms comma_crt_future_five_outcomes} 3,
-        nth @{thms comma_crt_future_zero_six_outcomes} 1,
-        nth @{thms comma_crt_future_seven_outcomes} 3,
-        nth @{thms comma_crt_future_upper_zero_outcomes} 1,
-        nth @{thms comma_crt_future_upper_zero_outcomes} 3]
+      fun receipt ({side,digit,...}: Head.head) =
+        #proof (Comma_CRT_Future_Head_Outcomes.require theory side digit)
+      val receipts = map receipt heads
       val head_controls = @{term comma_crt_checked_head_controls}
       val old = @{term comma_crt_source_output_reader} $ underlying $ head_controls
       val read_control = @{term comma_crt_source_control_reader} $ head_controls
-      val _ = if length heads = length receipts then ()
-        else error "Incomplete checked physical output inventory"
       val physical = Comma_CRT_Physical_Head_Readout.issue ctxt
         (map (fn ({side,digit,...}: Head.head) => (side,digit)) heads)
       fun target ((({side,digit,control}: Head.head),fact),source_fact) =
@@ -60,7 +44,8 @@ struct
         ((Binding.name "comma_crt_checked_head_output_rows",NoSyn),
          ((Binding.empty,[]),rows)) lthy
       val transform = Local_Theory.target_morphism defined
-      val registered = @{term comma_crt_registered_output} $ Morphism.term transform local_rows
+      val registered = @{term "comma_crt_registered_head_reader :: comma_crt_head_outputs \<Rightarrow> comma_boundary_kind \<Rightarrow> nat \<Rightarrow> comma_summary_clock \<Rightarrow>
+        (nat \<times> comma_decade_terminal) option"} $ Morphism.term transform local_rows
       val definition = Morphism.thm transform local_def
       val context = Local_Theory.target_of defined
       fun instantiate ctx pairs thm = Drule.infer_instantiate ctx
@@ -78,12 +63,13 @@ struct
           val (read_lhs,_) = HOLogic.dest_eq (HOLogic.dest_Trueprop (Thm.concl_of exact))
           val (read,_) = Term.dest_comb read_lhs
           val lookup = instantiate context [("rows",Morphism.term transform local_rows),
-            ("kind",kind),("digit",digit),("c",clock),("read",read)]
-            @{thm comma_crt_registered_output_on_row}
+            ("kind",kind),("digit",digit),("read",read)]
+            @{thm comma_crt_registered_head_reader_on_row}
           val table = context |> Simplifier.add_simps (definition :: @{thms map_of_Cons_code})
           val member = Goal.prove context [] [] (hd (Thm.prems_of lookup))
             (fn _ => SOLVED' (simp_tac table) 1)
-          val binding = @{thm trans} OF [lookup OF [member],exact]
+          val dispatch = lookup OF [member]
+          val binding = @{thm trans} OF [instantiate context [("c",clock)] dispatch,exact]
           val q = HOLogic.mk_prod (kind,HOLogic.mk_prod (digit,p))
           val validity = HOLogic.mk_Trueprop (@{term comma_boundary_valid} $ q)
           val at_source = instantiate context [("crt_phase",p)] physical
@@ -95,8 +81,8 @@ struct
               let val source = instantiate context [("summary",underlying),("q",q)]
                     @{thm comma_crt_source_head_projection} OF prems
               in resolve_tac context [rule OF [source,at_source,binding]] 1 end)
-        in proof end
-      val selected = map one targets
+        in (proof,dispatch) end
+      val (selected,dispatches) = split_list (map one targets)
       val projection = @{term comma_crt_projected_head_readout} $ underlying $
         read_control $ registered
       val q = Free ("q",@{typ comma_boundary_state})
@@ -110,6 +96,8 @@ struct
             (selected @ @{thms comma_boundary_valid_def})
           in resolve_tac context [cover OF prems] 1 THEN
             ALLGOALS (SOLVED' (SELECT_GOAL (auto_tac scalar))) end)
+    val (_,dispatched) = Local_Theory.note ((Binding.name "comma_crt_source_output_dispatch",[]),
+        dispatches) defined
     in #2 (Local_Theory.note ((Binding.name "comma_crt_complete_source_output_projection",[]),
-      [complete]) defined) end
+      [complete]) dispatched) end
 end

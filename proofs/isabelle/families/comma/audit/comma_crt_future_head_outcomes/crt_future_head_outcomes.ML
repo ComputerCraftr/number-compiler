@@ -12,6 +12,24 @@ struct
 
   fun side_name Source.North = "N" | side_name Source.Zero = "Z"
 
+  type checked_output = {graph: node Inttab.table, root: int, proof: thm}
+
+  structure Published = Theory_Data
+  (
+    type T = checked_output Symtab.table
+    val empty = Symtab.empty
+    fun merge (left,right) = Symtab.merge
+      (fn (a: checked_output,b: checked_output) =>
+        #root a = #root b andalso
+        Thm.eq_thm_prop (#proof a,#proof b)) (left,right)
+  )
+
+  fun head_key side digit = side_name side ^ Int.toString digit
+
+  fun require thy side digit =
+    (case Symtab.lookup (Published.get thy) (head_key side digit) of
+      SOME output => output | NONE => error "Missing checked Future head output arena")
+
   fun outcome_roots proposal (heads: Head.head list) demands =
     let
       val fields = (case proposal of Object value => value
@@ -152,5 +170,10 @@ struct
           val _ = Comma_Proof_Dependency_Audit.require_native_clean local_ctxt
             "Future head exact receiving outcome" [readout]
         in (proof,readout) end
-    in (map one head_roots,registered) end
+      val receipts = map one head_roots
+      fun bind ((({side,digit,...}: Head.head),root),(_,proof)) =
+        Symtab.update_new (head_key side digit,{graph=outputs,root=root,proof=proof}: checked_output)
+      val published = Local_Theory.background_theory
+        (Published.map (fold bind (head_roots ~~ receipts))) registered
+    in (receipts,published) end
 end
