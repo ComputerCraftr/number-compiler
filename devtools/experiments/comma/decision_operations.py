@@ -8,9 +8,9 @@ small CRT action graph past the command budget.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Hashable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Literal, Protocol, cast
+from typing import Literal, Protocol, TypeVar, cast
 
 from number_compiler.arithmetic.contracts.iterative_queries import defer_dependencies
 from number_compiler.arithmetic.functions.decision import MultiTerminalDecisionArena
@@ -20,6 +20,7 @@ _DecisionRecord = (
 )
 _ApplyState = tuple[int, ...]
 _ChooseState = tuple[int, tuple[tuple[object, int], ...]]
+_State = TypeVar("_State", bound=Hashable)
 
 
 class _CanonicalPartitionInterner(Protocol):
@@ -81,6 +82,26 @@ def _branch(
     raise AssertionError((node, ordered_level, value))
 
 
+def _finish_partition(
+    arena: MultiTerminalDecisionArena,
+    level: int,
+    state: _State,
+    children: tuple[_State, ...],
+    ready: bool,
+    stack: list[tuple[_State, bool]],
+    memo: dict[_State, int],
+) -> None:
+    """Schedule unresolved children or intern their ordered selector masks."""
+    if not ready:
+        defer_dependencies(stack, state, children, memo, lambda child: child)
+        return
+    by_child: dict[int, int] = {}
+    for value, child_state in enumerate(children):
+        child = memo[child_state]
+        by_child[child] = by_child.get(child, 0) | (1 << value)
+    memo[state] = _intern_partition(arena, level, by_child)
+
+
 def decision_apply(
     arena: MultiTerminalDecisionArena,
     roots: Sequence[ArenaRoot],
@@ -111,14 +132,7 @@ def decision_apply(
             tuple(_branch(arena, root, level, value) for root in state)
             for value in range(arena.domains[coordinate])
         )
-        if not ready:
-            defer_dependencies(stack, state, children, memo, lambda child: child)
-            continue
-        by_child: dict[int, int] = {}
-        for value, child_state in enumerate(children):
-            child = memo[child_state]
-            by_child[child] = by_child.get(child, 0) | (1 << value)
-        memo[state] = _intern_partition(arena, level, by_child)
+        _finish_partition(arena, level, state, children, ready, stack, memo)
     return arena_root(arena, memo[owned_roots])
 
 
@@ -207,14 +221,7 @@ def decision_choose(
             memo[state] = selected
             continue
         level, children = _split_choose_state(arena, state, alphabet_cache)
-        if not ready:
-            defer_dependencies(stack, state, children, memo, lambda child: child)
-            continue
-        by_child: dict[int, int] = {}
-        for value, child_state in enumerate(children):
-            child = memo[child_state]
-            by_child[child] = by_child.get(child, 0) | (1 << value)
-        memo[state] = _intern_partition(arena, level, by_child)
+        _finish_partition(arena, level, state, children, ready, stack, memo)
     return arena_root(arena, memo[start])
 
 
