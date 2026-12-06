@@ -50,7 +50,7 @@ struct
       val goal = HOLogic.mk_Trueprop (Envir.beta_norm (p $ clock))
     in Goal.prove ctxt ["crt_clock"] [premise] goal tactic end
 
-  fun compare ctxt masks output current receiving =
+  fun compare_counted reserve ctxt masks output current receiving =
     let
       val cache = Unsynchronized.ref Proofs.empty
       val shared = Unsynchronized.ref 0
@@ -71,7 +71,10 @@ struct
           val key = (#id left,(#id right,active))
           val fact = (case Proofs.lookup (!cache) key of
               SOME proved => (shared := !shared + 1; proved)
-            | NONE => let val proved = issue active left right in
+            | NONE => let
+                val _ = reserve ()
+                val proved = issue active left right
+                in
                 cache := Proofs.update_new (key,proved) (!cache);
                 proved
               end)
@@ -119,13 +122,17 @@ struct
       val proof = check masks current receiving
     in {proof=proof,issued=Proofs.size (!cache),reused= !shared} end
 
-  fun under_guard ctxt masks (current: reader) (receiving: reader) =
+  fun compare ctxt = compare_counted (K ()) ctxt
+
+  fun under_guard_counted reserve ctxt masks (current: reader) (receiving: reader) =
     if #kind (node current) = Summary andalso #kind (node receiving) = Summary andalso
         not (#receiving current) andalso #receiving receiving then
-      compare ctxt masks (fn value =>
+      compare_counted reserve ctxt masks (fn value =>
         @{term "map_option (\<lambda>(h,l :: comma_decade_terminal). (Suc h,l))"} $ value)
         current receiving
     else error "CRT successor comparison requires current and transported summaries"
+
+  fun under_guard ctxt = under_guard_counted (K ()) ctxt
 
   fun same_clock ctxt masks (current: reader) (successor: reader) =
     if #kind (node current) = Control andalso #kind (node successor) = Control andalso

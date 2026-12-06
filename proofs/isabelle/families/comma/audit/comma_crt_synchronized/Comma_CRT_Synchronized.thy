@@ -23,6 +23,12 @@ proof (rule comma_crt_summary_indexed_view_transport)
 qed
 
 
+lemma comma_crt_summary_indexed_view_control:
+  assumes "parent c = child c"
+  shows "comma_crt_summary_indexed_view parent current receiving c =
+    comma_crt_summary_indexed_view child current receiving c"
+  using assms by (simp add: comma_crt_summary_indexed_view_def)
+
 ML_file "crt_synchronized_check.ML"
 
 local_setup \<open>fn lthy =>
