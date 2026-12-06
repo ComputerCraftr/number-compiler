@@ -161,6 +161,11 @@ session Comma_Return_Engine in "audit/comma_return_engine" = Comma_Return_Induct
   sessions Comma_Fast_Control
   theories
     Comma_Return_Engine
+session Comma_Return_Receipt_Smoke in "audit/comma_return_receipt_smoke" = Comma_Return_Engine +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Semantic_Branch_N3
+  theories
+    Comma_Return_Receipt_Smoke
 session Comma_Source_Cycle_Return_Replacement in "audit/comma_source_cycle_return_replacement" = Comma_Ordered_Cycle_Path +
   options [document = false, quick_and_dirty = false]
   theories Comma_Source_Cycle_Return_Replacement

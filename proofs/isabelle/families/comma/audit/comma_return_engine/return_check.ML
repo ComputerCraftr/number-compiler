@@ -1,5 +1,6 @@
 structure Comma_Return_Check =
 struct
+  datatype boundary_receipt = Trace of thm | Semantic of thm
   (* The shared engine turns one admitted boundary into a checked macro and
      its complete ordered child list.  Both the selected return and local
      losing-branch certificates use this same arithmetic owner. *)
@@ -24,20 +25,8 @@ struct
         | NONE => false)
       fun phase_of q = @{term "snd :: nat * nat => nat"} $
         (@{term "snd :: comma_boundary_kind * (nat * nat) => nat * nat"} $ q)
-      fun boundary_key theorem =
+      fun checked_boundary q =
         let
-          val proposition = Thm.prop_of theorem
-          val _ = if Thm.nprems_of theorem = 0 andalso null (Thm.hyps_of theorem)
-              andalso null (Term.add_frees proposition [])
-              andalso null (Term.add_vars proposition [])
-            then () else error "Imported comma boundary trace is not a closed instance"
-          val (head,args) = Term.strip_comb (HOLogic.dest_Trueprop proposition)
-          val _ = if head = @{term comma_round_reaches} andalso length args = 3
-            then () else error "Imported comma boundary trace has the wrong theorem head"
-          val (initial,initial_args) = Term.strip_comb (nth args 1)
-          val _ = if initial = @{term comma_finite_initial} andalso length initial_args = 1
-            then () else error "Imported comma trace has no exact boundary source"
-          val q = hd initial_args
           val (kind,coordinates) = HOLogic.dest_prod q
           val (digit,phase) = HOLogic.dest_prod coordinates
           val a = number digit
@@ -46,26 +35,64 @@ struct
               andalso 2 <= a andalso a <= 9 andalso 0 <= r andalso r < 924
               andalso digit aconv nat a andalso phase aconv nat r
             then () else error "Imported comma boundary key is not canonical"
-          val _ = if hd args aconv phase_of q then ()
-            else error "Imported comma trace has a different source phase"
-          val (terminal,terminal_args) = Term.strip_comb (nth args 2)
-          val _ = if (terminal = @{term Comma_Fork_At} andalso length terminal_args=2)
-              orelse (terminal = @{term Comma_Landmine_At} andalso length terminal_args=1)
+        in () end
+      fun checked_outcome outcome =
+        let
+          val (terminal,args) = Term.strip_comb outcome
+          val _ = if (terminal = @{term Comma_Fork_At} andalso length args=2)
+              orelse (terminal = @{term Comma_Landmine_At} andalso length args=1)
             then () else error "Imported comma boundary trace has no complete outcome"
-          val _ = if List.all canonical_natural terminal_args then ()
+          val _ = if List.all canonical_natural args then ()
             else error "Imported comma boundary trace has a noncanonical outcome"
-        in q end
-      fun add_boundary theorem table =
-        let val q = boundary_key theorem
+        in () end
+      fun receipt_data receipt =
+        let
+          val theorem = (case receipt of Trace th => th | Semantic th => th)
+          val proposition = Thm.prop_of theorem
+          val _ = if Thm.nprems_of theorem = 0 andalso null (Thm.hyps_of theorem)
+              andalso null (Term.add_frees proposition [])
+              andalso null (Term.add_vars proposition [])
+            then () else error "Imported comma boundary trace is not a closed instance"
+          val (head,args) = Term.strip_comb (HOLogic.dest_Trueprop proposition)
+          val (q,outcome) = (case receipt of
+            Trace _ =>
+              let
+                val _ = if head = @{term comma_round_reaches} andalso length args = 3
+                  then () else error "Imported comma boundary trace has the wrong theorem head"
+                val (initial,initial_args) = Term.strip_comb (nth args 1)
+                val _ = if initial = @{term comma_finite_initial} andalso length initial_args = 1
+                  then () else error "Imported comma trace has no exact boundary source"
+                val q = hd initial_args
+                val _ = if hd args aconv phase_of q then ()
+                  else error "Imported comma trace has a different source phase"
+              in (q,nth args 2) end
+          | Semantic _ =>
+              if head = @{term comma_boundary_summary_semantics} andalso length args = 2
+              then (hd args,nth args 1)
+              else error "Imported comma boundary trace has the wrong semantic theorem head")
+          val _ = checked_boundary q
+          val _ = checked_outcome outcome
+        in (q,outcome,theorem) end
+      fun add_boundary receipt table =
+        let
+          val (q,outcome,theorem) = receipt_data receipt
+          val checked_theorem = certify theorem
+          val checked = (case receipt of Trace _ => Trace checked_theorem
+            | Semantic _ => Semantic checked_theorem)
         in case Termtab.lookup table q of
-          NONE => Termtab.update (q,certify theorem) table
+          NONE => Termtab.update (q,checked) table
         | SOME old =>
-            if Thm.prop_of old aconv Thm.prop_of theorem then table
-            else error "Conflicting checked outcomes for one comma boundary source"
+            let val (_,old_outcome,_) = receipt_data old
+            in if outcome aconv old_outcome then
+                (case checked of Semantic _ => Termtab.update (q,checked) table | Trace _ => table)
+              else error "Conflicting checked outcomes for one comma boundary source"
+            end
         end
       val boundaries = Unsynchronized.ref
-        (fold add_boundary (Named_Theorems.get ctxt
-          @{named_theorems comma_completed_boundary_traces}) Termtab.empty)
+        (fold (add_boundary o Semantic) (Named_Theorems.get ctxt
+          @{named_theorems comma_completed_boundary_semantics})
+          (fold (add_boundary o Trace) (Named_Theorems.get ctxt
+            @{named_theorems comma_completed_boundary_traces}) Termtab.empty))
       val boundary_retained = Unsynchronized.ref (Termtab.size (!boundaries))
       val boundary_hits = Unsynchronized.ref 0
       val boundary_retrievals = Unsynchronized.ref 0
@@ -144,17 +171,19 @@ struct
                     (@{term comma_round_reaches} $ phase_term $ initial_term $
                       nth args 2)) [raw]
                   val _ = if !boundary_retained < 14784 then
-                      (boundaries := add_boundary theorem (!boundaries);
+                      (boundaries := add_boundary (Trace theorem) (!boundaries);
                        boundary_retained := !boundary_retained + 1)
                     else ()
-                in theorem end)
-          val finite =
-            let val (_,args) = Term.strip_comb (HOLogic.dest_Trueprop (Thm.prop_of trace))
-            in nth args 2 end
+                in Trace theorem end)
+          val (_,finite,theorem) = receipt_data trace
           val outcome = as_round_outcome finite
           val valid = prove (HOLogic.mk_Trueprop (@{term comma_boundary_valid} $ q)) []
-          val defined = @{thm comma_round_reaches_macro(1)} OF [valid,trace]
-          val macro = @{thm comma_round_reaches_macro(2)} OF [valid,trace]
+          val (defined,macro) = (case trace of
+              Trace _ => (@{thm comma_round_reaches_macro(1)} OF [valid,theorem],
+                          @{thm comma_round_reaches_macro(2)} OF [valid,theorem])
+            | Semantic _ =>
+                (@{thm comma_source_boundary_receipt(1)} OF [theorem],
+                 @{thm comma_source_boundary_receipt(2)} OF [theorem]))
           val _ = if is_some cached then boundary_hits := !boundary_hits + 1 else ()
         in {valid=valid, trace=trace, defined=defined, macro=macro,
             outcome=outcome, finite_outcome=finite, phase=phase} end
@@ -170,7 +199,8 @@ struct
       {boundary=boundary, prove=prove, arithmetic=arithmetic, certify=certify,
        eq=eq, report=report,
        boundary_work=fn () => (!boundary_hits,!boundary_misses,!round_evaluations),
-       boundary_traces=fn () => map #2 (Termtab.dest (!boundaries))}
+       boundary_traces=fn () => map_filter (fn (_,Trace th) => SOME th | _ => NONE)
+         (Termtab.dest (!boundaries))}
     end
 
 end
