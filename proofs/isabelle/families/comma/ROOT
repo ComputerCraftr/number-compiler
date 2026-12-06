@@ -196,6 +196,7 @@ session Comma_Return_Instance in "audit/comma_return_instance" = Comma_Return_En
     Comma_Return_Instance
 session Comma_Fast_Totality in "audit/comma_fast_totality_full" = Comma_Fast_Rank_Check +
   options [document = false, quick_and_dirty = false]
+  sessions Comma_Semantic_Rank_Bridge
   theories
     Comma_Fast_Totality
 session Comma_Future_Rank_Data in "audit/comma_future_rank_data" = Comma_Arithmetic +
@@ -303,9 +304,11 @@ session Comma_Run_Moore in "audit/comma_run_moore" = Comma_Future_Structural_Che
     Comma_Run_Moore
 session Comma_Fast_Decade_Rank in "audit/comma_fast_rank" = Comma_Decade_Residual_Core +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Total_Macro
   theories
     Comma_Fast_Decade_Rank
+session Comma_Semantic_Rank_Bridge in "audit/comma_semantic_rank_bridge" = Comma_Semantic_Total_Macro +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Semantic_Rank_Bridge
 session Comma_Fast_Rank_Check in "audit/comma_fast_rank_check" = Comma_Fast_Decade_Rank +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Decade_Rank_Data

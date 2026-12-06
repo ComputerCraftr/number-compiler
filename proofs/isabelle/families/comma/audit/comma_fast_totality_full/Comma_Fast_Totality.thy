@@ -1,5 +1,6 @@
 theory Comma_Fast_Totality
   imports Comma_Fast_Rank_Check.Comma_Fast_Rank_Check
+    Comma_Semantic_Rank_Bridge.Comma_Semantic_Rank_Bridge
 begin
 
 text \<open>The release computation checks one actual decade successor and
@@ -52,16 +53,16 @@ theorem comma_decade_totality:
   using comma_fast_decade_bounded_rank_range_totality
     [OF comma_decade_bounded_rank_candidate_checked assms] by auto
 
-theorem comma_boundary_macro_defined:
+theorem comma_boundary_semantic_macro_defined:
   assumes "comma_boundary_valid q"
-  shows "comma_macro_defined q"
-  by (rule comma_boundary_macro_exists_from_checked_rank
+  shows "comma_semantic_macro_defined q"
+  by (rule comma_semantic_boundary_macro_exists_from_rank
     [OF comma_decade_rank_candidate_checked assms])
 
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
     @{thms comma_decade_bounded_rank_candidate_checked comma_decade_rank_candidate_checked
-      comma_decade_totality comma_boundary_macro_defined}) then ()
+      comma_decade_totality comma_boundary_semantic_macro_defined}) then ()
     else error "Concrete fast totality depends on an oracle";
 \<close>
 end

@@ -66,3 +66,14 @@ def test_period_inherits_checked_return_instead_of_replaying_imported_setup(
     assert branch.isdisjoint(
         {"Comma_Return_Engine", "Comma_Return_Induction", "Comma_Branch_Induction"}
     )
+
+
+@pytest.mark.validation
+def test_checked_rank_issues_semantic_boundary_without_fuel_sessions(
+    repository_proof_graph: RepositoryProofGraph,
+) -> None:
+    sessions = repository_proof_graph.sessions
+    for target in ("Comma_Semantic_Rank_Bridge", "Comma_Fast_Totality"):
+        ancestors = session_ancestors(sessions, target)
+        assert "Comma_Semantic_Total_Macro" in ancestors
+        assert ancestors.isdisjoint({"Comma_Total_Macro", "Comma_Cylinder"})

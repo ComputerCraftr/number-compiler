@@ -1,6 +1,5 @@
 theory Comma_Fast_Decade_Rank
   imports Comma_Decade_Residual_Core.Comma_Decade_Residual_Core
-    Comma_Total_Macro.Comma_Total_Macro
 begin
 
 text \<open>Candidate ranks and terminal labels are untrusted data. Each row
@@ -155,31 +154,9 @@ proof -
   show ?thesis by (rule comma_fast_decade_rank_check_sound[OF fast_check])
 qed
 
-corollary comma_boundary_macro_exists_from_checked_rank:
-  assumes checked: "comma_decade_rank_check rank"
-    and valid: "comma_boundary_valid q"
-  shows "comma_macro_defined q"
-  by (rule comma_boundary_macro_exists[OF _ valid])
-    (use comma_decade_checked_rank_totality[OF checked] in blast)
-
-corollary comma_total_macro_from_checked_rank:
-  assumes "comma_decade_rank_check rank" "comma_boundary_valid q"
-  shows "\<exists>fuel. comma_finite_macro fuel q=Some (comma_total_macro q)"
-  by (rule comma_total_macro_correct[OF comma_boundary_macro_exists_from_checked_rank[OF assms]])
-
-corollary comma_total_weighted_macro_from_checked_rank:
-  assumes "comma_decade_rank_check rank" "comma_boundary_valid q"
-    "5\<le>p" "p mod 924=snd (snd q)"
-  shows "\<exists>fuel. comma_finite_weighted_macro fuel p q=
-    Some (comma_total_weighted_macro p q)"
-  by (rule comma_total_weighted_macro_correct[OF comma_macro_defined_weighted
-    [OF comma_boundary_macro_exists_from_checked_rank[OF assms(1,2)] assms(3,4)]])
-
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
-    @{thms comma_boundary_macro_exists_from_checked_rank
-      comma_total_macro_from_checked_rank comma_total_weighted_macro_from_checked_rank
-      comma_fast_decade_rank_check_correct comma_fast_decade_checked_rank_totality
+    @{thms comma_fast_decade_rank_check_correct comma_fast_decade_checked_rank_totality
       comma_fast_decade_bounded_rank_range_sound comma_fast_decade_bounded_rank_range_totality
       comma_decade_summary_checked_rank comma_residual_classifier_rank
       comma_decade_checked_rank_residual comma_decade_checked_rank_B32})
