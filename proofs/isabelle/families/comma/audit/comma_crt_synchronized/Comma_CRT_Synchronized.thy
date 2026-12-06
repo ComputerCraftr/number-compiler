@@ -44,6 +44,17 @@ lemma comma_crt_summary_indexed_view_cross:
   using assms by (simp add: comma_crt_summary_indexed_view_def)
 
 ML_file "crt_synchronized_check.ML"
+ML_file "crt_published_reader_smoke.ML"
+
+local_setup \<open>fn lthy =>
+  let val (proofs,scope) = Comma_CRT_Published_Reader_Smoke.check lthy
+  in #2 (Local_Theory.note ((Binding.name "comma_crt_published_reader_smoke", []), proofs) scope) end
+\<close>
+
+ML \<open>
+  val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
+    "published bounded CRT readers" @{thms comma_crt_published_reader_smoke};
+\<close>
 
 local_setup \<open>fn lthy =>
   let

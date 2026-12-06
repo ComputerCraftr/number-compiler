@@ -68,7 +68,7 @@ struct
         let val scalar = context |> Simplifier.add_simps
           @{thms list.set insert_iff empty_iff fst_conv snd_conv nth_Cons' Let_def}
         in
-          Local_Defs.unfold0_tac context (the_list (#definition parent)) THEN
+          Local_Defs.unfold0_tac context (map Lazy.force (the_list (#definition parent))) THEN
           resolve_tac context [introduce] 1 THEN
           resolve_tac context [lane_rule] 1 THEN
           resolve_tac context prems 1 THEN

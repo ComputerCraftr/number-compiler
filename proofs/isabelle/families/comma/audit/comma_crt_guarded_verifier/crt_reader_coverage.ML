@@ -59,7 +59,7 @@ struct
                           resolve_tac context @{thms conjI} 1 THEN
                           resolve_tac context [child OF prems] 1 THEN finish rest
                   in
-                    Local_Defs.unfold0_tac context (the_list (#definition node)) THEN
+                    Local_Defs.unfold0_tac context (map Lazy.force (the_list (#definition node))) THEN
                     resolve_tac context [rule] 1 THEN resolve_tac context prems 1 THEN
                     SOLVED' (simp_tac scalar) 1 THEN
                     SOLVED' (SELECT_GOAL (auto_tac scalar)) 1 THEN

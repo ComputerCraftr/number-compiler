@@ -105,12 +105,36 @@ proof (rule comma_crt_summary_indexed_view_sound[OF view])
     using summary[OF y advanced] by (cases "summaries y (comma_summary_clock_next c)") simp_all
 qed
 
+
+text \<open>The physical source premise and recurrence view must use the same
+published control reader. Coverage is still required for the current and
+all potentially selected receiving summaries.\<close>
+
+lemma comma_crt_summary_source_view_covered:
+  assumes view: "comma_crt_summary_indexed_view (controls x) (summaries x) summaries c"
+    and clock: "comma_summary_clock_admitted c"
+    and representative: "x \<in> set comma_offset_representatives"
+    and source: "controls x c = Some (physical c x)"
+    and summary: "\<And>y q. y \<in> set comma_offset_representatives \<Longrightarrow>
+      comma_summary_clock_admitted q \<Longrightarrow> summaries y q \<noteq> None"
+  shows "comma_summary_graph_step physical (\<lambda>q y. the (summaries y q)) c x"
+proof (rule comma_crt_summary_indexed_view_sound[OF view source])
+  show "summaries x c = Some (the (summaries x c))"
+    using summary[OF representative clock] by (cases "summaries x c") simp_all
+  fix y assume y: "y \<in> set comma_offset_representatives"
+  have advanced: "comma_summary_clock_admitted (comma_summary_clock_next c)"
+    by (simp add: comma_summary_clock_admitted_def comma_summary_clock_next_def)
+  show "summaries y (comma_summary_clock_next c) =
+      Some (the (summaries y (comma_summary_clock_next c)))"
+    using summary[OF y advanced] by (cases "summaries y (comma_summary_clock_next c)") simp_all
+qed
+
 ML \<open>
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "CRT current and receiving summary views"
     @{thms comma_crt_summary_step_view_sound comma_crt_summary_step_view_cross
       comma_crt_summary_indexed_view_transport comma_crt_summary_indexed_view_sound
-      comma_crt_summary_indexed_view_covered};
+      comma_crt_summary_indexed_view_covered comma_crt_summary_source_view_covered};
 \<close>
 
 end
