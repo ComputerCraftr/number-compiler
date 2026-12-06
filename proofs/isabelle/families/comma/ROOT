@@ -811,6 +811,10 @@ session Comma_CRT_Class_Zero_Isolate in "audit/comma_crt_class_zero_isolate" = C
   sessions Comma_Future_Class_Receiver
   theories Comma_CRT_Class_Zero_Isolate
 
+session Comma_CRT_Indexed_Future_Payloads in "audit/comma_crt_indexed_future_payloads" = Comma_CRT_Class_Zero_Isolate +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Indexed_Future_Payloads
+
 session Comma_Symbolic_Future_Certificate in "audit/comma_symbolic_future_certificate" = Comma_Symbolic_Future_Graph +
   options [document = false, quick_and_dirty = false]
   theories Comma_Symbolic_Future_Certificate

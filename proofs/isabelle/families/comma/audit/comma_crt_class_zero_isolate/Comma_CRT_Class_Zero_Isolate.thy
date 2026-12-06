@@ -70,55 +70,6 @@ proof -
     using row_zero row_one by auto
 qed
 
-lemma comma_crt_indexed_map_of:
-  "map_of (map (\<lambda>i. (i,value i)) xs) q =
-    (if q \<in> set xs then Some (value q) else None)"
-proof (induction xs)
-  case Nil
-  then show ?case by simp
-next
-  case (Cons i xs)
-  then show ?case by (cases "i=q") auto
-qed
-
-lemma comma_crt_indexed_class_lookup:
-  assumes key: "\<And>i. i < bound \<Longrightarrow>
-      comma_future_class_key (row_at i) = i"
-  shows "comma_future_class_lookup (map row_at [0..<bound]) q =
-    (if q < bound then Some (comma_future_class_live (row_at q),
-      comma_future_class_slots (row_at q)) else None)"
-proof -
-  have pairs:
-    "map (\<lambda>row. (comma_future_class_key row,
-        (comma_future_class_live row, comma_future_class_slots row)))
-      (map row_at [0..<bound]) =
-     map (\<lambda>i. (i, (comma_future_class_live (row_at i),
-        comma_future_class_slots (row_at i)))) [0..<bound]"
-  proof -
-    have "map (\<lambda>row. (comma_future_class_key row,
-        (comma_future_class_live row, comma_future_class_slots row)))
-        (map row_at [0..<bound]) =
-      map (\<lambda>i. (comma_future_class_key (row_at i),
-        (comma_future_class_live (row_at i), comma_future_class_slots (row_at i))))
-        [0..<bound]"
-      by (simp only: map_map comp_def)
-    also have "... = map (\<lambda>i. (i,
-        (comma_future_class_live (row_at i), comma_future_class_slots (row_at i))))
-        [0..<bound]"
-    proof (rule map_cong[OF refl])
-      fix i assume "i \<in> set [0..<bound]"
-      then show "(comma_future_class_key (row_at i),
-          (comma_future_class_live (row_at i), comma_future_class_slots (row_at i))) =
-        (i, (comma_future_class_live (row_at i), comma_future_class_slots (row_at i)))"
-        using key by auto
-    qed
-    finally show ?thesis .
-  qed
-  show ?thesis
-    unfolding comma_future_class_lookup_def pairs
-    by (simp add: comma_crt_indexed_map_of)
-qed
-
 definition comma_crt_n2_head_gate where
   "comma_crt_n2_head_gate read kind digit c =
     (if kind = Comma_N \<and> digit = 2 then read c else None)"

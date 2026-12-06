@@ -21,6 +21,196 @@ definition comma_future_labeled_output_lookup ::
   "comma_future_labeled_output_lookup rows cid =
     map_of (map (\<lambda>(row,label). (comma_future_class_key row,label)) rows) cid"
 
+text \<open>The dense proposal array stores only the complete output label and
+the live bit with its ordered N/Z slots. The requested index supplies the
+graph key at the read boundary; the production reader therefore needs only
+the checked index and one payload lookup.\<close>
+
+type_synonym comma_future_indexed_action_payload =
+  "(nat \<times> comma_decade_terminal) \<times> (bool \<times> (nat option \<times> nat option))"
+
+definition comma_future_indexed_action_row ::
+    "nat \<Rightarrow> comma_future_indexed_action_payload \<Rightarrow>
+      nat comma_future_labeled_class_row" where
+  "comma_future_indexed_action_row cid payload =
+    (\<lparr>comma_future_class_key = cid,
+      comma_future_class_live = fst (snd payload),
+      comma_future_class_slots = snd (snd payload)\<rparr>, fst payload)"
+
+definition comma_future_indexed_action_lookup ::
+    "comma_future_indexed_action_payload list \<Rightarrow> nat \<Rightarrow>
+      nat comma_future_labeled_class_row option" where
+  "comma_future_indexed_action_lookup payloads cid =
+    (if cid < length payloads then
+      Some (comma_future_indexed_action_row cid (payloads ! cid))
+    else None)"
+
+definition comma_future_indexed_action_rows ::
+    "comma_future_indexed_action_payload list \<Rightarrow>
+      nat comma_future_labeled_class_row list" where
+  "comma_future_indexed_action_rows payloads =
+    map (\<lambda>cid. comma_future_indexed_action_row cid (payloads ! cid))
+      [0..<length payloads]"
+
+lemma comma_future_indexed_action_lookup_in_range:
+  assumes bound: "cid < length payloads"
+  shows "comma_future_indexed_action_lookup payloads cid =
+    Some (comma_future_indexed_action_row cid (payloads ! cid))"
+  using bound by (simp add: comma_future_indexed_action_lookup_def)
+
+lemma comma_future_indexed_action_lookup_out_of_range:
+  assumes bound: "length payloads \<le> cid"
+  shows "comma_future_indexed_action_lookup payloads cid = None"
+  using bound by (simp add: comma_future_indexed_action_lookup_def)
+
+lemma comma_future_indexed_action_lookup_binding:
+  assumes lookup: "comma_future_indexed_action_lookup payloads cid = Some (class_row,label)"
+  shows "cid < length payloads \<and>
+    comma_future_class_key class_row = cid \<and>
+    (label, (comma_future_class_live class_row,
+      comma_future_class_slots class_row)) = payloads ! cid"
+  using lookup by (auto simp: comma_future_indexed_action_lookup_def
+    comma_future_indexed_action_row_def split: if_splits)
+
+lemma comma_crt_indexed_map_of:
+  "map_of (map (\<lambda>i. (i,value i)) xs) q =
+    (if q \<in> set xs then Some (value q) else None)"
+proof (induction xs)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons i xs)
+  then show ?case by (cases "i=q") auto
+qed
+
+lemma comma_crt_indexed_class_lookup:
+  assumes key: "\<And>i. i < bound \<Longrightarrow>
+      comma_future_class_key (row_at i) = i"
+  shows "comma_future_class_lookup (map row_at [0..<bound]) q =
+    (if q < bound then Some (comma_future_class_live (row_at q),
+      comma_future_class_slots (row_at q)) else None)"
+proof -
+  have pairs:
+    "map (\<lambda>row. (comma_future_class_key row,
+        (comma_future_class_live row, comma_future_class_slots row)))
+      (map row_at [0..<bound]) =
+     map (\<lambda>i. (i, (comma_future_class_live (row_at i),
+        comma_future_class_slots (row_at i)))) [0..<bound]"
+  proof -
+    have "map (\<lambda>row. (comma_future_class_key row,
+        (comma_future_class_live row, comma_future_class_slots row)))
+        (map row_at [0..<bound]) =
+      map (\<lambda>i. (comma_future_class_key (row_at i),
+        (comma_future_class_live (row_at i), comma_future_class_slots (row_at i))))
+        [0..<bound]"
+      by (simp only: map_map comp_def)
+    also have "... = map (\<lambda>i. (i,
+        (comma_future_class_live (row_at i), comma_future_class_slots (row_at i))))
+        [0..<bound]"
+    proof (rule map_cong[OF refl])
+      fix i assume "i \<in> set [0..<bound]"
+      then show "(comma_future_class_key (row_at i),
+          (comma_future_class_live (row_at i), comma_future_class_slots (row_at i))) =
+        (i, (comma_future_class_live (row_at i), comma_future_class_slots (row_at i)))"
+        using key by auto
+    qed
+    finally show ?thesis .
+  qed
+  show ?thesis
+    unfolding comma_future_class_lookup_def pairs
+    by (simp add: comma_crt_indexed_map_of)
+qed
+
+lemma comma_crt_indexed_labeled_output_lookup:
+  "comma_future_labeled_output_lookup (comma_future_indexed_action_rows payloads) cid =
+    (if cid < length payloads then Some (fst (payloads ! cid)) else None)"
+proof -
+  have pairs:
+    "map (\<lambda>(row,label). (comma_future_class_key row,label))
+      (comma_future_indexed_action_rows payloads) =
+     map (\<lambda>i. (i, fst (payloads ! i))) [0..<length payloads]"
+    by (simp add: comma_future_indexed_action_rows_def
+      comma_future_indexed_action_row_def)
+  show ?thesis
+    unfolding comma_future_labeled_output_lookup_def pairs
+    by (simp add: comma_crt_indexed_map_of)
+qed
+
+lemma comma_crt_indexed_action_class_lookup:
+  "comma_future_class_lookup
+      (comma_future_labeled_graph_rows (comma_future_indexed_action_rows payloads)) cid =
+    (if cid < length payloads then
+      Some (fst (snd (payloads ! cid)), snd (snd (payloads ! cid))) else None)"
+proof -
+  let ?row_at = "\<lambda>i. fst (comma_future_indexed_action_row i (payloads ! i))"
+  have key: "\<And>i. i < length payloads \<Longrightarrow>
+      comma_future_class_key (?row_at i) = i"
+    by (simp add: comma_future_indexed_action_row_def)
+  have lookup:
+    "comma_future_class_lookup (map ?row_at [0..<length payloads]) cid =
+      (if cid < length payloads then
+        Some (comma_future_class_live (?row_at cid),
+          comma_future_class_slots (?row_at cid)) else None)"
+    by (rule comma_crt_indexed_class_lookup[OF key])
+  have graph_rows:
+    "comma_future_labeled_graph_rows (comma_future_indexed_action_rows payloads) =
+      map ?row_at [0..<length payloads]"
+  proof -
+    have fused:
+      "map fst (map (\<lambda>i. comma_future_indexed_action_row i (payloads ! i))
+          [0..<length payloads]) =
+        map (fst \<circ> (\<lambda>i. comma_future_indexed_action_row i (payloads ! i)))
+          [0..<length payloads]"
+      by (rule map_map)
+    also have "... = map ?row_at [0..<length payloads]"
+    proof (rule map_cong[OF refl])
+      fix i assume "i \<in> set [0..<length payloads]"
+      show "(fst \<circ> (\<lambda>i. comma_future_indexed_action_row i (payloads ! i))) i =
+          ?row_at i"
+        by (simp only: comp_def)
+    qed
+    finally show ?thesis
+      by (simp only: comma_future_labeled_graph_rows_def
+        comma_future_indexed_action_rows_def)
+  qed
+  show ?thesis
+    using lookup graph_rows
+    by (simp add: comma_future_indexed_action_row_def)
+qed
+
+lemma comma_future_indexed_action_lookup_receivers:
+  assumes lookup:
+    "comma_future_indexed_action_lookup payloads cid = Some (class_row,label)"
+  shows "comma_future_labeled_output_lookup
+      (comma_future_indexed_action_rows payloads) cid = Some label"
+    and "comma_future_class_lookup
+      (comma_future_labeled_graph_rows (comma_future_indexed_action_rows payloads)) cid =
+      Some (comma_future_class_live class_row, comma_future_class_slots class_row)"
+proof -
+  have binding: "cid < length payloads \<and>
+      comma_future_class_key class_row = cid \<and>
+      (label, (comma_future_class_live class_row,
+        comma_future_class_slots class_row)) = payloads ! cid"
+    by (rule comma_future_indexed_action_lookup_binding[OF lookup])
+  have bound: "cid < length payloads" using binding by blast
+  have payload: "(label, (comma_future_class_live class_row,
+      comma_future_class_slots class_row)) = payloads ! cid"
+    using binding by blast
+  have payload_at: "payloads ! cid =
+      (label, (comma_future_class_live class_row,
+        comma_future_class_slots class_row))"
+    using payload by (rule sym)
+  show "comma_future_labeled_output_lookup
+      (comma_future_indexed_action_rows payloads) cid = Some label"
+    using comma_crt_indexed_labeled_output_lookup[of payloads cid] bound payload_at
+    by simp
+  show "comma_future_class_lookup
+      (comma_future_labeled_graph_rows (comma_future_indexed_action_rows payloads)) cid =
+      Some (comma_future_class_live class_row, comma_future_class_slots class_row)"
+    using comma_crt_indexed_action_class_lookup[of payloads cid] bound payload_at
+    by simp
+qed
+
 definition comma_future_reader_class_at ::
     "(comma_boundary_kind \<Rightarrow> nat \<Rightarrow> comma_summary_clock \<Rightarrow> 'a option) \<Rightarrow>
       comma_boundary_state \<Rightarrow> 'a option" where
@@ -201,8 +391,10 @@ proof -
 qed
 
 ML \<open>
-  val checked = @{thms comma_future_labeled_output_in_graph
-    comma_crt_projected_head_class_action};
+  val checked = @{thms comma_crt_indexed_map_of comma_crt_indexed_class_lookup
+    comma_crt_indexed_labeled_output_lookup comma_crt_indexed_action_class_lookup
+    comma_future_indexed_action_lookup_binding comma_future_indexed_action_lookup_receivers
+    comma_future_labeled_output_in_graph comma_crt_projected_head_class_action};
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context}
     "projected full-label ordered Future receiver" (Comma_Proof_Dependency_Audit.fuel_forest_paths @
       Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
