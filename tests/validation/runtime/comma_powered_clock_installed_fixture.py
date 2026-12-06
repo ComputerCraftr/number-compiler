@@ -11,7 +11,7 @@ import hashlib
 import json
 import os
 import sys
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import ExitStack, redirect_stderr, redirect_stdout
 from fractions import Fraction
 from io import StringIO
 from time import perf_counter_ns
@@ -171,26 +171,26 @@ def _comma_metrics(packet: dict[str, object]) -> dict[str, object]:
     return dict(comma)
 
 
-def _same_owner_value(index: int, expected: str, *, native: bool) -> dict[str, int]:
+def _same_owner_value(
+    index: int, expected: str, *, powered: bool, native: bool
+) -> dict[str, int]:
     clear_process_cache()
-    with (
-        patch.dict(os.environ, {"NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX": "1"}),
-        patch.object(
-            weighted_index_locator,
-            "build_weighted_clock",
-            side_effect=AssertionError("legacy weighted-clock builder"),
-        ),
-        patch.object(
-            indexed_source_cycle,
-            "source20_cycle_cut_from_blocks",
-            side_effect=AssertionError("legacy source-clock visitor"),
-        ),
-        patch.object(
-            rankfree_query_owner,
-            "read_legacy_clock",
-            side_effect=AssertionError("legacy clock observer"),
-        ),
-    ):
+    with ExitStack() as stack:
+        stack.enter_context(
+            patch.dict(
+                os.environ,
+                {"NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX": "1" if powered else "0"},
+            )
+        )
+        if powered:
+            for module, name in (
+                (weighted_index_locator, "build_weighted_clock"),
+                (indexed_source_cycle, "source20_cycle_cut_from_blocks"),
+                (rankfree_query_owner, "read_legacy_clock"),
+            ):
+                stack.enter_context(
+                    patch.object(module, name, side_effect=AssertionError(name))
+                )
         started = perf_counter_ns()
         owner = rankfree_query_owner.RankFreeCommaTerm(index, shared_cache=False)
         initialized = perf_counter_ns()
@@ -212,9 +212,12 @@ def _same_owner_value(index: int, expected: str, *, native: bool) -> dict[str, i
                 if owner.ledger.counters.get(key, 0) != counters.get(key, 0):
                     raise AssertionError(f"same-owner value reacquired {key}")
             rounds = counters.get("comma_index_round_decodes", 0)
-            if rounds > 1 or counters.get("comma_crt_selected_phases", 0) < 1:
+            if powered and (
+                rounds > 1 or counters.get("comma_crt_selected_phases", 0) < 1
+            ):
                 raise AssertionError("same-owner value did not use the bounded clock")
-            if (counters.get("comma_weighted_native_arcs", 0) > 0) != native:
+            arcs = counters.get("comma_weighted_native_arcs", 0)
+            if powered and (arcs > 0) != native:
                 raise AssertionError(
                     "same-owner value selected the wrong native backend"
                 )
@@ -224,7 +227,7 @@ def _same_owner_value(index: int, expected: str, *, native: bool) -> dict[str, i
                 "warm_with_render_ns": warm_done - cold_done,
                 "source_work": counters.get("comma_work", 0),
                 "round_decodes": rounds,
-                "native_arcs": counters.get("comma_weighted_native_arcs", 0),
+                "native_arcs": arcs,
             }
         finally:
             owner.close()
@@ -322,11 +325,13 @@ def _run_value_checks(first_wrap: int, *, native: bool) -> dict[str, object]:
         clear_process_cache()
         _assert_contracted_value(index, expected, native=native)
 
-    timings = _same_owner_value(10**900, large_expected, native=native)
+    baseline = _same_owner_value(10**900, large_expected, powered=False, native=native)
+    candidate = _same_owner_value(10**900, large_expected, powered=True, native=native)
     return {
         "poisoned_value_count": len(value_indices),
         "weighted_arc_backend": "native" if native else "pure",
-        "same_owner": timings,
+        "same_owner_baseline": baseline,
+        "same_owner_candidate": candidate,
     }
 
 
