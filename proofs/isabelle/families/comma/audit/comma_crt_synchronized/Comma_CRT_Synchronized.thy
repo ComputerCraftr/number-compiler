@@ -29,9 +29,12 @@ local_setup \<open>fn lthy =>
   let
     val ctxt = Local_Theory.target_of lthy
     val proofs = Comma_CRT_Synchronized_Replay.smoke ctxt
-    val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
-      "bounded synchronized CRT recurrence" proofs
   in #2 (Local_Theory.note ((Binding.name "comma_crt_synchronized_smoke", []), proofs) lthy) end
+\<close>
+
+ML \<open>
+  val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
+    "bounded synchronized CRT recurrence" @{thms comma_crt_synchronized_smoke};
 \<close>
 
 end
