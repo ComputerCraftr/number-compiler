@@ -938,3 +938,7 @@ session Comma_Future_Dead_1905 in "audit/comma_future_dead_1905" = Comma_Future_
 session Comma_CRT_Future_Head_Five in "audit/comma_crt_future_head_five" = Comma_CRT_Future_Head_Upper_Zero +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Future_Head_Five
+
+session Comma_CRT_N3_Crossed_Output in "audit/comma_crt_n3_crossed_output" = Comma_CRT_Future_Head_Outcomes +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_N3_Crossed_Output
