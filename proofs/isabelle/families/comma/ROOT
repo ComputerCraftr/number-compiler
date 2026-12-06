@@ -950,3 +950,8 @@ session Comma_CRT_Future_Head_Four in "audit/comma_crt_future_head_four" = Comma
 session Comma_CRT_Future_Head_Seven in "audit/comma_crt_future_head_seven" = Comma_CRT_Future_Head_Five +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Future_Head_Seven
+
+session Comma_CRT_N3_Crossed_Row in "audit/comma_crt_n3_crossed_row" = Comma_CRT_N3_Crossed_Output +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_N3_Row_Join Comma_Future_Dead_1905
+  theories Comma_CRT_N3_Crossed_Row

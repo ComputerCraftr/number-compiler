@@ -2,6 +2,40 @@
    clocks. Numeric labels identify rows only after both sides have proofs. *)
 structure Comma_CRT_N3_Row_Join =
 struct
+  val nat = HOLogic.mk_number @{typ nat}
+  fun equality fact = HOLogic.dest_eq (HOLogic.dest_Trueprop (Thm.concl_of fact))
+  fun reader fact = fst (Term.dest_comb (fst (equality fact)))
+  fun selected fact =
+    (case Term.strip_comb (snd (equality fact)) of
+      (Const (name,_),[value]) =>
+        if name = @{const_name Some} andalso fastype_of value = @{typ nat} then value
+        else error "N3 class selector lacks an exact natural result"
+    | _ => error "N3 class selector returned no checked class")
+  fun row_term fact =
+    let val (lhs,_) = equality fact
+      val (head,args) = Term.strip_comb lhs
+      val _ = if head = @{term "comma_future_labeled_output_lookup ::
+        nat comma_future_labeled_class_row list \<Rightarrow> nat \<Rightarrow>
+          (nat \<times> comma_decade_terminal) option"} andalso length args = 2
+        then () else error "N3 class output fact has wrong shape"
+    in hd args end
+
+  fun define_class_reader name digit (parent,north,zero) lthy =
+    let
+      val body = @{term "(\<lambda>fork parent north zero kind digit clock.
+        if kind = Comma_N \<and> digit = 3 then parent clock
+        else if kind = Comma_N \<and> digit = fork then north clock
+        else if kind = Comma_Z \<and> digit = fork then zero clock else None) ::
+          nat \<Rightarrow> (comma_summary_clock \<Rightarrow> nat option) \<Rightarrow>
+          (comma_summary_clock \<Rightarrow> nat option) \<Rightarrow>
+          (comma_summary_clock \<Rightarrow> nat option) \<Rightarrow>
+          comma_boundary_kind \<Rightarrow> nat \<Rightarrow> comma_summary_clock \<Rightarrow> nat option"}
+        $ nat digit $ parent $ north $ zero |> Envir.beta_norm
+      val ((local_reader,(_,local_definition)),updated) = Local_Theory.define
+        ((Binding.name name,NoSyn),((Binding.empty,[]),body)) lthy
+      val target = Local_Theory.target_morphism updated
+    in (Morphism.term target local_reader,Morphism.thm target local_definition,updated) end
+
   fun issue lthy =
     let
       val ctxt = Local_Theory.target_of lthy
@@ -10,8 +44,6 @@ struct
       val row8 = @{thms comma_future_dead_scoped_8}
       val _ = if length physical = 8 andalso length row39 = 3 andalso length row8 = 3
         then () else error "N3 row join requires the complete ordered receipts"
-      fun equality fact = HOLogic.dest_eq (HOLogic.dest_Trueprop (Thm.concl_of fact))
-      fun reader fact = fst (Term.dest_comb (fst (equality fact)))
       val p3 = reader (nth physical 1)
       val p5 = reader (nth physical 2)
       val z5 = reader (nth physical 3)
@@ -19,36 +51,14 @@ struct
           p5 aconv reader (nth physical 6) andalso z5 aconv reader (nth physical 7)
         then () else error "N3 phases use different selector readers"
       val source = @{term "comma_crt_checked_head_controls"}
-      val class_body = @{term "(\<lambda>n3 n5 z5 kind digit clock.
-        if kind = Comma_N \<and> digit = 3 then n3 clock
-        else if kind = Comma_N \<and> digit = 5 then n5 clock
-        else if kind = Comma_Z \<and> digit = 5 then z5 clock else None) ::
-          (comma_summary_clock \<Rightarrow> nat option) \<Rightarrow>
-          (comma_summary_clock \<Rightarrow> nat option) \<Rightarrow>
-          (comma_summary_clock \<Rightarrow> nat option) \<Rightarrow>
-          comma_boundary_kind \<Rightarrow> nat \<Rightarrow> comma_summary_clock \<Rightarrow> nat option"}
-        $ p3 $ p5 $ z5 |> Envir.beta_norm
-      val ((local_reader,(_,local_definition)),updated) = Local_Theory.define
-        ((Binding.name "comma_crt_n3_bounded_class_reader",NoSyn),
-         ((Binding.empty,[]),class_body)) lthy
-      val target = Local_Theory.target_morphism updated
-      val class_reader = Morphism.term target local_reader
-      val reader_def = Morphism.thm target local_definition
+      val (class_reader,reader_def,updated) =
+        define_class_reader "comma_crt_n3_bounded_class_reader" 5 (p3,p5,z5) lthy
       val context = Local_Theory.target_of updated
-      fun row_term fact =
-        let val (lhs,_) = equality fact
-          val (head,args) = Term.strip_comb lhs
-          val _ = if head = @{term "comma_future_labeled_output_lookup ::
-            nat comma_future_labeled_class_row list \<Rightarrow> nat \<Rightarrow>
-              (nat \<times> comma_decade_terminal) option"} andalso length args = 2
-            then () else error "N3 class output fact has wrong shape"
-        in hd args end
       val rows = row_term (hd row39)
       val _ = if rows aconv row_term (hd row8) then ()
         else error "N3 phase receipts do not share the same class rows"
       val summary = Free ("summary", @{typ "comma_summary_clock \<Rightarrow> nat \<Rightarrow>
         nat \<times> comma_decade_terminal"})
-      val nat = HOLogic.mk_number @{typ nat}
       val north = @{term Comma_N}
       val zero = @{term Comma_Z}
       val shallow = put_simpset HOL_basic_ss context |> Simplifier.add_simps
@@ -57,12 +67,6 @@ struct
       fun exact context wanted facts =
         Goal.prove context [] [] (HOLogic.mk_Trueprop wanted)
           (fn _ => SOLVED' (simp_tac (context |> Simplifier.add_simps facts)) 1)
-      fun selected fact =
-        (case Term.strip_comb (snd (equality fact)) of
-          (Const (name,_),[value]) =>
-            if name = @{const_name Some} andalso fastype_of value = @{typ nat} then value
-            else error "N3 class selector lacks an exact natural result"
-        | _ => error "N3 class selector returned no checked class")
       fun phase (p,base,row) =
         let
           val clock = @{term comma_summary_clock_of} $ nat p
