@@ -62,7 +62,7 @@ lemma comma_crt_receiving_closed_control:
 proof -
   have row: "comma_crt_summary_indexed_view parent current receiving c =
       comma_crt_summary_indexed_view child current receiving c"
-    by (rule comma_crt_summary_indexed_view_control[OF assms])
+    by (rule comma_crt_summary_indexed_view_control) (rule assms)
   have guard: "comma_crt_receiving_closed parent regions c =
       comma_crt_receiving_closed child regions c"
     using assms by (simp only: comma_crt_receiving_closed_def)
