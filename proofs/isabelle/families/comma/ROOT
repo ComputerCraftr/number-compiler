@@ -960,3 +960,7 @@ session Comma_Scoped_Physical_Termination in "audit/comma_scoped_physical_termin
   options [document = false, quick_and_dirty = false]
   sessions Comma_Semantic_Branch_Induction
   theories Comma_Scoped_Physical_Termination
+
+session Comma_CRT_N3_Guarded_Row in "audit/comma_crt_n3_guarded_row" = Comma_CRT_N3_Row_Join +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_N3_Guarded_Row
