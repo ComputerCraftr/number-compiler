@@ -1007,3 +1007,10 @@ session Comma_CRT_Complete_Source_Outputs in "audit/comma_crt_complete_source_ou
 session Comma_CRT_Class_Readers in "audit/comma_crt_class_readers" = Comma_CRT_Source_Head_Projection +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Class_Readers
+
+session Comma_Future_Graph_Assembly in "audit/comma_future_graph_assembly" = Comma_Future_Dead_Issuer +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Terminating_Future
+  theories
+    Comma_Future_Graph_Assembly
+    Comma_Future_Graph_Assembly_Smoke
