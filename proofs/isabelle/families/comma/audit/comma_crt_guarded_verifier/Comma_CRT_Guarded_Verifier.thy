@@ -57,6 +57,16 @@ local_setup \<open>fn lthy =>
     val _ = rejected 1 12
     val cofactor = Comma_CRT_Guarded_Cofactor.selected_edge @{context} graph [3,7,127,2047] 2 0
     val other = Comma_CRT_Guarded_Cofactor.selected_edge @{context} graph [12,7,127,2047] 2 1
+    val shared_edges = Comma_CRT_Guarded_Cofactor.make_edges @{context} graph
+    val same_a = #selected shared_edges [1,1,127,2047] 2 0
+    val same_b = #selected shared_edges [1,2,127,2047] 2 0
+    val same_wrap = #receiving shared_edges [8,1,127,2047] 2 0
+    val _ = (case #stats shared_edges () of {issued=1,reused=2} => ()
+      | _ => error "CRT edge lane was not shared across boxes and rotation")
+    val _ = (case Exn.capture (fn () => #selected shared_edges [1,1,127,2047] 2 1) () of
+        Exn.Exn (ERROR _) => () | _ => error "CRT edge accepted another sibling")
+    val _ = (case Exn.capture (fn () => #receiving shared_edges [2,1,127,2047] 2 0) () of
+        Exn.Exn (ERROR _) => () | _ => error "CRT edge accepted a wrong rotation")
     val wrapped = Comma_CRT_Guarded_Cofactor.receiving_edge @{context} graph [8,7,127,2047] 2 0
     val _ = (case Exn.capture
         (Comma_CRT_Guarded_Cofactor.receiving_edge @{context} graph [4,7,127,2047] 2) 0 of
@@ -118,7 +128,7 @@ local_setup \<open>fn lthy =>
       Exn.Exn (ERROR _) => ()
       | _ => error "CRT reader coverage certified an absent payload")
     val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
-      "typed CRT proposals and guarded cofactors" (traces @ [cofactor,other,wrapped,joined,shifted_join,covered])
+      "typed CRT proposals and guarded cofactors" (traces @ [cofactor,other,wrapped,same_a,same_b,same_wrap,joined,shifted_join,covered])
   in
     #2 (Local_Theory.note
       ((Binding.name "comma_crt_guarded_receiving_smoke", []), [wrapped,shifted_join]) lthy)

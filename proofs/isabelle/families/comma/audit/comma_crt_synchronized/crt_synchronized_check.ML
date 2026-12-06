@@ -43,6 +43,7 @@ struct
      labelled receivers. Boxes remain part of every checked proof key. *)
   fun make_regions receiving_scope ctxt control_graph summary_graph limit initial_boxes =
     let
+      val control_edges = Cofactor.make_edges ctxt control_graph
       val _ = if limit > 0 then () else error "CRT recurrence limit must be positive"
       val _ = if null initial_boxes then error "CRT recurrence has no guards" else ()
       val _ = List.app (fn box => ignore (Cofactor.guard box)) initial_boxes
@@ -225,7 +226,7 @@ struct
                 fun part (mask,child) =
                   let
                     val section = Read.select box axis mask
-                    val equality = Cofactor.selected_edge ctxt control_graph section
+                    val equality = #selected control_edges section
                       (#id selected) (#id child)
                     val fact = prove section child
                     val proof = Read.prove_here ctxt section (view selected) (fn {context,prems} =>

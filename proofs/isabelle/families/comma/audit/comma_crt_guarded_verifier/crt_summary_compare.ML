@@ -52,16 +52,18 @@ struct
 
   fun make_counted reserve ctxt output current receiving =
     let
+      val current_edges = Cofactor.make_edges ctxt (#arena (current: reader))
+      val receiving_edges = Cofactor.make_edges ctxt (#arena (receiving: reader))
       val cache = Unsynchronized.ref Proofs.empty
       val shared = Unsynchronized.ref 0
       val full = map (fn width => IntInf.toInt (IntInf.<< (1,Word.fromInt width)) - 1) domains
       val result_type = fastype_of (expression current clock)
       fun predicate left right = lambda clock
         (HOLogic.eq_const result_type $ expression left clock $ output (expression right clock))
-      fun restrict box (parent: reader) (child: reader) =
+      fun restrict (edges: Cofactor.edge_issuer) box (parent: reader) (child: reader) =
         if #id parent = #id child then NONE
-        else SOME ((if #receiving parent then Cofactor.receiving_edge else Cofactor.selected_edge)
-          ctxt (#arena parent) box (#id parent) (#id child))
+        else SOME ((if #receiving parent then #receiving edges else #selected edges)
+          box (#id parent) (#id child))
       (* No discharged input coordinate is retained as a proof identifier.
          Both operands and their direction are fixed by this invocation. *)
       fun check box left right =
@@ -101,7 +103,8 @@ struct
                   val child_box = select box axis mask
                   val child = check child_box left_child right_child
                   val equalities = map_filter I
-                    [restrict child_box left left_child,restrict child_box right right_child]
+                    [restrict current_edges child_box left left_child,
+                     restrict receiving_edges child_box right right_child]
                   val lifted = prove_here ctxt child_box p (fn {context,prems} =>
                     let
                       val facts = map (fn proof => proof OF prems) equalities
