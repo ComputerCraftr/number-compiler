@@ -257,8 +257,17 @@ proof -
   show "\<And>q. comma_boundary_valid q \<Longrightarrow> rank q=None \<Longrightarrow>
       \<exists>child. child\<in>set (comma_semantic_total_children q) \<and>
         comma_boundary_valid child \<and> rank child=None"
-    using comma_descent_witness_unranked_child[OF cert]
-    by (auto simp: comma_boundary_states_set)
+  proof -
+    fix q assume valid: "comma_boundary_valid q" and live: "rank q=None"
+    have state: "q \<in> set comma_boundary_states"
+      using valid by (simp add: comma_boundary_states_set)
+    have successor: "\<exists>!child. child \<in> set (comma_semantic_total_children q) \<and>
+        child \<in> set comma_boundary_states \<and> rank child=None"
+      by (rule comma_descent_witness_unranked_child[OF cert state live])
+    show "\<exists>child. child\<in>set (comma_semantic_total_children q) \<and>
+        comma_boundary_valid child \<and> rank child=None"
+      using successor unfolding comma_boundary_states_set by blast
+  qed
 qed
 
 lemma comma_structural_survivor_literal_prefix:
