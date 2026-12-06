@@ -21,7 +21,7 @@ struct
       val read = @{term comma_summary_chart_control} $ phase
       val signed = Comma_Entry_Arithmetic.signed_context ctxt
       val arithmetic = signed |> Simplifier.add_simps
-        @{thms comma_finite_guard_extra_def comma_near_control_formula}
+        @{thms comma_finite_guard_extra_def comma_near_control_formula Num.inc.simps}
       fun numeral t = snd (HOLogic.dest_number t)
       val orders = Entry_Guard.issued_orders prepared
       fun period displacement =
