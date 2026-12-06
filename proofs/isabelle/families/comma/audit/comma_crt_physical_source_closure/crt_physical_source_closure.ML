@@ -87,6 +87,7 @@ struct
           val checked = Unsynchronized.ref Checked.empty
           val local_work = Unsynchronized.ref 0
           val local_peak = Unsynchronized.ref 0
+          val receiving = Unsynchronized.ref 0
           val weaken = Cofactor.make_weaken ctxt
           val membership = lambda Compare.clock (HOLogic.mk_mem (Compare.clock,
             @{term comma_crt_box} $ Cofactor.guard full))
@@ -154,6 +155,7 @@ struct
           fun prove visited box chart =
             let
               val term = chart_term chart
+              val leading = (case chart of Entry (f,_,_) => f | Near (f,_,_) => f)
               val key = (term,box)
               val retained = if box = full then
                   Termtab.lookup (!completed_charts) term else Checked.lookup (!checked) key
@@ -166,10 +168,10 @@ struct
                   val _ = if Thm.concl_of exact aconv wanted andalso
                       (case Thm.prems_of exact of [p] => p aconv premise | _ => false) andalso null (Thm.hyps_of exact)
                     then () else error "Retained physical chart proof has a different source or guard"
+                  val _ = if leading = sector then () else receiving := !receiving+1
                 in proof end
             | NONE =>
                 let
-                  val leading = (case chart of Entry (f,_,_) => f | Near (f,_,_) => f)
                   val _ = if leading = sector then ()
                     else error "Receiving source sector lacks a checked chart receipt"
                   val _ = if Termtab.defined visited term
@@ -215,7 +217,7 @@ struct
             end
           val proof = prove Termtab.empty full start
           val _ = local_peak := Int.max (!local_peak,!local_work)
-        in {proof=proof,issued= !issued,local_peak= !local_peak} end
+        in {proof=proof,issued= !issued,local_peak= !local_peak,receiving= !receiving} end
 
       fun sector limit f =
         let
@@ -249,6 +251,7 @@ struct
             " source_charts=" ^ Int.toString (length candidates) ^
             " new_charts=" ^ Int.toString (Termtab.size (!completed_charts) - prior) ^
             " work=" ^ Int.toString (fold (fn result => fn n => #issued result + n) results 0) ^
+            " receiving=" ^ Int.toString (fold (fn result => fn n => #receiving result + n) results 0) ^
             " local_peak=" ^ Int.toString (fold (fn result => fn n => Int.max (#local_peak result,n)) results 0) ^
             " cofactor_issued=" ^ Int.toString (#issued source_comparisons ()) ^
             " cofactor_reused=" ^ Int.toString (#reused source_comparisons ()))

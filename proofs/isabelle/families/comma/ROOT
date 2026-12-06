@@ -823,3 +823,7 @@ session Comma_Future_Class_Receiver in "audit/comma_future_class_receiver" = Com
 session Comma_CRT_Physical_Source_Closure in "audit/comma_crt_physical_source_closure" = Comma_CRT_Future_All_Heads +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Physical_Source_Closure
+
+session Comma_CRT_Physical_Source_Sector_8 in "audit/comma_crt_physical_source_sector_8" = Comma_CRT_Physical_Source_Closure +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Physical_Source_Sector_8
