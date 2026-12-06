@@ -17,4 +17,12 @@ lemma comma_crt_transport_verified_output:
   shows "comma_crt_projected_head_readout summary control new (kind,digit,p)"
   using assms by (auto simp: comma_crt_projected_head_readout_def comma_summary_clock_924)
 
+ML \<open>
+  val checked = @{thms comma_crt_transport_verified_output};
+  val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
+    "physical head output transport" checked;
+  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
+    then () else error "Physical head output transport uses an oracle or skipped proof";
+\<close>
+
 end
