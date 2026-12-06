@@ -412,3 +412,8 @@ session Comma_CRT_Summary_Region_Consumption in "audit/comma_crt_summary_region_
   sessions Comma_CRT_Semantic_Summary
   theories
     Comma_CRT_Summary_Region_Consumption
+
+(* Optional receipt join; does not establish full CRT source coverage. *)
+session Comma_CRT_Receipt_Interface in "audit/comma_crt_receipt_interface" = Comma_CRT_Summary_Region_Consumption +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Receipt_Interface
