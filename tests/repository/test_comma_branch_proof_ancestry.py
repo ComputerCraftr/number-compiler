@@ -20,9 +20,9 @@ from tests.support.isabelle_proof_graph import RepositoryProofGraph, session_anc
         (
             "Comma_Branch_Period_Instance",
             {
-                "Comma_Branch_Period",
                 "Comma_Return_Instance",
-                "Comma_Branch_Period_Engine",
+                "Comma_Source_Cycle_Sibling",
+                "Comma_Source_Cycle_Return_Replacement",
             },
         ),
     ],
@@ -50,25 +50,71 @@ def test_local_induction_does_not_require_global_rank_or_summary_instances(
 
 
 @pytest.mark.validation
-def test_period_inherits_checked_return_instead_of_replaying_imported_setup(
+def test_concrete_return_consumes_checked_cycle_without_occurrence_replay(
     repository_proof_graph: RepositoryProofGraph,
 ) -> None:
     sessions = repository_proof_graph.sessions
-    # A `sessions` dependency grants theory access but reloads its ML setup;
-    # only the parent heap preserves the concrete producer's checked catalog.
+    # The concrete publisher consumes the physical source-cycle owner directly;
+    # it no longer runs the separate 314-occurrence return or branch checker.
     assert sessions["Comma_Branch_Period_Instance"].parent == "Comma_Return_Instance"
-    assert sessions["Comma_Return_Instance"].parent == "Comma_Return_Engine"
+    assert sessions["Comma_Return_Instance"].parent == "Comma_Source_Cycle_Sibling"
+    assert "Comma_Branch_Period_Engine" not in sessions
     return_path = (
         index.ISABELLE
         / "families/comma/audit/comma_return_instance/Comma_Return_Instance.thy"
     )
     _, imports = repository_proof_graph.headers[return_path]
-    assert "Comma_Return_Engine.Comma_Return_Engine" in imports
+    assert "Comma_Source_Cycle_Sibling.Comma_Source_Cycle_Sibling" in imports
+    return_text = return_path.read_text(encoding="utf-8")
+    assert "comma_source_cycle_ray_returns_bounded" in return_text
+    assert "Comma_Return_Check.check" not in return_text
+    assert "comma_nine_return_checked" not in return_text
+
+    branch_path = (
+        index.ISABELLE / "families/comma/audit/comma_branch_period_instance/"
+        "Comma_Branch_Period_Instance.thy"
+    )
+    branch_text = branch_path.read_text(encoding="utf-8")
+    assert "comma_nine_all_selected_z_siblings_no_infinite_path" in branch_text
+    assert "comma_checked_cycle_selected_z_rejects_n" in branch_text
+    assert "Comma_Branch_Period_Check.check" not in branch_text
+    assert "comma_nine_safe_return_checked" not in branch_text
+
     branch = session_ancestors(sessions, "Comma_Branch_Instance")
     assert "Comma_Semantic_Branch_Z2" in branch
     assert branch.isdisjoint(
         {"Comma_Return_Engine", "Comma_Return_Induction", "Comma_Branch_Induction"}
     )
+
+
+@pytest.mark.validation
+def test_generic_return_and_selected_block_proofs_remain_registered(
+    repository_proof_graph: RepositoryProofGraph,
+) -> None:
+    sessions = repository_proof_graph.sessions
+    assert {"Comma_Branch_Period", "Comma_Selected_Return_Blocks"} <= sessions.keys()
+    selected_ancestors = session_ancestors(sessions, "Comma_Selected_Return_Blocks")
+    assert {"Comma_Branch_Period", "Comma_Return_Engine"} <= selected_ancestors
+    block_session = sessions["Comma_Selected_Return_Blocks"]
+    assert "Comma_Selected_Block_Smoke" in block_session.theories
+    generic_return = (
+        index.ISABELLE
+        / "families/comma/audit/comma_branch_period/Comma_Branch_Period.thy"
+    ).read_text(encoding="utf-8")
+    assert "inductive comma_earliest_return_path" in generic_return
+    assert "comma_boundary_terminates" in generic_return
+
+    selected_blocks = (
+        index.ISABELLE / "families/comma/audit/comma_selected_return_blocks/"
+        "Comma_Selected_Return_Blocks.thy"
+    ).read_text(encoding="utf-8")
+    assert "comma_selected_block_N_certified" in selected_blocks
+    assert "comma_selected_block_Z_certified" in selected_blocks
+    smoke = (
+        index.ISABELLE / "families/comma/audit/comma_selected_return_blocks/"
+        "Comma_Selected_Block_Smoke.thy"
+    ).read_text(encoding="utf-8")
+    assert 'ML_file "selected_block_smoke.ML"' in smoke
 
 
 @pytest.mark.validation
