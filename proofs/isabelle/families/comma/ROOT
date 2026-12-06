@@ -442,6 +442,7 @@ session Comma_CRT_Arena_Publisher in "audit/comma_crt_arena_publisher" = Comma_C
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Arena_Publisher
 
+(* Bounded rep-35 experiment; source and recurrence are independent receipts. *)
 session Comma_CRT_Rep35_Publisher in "audit/comma_crt_rep35_publisher" = Comma_CRT_Arena_Publisher +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Rep35_Publisher
@@ -457,6 +458,314 @@ session Comma_CRT_Rep35_Recurrence in "audit/comma_crt_rep35_recurrence" = Comma
 session Comma_CRT_Rep35_Slice in "audit/comma_crt_rep35_slice" = Comma_CRT_Rep35_Recurrence +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Rep35_Slice
+
+session Comma_CRT_Full_Rep0_Source in "audit/comma_crt_full_rep0_source" = Comma_CRT_Rep35_Slice +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep0_Source
+
+session Comma_CRT_Full_Rep0_Recurrence in "audit/comma_crt_full_rep0_recurrence" = Comma_CRT_Full_Rep0_Source +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep0_Recurrence
+
+session Comma_CRT_Full_Rep0_Slice in "audit/comma_crt_full_rep0_slice" = Comma_CRT_Full_Rep0_Recurrence +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep0_Slice
+
+session Comma_CRT_Full_Rep6_Source in "audit/comma_crt_full_rep6_source" = Comma_CRT_Full_Rep0_Slice +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep6_Source
+
+session Comma_CRT_Full_Rep6_Recurrence in "audit/comma_crt_full_rep6_recurrence" = Comma_CRT_Full_Rep6_Source +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep6_Recurrence
+
+session Comma_CRT_Full_Rep6_Slice in "audit/comma_crt_full_rep6_slice" = Comma_CRT_Full_Rep6_Recurrence +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep6_Slice
+
+session Comma_CRT_Full_Rep10_Source in "audit/comma_crt_full_rep10_source" = Comma_CRT_Full_Rep6_Slice +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep10_Source
+
+session Comma_CRT_Full_Rep10_Recurrence in "audit/comma_crt_full_rep10_recurrence" = Comma_CRT_Full_Rep10_Source +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep10_Recurrence
+
+session Comma_CRT_Full_Rep10_Slice in "audit/comma_crt_full_rep10_slice" = Comma_CRT_Full_Rep10_Recurrence +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep10_Slice
+
+session Comma_CRT_Full_Rep20_Source in "audit/comma_crt_full_rep20_source" = Comma_CRT_Full_Rep10_Slice +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep20_Source
+
+session Comma_CRT_Full_Rep20_Recurrence in "audit/comma_crt_full_rep20_recurrence" = Comma_CRT_Full_Rep20_Source +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep20_Recurrence
+
+session Comma_CRT_Full_Rep20_Slice in "audit/comma_crt_full_rep20_slice" = Comma_CRT_Full_Rep20_Recurrence +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep20_Slice
+
+session Comma_CRT_Full_Rep30_Source in "audit/comma_crt_full_rep30_source" = Comma_CRT_Full_Rep20_Slice +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep30_Source
+
+session Comma_CRT_Full_Rep30_Recurrence in "audit/comma_crt_full_rep30_recurrence" = Comma_CRT_Full_Rep30_Source +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep30_Recurrence
+
+session Comma_CRT_Full_Rep30_Slice in "audit/comma_crt_full_rep30_slice" = Comma_CRT_Full_Rep30_Recurrence +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep30_Slice
+
+session Comma_CRT_Full_Rep40_Source in "audit/comma_crt_full_rep40_source" = Comma_CRT_Full_Rep30_Slice +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep40_Source
+
+session Comma_CRT_Full_Rep40_Recurrence in "audit/comma_crt_full_rep40_recurrence" = Comma_CRT_Full_Rep40_Source +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep40_Recurrence
+
+session Comma_CRT_Full_Rep40_Slice in "audit/comma_crt_full_rep40_slice" = Comma_CRT_Full_Rep40_Recurrence +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep40_Slice
+
+session Comma_CRT_Full_Rep50_Source in "audit/comma_crt_full_rep50_source" = Comma_CRT_Full_Rep40_Slice +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep50_Source
+
+session Comma_CRT_Full_Rep50_Recurrence in "audit/comma_crt_full_rep50_recurrence" = Comma_CRT_Full_Rep50_Source +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep50_Recurrence
+
+session Comma_CRT_Full_Rep50_Slice in "audit/comma_crt_full_rep50_slice" = Comma_CRT_Full_Rep50_Recurrence +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep50_Slice
+
+session Comma_CRT_Full_Rep60_Source in "audit/comma_crt_full_rep60_source" = Comma_CRT_Full_Rep50_Slice +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep60_Source
+
+session Comma_CRT_Full_Rep60_Recurrence in "audit/comma_crt_full_rep60_recurrence" = Comma_CRT_Full_Rep60_Source +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep60_Recurrence
+
+session Comma_CRT_Full_Rep60_Slice in "audit/comma_crt_full_rep60_slice" = Comma_CRT_Full_Rep60_Recurrence +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep60_Slice
+
+session Comma_CRT_Full_Rep70_Source in "audit/comma_crt_full_rep70_source" = Comma_CRT_Full_Rep60_Slice +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep70_Source
+
+session Comma_CRT_Full_Rep70_Recurrence in "audit/comma_crt_full_rep70_recurrence" = Comma_CRT_Full_Rep70_Source +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep70_Recurrence
+
+session Comma_CRT_Full_Rep70_Slice in "audit/comma_crt_full_rep70_slice" = Comma_CRT_Full_Rep70_Recurrence +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Full_Rep70_Slice
+
+session Comma_CRT_Grouped_Batch_90_9 in "audit/comma_crt_grouped_batch_90_9" = Comma_CRT_Grouped_Rep80 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_CRT_Grouped_Rep90_Source
+    Comma_CRT_Grouped_Rep9_Source
+    Comma_CRT_Grouped_Rep90_Recurrence
+    Comma_CRT_Grouped_Rep9_Recurrence
+    Comma_CRT_Grouped_Rep90_Slice
+    Comma_CRT_Grouped_Rep9_Slice
+    Comma_CRT_Grouped_Batch_90_9_End
+
+session Comma_CRT_Grouped_Batch_19_29 in "audit/comma_crt_grouped_batch_19_29" = Comma_CRT_Grouped_Batch_90_9 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_CRT_Grouped_Rep19_Source
+    Comma_CRT_Grouped_Rep29_Source
+    Comma_CRT_Grouped_Rep19_Recurrence
+    Comma_CRT_Grouped_Rep29_Recurrence
+    Comma_CRT_Grouped_Rep19_Slice
+    Comma_CRT_Grouped_Rep29_Slice
+    Comma_CRT_Grouped_Batch_19_29_End
+
+session Comma_CRT_Grouped_Batch_39_49 in "audit/comma_crt_grouped_batch_39_49" = Comma_CRT_Grouped_Batch_19_29 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_CRT_Grouped_Rep39_Source
+    Comma_CRT_Grouped_Rep49_Source
+    Comma_CRT_Grouped_Rep39_Recurrence
+    Comma_CRT_Grouped_Rep49_Recurrence
+    Comma_CRT_Grouped_Rep39_Slice
+    Comma_CRT_Grouped_Rep49_Slice
+    Comma_CRT_Grouped_Batch_39_49_End
+
+session Comma_CRT_Grouped_Batch_59_69 in "audit/comma_crt_grouped_batch_59_69" = Comma_CRT_Grouped_Batch_39_49 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_CRT_Grouped_Rep59_Source
+    Comma_CRT_Grouped_Rep69_Source
+    Comma_CRT_Grouped_Rep59_Recurrence
+    Comma_CRT_Grouped_Rep69_Recurrence
+    Comma_CRT_Grouped_Rep59_Slice
+    Comma_CRT_Grouped_Rep69_Slice
+    Comma_CRT_Grouped_Batch_59_69_End
+
+session Comma_CRT_Grouped_Batch_79_8 in "audit/comma_crt_grouped_batch_79_8" = Comma_CRT_Grouped_Batch_59_69 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_CRT_Grouped_Rep79_Source
+    Comma_CRT_Grouped_Rep8_Source
+    Comma_CRT_Grouped_Rep79_Recurrence
+    Comma_CRT_Grouped_Rep8_Recurrence
+    Comma_CRT_Grouped_Rep79_Slice
+    Comma_CRT_Grouped_Rep8_Slice
+    Comma_CRT_Grouped_Batch_79_8_End
+
+session Comma_CRT_Grouped_Batch_18_28 in "audit/comma_crt_grouped_batch_18_28" = Comma_CRT_Grouped_Batch_79_8 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_CRT_Grouped_Rep18_Source
+    Comma_CRT_Grouped_Rep28_Source
+    Comma_CRT_Grouped_Rep18_Recurrence
+    Comma_CRT_Grouped_Rep28_Recurrence
+    Comma_CRT_Grouped_Rep18_Slice
+    Comma_CRT_Grouped_Rep28_Slice
+    Comma_CRT_Grouped_Batch_18_28_End
+
+session Comma_CRT_Grouped_Batch_38_48 in "audit/comma_crt_grouped_batch_38_48" = Comma_CRT_Grouped_Batch_18_28 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_CRT_Grouped_Rep38_Source
+    Comma_CRT_Grouped_Rep48_Source
+    Comma_CRT_Grouped_Rep38_Recurrence
+    Comma_CRT_Grouped_Rep48_Recurrence
+    Comma_CRT_Grouped_Rep38_Slice
+    Comma_CRT_Grouped_Rep48_Slice
+    Comma_CRT_Grouped_Batch_38_48_End
+
+session Comma_CRT_Grouped_Batch_58_68 in "audit/comma_crt_grouped_batch_58_68" = Comma_CRT_Grouped_Batch_38_48 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_CRT_Grouped_Rep58_Source
+    Comma_CRT_Grouped_Rep68_Source
+    Comma_CRT_Grouped_Rep58_Recurrence
+    Comma_CRT_Grouped_Rep68_Recurrence
+    Comma_CRT_Grouped_Rep58_Slice
+    Comma_CRT_Grouped_Rep68_Slice
+    Comma_CRT_Grouped_Batch_58_68_End
+
+session Comma_CRT_Grouped_Batch_7_17 in "audit/comma_crt_grouped_batch_7_17" = Comma_CRT_Grouped_Batch_58_68 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_CRT_Grouped_Rep7_Source
+    Comma_CRT_Grouped_Rep17_Source
+    Comma_CRT_Grouped_Rep7_Recurrence
+    Comma_CRT_Grouped_Rep17_Recurrence
+    Comma_CRT_Grouped_Rep7_Slice
+    Comma_CRT_Grouped_Rep17_Slice
+    Comma_CRT_Grouped_Batch_7_17_End
+
+session Comma_CRT_Grouped_Batch_27_37 in "audit/comma_crt_grouped_batch_27_37" = Comma_CRT_Grouped_Batch_7_17 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_CRT_Grouped_Rep27_Source
+    Comma_CRT_Grouped_Rep37_Source
+    Comma_CRT_Grouped_Rep27_Recurrence
+    Comma_CRT_Grouped_Rep37_Recurrence
+    Comma_CRT_Grouped_Rep27_Slice
+    Comma_CRT_Grouped_Rep37_Slice
+    Comma_CRT_Grouped_Batch_27_37_End
+
+session Comma_CRT_Grouped_Batch_47_57 in "audit/comma_crt_grouped_batch_47_57" = Comma_CRT_Grouped_Batch_27_37 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_CRT_Grouped_Rep47_Source
+    Comma_CRT_Grouped_Rep57_Source
+    Comma_CRT_Grouped_Rep47_Recurrence
+    Comma_CRT_Grouped_Rep57_Recurrence
+    Comma_CRT_Grouped_Rep47_Slice
+    Comma_CRT_Grouped_Rep57_Slice
+    Comma_CRT_Grouped_Batch_47_57_End
+
+session Comma_CRT_Grouped_Batch_16_26 in "audit/comma_crt_grouped_batch_16_26" = Comma_CRT_Grouped_Batch_47_57 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_CRT_Grouped_Rep16_Source
+    Comma_CRT_Grouped_Rep26_Source
+    Comma_CRT_Grouped_Rep16_Recurrence
+    Comma_CRT_Grouped_Rep26_Recurrence
+    Comma_CRT_Grouped_Rep16_Slice
+    Comma_CRT_Grouped_Rep26_Slice
+    Comma_CRT_Grouped_Batch_16_26_End
+
+session Comma_CRT_Grouped_Batch_36_46 in "audit/comma_crt_grouped_batch_36_46" = Comma_CRT_Grouped_Batch_16_26 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_CRT_Grouped_Rep36_Source
+    Comma_CRT_Grouped_Rep46_Source
+    Comma_CRT_Grouped_Rep36_Recurrence
+    Comma_CRT_Grouped_Rep46_Recurrence
+    Comma_CRT_Grouped_Rep36_Slice
+    Comma_CRT_Grouped_Rep46_Slice
+    Comma_CRT_Grouped_Batch_36_46_End
+
+session Comma_CRT_Grouped_Batch_5_15 in "audit/comma_crt_grouped_batch_5_15" = Comma_CRT_Grouped_Batch_36_46 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_CRT_Grouped_Rep5_Source
+    Comma_CRT_Grouped_Rep15_Source
+    Comma_CRT_Grouped_Rep5_Recurrence
+    Comma_CRT_Grouped_Rep15_Recurrence
+    Comma_CRT_Grouped_Rep5_Slice
+    Comma_CRT_Grouped_Rep15_Slice
+    Comma_CRT_Grouped_Batch_5_15_End
+
+session Comma_CRT_Grouped_Batch_25_4 in "audit/comma_crt_grouped_batch_25_4" = Comma_CRT_Grouped_Batch_5_15 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_CRT_Grouped_Rep25_Source
+    Comma_CRT_Grouped_Rep4_Source
+    Comma_CRT_Grouped_Rep25_Recurrence
+    Comma_CRT_Grouped_Rep4_Recurrence
+    Comma_CRT_Grouped_Rep25_Slice
+    Comma_CRT_Grouped_Rep4_Slice
+    Comma_CRT_Grouped_Batch_25_4_End
+
+session Comma_CRT_Grouped_Batch_14_24 in "audit/comma_crt_grouped_batch_14_24" = Comma_CRT_Grouped_Batch_25_4 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_CRT_Grouped_Rep14_Source
+    Comma_CRT_Grouped_Rep24_Source
+    Comma_CRT_Grouped_Rep14_Recurrence
+    Comma_CRT_Grouped_Rep24_Recurrence
+    Comma_CRT_Grouped_Rep14_Slice
+    Comma_CRT_Grouped_Rep24_Slice
+    Comma_CRT_Grouped_Batch_14_24_End
+
+session Comma_CRT_Grouped_Batch_3_13 in "audit/comma_crt_grouped_batch_3_13" = Comma_CRT_Grouped_Batch_14_24 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_CRT_Grouped_Rep3_Source
+    Comma_CRT_Grouped_Rep13_Source
+    Comma_CRT_Grouped_Rep3_Recurrence
+    Comma_CRT_Grouped_Rep13_Recurrence
+    Comma_CRT_Grouped_Rep3_Slice
+    Comma_CRT_Grouped_Rep13_Slice
+    Comma_CRT_Grouped_Batch_3_13_End
+
+session Comma_CRT_Grouped_Batch_2 in "audit/comma_crt_grouped_batch_2" = Comma_CRT_Grouped_Batch_3_13 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_CRT_Grouped_Rep2_Source
+    Comma_CRT_Grouped_Rep2_Recurrence
+    Comma_CRT_Grouped_Rep2_Slice
+    Comma_CRT_Grouped_Batch_2_End
+
+session Comma_CRT_All_Representatives in "audit/comma_crt_all_representatives" = Comma_CRT_Grouped_Batch_2 +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_CRT_All_Representatives
 
 session Comma_CRT_Height_Bounds in "audit/comma_crt_height_bounds" = Comma_CRT_Rep35_Publisher +
   options [document = false, quick_and_dirty = false]

@@ -1,0 +1,6 @@
+session Comma_CRT_Grouped_Rep80 in "." = Comma_CRT_Full_Rep70_Slice +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_CRT_Grouped_Rep80_Source
+    Comma_CRT_Grouped_Rep80_Recurrence
+    Comma_CRT_Grouped_Rep80_Slice

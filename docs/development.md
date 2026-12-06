@@ -475,6 +475,17 @@ Run the proof, export comparison and installed-wheel checks with
 occurrences independently of the production release dependency graph.
 Comma's legacy audits and bounded decade regressions remain registered but are
 not default proof roots. Run them explicitly with `--suite proofs --session SESSION`.
+
+The optional
+[Comma CRT summary](../proofs/isabelle/families/comma/audit/comma_crt_all_representatives/Comma_CRT_All_Representatives.thy)
+checks source control, ordered recurrence, and complete coverage of the 46
+offset representatives. Generate its untrusted `control.xml` and `summary.xml`
+proposals with `python -m devtools.experiments.comma.source_first_dag_receipts`
+using the two output paths and `--format xml`. Place both files in
+`comma-crt-shared-input` under the directory supplied to `--isabelle-cache`.
+Select `Comma_CRT_All_Representatives` in the guarded proof command. The
+summary gives the crossing count and terminal event. Physical writer weight
+has its own checked source path.
 The aggregate release still checks the source-cycle and packed-entry proof
 dependencies and both packaged Comma exports.
 

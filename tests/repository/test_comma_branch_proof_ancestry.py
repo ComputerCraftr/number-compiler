@@ -57,6 +57,29 @@ def test_local_induction_does_not_require_global_rank_or_summary_instances(
 
 
 @pytest.mark.validation
+def test_complete_crt_summary_uses_checked_source_and_receiving_guards(
+    repository_proof_graph: RepositoryProofGraph,
+) -> None:
+    ancestors = session_ancestors(
+        repository_proof_graph.sessions, "Comma_CRT_All_Representatives"
+    )
+    assert {
+        "Comma_CRT_Arena_Publisher",
+        "Comma_CRT_Guarded_Verifier",
+        "Comma_CRT_Receipt_Interface",
+    } <= ancestors
+    assert ancestors.isdisjoint(
+        {
+            "Comma_Decade_Summary_Checked",
+            "Comma_Fast_Totality",
+            "Comma_Future_Rank_Data",
+            "Comma_Future_Structural_Instance",
+            "Comma_Total_Macro",
+        }
+    )
+
+
+@pytest.mark.validation
 def test_concrete_return_consumes_checked_cycle_without_occurrence_replay(
     repository_proof_graph: RepositoryProofGraph,
 ) -> None:
