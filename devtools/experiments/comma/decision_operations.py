@@ -1,16 +1,15 @@
 """Fast cofactor operations for the comma source-first audit candidate.
 
 All nodes, roots, terminals, and canonical interning remain owned by the
-shared decision arena.  This development-only adapter uses its private
-canonical partition interner because the public box interface expands this
-small CRT action graph past the command budget.
+shared decision arena.  This development-only adapter interns ordered
+partitions without expanding this small CRT action graph into boxes.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Hashable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Literal, Protocol, TypeVar, cast
+from typing import Literal, TypeVar
 
 from number_compiler.arithmetic.contracts.iterative_queries import defer_dependencies
 from number_compiler.arithmetic.functions.decision import MultiTerminalDecisionArena
@@ -21,12 +20,6 @@ _DecisionRecord = (
 _ApplyState = tuple[int, ...]
 _ChooseState = tuple[int, tuple[tuple[object, int], ...]]
 _State = TypeVar("_State", bound=Hashable)
-
-
-class _CanonicalPartitionInterner(Protocol):
-    """Typed access to the existing arena interner; no second node owner."""
-
-    def _node(self, level: int, child_masks: Mapping[int, int]) -> int: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,12 +47,6 @@ def _unwrap_root(arena: MultiTerminalDecisionArena, root: ArenaRoot) -> int:
         raise ValueError("decision root belongs to a different arena")
     arena.decision_record(root.node)
     return root.node
-
-
-def _intern_partition(
-    arena: MultiTerminalDecisionArena, level: int, child_masks: Mapping[int, int]
-) -> int:
-    return cast(_CanonicalPartitionInterner, arena)._node(level, child_masks)
 
 
 def _record(arena: MultiTerminalDecisionArena, node: int) -> _DecisionRecord:
@@ -99,7 +86,7 @@ def _finish_partition(
     for value, child_state in enumerate(children):
         child = memo[child_state]
         by_child[child] = by_child.get(child, 0) | (1 << value)
-    memo[state] = _intern_partition(arena, level, by_child)
+    memo[state] = arena.intern_partition(level, by_child)
 
 
 def decision_apply(
@@ -196,7 +183,7 @@ def decision_choose(
 ) -> ArenaRoot:
     """Choose a continuation root and prune impossible selector cases."""
     selector_node = _unwrap_root(arena, selector)
-    if not isinstance(cases, Mapping) or not cases:
+    if not cases:
         raise ValueError("decision selection requires at least one case")
     initial_cases = tuple(
         (label, _unwrap_root(arena, root)) for label, root in cases.items()
@@ -264,7 +251,7 @@ def decision_translate_coordinates(
             if translated_mask:
                 mapped = memo[child]
                 by_child[mapped] = by_child.get(mapped, 0) | translated_mask
-        memo[node] = _intern_partition(arena, level, by_child)
+        memo[node] = arena.intern_partition(level, by_child)
     return arena_root(arena, memo[root_node])
 
 

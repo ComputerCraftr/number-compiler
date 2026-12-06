@@ -191,6 +191,20 @@ class MultiTerminalDecisionArena:
         self._term[value] = q
         return q
 
+    def intern_partition(self, level: int, child_masks: Mapping[int, int]) -> int:
+        """Intern a full ordered partition over nodes already in this arena."""
+        if type(level) is not int or not 0 <= level < len(self.order):
+            raise ValueError("decision partition level is outside this arena")
+        for child, mask in child_masks.items():
+            record = self.decision_record(child)
+            if type(mask) is not int or mask <= 0:
+                raise ValueError("decision partition masks must be positive integers")
+            if record[0] == "N" and record[1] <= level:
+                raise ValueError(
+                    "decision partition child is not ordered after its parent"
+                )
+        return self._node(level, child_masks)
+
     def _node(self, level: int, child_masks: Mapping[int, int]) -> int:
         merged: dict[int, int] = {}
         for child, mask in child_masks.items():
