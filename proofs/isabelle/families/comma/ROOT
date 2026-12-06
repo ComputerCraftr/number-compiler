@@ -274,6 +274,10 @@ session Comma_CRT_Guarded_Boundary_Action in "audit/comma_crt_guarded_boundary_a
   sessions Comma_CRT_Boundary_Action
   theories Comma_Guarded_Boundary_Action
 
+session Comma_Guarded_Orbit_Transport in "audit/comma_crt_guarded_orbit_transport" = Comma_Source_Guarded_Join +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Guarded_Orbit_Transport
+
 session Comma_Structural_Legacy_Bridge in "audit/comma_future_structural_legacy_bridge" = Comma_Future_Structural_Check +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Decade_Summary_Kernel Comma_Decade_Summary_Semantic Comma_Future_Rank_Data
