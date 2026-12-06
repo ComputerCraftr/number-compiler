@@ -56,6 +56,13 @@ local_setup \<open>fn lthy =>
     val _ = rejected 1 12
     val cofactor = Comma_CRT_Guarded_Cofactor.selected_edge @{context} graph [3,7,127,2047] 2 0
     val other = Comma_CRT_Guarded_Cofactor.selected_edge @{context} graph [12,7,127,2047] 2 1
+    val wrapped = Comma_CRT_Guarded_Cofactor.receiving_edge @{context} graph [8,7,127,2047] 2 0
+    val _ = (case Exn.capture
+        (Comma_CRT_Guarded_Cofactor.receiving_edge @{context} graph [4,7,127,2047] 2) 0 of
+      Exn.Exn (ERROR _) => () | _ => error "CRT receiving edge accepted a wrong seam")
+    val _ = (case Exn.capture
+        (Comma_CRT_Guarded_Cofactor.receiving_edge @{context} graph [0,7,127,2047] 2) 0 of
+      Exn.Exn (ERROR _) => () | _ => error "CRT receiving edge accepted an empty mask")
     val range = @{term "\<lambda>f :: comma_summary_clock \<Rightarrow> nat option. \<lambda>c.
       f c = Some 11 \<or> f c = Some 13"} $ read |> Envir.beta_norm
     fun in_range masks edge =
@@ -93,10 +100,10 @@ local_setup \<open>fn lthy =>
     val _ = (case Exn.capture (compare 10) 12 of Exn.Exn (ERROR _) => ()
       | _ => error "CRT summary comparison lost the receiving terminal")
     val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
-      "typed CRT proposals and guarded cofactors" (traces @ [cofactor,other,joined,shifted_join])
+      "typed CRT proposals and guarded cofactors" (traces @ [cofactor,other,wrapped,joined,shifted_join])
   in
     #2 (Local_Theory.note
-      ((Binding.name "comma_crt_guarded_receiving_smoke", []), [shifted_join]) lthy)
+      ((Binding.name "comma_crt_guarded_receiving_smoke", []), [wrapped,shifted_join]) lthy)
   end
 \<close>
 

@@ -19,43 +19,65 @@ struct
       HOLogic.mk_list (HOLogic.mk_setT @{typ nat}) (map2 residues domains masks)
     else error "A CRT cofactor must bind all four ports"
 
-  fun selected_edge ctxt graph masks parent_id child_id =
+  fun advance_mask domain mask =
+    let
+      val bits = IntInf.fromInt mask
+      fun bit i = IntInf.<< (1, Word.fromInt i)
+      fun rotate i acc =
+        if IntInf.andb (bits,bit i) <> 0
+        then IntInf.orb (acc,bit ((i+1) mod domain))
+        else acc
+    in IntInf.toInt (fold rotate (0 upto (domain-1)) 0) end
+
+  (* Both physical and next-clock readers select through the same ordered
+     local lane theorem. Only a receiving reader rotates that one lane. *)
+  fun checked_edge receiving ctxt graph masks parent_id child_id =
     let
       val parent: node = get graph parent_id
       val child: node = get graph child_id
-      val (axis, links) = (case #shape parent of
-        Decision view => view | Literal _ => error "A literal has no CRT edge")
+      val (axis,links) = (case #shape parent of Decision view => view
+        | Literal _ => error "A literal has no CRT edge")
+      val masks_term = guard masks
+      val domain = nth domains axis
+      val original_lane = nth masks axis
+      val lane = if receiving then advance_mask domain original_lane else original_lane
       val selected = (case get_first (fn (bits,id) => if id = child_id then SOME bits else NONE) links of
-        SOME bits => bits | NONE => error "CRT decision does not have the requested edge")
+          SOME bits => bits | NONE => error "CRT decision does not have the requested edge")
+      val lane_term = residues domain lane
+      val _ = if IntInf.andb (IntInf.fromInt lane,IntInf.fromInt selected) = IntInf.fromInt lane
+        then () else error "CRT edge does not cover the requested cofactor"
       val parent_read = Thm.term_of (#read parent)
       val child_read = Thm.term_of (#read child)
-      val (_, edges) = Term.dest_comb (Thm.term_of (body parent))
-      val active = residues (nth domains axis) selected
-      val masks_term = guard masks
-      val lane = IntInf.fromInt (nth masks axis)
-      val _ = if IntInf.andb (lane,IntInf.fromInt selected) = lane then ()
-        else error "CRT edge does not cover the requested cofactor"
+      val (_,edges) = Term.dest_comb (Thm.term_of (body parent))
+      val active = residues domain selected
       val clock = Free ("crt_clock",clockT)
-      val condition = HOLogic.mk_Trueprop (HOLogic.mk_mem
-        (clock, @{term comma_crt_box} $ masks_term))
-      val result = HOLogic.mk_Trueprop (HOLogic.mk_eq (parent_read $ clock,child_read $ clock))
-      val inputs = [("c",clock),("masks",masks_term),("axis",nat axis),("edges",edges),
-        ("active",active),("read",child_read)]
+      val queried = if receiving then @{term comma_summary_clock_next} $ clock else clock
+      val condition = HOLogic.mk_Trueprop (HOLogic.mk_mem (clock,@{term comma_crt_box} $ masks_term))
+      val result = HOLogic.mk_Trueprop (HOLogic.mk_eq (parent_read $ queried,child_read $ queried))
+      val inputs = [("c",queried),("axis",nat axis),("edges",edges),
+        ("lane",lane_term),("active",active),("read",child_read)]
       val introduce = Drule.infer_instantiate ctxt
         (map (fn (key,t) => ((key,0),Thm.cterm_of ctxt t)) inputs)
-        @{thm comma_crt_choose_on_edge}
+        @{thm comma_crt_choose_on_lane}
+      val lane_rule = Drule.infer_instantiate ctxt
+        (map (fn (key,t) => ((key,0),Thm.cterm_of ctxt t))
+          [("c",clock),("masks",masks_term),("axis",nat axis),("lane",lane_term)])
+        (if receiving then @{thm comma_crt_next_lane} else @{thm comma_crt_box_lane_into})
     in
       Goal.prove ctxt ["crt_clock"] [condition] result (fn {context,prems} =>
-        let
-          val scalar = context |> Simplifier.add_simps
-            @{thms list.set insert_iff empty_iff fst_conv snd_conv nth_Cons' Let_def}
+        let val scalar = context |> Simplifier.add_simps
+          @{thms list.set insert_iff empty_iff fst_conv snd_conv nth_Cons' Let_def}
         in
           Local_Defs.unfold0_tac context (the_list (#definition parent)) THEN
           resolve_tac context [introduce] 1 THEN
+          resolve_tac context [lane_rule] 1 THEN
           resolve_tac context prems 1 THEN
           auto_tac scalar
         end)
     end
+
+  fun selected_edge ctxt = checked_edge false ctxt
+  fun receiving_edge ctxt = checked_edge true ctxt
 
   fun join_on ctxt fixes clock masks axis parts property =
     let
@@ -102,49 +124,6 @@ struct
     end
 
   fun join ctxt = join_on ctxt ["crt_clock"] (Free ("crt_clock",clockT))
-
-  fun advance_mask domain mask =
-    let
-      val bits = IntInf.fromInt mask
-      fun bit i = IntInf.<< (1, Word.fromInt i)
-      fun rotate i acc =
-        if IntInf.andb (bits,bit i) <> 0
-        then IntInf.orb (acc,bit ((i+1) mod domain))
-        else acc
-    in IntInf.toInt (fold rotate (0 upto (domain-1)) 0) end
-
-  (* Pull back the receiving cofactor, including the wrap at each port.
-     Both the old and new rectangles are certified by the kernel. *)
-  fun receiving_edge ctxt graph masks parent child =
-    let
-      val before_box = guard masks
-      val receiving = map2 advance_mask domains masks
-      val after_box = guard receiving
-      val edge = selected_edge ctxt graph receiving parent child
-      val clock = Free ("crt_clock",clockT)
-      val advanced = @{term comma_summary_clock_next} $ clock
-      val proof = Drule.infer_instantiate ctxt
-        [(("crt_clock",0),Thm.cterm_of ctxt advanced)] edge
-      val proposition = Thm.concl_of proof
-      val premise = HOLogic.mk_Trueprop (HOLogic.mk_mem
-        (clock,@{term comma_crt_box} $ before_box))
-      val transport = Drule.infer_instantiate ctxt
-        (map (fn (key,t) => ((key,0),Thm.cterm_of ctxt t))
-          [("c",clock),("here",before_box),("receiving",after_box)])
-        @{thm comma_crt_next_box}
-    in
-      Goal.prove ctxt ["crt_clock"] [premise] proposition (fn {context,prems} =>
-        let
-          val scalar = context |> Simplifier.add_simps
-            @{thms comma_crt_all_four list.set nth_Cons' fst_conv snd_conv}
-        in
-          resolve_tac context [proof] 1 THEN
-          resolve_tac context [transport] 1 THEN
-          resolve_tac context prems 1 THEN
-          simp_tac scalar 1 THEN
-          auto_tac scalar
-        end)
-    end
 
   (* Projection leaves a variable-independent guard coordinate free.
      A certificate proved for the resulting larger box can only be used

@@ -92,6 +92,31 @@ proof (rule comma_crt_choose_hit)
   qed
 qed
 
+text \<open>The selector only inspects its owning coordinate.  In particular,
+transporting a receiving selector need not construct a four-port image box.\<close>
+
+lemma comma_crt_choose_on_lane:
+  assumes lane: "comma_crt_axis c axis \<in> lane"
+    and child: "(active, read) \<in> set edges"
+    and covers: "lane \<subseteq> active"
+    and unique: "\<And>m f. (m,f) \<in> set edges \<Longrightarrow> m \<inter> lane \<noteq> {}
+      \<Longrightarrow> f = read"
+  shows "comma_crt_choose axis edges c = read c"
+proof (rule comma_crt_choose_hit)
+  have selected: "comma_crt_axis c axis \<in> active" by (rule subsetD[OF covers lane])
+  show "\<exists>(m,f)\<in>set edges. comma_crt_axis c axis \<in> m"
+    using child selected by blast
+  fix m f
+  assume stored: "(m,f) \<in> set edges" and hit: "comma_crt_axis c axis \<in> m"
+  have "f = read" by (rule unique[OF stored]) (use lane hit in blast)
+  then show "f c = read c" by simp
+qed
+
+lemma comma_crt_box_lane:
+  assumes "c \<in> comma_crt_box masks" "axis < 4"
+  shows "comma_crt_axis c axis \<in> masks ! axis"
+  using assms by (auto simp: comma_crt_box_def)
+
 lemma comma_crt_choose_on_edge:
   assumes inside: "c \<in> comma_crt_box masks" and axis: "axis < 4"
     and child: "(active, read) \<in> set edges"
@@ -99,22 +124,13 @@ lemma comma_crt_choose_on_edge:
     and unique: "\<And>m f. (m,f) \<in> set edges \<Longrightarrow> m \<inter> masks ! axis \<noteq> {}
       \<Longrightarrow> f = read"
   shows "comma_crt_choose axis edges c = read c"
-proof (rule comma_crt_choose_hit)
-  have allowed: "comma_crt_axis c axis \<in> masks ! axis"
-    using inside axis unfolding comma_crt_box_def by blast
-  have selected: "comma_crt_axis c axis \<in> active"
-    by (rule subsetD[OF covers allowed])
-  show "\<exists>(m,f)\<in>set edges. comma_crt_axis c axis \<in> m"
-  proof (rule bexI[where x="(active,read)"])
-    show "case (active,read) of (m,f) \<Rightarrow> comma_crt_axis c axis \<in> m" using selected by simp
-    show "(active,read) \<in> set edges" by (rule child)
-  qed
-  fix m f
-  assume stored: "(m,f) \<in> set edges" and contender: "comma_crt_axis c axis \<in> m"
-  have "f = read"
-    by (rule unique[OF stored]) (use allowed contender in blast)
-  then show "f c = read c" by simp
-qed
+  by (rule comma_crt_choose_on_lane[OF comma_crt_box_lane[OF inside axis] child covers unique])
+
+lemma comma_crt_box_lane_into:
+  assumes inside: "c \<in> comma_crt_box masks" and axis: "axis < 4"
+    and cover: "masks ! axis \<subseteq> lane"
+  shows "comma_crt_axis c axis \<in> lane"
+  using comma_crt_box_lane[OF inside axis] cover by blast
 
 lemma comma_crt_guarded_join:
   assumes len: "length masks = 4" and axis: "axis < 4"
@@ -168,6 +184,14 @@ proof -
   then show ?thesis by (cases c)
     (auto simp: comma_crt_axis_def comma_summary_clock_next_def split: prod.splits)
 qed
+
+lemma comma_crt_next_lane:
+  assumes inside: "c \<in> comma_crt_box masks" and axis: "axis < 4"
+    and transport: "\<And>v. v \<in> masks ! axis \<Longrightarrow>
+      (v+1) mod ([4,3,7,11] ! axis) \<in> lane"
+  shows "comma_crt_axis (comma_summary_clock_next c) axis \<in> lane"
+  using transport[OF comma_crt_box_lane[OF inside axis]]
+    comma_crt_next_axis[OF axis, of c] by simp
 
 lemma comma_crt_next_box:
   assumes "c \<in> comma_crt_box here" "length receiving = 4"
@@ -393,7 +417,7 @@ lemma comma_crt_range_lift:
   using assms by blast
 
 ML \<open>
-  val guarded = @{thms comma_crt_range_lift comma_crt_weaken_box comma_crt_choose_box comma_crt_choose_on_edge comma_crt_guarded_join comma_crt_guarded_join_list
+  val guarded = @{thms comma_crt_range_lift comma_crt_weaken_box comma_crt_choose_box comma_crt_choose_on_edge comma_crt_choose_on_lane comma_crt_box_lane comma_crt_box_lane_into comma_crt_next_lane comma_crt_guarded_join comma_crt_guarded_join_list
     comma_crt_full_clock_box
     comma_crt_next_clock_shift comma_crt_next_axis comma_crt_next_box
     comma_crt_summary_stop_region comma_crt_summary_cross_region
