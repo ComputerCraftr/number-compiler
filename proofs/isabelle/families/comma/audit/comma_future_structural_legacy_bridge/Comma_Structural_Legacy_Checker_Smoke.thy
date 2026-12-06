@@ -23,4 +23,11 @@ local_setup \<open>fn lthy =>
   in #2 (Local_Theory.note
     ((Binding.name "comma_structural_legacy_single_phase_smoke", []), [checked]) lthy) end\<close>
 
+ML \<open>
+  val checked = @{thms comma_structural_legacy_single_phase_smoke};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+      not (Thm_Deps.has_skip_proof checked) then ()
+    else error "Legacy structural audit depends on an untrusted proof";
+\<close>
+
 end

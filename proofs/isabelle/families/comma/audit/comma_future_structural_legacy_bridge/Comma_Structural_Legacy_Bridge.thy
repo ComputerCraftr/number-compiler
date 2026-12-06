@@ -44,4 +44,11 @@ qed
 lemma comma_legacy_case_one: "(case (1::nat) of 0 \<Rightarrow> a | Suc n \<Rightarrow> f n) = f 0"
   by simp
 
+ML \<open>
+  val checked = @{thms comma_legacy_summary_semantic_checked comma_legacy_boundary_semantic_eq comma_legacy_case_one};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+      not (Thm_Deps.has_skip_proof checked) then ()
+    else error "Legacy structural audit depends on an untrusted proof";
+\<close>
+
 end
