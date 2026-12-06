@@ -34,11 +34,12 @@ let
         "Guarded Entry selector comparison" [even0_fact,even2_fact,odd_fact]
       (* The same receiving chart can carry two different physical weights.
          The offsets differ by one 60-unit, two-step cycle. *)
-      val weight_context = Comma_Entry_Arithmetic.signed_context ctxt
-        |> Simplifier.add_simps (#periods prepared @ #cycle_lengths prepared @ #powers prepared @
+      val weight_context = ctxt |> Simplifier.add_simps
+        (#periods prepared @ #cycle_lengths prepared @ #powers prepared @ #short_periods prepared @
+          Comma_Entry_Arithmetic.signed_scalar_rules @
           @{thms comma_weighted_step_def comma_weighted_step_with_headroom_def
             comma_finite_headroom_def comma_finite_guard_extra_def comma_power_residue_def
-            comma_residue_exponent_def comma_chart_weight_value_def Let_def})
+            comma_chart_weight_value_def Let_def})
       val weighted_steps = map (fn goal => Goal.prove ctxt [] [] goal
         (fn _ => SOLVED' (simp_tac weight_context) 1))
         [@{prop "comma_weighted_step 5 (Comma_Entry 5 0 0) =
