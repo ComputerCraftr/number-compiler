@@ -427,6 +427,17 @@ struct
     in make_regions (SOME (scope,boxes)) (SOME definition)
       (Local_Theory.target_of lthy) end
 
+  (* The unrestricted clock domain is closed under rotation. The checked
+     row already proves Cross labels are representatives, so one transport
+     per row replaces coverage checks on the individual control leaves. *)
+  fun make_full_guards ctxt control_graph summary_graph limit boxes control summary roots =
+    let
+      val {proofs,issued,receiving,reused,receiving_reused,...} =
+        make_guards ctxt control_graph summary_graph limit boxes control summary roots
+      val closed = map (fn proof => proof RS @{thm comma_crt_full_receiving_view}) proofs
+    in {proofs=closed,issued=issued,receiving=receiving,closure=0,reused=reused,
+      receiving_reused=receiving_reused} end
+
   fun make_guarded ctxt control_graph summary_graph limit box control summary roots =
     let
       val {proofs,issued,receiving,reused,receiving_reused,...} =
@@ -472,6 +483,14 @@ struct
       val _ = writeln ("CRT shared summary edge checks=" ^ Int.toString (#issued first_stats) ^
         " reused=" ^ Int.toString (#reused second_stats - #reused first_stats))
       val {proof,issued,receiving_reused,...} = make ctxt control summary 2 4 [(68,5),(2,5)]
+      val {proofs=[full_row],closure=0,...} =
+        make_full_guards ctxt control summary 40 [full] 2 4 [(68,5),(2,5)]
+      val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
+        "Complete CRT receiving domain" [full_row]
+      val _ = (case Exn.capture (fn () =>
+            make_full_guards ctxt control summary 40 [full] 2 4 [(68,5),(2,6)]) () of
+          Exn.Exn (ERROR _) => ()
+        | _ => error "Complete CRT domain accepted a changed receiver")
       val one = make_guarded ctxt control summary 100000 full 2 4 [(68,5),(2,5)]
       val many = make_guards ctxt control summary 100000 [full,full] 2 4 [(68,5),(2,5)]
       val _ = if #issued many = #issued one andalso #receiving many = #receiving one

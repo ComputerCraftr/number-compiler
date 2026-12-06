@@ -22,10 +22,6 @@ lemma comma_crt_summary_sliceI:
   shows "comma_crt_summary_slice_checked slice region control summary"
   using assms by (auto simp: comma_crt_summary_slice_checked_def)
 
-lemma comma_crt_next_clock_admitted:
-  "comma_summary_clock_admitted (comma_summary_clock_next c)"
-  by (simp add: comma_summary_clock_admitted_def comma_summary_clock_next_def)
-
 lemma comma_crt_closed_reader_transport:
   assumes closed: "comma_crt_receiving_closed read scope c"
     and selected: "case_option Comma_Summary_Invalid id (read c) = Comma_Summary_Cross y"

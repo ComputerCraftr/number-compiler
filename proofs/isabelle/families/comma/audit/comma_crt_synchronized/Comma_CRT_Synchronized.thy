@@ -53,6 +53,23 @@ definition comma_crt_receiving_closed ::
      | Some (Comma_Summary_Stop _) \<Rightarrow> True
      | _ \<Rightarrow> False)"
 
+lemma comma_crt_next_clock_admitted:
+  "comma_summary_clock_admitted (comma_summary_clock_next c)"
+  by (simp add: comma_summary_clock_admitted_def comma_summary_clock_next_def)
+
+definition comma_crt_full_receiving_scope :: "nat \<Rightarrow> comma_summary_clock set" where
+  "comma_crt_full_receiving_scope y =
+    (if y \<in> set comma_offset_representatives then {c. comma_summary_clock_admitted c} else {})"
+
+lemma comma_crt_full_receiving_view:
+  assumes view: "comma_crt_summary_indexed_view control summary receiving c"
+  shows "comma_crt_summary_indexed_view control summary receiving c \<and>
+    comma_crt_receiving_closed control comma_crt_full_receiving_scope c"
+  using view comma_crt_next_clock_admitted
+  by (cases "control c")
+    (auto simp: comma_crt_summary_indexed_view_def comma_crt_receiving_closed_def
+      comma_crt_full_receiving_scope_def split: comma_summary_control.splits)
+
 (* Keep a concrete batch of receiving rectangles behind one opaque, typed
    lookup.  The checker proves indexed projections once instead of reducing
    the complete 46-target union in every recursive control goal. *)
