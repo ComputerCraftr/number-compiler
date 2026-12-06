@@ -48,7 +48,7 @@ struct
     val table_facts = map (#lookup table) (0 upto (length keys - 1))
     val simplifications =
       @{thms comma_future_labeled_graph_rows_def comma_future_class_children_def
-        comma_future_class_lookup_def comma_future_ordered_children_def comma_future_edge_def
+        comma_future_class_lookup_def comma_future_labeled_output_lookup_def comma_future_ordered_children_def comma_future_edge_def
         list.map list.set map_filter_simps map_of_Cons_code option.case prod.case simp_thms}
     fun prove proposition = Goal.prove context [] [] (HOLogic.mk_Trueprop proposition)
       (fn {context,...} =>
@@ -76,6 +76,20 @@ struct
     val _ = if #issued issuer () = 5 then () else error "Dead-class root 8 did not reuse class 0"
     val root39 = #issue issuer 39
     val _ = if #issued issuer () = 9 then () else error "Dead-class root 39 did not reuse class 0"
+    fun some value = Const (@{const_name Some}, fastype_of value -->
+      Type (@{type_name option},[fastype_of value])) $ value
+    fun exact_binding key north zero terminal =
+      let
+        val label = HOLogic.mk_prod (nat 0,Graph.terminal terminal)
+        val output = prove (HOLogic.mk_eq (Graph.output_at $ selected_rows $ nat key,
+          some label))
+        val ports = HOLogic.mk_prod (Graph.nat_option (SOME north),Graph.nat_option (SOME zero))
+        val row = HOLogic.mk_prod (@{term False},ports)
+        val slots = prove (HOLogic.mk_eq (Graph.class_at $ graph_rows $ nat key,
+          some row))
+      in (output,slots) end
+    val (label8,slots8) = exact_binding 8 0 3645 5
+    val (label39,slots39) = exact_binding 39 798 4355 5
     val root1727 = #issue issuer 1727
     val _ = if #issued issuer () = 11 then () else error "Dead-class root 1727 did not reuse class 3645"
     val _ = (case Exn.capture (#issue issuer) 1905 of
@@ -105,5 +119,10 @@ struct
     val _ = Comma_Proof_Dependency_Audit.require_native_clean context
       "actual dead class compositional smoke" [root,root8,root39,root1727]
     val _ = writeln "Future dead-class smoke roots=7/8/39/1727, issued=11"
-  in #2 (Local_Theory.note ((Binding.name "comma_future_dead_actual_smoke",[]),[root,root8,root39,root1727]) updated) end
+    val (_,updated8) = Local_Theory.note
+      ((Binding.name "comma_future_dead_scoped_8",[]),[label8,slots8,root8]) updated
+    val (_,updated39) = Local_Theory.note
+      ((Binding.name "comma_future_dead_scoped_39",[]),[label39,slots39,root39]) updated8
+  in #2 (Local_Theory.note ((Binding.name "comma_future_dead_actual_smoke",[]),
+    [root,root8,root39,root1727]) updated39) end
 end
