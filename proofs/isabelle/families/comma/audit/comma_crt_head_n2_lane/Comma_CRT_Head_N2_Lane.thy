@@ -2,8 +2,10 @@ theory Comma_CRT_Head_N2_Lane
   imports Comma_CRT_Future_All_Heads.Comma_CRT_Future_All_Heads
 begin
 
-text \<open>A physical N2 source, with one mod-4 and one mod-3 selector
-fixed. This is a 77-clock CRT rectangle, not a phase enumeration.\<close>
+text \<open>Two guarded reads of the same physical N2 source. One fixes the
+mod-4 and mod-3 selectors; the other admits two mod-4 selectors with the
+remaining coordinates fixed. The source proof consumes each CRT rectangle
+directly.\<close>
 
 local_setup \<open>fn lthy =>
   let
@@ -51,19 +53,26 @@ local_setup \<open>fn lthy =>
       | corrupt row = row
     val _ = refuse "an altered physical Near increment" (fn () =>
       Comma_CRT_Source_Charts.load ctxt {nodes=graph,roots=[],bindings=map corrupt selected})
-    val result = source_issue 250 (#control head) [1,2,127,2047] Comma_CRT_Source_Partition.North 2
-    val _ = writeln ("CRT N2 genuine lane guard=1,2,127,2047 issued=" ^ Int.toString (#issued result) ^
-      " splits=" ^ Int.toString (#splits result) ^ " elapsed_ms=" ^
-      LargeInt.toString (Time.toMilliseconds (Time.- (Time.now (),started))))
-    val proofs = #equations first @ [reader_eq,#proof result]
+    fun certify masks start =
+      let
+        val result = source_issue 250 (#control head) masks Comma_CRT_Source_Partition.North 2
+        val _ = writeln ("CRT N2 genuine lane guard=" ^ commas (map Int.toString masks) ^
+          " issued=" ^ Int.toString (#issued result) ^ " splits=" ^ Int.toString (#splits result) ^
+          " elapsed_ms=" ^ LargeInt.toString (Time.toMilliseconds (Time.- (Time.now (),start))))
+      in #proof result end
+    val broad = certify [1,2,127,2047] started
+    val class_guard = certify [10,2,2,2] (Time.now ())
+    val proofs = #equations first @ [reader_eq,broad,class_guard]
     val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt "N2 canonical lane" proofs
     val _ = if null (Thm_Deps.all_oracles proofs) andalso not (Thm_Deps.has_skip_proof proofs)
       then () else error "N2 canonical lane used an oracle or skip"
-  in #2 (Local_Theory.note ((Binding.name "comma_crt_n2_canonical_source_lane",[]),proofs) lthy) end
+    val (_,next) = Local_Theory.note ((Binding.name "comma_crt_n2_canonical_source_lane",[]),
+      #equations first @ [reader_eq,broad]) lthy
+  in #2 (Local_Theory.note ((Binding.name "comma_crt_n2_class_guard_source",[]),[class_guard]) next) end
 \<close>
 
 ML \<open>
-  val checked = @{thms comma_crt_n2_canonical_source_lane};
+  val checked = @{thms comma_crt_n2_canonical_source_lane comma_crt_n2_class_guard_source};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context} "N2 canonical source lane" checked;
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "N2 source lane used an oracle or skip";
