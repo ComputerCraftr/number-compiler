@@ -70,6 +70,17 @@ next
     by (cases outcome) (simp_all add: comma_crt_summary_indexed_view_def)
 qed
 
+lemma comma_crt_summary_indexed_view_selected_sound:
+  assumes view: "comma_crt_summary_indexed_view control_read current_read receiver c"
+    and control: "control_read c = Some (control c x)"
+    and current: "current_read c = Some (summary c x)"
+    and receiving: "\<And>y. control c x = Comma_Summary_Cross y \<Longrightarrow>
+      y \<in> set comma_offset_representatives \<Longrightarrow>
+      receiver y (comma_summary_clock_next c) = Some (summary (comma_summary_clock_next c) y)"
+  shows "comma_summary_graph_step control summary c x"
+  using assms by (cases "control c x"; auto simp: comma_crt_summary_indexed_view_def
+    comma_summary_graph_step_def split: prod.splits; metis fst_conv snd_conv)
+
 lemma comma_crt_summary_indexed_view_sound:
   assumes view: "comma_crt_summary_indexed_view control_read current_read receiver c"
     and control: "control_read c = Some (control c x)"
@@ -77,8 +88,8 @@ lemma comma_crt_summary_indexed_view_sound:
     and receiving: "\<And>y. y \<in> set comma_offset_representatives \<Longrightarrow>
       receiver y (comma_summary_clock_next c) = Some (summary (comma_summary_clock_next c) y)"
   shows "comma_summary_graph_step control summary c x"
-  using assms by (cases "control c x"; auto simp: comma_crt_summary_indexed_view_def
-    comma_summary_graph_step_def split: prod.splits; metis fst_conv snd_conv)
+  by (rule comma_crt_summary_indexed_view_selected_sound[OF view control current])
+    (rule receiving)
 
 text \<open>The local recurrence is separate from reader coverage. In particular,
 equality of two absent summaries at a crossing supplies neither payload.\<close>
@@ -135,7 +146,8 @@ ML \<open>
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "CRT current and receiving summary views"
     @{thms comma_crt_summary_step_view_sound comma_crt_summary_step_view_cross
-      comma_crt_summary_indexed_view_transport comma_crt_summary_indexed_view_sound
+      comma_crt_summary_indexed_view_transport comma_crt_summary_indexed_view_selected_sound
+      comma_crt_summary_indexed_view_sound
       comma_crt_summary_indexed_view_covered comma_crt_summary_source_view_covered};
 \<close>
 
