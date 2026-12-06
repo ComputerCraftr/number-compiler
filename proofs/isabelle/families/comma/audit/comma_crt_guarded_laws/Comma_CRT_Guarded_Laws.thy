@@ -283,6 +283,24 @@ lemma comma_crt_source_move:
      | Comma_Invalid \<Rightarrow> Comma_Round_Invalid)"
   by (subst comma_summary_chart_control.simps) (simp only: assms)
 
+lemma comma_crt_source_entry_weighted:
+  fixes f d x h residue :: nat
+  assumes sector: "1 \<le> f" "f \<le> 9" and offset: "x \<le> 98"
+    and period: "P = comma_finite_period f (x mod 10)" "P > 0"
+    and selected: "comma_crt_entry_selector P (comma_cyclotomic_clock_of (r mod 924)) d = residue"
+    and child: "h = 1 + comma_finite_guard_extra f + nat
+      ((int residue - int x - int (1 + comma_finite_guard_extra f)) mod int P)"
+  shows "comma_weighted_step (r mod 924) (Comma_Entry f d x) =
+    Comma_WNext (Comma_Near f d h)
+      (Comma_Chart_Weight (comma_cycle_length f) d (- int (comma_cycle_length f * (x+h))) P)"
+proof -
+  have room: "comma_finite_headroom f (r mod 924) d x = h"
+    using comma_crt_entry_headroom_exact[OF sector, of "r mod 924" d x]
+      selected child period(1) by simp
+  show ?thesis using sector offset period room
+    by (simp add: comma_weighted_step_def comma_weighted_step_with_headroom_def Let_def)
+qed
+
 lemma comma_crt_source_entry:
   fixes f d x h residue :: nat
   assumes sector: "1 \<le> f" "f \<le> 9" and offset: "x \<le> 98"
@@ -293,12 +311,10 @@ lemma comma_crt_source_entry:
   shows "comma_summary_chart_control r (Comma_Entry f d x) =
     comma_summary_chart_control r (Comma_Near f d h)"
 proof -
-  have room: "comma_finite_headroom f (r mod 924) d x = h"
-    using comma_crt_entry_headroom_exact[OF sector, of "r mod 924" d x]
-      selected child period(1) by simp
   have move: "comma_finite_step (r mod 924) (Comma_Entry f d x) =
       Comma_Next (Comma_Near f d h)"
-    using sector offset period room by (simp add: comma_entry_control_formula)
+    using comma_crt_source_entry_weighted[OF sector offset period selected child]
+    by (simp only: comma_finite_step_is_erasure comma_erase_weight.simps)
   show ?thesis using comma_crt_source_move[OF move]
     by (simp add: comma_round_crossing_def)
 qed
@@ -457,7 +473,8 @@ ML \<open>
     comma_crt_full_clock_box
     comma_crt_next_clock_shift comma_crt_next_axis comma_crt_next_box
     comma_crt_summary_stop_region comma_crt_summary_cross_region
-    comma_crt_source_move comma_crt_source_entry comma_crt_source_entry_box comma_crt_source_near comma_crt_near_increment_exact
+    comma_crt_source_move comma_crt_source_entry_weighted comma_crt_source_entry
+    comma_crt_source_entry_box comma_crt_source_near comma_crt_near_increment_exact
     comma_crt_chart_projection_certificate comma_crt_chart_certificate_root comma_crt_chart_readout};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "guarded CRT decision and output transport" guarded;
