@@ -42,8 +42,10 @@ let
         (@{term Comma_Decade_Continue} $ receiver)
       val (stop_guard,second) = guarded_control 90 following right_masks
         (@{term Comma_Decade_Fork} $ nat 4 $ nat 0)
-      val original = hd (Thm.prems_of cross_guard)
-      val arriving = hd (Thm.prems_of stop_guard)
+      val source_crossing = bind_phase phase cross_guard
+      val receiver_stop = bind_phase phase stop_guard
+      val original = hd (Thm.prems_of source_crossing)
+      val arriving = hd (Thm.prems_of receiver_stop)
       val clock = @{term comma_summary_clock_of} $
         Envir.beta_norm (@{term "\<lambda>r::nat. r mod 924"} $ phase)
       val transport = Drule.infer_instantiate ctxt
@@ -67,11 +69,11 @@ let
         (@{term Comma_Terminal_Fork} $ nat 4))
       val guarded_summary = Goal.prove ctxt ["crt_phase"] [original] exact (fn {context,prems} =>
         let
-          val next_guard = received OF prems
-          val next_result = @{thm comma_decade_exact_summary.fork} OF [stop_guard OF [next_guard]]
+          val next_guard = bind_phase phase received OF prems
+          val next_result = @{thm comma_decade_exact_summary.fork} OF [receiver_stop OF [next_guard]]
         in
           resolve_tac context
-            [@{thm comma_decade_exact_summary.crossing} OF [cross_guard OF prems,next_result]] 1
+            [@{thm comma_decade_exact_summary.crossing} OF [source_crossing OF prems,next_result]] 1
         end)
       val cross = at_phase 11 cross_guard
       val stop = at_phase 11 stop_guard
