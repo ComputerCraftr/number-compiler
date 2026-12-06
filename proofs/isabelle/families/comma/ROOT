@@ -796,3 +796,12 @@ session Comma_CRT_Ordered_Real_Future in "audit/comma_crt_ordered_real_future" =
   options [document = false, quick_and_dirty = false]
   sessions Comma_CRT_Ordered_Future_Ports
   theories Comma_CRT_Ordered_Real_Future
+
+session Comma_CRT_Future_All_Heads in "audit/comma_crt_future_all_heads" = Comma_CRT_Real_Heads_Source +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Synchronized
+  theories Comma_CRT_Future_All_Heads
+
+session Comma_CRT_Head_N2_Lane in "audit/comma_crt_head_n2_lane" = Comma_CRT_Future_All_Heads +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Head_N2_Lane
