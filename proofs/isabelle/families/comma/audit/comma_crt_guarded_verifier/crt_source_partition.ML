@@ -22,7 +22,8 @@ struct
       val {phase,clock,condition,read,move} = Source.source ctxt prepared
       val start = Entry (1,0,offset)
       val project = @{term comma_crt_chart_projection} $ phase
-      val some = @{term "Some :: comma_summary_control <Rightarrow> comma_summary_control option"}
+      val some = Const (@{const_name Some}, label_type Control -->
+        Type (@{type_name option}, [label_type Control]))
       fun observe physical c = HOLogic.mk_eq (Compare.expression control c,some $ physical)
       fun property chart = lambda Compare.clock (observe (project $ (read $ chart_term chart)) Compare.clock)
       val decoded = Source.projection_context ctxt |>
