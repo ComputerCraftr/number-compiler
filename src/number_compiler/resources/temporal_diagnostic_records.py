@@ -299,6 +299,7 @@ class TemporalCommaWork:
     decimal_rational_threshold_reads: int | None = None
     decimal_rational_refusals: int | None = None
     decimal_fallbacks: int | None = None
+    weighted_native_arcs: int | None = field(default=None, kw_only=True)
 
     @classmethod
     def from_counters(cls, counters: Mapping[str, int]) -> TemporalCommaWork:
@@ -334,6 +335,9 @@ class TemporalCommaWork:
             ),
             index_round_hits=_count(counters, _comma_keys.COMMA_INDEX_ROUND_HITS),
             index_round_decodes=_count(counters, _comma_keys.COMMA_INDEX_ROUND_DECODES),
+            weighted_native_arcs=_count(
+                counters, _comma_keys.COMMA_WEIGHTED_NATIVE_ARCS
+            ),
             source_clock_cache_hits=_count(
                 counters, _comma_keys.COMMA_SOURCE_CLOCK_CACHE_HITS
             ),
