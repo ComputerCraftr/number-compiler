@@ -10,7 +10,7 @@ struct
           @{thms comma_selected_choice_join_opaque_cong
             comma_selected_choice_repeat_opaque_cong}
       val leaf_context = arithmetic |> Simplifier.del_simps
-        @{thms comma_boundary_valid_def comma_total_children_def}
+        @{thms comma_boundary_valid_def comma_semantic_total_children_def}
       fun leaf choice valid defined macro ordered target_valid sibling =
         let
           val rule = if choice then @{thm comma_selected_block_Z_certified}

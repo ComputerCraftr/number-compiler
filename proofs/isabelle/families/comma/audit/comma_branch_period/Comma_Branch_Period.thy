@@ -1,5 +1,5 @@
 theory Comma_Branch_Period
-  imports Comma_Branch_Induction.Comma_Branch_Induction
+  imports Comma_Semantic_Branch_Induction.Comma_Semantic_Branch_Induction
     Comma_Return_Induction.Comma_Return_Induction
 begin
 
@@ -16,16 +16,16 @@ inductive comma_earliest_return_path ::
     comma_boundary_state \<Rightarrow> nat \<Rightarrow> bool" where
   empty: "comma_boundary_valid q \<Longrightarrow>
     comma_earliest_return_path [] 0 q q 0"
-| choose_N: "comma_boundary_valid q \<Longrightarrow> comma_macro_defined q \<Longrightarrow>
-    comma_total_macro q=Comma_Fork_At a d \<Longrightarrow>
-    (Comma_N,a,(snd (snd q)+d) mod 924) \<in> set (comma_total_children q) \<Longrightarrow>
+| choose_N: "comma_boundary_valid q \<Longrightarrow> comma_semantic_macro_defined q \<Longrightarrow>
+    comma_semantic_total_macro q=Comma_Fork_At a d \<Longrightarrow>
+    (Comma_N,a,(snd (snd q)+d) mod 924) \<in> set (comma_semantic_total_children q) \<Longrightarrow>
     comma_earliest_return_path choices n
       (Comma_N,a,(snd (snd q)+d) mod 924) final_state delta \<Longrightarrow>
     comma_earliest_return_path (False#choices) (Suc n) q final_state (d+delta)"
-| choose_Z: "comma_boundary_valid q \<Longrightarrow> comma_macro_defined q \<Longrightarrow>
-    comma_total_macro q=Comma_Fork_At a d \<Longrightarrow>
-    (Comma_Z,a,(snd (snd q)+d) mod 924) \<in> set (comma_total_children q) \<Longrightarrow>
-    comma_boundary_terminates (Comma_N,a,(snd (snd q)+d) mod 924) \<Longrightarrow>
+| choose_Z: "comma_boundary_valid q \<Longrightarrow> comma_semantic_macro_defined q \<Longrightarrow>
+    comma_semantic_total_macro q=Comma_Fork_At a d \<Longrightarrow>
+    (Comma_Z,a,(snd (snd q)+d) mod 924) \<in> set (comma_semantic_total_children q) \<Longrightarrow>
+    comma_semantic_boundary_terminates (Comma_N,a,(snd (snd q)+d) mod 924) \<Longrightarrow>
     comma_earliest_return_path choices n
       (Comma_Z,a,(snd (snd q)+d) mod 924) final_state delta \<Longrightarrow>
     comma_earliest_return_path (True#choices) (Suc n) q final_state (d+delta)"

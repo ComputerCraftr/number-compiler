@@ -90,17 +90,17 @@ inductive comma_selected_return_certified :: "comma_selected_return_block \<Righ
       comma_selected_return_certified (comma_selected_block_empty q)"
 | leaf:
     "comma_boundary_valid q \<Longrightarrow>
-     comma_macro_defined q \<Longrightarrow>
-     comma_total_macro q=Comma_Fork_At a d \<Longrightarrow>
-     comma_total_children q =
+     comma_semantic_macro_defined q \<Longrightarrow>
+     comma_semantic_total_macro q=Comma_Fork_At a d \<Longrightarrow>
+     comma_semantic_total_children q =
        [(Comma_N,a,(snd (snd q)+d) mod 924),
         (Comma_Z,a,(snd (snd q)+d) mod 924)] \<Longrightarrow>
      target = (if choice then (Comma_Z,a,(snd (snd q)+d) mod 924)
        else (Comma_N,a,(snd (snd q)+d) mod 924)) \<Longrightarrow>
-     target \<in> set (comma_total_children q) \<Longrightarrow>
+     target \<in> set (comma_semantic_total_children q) \<Longrightarrow>
      comma_boundary_valid target \<Longrightarrow>
      (choice \<longrightarrow>
-       comma_boundary_terminates (Comma_N,a,(snd (snd q)+d) mod 924)) \<Longrightarrow>
+       comma_semantic_boundary_terminates (Comma_N,a,(snd (snd q)+d) mod 924)) \<Longrightarrow>
      comma_selected_return_certified
        (comma_selected_block_leaf choice q target d)"
 | compose:
@@ -115,26 +115,26 @@ inductive comma_selected_return_certified :: "comma_selected_return_block \<Righ
 
 lemma comma_selected_block_leaf_certified:
   assumes valid: "comma_boundary_valid q"
-    and defined: "comma_macro_defined q"
-    and fork: "comma_total_macro q=Comma_Fork_At a d"
-    and ordered: "comma_total_children q =
+    and defined: "comma_semantic_macro_defined q"
+    and fork: "comma_semantic_total_macro q=Comma_Fork_At a d"
+    and ordered: "comma_semantic_total_children q =
       [(Comma_N,a,(snd (snd q)+d) mod 924),
        (Comma_Z,a,(snd (snd q)+d) mod 924)]"
     and selected: "target = (if choice then (Comma_Z,a,(snd (snd q)+d) mod 924)
       else (Comma_N,a,(snd (snd q)+d) mod 924))"
-    and member: "target \<in> set (comma_total_children q)"
+    and member: "target \<in> set (comma_semantic_total_children q)"
     and target_valid: "comma_boundary_valid target"
     and smaller_terminates: "choice \<Longrightarrow>
-      comma_boundary_terminates (Comma_N,a,(snd (snd q)+d) mod 924)"
+      comma_semantic_boundary_terminates (Comma_N,a,(snd (snd q)+d) mod 924)"
   shows "comma_selected_return_certified
     (comma_selected_block_leaf choice q target d)"
 proof -
   have sibling:
     "choice \<longrightarrow>
-      comma_boundary_terminates (Comma_N,a,(snd (snd q)+d) mod 924)"
+      comma_semantic_boundary_terminates (Comma_N,a,(snd (snd q)+d) mod 924)"
   proof
     assume selected: "choice"
-    show "comma_boundary_terminates (Comma_N,a,(snd (snd q)+d) mod 924)"
+    show "comma_semantic_boundary_terminates (Comma_N,a,(snd (snd q)+d) mod 924)"
       by (rule smaller_terminates[OF selected])
   qed
   show ?thesis
@@ -144,9 +144,9 @@ qed
 
 lemma comma_selected_block_N_certified:
   assumes valid: "comma_boundary_valid q"
-    and defined: "comma_macro_defined q"
-    and fork: "comma_total_macro q=Comma_Fork_At a d"
-    and ordered: "comma_total_children q =
+    and defined: "comma_semantic_macro_defined q"
+    and fork: "comma_semantic_total_macro q=Comma_Fork_At a d"
+    and ordered: "comma_semantic_total_children q =
       [(Comma_N,a,(snd (snd q)+d) mod 924),
        (Comma_Z,a,(snd (snd q)+d) mod 924)]"
     and target_valid: "comma_boundary_valid
@@ -159,25 +159,25 @@ proof (rule comma_selected_return_certified.leaf[OF valid defined fork ordered])
       (if False then (Comma_Z,a,(snd (snd q)+d) mod 924)
        else (Comma_N,a,(snd (snd q)+d) mod 924))"
     by simp
-  show "(Comma_N,a,(snd (snd q)+d) mod 924) \<in> set (comma_total_children q)"
+  show "(Comma_N,a,(snd (snd q)+d) mod 924) \<in> set (comma_semantic_total_children q)"
     using ordered by simp
   show "comma_boundary_valid (Comma_N,a,(snd (snd q)+d) mod 924)"
     by (rule target_valid)
-  show "False \<longrightarrow> comma_boundary_terminates
+  show "False \<longrightarrow> comma_semantic_boundary_terminates
       (Comma_N,a,(snd (snd q)+d) mod 924)"
     by simp
 qed
 
 lemma comma_selected_block_Z_certified:
   assumes valid: "comma_boundary_valid q"
-    and defined: "comma_macro_defined q"
-    and fork: "comma_total_macro q=Comma_Fork_At a d"
-    and ordered: "comma_total_children q =
+    and defined: "comma_semantic_macro_defined q"
+    and fork: "comma_semantic_total_macro q=Comma_Fork_At a d"
+    and ordered: "comma_semantic_total_children q =
       [(Comma_N,a,(snd (snd q)+d) mod 924),
        (Comma_Z,a,(snd (snd q)+d) mod 924)]"
     and target_valid: "comma_boundary_valid
       (Comma_Z,a,(snd (snd q)+d) mod 924)"
-    and smaller_terminates: "comma_boundary_terminates
+    and smaller_terminates: "comma_semantic_boundary_terminates
       (Comma_N,a,(snd (snd q)+d) mod 924)"
   shows "comma_selected_return_certified
     (comma_selected_block_leaf True q
@@ -187,11 +187,11 @@ proof (rule comma_selected_return_certified.leaf[OF valid defined fork ordered])
       (if True then (Comma_Z,a,(snd (snd q)+d) mod 924)
        else (Comma_N,a,(snd (snd q)+d) mod 924))"
     by simp
-  show "(Comma_Z,a,(snd (snd q)+d) mod 924) \<in> set (comma_total_children q)"
+  show "(Comma_Z,a,(snd (snd q)+d) mod 924) \<in> set (comma_semantic_total_children q)"
     using ordered by simp
   show "comma_boundary_valid (Comma_Z,a,(snd (snd q)+d) mod 924)"
     by (rule target_valid)
-  show "True \<longrightarrow> comma_boundary_terminates
+  show "True \<longrightarrow> comma_semantic_boundary_terminates
       (Comma_N,a,(snd (snd q)+d) mod 924)"
     using smaller_terminates by simp
 qed
@@ -254,7 +254,7 @@ next
     case False
     let ?child = "(Comma_N,a,(snd (snd q)+d) mod 924)"
     have member: "?child \<in>
-        set (comma_total_children q)"
+        set (comma_semantic_total_children q)"
       using leaf.hyps(4) by simp
     have target_eq: "target=?child"
       using leaf.hyps(5) False by simp
@@ -269,7 +269,7 @@ next
     case True
     let ?child = "(Comma_Z,a,(snd (snd q)+d) mod 924)"
     have member: "?child \<in>
-        set (comma_total_children q)"
+        set (comma_semantic_total_children q)"
       using leaf.hyps(4) by simp
     have target_eq: "target=?child"
       using leaf.hyps(5) True by simp
@@ -339,7 +339,7 @@ next
     case False
     let ?child = "(Comma_N,a,(snd (snd q)+d) mod 924)"
     have member: "?child \<in>
-        set (comma_total_children q)"
+        set (comma_semantic_total_children q)"
       using leaf.hyps(4) by simp
     have target_eq: "target=?child"
       using leaf.hyps(5) False by simp
@@ -356,14 +356,14 @@ next
     case True
     let ?child = "(Comma_Z,a,(snd (snd q)+d) mod 924)"
     have member: "?child \<in>
-        set (comma_total_children q)"
+        set (comma_semantic_total_children q)"
       using leaf.hyps(4) by simp
     have target_eq: "target=?child"
       using leaf.hyps(5) True by simp
     have valid_target: "comma_boundary_valid ?child"
       using leaf.hyps(7) target_eq by simp
     have near_terminates:
-      "comma_boundary_terminates (Comma_N,a,(snd (snd q)+d) mod 924)"
+      "comma_semantic_boundary_terminates (Comma_N,a,(snd (snd q)+d) mod 924)"
       using leaf.hyps(8) True by simp
     have tail: "comma_earliest_return_path [] 0
         ?child ?child 0"

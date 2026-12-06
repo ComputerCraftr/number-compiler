@@ -19,7 +19,7 @@ val _ =
           (kind,HOLogic.mk_prod (a,nat ((phase+delta) mod 924)))
         val target = child @{term Comma_N}
         val ordered = #prove engine (HOLogic.mk_Trueprop (HOLogic.mk_eq
-          (@{term comma_total_children} $ q,
+          (@{term comma_semantic_total_children} $ q,
            HOLogic.mk_list @{typ comma_boundary_state}
              [target,child @{term Comma_Z}]))) [macro]
         val target_valid = #prove engine
