@@ -6,6 +6,7 @@ struct
   structure Batch = Comma_CRT_Guard_Batch
   structure Cofactor = Comma_CRT_Guarded_Cofactor
   structure Region = Comma_CRT_Guard_Union
+  structure Fixture = Comma_CRT_Published_Reader_Smoke
 
   fun report root stage work =
     Comma_Proof_Profile.semantic_scope "Comma_CRT_Summary_Region_Consumption"
@@ -300,29 +301,15 @@ struct
 
   fun check lthy =
     let
-      val control_rows =
-        [Items [String "cross",Number 90],Items [String "cross",Number 68],
-         Items [String "branch",Number 0,Items [Items [Number 10,Number 0],Items [Number 5,Number 1]]],
-         Items [String "stop",Number 4]]
-      val summary_rows =
-        [Items [String "summary",Number 1,Number 4],
-         Items [String "summary",Number 0,Number 4],
-         Items [String "summary",Number 0,Number 5],
-         Items [String "summary",Number 2,Number 4],
-         Items [String "branch",Number 0,Items [Items [Number 10,Number 0],Items [Number 5,Number 3]]]]
-      val (control_graph,lthy1) =
-        Comma_CRT_Published_Proposals.materialize_definitions lthy 4 control_rows
-      val (summary_graph,lthy2) =
-        Comma_CRT_Published_Proposals.materialize_definitions lthy1 5 summary_rows
+      val ((control_graph,summary_graph),lthy2) = Fixture.publish lthy
       val ctxt = Local_Theory.target_of lthy2
-      val root68: Batch.root = {offset=68,control=2,summary=4,guards=[[10,4,127,1]]}
-      val root90: Batch.root = {offset=90,control=3,summary=1,
-        guards=[[5,1,63,2],[5,1,64,2]]}
-      val roots = [root68,root90]
-      val issued = Batch.issue ctxt control_graph summary_graph 250 40 roots [68,90]
-      val receipts = #receipts issued
-      val _ = if #source_used issued > 0 andalso #recurrence_used issued > 0 then ()
-        else error "Two-point CRT consumer did not issue checked source/recurrence facts"
+      val roots = Fixture.roots @ Fixture.longer_region
+      val request = Batch.prepare ctxt control_graph summary_graph roots
+      val batches = map (request 250 40) [[68,90],[6],[20,58]]
+      val receipts = maps #receipts batches
+      val _ = if forall (fn batch => #source_used batch > 0 andalso #recurrence_used batch > 0) batches
+          andalso map #offset receipts = [68,90,6,20,58] then ()
+        else error "CRT region consumer lost a charged source or receiving batch"
       fun receipt_for offset =
         (case find_first (fn ({offset=known,...}: Batch.receipt) => known = offset) receipts of
           SOME receipt => receipt
@@ -349,6 +336,9 @@ struct
         prove_exact_summary ctxt rules region_checked state68 1 fork4 region control summary)
       val exact90 = report (SOME 90) "exact-summary" (fn () =>
         prove_exact_summary ctxt rules region_checked state90 0 fork4 region control summary)
+      val exact6 = report (SOME 6) "exact-summary" (fn () =>
+        prove_exact_summary ctxt rules region_checked (@{term "Comma_Decade 374 6"}) 2
+          (@{term Comma_Terminal_Landmine}) region control summary)
       fun refuse description work =
         (case Exn.capture work () of
           Exn.Exn (ERROR _) => ()
@@ -376,7 +366,7 @@ struct
       val (_,lthy3) = Local_Theory.note
         ((Binding.name "comma_crt_two_point_summary_receipts",[]),[region_checked]) lthy2
       val (_,lthy4) = Local_Theory.note
-        ((Binding.name "comma_crt_two_point_exact_summary",[]),[exact68,exact90]) lthy3
+        ((Binding.name "comma_crt_two_point_exact_summary",[]),[exact68,exact90,exact6]) lthy3
       val (_,lthy5) = Local_Theory.note
         ((Binding.name "comma_crt_two_point_responses_distinct",[]),[responses_distinct]) lthy4
     in

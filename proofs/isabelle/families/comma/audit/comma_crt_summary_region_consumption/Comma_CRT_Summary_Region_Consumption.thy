@@ -3,9 +3,9 @@ theory Comma_CRT_Summary_Region_Consumption
     Comma_CRT_Semantic_Summary.Comma_CRT_Semantic_Summary
 begin
 
-text \<open>A bounded audit that feeds two source-authenticated reader roots
-and their checked Cross/Stop recurrence into the source-closed summary
-consumer. This does not certify any unrequested source region.\<close>
+text \<open>The summary consumer joins guarded source and recurrence receipts
+for two closed regions. The longer return crosses from one source batch
+to the next while its receiving region and readers stay fixed.\<close>
 
 lemma comma_crt_summary_sliceI:
   assumes source: "\<And>r x. r < 924 \<Longrightarrow> x \<in> set comma_offset_representatives \<Longrightarrow>
