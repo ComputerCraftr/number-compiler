@@ -980,3 +980,17 @@ session Comma_CRT_Future_Head_Zero_Six in "audit/comma_crt_future_head_zero_six"
 session Comma_CRT_Future_Head_Zero_Two_Three in "audit/comma_crt_future_head_zero_two_three" = Comma_CRT_Future_Head_Seven +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Future_Head_Zero_Two_Three
+
+session Comma_CRT_Guarded_Row_Binding in "audit/comma_crt_guarded_row_binding" = Comma_Future_Class_Receiver +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Guarded_Laws
+  theories Comma_CRT_Guarded_Row_Binding
+
+session Comma_CRT_Source_Output_Transport in "audit/comma_crt_source_output_transport" = Comma_CRT_Source_Head_Projection +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Source_Output_Transport
+
+session Comma_CRT_N3_Alias_Guard in "audit/comma_crt_n3_alias_guard" = Comma_CRT_N3_Guarded_Row +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Source_Output_Transport Comma_CRT_Guarded_Row_Binding
+  theories Comma_CRT_N3_Alias_Guard

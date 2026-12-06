@@ -88,6 +88,7 @@ struct
         val slots = prove (HOLogic.mk_eq (Graph.class_at $ graph_rows $ nat key,
           some row))
       in (output,slots) end
+    val (label7,slots7) = exact_binding 7 0 2427 5
     val (label8,slots8) = exact_binding 8 0 3645 5
     val (label39,slots39) = exact_binding 39 798 4355 5
     val root1727 = #issue issuer 1727
@@ -119,8 +120,10 @@ struct
     val _ = Comma_Proof_Dependency_Audit.require_native_clean context
       "actual dead class compositional smoke" [root,root8,root39,root1727]
     val _ = writeln "Future dead-class smoke roots=7/8/39/1727, issued=11"
+    val (_,updated7) = Local_Theory.note
+      ((Binding.name "comma_future_dead_scoped_7",[]),[label7,slots7,root]) updated
     val (_,updated8) = Local_Theory.note
-      ((Binding.name "comma_future_dead_scoped_8",[]),[label8,slots8,root8]) updated
+      ((Binding.name "comma_future_dead_scoped_8",[]),[label8,slots8,root8]) updated7
     val (_,updated39) = Local_Theory.note
       ((Binding.name "comma_future_dead_scoped_39",[]),[label39,slots39,root39]) updated8
   in #2 (Local_Theory.note ((Binding.name "comma_future_dead_actual_smoke",[]),
