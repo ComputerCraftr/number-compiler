@@ -175,6 +175,25 @@ proof (rule comma_decade_summary_recurrence_sound_on_region
   show "comma_crt_summary_state_region region s" by (rule source)
 qed
 
+lemma comma_crt_source_crossing_summary:
+  assumes valid: "comma_boundary_valid q"
+    and issued: "comma_summary_chart_control (snd (snd q)) (comma_finite_initial q) =
+      Comma_Round_Cross (Comma_Entry 1 d x)"
+    and admitted: "comma_decade_admitted (Comma_Decade ((snd (snd q)+d) mod 924) x)"
+    and summary: "comma_decade_exact_summary
+      (Comma_Decade ((snd (snd q)+d) mod 924) x) height terminal"
+  shows "comma_boundary_summary_semantics q (comma_summary_outcome (height+d) terminal)"
+proof -
+  have resumed: "comma_semantic_resume (snd (snd q))
+      (Comma_Round_Cross (Comma_Entry 1 d x)) (comma_summary_outcome (height+d) terminal)"
+    using admitted summary by auto
+  have "comma_semantic_round_outcome (snd (snd q)) (comma_finite_initial q)
+      (comma_summary_outcome (height+d) terminal)"
+    unfolding comma_semantic_round_outcome_def using resumed issued
+    by (simp only: comma_summary_chart_control_refines)
+  then show ?thesis using valid by (simp add: comma_boundary_summary_semantics_iff)
+qed
+
 theorem comma_crt_graph_semantic_summary_checked:
   assumes control:
       "\<And>r x. r < 924 \<Longrightarrow> x \<in> set comma_offset_representatives \<Longrightarrow>
@@ -207,7 +226,8 @@ ML \<open>
   val checked = @{thms comma_crt_summary_slice_from_slices comma_crt_summary_region_from_slices
     comma_crt_summary_region_continue_closed
     comma_crt_graph_recurrence_on_region comma_crt_graph_exact_summary_on_region
-    comma_crt_graph_semantic_summary_checked comma_crt_graph_exact_summary};
+    comma_crt_source_crossing_summary comma_crt_graph_semantic_summary_checked
+    comma_crt_graph_exact_summary};
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context}
     "CRT semantic summary fuel and legacy dependencies"
     (Comma_Proof_Dependency_Audit.native_paths @

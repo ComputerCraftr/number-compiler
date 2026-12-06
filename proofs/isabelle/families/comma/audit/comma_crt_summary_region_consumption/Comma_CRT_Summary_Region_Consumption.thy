@@ -72,9 +72,33 @@ ML_file "crt_summary_region_consumer.ML"
 
 local_setup \<open>Comma_CRT_Summary_Region_Consumer.check\<close>
 
+lemma comma_crt_region_example_physical_macro:
+  "comma_boundary_summary_semantics (Comma_Z,2,10) (Comma_Fork_At 4 2)"
+proof -
+  have valid: "comma_boundary_valid (Comma_Z,2,10)"
+    by (simp add: comma_boundary_valid_def)
+  have initial: "comma_summary_chart_control (snd (snd (Comma_Z,2,10)))
+      (comma_finite_initial (Comma_Z,2,10)) = Comma_Round_Cross (Comma_Entry 1 1 68)"
+    using comma_crt_source_boundary_actions(1) by (simp add: comma_finite_initial_def)
+  have admitted: "comma_decade_admitted (Comma_Decade ((snd (snd (Comma_Z,2,10))+1) mod 924) 68)"
+    by simp
+  have receiving: "comma_decade_exact_summary
+      (Comma_Decade ((snd (snd (Comma_Z,2,10))+1) mod 924) 68) 1 (Comma_Terminal_Fork 4)"
+    using comma_crt_region_example_exact_summary(1) by simp
+  show ?thesis
+    using comma_crt_source_crossing_summary[OF valid initial admitted receiving]
+    by (simp add: numeral_2_eq_2)
+qed
+
+lemma comma_crt_region_example_physical_macro_iff:
+  "comma_boundary_summary_semantics (Comma_Z,2,10) outcome =
+    (outcome = Comma_Fork_At 4 2)"
+  using comma_crt_region_example_physical_macro comma_semantic_macro_unique by blast
+
 ML \<open>
   val checked = @{thms comma_crt_region_example_summary_receipts
-    comma_crt_region_example_exact_summary comma_crt_region_example_responses_distinct};
+    comma_crt_region_example_exact_summary comma_crt_region_example_responses_distinct
+    comma_crt_region_example_physical_macro_iff};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "source-closed CRT summary consumer" checked;
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context}
