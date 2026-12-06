@@ -80,6 +80,25 @@ def test_complete_crt_summary_uses_checked_source_and_receiving_guards(
 
 
 @pytest.mark.validation
+def test_ordered_future_ports_use_physical_source_guards(
+    repository_proof_graph: RepositoryProofGraph,
+) -> None:
+    sessions = repository_proof_graph.sessions
+    ancestors = session_ancestors(sessions, "Comma_CRT_Ordered_Real_Future")
+    assert {
+        "Comma_CRT_Real_Heads_Source",
+        "Comma_CRT_Ordered_Future_Ports",
+        "Comma_CRT_Guarded_Verifier",
+    } <= ancestors
+    assert {
+        "Comma_Decade_Summary_Checked",
+        "Comma_Future_Structural_Instance",
+        "Comma_Future_Rank_Data",
+        "Comma_Total_Macro",
+    }.isdisjoint(ancestors)
+
+
+@pytest.mark.validation
 def test_generic_branch_period_uses_semantic_return_without_round_executor(
     repository_proof_graph: RepositoryProofGraph,
 ) -> None:
@@ -197,6 +216,7 @@ def test_source_totality_consumes_the_checked_summary_and_readout_bound(
         "Comma_Fast_Rank_Check",
         "Comma_Semantic_Rank_Bridge",
     }.isdisjoint(sessions)
+
 
 @pytest.mark.validation
 def test_z7_source_termination_excludes_legacy_fuel_sessions(
