@@ -86,7 +86,7 @@ def test_staircase_cycle_has_the_checked_first_return(tmp_path: Path) -> None:
     subprocess.run(
         [
             os.environ.get("CXX", "c++"),
-            "-std=c++17",
+            "-std=c++20",
             "-O3",
             str(source),
             "-o",

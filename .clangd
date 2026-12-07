@@ -1,0 +1,4 @@
+If:
+  PathMatch: '.*\.(cc|cpp|cxx|hh|hpp|hxx)$'
+CompileFlags:
+  Add: [-std=c++20]

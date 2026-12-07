@@ -6,6 +6,7 @@ from setuptools import Extension, setup
 
 source = "src/number_compiler/kernels/native_reverse/"
 shared_hash = "src/number_compiler/kernels/native_common/hash_mix.hpp"
+cxx_standard = "-std=c++20"
 extensions: list[Extension] = []
 requested = run_path("src/number_compiler/kernels/_native_build.py")[
     "requested_extensions"
@@ -33,7 +34,7 @@ if "_reflected_multiply" in requested:
                 )
             ],
             define_macros=[("PY_SSIZE_T_CLEAN", None)],
-            extra_compile_args=["-std=c++20"],
+            extra_compile_args=[cxx_standard],
             language="c++",
         )
     )
@@ -72,7 +73,7 @@ if "_reverse_quotients" in requested:
                 )
             ],
             define_macros=[("PY_SSIZE_T_CLEAN", None)],
-            extra_compile_args=["-std=c++20"],
+            extra_compile_args=[cxx_standard],
             language="c++",
         )
     )
@@ -91,7 +92,7 @@ if "_cf_continuant" in requested:
                 "src/number_compiler/kernels/native_cf/fractional_section.hpp",
             ],
             define_macros=[("PY_SSIZE_T_CLEAN", None)],
-            extra_compile_args=["-std=c++20"],
+            extra_compile_args=[cxx_standard],
             language="c++",
         )
     )
@@ -102,7 +103,7 @@ if "_collatz_carry" in requested:
             "number_compiler.kernels._collatz_carry",
             sources=["src/number_compiler/kernels/native_collatz/sparse_carry.cpp"],
             define_macros=[("PY_SSIZE_T_CLEAN", None)],
-            extra_compile_args=["-std=c++20"],
+            extra_compile_args=[cxx_standard],
             language="c++",
         )
     )
@@ -118,7 +119,7 @@ if "_prime_count" in requested:
                 shared_hash,
             ],
             define_macros=[("PY_SSIZE_T_CLEAN", None)],
-            extra_compile_args=["-std=c++20"],
+            extra_compile_args=[cxx_standard],
             language="c++",
         )
     )
@@ -129,7 +130,7 @@ if "_comma_decimal" in requested:
             "number_compiler.kernels._comma_decimal",
             sources=["src/number_compiler/kernels/native_comma/decimal_tiles.cpp"],
             define_macros=[("PY_SSIZE_T_CLEAN", None)],
-            extra_compile_args=["-std=c++20"],
+            extra_compile_args=[cxx_standard],
             language="c++",
         )
     )
@@ -142,7 +143,7 @@ if "_power_quotient_tile" in requested:
                 "src/number_compiler/kernels/native_power_quotient/periodic_tile.cpp"
             ],
             define_macros=[("PY_SSIZE_T_CLEAN", None)],
-            extra_compile_args=["-std=c++20"],
+            extra_compile_args=[cxx_standard],
             language="c++",
         )
     )
