@@ -68,19 +68,25 @@ struct
         else error "Indexed future class row lost its proposal address"
       val payload = payload_term row
       val table = #payloads stored
-      val table_length = Const (@{const_name size},fastype_of table --> natT) $ table
+      val table_size = Const (@{const_name size},fastype_of table --> natT) $ table
+      val table_length =
+        Term.head_of @{term "length ([] :: comma_future_indexed_action_payload list)"} $ table
       val index = nat cid
       val _ = checkpoint "numeric-bound-start"
       val numeric_bound = Proof_Utils.prove_exact ctxt "indexed class numeric bound"
         (HOLogic.mk_Trueprop (HOLogic.mk_binrel @{const_name less} (index,nat count)))
         (fn proof_ctxt => Arith_Data.arith_tac proof_ctxt 1)
       val index_bound = Proof_Utils.prove_exact ctxt "indexed class table bound"
-        (HOLogic.mk_Trueprop (HOLogic.mk_binrel @{const_name less} (index,table_length)))
+        (HOLogic.mk_Trueprop (HOLogic.mk_binrel @{const_name less} (index,table_size)))
         (fn proof_ctxt =>
           let
             val size_fact = Thm.transfer (Proof_Context.theory_of proof_ctxt) (#size stored)
           in Method.insert_tac proof_ctxt [size_fact,numeric_bound] 1 THEN
             asm_full_simp_tac proof_ctxt 1 end)
+      val lookup_bound = Proof_Utils.prove_exact ctxt "indexed class list bound"
+        (HOLogic.mk_Trueprop (HOLogic.mk_binrel @{const_name less} (index,table_length)))
+        (fn proof_ctxt => Method.insert_tac proof_ctxt [index_bound] 1 THEN
+          asm_full_simp_tac proof_ctxt 1)
       val _ = checkpoint "numeric-bound-complete"
       val _ = checkpoint "balanced-index-read-start"
       val selected = Thm.transfer (Proof_Context.theory_of ctxt) ((#lookup stored) cid)
@@ -94,20 +100,22 @@ struct
           [@{thm comma_future_indexed_action_row_def}])
         (Thm.cterm_of ctxt action_row)
       val action_row_value = Thm.term_of (Thm.rhs_of action_row_conversion)
-      val action_row_equation = action_row_conversion RS @{thm meta_eq_to_obj_eq}
-      val some_row = Const (@{const_name Some},rowT --> optionRowT) $ action_row_value
+      val some_const = Const (@{const_name Some},rowT --> optionRowT)
+      val selected_row = Thm.combination
+        (Thm.reflexive (Thm.cterm_of ctxt (Const (@{const_name comma_future_indexed_action_row},
+          natT --> payloadT --> rowT) $ index))) selected
+      val selected_action = Thm.transitive selected_row action_row_conversion
+      val selected_some = Thm.combination
+        (Thm.reflexive (Thm.cterm_of ctxt some_const)) selected_action
+      val selected_some_object = selected_some RS @{thm meta_eq_to_obj_eq}
+      val range_lookup = @{thm comma_future_indexed_action_lookup_in_range} OF [lookup_bound]
+      val indexed_proof = @{thm trans} OF [range_lookup,selected_some_object]
+      val some_row = some_const $ action_row_value
       val indexed_goal = HOLogic.mk_Trueprop
         (HOLogic.mk_eq (lookup_const $ table $ index,some_row))
       val _ = checkpoint "indexed-receipt-start"
       val indexed = Proof_Utils.prove_exact ctxt "single indexed future row receipt"
-        indexed_goal (fn proof_ctxt =>
-          let
-            val lookup_ss = proof_ctxt |> Simplifier.add_simps
-              [@{thm comma_future_indexed_action_lookup_def},selected,action_row_equation]
-          in
-            Method.insert_tac proof_ctxt [index_bound] 1 THEN
-            asm_full_simp_tac lookup_ss 1
-          end)
+        indexed_goal (fn _ => resolve_tac ctxt [indexed_proof] 1)
       val _ = checkpoint "indexed-receipt-complete"
       val label = @{thm comma_future_indexed_action_lookup_receivers(1)} OF [indexed]
       val class = @{thm comma_future_indexed_action_lookup_receivers(2)} OF [indexed]
