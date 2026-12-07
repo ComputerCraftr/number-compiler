@@ -15,16 +15,18 @@ struct RelativeRun {
 
 constexpr int relative_cell(int multiplier, int base, int left, int digit,
                             int right) {
-    const int x = (multiplier * (digit % base)) + (left / base);
-    const int y = (multiplier * (right % base)) + (digit / base);
-    return (multiplier * (x % base)) + (y / base);
+    const int left_intermediate = (multiplier * (digit % base)) + (left / base);
+    const int right_intermediate =
+        (multiplier * (right % base)) + (digit / base);
+    return (multiplier * (left_intermediate % base)) +
+           (right_intermediate / base);
 }
 
-inline unsigned relative_matches(std::string_view source, std::int64_t i,
+inline unsigned relative_matches(std::string_view source, std::int64_t position,
                                  int multiplier, int base) {
-    const int left = source[static_cast<std::size_t>(i - 2)] - '0';
-    const int digit = source[static_cast<std::size_t>(i - 1)] - '0';
-    const int right = source[static_cast<std::size_t>(i)] - '0';
+    const int left = source[static_cast<std::size_t>(position - 2)] - '0';
+    const int digit = source[static_cast<std::size_t>(position - 1)] - '0';
+    const int right = source[static_cast<std::size_t>(position)] - '0';
     const int result = relative_cell(multiplier, base, left, digit, right);
     return (result == right ? 1U : 0U) | (result == digit ? 2U : 0U) |
            (result == left ? 4U : 0U) |
@@ -51,8 +53,8 @@ inline RelativeRun relative_run(std::string_view source, int multiplier,
          begin += block) {
         unsigned shifts = 15U;
         for (int probe = 0; probe < 8 && (shifts != 0); ++probe) {
-            const auto i = begin + 2 + ((block - 3) * probe / 7);
-            shifts &= relative_matches(source, i, multiplier, base);
+            const auto position = begin + 2 + ((block - 3) * probe / 7);
+            shifts &= relative_matches(source, position, multiplier, base);
         }
         possible = shifts != 0;
     }
@@ -61,15 +63,16 @@ inline RelativeRun relative_run(std::string_view source, int multiplier,
     }
     RelativeRun best;
     std::int64_t start[4] = {};
-    for (std::int64_t i = 2; i < size; ++i) {
-        const unsigned matches = relative_matches(source, i, multiplier, base);
+    for (std::int64_t position = 2; position < size; ++position) {
+        const unsigned matches =
+            relative_matches(source, position, multiplier, base);
         for (unsigned shift = 0; shift < 4; ++shift) {
             if ((matches & (1U << shift)) == 0) {
-                start[shift] = i - 1;
-            } else if (i + 1 - start[shift] > best.hi - best.lo) {
+                start[shift] = position - 1;
+            } else if (position + 1 - start[shift] > best.hi - best.lo) {
                 best = {
                     start[shift],
-                    i + 1,
+                    position + 1,
                     shift == 3U ? 0 : static_cast<int>(shift),
                     shift == 3U,
                 };
