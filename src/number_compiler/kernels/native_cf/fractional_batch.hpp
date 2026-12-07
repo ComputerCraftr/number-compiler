@@ -19,17 +19,19 @@ constexpr unsigned B = 488, limit_max = 300, words = 8;
 // subtraction is nonnegative, and its upper guard keeps the directed
 // rounded endpoint in the same half-grid.  Check the entire generated
 // atlas, not merely the rows reached by a particular request.
-constexpr bool section_bounds(unsigned k, U g, U i, U l, U u) {
-    const U m = U{1} << k;
-    return i <= g - m && i <= l && l <= g && u <= g && u <= 2 * i + m;
+constexpr bool section_bounds(unsigned exponent, U gain, U innovation, U lower,
+                              U upper) {
+    const U scale = U{1} << exponent;
+    return innovation <= gain - scale && innovation <= lower && lower <= gain &&
+           upper <= gain && upper <= 2 * innovation + scale;
 }
 constexpr bool atlas_bounds() {
     using namespace fractional_section_detail;
     if (a12.size == 0)
         return false;
-    for (unsigned j = 0; j < a12.size; ++j) {
-        const auto &r = a12.rows[j];
-        if (!section_bounds(12, pow3(12), r.i, r.l, r.u))
+    for (unsigned index = 0; index < a12.size; ++index) {
+        const auto &row = a12.rows[index];
+        if (!section_bounds(12, pow3(12), row.i, row.l, row.u))
             return false;
     }
     return true;
@@ -49,62 +51,66 @@ static_assert(fractional_section_detail::pow3(12) < (U{1} << 20));
 static_assert(B + 20 < words * 64 && B > 62 && limit_max < B);
 struct Big {
     native::Limbs<words> a{};
-    static Big single(U v, unsigned shift = 0) {
-        Big b;
-        const unsigned p = shift / 64, k = shift % 64;
-        b.a[p] = v << k;
-        if (k && p + 1 < words)
-            b.a[p + 1] = v >> (64 - k);
-        return b;
+    static Big single(U value, unsigned shift = 0) {
+        Big result;
+        const unsigned word_index = shift / 64, bit_offset = shift % 64;
+        result.a[word_index] = value << bit_offset;
+        if (bit_offset && word_index + 1 < words)
+            result.a[word_index + 1] = value >> (64 - bit_offset);
+        return result;
     }
-    Big mul(U k) const {
-        Big b;
+    Big mul(U factor) const {
+        Big result;
         U carry = 0;
-        for (unsigned j = 0; j < words; ++j) {
-            b.a[j] = native::multiply_add(a[j], k, carry);
+        for (unsigned index = 0; index < words; ++index) {
+            result.a[index] = native::multiply_add(a[index], factor, carry);
         }
-        return b;
+        return result;
     }
-    Big add(const Big &b) const {
-        Big c;
+    Big add(const Big &other) const {
+        Big result;
         U carry = 0;
-        for (unsigned j = 0; j < words; ++j) {
-            c.a[j] = native::add(a[j], b.a[j], carry);
+        for (unsigned index = 0; index < words; ++index) {
+            result.a[index] = native::add(a[index], other.a[index], carry);
         }
-        return c;
+        return result;
     }
-    Big sub(const Big &b) const {
-        Big c;
+    Big sub(const Big &other) const {
+        Big result;
         U borrow = 0;
-        for (unsigned j = 0; j < words; ++j) {
-            c.a[j] = native::subtract(a[j], b.a[j], borrow);
+        for (unsigned index = 0; index < words; ++index) {
+            result.a[index] =
+                native::subtract(a[index], other.a[index], borrow);
         }
-        return c;
+        return result;
     }
-    Big shr(unsigned k) const {
-        Big c;
-        for (unsigned j = 0; j + 1 < words; ++j)
-            c.a[j] = (a[j] >> k) | (a[j + 1] << (64 - k));
-        c.a.back() = a.back() >> k;
-        return c;
+    Big shr(unsigned shift) const {
+        Big result;
+        for (unsigned index = 0; index + 1 < words; ++index)
+            result.a[index] =
+                (a[index] >> shift) | (a[index + 1] << (64 - shift));
+        result.a.back() = a.back() >> shift;
+        return result;
     }
-    bool operator<(const Big &b) const {
-        for (unsigned j = words; j > 0; --j) {
-            if (a[j - 1] != b.a[j - 1])
-                return a[j - 1] < b.a[j - 1];
+    bool operator<(const Big &other) const {
+        for (unsigned index = words; index > 0; --index) {
+            if (a[index - 1] != other.a[index - 1])
+                return a[index - 1] < other.a[index - 1];
         }
         return false;
     }
     U top62(bool ceil) const {
-        constexpr unsigned cut = B - 62, p = cut / 64, k = cut % 64;
-        U x = (a[p] >> k) | (a[p + 1] << (64 - k));
+        constexpr unsigned cut = B - 62, word_index = cut / 64,
+                           bit_offset = cut % 64;
+        U result = (a[word_index] >> bit_offset) |
+                   (a[word_index + 1] << (64 - bit_offset));
         if (ceil) {
-            U lost = a[p] & ((U{1} << k) - 1);
-            for (unsigned j = 0; j < p; ++j)
-                lost |= a[j];
-            x += lost != 0;
+            U lost = a[word_index] & ((U{1} << bit_offset) - 1);
+            for (unsigned index = 0; index < word_index; ++index)
+                lost |= a[index];
+            result += lost != 0;
         }
-        return x;
+        return result;
     }
 };
 inline bool read(PyObject *x, Big &v) {
