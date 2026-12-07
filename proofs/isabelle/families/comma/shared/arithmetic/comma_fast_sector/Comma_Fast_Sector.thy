@@ -5,6 +5,16 @@ begin
 text \<open>The compiled sector projection uses checked short arithmetic and the closed
 Near run to retain its exact endpoint and ordered local control.\<close>
 
+lemma comma_near_residual_count_eval:
+  "comma_near_residual_count k f d b =
+    (if k=0 then (0,b) else
+      let a=10*d+f in
+        if a\<le>b then
+          case comma_near_residual_count (k-1) f ((d+f) mod 10) (b-a) of
+            (j,u) \<Rightarrow> (Suc j,u)
+        else (0,b))"
+  by (cases k) (simp_all cong: prod.case_cong if_cong)
+
 fun comma_fast_step :: "nat \<Rightarrow> comma_finite_position \<Rightarrow> comma_finite_move" where
   "comma_fast_step r (Comma_Entry f d x) =
     (if f<1 \<or> 9<f \<or> 98<x then Comma_Invalid

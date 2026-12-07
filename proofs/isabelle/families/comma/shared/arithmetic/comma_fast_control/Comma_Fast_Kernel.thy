@@ -58,16 +58,6 @@ next
   qed
 qed
 
-lemma comma_near_residual_count_eval:
-  "comma_near_residual_count k f d b =
-    (if k=0 then (0,b) else
-      let a=10*d+f in
-        if a\<le>b then
-          case comma_near_residual_count (k-1) f ((d+f) mod 10) (b-a) of
-            (j,u) \<Rightarrow> (Suc j,u)
-        else (0,b))"
-  by (cases k) (simp_all cong: prod.case_cong if_cong)
-
 lemma comma_near_residual_target_eval:
   "snd (comma_near_residual_count k f d b) =
     (if k=0 then b else
