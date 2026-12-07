@@ -30,21 +30,25 @@ def test_header_main_checks_keep_owner_context_and_reject_missing_owner(
     missing = Path("new/family/missing.hpp")
     options = ("-std=c++20", "-DPROBE_INPUT")
     context: list[tuple[Path, tuple[str, ...]]] = [(unit, options)]
-    calls: list[tuple[str, ...]] = []
 
     def dependencies(*args: object, **kwargs: object) -> str:
         return "quality: new/family/action.cpp new/family/action.hpp\n"
 
-    def lint(command: tuple[str, ...], *, check: bool) -> CompletedProcess[str]:
-        calls.append(command)
-        return CompletedProcess(command, 0)
-
     monkeypatch.setattr(subprocess, "check_output", dependencies)
-    monkeypatch.setattr(subprocess, "run", lint)
-    assert quality._check_headers("clang++", "clang-tidy", context, [header])
-    assert len(calls) == 1
-    assert calls[0][2] == str(header)
-    assert calls[0][-4:] == (*options, "-x", "c++-header")
+    commands = quality._quality_commands(
+        "clang++",
+        "clang-tidy",
+        context,
+        [header],
+        ["clang++"],
+        {"clang++": []},
+        tmp_path,
+    )
+    header_command = next(
+        command for name, command in commands if name.startswith("header-")
+    )
+    assert header_command[2] == str(header)
+    assert header_command[-4:] == (*options, "-x", "c++-header")
     with pytest.raises(ValueError, match="missing.hpp"):
         quality._header_owners("clang++", context, [header, missing])
 
@@ -90,6 +94,12 @@ def test_linux_compiler_still_checks_translation_units_and_headers(
         lambda compiler, contexts, headers: {header: [(unit, options)]},
     )
     monkeypatch.setattr(subprocess, "run", run)
+
+    def execute(plan: list[tuple[str, tuple[str, ...]]], scratch: Path) -> bool:
+        commands.extend(command for _, command in plan)
+        return True
+
+    monkeypatch.setattr(quality, "_execute_quality_commands", execute)
     assert quality.main() == 0
     assert any(command[0] == "g++" and str(unit) in command for command in commands)
     assert any(command[0] == "clang++" and str(unit) in command for command in commands)
@@ -147,7 +157,15 @@ def test_unformatted_tracked_inputs_fail_quality_on_linux(
     monkeypatch.setattr(quality, "_verify_format_coverage", lambda *args: None)
     monkeypatch.setattr(quality, "_portable_warnings", lambda compiler: [])
     monkeypatch.setattr(quality, "_verify_include_cleaner", lambda *args: None)
-    monkeypatch.setattr(quality, "_check_headers", lambda *args: True)
+    monkeypatch.setattr(
+        quality, "_header_owners", lambda *args: {header: [(unit, ("-std=c++20",))]}
+    )
+
+    def execute(plan: list[tuple[str, tuple[str, ...]]], scratch: Path) -> bool:
+        commands.extend(command for _, command in plan)
+        return True
+
+    monkeypatch.setattr(quality, "_execute_quality_commands", execute)
     monkeypatch.setattr(subprocess, "run", run)
     assert quality.main() == 1
     formatting = next(command for command in commands if command[0] == "clang-format")
@@ -223,3 +241,57 @@ def test_format_only_runs_without_compilers_or_tidy(
     monkeypatch.setattr(subprocess, "run", run)
     assert quality.main() == 0
     assert calls == [("clang-format", "--dry-run", "--Werror", str(unit), str(header))]
+
+
+def test_plan_checks_each_distinct_header_context_once(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    unit, other, header = Path("a.cpp"), Path("b.cpp"), Path("shared.hpp")
+    first = ("-std=c++20", "-DFIRST")
+    second = ("-std=c++20", "-DSECOND")
+    contexts: list[tuple[Path, tuple[str, ...]]] = [(unit, first), (other, second)]
+    monkeypatch.setattr(
+        quality,
+        "_header_owners",
+        lambda *args: {header: [(unit, first), (other, second), (other, first)]},
+    )
+    commands = quality._quality_commands(
+        "clang++",
+        "clang-tidy",
+        contexts,
+        [header],
+        ["clang++", "g++"],
+        {"clang++": [], "g++": []},
+        tmp_path,
+    )
+    names = [name for name, _ in commands]
+    assert len(names) == len(set(names)) == 8
+    header_commands = [
+        command for name, command in commands if name.startswith("header-")
+    ]
+    assert len(header_commands) == 2
+    assert all(command[2] == str(header) for command in header_commands)
+    assert {command[-3] for command in header_commands} == {"-DFIRST", "-DSECOND"}
+
+
+def test_quality_receipt_rejects_missing_worker_result(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from types import SimpleNamespace
+
+    from devtools.checks import release_workers
+
+    class IncompletePool:
+        def __init__(self, scratch: Path) -> None:
+            pass
+
+        def run(self, jobs: object, limit: int) -> tuple[()]:
+            return ()
+
+    monkeypatch.setattr(quality, "report_run", lambda: SimpleNamespace(path=tmp_path))
+    monkeypatch.setattr(release_workers, "WorkerPool", IncompletePool)
+    monkeypatch.setattr(release_workers, "worker_limit", lambda requested: 1)
+    with pytest.raises(ValueError, match="coverage is incomplete"):
+        quality._execute_quality_commands(
+            [("unit-0000", ("clang-tidy", "a.cpp"))], tmp_path
+        )

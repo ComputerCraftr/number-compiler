@@ -2,16 +2,16 @@
 
 import argparse
 import json
+import os
 import re
 import shlex
 import shutil
 import subprocess
 import sys
 import sysconfig
-import tempfile
 from pathlib import Path
 
-from devtools.runs import run_reported
+from devtools.runs import report_run, run_reported
 from number_compiler.kernels._native_build import CXX_STANDARD
 
 _SOURCE_SUFFIXES = {".cc", ".cpp", ".cxx"}
@@ -296,42 +296,84 @@ def _verify_include_cleaner(tidy: str, common: list[str], directory: Path) -> No
             )
 
 
-def _check_headers(
+def _quality_commands(
     clang: str,
     tidy: str,
     contexts: list[tuple[Path, tuple[str, ...]]],
     headers: list[Path],
-) -> bool:
+    compilers: list[str],
+    warnings: dict[str, list[str]],
+    directory: Path,
+) -> list[tuple[str, tuple[str, ...]]]:
     owners = _header_owners(clang, contexts, headers)
-    passed = True
+    commands: list[tuple[str, tuple[str, ...]]] = []
+    for number, (unit, options) in enumerate(contexts):
+        for compiler_number, compiler in enumerate(compilers):
+            commands.append(
+                (
+                    f"compile-{number:04d}-{compiler_number}",
+                    (
+                        compiler,
+                        *options,
+                        *warnings[compiler],
+                        "-Werror",
+                        "-O2",
+                        "-c",
+                        str(unit),
+                        "-o",
+                        str(directory / f"{number}-{compiler_number}.o"),
+                    ),
+                )
+            )
+        commands.append((f"unit-{number:04d}", (tidy, str(unit), "--", *options)))
+    number = 0
     for header, sources in owners.items():
-        print(
-            f"Header {header}: " + ", ".join(str(owner) for owner, _ in sources),
-            flush=True,
-        )
         checked: set[tuple[str, ...]] = set()
         for _owner, options in sources:
             if options in checked:
                 continue
             checked.add(options)
-            # The header is the main input so include-cleaner examines
-            # its own includes. Its owner's flags retain platform and probe
-            # definitions. A header lacking a valid context fails the check.
-            target = str(header)
-            extra = ("-x", "c++-header")
-            result = subprocess.run(
+            commands.append(
                 (
-                    tidy,
-                    "--config-file=" + str(Path(".clang-tidy").resolve()),
-                    target,
-                    "--",
-                    *options,
-                    *extra,
-                ),
-                check=False,
+                    f"header-{number:04d}",
+                    (
+                        tidy,
+                        "--config-file=" + str(Path(".clang-tidy").resolve()),
+                        str(header),
+                        "--",
+                        *options,
+                        "-x",
+                        "c++-header",
+                    ),
+                )
             )
-            passed = result.returncode == 0 and passed
-    return passed
+            number += 1
+    return commands
+
+
+def _execute_quality_commands(
+    commands: list[tuple[str, tuple[str, ...]]], scratch: Path
+) -> bool:
+    from dataclasses import asdict
+
+    from devtools.checks.release_workers import Job, WorkerPool, worker_limit
+
+    directory = report_run().path / "native-quality-workers"
+    directory.mkdir(parents=True, exist_ok=False)
+    expected = [name for name, _ in commands]
+    if not expected or len(set(expected)) != len(expected):
+        raise ValueError("native quality commands must have unique names")
+    (directory / "plan.json").write_text(json.dumps(commands, indent=2) + "\n")
+    jobs = [
+        Job(directory / name, command, dict(os.environ)) for name, command in commands
+    ]
+    results = WorkerPool(scratch).run(jobs, worker_limit(4))
+    (directory / "outcomes.json").write_text(
+        json.dumps([asdict(result) for result in results], indent=2) + "\n"
+    )
+    if [result.name for result in results] != expected:
+        raise ValueError("native quality coverage is incomplete")
+    return all(result.returncode == 0 for result in results)
 
 
 def main() -> int:
@@ -393,31 +435,15 @@ def main() -> int:
         warnings = {compiler: _portable_warnings(compiler) for compiler in compilers}
         subprocess.run((clang_tidy, "--verify-config"), check=True)
         passed = formatting.returncode == 0
-        with tempfile.TemporaryDirectory() as scratch:
+        from devtools.checks.release_workers import worker_scratch
+
+        with worker_scratch(Path.cwd()) as scratch:
             directory = Path(scratch)
             _verify_include_cleaner(clang_tidy, compile_options, directory)
-            for number, (unit, compile_unit_options) in enumerate(contexts):
-                for compiler in compilers:
-                    result = subprocess.run(
-                        (
-                            compiler,
-                            *compile_unit_options,
-                            *warnings[compiler],
-                            "-Werror",
-                            "-O2",
-                            "-c",
-                            str(unit),
-                            "-o",
-                            str(directory / f"{number}.o"),
-                        ),
-                        check=False,
-                    )
-                    passed = result.returncode == 0 and passed
-                result = subprocess.run(
-                    (clang_tidy, str(unit), "--", *compile_unit_options), check=False
-                )
-                passed = result.returncode == 0 and passed
-            passed = _check_headers(clang, clang_tidy, contexts, headers) and passed
+            commands = _quality_commands(
+                clang, clang_tidy, contexts, headers, compilers, warnings, directory
+            )
+            passed = _execute_quality_commands(commands, directory) and passed
         return 0 if passed else 1
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(f"Native kernel quality checks failed: {error}", file=sys.stderr)
