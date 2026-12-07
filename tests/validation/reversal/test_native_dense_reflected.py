@@ -109,7 +109,10 @@ def test_installed_macro_route_matches_physical_and_portable(
 
 
 @pytest.mark.parametrize("center", ("7", "8"))
-def test_installed_cartier_exact_seam_and_receipt(center: str) -> None:
+@pytest.mark.parametrize("family,multiplier", (("2rev10", 2), ("5rev10", 5)))
+def test_installed_cartier_exact_seam_and_receipt(
+    center: str, family: str, multiplier: int
+) -> None:
     python = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
     if python is None:
         pytest.skip("requires installed native reverse wheel")
@@ -119,7 +122,7 @@ def test_installed_cartier_exact_seam_and_receipt(center: str) -> None:
     receipts: list[tuple[int, ...]] = []
     packet, work = _installed_cli(
         python,
-        "5rev10",
+        family,
         seed,
         1024,
         dense=True,
@@ -127,11 +130,22 @@ def test_installed_cartier_exact_seam_and_receipt(center: str) -> None:
         macro=True,
         macro_receipts=receipts,
     )
-    assert packet["value"] == _literal_text(seed, 5, 1024)
+    assert packet["value"] == _literal_text(seed, multiplier, 1024)
     assert work and receipts
     # This is natural admission, not a claim that the bank hit its cap.
     assert any(row[13] > 0 and row[14] > 0 and row[15] > 0 for row in receipts)
     assert all(len(row) == 17 and row[7] <= 1 for row in receipts)
+    info = cast(dict[str, object], packet["info"])
+    metrics = cast(dict[str, object], info["metrics"])
+    execution = cast(dict[str, object], metrics["execution_metrics"])
+    construction = cast(dict[str, object], execution["construction"])
+    native_work = dict(cast(list[tuple[str, int]], construction["native_reverse_work"]))
+    assert native_work["native_cartier_regions"] > 0
+    assert native_work["native_cartier_band_words"] > 0
+    assert native_work["native_macro_bands"] > 0
+    if center == "7":
+        assert native_work["native_cartier_regions"] == 2
+        assert native_work.get("native_macro_refusals", 0) == 0
 
 
 def test_installed_reflected_cartier_suffix_exact() -> None:
