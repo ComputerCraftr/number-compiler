@@ -427,3 +427,25 @@ def test_c_unit_and_shared_header_keep_real_language_contexts(
     assert {command[-1] for command in header_commands} == {"c-header", "c++-header"}
     c_compile = next(command for name, command in commands if name == "compile-0000-0")
     assert "-std=c17" in c_compile and "-std=c++20" not in c_compile
+
+
+def test_c_context_compiles_as_c_and_rejects_cpp_mode(tmp_path: Path) -> None:
+    compiler = shutil.which("clang++")
+    assert compiler is not None, "clang++ is required by the native quality gate"
+    source = tmp_path / "language.c"
+    source.write_text(
+        '#ifdef __cplusplus\n#error "C source compiled as C++"\n#endif\n'
+        "int c_language_control(void) { return 0; }\n"
+    )
+    flags = quality._unit_options(source, [quality.CXX_STANDARD])
+    # Use the same per-unit options issued by the quality plan.
+    actual = subprocess.run(
+        (compiler, *flags, "-fsyntax-only", str(source)), capture_output=True
+    )
+    wrong = subprocess.run(
+        (compiler, "-x", "c++", quality.CXX_STANDARD, "-fsyntax-only", str(source)),
+        capture_output=True,
+    )
+    assert actual.returncode == 0, actual.stderr.decode()
+    assert wrong.returncode != 0
+    assert b"C source compiled as C++" in wrong.stderr
