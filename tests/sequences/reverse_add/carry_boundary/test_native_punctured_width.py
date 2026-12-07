@@ -78,3 +78,27 @@ def test_native_width_rejects_forged_output_and_releases_reservation(
         assert ledger.nodes == ledger.entries == 0
     finally:
         ledger.mark_disposed(scratch)
+
+
+def test_native_width_rejects_changed_source_before_kernel(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Receiver:
+        def add_folded_width(
+            self, half: bytes, center: int, steps: int, cap: int
+        ) -> Never:
+            pytest.fail("changed source reached the folded kernel")
+
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_NATIVE_REVERSE", "1")
+    monkeypatch.delenv("NUMBER_COMPILER_ENABLE_Q19_JOINT4", raising=False)
+    monkeypatch.setattr(native_reverse_actions, "_load", lambda: Receiver())
+    ledger = ResourceLedger()
+    scratch = ledger.register("punctured-width-changed-source", "temporary_work")
+    try:
+        with pytest.raises(ValueError, match="source width changed"):
+            native_reverse_actions.native_folded_width_action(
+                ledger, scratch, 3, lambda: (b"", 1), 512
+            )
+        assert ledger.nodes == ledger.entries == 0
+    finally:
+        ledger.mark_disposed(scratch)
