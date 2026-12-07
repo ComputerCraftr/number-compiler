@@ -7,18 +7,21 @@ sequence transition and therefore cannot become a parallel semantic state.
 from __future__ import annotations
 
 from collections.abc import Callable, Generator, Iterable, Sequence
+from functools import lru_cache
 from typing import cast
 
-_OCTAL_LOW = bytes(value & 7 for value in range(256))
-_OCTAL_SHIFT1 = bytes((value >> 1) & 7 for value in range(256))
-_OCTAL_SHIFT2 = bytes((value >> 2) & 7 for value in range(256))
-_OCTAL_SHIFT3 = bytes((value >> 3) & 7 for value in range(256))
-_OCTAL_SHIFT4 = bytes((value >> 4) & 7 for value in range(256))
-_OCTAL_SHIFT5 = bytes((value >> 5) & 7 for value in range(256))
-_OCTAL_SHIFT6 = bytes(value >> 6 for value in range(256))
-_OCTAL_SHIFT7 = bytes(value >> 7 for value in range(256))
-_OCTAL_JOIN1 = bytes((value & 1) << 2 for value in range(256))
-_OCTAL_JOIN2 = bytes((value & 3) << 1 for value in range(256))
+
+@lru_cache(maxsize=1)
+def _octal_tables() -> tuple[bytes, ...]:
+    """Prepare fixed byte translations only when octal ingress is requested."""
+    shifts = tuple(
+        bytes((value >> shift) & 7 for value in range(256)) for shift in range(8)
+    )
+    return (
+        *shifts,
+        bytes((value & 1) << 2 for value in range(256)),
+        bytes((value & 3) << 1 for value in range(256)),
+    )
 
 
 def packed_octal_digits(value: int) -> bytearray:
@@ -27,6 +30,9 @@ def packed_octal_digits(value: int) -> bytearray:
     Three input bytes produce eight digits. Translation tables and two exact
     byte-lane joins process entire groups without a shift of the source per
     digit. The returned bytes hold numeric digits, including internal zeros.
+    At most fourteen group-widths of variable payload overlap, including the
+    three operands of a byte-lane join. The ledger measures nodes separately
+    from these logical byte payloads and Python object overhead.
     """
     if type(value) is not int or value < 0:
         raise ValueError("octal digits require a nonnegative exact integer")
@@ -34,19 +40,23 @@ def packed_octal_digits(value: int) -> bytearray:
     groups = (width + 7) // 8
     encoded = value.to_bytes(3 * groups, "little")
     low, middle, high = encoded[::3], encoded[1::3], encoded[2::3]
+    del encoded
+    tables = _octal_tables()
     digits = bytearray(8 * groups)
-    digits[0::8] = low.translate(_OCTAL_LOW)
-    digits[1::8] = low.translate(_OCTAL_SHIFT3)
-    first = int.from_bytes(low.translate(_OCTAL_SHIFT6), "little")
-    first |= int.from_bytes(middle.translate(_OCTAL_JOIN1), "little")
+    digits[0::8] = low.translate(tables[0])
+    digits[1::8] = low.translate(tables[3])
+    first = int.from_bytes(low.translate(tables[6]), "little")
+    first |= int.from_bytes(middle.translate(tables[8]), "little")
     digits[2::8] = first.to_bytes(groups, "little")
-    digits[3::8] = middle.translate(_OCTAL_SHIFT1)
-    digits[4::8] = middle.translate(_OCTAL_SHIFT4)
-    second = int.from_bytes(middle.translate(_OCTAL_SHIFT7), "little")
-    second |= int.from_bytes(high.translate(_OCTAL_JOIN2), "little")
+    del first
+    digits[3::8] = middle.translate(tables[1])
+    digits[4::8] = middle.translate(tables[4])
+    second = int.from_bytes(middle.translate(tables[7]), "little")
+    second |= int.from_bytes(high.translate(tables[9]), "little")
     digits[5::8] = second.to_bytes(groups, "little")
-    digits[6::8] = high.translate(_OCTAL_SHIFT2)
-    digits[7::8] = high.translate(_OCTAL_SHIFT5)
+    del second
+    digits[6::8] = high.translate(tables[2])
+    digits[7::8] = high.translate(tables[5])
     del digits[width:]
     return digits
 
