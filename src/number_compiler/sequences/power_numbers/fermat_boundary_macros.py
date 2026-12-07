@@ -86,8 +86,29 @@ class FermatSourceKind(Enum):
     ALGEBRAIC_ROOT = "algebraic-root"
 
 
-def _digits(value: int) -> tuple[int, ...]:
-    return tuple(int(char) for char in str(value))
+def _leading_family(value: int, places: int) -> tuple[int, ...] | None:
+    """Classify the canonical decimal prefix of an issued nonnegative word."""
+    if value < 0:
+        raise ValueError("a radial prefix must be nonnegative")
+    if not value:
+        return None
+    # The source cylinder supplies its leading-window width. Retain canonical
+    # integer semantics for a short word rather than inventing leading zeros.
+    if places < 1 or not 10 ** (places - 1) <= value < 10**places:
+        places = radix_width(value, 10)
+    if places >= 3 and value // 10 ** (places - 3) == 139:
+        return _LEADING_PREFIXES[0]
+    if places < 2:
+        return None
+    leading = value // 10 ** (places - 2)
+    return next(
+        (
+            prefix
+            for prefix in _LEADING_PREFIXES[1:]
+            if leading == 10 * prefix[0] + prefix[1]
+        ),
+        None,
+    )
 
 
 def _totient_prime_power_base(base: int, places: int) -> int:
@@ -325,7 +346,8 @@ class FermatBorderMacro:
             root_width = root_places
             exact = True
         if offset == 0:
-            word, width = str(root_prefix), root_width
+            value, width = root_prefix, root_width
+            places = root_places
         else:
             scale = pow(3, offset)
             lower = root_prefix * scale
@@ -342,6 +364,7 @@ class FermatBorderMacro:
                 discarded = radix_width(lower, 10) - root_places
                 divisor = pow(10, discarded)
                 left = lower // divisor
+            places = root_places
             if not exact:
                 right = (lower + scale) // divisor
                 if right >= limit:
@@ -349,18 +372,13 @@ class FermatBorderMacro:
                 while left != right:
                     left //= 10
                     right //= 10
+                    places -= 1
             width = root_width + discarded
             if not left:
                 return FermatRadialPort(offset, width, None, 0, None)
-            word = str(left)
-        family = next(
-            (
-                prefix
-                for prefix in sorted(_LEADING_PREFIXES, key=len, reverse=True)
-                if tuple(int(char) for char in word[: len(prefix)]) == prefix
-            ),
-            None,
-        )
+            value = left
+        family = _leading_family(value, places)
+        word = str(value)
         return FermatRadialPort(offset, width, word, len(word), family)
 
     def _puncture_issued(self, offset: int) -> tuple[tuple[FermatClockId, int], ...]:
@@ -514,7 +532,6 @@ def issue_fermat_border_macro(
         elif binary.source_prefix != 1 and binary.depth <= level + 2:
             raise ArithmeticError("2-adic root prefix contradicts source bank")
         decimal_border = signed_source.origin.bilateral.decimal
-        leading = str(decimal_border.source_top)
         high = (
             decimal_border.source_top,
             decimal_border.high_places,
@@ -523,27 +540,17 @@ def issue_fermat_border_macro(
         if not high[2]:
             raise ArithmeticError("radial guard has no admitted high carry ingress")
     elif level <= 1:
-        leading = str(pow(3, 1 << level))
-        high = (int(leading), len(leading), (0,))
+        value = pow(3, 1 << level)
+        high = (value, radix_width(value, 10), (0,))
     else:
-        leading = None
         high = (0, 0, (0, 1, 2))
     root_prefix: int | None
     root_places: int
     if not signed and level <= 1:
-        if leading is None:
-            raise ArithmeticError("small exact Fermat root lost its decimal digits")
-        root_prefix = int(leading)
-        root_places = len(leading)
+        root_prefix = high[0]
+        root_places = high[1]
         radial_mode = FermatRadialMode.EXACT_SMALL_ROOT
-    elif (
-        signed_source is not None
-        and leading is not None
-        and any(
-            _digits(int(leading))[: len(prefix)] == prefix
-            for prefix in _LEADING_PREFIXES
-        )
-    ):
+    elif signed_source is not None and _leading_family(high[0], high[1]) is not None:
         root_prefix = high[0]
         root_places = high[1]
         radial_mode = FermatRadialMode.LEADING_PREFIX

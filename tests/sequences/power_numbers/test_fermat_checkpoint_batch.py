@@ -198,3 +198,54 @@ def test_matrix_affine_response_matches_every_literal_high_digit(
     assert matrix.source_residue == start
     assert matrix.conditional_endpoints == expected
     assert matrix.endpoint_residue == expected[start // lower]
+
+
+@pytest.mark.parametrize(
+    ("value", "places"),
+    (
+        (0, 1),
+        (3, 1),
+        (9, 4),
+        (13, 2),
+        (139, 3),
+        (1390, 4),
+        (1389, 4),
+        (1400, 4),
+        (1599, 4),
+        (2599, 4),
+        (2600, 4),
+        (2799, 4),
+        (2800, 4),
+        (2900, 4),
+        (139, 8),
+    ),
+)
+def test_numeric_radial_family_matches_literal_prefix(value: int, places: int) -> None:
+    # The oracle deliberately uses the public decimal spelling. A short value
+    # stays short even if a wider cylinder is supplied.
+    families = ((1, 3, 9), (1, 3), (1, 4), (1, 5), (2, 6), (2, 7), (2, 8))
+    word = str(value)
+    expected = next(
+        (prefix for prefix in families if word.startswith("".join(map(str, prefix)))),
+        None,
+    )
+    assert fermat_boundary_macros._leading_family(value, places) == expected
+
+
+def test_signed_border_admission_uses_numeric_prefix(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = FermatNumberSpec(3).demand_fermat_powered_port_matrix(7, 4).macro.source
+    expected = fermat_boundary_macros.issue_fermat_border_macro(source)
+
+    def reject_display(*_args: object, **_kwargs: object) -> Never:
+        raise AssertionError("source admission rendered a decimal prefix")
+
+    # Rendering remains part of radial_at's public receipt, so only source
+    # issuance is exercised while the module's display conversion is poisoned.
+    with monkeypatch.context() as guard:
+        guard.setattr(fermat_boundary_macros, "str", reject_display, raising=False)
+        actual = fermat_boundary_macros.issue_fermat_border_macro(source)
+    assert actual.producer_verified
+    assert actual.issuer_payload() == expected.issuer_payload()
+    assert actual.radial_at(0) == expected.radial_at(0)
