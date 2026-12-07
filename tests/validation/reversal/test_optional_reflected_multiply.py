@@ -327,6 +327,62 @@ def test_source_suffix_reuses_issued_hashlife_action_before_native(
         assert len(calls) == 1
 
 
+def test_large_source_root_reuses_issued_suffix_before_diagonal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import platform
+
+    from number_compiler.arithmetic.automata.slp_walks import iter_symbols
+    from number_compiler.arithmetic.carry import native_reverse_actions
+    from number_compiler.sequences.double_reverse import (
+        temporal_carry_spacetime as carry,
+    )
+
+    seed, ticks = 100001, 4096
+    calls: list[int] = []
+
+    class Native:
+        @staticmethod
+        def multiply(word: str, physical_ticks: int) -> str:
+            calls.append(physical_ticks)
+            return str(_literal(int(word), physical_ticks))
+
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", "1")
+    monkeypatch.setattr(platform, "machine", lambda: "arm64")
+    monkeypatch.setattr(carry, "_reflected_kernel", lambda: Native())
+    with DoubleReverseTerm(
+        seed, ticks, max_steps=ticks + 1, max_state_bits=16384
+    ) as term:
+        adapter = term.source_adapter
+        first = carry.try_native_source_suffix(adapter, ticks)
+        assert first is not None and calls
+
+        def forbidden(*_args: object, **_kwargs: object) -> None:
+            raise AssertionError("cached source action reached native dispatch")
+
+        monkeypatch.setattr(carry, "_reflected_kernel", forbidden)
+        monkeypatch.setattr(native_reverse_actions, "diagonal_endpoint", forbidden)
+        assert carry.try_native_root_endpoint(adapter, ticks) == first
+        digits = iter_symbols(
+            adapter.arena, first, ledger=adapter.ledger, owner=adapter.scratch_owner
+        )
+        assert int("".join(str(digit) for digit in digits)) == _literal(seed, ticks)
+        assert len(calls) == 1
+        # The same prefix with a different physical clock is not this action.
+        with pytest.raises(AssertionError, match="native dispatch"):
+            carry.try_native_root_endpoint(adapter, ticks + 1)
+        # An incompatible output budget must not authorize the cached result.
+        adapter.max_state_bits = 1
+        with pytest.raises(AssertionError, match="native dispatch"):
+            carry.try_native_root_endpoint(adapter, ticks)
+    # A different source owner cannot borrow the previous owner's action.
+    with DoubleReverseTerm(
+        seed + 2, ticks, max_steps=ticks, max_state_bits=16384
+    ) as term:
+        with pytest.raises(AssertionError, match="native dispatch"):
+            carry.try_native_root_endpoint(term.source_adapter, ticks)
+
+
 def test_source_suffix_failed_action_publication_rolls_back(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

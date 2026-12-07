@@ -420,6 +420,33 @@ def _reflected_kernel() -> _ReflectedMultiply | None:
     return cast(_ReflectedMultiply | None, reflected_multiply_module())
 
 
+def _issued_source_suffix(
+    adapter: DoubleReverseSourceAdapter, ticks: int
+) -> int | None:
+    """Read an existing complete source action without acquiring a new prefix."""
+    engine = adapter.temporal_hashlife
+    entry = engine.source_prefix()
+    if (
+        entry is None
+        or entry.physical_steps > 16
+        or entry.certified_phase is None
+        or ticks <= entry.physical_steps
+        or (ticks - entry.physical_steps) % 2
+    ):
+        return None
+    steps = (ticks - entry.physical_steps) // 2
+    if steps > engine.max_steps:
+        return None
+    root = engine.root_of(entry.target)
+    action = engine.lookup_endpoint_action(root, steps, entry.certified_phase)
+    if action is None:
+        return None
+    target = engine.root_of(action.target)
+    if adapter.width_bits(adapter.arena.nodes[target].length) > adapter.max_state_bits:
+        return None
+    return target
+
+
 def try_native_source_suffix(
     adapter: DoubleReverseSourceAdapter, ticks: int
 ) -> int | None:
@@ -532,6 +559,17 @@ def try_native_root_endpoint(
         or not native_arm
     ):
         return None
+    # The source owner may already hold the complete physical suffix action,
+    # including its exact inlet phase. Check it before converting the seed or
+    # opening a native diagonal; a miss retains the existing route.
+    if (
+        adapter.source.seed.bit_length() > 16
+        and adapter.ledger.max_nodes is None
+        and adapter.ledger.max_cache_entries is None
+    ):
+        result = _issued_source_suffix(adapter, ticks)
+        if result is not None:
+            return result
     from number_compiler.arithmetic.carry.native_reverse_actions import (
         diagonal_endpoint,
     )
