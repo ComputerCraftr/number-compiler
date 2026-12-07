@@ -1,0 +1,240 @@
+session Comma_CRT_Ordered_Future_Ports in "comma_crt_ordered_future_ports" = Comma_CRT_Guarded_Verifier +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Selector_Coverage
+  theories Comma_CRT_Ordered_Future_Ports
+
+session Comma_CRT_Real_Heads_Source in "comma_crt_real_heads_source" = Comma_CRT_Guarded_Verifier +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Real_Heads_Source
+
+session Comma_CRT_Ordered_Real_Future in "comma_crt_ordered_real_future" = Comma_CRT_Real_Heads_Source +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Ordered_Future_Ports
+  theories Comma_CRT_Ordered_Real_Future
+
+session Comma_CRT_Future_All_Heads in "comma_crt_future_all_heads" = Comma_CRT_Real_Heads_Source +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Synchronized
+  theories Comma_CRT_Future_All_Heads
+
+session Comma_CRT_Head_N2_Lane in "comma_crt_head_n2_lane" = Comma_CRT_Future_All_Heads +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Head_N2_Lane
+
+session Comma_CRT_Class_Zero_Isolate in "comma_crt_class_zero_isolate" = Comma_CRT_Head_N2_Lane +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Future_Class_Receiver
+  theories Comma_CRT_Class_Zero_Isolate
+
+session Comma_CRT_Indexed_Future_Payloads in "comma_crt_indexed_future_payloads" = Comma_CRT_Class_Zero_Isolate +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Indexed_Future_Payloads
+
+session Comma_Symbolic_Future_Certificate in "comma_symbolic_future_certificate" = Comma_Symbolic_Future_Graph +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Symbolic_Future_Certificate
+
+session Comma_Future_Class_Transport in "comma_future_class_transport" = Comma_CRT_Guarded_Laws +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Ordered_Future Comma_Symbolic_Future_Certificate
+  theories Comma_Future_Class_Transport
+
+session Comma_Future_Class_Receiver in "comma_future_class_receiver" = Comma_Future_Class_Transport +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Projected_Boundary Comma_CRT_Ordered_Future_Ports
+  theories Comma_Future_Class_Receiver
+
+session Comma_CRT_Physical_Source_Closure in "comma_crt_physical_source_closure" = Comma_CRT_Future_All_Heads +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Physical_Source_Closure
+
+session Comma_CRT_Physical_Source_Sector_8 in "comma_crt_physical_source_sector_8" = Comma_CRT_Physical_Source_Closure +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Physical_Source_Sector_8
+
+session Comma_CRT_Physical_Source_Sector_7 in "comma_crt_physical_source_sector_7" = Comma_CRT_Physical_Source_Sector_8 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Physical_Source_Sector_7
+
+session Comma_CRT_Physical_Upper_Heads in "comma_crt_physical_upper_heads" = Comma_CRT_Physical_Source_Sector_7 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Physical_Upper_Heads
+
+session Comma_CRT_MDD_Mux in "comma_crt_mdd_mux" = Comma_CRT_Synchronized +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_MDD_Mux
+
+session Comma_CRT_Entry_Mux in "comma_crt_entry_mux" = Comma_CRT_Future_All_Heads +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_MDD_Mux
+  theories Comma_CRT_Entry_Mux
+
+session Comma_CRT_Physical_Entry_Mux in "comma_crt_physical_entry_mux" = Comma_CRT_Physical_Upper_Heads +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Entry_Mux
+  theories Comma_CRT_Physical_Entry_Mux
+
+session Comma_CRT_Physical_Middle_Heads in "comma_crt_physical_middle_heads" = Comma_CRT_Physical_Entry_Mux +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Physical_Middle_Heads
+
+session Comma_CRT_Physical_Heads_4_5_Receivers in "comma_crt_physical_heads_4_5_receivers" = Comma_CRT_Physical_Middle_Heads +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Physical_Heads_4_5_Receivers
+
+session Comma_CRT_Physical_Heads_4_5 in "comma_crt_physical_heads_4_5" = Comma_CRT_Physical_Heads_4_5_Receivers +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Physical_Heads_4_5
+
+session Comma_CRT_Physical_Demand_Receivers in "comma_crt_physical_demand_receivers" = Comma_CRT_Physical_Heads_4_5 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Physical_Demand_Receivers
+
+session Comma_CRT_Physical_Demand_Heads in "comma_crt_physical_demand_heads" = Comma_CRT_Physical_Demand_Receivers +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Physical_Demand_Heads
+
+session Comma_CRT_Physical_Lower_Heads in "comma_crt_physical_lower_heads" = Comma_CRT_Physical_Demand_Heads +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Physical_Lower_Heads
+
+session Comma_CRT_Physical_Final_Head_Receivers in "comma_crt_physical_final_head_receivers" = Comma_CRT_Physical_Lower_Heads +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Physical_Final_Head_Receivers
+
+session Comma_CRT_Physical_All_Heads in "comma_crt_physical_all_heads" = Comma_CRT_Physical_Final_Head_Receivers +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Physical_All_Heads
+
+session Comma_CRT_Source_Head_Projection in "comma_crt_source_head_projection" = Comma_CRT_Physical_All_Heads +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Future_Class_Receiver
+  theories Comma_CRT_Source_Head_Projection
+
+session Comma_Future_Termination_Bridge in "comma_future_termination_bridge" = Comma_Future_Class_Transport +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Future_Termination_Bridge
+    Comma_Future_Termination_Bridge_Smoke
+
+session Comma_CRT_Terminating_Future in "comma_crt_terminating_future" = Comma_Future_Termination_Bridge +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Future_Class_Receiver
+  theories Comma_CRT_Terminating_Future
+
+session Comma_Future_Dead_Issuer in "comma_future_dead_issuer" = Comma_Future_Termination_Bridge +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Real_Heads_Source Comma_CRT_Synchronized Comma_Future_Class_Receiver
+  theories Comma_Future_Dead_Issuer
+
+session Comma_CRT_Future_Head_Outcomes in "comma_crt_future_head_outcomes" = Comma_CRT_Source_Head_Projection +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Rep35_Publisher
+  theories Comma_CRT_Future_Head_Outcomes
+
+session Comma_CRT_Physical_Fork_Ports in "comma_crt_physical_fork_ports" = Comma_CRT_Source_Head_Projection +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Ordered_Real_Future
+  theories Comma_CRT_Physical_Fork_Ports
+
+session Comma_CRT_Future_Head_North_Nine in "comma_crt_future_head_north_nine" = Comma_CRT_Future_Head_Outcomes +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Future_Head_North_Nine
+
+session Comma_CRT_Future_Head_Upper_Zero in "comma_crt_future_head_upper_zero" = Comma_CRT_Future_Head_North_Nine +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Future_Head_Upper_Zero
+
+session Comma_CRT_N3_Row_Join in "comma_crt_n3_row_join" = Comma_CRT_Physical_Fork_Ports +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Future_Dead_Issuer
+  theories Comma_CRT_N3_Row_Join
+
+session Comma_Future_Dead_1905 in "comma_future_dead_1905" = Comma_Future_Dead_Issuer +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Future_Dead_1905
+
+session Comma_CRT_Future_Head_Five in "comma_crt_future_head_five" = Comma_CRT_Future_Head_Upper_Zero +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Future_Head_Five
+
+session Comma_CRT_N3_Crossed_Output in "comma_crt_n3_crossed_output" = Comma_CRT_Future_Head_Outcomes +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_N3_Crossed_Output
+
+session Comma_CRT_Future_Head_Zero_Five in "comma_crt_future_head_zero_five" = Comma_CRT_Future_Head_Five +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Future_Head_Zero_Five
+
+session Comma_CRT_Future_Head_Four in "comma_crt_future_head_four" = Comma_CRT_Future_Head_Zero_Five +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Future_Head_Four
+
+session Comma_CRT_Future_Head_Seven in "comma_crt_future_head_seven" = Comma_CRT_Future_Head_Four +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Future_Head_Seven
+
+session Comma_CRT_N3_Crossed_Row in "comma_crt_n3_crossed_row" = Comma_CRT_N3_Crossed_Output +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_N3_Row_Join Comma_Future_Dead_1905
+  theories Comma_CRT_N3_Crossed_Row
+
+session Comma_Scoped_Physical_Termination in "comma_scoped_physical_termination" = Comma_CRT_Class_Zero_Isolate +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Semantic_Branch_Induction
+  theories Comma_Scoped_Physical_Termination
+
+session Comma_CRT_N3_Guarded_Row in "comma_crt_n3_guarded_row" = Comma_CRT_N3_Row_Join +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_N3_Guarded_Row
+
+session Comma_CRT_Future_Head_North_Six_Eight in "comma_crt_future_head_north_six_eight" = Comma_CRT_Future_Head_Seven +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Future_Head_North_Six_Eight
+
+session Comma_CRT_Future_Head_North_Two in "comma_crt_future_head_north_two" = Comma_CRT_Future_Head_North_Six_Eight +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Future_Head_North_Two
+
+session Comma_CRT_Future_Head_Zero_Six in "comma_crt_future_head_zero_six" = Comma_CRT_Future_Head_North_Two +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Future_Head_Zero_Six
+
+session Comma_CRT_Future_Head_Zero_Two_Three in "comma_crt_future_head_zero_two_three" = Comma_CRT_Future_Head_Zero_Six +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Future_Head_Zero_Two_Three
+
+session Comma_CRT_Guarded_Row_Binding in "comma_crt_guarded_row_binding" = Comma_Future_Class_Receiver +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Guarded_Laws
+  theories Comma_CRT_Guarded_Row_Binding
+
+session Comma_CRT_Source_Output_Transport in "comma_crt_source_output_transport" = Comma_CRT_Source_Head_Projection +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Source_Output_Transport
+
+session Comma_CRT_N3_Alias_Guard in "comma_crt_n3_alias_guard" = Comma_CRT_N3_Guarded_Row +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Source_Output_Transport Comma_CRT_Guarded_Row_Binding
+  theories Comma_CRT_N3_Alias_Guard
+
+session Comma_CRT_Complete_Source_Outputs in "comma_crt_complete_source_outputs" = Comma_CRT_Future_Head_Zero_Two_Three +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Source_Output_Transport
+  theories Comma_CRT_Complete_Source_Outputs
+
+session Comma_CRT_Class_Readers in "comma_crt_class_readers" = Comma_CRT_Source_Head_Projection +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Class_Readers
+
+session Comma_Future_Graph_Assembly in "comma_future_graph_assembly" = Comma_Future_Dead_Issuer +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Terminating_Future
+  theories
+    Comma_Future_Graph_Assembly
+    Comma_Future_Graph_Assembly_Smoke
+
+session Comma_Future_Indexed_Graph in "comma_future_indexed_graph" = Comma_CRT_Indexed_Future_Payloads +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Future_Graph_Assembly
+  theories Comma_Future_Indexed_Graph
