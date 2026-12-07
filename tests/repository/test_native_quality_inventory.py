@@ -5,10 +5,12 @@ import subprocess
 import sys
 from pathlib import Path
 from subprocess import CompletedProcess
+from types import SimpleNamespace
 
 import pytest
 
 from devtools.checks import native_reverse_quality as quality
+from devtools.checks import release_workers
 
 
 def test_inventory_discovers_tracked_sources_outside_the_old_directories(
@@ -259,13 +261,17 @@ def test_plan_checks_each_distinct_header_context_once(
     assert {command[-3] for command in header_commands} == {"-DFIRST", "-DSECOND"}
 
 
+def _stub_quality_worker(
+    monkeypatch: pytest.MonkeyPatch, path: Path, pool: type[object]
+) -> None:
+    monkeypatch.setattr(quality, "report_run", lambda: SimpleNamespace(path=path))
+    monkeypatch.setattr(release_workers, "WorkerPool", pool)
+    monkeypatch.setattr(release_workers, "worker_limit", lambda requested: 1)
+
+
 def test_quality_receipt_rejects_missing_worker_result(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    from types import SimpleNamespace
-
-    from devtools.checks import release_workers
-
     class IncompletePool:
         def __init__(self, scratch: Path) -> None:
             pass
@@ -273,9 +279,7 @@ def test_quality_receipt_rejects_missing_worker_result(
         def run(self, jobs: object, limit: int, **kwargs: object) -> tuple[()]:
             return ()
 
-    monkeypatch.setattr(quality, "report_run", lambda: SimpleNamespace(path=tmp_path))
-    monkeypatch.setattr(release_workers, "WorkerPool", IncompletePool)
-    monkeypatch.setattr(release_workers, "worker_limit", lambda requested: 1)
+    _stub_quality_worker(monkeypatch, tmp_path, IncompletePool)
     with pytest.raises(ValueError, match="coverage is incomplete"):
         quality._execute_quality_commands(
             [("unit-0000", ("clang-tidy", "a.cpp"))], tmp_path
@@ -286,9 +290,6 @@ def test_quality_receipt_retains_completed_jobs_after_interruption(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     import json
-    from types import SimpleNamespace
-
-    from devtools.checks import release_workers
 
     class InterruptedPool:
         def __init__(self, scratch: Path) -> None:
@@ -299,9 +300,7 @@ def test_quality_receipt_retains_completed_jobs_after_interruption(
             on_result(release_workers.JobResult("unit-0000", 1, 0.25))
             raise RuntimeError("interrupted")
 
-    monkeypatch.setattr(quality, "report_run", lambda: SimpleNamespace(path=tmp_path))
-    monkeypatch.setattr(release_workers, "WorkerPool", InterruptedPool)
-    monkeypatch.setattr(release_workers, "worker_limit", lambda requested: 1)
+    _stub_quality_worker(monkeypatch, tmp_path, InterruptedPool)
     with pytest.raises(RuntimeError, match="interrupted"):
         quality._execute_quality_commands(
             [("unit-0000", ("clang-tidy", "a.cpp"))], tmp_path
@@ -316,9 +315,6 @@ def test_deterministic_shards_preserve_complete_disjoint_plan(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     import json
-    from types import SimpleNamespace
-
-    from devtools.checks import release_workers
 
     class CompletePool:
         def __init__(self, scratch: Path) -> None:
