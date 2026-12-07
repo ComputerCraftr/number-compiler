@@ -425,7 +425,12 @@ class XorRev8Term:
                     return spatial.band(start, count)
                 value = self._literal()
                 width = (value.bit_length() + 2) // 3
-                value = value >> (3 * start) if start < width else 0
+                if start < width:
+                    value >>= 3 * start
+                    if count < width - start:
+                        value &= (1 << (3 * count)) - 1
+                else:
+                    value = 0
                 return tuple((value >> (3 * offset)) & 7 for offset in range(count))
 
     def read_hermite_band(self, start: int, count: int) -> tuple[int, int]:

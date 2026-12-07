@@ -93,6 +93,25 @@ def test_budget_and_initial_values() -> None:
         huge.read_digit_band(0, 4097)
 
 
+@pytest.mark.parametrize("query_type", (Xor2Rev8TermQuery, Xor3Rev8TermQuery))
+def test_literal_band_clips_large_source_and_preserves_padding(
+    query_type: type[Xor2Rev8TermQuery] | type[Xor3Rev8TermQuery],
+) -> None:
+    source = "71402536" * 750
+    expected = tuple(map(int, reversed(source)))
+    query = query_type(0, seed=int(source, 8), max_state_bits=3 * len(source))
+    projected = NumberCompiler(shared_cache=False).project(query)
+    for start, count in ((0, 31), (1000, 4096), (len(source) - 5, 16)):
+        assert projected.read_digit_band(start, count) == (
+            expected[start : start + count] + (0,) * max(0, start + count - len(source))
+        )
+    assert projected.read_digit_band(10**80, 2) == (0, 0)
+    with pytest.raises(BlockContextBudgetExceeded):
+        NumberCompiler(max_context_nodes=61, shared_cache=False).project(
+            query
+        ).read_digit_band(0, 31)
+
+
 def test_sparse_contact_value_and_receipt_binding() -> None:
     seed = int("1000600001000000000001001" + "0" * 120, 8)
     # The final two ones are too close for the contact source. The bounded
