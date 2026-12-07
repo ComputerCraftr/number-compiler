@@ -289,7 +289,9 @@ def test_complete_action_hit_preserves_ordered_ports(tmp_path: Path) -> None:
     result = subprocess.run(
         [str(executable)], check=True, capture_output=True, text=True, timeout=60
     )
-    assert result.stdout.strip() == "complete actions preserve ports and skip descendants"
+    assert (
+        result.stdout.strip() == "complete actions preserve ports and skip descendants"
+    )
 
 
 def test_macro_receivers_share_source_probe(tmp_path: Path) -> None:
