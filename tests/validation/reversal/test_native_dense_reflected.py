@@ -31,6 +31,7 @@ def _installed_cli(
     portable: bool,
     front: bool = False,
     macro: bool = False,
+    macro_receipts: list[tuple[int, ...]] | None = None,
 ) -> tuple[dict[str, object], list[tuple[int, int, int, int, int, int]]]:
     env = dict(
         installed_environment(),
@@ -74,6 +75,9 @@ def _installed_cli(
         timeout=60,
     )
     packet: dict[str, object] = json.loads(result.stdout)
+    if macro_receipts is not None:
+        raw = result.stderr.split("DENSE_MACRO_WORK ", 1)[1].splitlines()[0]
+        macro_receipts.extend(tuple(item) for item in json.loads(raw))
     work = json.loads(result.stderr.split("DENSE_WORK ", 1)[1])
     return packet, [tuple(item) for item in work]
 
@@ -102,6 +106,63 @@ def test_installed_macro_route_matches_physical_and_portable(
             k: v for k, v in baseline.items() if k != "info"
         }
         assert work
+
+
+@pytest.mark.parametrize("center", ("7", "8"))
+def test_installed_cartier_exact_seam_and_receipt(center: str) -> None:
+    python = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
+    if python is None:
+        pytest.skip("requires installed native reverse wheel")
+    # 4,097 digits cross Cartier's four-times-tick threshold while staying
+    # within the installed CLI's decimal-token parsing limit.
+    seed = "4158" * 512 + center + "5148" * 512
+    receipts: list[tuple[int, ...]] = []
+    packet, work = _installed_cli(
+        python,
+        "5rev10",
+        seed,
+        1024,
+        dense=True,
+        portable=True,
+        macro=True,
+        macro_receipts=receipts,
+    )
+    assert packet["value"] == _literal_text(seed, 5, 1024)
+    assert work and receipts
+    # This is natural admission, not a claim that the bank hit its cap.
+    assert any(row[13] > 0 and row[14] > 0 and row[15] > 0 for row in receipts)
+    assert all(len(row) == 17 and row[7] <= 1 for row in receipts)
+
+
+def test_installed_reflected_cartier_suffix_exact() -> None:
+    python = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
+    if python is None:
+        pytest.skip("requires installed native reverse wheel")
+    env = dict(
+        installed_environment(),
+        NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY="1",
+        NUMBER_COMPILER_ENABLE_REV10_DENSE="1",
+        NUMBER_COMPILER_ENABLE_REV10_FRONT="0",
+        NUMBER_COMPILER_REV10_MACRO="1",
+        NUMBER_COMPILER_REV10_CARTIER="1",
+        NUMBER_COMPILER_DENSE_PORTABLE="1",
+    )
+    result = subprocess.run(
+        [
+            python,
+            "-I",
+            str(Path(__file__).with_name("installed_native_cli_fixture.py")),
+            "cartier-suffix",
+        ],
+        env=env,
+        text=True,
+        capture_output=True,
+        check=True,
+        timeout=60,
+    )
+    packet = json.loads(result.stdout)
+    assert packet["value"] == _literal_text("17" + "4158" * 1024 + "88", 2, 1024)
+    assert packet["regions"] > 0 and packet["bands"] > 0
 
 
 @pytest.mark.parametrize(
@@ -309,6 +370,7 @@ def test_macro_receivers_share_source_probe(tmp_path: Path) -> None:
             "-std=c++20",
             "-O2",
             "-DNUMBER_COMPILER_REV10_DISPATCH_TEST",
+            "-DNUMBER_COMPILER_TEST_MACRO_REFUSAL",
             "-I",
             str(native),
             str(Path(__file__).with_name("native_rev10_dispatch.cpp")),

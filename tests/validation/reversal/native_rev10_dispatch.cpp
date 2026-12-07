@@ -1,5 +1,7 @@
+#include "dense_macro_action.hpp"
 #include "rev10.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <iostream>
@@ -12,6 +14,26 @@ void dispatch_test_event(int event) {
     ++events[static_cast<std::size_t>(event)];
 }
 } // namespace rev10
+
+static std::string literal(std::string value, int multiplier, int ticks) {
+    while (ticks-- > 0) {
+        std::string out;
+        int carry = 0;
+        for (const char digit : value) {
+            const int product = multiplier * (digit - '0') + carry;
+            out += static_cast<char>('0' + product % 10);
+            carry = product / 10;
+        }
+        while (carry != 0) {
+            out += static_cast<char>('0' + carry % 10);
+            carry /= 10;
+        }
+        std::reverse(out.begin(), out.end());
+        const auto first = out.find_first_not_of('0');
+        value = first == std::string::npos ? "0" : out.substr(first);
+    }
+    return value;
+}
 
 int main() {
     setenv("NUMBER_COMPILER_ENABLE_REV10_DENSE", "1", 1);
@@ -37,6 +59,47 @@ int main() {
             throw std::runtime_error(
                 "dispatch fallback changed the physical result");
         setenv("NUMBER_COMPILER_REV10_MACRO", "1", 1);
+    }
+    // This is deliberately a test-injected failure, not evidence that the
+    // production capacity is reached by this source. It interrupts after a
+    // committed 256-tick band and checks the physical successor and trim.
+    setenv("NUMBER_COMPILER_REV10_CARTIER", "0", 1);
+    for (int multiplier : {2, 5}) {
+        for (const std::string seed : {"73", "1001"}) {
+            rev10::dense::macro_refuse_after_bands = 64;
+            const auto resumed =
+                rev10::nth(seed, multiplier, 1024, "diagonal", 3);
+            rev10::dense::macro_refuse_after_bands.reset();
+            if (resumed.digits != literal(seed, multiplier, 1024) ||
+                resumed.stats.macro_refusals != 1 ||
+                resumed.stats.macro_bands != 4 || resumed.stats.tiles != 0 ||
+                resumed.stats.macro_leaves == 0)
+                throw std::runtime_error(
+                    "forced committed-band continuation failed");
+        }
+    }
+    setenv("NUMBER_COMPILER_REV10_CARTIER", "1", 1);
+    std::string cartier_seed = "9";
+    while (cartier_seed.size() < 2400)
+        cartier_seed += '1';
+    cartier_seed += "807231";
+    while (cartier_seed.size() < 5000)
+        cartier_seed += '1';
+    cartier_seed += '3';
+    for (int multiplier : {2, 5}) {
+        const auto expected = literal(cartier_seed, multiplier, 1024);
+        for (int fault : {1, 2, 3}) {
+            rev10::dense::macro_detail::cartier_fault = fault;
+            rev10::dense::macro_detail::cartier_fault_start = 64;
+            const auto resumed =
+                rev10::nth(cartier_seed, multiplier, 1024, "diagonal", 3);
+            rev10::dense::macro_detail::cartier_fault = 0;
+            if (resumed.digits != expected ||
+                resumed.stats.macro_refusals != 1 ||
+                resumed.stats.macro_bands != 4 ||
+                resumed.stats.cartier_regions == 0 || resumed.stats.tiles != 0)
+                throw std::runtime_error("forced Cartier continuation failed");
+        }
     }
     std::cout << "one source probe and exact packed fallback\n";
 }

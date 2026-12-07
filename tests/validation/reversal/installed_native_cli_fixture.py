@@ -162,6 +162,43 @@ def main() -> int:
         )
     if mode == "c0-terminal":
         return c0_terminal_work(run, args, owned)
+    if mode == "cartier-suffix":
+        from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
+        from number_compiler.resources.ledger import ResourceLedger
+        from number_compiler.resources.metric_keys import native_reverse as keys
+        from number_compiler.sequences.double_reverse.temporal_carry_spacetime import (
+            try_native_reflected_endpoint,
+        )
+
+        reflected: Any = import_module("number_compiler.kernels._reflected_multiply")
+        assert_owned_module(owned, reflected)
+        ledger = ResourceLedger()
+        scratch = ledger.register("installed-cartier", "scratch")
+        arena = LedgerSLPArena(ledger, "installed-cartier", "source")
+        try:
+            root = arena.concat_many(
+                (
+                    arena.word((1, 7)),
+                    arena.repeat(arena.word((4, 1, 5, 8)), 1024),
+                    arena.word((8, 8)),
+                )
+            )
+            target = try_native_reflected_endpoint(arena, root, 512, 0, scratch)
+            assert target is not None
+            print(
+                json.dumps(
+                    {
+                        "value": "".join(map(str, arena.materialize(target))),
+                        "regions": ledger.counters[keys.NATIVE_CARTIER_REGIONS],
+                        "bands": ledger.counters[keys.NATIVE_MACRO_BANDS],
+                    }
+                )
+            )
+        finally:
+            arena.dispose()
+            ledger.mark_disposed(scratch)
+        assert ledger.nodes == ledger.entries == 0
+        return 0
     if mode == "reflected":
         reflected_native: Any = import_module(
             "number_compiler.kernels._reflected_multiply"
@@ -202,6 +239,7 @@ def main() -> int:
 
         assert_owned_module(owned, reflected)
         work: list[tuple[int, ...]] = []
+        macro_work: list[tuple[int, ...]] = []
         diagonal, diagonal_front = native.multiply, native.multiply_front_profiled
         diagonal_macro = native.multiply_macro_profiled
         reflected_step = reflected.multiply_profiled
@@ -231,11 +269,13 @@ def main() -> int:
         def diag_macro(*values: object) -> object:
             result = diagonal_macro(*values)
             work.append((result[1][3], 0, 0, 0, 0, 0))
+            macro_work.append(result[2])
             return result
 
         def refl_macro(*values: object) -> object:
             result = reflected_macro(*values)
             work.append((result[1], 0, 0, 0, 0, 0))
+            macro_work.append(result[2])
             return result
 
         native.multiply, native.multiply_front_profiled = diag, diag_front
@@ -248,6 +288,7 @@ def main() -> int:
         try:
             return int(run(args))
         finally:
+            print("DENSE_MACRO_WORK", json.dumps(macro_work), file=sys.stderr)
             print("DENSE_WORK", json.dumps(work), file=sys.stderr)
     if mode in ("q19", "wide"):
         target = native.add_folded if mode == "q19" else native.multiply
