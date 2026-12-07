@@ -38,63 +38,64 @@ struct Budget {
     void *optional_owner = nullptr;
     void (*reclaim)(void *, Budget &) = nullptr;
     bool cache_blocked = false;
-    Budget(U w, U n, U t, U held)
-        : work_limit(w), state_limit(n), stage_limit(t), live(held) {
+    Budget(U work_cap, U state_cap, U stage_cap, U held)
+        : work_limit(work_cap), state_limit(state_cap), stage_limit(stage_cap),
+          live(held) {
         s.peak = held;
     }
-    void tick(U n = 1) {
-        if (n > work_limit - s.work) {
+    void tick(U amount = 1) {
+        if (amount > work_limit - s.work) {
             throw Refusal{WORK};
         }
-        s.work += n;
+        s.work += amount;
     }
-    void reserve(U n) {
-        if ((live > state_limit || n > state_limit - live) &&
+    void reserve(U amount) {
+        if ((live > state_limit || amount > state_limit - live) &&
             (reclaim != nullptr)) {
             reclaim(optional_owner, *this);
         }
-        if (live > state_limit || n > state_limit - live) {
+        if (live > state_limit || amount > state_limit - live) {
             throw Refusal{STATES};
         }
-        live += n;
+        live += amount;
         s.peak = std::max(s.peak, live);
     }
-    void release(U n) { live -= n; }
+    void release(U amount) { live -= amount; }
 };
-U root2(U n) {
-    U r = static_cast<U>(std::sqrt(static_cast<long double>(n)));
-    while (r + 1 <= n / (r + 1)) {
-        ++r;
+U root2(U value) {
+    U candidate = static_cast<U>(std::sqrt(static_cast<long double>(value)));
+    while (candidate + 1 <= value / (candidate + 1)) {
+        ++candidate;
     }
-    while ((r != 0U) && r > n / r) {
-        --r;
+    while ((candidate != 0U) && candidate > value / candidate) {
+        --candidate;
     }
-    return r;
+    return candidate;
 }
-bool power_le(U a, int k, U n) {
-    U p = 1;
-    for (int j = 0; j < k; ++j) {
-        if ((a != 0U) && p > n / a) {
+bool power_le(U base, int exponent, U limit) {
+    U product = 1;
+    for (int index = 0; index < exponent; ++index) {
+        if ((base != 0U) && product > limit / base) {
             return false;
         }
-        p *= a;
+        product *= base;
     }
-    return p <= n;
+    return product <= limit;
 }
-U root(U n, int k) {
-    if (k == 1 || n <= 1) {
-        return n;
+U root(U value, int exponent) {
+    if (exponent == 1 || value <= 1) {
+        return value;
     }
-    if (k == 2) {
-        return root2(n);
+    if (exponent == 2) {
+        return root2(value);
     }
-    U lo = 1, hi = root2(n) + 1;
+    U lo = 1, hi = root2(value) + 1;
     while (lo + 1 < hi) {
-        U m = (lo + hi) / 2;
-        if (power_le(m, k, n)) {
-            lo = m;
+        U middle = (lo + hi) / 2;
+        if (power_le(middle, exponent, value)) {
+            lo = middle;
         } else {
-            hi = m;
+            hi = middle;
         }
     }
     return lo;
@@ -103,30 +104,33 @@ struct Wheel {
     std::array<U, 210> pref{}, back{};
     std::array<U, 48> units{};
     constexpr Wheel() noexcept {
-        U i = 0;
+        U count = 0;
         int last = -1;
-        for (int r = 0; r < 210; ++r) {
-            if (std::gcd(r, 210) == 1) {
-                units[i++] = static_cast<U>(r);
-                last = r;
+        for (int residue = 0; residue < 210; ++residue) {
+            if (std::gcd(residue, 210) == 1) {
+                units[count++] = static_cast<U>(residue);
+                last = residue;
             }
-            pref[static_cast<std::size_t>(r)] = i;
-            back[static_cast<std::size_t>(r)] = static_cast<U>(r - last);
+            pref[static_cast<std::size_t>(residue)] = count;
+            back[static_cast<std::size_t>(residue)] =
+                static_cast<U>(residue - last);
         }
     }
-    U rank(U x) const { return ((x / 210) * 48) + pref[x % 210]; }
-    U unit(U i) const { return (((i - 1) / 48) * 210) + units[(i - 1) % 48]; }
-    U canon(U x) const {
-        U d = back[x % 210];
-        return x < d ? 0 : x - d;
+    U rank(U value) const { return ((value / 210) * 48) + pref[value % 210]; }
+    U unit(U index) const {
+        return (((index - 1) / 48) * 210) + units[(index - 1) % 48];
     }
-    U base(U x) const {
-        U k = rank(x);
-        return (k != 0U) ? k - 1 : 0;
+    U canon(U value) const {
+        U distance = back[value % 210];
+        return value < distance ? 0 : value - distance;
     }
-    static U fixed(U x) {
-        return static_cast<U>(x >= 2) + static_cast<U>(x >= 3) +
-               static_cast<U>(x >= 5) + static_cast<U>(x >= 7);
+    U base(U value) const {
+        U count = rank(value);
+        return (count != 0U) ? count - 1 : 0;
+    }
+    static U fixed(U value) {
+        return static_cast<U>(value >= 2) + static_cast<U>(value >= 3) +
+               static_cast<U>(value >= 5) + static_cast<U>(value >= 7);
     }
 };
 constexpr Wheel wheel;

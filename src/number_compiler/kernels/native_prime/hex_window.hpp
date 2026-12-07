@@ -23,9 +23,9 @@ constexpr I INF = -1;
 struct Box {
     A p{}, e{}, lo{}, hi{};
     Box() {
-        for (std::size_t i = 0; i < 15; ++i) {
-            p[i] = static_cast<I>(i);
-            hi[i] = INF;
+        for (std::size_t index = 0; index < 15; ++index) {
+            p[index] = static_cast<I>(index);
+            hi[index] = INF;
         }
     }
 };
@@ -51,22 +51,23 @@ void compose(Box &first, const Box &second) {
     }
     first = result;
 }
-Box leaf(I p, const A &h, I &zeros) {
+Box leaf(I multiplier, const A &histogram, I &zeros) {
     Box box;
     I carry = 0;
     zeros = 0;
-    for (int i = 14; i >= 0; --i) {
-        int d = i + 1;
-        if (d == 1) {
-            d = 11;
-        } else if (d == 11) {
-            d = 1;
+    for (int index = 14; index >= 0; --index) {
+        int input_digit = index + 1;
+        if (input_digit == 1) {
+            input_digit = 11;
+        } else if (input_digit == 11) {
+            input_digit = 1;
         }
-        I pd = p * d, fixed = (pd - 1) / 15, r = pd - (15 * fixed);
-        auto input = static_cast<std::size_t>(i);
-        auto out = static_cast<std::size_t>(r - 1);
-        box.p[out] = i;
-        I length = h[input], opened = 0;
+        I pd = multiplier * input_digit, fixed = (pd - 1) / 15,
+          residue = pd - (15 * fixed);
+        auto input = static_cast<std::size_t>(index);
+        auto out = static_cast<std::size_t>(residue - 1);
+        box.p[out] = index;
+        I length = histogram[input], opened = 0;
         while (opened < length && carry != fixed) {
             I value = pd + carry;
             carry = value / 16;
@@ -109,45 +110,47 @@ PyObject *packet(PyObject * /*unused*/, PyObject *args) {
     }
     A base{};
     U width = 0;
-    for (Py_ssize_t i = 0; i < 16; ++i) {
-        PyObject *item = PyTuple_GET_ITEM(hist, i);
+    for (Py_ssize_t index = 0; index < 16; ++index) {
+        PyObject *item = PyTuple_GET_ITEM(hist, index);
         if (!PyLong_CheckExact(item)) {
             PyErr_SetString(PyExc_ValueError,
                             "invalid hexadecimal window histogram");
             return nullptr;
         }
-        U n = PyLong_AsUnsignedLongLong(item);
+        U count = PyLong_AsUnsignedLongLong(item);
         if (PyErr_Occurred() != nullptr) {
             return nullptr;
         }
-        if (n > (1ULL << 40U) - width) {
+        if (count > (1ULL << 40U) - width) {
             PyErr_SetString(PyExc_ValueError,
                             "unsupported hexadecimal window width");
             return nullptr;
         }
-        width += n;
-        if (i != 0) {
-            base[static_cast<std::size_t>(i - 1)] = static_cast<I>(n);
+        width += count;
+        if (index != 0) {
+            base[static_cast<std::size_t>(index - 1)] = static_cast<I>(count);
         }
     }
     Box action;
     I zeros = 0;
     U work = 0, bits = 0;
     try {
-        for (Py_ssize_t j = 0; j < PyTuple_GET_SIZE(labels); ++j) {
-            PyObject *item = PyTuple_GET_ITEM(labels, j);
+        for (Py_ssize_t position = 0; position < PyTuple_GET_SIZE(labels);
+             ++position) {
+            PyObject *item = PyTuple_GET_ITEM(labels, position);
             if (!PyLong_CheckExact(item)) {
                 throw Refusal{INVALID};
             }
-            U p = PyLong_AsUnsignedLongLong(item);
+            U multiplier = PyLong_AsUnsignedLongLong(item);
             if (PyErr_Occurred() != nullptr) {
                 return nullptr;
             }
-            if (p < 1 || p > 0x7fffffffULL || std::gcd(p, 15ULL) != 1) {
+            if (multiplier < 1 || multiplier > 0x7fffffffULL ||
+                std::gcd(multiplier, 15ULL) != 1) {
                 throw Refusal{INVALID};
             }
             U pb = 0;
-            for (U remaining = p; remaining != 0U; remaining >>= 1U) {
+            for (U remaining = multiplier; remaining != 0U; remaining >>= 1U) {
                 ++pb;
             }
             if (width + 1 > allowance - work) {
@@ -156,24 +159,25 @@ PyObject *packet(PyObject * /*unused*/, PyObject *args) {
             work += width + 1;
             bits += width * pb;
             A inlet{};
-            for (std::size_t i = 0; i < 15; ++i) {
-                I value =
-                    base[static_cast<std::size_t>(action.p[i])] + action.e[i];
+            for (std::size_t index = 0; index < 15; ++index) {
+                I value = base[static_cast<std::size_t>(action.p[index])] +
+                          action.e[index];
                 if (value < 0) {
                     throw Refusal{INVALID};
                 }
-                inlet[i] = value;
+                inlet[index] = value;
             }
-            Box next = leaf(static_cast<I>(p), inlet, zeros);
+            Box next = leaf(static_cast<I>(multiplier), inlet, zeros);
             compose(action, next);
             width = static_cast<U>(zeros);
-            for (std::size_t i = 0; i < 15; ++i) {
-                if (base[i] < action.lo[i] ||
-                    (action.hi[i] != INF && base[i] > action.hi[i])) {
+            for (std::size_t index = 0; index < 15; ++index) {
+                if (base[index] < action.lo[index] ||
+                    (action.hi[index] != INF &&
+                     base[index] > action.hi[index])) {
                     throw Refusal{INVALID};
                 }
-                I value =
-                    base[static_cast<std::size_t>(action.p[i])] + action.e[i];
+                I value = base[static_cast<std::size_t>(action.p[index])] +
+                          action.e[index];
                 if (value < 0) {
                     throw Refusal{INVALID};
                 }
@@ -198,15 +202,15 @@ PyObject *packet(PyObject * /*unused*/, PyObject *args) {
         return nullptr;
     }
     PyTuple_SET_ITEM(result, 0, zero);
-    for (Py_ssize_t i = 1; i < 16; ++i) {
-        auto k = static_cast<std::size_t>(i - 1);
+    for (Py_ssize_t index = 1; index < 16; ++index) {
+        auto slot = static_cast<std::size_t>(index - 1);
         PyObject *item = PyLong_FromLongLong(
-            base[static_cast<std::size_t>(action.p[k])] + action.e[k]);
+            base[static_cast<std::size_t>(action.p[slot])] + action.e[slot]);
         if (item == nullptr) {
             Py_DECREF(result);
             return nullptr;
         }
-        PyTuple_SET_ITEM(result, i, item);
+        PyTuple_SET_ITEM(result, index, item);
     }
     return Py_BuildValue("(NKK)", result, work, bits);
 }
