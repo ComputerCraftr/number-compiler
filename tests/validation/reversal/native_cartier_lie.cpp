@@ -1,42 +1,51 @@
+#include "cartier_lie_ring.hpp"
+#include "dense_digitplanes.hpp"
 #include "dense_macro_action.hpp"
+#include <algorithm>
 #include <cassert>
+#include <cstddef>
+#include <cstdint>
 #include <iostream>
 #include <random>
+#include <string>
+#include <string_view>
 
 using namespace rev10;
 using namespace rev10::dense;
 
-template <int M> std::string scalar_pair(std::string_view w) {
-    constexpr int Q = 10 / M;
-    const auto p = w.size();
-    std::string out(p, '0');
-    for (std::size_t i = 0; i < p; ++i) {
-        int a = w[(i + 2 * p - 2) % p] - '0', b = w[(i + p - 1) % p] - '0',
-            c = w[i] - '0';
-        out[i] = static_cast<char>('0' + M * ((M * (b % Q) + c / Q) % Q) +
-                                   (M * (a % Q) + b / Q) / Q);
+template <int M> std::string scalar_pair(std::string_view word) {
+    constexpr int base = 10 / M;
+    const auto period = word.size();
+    std::string out(period, '0');
+    for (std::size_t index = 0; index < period; ++index) {
+        int left = word[(index + 2 * period - 2) % period] - '0',
+            middle = word[(index + period - 1) % period] - '0',
+            right = word[index] - '0';
+        out[index] = static_cast<char>(
+            '0' + M * ((M * (middle % base) + right / base) % base) +
+            (M * (left % base) + middle / base) / base);
     }
     return out;
 }
 
 template <int M> void section_controls() {
     std::mt19937 rng(731 + M);
-    for (int i = 0; i < 5000; ++i) {
-        std::string w(1 + rng() % 32, '0');
-        for (auto &c : w)
-            c = static_cast<char>('0' + rng() % 10);
-        auto s = cartier::Sections::split(w);
-        assert(s.reflect().reflect().join(w.size()) == w);
-        assert(s.template left<M>().template left<10 / M>().join(w.size()) ==
-               cartier::rotate(w, w.size() - 1));
-        auto t = cartier::pair_action<M>(w);
-        assert(t == scalar_pair<M>(w));
+    for (int trial = 0; trial < 5000; ++trial) {
+        std::string word(1 + rng() % 32, '0');
+        for (auto &digit : word)
+            digit = static_cast<char>('0' + rng() % 10);
+        auto sections = cartier::Sections::split(word);
+        assert(sections.reflect().reflect().join(word.size()) == word);
+        assert(sections.template left<M>().template left<10 / M>().join(
+                   word.size()) == cartier::rotate(word, word.size() - 1));
+        auto pair = cartier::pair_action<M>(word);
+        assert(pair == scalar_pair<M>(word));
         // S_m^-1 = J S_(10/m) J. On an odd period use the actual
         // reversed ring (a different chart origin than the doubled chart).
-        std::reverse(t.begin(), t.end());
-        t = cartier::pair_action<10 / M>(t);
-        std::reverse(t.begin(), t.end());
-        assert(t == w);
+        std::reverse(pair.begin(), pair.end());
+        pair = cartier::pair_action<10 / M>(pair);
+        std::reverse(pair.begin(), pair.end());
+        assert(pair == word);
     }
     std::cout << M << " exact section and inverse controls: 5000\n";
 }
@@ -45,33 +54,33 @@ template <int M> void port_controls() {
     std::mt19937 rng(418 + M);
     unsigned admitted = 0, checks = 0;
     for (int trial = 0; trial < 200; ++trial) {
-        std::string w(1 + rng() % 6, '0');
-        for (auto &c : w)
-            c = static_cast<char>('0' + rng() % 10);
-        const auto q = cartier::canonical(w);
+        std::string word(1 + rng() % 6, '0');
+        for (auto &digit : word)
+            digit = static_cast<char>('0' + rng() % 10);
+        const auto canonical = cartier::canonical(word);
         std::uint64_t states = 0, cells = 0;
-        auto graph = cartier::close<M>(q.word, states, cells);
+        auto graph = cartier::close<M>(canonical.word, states, cells);
         if (!graph)
             continue;
         ++admitted;
         for (auto lanes : {1, 2, 7, 31, 32, 63, 64}) {
             const std::size_t before = rng() % 511;
-            const auto target = graph->power(before, q.phase);
+            const auto target = graph->power(before, canonical.phase);
             const auto row = cartier::rotate(target.word, target.phase);
             // Feed a full causal support before the requested cut. This is
             // an independent packed scan in the old native kernel.
             const auto cut = 4 * static_cast<std::size_t>(lanes) + rng() % 32;
             auto state = uniform_planes({0, 0, 0, 0});
-            for (std::size_t j = 0; j < cut; ++j)
-                digitplanes<M>(state, row[j % row.size()] - '0', lanes, true,
-                               false);
+            for (std::size_t index = 0; index < cut; ++index)
+                digitplanes<M>(state, row[index % row.size()] - '0', lanes,
+                               true, false);
             MacroWork work;
-            macro_detail::BandRegion r{0,       cut, 0,  before, q.phase,
-                                       &*graph, row, {}, {}};
-            assert(r.template outlet<M>(cut, lanes, work) ==
+            macro_detail::BandRegion region{
+                0, cut, 0, before, canonical.phase, &*graph, row, {}, {}};
+            assert(region.template outlet<M>(cut, lanes, work) ==
                    macro_detail::encode<M>(state, lanes));
             assert(work.cartier_port_builds == 1);
-            assert(r.template outlet<M>(cut, lanes, work) ==
+            assert(region.template outlet<M>(cut, lanes, work) ==
                    macro_detail::encode<M>(state, lanes));
             assert(work.cartier_port_builds == 1);
             // The same spatial phase at another live height is not the
@@ -79,15 +88,15 @@ template <int M> void port_controls() {
             const int other = lanes == 1 ? 2 : 1;
             auto control = uniform_planes({0, 0, 0, 0});
             const auto safe_cut = cut + 4 * row.size();
-            for (std::size_t j = 0; j < safe_cut; ++j)
-                digitplanes<M>(control, row[j % row.size()] - '0', other, true,
-                               false);
+            for (std::size_t index = 0; index < safe_cut; ++index)
+                digitplanes<M>(control, row[index % row.size()] - '0', other,
+                               true, false);
             // Ensure enough columns even for a period-one lane-two cut.
             const auto safe = std::max(safe_cut, static_cast<std::size_t>(8));
-            for (std::size_t j = safe_cut; j < safe; ++j)
-                digitplanes<M>(control, row[j % row.size()] - '0', other, true,
-                               false);
-            assert(r.template outlet<M>(safe, other, work) ==
+            for (std::size_t index = safe_cut; index < safe; ++index)
+                digitplanes<M>(control, row[index % row.size()] - '0', other,
+                               true, false);
+            assert(region.template outlet<M>(safe, other, work) ==
                    macro_detail::encode<M>(control, other));
             assert(work.cartier_port_builds == 2);
             ++checks;
@@ -98,10 +107,10 @@ template <int M> void port_controls() {
         std::size_t exponent = 1 % graph->order();
         for (int bit = 0; bit < 4096; ++bit)
             exponent = 2 * exponent % graph->order();
-        auto expected = cartier::rotate(q.word, q.phase);
-        for (std::size_t i = 0; i < exponent; ++i)
+        auto expected = cartier::rotate(canonical.word, canonical.phase);
+        for (std::size_t iteration = 0; iteration < exponent; ++iteration)
             expected = scalar_pair<M>(expected);
-        const auto power = graph->dyadic(4096, q.phase);
+        const auto power = graph->dyadic(4096, canonical.phase);
         assert(expected == cartier::rotate(power.word, power.phase));
     }
     assert(admitted > 80);
@@ -113,32 +122,37 @@ template <int M> void seam_controls() {
     std::mt19937 rng(196 + M);
     unsigned admitted = 0;
     for (int trial = 0; trial < 80; ++trial) {
-        std::string a(1 + rng() % 6, '0'), b(1 + rng() % 6, '0');
-        for (auto &c : a)
-            c = static_cast<char>('0' + rng() % 10);
-        for (auto &c : b)
-            c = static_cast<char>('0' + rng() % 10);
+        std::string first_word(1 + rng() % 6, '0'),
+            second_word(1 + rng() % 6, '0');
+        for (auto &digit : first_word)
+            digit = static_cast<char>('0' + rng() % 10);
+        for (auto &digit : second_word)
+            digit = static_cast<char>('0' + rng() % 10);
         const std::size_t ticks = 1024 + 4 * (rng() % 128);
         std::string seed = "1";
         while (seed.size() < 2 * ticks + 512)
-            seed += a;
+            seed += first_word;
         if (trial % 2) {
             seed += '7';
             while (seed.size() < 4 * ticks + 1024)
-                seed += b;
+                seed += second_word;
         } else
             while (seed.size() < 4 * ticks + 1024)
-                seed += a;
+                seed += first_word;
         if (seed.back() == '0')
             seed.back() = '9';
-        std::uint64_t u = 0, v = 0, c = 0, d = 0, e = 0, f = 0, g = 0, h = 0;
+        std::uint64_t action_updates = 0, baseline_updates = 0,
+                      front_columns = 0, front_probes = 0, train_columns = 0,
+                      train_words = 0, train_lookups = 0, table_bytes = 0;
         double ms = 0;
         MacroWork work;
-        const auto actual = try_cartier_wave<M>(seed, ticks, u, work);
+        const auto actual =
+            try_cartier_wave<M>(seed, ticks, action_updates, work);
         if (!actual)
             continue;
-        const auto expected =
-            four_tick_wave<M>(seed, ticks, v, c, d, e, f, g, h, ms, false);
+        const auto expected = four_tick_wave<M>(
+            seed, ticks, baseline_updates, front_columns, front_probes,
+            train_columns, train_words, train_lookups, table_bytes, ms, false);
         assert(*actual == expected);
         assert(work.cartier_regions > 0 &&
                work.cartier_digits >= actual->size() / 3);
@@ -147,9 +161,10 @@ template <int M> void seam_controls() {
     }
     assert(admitted >= 20);
     // A nonclosing graph is not a license to extrapolate a prefix.
-    const auto q = cartier::canonical("0123456789");
+    const auto canonical = cartier::canonical("0123456789");
     std::uint64_t st = 0, cells = 0;
-    assert(!cartier::close<M>(q.word, st, cells) && st == cartier::max_states);
+    assert(!cartier::close<M>(canonical.word, st, cells) &&
+           st == cartier::max_states);
     std::cout << M << " admitted randomized seam comparisons: " << admitted
               << "\n";
 }
