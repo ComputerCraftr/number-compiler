@@ -1,6 +1,6 @@
 theory Comma_CRT_Grouped_Rep8_Slice
   imports Comma_CRT_Grouped_Rep8_Source
-    Comma_CRT_Grouped_Rep8_Recurrence
+    Comma_CRT_Grouped_Rep8_Recurrence.Comma_CRT_Grouped_Rep8_Recurrence
 begin
 
 text \<open>This one source-bound slice retains the full declared receiving
