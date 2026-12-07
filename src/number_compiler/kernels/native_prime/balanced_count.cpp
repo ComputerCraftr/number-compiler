@@ -513,78 +513,82 @@ U balanced(Session &session, U A, U B, Budget &b) {
 
 // The narrow hybrid is explicitly a segmented sieve, NOT a basis-free
 // quotient. Its scratch is charged separately, and no slots are retained.
-U narrow(U A, U B, Budget &b) {
-    U r = root2(B), size = r + 1;
-    b.reserve(size);
-    b.tick(size);
-    b.s.basis_slots += size;
+U narrow(U lower_cut, U upper_cut, Budget &budget) {
+    U root_bound = root2(upper_cut), size = root_bound + 1;
+    budget.reserve(size);
+    budget.tick(size);
+    budget.s.basis_slots += size;
     std::vector<uint8_t> basis(size, 1);
     basis[0] = 0;
-    if (r)
+    if (root_bound)
         basis[1] = 0;
     std::unique_ptr<U[]> primes;
     U prime_count = 0, capacity = 0;
-    for (U p = 2; p <= r; ++p) {
-        b.tick();
-        if (!basis[p])
+    for (U prime = 2; prime <= root_bound; ++prime) {
+        budget.tick();
+        if (!basis[prime])
             continue;
-        if (prime_count >= b.stage_limit)
+        if (prime_count >= budget.stage_limit)
             throw Refusal{STAGES};
         if (prime_count == capacity) {
-            U next = std::min(b.stage_limit, std::max<U>(1, 2 * capacity));
-            b.reserve(next);
-            b.tick(next + prime_count);
+            U next = std::min(budget.stage_limit, std::max<U>(1, 2 * capacity));
+            budget.reserve(next);
+            budget.tick(next + prime_count);
             auto grown = std::make_unique<U[]>(next);
             if (prime_count)
                 std::copy_n(primes.get(), prime_count, grown.get());
             primes.swap(grown);
             grown.reset();
-            b.release(capacity);
+            budget.release(capacity);
             capacity = next;
         }
-        b.tick();
-        primes[prime_count++] = p;
-        ++b.s.basis_primes;
-        if (p <= r / p) {
-            U count = (r - p * p) / p + 1;
-            b.tick(count);
-            b.s.marks += count;
-            for (U j = p * p; j <= r; j += p)
-                basis[j] = 0;
+        budget.tick();
+        primes[prime_count++] = prime;
+        ++budget.s.basis_primes;
+        if (prime <= root_bound / prime) {
+            U count = (root_bound - prime * prime) / prime + 1;
+            budget.tick(count);
+            budget.s.marks += count;
+            for (U composite = prime * prime; composite <= root_bound;
+                 composite += prime)
+                basis[composite] = 0;
         }
     }
     U total = 0;
-    for (U l = A + 1; l <= B;) {
-        U h = std::min(B, l + 16383), n = h - l + 1;
-        b.reserve(n);
-        b.tick(n);
-        b.s.candidates += n;
-        std::vector<uint8_t> s(n, 1);
-        if (l == 1)
-            s[0] = 0;
-        for (U i = 0; i < prime_count; ++i) {
-            U p = primes[i];
-            b.tick();
-            if (p > h / p)
+    for (U segment_lower = lower_cut + 1; segment_lower <= upper_cut;) {
+        U segment_upper = std::min(upper_cut, segment_lower + 16383),
+          segment_width = segment_upper - segment_lower + 1;
+        budget.reserve(segment_width);
+        budget.tick(segment_width);
+        budget.s.candidates += segment_width;
+        std::vector<uint8_t> candidates(segment_width, 1);
+        if (segment_lower == 1)
+            candidates[0] = 0;
+        for (U prime_index = 0; prime_index < prime_count; ++prime_index) {
+            U prime = primes[prime_index];
+            budget.tick();
+            if (prime > segment_upper / prime)
                 break;
-            U z = std::max(p * p, ((l + p - 1) / p) * p);
-            if (z > h)
+            U first_multiple = std::max(
+                prime * prime, ((segment_lower + prime - 1) / prime) * prime);
+            if (first_multiple > segment_upper)
                 continue;
-            U count = (h - z) / p + 1;
-            b.tick(count);
-            b.s.marks += count;
-            for (U j = z; j <= h; j += p)
-                s[j - l] = 0;
+            U count = (segment_upper - first_multiple) / prime + 1;
+            budget.tick(count);
+            budget.s.marks += count;
+            for (U composite = first_multiple; composite <= segment_upper;
+                 composite += prime)
+                candidates[composite - segment_lower] = 0;
         }
-        b.tick(n);
-        for (auto x : s)
-            total += x;
-        b.release(n);
-        if (h == B)
+        budget.tick(segment_width);
+        for (auto is_prime : candidates)
+            total += is_prime;
+        budget.release(segment_width);
+        if (segment_upper == upper_cut)
             break;
-        l = h + 1;
+        segment_lower = segment_upper + 1;
     }
-    b.release(size + capacity);
+    budget.release(size + capacity);
     return total;
 }
 
