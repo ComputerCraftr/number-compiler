@@ -509,7 +509,7 @@ Result advance(const Word &source, U steps, int height, int block_width, U cap,
     result.pairs = source;
     if ((steps == 0U) || (source.size() == 1 && source[0] == 0)) {
         if (emit_digits && source.size() == 1 && source[0] == 0) {
-            result.digits = "0";
+            result.digits.push_back('0');
         }
         return result;
     }
@@ -609,14 +609,15 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
     joint::Work joint_work;
     q19_tile::Work tile_work;
     bool skip_packed_once = false;
-    const auto charge_width = [&result, track_width](U width, unsigned clock,
+    const auto charge_width = [&result, track_width](U initial_width,
+                                                     unsigned clock,
                                                      unsigned height) {
         if (!track_width) {
             return;
         }
         require(height >= 1U && height <= 4U && (clock >> height) == 0U,
                 "invalid physical width clock");
-        U visits = U(height) * width;
+        U visits = U(height) * initial_width;
         for (unsigned tick = 0; tick < height; ++tick) {
             visits += U((clock >> tick) & 1U) * U(height - tick - 1U);
         }
@@ -641,7 +642,9 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
                 break;
             }
             if (track_width) {
-                require(packed.width == previous_width + std::popcount(clock),
+                require(packed.width ==
+                            previous_width +
+                                static_cast<U>(std::popcount(clock)),
                         "joint width clock disagrees with endpoint");
             }
             charge_width(previous_width, clock, 4);
