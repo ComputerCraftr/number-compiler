@@ -152,22 +152,31 @@ def test_physical_action_hit_skips_reflection_and_keeps_successor(
     assert ledger.nodes == ledger.entries == 0
 
 
+@pytest.mark.parametrize(
+    ("query_type", "multiplier", "motif", "copies"),
+    ((Xor2Rev8TermQuery, 2, "52", 256), (Xor3Rev8TermQuery, 3, "6512", 150)),
+)
 def test_spatial_source_reuses_its_zero_successor(
+    query_type: type[Xor2Rev8TermQuery] | type[Xor3Rev8TermQuery],
+    multiplier: int,
+    motif: str,
+    copies: int,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_XOR_REV8_SPATIAL", "1")
-    seed = int("6512" * 150, 8)
+    seed = int(motif * copies, 8)
     value = seed
     for _ in range(8):
-        value = xor_oct_step(value, 3)
-    term = NumberCompiler(shared_cache=False).project(Xor3Rev8TermQuery(8, seed=seed))
+        value = xor_oct_step(value, multiplier)
+    term = NumberCompiler(shared_cache=False).project(query_type(8, seed=seed))
     assert term.read_digit_band(0, 8) == tuple((value >> (3 * i)) & 7 for i in range(8))
     metrics = term.execution_metrics()
     assert metrics is not None
     work = dict(metrics.construction.xor_rev8_work or ())
     assert work["spatial_physical_rows"] == 8
     assert work["spatial_physical_action_hits"] == 6
-    assert work["width_zero_hits"] == 1
+    if multiplier == 3:
+        assert work["width_zero_hits"] == 1
 
 
 def test_bounded_spatial_action_does_not_retain_optional_physical_receipt() -> None:

@@ -54,16 +54,19 @@ def test_installed_zero_width_contraction(
 
 
 @pytest.mark.parametrize("mode", ("native", "pure"))
+@pytest.mark.parametrize(
+    ("family", "motif"), (("xor2rev8", "52"), ("xor3rev8", "6512"))
+)
 def test_installed_zero_successor_reuses_physical_action(
-    mode: Literal["native", "pure"], tmp_path: Path
+    mode: Literal["native", "pure"], family: str, motif: str, tmp_path: Path
 ) -> None:
-    seed = int("6512" * 256, 8)
+    seed = int(motif * 256, 8)
     env = installed_environment()
     env["NUMBER_COMPILER_ENABLE_XOR_REV8_SPATIAL"] = "1"
     result = subprocess.run(
         console_command(
             installed_interpreter(mode),
-            "xor3rev8",
+            family,
             "--seed",
             str(seed),
             "--nth",
@@ -88,9 +91,10 @@ def test_installed_zero_successor_reuses_physical_action(
     info = json.loads(result.stdout)["info"]
     assert info["spatial.digit-band"]["digits"] == "00000"
     work = dict(info["metrics"]["execution_metrics"]["construction"]["xor_rev8_work"])
-    assert work["width_zero_hits"] == 1
+    if family == "xor3rev8":
+        assert work["width_zero_hits"] == 1
     assert work["spatial_physical_action_hits"] >= 6
-    assert work["spatial_paired_columns"] < len("6512" * 256)
+    assert work["spatial_paired_columns"] < len(motif * 256)
 
 
 @pytest.mark.parametrize("mode", ("native", "pure"))
