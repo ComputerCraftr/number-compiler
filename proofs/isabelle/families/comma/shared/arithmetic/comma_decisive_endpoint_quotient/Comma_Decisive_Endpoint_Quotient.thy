@@ -549,26 +549,6 @@ ML \<open>
     "Endpoint quotient stage=round-refines submitted"
 \<close>
 
-corollary comma_decisive_endpoint_round_refines_fast:
-  assumes admitted: "comma_round_admitted source"
-    and budget: "Suc (9-comma_sector_number source)\<le>fuel"
-  shows "comma_decisive_endpoint_round r source = comma_fast_round_aux fuel r source"
-proof -
-  have observation:
-    "comma_decisive_endpoint_round r source =
-      (case comma_round_control_germ r source of (_,_,event) \<Rightarrow> event)"
-    using comma_decisive_endpoint_round_refines[OF admitted]
-    unfolding comma_decisive_endpoint_observation_def .
-  have germ: "comma_round_control_germ r source=comma_round_close r source"
-    by (rule comma_round_control_germ_refines)
-  have fast:
-    "comma_fast_round_aux fuel r source=snd (snd (comma_round_close r source))"
-    by (rule comma_fast_round_aux_correct[OF admitted budget])
-  show ?thesis using observation germ fast
-    by (cases "comma_round_close r source")
-      (auto simp: comma_decisive_endpoint_observation_def)
-qed
-
 theorem comma_decisive_endpoint_round_refines_close:
   assumes admitted: "comma_round_admitted source"
   shows "comma_decisive_endpoint_round r source =
@@ -741,15 +721,10 @@ ML \<open>
       comma_decisive_endpoint_result_admitted comma_decisive_B1_source_refines_atom
       comma_decisive_B1_refines_orbit_word comma_decisive_packet_target_admitted
       comma_decisive_endpoint_round_packet}
-  val legacy_endpoint_comparison = @{thms comma_decisive_endpoint_round_refines_fast}
   val _ = Comma_Decisive_Endpoint_Profile.report "Endpoint quotient stage=native-oracle-audit entered"
   val _ = if null (Thm_Deps.all_oracles endpoint) then ()
     else error "Decisive endpoint quotient depends on an oracle"
   val _ = Comma_Decisive_Endpoint_Profile.report "Endpoint quotient stage=native-oracle-audit checked"
-  val _ = Comma_Decisive_Endpoint_Profile.report "Endpoint quotient stage=legacy-oracle-audit entered"
-  val _ = if null (Thm_Deps.all_oracles legacy_endpoint_comparison) then ()
-    else error "Legacy endpoint compatibility comparison depends on an oracle"
-  val _ = Comma_Decisive_Endpoint_Profile.report "Endpoint quotient stage=legacy-oracle-audit checked"
   val core_endpoint = @{thms comma_cyclotomic_clock_core_value_bound
     comma_decisive_entry_clock_key_refines_diagonal
     comma_decisive_entry_core_clock_refines comma_decisive_entry_target_diagonal}
