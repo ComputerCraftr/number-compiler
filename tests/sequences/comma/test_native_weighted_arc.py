@@ -94,6 +94,62 @@ def test_weighted_arc_matches_literal_sector(
     assert immediate == int(not entry and f < 9 and x == 1)
 
 
+@pytest.mark.parametrize("f", range(1, 10))
+def test_arc_threshold_matches_division_at_each_prefix_boundary(f: int) -> None:
+    period = 10 // gcd(f, 10)
+    prefix = []
+    displacement = 0
+    for index in range(period):
+        prefix.append(displacement)
+        displacement += 10 * ((index * f) % 10) + f
+    offset = int(f < 9)
+    seams = {0, displacement - 1}
+    for value in prefix:
+        crossing = displacement - value - offset
+        seams.update(
+            seam
+            for seam in (crossing - 1, crossing, crossing + 1)
+            if 0 <= seam < displacement
+        )
+    for seam in seams:
+        division = min(
+            -((seam + value + offset) // displacement) * period + index
+            for index, value in enumerate(prefix)
+        )
+        threshold = displacement - seam - offset
+        first = next(
+            (
+                index - period
+                for index, value in enumerate(prefix)
+                if value >= threshold
+            ),
+            0,
+        )
+        assert first == division
+
+
+@pytest.mark.parametrize("f", range(1, 10))
+@pytest.mark.parametrize("exponent", [3, 4])
+def test_native_arc_physical_entry_matches_literal(
+    native_arc: WeightedArc, f: int, exponent: int
+) -> None:
+    result = native_arc(f, 0, _residue(f, 0, True, exponent), 1)
+    elapsed, remainder = divmod(result[10] * 10**exponent + result[11], result[12])
+    assert remainder == 0
+    assert (elapsed, result[5], result[6], result[7], result[8]) == _literal(
+        f, 0, True, exponent
+    )
+    assert result[9] == int(f == 9 and result[8] == -1)
+    assert result[13] == 0
+
+
+def test_native_arc_synthetic_receiving_chart_refuses(native_arc: WeightedArc) -> None:
+    # The seam 1 for f=1 yields headroom 90; its outgoing increment is 1,
+    # so the putative receiving coordinate is -89 and cannot be admitted.
+    with pytest.raises(ArithmeticError, match="invalid receiving chart"):
+        native_arc(1, 0, 459, 1)
+
+
 def test_equal_seam_does_not_identify_elapsed_weight(native_arc: WeightedArc) -> None:
     left = native_arc(5, 0, 40, 1)
     right = native_arc(5, 60, 40, 1)

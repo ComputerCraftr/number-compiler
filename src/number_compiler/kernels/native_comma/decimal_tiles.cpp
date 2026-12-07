@@ -265,13 +265,16 @@ PyObject *weighted_arc(PyObject *, PyObject *args) {
     const int immediate = !entry && x <= (f < 9 ? 1 : 0);
     if (!immediate) {
         seam = positive_mod(z - r - prefix[entering], displacement);
-        int first = 1000000;
+        // Prefixes increase strictly and stay below displacement. Since the
+        // seam is also below displacement, the old quotient is only zero or
+        // one. The earliest crossing, if any, wins over every zero quotient.
+        int first = 0;
+        const int threshold = displacement - seam - (f < 9 ? 1 : 0);
         for (int i = 0; i < period; ++i) {
-            const int candidate =
-                -((seam + prefix[i] + (f < 9 ? 1 : 0)) / displacement) *
-                    period +
-                i;
-            first = std::min(first, candidate);
+            if (prefix[i] >= threshold) {
+                first = i - period;
+                break;
+            }
         }
         tick = first - 1;
         const int q = floor_div(tick, period), i = tick - q * period;
