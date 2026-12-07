@@ -12,13 +12,13 @@ namespace fractional_section_detail {
 using u64 = std::uint64_t;
 using u128 = native::DoubleLimb;
 constexpr u64 scale = u64{1} << 62U;
-constexpr u64 pow3(unsigned n) {
-    u64 x = 1;
-    while (n != 0) {
-        --n;
-        x *= 3;
+constexpr u64 pow3(unsigned exponent) {
+    u64 value = 1;
+    while (exponent != 0) {
+        --exponent;
+        value *= 3;
     }
-    return x;
+    return value;
 }
 struct Row {
     u64 i, l, u, dlo, dhi;
@@ -46,8 +46,8 @@ template <unsigned N, unsigned B, unsigned Capacity> struct Atlas {
                 rows.at(size++) = {innovation, lower, upper, dlo, dhi};
                 continue;
             }
-            for (unsigned b : {1U, 0U}) {
-                const auto ni = (3 * innovation) + (u64(b) << ticks);
+            for (unsigned branch : {1U, 0U}) {
+                const auto ni = (3 * innovation) + (u64(branch) << ticks);
                 const auto nl = std::max(3 * lower, ni);
                 const auto nu =
                     std::min(3 * upper, (2 * ni) + (u64{1} << (ticks + 1)));
@@ -56,22 +56,24 @@ template <unsigned N, unsigned B, unsigned Capacity> struct Atlas {
                 }
             }
         }
-        unsigned j = 0;
-        for (unsigned k = 0; k < index.size(); ++k) {
-            const auto x = u64(k) << (62 - B);
-            while (j + 1 < size && rows[j + 1].dlo <= x) {
-                ++j;
+        unsigned row_index = 0;
+        for (unsigned index_value = 0; index_value < index.size();
+             ++index_value) {
+            const auto coordinate = u64(index_value) << (62 - B);
+            while (row_index + 1 < size &&
+                   rows[row_index + 1].dlo <= coordinate) {
+                ++row_index;
             }
-            index[k] = static_cast<std::uint16_t>(j);
+            index[index_value] = static_cast<std::uint16_t>(row_index);
         }
     }
     const Row *select(u64 lo, u64 hi) const {
-        unsigned j = index[lo >> (62 - B)];
-        while (j + 1 < size && rows[j + 1].dlo <= lo) {
-            ++j;
+        unsigned row_index = index[lo >> (62 - B)];
+        while (row_index + 1 < size && rows[row_index + 1].dlo <= lo) {
+            ++row_index;
         }
-        const auto &r = rows[j];
-        return lo >= r.dlo && hi <= r.dhi ? &r : nullptr;
+        const auto &row = rows[row_index];
+        return lo >= row.dlo && hi <= row.dhi ? &row : nullptr;
     }
 };
 inline constexpr Atlas<12, 13, 256> a12{};
