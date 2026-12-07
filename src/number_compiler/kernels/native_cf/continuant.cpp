@@ -23,43 +23,44 @@ struct SmallMatrix {
     std::uint16_t a, b, c, d;
 };
 constexpr SmallMatrix word_action(unsigned value) {
-    unsigned a = 1, b = 0, c = 0, d = 1;
+    unsigned matrix_00 = 1, matrix_01 = 0, matrix_10 = 0, matrix_11 = 1;
     for (unsigned place = 10; place != 0U; place /= 10) {
         const unsigned digit = value / place;
         value %= place;
-        const unsigned next_a = (a * (digit + 1)) + b;
-        const unsigned next_c = (c * (digit + 1)) + d;
-        b = a;
-        a = next_a;
-        d = c;
-        c = next_c;
+        const unsigned next_a = (matrix_00 * (digit + 1)) + matrix_01;
+        const unsigned next_c = (matrix_10 * (digit + 1)) + matrix_11;
+        matrix_01 = matrix_00;
+        matrix_00 = next_a;
+        matrix_11 = matrix_10;
+        matrix_10 = next_c;
     }
     return {
-        static_cast<std::uint16_t>(a),
-        static_cast<std::uint16_t>(b),
-        static_cast<std::uint16_t>(c),
-        static_cast<std::uint16_t>(d),
+        static_cast<std::uint16_t>(matrix_00),
+        static_cast<std::uint16_t>(matrix_01),
+        static_cast<std::uint16_t>(matrix_10),
+        static_cast<std::uint16_t>(matrix_11),
     };
 }
 constexpr auto make_alphabet() {
     std::array<SmallMatrix, 100> words{};
-    for (unsigned i = 0; i < words.size(); ++i) {
-        words[i] = word_action(i);
+    for (unsigned index = 0; index < words.size(); ++index) {
+        words[index] = word_action(index);
     }
     return words;
 }
 constexpr auto alphabet = make_alphabet();
 
-void append_word(std::uint64_t &a, std::uint64_t &b, std::uint64_t &c,
-                 std::uint64_t &d, SmallMatrix word) {
-    const auto next_a = a * word.a + b * word.c;
-    const auto next_b = a * word.b + b * word.d;
-    const auto next_c = c * word.a + d * word.c;
-    const auto next_d = c * word.b + d * word.d;
-    a = next_a;
-    b = next_b;
-    c = next_c;
-    d = next_d;
+void append_word(std::uint64_t &matrix_00, std::uint64_t &matrix_01,
+                 std::uint64_t &matrix_10, std::uint64_t &matrix_11,
+                 SmallMatrix word) {
+    const auto next_a = matrix_00 * word.a + matrix_01 * word.c;
+    const auto next_b = matrix_00 * word.b + matrix_01 * word.d;
+    const auto next_c = matrix_10 * word.a + matrix_11 * word.c;
+    const auto next_d = matrix_10 * word.b + matrix_11 * word.d;
+    matrix_00 = next_a;
+    matrix_01 = next_b;
+    matrix_10 = next_c;
+    matrix_11 = next_d;
 }
 
 struct DecimalWord {
@@ -93,7 +94,7 @@ bool parse_word(PyObject *args, DecimalWord &input) {
         return false;
     }
 
-    for (unsigned long i = 1; i < input.width; ++i) {
+    for (unsigned long index = 1; index < input.width; ++index) {
         input.place *= 10;
     }
     if (input.value / input.place >= 10) {
@@ -111,29 +112,29 @@ PyObject *ordered_product(PyObject * /*unused*/, PyObject *args) {
     auto [value, width, place] = input;
     // Every coefficient is at most 10, so each entry is bounded by 11^16
     // and fits in uint64_t throughout the admitted 16-digit product.
-    std::uint64_t a = 1, b = 0, c = 0, d = 1;
+    std::uint64_t matrix_00 = 1, matrix_01 = 0, matrix_10 = 0, matrix_11 = 1;
     const auto leading = width % 2;
-    for (unsigned long i = 0; i < leading; ++i, place /= 10) {
+    for (unsigned long index = 0; index < leading; ++index, place /= 10) {
         const auto digit = value / place;
         value %= place;
-        const auto next_a = (a * (digit + 1)) + b;
-        const auto next_c = (c * (digit + 1)) + d;
-        b = a;
-        a = next_a;
-        d = c;
-        c = next_c;
+        const auto next_a = (matrix_00 * (digit + 1)) + matrix_01;
+        const auto next_c = (matrix_10 * (digit + 1)) + matrix_11;
+        matrix_01 = matrix_00;
+        matrix_00 = next_a;
+        matrix_11 = matrix_10;
+        matrix_10 = next_c;
     }
 #ifdef __ARM_NEON
     if (width <= 9) {
         // The two lanes are the upper and lower rows of each column.
         // Every entry is at most 11^9, so uint32 lanes are exact here.
         const std::uint32_t first[] = {
-            static_cast<std::uint32_t>(a),
-            static_cast<std::uint32_t>(c),
+            static_cast<std::uint32_t>(matrix_00),
+            static_cast<std::uint32_t>(matrix_10),
         };
         const std::uint32_t second[] = {
-            static_cast<std::uint32_t>(b),
-            static_cast<std::uint32_t>(d),
+            static_cast<std::uint32_t>(matrix_01),
+            static_cast<std::uint32_t>(matrix_11),
         };
         uint32x2_t column0 = vld1_u32(first);
         uint32x2_t column1 = vld1_u32(second);
@@ -150,23 +151,24 @@ PyObject *ordered_product(PyObject * /*unused*/, PyObject *args) {
             column1 = next1;
             place /= 100;
         }
-        a = vget_lane_u32(column0, 0);
-        c = vget_lane_u32(column0, 1);
-        b = vget_lane_u32(column1, 0);
-        d = vget_lane_u32(column1, 1);
+        matrix_00 = vget_lane_u32(column0, 0);
+        matrix_10 = vget_lane_u32(column0, 1);
+        matrix_01 = vget_lane_u32(column1, 0);
+        matrix_11 = vget_lane_u32(column1, 1);
     }
 #endif
     while (place != 0U) {
         const auto lower = place / 10;
         const auto index = static_cast<std::size_t>(value / lower);
         value %= lower;
-        append_word(a, b, c, d, alphabet[index]);
+        append_word(matrix_00, matrix_01, matrix_10, matrix_11,
+                    alphabet[index]);
         place /= 100;
     }
-    return Py_BuildValue("(KKKK)", static_cast<unsigned long long>(a),
-                         static_cast<unsigned long long>(b),
-                         static_cast<unsigned long long>(c),
-                         static_cast<unsigned long long>(d));
+    return Py_BuildValue("(KKKK)", static_cast<unsigned long long>(matrix_00),
+                         static_cast<unsigned long long>(matrix_01),
+                         static_cast<unsigned long long>(matrix_10),
+                         static_cast<unsigned long long>(matrix_11));
 }
 
 // A spatial macro miss: consume one bounded inlet (including the exact
@@ -187,10 +189,10 @@ PyObject *spatial_ordered_tile(PyObject * /*unused*/, PyObject *args) {
         return nullptr;
     }
     std::array<unsigned, 20> digits{};
-    for (int i = 0; i < length; ++i) {
-        digits[static_cast<std::size_t>(i)] =
-            static_cast<unsigned char>(source[i]);
-        if (digits[static_cast<std::size_t>(i)] > 9) {
+    for (int index = 0; index < length; ++index) {
+        digits[static_cast<std::size_t>(index)] =
+            static_cast<unsigned char>(source[index]);
+        if (digits[static_cast<std::size_t>(index)] > 9) {
             PyErr_SetString(PyExc_ValueError, "invalid decimal spatial inlet");
             return nullptr;
         }
@@ -201,36 +203,38 @@ PyObject *spatial_ordered_tile(PyObject * /*unused*/, PyObject *args) {
     }
     for (int tick = 0; tick < span; ++tick) {
         unsigned carry = 0;
-        for (int i = 0; i < length; ++i) {
-            const unsigned v = 5 * digits[static_cast<std::size_t>(i)] + carry;
-            digits[static_cast<std::size_t>(i)] = v % 10;
-            carry = v / 10;
+        for (int index = 0; index < length; ++index) {
+            const unsigned product =
+                5 * digits[static_cast<std::size_t>(index)] + carry;
+            digits[static_cast<std::size_t>(index)] = product % 10;
+            carry = product / 10;
         }
         std::array<char, 48> packed{};
-        for (int i = 0; i < width; ++i) {
-            packed[static_cast<std::size_t>(3 * i)] =
-                static_cast<char>(digits[static_cast<std::size_t>(below + i)]);
+        for (int index = 0; index < width; ++index) {
+            packed[static_cast<std::size_t>(3 * index)] = static_cast<char>(
+                digits[static_cast<std::size_t>(below + index)]);
         }
-        std::uint64_t a = 1, b = 0, c = 0, d = 1;
-        int i = width - 1;
+        std::uint64_t matrix_00 = 1, matrix_01 = 0, matrix_10 = 0,
+                      matrix_11 = 1;
+        int index = width - 1;
         if (width & 1) {
-            a = digits[static_cast<std::size_t>(below + i)] + 1;
-            b = c = 1;
-            d = 0;
-            --i;
+            matrix_00 = digits[static_cast<std::size_t>(below + index)] + 1;
+            matrix_01 = matrix_10 = 1;
+            matrix_11 = 0;
+            --index;
         }
-        for (; i >= 1; i -= 2) {
+        for (; index >= 1; index -= 2) {
             append_word(
-                a, b, c, d,
-                alphabet[10 * digits[static_cast<std::size_t>(below + i)] +
-                         digits[static_cast<std::size_t>(below + i - 1)]]);
+                matrix_00, matrix_01, matrix_10, matrix_11,
+                alphabet[10 * digits[static_cast<std::size_t>(below + index)] +
+                         digits[static_cast<std::size_t>(below + index - 1)]]);
         }
-        PyObject *row = Py_BuildValue("(y#(KKKK))", packed.data(),
-                                      static_cast<Py_ssize_t>(3 * width),
-                                      static_cast<unsigned long long>(a),
-                                      static_cast<unsigned long long>(b),
-                                      static_cast<unsigned long long>(c),
-                                      static_cast<unsigned long long>(d));
+        PyObject *row = Py_BuildValue(
+            "(y#(KKKK))", packed.data(), static_cast<Py_ssize_t>(3 * width),
+            static_cast<unsigned long long>(matrix_00),
+            static_cast<unsigned long long>(matrix_01),
+            static_cast<unsigned long long>(matrix_10),
+            static_cast<unsigned long long>(matrix_11));
         if (row == nullptr) {
             Py_DECREF(out);
             return nullptr;
@@ -420,12 +424,12 @@ PyObject *settled_four(PyObject * /*unused*/, PyObject *args) {
     std::uint64_t value = source;
     std::uint64_t place = 1000000;
     unsigned width = 7;
-    for (unsigned i = 0; i < sizes.size(); ++i) {
+    for (unsigned index = 0; index < sizes.size(); ++index) {
         while (value / place >= 10) {
             place *= 10;
             ++width;
         }
-        auto *item = PyTuple_GetItem(widths, i);
+        auto *item = PyTuple_GetItem(widths, index);
         if (!PyLong_CheckExact(item)) {
             PyErr_SetString(PyExc_TypeError, "physical width must be integral");
             return nullptr;
@@ -435,11 +439,11 @@ PyObject *settled_four(PyObject * /*unused*/, PyObject *args) {
             return nullptr;
         }
         if (width != stated || width > 18 || value < 1000000 ||
-            (i == 0 && value % 1000000 != suffixes[phase].low)) {
+            (index == 0 && value % 1000000 != suffixes[phase].low)) {
             Py_RETURN_NONE;
         }
-        sizes[i] = width;
-        if (i < 3) {
+        sizes[index] = width;
+        if (index < 3) {
             value *= 5;
         }
     }
@@ -461,8 +465,8 @@ PyObject *settled_four(PyObject * /*unused*/, PyObject *args) {
 constexpr auto decimal_places() {
     std::array<std::uint64_t, 19> places{};
     places[0] = 1;
-    for (std::size_t i = 1; i < places.size(); ++i) {
-        places[i] = 10 * places[i - 1];
+    for (std::size_t index = 1; index < places.size(); ++index) {
+        places[index] = 10 * places[index - 1];
     }
     return places;
 }
@@ -537,19 +541,21 @@ PyObject *indexed_pair(PyObject * /*unused*/, PyObject *args) {
 using TemporalMatrix = std::array<unsigned, 4>;
 using TemporalJet = std::array<int, 3>;
 
-TemporalMatrix temporal_join(TemporalMatrix a, TemporalMatrix b) {
-    return {(a[0] * b[0] + a[1] * b[2]) % 25, (a[0] * b[1] + a[1] * b[3]) % 25,
-            (a[2] * b[0] + a[3] * b[2]) % 25, (a[2] * b[1] + a[3] * b[3]) % 25};
+TemporalMatrix temporal_join(TemporalMatrix left, TemporalMatrix right) {
+    return {(left[0] * right[0] + left[1] * right[2]) % 25,
+            (left[0] * right[1] + left[1] * right[3]) % 25,
+            (left[2] * right[0] + left[3] * right[2]) % 25,
+            (left[2] * right[1] + left[3] * right[3]) % 25};
 }
 
-int residue5(int a) { return ((a % 5) + 5) % 5; }
+int residue5(int value) { return ((value % 5) + 5) % 5; }
 
-TemporalMatrix temporal_change(TemporalMatrix m, TemporalJet j) {
-    return temporal_join({static_cast<unsigned>((26 + 5 * j[0]) % 25),
-                          static_cast<unsigned>(5 * j[1]),
-                          static_cast<unsigned>(5 * j[2]),
-                          static_cast<unsigned>((26 - 5 * j[0]) % 25)},
-                         m);
+TemporalMatrix temporal_change(TemporalMatrix matrix, TemporalJet jet) {
+    return temporal_join({static_cast<unsigned>((26 + 5 * jet[0]) % 25),
+                          static_cast<unsigned>(5 * jet[1]),
+                          static_cast<unsigned>(5 * jet[2]),
+                          static_cast<unsigned>((26 - 5 * jet[0]) % 25)},
+                         matrix);
 }
 
 PyObject *settled_mod25_period(PyObject * /*unused*/, PyObject *args) {
@@ -582,8 +588,8 @@ PyObject *settled_mod25_period(PyObject * /*unused*/, PyObject *args) {
     std::array<std::uint64_t, 19> local_places{};
     local_places[0] = 1;
     std::uint64_t five_power = 1;
-    for (unsigned i = 1; i <= cut; ++i) {
-        local_places[i] = 10 * local_places[i - 1];
+    for (unsigned index = 1; index <= cut; ++index) {
+        local_places[index] = 10 * local_places[index - 1];
         five_power *= 5;
     }
     const auto radix = local_places[cut];
@@ -603,11 +609,12 @@ PyObject *settled_mod25_period(PyObject * /*unused*/, PyObject *args) {
             prefix_jet = jet;
         }
         const int sign = residue / local_places[cut - 1] < 5 ? 1 : -1;
-        const int a = static_cast<int>(full[0]), c = static_cast<int>(full[2]);
+        const int entry_00 = static_cast<int>(full[0]),
+                  entry_10 = static_cast<int>(full[2]);
         const int weight = sign * determinant;
-        jet = {residue5(jet[0] - weight * a * c),
-               residue5(jet[1] + weight * a * a),
-               residue5(jet[2] - weight * c * c)};
+        jet = {residue5(jet[0] - weight * entry_00 * entry_10),
+               residue5(jet[1] + weight * entry_00 * entry_00),
+               residue5(jet[2] - weight * entry_10 * entry_10)};
         auto value = residue / local_places[cut - width];
         auto remaining = width;
         if (remaining % 2) {
