@@ -118,21 +118,22 @@ template <int M> void check(State input, int digit, int count) {
                 actual, digit, count, emit, hardware);
             if (reference != result)
                 throw std::runtime_error("wrong selected digit");
-            for (std::size_t i = 0; i < 5; ++i)
-                if (((expected.r[i] ^ actual.r[i]) & mask) != 0 ||
-                    ((expected.c[i] ^ actual.c[i]) & mask) != 0 ||
-                    ((expected.s[i] ^ actual.s[i]) & mask) != 0 ||
-                    ((expected.t[i] ^ actual.t[i]) & mask) != 0) {
+            for (std::size_t index = 0; index < 5; ++index)
+                if (((expected.r[index] ^ actual.r[index]) & mask) != 0 ||
+                    ((expected.c[index] ^ actual.c[index]) & mask) != 0 ||
+                    ((expected.s[index] ^ actual.s[index]) & mask) != 0 ||
+                    ((expected.t[index] ^ actual.t[index]) & mask) != 0) {
                     std::cerr
                         << "M=" << M << " digit=" << digit << " count=" << count
-                        << " emit=" << emit << " index=" << i
-                        << " expected=" << (expected.r[i] & mask) << ","
-                        << (expected.c[i] & mask) << ","
-                        << (expected.s[i] & mask) << ","
-                        << (expected.t[i] & mask)
-                        << " actual=" << (actual.r[i] & mask) << ","
-                        << (actual.c[i] & mask) << "," << (actual.s[i] & mask)
-                        << "," << (actual.t[i] & mask) << "\n";
+                        << " emit=" << emit << " index=" << index
+                        << " expected=" << (expected.r[index] & mask) << ","
+                        << (expected.c[index] & mask) << ","
+                        << (expected.s[index] & mask) << ","
+                        << (expected.t[index] & mask)
+                        << " actual=" << (actual.r[index] & mask) << ","
+                        << (actual.c[index] & mask) << ","
+                        << (actual.s[index] & mask) << ","
+                        << (actual.t[index] & mask) << "\n";
                     throw std::runtime_error("wrong ordered carry port");
                 }
         }
@@ -140,47 +141,53 @@ template <int M> void check(State input, int digit, int count) {
 }
 
 template <int M> void validate() {
-    constexpr int B = 10 / M;
+    constexpr int radix = 10 / M;
     std::set<std::array<int, 10>> one_digit_responses;
     std::set<std::array<int, 200>> two_digit_responses;
-    for (int r = 0; r < B; ++r)
-        for (int c = 0; c < M; ++c)
-            for (int s = 0; s < B; ++s)
-                for (int t = 0; t < M; ++t)
+    for (int first_row = 0; first_row < radix; ++first_row)
+        for (int first_carry = 0; first_carry < M; ++first_carry)
+            for (int second_row = 0; second_row < radix; ++second_row)
+                for (int second_carry = 0; second_carry < M; ++second_carry)
                     for (int digit = 0; digit < 10; ++digit)
                         for (const int count : {1, 7, 63, 64}) {
                             State input;
-                            input.r[static_cast<std::size_t>(r)] = ~Word{0};
-                            input.c[static_cast<std::size_t>(c)] = ~Word{0};
-                            input.s[static_cast<std::size_t>(s)] = ~Word{0};
-                            input.t[static_cast<std::size_t>(t)] = ~Word{0};
+                            input.r[static_cast<std::size_t>(first_row)] =
+                                ~Word{0};
+                            input.c[static_cast<std::size_t>(first_carry)] =
+                                ~Word{0};
+                            input.s[static_cast<std::size_t>(second_row)] =
+                                ~Word{0};
+                            input.t[static_cast<std::size_t>(second_carry)] =
+                                ~Word{0};
                             check<M>(input, digit, count);
                         }
     // A projected first digit has fewer responses than the physical port.
     // Continue each full state through every next digit before quotienting.
-    for (int r = 0; r < B; ++r)
-        for (int c = 0; c < M; ++c)
-            for (int s = 0; s < B; ++s)
-                for (int t = 0; t < M; ++t) {
+    for (int first_row = 0; first_row < radix; ++first_row)
+        for (int first_carry = 0; first_carry < M; ++first_carry)
+            for (int second_row = 0; second_row < radix; ++second_row)
+                for (int second_carry = 0; second_carry < M; ++second_carry) {
                     State input;
-                    input.r[static_cast<std::size_t>(r)] = ~Word{0};
-                    input.c[static_cast<std::size_t>(c)] = ~Word{0};
-                    input.s[static_cast<std::size_t>(s)] = ~Word{0};
-                    input.t[static_cast<std::size_t>(t)] = ~Word{0};
+                    input.r[static_cast<std::size_t>(first_row)] = ~Word{0};
+                    input.c[static_cast<std::size_t>(first_carry)] = ~Word{0};
+                    input.s[static_cast<std::size_t>(second_row)] = ~Word{0};
+                    input.t[static_cast<std::size_t>(second_carry)] = ~Word{0};
                     std::array<int, 10> first{};
                     std::array<int, 200> pair{};
-                    for (int a = 0; a < 10; ++a) {
+                    for (int first_digit = 0; first_digit < 10; ++first_digit) {
                         State next = input;
-                        first[static_cast<std::size_t>(a)] =
-                            rev10::dense::digitplanes<M>(next, a, 1, true,
-                                                         false);
-                        for (int b = 0; b < 10; ++b) {
+                        first[static_cast<std::size_t>(first_digit)] =
+                            rev10::dense::digitplanes<M>(next, first_digit, 1,
+                                                         true, false);
+                        for (int second_digit = 0; second_digit < 10;
+                             ++second_digit) {
                             State later = next;
-                            const auto index =
-                                static_cast<std::size_t>(20 * a + 2 * b);
-                            pair[index] = first[static_cast<std::size_t>(a)];
+                            const auto index = static_cast<std::size_t>(
+                                20 * first_digit + 2 * second_digit);
+                            pair[index] =
+                                first[static_cast<std::size_t>(first_digit)];
                             pair[index + 1] = rev10::dense::digitplanes<M>(
-                                later, b, 1, true, false);
+                                later, second_digit, 1, true, false);
                         }
                     }
                     one_digit_responses.insert(first);
@@ -195,11 +202,11 @@ template <int M> void validate() {
         const int count = 1 + static_cast<int>(random() % 64);
         const int digit = static_cast<int>(random() % 10);
         State input;
-        for (int i = 0; i < count; ++i) {
-            const Word bit = Word{1} << i;
-            input.r[random() % B] |= bit;
+        for (int bit_index = 0; bit_index < count; ++bit_index) {
+            const Word bit = Word{1} << bit_index;
+            input.r[random() % radix] |= bit;
             input.c[random() % M] |= bit;
-            input.s[random() % B] |= bit;
+            input.s[random() % radix] |= bit;
             input.t[random() % M] |= bit;
         }
         check<M>(input, digit, count);
