@@ -807,14 +807,7 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
     // protected slab could be admitted. Its source-bound hit is evaluated
     // before opening the independent tile action on the same field.
     if (joint_enabled && steps >= 4U && count >= 64U && state.front() >= 9U) {
-        q19_tile::Field packed(width);
-        for (std::size_t i = 0; i < count; ++i) {
-            packed.put(i, state[i]);
-        }
-        if (center >= 0) {
-            packed.put(count, unsigned(2 * center));
-        }
-        tile_work.converted_pairs += count;
+        auto packed = q19_tile::pack(width, state, center, tile_work);
         // A four-tick joint band adds at most four physical digits.
         while (steps - done >= 4U) {
             const U output_words = U((packed.width + 5U) / 2U + 63U) / 64U;
@@ -893,14 +886,7 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
                 ++tile_work.refused;
             }
             if (issued_clock >= 0) {
-                q19_tile::Field packed(width);
-                for (std::size_t i = 0; i < state.size(); ++i) {
-                    packed.put(i, state[i]);
-                }
-                if (center >= 0) {
-                    packed.put(state.size(), unsigned(2 * center));
-                }
-                tile_work.converted_pairs += state.size();
+                auto packed = q19_tile::pack(width, state, center, tile_work);
                 bool admitted = false;
                 while (steps - done >= 4U) {
                     q19_tile::Field next(0);

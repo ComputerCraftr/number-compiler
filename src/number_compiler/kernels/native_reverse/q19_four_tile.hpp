@@ -9,6 +9,7 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 namespace causal_add::q19_tile {
@@ -79,6 +80,19 @@ struct Work {
     std::uint64_t attempts = 0, actions = 0, tiles = 0, refused = 0;
     std::uint64_t converted_pairs = 0, peak_bytes = 0, edge_clocks = 0;
 };
+
+inline Field pack(std::size_t width, std::span<const std::uint32_t> half,
+                  int center, Work &work) {
+    Field field(width);
+    for (std::size_t i = 0; i < half.size(); ++i) {
+        field.put(i, half[i]);
+    }
+    if (center >= 0) {
+        field.put(half.size(), unsigned(2 * center));
+    }
+    work.converted_pairs += half.size();
+    return field;
+}
 
 // The caller supplies an authenticated folded field at physical width >= 64.
 template <typename Read> inline int issue_clock(Read read, Work &work) {
