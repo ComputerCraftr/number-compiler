@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <limits>
+#include <optional>
 #include <ratio>
 #include <stdexcept>
 #include <string>
@@ -164,8 +165,9 @@ static string physical_readout_digits(const vector<uint8_t> &digits, int m,
                                       I n) {
     const auto first = find_if(digits.begin(), digits.end(),
                                [](uint8_t digit) { return digit != 0; });
-    if (first == digits.end())
+    if (first == digits.end()) {
         return "0";
+    }
     const auto last =
         find_if(digits.rbegin(), digits.rend(), [](uint8_t digit) {
             return digit != 0;
@@ -173,14 +175,17 @@ static string physical_readout_digits(const vector<uint8_t> &digits, int m,
     string result;
     result.reserve(static_cast<size_t>(last - first) + 1);
     if (phase_at(n) != 0) {
-        for (auto i = last; i != first;)
+        for (auto i = last; i != first;) {
             result.push_back(static_cast<char>('0' + *--i));
+        }
     } else {
-        for (auto i = first; i != last; ++i)
+        for (auto i = first; i != last; ++i) {
             result.push_back(static_cast<char>('0' + *i));
+        }
     }
-    if ((result.back() - '0') % m != 0)
+    if ((result.back() - '0') % m != 0) {
         result.push_back('0');
+    }
     return result;
 }
 
@@ -695,8 +700,9 @@ static string dense_wave(const string &seed, int multiplier, I ticks,
 #ifdef NUMBER_COMPILER_REV10_DISPATCH_TEST
     dispatch_test_committed = macro.committed_blocks;
     dispatch_test_resumed = macro.resumed_blocks;
-    if (powered && dispatch_test_bad_coverage)
+    if (powered && dispatch_test_bad_coverage) {
         ++macro.committed_blocks;
+    }
 #endif
     require(!powered || dense::completed_raw_blocks(macro, physical_ticks),
             "incomplete native macro coverage");
@@ -746,10 +752,11 @@ static string dense_wave(const string &seed, int multiplier, I ticks,
     reverse(raw.begin(), raw.end());
     const auto prior_capacity = raw.capacity();
     raw.reserve(seed.size() + physical_ticks);
-    if (raw.capacity() != prior_capacity)
+    if (raw.capacity() != prior_capacity) {
         peak_digit_bytes =
             max(peak_digit_bytes,
                 static_cast<u64>(prior_capacity) + raw.capacity());
+    }
     raw.resize(seed.size() + physical_ticks, 0);
     peak_digit_bytes = max(peak_digit_bytes, static_cast<u64>(raw.capacity()));
     const int base = 10 / multiplier;
@@ -774,8 +781,9 @@ static string dense_wave(const string &seed, int multiplier, I ticks,
             previous = value;
         }
         st.fringe_gates += static_cast<u64>(raw.size()) * 2;
-        if ((ticks % 2) != 0)
+        if ((ticks % 2) != 0) {
             st.fringe_gates += static_cast<u64>(raw.size());
+        }
         raw.swap(next);
     } else if ((ticks % 2) != 0) {
         dense::RawDigits next(raw.size(), 0);
