@@ -247,3 +247,23 @@ session Comma_CRT_N7_Full_Head in "comma_crt_n7_full_head" = Comma_CRT_Complete_
 session Comma_CRT_Z7_Full_Head in "comma_crt_z7_full_head" = Comma_CRT_N7_Full_Head +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Z7_Full_Head
+
+session Comma_CRT_N8_Lane0 in "comma_crt_n8_lane0" = Comma_CRT_Z7_Full_Head +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_N8_Lane0
+
+session Comma_CRT_N8_Lane1 in "comma_crt_n8_lane1" = Comma_CRT_N8_Lane0 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_N8_Lane1
+
+session Comma_CRT_N8_Lane2 in "comma_crt_n8_lane2" = Comma_CRT_N8_Lane1 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_N8_Lane2
+
+session Comma_CRT_N8_Lane3 in "comma_crt_n8_lane3" = Comma_CRT_N8_Lane2 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_N8_Lane3
+
+session Comma_CRT_N8_Full_Head in "comma_crt_n8_full_head" = Comma_CRT_N8_Lane3 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_N8_Full_Head
