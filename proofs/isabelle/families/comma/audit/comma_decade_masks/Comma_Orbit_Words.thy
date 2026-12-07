@@ -2,6 +2,17 @@ theory Comma_Orbit_Words
   imports Comma_Decade_Orbit.Comma_Endpoint_Orbit_Interface
 begin
 
+lemma comma_boundary_state_population:
+  "card {q :: comma_boundary_state. comma_boundary_valid q} = 14784"
+proof -
+  have kinds: "(UNIV :: comma_boundary_kind set) = {Comma_N,Comma_Z}"
+    by (auto, metis comma_boundary_kind.exhaust)
+  have cart: "{q :: comma_boundary_state. comma_boundary_valid q} =
+      (UNIV :: comma_boundary_kind set) \<times> ({2..9} \<times> {..<924})"
+    by (auto simp: comma_boundary_valid_def split: prod.splits)
+  show ?thesis by (simp add: cart kinds card_cartesian_product)
+qed
+
 text \<open>The packed recurrence below powers already constructed words.
 Only its base refers to the semantic one-decade specification. It does not
 evaluate representative raw blocks again at higher powers. A concrete base
@@ -45,7 +56,7 @@ all-stop coverage, constructor bound, future-safety rank, or live-cycle check.\<
 
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
-    @{thms comma_decade_atom_orbit_congruent comma_decade_power_orbit_congruent
+    @{thms comma_boundary_state_population comma_decade_atom_orbit_congruent comma_decade_power_orbit_congruent
       comma_orbit_word_refines comma_orbit_word_square comma_orbit_masks_refine})
     then () else error "Orbit word refinement depends on an oracle";
 \<close>

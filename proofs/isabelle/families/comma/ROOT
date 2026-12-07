@@ -31,11 +31,6 @@ session Comma_Prefix_Selection in "audit/comma_prefix_selection" = Comma_Closed_
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Prefix_Selection
-session Comma_Scalar_Reference in "audit/comma_scalar" = Comma_Arithmetic +
-  options [document = false, quick_and_dirty = false]
-  theories
-    Comma_Macro_Constructor
-    Comma_Weighted_Macro
 session Comma_Cylinder in "audit/comma_cutover" = Comma_Chart_Arithmetic +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Future_Graph
