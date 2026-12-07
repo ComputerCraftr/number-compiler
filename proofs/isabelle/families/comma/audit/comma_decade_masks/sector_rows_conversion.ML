@@ -455,12 +455,12 @@ struct
           val _ = normalize_input_rows := !normalize_input_rows + before_count
           val trace_call = getenv "ISABELLE_PROOF_PROFILE_LOG" <> "" andalso
             (!normalize_calls = 1 orelse !normalize_calls mod 10 = 0)
-          fun report_stage stage start = if trace_call then Comma_Fast_Kernel.report
+          fun report_stage stage start = if trace_call then Comma_Proof_Profile.report
             ("masked_row_normalize_stage call=" ^ Int.toString (!normalize_calls) ^
              " stage=" ^ stage ^ " elapsed_ms=" ^
              LargeInt.toString (Time.toMilliseconds (Time.- (Time.now (), start)))) else ()
           val _ = if not trace_call then ()
-            else Comma_Fast_Kernel.report
+            else Comma_Proof_Profile.report
               ("masked_row_normalize_started call=" ^ Int.toString (!normalize_calls) ^
                " cumulative_input_rows=" ^ Int.toString (!normalize_input_rows) ^
                " current_input_rows=" ^ Int.toString before_count)
@@ -485,7 +485,7 @@ struct
           val after_rows = Thm.term_of (Thm.rhs_of result)
           val after_count = list_length after_rows
           val _ = if getenv "ISABELLE_PROOF_PROFILE_LOG" = "" then ()
-            else Comma_Fast_Kernel.report
+            else Comma_Proof_Profile.report
               ("masked_row_normalize input_rows=" ^ Int.toString before_count ^
                " output_rows=" ^ Int.toString after_count ^
                " sort_calls=" ^ Int.toString (!sort_calls - sorts_before) ^

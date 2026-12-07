@@ -39,7 +39,7 @@ struct
     let
       val _ = if 1 <= max_clauses andalso max_clauses <= 8192 then ()
         else error "Sector clause capacity must lie in 1..8192"
-      val kernel = Comma_Fast_Kernel.make ctxt
+      val arithmetic = Comma_Sector_Arithmetic.context ctxt
       val (certify, certification) = Comma_Entry_Arithmetic.make_certifier ctxt
       val memo = Unsynchronized.ref (Termtab.empty: branch Termtab.table)
       val canonical_near = Unsynchronized.ref (Termtab.empty: branch Termtab.table)
@@ -64,7 +64,7 @@ struct
       val elapsed = Unsynchronized.ref Time.zeroTime
       fun nat n = HOLogic.mk_number @{typ nat} n
       fun evaluate expression =
-        certify (Simplifier.rewrite (#context kernel) (Thm.cterm_of ctxt expression))
+        certify (Simplifier.rewrite arithmetic (Thm.cterm_of ctxt expression))
       (* Period proofs have their own explicit max_clauses cap. *)
       fun period f x =
         let
@@ -210,5 +210,5 @@ struct
         " sector_period_retained=" ^ Int.toString (!period_retained) ^
         " sector_clause_inclusive_ms=" ^ LargeInt.toString (Time.toMilliseconds (!elapsed))
     in {branch = branch, period = period, stats = stats, report = report,
-      arithmetic_stats = #stats kernel, certification = certification} end
+      certification = certification} end
 end

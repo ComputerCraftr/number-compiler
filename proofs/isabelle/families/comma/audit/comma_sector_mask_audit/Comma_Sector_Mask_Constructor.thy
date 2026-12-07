@@ -45,37 +45,8 @@ lemma comma_sector_mask_clause:
     | Comma_Fork a d \<Rightarrow> Comma_Round_Fork a d
     | Comma_Landmine d \<Rightarrow> Comma_Round_Landmine d
     | Comma_Invalid \<Rightarrow> Comma_Round_Invalid)"
-proof -
-  let ?source = "Comma_Entry f 0 x"
-  let ?near = "Comma_Near f 0 (comma_entry_alphabet_endpoint f x k)"
-  have admitted: "comma_round_admitted ?source" using sector by simp
-  obtain n target where control: "comma_sector_control r ?source = (n,target)"
-    by (cases "comma_sector_control r ?source") auto
-  have fast: "comma_fast_sector r ?source = (n,target)"
-    using comma_fast_sector_refines[OF admitted, of r] control by simp
-  have target: "target = ?near"
-    using sector phase comma_sector_entry_alphabet[of r f 0 x]
-      comma_fast_sector_target_correct[of r ?source] fast by simp
-  have step: "comma_finite_step (r mod 924) ?near = event"
-    using clause by (simp only: comma_fast_step_correct[symmetric] comma_fast_step.simps)
-  have close: "comma_round_close r ?source =
-      (case comma_round_close r ?near of (j,t,result) \<Rightarrow> (n+j,t,result))"
-    using comma_sector_control_expand[OF control] target by simp
-  have near_close: "comma_round_close r ?near =
-      (case event of
-        Comma_Next next \<Rightarrow> if comma_round_crossing ?near next
-          then (0,?near,Comma_Round_Cross next)
-          else (let (j,t,result)=comma_round_close r next in (Suc j,t,result))
-      | Comma_Fork a d \<Rightarrow> (0,?near,Comma_Round_Fork a d)
-      | Comma_Landmine d \<Rightarrow> (0,?near,Comma_Round_Landmine d)
-      | Comma_Invalid \<Rightarrow> (0,?near,Comma_Round_Invalid))"
-    by (subst comma_round_close.simps) (simp only: step)
-  show ?thesis
-    using close near_close
-    unfolding comma_sector_mask_value_def
-    by (cases event; auto simp only: comma_finite_move.case if_True if_False
-      prod.case prod.sel Let_def split: if_splits prod.splits)
-qed
+  using comma_sector_clause_physical[OF sector phase clause]
+  by (simp only: comma_sector_mask_value_def)
 
 lemma comma_sector_guard_phase:
   assumes period: "period=comma_short_period (comma_finite_period_fast f (x mod 10))"

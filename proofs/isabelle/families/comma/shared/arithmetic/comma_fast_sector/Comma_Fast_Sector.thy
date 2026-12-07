@@ -124,9 +124,67 @@ proof -
   show ?thesis by (rule comma_round_prefix_admitted[OF prefix valid])
 qed
 
+text \<open>A selected sector clause describes the complete physical round.
+The checked endpoint and its outgoing move remain bound to the same source.\<close>
+lemma comma_sector_physical_round_clause:
+  assumes admitted: "comma_round_admitted source"
+  shows "snd (snd (comma_round_close r source)) =
+    (case comma_fast_step (r mod 924) (comma_fast_sector_target r source) of
+      Comma_Next target \<Rightarrow>
+        if comma_round_crossing (comma_fast_sector_target r source) target then Comma_Round_Cross target
+        else snd (snd (comma_round_close r target))
+    | Comma_Fork a d \<Rightarrow> Comma_Round_Fork a d
+    | Comma_Landmine d \<Rightarrow> Comma_Round_Landmine d
+    | Comma_Invalid \<Rightarrow> Comma_Round_Invalid)"
+proof -
+  obtain n u where sector: "comma_sector_control r source=(n,u)"
+    by (cases "comma_sector_control r source") auto
+  have fast: "comma_fast_sector r source=(n,u)"
+    using comma_fast_sector_refines[OF admitted, of r] sector by simp
+  have endpoint: "comma_fast_sector_target r source=u"
+    using comma_fast_sector_target_correct[of r source] fast by simp
+  have expansion: "comma_round_close r source =
+    (case comma_round_close r u of (k,v,event) \<Rightarrow> (n+k,v,event))"
+    by (rule comma_sector_control_expand[OF sector])
+  show ?thesis using expansion comma_round_close.simps[of r u]
+    by (cases "comma_finite_step (r mod 924) u";
+        auto simp: endpoint comma_fast_step_correct Let_def split: if_splits prod.splits)
+qed
+
+lemma comma_sector_selected_continuation:
+  assumes admitted: "comma_round_admitted source"
+    and move: "comma_fast_step (r mod 924) (comma_fast_sector_target r source) =
+      Comma_Next target"
+    and within: "\<not>comma_round_crossing (comma_fast_sector_target r source) target"
+  shows "comma_round_admitted target"
+    and "9-comma_sector_number target<9-comma_sector_number source"
+    and "snd (snd (comma_round_close r source)) = snd (snd (comma_round_close r target))"
+proof -
+  obtain n t where sector: "comma_sector_control r source=(n,t)"
+    by (cases "comma_sector_control r source") auto
+  have fast: "comma_fast_sector r source=(n,t)"
+    using comma_fast_sector_refines[OF admitted, of r] sector by simp
+  have endpoint: "comma_fast_sector_target r source=t"
+    using comma_fast_sector_target_correct[of r source] fast by simp
+  have finite: "comma_finite_step (r mod 924) t=Comma_Next target"
+    using move by (simp only: endpoint comma_fast_step_correct)
+  have noncrossing: "\<not>comma_round_crossing t target"
+    using within unfolding endpoint .
+  have endpoint_admitted: "comma_round_admitted t"
+    by (rule comma_sector_control_admitted[OF admitted sector])
+  show "comma_round_admitted target"
+    by (rule comma_round_next_admitted[OF endpoint_admitted finite])
+  show "9-comma_sector_number target<9-comma_sector_number source"
+    by (rule comma_sector_recursion_decreases[OF sector[symmetric] finite noncrossing])
+  show "snd (snd (comma_round_close r source)) = snd (snd (comma_round_close r target))"
+    using comma_sector_physical_round_clause[OF admitted, of r]
+      move within by simp
+qed
+
 ML \<open>
   val checked = @{thms comma_fast_step_correct comma_fast_sector_target_correct
-    comma_fast_sector_refines comma_sector_control_admitted};
+    comma_fast_sector_refines comma_sector_control_admitted
+    comma_sector_physical_round_clause comma_sector_selected_continuation};
   val _ = if null (Thm_Deps.all_oracles checked) andalso
       not (Thm_Deps.has_skip_proof checked) then ()
     else error "Fast sector refinement depends on an oracle or skipped proof";

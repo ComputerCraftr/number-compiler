@@ -58,7 +58,7 @@ proof (rule comma_sparse_partial_singleton)
     using stopped by (cases out) (auto simp: comma_word_then_def)
 qed
 
-ML \<open>val _ = Comma_Fast_Kernel.report "sparse_algebra_partial_first_checked";\<close>
+ML \<open>val _ = Comma_Proof_Profile.report "sparse_algebra_partial_first_checked";\<close>
 
 lemma comma_sparse_partial_live:
   assumes first: "comma_sparse_partial (\<lambda>r. A r i) a [(Comma_Word_Live j,a)]"
@@ -82,7 +82,7 @@ proof (rule comma_sparse_partial_singleton)
     by (cases out) (simp_all add: comma_word_then_def head tail)
 qed
 
-ML \<open>val _ = Comma_Fast_Kernel.report "sparse_algebra_live_checked";\<close>
+ML \<open>val _ = Comma_Proof_Profile.report "sparse_algebra_live_checked";\<close>
 
 lemma comma_sparse_partial_orbit_square:
   assumes "comma_sparse_partial
@@ -136,7 +136,7 @@ proof -
   show ?thesis using stops[OF member(1)] exact by blast
 qed
 
-ML \<open>val _ = Comma_Fast_Kernel.report "sparse_algebra_base_and_cover_checked";\<close>
+ML \<open>val _ = Comma_Proof_Profile.report "sparse_algebra_base_and_cover_checked";\<close>
 
 
 definition comma_sparse_base_row_checked :: "nat \<Rightarrow> comma_sector_rows \<Rightarrow> bool" where

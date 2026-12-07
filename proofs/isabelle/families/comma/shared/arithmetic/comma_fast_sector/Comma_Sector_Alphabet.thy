@@ -158,6 +158,34 @@ lemma comma_entry_jump_transport:
   using assms by simp
 
 ML \<open>
+(* Shared exact local Entry/Near arithmetic for source-owned consumers. *)
+structure Comma_Sector_Arithmetic =
+struct
+  fun context ctxt =
+  let
+    val arithmetic = Comma_Entry_Arithmetic.signed_context ctxt
+    fun residual_step n = Simplifier.simplify arithmetic
+    (Drule.infer_instantiate ctxt
+      [(("k",0), Thm.cterm_of ctxt (HOLogic.mk_number @{typ nat} n))]
+      @{thm comma_near_residual_count.simps(2)})
+    val sector_context = arithmetic
+    |> fold Simplifier.add_cong @{thms let_weak_cong prod.case_cong_weak
+      comma_finite_position.case_cong_weak comma_finite_move.case_cong_weak
+      option.case_cong_weak}
+    |> Simplifier.add_simps (@{thms comma_sector_entry_alphabet
+      comma_sector_near_alphabet comma_entry_alphabet_phase_def
+      comma_entry_alphabet_endpoint_def comma_fast_step.simps
+      comma_near_closed_germ_def comma_near_residual_count.simps(1)
+      comma_cycle_length_fast_def comma_finite_period_fast_def
+      comma_finite_headroom_fast_def comma_power_residue_fast_def
+      comma_power_table_def comma_short_period_def
+      comma_round_crossing_def comma_finite_position.case comma_finite_move.case
+      option.map option.case option.sel nth_Cons'} @ map residual_step (0 upto 8))
+  in sector_context end
+end
+\<close>
+
+ML \<open>
   val _ = if null (Thm_Deps.all_oracles
     @{thms comma_entry_alphabet_endpoint_exact
       comma_finite_headroom_fast_phase_normalized comma_sector_entry_alphabet

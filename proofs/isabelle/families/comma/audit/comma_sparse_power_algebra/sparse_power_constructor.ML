@@ -353,7 +353,7 @@ struct
             val next_equation = certify power_level next (SOME equation)
           in square (power_level,next,next_equation) end
       val (final_rows,final_equation) = square (0,initial,initial_equation)
-      val _ = if profiling then Comma_Fast_Kernel.report
+      val _ = if profiling then Comma_Proof_Profile.report
         ("sparse_normalization_cache hits=" ^ Int.toString (!normalization_hits) ^
          " misses=" ^ Int.toString (!normalization_misses) ^
          " retained=" ^ Int.toString (Termtab.size (!normalization_cache))) else ()
@@ -374,7 +374,7 @@ struct
       val _ = if Thm.nprems_of published=0 andalso null (Thm.hyps_of published) andalso
           null (Thm_Deps.all_oracles [published]) then ()
         else error "Sparse table power is not closed and oracle-free"
-      val _ = if profiling then Comma_Fast_Kernel.report
+      val _ = if profiling then Comma_Proof_Profile.report
         ("sparse_power_complete table_equations=6 intermediate_fiber_equations=0 rows=" ^
          Int.toString (fold (fn rows => fn count => length rows+count) final_rows 0)) else ()
     in finished end

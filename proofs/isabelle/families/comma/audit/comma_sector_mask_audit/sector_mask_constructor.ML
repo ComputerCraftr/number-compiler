@@ -74,7 +74,7 @@ struct
       val progress_enabled = getenv "ISABELLE_PROOF_PROFILE_LOG" <> ""
       val progress_started = Time.now ()
       fun progress stage (f,x) = if progress_enabled then
-        Comma_Fast_Kernel.report ("sector_stage=" ^ stage ^
+        Comma_Proof_Profile.report ("sector_stage=" ^ stage ^
           " source=" ^ Int.toString f ^ "," ^ Int.toString x ^
           " plans=" ^ Int.toString(Key.size(!plans)) ^
           " rows=" ^ Int.toString(Key.size(!memo)) ^

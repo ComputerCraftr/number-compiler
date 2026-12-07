@@ -18,7 +18,7 @@ local_setup \<open>
           Thm.prop_of (#theorem first) aconv Thm.prop_of (#theorem repeated)
         then () else error "Sector row cache repeated construction or changed its theorem"
       val restricted = #word engine 8 87
-      val _ = Comma_Fast_Kernel.report (#report engine ())
+      val _ = Comma_Proof_Profile.report (#report engine ())
       val (_, lthy') = Local_Theory.note
         ((Binding.name "comma_sector_nine_mask_smoke", []), [#theorem first, crossing, #theorem restricted]) lthy
     in lthy' end
@@ -51,7 +51,7 @@ local_setup \<open>
       val after = #stats engine ()
       val _ = if #failures failed > 0 andalso #retained after > #retained failed
         then () else error "Rejected scheduling corrupted the exact retry"
-      val _ = Comma_Fast_Kernel.report ("scheduling_retry " ^ #report engine ())
+      val _ = Comma_Proof_Profile.report ("scheduling_retry " ^ #report engine ())
         in #theorem recovered end
       val recovered = map check_hint [~1, 1]
       val (_, lthy') = Local_Theory.note
@@ -72,7 +72,7 @@ local_setup \<open>
           andalso #operations prior= #operations after
           andalso Thm.prop_of (#theorem forwarded) aconv Thm.prop_of (#theorem repeated)
         then () else error "Period-one forwarding rebuilt masks or lost memo identity"
-      val _ = Comma_Fast_Kernel.report ("period_one_forward " ^ #report engine ())
+      val _ = Comma_Proof_Profile.report ("period_one_forward " ^ #report engine ())
     in #2 (Local_Theory.note
       ((Binding.name "comma_sector_period_one_forward_smoke", []), [#theorem forwarded]) lthy) end
 \<close>

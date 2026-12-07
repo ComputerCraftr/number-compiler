@@ -29,7 +29,7 @@ local_setup \<open>
           #canonical_near_attempts final = #canonical_near_attempts prior andalso
           #canonical_near_retained final = 1 then ()
         else error "Rejected local clauses did work or corrupted retention accounting"
-      val _ = Comma_Fast_Kernel.report (#report engine ())
+      val _ = Comma_Proof_Profile.report (#report engine ())
       val period_engine = Comma_Sector_Response_Check.make lthy {max_clauses = 2}
       val _ = #period period_engine 1 5
       val second_period = #period period_engine 1 15
@@ -99,7 +99,7 @@ local_setup \<open>
       val exact_multiple = #branch diagonal_engine 2 38 0
       val _ = if #move exact_multiple aconv @{term "Comma_Next (Comma_Entry 3 0 81)"}
         then () else error "Signed exact-multiple diagonal was not normalized"
-      val _ = Comma_Fast_Kernel.report ("entry_diagonal " ^ #report diagonal_engine ())
+      val _ = Comma_Proof_Profile.report ("entry_diagonal " ^ #report diagonal_engine ())
       val (_, lthy') = Local_Theory.note
         ((Binding.name "comma_local_clause_smoke", []),
           [#equation first, #equation second_period,
@@ -151,12 +151,12 @@ local_setup \<open>
         else error "Guard cache confused a changed period or positive phase shift"
       val invalid = Exn.capture (fn () => #guard engine 3 919 3) ()
       val _ = if Exn.is_exn invalid then () else error "Out-of-period guard residue was admitted"
-      val _ = Comma_Fast_Kernel.report (#report engine ())
+      val _ = Comma_Proof_Profile.report (#report engine ())
       val basis = maps (fn period => map (fn residue => #guard engine period 919 residue)
         (0 upto (period - 1))) [1, 2, 3, 6, 22, 28]
       val _ = if length basis = 62 andalso #class_publications (#stats engine ()) = 63 then ()
         else error "Short-period guard basis is incomplete"
-      val _ = Comma_Fast_Kernel.report ("guard_basis_62 " ^ #report engine ())
+      val _ = Comma_Proof_Profile.report ("guard_basis_62 " ^ #report engine ())
       val explicit_full = #guard engine 1 0 0
       val full_prior = #packed_stats engine ()
       val full_and = #mask_and engine (bits first) (bits explicit_full)
@@ -175,13 +175,13 @@ local_setup \<open>
           #full_hits wide_after = #full_hits full_after andalso
           #full_missing_bounds wide_after > #full_missing_bounds full_after then ()
         else error "An overwide mask incorrectly used the bounded full-mask identity"
-      val _ = Comma_Fast_Kernel.report ("seeded_full_masks " ^ #report engine ())
+      val _ = Comma_Proof_Profile.report ("seeded_full_masks " ^ #report engine ())
       val cold_bits = Comma_Sector_Guards.make lthy {max_nodes = 8192}
       val cold_intersection = #mask_and cold_bits (bits first) (bits changed_period)
       val expected_intersection = #guard engine 6 919 1
       val _ = if #value cold_intersection aconv bits expected_intersection then ()
         else error "Cold 924-bit constructor differs from the independently proved period-six guard"
-      val _ = Comma_Fast_Kernel.report ("cold_924_and " ^ #report cold_bits ())
+      val _ = Comma_Proof_Profile.report ("cold_924_and " ^ #report cold_bits ())
       (* A refused parent may retain complete child proofs, never a class result. *)
       val tiny = Comma_Sector_Guards.make lthy {max_nodes = 1}
       val failed = Exn.capture (fn () => #guard tiny 2 919 1) ()
@@ -195,7 +195,7 @@ local_setup \<open>
           #normalizations partial > 0 andalso
           #normalizations final = #normalizations partial then ()
         else error "Guard budget failure published a parent or hid attempted work"
-      val _ = Comma_Fast_Kernel.report ("guard_budget " ^ #report tiny ())
+      val _ = Comma_Proof_Profile.report ("guard_budget " ^ #report tiny ())
       val arithmetic_engine = Comma_Sector_Guards.make lthy {max_nodes = 2}
       fun numeral n = HOLogic.mk_number @{typ nat} n
       val and_num_head = Term.head_of @{term "and_num m n"}
@@ -248,7 +248,7 @@ local_setup \<open>
           #num_limit native_stats = 0 andalso
           #total_retained native_stats <= #total_limit native_stats then ()
         else error "Exact numeric arithmetic accounting or root budget was inconsistent"
-      val _ = Comma_Fast_Kernel.report
+      val _ = Comma_Proof_Profile.report
         ("packed_native_numeric " ^ #report arithmetic_engine ())
       fun power_two exponent =
         let fun loop 0 value = value
@@ -274,7 +274,7 @@ local_setup \<open>
           #num_failures wide_and_stats = 0 andalso
           #total_retained wide_and_stats <= #total_limit wide_and_stats then ()
         else error "924-bit AND failed its exact closed-root gate"
-      val _ = Comma_Fast_Kernel.report ("wide_924_and " ^ #report wide_and_engine ())
+      val _ = Comma_Proof_Profile.report ("wide_924_and " ^ #report wide_and_engine ())
       val wide_or_engine = Comma_Sector_Guards.make lthy {max_nodes = 8192}
       val wide_or_result = #mask_or wide_or_engine (numeral wide_left) (numeral wide_right)
       val wide_or_theorem = #theorem wide_or_result
@@ -292,7 +292,7 @@ local_setup \<open>
           #num_failures wide_or_stats = 0 andalso
           #total_retained wide_or_stats <= #total_limit wide_or_stats then ()
         else error "924-bit OR failed its exact closed-root gate"
-      val _ = Comma_Fast_Kernel.report ("wide_924_or " ^ #report wide_or_engine ())
+      val _ = Comma_Proof_Profile.report ("wide_924_or " ^ #report wide_or_engine ())
       val first_and = #mask_and arithmetic_engine (numeral 6) (numeral 3)
       val swapped_and = #mask_and arithmetic_engine (numeral 3) (numeral 6)
       val arithmetic_stats = #packed_stats arithmetic_engine ()
@@ -338,7 +338,7 @@ local_setup \<open>
       val _ = if Exn.is_exn invalid_mask andalso
           #failures (#packed_stats arithmetic_engine ()) = 1 then ()
         else error "Packed API accepted an open operand or hid failed work"
-      val _ = Comma_Fast_Kernel.report ("explicit_mask_fifo " ^ #report arithmetic_engine ())
+      val _ = Comma_Proof_Profile.report ("explicit_mask_fifo " ^ #report arithmetic_engine ())
       val (_, lthy') = Local_Theory.note
         ((Binding.name "comma_periodic_guard_smoke", []),
           ([first, changed_period, changed_shift, zero_residue, disjoint, restricted,
@@ -409,7 +409,7 @@ local_setup \<open>
           Thm.prop_of (#theorem high_rotation) aconv
             Thm.prop_of (#theorem repeated_high_rotation) then ()
         else error "Repeated bounded rotation did not reuse its exact root equation"
-      val _ = Comma_Fast_Kernel.report
+      val _ = Comma_Proof_Profile.report
         ("rotation_one_fixtures " ^ #report engine ())
     in lthy end
 \<close>

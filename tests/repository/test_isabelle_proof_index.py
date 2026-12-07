@@ -887,6 +887,12 @@ def test_compact_proof_layers_reuse_owners_without_fuel_tables(
     ancestors = session_ancestors(sessions, name)
     assert sessions[name].parent == parent
     assert arithmetic_owner in ancestors
+    if name in {
+        "Comma_Sparse_Core",
+        "Comma_Response_Rows",
+        "Comma_Sparse_Power_Algebra",
+    }:
+        assert "Comma_Fast_Control" not in ancestors
     if name == "Comma_Future_Selector":
         assert "Comma_Cylinder" not in ancestors
     if name == "Comma_Recursive_Pair_Language":

@@ -82,7 +82,7 @@ session Comma_Decade_Rank_Data in "audit/comma_decade_rank_data" = Comma_Decade_
     Comma_Decade_Rank_Data
 session Comma_Sparse_Core in "audit/comma_decade_masks" = Comma_Decade_Orbit +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Frobenius_Entry Comma_Fast_Control
+  sessions Comma_Frobenius_Entry
   theories
     Comma_Orbit_Words
     Comma_Sector_Response
