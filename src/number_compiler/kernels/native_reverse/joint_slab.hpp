@@ -3,7 +3,6 @@
 
 #include "pair_half_kick.hpp"
 #include "q19_four_tile.hpp"
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -41,12 +40,13 @@ inline std::uint32_t read(const std::vector<std::uint32_t> &state,
 inline std::uint32_t read(const q19_tile::Field &state, std::size_t i) {
     return state.get(i);
 }
-inline std::vector<std::uint32_t> make_next(const std::vector<std::uint32_t> &,
-                                            std::size_t pairs, std::size_t) {
+inline std::vector<std::uint32_t>
+make_next(const std::vector<std::uint32_t> & /*unused*/, std::size_t pairs,
+          std::size_t /*unused*/) {
     return std::vector<std::uint32_t>(pairs);
 }
-inline q19_tile::Field make_next(const q19_tile::Field &, std::size_t,
-                                 std::size_t width) {
+inline q19_tile::Field make_next(const q19_tile::Field & /*unused*/,
+                                 std::size_t /*unused*/, std::size_t width) {
     return q19_tile::Field(width);
 }
 inline void write(std::vector<std::uint32_t> &state, std::size_t i,
@@ -56,7 +56,8 @@ inline void write(std::vector<std::uint32_t> &state, std::size_t i,
 inline void write(q19_tile::Field &state, std::size_t i, std::uint32_t value) {
     state.put(i, value);
 }
-inline void set_center(std::vector<std::uint32_t> &, std::size_t, int) {}
+inline void set_center(std::vector<std::uint32_t> & /*unused*/,
+                       std::size_t /*unused*/, int /*unused*/) {}
 inline void set_center(q19_tile::Field &state, std::size_t i, int center) {
     if (center >= 0) {
         state.put(i, unsigned(2 * center));
