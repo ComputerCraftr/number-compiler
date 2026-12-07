@@ -9,7 +9,10 @@ from number_compiler.arithmetic.automata.slp import SLPNode
 from number_compiler.arithmetic.automata.slp_walks import iter_symbols, symbol_at
 from number_compiler.arithmetic.carry.octal_spatial_action import OctalSpatialAction
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
-from number_compiler.arithmetic.fields.radix import value_from_lsd_digits
+from number_compiler.arithmetic.fields.radix import (
+    iter_digits_lsd,
+    value_from_lsd_digits,
+)
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.lifecycle import cleanup_all
 from number_compiler.resources.output_stream_metrics import closing_output_stream
@@ -19,7 +22,6 @@ from .reflected_grammar import keep_low_columns, pair_reflected_word
 _SOURCE_COLLAR = 32
 _MAX_SOURCE_MOTIF_WIDTH = 16
 _AUTO_MOTIF_WIDTH = 8
-_OCTAL_VALUES = bytes.maketrans(b"01234567", bytes(range(8)))
 _SOURCE_DIGITS = "xor_rev8_spatial_source_digits"
 _PHYSICAL_ROWS = "xor_rev8_spatial_physical_rows"
 _BAND_DIGITS = "xor_rev8_spatial_band_digits"
@@ -139,7 +141,7 @@ def issue_spatial_word(
     action = None
     try:
         with ledger.reservation(scratch, nodes=4 * width):
-            digits = format(seed, "o")[::-1].encode("ascii").translate(_OCTAL_VALUES)
+            digits = bytes(iter_digits_lsd(seed, 8))
             middle = digits[_SOURCE_COLLAR:-_SOURCE_COLLAR]
             period = next(
                 (

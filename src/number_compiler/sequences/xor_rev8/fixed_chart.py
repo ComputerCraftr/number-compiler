@@ -1,5 +1,6 @@
 """Source-authenticated fixed-width chart for doubled XOR reversal."""
 
+from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.xor_rev8.padded_pair import PaddedPairSource
 
@@ -18,7 +19,7 @@ def issue_fixed_chart(
     """
     if type(seed) is not int or seed <= 0 or seed.bit_length() > max_state_bits:
         return None
-    frame = tuple(map(int, format(seed, "o")))
+    frame = tuple(reversed(digits_lsd(seed, 8)))
     width = len(frame)
     ledger.bump(_SOURCE_DIGITS, width)
     source = PaddedPairSource(seed, width, frame)
@@ -29,7 +30,7 @@ def issue_fixed_chart(
             return None
         for position in range(width):
             current = source.digit_at(phase, position)
-            if phase == 0 and current != (seed >> (3 * position)) & 7:
+            if phase == 0 and current != frame[width - 1 - position]:
                 return None
             reflected = source.digit_at(phase, width - 1 - position)
             inlet = source.digit_at(phase, width - position) >= 4

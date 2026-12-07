@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from itertools import pairwise
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.resources.ledger import ResourceLedger
 
 _SOURCE_DIGITS = "xor_rev8_contact_source_digits"
@@ -173,11 +174,11 @@ def issue_contact(
     # The bit valuation already proves the omitted octal zeros and preserves
     # the physical width. Scan only the occupied prefix in its original chart.
     with ledger.reservation(scratch, nodes=2 * (farthest + 1) + 300):
-        digits = format(seed >> (3 * padding), "o")
+        digits = tuple(reversed(digits_lsd(seed >> (3 * padding), 8)))
         ledger.bump(_SOURCE_DIGITS, len(digits))
-        if digits[0] != "1" or any(digit not in "016" for digit in digits):
+        if digits[0] != 1 or any(digit not in (0, 1, 6) for digit in digits):
             return None
-        movers = tuple(i for i, digit in enumerate(digits[1:], 1) if digit == "6")
+        movers = tuple(i for i, digit in enumerate(digits[1:], 1) if digit == 6)
         if (
             not movers
             or movers[0] < _MIN_EDGE
@@ -187,7 +188,7 @@ def issue_contact(
             )
         ):
             return None
-        positions = tuple(i for i, digit in enumerate(digits[1:], 1) if digit == "1")
+        positions = tuple(i for i, digit in enumerate(digits[1:], 1) if digit == 1)
         if not positions or positions[0] <= movers[-1]:
             return None
         first, last = positions[0], positions[-1]
