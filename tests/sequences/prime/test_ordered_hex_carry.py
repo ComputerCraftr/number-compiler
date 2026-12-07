@@ -13,6 +13,7 @@ from number_compiler.sequences.prime.ordered_hex_carry import (
     PrimeHexCarry,
     _lift_powers,  # pyright: ignore[reportPrivateUsage]
     _literal_row,  # pyright: ignore[reportPrivateUsage]
+    _numeric_hex_digits,  # pyright: ignore[reportPrivateUsage]
     _paired_row,  # pyright: ignore[reportPrivateUsage]
     _repeat_pair,  # pyright: ignore[reportPrivateUsage]
     carry_run_pair,
@@ -111,6 +112,22 @@ def test_numeric_literal_source_keeps_ordered_words_and_matrices() -> None:
         )
     with pytest.raises(ValueError, match="no nonzero digits"):
         _literal_row(61, (0,) * 16)
+
+
+def test_packed_hexadecimal_digits_keep_order_and_zero_nibbles() -> None:
+    from random import Random
+
+    random = Random(611)
+    values = [1, 15, 16, 255, 256, 0x10000001, 0xF000000F]
+    values.extend(random.getrandbits(width) | 1 for width in range(1, 513))
+    values.append(random.getrandbits(4096) | 1)
+    for value in values:
+        assert _numeric_hex_digits(value) == tuple(
+            int(digit, 16) for digit in format(value, "x")
+        )
+    for value in (0, -1):
+        with pytest.raises(ValueError, match="positive"):
+            _numeric_hex_digits(value)
 
 
 def test_sparse_requests_publish_only_requested_physical_rows() -> None:

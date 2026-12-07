@@ -13,7 +13,6 @@ from number_compiler.arithmetic.fields.ordered_matrix import (
     MatrixEntries,
     multiply_entries,
 )
-from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.sequences.prime.coprime_rank import CoprimeRankDAG
 
 MAX_ROWS = 512
@@ -58,6 +57,29 @@ def _digits(value: int) -> tuple[int, ...]:
         value, digit = divmod(value, 16)
         digits.append(digit)
     return tuple(reversed(digits))
+
+
+@lru_cache(maxsize=1)
+def _nibble_tables() -> tuple[bytes, bytes]:
+    """Create fixed byte-to-nibble translations only for a literal read."""
+    return bytes(value & 15 for value in range(256)), bytes(
+        value >> 4 for value in range(256)
+    )
+
+
+def _numeric_hex_digits(value: int) -> tuple[int, ...]:
+    """Decode a positive physical word in MSF order without text conversion."""
+    if value <= 0:
+        raise ValueError("hexadecimal output must be positive")
+    encoded = value.to_bytes((value.bit_length() + 7) // 8, "little")
+    lower, upper = _nibble_tables()
+    digits = bytearray(2 * len(encoded))
+    digits[::2] = encoded.translate(lower)
+    digits[1::2] = encoded.translate(upper)
+    if digits[-1] == 0:
+        digits.pop()
+    digits.reverse()
+    return tuple(digits)
 
 
 def _render(runs: tuple[tuple[int, int], ...]) -> str:
@@ -201,8 +223,8 @@ def _literal_row(prime: int, counts: tuple[int, ...]) -> HexCarryRow:
             swapped = (swapped << shift) + _swap(digit) * repunit
     if not source:
         raise ValueError("hexadecimal carry source has no nonzero digits")
-    left = tuple(reversed(digits_lsd(prime * source, 16)))
-    right = tuple(reversed(digits_lsd(prime * swapped, 16)))
+    left = _numeric_hex_digits(prime * source)
+    right = _numeric_hex_digits(prime * swapped)
     right_counts = [0] * 16
     for digit in right:
         right_counts[digit] += 1
