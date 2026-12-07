@@ -706,6 +706,28 @@ def test_release_quality_retains_failures_and_attempts_later_checks(
     ]
 
 
+def test_native_quality_lane_runs_only_its_staged_checker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from argparse import Namespace
+
+    from devtools.checks import native_quality_stages, release
+
+    source(tmp_path)
+    called: list[bool] = []
+
+    def native(run: EvidenceRun, execute: object, *, acceptance: bool) -> bool:
+        called.append(acceptance)
+        return True
+
+    monkeypatch.setattr(native_quality_stages, "native_quality_stages", native)
+    options = Namespace(output_dir=None, suite="native-quality", comma_stage=None)
+    status, run = release._run(tmp_path, tmp_path, options, False)
+    assert status == 0
+    assert run.manifest["outcome"] == "completed"
+    assert called == [False]
+
+
 def test_serial_baseline_enforces_validator_time_gate(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

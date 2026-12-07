@@ -75,6 +75,13 @@ def test_shared_swar_probe_uses_its_real_include_search_order() -> None:
     assert Path(options[first + 3]).name == "native_reverse"
 
 
+def test_unsigned_limb_probe_uses_its_real_include_context() -> None:
+    unit = Path("tests/validation/antihydra/native_unsigned_limbs.cpp")
+    options = quality._unit_options(unit, ["-std=c++20"])
+    assert options.count("-I") == 1
+    assert Path(options[options.index("-I") + 1]).name == "native_common"
+
+
 def test_linux_compiler_still_checks_translation_units_and_headers(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

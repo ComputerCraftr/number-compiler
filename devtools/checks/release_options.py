@@ -60,6 +60,7 @@ def validate_release_options(parser: ArgumentParser, options: Namespace) -> None
         "proof-release",
         "python",
         "quality",
+        "native-quality",
         "all",
         "serial-baseline",
     ):

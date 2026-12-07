@@ -210,6 +210,7 @@ For a separate formatting and tracked-input coverage check, pass `--format-only`
 the full check still requires the compiler and clang-tidy passes.
 Release quality runs the native compiler and lint plan in bounded stages and
 requires complete, matching clean-source and tool evidence from every stage.
+To run those stages independently, use `python -m devtools.checks.release --suite native-quality`.
 
 Generate the editor compilation database for the active Python environment
 with `python -m devtools.checks.native_reverse_quality --write-compilation-database`.

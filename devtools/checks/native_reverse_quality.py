@@ -22,6 +22,7 @@ _FORMAT_OFF = re.compile(r"(?:/\*|//)\s*clang-format\s+off\b")
 _REVERSE_HEADERS = Path("src/number_compiler/kernels/native_reverse")
 _COMMON_HEADERS = Path("src/number_compiler/kernels/native_common")
 _SHARED_SWAR = Path("tests/validation/reversal/native_shared_swar.cpp")
+_UNSIGNED_LIMBS = Path("tests/validation/antihydra/native_unsigned_limbs.cpp")
 _PROBE_DEFINES = {
     Path("tests/validation/reversal/native_cartier_cap.cpp"): (
         "NUMBER_COMPILER_TEST_ACTION_CAP",
@@ -158,9 +159,10 @@ def _unit_options(unit: Path, common: list[str]) -> list[str]:
         options = [
             flag for flag in options if flag not in {"-fPIC", "-DPY_SSIZE_T_CLEAN"}
         ]
-        if unit == _SHARED_SWAR:
+        if unit in (_SHARED_SWAR, _UNSIGNED_LIMBS):
             options.extend(("-I", str(_COMMON_HEADERS.resolve())))
-        options.extend(("-I", str(_REVERSE_HEADERS.resolve())))
+        if unit != _UNSIGNED_LIMBS:
+            options.extend(("-I", str(_REVERSE_HEADERS.resolve())))
     options.extend(f"-D{flag}" for flag in _PROBE_DEFINES.get(unit, ()))
     return options
 
