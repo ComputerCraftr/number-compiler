@@ -14,6 +14,8 @@ from pathlib import Path
 from typing import TypeAlias
 from xml.etree import ElementTree as ET
 
+from devtools.runs import run_reported
+
 XMLValue: TypeAlias = (
     int | str | list["XMLValue"] | dict[str, "XMLValue"] | tuple[str, "XMLValue"]
 )
@@ -329,4 +331,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(run_reported(main))
