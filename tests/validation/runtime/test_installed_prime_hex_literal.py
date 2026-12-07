@@ -4,15 +4,17 @@ from __future__ import annotations
 
 import json
 import subprocess
-from collections import Counter
-from math import isqrt
+from itertools import islice
 from pathlib import Path
 from typing import Literal
 
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
-from tests.sequences.prime.support.hexadecimal_oracle import literal_hex_matrix
+from tests.sequences.prime.support.hexadecimal_oracle import (
+    literal_hex_matrix,
+    literal_hex_rows,
+)
 from tests.support.installed_wheel_fixture import console_command, installed_interpreter
 
 pytestmark = pytest.mark.validation
@@ -23,14 +25,7 @@ pytestmark = pytest.mark.validation
 def test_installed_literal_hex_carry_matches_physical_source(
     mode: Literal["native", "pure"], index: int, tmp_path: Path
 ) -> None:
-    primes = [p for p in range(7, 4096) if all(p % d for d in range(2, isqrt(p) + 1))]
-    value = 2
-    for prime in primes[: index + 1]:
-        counts = Counter(format(value, "x"))
-        word = "".join(digit * counts[digit] for digit in "123456789abcdef")
-        swapped = word.translate(str.maketrans("1b", "b1"))
-        expected = tuple(format(prime * int(item, 16), "x") for item in (word, swapped))
-        value = int(expected[1], 16)
+    prime, _, expected = next(islice(literal_hex_rows(), index, None))
     command = console_command(
         installed_interpreter(mode),
         "prime",

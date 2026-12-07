@@ -1,8 +1,7 @@
 """Independent physical and ordered-matrix controls for the hexadecimal pair."""
 
-from collections import Counter
 from contextlib import closing
-from math import isqrt
+from itertools import islice
 from unittest.mock import patch
 
 import pytest
@@ -18,7 +17,11 @@ from number_compiler.sequences.prime.ordered_hex_carry import (
     _repeat_pair,  # pyright: ignore[reportPrivateUsage]
     carry_run_pair,
 )
-from tests.sequences.prime.support.hexadecimal_oracle import literal_hex_matrix
+from tests.sequences.prime.support.hexadecimal_oracle import (
+    literal_hex_matrix,
+    literal_hex_products,
+    literal_hex_rows,
+)
 
 
 def _source(*, max_stages: int = 4096) -> PrimeHexCarry:
@@ -28,17 +31,8 @@ def _source(*, max_stages: int = 4096) -> PrimeHexCarry:
 
 
 def test_all_512_authenticated_rows_match_literal_physical_multiplication() -> None:
-    value = 2
-    multipliers = [
-        p for p in range(7, 4096) if all(p % d for d in range(2, isqrt(p) + 1))
-    ]
     with closing(_source()) as source:
-        for index, prime in enumerate(multipliers[:512]):
-            counts = Counter(format(value, "x"))
-            word = "".join(digit * counts[digit] for digit in "123456789abcdef")
-            swapped = "".join("b" if d == "1" else "1" if d == "b" else d for d in word)
-            value = prime * int(swapped, 16)
-            expected = (format(prime * int(word, 16), "x"), format(value, "x"))
+        for index, (prime, _, expected) in enumerate(islice(literal_hex_rows(), 512)):
             row = source.read(index)
             assert row.prime == prime
             assert (row.unswapped, row.swapped) == expected
@@ -75,41 +69,27 @@ def test_long_run_composes_before_opening_each_nibble() -> None:
 
 
 def test_numeric_literal_source_keeps_ordered_words_and_matrices() -> None:
-    value = 2
-    multipliers = [
-        p for p in range(7, 62) if all(p % d for d in range(2, isqrt(p) + 1))
-    ]
-    for prime in multipliers:
-        original = format(value, "x")
-        counts = Counter(original)
-        histogram = tuple(counts[format(digit, "x")] for digit in range(16))
-        word = "".join(digit * counts[digit] for digit in "123456789abcdef")
-        swapped = word.translate(str.maketrans("1b", "b1"))
-        expected = (
-            format(prime * int(word, 16), "x"),
-            format(prime * int(swapped, 16), "x"),
-        )
+    def check(
+        prime: int, histogram: tuple[int, ...], expected: tuple[str, str]
+    ) -> None:
         row = _literal_row(prime, histogram)
         assert (row.unswapped, row.swapped) == expected
         assert row.matrices_mod25 == tuple(
             literal_hex_matrix(digits, 25) for digits in expected
         )
-        value = int(expected[1], 16)
-    assert expected == ("452a896ed20122c3", "2a72a896eabe122c3")
+
+    for prime, histogram, expected in literal_hex_rows():
+        check(prime, histogram, expected)
+        if prime == 61:
+            assert expected == ("452a896ed20122c3", "2a72a896eabe122c3")
+            break
 
     # Odd nibble widths and a high terminal carry retain their exact order.
     for prime, histogram in (
         (241, (0, 3, 0, 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0)),
         (61, (0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)),
     ):
-        word = "".join(format(i, "x") * histogram[i] for i in range(1, 16))
-        swapped = word.translate(str.maketrans("1b", "b1"))
-        expected = tuple(format(prime * int(item, 16), "x") for item in (word, swapped))
-        row = _literal_row(prime, histogram)
-        assert (row.unswapped, row.swapped) == expected
-        assert row.matrices_mod25 == tuple(
-            literal_hex_matrix(item, 25) for item in expected
-        )
+        check(prime, histogram, literal_hex_products(prime, histogram))
     with pytest.raises(ValueError, match="no nonzero digits"):
         _literal_row(61, (0,) * 16)
 
@@ -241,14 +221,9 @@ def test_source_advances_numeric_histograms_without_rendering_rows() -> None:
             row = source.read(7)
             assert source.rows_computed == 8
             assert source.read(7) is row
-        value = 2
-        for prime in (7, 11, 13, 17, 19, 23, 29, 31):
-            counts = Counter(format(value, "x"))
-            source_word = "".join(digit * counts[digit] for digit in "123456789abcdef")
-            swapped = source_word.translate(str.maketrans("1b", "b1"))
-            value = prime * int(swapped, 16)
-        assert row.swapped == format(value, "x")
-        assert row.matrices_mod25[1] == literal_hex_matrix(row.swapped, 25)
+        _, _, expected = next(islice(literal_hex_rows(), 7, None))
+        assert row.swapped == expected[1]
+        assert row.matrices_mod25[1] == literal_hex_matrix(expected[1], 25)
 
 
 def test_cli_renders_only_the_requested_pair(
