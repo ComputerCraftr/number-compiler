@@ -1,12 +1,9 @@
+#include "../native_common/bitplane_word.hpp"
 #include <Python.h>
 
 #include <cstdint>
 
 namespace {
-constexpr std::uint64_t low_mask(unsigned bits) {
-    return bits == 64 ? UINT64_MAX : (std::uint64_t{1} << bits) - 1;
-}
-
 constexpr std::uint64_t repeater(unsigned period) {
     std::uint64_t result = 0;
     for (unsigned offset = 0; offset < 64; offset += period) {
@@ -43,7 +40,7 @@ PyObject *pack_periodic_segments(PyObject *, PyObject *args) {
             "periodic tile requires 1..3 segments of period 7 or 21");
         return nullptr;
     }
-    const auto motif_mask = low_mask(static_cast<unsigned>(period));
+    const auto motif_mask = bitplane_word::ones(static_cast<unsigned>(period));
     const auto copies = period == 7 ? repeater(7) : repeater(21);
     std::uint64_t packed = 0;
     unsigned width = 0;
@@ -73,8 +70,8 @@ PyObject *pack_periodic_segments(PyObject *, PyObject *args) {
             ((motif >> phase) | (motif << (period - phase))) & motif_mask;
         // The repeated fields are disjoint. Unsigned multiplication packs the
         // entire periodic run in one word; overflow discards bits past its cut.
-        const auto run =
-            (rotated * copies) & low_mask(static_cast<unsigned>(count));
+        const auto run = (rotated * copies) &
+                         bitplane_word::ones(static_cast<unsigned>(count));
         packed |= run << width;
         width += static_cast<unsigned>(count);
     }

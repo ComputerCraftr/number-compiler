@@ -1,6 +1,7 @@
 #ifndef NUMBER_COMPILER_DENSE_DIGITPLANES_HPP
 #define NUMBER_COMPILER_DENSE_DIGITPLANES_HPP
 
+#include "../native_common/bitplane_word.hpp"
 #include "relative_return.hpp"
 
 #include <algorithm>
@@ -285,7 +286,7 @@ template <int Multiplier> class PeriodicFront {
         }
         for (std::size_t j = 0; j < current.size(); ++j) {
             const auto count = std::min<std::size_t>(64, blocks_ - (64 * j));
-            const Word mask = count == 64 ? ~Word{0} : (Word{1} << count) - 1;
+            const Word mask = bitplane_word::ones(static_cast<unsigned>(count));
             const auto &expected = window(phase, j);
             const auto &actual = current[j];
             for (std::size_t i = 0; i < 5; ++i) {

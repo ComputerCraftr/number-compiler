@@ -1,5 +1,6 @@
 #ifndef NUMBER_COMPILER_NATIVE_WIDE_LAURENT_HPP
 #define NUMBER_COMPILER_NATIVE_WIDE_LAURENT_HPP
+#include "../native_common/bitplane_word.hpp"
 #include "causal_add.hpp"
 #include "wide_moore.hpp"
 #include <algorithm>
@@ -12,20 +13,14 @@
 namespace causal_add::wide {
 using U = std::uint64_t;
 using Byte = std::uint8_t;
-constexpr U ones = 0x0101010101010101ULL;
 constexpr U mask(int n) {
-    return n == 8 ? ~U(0) : (U(1) << static_cast<unsigned>(8 * n)) - 1;
+    return bitplane_word::ones(static_cast<unsigned>(8 * n));
 }
-constexpr U lane_ones(int n) { return ones & mask(n); }
-inline U swap(U x) {
-    x = ((x & 0x00ff00ff00ff00ffULL) << 8U) |
-        ((x >> 8U) & 0x00ff00ff00ff00ffULL);
-    x = ((x & 0x0000ffff0000ffffULL) << 16U) |
-        ((x >> 16U) & 0x0000ffff0000ffffULL);
-    return (x << 32U) | (x >> 32U);
+constexpr U lane_ones(int n) {
+    return bitplane_word::byte_lane_ones(static_cast<unsigned>(n));
 }
-inline U reflect(U x, int n) {
-    return swap(x) >> static_cast<unsigned>(8 * (8 - n));
+constexpr U reflect(U x, int n) {
+    return bitplane_word::reflect_bytes(x, static_cast<unsigned>(n));
 }
 struct Banks {
     U generate, q;

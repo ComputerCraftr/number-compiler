@@ -6,6 +6,7 @@ from setuptools import Extension, setup
 
 source = "src/number_compiler/kernels/native_reverse/"
 shared_hash = "src/number_compiler/kernels/native_common/hash_mix.hpp"
+shared_word = "src/number_compiler/kernels/native_common/bitplane_word.hpp"
 cxx_standard = "-std=c++20"
 extensions: list[Extension] = []
 requested = run_path("src/number_compiler/kernels/_native_build.py")[
@@ -20,7 +21,7 @@ if "_reflected_multiply" in requested:
                 source + "reflected_multiply_bindings.cpp",
                 source + "rev10.cpp",
             ],
-            depends=[shared_hash]
+            depends=[shared_hash, shared_word]
             + [
                 source + name
                 for name in (
@@ -52,13 +53,12 @@ if "_reverse_quotients" in requested:
                     "rev10.cpp",
                 )
             ],
-            depends=[shared_hash]
+            depends=[shared_hash, shared_word]
             + [
                 source + name
                 for name in (
                     "causal_add.hpp",
                     "small_radix.hpp",
-                    "bitplane_word.hpp",
                     "pair_half_kick.hpp",
                     "rev10.hpp",
                     "dense_digitplanes.hpp",
@@ -142,6 +142,7 @@ if "_power_quotient_tile" in requested:
             sources=[
                 "src/number_compiler/kernels/native_power_quotient/periodic_tile.cpp"
             ],
+            depends=[shared_word],
             define_macros=[("PY_SSIZE_T_CLEAN", None)],
             extra_compile_args=[cxx_standard],
             language="c++",

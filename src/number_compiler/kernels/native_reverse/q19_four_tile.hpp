@@ -1,7 +1,7 @@
 #ifndef NUMBER_COMPILER_NATIVE_Q19_FOUR_TILE_HPP
 #define NUMBER_COMPILER_NATIVE_Q19_FOUR_TILE_HPP
 
-#include "bitplane_word.hpp"
+#include "../native_common/bitplane_word.hpp"
 #include "guarded_q19_clock.hpp"
 
 #include <algorithm>

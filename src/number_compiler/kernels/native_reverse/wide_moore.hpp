@@ -1,5 +1,6 @@
 #ifndef NUMBER_COMPILER_NATIVE_WIDE_MOORE_HPP
 #define NUMBER_COMPILER_NATIVE_WIDE_MOORE_HPP
+#include "../native_common/bitplane_word.hpp"
 #include <array>
 #include <bit>
 #include <cstdint>
@@ -11,9 +12,8 @@
 namespace causal_add::wide::moore {
 using U = std::uint64_t;
 using ID = std::uint8_t;
-constexpr U one = 0x0101010101010101ULL;
 constexpr U ones(int n) {
-    return n == 8 ? one : one & ((U(1) << static_cast<unsigned>(8 * n)) - 1);
+    return bitplane_word::byte_lane_ones(static_cast<unsigned>(n));
 }
 // For length n: 2*k+p denotes k terminal EQ columns and a non-EQ
 // reset, with p the EXIT polarity (the first reset, not necessarily last).

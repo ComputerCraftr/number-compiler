@@ -1,6 +1,6 @@
 #ifndef NUMBER_COMPILER_SMALL_RADIX_HPP
 #define NUMBER_COMPILER_SMALL_RADIX_HPP
-#include "bitplane_word.hpp"
+#include "../native_common/bitplane_word.hpp"
 #include <cstddef>
 // Dense Q3/Q5 Boolean planes; one native carry inverse per 64 columns.
 #include <cstdint>

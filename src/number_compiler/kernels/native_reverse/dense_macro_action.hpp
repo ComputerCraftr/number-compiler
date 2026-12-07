@@ -55,7 +55,7 @@ inline std::size_t mix(std::size_t h, Word x) {
 // addition), so this is an exact congruence of the full outgoing port.
 using Port = std::array<Word, 10>;
 template <int M> Port encode(const State &s, int count) {
-    const Word mask = count == 64 ? ~Word{0} : (Word{1} << count) - 1;
+    const Word mask = bitplane_word::ones(static_cast<unsigned>(count));
     Port out{};
     std::size_t k = 0;
     auto take = [&](const Planes &p, int radix) {
