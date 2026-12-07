@@ -1,3 +1,4 @@
+#include "../native_common/unsigned_limbs.hpp"
 #include "antihydra_leaf.hpp"
 #include "fractional_batch.hpp"
 #include <Python.h> // IWYU pragma: keep
@@ -334,7 +335,7 @@ constexpr SmallMatrix single(unsigned digit) {
 }
 // 11^18 < 2^64 for each row; the complete two-row product is bounded
 // by 11^36 < 2^128. Keep both rows in physical order and retain zeros.
-using Wide = __uint128_t;
+using Wide = number_compiler::native::DoubleLimb;
 PyObject *integer(Wide value) {
     if (value <= UINT64_MAX) {
         return PyLong_FromUnsignedLongLong(

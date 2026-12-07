@@ -8,7 +8,7 @@
 #if defined(__SIZEOF_INT128__)
 namespace number_compiler::native {
 using Limb = std::uint64_t;
-using DoubleLimb = unsigned __int128;
+using DoubleLimb = __uint128_t;
 
 template <std::size_t N> using Limbs = std::array<Limb, N>;
 
