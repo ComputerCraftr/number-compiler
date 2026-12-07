@@ -205,56 +205,63 @@ std::vector<Hinges> compile_hinges(const std::vector<Level> &levels,
     budget.take(11 * sizeof(Hinge));
     std::vector<Hinges> all;
     all.emplace_back(11);
-    for (int d = 0; d < 10; ++d) {
-        all[0][std::size_t(d) + 1].digits = U(d);
+    for (int center_digit = 0; center_digit < 10; ++center_digit) {
+        all[0][std::size_t(center_digit) + 1].digits = U(center_digit);
     }
-    for (std::size_t h = 1; h < levels.size(); ++h) {
-        const auto &lv = levels[h];
-        const auto &prev = levels[h - 1];
+    for (std::size_t height = 1; height < levels.size(); ++height) {
+        const auto &lv = levels[height];
+        const auto &prev = levels[height - 1];
         budget.take(checked_product(lv.nodes.size(), 11 * sizeof(Hinge)));
         Hinges table(lv.nodes.size() * 11);
-        for (I q = 0; q < lv.nodes.size(); ++q) {
-            const int a = int(lv.edge(q, 0) & 1U);
-            require(a == int(lv.edge(q, 1) & 1U), "acausal hinge response");
-            for (int d = -1; d < 10; ++d) {
-                const int b = d < 0 ? a : int(d >= 5);
-                const U edge = lv.edge(q, b);
+        for (I node_index = 0; node_index < lv.nodes.size(); ++node_index) {
+            const int reverse_carry = int(lv.edge(node_index, 0) & 1U);
+            require(reverse_carry == int(lv.edge(node_index, 1) & 1U),
+                    "acausal hinge response");
+            for (int center_digit = -1; center_digit < 10; ++center_digit) {
+                const int branch =
+                    center_digit < 0 ? reverse_carry : int(center_digit >= 5);
+                const U edge = lv.edge(node_index, branch);
                 const I child = I(edge >> 5U);
                 const int high = int((edge & 31U) >> 1U);
                 const bool born = high != 0;
-                const int center = d < 0 ? -1 : ((2 * d) + a) % 10;
+                const int center =
+                    center_digit < 0
+                        ? -1
+                        : ((2 * center_digit) + reverse_carry) % 10;
                 Hinge out;
-                if (born && d >= 0) {
-                    const int v = high - 1, sum = center + v;
-                    if (h == 1) {
-                        out.digits = U(center) + (10 * U(v));
+                if (born && center_digit >= 0) {
+                    const int outer_digit = high - 1,
+                              sum = center + outer_digit;
+                    if (height == 1) {
+                        out.digits = U(center) + (10 * U(outer_digit));
                     } else {
                         const auto &next =
-                            all[h - 1]
+                            all[height - 1]
                                [U(prev.append[child][std::size_t(sum)]) * 11];
-                        const Cell c = unpack_cell(
-                            cells[h - 1][(((U(child) * 19) + U(sum)) *
-                                          (U(1) << (h - 1))) +
-                                         next.ports]);
-                        require(c.growth == int(next.births),
+                        const Cell cell = unpack_cell(
+                            cells[height - 1][(((U(child) * 19) + U(sum)) *
+                                               (U(1) << (height - 1))) +
+                                              next.ports]);
+                        require(cell.growth == int(next.births),
                                 "hinge pullback width mismatch");
-                        require(c.sum >= c.low && c.sum - c.low <= 9,
+                        require(cell.sum >= cell.low &&
+                                    cell.sum - cell.low <= 9,
                                 "invalid hinge digit");
                         out = {
-                            U(c.low) + (10 * next.digits) +
+                            U(cell.low) + (10 * next.digits) +
                                 (decimal_power(1 + next.births) *
-                                 U(c.sum - c.low)),
-                            unsigned(c.left),
+                                 U(cell.sum - cell.low)),
+                            unsigned(cell.left),
                             next.births,
                         };
                     }
                 } else {
                     const int next_center = born ? high - 1 : center;
-                    out = all[h - 1][(U(child) * 11) + U(next_center + 1)];
+                    out = all[height - 1][(U(child) * 11) + U(next_center + 1)];
                 }
-                out.ports = (out.ports << 1U) | unsigned(b);
+                out.ports = (out.ports << 1U) | unsigned(branch);
                 out.births += unsigned(born);
-                table[(U(q) * 11) + U(d + 1)] = out;
+                table[(U(node_index) * 11) + U(center_digit + 1)] = out;
                 ++work.hinge_cells;
             }
         }
