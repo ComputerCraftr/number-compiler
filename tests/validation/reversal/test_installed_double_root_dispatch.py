@@ -7,7 +7,7 @@ import json
 import platform
 import subprocess
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 import pytest
 
@@ -16,9 +16,31 @@ from tests.support.host_platform import host_platform
 from tests.support.installed_wheel_fixture import (
     console_command,
     find_installed_interpreter,
+    fixture_command,
 )
 
 pytestmark = pytest.mark.validation
+
+
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_bounded_source_action_reuses_issued_receipt(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    python = find_installed_interpreter(mode)
+    if python is None:
+        pytest.skip("set the appropriate installed wheel interpreter")
+    fixture = Path(__file__).with_name("rev10_bounded_action_fixture.py")
+    result = subprocess.run(
+        fixture_command(python, fixture),
+        env=installed_environment(),
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=True,
+    )
+    packet = json.loads(result.stdout)
+    assert packet["retained"][0] > 0 and packet["retained"][1] > 0
 
 
 def _run(

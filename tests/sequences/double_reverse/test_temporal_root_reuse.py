@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
 from number_compiler.sequences.double_reverse.stencil_moore import stencil_cell
 
@@ -102,3 +103,94 @@ def test_action_issued_before_rollback_remains_authorized() -> None:
         arena.word((9, 0, 2, 5, 6, 9))
         arena.rollback_unpublished_suffix(checkpoint)
         assert engine.advance_action(source, 2, phase) is action
+
+
+@pytest.mark.parametrize("ticks", (32, 512))
+def test_bounded_source_reuses_issued_action_before_native_acquisition(
+    ticks: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import platform
+
+    from number_compiler.sequences.double_reverse import (
+        temporal_carry_spacetime as carry,
+    )
+
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", "1")
+    monkeypatch.setattr(platform, "machine", lambda: "arm64")
+    with DoubleReverseTerm(
+        73,
+        ticks,
+        max_steps=ticks,
+        max_state_bits=8192,
+        max_context_nodes=1_000_000,
+        max_cache_entries=100_000,
+    ) as term:
+        adapter = term.source_adapter
+        engine = adapter.temporal_hashlife
+        entry = adapter.certified_prefix_entry(
+            ticks, max_prefix=16, require_even_remainder=True
+        )
+        assert entry.certified_phase is not None
+        source = engine.root_of(entry.target)
+        action = engine.advance_action(
+            source, (ticks - entry.physical_steps) // 2, entry.certified_phase
+        )
+        target = engine.root_of(action.target)
+        expected = 73
+        for _ in range(ticks):
+            expected = 2 * int(str(expected)[::-1])
+        assert int("".join(map(str, adapter.arena.materialize(target)))) == expected
+
+        def forbidden() -> None:
+            pytest.fail("issued source action reached native acquisition")
+
+        monkeypatch.setattr(carry, "_reflected_kernel", forbidden)
+        ledger = adapter.ledger
+        ledger.max_nodes = ledger.nodes
+        ledger.max_cache_entries = ledger.entries
+        before = (ledger.nodes, ledger.entries, ledger.peak_nodes, ledger.peak_entries)
+        assert carry.try_native_source_suffix(adapter, ticks) == target
+        if ticks == 512:
+            assert carry.try_native_root_endpoint(adapter, ticks) == target
+        assert (
+            ledger.nodes,
+            ledger.entries,
+            ledger.peak_nodes,
+            ledger.peak_entries,
+        ) == before
+        assert carry.try_native_source_suffix(adapter, ticks - 1) is None
+        adapter.max_state_bits = 1
+        assert carry.try_native_source_suffix(adapter, ticks) is None
+        adapter.max_state_bits = 8192
+        ledger.max_nodes = ledger.nodes - 1
+        with pytest.raises(BlockContextBudgetExceeded):
+            carry.try_native_source_suffix(adapter, ticks)
+        ledger.max_nodes = ledger.nodes
+        ledger.max_cache_entries = ledger.entries - 1
+        with pytest.raises(BlockContextBudgetExceeded):
+            carry.try_native_source_suffix(adapter, ticks)
+        ledger.max_cache_entries = ledger.entries
+        phase = action.phase_in
+        try:
+            object.__setattr__(action, "phase_in", (phase + 1) % 4)
+            with pytest.raises(ValueError, match="not published"):
+                carry.try_native_source_suffix(adapter, ticks)
+        finally:
+            object.__setattr__(action, "phase_in", phase)
+        assert carry.try_native_source_suffix(adapter, ticks) == target
+        seed = adapter.source.seed
+        try:
+            object.__setattr__(adapter.source, "seed", seed + 2)
+            with pytest.raises(ValueError, match="source is foreign or malformed"):
+                carry.try_native_source_suffix(adapter, ticks)
+        finally:
+            object.__setattr__(adapter.source, "seed", seed)
+    with DoubleReverseTerm(
+        75,
+        ticks,
+        max_steps=ticks,
+        max_state_bits=8192,
+        max_context_nodes=1_000_000,
+        max_cache_entries=100_000,
+    ) as other:
+        assert carry.try_native_source_suffix(other.source_adapter, ticks) is None

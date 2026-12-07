@@ -334,6 +334,9 @@ def test_large_source_root_reuses_issued_suffix_before_diagonal(
 
     from number_compiler.arithmetic.automata.slp_walks import iter_symbols
     from number_compiler.arithmetic.carry import native_reverse_actions
+    from number_compiler.arithmetic.contracts.block_effect import (
+        BlockContextBudgetExceeded,
+    )
     from number_compiler.sequences.double_reverse import (
         temporal_carry_spacetime as carry,
     )
@@ -362,7 +365,22 @@ def test_large_source_root_reuses_issued_suffix_before_diagonal(
 
         monkeypatch.setattr(carry, "_reflected_kernel", forbidden)
         monkeypatch.setattr(native_reverse_actions, "diagonal_endpoint", forbidden)
+        ledger = adapter.ledger
+        ledger.max_nodes = ledger.nodes
+        ledger.max_cache_entries = ledger.entries
+        before = (ledger.nodes, ledger.entries, ledger.peak_nodes, ledger.peak_entries)
         assert carry.try_native_root_endpoint(adapter, ticks) == first
+        assert (
+            ledger.nodes,
+            ledger.entries,
+            ledger.peak_nodes,
+            ledger.peak_entries,
+        ) == before
+        ledger.max_nodes = ledger.nodes - 1
+        with pytest.raises(BlockContextBudgetExceeded):
+            carry.try_native_root_endpoint(adapter, ticks)
+        ledger.max_nodes = None
+        ledger.max_cache_entries = None
         digits = iter_symbols(
             adapter.arena, first, ledger=adapter.ledger, owner=adapter.scratch_owner
         )

@@ -424,6 +424,7 @@ def _issued_source_suffix(
     adapter: DoubleReverseSourceAdapter, ticks: int
 ) -> int | None:
     """Read an existing complete source action without acquiring a new prefix."""
+    adapter.image_source_for(adapter.source)
     engine = adapter.temporal_hashlife
     entry = engine.source_prefix()
     if (
@@ -441,6 +442,7 @@ def _issued_source_suffix(
     action = engine.lookup_endpoint_action(root, steps, entry.certified_phase)
     if action is None:
         return None
+    adapter.ledger.check_capacity()
     target = engine.root_of(action.target)
     if adapter.width_bits(adapter.arena.nodes[target].length) > adapter.max_state_bits:
         return None
@@ -459,6 +461,10 @@ def try_native_source_suffix(
         return None
     ledger = adapter.ledger
     if ledger.max_nodes is not None or ledger.max_cache_entries is not None:
+        # A complete receipt can be reused without acquiring bounded native
+        # scratch. A miss retains the existing bounded fallback.
+        if type(ticks) is int and 0 <= ticks <= adapter.max_steps:
+            return _issued_source_suffix(adapter, ticks)
         return None
     engine = adapter.temporal_hashlife
     entry = engine.source_prefix()
@@ -562,11 +568,7 @@ def try_native_root_endpoint(
     # The source owner may already hold the complete physical suffix action,
     # including its exact inlet phase. Check it before converting the seed or
     # opening a native diagonal; a miss retains the existing route.
-    if (
-        adapter.source.seed.bit_length() > 16
-        and adapter.ledger.max_nodes is None
-        and adapter.ledger.max_cache_entries is None
-    ):
+    if adapter.source.seed.bit_length() > 16:
         result = _issued_source_suffix(adapter, ticks)
         if result is not None:
             return result
