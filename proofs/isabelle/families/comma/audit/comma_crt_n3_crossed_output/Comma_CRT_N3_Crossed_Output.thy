@@ -1,5 +1,6 @@
 theory Comma_CRT_N3_Crossed_Output
   imports Comma_CRT_Future_Head_Outcomes.Comma_CRT_Future_Head_Outcomes
+    Comma_CRT_Source_Head_Projection.Comma_CRT_Source_Head_Projection
 begin
 
 text \<open>A checked physical crossing reads its receiving offset on the

@@ -1,6 +1,7 @@
 theory Comma_CRT_Future_Head_Outcomes
-  imports Comma_CRT_Source_Head_Projection.Comma_CRT_Source_Head_Projection
+  imports Comma_CRT_Physical_Upper_Heads.Comma_CRT_Physical_Upper_Heads
     Comma_CRT_Rep35_Publisher.Comma_CRT_Rep35_Publisher
+    Comma_CRT_Projected_Boundary.Comma_CRT_Projected_Boundary
 begin
 
 text \<open>The proposed output reader for the north-three head is checked against its

@@ -128,9 +128,9 @@ session Comma_Future_Dead_Issuer in "comma_future_dead_issuer" = Comma_Future_Te
   sessions Comma_CRT_Real_Heads_Source Comma_CRT_Synchronized Comma_Future_Class_Receiver
   theories Comma_Future_Dead_Issuer
 
-session Comma_CRT_Future_Head_Outcomes in "comma_crt_future_head_outcomes" = Comma_CRT_Source_Head_Projection +
+session Comma_CRT_Future_Head_Outcomes in "comma_crt_future_head_outcomes" = Comma_CRT_Physical_Upper_Heads +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_CRT_Rep35_Publisher
+  sessions Comma_CRT_Rep35_Publisher Comma_CRT_Projected_Boundary
   theories Comma_CRT_Future_Head_Outcomes
 
 session Comma_CRT_Physical_Fork_Ports in "comma_crt_physical_fork_ports" = Comma_CRT_Source_Head_Projection +
@@ -161,6 +161,7 @@ session Comma_CRT_Future_Head_Five in "comma_crt_future_head_five" = Comma_CRT_F
 
 session Comma_CRT_N3_Crossed_Output in "comma_crt_n3_crossed_output" = Comma_CRT_Future_Head_Outcomes +
   options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Source_Head_Projection
   theories Comma_CRT_N3_Crossed_Output
 
 session Comma_CRT_Future_Head_Zero_Five in "comma_crt_future_head_zero_five" = Comma_CRT_Future_Head_Five +
