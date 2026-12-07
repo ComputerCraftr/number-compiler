@@ -13,8 +13,8 @@ template <int M> std::string scalar_pair(std::string_view w) {
     for (std::size_t i = 0; i < p; ++i) {
         int a = w[(i + 2 * p - 2) % p] - '0', b = w[(i + p - 1) % p] - '0',
             c = w[i] - '0';
-        out[i] =
-            '0' + M * ((M * (b % Q) + c / Q) % Q) + (M * (a % Q) + b / Q) / Q;
+        out[i] = static_cast<char>('0' + M * ((M * (b % Q) + c / Q) % Q) +
+                                   (M * (a % Q) + b / Q) / Q);
     }
     return out;
 }

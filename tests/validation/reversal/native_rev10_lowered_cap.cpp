@@ -9,6 +9,7 @@
 
 namespace rev10 {
 extern std::uint64_t dispatch_test_committed, dispatch_test_resumed;
+void dispatch_test_event(int);
 void dispatch_test_event(int) {}
 } // namespace rev10
 

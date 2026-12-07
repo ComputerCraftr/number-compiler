@@ -14,6 +14,7 @@ extern std::uint64_t dispatch_test_committed, dispatch_test_resumed;
 extern std::uint64_t dispatch_test_text_decodes, dispatch_test_fringe_buffers,
     dispatch_test_final_encodes, dispatch_test_packed_fallbacks;
 std::array<int, 4> events{};
+void dispatch_test_event(int event);
 void dispatch_test_event(int event) {
     ++events[static_cast<std::size_t>(event)];
 }
@@ -40,7 +41,7 @@ static std::string literal(std::string value, int multiplier, int ticks) {
 }
 
 template <int Multiplier> static void check_wave_receivers() {
-    for (std::size_t ticks : {0, 1, 128, 131}) {
+    for (std::size_t ticks : std::array<std::size_t, 4>{0, 1, 128, 131}) {
         std::uint64_t u = 0, a = 0, b = 0, c = 0, d = 0, e = 0, f = 0;
         double setup = 0;
         const auto numeric = rev10::dense::four_tick_wave_numeric<Multiplier>(
@@ -92,7 +93,8 @@ int main() {
     for (int multiplier : {2, 5}) {
         for (int remainder = 0; remainder < 4; ++remainder) {
             const int ticks = 1024 + remainder;
-            for (std::size_t completed : {0, 64, 128, 192}) {
+            for (std::size_t completed :
+                 std::array<std::size_t, 4>{0, 64, 128, 192}) {
                 rev10::dense::macro_refuse_after_bands = completed;
                 const auto resumed =
                     rev10::nth("1001", multiplier, ticks, "diagonal", 3);

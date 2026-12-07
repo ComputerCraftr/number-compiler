@@ -4,7 +4,7 @@
 
 using namespace rev10::dense;
 
-std::string literal_step(std::string value, int multiplier) {
+static std::string literal_step(std::string value, int multiplier) {
     std::reverse(value.begin(), value.end());
     int carry = 0;
     std::string result;

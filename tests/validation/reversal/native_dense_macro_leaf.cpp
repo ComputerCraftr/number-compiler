@@ -55,7 +55,7 @@ template <int M> void controls() {
 }
 
 #ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
-std::string literal_step(std::string value, int multiplier) {
+static std::string literal_step(std::string value, int multiplier) {
     std::reverse(value.begin(), value.end());
     int carry = 0;
     std::string result;
@@ -142,7 +142,7 @@ template <int M> void continuation_controls() {
         assert(invalid_width);
     }
 }
-void periodic_transaction_controls() {
+static void periodic_transaction_controls() {
     MacroWork work;
     std::uint64_t updates = 0;
     macro_detail::Bank<2> bank(128, false, work, updates);
