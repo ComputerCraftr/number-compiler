@@ -15,8 +15,6 @@ HeaderFilterRegex: '.*'
 SystemHeaders: false
 WarningsAsErrors: '*'
 CheckOptions:
-  # Python.h is the public umbrella for the CPython C API.
-  misc-include-cleaner.IgnoreHeaders: '(^|/)(pyport|pyerrors|pytypedefs|object|longobject|modsupport|ceval|methodobject|moduleobject|exports)\.h$'
   readability-identifier-length.MinimumParameterNameLength: '2'
   readability-identifier-length.MinimumVariableNameLength: '2'
   readability-identifier-length.IgnoredLoopCounterNames: '^$'
