@@ -1,5 +1,5 @@
 theory Comma_Fast_Kernel
-  imports Comma_Sector_Alphabet
+  imports Comma_Fast_Control Comma_Fast_Sector.Comma_Sector_Alphabet
 begin
 
 text \<open>Shared closed one-round evaluator. The simpset contains no

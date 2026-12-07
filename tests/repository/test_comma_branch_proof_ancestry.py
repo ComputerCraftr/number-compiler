@@ -57,6 +57,19 @@ def test_local_induction_does_not_require_global_rank_or_summary_instances(
 
 
 @pytest.mark.validation
+def test_entry_arithmetic_uses_fuel_free_sector(
+    repository_proof_graph: RepositoryProofGraph,
+) -> None:
+    sessions = repository_proof_graph.sessions
+    ancestors = session_ancestors(sessions, "Comma_Frobenius_Entry")
+    assert "Comma_Fast_Sector" in ancestors
+    assert "Comma_Fast_Control" not in ancestors
+    imports = repository_proof_graph.theory_imports["Comma_Frobenius_Entry"]
+    assert "Comma_Fast_Sector.Comma_Sector_Alphabet" in imports
+    assert sessions["Comma_Fast_Control"].parent == "Comma_Fast_Sector"
+
+
+@pytest.mark.validation
 def test_decade_helix_uses_direct_physical_control(
     repository_proof_graph: RepositoryProofGraph,
 ) -> None:

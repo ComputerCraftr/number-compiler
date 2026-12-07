@@ -1,5 +1,5 @@
 theory Comma_Sector_Alphabet
-  imports Comma_Fast_Control
+  imports Comma_Fast_Sector
 begin
 
 text \<open>The Entry arithmetic key contains only its leading sector, admitted

@@ -78,11 +78,15 @@ session Comma_Near_Period in "arithmetic/comma_near_period" = Comma_Run_Germ +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Near_Period
-session Comma_Fast_Control in "arithmetic/comma_fast_control" = Comma_Closed_Near +
+session Comma_Fast_Sector in "arithmetic/comma_fast_sector" = Comma_Closed_Near +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Comma_Fast_Sector
+    Comma_Sector_Alphabet
+session Comma_Fast_Control in "arithmetic/comma_fast_control" = Comma_Fast_Sector +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Fast_Control
-    Comma_Sector_Alphabet
     Comma_Fast_Kernel
     Comma_Fast_Kernel_Smoke
 session Comma_Decade_Helix in "path_laws/comma_decade_helix" = Comma_Decade_Totality +
@@ -108,7 +112,7 @@ session Comma_Decade_Blocks in "path_laws/comma_decade_blocks" = Comma_Decade_Re
   sessions Comma_Decade_Helix
   theories
     Comma_Decade_Blocks
-session Comma_Frobenius_Entry in "arithmetic/comma_frobenius_entry" = Comma_Fast_Control +
+session Comma_Frobenius_Entry in "arithmetic/comma_frobenius_entry" = Comma_Fast_Sector +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Frobenius_Entry

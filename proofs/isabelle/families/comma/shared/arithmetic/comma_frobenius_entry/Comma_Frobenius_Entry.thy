@@ -1,5 +1,5 @@
 theory Comma_Frobenius_Entry
-  imports Comma_Fast_Control.Comma_Sector_Alphabet
+  imports Comma_Fast_Sector.Comma_Sector_Alphabet
 begin
 
 text \<open>The first coordinate reduction is exact signed arithmetic.  It
