@@ -23,8 +23,8 @@ constexpr I INF = -1;
 struct Box {
     A p{}, e{}, lo{}, hi{};
     Box() {
-        for (int i = 0; i < 15; ++i) {
-            p[i] = i;
+        for (std::size_t i = 0; i < 15; ++i) {
+            p[i] = static_cast<I>(i);
             hi[i] = INF;
         }
     }

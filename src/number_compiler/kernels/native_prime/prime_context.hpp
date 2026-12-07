@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <numeric>
 
 namespace {
@@ -103,11 +104,11 @@ struct Wheel {
         int last = -1;
         for (int r = 0; r < 210; ++r) {
             if (std::gcd(r, 210) == 1) {
-                units[i++] = r;
+                units[i++] = static_cast<U>(r);
                 last = r;
             }
-            pref[r] = i;
-            back[r] = r - last;
+            pref[static_cast<std::size_t>(r)] = i;
+            back[static_cast<std::size_t>(r)] = static_cast<U>(r - last);
         }
     }
     U rank(U x) const { return ((x / 210) * 48) + pref[x % 210]; }
