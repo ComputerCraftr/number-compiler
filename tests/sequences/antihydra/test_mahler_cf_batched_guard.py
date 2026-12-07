@@ -60,6 +60,33 @@ def test_batch_exact_guards() -> None:
 
 
 @pytest.mark.validation
+def test_batch_half_grid_and_branch_boundaries() -> None:
+    f = _method("fractional_batch")
+    scale = 1 << 488
+    # These are physical branch thresholds, with adjacent half-grid points.
+    points = {0, scale // 2}
+    for center in (scale // 3, (2 * scale) // 9):
+        points.update((center - 1, center, center + 1))
+    for lo in sorted(points):
+        for hi in (lo, min(scale // 2, lo + 1)):
+            for limit in (1, 2, 11, 12, 13, 299, 300):
+                for atlas in (False, True):
+                    n, g, i, lower, upper, a, b = f(lo, hi, limit, atlas)
+                    ref = FractionalPath()
+                    ref.extend(Fraction(lo, scale), Fraction(hi, scale), n)
+                    assert (n, g, i, lower, upper) == (
+                        ref.extent,
+                        ref.gain,
+                        ref.innovation,
+                        ref.lower,
+                        ref.upper,
+                    )
+                    assert 0 <= a <= b <= scale // 2
+                    assert a * (1 << n) <= g * lo - i * scale
+                    assert g * hi - i * scale <= b * (1 << n)
+
+
+@pytest.mark.validation
 def test_batch_rational_recenter() -> None:
     f = _method("fractional_batch")
     rng = Random(17)

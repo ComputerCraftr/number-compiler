@@ -1,4 +1,5 @@
 #include "antihydra_leaf.hpp"
+#include "../native_common/python_unsigned_limbs.hpp"
 #include <patchlevel.h>
 #if defined(__SIZEOF_INT128__) && PY_VERSION_HEX >= 0x030D0000
 #include <Python.h> // IWYU pragma: keep
@@ -15,7 +16,7 @@ namespace {
 constexpr int leaf_ticks = 8;
 constexpr int max_ticks = 128;
 constexpr std::uint32_t leaf_gain = 6561;
-using Limbs = std::array<std::uint64_t, 4>;
+using Limbs = number_compiler::native::Limbs<4>;
 
 struct Leaf {
     std::uint32_t bias = 0;
@@ -62,9 +63,7 @@ void advance(Limbs &value, unsigned shift, std::uint32_t gain,
         const auto high =
             i + 1 < value.size() ? value[i + 1] << (64U - shift) : 0U;
         const auto low = (value[i] >> shift) | high;
-        const auto product = (static_cast<__uint128_t>(gain) * low) + carry;
-        value[i] = static_cast<std::uint64_t>(product);
-        carry = static_cast<std::uint64_t>(product >> 64U);
+        value[i] = number_compiler::native::multiply_add(low, gain, carry);
     }
 }
 
@@ -124,11 +123,8 @@ PyObject *number_compiler::antihydra_leaf(PyObject * /*self*/, PyObject *args) {
         return nullptr;
     }
     Limbs value{};
-    constexpr int flags = Py_ASNATIVEBYTES_LITTLE_ENDIAN |
-                          Py_ASNATIVEBYTES_UNSIGNED_BUFFER |
-                          Py_ASNATIVEBYTES_REJECT_NEGATIVE;
     const auto bytes =
-        PyLong_AsNativeBytes(source, value.data(), sizeof(value), flags);
+        number_compiler::native::read_unsigned_limbs(source, value);
     if (bytes < 0) {
         return nullptr;
     }
@@ -139,9 +135,10 @@ PyObject *number_compiler::antihydra_leaf(PyObject * /*self*/, PyObject *args) {
                         "native leaf source exceeds fixed precision");
         return nullptr;
     }
+    // Each return grows by at most one bit, so the admission bound above
+    // guarantees that the in-place multiply cannot discard a high carry.
     const auto result = fold_leaf(value, static_cast<int>(ticks));
-    PyObject *endpoint = PyLong_FromUnsignedNativeBytes(
-        value.data(), sizeof(value), Py_ASNATIVEBYTES_LITTLE_ENDIAN);
+    PyObject *endpoint = number_compiler::native::write_unsigned_limbs(value);
     if (endpoint == nullptr) {
         return nullptr;
     }

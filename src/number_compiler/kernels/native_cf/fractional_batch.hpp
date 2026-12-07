@@ -1,6 +1,7 @@
 #pragma once
 // Bounded checkpoint-scale native guard. Only actual affine coefficients,
 // directed endpoint enclosures, and exact domain bounds are retained.
+#include "../native_common/python_unsigned_limbs.hpp"
 #include "fractional_section.hpp"
 #include <Python.h>
 #include <algorithm>
@@ -11,10 +12,43 @@
 namespace number_compiler {
 namespace fractional_batch_detail {
 using U = std::uint64_t;
-using V = unsigned __int128;
 constexpr unsigned B = 488, limit_max = 300, words = 8;
+// The input guard puts both endpoints in [0, 2^(B-1)].  Every admitted
+// section has i <= l <= g, u <= g and u <= 2*i + 2^k, with
+// i <= g - 2^k.  Its inlet guard gives g*lo >= l*2^B, so the
+// subtraction is nonnegative, and its upper guard keeps the directed
+// rounded endpoint in the same half-grid.  Check the entire generated
+// atlas, not merely the rows reached by a particular request.
+constexpr bool section_bounds(unsigned k, U g, U i, U l, U u) {
+    const U m = U{1} << k;
+    return i <= g - m && i <= l && l <= g && u <= g && u <= 2 * i + m;
+}
+constexpr bool atlas_bounds() {
+    using namespace fractional_section_detail;
+    if (a12.size == 0)
+        return false;
+    for (unsigned j = 0; j < a12.size; ++j) {
+        const auto &r = a12.rows[j];
+        if (!section_bounds(12, pow3(12), r.i, r.l, r.u))
+            return false;
+    }
+    return true;
+}
+static_assert(atlas_bounds());
+static_assert(section_bounds(1, 3, 0, 0, 2));
+static_assert(section_bounds(1, 3, 1, 1, 3));
+static_assert(section_bounds(2, 9, 0, 0, 4));
+static_assert(section_bounds(2, 9, 3, 3, 9));
+// At tick n, I <= G-2^n and L,U <= G, with G=3^n.  Composition
+// therefore uses coefficients below 2*3^300 < 2^481 (3^5 < 2^8).
+// Endpoint intermediates need fewer than B+20 bits because 3^12 < 2^20.
+// These checks are independent of the external input-size checks in read().
+static_assert(limit_max % 5 == 0 && 8 * (limit_max / 5) + 1 < words * 64);
+static_assert(fractional_section_detail::pow3(5) < (U{1} << 8));
+static_assert(fractional_section_detail::pow3(12) < (U{1} << 20));
+static_assert(B + 20 < words * 64 && B > 62 && limit_max < B);
 struct Big {
-    std::array<U, words> a{};
+    native::Limbs<words> a{};
     static Big single(U v, unsigned shift = 0) {
         Big b;
         const unsigned p = shift / 64, k = shift % 64;
@@ -27,9 +61,7 @@ struct Big {
         Big b;
         U carry = 0;
         for (unsigned j = 0; j < words; ++j) {
-            V p = V(a[j]) * k + carry;
-            b.a[j] = U(p);
-            carry = U(p >> 64);
+            b.a[j] = native::multiply_add(a[j], k, carry);
         }
         return b;
     }
@@ -37,9 +69,7 @@ struct Big {
         Big c;
         U carry = 0;
         for (unsigned j = 0; j < words; ++j) {
-            V p = V(a[j]) + b.a[j] + carry;
-            c.a[j] = U(p);
-            carry = U(p >> 64);
+            c.a[j] = native::add(a[j], b.a[j], carry);
         }
         return c;
     }
@@ -47,9 +77,7 @@ struct Big {
         Big c;
         U borrow = 0;
         for (unsigned j = 0; j < words; ++j) {
-            V s = V(b.a[j]) + borrow;
-            c.a[j] = a[j] - U(s);
-            borrow = V(a[j]) < s;
+            c.a[j] = native::subtract(a[j], b.a[j], borrow);
         }
         return c;
     }
@@ -84,10 +112,7 @@ inline bool read(PyObject *x, Big &v) {
         PyErr_SetString(PyExc_TypeError, "exact integer required");
         return false;
     }
-    constexpr int flags = Py_ASNATIVEBYTES_LITTLE_ENDIAN |
-                          Py_ASNATIVEBYTES_UNSIGNED_BUFFER |
-                          Py_ASNATIVEBYTES_REJECT_NEGATIVE;
-    auto n = PyLong_AsNativeBytes(x, v.a.data(), sizeof(v.a), flags);
+    auto n = native::read_unsigned_limbs(x, v.a);
     if (n < 0)
         return false;
     if (n > static_cast<Py_ssize_t>(sizeof(v.a))) {
@@ -98,8 +123,7 @@ inline bool read(PyObject *x, Big &v) {
     return true;
 }
 inline PyObject *write(const Big &v) {
-    return PyLong_FromUnsignedNativeBytes(v.a.data(), sizeof(v.a),
-                                          Py_ASNATIVEBYTES_LITTLE_ENDIAN);
+    return native::write_unsigned_limbs(v.a);
 }
 struct R {
     Big lo, hi, gain = Big::single(1), innovation{}, lower{},

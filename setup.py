@@ -90,6 +90,8 @@ if "_cf_continuant" in requested:
                 "src/number_compiler/kernels/native_cf/antihydra_leaf.hpp",
                 "src/number_compiler/kernels/native_cf/fractional_batch.hpp",
                 "src/number_compiler/kernels/native_cf/fractional_section.hpp",
+                "src/number_compiler/kernels/native_common/unsigned_limbs.hpp",
+                "src/number_compiler/kernels/native_common/python_unsigned_limbs.hpp",
             ],
             define_macros=[("PY_SSIZE_T_CLEAN", None)],
             extra_compile_args=[cxx_standard],
