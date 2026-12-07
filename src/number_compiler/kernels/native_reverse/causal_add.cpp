@@ -521,8 +521,9 @@ Result advance(const Word &source, U steps, int height, int block_width, U cap,
     require(height >= 1 && height <= MAX_HEIGHT && block_width >= 1 &&
                 block_width <= MAX_BLOCK,
             "invalid causal table shape");
-    for (std::size_t i = 0; i < source.size(); ++i) {
-        require(source[i] < 19 && source[i] == source[source.size() - 1 - i],
+    for (std::size_t index = 0; index < source.size(); ++index) {
+        require(source[index] < 19 &&
+                    source[index] == source[source.size() - 1 - index],
                 "invalid symmetric pair field");
     }
     require(source.size() % 2 == 0 || source[source.size() / 2] % 2 == 0,
@@ -556,24 +557,29 @@ Result advance(const Word &source, U steps, int height, int block_width, U cap,
     std::vector<I> state(
         (width + std::size_t(block_width) - 1) / std::size_t(block_width), 0),
         low;
-    for (std::size_t i = 0; i < state.size(); ++i) {
+    for (std::size_t index = 0; index < state.size(); ++index) {
         I code = 0;
-        for (int j = block_width - 1; j >= 0; --j) {
-            std::size_t k = (i * std::size_t(block_width)) + std::size_t(j);
-            code = (code * 19) + (k < width ? source[k] : 0);
+        for (int digit_offset = block_width - 1; digit_offset >= 0;
+             --digit_offset) {
+            std::size_t source_position =
+                (index * std::size_t(block_width)) + std::size_t(digit_offset);
+            code = (code * 19) +
+                   (source_position < width ? source[source_position] : 0);
         }
-        state[i] = code;
+        state[index] = code;
     }
     std::vector<U> addresses;
     for (U done = 0; done < steps;) {
-        const auto &t = steps - done >= U(height) ? main : tail.front();
+        const auto &table = steps - done >= U(height) ? main : tail.front();
         // Active width only, with causal zero padding for possible births.
-        state.resize((width + std::size_t(t.h) + std::size_t(block_width) - 1) /
-                         std::size_t(block_width),
-                     0);
-        width += std::size_t(t.run(state, low, addresses, result.work,
-                                   emit_digits && done + U(t.h) == steps));
-        done += U(t.h);
+        state.resize(
+            (width + std::size_t(table.h) + std::size_t(block_width) - 1) /
+                std::size_t(block_width),
+            0);
+        width +=
+            std::size_t(table.run(state, low, addresses, result.work,
+                                  emit_digits && done + U(table.h) == steps));
+        done += U(table.h);
         state.resize((width + std::size_t(block_width) - 1) /
                      std::size_t(block_width));
     }
@@ -581,14 +587,16 @@ Result advance(const Word &source, U steps, int height, int block_width, U cap,
     if (emit_digits) {
         result.digits.assign(width, '0');
     }
-    for (std::size_t i = 0; i < state.size(); ++i) {
-        I code = state[i], digit = emit_digits ? low[i] : 0;
-        for (int j = 0; j < block_width; ++j) {
-            std::size_t k = (i * std::size_t(block_width)) + std::size_t(j);
-            if (k < width) {
-                result.pairs[k] = static_cast<Byte>(code % 19);
+    for (std::size_t index = 0; index < state.size(); ++index) {
+        I code = state[index], digit = emit_digits ? low[index] : 0;
+        for (int digit_offset = 0; digit_offset < block_width; ++digit_offset) {
+            std::size_t source_position =
+                (index * std::size_t(block_width)) + std::size_t(digit_offset);
+            if (source_position < width) {
+                result.pairs[source_position] = static_cast<Byte>(code % 19);
                 if (emit_digits) {
-                    result.digits[width - 1 - k] = char('0' + (digit % 10));
+                    result.digits[width - 1 - source_position] =
+                        char('0' + (digit % 10));
                 }
             } else {
                 {
@@ -697,8 +705,8 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
         width = packed.width;
         count = width / 2U;
         state.resize(count);
-        for (std::size_t i = 0; i < count; ++i) {
-            state[i] = packed.get(i);
+        for (std::size_t index = 0; index < count; ++index) {
+            state[index] = packed.get(index);
         }
         center = -1;
         if ((width & 1U) != 0U) {
@@ -734,10 +742,11 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
                 !skip_packed_once && width >= 64U && steps - done >= 4U;
             skip_packed_once = false;
             int issued_clock =
-                enough ? q19_tile::issue_clock(
-                             [&state](std::size_t i) { return state[i]; },
-                             tile_work)
-                       : -1;
+                enough
+                    ? q19_tile::issue_clock(
+                          [&state](std::size_t index) { return state[index]; },
+                          tile_work)
+                    : -1;
             if (enough && issued_clock < 0) {
                 ++tile_work.attempts;
                 ++tile_work.refused;
@@ -771,9 +780,9 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
                     width = packed.width;
                     count = width / 2U;
                     state.resize(count);
-                    for (std::size_t i = 0; i < count; ++i) {
-                        state[i] = packed.get(i);
-                        require(state[i] <= 18U, "invalid packed pair sum");
+                    for (std::size_t index = 0; index < count; ++index) {
+                        state[index] = packed.get(index);
+                        require(state[index] <= 18U, "invalid packed pair sum");
                     }
                     center = -1;
                     if ((width & 1U) != 0U) {
@@ -815,9 +824,11 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
             const std::size_t next_count = width / 2;
             state.resize(next_count, 0);
             U scale = (inner != 0U) ? decimal_power(inner - 1) : 1;
-            for (unsigned j = 0; j < inner / 2; ++j) {
-                const int a = int(digits % 10), b = int(digits / scale);
-                state[count++] = I(a + b);
+            for (unsigned pair_index = 0; pair_index < inner / 2;
+                 ++pair_index) {
+                const int lower_digit = int(digits % 10),
+                          upper_digit = int(digits / scale);
+                state[count++] = I(lower_digit + upper_digit);
                 digits = (digits % scale) / 10;
                 scale /= 100;
             }
@@ -843,8 +854,8 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
 GuardResult guard98(const Word &interior, int returns, bool endpoint, U cap) {
     require(!interior.empty() && returns >= 0 && returns <= 512,
             "invalid guarded return extent");
-    for (Byte s : interior) {
-        require(s < 19, "invalid guard source coefficient");
+    for (Byte sum : interior) {
+        require(sum < 19, "invalid guard source coefficient");
     }
     guard98_detail::Guard compiler(2 * returns, endpoint, cap);
     return compiler.query(interior, 2 * returns);
