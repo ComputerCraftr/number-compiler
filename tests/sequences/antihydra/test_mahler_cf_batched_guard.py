@@ -21,6 +21,28 @@ def _method(name: str) -> Callable[..., tuple[int, int, int, int, int, int, int]
     return cast(Callable[..., tuple[int, int, int, int, int, int, int]], method)
 
 
+def _assert_batch_matches_oracle(
+    result: tuple[int, int, int, int, int, int, int], lo: int, hi: int, scale: int
+) -> None:
+    n, gain, innovation, lower, upper, a, b = result
+    ref = FractionalPath()
+    ref.extend(Fraction(lo, scale), Fraction(hi, scale), n)
+    assert (n, gain, innovation, lower, upper) == (
+        ref.extent,
+        ref.gain,
+        ref.innovation,
+        ref.lower,
+        ref.upper,
+    )
+    assert (
+        a * (1 << n)
+        <= gain * lo - innovation * scale
+        <= gain * hi - innovation * scale
+        <= b * (1 << n)
+    )
+    assert 0 <= a <= b <= scale // 2
+
+
 @pytest.mark.validation
 def test_batch_exact_guards() -> None:
     f = _method("fractional_batch")
@@ -33,20 +55,7 @@ def test_batch_exact_guards() -> None:
         if j % 10 == 0:
             hi = lo
         for atlas in (False, True):
-            n, g, i, lower, u, a, b = f(lo, hi, limit, atlas)
-            ref = FractionalPath()
-            ref.extend(Fraction(lo, scale), Fraction(hi, scale), n)
-            assert (n, g, i, lower, u) == (
-                ref.extent,
-                ref.gain,
-                ref.innovation,
-                ref.lower,
-                ref.upper,
-            )
-            assert (
-                a * (1 << n) <= g * lo - i * scale <= g * hi - i * scale <= b * (1 << n)
-            )
-            assert 0 <= a <= b <= scale // 2
+            _assert_batch_matches_oracle(f(lo, hi, limit, atlas), lo, hi, scale)
     for args in (
         (-1, 0, 1),
         (True, 1, 1),
@@ -71,19 +80,7 @@ def test_batch_half_grid_and_branch_boundaries() -> None:
         for hi in (lo, min(scale // 2, lo + 1)):
             for limit in (1, 2, 11, 12, 13, 299, 300):
                 for atlas in (False, True):
-                    n, g, i, lower, upper, a, b = f(lo, hi, limit, atlas)
-                    ref = FractionalPath()
-                    ref.extend(Fraction(lo, scale), Fraction(hi, scale), n)
-                    assert (n, g, i, lower, upper) == (
-                        ref.extent,
-                        ref.gain,
-                        ref.innovation,
-                        ref.lower,
-                        ref.upper,
-                    )
-                    assert 0 <= a <= b <= scale // 2
-                    assert a * (1 << n) <= g * lo - i * scale
-                    assert g * hi - i * scale <= b * (1 << n)
+                    _assert_batch_matches_oracle(f(lo, hi, limit, atlas), lo, hi, scale)
 
 
 @pytest.mark.validation
