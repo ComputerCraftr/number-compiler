@@ -815,17 +815,21 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
             packed.put(count, unsigned(2 * center));
         }
         tile_work.converted_pairs += count;
+        // A four-tick joint band adds at most four physical digits.
         while (steps - done >= 4U) {
-            // A four-tick joint band adds at most four physical digits.
             const U output_words = U((packed.width + 5U) / 2U + 63U) / 64U;
             tile_work.peak_bytes =
                 std::max(tile_work.peak_bytes,
                          (U(packed.words.capacity()) + output_words) *
                              sizeof(q19_tile::Planes));
-            if (joint::apply(packed, center, joint_work)) {
-                done += 4U;
-                continue;
+            if (!joint::apply(packed, center, joint_work)) {
+                break;
             }
+            done += 4U;
+        }
+        // The first joint refusal ends this source's joint run. The exact
+        // tile receiver can continue from its retained complete packed field.
+        while (steps - done >= 4U) {
             q19_tile::Field next(0);
             const bool valid = q19_tile::four(packed, next, tile_work);
             const U bytes = U(packed.words.capacity() + next.words.capacity()) *
@@ -839,13 +843,6 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
             ++result.work.bands;
             done += 4U;
             packed = std::move(next);
-            center = -1;
-            if ((packed.width & 1U) != 0U) {
-                const unsigned middle = packed.get(packed.width / 2U);
-                require(middle <= 18U && (middle & 1U) == 0U,
-                        "invalid packed center");
-                center = int(middle / 2U);
-            }
         }
         width = packed.width;
         count = width / 2U;
