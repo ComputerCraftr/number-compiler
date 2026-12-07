@@ -186,30 +186,31 @@ struct Session {
     U rows() const { return profile.rows() + terminals.rows(); }
 };
 
-U pair_count(Session &s, U v, Budget &b) {
-    if (v <= s.profile.cap) {
-        b.tick();
-        return s.profile.pref[wheel.rank(v)][2];
+U pair_count(Session &session, U cut, Budget &budget) {
+    if (cut <= session.profile.cap) {
+        budget.tick();
+        return session.profile.pref[wheel.rank(cut)][2];
     }
     U result;
-    if (s.terminals.get(v, 2, result, b))
+    if (session.terminals.get(cut, 2, result, budget))
         return result;
-    U kr = wheel.rank(root2(v));
-    const auto &p = s.profile.pref[kr];
+    U kr = wheel.rank(root2(cut));
+    const auto &prefix = session.profile.pref[kr];
     U sum = 0;
-    b.tick(kr - 1);
-    b.s.visits += kr - 1;
-    b.s.pair_probes += kr - 1;
-    ++b.s.pairs;
-    for (U i = 2; i <= kr; ++i)
-        sum += wheel.base(v / wheel.unit(i));
-    result = 2 * sum - p[1] * p[1];
-    s.terminals.put(v, 2, result, b);
+    budget.tick(kr - 1);
+    budget.s.visits += kr - 1;
+    budget.s.pair_probes += kr - 1;
+    ++budget.s.pairs;
+    for (U rank_index = 2; rank_index <= kr; ++rank_index)
+        sum += wheel.base(cut / wheel.unit(rank_index));
+    result = 2 * sum - prefix[1] * prefix[1];
+    session.terminals.put(cut, 2, result, budget);
     return result;
 }
 
-bool zero(const V &a) {
-    return std::all_of(a.begin() + 1, a.end(), [](U v) { return !v; });
+bool zero(const V &coefficients) {
+    return std::all_of(coefficients.begin() + 1, coefficients.end(),
+                       [](U coefficient) { return !coefficient; });
 }
 
 U balanced(Session &session, U A, U B, Budget &b) {
