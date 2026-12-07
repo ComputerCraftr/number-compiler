@@ -4,7 +4,7 @@
 #include "unsigned_limbs.hpp"
 #include <Python.h>
 
-#if defined(__SIZEOF_INT128__) && PY_VERSION_HEX >= 0x030D0000
+#if PY_VERSION_HEX >= 0x030D0000
 namespace number_compiler::native {
 template <std::size_t N>
 inline Py_ssize_t read_unsigned_limbs(PyObject *value, Limbs<N> &limbs) {

@@ -1,7 +1,7 @@
 #include "antihydra_leaf.hpp"
 #include "../native_common/python_unsigned_limbs.hpp"
 #include <patchlevel.h>
-#if defined(__SIZEOF_INT128__) && PY_VERSION_HEX >= 0x030D0000
+#if PY_VERSION_HEX >= 0x030D0000
 #include <Python.h> // IWYU pragma: keep
 #if __has_include(<refcount.h>)
 #include <refcount.h>

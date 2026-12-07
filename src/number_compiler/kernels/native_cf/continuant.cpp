@@ -658,13 +658,15 @@ PyMethodDef methods[] = {
     {"fractional_batch", number_compiler::fractional_batch, METH_VARARGS,
      "Compose a bounded checkpoint-scale exact fractional guard."},
 #endif
-#if defined(__SIZEOF_INT128__) && PY_VERSION_HEX >= 0x030D0000
+#if PY_VERSION_HEX >= 0x030D0000
     {
         "antihydra_leaf",
         number_compiler::antihydra_leaf,
         METH_VARARGS,
         "Fold a bounded Antihydra return leaf with its ordered safety minimum.",
     },
+#endif
+#if defined(__SIZEOF_INT128__) && PY_VERSION_HEX >= 0x030D0000
     {
         "indexed_pair",
         indexed_pair,

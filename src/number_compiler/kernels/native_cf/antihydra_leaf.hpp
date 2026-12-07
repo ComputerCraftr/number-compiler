@@ -3,7 +3,7 @@
 
 #include <Python.h> // IWYU pragma: keep
 
-#if defined(__SIZEOF_INT128__) && PY_VERSION_HEX >= 0x030D0000
+#if PY_VERSION_HEX >= 0x030D0000
 namespace number_compiler {
 PyObject *antihydra_leaf(PyObject *self, PyObject *args);
 }

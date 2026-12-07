@@ -1,11 +1,15 @@
-#include "unsigned_limbs.hpp"
-
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <iostream>
 #include <limits>
 
+#ifdef NUMBER_COMPILER_TEST_PORTABLE_LIMBS
+#undef __SIZEOF_INT128__
+#endif
+#include "unsigned_limbs.hpp"
+
 int main() {
-#if defined(__SIZEOF_INT128__)
     using namespace number_compiler::native;
     constexpr Limb values[] = {0,
                                1,
@@ -16,19 +20,22 @@ int main() {
                                std::numeric_limits<Limb>::max()};
     for (const Limb left : values) {
         for (const Limb right : values) {
-            for (const Limb input : {Limb{0}, Limb{1}}) {
-                Limb product_carry = input;
-                const Limb product = multiply_add(left, right, product_carry);
+            for (const Limb input :
+                 {Limb{0}, Limb{1}, std::numeric_limits<Limb>::max()}) {
                 Limb sum_carry = input;
                 const Limb sum = add(left, right, sum_carry);
                 Limb borrow = input;
                 const Limb difference = subtract(left, right, borrow);
-                std::cout << left << ' ' << right << ' ' << input << ' '
-                          << product << ' ' << product_carry << ' ' << sum
-                          << ' ' << sum_carry << ' ' << difference << ' '
-                          << borrow << '\n';
+                for (const Limb inlet : values) {
+                    Limb product_carry = inlet;
+                    const Limb product =
+                        multiply_add(left, right, product_carry);
+                    std::cout << left << ' ' << right << ' ' << input << ' '
+                              << inlet << ' ' << product << ' ' << product_carry
+                              << ' ' << sum << ' ' << sum_carry << ' '
+                              << difference << ' ' << borrow << '\n';
+                }
             }
         }
     }
-#endif
 }
