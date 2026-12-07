@@ -1018,3 +1018,8 @@ session Comma_Future_Graph_Assembly in "audit/comma_future_graph_assembly" = Com
   theories
     Comma_Future_Graph_Assembly
     Comma_Future_Graph_Assembly_Smoke
+
+session Comma_Future_Indexed_Graph in "audit/comma_future_indexed_graph" = Comma_CRT_Indexed_Future_Payloads +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Future_Graph_Assembly
+  theories Comma_Future_Indexed_Graph
