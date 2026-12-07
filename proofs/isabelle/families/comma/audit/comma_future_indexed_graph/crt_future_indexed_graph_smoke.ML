@@ -1,5 +1,6 @@
-(* Exercise three checked physical-source class roots over the full single
-   indexed graph, closing only their finite dead-descendant component. *)
+(* Exercise four checked source-proposal class roots over the full single
+   indexed graph. Adjacent groups of canonical keys share the selected
+   payload table and are recombined by kernel receipt composition. *)
 structure Comma_Future_Indexed_Graph_Smoke =
 struct
   open Comma_CRT_Proposals
@@ -9,14 +10,67 @@ struct
       val ctxt = Local_Theory.target_of lthy
       val api = Comma_CRT_Indexed_Future_Payloads.require (Proof_Context.theory_of ctxt)
       val scope = Comma_Future_Indexed_Graph.make ctxt api 32 32
-      val _ = map (#issue scope) [7,8,39]
+      val _ = map (#issue scope) [7,8,39,1727]
       val keys = #keys scope ()
-      val _ = if length keys = 9 then () else error "Unexpected dead component extent"
-      val complete = #issue_group scope keys
+      val _ = if length keys = 11 andalso keys = sort int_ord keys then ()
+        else error "Unexpected or noncanonical dead component extent"
+      val expanded = #row (#row scope 1727)
+      val _ = if #key expanded = 1727 andalso #height expanded = 1 andalso
+          #terminal expanded = 6 andalso not (#live expanded) andalso
+          Comma_CRT_Indexed_Future_Payloads.Graph.slots (#children expanded) = [3645,6053]
+        then () else error "Indexed graph expansion changed the checked class 1727 row"
+      val split = length keys div 2
+      val left_keys = take split keys
+      val right_keys = drop split keys
+      val _ = if left_keys @ right_keys = keys andalso
+          length (distinct (op =) left_keys) = length left_keys andalso
+          length (distinct (op =) right_keys) = length right_keys andalso
+          List.all (fn key => not (member (op =) right_keys key)) left_keys
+        then () else error "Indexed Future key groups are not an adjacent partition"
+      val left_receipts = #issue_group scope left_keys
+      val right_receipts = #issue_group scope right_keys
+      val states_exact = Drule.infer_instantiate ctxt
+        [(("payloads",0),Thm.cterm_of ctxt (#payloads api))]
+        @{thm comma_future_indexed_graph_states}
+      val state_lhs = fst (HOLogic.dest_eq (HOLogic.dest_Trueprop (Thm.prop_of states_exact)))
+      val _ = if Envir.beta_eta_contract state_lhs aconv
+          Envir.beta_eta_contract (#states scope) then ()
+        else error "Indexed graph state theorem names another payload table"
+      val nat_setT = HOLogic.mk_setT @{typ nat}
+      fun key_set ids = HOLogic.mk_set @{typ nat} (map nat ids)
+      val scope_set = key_set keys
+      val left_set = key_set left_keys
+      val right_set = key_set right_keys
+      val set_union = Const (@{const_name sup},nat_setT --> nat_setT --> nat_setT)
+      val union_set = set_union $ left_set $ right_set
+      val subset = @{term "(\<subseteq>) :: nat set \<Rightarrow> nat set \<Rightarrow> bool"}
+      val group_partition = Goal.prove ctxt [] []
+        (HOLogic.mk_Trueprop (HOLogic.mk_eq (scope_set,union_set)))
+        (fn {context,...} => SOLVED' (SELECT_GOAL (auto_tac context)) 1)
+      val group_coverage = Goal.prove ctxt [] []
+        (HOLogic.mk_Trueprop (subset $ scope_set $ union_set))
+        (fn {context,...} => Method.insert_tac context [group_partition] 1 THEN
+          SOLVED' (SELECT_GOAL (auto_tac context)) 1)
+      fun member_fact key =
+        #label (#row scope key) RS @{thm comma_future_labeled_output_in_graph}
+      fun group_bound ids group =
+        let
+          val receipts = map member_fact ids
+          val proposition = HOLogic.mk_Trueprop (subset $ group $ #states scope)
+        in Goal.prove ctxt [] [] proposition
+          (fn {context,...} => Method.insert_tac context receipts 1 THEN
+            SOLVED' (SELECT_GOAL (auto_tac context)) 1)
+        end
+      val left_bound = group_bound left_keys left_set
+      val right_bound = group_bound right_keys right_set
+      val covered_bound = @{thm comma_future_indexed_group_scope_bound} OF
+        [states_exact,left_bound,right_bound,group_coverage]
+      val complete = @{thm comma_future_indexed_group_receipts_merge} OF
+        [group_coverage,left_receipts,right_receipts]
       val _ = if #keys scope () = keys then () else error "Dead component omitted a successor"
       val _ = if List.all (fn key => List.all (fn child => member (op =) keys child)
           (#targets scope key)) keys then () else error "Dead component is not closed"
-      val _ = if #issued scope () = 9 andalso #dead_issued scope () = 9 then ()
+      val _ = if #issued scope () = 11 andalso #dead_issued scope () = 11 then ()
         else error "Indexed Future graph did not share dead receipts"
       val closed = #close_group scope keys
       val accepted_reads = #reads scope ()
@@ -33,12 +87,20 @@ struct
       val bad = HOLogic.mk_Trueprop (HOLogic.mk_eq (#children scope $ nat 7,changed))
       val _ = rejects "swapped ordered slots" (fn () => Goal.prove ctxt [] [] bad
         (fn {context,...} => SOLVED' (simp_tac (context |> Simplifier.add_simps [#children seven])) 1))
-      val _ = writeln ("Indexed Future dead component roots=7,8,39 classes=" ^ Int.toString (length keys) ^
+      val _ = writeln ("Indexed Future dead component roots=7,8,39,1727 classes=" ^ Int.toString (length keys) ^
+        " adjacent_groups=" ^ Int.toString (length left_keys) ^ "+" ^ Int.toString (length right_keys) ^
         " issued=" ^ Int.toString accepted_issued ^ " dead=" ^ Int.toString accepted_dead ^
         " row_lookups=" ^ Int.toString accepted_reads ^
         " refused_row_lookups=" ^ Int.toString (#reads scope () - accepted_reads))
       val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
-        "indexed Future dead component" [closed,complete]
+        "indexed Future adjacent class-group coverage"
+        [#size api,states_exact,left_receipts,right_receipts,left_bound,right_bound,
+          group_partition,group_coverage,covered_bound,complete,closed]
+      val checked = [#size api,states_exact,left_receipts,right_receipts,left_bound,right_bound,
+        group_partition,group_coverage,covered_bound,complete,closed]
+      val _ = if null (Thm_Deps.all_oracles checked) andalso
+          not (Thm_Deps.has_skip_proof checked) then ()
+        else error "Indexed Future class-group coverage has an oracle or skip"
     in #2 (Local_Theory.note ((Binding.name "comma_future_indexed_dead_component",[]),
-      [closed,complete]) lthy) end
+      checked) lthy) end
 end

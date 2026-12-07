@@ -42,6 +42,30 @@ proof -
   then show ?thesis using targets[OF source] by blast
 qed
 
+lemma comma_future_indexed_group_scope_bound:
+  fixes payloads :: "comma_future_indexed_action_payload list"
+    and states scope left right :: "nat set"
+  assumes states_exact:
+      "states = {..<length payloads}"
+    and left_members: "left \<subseteq> states"
+    and right_members: "right \<subseteq> states"
+    and covered: "scope \<subseteq> left \<union> right"
+  shows "scope \<subseteq> {..<length payloads}"
+  using states_exact left_members right_members covered by blast
+
+lemma comma_future_indexed_group_receipts_merge:
+  fixes states left right scope :: "nat set"
+    and live :: "nat \<Rightarrow> bool"
+    and children :: "nat \<Rightarrow> nat option \<times> nat option"
+  assumes covered: "scope \<subseteq> left \<union> right"
+    and left_receipts: "\<And>q. q \<in> left \<Longrightarrow>
+      comma_future_local_receipt states live children q"
+    and right_receipts: "\<And>q. q \<in> right \<Longrightarrow>
+      comma_future_local_receipt states live children q"
+  shows "\<And>q. q \<in> scope \<Longrightarrow>
+    comma_future_local_receipt states live children q"
+  using covered left_receipts right_receipts by blast
+
 ML_file "crt_future_indexed_graph.ML"
 ML_file "crt_future_indexed_graph_smoke.ML"
 local_setup \<open>Comma_Future_Indexed_Graph_Smoke.issue\<close>
@@ -49,7 +73,8 @@ local_setup \<open>Comma_Future_Indexed_Graph_Smoke.issue\<close>
 ML \<open>
   val checked = @{thms comma_future_indexed_dead_component
     comma_future_indexed_graph_states comma_future_indexed_graph_live_in_range
-    comma_future_group_edges_closed};
+    comma_future_group_edges_closed comma_future_indexed_group_scope_bound
+    comma_future_indexed_group_receipts_merge};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "indexed Future dead component" checked;
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
