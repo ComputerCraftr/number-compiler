@@ -12,7 +12,7 @@ namespace rev10 {
 extern bool dispatch_test_bad_coverage;
 extern std::uint64_t dispatch_test_committed, dispatch_test_resumed;
 extern std::uint64_t dispatch_test_text_decodes, dispatch_test_fringe_buffers,
-    dispatch_test_final_encodes;
+    dispatch_test_final_encodes, dispatch_test_packed_fallbacks;
 std::array<int, 4> events{};
 void dispatch_test_event(int event) {
     ++events[static_cast<std::size_t>(event)];
@@ -39,7 +39,28 @@ static std::string literal(std::string value, int multiplier, int ticks) {
     return value;
 }
 
+template <int Multiplier> static void check_wave_receivers() {
+    for (std::size_t ticks : {0, 1, 128, 131}) {
+        std::uint64_t u = 0, a = 0, b = 0, c = 0, d = 0, e = 0, f = 0;
+        double setup = 0;
+        const auto numeric = rev10::dense::four_tick_wave_numeric<Multiplier>(
+            "1001", ticks, u, a, b, c, d, e, f, setup, false);
+        const std::array<std::uint64_t, 7> counts{u, a, b, c, d, e, f};
+        u = a = b = c = d = e = f = 0;
+        const auto text = rev10::dense::four_tick_wave<Multiplier>(
+            "1001", ticks, u, a, b, c, d, e, f, setup, false);
+        if (counts != std::array<std::uint64_t, 7>{u, a, b, c, d, e, f} ||
+            text.size() != numeric.size())
+            throw std::runtime_error("packed wave receiver changed work");
+        for (std::size_t i = 0; i < numeric.size(); ++i)
+            if (text[i] != static_cast<char>('0' + numeric[i]))
+                throw std::runtime_error("packed wave receivers differ");
+    }
+}
+
 int main() {
+    check_wave_receivers<2>();
+    check_wave_receivers<5>();
     setenv("NUMBER_COMPILER_ENABLE_REV10_DENSE", "1", 1);
     setenv("NUMBER_COMPILER_REV10_MACRO", "1", 1);
     setenv("NUMBER_COMPILER_REV10_CARTIER", "1", 1);
@@ -84,9 +105,9 @@ int main() {
                      rev10::dispatch_test_committed != completed) ||
                     (completed > 0 &&
                      rev10::dispatch_test_resumed != 256 - completed) ||
-                    (completed > 0 && rev10::dispatch_test_text_decodes != 0) ||
-                    (completed == 0 &&
-                     rev10::dispatch_test_text_decodes == 0) ||
+                    rev10::dispatch_test_text_decodes != 0 ||
+                    rev10::dispatch_test_packed_fallbacks !=
+                        (completed == 0 ? 1U : 0U) ||
                     rev10::dispatch_test_fringe_buffers !=
                         (remainder == 0 ? 0 : 1) ||
                     rev10::dispatch_test_final_encodes != 1 ||

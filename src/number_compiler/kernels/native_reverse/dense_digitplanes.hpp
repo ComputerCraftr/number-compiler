@@ -413,19 +413,19 @@ template <int Multiplier> class PeriodicFront {
 };
 
 template <int Multiplier>
-std::string four_tick_wave(const std::string &seed, std::size_t ticks,
-                           std::uint64_t &updates, std::uint64_t &front_columns,
-                           std::uint64_t &front_probes,
-                           std::uint64_t &train_columns,
-                           std::uint64_t &train_words_skipped,
-                           std::uint64_t &train_ready_lookups,
-                           std::uint64_t &front_table_bytes, double &setup_ms,
-                           bool enable_front) {
+std::vector<std::uint8_t> four_tick_wave_numeric(
+    const std::string &seed, std::size_t ticks, std::uint64_t &updates,
+    std::uint64_t &front_columns, std::uint64_t &front_probes,
+    std::uint64_t &train_columns, std::uint64_t &train_words_skipped,
+    std::uint64_t &train_ready_lookups, std::uint64_t &front_table_bytes,
+    double &setup_ms, bool enable_front) {
     const std::size_t blocks = ticks / 4;
     const std::size_t width = seed.size() + (4 * blocks);
-    std::string output(width, '0');
+    std::vector<std::uint8_t> output(width, 0);
     if (blocks == 0) {
-        std::reverse_copy(seed.begin(), seed.end(), output.begin());
+        std::transform(
+            seed.rbegin(), seed.rend(), output.begin(),
+            [](char digit) { return static_cast<std::uint8_t>(digit - '0'); });
         return output;
     }
 
@@ -471,7 +471,7 @@ std::string four_tick_wave(const std::string &seed, std::size_t ticks,
                 if (front->matches_phase(states, phase)) {
                     do {
                         output[i] =
-                            static_cast<char>('0' + front->output(phase));
+                            static_cast<std::uint8_t>(front->output(phase));
                         ++front_columns;
                         ++i;
                         phase = (phase + 1) % 5;
@@ -508,9 +508,8 @@ std::string four_tick_wave(const std::string &seed, std::size_t ticks,
                                     use_pmull);
                                 ++updates;
                             }
-                            output[i] = static_cast<char>(
-                                '0' + (blocks >= ready ? front->output(phase)
-                                                       : digit));
+                            output[i] = static_cast<std::uint8_t>(
+                                blocks >= ready ? front->output(phase) : digit);
                             if (blocks >= ready) {
                                 ++front_columns;
                                 ++train_columns;
@@ -546,7 +545,7 @@ std::string four_tick_wave(const std::string &seed, std::size_t ticks,
                                             i + 1 < width, use_pmull);
             ++updates;
         }
-        output[i] = static_cast<char>('0' + value);
+        output[i] = static_cast<std::uint8_t>(value);
         if (blocks >= i + 1 && i + 1 < width) {
             advance_uniform<Multiplier>(uniform, value);
             if ((covered % 64) != 0) {
@@ -557,6 +556,28 @@ std::string four_tick_wave(const std::string &seed, std::size_t ticks,
         ++i;
     }
     return output;
+}
+
+// Compatibility receiver for callers that consume the raw chart as text.
+// Both interfaces execute the same packed wave exactly once.
+template <int Multiplier>
+std::string four_tick_wave(const std::string &seed, std::size_t ticks,
+                           std::uint64_t &updates, std::uint64_t &front_columns,
+                           std::uint64_t &front_probes,
+                           std::uint64_t &train_columns,
+                           std::uint64_t &train_words_skipped,
+                           std::uint64_t &train_ready_lookups,
+                           std::uint64_t &front_table_bytes, double &setup_ms,
+                           bool enable_front) {
+    const auto digits = four_tick_wave_numeric<Multiplier>(
+        seed, ticks, updates, front_columns, front_probes, train_columns,
+        train_words_skipped, train_ready_lookups, front_table_bytes, setup_ms,
+        enable_front);
+    std::string text;
+    text.reserve(digits.size());
+    for (const auto digit : digits)
+        text.push_back(static_cast<char>('0' + digit));
+    return text;
 }
 } // namespace rev10::dense
 #endif

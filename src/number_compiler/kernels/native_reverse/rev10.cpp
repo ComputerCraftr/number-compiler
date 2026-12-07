@@ -34,6 +34,7 @@ bool dispatch_test_bad_coverage = false;
 std::uint64_t dispatch_test_committed = 0;
 std::uint64_t dispatch_test_resumed = 0;
 std::uint64_t dispatch_test_text_decodes = 0;
+std::uint64_t dispatch_test_packed_fallbacks = 0;
 std::uint64_t dispatch_test_fringe_buffers = 0;
 std::uint64_t dispatch_test_final_encodes = 0;
 #define REV10_DISPATCH_EVENT(event) dispatch_test_event(event)
@@ -720,31 +721,26 @@ static string dense_wave(const string &seed, int multiplier, I ticks,
     u64 peak_digit_bytes = 0;
 #ifdef NUMBER_COMPILER_REV10_DISPATCH_TEST
     dispatch_test_text_decodes = 0;
+    dispatch_test_packed_fallbacks = 0;
     dispatch_test_fringe_buffers = 0;
     dispatch_test_final_encodes = 0;
 #endif
     if (powered) {
         raw = std::move(*powered);
     } else {
-        const string fallback =
-            multiplier == 2
-                ? dense::four_tick_wave<2>(
-                      seed, physical_ticks, st.word_updates, st.front_columns,
-                      st.front_probes, st.train_columns, st.train_words_skipped,
-                      st.train_ready_lookups, front_table_bytes, st.setup_ms,
-                      enable_front)
-                : dense::four_tick_wave<5>(
-                      seed, physical_ticks, st.word_updates, st.front_columns,
-                      st.front_probes, st.train_columns, st.train_words_skipped,
-                      st.train_ready_lookups, front_table_bytes, st.setup_ms,
-                      enable_front);
-        raw.reserve(fallback.size());
-        for (char digit : fallback)
-            raw.push_back(static_cast<uint8_t>(digit - '0'));
-        peak_digit_bytes =
-            static_cast<u64>(fallback.capacity()) + raw.capacity();
+        raw = multiplier == 2
+                  ? dense::four_tick_wave_numeric<2>(
+                        seed, physical_ticks, st.word_updates, st.front_columns,
+                        st.front_probes, st.train_columns,
+                        st.train_words_skipped, st.train_ready_lookups,
+                        front_table_bytes, st.setup_ms, enable_front)
+                  : dense::four_tick_wave_numeric<5>(
+                        seed, physical_ticks, st.word_updates, st.front_columns,
+                        st.front_probes, st.train_columns,
+                        st.train_words_skipped, st.train_ready_lookups,
+                        front_table_bytes, st.setup_ms, enable_front);
 #ifdef NUMBER_COMPILER_REV10_DISPATCH_TEST
-        dispatch_test_text_decodes = fallback.size();
+        ++dispatch_test_packed_fallbacks;
 #endif
     }
     reverse(raw.begin(), raw.end());
