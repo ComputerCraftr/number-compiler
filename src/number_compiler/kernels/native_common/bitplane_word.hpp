@@ -34,11 +34,7 @@ constexpr Word reverse_bits(Word word) {
            ((word & 0x3333333333333333ULL) << 2U);
     word = ((word >> 4U) & 0x0f0f0f0f0f0f0f0fULL) |
            ((word & 0x0f0f0f0f0f0f0f0fULL) << 4U);
-    word = ((word >> 8U) & 0x00ff00ff00ff00ffULL) |
-           ((word & 0x00ff00ff00ff00ffULL) << 8U);
-    word = ((word >> 16U) & 0x0000ffff0000ffffULL) |
-           ((word & 0x0000ffff0000ffffULL) << 16U);
-    return (word >> 32U) | (word << 32U);
+    return byte_swap(word);
 }
 
 } // namespace bitplane_word

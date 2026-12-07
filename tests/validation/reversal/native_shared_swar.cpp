@@ -27,6 +27,12 @@ int main() {
     for (unsigned bit = 0; bit < 64; ++bit)
         reversed |= ((input >> bit) & 1U) << (63U - bit);
     check(bitplane_word::reverse_bits(input) == reversed);
+    // Every source bit has an independently known physical destination.
+    for (unsigned bit = 0; bit < 64; ++bit) {
+        const Word basis = Word{1} << bit;
+        check(bitplane_word::reverse_bits(basis) == (Word{1} << (63U - bit)));
+        check(bitplane_word::reverse_bits(~basis) == ~(Word{1} << (63U - bit)));
+    }
     Word swapped = 0;
     for (unsigned index = 0; index < 8; ++index)
         swapped |= ((input >> (8U * index)) & 255U) << (8U * (7U - index));
