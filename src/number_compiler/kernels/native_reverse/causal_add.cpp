@@ -630,7 +630,7 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
         auto packed = q19_tile::pack(width, state, center, tile_work);
         // A four-tick joint band adds at most four physical digits.
         while (steps - done >= 4U) {
-            const U output_words = U((packed.width + 5U) / 2U + 63U) / 64U;
+            const U output_words = U(((packed.width + 5U) / 2U) + 63U) / 64U;
             tile_work.peak_bytes =
                 std::max(tile_work.peak_bytes,
                          (U(packed.words.capacity()) + output_words) *
