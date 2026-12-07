@@ -3,7 +3,7 @@
 #ifndef PY_SSIZE_T_CLEAN
 #define PY_SSIZE_T_CLEAN
 #endif
-#include <Python.h> // IWYU pragma: keep
+#include "prime_init_bridge.h"
 #include <patchlevel.h>
 #include <pycapsule.h>
 #include <tupleobject.h>
@@ -788,5 +788,6 @@ PyModuleDef module = {PyModuleDef_HEAD_INIT,
                       nullptr,
                       nullptr};
 } // namespace
-PyMODINIT_FUNC PyInit__prime_count();
-PyMODINIT_FUNC PyInit__prime_count() { return PyModule_Create(&module); }
+extern "C" PyObject *number_compiler_prime_module_create() {
+    return PyModule_Create(&module);
+}
