@@ -710,43 +710,36 @@ def test_collatz_hensel_owner_has_no_reverse_ancestry(
 
 
 @pytest.mark.validation
-def test_structural_future_instance_avoids_legacy_checked_instance(
+def test_structural_future_proof_remains_independent_of_retired_instances(
     repository_proof_graph: _RepositoryProofGraph,
 ) -> None:
     sessions = repository_proof_graph.sessions
     assert "Comma_Fast_Kernel_Smoke" in sessions["Comma_Fast_Control"].theories
-    structural = sessions["Comma_Future_Structural_Instance"]
-    assert structural.parent == "Comma_Decade_Summary_Checked"
-    assert (
-        sessions["Comma_Decade_Summary_Checked"].parent == "Comma_Decade_Summary_Part11"
-    )
-    summary_parts = [f"Comma_Decade_Summary_Part{index:02}" for index in range(12)]
-    for part, parent in zip(
-        summary_parts, ["Comma_Decade_Summary_Kernel", *summary_parts[:-1]], strict=True
-    ):
-        assert sessions[part].parent == parent
-    assert sessions["Comma_Decade_Summary_Kernel"].parent == "Comma_Decade_Legacy_Summary"
-    assert sessions["Comma_Decade_Legacy_Summary"].parent == "Comma_Decade_Orbit"
-    assert "Comma_Fast_Control" in sessions["Comma_Decade_Legacy_Summary"].dependencies
-    assert "Comma_Structural_Legacy_Bridge" in structural.dependencies
-    assert "Comma_Decade_Summary_Checked" not in structural.dependencies
+    legacy_summary = sessions["Comma_Decade_Legacy_Summary"]
+    assert legacy_summary.parent == "Comma_Decade_Orbit"
+    assert "Comma_Fast_Control" in legacy_summary.dependencies
+    assert sessions["Comma_Decade_Summary_Kernel"].parent == legacy_summary.name
     semantic = sessions["Comma_Future_Structural_Check"]
     assert semantic.parent == "Comma_Semantic_Total_Macro"
     assert {"Comma_Future_Graph", "Comma_Semantic_Literal_Bridge"} <= set(
         semantic.dependencies
     )
-    assert "Comma_Future_Check" not in session_ancestors(sessions, semantic.name)
-    ancestors = session_ancestors(sessions, "Comma_Future_Structural_Instance")
+    ancestors = session_ancestors(sessions, semantic.name)
     assert {
+        "Comma_Future_Check",
         "Comma_Future_Structural_Instance",
-        "Comma_Future_Structural_Check",
-        "Comma_Decade_Summary_Checked",
         "Comma_Future_Rank_Data",
-    } <= ancestors
+        "Comma_Decade_Summary_Checked",
+    }.isdisjoint(ancestors)
     assert {
         "Comma_Frontier_M204_Direct_Trial",
         "Comma_Future_Checked_Instance",
+        "Comma_Future_Structural_Instance",
     }.isdisjoint(sessions)
+    assert (
+        "Comma_Structural_Legacy_Checker_Smoke"
+        in sessions["Comma_Structural_Legacy_Bridge"].theories
+    )
 
 
 @pytest.mark.validation

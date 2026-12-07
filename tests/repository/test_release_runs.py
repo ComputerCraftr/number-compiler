@@ -778,7 +778,7 @@ def test_release_proof_roots_preserve_comma_artifact_dependencies() -> None:
     )
     for optional in (
         "Comma_Decade_Summary_Checked",
-        "Comma_Future_Structural_Instance",
+        "Comma_Structural_Legacy_Bridge",
         "Comma_Bounded_Decade_Regression",
         "Comma_Bounded_Decade_Regression_Level2",
     ):

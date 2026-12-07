@@ -285,11 +285,6 @@ session Comma_Structural_Legacy_Bridge in "audit/comma_future_structural_legacy_
   theories
     Comma_Structural_Legacy_Bridge
     Comma_Structural_Legacy_Checker_Smoke
-session Comma_Future_Structural_Instance in "audit/comma_future_structural_instance" = Comma_Decade_Summary_Checked +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_Structural_Legacy_Bridge Comma_Future_Rank_Data
-  theories
-    Comma_Future_Structural_Instance
 session Comma_Run_Cycle_Data in "audit/comma_run_cycle_data" = HOL +
   options [document = false, quick_and_dirty = false]
   theories

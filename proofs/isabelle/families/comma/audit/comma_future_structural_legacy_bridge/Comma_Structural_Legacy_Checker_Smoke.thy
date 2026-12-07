@@ -5,9 +5,9 @@ theory Comma_Structural_Legacy_Checker_Smoke
 begin
 
 text \<open>
-The optional audit's existing checker is exercised on a single phase.  This
-local regression checks its bridge to the semantic future consumer, while the
-separate registered audit retains its complete coverage obligation.
+The legacy checker is exercised on a single phase.  This local regression
+checks its bridge to the semantic future consumer and validates rejection of
+foreign summary providers.
 
 A complete valid summary-provider fixture is intentionally pending until a
 source-first CRT producer supplies a closed theorem for the exact height and
@@ -16,7 +16,7 @@ run the 924-phase Future instance.
 \<close>
 
 ML_file "../comma_future_rank_data/rank_table_lookup.ML"
-ML_file "../comma_future_structural_instance/future_structural_check.ML"
+ML_file "future_structural_check.ML"
 
 local_setup \<open>fn lthy =>
   let
