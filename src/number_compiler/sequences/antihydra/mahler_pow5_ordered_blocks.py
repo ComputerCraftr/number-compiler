@@ -68,8 +68,6 @@ _MAX_ORDERED_SPATIAL_WIDTH = 64
 _SETTLED_SPATIAL_END = 8
 _SPATIAL_DIGIT_BITS = 24
 _PACKED_ORDERED_MIN_WIDTH = 18
-_ASCII_DECIMAL = bytes(range(48, 58))
-_NUMERIC_TO_ASCII = bytes.maketrans(bytes(range(10)), _ASCII_DECIMAL)
 
 # Include the immutable native bank and bounded temporary endpoint tuples.
 _PREFIX_INDEX_WORDS = (getsizeof(b"") + 32 * 17 + 7) // 8 + 32
@@ -792,7 +790,9 @@ class Pow5OrderedBlockSource(Pow5DigitReceiver):
                     ) // _SPATIAL_DIGIT_BITS
                     if width > _MAX_SPATIAL_WIDTH:
                         numeric_digits = value.to_bytes(3 * width, "big")[2::3]
-                        value = int(numeric_digits.translate(_NUMERIC_TO_ASCII))
+                        value = 0
+                        for digit in numeric_digits:
+                            value = value * 10 + digit
                         spatial_value = False
                 else:
                     width = radix_width(value, 10)

@@ -1,5 +1,6 @@
 """Independent chronological oracles for bounded ordered ×5 actions."""
 
+from collections.abc import Iterator
 from dataclasses import replace
 from fractions import Fraction
 from typing import cast
@@ -105,6 +106,53 @@ def test_spatial_width_exit_preserves_the_next_physical_row(
             assert block.coefficient_count == len(word)
             assert block.product == literal_action(word)
     assert max(widths) == 32
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_wide_spatial_fallback_keeps_partial_row_and_ordered_action(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.antihydra import (
+        mahler_pow5_ordered_blocks as ordered,
+    )
+
+    geometric = ordered._geometric_rows
+    admissions: list[tuple[int, int, int]] = []
+
+    def observe(value: int, rows: int, width: int) -> Iterator[tuple[int, int]]:
+        admissions.append((value, rows, width))
+        return geometric(value, rows, width)
+
+    monkeypatch.setattr(
+        Pow5OrderedBlockSource, "_geometric_rows", staticmethod(observe)
+    )
+    ledger = ResourceLedger(max_nodes=10_000)
+    with Pow5OrderedBlockSource(ledger, spatial=True) as source:
+        for _ in range(1, 46):
+            source.next_block(1, 40)
+        row = str(5**46)
+        assert len(row) == 33 and "0" in row
+        assert source.next_block(1, 7).product == literal_action(row[:7])
+        original_offset = object.__getattribute__(source, "_offset")
+        assert original_offset == 7
+        object.__setattr__(source, "_offset", 8)
+        with pytest.raises(ValueError, match="source.*binding changed"):
+            source.next_block(2, 50)
+        object.__setattr__(source, "_offset", original_offset)
+        next_row = str(5**47)
+        expected = row[7:] + next_row[: 50 - len(row[7:])]
+        block = source.next_block(2, 50)
+        assert block.coefficient_count == len(expected)
+        assert block.product == literal_action(expected)
+        assert block.segment(5, 17) == literal_action(expected[5:22])
+        assert tuple(value % 5 for value in block.product.entries) == tuple(
+            value % 5 for value in literal_action(expected).entries
+        )
+        assert tuple(value % 25 for value in block.product.entries) == tuple(
+            value % 25 for value in literal_action(expected).entries
+        )
+        assert admissions == [(5**46, 1, 34)]
+        assert source.next_block(1, 40).product == literal_action(next_row[24:])
     assert ledger.nodes == ledger.entries == 0
 
 
