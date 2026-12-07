@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from importlib import import_module
 from typing import Any, Never
+from unittest.mock import patch
 
 
 def literal_source(half: bytes, center: int, *, high_first: bool) -> int:
@@ -320,13 +321,14 @@ def native_punctured_owner_consumes_folded_width_action() -> None:
     os.environ["NUMBER_COMPILER_ENABLE_Q19_JOINT4"] = "1"
     ledger = ResourceLedger()
     owner = ReversePairQ19OutputOwner(ledger, (6, 9, 1), base=10)
-    namespace = vars(punctured_temporal)
-    original = namespace["native_decimal_string_transport"]
 
     def forbidden(*_args: object, **_kwargs: object) -> Never:
         raise AssertionError("numeric punctured owner reopened decimal rows")
 
-    namespace["native_decimal_string_transport"] = forbidden
+    replacement = patch.object(
+        punctured_temporal, "native_decimal_string_transport", forbidden
+    )
+    replacement.start()
     try:
         result = owner.apply_punctured_pair_block(owner.initial, steps=513)
         value = 196
@@ -339,7 +341,7 @@ def native_punctured_owner_consumes_folded_width_action() -> None:
         )
         assert ledger.counters["reverse_q19_punctured_native_decimal_ticks"] == 0
     finally:
-        namespace["native_decimal_string_transport"] = original
+        replacement.stop()
         owner.dispose()
     assert ledger.nodes == ledger.entries == 0
 
