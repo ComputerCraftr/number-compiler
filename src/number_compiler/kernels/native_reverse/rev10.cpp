@@ -624,19 +624,28 @@ static string dense_wave(const string &seed, int multiplier, I ticks,
     const char *cartier_option = std::getenv("NUMBER_COMPILER_REV10_CARTIER");
     if (!enable_front && macro_option != nullptr &&
         string_view(macro_option) == "1") {
-        if (cartier_option != nullptr && string_view(cartier_option) == "1") {
+        // Both optional receivers use the same source hint. Probe it once at
+        // the scheduling boundary; each receiver still checks its own exact
+        // source, port and resource guards before publishing an action.
+        const bool promising = dense::promising_macro_source(seed, physical_ticks);
+        if (promising && cartier_option != nullptr &&
+            string_view(cartier_option) == "1") {
             powered = multiplier == 2
                           ? dense::try_cartier_wave<2>(seed, physical_ticks,
-                                                       st.word_updates, macro)
+                                                       st.word_updates, macro,
+                                                       promising)
                           : dense::try_cartier_wave<5>(seed, physical_ticks,
-                                                       st.word_updates, macro);
+                                                       st.word_updates, macro,
+                                                       promising);
         }
-        if (!powered) {
+        if (promising && !powered) {
             powered = multiplier == 2
                           ? dense::try_macro_wave<2>(seed, physical_ticks,
-                                                     st.word_updates, macro)
+                                                     st.word_updates, macro,
+                                                     promising)
                           : dense::try_macro_wave<5>(seed, physical_ticks,
-                                                     st.word_updates, macro);
+                                                     st.word_updates, macro,
+                                                     promising);
         }
     }
     st.macro_hits = macro.hits;

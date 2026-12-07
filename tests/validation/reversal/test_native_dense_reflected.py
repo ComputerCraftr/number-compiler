@@ -233,6 +233,36 @@ def test_complete_dense_port_table_against_scalar_oracle(tmp_path: Path) -> None
     assert result.stdout.strip() == "ordered ports match independent mixed-radix oracle"
 
 
+def test_complete_action_hit_preserves_ordered_ports(tmp_path: Path) -> None:
+    import shutil
+
+    compiler = shutil.which(os.environ.get("CXX", "c++"))
+    if compiler is None:
+        pytest.skip("requires a C++20 compiler")
+    root = Path(__file__).resolve().parents[3]
+    executable = tmp_path / "rev10_action_hit"
+    subprocess.run(
+        [
+            compiler,
+            "-std=c++20",
+            "-O2",
+            "-I",
+            str(root / "src/number_compiler/kernels/native_reverse"),
+            str(Path(__file__).with_name("native_rev10_action_hit.cpp")),
+            "-o",
+            str(executable),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    result = subprocess.run(
+        [str(executable)], check=True, capture_output=True, text=True, timeout=60
+    )
+    assert result.stdout.strip() == "complete actions preserve ports and skip descendants"
+
+
 def _literal_text(value: str, multiplier: int, ticks: int) -> str:
     for _ in range(ticks):
         digits: list[str] = []
