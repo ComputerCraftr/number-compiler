@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 from pathlib import Path
 from typing import cast
@@ -12,6 +11,7 @@ from typing import cast
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
+from tests.support.native_cpp import run_cpp_control
 
 pytestmark = pytest.mark.validation
 
@@ -329,33 +329,15 @@ def _native_control(
     defines: tuple[str, ...] = (),
     linked_sources: tuple[str, ...] = (),
 ) -> str:
-    compiler = shutil.which(os.environ.get("CXX", "c++"))
-    if compiler is None:
-        pytest.skip("requires a C++20 compiler")
     source = Path(__file__).with_name(fixture)
     native = source.resolve().parents[3] / "src/number_compiler/kernels/native_reverse"
-    executable = tmp_path / source.stem
-    subprocess.run(
-        [
-            compiler,
-            "-std=c++20",
-            "-O2",
-            *(f"-D{define}" for define in defines),
-            "-I",
-            str(native),
-            str(source),
-            *(str(native / linked) for linked in linked_sources),
-            "-o",
-            str(executable),
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=60,
+    return run_cpp_control(
+        source,
+        tmp_path / source.stem,
+        includes=(native,),
+        defines=defines,
+        linked_sources=tuple(native / linked for linked in linked_sources),
     )
-    return subprocess.run(
-        [str(executable)], check=True, capture_output=True, text=True, timeout=60
-    ).stdout
 
 
 def test_complete_dense_port_table_against_scalar_oracle(tmp_path: Path) -> None:
