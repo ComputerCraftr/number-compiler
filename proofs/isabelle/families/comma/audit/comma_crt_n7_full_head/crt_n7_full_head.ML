@@ -68,8 +68,14 @@ struct
                Comma_CRT_Future_Class_Graph_Verifier.terminal (#terminal row)))))
           val _ = if Thm.prop_of exact_label aconv label_goal then ()
             else error ("Head indexed label does not match its exact payload at class " ^ Int.toString key)
-          val exact_slots = Simplifier.simplify ctxt
-            (@{thm comma_crt_n3_checked_slots} OF [#class receipt])
+          val exact_slots = #children receipt
+          val slots_goal = HOLogic.mk_Trueprop (HOLogic.mk_eq
+            (@{term "comma_future_class_children :: nat comma_future_class_row list \<Rightarrow>
+               nat \<Rightarrow> nat option \<times> nat option"} $
+               (Comma_CRT_Future_Class_Graph_Verifier.graph_rows_of $ rows) $ nat key,
+             Payloads.child_slots (#children row)))
+          val _ = if Thm.prop_of exact_slots aconv slots_goal then ()
+            else error ("Head indexed slots do not match exact ordered payload at class " ^ Int.toString key)
           val _ = if is_some (!wrong_output) then () else
             let
               val actual = Comma_CRT_Future_Class_Graph_Verifier.output_at $ rows $ nat key
