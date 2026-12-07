@@ -11,7 +11,7 @@ constexpr Word period = 39'591'935;
 Word reversed(Word value) {
     Word result = 0;
     for (int digit = 0; digit < 10; ++digit) {
-        result = 10 * result + value % 10;
+        result = (10 * result) + (value % 10);
         value /= 10;
     }
     return result;
