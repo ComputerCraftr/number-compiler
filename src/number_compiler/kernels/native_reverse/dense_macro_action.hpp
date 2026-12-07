@@ -659,9 +659,9 @@ try_macro_wave_numeric(const std::string &seed, std::size_t ticks,
     if (!blocks || !(source_promising ? *source_promising
                                       : promising_macro_source(seed, ticks)))
         return std::nullopt;
-    std::string s(seed.rbegin(), seed.rend());
-    s.resize(width, '0');
-    auto out = macro_rectangle_numeric<M>(s, blocks, updates, work);
+    std::string padded_source(seed.rbegin(), seed.rend());
+    padded_source.resize(width, '0');
+    auto out = macro_rectangle_numeric<M>(padded_source, blocks, updates, work);
     if (!out)
         ++work.refusals;
     return out;
@@ -692,13 +692,16 @@ struct Plan {
     std::vector<Entry> graphs;
 };
 constexpr std::size_t max_regions = 8;
-inline std::size_t period(std::string_view s, std::size_t i) {
+inline std::size_t period(std::string_view source, std::size_t position) {
     constexpr std::size_t probe = 64;
-    if (s.size() - i < probe)
+    if (source.size() - position < probe)
         return 0;
-    for (std::size_t p = 1; p <= cartier::max_period; ++p)
-        if (s.substr(i, probe - p) == s.substr(i + p, probe - p))
-            return p;
+    for (std::size_t candidate_period = 1;
+         candidate_period <= cartier::max_period; ++candidate_period)
+        if (source.substr(position, probe - candidate_period) ==
+            source.substr(position + candidate_period,
+                          probe - candidate_period))
+            return candidate_period;
     return 0;
 }
 
@@ -707,29 +710,31 @@ inline std::size_t period(std::string_view s, std::size_t i) {
 // support exit at a fixed i is floor((i-a)/2)+1 pairs; this is not an
 // assertion of the first actual wrong digit after an exterior can arrive.
 template <int M>
-Plan plan(std::string_view s, std::size_t ticks, MacroWork &work) {
+Plan plan(std::string_view source, std::size_t ticks, MacroWork &work) {
     Plan result;
     std::size_t previous = 0;
-    for (std::size_t i = 0; i + 64 <= s.size();) {
-        const auto p = period(s, i);
-        if (!p) {
-            i += 64;
+    for (std::size_t position = 0; position + 64 <= source.size();) {
+        const auto candidate_period = period(source, position);
+        if (!candidate_period) {
+            position += 64;
             continue;
         }
-        auto end = i + 64;
-        while (end < s.size() && s[end] == s[end - p])
+        auto end = position + 64;
+        while (end < source.size() &&
+               source[end] == source[end - candidate_period])
             ++end;
-        auto start = i;
-        while (start > previous && s[start - 1] == s[start - 1 + p])
+        auto start = position;
+        while (start > previous &&
+               source[start - 1] == source[start - 1 + candidate_period])
             --start;
-        i = end;
+        position = end;
         previous = end;
         if (end - start < ticks + 256)
             continue;
-        auto point = cartier::canonical(s.substr(start, p));
-        auto it =
-            std::find_if(result.graphs.begin(), result.graphs.end(),
-                         [&](const Entry &e) { return e.key == point.word; });
+        auto point = cartier::canonical(source.substr(start, candidate_period));
+        auto it = std::find_if(
+            result.graphs.begin(), result.graphs.end(),
+            [&](const Entry &entry) { return entry.key == point.word; });
         if (it == result.graphs.end()) {
             if (result.graphs.size() == max_regions)
                 return {};
@@ -753,14 +758,14 @@ inline std::vector<macro_detail::BandRegion>
 band(const Plan &plan, std::size_t before, std::size_t after) {
     std::vector<macro_detail::BandRegion> out;
     out.reserve(plan.regions.size());
-    for (const auto &r : plan.regions) {
-        const auto &graph = *plan.graphs[r.graph].cycle;
-        const auto target = graph.power(after / 2, r.phase);
-        out.push_back({r.begin + after,
-                       r.end,
-                       r.begin,
+    for (const auto &region : plan.regions) {
+        const auto &graph = *plan.graphs[region.graph].cycle;
+        const auto target = graph.power(after / 2, region.phase);
+        out.push_back({region.begin + after,
+                       region.end,
+                       region.begin,
                        before / 2,
-                       r.phase,
+                       region.phase,
                        &graph,
                        cartier::rotate(target.word, target.phase),
                        {},
@@ -775,16 +780,20 @@ assemble(const Plan &plan, std::size_t clock, const macro_detail::Bank<M> &bank,
     RawDigits out;
     out.reserve(width);
     const auto final = band(plan, clock, clock);
-    for (std::size_t i = 0; i < roots.size(); ++i) {
-        if (roots[i])
-            bank.append_numeric(roots[i], out);
-        if (i < final.size()) {
-            const auto &r = final[i];
-            const auto length = r.end - r.begin;
-            const auto phase = (r.begin - r.origin) % r.pointed.size();
-            for (std::size_t j = 0; j < length; ++j)
+    for (std::size_t root_index = 0; root_index < roots.size(); ++root_index) {
+        if (roots[root_index])
+            bank.append_numeric(roots[root_index], out);
+        if (root_index < final.size()) {
+            const auto &region = final[root_index];
+            const auto length = region.end - region.begin;
+            const auto phase =
+                (region.begin - region.origin) % region.pointed.size();
+            for (std::size_t digit_index = 0; digit_index < length;
+                 ++digit_index)
                 out.push_back(static_cast<std::uint8_t>(
-                    r.pointed[(phase + j) % r.pointed.size()] - '0'));
+                    region.pointed[(phase + digit_index) %
+                                   region.pointed.size()] -
+                    '0'));
         }
     }
     return out;
@@ -812,8 +821,8 @@ try_cartier_wave_numeric(const std::string &seed, std::size_t ticks,
                            : promising_macro_source(seed, ticks)))
         return std::nullopt;
     const auto width = seed.size() + ticks;
-    std::string s(seed.rbegin(), seed.rend());
-    auto plan = cartier_detail::plan<M>(s, ticks, work);
+    std::string padded_source(seed.rbegin(), seed.rend());
+    auto plan = cartier_detail::plan<M>(padded_source, ticks, work);
     // At most eight 64-state graphs, eight per-band 256-entry word maps,
     // eight small phase-port caches, plus source/publication scratch.
     // Include simultaneous committed/imported root vectors explicitly.
@@ -822,11 +831,11 @@ try_cartier_wave_numeric(const std::string &seed, std::size_t ticks,
         2 * (cartier_detail::max_regions + 1) * sizeof(macro_detail::Id);
     work.bytes = std::max(work.bytes, overhead);
     std::size_t covered = 0;
-    for (const auto &r : plan.regions)
-        covered += r.end - r.begin - ticks;
+    for (const auto &region : plan.regions)
+        covered += region.end - region.begin - ticks;
     if (covered < width / 3)
         return std::nullopt;
-    s.resize(width, '0');
+    padded_source.resize(width, '0');
     using Bank = macro_detail::Bank<M>;
     const bool pmull = has_pmull();
     auto bank = std::make_unique<Bank>(width, pmull, work, updates);
@@ -840,20 +849,22 @@ try_cartier_wave_numeric(const std::string &seed, std::size_t ticks,
         // cuts are the original periodic-run starts, and every other
         // left cut is the preceding run's fixed right endpoint.
         std::size_t cursor = 0;
-        for (const auto &r : plan.regions) {
-            roots.push_back(r.begin == cursor
-                                ? 0
-                                : bank->source(std::string_view(s).substr(
-                                      cursor, r.begin - cursor)));
-            cursor = r.end;
+        for (const auto &region : plan.regions) {
+            roots.push_back(
+                region.begin == cursor
+                    ? 0
+                    : bank->source(std::string_view(padded_source)
+                                       .substr(cursor, region.begin - cursor)));
+            cursor = region.end;
         }
-        roots.push_back(cursor == width
-                            ? 0
-                            : bank->source(std::string_view(s).substr(cursor)));
-        for (std::size_t b = 0; b < ticks / 4; b += 64) {
+        roots.push_back(
+            cursor == width
+                ? 0
+                : bank->source(std::string_view(padded_source).substr(cursor)));
+        for (std::size_t block = 0; block < ticks / 4; block += 64) {
             const auto lanes =
-                static_cast<int>(std::min<std::size_t>(64, ticks / 4 - b));
-            const auto before = 4 * b,
+                static_cast<int>(std::min<std::size_t>(64, ticks / 4 - block));
+            const auto before = 4 * block,
                        after = before + 4 * static_cast<std::size_t>(lanes);
             auto reclaim = [&] {
                 auto fresh =
@@ -874,20 +885,22 @@ try_cartier_wave_numeric(const std::string &seed, std::size_t ticks,
                 auto regions = cartier_detail::band(plan, before, before);
                 std::vector<macro_detail::Id> next;
                 next.reserve(roots.size());
-                for (std::size_t i = 0; i < roots.size(); ++i) {
-                    auto root = roots[i];
-                    if (i < regions.size()) {
+                for (std::size_t root_index = 0; root_index < roots.size();
+                     ++root_index) {
+                    auto root = roots[root_index];
+                    if (root_index < regions.size()) {
                         // The seam grows only by its newly exposed source
                         // fringe. Obtain this exact slice by orbit phase;
                         // do not build the rest of the protected interior.
                         root = bank->extend(root,
                                             bank->width(root) + after - before,
-                                            regions[i], before);
+                                            regions[root_index], before);
                     }
                     const auto inlet =
-                        i ? regions[i - 1].template outlet<M>(
-                                plan.regions[i - 1].end, lanes, work)
-                          : macro_detail::Port{};
+                        root_index
+                            ? regions[root_index - 1].template outlet<M>(
+                                  plan.regions[root_index - 1].end, lanes, work)
+                            : macro_detail::Port{};
                     next.push_back(root ? bank->apply(root, inlet, lanes).output
                                         : 0);
 #ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
@@ -901,7 +914,7 @@ try_cartier_wave_numeric(const std::string &seed, std::size_t ticks,
 #endif
                 roots = std::move(next);
             };
-            if (b && bank->pressure())
+            if (block && bank->pressure())
                 reclaim();
             try {
                 evaluate();
@@ -915,8 +928,8 @@ try_cartier_wave_numeric(const std::string &seed, std::size_t ticks,
             macro_detail::cartier_completed = completed;
 #endif
             ++work.bands;
-            for (const auto &r : plan.regions)
-                work.cartier_band_words += r.end - r.begin - after;
+            for (const auto &region : plan.regions)
+                work.cartier_band_words += region.end - region.begin - after;
         }
         auto out = cartier_detail::assemble(plan, ticks, *bank, roots, width);
         ++work.numeric_materializations;
