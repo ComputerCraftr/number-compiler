@@ -639,7 +639,7 @@ struct
                     clock_key_inclusive_ms := !clock_key_inclusive_ms + duration else ()
                 val _ = if core_scalar_request then
                     core_scalar_inclusive_ms := !core_scalar_inclusive_ms + duration else ()
-                val _ = if profiling andalso duration > 100 then Comma_Fast_Kernel.report
+                val _ = if profiling andalso duration > 100 then Comma_Proof_Profile.report
                   ("compact_endpoint_ms=" ^ LargeInt.toString duration ^
                     " request=" ^ XML.content_of
                       (YXML.parse_body (Syntax.string_of_term ctxt request))) else ()
