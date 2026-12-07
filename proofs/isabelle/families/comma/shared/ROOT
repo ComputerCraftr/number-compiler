@@ -119,6 +119,7 @@ session Comma_Decisive_Endpoint_Quotient in "arithmetic/comma_decisive_endpoint_
     Comma_Source_Continuation_DAG
 session Comma_Phase_Action_Source in "proof_checks/comma_phase_action_source" = Comma_Decade_Residual_Core +
   options [document = false, quick_and_dirty = false]
+  sessions Comma_Entry_Arithmetic
   theories
     Comma_Phase_Action_Source
 session Comma_Symbolic_Near_Source in "proof_checks/comma_symbolic_near_source" = Comma_Decisive_Endpoint_Quotient +

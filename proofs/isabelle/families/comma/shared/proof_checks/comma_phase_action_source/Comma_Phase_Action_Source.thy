@@ -1,5 +1,6 @@
 theory Comma_Phase_Action_Source
   imports Comma_Decade_Residual_Core.Comma_Decade_Residual_Core
+    Comma_Entry_Arithmetic.Comma_Entry_Arithmetic
 begin
 
 definition comma_semantic_phase_class_valid :: "nat \<Rightarrow> nat \<Rightarrow> bool" where

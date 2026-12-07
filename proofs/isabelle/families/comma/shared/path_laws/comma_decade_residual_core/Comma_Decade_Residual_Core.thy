@@ -611,33 +611,6 @@ next
   then show ?case using count by auto
 qed
 
-theorem comma_decade_checked_rank_residual:
-  assumes checked: "comma_decade_rank_check rank" and valid: "comma_decade_admitted s"
-  shows "\<exists>h tau. h\<le>rank s \<and> comma_decade_exact_summary s h tau"
-proof -
-  obtain n where finish: "comma_decade_finishes s n" and bound: "n\<le>Suc (rank s)"
-    using comma_decade_checked_rank_totality[OF checked valid] by blast
-  obtain h tau where count: "n=Suc h" and summary: "comma_decade_exact_summary s h tau"
-    using comma_decade_finishes_exact_summary[OF finish valid] by blast
-  show ?thesis using bound count summary by auto
-qed
-
-corollary comma_decade_checked_rank_B32:
-  assumes "comma_decade_rank_check rank" "comma_decade_admitted s" "rank s\<le>26"
-  shows "\<exists>h tau. h\<le>26 \<and>
-    comma_decade_block_power 5 s=Comma_Block_Stop h tau \<and>
-    comma_residual_block 32 (h,tau)=Comma_Residual_Stop h tau \<and>
-    comma_decade_exact_summary s h tau"
-proof -
-  obtain h tau where bound: "h\<le>rank s" and summary: "comma_decade_exact_summary s h tau"
-    using comma_decade_checked_rank_residual[OF assms(1,2)] by blast
-  have h: "h\<le>26" using bound assms(3) by arith
-  have stop: "comma_decade_block_run 32 s=Comma_Block_Stop h tau"
-    by (rule comma_decade_exact_summary_block_stop[OF summary assms(2)]) (use h in arith)
-  show ?thesis using h stop comma_residual_B32_totality[OF h, of tau] summary
-    by (auto simp: comma_decade_block_square_refines)
-qed
-
 ML \<open>
   val checked = @{thms comma_decade_rectangle
       comma_decade_summary_recurrence_sound_on_region comma_decade_summary_recurrence_sound
@@ -647,7 +620,6 @@ ML \<open>
       comma_residual_block_add comma_residual_block_square comma_residual_B32_totality
       comma_decade_exact_summary_block_stop comma_decade_exact_summary_block_live
       comma_decade_exact_summary_block comma_decade_finishes_exact_summary
-      comma_decade_checked_rank_residual comma_decade_checked_rank_B32
       comma_residual_classifier_sound comma_residual_classifier_B32};
   val _ = if null (Thm_Deps.all_oracles checked) andalso
       not (Thm_Deps.has_skip_proof checked)

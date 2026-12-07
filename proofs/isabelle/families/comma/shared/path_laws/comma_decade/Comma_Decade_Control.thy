@@ -425,19 +425,6 @@ proof -
     by (cases result) auto
 qed
 
-text \<open>This is a constructor-totality rank, separate from the future
-safety ranks for losing branches. The checker permits any strict decrease;
-it does not require the exact-height convention of comma_rank_witness.
-No concrete rank table or numerical bound is assumed to have passed.\<close>
-definition comma_decade_rank_check :: "(comma_decade_state \<Rightarrow> nat) \<Rightarrow> bool" where
-  "comma_decade_rank_check rank =
-    (\<forall>s. comma_decade_admitted s \<longrightarrow>
-      (case comma_decade_control s of
-        Comma_Decade_Continue q \<Rightarrow>
-          comma_decade_admitted q \<and> rank q < rank s
-      | Comma_Decade_Invalid \<Rightarrow> False
-      | _ \<Rightarrow> True))"
-
 inductive comma_decade_finishes :: "comma_decade_state \<Rightarrow> nat \<Rightarrow> bool" where
   fork: "comma_decade_control s = Comma_Decade_Fork a d \<Longrightarrow>
     comma_decade_finishes s 1"
@@ -446,46 +433,11 @@ inductive comma_decade_finishes :: "comma_decade_state \<Rightarrow> nat \<Right
 | crossing: "comma_decade_control s = Comma_Decade_Continue q \<Longrightarrow>
     comma_decade_finishes q n \<Longrightarrow> comma_decade_finishes s (Suc n)"
 
-ML \<open>comma_decade_checkpoint "comma_decade_checked_rank_totality"\<close>
-
-theorem comma_decade_checked_rank_totality:
-  assumes checked: "comma_decade_rank_check rank"
-    and valid: "comma_decade_admitted s"
-  shows "\<exists>n. comma_decade_finishes s n \<and> n \<le> Suc (rank s)"
-  using valid
-proof (induction "rank s" arbitrary: s rule: less_induct)
-  case less
-  have check: "case comma_decade_control s of
-      Comma_Decade_Continue q \<Rightarrow> comma_decade_admitted q \<and> rank q < rank s
-    | Comma_Decade_Invalid \<Rightarrow> False | _ \<Rightarrow> True"
-    using checked less.prems by (simp add: comma_decade_rank_check_def)
-  show ?case
-  proof (cases "comma_decade_control s")
-    case (Comma_Decade_Fork a d)
-    then show ?thesis using comma_decade_finishes.fork by fastforce
-  next
-    case (Comma_Decade_Landmine d)
-    then show ?thesis using comma_decade_finishes.landmine by fastforce
-  next
-    case (Comma_Decade_Continue q)
-    have q: "comma_decade_admitted q" "rank q < rank s"
-      using check Comma_Decade_Continue by simp_all
-    obtain n where finish: "comma_decade_finishes q n" and bound: "n \<le> Suc (rank q)"
-      using less.hyps[OF q(2) q(1)] by blast
-    have "comma_decade_finishes s (Suc n)"
-      by (rule comma_decade_finishes.crossing[OF Comma_Decade_Continue finish])
-    moreover have "Suc n \<le> Suc (rank s)" using bound q(2) by arith
-    ultimately show ?thesis by blast
-  next
-    case Comma_Decade_Invalid
-    then show ?thesis using check by simp
-  qed
-qed
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
     @{thms comma_round_close_admitted comma_round_close_phase_shift
       comma_round_close_phase_normalized comma_round_close_crossing_shape
-      comma_decade_control_closed comma_decade_checked_rank_totality})
+      comma_decade_control_closed})
     then () else error "Comma decade control depends on an oracle";
 \<close>
 ML \<open>comma_decade_checkpoint "complete"\<close>

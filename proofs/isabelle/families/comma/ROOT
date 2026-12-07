@@ -481,13 +481,20 @@ session Comma_CRT_Grouped_Batch_39_49 in "audit/comma_crt_grouped_batch_39_49" =
     Comma_CRT_Grouped_Rep49_Slice
     Comma_CRT_Grouped_Batch_39_49_End
 
-session Comma_CRT_Grouped_Batch_59_69 in "audit/comma_crt_grouped_batch_59_69" = Comma_CRT_Grouped_Batch_39_49 +
+(* Save each checked recurrence in its own parent heap before the receipt join. *)
+session Comma_CRT_Grouped_Rep59_Recurrence in "audit/comma_crt_grouped_rep59_recurrence" = Comma_CRT_Grouped_Batch_39_49 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Grouped_Rep59_Recurrence
+
+session Comma_CRT_Grouped_Rep69_Recurrence in "audit/comma_crt_grouped_rep69_recurrence" = Comma_CRT_Grouped_Rep59_Recurrence +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Grouped_Rep69_Recurrence
+
+session Comma_CRT_Grouped_Batch_59_69 in "audit/comma_crt_grouped_batch_59_69" = Comma_CRT_Grouped_Rep69_Recurrence +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_CRT_Grouped_Rep59_Source
     Comma_CRT_Grouped_Rep69_Source
-    Comma_CRT_Grouped_Rep59_Recurrence
-    Comma_CRT_Grouped_Rep69_Recurrence
     Comma_CRT_Grouped_Rep59_Slice
     Comma_CRT_Grouped_Rep69_Slice
     Comma_CRT_Grouped_Batch_59_69_End
