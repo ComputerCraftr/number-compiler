@@ -12,6 +12,22 @@ struct
     val ord = prod_ord Term_Ord.fast_term_ord (prod_ord Term_Ord.fast_term_ord (list_ord int_ord))
       |> (fn order => fn ((origin,target,box),(origin',target',box')) =>
           order ((origin,(target,box)),(origin',(target',box')))))
+  structure Selector_Keys = Table
+  (
+    type key = int * int * int
+    fun ord ((p,period,selector),(p',period',selector')) =
+      prod_ord int_ord (prod_ord int_ord int_ord)
+        ((p,(period,selector)),(p',(period',selector')))
+  )
+
+  structure Guard_Keys = Table
+  (
+    type key = int * int * int list * int
+    fun ord ((p,period,box,residue),(p',period',box',residue')) =
+      prod_ord int_ord (prod_ord int_ord (prod_ord (list_ord int_ord) int_ord))
+        ((p,(period,(box,residue))),(p',(period',(box',residue'))))
+  )
+
   structure Links = Theory_Data
   (
     type T = thm Link_Keys.table
@@ -125,6 +141,19 @@ struct
       fun order displacement = (case AList.lookup (op =) orders displacement of
         SOME n => n | NONE => error "Unlicensed physical Entry displacement")
       val {move,...} = Source.source ctxt prepared
+      (* These tables belong only to this check, whose context, prepared
+         arithmetic facts, source graph and typed reader atlas are fixed. *)
+      val selector_cache = Unsynchronized.ref
+        (Selector_Keys.empty: ({proof: thm, leaves: int} * (int list * int) list) Selector_Keys.table)
+      val guard_cache = Unsynchronized.ref (Guard_Keys.empty: thm Guard_Keys.table)
+      fun local_edges masks id =
+        (case #shape (get graph id) of
+          Literal residue => [(masks,snd (HOLogic.dest_number residue))]
+        | Decision (axis,edges) =>
+            maps (fn (mask,child) =>
+              let val common = Compare.overlap mask (nth masks axis)
+              in if common = 0 then [] else local_edges (Compare.select masks axis common) child end)
+              edges)
       fun require_target expected outcome =
         (case outcome of Source.Step (SOME actual,proof) =>
           if actual = expected then proof else error "Entry arm has a different physical target"
@@ -134,22 +163,52 @@ struct
           val remaining = Unsynchronized.ref 250
           fun reserve () = if !remaining > 0 then remaining := !remaining - 1
             else error "Structural Entry mux comparison budget exhausted"
-          val mux = check reserve key
-          val {proof,leaves} = Comma_CRT_Full_Selector.issue ctxt prepared graph
-            displacement (order displacement) selector
-          fun local_edges masks id =
-            (case #shape (get graph id) of
-              Literal residue => [(masks,snd (HOLogic.dest_number residue))]
-            | Decision (axis,edges) =>
-                maps (fn (mask,child) =>
-                  let val common = Compare.overlap mask (nth masks axis)
-                  in if common = 0 then [] else local_edges (Compare.select masks axis common) child end)
-                  edges)
+          val timings = Comma_Proof_Profile.make_stage_totals "crt_entry_mux"
+            ["mux", "selector", "physical", "guard", "binding", "receiving"]
+          fun timed stage operation = Comma_Proof_Profile.time_stage timings stage operation
+          val selector_issued = Unsynchronized.ref 0
+          val selector_reused = Unsynchronized.ref 0
+          val guard_issued = Unsynchronized.ref 0
+          val guard_reused = Unsynchronized.ref 0
+          fun profile message =
+            if Comma_Proof_Profile.enabled () then Comma_Proof_Profile.report (message ()) else ()
+          fun checkpoint stage =
+            profile (fn () => ("CRT Entry mux stage=" ^ stage ^
+              " position=" ^ Syntax.string_of_term ctxt (chart_term position) ^
+              " selector_issued=" ^ Int.toString (!selector_issued) ^
+              " selector_reused=" ^ Int.toString (!selector_reused) ^
+              " receiving_guard_issued=" ^ Int.toString (!guard_issued) ^
+              " receiving_guard_reused=" ^ Int.toString (!guard_reused) ^ " " ^
+              Comma_Proof_Profile.stage_profile_stats timings))
+          val licensed_order = order displacement
+          val _ = profile (fn () =>
+            "CRT Entry mux root start position=" ^ Syntax.string_of_term ctxt (chart_term position) ^
+              " displacement=" ^ Int.toString displacement ^ " order=" ^ Int.toString licensed_order ^
+              " selector=" ^ Int.toString selector)
+          val mux = timed "mux" (fn () => check reserve key)
+          val ({proof,leaves},regions) = timed "selector" (fn () =>
+            let
+              val cache_key = (displacement,licensed_order,selector)
+            in case Selector_Keys.lookup (!selector_cache) cache_key of
+              SOME result => (selector_reused := !selector_reused + 1; result)
+            | NONE =>
+                let
+                  val result = (Comma_CRT_Full_Selector.issue ctxt prepared graph
+                    displacement licensed_order selector,
+                    local_edges Comma_CRT_Full_Selector.full selector)
+                  val _ = selector_cache := Selector_Keys.update_new (cache_key,result) (!selector_cache)
+                  val _ = selector_issued := !selector_issued + 1
+                in result end
+            end)
+          val _ = profile (fn () => "CRT Entry mux selector arithmetic position=" ^
+            Syntax.string_of_term ctxt (chart_term position) ^
+            " guard_issued=" ^ Int.toString (if !selector_issued = 0 then 0 else leaves) ^
+            " guard_reused_via_selector=" ^ Int.toString (if !selector_reused = 0 then 0 else leaves))
+          val _ = checkpoint "selector_complete"
           fun target_of residue = (case AList.lookup (op =) receiving residue of
             SOME known => known | NONE => error "Checked Entry residue lacks a receiving chart")
           fun physical (masks,residue) = require_target (target_of residue) (move masks position)
-          val regions = local_edges Comma_CRT_Full_Selector.full selector
-          val physical_equations = map physical regions
+          val physical_equations = timed "physical" (fn () => map physical regions)
           val _ = if length regions = leaves then () else error "Physical Entry arm coverage changed"
           val _ = (case (regions,receiving) of ((masks,_)::_,(_,wrong)::(_,other)::_) =>
               let
@@ -160,18 +219,32 @@ struct
                 val verdict = try (require_target wrong_target) outcome
               in if is_none verdict then () else error "Accepted a mismatched physical Entry arm" end
             | _ => error "Missing distinct Entry receiver controls")
+          val _ = checkpoint "physical_complete"
           val {claims,hits,last_ports} = stats ()
           val _ = Comma_Proof_Profile.report ("CRT Entry mux checked selector arms=" ^
             Int.toString leaves ^ " local_claims=" ^ Int.toString (250 - !remaining) ^
             " shared_claims=" ^ Int.toString claims ^ " hits=" ^ Int.toString hits ^
             " last_ports=" ^ Int.toString last_ports)
-          val typed = map prove sources
+          val typed = timed "binding" (fn () => map prove sources)
+          val _ = checkpoint "binding_complete"
           fun consuming (box,residue) =
             let
-              val selected = Comma_CRT_Entry_Guard.issue ctxt prepared displacement
-                (order displacement) box residue
-              fun receive receiver = respond {mux=mux,selector=selector,origin=origin,receiver=receiver,
-                clock_selector=proof,selector_value=selected,box=box,residue=residue}
+              val selected = timed "guard" (fn () =>
+                let
+                  val cache_key = (displacement,licensed_order,box,residue)
+                in case Guard_Keys.lookup (!guard_cache) cache_key of
+                  SOME checked => (guard_reused := !guard_reused + 1; checked)
+                | NONE =>
+                    let
+                      val checked = Comma_CRT_Entry_Guard.issue ctxt prepared displacement
+                        licensed_order box residue
+                      val _ = guard_cache := Guard_Keys.update_new (cache_key,checked) (!guard_cache)
+                      val _ = guard_issued := !guard_issued + 1
+                    in checked end
+                end)
+              fun receive receiver = timed "receiving" (fn () =>
+                respond {mux=mux,selector=selector,origin=origin,receiver=receiver,
+                  clock_selector=proof,selector_value=selected,box=box,residue=residue})
               val receiver = fst (reader (target_of residue))
               val equal = receive receiver
             in (receiver,receive,((chart_term position,chart_term (target_of residue),box),equal)) end
@@ -185,9 +258,15 @@ struct
             | [] => error "Empty typed Entry query")
           val links = map #3 issued
           val receiving_equalities = map snd links
-          val _ = Comma_Proof_Profile.report ("CRT bound typed Entry ports=" ^
+          val _ = profile (fn () => "CRT bound typed Entry position=" ^
+            Syntax.string_of_term ctxt (chart_term position) ^ " ports=" ^
             Int.toString (length typed) ^ " issued=" ^ Int.toString (binding_count ()) ^
-            " authorized_receivers=" ^ Int.toString (length receiving_equalities))
+            " authorized_receivers=" ^ Int.toString (length receiving_equalities) ^
+            " selector_issued=" ^ Int.toString (!selector_issued) ^
+            " selector_reused=" ^ Int.toString (!selector_reused) ^
+            " receiving_guard_issued=" ^ Int.toString (!guard_issued) ^
+            " receiving_guard_reused=" ^ Int.toString (!guard_reused) ^ " " ^
+            Comma_Proof_Profile.stage_profile_stats timings)
         in (mux :: proof :: physical_equations @ receiving_equalities,links) end
       val (facts,links) = split_list (map verify targets)
       val table = fold Link_Keys.update_new (flat links) (Links.get thy)
