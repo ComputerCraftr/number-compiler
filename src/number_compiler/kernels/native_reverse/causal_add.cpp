@@ -282,7 +282,7 @@ struct BlockTable {
     BlockTable(const Level &lv, const Cells &cells, int height, int block,
                Budget &budget, Work &work)
         : h(height), b(block), ports(U(1) << unsigned(h)) {
-        for (int i = 0; i < b; ++i) {
+        for (int index = 0; index < b; ++index) {
             radix *= 19;
             decimal *= 10;
         }
@@ -302,39 +302,41 @@ struct BlockTable {
         } else {
             emit64.resize(count);
         }
-        std::array<int, MAX_BLOCK> s{};
+        std::array<int, MAX_BLOCK> sums{};
         std::array<I, MAX_BLOCK> pre{};
-        for (I p = 0; p < lv.nodes.size(); ++p) {
+        for (I state_index = 0; state_index < lv.nodes.size(); ++state_index) {
             for (U code = 0; code < radix; ++code) {
-                U address = (U(p) * radix) + code, z = code;
-                I q = p;
-                for (int i = 0; i < b; ++i) {
-                    s[std::size_t(i)] = int(z % 19U);
-                    z /= 19;
-                    pre[std::size_t(i)] = q;
-                    q = lv.append[q][std::size_t(s[std::size_t(i)])];
+                U address = (U(state_index) * radix) + code, remaining = code;
+                I current_state = state_index;
+                for (int index = 0; index < b; ++index) {
+                    sums[std::size_t(index)] = int(remaining % 19U);
+                    remaining /= 19;
+                    pre[std::size_t(index)] = current_state;
+                    current_state =
+                        lv.append[current_state]
+                                 [std::size_t(sums[std::size_t(index)])];
                 }
-                join[address] = q;
+                join[address] = current_state;
                 for (U right = 0; right < ports; ++right) {
-                    U r = right, sum = 0, low = 0, births = 0;
-                    for (int i = b - 1; i >= 0; --i) {
-                        Cell c =
-                            unpack_cell(cells[(((U(pre[std::size_t(i)]) * 19) +
-                                                U(s[std::size_t(i)])) *
-                                               ports) +
-                                              r]);
-                        r = U(c.left);
-                        sum = (sum * 19) + U(c.sum);
-                        low = (low * 10) + U(c.low);
-                        if (i == b - 1) {
-                            births = U(c.growth);
+                    U return_ports = right, sum = 0, low = 0, births = 0;
+                    for (int index = b - 1; index >= 0; --index) {
+                        Cell cell = unpack_cell(
+                            cells[(((U(pre[std::size_t(index)]) * 19) +
+                                    U(sums[std::size_t(index)])) *
+                                   ports) +
+                                  return_ports]);
+                        return_ports = U(cell.left);
+                        sum = (sum * 19) + U(cell.sum);
+                        low = (low * 10) + U(cell.low);
+                        if (index == b - 1) {
+                            births = U(cell.growth);
                         } else {
-                            require(births == U(c.growth),
+                            require(births == U(cell.growth),
                                     "inconsistent compiled birth count");
                         }
                     }
                     // Fixed-word endpoint and separator, not a history of rows.
-                    U value = r | (births << unsigned(h)) |
+                    U value = return_ports | (births << unsigned(h)) |
                               (sum << (unsigned(h) + growth_bits)) |
                               (low << low_shift);
                     if (compact) {
@@ -350,33 +352,34 @@ struct BlockTable {
     int run(std::vector<I> &state, std::vector<I> &low,
             std::vector<U> &addresses, Work &work, bool emit_digits) const {
         addresses.resize(state.size());
-        I q = 0;
-        for (std::size_t i = 0; i < state.size(); ++i) {
-            U index = (U(q) * radix) + state[i];
-            addresses[i] = index;
-            q = join[index];
+        I current_state = 0;
+        for (std::size_t index = 0; index < state.size(); ++index) {
+            U address = (U(current_state) * radix) + state[index];
+            addresses[index] = address;
+            current_state = join[address];
         }
-        U r = 0;
+        U return_ports = 0;
         int birth = -1;
         if (emit_digits) {
             low.resize(state.size());
         }
-        for (std::size_t i = state.size(); i-- > 0;) {
-            U address = (addresses[i] * ports) + r;
+        for (std::size_t index = state.size(); index-- > 0;) {
+            U address = (addresses[index] * ports) + return_ports;
             U value = compact ? emit32[address] : emit64[address];
-            r = value & (ports - 1);
+            return_ports = value & (ports - 1);
             int growth = int((value >> unsigned(h)) & growth_mask);
             if (birth == -1) {
                 birth = growth;
             } else {
                 require(birth == growth, "inconsistent physical birth count");
             }
-            state[i] = I((value >> (unsigned(h) + growth_bits)) & sum_mask);
+            state[index] = I((value >> (unsigned(h) + growth_bits)) & sum_mask);
             if (emit_digits) {
-                low[i] = I(value >> low_shift);
+                low[index] = I(value >> low_shift);
             }
         }
-        require(std::popcount(r) == birth, "outer birth port mismatch");
+        require(std::popcount(return_ports) == birth,
+                "outer birth port mismatch");
         work.joins += state.size();
         work.pulls += state.size();
         ++work.bands;
@@ -410,16 +413,16 @@ struct PairJoinBank {
             std::vector<I> representatives;
             representatives.reserve(rows.size());
             row_ids.reserve(rows.size());
-            for (I q = 0; q < rows.size(); ++q) {
+            for (I state_index = 0; state_index < rows.size(); ++state_index) {
                 I ordinal = 0;
                 for (; ordinal < representatives.size(); ++ordinal) {
                     ++work.join_bank_row_compares;
-                    if (rows[q] == rows[representatives[ordinal]]) {
+                    if (rows[state_index] == rows[representatives[ordinal]]) {
                         break;
                     }
                 }
                 if (ordinal == representatives.size()) {
-                    representatives.push_back(q);
+                    representatives.push_back(state_index);
                 }
                 row_ids.push_back(ordinal);
             }
@@ -458,51 +461,51 @@ Hinge run_folded(const Level &level, const Cells &cells, unsigned height,
                  const std::vector<I> &row_ids,
                  unsigned *width_clock = nullptr) {
     addresses.resize(state.size());
-    I q = 0;
-    std::size_t i = 0;
+    I current_state = 0;
+    std::size_t index = 0;
     I row = joins.empty() ? 0U : row_ids[0];
-    while (!joins.empty() && i + 1U < state.size()) {
-        const I first = state[i], second = state[i + 1U];
+    while (!joins.empty() && index + 1U < state.size()) {
+        const I first = state[index], second = state[index + 1U];
         const U key =
             (U(row) * PairJoinBank::sum_pairs) + (U(first) * 19U) + second;
         ++work.join_bank_probes;
         I value = joins[key];
         if (value == 0U) {
             ++work.join_bank_builds;
-            const I middle = level.append[q][first];
+            const I middle = level.append[current_state][first];
             const I end = level.append[middle][second];
             value = pack_pair_join({middle, end, row_ids[end]});
             joins[key] = value;
         }
         const PairJoinResponse response = unpack_pair_join(value);
-        addresses[i] = (U(q) * 19U) + first;
-        addresses[i + 1U] = (U(response.middle) * 19U) + second;
-        q = response.end;
+        addresses[index] = (U(current_state) * 19U) + first;
+        addresses[index + 1U] = (U(response.middle) * 19U) + second;
+        current_state = response.end;
         row = response.row;
-        i += 2;
+        index += 2;
     }
-    for (; i < state.size(); ++i) {
-        addresses[i] = (U(q) * 19U) + state[i];
-        q = level.append[q][state[i]];
+    for (; index < state.size(); ++index) {
+        addresses[index] = (U(current_state) * 19U) + state[index];
+        current_state = level.append[current_state][state[index]];
     }
     work.joins += state.size();
-    const Hinge result = hinges[(U(q) * 11) + U(center + 1)];
-    U r = result.ports;
+    const Hinge result = hinges[(U(current_state) * 11) + U(center + 1)];
+    U return_ports = result.ports;
     const U ports = U(1) << height;
     for (std::size_t column = state.size(); column-- > 0;) {
         const Cell response =
-            unpack_cell(cells[(addresses[column] * ports) + r]);
-        r = U(response.left);
+            unpack_cell(cells[(addresses[column] * ports) + return_ports]);
+        return_ports = U(response.left);
         require(unsigned(response.growth) == result.births,
                 "inconsistent folded birth count");
         state[column] = I(response.sum);
     }
-    require(unsigned(std::popcount(r)) == result.births,
+    require(unsigned(std::popcount(return_ports)) == result.births,
             "outer birth port mismatch");
     // compile_cells places the first chronological carry in bit zero. At the
     // physical outer boundary those carry bits are the ordered width births.
     if (width_clock != nullptr) {
-        *width_clock = unsigned(r);
+        *width_clock = unsigned(return_ports);
     }
     work.pulls += state.size();
     ++work.bands;
