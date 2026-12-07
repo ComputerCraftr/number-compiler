@@ -256,43 +256,44 @@ lemma comma_finite_N_initial_step:
     Comma_Next (Comma_Entry 2 0 91)"
   by (simp add: comma_finite_step_def Let_def)
 
-lemma comma_finite_first_winning_suffix_92:
-  "comma_finite_run 92 10 (Comma_Entry 2 0 91) =
-    Some (Comma_Fork_At 7 2)"
-  using comma_finite_trace_ok_sound[OF comma_first_winning_trace_checked]
-    comma_first_winning_trace_length comma_first_winning_trace_head
-  by simp
+definition comma_first_winning_complete_trace :: "comma_finite_position list" where
+  "comma_first_winning_complete_trace =
+    comma_finite_initial (Comma_N,2,10) # comma_first_winning_trace"
 
-lemma comma_finite_first_winning_macro_93:
-  "comma_finite_macro 93 (Comma_N, 2, 10) =
-    Some (Comma_Fork_At 7 2)"
-proof -
-  have first: "comma_finite_run 93 10 (Comma_Near 1 0 1) =
-      comma_finite_run 92 10 (Comma_Entry 2 0 91)"
-    using comma_finite_N_initial_step
-    by (subst comma_finite_run_nat) simp
-  show ?thesis
-    using first comma_finite_first_winning_suffix_92
-    by (simp add: comma_finite_macro_def comma_finite_initial_def
-      comma_boundary_valid_def)
-qed
+lemma comma_first_winning_complete_trace_length:
+  "length comma_first_winning_complete_trace = 93"
+  by (simp add: comma_first_winning_complete_trace_def comma_first_winning_trace_length)
 
-lemma comma_finite_first_winning_macro:
-  "comma_finite_macro 4096 (Comma_N, 2, 10) =
-    Some (Comma_Fork_At 7 2)"
+lemma comma_first_winning_complete_trace_checked:
+  "comma_finite_trace_ok 10 comma_first_winning_complete_trace
+    (Comma_Fork_At 7 2)"
 proof -
-  have base: "comma_finite_run 93 10 (Comma_Near 1 0 1) =
-    Some (Comma_Fork_At 7 2)"
-    using comma_finite_first_winning_macro_93
-    by (simp add: comma_finite_macro_def comma_finite_initial_def
-      comma_boundary_valid_def)
-  have more: "comma_finite_run (93 + 4003) 10
-    (Comma_Near 1 0 1) = Some (Comma_Fork_At 7 2)"
-    using comma_finite_run_more[OF base] .
+  have nonempty: "comma_first_winning_trace \<noteq> []"
+    using comma_first_winning_trace_length by auto
+  have decomposition:
+    "hd comma_first_winning_trace # tl comma_first_winning_trace =
+      comma_first_winning_trace"
+    by (rule hd_Cons_tl[OF nonempty])
+  have suffix:
+    "comma_first_winning_trace =
+      Comma_Entry 2 0 91 # tl comma_first_winning_trace"
+    using decomposition[symmetric] by (simp only: comma_first_winning_trace_head)
+  have initial:
+    "comma_finite_initial (Comma_N,2,10) = Comma_Near 1 0 1"
+    by (simp add: comma_finite_initial_def)
+  have first:
+    "comma_finite_step 10 (comma_finite_initial (Comma_N,2,10)) =
+      Comma_Next (Comma_Entry 2 0 91)"
+    unfolding initial by (rule comma_finite_N_initial_step)
+  have checked:
+    "comma_finite_trace_ok 10 (Comma_Entry 2 0 91 # tl comma_first_winning_trace)
+      (Comma_Fork_At 7 2)"
+    by (subst suffix[symmetric]) (rule comma_first_winning_trace_checked)
   show ?thesis
-    using more
-    by (simp add: comma_finite_macro_def comma_finite_initial_def
-      comma_boundary_valid_def)
+    unfolding comma_first_winning_complete_trace_def
+    apply (subst suffix)
+    apply (subst comma_finite_trace_ok.simps(3))
+    using first checked by blast
 qed
 
 lemma comma_finite_first_edge_has_unit_weight:
@@ -312,11 +313,12 @@ ML \<open>
       comma_first_trace_chunk_8 comma_first_trace_chunk_9
       comma_first_trace_chunk_10 comma_first_trace_chunk_11
       comma_first_winning_trace_checked comma_finite_N_initial_step
-      comma_finite_first_winning_suffix_92
-      comma_finite_first_winning_macro_93
-      comma_finite_first_winning_macro
+      comma_first_winning_complete_trace_length
+      comma_first_winning_complete_trace_checked
       comma_finite_first_edge_has_unit_weight})
     then () else error "Comma trace-regression proof depends on an oracle";
+  val _ = if Thm_Deps.has_skip_proof @{thms comma_first_winning_complete_trace_checked}
+    then error "Skipped proof in complete source trace" else ();
 \<close>
 
 end
