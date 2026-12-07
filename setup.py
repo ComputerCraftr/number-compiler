@@ -8,14 +8,19 @@ from setuptools.command.build_ext import build_ext
 source = "src/number_compiler/kernels/native_reverse/"
 shared_hash = "src/number_compiler/kernels/native_common/hash_mix.hpp"
 shared_word = "src/number_compiler/kernels/native_common/bitplane_word.hpp"
-cxx_standard = "-std=c++20"
+native_config = run_path("src/number_compiler/kernels/_native_build.py")
+cxx_standard = native_config["CXX_STANDARD"]
+
+
 class NativeBuildExt(build_ext):
     """Set C++ language flags on the C++ driver, leaving C sources in C mode."""
 
     def build_extensions(self) -> None:
         compiler = self.compiler
         if compiler.compiler_type != "unix" or not hasattr(compiler, "compiler_so_cxx"):
-            raise RuntimeError("native extensions require a separate C++ compiler driver")
+            raise RuntimeError(
+                "native extensions require a separate C++ compiler driver"
+            )
         compiler.set_executable(
             "compiler_so_cxx", [*compiler.compiler_so_cxx, cxx_standard]
         )
@@ -23,9 +28,7 @@ class NativeBuildExt(build_ext):
 
 
 extensions: list[Extension] = []
-requested = run_path("src/number_compiler/kernels/_native_build.py")[
-    "requested_extensions"
-]()
+requested = native_config["requested_extensions"]()
 
 if "_reflected_multiply" in requested:
     extensions.append(
