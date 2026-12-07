@@ -85,7 +85,7 @@ session Comma_Fast_Control in "arithmetic/comma_fast_control" = Comma_Closed_Nea
     Comma_Sector_Alphabet
     Comma_Fast_Kernel
     Comma_Fast_Kernel_Smoke
-session Comma_Decade_Helix in "path_laws/comma_decade_helix" = Comma_Fast_Control +
+session Comma_Decade_Helix in "path_laws/comma_decade_helix" = Comma_Decade_Totality +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_Decade_Helix

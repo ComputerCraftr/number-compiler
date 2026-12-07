@@ -1,5 +1,5 @@
 theory Comma_Decade_Helix
-  imports Comma_Fast_Control.Comma_Fast_Control
+  imports Comma_Decade_Totality.Comma_Decade_Control
 begin
 
 text \<open>The phase is a chart coordinate, not an absolute exponent or a
@@ -50,8 +50,8 @@ proof -
     "\<And>a d. comma_finite_step (r mod 924) t=Comma_Fork a d \<Longrightarrow> d=0"
     "\<And>d. comma_finite_step (r mod 924) t=Comma_Landmine d \<Longrightarrow> d=0"
     using delta
-    by (cases t; auto simp: comma_fast_step_correct[symmetric] Let_def
-      split: if_splits)+
+    by (cases t; auto simp: comma_finite_step_def comma_weighted_step_def
+      comma_weighted_step_with_headroom_def Let_def split: if_splits)+
   have terminal: "case event of
        Comma_Round_Fork a d \<Rightarrow> d=0
      | Comma_Round_Landmine d \<Rightarrow> d=0
@@ -87,35 +87,9 @@ proof -
   qed
 qed
 
-theorem comma_fast_decade_continue_helix:
-  assumes valid: "comma_decade_admitted (Comma_Decade r x)"
-    and step: "comma_fast_decade_control (Comma_Decade r x)=
-      Comma_Decade_Continue (Comma_Decade r' x')"
-  shows "r'=(r+1) mod 924" "x'\<le>90"
-proof -
-  have control: "comma_decade_control (Comma_Decade r x)=
-      Comma_Decade_Continue (Comma_Decade r' x')"
-    using step by (simp only: comma_fast_decade_control_correct[OF valid])
-  show "r'=(r+1) mod 924" "x'\<le>90"
-    by (rule comma_decade_continue_helix[OF valid control])+
-qed
-
-theorem comma_fast_decade_terminal_delta:
-  assumes valid: "comma_decade_admitted (Comma_Decade r x)"
-  shows "comma_fast_decade_control (Comma_Decade r x)=Comma_Decade_Fork a d \<Longrightarrow> d=0"
-    "comma_fast_decade_control (Comma_Decade r x)=Comma_Decade_Landmine d \<Longrightarrow> d=0"
-proof -
-  show "comma_fast_decade_control (Comma_Decade r x)=Comma_Decade_Fork a d \<Longrightarrow> d=0"
-    unfolding comma_fast_decade_control_correct[OF valid]
-    by (rule comma_decade_terminal_delta(1)[OF valid])
-  show "comma_fast_decade_control (Comma_Decade r x)=Comma_Decade_Landmine d \<Longrightarrow> d=0"
-    unfolding comma_fast_decade_control_correct[OF valid]
-    by (rule comma_decade_terminal_delta(2)[OF valid])
-qed
-
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
-    @{thms comma_fast_decade_continue_helix comma_fast_decade_terminal_delta})
+    @{thms comma_decade_continue_helix comma_decade_terminal_delta})
     then () else error "Decade helix depends on an oracle";
 \<close>
 end

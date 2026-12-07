@@ -57,6 +57,19 @@ def test_local_induction_does_not_require_global_rank_or_summary_instances(
 
 
 @pytest.mark.validation
+def test_decade_helix_uses_direct_physical_control(
+    repository_proof_graph: RepositoryProofGraph,
+) -> None:
+    sessions = repository_proof_graph.sessions
+    ancestors = session_ancestors(sessions, "Comma_Decade_Helix")
+    assert "Comma_Decade_Totality" in ancestors
+    assert "Comma_Fast_Control" not in ancestors
+    imports = repository_proof_graph.theory_imports["Comma_Decade_Helix"]
+    assert "Comma_Decade_Totality.Comma_Decade_Control" in imports
+    assert all("Comma_Fast_Control" not in name for name in imports)
+
+
+@pytest.mark.validation
 def test_retired_rank_certificate_is_not_in_cylinder(
     repository_proof_graph: RepositoryProofGraph,
 ) -> None:
