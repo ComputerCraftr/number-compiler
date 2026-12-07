@@ -23,27 +23,27 @@ using Byte = std::uint8_t;
 using Word = std::vector<Byte>;
 constexpr int MAX_HEIGHT = 7;
 constexpr int MAX_BLOCK = 4;
-void require(bool v, const char *message) {
-    if (!v) {
+void require(bool condition, const char *message) {
+    if (!condition) {
         throw std::runtime_error(message);
     }
 }
 using phase::carry;
-U checked_product(U a, U b) {
-    require((a == 0U) || b <= std::numeric_limits<U>::max() / a,
+U checked_product(U left, U right) {
+    require((left == 0U) || right <= std::numeric_limits<U>::max() / left,
             "table size overflow");
-    return a * b;
+    return left * right;
 }
 struct Budget {
     U cap, held = 0, peak = 0;
-    void take(U n) {
-        require(n <= cap - held, "causal quotient table budget exceeded");
-        held += n;
+    void take(U amount) {
+        require(amount <= cap - held, "causal quotient table budget exceeded");
+        held += amount;
         peak = std::max(peak, held);
     }
-    void release(U n) {
-        require(n <= held, "table budget underflow");
-        held -= n;
+    void release(U amount) {
+        require(amount <= held, "table budget underflow");
+        held -= amount;
     }
 };
 using Row = std::array<I, 19>;
@@ -52,17 +52,17 @@ struct Level {
     std::vector<Row> append;
     unsigned shift = 5;
     U mask = 31;
-    U edge(I id, int b) const {
-        return (nodes[id] >> (shift * unsigned(b))) & mask;
+    U edge(I id, int branch) const {
+        return (nodes[id] >> (shift * unsigned(branch))) & mask;
     }
 };
 // Canonical residual response: output/child for both current return bits.
 // Build the universal automaton before the source strip is traversed.
-std::vector<Level> compile_levels(int h, Budget &budget, Work &work) {
+std::vector<Level> compile_levels(int height, Budget &budget, Work &work) {
     std::vector<Level> levels(1);
     levels[0].nodes = {0};
     levels[0].append = {Row{}};
-    for (int d = 1; d <= h; ++d) {
+    for (int depth = 1; depth <= height; ++depth) {
         const auto &prev = levels.back();
         Level current;
         current.shift = unsigned(5 + std::bit_width(U(prev.nodes.size() - 1)));
@@ -89,24 +89,29 @@ std::vector<Level> compile_levels(int h, Budget &budget, Work &work) {
         // Empty exterior prefix: forward inlet zero, birth=return bit,
         // shifted digit is 1 on birth. No physical row is constructed.
         intern(U(4) << current.shift);
-        for (I p = 0; p < current.nodes.size(); ++p) {
-            U key = current.nodes[p];
+        for (I node_index = 0; node_index < current.nodes.size();
+             ++node_index) {
+            U key = current.nodes[node_index];
             Row row{};
-            for (int s = 0; s < 19; ++s) {
+            for (int pair_sum = 0; pair_sum < 19; ++pair_sum) {
                 U result = 0;
-                for (int b = 0; b < 2; ++b) {
-                    U old = (key >> (current.shift * unsigned(carry(s, b)))) &
+                for (int branch = 0; branch < 2; ++branch) {
+                    U old = (key >> (current.shift *
+                                     unsigned(carry(pair_sum, branch)))) &
                             current.mask;
-                    int output = int(old & 31U), a = output % 2,
+                    int output = int(old & 31U), reverse_carry = output % 2,
                         high = output / 2;
-                    int y = phase::digit(s, b), low = phase::digit(s, a);
-                    int successor = low + ((high != 0) ? high - 1 : y);
+                    int forward_digit = phase::digit(pair_sum, branch),
+                        low = phase::digit(pair_sum, reverse_carry);
+                    int successor =
+                        low + ((high != 0) ? high - 1 : forward_digit);
                     I child = prev.append[old >> 5U][std::size_t(successor)];
-                    int symbol = carry(s, a) + (2 * ((high != 0) ? 1 + y : 0));
+                    int symbol = carry(pair_sum, reverse_carry) +
+                                 (2 * ((high != 0) ? 1 + forward_digit : 0));
                     result |= ((U(child) * 32) + U(symbol))
-                              << (current.shift * unsigned(b));
+                              << (current.shift * unsigned(branch));
                 }
-                row[std::size_t(s)] = intern(result);
+                row[std::size_t(pair_sum)] = intern(result);
                 ++work.transition_cells;
             }
             current.append.push_back(row);
@@ -120,16 +125,16 @@ std::vector<Level> compile_levels(int h, Budget &budget, Work &work) {
 struct Cell {
     int sum, low, left, growth;
 };
-I pack_cell(Cell c) {
-    return I(c.sum) | (I(c.low) << 5U) | (I(c.left) << 9U) |
-           (I(c.growth) << 17U);
+I pack_cell(Cell cell) {
+    return I(cell.sum) | (I(cell.low) << 5U) | (I(cell.left) << 9U) |
+           (I(cell.growth) << 17U);
 }
-Cell unpack_cell(I v) {
+Cell unpack_cell(I packed) {
     return {
-        int(v & 31U),
-        int((v >> 5U) & 15U),
-        int((v >> 9U) & 255U),
-        int(v >> 17U),
+        int(packed & 31U),
+        int((packed >> 5U) & 15U),
+        int((packed >> 9U) & 255U),
+        int(packed >> 17U),
     };
 }
 using Cells = std::vector<I>;
@@ -139,31 +144,39 @@ using Cells = std::vector<I>;
 std::vector<Cells> compile_cells(const std::vector<Level> &levels,
                                  Budget &budget, Work &work) {
     std::vector<Cells> all(1);
-    for (int h = 1; h < int(levels.size()); ++h) {
-        U ports = U(1) << unsigned(h);
+    for (int height = 1; height < int(levels.size()); ++height) {
+        U ports = U(1) << unsigned(height);
         U size = checked_product(
-            checked_product(levels[std::size_t(h)].nodes.size(), 19), ports);
+            checked_product(levels[std::size_t(height)].nodes.size(), 19),
+            ports);
         budget.take(checked_product(size, sizeof(I)));
         Cells cells(size);
-        for (I p = 0; p < levels[std::size_t(h)].nodes.size(); ++p) {
-            for (int s = 0; s < 19; ++s) {
-                for (U r = 0; r < ports; ++r) {
-                    int b = int(r & 1U), left = carry(s, b);
-                    U edge = levels[std::size_t(h)].edge(p, left);
-                    int a = int(edge & 1U), high = int((edge & 31U) >> 1U);
-                    int low = phase::digit(s, a),
-                        next =
-                            low + ((high != 0) ? high - 1 : phase::digit(s, b));
-                    Cell c = {next, low, left, int(high != 0)};
-                    if (h > 1) {
+        for (I node_index = 0;
+             node_index < levels[std::size_t(height)].nodes.size();
+             ++node_index) {
+            for (int pair_sum = 0; pair_sum < 19; ++pair_sum) {
+                for (U inlet_bits = 0; inlet_bits < ports; ++inlet_bits) {
+                    int branch = int(inlet_bits & 1U),
+                        left = carry(pair_sum, branch);
+                    U edge = levels[std::size_t(height)].edge(node_index, left);
+                    int reverse_carry = int(edge & 1U),
+                        high = int((edge & 31U) >> 1U);
+                    int low = phase::digit(pair_sum, reverse_carry),
+                        next = low + ((high != 0)
+                                          ? high - 1
+                                          : phase::digit(pair_sum, branch));
+                    Cell cell = {next, low, left, int(high != 0)};
+                    if (height > 1) {
                         U addr =
                             ((((edge >> 5U) * 19) + U(next)) * (ports >> 1U)) +
-                            (r >> 1U);
-                        c = unpack_cell(all[std::size_t(h - 1)][addr]);
-                        c.left = int((unsigned(c.left) << 1U) | unsigned(left));
-                        c.growth += int(high != 0);
+                            (inlet_bits >> 1U);
+                        cell = unpack_cell(all[std::size_t(height - 1)][addr]);
+                        cell.left =
+                            int((unsigned(cell.left) << 1U) | unsigned(left));
+                        cell.growth += int(high != 0);
                     }
-                    cells[(((U(p) * 19) + U(s)) * ports) + r] = pack_cell(c);
+                    cells[(((U(node_index) * 19) + U(pair_sum)) * ports) +
+                          inlet_bits] = pack_cell(cell);
                     ++work.endpoint_cells;
                 }
             }
@@ -179,9 +192,9 @@ struct Hinge {
     unsigned ports = 0, births = 0;
 };
 using Hinges = std::vector<Hinge>;
-U decimal_power(unsigned n) {
+U decimal_power(unsigned exponent) {
     U result = 1;
-    while (n-- != 0U) {
+    while (exponent-- != 0U) {
         result *= 10;
     }
     return result;
