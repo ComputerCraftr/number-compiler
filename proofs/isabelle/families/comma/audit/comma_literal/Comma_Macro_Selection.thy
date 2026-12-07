@@ -322,12 +322,12 @@ proof -
     show "first - 1 < length rows"
       "prefixes ! (first - 1) < j"
       "j \<le> prefixes ! first"
-    using comma_indexed_trace_point_selection(3-6)
+    using comma_indexed_trace_point_selection(2-5)
       [OF trace positive below']
       by (simp_all add: prefixes_def first_def)
   qed
   have first_positive: "1 \<le> first"
-    using comma_indexed_trace_point_selection(3,8)
+    using comma_indexed_trace_point_selection(2,7)
       [OF trace positive below']
     by (simp add: prefixes_def first_def)
   have prefix_bound: "first - 1 \<le> length rows"
@@ -471,6 +471,8 @@ ML \<open>
       comma_refined_indexed_trace_terminal_path
       comma_indexed_trace_whole_macro_point})
     then () else error "Comma macro selection depends on an oracle";
+  val _ = if Thm_Deps.has_skip_proof @{thms comma_indexed_trace_whole_macro_point}
+    then error "Skipped proof in ordered literal point selection" else ();
 \<close>
 
 end

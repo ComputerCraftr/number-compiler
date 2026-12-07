@@ -106,105 +106,6 @@ next
   qed
 qed
 
-lemma comma_indexed_trace_weighted_run:
-  assumes trace: "comma_indexed_trace p position rows outcome terminal"
-  shows "comma_finite_weighted_run (Suc (length rows)) p position =
-    Some (outcome, sum_list (map fst rows), terminal)"
-  using trace
-proof (induction rule: comma_indexed_trace.induct)
-  case (fork p position a delta)
-  then show ?case by (simp del: comma_weighted_step_def)
-next
-  case (landmine p position delta)
-  then show ?case by (simp del: comma_weighted_step_def)
-next
-  case (advance p position successor weight rows outcome terminal)
-  then show ?case by (simp del: comma_weighted_step_def)
-qed
-
-text \<open>Conversely, a successful canonical weighted run produces its
-own indexed trace.  This extracts the existing constructor transitions;
-it does not posit a supplied event word or an independent evaluator.\<close>
-
-lemma comma_weighted_run_indexed_trace:
-  assumes run: "comma_finite_weighted_run fuel p position =
-    Some (outcome,weight,terminal)"
-  shows "\<exists>rows. comma_indexed_trace p position rows outcome terminal
-    \<and> sum_list (map fst rows) = weight"
-  using run
-proof (induction fuel arbitrary: position outcome weight terminal)
-  case 0
-  then show ?case by simp
-next
-  case (Suc fuel)
-  show ?case
-  proof (cases "comma_weighted_step (p mod 924) position")
-    case (Comma_WNext successor local_weight)
-    then obtain tail_weight where tail:
-      "comma_finite_weighted_run fuel p successor =
-        Some (outcome,tail_weight,terminal)"
-      using Suc.prems
-      by (cases "comma_finite_weighted_run fuel p successor")
-        (auto simp del: comma_weighted_step_def split: prod.splits)
-    obtain rows where rows:
-      "comma_indexed_trace p successor rows outcome terminal"
-      "sum_list (map fst rows) = tail_weight"
-      using Suc.IH[OF tail] by blast
-    have trace: "comma_indexed_trace p position
-      ((comma_chart_weight_value p local_weight,
-        int (comma_chart_value p successor) -
-          int (comma_chart_value p position)) # rows)
-      outcome terminal"
-      using comma_indexed_trace.advance[OF Comma_WNext rows(1)] .
-    have "weight = comma_chart_weight_value p local_weight + tail_weight"
-      using Suc.prems Comma_WNext tail
-      by (simp del: comma_weighted_step_def)
-    then show ?thesis using trace rows(2) by auto
-  next
-    case (Comma_WFork stop a delta)
-    have stop: "stop = position"
-      using comma_weighted_terminal_is_source Comma_WFork by blast
-    have result_fields: "outcome = Comma_Fork_At a delta"
-      "weight = 0" "terminal = position"
-      using Suc.prems Comma_WFork stop
-      by (simp_all del: comma_weighted_step_def)
-    have "comma_indexed_trace p position []
-      (Comma_Fork_At a delta) position"
-      using comma_indexed_trace.fork[OF Comma_WFork[unfolded stop]] .
-    then show ?thesis using result_fields by auto
-  next
-    case (Comma_WLandmine stop delta)
-    have stop: "stop = position"
-      using comma_weighted_terminal_is_source Comma_WLandmine by blast
-    have result_fields: "outcome = Comma_Landmine_At delta"
-      "weight = 0" "terminal = position"
-      using Suc.prems Comma_WLandmine stop
-      by (simp_all del: comma_weighted_step_def)
-    have "comma_indexed_trace p position []
-      (Comma_Landmine_At delta) position"
-      using comma_indexed_trace.landmine
-        [OF Comma_WLandmine[unfolded stop]] .
-    then show ?thesis using result_fields by auto
-  next
-    case Comma_WInvalid
-    then show ?thesis using Suc.prems
-      by (simp del: comma_weighted_step_def)
-  qed
-qed
-
-lemma comma_boundary_indexed_trace_admitted:
-  fixes q :: comma_boundary_state
-  assumes valid: "comma_boundary_valid q"
-    and exponent: "5 \<le> p"
-    and residue: "p mod 924 = snd (snd q)"
-    and trace: "comma_indexed_trace p (comma_finite_initial q)
-      rows outcome terminal"
-  shows "comma_finite_weighted_macro (Suc (length rows)) p q =
-    Some (outcome, sum_list (map fst rows), terminal)"
-  using comma_indexed_trace_weighted_run[OF trace]
-    valid exponent residue
-  by (simp add: comma_finite_weighted_macro_def)
-
 lemma comma_indexed_trace_displacement:
   assumes trace: "comma_indexed_trace p position rows outcome terminal"
   shows "sum_list (map snd rows) =
@@ -600,9 +501,7 @@ theorem comma_indexed_trace_point_selection:
     and "first \<equiv> Min {i. 1 \<le> i \<and>
       i < length (map fst (comma_indexed_prefixes rows)) \<and>
       requested \<le> map fst (comma_indexed_prefixes rows) ! i}"
-  shows "comma_finite_weighted_run (Suc (length rows)) p position =
-      Some (outcome, sum_list (map fst rows), terminal)"
-    "last (comma_indexed_prefixes rows) =
+  shows "last (comma_indexed_prefixes rows) =
       (sum_list (map fst rows),
         int (comma_chart_value p terminal) -
           int (comma_chart_value p position))"
@@ -618,9 +517,6 @@ theorem comma_indexed_trace_point_selection:
           int (comma_chart_value p position)"
     "1 \<le> first"
 proof -
-  show "comma_finite_weighted_run (Suc (length rows)) p position =
-      Some (outcome, sum_list (map fst rows), terminal)"
-    using comma_indexed_trace_weighted_run[OF trace] .
   show "last (comma_indexed_prefixes rows) =
       (sum_list (map fst rows),
         int (comma_chart_value p terminal) -
@@ -712,9 +608,6 @@ ML \<open>
       comma_scan_left_length
       comma_scan_left_head
       comma_scan_left_nonempty
-      comma_indexed_trace_weighted_run
-      comma_weighted_run_indexed_trace
-      comma_boundary_indexed_trace_admitted
       comma_indexed_trace_displacement
       comma_indexed_trace_prefix_occurrence
       comma_indexed_prefixes_final
