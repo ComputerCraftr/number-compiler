@@ -37,8 +37,9 @@ void compose(Box &x, const Box &y) {
         z.hi[k] = x.hi[k];
         if (y.hi[i] != INF) {
             I u = y.hi[i] - x.e[i];
-            if (u < 0)
+            if (u < 0) {
                 throw Refusal{INVALID};
+            }
             z.hi[k] = z.hi[k] == INF ? u : std::min(z.hi[k], u);
         }
         z.p[i] = x.p[static_cast<std::size_t>(y.p[i])];
@@ -52,11 +53,12 @@ Box leaf(I p, const A &h, I &zeros) {
     zeros = 0;
     for (int i = 14; i >= 0; --i) {
         int d = i + 1;
-        if (d == 1)
+        if (d == 1) {
             d = 11;
-        else if (d == 11)
+        } else if (d == 11) {
             d = 1;
-        I pd = p * d, fixed = (pd - 1) / 15, r = pd - 15 * fixed;
+        }
+        I pd = p * d, fixed = (pd - 1) / 15, r = pd - (15 * fixed);
         auto input = static_cast<std::size_t>(i);
         auto out = static_cast<std::size_t>(r - 1);
         box.p[out] = i;
@@ -65,32 +67,36 @@ Box leaf(I p, const A &h, I &zeros) {
             I value = pd + carry;
             carry = value / 16;
             I digit = value % 16;
-            if (digit)
+            if (digit != 0) {
                 ++box.e[static_cast<std::size_t>(digit - 1)];
-            else
+            } else {
                 ++zeros;
+            }
             --box.e[out];
             ++opened;
         }
         box.lo[input] = opened;
-        if (carry != fixed)
+        if (carry != fixed) {
             box.hi[input] = length;
+        }
     }
-    while (carry) {
+    while (carry != 0) {
         I digit = carry % 16;
         carry /= 16;
-        if (digit)
+        if (digit != 0) {
             ++box.e[static_cast<std::size_t>(digit - 1)];
-        else
+        } else {
             ++zeros;
+        }
     }
     return box;
 }
-PyObject *packet(PyObject *, PyObject *args) {
+PyObject *packet(PyObject * /*unused*/, PyObject *args) {
     PyObject *labels, *hist;
     U allowance;
-    if (!PyArg_ParseTuple(args, "OOK", &labels, &hist, &allowance))
+    if (PyArg_ParseTuple(args, "OOK", &labels, &hist, &allowance) == 0) {
         return nullptr;
+    }
     if (!PyTuple_CheckExact(labels) || !PyTuple_CheckExact(hist) ||
         PyTuple_GET_SIZE(labels) < 1 || PyTuple_GET_SIZE(labels) > 64 ||
         PyTuple_GET_SIZE(hist) != 16) {
@@ -107,16 +113,18 @@ PyObject *packet(PyObject *, PyObject *args) {
             return nullptr;
         }
         U n = PyLong_AsUnsignedLongLong(item);
-        if (PyErr_Occurred())
+        if (PyErr_Occurred() != nullptr) {
             return nullptr;
-        if (n > (1ULL << 40) - width) {
+        }
+        if (n > (1ULL << 40U) - width) {
             PyErr_SetString(PyExc_ValueError,
                             "unsupported hexadecimal window width");
             return nullptr;
         }
         width += n;
-        if (i)
+        if (i != 0) {
             base[static_cast<std::size_t>(i - 1)] = static_cast<I>(n);
+        }
     }
     Box action;
     I zeros = 0;
@@ -124,26 +132,32 @@ PyObject *packet(PyObject *, PyObject *args) {
     try {
         for (Py_ssize_t j = 0; j < PyTuple_GET_SIZE(labels); ++j) {
             PyObject *item = PyTuple_GET_ITEM(labels, j);
-            if (!PyLong_CheckExact(item))
+            if (!PyLong_CheckExact(item)) {
                 throw Refusal{INVALID};
+            }
             U p = PyLong_AsUnsignedLongLong(item);
-            if (PyErr_Occurred())
+            if (PyErr_Occurred() != nullptr) {
                 return nullptr;
-            if (p < 1 || p > 0x7fffffffULL || std::gcd(p, 15ULL) != 1)
+            }
+            if (p < 1 || p > 0x7fffffffULL || std::gcd(p, 15ULL) != 1) {
                 throw Refusal{INVALID};
+            }
             U pb = 0;
-            for (U n = p; n; n >>= 1)
+            for (U remaining = p; remaining != 0U; remaining >>= 1U) {
                 ++pb;
-            if (width + 1 > allowance - work)
+            }
+            if (width + 1 > allowance - work) {
                 throw Refusal{WORK};
+            }
             work += width + 1;
             bits += width * pb;
             A inlet{};
             for (std::size_t i = 0; i < 15; ++i) {
                 I value =
                     base[static_cast<std::size_t>(action.p[i])] + action.e[i];
-                if (value < 0)
+                if (value < 0) {
                     throw Refusal{INVALID};
+                }
                 inlet[i] = value;
             }
             Box next = leaf(static_cast<I>(p), inlet, zeros);
@@ -151,27 +165,31 @@ PyObject *packet(PyObject *, PyObject *args) {
             width = static_cast<U>(zeros);
             for (std::size_t i = 0; i < 15; ++i) {
                 if (base[i] < action.lo[i] ||
-                    (action.hi[i] != INF && base[i] > action.hi[i]))
+                    (action.hi[i] != INF && base[i] > action.hi[i])) {
                     throw Refusal{INVALID};
+                }
                 I value =
                     base[static_cast<std::size_t>(action.p[i])] + action.e[i];
-                if (value < 0)
+                if (value < 0) {
                     throw Refusal{INVALID};
+                }
                 width += static_cast<U>(value);
             }
         }
     } catch (const Refusal &error) {
-        if (error.status == WORK)
+        if (error.status == WORK) {
             return Py_BuildValue("(OKK)", Py_None, work, bits);
+        }
         PyErr_SetString(PyExc_NotImplementedError,
                         "hexadecimal window guard not admitted");
         return nullptr;
     }
     PyObject *result = PyTuple_New(16);
-    if (!result)
+    if (result == nullptr) {
         return nullptr;
+    }
     PyObject *zero = PyLong_FromLongLong(zeros);
-    if (!zero) {
+    if (zero == nullptr) {
         Py_DECREF(result);
         return nullptr;
     }
@@ -180,7 +198,7 @@ PyObject *packet(PyObject *, PyObject *args) {
         auto k = static_cast<std::size_t>(i - 1);
         PyObject *item = PyLong_FromLongLong(
             base[static_cast<std::size_t>(action.p[k])] + action.e[k]);
-        if (!item) {
+        if (item == nullptr) {
             Py_DECREF(result);
             return nullptr;
         }
