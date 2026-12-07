@@ -210,8 +210,8 @@ template <int M> class Bank {
     std::unordered_map<ActionKey, Response, ActionHash> actions_;
 
     Id intern(NodeKey key, std::size_t width, bool zero) {
-        if (const auto i = words_.find(key); i != words_.end())
-            return i->second;
+        if (const auto found = words_.find(key); found != words_.end())
+            return found->second;
         if (words_.size() == node_cap_)
             throw Refused{};
         const auto id = static_cast<Id>(nodes_.size());
@@ -223,31 +223,31 @@ template <int M> class Bank {
     Id literal_code(Word value, std::size_t width, bool zero) {
         return intern({0, value}, width, zero);
     }
-    Id literal(std::string_view s) {
+    Id literal(std::string_view digits) {
         Word value = 1;
         bool zero = true;
-        for (char c : s) {
-            value = 10 * value + static_cast<unsigned>(c - '0');
-            zero &= c == '0';
+        for (char digit : digits) {
+            value = 10 * value + static_cast<unsigned>(digit - '0');
+            zero &= digit == '0';
         }
-        return literal_code(value, s.size(), zero);
+        return literal_code(value, digits.size(), zero);
     }
-    Id join(Id a, Id b) {
-        return intern({a, b}, nodes_[a].width + nodes_[b].width,
-                      nodes_[a].zero && nodes_[b].zero);
+    Id join(Id left, Id right) {
+        return intern({left, right}, nodes_[left].width + nodes_[right].width,
+                      nodes_[left].zero && nodes_[right].zero);
     }
     static std::size_t split(std::size_t width) {
         // Fixed leaf alignment, not dependent on the physical coordinate.
         return std::bit_floor((width - 1) / leaf_width) * leaf_width;
     }
-    std::string leaf(const Node &n) const {
-        std::string s(n.width, '0');
-        auto code = n.key.b;
-        for (std::size_t i = n.width; i > 0; --i) {
-            s[i - 1] = static_cast<char>('0' + code % 10);
+    std::string leaf(const Node &node) const {
+        std::string digits(node.width, '0');
+        auto code = node.key.b;
+        for (std::size_t index = node.width; index > 0; --index) {
+            digits[index - 1] = static_cast<char>('0' + code % 10);
             code /= 10;
         }
-        return s;
+        return digits;
     }
 
   public:
@@ -267,12 +267,12 @@ template <int M> class Bank {
             work_.bytes,
             2 * (128 * (node_cap_ + 1) + 512 * action_cap_ + 16384));
     }
-    Id source(std::string_view s) {
-        if (s.size() <= leaf_width)
-            return literal(s);
-        auto k = split(s.size());
-        auto left = source(s.substr(0, k));
-        auto right = source(s.substr(k));
+    Id source(std::string_view digits) {
+        if (digits.size() <= leaf_width)
+            return literal(digits);
+        auto left_width = split(digits.size());
+        auto left = source(digits.substr(0, left_width));
+        auto right = source(digits.substr(left_width));
         return join(left, right);
     }
     std::size_t nodes() const { return words_.size(); }
@@ -283,14 +283,14 @@ template <int M> class Bank {
     Id import(const Bank &donor, Id root, std::vector<Id> &map) {
         if (map[root])
             return map[root];
-        const auto &n = donor.nodes_[root];
+        const auto &node = donor.nodes_[root];
         Id id;
-        if (n.key.a == 0)
-            id = intern(n.key, n.width, n.zero);
+        if (node.key.a == 0)
+            id = intern(node.key, node.width, node.zero);
         else {
-            auto a = import(donor, static_cast<Id>(n.key.a), map);
-            auto b = import(donor, static_cast<Id>(n.key.b), map);
-            id = join(a, b);
+            auto left = import(donor, static_cast<Id>(node.key.a), map);
+            auto right = import(donor, static_cast<Id>(node.key.b), map);
+            id = join(left, right);
         }
         return map[root] = id;
     }
@@ -299,54 +299,59 @@ template <int M> class Bank {
         return import(donor, root, map);
     }
     Response apply(Id root, const Port &inlet, int lanes) {
-        const auto n = nodes_[root]; // recursive publication can grow vector
-        if (n.zero && inlet == Port{}) {
+        const auto node = nodes_[root]; // recursive publication can grow vector
+        if (node.zero && inlet == Port{}) {
             // All-zero band is a fixed point for a zero inlet (all lanes).
             // This shortcut is authenticated by the complete word, not a
             // sample.
-            work_.skipped += n.width;
+            work_.skipped += node.width;
             return {inlet, root};
         }
         const ActionKey key{inlet, root, lanes};
-        if (const auto i = actions_.find(key); i != actions_.end()) {
+        if (const auto found = actions_.find(key); found != actions_.end()) {
             ++work_.hits;
-            work_.skipped += n.width;
-            work_.hit_words += n.width;
-            return i->second; // no native calls, no children visited
+            work_.skipped += node.width;
+            work_.hit_words += node.width;
+            return found->second; // no native calls, no children visited
         }
         if (actions_.size() == action_cap_)
             throw Refused{};
-        Response r;
-        if (n.key.a == 0) {
+        Response response;
+        if (node.key.a == 0) {
             ++work_.leaves;
             auto state = decode<M>(inlet);
             std::array<unsigned, leaf_width> digits{};
-            auto source = n.key.b;
-            for (std::size_t i = n.width; i > 0; --i) {
-                digits[i - 1] = static_cast<unsigned>(source % 10);
+            auto source = node.key.b;
+            for (std::size_t index = node.width; index > 0; --index) {
+                digits[index - 1] = static_cast<unsigned>(source % 10);
                 source /= 10;
             }
             Word output = 1;
             bool zero = true;
-            for (std::size_t i = 0; i < n.width; ++i) {
-                const auto digit = static_cast<unsigned>(digitplanes<M>(
-                    state, static_cast<int>(digits[i]), lanes, true, pmull_));
+            for (std::size_t index = 0; index < node.width; ++index) {
+                const auto digit = static_cast<unsigned>(
+                    digitplanes<M>(state, static_cast<int>(digits[index]),
+                                   lanes, true, pmull_));
                 output = 10 * output + digit;
                 zero &= digit == 0;
                 ++updates_;
             }
-            r = {encode<M>(state, lanes), literal_code(output, n.width, zero)};
+            response = {encode<M>(state, lanes),
+                        literal_code(output, node.width, zero)};
         } else {
             ++work_.joins;
-            auto a = apply(static_cast<Id>(n.key.a), inlet, lanes);
-            auto b = apply(static_cast<Id>(n.key.b), a.outlet, lanes);
-            r = {b.outlet, join(a.output, b.output)};
+            auto left_response =
+                apply(static_cast<Id>(node.key.a), inlet, lanes);
+            auto right_response =
+                apply(static_cast<Id>(node.key.b), left_response.outlet, lanes);
+            response = {right_response.outlet,
+                        join(left_response.output, right_response.output)};
         }
         if (actions_.size() == action_cap_)
             throw Refused{};
-        actions_.emplace(key, r);
+        actions_.emplace(key, response);
         ++work_.actions;
-        return r;
+        return response;
     }
     Id periodic_word_impl(
         BandRegion &region, std::size_t width, std::size_t phase,
@@ -369,19 +374,21 @@ template <int M> class Bank {
         if (width <= leaf_width) {
             Word value = 1;
             bool zero = true;
-            for (std::size_t i = 0; i < width; ++i) {
+            for (std::size_t index = 0; index < width; ++index) {
                 const auto digit = static_cast<unsigned>(
-                    region.pointed[(phase + i) % region.pointed.size()] - '0');
+                    region.pointed[(phase + index) % region.pointed.size()] -
+                    '0');
                 value = 10 * value + digit;
                 zero &= digit == 0;
             }
             id = literal_code(value, width, zero);
         } else {
-            const auto k = split(width);
+            const auto left_width = split(width);
             const auto left =
-                periodic_word_impl(region, k, phase, inserted, count);
-            const auto right = periodic_word_impl(region, width - k, phase + k,
-                                                  inserted, count);
+                periodic_word_impl(region, left_width, phase, inserted, count);
+            const auto right =
+                periodic_word_impl(region, width - left_width,
+                                   phase + left_width, inserted, count);
             id = join(left, right);
         }
         region.words.find(key)->second = id;
@@ -418,52 +425,53 @@ template <int M> class Bank {
         if (width <= leaf_width) {
             auto value = nodes_[root].key.b;
             bool zero = nodes_[root].zero;
-            for (std::size_t i = old; i < width; ++i) {
+            for (std::size_t index = old; index < width; ++index) {
                 const auto digit = static_cast<unsigned>(
-                    region.pointed[(phase + i - old) % region.pointed.size()] -
+                    region.pointed[(phase + index - old) %
+                                   region.pointed.size()] -
                     '0');
                 value = 10 * value + digit;
                 zero &= digit == 0;
             }
             return literal_code(value, width, zero);
         }
-        const auto k = split(width);
-        if (old <= k) {
-            const auto left = extend(root, k, region, phase);
-            const auto right =
-                periodic_word(region, width - k, phase + k - old);
+        const auto left_width = split(width);
+        if (old <= left_width) {
+            const auto left = extend(root, left_width, region, phase);
+            const auto right = periodic_word(region, width - left_width,
+                                             phase + left_width - old);
             return join(left, right);
         }
-        const auto n = nodes_[root];
+        const auto node = nodes_[root];
         // old>k implies its canonical split is also k.
-        const auto left = static_cast<Id>(n.key.a);
-        const auto right =
-            extend(static_cast<Id>(n.key.b), width - k, region, phase);
+        const auto left = static_cast<Id>(node.key.a);
+        const auto right = extend(static_cast<Id>(node.key.b),
+                                  width - left_width, region, phase);
         return join(left, right);
     }
     std::size_t width(Id root) const { return nodes_[root].width; }
     void append_numeric(Id root, RawDigits &out) const {
-        const auto &n = nodes_[root];
-        if (n.key.a == 0) {
+        const auto &node = nodes_[root];
+        if (node.key.a == 0) {
             const auto begin = out.size();
-            out.resize(begin + n.width);
-            auto code = n.key.b;
-            for (std::size_t i = n.width; i > 0; --i) {
-                out[begin + i - 1] = static_cast<std::uint8_t>(code % 10);
+            out.resize(begin + node.width);
+            auto code = node.key.b;
+            for (std::size_t index = node.width; index > 0; --index) {
+                out[begin + index - 1] = static_cast<std::uint8_t>(code % 10);
                 code /= 10;
             }
         } else {
-            append_numeric(static_cast<Id>(n.key.a), out);
-            append_numeric(static_cast<Id>(n.key.b), out);
+            append_numeric(static_cast<Id>(node.key.a), out);
+            append_numeric(static_cast<Id>(node.key.b), out);
         }
     }
     void append(Id root, std::string &out) const {
-        const auto &n = nodes_[root];
-        if (n.key.a == 0)
-            out += leaf(n);
+        const auto &node = nodes_[root];
+        if (node.key.a == 0)
+            out += leaf(node);
         else {
-            append(static_cast<Id>(n.key.a), out);
-            append(static_cast<Id>(n.key.b), out);
+            append(static_cast<Id>(node.key.a), out);
+            append(static_cast<Id>(node.key.b), out);
         }
     }
 };
@@ -486,12 +494,12 @@ inline bool promising_macro_source(std::string_view seed, std::size_t ticks) {
     const auto blocks = seed.size() / 16;
     const auto probes = std::min<std::size_t>(blocks, 64);
     std::size_t repeats = 0;
-    for (std::size_t i = 0; i < probes; ++i) {
+    for (std::size_t index = 0; index < probes; ++index) {
         const auto word =
-            seed.substr(16 * (i * (blocks - 1) / (probes - 1)), 16);
+            seed.substr(16 * (index * (blocks - 1) / (probes - 1)), 16);
         bool duplicate = false;
-        for (std::size_t j = 0; j < used; ++j)
-            if (seen[j] == word) {
+        for (std::size_t seen_index = 0; seen_index < used; ++seen_index)
+            if (seen[seen_index] == word) {
                 duplicate = true;
                 break;
             }
@@ -518,9 +526,9 @@ template <int M>
 void resume_raw_rectangle(RawDigits &out, std::size_t completed,
                           std::size_t blocks, bool pmull,
                           std::uint64_t &updates, MacroWork &work) {
-    for (auto b = completed; b < blocks; b += 64) {
+    for (auto block = completed; block < blocks; block += 64) {
         const auto lanes =
-            static_cast<int>(std::min<std::size_t>(64, blocks - b));
+            static_cast<int>(std::min<std::size_t>(64, blocks - block));
         auto state = macro_detail::decode<M>(macro_detail::Port{});
         for (auto &digit : out) {
             digit = static_cast<std::uint8_t>(
@@ -547,9 +555,9 @@ macro_rectangle_numeric(std::string_view source, std::size_t blocks,
     std::size_t completed = 0;
     try {
         root = bank->source(source);
-        for (std::size_t b = 0; b < blocks; b += 64) {
+        for (std::size_t block = 0; block < blocks; block += 64) {
             const auto lanes =
-                static_cast<int>(std::min<std::size_t>(64, blocks - b));
+                static_cast<int>(std::min<std::size_t>(64, blocks - block));
             // Reclaim unreachable output nodes at band boundaries. Retain
             // exact source/port identities while the owned bank permits.
             auto reclaim = [&] {
@@ -559,7 +567,7 @@ macro_rectangle_numeric(std::string_view source, std::size_t blocks,
                 bank = std::move(fresh);
                 ++work.reclaims;
             };
-            if (b && bank->pressure())
+            if (block && bank->pressure())
                 reclaim();
             try {
                 const auto next =
