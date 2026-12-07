@@ -141,6 +141,26 @@ def test_joint_ordinary_xor_inverse_authenticates_one_reflected_source() -> None
         PackedQ19.from_joint_outputs(12 + 34, 12 + (12 ^ 34))
 
 
+def test_equal_reverse_add_output_does_not_bind_the_xor_source() -> None:
+    from number_compiler.arithmetic.carry.joint_output_inverse import (
+        recover_joint_operands,
+    )
+
+    ordinary = 13 + 31
+    assert ordinary == 40 + 4 == 44
+    first_xor = 13 + (13 ^ 31)
+    second_xor = 40 + (40 ^ 4)
+    assert (first_xor, second_xor) == (31, 84)
+    assert recover_joint_operands(ordinary, first_xor) == (13, 31)
+    assert recover_joint_operands(ordinary, second_xor) == (40, 4)
+    # Both sources have the same Q19 event state. The ordered XOR output
+    # still identifies different original operands.
+    first = PackedQ19.from_joint_outputs(ordinary, first_xor)
+    second = PackedQ19.from_joint_outputs(ordinary, second_xor)
+    assert first == second == PackedQ19.from_digits((3, 1))
+    assert first.next_is_palindrome()
+
+
 def test_bounded_palindrome_search_reports_first_positive_arrival() -> None:
     from number_compiler.sequences.reverse_add.execution.power import (
         ReverseAddPoweredTerm,
