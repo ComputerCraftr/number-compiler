@@ -116,7 +116,7 @@ U dot16(const V &a, const V &b, int isa) {
         return dot16_neon(a, b);
 #endif
     U out = 0;
-    for (int i = 0; i < 16; ++i)
+    for (std::size_t i = 0; i < 16; ++i)
         out += a[i] * b[i];
     return out;
 }
@@ -155,7 +155,7 @@ PyObject *wheel_band_packet(PyObject *, PyObject *args) {
     V products{}, signs{};
     products[0] = 1;
     signs[0] = 1;
-    int n = 1;
+    std::size_t n = 1;
     for (Py_ssize_t j = 0; j < PyTuple_GET_SIZE(factors); ++j) {
         U f = PyLong_AsUnsignedLongLong(PyTuple_GET_ITEM(factors, j));
         if (PyErr_Occurred())
@@ -164,7 +164,7 @@ PyObject *wheel_band_packet(PyObject *, PyObject *args) {
             PyErr_SetString(PyExc_ValueError, "invalid suffix factor");
             return nullptr;
         }
-        for (int i = 0; i < n; ++i) {
+        for (std::size_t i = 0; i < n; ++i) {
             if (products[i] > UINT64_MAX / f) {
                 PyErr_SetString(PyExc_OverflowError, "suffix product overflow");
                 return nullptr;
@@ -191,7 +191,7 @@ PyObject *wheel_band_packet(PyObject *, PyObject *args) {
             return nullptr;
         }
         V values{};
-        for (int i = 0; i < n; ++i) {
+        for (std::size_t i = 0; i < n; ++i) {
             U x = lo / products[i], y = hi / products[i];
             values[i] = (wheel.rank(y) - wheel.rank(y / 11)) -
                         (wheel.rank(x) - wheel.rank(x / 11));
@@ -307,15 +307,16 @@ PyObject *hermite_band_packet(PyObject *, PyObject *args) {
             for (const auto &[key, v] : cur) {
                 budget.tick(16);
                 transitions += 16;
+                // Every issued phase is reduced modulo the checked np <= 2310.
                 unsigned c = key & 63, br = (key >> 6) & 1, qp = (key >> 7) & 3,
                          up = (key >> 9) & 3, ub = (key >> 11) & 1,
-                         phase = key >> 12;
+                         phase = static_cast<unsigned>(key >> 12);
                 unsigned offset = ((br * 4 + qp) * 4 + up) * 16;
                 uint16_t weights[16], emission[16], mass[16], val[16];
                 for (unsigned t = 0; t < 16; ++t) {
                     unsigned e = em[c * 16 + t];
                     weights[t] = table[offset + t].w;
-                    emission[t] = e;
+                    emission[t] = static_cast<uint16_t>(e);
                     if (signed_mode && e & 1)
                         weights[t] = (8 - weights[t]) & 7;
                 }
@@ -360,8 +361,10 @@ PyObject *hermite_band_packet(PyObject *, PyObject *args) {
             if (((key >> 6) & 1) || ((key >> 11) & 1) || !mask[key >> 12])
                 continue;
             result =
-                (result + mask[key >> 12] * (signed_mode ? (v & 7) : (v >> 3)) *
-                              bin_flush((key >> 7) & 3, jp, (key >> 9) & 3)) &
+                (result +
+                 unsigned(mask[key >> 12]) *
+                     (signed_mode ? (unsigned(v) & 7U) : (unsigned(v) >> 3U)) *
+                     bin_flush((key >> 7) & 3, jp, (key >> 9) & 3)) &
                 7;
         }
     } catch (const Refusal &e) {
