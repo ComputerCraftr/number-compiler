@@ -403,6 +403,50 @@ def test_macro_receivers_share_source_probe(tmp_path: Path) -> None:
     assert result.stdout.strip() == "one source probe and exact packed fallback"
 
 
+def test_lowered_cap_cartier_keeps_three_physical_fringe_ticks(tmp_path: Path) -> None:
+    import hashlib
+    import shutil
+
+    compiler = shutil.which(os.environ.get("CXX", "c++"))
+    if compiler is None:
+        pytest.skip("requires a C++20 compiler")
+    root = Path(__file__).resolve().parents[3]
+    native = root / "src/number_compiler/kernels/native_reverse"
+    executable = tmp_path / "rev10_lowered_cap"
+    subprocess.run(
+        [
+            compiler,
+            "-std=c++20",
+            "-O2",
+            "-DNUMBER_COMPILER_REV10_DISPATCH_TEST",
+            "-DNUMBER_COMPILER_TEST_ACTION_CAP",
+            "-I",
+            str(native),
+            str(Path(__file__).with_name("native_rev10_lowered_cap.cpp")),
+            str(native / "rev10.cpp"),
+            "-o",
+            str(executable),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    result = subprocess.run(
+        [str(executable)], check=True, capture_output=True, text=True, timeout=60
+    )
+    expected = {
+        "2": (4611, "888568a2a928a119e3bd2d49fc3c07f4776bdba1a473c0a17d865503e6d4ef27"),
+        "5": (4335, "b1f3c3921e51a0ea068a4a81576cacf3e840efc26281b8cd469232fea3d2225c"),
+    }
+    rows = dict(line.split(" ", 1) for line in result.stdout.splitlines())
+    assert rows.keys() == expected.keys()
+    for multiplier, digits in rows.items():
+        width, digest = expected[multiplier]
+        assert len(digits) == width
+        assert hashlib.sha256(digits.encode("ascii")).hexdigest() == digest
+
+
 def _literal_text(value: str, multiplier: int, ticks: int) -> str:
     for _ in range(ticks):
         digits: list[str] = []

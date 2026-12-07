@@ -9,6 +9,7 @@
 #include <string>
 
 namespace rev10 {
+extern bool dispatch_test_bad_coverage;
 std::array<int, 4> events{};
 void dispatch_test_event(int event) {
     ++events[static_cast<std::size_t>(event)];
@@ -101,5 +102,17 @@ int main() {
                 throw std::runtime_error("forced Cartier continuation failed");
         }
     }
+    setenv("NUMBER_COMPILER_REV10_CARTIER", "0", 1);
+    rev10::dispatch_test_bad_coverage = true;
+    bool rejected = false;
+    try {
+        (void)rev10::nth("73", 2, 1027, "diagonal", 3);
+    } catch (const std::runtime_error &error) {
+        rejected =
+            std::string(error.what()) == "incomplete native macro coverage";
+    }
+    rev10::dispatch_test_bad_coverage = false;
+    if (!rejected)
+        throw std::runtime_error("wrong complete-action coverage was accepted");
     std::cout << "one source probe and exact packed fallback\n";
 }

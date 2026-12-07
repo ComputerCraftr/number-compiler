@@ -30,6 +30,9 @@ using Clock = chrono::steady_clock;
 #ifdef NUMBER_COMPILER_REV10_DISPATCH_TEST
 // Linked only by the focused dispatch test; no installed API or metric.
 void dispatch_test_event(int event);
+bool dispatch_test_bad_coverage = false;
+std::uint64_t dispatch_test_committed = 0;
+std::uint64_t dispatch_test_resumed = 0;
 #define REV10_DISPATCH_EVENT(event) dispatch_test_event(event)
 #else
 #define REV10_DISPATCH_EVENT(event) ((void)0)
@@ -659,6 +662,14 @@ static string dense_wave(const string &seed, int multiplier, I ticks,
                                                      promising);
         }
     }
+#ifdef NUMBER_COMPILER_REV10_DISPATCH_TEST
+    dispatch_test_committed = macro.committed_blocks;
+    dispatch_test_resumed = macro.resumed_blocks;
+    if (powered && dispatch_test_bad_coverage)
+        ++macro.committed_blocks;
+#endif
+    require(!powered || dense::completed_raw_blocks(macro, physical_ticks),
+            "incomplete native macro coverage");
     st.macro_hits = macro.hits;
     st.macro_joins = macro.joins;
     st.macro_leaves = macro.leaves;
