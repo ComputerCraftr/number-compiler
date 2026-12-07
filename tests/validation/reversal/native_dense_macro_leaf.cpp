@@ -89,6 +89,7 @@ template <int M> void continuation_controls() {
             macro_rectangle<M>(source, blocks, forced_updates, forced);
         assert(actual && *actual == *expected);
         assert(forced.continuation_bands == 2 && forced.bands == 3);
+        assert(forced.refusals == 1);
         assert(forced_updates >= 2 * source.size());
         std::uint64_t literal_updates = 0, a = 0, b = 0, c = 0, d = 0, e = 0,
                       f = 0;

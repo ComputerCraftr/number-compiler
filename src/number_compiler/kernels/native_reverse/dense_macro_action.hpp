@@ -487,6 +487,8 @@ macro_rectangle(std::string_view source, std::size_t blocks,
     } catch (const macro_detail::Refused &) {
         if (!completed)
             return std::nullopt;
+        // One bounded bank refusal was handled by the exact continuation.
+        ++work.refusals;
         // The bank and materialized word coexist during publication.
         work.bytes += width + 1;
         std::string out;
