@@ -250,8 +250,8 @@ REVERSE_Q19_PUNCTURED_NATIVE_DECIMAL_DIGIT_VISITS: Final = (
 REVERSE_Q19_PUNCTURED_NATIVE_FOLDED_TICKS: Final = (
     "reverse_q19_punctured_native_folded_ticks"
 )
-REVERSE_Q19_PUNCTURED_NATIVE_FOLDED_WIDTH_VISITS: Final = (
-    "reverse_q19_punctured_native_folded_width_visits"
+REVERSE_Q19_PUNCTURED_NATIVE_FOLDED_INPUT_WIDTH_SUM: Final = (
+    "reverse_q19_punctured_native_folded_input_width_sum"
 )
 REVERSE_Q19_PUNCTURED_NATIVE_FOLDED_SOURCE_PAIRS: Final = (
     "reverse_q19_punctured_native_folded_source_pairs"

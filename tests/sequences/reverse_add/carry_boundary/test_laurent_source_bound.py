@@ -187,7 +187,7 @@ def test_numeric_punctured_action_preserves_source_and_ordered_width_work() -> N
     expected = _pair_word(digits_lsd(literal_reverse_add(seed, steps), 10))
     assert width == len(expected)
     assert actual == _runs(expected[: (len(expected) + 1) // 2])
-    assert observed == [work.native_folded_width_visits]
+    assert observed == [work.native_folded_input_width_sum]
     assert work.native_folded_ticks == steps - 1
     assert work.native_folded_source_pairs > 0
     assert work.native_folded_output_pairs == (width + 1) // 2
@@ -218,7 +218,7 @@ def test_punctured_numeric_refusal_keeps_exact_decimal_fallback() -> None:
     assert width == len(expected)
     assert actual == _runs(expected[: (len(expected) + 1) // 2])
     assert work.native_folded_source_pairs > 0
-    assert work.native_folded_ticks == work.native_folded_width_visits == 0
+    assert work.native_folded_ticks == work.native_folded_input_width_sum == 0
     assert work.native_decimal_ticks == steps - 1
 
 

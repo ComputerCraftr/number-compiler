@@ -16,7 +16,7 @@ struct Work {
     std::uint64_t tile_attempts = 0, tile_actions = 0, tile_cores = 0,
                   tile_refusals = 0, tile_converted_pairs = 0,
                   tile_peak_bytes = 0, tile_edge_clocks = 0;
-    std::uint64_t width_visits = 0;
+    std::uint64_t input_width_sum = 0;
 };
 struct LaurentWork {
     std::uint64_t bands = 0;

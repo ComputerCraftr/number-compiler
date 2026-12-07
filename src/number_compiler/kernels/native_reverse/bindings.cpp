@@ -234,7 +234,7 @@ PyObject *add_folded_impl(PyObject *args, bool joint_enabled,
                     ? ""
                     : reinterpret_cast<const char *>(result.pairs.data()),
                 static_cast<Py_ssize_t>(result.pairs.size()), result.center,
-                static_cast<unsigned long long>(work.width_visits));
+                static_cast<unsigned long long>(work.input_width_sum));
         }
         return Py_BuildValue(
             "y#i(KKKKKKKKKKKKKKKKKKKKKKKKKK)",

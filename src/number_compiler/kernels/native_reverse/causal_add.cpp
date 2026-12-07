@@ -599,7 +599,7 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
     result.pairs = half;
     result.center = center;
     if (steps == 0 || (half.empty() && center == 0)) {
-        result.work.width_visits = track_width ? steps : 0;
+        result.work.input_width_sum = track_width ? steps : 0;
         return result;
     }
     std::vector<I> state(half.begin(), half.end());
@@ -618,7 +618,7 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
         for (unsigned tick = 0; tick < height; ++tick) {
             visits += U((clock >> tick) & 1U) * U(height - tick - 1U);
         }
-        result.work.width_visits += visits;
+        result.work.input_width_sum += visits;
     };
     // The opt-in joint source enters one packed scheduler only when the
     // protected slab could be admitted. Its source-bound hit is evaluated

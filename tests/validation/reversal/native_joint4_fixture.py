@@ -333,7 +333,9 @@ def native_punctured_owner_consumes_folded_width_action() -> None:
             value += int(str(value)[::-1])
         assert tuple(owner.iter_digits(result)) == tuple(map(int, str(value)[::-1]))
         assert ledger.counters["reverse_q19_punctured_native_folded_ticks"] == 512
-        assert ledger.counters["reverse_q19_punctured_native_folded_width_visits"] > 0
+        assert (
+            ledger.counters["reverse_q19_punctured_native_folded_input_width_sum"] > 0
+        )
         assert ledger.counters["reverse_q19_punctured_native_decimal_ticks"] == 0
     finally:
         punctured_temporal.native_decimal_string_transport = original

@@ -253,8 +253,8 @@ class PuncturedPairProducer:
             work.native_folded_ticks,
         )
         ledger.bump(
-            _reverse_add_keys.REVERSE_Q19_PUNCTURED_NATIVE_FOLDED_WIDTH_VISITS,
-            work.native_folded_width_visits,
+            _reverse_add_keys.REVERSE_Q19_PUNCTURED_NATIVE_FOLDED_INPUT_WIDTH_SUM,
+            work.native_folded_input_width_sum,
         )
         ledger.bump(
             _reverse_add_keys.REVERSE_Q19_PUNCTURED_NATIVE_FOLDED_SOURCE_PAIRS,

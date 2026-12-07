@@ -51,7 +51,7 @@ class PuncturedTemporalWork:
     native_decimal_ticks: int = 0
     native_decimal_digit_visits: int = 0
     native_folded_ticks: int = 0
-    native_folded_width_visits: int = 0
+    native_folded_input_width_sum: int = 0
     native_folded_source_pairs: int = 0
     native_folded_output_pairs: int = 0
     spatial_projector_steps: int = 0
@@ -321,7 +321,7 @@ def _bounded_native_group_ring_block(
             work.native_folded_source_pairs += source_pairs
             raise
         if result is not None:
-            pairs, center, width_visits = result
+            pairs, center, input_width_sum = result
             width = 2 * len(pairs) + (center is not None)
             half: list[tuple[int, int]] = []
             for digit in pairs:
@@ -331,7 +331,7 @@ def _bounded_native_group_ring_block(
             work.run_records_visited += pair_visits + 2 * len(half)
             work.output_runs += len(half)
             work.native_folded_ticks += steps - 1
-            work.native_folded_width_visits += width_visits
+            work.native_folded_input_width_sum += input_width_sum
             work.native_folded_source_pairs += source_pairs
             work.native_folded_output_pairs += len(pairs) + (center is not None)
             work.two_step_actions += steps // 2
