@@ -170,8 +170,8 @@ def main() -> int:
             try_native_reflected_endpoint,
         )
 
-        reflected: Any = import_module("number_compiler.kernels._reflected_multiply")
-        assert_owned_module(owned, reflected)
+        suffix_native = import_module("number_compiler.kernels._reflected_multiply")
+        assert_owned_module(owned, suffix_native)
         ledger = ResourceLedger()
         scratch = ledger.register("installed-cartier", "scratch")
         arena = LedgerSLPArena(ledger, "installed-cartier", "source")
@@ -183,12 +183,12 @@ def main() -> int:
                     arena.word((8, 8)),
                 )
             )
-            target = try_native_reflected_endpoint(arena, root, 512, 0, scratch)
-            assert target is not None
+            endpoint = try_native_reflected_endpoint(arena, root, 512, 0, scratch)
+            assert endpoint is not None
             print(
                 json.dumps(
                     {
-                        "value": "".join(map(str, arena.materialize(target))),
+                        "value": "".join(map(str, arena.materialize(endpoint))),
                         "regions": ledger.counters[keys.NATIVE_CARTIER_REGIONS],
                         "bands": ledger.counters[keys.NATIVE_MACRO_BANDS],
                     }
