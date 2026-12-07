@@ -201,6 +201,9 @@ formatting, C++20 compiler warnings, and clang-tidy under the command guard.
 python -m devtools.checks.native_reverse_quality --llvm-bin "$(brew --prefix llvm)/bin"
 ```
 
+Pass `--format-only` for an independent check of formatting and tracked C++
+input coverage. The full check also runs the compiler and lint checks.
+
 On Linux, replace `--llvm-bin ...` with `--linux-compiler g++` to check the
 common GNU warnings and supported GCC diagnostics. The optimized compile
 checks declarations, shadows, duplicated branches, format bounds, and

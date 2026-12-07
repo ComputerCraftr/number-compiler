@@ -1,6 +1,8 @@
 """Check the optional C++20 kernels with compiler-specific diagnostics."""
 
 import argparse
+import re
+import shutil
 import subprocess
 import sys
 import sysconfig
@@ -14,6 +16,49 @@ _NATIVE = (
     Path("src/number_compiler/kernels/native_cf"),
     Path("src/number_compiler/kernels/native_collatz"),
 )
+_FORMAT_SUFFIXES = {".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx"}
+_FORMAT_OFF = re.compile(r"(?:/\*|//)\s*clang-format\s+off\b")
+
+
+def _format_sources() -> list[Path]:
+    output = subprocess.check_output(("git", "ls-files", "-z", "--cached"))
+    sources = sorted(
+        Path(name.decode())
+        for name in output.split(b"\0")
+        if name and Path(name.decode()).suffix in _FORMAT_SUFFIXES
+    )
+    if not sources:
+        raise ValueError("tracked C++ formatting inputs are required")
+    return sources
+
+
+def _check_format(formatter: str, sources: list[Path]) -> None:
+    ignored = subprocess.run(
+        (formatter, "--list-ignored", *map(str, sources)),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    if ignored.stdout.strip():
+        raise ValueError(
+            f"clang-format ignored tracked inputs: {ignored.stdout.strip()}"
+        )
+    for source in sources:
+        if _FORMAT_OFF.search(source.read_text(encoding="utf-8")):
+            raise ValueError(f"clang-format is disabled in {source}")
+        config = subprocess.run(
+            (formatter, "--dump-config", f"--assume-filename={source}"),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        if not re.search(r"(?m)^DisableFormat:\s+false\s*$", config.stdout):
+            raise ValueError(
+                f"clang-format configuration disables or omits formatting for {source}"
+            )
+    subprocess.run((formatter, "--dry-run", "--Werror", *map(str, sources)), check=True)
+
+
 _COMMON_WARNINGS = (
     "-Wall",
     "-Wextra",
@@ -122,12 +167,17 @@ def main() -> int:
         "--linux-compiler",
         help="Check a Linux C++ compiler with its supported warnings",
     )
+    parser.add_argument("--format-only", action="store_true")
     options = parser.parse_args()
     if options.linux_compiler and sys.platform != "linux":
         parser.error("--linux-compiler requires Linux")
     tools = options.llvm_bin or Path(".")
     clang = str(tools / "clang++")
-    clang_format = str(tools / "clang-format")
+    clang_format = (
+        str(tools / "clang-format")
+        if options.llvm_bin
+        else shutil.which("clang-format")
+    )
     clang_tidy = str(tools / "clang-tidy")
     units = sorted(str(source) for root in _NATIVE for source in root.glob("[!.]*.cpp"))
     headers = sorted(
@@ -137,6 +187,11 @@ def main() -> int:
         parser.error("run from the repository root with the native sources present")
     compile_options = _compile_options()
     try:
+        if not clang_format:
+            raise ValueError("clang-format is required")
+        _check_format(clang_format, _format_sources())
+        if options.format_only:
+            return 0
         if options.linux_compiler:
             supported = _portable_warnings(options.linux_compiler)
             # GCC's overflow and range diagnostics need an optimizing compile.
@@ -157,9 +212,6 @@ def main() -> int:
                         check=True,
                     )
             return 0
-        subprocess.run(
-            (clang_format, "--dry-run", "--Werror", *units, *headers), check=True
-        )
         clang_warnings = (
             (*_COMMON_WARNINGS, *_CLANG_WARNINGS)
             if sys.platform == "darwin"
