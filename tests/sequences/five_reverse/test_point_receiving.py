@@ -154,11 +154,18 @@ def test_foreign_source_and_changed_binding_fail_closed() -> None:
             term.digit(4)
 
 
+@pytest.mark.parametrize("bounded", (False, True))
 def test_one_point_is_retained_after_success_and_released(
+    bounded: bool,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     source = 123456789110
-    term = FiveReverseTerm(source, 4)
+    term = FiveReverseTerm(
+        source,
+        4,
+        max_context_nodes=10000 if bounded else None,
+        max_cache_entries=20000 if bounded else None,
+    )
     ledger = term.resource_ledger
     scratch = next(
         owner.owner for owner in ledger.inventory() if owner.role == "temporary_work"
@@ -188,9 +195,74 @@ def test_one_point_is_retained_after_success_and_released(
             raise AssertionError("a retained coordinate reopened the source")
 
         monkeypatch.setattr(receiver, "pointed_four_tick_digit", forbid_decode)
+        if bounded:
+            ledger.max_nodes = ledger.nodes
+            ledger.max_cache_entries = ledger.entries
+        usage = (ledger.entries, ledger.nodes, ledger.peak_entries, ledger.peak_nodes)
         assert term.digit(4) == _decimal_digit(endpoint, 4)
+        assert (
+            ledger.entries,
+            ledger.nodes,
+            ledger.peak_entries,
+            ledger.peak_nodes,
+        ) == usage
+        if bounded:
+            ledger.max_cache_entries = ledger.entries - 1
+            with pytest.raises(BlockContextBudgetExceeded):
+                term.digit(4)
+            ledger.max_cache_entries = ledger.entries
+            ledger.max_nodes = ledger.nodes - 1
+            with pytest.raises(BlockContextBudgetExceeded):
+                term.digit(4)
+            ledger.max_nodes = ledger.nodes
         term.seed = 123456789310
         with pytest.raises(ValueError, match="binding"):
             term.digit(4)
     assert ledger.account_usage(scratch) == (0, 0)
     assert ledger.account_status(scratch).disposed
+
+
+def test_bounded_point_scratch_refusal_keeps_no_partial_receipt(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source_value = 123456789110
+    with FiveReverseTerm(
+        source_value, 4, max_context_nodes=10000, max_cache_entries=16
+    ) as term:
+        ledger = term.resource_ledger
+        issuer = ArenaToken("five-bounded-point")
+        source = FiveReverseSource(issuer, source_value)
+        adapter = FiveReverseSourceAdapter(term, ledger, source, issuer)
+        scratch = ledger.register("five-bounded-point-scratch", "temporary_work")
+        before = (ledger.entries, ledger.nodes)
+
+        def forbidden(_cells: tuple[int, ...]) -> int:
+            pytest.fail("refused point reached the receiving action")
+
+        monkeypatch.setattr(receiver, "five_four_tick_digit", forbidden)
+        assert adapter.pointed_digit(source, 4, scratch) is None
+        assert (ledger.entries, ledger.nodes) == before
+        assert ledger.account_usage(scratch) == (0, 0)
+        adapter.release_readouts(scratch)
+        ledger.mark_disposed(scratch)
+    assert ledger.entries == ledger.nodes == 0
+
+
+@pytest.mark.parametrize("count", (1, 2))
+def test_point_scratch_refusal_uses_the_exact_endpoint(
+    count: int,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = 123456789110
+    endpoint = _literal_values(source)[1]
+    expected = tuple(_decimal_digit(endpoint, 4 + offset) for offset in range(count))
+
+    def refuse(*_args: object, **_kwargs: object) -> int:
+        raise BlockContextBudgetExceeded("injected point scratch refusal")
+
+    monkeypatch.setattr(receiver, "pointed_four_tick_digit", refuse)
+    with FiveReverseTerm(
+        source, 4, max_context_nodes=10000, max_cache_entries=20000
+    ) as term:
+        assert term.read_digit_band(4, count) == expected
+        assert term.has_cached_endpoint()

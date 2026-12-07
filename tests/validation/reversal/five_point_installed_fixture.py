@@ -30,7 +30,8 @@ def main() -> None:
         Path(str(dist.locate_file(entry))).resolve() == module
         for entry in dist.files or ()
     )
-    source, coordinate, bits, repeats = (int(arg) for arg in sys.argv[1:])
+    source, coordinate, bits, repeats = (int(arg) for arg in sys.argv[1:5])
+    bounded = sys.argv[5:] == ["bounded"]
     counts = dict(
         actions=0, source_reads=0, guard_reads=0, cones=0, endpoints=0, steps=0
     )
@@ -55,7 +56,10 @@ def main() -> None:
         if event == "call" and (counter := counters.get(code)) is not None:
             counts[counter] += 1
 
-    compiler = NumberCompiler()
+    compiler = NumberCompiler(
+        max_context_nodes=10000 if bounded else None,
+        max_cache_entries=20000 if bounded else None,
+    )
     sys.setprofile(observe)
     try:
         query = FiveReverseTermQuery(4, seed=source, max_state_bits=bits)

@@ -4,10 +4,39 @@ import json
 import os
 import subprocess
 from pathlib import Path
+from typing import Literal, cast
 
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
+from tests.support.installed_wheel_fixture import (
+    console_command,
+    installed_interpreter,
+)
+
+
+def _point_packet(
+    python: str, source: int, position: int, bits: int, repeats: int, *extra: str
+) -> dict[str, object]:
+    runner = Path(__file__).with_name("five_point_installed_fixture.py")
+    run = subprocess.run(
+        [
+            python,
+            "-I",
+            str(runner),
+            str(source),
+            str(position),
+            str(bits),
+            str(repeats),
+            *extra,
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=True,
+        env=installed_environment(),
+    )
+    return json.loads(run.stdout)
 
 
 @pytest.mark.validation
@@ -36,25 +65,8 @@ def test_installed_five_point(
     python = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
     if python is None:
         pytest.skip("requires a fresh installed wheel")
-    runner = Path(__file__).with_name("five_point_installed_fixture.py")
-    run = subprocess.run(
-        [
-            python,
-            "-I",
-            str(runner),
-            str(source),
-            str(position),
-            str(bits),
-            str(action * 4),
-        ],
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=True,
-        env=installed_environment(),
-    )
-    packet = json.loads(run.stdout)
-    counts = packet.pop("work")
+    packet = _point_packet(python, source, position, bits, action * 4)
+    counts = cast(dict[str, int], packet.pop("work"))
     assert counts["actions"] == action
     assert counts["guard_reads"] == guards
     assert counts["source_reads"] == 5 * action
@@ -68,3 +80,60 @@ def test_installed_five_point(
         assert counts["steps"] > 0
     else:
         assert packet == {"digit": digit}
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_bounded_point_and_exact_fallback(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    python = installed_interpreter(mode)
+    for source, digit in ((123456789110, 9), (123456789310, 7)):
+        packet = _point_packet(python, source, 4, 4096, 4, "bounded")
+        assert packet == {
+            "digit": digit,
+            "work": {
+                "actions": 1,
+                "source_reads": 5,
+                "guard_reads": 1,
+                "cones": 0,
+                "endpoints": 0,
+                "steps": 0,
+            },
+        }
+    fallback = _point_packet(python, 123456789100, 4, 4096, 0, "bounded")
+    assert fallback["digit"] == 7
+    assert fallback["work"] == {
+        "actions": 0,
+        "source_reads": 0,
+        "guard_reads": 1,
+        "cones": 1,
+        "endpoints": 1,
+        "steps": 4,
+    }
+    cli = subprocess.run(
+        console_command(
+            python,
+            "5rev10",
+            "--seed",
+            "123456789110",
+            "--nth",
+            "4",
+            "--no-value",
+            "--info",
+            "spatial.digit-band",
+            "--spatial-band-start",
+            "4",
+            "--spatial-band-count",
+            "1",
+            "--format",
+            "json",
+        ),
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=True,
+        env=installed_environment(),
+    )
+    assert json.loads(cli.stdout)["info"]["spatial.digit-band"]["digits"] == "9"

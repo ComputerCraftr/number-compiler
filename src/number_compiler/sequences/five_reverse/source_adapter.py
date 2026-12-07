@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Final, cast
 
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
 from number_compiler.arithmetic.contracts.scoped_handles import ArenaToken
 from number_compiler.hashlife.execution.source_image_inventory import (
@@ -118,19 +119,21 @@ class FiveReverseSourceAdapter:
         if (
             self.term.generation != 4
             or self.term.max_state_bits < self.term.seed.bit_length() + 24
-            or self.ledger.max_nodes is not None
-            or self.ledger.max_cache_entries is not None
         ):
             return None
         self.validate_source(source)
         cached = self._pointed
         if cached is not None and cached[0] == position and cached[2] == scratch_owner:
+            self.ledger.check_capacity()
             return cached[1]
         from .pointed_four_tick_digit import pointed_four_tick_digit
 
-        digit = pointed_four_tick_digit(
-            source.seed, position, self.ledger, scratch_owner
-        )
+        try:
+            digit = pointed_four_tick_digit(
+                source.seed, position, self.ledger, scratch_owner
+            )
+        except BlockContextBudgetExceeded:
+            return None
         if digit is not None and cached is None:
             # Keep the first admitted coordinate for the life of this source.
             self.ledger.reserve(scratch_owner, entries=1, nodes=3)
@@ -249,10 +252,6 @@ class FiveReverseSourceAdapter:
         self, source: FiveReverseSource, start: int, count: int, scratch_owner: int
     ) -> tuple[int, int] | None:
         """Project only a source-issued open front; never build an endpoint."""
-        from number_compiler.arithmetic.contracts.block_effect import (
-            BlockContextBudgetExceeded,
-        )
-
         self.term.check_open()
         self.validate_source(source)
         try:
