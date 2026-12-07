@@ -49,17 +49,17 @@ int wordram_isa(bool portable) {
     return 0;
 }
 #if NC_PRIME_AVX2
-__attribute__((target("avx2"))) U dot16_avx(const V &a, const V &b) {
+__attribute__((target("avx2"))) U dot16_avx(const V &left, const V &right) {
     __m256i sum = _mm256_setzero_si256();
-    for (int i = 0; i < 16; i += 4) {
-        auto x =
-            _mm256_loadu_si256(reinterpret_cast<const __m256i *>(a.data() + i));
-        auto y =
-            _mm256_loadu_si256(reinterpret_cast<const __m256i *>(b.data() + i));
-        auto low = _mm256_mul_epu32(x, y);
-        auto cross =
-            _mm256_add_epi64(_mm256_mul_epu32(_mm256_srli_epi64(x, 32), y),
-                             _mm256_mul_epu32(x, _mm256_srli_epi64(y, 32)));
+    for (int lane_index = 0; lane_index < 16; lane_index += 4) {
+        auto left_lanes = _mm256_loadu_si256(
+            reinterpret_cast<const __m256i *>(left.data() + lane_index));
+        auto right_lanes = _mm256_loadu_si256(
+            reinterpret_cast<const __m256i *>(right.data() + lane_index));
+        auto low = _mm256_mul_epu32(left_lanes, right_lanes);
+        auto cross = _mm256_add_epi64(
+            _mm256_mul_epu32(_mm256_srli_epi64(left_lanes, 32), right_lanes),
+            _mm256_mul_epu32(left_lanes, _mm256_srli_epi64(right_lanes, 32)));
         sum = _mm256_add_epi64(
             sum, _mm256_add_epi64(low, _mm256_slli_epi64(cross, 32)));
     }
@@ -68,44 +68,58 @@ __attribute__((target("avx2"))) U dot16_avx(const V &a, const V &b) {
     return out[0] + out[1] + out[2] + out[3];
 }
 __attribute__((target("avx2"))) void
-hermite_lanes_avx(const uint16_t *w, const uint16_t *e, uint16_t m, uint16_t v,
-                  uint16_t *mass, uint16_t *val) {
-    auto W = _mm256_loadu_si256(reinterpret_cast<const __m256i *>(w));
-    auto E = _mm256_loadu_si256(reinterpret_cast<const __m256i *>(e));
-    auto M = _mm256_set1_epi16(m), A = _mm256_set1_epi16(v),
+hermite_lanes_avx(const uint16_t *weights, const uint16_t *emissions,
+                  uint16_t mass_scale, uint16_t value_offset, uint16_t *mass,
+                  uint16_t *values) {
+    auto lane_weights =
+        _mm256_loadu_si256(reinterpret_cast<const __m256i *>(weights));
+    auto lane_emissions =
+        _mm256_loadu_si256(reinterpret_cast<const __m256i *>(emissions));
+    auto mass_factor = _mm256_set1_epi16(mass_scale),
+         value_factor = _mm256_set1_epi16(value_offset),
          mask = _mm256_set1_epi16(7);
-    _mm256_storeu_si256(reinterpret_cast<__m256i *>(mass),
-                        _mm256_and_si256(_mm256_mullo_epi16(W, M), mask));
     _mm256_storeu_si256(
-        reinterpret_cast<__m256i *>(val),
-        _mm256_and_si256(_mm256_mullo_epi16(
-                             W, _mm256_add_epi16(A, _mm256_mullo_epi16(M, E))),
-                         mask));
+        reinterpret_cast<__m256i *>(mass),
+        _mm256_and_si256(_mm256_mullo_epi16(lane_weights, mass_factor), mask));
+    _mm256_storeu_si256(
+        reinterpret_cast<__m256i *>(values),
+        _mm256_and_si256(
+            _mm256_mullo_epi16(
+                lane_weights,
+                _mm256_add_epi16(
+                    value_factor,
+                    _mm256_mullo_epi16(mass_factor, lane_emissions))),
+            mask));
 }
 #endif
 #if NC_PRIME_NEON
-U dot16_neon(const V &a, const V &b) {
+U dot16_neon(const V &left, const V &right) {
     uint64x2_t sum = vdupq_n_u64(0);
-    for (int i = 0; i < 16; i += 2) {
-        auto x = vld1q_u64(reinterpret_cast<const uint64_t *>(a.data() + i));
-        auto y = vld1q_u64(reinterpret_cast<const uint64_t *>(b.data() + i));
-        auto xl = vmovn_u64(x), yl = vmovn_u64(y), xh = vshrn_n_u64(x, 32),
-             yh = vshrn_n_u64(y, 32);
+    for (int lane_index = 0; lane_index < 16; lane_index += 2) {
+        auto left_lanes = vld1q_u64(
+            reinterpret_cast<const uint64_t *>(left.data() + lane_index));
+        auto right_lanes = vld1q_u64(
+            reinterpret_cast<const uint64_t *>(right.data() + lane_index));
+        auto xl = vmovn_u64(left_lanes), yl = vmovn_u64(right_lanes),
+             xh = vshrn_n_u64(left_lanes, 32),
+             yh = vshrn_n_u64(right_lanes, 32);
         auto low = vmull_u32(xl, yl);
         auto cross = vaddq_u64(vmull_u32(xh, yl), vmull_u32(xl, yh));
         sum = vaddq_u64(sum, vaddq_u64(low, vshlq_n_u64(cross, 32)));
     }
     return vgetq_lane_u64(sum, 0) + vgetq_lane_u64(sum, 1);
 }
-void hermite_lanes_neon(const uint16_t *w, const uint16_t *e, uint16_t m,
-                        uint16_t v, uint16_t *mass, uint16_t *val) {
-    for (int i = 0; i < 16; i += 8) {
-        auto lane_weights = vld1q_u16(w + i), lane_emissions = vld1q_u16(e + i),
-             mass_factor = vdupq_n_u16(m), value_factor = vdupq_n_u16(v),
-             mask = vdupq_n_u16(7);
-        vst1q_u16(mass + i,
+void hermite_lanes_neon(const uint16_t *weights, const uint16_t *emissions,
+                        uint16_t mass_scale, uint16_t value_offset,
+                        uint16_t *mass, uint16_t *values) {
+    for (int lane_index = 0; lane_index < 16; lane_index += 8) {
+        auto lane_weights = vld1q_u16(weights + lane_index),
+             lane_emissions = vld1q_u16(emissions + lane_index),
+             mass_factor = vdupq_n_u16(mass_scale),
+             value_factor = vdupq_n_u16(value_offset), mask = vdupq_n_u16(7);
+        vst1q_u16(mass + lane_index,
                   vandq_u16(vmulq_u16(lane_weights, mass_factor), mask));
-        vst1q_u16(val + i,
+        vst1q_u16(values + lane_index,
                   vandq_u16(vmulq_u16(lane_weights,
                                       vaddq_u16(value_factor,
                                                 vmulq_u16(mass_factor,
@@ -114,41 +128,45 @@ void hermite_lanes_neon(const uint16_t *w, const uint16_t *e, uint16_t m,
     }
 }
 #endif
-U dot16(const V &a, const V &b, int isa) {
+U dot16(const V &left, const V &right, int isa) {
 #if NC_PRIME_AVX2
     if (isa == 1)
-        return dot16_avx(a, b);
+        return dot16_avx(left, right);
 #endif
 #if NC_PRIME_NEON
     if (isa == 2) {
-        return dot16_neon(a, b);
+        return dot16_neon(left, right);
     }
 #endif
     U out = 0;
-    for (std::size_t i = 0; i < 16; ++i) {
-        out += a[i] * b[i];
+    for (std::size_t index = 0; index < 16; ++index) {
+        out += left[index] * right[index];
     }
     return out;
 }
-void hermite_lanes(const uint16_t *w, const uint16_t *e, uint16_t m, uint16_t v,
-                   uint16_t *mass, uint16_t *val, int isa) {
+void hermite_lanes(const uint16_t *weights, const uint16_t *emissions,
+                   uint16_t mass_scale, uint16_t value_offset, uint16_t *mass,
+                   uint16_t *values, int isa) {
 #if NC_PRIME_AVX2
     if (isa == 1) {
-        hermite_lanes_avx(w, e, m, v, mass, val);
+        hermite_lanes_avx(weights, emissions, mass_scale, value_offset, mass,
+                          values);
         return;
     }
 #endif
 #if NC_PRIME_NEON
     if (isa == 2) {
-        hermite_lanes_neon(w, e, m, v, mass, val);
+        hermite_lanes_neon(weights, emissions, mass_scale, value_offset, mass,
+                           values);
         return;
     }
 #endif
-    for (int i = 0; i < 16; ++i) {
-        mass[i] = (static_cast<unsigned>(w[i]) * m) & 7U;
-        val[i] = (static_cast<unsigned>(w[i]) *
-                  (v + (static_cast<unsigned>(m) * e[i]))) &
-                 7U;
+    for (int index = 0; index < 16; ++index) {
+        mass[index] = (static_cast<unsigned>(weights[index]) * mass_scale) & 7U;
+        values[index] = (static_cast<unsigned>(weights[index]) *
+                         (value_offset + (static_cast<unsigned>(mass_scale) *
+                                          emissions[index]))) &
+                        7U;
     }
 }
 
