@@ -9,7 +9,6 @@ from devtools.experiments.comma.comma_semantic_future_artifact import (
     runtime_candidate_record_from_m204_data,
     source_mdd_fields,
 )
-from devtools.paths import isabelle_root
 
 
 def candidate_record() -> dict[str, object]:
@@ -39,9 +38,8 @@ def work_log() -> tuple[list[int], Callable[[int], None]]:
 
 
 def authored_candidate_record() -> dict[str, object]:
-    directory = isabelle_root() / "families/comma/audit/comma_semantic_future_instance"
-    source = directory.parent / "comma_symbolic_future_class/m204_candidate_data.ML"
-    graph = directory / "semantic_future_m204_graph_data.ML"
+    source = future_provider_codec.M204_SOURCE_DATA
+    graph = future_provider_codec.M204_GRAPH_DATA
     return runtime_candidate_record_from_m204_data(
         source.read_text(encoding="utf-8"), graph.read_text(encoding="utf-8")
     )

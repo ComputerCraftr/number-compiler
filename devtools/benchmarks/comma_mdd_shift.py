@@ -11,12 +11,14 @@ from time import perf_counter_ns
 from typing import Literal, NamedTuple
 
 from devtools.experiments.comma.comma_future_candidate_codec import (
+    M204_GRAPH_DATA,
+    M204_SOURCE_DATA,
     parse_future_candidate,
 )
 from devtools.experiments.comma.comma_semantic_future_artifact import (
     runtime_candidate_record_from_m204_data,
 )
-from devtools.paths import isabelle_root, report_output
+from devtools.paths import report_output
 from number_compiler.sequences.comma.boundary_chart import PERIOD
 from number_compiler.sequences.comma.boundary_quotient import (
     BoundaryState,
@@ -155,13 +157,8 @@ def requests_for(diagram: FutureSourceMDD) -> tuple[Request, ...]:
 
 
 def candidate() -> FutureSourceMDD:
-    directory = isabelle_root() / "families/comma/audit/comma_semantic_future_instance"
-    source = (
-        directory.parent / "comma_symbolic_future_class/m204_candidate_data.ML"
-    ).read_text(encoding="utf-8")
-    graph = (directory / "semantic_future_m204_graph_data.ML").read_text(
-        encoding="utf-8"
-    )
+    source = M204_SOURCE_DATA.read_text(encoding="utf-8")
+    graph = M204_GRAPH_DATA.read_text(encoding="utf-8")
 
     def ignore_work(_amount: int) -> None:
         pass

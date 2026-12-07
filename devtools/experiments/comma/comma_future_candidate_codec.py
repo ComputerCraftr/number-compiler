@@ -46,6 +46,12 @@ class FutureClass:
     rank: int | None
 
 
+# Untrusted historical proposals used by independent parser and benchmark checks.
+M204_SOURCE_DATA: Final[Path] = Path(__file__).parent / "data/m204_candidate_data.ML"
+M204_GRAPH_DATA: Final[Path] = (
+    Path(__file__).parent / "data/semantic_future_m204_graph_data.ML"
+)
+
 FUTURE_CANDIDATE_FORMAT: Final[str] = "comma-semantic-future-candidate-v3"
 FUTURE_CANDIDATE_AUTHORITY: Final[str] = "untrusted-source-derived-candidate"
 RECORD_FIELDS: Final[frozenset[str]] = frozenset(

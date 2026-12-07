@@ -35,7 +35,6 @@ from devtools.experiments.comma.comma_semantic_future_candidate import (
 from devtools.experiments.comma.comma_semantic_future_candidate import (
     main as candidate_main,
 )
-from devtools.paths import isabelle_root, repository_root
 from number_compiler.sequences.comma.boundary_quotient import (
     BoundaryState,
     construct_completed_return,
@@ -219,15 +218,9 @@ def test_full_candidate_m204_graph_matches_independent_source_rebuild(
 ) -> None:
     """Compare every source and ordered edge without assuming matching CID numbers."""
     candidate = independently_rebuilt_candidate
-    directory = (
-        isabelle_root(repository_root())
-        / "families/comma/audit/comma_semantic_future_instance"
-    )
     proposal = runtime_candidate_record_from_m204_data(
-        (
-            directory.parent / "comma_symbolic_future_class/m204_candidate_data.ML"
-        ).read_text(encoding="utf-8"),
-        (directory / "semantic_future_m204_graph_data.ML").read_text(encoding="utf-8"),
+        future_provider.M204_SOURCE_DATA.read_text(encoding="utf-8"),
+        future_provider.M204_GRAPH_DATA.read_text(encoding="utf-8"),
     )
     parsed = future_provider.parse_future_candidate(
         proposal, charge_work=lambda _amount: None
@@ -298,12 +291,8 @@ def test_full_candidate_occurrence_and_codec_round_trip(
 def test_runtime_candidate_exports_compact_m204_literals_without_rebuilding(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    directory = (
-        isabelle_root(repository_root())
-        / "families/comma/audit/comma_semantic_future_instance"
-    )
-    source = directory.parent / "comma_symbolic_future_class/m204_candidate_data.ML"
-    graph = directory / "semantic_future_m204_graph_data.ML"
+    source = future_provider.M204_SOURCE_DATA
+    graph = future_provider.M204_GRAPH_DATA
     source_text = source.read_text(encoding="utf-8")
     graph_text = graph.read_text(encoding="utf-8")
     monkeypatch.setattr(
