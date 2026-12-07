@@ -367,4 +367,6 @@ PyModuleDef module = {
 };
 } // namespace
 
+PyMODINIT_FUNC PyInit__comma_decimal();
+
 PyMODINIT_FUNC PyInit__comma_decimal() { return PyModule_Create(&module); }

@@ -85,9 +85,18 @@ PyMethodDef methods[] = {
     {nullptr, nullptr, 0, nullptr},
 };
 
-PyModuleDef module = {PyModuleDef_HEAD_INIT, "_power_quotient_tile", nullptr,
-                      -1, methods};
+PyModuleDef module = {PyModuleDef_HEAD_INIT,
+                      "_power_quotient_tile",
+                      nullptr,
+                      -1,
+                      methods,
+                      nullptr,
+                      nullptr,
+                      nullptr,
+                      nullptr};
 } // namespace
+
+PyMODINIT_FUNC PyInit__power_quotient_tile();
 
 PyMODINIT_FUNC PyInit__power_quotient_tile() {
     return PyModule_Create(&module);
