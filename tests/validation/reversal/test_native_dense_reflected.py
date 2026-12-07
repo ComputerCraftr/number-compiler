@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
 from typing import cast
@@ -306,23 +307,29 @@ def test_source_period_with_wrong_open_inlet_refuses_front(
     assert sum(row[1] for row in work) == 0
 
 
-def test_complete_dense_port_table_against_scalar_oracle(tmp_path: Path) -> None:
-    import shutil
-
+def _native_control(
+    tmp_path: Path,
+    fixture: str,
+    *,
+    defines: tuple[str, ...] = (),
+    linked_sources: tuple[str, ...] = (),
+) -> str:
     compiler = shutil.which(os.environ.get("CXX", "c++"))
     if compiler is None:
         pytest.skip("requires a C++20 compiler")
-    root = Path(__file__).resolve().parents[3]
-    source = Path(__file__).with_name("native_dense_ports.cpp")
-    executable = tmp_path / "dense_ports"
+    source = Path(__file__).with_name(fixture)
+    native = source.resolve().parents[3] / "src/number_compiler/kernels/native_reverse"
+    executable = tmp_path / source.stem
     subprocess.run(
         [
             compiler,
             "-std=c++20",
             "-O2",
+            *(f"-D{define}" for define in defines),
             "-I",
-            str(root / "src/number_compiler/kernels/native_reverse"),
+            str(native),
             str(source),
+            *(str(native / linked) for linked in linked_sources),
             "-o",
             str(executable),
         ],
@@ -331,115 +338,51 @@ def test_complete_dense_port_table_against_scalar_oracle(tmp_path: Path) -> None
         text=True,
         timeout=60,
     )
-    result = subprocess.run(
+    return subprocess.run(
         [str(executable)], check=True, capture_output=True, text=True, timeout=60
-    )
-    assert result.stdout.strip() == "ordered ports match independent mixed-radix oracle"
+    ).stdout
+
+
+def test_complete_dense_port_table_against_scalar_oracle(tmp_path: Path) -> None:
+    output = _native_control(tmp_path, "native_dense_ports.cpp")
+    assert output.strip() == "ordered ports match independent mixed-radix oracle"
 
 
 def test_complete_action_hit_preserves_ordered_ports(tmp_path: Path) -> None:
-    import shutil
-
-    compiler = shutil.which(os.environ.get("CXX", "c++"))
-    if compiler is None:
-        pytest.skip("requires a C++20 compiler")
-    root = Path(__file__).resolve().parents[3]
-    executable = tmp_path / "rev10_action_hit"
-    subprocess.run(
-        [
-            compiler,
-            "-std=c++20",
-            "-O2",
-            "-I",
-            str(root / "src/number_compiler/kernels/native_reverse"),
-            str(Path(__file__).with_name("native_rev10_action_hit.cpp")),
-            "-o",
-            str(executable),
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    result = subprocess.run(
-        [str(executable)], check=True, capture_output=True, text=True, timeout=60
-    )
-    assert (
-        result.stdout.strip() == "complete actions preserve ports and skip descendants"
-    )
+    output = _native_control(tmp_path, "native_rev10_action_hit.cpp")
+    assert output.strip() == "complete actions preserve ports and skip descendants"
 
 
 def test_macro_receivers_share_source_probe(tmp_path: Path) -> None:
-    import shutil
-
-    compiler = shutil.which(os.environ.get("CXX", "c++"))
-    if compiler is None:
-        pytest.skip("requires a C++20 compiler")
-    root = Path(__file__).resolve().parents[3]
-    native = root / "src/number_compiler/kernels/native_reverse"
-    executable = tmp_path / "rev10_dispatch"
-    subprocess.run(
-        [
-            compiler,
-            "-std=c++20",
-            "-O2",
-            "-DNUMBER_COMPILER_REV10_DISPATCH_TEST",
-            "-DNUMBER_COMPILER_TEST_MACRO_REFUSAL",
-            "-I",
-            str(native),
-            str(Path(__file__).with_name("native_rev10_dispatch.cpp")),
-            str(native / "rev10.cpp"),
-            "-o",
-            str(executable),
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=60,
+    output = _native_control(
+        tmp_path,
+        "native_rev10_dispatch.cpp",
+        defines=(
+            "NUMBER_COMPILER_REV10_DISPATCH_TEST",
+            "NUMBER_COMPILER_TEST_MACRO_REFUSAL",
+        ),
+        linked_sources=("rev10.cpp",),
     )
-    result = subprocess.run(
-        [str(executable)], check=True, capture_output=True, text=True, timeout=60
-    )
-    assert result.stdout.strip() == "one source probe and exact packed fallback"
+    assert output.strip() == "one source probe and exact packed fallback"
 
 
 def test_lowered_cap_cartier_keeps_three_physical_fringe_ticks(tmp_path: Path) -> None:
     import hashlib
-    import shutil
 
-    compiler = shutil.which(os.environ.get("CXX", "c++"))
-    if compiler is None:
-        pytest.skip("requires a C++20 compiler")
-    root = Path(__file__).resolve().parents[3]
-    native = root / "src/number_compiler/kernels/native_reverse"
-    executable = tmp_path / "rev10_lowered_cap"
-    subprocess.run(
-        [
-            compiler,
-            "-std=c++20",
-            "-O2",
-            "-DNUMBER_COMPILER_REV10_DISPATCH_TEST",
-            "-DNUMBER_COMPILER_TEST_ACTION_CAP",
-            "-I",
-            str(native),
-            str(Path(__file__).with_name("native_rev10_lowered_cap.cpp")),
-            str(native / "rev10.cpp"),
-            "-o",
-            str(executable),
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    result = subprocess.run(
-        [str(executable)], check=True, capture_output=True, text=True, timeout=60
+    output = _native_control(
+        tmp_path,
+        "native_rev10_lowered_cap.cpp",
+        defines=(
+            "NUMBER_COMPILER_REV10_DISPATCH_TEST",
+            "NUMBER_COMPILER_TEST_ACTION_CAP",
+        ),
+        linked_sources=("rev10.cpp",),
     )
     expected = {
         "2": (4611, "888568a2a928a119e3bd2d49fc3c07f4776bdba1a473c0a17d865503e6d4ef27"),
         "5": (4335, "b1f3c3921e51a0ea068a4a81576cacf3e840efc26281b8cd469232fea3d2225c"),
     }
-    rows = dict(line.split(" ", 1) for line in result.stdout.splitlines())
+    rows = dict(line.split(" ", 1) for line in output.splitlines())
     assert rows.keys() == expected.keys()
     for multiplier, digits in rows.items():
         width, digest = expected[multiplier]
