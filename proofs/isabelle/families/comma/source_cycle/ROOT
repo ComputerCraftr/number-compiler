@@ -71,11 +71,6 @@ session Comma_Source_Point_Trace_From_Summary in "source/comma_source_point_trac
   sessions Comma_Semantic_Boundary
   theories Comma_Source_Point_Trace_From_Summary
 
-session Comma_CRT_Source_Point_Trace_Bridge in "source/comma_crt_source_point_trace_bridge" = Comma_CRT_B32_Source_Provider +
-  options [document = false, quick_and_dirty = false]
-  sessions Comma_Source_Point_Trace_From_Summary Comma_CRT_Guarded_Boundary_Action
-  theories Comma_CRT_Source_Point_Trace_Bridge
-
 session Comma_Symbolic_Source_Point_Unique in "source/comma_symbolic_source_point_unique" = Comma_Symbolic_Source_Point_Trace +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_Round_Unique
