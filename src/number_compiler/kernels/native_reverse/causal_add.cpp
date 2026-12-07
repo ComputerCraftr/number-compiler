@@ -597,9 +597,9 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
     }
     require(half.empty() || half.front() != 0, "noncanonical zero exterior");
     FoldedResult result;
-    result.pairs = half;
-    result.center = center;
     if (steps == 0 || (half.empty() && center == 0)) {
+        result.pairs = half;
+        result.center = center;
         result.work.input_width_sum = track_width ? steps : 0;
         return result;
     }

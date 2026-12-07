@@ -69,6 +69,14 @@ def test_four_tick_admitted_source_skips_two_tick_compiler() -> None:
     assert work[0] == work[5] == 0
 
 
+def test_folded_identity_and_absorbing_zero_keep_exact_source() -> None:
+    native = pytest.importorskip("number_compiler.kernels._reverse_quotients")
+    source = bytes((8, 0, 9, 18, 3))
+    for execute in (native.add_folded, native.add_folded_joint4):
+        assert execute(source, 4, 0, 4 << 20)[:2] == (source, 4)
+        assert execute(b"", 0, 16, 4 << 20)[:2] == (b"", 0)
+
+
 @pytest.mark.parametrize(
     "tile",
     (
