@@ -317,25 +317,25 @@ class OctalSpatialAction:
                             or self.ledger.max_cache_entries is not None
                         ):
                             empty = self.arena.empty()
-                            pending_pairs = {
-                                (left.root, upper[self._state(left.carry)].root)
-                                for left in lower
-                                if left.root != empty
-                                and upper[self._state(left.carry)].root != empty
-                                and self.arena.find_concat(
-                                    left.root, upper[self._state(left.carry)].root
-                                )
-                                is None
-                            }
-                            # Reserve the complete set before entering any
-                            # interner insertion. A half-admitted concat can
-                            # invalidate existing arena node IDs on rollback.
-                            with self.ledger.reservation(
-                                self._scratch_owner,
+                            pending_pairs: set[tuple[int, int]] = set()
+                            for left in lower:
+                                right = upper[self._state(left.carry)]
+                                if (
+                                    left.root != empty
+                                    and right.root != empty
+                                    and self.arena.find_concat(left.root, right.root)
+                                    is None
+                                ):
+                                    pending_pairs.add((left.root, right.root))
+                            # At most one pair per carry state fits within the
+                            # existing five-node-per-state scratch reservation.
+                            # Check before a partial interner admission can
+                            # invalidate the retained child node IDs.
+                            self.ledger.check_capacity(
                                 entries=2 * len(pending_pairs) + 1,
                                 nodes=len(pending_pairs) + 3 * self._state_count,
-                            ):
-                                pass
+                            )
+                            del pending_pairs
                         summary = self._join(lower, upper)
                         self._memo[node_id] = summary
                         self.ledger.bump(_SUMMARY_BUILDS)
