@@ -614,6 +614,8 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
         if (!track_width) {
             return;
         }
+        require(height >= 1U && height <= 4U && (clock >> height) == 0U,
+                "invalid physical width clock");
         U visits = U(height) * width;
         for (unsigned tick = 0; tick < height; ++tick) {
             visits += U((clock >> tick) & 1U) * U(height - tick - 1U);
@@ -637,6 +639,10 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
             if (!joint::apply(packed, center, joint_work,
                               track_width ? &clock : nullptr)) {
                 break;
+            }
+            if (track_width) {
+                require(packed.width == previous_width + std::popcount(clock),
+                        "joint width clock disagrees with endpoint");
             }
             charge_width(previous_width, clock, 4);
             done += 4U;
