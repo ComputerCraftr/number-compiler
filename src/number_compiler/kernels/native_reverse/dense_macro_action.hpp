@@ -54,10 +54,10 @@ inline void cartier_test_fault(int kind) {
 }
 #endif
 using Id = std::uint32_t;
-inline std::size_t mix(std::size_t h, Word x) {
-    const auto mixed = number_compiler::native::mix64(x);
-    return h ^ (static_cast<std::size_t>(mixed) + 0x9e3779b9U + (h << 6) +
-                (h >> 2));
+inline std::size_t mix(std::size_t hash, Word value) {
+    const auto mixed = number_compiler::native::mix64(value);
+    return hash ^ (static_cast<std::size_t>(mixed) + 0x9e3779b9U + (hash << 6) +
+                   (hash >> 2));
 }
 
 // Only nonzero symbols in each live one-hot plane are necessary. The zero
@@ -65,36 +65,36 @@ inline std::size_t mix(std::size_t h, Word x) {
 // Low lanes never depend on high lanes in digitplanes (left shifts and
 // addition), so this is an exact congruence of the full outgoing port.
 using Port = std::array<Word, 10>;
-template <int M> Port encode(const State &s, int count) {
+template <int M> Port encode(const State &state, int count) {
     const Word mask = bitplane_word::ones(static_cast<unsigned>(count));
     Port out{};
-    std::size_t k = 0;
-    auto take = [&](const Planes &p, int radix) {
-        for (int d = 1; d < radix; ++d)
-            out[k++] = p[static_cast<std::size_t>(d)] & mask;
+    std::size_t slot = 0;
+    auto take = [&](const Planes &planes, int radix) {
+        for (int digit = 1; digit < radix; ++digit)
+            out[slot++] = planes[static_cast<std::size_t>(digit)] & mask;
     };
-    take(s.r, 10 / M);
-    take(s.c, M);
-    take(s.s, 10 / M);
-    take(s.t, M);
+    take(state.r, 10 / M);
+    take(state.c, M);
+    take(state.s, 10 / M);
+    take(state.t, M);
     return out;
 }
-template <int M> State decode(const Port &p) {
-    State s{};
-    std::size_t k = 0;
-    auto put = [&](Planes &v, int radix) {
+template <int M> State decode(const Port &port) {
+    State state{};
+    std::size_t slot = 0;
+    auto put = [&](Planes &planes, int radix) {
         Word used = 0;
-        for (int d = 1; d < radix; ++d) {
-            v[static_cast<std::size_t>(d)] = p[k++];
-            used |= v[static_cast<std::size_t>(d)];
+        for (int digit = 1; digit < radix; ++digit) {
+            planes[static_cast<std::size_t>(digit)] = port[slot++];
+            used |= planes[static_cast<std::size_t>(digit)];
         }
-        v[0] = ~used;
+        planes[0] = ~used;
     };
-    put(s.r, 10 / M);
-    put(s.c, M);
-    put(s.s, 10 / M);
-    put(s.t, M);
-    return s;
+    put(state.r, 10 / M);
+    put(state.c, M);
+    put(state.s, 10 / M);
+    put(state.t, M);
+    return state;
 }
 
 struct NodeKey {
@@ -102,8 +102,8 @@ struct NodeKey {
     bool operator==(const NodeKey &) const = default;
 };
 struct NodeHash {
-    std::size_t operator()(const NodeKey &k) const {
-        return mix(mix(0, k.a), k.b);
+    std::size_t operator()(const NodeKey &key) const {
+        return mix(mix(0, key.a), key.b);
     }
 };
 struct Node {
@@ -118,11 +118,11 @@ struct ActionKey {
     bool operator==(const ActionKey &) const = default;
 };
 struct ActionHash {
-    std::size_t operator()(const ActionKey &k) const {
-        auto h = mix(k.source, static_cast<Word>(k.lanes));
-        for (auto w : k.inlet)
-            h = mix(h, w);
-        return h;
+    std::size_t operator()(const ActionKey &key) const {
+        auto hash = mix(key.source, static_cast<Word>(key.lanes));
+        for (auto word : key.inlet)
+            hash = mix(hash, word);
+        return hash;
     }
 };
 struct Response {
