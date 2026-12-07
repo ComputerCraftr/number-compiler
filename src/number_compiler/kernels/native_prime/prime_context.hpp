@@ -5,19 +5,22 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <exception>
 #include <numeric>
 
 namespace {
 using U = unsigned long long;
 static_assert(sizeof(U) == 8);
-constexpr int N = 16;
+constexpr int coefficient_slots = 16;
 constexpr U LIMIT = 1000000000000ULL;
-using V = std::array<U, N>;
+using V = std::array<U, coefficient_slots>;
 constexpr const char *CAPSULE = "number_compiler.prime.balanced.v1";
 // The unsigned ring is intentional: all signed intermediate coefficients
 // are reduced modulo 2^64. scale*upper is checked before lifting the answer.
-enum Status { OK, WORK, STATES, STAGES, INVALID };
-struct Refusal {
+enum Status : std::uint8_t { OK, WORK, STATES, STAGES, INVALID };
+struct Refusal : std::exception {
+    explicit Refusal(Status value) noexcept : status(value) {}
     Status status;
 };
 struct Stats {
@@ -99,7 +102,7 @@ U root(U n, int k) {
 struct Wheel {
     std::array<U, 210> pref{}, back{};
     std::array<U, 48> units{};
-    Wheel() {
+    constexpr Wheel() noexcept {
         U i = 0;
         int last = -1;
         for (int r = 0; r < 210; ++r) {
@@ -126,7 +129,7 @@ struct Wheel {
                static_cast<U>(x >= 5) + static_cast<U>(x >= 7);
     }
 };
-const Wheel wheel;
+constexpr Wheel wheel;
 } // namespace
 
 #endif

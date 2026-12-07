@@ -224,7 +224,7 @@ U balanced(Session &session, U A, U B, Budget &b) {
     V minprod{};
     minprod[0] = 1;
     while (minprod[static_cast<std::size_t>(degree)] <= B / 11) {
-        if (degree + 1 >= N)
+        if (degree + 1 >= coefficient_slots)
             throw Refusal{INVALID};
         ++degree;
         minprod[static_cast<std::size_t>(degree)] =
@@ -267,7 +267,7 @@ U balanced(Session &session, U A, U B, Budget &b) {
             }
         }
     };
-    std::array<int, N> mu{};
+    std::array<int, coefficient_slots> mu{};
     mu[1] = 1;
     for (int e = 1; e <= degree; ++e)
         for (int j = 2 * e; j <= degree; j += e) {
@@ -432,8 +432,8 @@ U balanced(Session &session, U A, U B, Budget &b) {
             flush();
             continue;
         }
-        std::array<int, N> active{};
-        int nactive = 0, minj = N;
+        std::array<int, coefficient_slots> active{};
+        int nactive = 0, minj = coefficient_slots;
         for (int k = 2; k <= kmax; ++k)
             if (c[static_cast<std::size_t>(k)]) {
                 b.tick();
