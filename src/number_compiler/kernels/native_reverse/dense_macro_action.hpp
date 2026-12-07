@@ -185,6 +185,9 @@ template <int M> class Bank {
         ++work_.nodes;
         return id;
     }
+    Id literal_code(Word value, std::size_t width, bool zero) {
+        return intern({0, value}, width, zero);
+    }
     Id literal(std::string_view s) {
         Word value = 1;
         bool zero = true;
@@ -192,7 +195,7 @@ template <int M> class Bank {
             value = 10 * value + static_cast<unsigned>(c - '0');
             zero &= c == '0';
         }
-        return intern({0, value}, s.size(), zero);
+        return literal_code(value, s.size(), zero);
     }
     Id join(Id a, Id b) {
         return intern({a, b}, nodes_[a].width + nodes_[b].width,
@@ -279,13 +282,22 @@ template <int M> class Bank {
         if (n.key.a == 0) {
             ++work_.leaves;
             auto state = decode<M>(inlet);
-            auto s = leaf(n);
-            for (auto &c : s) {
-                c = static_cast<char>(
-                    '0' + digitplanes<M>(state, c - '0', lanes, true, pmull_));
+            std::array<unsigned, leaf_width> digits{};
+            auto source = n.key.b;
+            for (std::size_t i = n.width; i > 0; --i) {
+                digits[i - 1] = static_cast<unsigned>(source % 10);
+                source /= 10;
+            }
+            Word output = 1;
+            bool zero = true;
+            for (std::size_t i = 0; i < n.width; ++i) {
+                const auto digit = static_cast<unsigned>(digitplanes<M>(
+                    state, static_cast<int>(digits[i]), lanes, true, pmull_));
+                output = 10 * output + digit;
+                zero &= digit == 0;
                 ++updates_;
             }
-            r = {encode<M>(state, lanes), literal(s)};
+            r = {encode<M>(state, lanes), literal_code(output, n.width, zero)};
         } else {
             ++work_.joins;
             auto a = apply(static_cast<Id>(n.key.a), inlet, lanes);
@@ -308,10 +320,15 @@ template <int M> class Bank {
             throw Refused{};
         Id id;
         if (width <= leaf_width) {
-            std::string s(width, '0');
-            for (std::size_t i = 0; i < width; ++i)
-                s[i] = region.pointed[(phase + i) % region.pointed.size()];
-            id = literal(s);
+            Word value = 1;
+            bool zero = true;
+            for (std::size_t i = 0; i < width; ++i) {
+                const auto digit = static_cast<unsigned>(
+                    region.pointed[(phase + i) % region.pointed.size()] - '0');
+                value = 10 * value + digit;
+                zero &= digit == 0;
+            }
+            id = literal_code(value, width, zero);
         } else {
             const auto k = split(width);
             const auto left = periodic_word(region, k, phase);
@@ -332,10 +349,16 @@ template <int M> class Bank {
         if (!old)
             return periodic_word(region, width, phase);
         if (width <= leaf_width) {
-            auto s = leaf(nodes_[root]);
-            for (std::size_t i = old; i < width; ++i)
-                s += region.pointed[(phase + i - old) % region.pointed.size()];
-            return literal(s);
+            auto value = nodes_[root].key.b;
+            bool zero = nodes_[root].zero;
+            for (std::size_t i = old; i < width; ++i) {
+                const auto digit = static_cast<unsigned>(
+                    region.pointed[(phase + i - old) % region.pointed.size()] -
+                    '0');
+                value = 10 * value + digit;
+                zero &= digit == 0;
+            }
+            return literal_code(value, width, zero);
         }
         const auto k = split(width);
         if (old <= k) {
@@ -449,10 +472,12 @@ macro_rectangle(std::string_view source, std::size_t blocks,
 template <int M>
 std::optional<std::string>
 try_macro_wave(const std::string &seed, std::size_t ticks,
-               std::uint64_t &updates, MacroWork &work) {
+               std::uint64_t &updates, MacroWork &work,
+               std::optional<bool> source_promising = std::nullopt) {
     const auto blocks = ticks / 4;
     const auto width = seed.size() + 4 * blocks;
-    if (!blocks || !promising_macro_source(seed, ticks))
+    if (!blocks || !(source_promising ? *source_promising
+                                      : promising_macro_source(seed, ticks)))
         return std::nullopt;
     std::string s(seed.rbegin(), seed.rend());
     s.resize(width, '0');
@@ -560,14 +585,16 @@ band(const Plan &plan, std::size_t before, std::size_t after) {
 template <int M>
 std::optional<std::string>
 try_cartier_wave(const std::string &seed, std::size_t ticks,
-                 std::uint64_t &updates, MacroWork &work) {
+                 std::uint64_t &updates, MacroWork &work,
+                 std::optional<bool> source_promising = std::nullopt) {
     ticks = (ticks / 4) * 4;
     // The older exact macro bank remains faster for long, narrow x5
     // requests; no eager dense cutover is forced on those sources. This
     // is a measured scheduling gate, separate from the exact proof guard.
     const std::size_t width_ratio = (M == 5 && ticks >= 4096) ? 8 : 4;
     if (ticks < 1024 || seed.size() < width_ratio * ticks ||
-        !promising_macro_source(seed, ticks))
+        !(source_promising ? *source_promising
+                           : promising_macro_source(seed, ticks)))
         return std::nullopt;
     const auto width = seed.size() + ticks;
     std::string s(seed.rbegin(), seed.rend());
