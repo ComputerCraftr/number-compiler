@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import sysconfig
+from itertools import zip_longest
 from pathlib import Path
 
 from devtools.runs import report_run, run_reported
@@ -352,7 +353,11 @@ def _quality_commands(
                 )
             )
             number += 1
-    return commands
+    groups = (
+        [item for item in commands if item[0].startswith(prefix)]
+        for prefix in ("compile-", "unit-", "header-")
+    )
+    return [item for row in zip_longest(*groups) for item in row if item is not None]
 
 
 def _execute_quality_commands(
@@ -360,7 +365,7 @@ def _execute_quality_commands(
 ) -> bool:
     from dataclasses import asdict
 
-    from devtools.checks.release_workers import Job, WorkerPool, worker_limit
+    from devtools.checks.release_workers import Job, JobResult, WorkerPool, worker_limit
 
     directory = report_run().path / "native-quality-workers"
     directory.mkdir(parents=True, exist_ok=False)
@@ -371,10 +376,15 @@ def _execute_quality_commands(
     jobs = [
         Job(directory / name, command, dict(os.environ)) for name, command in commands
     ]
-    results = WorkerPool(scratch).run(jobs, worker_limit(4))
-    (directory / "outcomes.json").write_text(
-        json.dumps([asdict(result) for result in results], indent=2) + "\n"
-    )
+    completed: list[dict[str, object]] = []
+
+    def record_result(result: JobResult) -> None:
+        completed.append(asdict(result))
+        temporary = directory / ".outcomes.json.tmp"
+        temporary.write_text(json.dumps(completed, indent=2) + "\n")
+        temporary.replace(directory / "outcomes.json")
+
+    results = WorkerPool(scratch).run(jobs, worker_limit(4), on_result=record_result)
     if [result.name for result in results] != expected:
         raise ValueError("native quality coverage is incomplete")
     return all(result.returncode == 0 for result in results)

@@ -275,6 +275,11 @@ def test_plan_checks_each_distinct_header_context_once(
     )
     names = [name for name, _ in commands]
     assert len(names) == len(set(names)) == 8
+    assert [name.split("-")[0] for name in names[:3]] == [
+        "compile",
+        "unit",
+        "header",
+    ]
     header_commands = [
         command for name, command in commands if name.startswith("header-")
     ]
@@ -294,7 +299,7 @@ def test_quality_receipt_rejects_missing_worker_result(
         def __init__(self, scratch: Path) -> None:
             pass
 
-        def run(self, jobs: object, limit: int) -> tuple[()]:
+        def run(self, jobs: object, limit: int, **kwargs: object) -> tuple[()]:
             return ()
 
     monkeypatch.setattr(quality, "report_run", lambda: SimpleNamespace(path=tmp_path))
@@ -304,3 +309,33 @@ def test_quality_receipt_rejects_missing_worker_result(
         quality._execute_quality_commands(
             [("unit-0000", ("clang-tidy", "a.cpp"))], tmp_path
         )
+
+
+def test_quality_receipt_retains_completed_jobs_after_interruption(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import json
+    from types import SimpleNamespace
+
+    from devtools.checks import release_workers
+
+    class InterruptedPool:
+        def __init__(self, scratch: Path) -> None:
+            pass
+
+        def run(self, jobs: object, limit: int, *, on_result: object) -> tuple[()]:
+            assert callable(on_result)
+            on_result(release_workers.JobResult("unit-0000", 1, 0.25))
+            raise RuntimeError("interrupted")
+
+    monkeypatch.setattr(quality, "report_run", lambda: SimpleNamespace(path=tmp_path))
+    monkeypatch.setattr(release_workers, "WorkerPool", InterruptedPool)
+    monkeypatch.setattr(release_workers, "worker_limit", lambda requested: 1)
+    with pytest.raises(RuntimeError, match="interrupted"):
+        quality._execute_quality_commands(
+            [("unit-0000", ("clang-tidy", "a.cpp"))], tmp_path
+        )
+    records = json.loads(
+        (tmp_path / "native-quality-workers" / "outcomes.json").read_text()
+    )
+    assert records == [{"name": "unit-0000", "returncode": 1, "wall_seconds": 0.25}]
