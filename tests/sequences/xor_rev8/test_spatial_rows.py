@@ -186,6 +186,35 @@ def test_bounded_spatial_action_does_not_retain_optional_physical_receipt() -> N
     assert ledger.nodes == ledger.entries == 0
 
 
+def test_physical_action_eviction_and_stale_source() -> None:
+    ledger = ResourceLedger()
+    scratch = ledger.register("octal-physical-eviction-scratch", "temporary_work")
+    arena = LedgerSLPArena(ledger, "octal-physical-eviction", "test")
+    action = OctalSpatialAction(arena, 3)
+    try:
+        roots = [
+            arena.word(tuple(map(int, text[::-1]))) for text in ("1060", "1270", "1370")
+        ]
+        expected = [
+            advance_spatial_word(arena, action, root, scratch) for root in roots
+        ]
+        assert advance_spatial_word(arena, action, roots[0], scratch) == expected[0]
+        assert ledger.counters.get("xor_rev8_spatial_physical_action_hits", 0) == 0
+        assert advance_spatial_word(arena, action, roots[0], scratch) == expected[0]
+        assert ledger.counters["xor_rev8_spatial_physical_action_hits"] == 1
+
+        boundary = len(arena.nodes)
+        arena.word((7, 7, 7, 6))
+        assert len(arena.nodes) > boundary
+        arena.rollback_unpublished_suffix(boundary)
+        with pytest.raises(RuntimeError, match="lost its source binding"):
+            advance_spatial_word(arena, action, roots[0], scratch)
+    finally:
+        action.dispose()
+        arena.dispose()
+    assert ledger.nodes == ledger.entries == 0
+
+
 @pytest.mark.parametrize(
     ("multiplier", "start", "first", "second"),
     (
