@@ -9,7 +9,7 @@ struct
   structure Output = Comma_CRT_Future_Head_Outcomes
   structure Pair_Key = Table (type key = int * int val ord = prod_ord int_ord int_ord)
 
-  fun issue_head side digit tag lthy =
+  fun issue_scope side digit tag scope lthy =
     let
       val ctxt = Local_Theory.target_of lthy
       val thy = Proof_Context.theory_of ctxt
@@ -138,7 +138,7 @@ struct
       val compile = Comma_CRT_Full_Head_Compiler.make ctxt graph rows receiving output
         kind digit (#root current) 2000 get_row get_output get_ports
       val full = [15,7,127,2047]
-      val {proof,issued,reused} = compile full
+      val {proof,issued,reused} = compile scope
       val _ = (case Exn.capture compile [0,7,127,2047] of
           Exn.Exn (ERROR message) => if message = "Empty or foreign mask in a CRT cofactor" then ()
             else error "Head empty guard refused for a different reason"
@@ -146,40 +146,49 @@ struct
       val negatives = (case (!wrong_output,!wrong_ports) of
           (SOME a,SOME b) => [a,b]
         | _ => error "Head did not check changed output and ordered port controls")
-      val phase = Free ("phase",@{typ nat})
-      val clock = @{term comma_summary_clock_of} $ phase
-      val receipt_at = Drule.infer_instantiate ctxt
-        [( ("crt_clock",0),Thm.cterm_of ctxt clock)] proof
-      val admitted = Drule.infer_instantiate ctxt
-        [( ("p",0),Thm.cterm_of ctxt phase)] @{thm comma_summary_clock_of_admitted}
-      val in_full = @{thm comma_crt_full_box_admitted[THEN iffD2]} OF [admitted]
-      val receipt = receipt_at OF [in_full]
-      val selector = Thm.term_of (#read (get graph (#root current)))
-      val binding = Drule.infer_instantiate ctxt
-        (map (fn (name,value) => ((name,0),Thm.cterm_of ctxt value))
-          [("rows",rows),("selector",selector),("receiving",receiving),("output",output),
-           ("kind",kind),("digit",nat digit),("phase",phase)])
-        @{thm comma_crt_guarded_row_binding}
-      val current_at = at clock (#lookup current)
-      val bound = binding OF [@{thm sym} OF [current_at],receipt]
-      val result = Goal.prove ctxt ["phase"] [] (Thm.concl_of bound)
-        (fn {context,...} => SOLVED' (resolve_tac context [bound]) 1)
-      val physical_q = HOLogic.mk_prod (kind,HOLogic.mk_prod (nat digit,phase))
-      val projection_rule = Drule.infer_instantiate ctxt
-        [( ("q",0),Thm.cterm_of ctxt physical_q)] @{thm comma_crt_complete_source_output_projection}
-      val projection = Goal.prove ctxt ["phase"] (Thm.prems_of projection_rule)
-        (Thm.concl_of projection_rule)
-        (fn {context,prems,...} => resolve_tac context [projection_rule OF prems] 1)
-      val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt "whole-head class binding"
-        (result :: projection :: negatives)
+      val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt "guarded head receipts"
+        (proof :: negatives)
       val _ = writeln (tag ^ " guarded selector nodes=" ^ Int.toString issued ^
         " reused=" ^ Int.toString reused ^ " checked_rows=" ^ Int.toString (Inttab.size (!row_cache)) ^
         " compare_work=" ^ Int.toString (!work))
       val (_,audited) = Local_Theory.note ((Binding.name ("comma_crt_" ^ tag ^ "_changed_receipts_refused"),[]),
         negatives) lthy
-      val (_,projected) = Local_Theory.note ((Binding.name ("comma_crt_" ^ tag ^ "_source_output_projection"),[]),
-        [projection]) audited
-    in #2 (Local_Theory.note ((Binding.name ("comma_crt_" ^ tag ^ "_full_head_binding"),[]),[result]) projected) end
+    in
+      if scope <> full then
+        #2 (Local_Theory.note ((Binding.name ("comma_crt_" ^ tag ^ "_guarded_receipt"),[]),[proof]) audited)
+      else
+        let
+          val phase = Free ("phase",@{typ nat})
+          val clock = @{term comma_summary_clock_of} $ phase
+          val receipt_at = Drule.infer_instantiate ctxt
+            [(("crt_clock",0),Thm.cterm_of ctxt clock)] proof
+          val admitted = Drule.infer_instantiate ctxt
+            [(("p",0),Thm.cterm_of ctxt phase)] @{thm comma_summary_clock_of_admitted}
+          val in_full = @{thm comma_crt_full_box_admitted[THEN iffD2]} OF [admitted]
+          val receipt = receipt_at OF [in_full]
+          val selector = Thm.term_of (#read (get graph (#root current)))
+          val binding = Drule.infer_instantiate ctxt
+            (map (fn (name,value) => ((name,0),Thm.cterm_of ctxt value))
+              [("rows",rows),("selector",selector),("receiving",receiving),("output",output),
+               ("kind",kind),("digit",nat digit),("phase",phase)])
+            @{thm comma_crt_guarded_row_binding}
+          val current_at = at clock (#lookup current)
+          val bound = binding OF [@{thm sym} OF [current_at],receipt]
+          val result = Goal.prove ctxt ["phase"] [] (Thm.concl_of bound)
+            (fn {context,...} => SOLVED' (resolve_tac context [bound]) 1)
+          val physical_q = HOLogic.mk_prod (kind,HOLogic.mk_prod (nat digit,phase))
+          val projection_rule = Drule.infer_instantiate ctxt
+            [(("q",0),Thm.cterm_of ctxt physical_q)] @{thm comma_crt_complete_source_output_projection}
+          val projection = Goal.prove ctxt ["phase"] (Thm.prems_of projection_rule)
+            (Thm.concl_of projection_rule)
+            (fn {context,prems,...} => resolve_tac context [projection_rule OF prems] 1)
+          val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt "whole-head class binding"
+            [result,projection]
+          val (_,projected) = Local_Theory.note ((Binding.name ("comma_crt_" ^ tag ^ "_source_output_projection"),[]),
+            [projection]) audited
+        in #2 (Local_Theory.note ((Binding.name ("comma_crt_" ^ tag ^ "_full_head_binding"),[]),[result]) projected) end
+    end
 
+  fun issue_head side digit tag lthy = issue_scope side digit tag [15,7,127,2047] lthy
   fun issue lthy = issue_head Source.North 7 "n7" lthy
 end
