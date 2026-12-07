@@ -267,7 +267,7 @@ def _word(parts: dict[WordOutput, int]) -> PhaseWord:
 
 def reference_base_words() -> tuple[PhaseWord, ...]:
     """Measured reference construction, not quotient-first proof generation."""
-    from devtools.experiments.comma.generate_rank_candidate import (
+    from devtools.experiments.comma.generate_control_witness import (
         decade_round_candidate,
     )
 

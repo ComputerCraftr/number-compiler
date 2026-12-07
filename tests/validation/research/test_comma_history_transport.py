@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import pytest
 
-from devtools.experiments.comma import generate_rank_candidate as candidates
+from devtools.experiments.comma import generate_control_witness as candidates
 from number_compiler.sequences.comma.arithmetic import cycle_transfer
 from number_compiler.sequences.comma.boundary_chart import (
     PERIOD,
     BoundaryChart,
     chart_step,
 )
-from tests.validation.research.test_comma_decade_rank_candidate import (
+from tests.validation.research.test_comma_decade_round_candidate import (
     round_close_candidate,
 )
 

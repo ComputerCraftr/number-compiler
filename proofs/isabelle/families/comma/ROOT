@@ -63,10 +63,6 @@ session Comma_Round_Witness_Check in "audit/comma_rank" = Comma_Weighted_Round +
   theories
     Comma_Decade_Observation
     Comma_Round_Witness
-session Comma_Round_Phase_Slice in "audit/comma_rank_slice" = Comma_Round_Witness_Check +
-  options [document = false, quick_and_dirty = false]
-  theories
-    Comma_Round_Phase_Slice
 session Comma_Weighted_Run_Germ in "audit/comma_weighted_germ" = Comma_Terminal_Event +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Run_Germ

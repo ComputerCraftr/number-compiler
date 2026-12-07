@@ -541,6 +541,17 @@ def test_header_rejects_unquoted_hyphens_and_keeps_quoted_symbols() -> None:
     )
 
 
+def test_comma_round_witness_keeps_its_independent_session(
+    repository_proof_graph: _RepositoryProofGraph,
+) -> None:
+    sessions = repository_proof_graph.sessions
+    assert "Comma_Round_Witness_Check" in sessions
+    assert "Comma_Round_Phase_Slice" not in sessions
+    assert "Comma_Round_Witness_Check" not in session_ancestors(
+        sessions, "Comma_Source_Cycle_Release"
+    )
+
+
 @pytest.mark.parametrize(
     "target",
     [
@@ -552,7 +563,6 @@ def test_header_rejects_unquoted_hyphens_and_keeps_quoted_symbols() -> None:
         "Comma_Round_Witness_Check",
         "Comma_Round_Weights",
         "Comma_Short_Phase",
-        "Comma_Round_Phase_Slice",
         "Comma_Source_Entry_Witness",
         "Comma_Decade_Residual_Core",
         "Comma_Decade_Blocks",
@@ -599,7 +609,6 @@ def test_weighted_comma_ancestry_excludes_legacy_execution(
         "Comma_Round_Witness_Check",
         "Comma_Round_Weights",
         "Comma_Short_Phase",
-        "Comma_Round_Phase_Slice",
         "Comma_Decade_Residual_Core",
         "Comma_Decade_Blocks",
         "Comma_Semantic_Total_Macro",

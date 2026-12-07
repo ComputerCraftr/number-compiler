@@ -11,13 +11,13 @@ from typing import Literal, Protocol, cast
 import pytest
 
 from devtools.experiments.comma import comma_root_entries, comma_semantic_quotients
-from devtools.experiments.comma import generate_rank_candidate as generator
+from devtools.experiments.comma import generate_control_witness as generator
 from devtools.experiments.comma.comma_semantic_quotients import (
     AUDIT_CHART_WALK_LIMIT,
     CommaFutureGraph,
     bounded_chart_walk,
 )
-from devtools.experiments.comma.generate_rank_candidate import (
+from devtools.experiments.comma.generate_control_witness import (
     ControlWitness,
     control_witness_from_chart,
 )
@@ -153,7 +153,7 @@ def test_witness_slices_are_complete_and_selectable() -> None:
     assert 16 * PERIOD == 14_784
 
 
-def test_witness_only_never_builds_rank_candidate(
+def test_witness_only_selects_the_requested_source(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     calls: list[tuple[Path, bool]] = []
@@ -173,7 +173,7 @@ def test_witness_only_never_builds_rank_candidate(
         sys,
         "argv",
         [
-            "generate_rank_candidate.py",
+            "generate_control_witness.py",
             "--witness-only",
             "--witness-dir",
             str(tmp_path),
