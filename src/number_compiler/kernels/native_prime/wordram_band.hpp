@@ -9,6 +9,7 @@
 #include <refcount.h>
 #endif
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <new>
 #include <unordered_map>
