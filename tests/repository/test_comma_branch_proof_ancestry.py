@@ -85,7 +85,14 @@ def test_decade_helix_uses_direct_physical_control(
 @pytest.mark.validation
 @pytest.mark.parametrize(
     "target",
-    ("Comma_Decade_Residual_Core", "Comma_Decade_Orbit", "Comma_Semantic_Boundary"),
+    (
+        "Comma_Decade_Residual_Core",
+        "Comma_Decade_Orbit",
+        "Comma_Semantic_Boundary",
+        "Comma_Decisive_Endpoint_Quotient",
+        "Comma_CRT_Physical_Source_Closure",
+        "Comma_CRT_All_Representatives",
+    ),
 )
 def test_canonical_decade_owners_exclude_fuel_and_legacy_rectangle(
     target: str, repository_proof_graph: RepositoryProofGraph
