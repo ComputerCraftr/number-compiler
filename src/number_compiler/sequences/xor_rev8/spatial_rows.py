@@ -36,6 +36,9 @@ def advance_spatial_word(
     """Advance one actual row, including high carry and physical normalization."""
     if action.arena is not arena:
         raise ValueError("octal row action belongs to another arena")
+    cached = action._physical_successor(root)
+    if cached is not None:
+        return cached
     node = arena.nodes[root]
     if action.multiplier == 3 and node.kind == "REPEAT":
         child = arena.nodes[node.child]
@@ -57,10 +60,13 @@ def advance_spatial_word(
         suffix = arena.terminal(high % 8)
         if high >= 8:
             suffix = arena.concat(suffix, arena.terminal(high // 8))
-        return arena.concat(output.root, suffix)
-    if not output.extent:
-        return arena.terminal(0)
-    return keep_low_columns(arena, output.root, output.extent, scratch)
+        result = arena.concat(output.root, suffix)
+    elif not output.extent:
+        result = arena.terminal(0)
+    else:
+        result = keep_low_columns(arena, output.root, output.extent, scratch)
+    action._remember_physical_successor(root, result, output)
+    return result
 
 
 def _bit_length(arena: LedgerSLPArena, root: int) -> int:

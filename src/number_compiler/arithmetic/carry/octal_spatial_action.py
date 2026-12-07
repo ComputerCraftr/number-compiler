@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import cast
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.automata.slp import SLPNode
@@ -20,6 +21,7 @@ _REFLECTION_BUILDS = "xor_rev8_spatial_reflection_builds"
 _REFLECTION_HITS = "xor_rev8_spatial_reflection_hits"
 _CONSTANT_RUNS = "xor_rev8_spatial_constant_run_actions"
 _CONSTANT_CARRY_EVALUATIONS = "xor_rev8_spatial_constant_run_carry_evaluations"
+_PHYSICAL_HITS = "xor_rev8_spatial_physical_action_hits"
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,6 +42,13 @@ class OctalReflectedResult:
 
 
 _Summary = tuple[OctalBlockResult, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class _PhysicalReceipt:
+    source: int
+    successor: int
+    untrimmed: OctalBlockResult
 
 
 def _schedule_children(node: SLPNode, schedule: Callable[[int, bool], None]) -> None:
@@ -74,9 +83,10 @@ class OctalSpatialAction:
         owner = self.ledger.register(
             f"xor-octal-blocks-{multiplier}", "xor_octal_actions"
         )
-        self._memo: OwnedMemo[int, _Summary] = OwnedMemo(
-            self.ledger, owner, nodes_per_entry=3 * self._state_count
+        self._memo: OwnedMemo[int | tuple[int], _Summary | _PhysicalReceipt] = (
+            OwnedMemo(self.ledger, owner, nodes_per_entry=3 * self._state_count)
         )
+        self._physical_keys: tuple[tuple[int], ...] = ()
         self._scratch_owner = self.ledger.register(
             f"xor-octal-block-work-{multiplier}", "temporary_work"
         )
@@ -85,6 +95,49 @@ class OctalSpatialAction:
     @property
     def _state_count(self) -> int:
         return 27 if self.multiplier == 93 else self.multiplier
+
+    def _check_source(self, root: int) -> None:
+        if (
+            self.multiplier != self._bound_multiplier
+            or self.arena.nodes is not self._nodes
+            or self.arena.node_id_generation != self._generation
+            or self.arena.node_storage_poisoned
+        ):
+            raise RuntimeError("octal spatial action lost its source binding")
+        self.arena.empty()
+        if type(root) is not int or not 0 <= root < len(self.arena.nodes):
+            raise ValueError("invalid paired source root")
+
+    def _physical_successor(self, root: int) -> int | None:
+        """Return an already issued physical row before opening its paired SLP."""
+        self._check_source(root)
+        receipt = self._memo.get((root,))
+        if isinstance(receipt, _PhysicalReceipt) and receipt.source == root:
+            self.ledger.bump(_PHYSICAL_HITS)
+            return receipt.successor
+        return None
+
+    def _remember_physical_successor(
+        self, root: int, successor: int, untrimmed: OctalBlockResult
+    ) -> None:
+        """Retain two complete source-to-successor actions in the existing memo."""
+        self._check_source(root)
+        self._check_source(successor)
+        self._check_source(untrimmed.root)
+        self._state(untrimmed.carry)
+        # Do not consume optional cache capacity from a bounded caller.
+        if (
+            self.ledger.max_nodes is not None
+            or self.ledger.max_cache_entries is not None
+        ):
+            return
+        key = (root,)
+        if key not in self._physical_keys:
+            if len(self._physical_keys) == 2:
+                del self._memo[self._physical_keys[0]]
+                self._physical_keys = self._physical_keys[1:]
+            self._memo[key] = _PhysicalReceipt(root, successor, untrimmed)
+            self._physical_keys = (*self._physical_keys, key)
 
     def _carry(self, state: int) -> tuple[int, ...]:
         return divmod(state, 3) if self.multiplier == 93 else (state,)
@@ -210,19 +263,10 @@ class OctalSpatialAction:
 
     def apply(self, root: int, inlet: tuple[int, ...] = (0,)) -> OctalBlockResult:
         """Apply a sourced block while preserving its exact ordered carries."""
-        if (
-            self.multiplier != self._bound_multiplier
-            or self.arena.nodes is not self._nodes
-            or self.arena.node_id_generation != self._generation
-            or self.arena.node_storage_poisoned
-        ):
-            raise RuntimeError("octal spatial action lost its source binding")
+        self._check_source(root)
         state = self._state(inlet)
-        self.arena.empty()
-        if type(root) is not int or not 0 <= root < len(self.arena.nodes):
-            raise ValueError("invalid paired source root")
         cached = self._memo.get(root)
-        if cached is not None:
+        if isinstance(cached, tuple):
             self.ledger.bump(_SUMMARY_HITS)
             return cached[state]
 
@@ -241,7 +285,8 @@ class OctalSpatialAction:
             while tasks:
                 node_id, ready = tasks.pop()
                 reservation.release(nodes=1)
-                if node_id in self._memo:
+                key = node_id
+                if key in self._memo:
                     self.ledger.bump(_SUMMARY_HITS)
                     continue
                 node = self.arena.nodes[node_id]
@@ -253,7 +298,7 @@ class OctalSpatialAction:
                     summary = self._constant_run(
                         self.arena.nodes[node.child].symbol, node.count
                     )
-                    self._memo[node_id] = summary
+                    self._memo[key] = summary
                     self.ledger.bump(_SUMMARY_BUILDS)
                     continue
                 if not ready and node.kind in ("CONCAT", "REPEAT"):
@@ -265,14 +310,19 @@ class OctalSpatialAction:
                 elif node.kind == "TERM":
                     summary = self._terminal(node.symbol)
                 elif node.kind == "CONCAT":
-                    summary = self._join(self._memo[node.left], self._memo[node.right])
+                    summary = self._join(
+                        cast(_Summary, self._memo[node.left]),
+                        cast(_Summary, self._memo[node.right]),
+                    )
                 elif node.kind == "REPEAT":
-                    summary = self._repeat(self._memo[node.child], node.count)
+                    summary = self._repeat(
+                        cast(_Summary, self._memo[node.child]), node.count
+                    )
                 else:
                     raise ValueError("unknown paired SLP node kind")
-                self._memo[node_id] = summary
+                self._memo[key] = summary
                 self.ledger.bump(_SUMMARY_BUILDS)
-        return self._memo[root][state]
+        return cast(_Summary, self._memo[root])[state]
 
     def apply_reflected(
         self,
