@@ -22,6 +22,9 @@ if TYPE_CHECKING:
 _T = TypeVar("_T")
 _MODULE = "number_compiler.kernels._reverse_quotients"
 _TABLE_CAP = 4 * 1024 * 1024
+# Folded width receipts use the fixed height-two table; its checked peak is
+# 290,128 bytes. The separate joint bank shares the remaining admission cap.
+_FOLDED_WIDTH_TABLE_CAP = 300_000
 _SCRATCH_CAP = 64 * 1024 * 1024
 _MAX_GUARD_NODES = 8192
 
@@ -355,13 +358,13 @@ def diagonal_endpoint(
 
 
 def _pair_admission(
-    ledger: ResourceLedger, width: int, steps: int
+    ledger: ResourceLedger, width: int, steps: int, *, table_cap: int = _TABLE_CAP
 ) -> tuple[_Kernels, int] | None:
     if not 512 <= steps <= 65536 or width <= 0:
         return None
     if ledger.max_nodes is not None or ledger.max_cache_entries is not None:
         return None
-    slots = _TABLE_CAP + 128 * (width + steps + 16)
+    slots = table_cap + 128 * (width + steps + 16)
     if slots > _SCRATCH_CAP:
         return None
     native = _load()
@@ -378,7 +381,9 @@ def native_folded_width_action(
     """Receive an exact folded endpoint and its chronological width work."""
     if os.environ.get("NUMBER_COMPILER_ENABLE_NATIVE_REVERSE") != "1":
         return None
-    admitted = _pair_admission(ledger, source_width, steps)
+    admitted = _pair_admission(
+        ledger, source_width, steps, table_cap=_FOLDED_WIDTH_TABLE_CAP
+    )
     if admitted is None:
         return None
     native, slots = admitted
@@ -399,7 +404,7 @@ def native_folded_width_action(
             raise ValueError("native folded source width changed during admission")
         try:
             pairs, raw_center, visits = receive(
-                half, -1 if center is None else center, steps, _TABLE_CAP
+                half, -1 if center is None else center, steps, _FOLDED_WIDTH_TABLE_CAP
             )
         except ValueError as error:
             if str(error) == "causal quotient table budget exceeded":

@@ -62,7 +62,7 @@ def test_native_width_rejects_forged_output_and_releases_reservation(
         def add_folded_width(
             self, half: bytes, center: int, steps: int, cap: int
         ) -> tuple[bytes, int, int]:
-            assert (half, center, steps, cap) == (b"", 1, 512, 4 << 20)
+            assert (half, center, steps, cap) == (b"", 1, 512, 300_000)
             return b"", 1, 511
 
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_NATIVE_REVERSE", "1")
@@ -75,6 +75,30 @@ def test_native_width_rejects_forged_output_and_releases_reservation(
             native_reverse_actions.native_folded_width_action(
                 ledger, scratch, 1, lambda: (b"", 1), 512
             )
+        assert ledger.nodes == ledger.entries == 0
+    finally:
+        ledger.mark_disposed(scratch)
+
+
+def test_native_width_table_refusal_releases_reservation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class RefusingReceiver:
+        def add_folded_joint4_width(
+            self, half: bytes, center: int, steps: int, cap: int
+        ) -> Never:
+            assert (half, center, steps, cap) == (b"", 1, 512, 300_000)
+            raise ValueError("causal quotient table budget exceeded")
+
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_NATIVE_REVERSE", "1")
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_Q19_JOINT4", "1")
+    monkeypatch.setattr(native_reverse_actions, "_load", lambda: RefusingReceiver())
+    ledger = ResourceLedger()
+    scratch = ledger.register("punctured-width-table-refusal", "temporary_work")
+    try:
+        assert native_reverse_actions.native_folded_width_action(
+            ledger, scratch, 1, lambda: (b"", 1), 512
+        ) is None
         assert ledger.nodes == ledger.entries == 0
     finally:
         ledger.mark_disposed(scratch)
