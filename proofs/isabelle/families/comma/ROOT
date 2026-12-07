@@ -82,7 +82,7 @@ session Comma_Decade_Rank_Data in "audit/comma_decade_rank_data" = Comma_Decade_
     Comma_Decade_Rank_Data
 session Comma_Sparse_Core in "audit/comma_decade_masks" = Comma_Decade_Orbit +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Frobenius_Entry
+  sessions Comma_Frobenius_Entry Comma_Fast_Control
   theories
     Comma_Orbit_Words
     Comma_Sector_Response
@@ -135,7 +135,7 @@ session Comma_Return_Path in "audit/comma_return_path" = Comma_Semantic_Literal_
     Comma_Return_Path
 session Comma_Return_Induction in "audit/comma_return_induction" = Comma_Return_Path +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Decade_Helix
+  sessions Comma_Decade_Helix Comma_Fast_Control
   theories
     Comma_Return_Induction
 session Comma_Branch_Period in "audit/comma_branch_period" = Comma_Semantic_Branch_Induction +

@@ -232,7 +232,7 @@ struct
           fun check_chart (index,(id,chart)) =
             let val result = check f limit id chart
                 val _ = if (index+1) mod 32 = 0 then
-                  Comma_Fast_Kernel.report ("CRT source sector=" ^ Int.toString f ^
+                  Comma_Proof_Profile.report ("CRT source sector=" ^ Int.toString f ^
                     " checked_roots=" ^ Int.toString (index+1)) else ()
             in result end
           val results = map_index check_chart candidates

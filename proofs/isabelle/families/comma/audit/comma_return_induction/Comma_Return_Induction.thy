@@ -1,6 +1,7 @@
 theory Comma_Return_Induction
   imports Comma_Return_Path.Comma_Return_Path
     Comma_Decade_Helix.Comma_Decade_Helix
+    Comma_Fast_Control.Comma_Fast_Control
 begin
 
 text \<open>A return carries its actual exponent displacement. Neither its

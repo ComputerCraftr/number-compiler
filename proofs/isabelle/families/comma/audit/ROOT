@@ -46,6 +46,7 @@ session Comma_Future_Class_Receiver in "comma_future_class_receiver" = Comma_Fut
 
 session Comma_CRT_Physical_Source_Closure in "comma_crt_physical_source_closure" = Comma_CRT_Future_All_Heads +
   options [document = false, quick_and_dirty = false]
+  sessions Comma_Fast_Sector
   theories Comma_CRT_Physical_Source_Closure
 
 session Comma_CRT_Physical_Source_Sector_8 in "comma_crt_physical_source_sector_8" = Comma_CRT_Physical_Source_Closure +

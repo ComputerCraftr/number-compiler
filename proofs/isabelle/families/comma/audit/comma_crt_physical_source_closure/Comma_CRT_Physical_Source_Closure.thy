@@ -1,6 +1,6 @@
 theory Comma_CRT_Physical_Source_Closure
   imports Comma_CRT_Future_All_Heads.Comma_CRT_Future_All_Heads
-    Comma_Fast_Control.Comma_Fast_Kernel
+    Comma_Fast_Sector.Comma_Fast_Sector
 begin
 
 text \<open>Complete physical chart receipts are shared at ordered source joins.
