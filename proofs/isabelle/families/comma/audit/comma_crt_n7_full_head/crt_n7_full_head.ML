@@ -9,30 +9,40 @@ struct
   structure Output = Comma_CRT_Future_Head_Outcomes
   structure Pair_Key = Table (type key = int * int val ord = prod_ord int_ord int_ord)
 
-  fun issue lthy =
+  fun issue_head side digit tag lthy =
     let
       val ctxt = Local_Theory.target_of lthy
       val thy = Proof_Context.theory_of ctxt
       val registry = Classes.require thy
       val {graph,read=receiving,...} = registry
-      val current = Classes.select registry Source.North 7
-      val {graph=output_graph,root=output_root,proof=output_source} = Output.require thy Source.North 7
+      val kind = (case side of Source.North => @{term Comma_N} | Source.Zero => @{term Comma_Z})
+      val current = Classes.select registry side digit
+      val {graph=output_graph,root=output_root,proof=output_source} = Output.require thy side digit
       val payloads = Payloads.require thy
       val rows = #rows payloads
-      val dispatch = nth @{thms comma_crt_source_output_dispatch} 5
+      fun matching_dispatch fact =
+        let
+          val (lhs,_) = HOLogic.dest_eq (HOLogic.dest_Trueprop (Thm.concl_of fact))
+        in (case Term.strip_comb lhs of
+            (Const (name,_),[_,actual_kind,actual_digit,_]) =>
+              name = @{const_name comma_crt_registered_head_reader} andalso
+                actual_kind aconv kind andalso actual_digit aconv nat digit
+          | _ => false) end
+      val dispatch = (case filter matching_dispatch @{thms comma_crt_source_output_dispatch} of
+          [fact] => fact | _ => error "Head output dispatch is missing or ambiguous")
       val (dispatch_lhs,dispatch_rhs) = HOLogic.dest_eq (HOLogic.dest_Trueprop (Thm.concl_of dispatch))
       val (output_head,_) = Term.dest_comb dispatch_lhs
       val (source_output,_) = Term.dest_comb dispatch_rhs
       val (source_lhs,_) = HOLogic.dest_eq (HOLogic.dest_Trueprop (Thm.concl_of output_source))
       val (registered_source,_) = Term.dest_comb source_lhs
       val _ = if source_output aconv registered_source then ()
-        else error "N7 output dispatcher belongs to a foreign source arena"
+        else error "Head output dispatcher belongs to a foreign source arena"
       val output = (case Term.strip_comb output_head of
           (head,[table,_,_]) => head $ table
-        | _ => error "N7 output dispatcher has a malformed head")
+        | _ => error "Head output dispatcher has a malformed head")
       val node_read = Thm.term_of (#read (get output_graph output_root))
       val _ = if node_read aconv source_output then ()
-        else error "N7 output graph does not match the checked source output"
+        else error "Head output graph does not match the checked source output"
       val row_cache = Unsynchronized.ref (Inttab.empty: Payloads.row_receipt Inttab.table)
       val wrong_output = Unsynchronized.ref (NONE: thm option)
       val wrong_ports = Unsynchronized.ref (NONE: thm option)
@@ -57,7 +67,7 @@ struct
              some (HOLogic.mk_prod (nat (#height row),
                Comma_CRT_Future_Class_Graph_Verifier.terminal (#terminal row)))))
           val _ = if Thm.prop_of exact_label aconv label_goal then ()
-            else error ("N7 indexed label does not match its exact payload at class " ^ Int.toString key)
+            else error ("Head indexed label does not match its exact payload at class " ^ Int.toString key)
           val exact_slots = Simplifier.simplify ctxt
             (@{thm comma_crt_n3_checked_slots} OF [#class receipt])
           val _ = if is_some (!wrong_output) then () else
@@ -83,10 +93,10 @@ struct
           Comma_CRT_Full_Head_Compiler.checked_row end
       val work = Unsynchronized.ref 0
       fun reserve () =
-        if !work >= 20000 then error "N7 guarded output and ports exceed the checked work budget"
+        if !work >= 20000 then error "Head guarded output and ports exceed the checked work budget"
         else (work := !work + 1;
           if !work mod 256 = 0 then Comma_Proof_Profile.report
-            ("N7 guarded comparisons=" ^ Int.toString (!work) ^
+            (tag ^ " guarded comparisons=" ^ Int.toString (!work) ^
               " checked_rows=" ^ Int.toString (Inttab.size (!row_cache)))
           else ())
       val output_checks = Unsynchronized.ref (Pair_Key.empty: (int list -> {proof: thm, issued: int, reused: int}) Pair_Key.table)
@@ -120,16 +130,16 @@ struct
         in {north=join (#lookup n) (#1 (#north found)),
             zero=join (#lookup z) (#1 (#zero found))} end
       val compile = Comma_CRT_Full_Head_Compiler.make ctxt graph rows receiving output
-        @{term Comma_N} 7 (#root current) 2000 get_row get_output get_ports
+        kind digit (#root current) 2000 get_row get_output get_ports
       val full = [15,7,127,2047]
       val {proof,issued,reused} = compile full
       val _ = (case Exn.capture compile [0,7,127,2047] of
           Exn.Exn (ERROR message) => if message = "Empty or foreign mask in a CRT cofactor" then ()
-            else error "N7 empty guard refused for a different reason"
-        | _ => error "N7 accepted an empty source guard")
+            else error "Head empty guard refused for a different reason"
+        | _ => error "Head accepted an empty source guard")
       val negatives = (case (!wrong_output,!wrong_ports) of
           (SOME a,SOME b) => [a,b]
-        | _ => error "N7 did not check changed output and ordered port controls")
+        | _ => error "Head did not check changed output and ordered port controls")
       val phase = Free ("phase",@{typ nat})
       val clock = @{term comma_summary_clock_of} $ phase
       val receipt_at = Drule.infer_instantiate ctxt
@@ -142,26 +152,28 @@ struct
       val binding = Drule.infer_instantiate ctxt
         (map (fn (name,value) => ((name,0),Thm.cterm_of ctxt value))
           [("rows",rows),("selector",selector),("receiving",receiving),("output",output),
-           ("kind",@{term Comma_N}),("digit",nat 7),("phase",phase)])
+           ("kind",kind),("digit",nat digit),("phase",phase)])
         @{thm comma_crt_guarded_row_binding}
       val current_at = at clock (#lookup current)
       val bound = binding OF [@{thm sym} OF [current_at],receipt]
       val result = Goal.prove ctxt ["phase"] [] (Thm.concl_of bound)
         (fn {context,...} => SOLVED' (resolve_tac context [bound]) 1)
-      val physical_q = HOLogic.mk_prod (@{term Comma_N},HOLogic.mk_prod (nat 7,phase))
+      val physical_q = HOLogic.mk_prod (kind,HOLogic.mk_prod (nat digit,phase))
       val projection_rule = Drule.infer_instantiate ctxt
         [( ("q",0),Thm.cterm_of ctxt physical_q)] @{thm comma_crt_complete_source_output_projection}
       val projection = Goal.prove ctxt ["phase"] (Thm.prems_of projection_rule)
         (Thm.concl_of projection_rule)
         (fn {context,prems,...} => resolve_tac context [projection_rule OF prems] 1)
-      val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt "N7 whole-head class binding"
+      val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt "whole-head class binding"
         (result :: projection :: negatives)
-      val _ = writeln ("N7 guarded selector nodes=" ^ Int.toString issued ^
+      val _ = writeln (tag ^ " guarded selector nodes=" ^ Int.toString issued ^
         " reused=" ^ Int.toString reused ^ " checked_rows=" ^ Int.toString (Inttab.size (!row_cache)) ^
         " compare_work=" ^ Int.toString (!work))
-      val (_,audited) = Local_Theory.note ((Binding.name "comma_crt_n7_changed_receipts_refused",[]),
+      val (_,audited) = Local_Theory.note ((Binding.name ("comma_crt_" ^ tag ^ "_changed_receipts_refused"),[]),
         negatives) lthy
-      val (_,projected) = Local_Theory.note ((Binding.name "comma_crt_n7_source_output_projection",[]),
+      val (_,projected) = Local_Theory.note ((Binding.name ("comma_crt_" ^ tag ^ "_source_output_projection"),[]),
         [projection]) audited
-    in #2 (Local_Theory.note ((Binding.name "comma_crt_n7_full_head_binding",[]),[result]) projected) end
+    in #2 (Local_Theory.note ((Binding.name ("comma_crt_" ^ tag ^ "_full_head_binding"),[]),[result]) projected) end
+
+  fun issue lthy = issue_head Source.North 7 "n7" lthy
 end
