@@ -405,3 +405,9 @@ def test_c_context_compiles_as_c_and_rejects_cpp_mode(tmp_path: Path) -> None:
     assert actual.returncode == 0, actual.stderr.decode()
     assert wrong.returncode != 0
     assert b"C source compiled as C++" in wrong.stderr
+
+
+def test_c_warning_probe_keeps_supported_pedantic() -> None:
+    compiler = shutil.which("clang++")
+    assert compiler is not None, "clang++ is required by the native quality gate"
+    assert "-Wpedantic" in quality._portable_warnings(compiler, "c")

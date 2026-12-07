@@ -123,15 +123,18 @@ def _portable_warnings(compiler: str, language: str = "c++") -> list[str]:
         raise ValueError(f"unsupported native quality compiler: {compiler}")
     requested = (*_COMMON_WARNINGS, *specific)
     check = (compiler, "-Werror", "-x", language, "-fsyntax-only", "-")
+    probe_source = "int native_quality_probe(void);\n"
     if (
-        subprocess.run((*check, *requested), input=b"", capture_output=True).returncode
+        subprocess.run(
+            (*check, *requested), input=probe_source.encode(), capture_output=True
+        ).returncode
         == 0
     ):
         return list(requested)
     for warning in requested:
         probe = subprocess.run(
             (*check, warning),
-            input="",
+            input=probe_source,
             capture_output=True,
             text=True,
             check=False,
