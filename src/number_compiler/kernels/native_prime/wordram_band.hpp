@@ -36,8 +36,9 @@ namespace {
 #endif
 
 int wordram_isa(bool portable) {
-    if (portable)
+    if (portable) {
         return 0;
+    }
 #if NC_PRIME_AVX2
     if (__builtin_cpu_supports("avx2"))
         return 1;
@@ -99,11 +100,17 @@ U dot16_neon(const V &a, const V &b) {
 void hermite_lanes_neon(const uint16_t *w, const uint16_t *e, uint16_t m,
                         uint16_t v, uint16_t *mass, uint16_t *val) {
     for (int i = 0; i < 16; i += 8) {
-        auto W = vld1q_u16(w + i), E = vld1q_u16(e + i), M = vdupq_n_u16(m),
-             A = vdupq_n_u16(v), mask = vdupq_n_u16(7);
-        vst1q_u16(mass + i, vandq_u16(vmulq_u16(W, M), mask));
+        auto lane_weights = vld1q_u16(w + i), lane_emissions = vld1q_u16(e + i),
+             mass_factor = vdupq_n_u16(m), value_factor = vdupq_n_u16(v),
+             mask = vdupq_n_u16(7);
+        vst1q_u16(mass + i,
+                  vandq_u16(vmulq_u16(lane_weights, mass_factor), mask));
         vst1q_u16(val + i,
-                  vandq_u16(vmulq_u16(W, vaddq_u16(A, vmulq_u16(M, E))), mask));
+                  vandq_u16(vmulq_u16(lane_weights,
+                                      vaddq_u16(value_factor,
+                                                vmulq_u16(mass_factor,
+                                                          lane_emissions))),
+                            mask));
     }
 }
 #endif
@@ -113,12 +120,14 @@ U dot16(const V &a, const V &b, int isa) {
         return dot16_avx(a, b);
 #endif
 #if NC_PRIME_NEON
-    if (isa == 2)
+    if (isa == 2) {
         return dot16_neon(a, b);
+    }
 #endif
     U out = 0;
-    for (std::size_t i = 0; i < 16; ++i)
+    for (std::size_t i = 0; i < 16; ++i) {
         out += a[i] * b[i];
+    }
     return out;
 }
 void hermite_lanes(const uint16_t *w, const uint16_t *e, uint16_t m, uint16_t v,
@@ -136,18 +145,21 @@ void hermite_lanes(const uint16_t *w, const uint16_t *e, uint16_t m, uint16_t v,
     }
 #endif
     for (int i = 0; i < 16; ++i) {
-        mass[i] = (w[i] * m) & 7;
-        val[i] = (w[i] * (v + m * e[i])) & 7;
+        mass[i] = (static_cast<unsigned>(w[i]) * m) & 7U;
+        val[i] = (static_cast<unsigned>(w[i]) *
+                  (v + (static_cast<unsigned>(m) * e[i]))) &
+                 7U;
     }
 }
 
 // One bounded suffix action, projected across every demanded interval in one
 // call. No loop over the width of any interval or over its wheel periods.
-PyObject *wheel_band_packet(PyObject *, PyObject *args) {
+PyObject *wheel_band_packet(PyObject * /*unused*/, PyObject *args) {
     PyObject *factors, *cuts;
     int portable;
-    if (!PyArg_ParseTuple(args, "OOp", &factors, &cuts, &portable))
+    if (PyArg_ParseTuple(args, "OOp", &factors, &cuts, &portable) == 0) {
         return nullptr;
+    }
     if (!PyTuple_CheckExact(factors) || !PyTuple_CheckExact(cuts) ||
         PyTuple_GET_SIZE(factors) > 4 || PyTuple_GET_SIZE(cuts) > 128) {
         PyErr_SetString(PyExc_ValueError, "invalid bounded prime band packet");
@@ -159,8 +171,9 @@ PyObject *wheel_band_packet(PyObject *, PyObject *args) {
     std::size_t n = 1;
     for (Py_ssize_t j = 0; j < PyTuple_GET_SIZE(factors); ++j) {
         U f = PyLong_AsUnsignedLongLong(PyTuple_GET_ITEM(factors, j));
-        if (PyErr_Occurred())
+        if (PyErr_Occurred() != nullptr) {
             return nullptr;
+        }
         if (f < 2 || f > 1000000) {
             PyErr_SetString(PyExc_ValueError, "invalid suffix factor");
             return nullptr;
@@ -175,14 +188,15 @@ PyObject *wheel_band_packet(PyObject *, PyObject *args) {
         }
         n *= 2;
     }
-    int isa = wordram_isa(portable);
+    int isa = wordram_isa(portable != 0);
     auto *result = PyTuple_New(PyTuple_GET_SIZE(cuts));
-    if (!result)
+    if (result == nullptr) {
         return nullptr;
+    }
     for (Py_ssize_t j = 0; j < PyTuple_GET_SIZE(cuts); ++j) {
         auto *pair = PyTuple_GET_ITEM(cuts, j);
         U lo, hi;
-        if (!PyArg_ParseTuple(pair, "KK", &lo, &hi)) {
+        if (PyArg_ParseTuple(pair, "KK", &lo, &hi) == 0) {
             Py_DECREF(result);
             return nullptr;
         }
@@ -204,7 +218,7 @@ PyObject *wheel_band_packet(PyObject *, PyObject *args) {
             return nullptr;
         }
         auto *v = PyLong_FromUnsignedLongLong(z);
-        if (!v) {
+        if (v == nullptr) {
             Py_DECREF(result);
             return nullptr;
         }
@@ -222,151 +236,184 @@ BinStep bin_step(unsigned jd, unsigned jp, unsigned br, unsigned qp,
                  unsigned up, unsigned t, bool first, int sigma) {
     unsigned u = 0, w = 1;
     for (unsigned k = 0; k < 4; ++k) {
-        int z = int((t >> k) & 1) - int((jd >> k) & 1) - int(br);
-        u |= unsigned(z & 1) << k;
-        br = z < 0;
-        if (br)
-            w = (2 * w) & 7;
+        int z = int((t >> k) & 1U) - int((jd >> k) & 1U) - int(br);
+        u |= (static_cast<unsigned>(z) & 1U) << k;
+        br = static_cast<unsigned int>(z < 0);
+        if (br != 0U) {
+            w = (2 * w) & 7U;
+        }
     }
-    unsigned a = qp + (t << 2), b = jp + (jd << 2), c = up + (u << 2);
-    for (unsigned k = first ? 2 : 0; k < 4; ++k)
-        w = (w * odd_unit[(a >> k) & 7] * odd_unit[(b >> k) & 7] *
-             odd_unit[(c >> k) & 7]) &
-            7;
-    if (first && sigma == -1 && (u & 1))
-        w = (8 - w) & 7;
-    return {uint8_t(br), uint8_t(t >> 2), uint8_t(u >> 2), uint16_t(w)};
+    unsigned a = qp + (t << 2U), b = jp + (jd << 2U), c = up + (u << 2U);
+    for (unsigned k = first ? 2 : 0; k < 4; ++k) {
+        w = (w * odd_unit[(a >> k) & 7U] * odd_unit[(b >> k) & 7U] *
+             odd_unit[(c >> k) & 7U]) &
+            7U;
+    }
+    if (first && sigma == -1 && ((u & 1U) != 0U)) {
+        w = (8 - w) & 7U;
+    }
+    return {uint8_t(br), uint8_t(t >> 2U), uint8_t(u >> 2U), uint16_t(w)};
 }
 unsigned bin_flush(unsigned qp, unsigned jp, unsigned up) {
-    return (odd_unit[qp] * odd_unit[jp] * odd_unit[up] * odd_unit[qp >> 1] *
-            odd_unit[jp >> 1] * odd_unit[up >> 1]) &
-           7;
+    return (static_cast<unsigned>(odd_unit[qp]) * odd_unit[jp] * odd_unit[up] *
+            odd_unit[qp >> 1U] * odd_unit[jp >> 1U] * odd_unit[up >> 1U]) &
+           7U;
 }
 // Product automaton key: carry class (6 bits), lower-bound subtraction
 // borrow, previous two q/u bits, upper-bound borrow, and fixed wheel phase.
 // It contains no rank, fuel, index history or physical occurrence list.
 U state_key(unsigned c, unsigned br, unsigned qp, unsigned up, unsigned ub,
             unsigned phase) {
-    return c | (U(br) << 6) | (U(qp) << 7) | (U(up) << 9) | (U(ub) << 11) |
-           (U(phase) << 12);
+    return c | (U(br) << 6U) | (U(qp) << 7U) | (U(up) << 9U) | (U(ub) << 11U) |
+           (U(phase) << 12U);
 }
 using HMap = std::unordered_map<U, uint16_t>;
 
-PyObject *hermite_band_packet(PyObject *, PyObject *args) {
+PyObject *hermite_band_packet(PyObject * /*unused*/, PyObject *args) {
     const char *tr0, *em0, *bd0, *jd0, *mask0;
     Py_ssize_t nt, ne, nb, nj, np;
     int tail, sigma, signed_mode, portable;
     U work, states;
-    if (!PyArg_ParseTuple(args, "y#y#y#y#y#iippKK", &tr0, &nt, &em0, &ne, &bd0,
-                          &nb, &jd0, &nj, &mask0, &np, &tail, &sigma,
-                          &signed_mode, &portable, &work, &states))
+    if (PyArg_ParseTuple(args, "y#y#y#y#y#iippKK", &tr0, &nt, &em0, &ne, &bd0,
+                         &nb, &jd0, &nj, &mask0, &np, &tail, &sigma,
+                         &signed_mode, &portable, &work, &states) == 0) {
         return nullptr;
-    auto *tr = reinterpret_cast<const uint8_t *>(tr0);
-    auto *em = reinterpret_cast<const uint8_t *>(em0);
-    auto *bd = reinterpret_cast<const uint8_t *>(bd0);
-    auto *jd = reinterpret_cast<const uint8_t *>(jd0);
-    auto *mask = reinterpret_cast<const uint8_t *>(mask0);
-    if (nt < 16 || nt > 64 * 16 || nt % 16 || ne != nt || nb < 1 || nb != nj ||
-        np < 1 || np > 2310 || tail < 0 || tail > 7 ||
+    }
+    const auto *tr = reinterpret_cast<const uint8_t *>(tr0);
+    const auto *em = reinterpret_cast<const uint8_t *>(em0);
+    const auto *bd = reinterpret_cast<const uint8_t *>(bd0);
+    const auto *jd = reinterpret_cast<const uint8_t *>(jd0);
+    const auto *mask = reinterpret_cast<const uint8_t *>(mask0);
+    if (nt < 16 || nt > Py_ssize_t{64} * 16 || ((nt % 16) != 0) || ne != nt ||
+        nb < 1 || nb != nj || np < 1 || np > 2310 || tail < 0 || tail > 7 ||
         (sigma != 1 && sigma != -1) || states > 1000000) {
         PyErr_SetString(PyExc_ValueError, "invalid Hermite band packet");
         return nullptr;
     }
-    for (Py_ssize_t i = 0; i < nt; ++i)
+    for (Py_ssize_t i = 0; i < nt; ++i) {
         if (tr[i] >= nt / 16 || em[i] > 7) {
             PyErr_SetString(PyExc_ValueError, "invalid carry transfer");
             return nullptr;
         }
-    for (Py_ssize_t i = 0; i < nb; ++i)
+    }
+    for (Py_ssize_t i = 0; i < nb; ++i) {
         if (bd[i] > 15 || jd[i] > 15) {
             PyErr_SetString(PyExc_ValueError, "invalid radix digit");
             return nullptr;
         }
+    }
     Budget budget(work, states, 0, 0);
     Status status = OK;
     U result = 0, transitions = 0, layers = 0, vector_groups = 0;
-    int isa = wordram_isa(portable);
+    int isa = wordram_isa(portable != 0);
     try {
         // Two sparse frontiers retain semantic residual states only.
         HMap cur, next;
         budget.reserve(1);
-        cur.emplace(0, uint16_t(signed_mode ? ((tail & 1) ? 7 : 1)
-                                            : (1 | (tail << 3))));
+        const auto tail_bits = static_cast<unsigned>(tail);
+        uint16_t initial = static_cast<uint16_t>(1U | (tail_bits << 3U));
+        if (signed_mode != 0) {
+            initial = (tail_bits & 1U) != 0U ? 7U : 1U;
+        }
+        cur.emplace(0, initial);
         unsigned jp = 0, power = 1 % unsigned(np);
         for (Py_ssize_t k = 0; k < nb; ++k) {
             // Build the bounded arithmetic digit transfer once per demand
             // digit, not once per carry/phase state.
             budget.tick(512);
             std::array<BinStep, 512> table;
-            for (unsigned br = 0; br < 2; ++br)
-                for (unsigned qp = 0; qp < 4; ++qp)
-                    for (unsigned up = 0; up < 4; ++up)
-                        for (unsigned t = 0; t < 16; ++t)
-                            table[(((br * 4 + qp) * 4 + up) * 16 + t)] =
+            for (unsigned br = 0; br < 2; ++br) {
+                for (unsigned qp = 0; qp < 4; ++qp) {
+                    for (unsigned up = 0; up < 4; ++up) {
+                        for (unsigned t = 0; t < 16; ++t) {
+                            table[((((((br * 4) + qp) * 4) + up) * 16) + t)] =
                                 bin_step(jd[k], jp, br, qp, up, t, k == 0,
                                          sigma);
-            for (const auto &[key, v] : cur) {
+                        }
+                    }
+                }
+            }
+            for (const auto &[key, packed_response] : cur) {
                 budget.tick(16);
                 transitions += 16;
                 // Every issued phase is reduced modulo the checked np <= 2310.
-                unsigned c = key & 63, br = (key >> 6) & 1, qp = (key >> 7) & 3,
-                         up = (key >> 9) & 3, ub = (key >> 11) & 1,
-                         phase = static_cast<unsigned>(key >> 12);
-                unsigned offset = ((br * 4 + qp) * 4 + up) * 16;
+                unsigned c = key & 63U, br = (key >> 6U) & 1U,
+                         qp = (key >> 7U) & 3U, up = (key >> 9U) & 3U,
+                         ub = (key >> 11U) & 1U,
+                         phase = static_cast<unsigned>(key >> 12U);
+                unsigned offset = ((((br * 4) + qp) * 4) + up) * 16;
                 uint16_t weights[16], emission[16], mass[16], val[16];
                 for (unsigned t = 0; t < 16; ++t) {
-                    unsigned e = em[c * 16 + t];
+                    unsigned e = em[(c * 16) + t];
                     weights[t] = table[offset + t].w;
                     emission[t] = static_cast<uint16_t>(e);
-                    if (signed_mode && e & 1)
-                        weights[t] = (8 - weights[t]) & 7;
+                    if ((signed_mode != 0) && ((e & 1U) != 0U)) {
+                        weights[t] =
+                            (8U - static_cast<unsigned>(weights[t])) & 7U;
+                    }
                 }
-                hermite_lanes(weights, emission, v & 7, v >> 3, mass, val, isa);
+                hermite_lanes(weights, emission,
+                              static_cast<uint16_t>(
+                                  static_cast<unsigned>(packed_response) & 7U),
+                              static_cast<uint16_t>(
+                                  static_cast<unsigned>(packed_response) >> 3U),
+                              mass, val, isa);
                 ++vector_groups;
                 for (unsigned t = 0; t < 16; ++t) {
-                    unsigned m = mass[t], a = signed_mode ? 0 : val[t];
-                    if (!m && !a)
+                    unsigned m = mass[t], a = (signed_mode != 0) ? 0 : val[t];
+                    if ((m == 0U) && (a == 0U)) {
                         continue;
+                    }
                     auto b = table[offset + t];
-                    U id = state_key(tr[c * 16 + t], b.br, b.qp, b.up,
-                                     int(bd[k]) - int(t) - int(ub) < 0,
-                                     (phase + power * t) % unsigned(np));
+                    U id = state_key(tr[(c * 16) + t], b.br, b.qp, b.up,
+                                     static_cast<unsigned int>(
+                                         int(bd[k]) - int(t) - int(ub) < 0),
+                                     (phase + (power * t)) % unsigned(np));
                     auto it = next.find(id);
                     if (it == next.end()) {
                         budget.reserve(1);
-                        next.emplace(id, uint16_t(m | (a << 3)));
-                    } else
-                        it->second =
-                            uint16_t((((it->second & 7) + m) & 7) |
-                                     ((((it->second >> 3) + a) & 7) << 3));
+                        next.emplace(id, uint16_t(m | (a << 3U)));
+                    } else {
+                        it->second = uint16_t(
+                            (((static_cast<unsigned>(it->second) & 7U) + m) &
+                             7U) |
+                            ((((static_cast<unsigned>(it->second) >> 3U) + a) &
+                              7U)
+                             << 3U));
+                    }
                 }
             }
             budget.release(cur.size());
             cur.clear();
             for (auto it = next.begin(); it != next.end();) {
-                if (!it->second) {
+                if (it->second == 0U) {
                     it = next.erase(it);
                     budget.release(1);
-                } else
+                } else {
                     ++it;
+                }
             }
             cur.swap(next);
-            jp = jd[k] >> 2;
+            jp = jd[k] >> 2U;
             power = power * 16 % unsigned(np);
             ++layers;
-            if (cur.empty())
+            if (cur.empty()) {
                 break;
+            }
         }
-        for (const auto &[key, v] : cur) {
+        for (const auto &[key, packed_response] : cur) {
             budget.tick();
-            if (((key >> 6) & 1) || ((key >> 11) & 1) || !mask[key >> 12])
+            if ((((key >> 6U) & 1U) != 0U) || (((key >> 11U) & 1U) != 0U) ||
+                (mask[key >> 12U] == 0U)) {
                 continue;
+            }
             result =
                 (result +
-                 unsigned(mask[key >> 12]) *
-                     (signed_mode ? (unsigned(v) & 7U) : (unsigned(v) >> 3U)) *
-                     bin_flush((key >> 7) & 3, jp, (key >> 9) & 3)) &
-                7;
+                 (U(mask[key >> 12U]) *
+                  ((signed_mode != 0) ? (unsigned(packed_response) & 7U)
+                                      : (unsigned(packed_response) >> 3U)) *
+                  bin_flush((key >> 7U) & 3U, jp, (key >> 9U) & 3U))) &
+                7U;
         }
     } catch (const Refusal &e) {
         status = e.status;
