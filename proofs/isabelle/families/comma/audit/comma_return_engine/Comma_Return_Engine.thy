@@ -1,5 +1,6 @@
 theory Comma_Return_Engine
   imports Comma_Return_Induction.Comma_Return_Induction
+    Comma_Source_Boundary_Receipt.Comma_Source_Boundary_Receipt
     Comma_Fast_Control.Comma_Fast_Kernel
 begin
 
@@ -10,15 +11,6 @@ existing phase-transport theorem alone changes an occurrence offset.\<close>
 
 named_theorems comma_completed_boundary_traces
   "Closed source-bound boundary traces available before arithmetic discovery"
-
-named_theorems comma_completed_boundary_semantics
-  "Closed source-issued semantic boundary results available before discovery"
-
-lemma comma_source_boundary_receipt:
-  assumes "comma_boundary_summary_semantics q outcome"
-  shows "comma_semantic_macro_defined q" "comma_semantic_total_macro q=outcome"
-  using assms comma_semantic_total_macro_agrees
-  by (auto simp: comma_semantic_macro_defined_def)
 
 lemma comma_checked_return_edge:
   assumes valid: "comma_boundary_valid q"

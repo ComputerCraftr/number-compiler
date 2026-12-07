@@ -1,6 +1,6 @@
 theory Comma_Selected_Return_Blocks
   imports Comma_Branch_Period.Comma_Branch_Period
-    Comma_Return_Engine.Comma_Return_Engine
+    Comma_Source_Boundary_Receipt.Comma_Source_Boundary_Receipt
 begin
 
 text \<open>A selected-return block is a checked temporal proof certificate, not a

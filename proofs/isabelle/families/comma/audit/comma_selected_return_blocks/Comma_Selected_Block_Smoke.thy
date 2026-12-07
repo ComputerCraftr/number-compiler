@@ -1,5 +1,6 @@
 theory Comma_Selected_Block_Smoke
   imports Comma_Selected_Return_Blocks
+    Comma_Semantic_Branch_N3.Comma_Semantic_Branch_N3
 begin
 
 text \<open>Executable regression checks for the proof builder and imported

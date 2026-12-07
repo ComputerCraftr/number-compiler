@@ -2,11 +2,13 @@
    These finite checks assert neither a loop nor infinite branch safety. *)
 val _ =
   let
-    val ctxt = @{context}
-    val engine = Comma_Return_Check.make_engine ctxt
+    val ctxt = Context.proof_map
+      (fold (Named_Theorems.add_thm @{named_theorems comma_completed_boundary_semantics})
+        (@{thm comma_4_branch_source_semantics(2)} :: @{thms comma_n3_source_semantics})) @{context}
+    val engine = Comma_Source_Boundary_Receipts.make_engine ctxt
     val builder = Comma_Selected_Block_Builder.make (#arithmetic engine) (#certify engine)
     fun nat n = HOLogic.mk_number @{typ nat} n
-    val root = @{term "(Comma_N,2,10)::comma_boundary_state"}
+    val root = @{term "(Comma_Z,4,24)::comma_boundary_state"}
     fun one q =
       let
         val {valid,defined,macro,finite_outcome,phase,...} = #boundary engine q
@@ -44,28 +46,28 @@ val _ =
       handle ERROR message => String.isPrefix "Open cached theorem" message)
     val _ = if rejected then () else error "Mismatched block sources were accepted"
 
-    val traces = #boundary_traces engine ()
-    val warm_ctxt = Context.proof_map
-      (fold (Named_Theorems.add_thm @{named_theorems comma_completed_boundary_traces})
-        traces) ctxt
-    val warm = Comma_Return_Check.make_engine warm_ctxt
+    val warm = Comma_Source_Boundary_Receipts.make_engine ctxt
     val _ = #boundary warm root
     val _ = #boundary warm middle
     val _ = if #boundary_work warm () = (2,0,0) then ()
-      else error "Imported boundary facts did not bypass cold round construction"
+      else error "Imported source receipts did not bypass round construction"
     fun reject_catalog theorem =
       let
         val bad_ctxt = Context.proof_map
-          (Named_Theorems.add_thm @{named_theorems comma_completed_boundary_traces}
+          (Named_Theorems.add_thm @{named_theorems comma_completed_boundary_semantics}
             theorem) ctxt
-        val rejected = ((Comma_Return_Check.make_engine bad_ctxt; false)
+        val rejected = ((Comma_Source_Boundary_Receipts.make_engine bad_ctxt; false)
           handle ERROR message => String.isPrefix "Imported comma boundary trace" message)
       in if rejected then () else error "Malformed boundary catalog was accepted" end
     val _ = reject_catalog @{thm TrueI}
     val _ = reject_catalog (Thm.trivial @{cprop True})
+    val _ = ((#boundary warm @{term "(Comma_N,2,10)::comma_boundary_state"};
+        error "Missing source receipt was accepted")
+      handle ERROR message => if String.isPrefix "No source-issued" message then ()
+        else error message)
     val _ = if null (Thm_Deps.all_oracles [joined,observed]) then ()
       else error "Selected-block smoke used a theorem oracle"
   in
-    Comma_Fast_Kernel.report
+    Comma_Proof_Profile.report
       "Selected-block smoke: adjacent join checked; mismatched join rejected; warm boundaries=2, cold rounds=0"
   end;

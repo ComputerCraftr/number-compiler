@@ -143,18 +143,22 @@ session Comma_Branch_Period in "audit/comma_branch_period" = Comma_Semantic_Bran
   sessions Comma_Return_Path
   theories
     Comma_Branch_Period
-session Comma_Selected_Return_Blocks in "audit/comma_selected_return_blocks" = Comma_Return_Engine +
+session Comma_Source_Boundary_Receipt in "audit/comma_source_boundary_receipt" = Comma_Return_Path +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Branch_Period
+  sessions Comma_Entry_Arithmetic
+  theories Comma_Source_Boundary_Receipt
+session Comma_Selected_Return_Blocks in "audit/comma_selected_return_blocks" = Comma_Branch_Period +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Source_Boundary_Receipt Comma_Semantic_Branch_N3
   theories
     Comma_Selected_Return_Blocks
     Comma_Selected_Block_Smoke
 session Comma_Return_Engine in "audit/comma_return_engine" = Comma_Return_Induction +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Fast_Control
+  sessions Comma_Fast_Control Comma_Source_Boundary_Receipt
   theories
     Comma_Return_Engine
-session Comma_Return_Receipt_Smoke in "audit/comma_return_receipt_smoke" = Comma_Return_Engine +
+session Comma_Return_Receipt_Smoke in "audit/comma_return_receipt_smoke" = Comma_Source_Boundary_Receipt +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Semantic_Branch_N3
   theories

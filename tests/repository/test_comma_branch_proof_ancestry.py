@@ -245,7 +245,15 @@ def test_generic_return_and_selected_block_proofs_remain_registered(
     sessions = repository_proof_graph.sessions
     assert {"Comma_Branch_Period", "Comma_Selected_Return_Blocks"} <= sessions.keys()
     selected_ancestors = session_ancestors(sessions, "Comma_Selected_Return_Blocks")
-    assert {"Comma_Branch_Period", "Comma_Return_Engine"} <= selected_ancestors
+    assert {
+        "Comma_Branch_Period",
+        "Comma_Source_Boundary_Receipt",
+    } <= selected_ancestors
+    assert {
+        "Comma_Return_Engine",
+        "Comma_Return_Induction",
+        "Comma_Fast_Control",
+    }.isdisjoint(selected_ancestors)
     block_session = sessions["Comma_Selected_Return_Blocks"]
     assert "Comma_Selected_Block_Smoke" in block_session.theories
     generic_return = (
