@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
-from number_compiler.arithmetic.fields.radix import iter_digits_lsd
+from number_compiler.arithmetic.fields.radix import packed_octal_digits
 from number_compiler.resources.ledger import ResourceLedger
 
 from .cartier import SectionPolynomial, compile_cartier_sections
@@ -175,7 +175,7 @@ def issue_growing_cartier(seed: int) -> GrowingCartierSource | None:
     leading = seed >> (3 * (width - 1))
     if leading & 2:
         return None
-    digits = bytes(iter_digits_lsd(seed, 8))
+    digits = packed_octal_digits(seed)
     planes = tuple(
         int.from_bytes(bytes((digit >> bit) & 1 for digit in ordered), "little")
         for ordered in (digits[::-1], digits)

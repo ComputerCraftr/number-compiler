@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from number_compiler.arithmetic.fields.radix import iter_digits_lsd
+from number_compiler.arithmetic.fields.radix import packed_octal_digits
 from number_compiler.resources.ledger import ResourceLedger
 
 _BAND_DIGITS = "xor_rev8_padded_pair_band_digits"
@@ -147,7 +147,7 @@ def issue_padded_pair(
     occupied = width - padding
     if width < 2 * occupied + 8:
         return None
-    digits = bytearray(iter_digits_lsd(seed >> (3 * padding), 8))
+    digits = packed_octal_digits(seed >> (3 * padding))
     digits.reverse()
     frame = tuple(digits)
     ledger.bump(_SOURCE_DIGITS, len(frame))

@@ -10,7 +10,7 @@ from number_compiler.arithmetic.automata.slp_walks import iter_symbols, symbol_a
 from number_compiler.arithmetic.carry.octal_spatial_action import OctalSpatialAction
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.fields.radix import (
-    iter_digits_lsd,
+    packed_octal_digits,
     value_from_lsd_digits,
 )
 from number_compiler.resources.ledger import ResourceLedger
@@ -141,7 +141,7 @@ def issue_spatial_word(
     action = None
     try:
         with ledger.reservation(scratch, nodes=4 * width):
-            digits = bytes(iter_digits_lsd(seed, 8))
+            digits = packed_octal_digits(seed)
             middle = digits[_SOURCE_COLLAR:-_SOURCE_COLLAR]
             period = next(
                 (

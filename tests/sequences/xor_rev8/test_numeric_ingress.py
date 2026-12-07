@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from number_compiler.arithmetic.fields.radix import packed_octal_digits
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.xor_rev8.contact import issue_contact
 from number_compiler.sequences.xor_rev8.fixed_chart import issue_fixed_chart
@@ -11,6 +12,23 @@ from number_compiler.sequences.xor_rev8.growing_cartier import issue_growing_car
 from number_compiler.sequences.xor_rev8.padded_pair import issue_padded_pair
 from number_compiler.sequences.xor_rev8.spatial_rows import issue_spatial_word
 from tests.sequences.xor_rev8.literal import xor_oct_step
+
+
+def test_packed_octal_ingress_keeps_byte_and_digit_boundaries() -> None:
+    from random import Random
+
+    random = Random(9247)
+    values = [0, 1, 7, 8]
+    for width in range(1, 129):
+        values.extend(((1 << width) - 1, 1 << width, random.getrandbits(width)))
+    values.extend((1 << 12288, random.getrandbits(12288)))
+    for value in values:
+        assert packed_octal_digits(value) == bytearray(
+            int(digit) for digit in format(value, "o")[::-1]
+        )
+    for value in (-1, True):
+        with pytest.raises(ValueError, match="nonnegative exact integer"):
+            packed_octal_digits(value)
 
 
 def _band(value: int, start: int, count: int) -> tuple[int, ...]:

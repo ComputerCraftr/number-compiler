@@ -9,6 +9,47 @@ from __future__ import annotations
 from collections.abc import Callable, Generator, Iterable, Sequence
 from typing import cast
 
+_OCTAL_LOW = bytes(value & 7 for value in range(256))
+_OCTAL_SHIFT1 = bytes((value >> 1) & 7 for value in range(256))
+_OCTAL_SHIFT2 = bytes((value >> 2) & 7 for value in range(256))
+_OCTAL_SHIFT3 = bytes((value >> 3) & 7 for value in range(256))
+_OCTAL_SHIFT4 = bytes((value >> 4) & 7 for value in range(256))
+_OCTAL_SHIFT5 = bytes((value >> 5) & 7 for value in range(256))
+_OCTAL_SHIFT6 = bytes(value >> 6 for value in range(256))
+_OCTAL_SHIFT7 = bytes(value >> 7 for value in range(256))
+_OCTAL_JOIN1 = bytes((value & 1) << 2 for value in range(256))
+_OCTAL_JOIN2 = bytes((value & 3) << 1 for value in range(256))
+
+
+def packed_octal_digits(value: int) -> bytearray:
+    """Return canonical LSD-first octal digits from one packed numeric source.
+
+    Three input bytes produce eight digits. Translation tables and two exact
+    byte-lane joins process entire groups without a shift of the source per
+    digit. The returned bytes hold numeric digits, including internal zeros.
+    """
+    if type(value) is not int or value < 0:
+        raise ValueError("octal digits require a nonnegative exact integer")
+    width = max(1, (value.bit_length() + 2) // 3)
+    groups = (width + 7) // 8
+    encoded = value.to_bytes(3 * groups, "little")
+    low, middle, high = encoded[::3], encoded[1::3], encoded[2::3]
+    digits = bytearray(8 * groups)
+    digits[0::8] = low.translate(_OCTAL_LOW)
+    digits[1::8] = low.translate(_OCTAL_SHIFT3)
+    first = int.from_bytes(low.translate(_OCTAL_SHIFT6), "little")
+    first |= int.from_bytes(middle.translate(_OCTAL_JOIN1), "little")
+    digits[2::8] = first.to_bytes(groups, "little")
+    digits[3::8] = middle.translate(_OCTAL_SHIFT1)
+    digits[4::8] = middle.translate(_OCTAL_SHIFT4)
+    second = int.from_bytes(middle.translate(_OCTAL_SHIFT7), "little")
+    second |= int.from_bytes(high.translate(_OCTAL_JOIN2), "little")
+    digits[5::8] = second.to_bytes(groups, "little")
+    digits[6::8] = high.translate(_OCTAL_SHIFT2)
+    digits[7::8] = high.translate(_OCTAL_SHIFT5)
+    del digits[width:]
+    return digits
+
 
 def bit_width(value: int) -> int:
     """Return at least one bit for a nonnegative integer magnitude."""
@@ -345,6 +386,7 @@ __all__ = [
     "compose_radix_endpoint_rows",
     "digit_threshold_mask",
     "digits_lsd",
+    "packed_octal_digits",
     "pair_field_descriptor_bits",
     "periodic_position_bases",
     "reverse_pair_sums",

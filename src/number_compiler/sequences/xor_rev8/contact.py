@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from itertools import pairwise
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
-from number_compiler.arithmetic.fields.radix import iter_digits_lsd
+from number_compiler.arithmetic.fields.radix import packed_octal_digits
 from number_compiler.resources.ledger import ResourceLedger
 
 _SOURCE_DIGITS = "xor_rev8_contact_source_digits"
@@ -174,7 +174,7 @@ def issue_contact(
     # The bit valuation already proves the omitted octal zeros and preserves
     # the physical width. Scan only the occupied prefix in its original chart.
     with ledger.reservation(scratch, nodes=2 * (farthest + 1) + 300):
-        digits = bytearray(iter_digits_lsd(seed >> (3 * padding), 8))
+        digits = packed_octal_digits(seed >> (3 * padding))
         digits.reverse()
         ledger.bump(_SOURCE_DIGITS, len(digits))
         if digits[0] != 1 or any(digit not in (0, 1, 6) for digit in digits):
