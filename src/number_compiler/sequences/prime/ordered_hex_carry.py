@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from collections import Counter
 from collections.abc import Callable
 from contextlib import ExitStack
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from math import lcm
 
@@ -22,7 +21,6 @@ START_PRIME = 7
 _MAX_PRIME = 4096
 _HISTOGRAM_PREFIX_MIN_ROWS = 128
 _HEX = "0123456789abcdef"
-_SWAP_HEX = str.maketrans("1b", "b1")
 _IDENTITY: MatrixEntries = (1, 0, 0, 1)
 _ZERO: MatrixEntries = (0, 0, 0, 0)
 
@@ -45,12 +43,24 @@ def _prepend(digit: int, suffix: MatrixEntries) -> MatrixEntries:
     return (digit * a + c) % 25, (digit * b + d) % 25, a, b
 
 
-def _fold(word: str) -> MatrixEntries:
+def _fold(digits: tuple[int, ...]) -> MatrixEntries:
     a, b, c, d = _IDENTITY
-    for symbol in word:
-        x = int(symbol, 16)
-        a, b, c, d = (a * x + b) % 25, a, (c * x + d) % 25, c
+    for digit in digits:
+        a, b, c, d = (a * digit + b) % 25, a, (c * digit + d) % 25, c
     return a, b, c, d
+
+
+def _digits(value: int) -> tuple[int, ...]:
+    """Unpack a positive integer into physical most-significant-first nibbles."""
+    digits: list[int] = []
+    while value:
+        value, digit = divmod(value, 16)
+        digits.append(digit)
+    return tuple(reversed(digits))
+
+
+def _render(runs: tuple[tuple[int, int], ...]) -> str:
+    return "".join(_HEX[digit] * count for digit, count in reversed(runs))
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,14 +152,23 @@ def _repeat_pair(a: int, b: int, count: int) -> tuple[MatrixEntries, MatrixEntri
 @dataclass(frozen=True, slots=True)
 class HexCarryRow:
     prime: int
-    unswapped: str
-    swapped: str
+    _left_runs: tuple[tuple[int, int], ...] = field(repr=False)
+    _right_runs: tuple[tuple[int, int], ...] = field(repr=False)
     matrices_mod25: tuple[MatrixEntries, MatrixEntries]
     input_digits: int
     carry_updates: int
     rejected_lift_digits: int
     stable_runs: int
     matrix_fragments: int
+    _right_histogram: tuple[int, ...] = field(repr=False, compare=False)
+
+    @property
+    def unswapped(self) -> str:
+        return _render(self._left_runs)
+
+    @property
+    def swapped(self) -> str:
+        return _render(self._right_runs)
 
     def packet(self) -> dict[str, object]:
         return {
@@ -170,21 +189,25 @@ def _swap(digit: int) -> int:
     return 12 - digit if digit in (1, 11) else digit
 
 
-def _literal_row(prime: int, counts: Counter[str]) -> HexCarryRow:
-    source = "".join(symbol * counts[symbol] for symbol in _HEX[1:])
-    swapped_source = source.translate(_SWAP_HEX)
-    left = format(prime * int(source, 16), "x")
-    right = format(prime * int(swapped_source, 16), "x")
+def _literal_row(prime: int, counts: tuple[int, ...]) -> HexCarryRow:
+    source = "".join(_HEX[digit] * counts[digit] for digit in range(1, 16))
+    swapped = source.translate(str.maketrans("1b", "b1"))
+    left = tuple(_HEX.index(digit) for digit in format(prime * int(source, 16), "x"))
+    right = tuple(_HEX.index(digit) for digit in format(prime * int(swapped, 16), "x"))
+    right_counts = [0] * 16
+    for digit in right:
+        right_counts[digit] += 1
     return HexCarryRow(
         prime,
-        left,
-        right,
+        tuple((digit, 1) for digit in reversed(left)),
+        tuple((digit, 1) for digit in reversed(right)),
         (_fold(left), _fold(right)),
-        len(source),
+        sum(counts[1:]),
         0,
         0,
         0,
         len(left) + len(right),
+        tuple(right_counts),
     )
 
 
@@ -234,13 +257,14 @@ def _carry_run_pair(
     return carry_left, carry_right, parts
 
 
-def _paired_row(prime: int, counts: Counter[str]) -> HexCarryRow:
-    left_chunks: list[str] = []
-    right_chunks: list[str] = []
+def _paired_row(prime: int, counts: tuple[int, ...]) -> HexCarryRow:
+    left_chunks: list[tuple[int, int]] = []
+    right_chunks: list[tuple[int, int]] = []
+    right_counts = [0] * 16
     carry_left = carry_right = width = updates = rejected = powers = 0
     left = right = _IDENTITY
     for digit in range(15, 0, -1):
-        count = counts[_HEX[digit]]
+        count = counts[digit]
         if not count:
             continue
         width += count
@@ -251,8 +275,9 @@ def _paired_row(prime: int, counts: Counter[str]) -> HexCarryRow:
         )
         updates += len(parts)
         for a, b, repeats in parts:
-            left_chunks.append(_HEX[a] * repeats)
-            right_chunks.append(_HEX[b] * repeats)
+            left_chunks.append((a, repeats))
+            right_chunks.append((b, repeats))
+            right_counts[b] += repeats
             # Carry visits the units first. Each new fragment is more significant.
             if repeats == 1:
                 left, right = _prepend(a, left), _prepend(b, right)
@@ -261,18 +286,23 @@ def _paired_row(prime: int, counts: Counter[str]) -> HexCarryRow:
                 left, right = _product(first, left), _product(second, right)
                 powers += 1
             rejected += repeats if (a - b) % 5 else 0
-    upper_left = format(carry_left, "x") if carry_left else ""
-    upper_right = format(carry_right, "x") if carry_right else ""
+    upper_left = _digits(carry_left)
+    upper_right = _digits(carry_right)
+    left_chunks.extend((digit, 1) for digit in reversed(upper_left))
+    right_chunks.extend((digit, 1) for digit in reversed(upper_right))
+    for digit in upper_right:
+        right_counts[digit] += 1
     return HexCarryRow(
         prime,
-        upper_left + "".join(reversed(left_chunks)),
-        upper_right + "".join(reversed(right_chunks)),
+        tuple(left_chunks),
+        tuple(right_chunks),
         (_product(_fold(upper_left), left), _product(_fold(upper_right), right)),
         width,
         updates,
         rejected,
         powers,
         2 * updates + len(upper_left) + len(upper_right),
+        tuple(right_counts),
     )
 
 
@@ -335,7 +365,7 @@ class PrimeHexCarry:
         )
         self._retained_nodes = 0
         self._index = -1
-        self._value = 2
+        self._histogram: tuple[int, ...] = (0, 0, 1) + (0,) * 13
         self._row: HexCarryRow | None = None
         self._closed = False
         self.rows_computed = 0
@@ -353,7 +383,7 @@ class PrimeHexCarry:
         evaluate = _paired_row if self._paired else _literal_row
         while self._index < index:
             prime = self._factor_at(self._index + 4)
-            width = (self._value.bit_length() + 3) // 4
+            width = sum(self._histogram)
             self._consume_row(
                 self._index + 1,
                 prime,
@@ -379,8 +409,7 @@ class PrimeHexCarry:
         skipped = index - self._index - 1
         batches = window_steps = 0
         with self._rank.ledger.reservation(self._scratch, nodes=64):
-            counts = Counter("2" if self._row is None else self._row.swapped)
-            histogram = tuple(counts[digit] for digit in _HEX)
+            histogram = self._histogram
             cursor = self._index + 1
             if self._native_window_requested:
                 self._load_native()
@@ -485,25 +514,24 @@ class PrimeHexCarry:
         prime: int,
         width: int,
         histogram: tuple[int, ...] | None,
-        evaluate: Callable[[int, Counter[str]], HexCarryRow],
+        evaluate: Callable[[int, tuple[int, ...]], HexCarryRow],
     ) -> HexCarryRow:
         self._rank.charge_many(width + 1, width * prime.bit_length())
         with self._rank.ledger.reservation(self._scratch, nodes=256 + 8 * width):
-            counts = (
-                Counter(format(self._value, "x"))
-                if histogram is None
-                else Counter(dict(zip(_HEX, histogram, strict=True)))
-            )
+            counts = self._histogram if histogram is None else histogram
             row = evaluate(prime, counts)
-            following = int(row.swapped, 16)
-            retained = 16 + len(row.unswapped) + 2 * len(row.swapped)
+            retained = (
+                16
+                + sum(count for _, count in row._left_runs)
+                + 2 * sum(count for _, count in row._right_runs)
+            )
             if retained > self._retained_nodes:
                 self._rank.ledger.reserve(
                     self._retained, nodes=retained - self._retained_nodes
                 )
                 self._retained_nodes = retained
         self._index = index
-        self._row, self._value = row, following
+        self._row, self._histogram = row, row._right_histogram
         self.rows_computed += 1
         self.input_digits += row.input_digits
         self.carry_updates += row.carry_updates
@@ -519,5 +547,6 @@ class PrimeHexCarry:
             cleanup.callback(self._rank.ledger.mark_disposed, self._scratch)
             cleanup.callback(self._rank.ledger.mark_disposed, self._retained)
             self._rank.ledger.release(self._retained, nodes=self._retained_nodes)
-        self._row, self._value = None, 2
+        self._row = None
+        self._histogram = (0, 0, 1) + (0,) * 13
         self._closed = True
