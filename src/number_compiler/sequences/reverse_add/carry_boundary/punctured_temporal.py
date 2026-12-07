@@ -329,19 +329,19 @@ def _bounded_native_group_ring_block(
         if result is not None:
             pairs, center, input_width_sum = result
             width = 2 * len(pairs) + (center is not None)
-            half: list[tuple[int, int]] = []
+            folded_half: list[tuple[int, int]] = []
             for digit in pairs:
-                append_run(half, digit, 1)
+                append_run(folded_half, digit, 1)
             if center is not None:
-                append_run(half, 2 * center, 1)
-            work.run_records_visited += pair_visits + 2 * len(half)
-            work.output_runs += len(half)
+                append_run(folded_half, 2 * center, 1)
+            work.run_records_visited += pair_visits + 2 * len(folded_half)
+            work.output_runs += len(folded_half)
             work.native_folded_ticks += steps - 1
             work.native_folded_input_width_sum += input_width_sum
             work.native_folded_source_pairs += source_pairs
             work.native_folded_output_pairs += len(pairs) + (center is not None)
             work.two_step_actions += steps // 2
-            return SymmetricCoefficientPort(width, tuple(half))
+            return SymmetricCoefficientPort(width, tuple(folded_half))
         work.run_records_visited += pair_visits
         work.native_folded_source_pairs += source_pairs
     text = "".join(str(digit) * length for digit, length in reversed(normalized))

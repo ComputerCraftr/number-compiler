@@ -96,9 +96,12 @@ def test_native_width_table_refusal_releases_reservation(
     ledger = ResourceLedger()
     scratch = ledger.register("punctured-width-table-refusal", "temporary_work")
     try:
-        assert native_reverse_actions.native_folded_width_action(
-            ledger, scratch, 1, lambda: (b"", 1), 512
-        ) is None
+        assert (
+            native_reverse_actions.native_folded_width_action(
+                ledger, scratch, 1, lambda: (b"", 1), 512
+            )
+            is None
+        )
         assert ledger.nodes == ledger.entries == 0
     finally:
         ledger.mark_disposed(scratch)

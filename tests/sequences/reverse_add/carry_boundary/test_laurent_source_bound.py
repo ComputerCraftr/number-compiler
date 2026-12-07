@@ -152,6 +152,29 @@ def test_t2_half_tape_matches_retained_event_grid_oracle() -> None:
         assert actual_width == oracle_width
 
 
+def _check_punctured_numeric_response(
+    seed: int,
+    steps: int,
+    state: SymmetricCoefficientPort,
+    work: PuncturedTemporalWork,
+    action: Callable[
+        [int, Callable[[], tuple[bytes, int | None]], int],
+        tuple[bytes, int | None, int] | None,
+    ],
+) -> int:
+    actual, width = punctured_pair_runs(
+        state.half_runs,
+        odd=bool(state.width & 1),
+        steps=steps,
+        work=work,
+        native_action=action,
+    )
+    expected = _pair_word(digits_lsd(literal_reverse_add(seed, steps), 10))
+    assert width == len(expected)
+    assert actual == _runs(expected[: (len(expected) + 1) // 2])
+    return width
+
+
 def test_numeric_punctured_action_preserves_source_and_ordered_width_work() -> None:
     seed, steps = 196, 16
     state = _port_for_seed(seed)
@@ -177,16 +200,7 @@ def test_numeric_punctured_action_preserves_source_and_ordered_width_work() -> N
         size = len(final) // 2
         return bytes(paired[:size]), final[size] if len(final) & 1 else None, visits
 
-    actual, width = punctured_pair_runs(
-        state.half_runs,
-        odd=bool(state.width & 1),
-        steps=steps,
-        work=work,
-        native_action=native,
-    )
-    expected = _pair_word(digits_lsd(literal_reverse_add(seed, steps), 10))
-    assert width == len(expected)
-    assert actual == _runs(expected[: (len(expected) + 1) // 2])
+    width = _check_punctured_numeric_response(seed, steps, state, work, native)
     assert observed == [work.native_folded_input_width_sum]
     assert work.native_folded_ticks == steps - 1
     assert work.native_folded_source_pairs > 0
@@ -207,16 +221,7 @@ def test_punctured_numeric_refusal_keeps_exact_decimal_fallback() -> None:
         assert duration == steps - 1
         return None
 
-    actual, width = punctured_pair_runs(
-        state.half_runs,
-        odd=bool(state.width & 1),
-        steps=steps,
-        work=work,
-        native_action=refused,
-    )
-    expected = _pair_word(digits_lsd(literal_reverse_add(seed, steps), 10))
-    assert width == len(expected)
-    assert actual == _runs(expected[: (len(expected) + 1) // 2])
+    _check_punctured_numeric_response(seed, steps, state, work, refused)
     assert work.native_folded_source_pairs > 0
     assert work.native_folded_ticks == work.native_folded_input_width_sum == 0
     assert work.native_decimal_ticks == steps - 1
