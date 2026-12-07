@@ -170,6 +170,9 @@ def test_bounded_source_reuses_issued_action_before_native_acquisition(
         with pytest.raises(BlockContextBudgetExceeded):
             carry.try_native_source_suffix(adapter, ticks)
         ledger.max_cache_entries = ledger.entries
+        monkeypatch.setenv("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", "0")
+        assert carry.try_native_source_suffix(adapter, ticks) is None
+        monkeypatch.setenv("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", "1")
         phase = action.phase_in
         try:
             object.__setattr__(action, "phase_in", (phase + 1) % 4)
