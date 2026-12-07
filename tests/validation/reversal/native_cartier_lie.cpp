@@ -24,7 +24,7 @@ template <int M> void section_controls() {
     for (int i = 0; i < 5000; ++i) {
         std::string w(1 + rng() % 32, '0');
         for (auto &c : w)
-            c = '0' + rng() % 10;
+            c = static_cast<char>('0' + rng() % 10);
         auto s = cartier::Sections::split(w);
         assert(s.reflect().reflect().join(w.size()) == w);
         assert(s.template left<M>().template left<10 / M>().join(w.size()) ==
@@ -47,7 +47,7 @@ template <int M> void port_controls() {
     for (int trial = 0; trial < 200; ++trial) {
         std::string w(1 + rng() % 6, '0');
         for (auto &c : w)
-            c = '0' + rng() % 10;
+            c = static_cast<char>('0' + rng() % 10);
         const auto q = cartier::canonical(w);
         std::uint64_t states = 0, cells = 0;
         auto graph = cartier::close<M>(q.word, states, cells);
@@ -115,9 +115,9 @@ template <int M> void seam_controls() {
     for (int trial = 0; trial < 80; ++trial) {
         std::string a(1 + rng() % 6, '0'), b(1 + rng() % 6, '0');
         for (auto &c : a)
-            c = '0' + rng() % 10;
+            c = static_cast<char>('0' + rng() % 10);
         for (auto &c : b)
-            c = '0' + rng() % 10;
+            c = static_cast<char>('0' + rng() % 10);
         const std::size_t ticks = 1024 + 4 * (rng() % 128);
         std::string seed = "1";
         while (seed.size() < 2 * ticks + 512)
