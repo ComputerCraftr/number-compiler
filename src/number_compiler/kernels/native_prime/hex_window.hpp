@@ -29,23 +29,27 @@ struct Box {
         }
     }
 };
-void compose(Box &x, const Box &y) {
-    Box z;
-    for (std::size_t i = 0; i < 15; ++i) {
-        auto k = static_cast<std::size_t>(x.p[i]);
-        z.lo[k] = std::max(x.lo[k], y.lo[i] - x.e[i]);
-        z.hi[k] = x.hi[k];
-        if (y.hi[i] != INF) {
-            I u = y.hi[i] - x.e[i];
-            if (u < 0) {
+void compose(Box &first, const Box &second) {
+    Box result;
+    for (std::size_t index = 0; index < 15; ++index) {
+        auto target = static_cast<std::size_t>(first.p[index]);
+        result.lo[target] =
+            std::max(first.lo[target], second.lo[index] - first.e[index]);
+        result.hi[target] = first.hi[target];
+        if (second.hi[index] != INF) {
+            I upper = second.hi[index] - first.e[index];
+            if (upper < 0) {
                 throw Refusal{INVALID};
             }
-            z.hi[k] = z.hi[k] == INF ? u : std::min(z.hi[k], u);
+            result.hi[target] = result.hi[target] == INF
+                                    ? upper
+                                    : std::min(result.hi[target], upper);
         }
-        z.p[i] = x.p[static_cast<std::size_t>(y.p[i])];
-        z.e[i] = x.e[static_cast<std::size_t>(y.p[i])] + y.e[i];
+        result.p[index] = first.p[static_cast<std::size_t>(second.p[index])];
+        result.e[index] = first.e[static_cast<std::size_t>(second.p[index])] +
+                          second.e[index];
     }
-    x = z;
+    first = result;
 }
 Box leaf(I p, const A &h, I &zeros) {
     Box box;
