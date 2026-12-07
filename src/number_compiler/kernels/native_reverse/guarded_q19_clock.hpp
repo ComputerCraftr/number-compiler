@@ -16,11 +16,11 @@ namespace causal_add::guarded_clock {
 inline int four(std::span<const std::uint32_t> half) {
     std::array<int, 8> sums{}, low{}, high{};
     auto count = std::min(half.size(), sums.size());
-    for (std::size_t i = 0; i < count; ++i) {
-        if (half[i] > 18U) {
+    for (std::size_t index = 0; index < count; ++index) {
+        if (half[index] > 18U) {
             return -1;
         }
-        sums[i] = static_cast<int>(half[i]);
+        sums[index] = static_cast<int>(half[index]);
     }
     unsigned word = 0;
     for (int tick = 0; tick < 4; ++tick) {
@@ -33,24 +33,25 @@ inline int four(std::span<const std::uint32_t> half) {
         }
         const auto reset = end - 1;
         int carry = static_cast<int>(sums[reset] > 9);
-        for (auto j = reset; j > 0; --j) {
-            high[j - 1] = phase::digit(sums[j - 1], carry);
-            carry = phase::carry(sums[j - 1], carry);
+        for (auto position = reset; position > 0; --position) {
+            high[position - 1] = phase::digit(sums[position - 1], carry);
+            carry = phase::carry(sums[position - 1], carry);
         }
         const int birth = carry;
         word |= static_cast<unsigned>(birth) << static_cast<unsigned>(tick);
         if (tick < 3) {
             count = reset + static_cast<std::size_t>(birth);
             carry = 0;
-            for (std::size_t j = 0; j < count; ++j) {
-                low[j] = phase::digit(sums[j], carry);
-                carry = phase::carry(sums[j], carry);
+            for (std::size_t position = 0; position < count; ++position) {
+                low[position] = phase::digit(sums[position], carry);
+                carry = phase::carry(sums[position], carry);
             }
-            for (std::size_t j = 0; j < count; ++j) {
-                sums[j] =
-                    low[j] + ((birth != 0 && j == 0)
-                                  ? 1
-                                  : high[j - static_cast<std::size_t>(birth)]);
+            for (std::size_t position = 0; position < count; ++position) {
+                sums[position] =
+                    low[position] +
+                    ((birth != 0 && position == 0)
+                         ? 1
+                         : high[position - static_cast<std::size_t>(birth)]);
             }
         }
     }
