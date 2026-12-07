@@ -83,10 +83,11 @@ inline Word prefix_parity(Word value, bool use_pmull) {
 
 // At each temporal position, y = b XOR (a AND inlet). The XOR prefix
 // removes invert transitions, leaving a kill/generate/propagate carry scan.
-inline Word carry_scan(Word a, Word b, int initial, bool use_pmull) {
-    const Word parity = prefix_parity(a & b, use_pmull) << 1U;
-    const Word generate = (~a) & (b ^ parity);
-    const Word propagate = a | generate;
+inline Word carry_scan(Word selector, Word base_bits, int initial,
+                       bool use_pmull) {
+    const Word parity = prefix_parity(selector & base_bits, use_pmull) << 1U;
+    const Word generate = (~selector) & (base_bits ^ parity);
+    const Word propagate = selector | generate;
     return (propagate + generate + static_cast<Word>(initial)) ^ propagate ^
            generate ^ parity;
 }
@@ -113,36 +114,38 @@ template <int Multiplier>
 int digitplanes(State &state, int inlet, int count, bool emit, bool use_pmull) {
     const auto last_lane = static_cast<unsigned>(count - 1);
     if constexpr (Multiplier == 2) {
-        const Word c = state.c[1];
-        const Word t = state.t[1];
-        const Word a0 = state.r[2] | state.r[4] | (state.r[1] & c);
-        const Word a1 = state.r[1] | state.r[4] | (state.r[3] & c);
-        const Word b0 = state.s[2] | state.s[4] | (state.s[1] & t);
-        const Word b1 = state.s[1] | state.s[4] | (state.s[3] & t);
+        const Word first_carry = state.c[1];
+        const Word second_carry = state.t[1];
+        const Word a0 = state.r[2] | state.r[4] | (state.r[1] & first_carry);
+        const Word a1 = state.r[1] | state.r[4] | (state.r[3] & first_carry);
+        const Word b0 = state.s[2] | state.s[4] | (state.s[1] & second_carry);
+        const Word b1 = state.s[1] | state.s[4] | (state.s[3] & second_carry);
         const Word delta = b0 ^ b1;
         const Word beta = b0 ^ (a0 & delta);
         const Word mask =
             carry_scan((a0 ^ a1) & delta, beta, inlet / 5, use_pmull);
         const Word q2 = a0 ^ ((a0 ^ a1) & mask);
-        const Planes b = double_mod_five(state.s, q2);
-        int result = static_cast<int>((t >> last_lane) & 1U);
-        for (int i = 1; i < 5; ++i) {
-            if (((b[static_cast<std::size_t>(i)] >> last_lane) & 1U) != 0) {
-                result += 2 * i;
+        const Planes middle_planes = double_mod_five(state.s, q2);
+        int result = static_cast<int>((second_carry >> last_lane) & 1U);
+        for (int digit_index = 1; digit_index < 5; ++digit_index) {
+            if (((middle_planes[static_cast<std::size_t>(digit_index)] >>
+                  last_lane) &
+                 1U) != 0) {
+                result += 2 * digit_index;
             }
         }
         if (!emit) {
             return result;
         }
-        Planes r = double_mod_five(b, t);
-        for (int i = 0; i < 5; ++i) {
-            auto &plane = r[static_cast<std::size_t>(i)];
-            plane = (plane << 1U) | static_cast<Word>(inlet % 5 == i);
+        Planes next_first = double_mod_five(middle_planes, second_carry);
+        for (int digit_index = 0; digit_index < 5; ++digit_index) {
+            auto &plane = next_first[static_cast<std::size_t>(digit_index)];
+            plane = (plane << 1U) | static_cast<Word>(inlet % 5 == digit_index);
         }
         const Word cc = state.r[3] | state.r[4] | (state.r[2] & mask);
         const Word tt = state.s[3] | state.s[4] | (state.s[2] & q2);
-        state.s = double_mod_five(double_mod_five(state.r, mask), c);
-        state.r = r;
+        state.s = double_mod_five(double_mod_five(state.r, mask), first_carry);
+        state.r = next_first;
         state.c[0] = ~cc;
         state.c[1] = cc;
         state.t[0] = ~tt;
@@ -155,34 +158,36 @@ int digitplanes(State &state, int inlet, int count, bool emit, bool use_pmull) {
             state.c[2] ^ state.c[3] ^ (state.r[1] & d0) ^ state.s[1];
         const Word beta = (state.t[2] | state.t[3]) ^ (z0 & d1);
         const Word mask = carry_scan(d0 & d1, beta, (inlet / 2) % 2, use_pmull);
-        const Word z = z0 ^ (mask & d0);
-        int result = static_cast<int>((z >> last_lane) & 1U) * 5;
-        for (int i = 1; i < 5; ++i) {
-            if (((state.t[static_cast<std::size_t>(i)] >> last_lane) & 1U) !=
-                0) {
-                result += i;
+        const Word carry_digit = z0 ^ (mask & d0);
+        int result = static_cast<int>((carry_digit >> last_lane) & 1U) * 5;
+        for (int digit_index = 1; digit_index < 5; ++digit_index) {
+            if (((state.t[static_cast<std::size_t>(digit_index)] >> last_lane) &
+                 1U) != 0) {
+                result += digit_index;
             }
         }
         if (!emit) {
             return result;
         }
-        Planes h = quotient_five(z, state.t);
-        for (int i = 0; i < 5; ++i) {
-            auto &plane = h[static_cast<std::size_t>(i)];
-            plane = (plane << 1U) | static_cast<Word>(inlet / 2 == i);
+        Planes high_planes = quotient_five(carry_digit, state.t);
+        for (int digit_index = 0; digit_index < 5; ++digit_index) {
+            auto &plane = high_planes[static_cast<std::size_t>(digit_index)];
+            plane = (plane << 1U) | static_cast<Word>(inlet / 2 == digit_index);
         }
-        const Word x = state.r[1] ^ mask;
-        const Planes t = quotient_five(state.s[1], quotient_five(x, state.c));
-        const Planes c = quotient_five(state.r[1], h);
-        const Word r = ((z ^ (state.t[1] | state.t[3])) << 1U) |
-                       static_cast<Word>(inlet % 2);
-        const Word s = x ^ (state.c[1] | state.c[3]);
-        state.r[0] = ~r;
-        state.r[1] = r;
-        state.s[0] = ~s;
-        state.s[1] = s;
-        state.c = c;
-        state.t = t;
+        const Word first_bit = state.r[1] ^ mask;
+        const Planes second_carry =
+            quotient_five(state.s[1], quotient_five(first_bit, state.c));
+        const Planes first_carry = quotient_five(state.r[1], high_planes);
+        const Word next_first =
+            ((carry_digit ^ (state.t[1] | state.t[3])) << 1U) |
+            static_cast<Word>(inlet % 2);
+        const Word next_second = first_bit ^ (state.c[1] | state.c[3]);
+        state.r[0] = ~next_first;
+        state.r[1] = next_first;
+        state.s[0] = ~next_second;
+        state.s[1] = next_second;
+        state.c = first_carry;
+        state.t = second_carry;
         return result;
     }
 }
@@ -212,11 +217,15 @@ inline State uniform_planes(const std::array<int, 4> &state) {
 }
 
 inline void fill_unreached(State &target, const State &uniform, Word reached) {
-    for (std::size_t i = 0; i < 5; ++i) {
-        target.r[i] = (target.r[i] & reached) | (uniform.r[i] & ~reached);
-        target.c[i] = (target.c[i] & reached) | (uniform.c[i] & ~reached);
-        target.s[i] = (target.s[i] & reached) | (uniform.s[i] & ~reached);
-        target.t[i] = (target.t[i] & reached) | (uniform.t[i] & ~reached);
+    for (std::size_t index = 0; index < 5; ++index) {
+        target.r[index] =
+            (target.r[index] & reached) | (uniform.r[index] & ~reached);
+        target.c[index] =
+            (target.c[index] & reached) | (uniform.c[index] & ~reached);
+        target.s[index] =
+            (target.s[index] & reached) | (uniform.s[index] & ~reached);
+        target.t[index] =
+            (target.t[index] & reached) | (uniform.t[index] & ~reached);
     }
 }
 
@@ -284,16 +293,21 @@ template <int Multiplier> class PeriodicFront {
         if (current.size() != (blocks_ + 63) / 64) {
             return false;
         }
-        for (std::size_t j = 0; j < current.size(); ++j) {
-            const auto count = std::min<std::size_t>(64, blocks_ - (64 * j));
+        for (std::size_t chunk = 0; chunk < current.size(); ++chunk) {
+            const auto count =
+                std::min<std::size_t>(64, blocks_ - (64 * chunk));
             const Word mask = bitplane_word::ones(static_cast<unsigned>(count));
-            const auto &expected = window(phase, j);
-            const auto &actual = current[j];
-            for (std::size_t i = 0; i < 5; ++i) {
-                if (((actual.r[i] ^ expected.r[i]) & mask) != 0 ||
-                    ((actual.c[i] ^ expected.c[i]) & mask) != 0 ||
-                    ((actual.s[i] ^ expected.s[i]) & mask) != 0 ||
-                    ((actual.t[i] ^ expected.t[i]) & mask) != 0) {
+            const auto &expected = window(phase, chunk);
+            const auto &actual = current[chunk];
+            for (std::size_t plane_index = 0; plane_index < 5; ++plane_index) {
+                if (((actual.r[plane_index] ^ expected.r[plane_index]) &
+                     mask) != 0 ||
+                    ((actual.c[plane_index] ^ expected.c[plane_index]) &
+                     mask) != 0 ||
+                    ((actual.s[plane_index] ^ expected.s[plane_index]) &
+                     mask) != 0 ||
+                    ((actual.t[plane_index] ^ expected.t[plane_index]) &
+                     mask) != 0) {
                     return false;
                 }
             }
@@ -302,8 +316,8 @@ template <int Multiplier> class PeriodicFront {
     }
 
     static void restore(std::vector<State> &current, std::size_t phase) {
-        for (std::size_t j = 0; j < current.size(); ++j) {
-            current[j] = window(phase, j);
+        for (std::size_t chunk = 0; chunk < current.size(); ++chunk) {
+            current[chunk] = window(phase, chunk);
         }
     }
 
@@ -311,12 +325,14 @@ template <int Multiplier> class PeriodicFront {
         return window(phase, chunk);
     }
 
-    static constexpr int gate4(int a, int b, int c, int d, int e) {
+    static constexpr int gate4(int cell0, int cell1, int cell2, int cell3,
+                               int cell4) {
         constexpr auto pair = [](int left, int digit, int right) {
             return relative_cell(Multiplier, 10 / Multiplier, left, digit,
                                  right);
         };
-        return pair(pair(e, d, c), pair(d, c, b), pair(c, b, a));
+        return pair(pair(cell4, cell3, cell2), pair(cell3, cell2, cell1),
+                    pair(cell2, cell1, cell0));
     }
 
     static constexpr int port(int digit) {
@@ -344,12 +360,12 @@ template <int Multiplier> class PeriodicFront {
     static constexpr std::size_t train_table_bytes =
         sizeof(train_base) + sizeof(train_table);
 
-    static constexpr std::size_t ready(std::size_t phase, std::size_t i) {
+    static constexpr std::size_t ready(std::size_t phase, std::size_t index) {
         const auto base = static_cast<std::size_t>(train_base[phase]);
-        if (i < base) {
-            return static_cast<std::size_t>(train_table[phase][i]);
+        if (index < base) {
+            return static_cast<std::size_t>(train_table[phase][index]);
         }
-        const auto offset = i - base;
+        const auto offset = index - base;
         return static_cast<std::size_t>(
                    train_table[phase][base + (offset % 10)]) +
                (15 * (offset / 10));
@@ -363,34 +379,40 @@ template <int Multiplier> class PeriodicFront {
     static constexpr bool check_train() {
         for (int phase = 0; phase < 5; ++phase) {
             std::array<int, 4> state{};
-            for (int i = 0;
-                 i < train_base[static_cast<std::size_t>(phase)] + 14; ++i) {
+            for (int column_offset = 0;
+                 column_offset <
+                 train_base[static_cast<std::size_t>(phase)] + 14;
+                 ++column_offset) {
                 const int earliest =
                     std::max({state[0], state[1], state[2], state[3]});
                 int best = 1000;
-                for (int t = earliest; t < earliest + 5; ++t) {
-                    const int x = phase + i;
-                    const int a = train_value(x - 4, t),
-                              b = train_value(x - 3, t);
-                    const int c = train_value(x - 2, t),
-                              d = train_value(x - 1, t);
-                    const int lo = gate4(a, b, c, d, 0),
-                              hi = gate4(a, b, c, d, Multiplier == 2 ? 5 : 2);
+                for (int tick = earliest; tick < earliest + 5; ++tick) {
+                    const int column = phase + column_offset;
+                    const int digit_minus4 = train_value(column - 4, tick),
+                              digit_minus3 = train_value(column - 3, tick);
+                    const int digit_minus2 = train_value(column - 2, tick),
+                              digit_minus1 = train_value(column - 1, tick);
+                    const int lo = gate4(digit_minus4, digit_minus3,
+                                         digit_minus2, digit_minus1, 0),
+                              hi = gate4(digit_minus4, digit_minus3,
+                                         digit_minus2, digit_minus1,
+                                         Multiplier == 2 ? 5 : 2);
                     for (int inlet = 0; inlet < 10; ++inlet) {
-                        if (gate4(a, b, c, d, inlet) !=
-                            (port(inlet) == 0 ? lo : hi)) {
+                        if (gate4(digit_minus4, digit_minus3, digit_minus2,
+                                  digit_minus1,
+                                  inlet) != (port(inlet) == 0 ? lo : hi)) {
                             return false;
                         }
                     }
                     if (lo == hi) {
-                        best = std::min(best, t + 1);
+                        best = std::min(best, tick + 1);
                     } else if (port(lo) == port(hi)) {
-                        best = std::min(best, t + 2);
+                        best = std::min(best, tick + 2);
                     }
                 }
-                if (best !=
-                    static_cast<int>(ready(static_cast<std::size_t>(phase),
-                                           static_cast<std::size_t>(i)))) {
+                if (best != static_cast<int>(ready(
+                                static_cast<std::size_t>(phase),
+                                static_cast<std::size_t>(column_offset)))) {
                     return false;
                 }
                 state = {state[1], state[2], state[3], best};
@@ -402,9 +424,9 @@ template <int Multiplier> class PeriodicFront {
     static_assert(check_train());
 
     static int phase_of(int digit) {
-        for (std::size_t i = 0; i < motif.size(); ++i) {
-            if (motif[i] == digit) {
-                return static_cast<int>(i);
+        for (std::size_t index = 0; index < motif.size(); ++index) {
+            if (motif[index] == digit) {
+                return static_cast<int>(index);
             }
         }
         return -1;
@@ -442,19 +464,20 @@ std::vector<std::uint8_t> four_tick_wave_numeric(
                     std::chrono::steady_clock::now() - setup_begin)
                     .count();
     std::optional<PeriodicFront<Multiplier>> front;
-    std::size_t i = 0;
-    while (i < width) {
+    std::size_t column = 0;
+    while (column < width) {
         // Probe only a promising complete source word and all reached ports.
         // No periodic inlet is assumed from the source digits alone.
-        if (enable_front && i >= blocks && i + 64 <= seed.size() &&
-            i % 64 == 0) {
-            const int first = seed[seed.size() - i - 1] - '0';
+        if (enable_front && column >= blocks && column + 64 <= seed.size() &&
+            column % 64 == 0) {
+            const int first = seed[seed.size() - column - 1] - '0';
             const int start = PeriodicFront<Multiplier>::phase_of(first);
             bool patterned = start >= 0;
-            for (std::size_t j = 0; patterned && j < 64; ++j) {
-                const int digit = seed[seed.size() - (i + j) - 1] - '0';
+            for (std::size_t offset = 0; patterned && offset < 64; ++offset) {
+                const int digit =
+                    seed[seed.size() - (column + offset) - 1] - '0';
                 const int expected = PeriodicFront<Multiplier>::input(
-                    static_cast<std::size_t>(start) + j);
+                    static_cast<std::size_t>(start) + offset);
                 patterned = digit == expected;
             }
             if (patterned) {
@@ -471,25 +494,25 @@ std::vector<std::uint8_t> four_tick_wave_numeric(
                 auto phase = static_cast<std::size_t>(start);
                 if (front->matches_phase(states, phase)) {
                     do {
-                        output[i] =
+                        output[column] =
                             static_cast<std::uint8_t>(front->output(phase));
                         ++front_columns;
-                        ++i;
+                        ++column;
                         phase = (phase + 1) % 5;
-                    } while (i < seed.size() &&
-                             seed[seed.size() - i - 1] - '0' ==
+                    } while (column < seed.size() &&
+                             seed[seed.size() - column - 1] - '0' ==
                                  PeriodicFront<Multiplier>::input(phase));
                     PeriodicFront<Multiplier>::restore(states, phase);
-                    if (blocks >= 512 && seed.size() - i >= 512) {
+                    if (blocks >= 512 && seed.size() - column >= 512) {
                         front_table_bytes +=
                             PeriodicFront<Multiplier>::train_table_bytes;
-                        const auto origin = i;
+                        const auto origin = column;
                         const auto origin_phase = phase;
                         states.clear();
-                        while (i < width) {
+                        while (column < width) {
                             ++train_ready_lookups;
                             const auto ready = PeriodicFront<Multiplier>::ready(
-                                origin_phase, i - origin);
+                                origin_phase, column - origin);
                             const auto cap = std::min(blocks, ready);
                             while (states.size() < (cap + 63) / 64) {
                                 states.push_back(
@@ -498,26 +521,29 @@ std::vector<std::uint8_t> four_tick_wave_numeric(
                             }
                             train_words_skipped += static_cast<std::uint64_t>(
                                 ((blocks + 63) / 64) - states.size());
-                            int digit = i < seed.size()
-                                            ? seed[seed.size() - i - 1] - '0'
-                                            : 0;
-                            for (std::size_t k = 0; k < states.size(); ++k) {
-                                const int count = static_cast<int>(
-                                    std::min<std::size_t>(64, cap - (64 * k)));
+                            int digit =
+                                column < seed.size()
+                                    ? seed[seed.size() - column - 1] - '0'
+                                    : 0;
+                            for (std::size_t chunk = 0; chunk < states.size();
+                                 ++chunk) {
+                                const int count =
+                                    static_cast<int>(std::min<std::size_t>(
+                                        64, cap - (64 * chunk)));
                                 digit = digitplanes<Multiplier>(
-                                    states[k], digit, count, i + 1 < width,
-                                    use_pmull);
+                                    states[chunk], digit, count,
+                                    column + 1 < width, use_pmull);
                                 ++updates;
                             }
-                            output[i] = static_cast<std::uint8_t>(
+                            output[column] = static_cast<std::uint8_t>(
                                 blocks >= ready ? front->output(phase) : digit);
                             if (blocks >= ready) {
                                 ++front_columns;
                                 ++train_columns;
                             }
-                            ++i;
+                            ++column;
                             phase = (phase + 1) % 5;
-                            if (blocks >= ready && cap % 64 && i < width) {
+                            if (blocks >= ready && cap % 64 && column < width) {
                                 const Word mask = bitplane_word::ones(
                                     static_cast<unsigned>(cap % 64));
                                 fill_unreached(
@@ -535,20 +561,21 @@ std::vector<std::uint8_t> four_tick_wave_numeric(
                 }
             }
         }
-        const std::size_t covered = std::min(blocks, i + 1);
+        const std::size_t covered = std::min(blocks, column + 1);
         if (states.size() < (covered + 63) / 64) {
             states.push_back(uniform_planes(uniform));
         }
-        int value = i < seed.size() ? seed[seed.size() - i - 1] - '0' : 0;
-        for (std::size_t j = 0; j < states.size(); ++j) {
-            const auto count =
-                static_cast<int>(std::min<std::size_t>(64, covered - (64 * j)));
-            value = digitplanes<Multiplier>(states[j], value, count,
-                                            i + 1 < width, use_pmull);
+        int value =
+            column < seed.size() ? seed[seed.size() - column - 1] - '0' : 0;
+        for (std::size_t offset = 0; offset < states.size(); ++offset) {
+            const auto count = static_cast<int>(
+                std::min<std::size_t>(64, covered - (64 * offset)));
+            value = digitplanes<Multiplier>(states[offset], value, count,
+                                            column + 1 < width, use_pmull);
             ++updates;
         }
-        output[i] = static_cast<std::uint8_t>(value);
-        if (blocks >= i + 1 && i + 1 < width) {
+        output[column] = static_cast<std::uint8_t>(value);
+        if (blocks >= column + 1 && column + 1 < width) {
             advance_uniform<Multiplier>(uniform, value);
             if ((covered % 64) != 0) {
                 const Word reached =
@@ -556,7 +583,7 @@ std::vector<std::uint8_t> four_tick_wave_numeric(
                 fill_unreached(states.back(), uniform_planes(uniform), reached);
             }
         }
-        ++i;
+        ++column;
     }
     return output;
 }
