@@ -82,8 +82,10 @@ def test_unsigned_limb_probe_uses_its_real_include_context() -> None:
     assert Path(options[options.index("-I") + 1]).name == "native_common"
 
 
-def test_linux_compiler_still_checks_translation_units_and_headers(
+@pytest.mark.parametrize("format_status", [0, 1])
+def test_linux_quality_checks_tracked_inputs_and_format_status(
     monkeypatch: pytest.MonkeyPatch,
+    format_status: int,
 ) -> None:
     unit = Path("another/family/action.cpp")
     header = Path("another/family/action.hpp")
@@ -92,7 +94,9 @@ def test_linux_compiler_still_checks_translation_units_and_headers(
 
     def run(command: tuple[str, ...], **kwargs: object) -> CompletedProcess[str]:
         commands.append(command)
-        return CompletedProcess(command, 0)
+        return CompletedProcess(
+            command, format_status if command[0] == "clang-format" else 0
+        )
 
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setattr(
@@ -118,7 +122,8 @@ def test_linux_compiler_still_checks_translation_units_and_headers(
         return True
 
     monkeypatch.setattr(quality, "_execute_quality_commands", execute)
-    assert quality.main() == 0
+    assert quality.main() == format_status
+    assert ("clang-format", "--dry-run", "--Werror", str(unit), str(header)) in commands
     assert any(command[0] == "g++" and str(unit) in command for command in commands)
     assert any(command[0] == "clang++" and str(unit) in command for command in commands)
     assert any(
@@ -154,51 +159,6 @@ def test_include_cleaner_rejects_unused_include_in_both_input_kinds(
     monkeypatch.setattr(subprocess, "run", run)
     quality._verify_include_cleaner("clang-tidy", ["-std=c++20"], tmp_path)
     assert {path.suffix for path in checked} == {".cpp", ".hpp", ".c", ".h"}
-
-
-def test_unformatted_tracked_inputs_fail_quality_on_linux(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    unit = Path("new/family/unformatted.cpp")
-    header = Path("new/family/unformatted.hpp")
-    commands: list[tuple[str, ...]] = []
-
-    def run(command: tuple[str, ...], **kwargs: object) -> CompletedProcess[str]:
-        commands.append(command)
-        return CompletedProcess(command, 1 if command[0] == "clang-format" else 0)
-
-    monkeypatch.setattr(sys, "platform", "linux")
-    monkeypatch.setattr(sys, "argv", ["quality", "--linux-compiler", "g++"])
-    monkeypatch.setattr(shutil, "which", lambda name: name)
-    monkeypatch.setattr(quality, "_tracked_sources", lambda: ([unit], [header]))
-    monkeypatch.setattr(quality, "_compile_options", lambda: ["-std=c++20"])
-    monkeypatch.setattr(quality, "_verify_format_coverage", lambda *args: None)
-    monkeypatch.setattr(quality, "_portable_warnings", lambda compiler: [])
-    monkeypatch.setattr(quality, "_verify_include_cleaner", lambda *args: None)
-    monkeypatch.setattr(
-        quality, "_header_owners", lambda *args: {header: [(unit, ("-std=c++20",))]}
-    )
-
-    def execute(
-        plan: list[tuple[str, tuple[str, ...]]], scratch: Path, *args: object
-    ) -> bool:
-        commands.extend(command for _, command in plan)
-        return True
-
-    monkeypatch.setattr(quality, "_execute_quality_commands", execute)
-    monkeypatch.setattr(subprocess, "run", run)
-    assert quality.main() == 1
-    formatting = next(command for command in commands if command[0] == "clang-format")
-    assert formatting == (
-        "clang-format",
-        "--dry-run",
-        "--Werror",
-        str(unit),
-        str(header),
-    )
-    assert any(
-        command[0] == "clang-tidy" and str(unit) in command for command in commands
-    )
 
 
 def test_missing_clang_format_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
