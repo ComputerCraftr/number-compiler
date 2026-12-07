@@ -319,14 +319,23 @@ template <int M> class Bank {
         ++work_.actions;
         return r;
     }
-    Id periodic_word(BandRegion &region, std::size_t width, std::size_t phase) {
+    Id periodic_word_impl(
+        BandRegion &region, std::size_t width, std::size_t phase,
+        std::array<std::pair<std::size_t, std::size_t>, 256> &inserted,
+        std::size_t &count) {
         phase %= region.pointed.size();
         const auto key = std::pair{width, phase};
         if (const auto found = region.words.find(key);
-            found != region.words.end())
+            found != region.words.end()) {
+            if (!found->second)
+                throw Refused{};
             return found->second;
-        if (region.words.size() == 256)
+        }
+        if (region.words.size() >= 256)
             throw Refused{};
+        // Reserve before recursing; zero is never an issued word ID.
+        region.words.emplace(key, 0);
+        inserted[count++] = key;
         Id id;
         if (width <= leaf_width) {
             Word value = 1;
@@ -340,15 +349,28 @@ template <int M> class Bank {
             id = literal_code(value, width, zero);
         } else {
             const auto k = split(width);
-            const auto left = periodic_word(region, k, phase);
-            const auto right = periodic_word(region, width - k, phase + k);
+            const auto left =
+                periodic_word_impl(region, k, phase, inserted, count);
+            const auto right = periodic_word_impl(region, width - k, phase + k,
+                                                  inserted, count);
             id = join(left, right);
         }
-        region.words.emplace(key, id);
+        region.words.find(key)->second = id;
 #ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
         cartier_test_fault(3);
 #endif
         return id;
+    }
+    Id periodic_word(BandRegion &region, std::size_t width, std::size_t phase) {
+        std::array<std::pair<std::size_t, std::size_t>, 256> inserted{};
+        std::size_t count = 0;
+        try {
+            return periodic_word_impl(region, width, phase, inserted, count);
+        } catch (...) {
+            while (count)
+                region.words.erase(inserted[--count]);
+            throw;
+        }
     }
     // Append a certified periodic fringe without expanding the retained
     // seam root. The canonical split of an extended word can change only
@@ -513,6 +535,9 @@ macro_rectangle(std::string_view source, std::size_t blocks,
         std::string out;
         out.reserve(width);
         bank->append(root, out);
+        work.bytes += out.capacity() + 1;
+        if (out.size() != width)
+            return std::nullopt;
         return out;
     } catch (const macro_detail::Refused &) {
         if (!completed)
@@ -520,10 +545,12 @@ macro_rectangle(std::string_view source, std::size_t blocks,
         // One bounded bank refusal was handled by the exact continuation.
         ++work.refusals;
         // The bank and materialized word coexist during publication.
-        work.bytes += width + 1;
         std::string out;
         out.reserve(width);
         bank->append(root, out);
+        work.bytes += out.capacity() + 1;
+        if (out.size() != width)
+            return std::nullopt;
         bank.reset();
         resume_raw_rectangle<M>(out, completed, blocks, pmull, updates, work);
         return out;
@@ -786,6 +813,11 @@ try_cartier_wave(const std::string &seed, std::size_t ticks,
                 work.cartier_band_words += r.end - r.begin - after;
         }
         auto out = cartier_detail::assemble(plan, ticks, *bank, roots, width);
+        work.bytes += out.capacity() + 1;
+        if (out.size() != width) {
+            work.bytes += overhead;
+            return std::nullopt;
+        }
         work.cartier_regions = plan.regions.size();
         work.cartier_digits = covered;
         work.bytes += overhead;
@@ -795,9 +827,11 @@ try_cartier_wave(const std::string &seed, std::size_t ticks,
         if (!completed)
             return std::nullopt;
         ++work.refusals;
-        work.bytes += width + 1;
         auto out =
             cartier_detail::assemble(plan, 4 * completed, *bank, roots, width);
+        work.bytes += out.capacity() + 1;
+        if (out.size() != width)
+            return std::nullopt;
         bank.reset();
         resume_raw_rectangle<M>(out, completed, ticks / 4, pmull, updates,
                                 work);

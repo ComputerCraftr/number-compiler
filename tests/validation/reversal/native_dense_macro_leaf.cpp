@@ -118,6 +118,43 @@ template <int M> void continuation_controls() {
         macro_refuse_after_bands.reset();
     }
 }
+void periodic_transaction_controls() {
+    MacroWork work;
+    std::uint64_t updates = 0;
+    macro_detail::Bank<2> bank(128, false, work, updates);
+    macro_detail::BandRegion region{0, 0, 0, 0, 0, nullptr, "7", {}, {}};
+    for (std::size_t i = 0; i < 255; ++i)
+        region.words.emplace(std::pair{1000 + i, std::size_t{0}}, 1);
+    bool refused = false;
+    try {
+        bank.periodic_word(region, 32, 0);
+    } catch (const macro_detail::Refused &) {
+        refused = true;
+    }
+    assert(refused && region.words.size() == 255);
+    assert(!region.words.contains({16, 0}) && !region.words.contains({32, 0}));
+    for (std::size_t i = 0; i < 255; ++i)
+        assert(region.words.at({1000 + i, 0}) == 1);
+    const auto hit = bank.periodic_word(region, 16, 0);
+    assert(region.words.size() == 256);
+    assert(bank.periodic_word(region, 16, 42) == hit);
+    macro_detail::BandRegion interrupted{0, 0, 0, 0, 0, nullptr, "7", {}, {}};
+    interrupted.words.emplace(std::pair{std::size_t{99}, std::size_t{0}}, 1);
+    macro_detail::cartier_fault = 3;
+    macro_detail::cartier_fault_start = 0;
+    macro_detail::cartier_completed = 0;
+    refused = false;
+    try {
+        bank.periodic_word(interrupted, 32, 0);
+    } catch (const macro_detail::Refused &) {
+        refused = true;
+    }
+    assert(refused && interrupted.words.size() == 1);
+    assert(interrupted.words.at({99, 0}) == 1);
+    macro_detail::cartier_fault = 0;
+    macro_detail::cartier_fault_start = 64;
+}
+
 template <int M> void cartier_continuation_controls() {
     std::string seed = "9";
     while (seed.size() < 2400)
@@ -196,6 +233,7 @@ int main() {
     assert(work.hits && work.joins == joins && work.leaves == leaves &&
            updates == before);
 #ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
+    periodic_transaction_controls();
     continuation_controls<2>();
     continuation_controls<5>();
     cartier_continuation_controls<2>();
