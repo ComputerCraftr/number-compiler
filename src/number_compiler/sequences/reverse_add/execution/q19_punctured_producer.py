@@ -248,22 +248,26 @@ class PuncturedPairProducer:
             _reverse_add_keys.REVERSE_Q19_PUNCTURED_NATIVE_DECIMAL_DIGIT_VISITS,
             work.native_decimal_digit_visits,
         )
-        ledger.bump(
-            _reverse_add_keys.REVERSE_Q19_PUNCTURED_NATIVE_FOLDED_TICKS,
-            work.native_folded_ticks,
-        )
-        ledger.bump(
-            _reverse_add_keys.REVERSE_Q19_PUNCTURED_NATIVE_FOLDED_INPUT_WIDTH_SUM,
-            work.native_folded_input_width_sum,
-        )
-        ledger.bump(
-            _reverse_add_keys.REVERSE_Q19_PUNCTURED_NATIVE_FOLDED_SOURCE_PAIRS,
-            work.native_folded_source_pairs,
-        )
-        ledger.bump(
-            _reverse_add_keys.REVERSE_Q19_PUNCTURED_NATIVE_FOLDED_OUTPUT_PAIRS,
-            work.native_folded_output_pairs,
-        )
+        for name, amount in (
+            (
+                _reverse_add_keys.REVERSE_Q19_PUNCTURED_NATIVE_FOLDED_TICKS,
+                work.native_folded_ticks,
+            ),
+            (
+                _reverse_add_keys.REVERSE_Q19_PUNCTURED_NATIVE_FOLDED_INPUT_WIDTH_SUM,
+                work.native_folded_input_width_sum,
+            ),
+            (
+                _reverse_add_keys.REVERSE_Q19_PUNCTURED_NATIVE_FOLDED_SOURCE_PAIRS,
+                work.native_folded_source_pairs,
+            ),
+            (
+                _reverse_add_keys.REVERSE_Q19_PUNCTURED_NATIVE_FOLDED_OUTPUT_PAIRS,
+                work.native_folded_output_pairs,
+            ),
+        ):
+            if amount:
+                ledger.bump(name, amount)
         ledger.bump(
             _reverse_add_keys.REVERSE_Q19_PUNCTURED_SPATIAL_PROJECTOR_STEPS,
             work.spatial_projector_steps,
