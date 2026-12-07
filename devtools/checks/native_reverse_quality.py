@@ -1,7 +1,9 @@
 """Check the optional C++20 kernels with compiler-specific diagnostics."""
 
 import argparse
+import json
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -10,55 +12,28 @@ import tempfile
 from pathlib import Path
 
 from devtools.runs import run_reported
+from number_compiler.kernels._native_build import CXX_STANDARD
 
-_NATIVE = (
-    Path("src/number_compiler/kernels/native_reverse"),
-    Path("src/number_compiler/kernels/native_cf"),
-    Path("src/number_compiler/kernels/native_collatz"),
-)
-_FORMAT_SUFFIXES = {".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx"}
+_SOURCE_SUFFIXES = {".cc", ".cpp", ".cxx"}
+_HEADER_SUFFIXES = {".h", ".hh", ".hpp", ".hxx"}
 _FORMAT_OFF = re.compile(r"(?:/\*|//)\s*clang-format\s+off\b")
-
-
-def _format_sources() -> list[Path]:
-    output = subprocess.check_output(("git", "ls-files", "-z", "--cached"))
-    sources = sorted(
-        Path(name.decode())
-        for name in output.split(b"\0")
-        if name and Path(name.decode()).suffix in _FORMAT_SUFFIXES
-    )
-    if not sources:
-        raise ValueError("tracked C++ formatting inputs are required")
-    return sources
-
-
-def _check_format(formatter: str, sources: list[Path]) -> None:
-    ignored = subprocess.run(
-        (formatter, "--list-ignored", *map(str, sources)),
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    if ignored.stdout.strip():
-        raise ValueError(
-            f"clang-format ignored tracked inputs: {ignored.stdout.strip()}"
-        )
-    for source in sources:
-        if _FORMAT_OFF.search(source.read_text(encoding="utf-8")):
-            raise ValueError(f"clang-format is disabled in {source}")
-        config = subprocess.run(
-            (formatter, "--dump-config", f"--assume-filename={source}"),
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        if not re.search(r"(?m)^DisableFormat:\s+false\s*$", config.stdout):
-            raise ValueError(
-                f"clang-format configuration disables or omits formatting for {source}"
-            )
-    subprocess.run((formatter, "--dry-run", "--Werror", *map(str, sources)), check=True)
-
-
+_REVERSE_HEADERS = Path("src/number_compiler/kernels/native_reverse")
+_PROBE_DEFINES = {
+    Path("tests/validation/reversal/native_cartier_cap.cpp"): (
+        "NUMBER_COMPILER_TEST_ACTION_CAP",
+    ),
+    Path("tests/validation/reversal/native_dense_macro_leaf.cpp"): (
+        "NUMBER_COMPILER_TEST_MACRO_REFUSAL",
+    ),
+    Path("tests/validation/reversal/native_rev10_dispatch.cpp"): (
+        "NUMBER_COMPILER_REV10_DISPATCH_TEST",
+        "NUMBER_COMPILER_TEST_MACRO_REFUSAL",
+    ),
+    Path("tests/validation/reversal/native_rev10_lowered_cap.cpp"): (
+        "NUMBER_COMPILER_REV10_DISPATCH_TEST",
+        "NUMBER_COMPILER_TEST_ACTION_CAP",
+    ),
+}
 _COMMON_WARNINGS = (
     "-Wall",
     "-Wextra",
@@ -112,11 +87,13 @@ _GCC_WARNINGS = (
 
 
 def _compile_options() -> list[str]:
-    options = ["-std=c++20", "-fPIC", "-DNDEBUG", "-DPY_SSIZE_T_CLEAN"]
+    options = [CXX_STANDARD, "-fPIC", "-DPY_SSIZE_T_CLEAN"]
     python_headers = dict.fromkeys(
         sysconfig.get_path(layout) for layout in ("include", "platinclude")
     )
     for header in python_headers:
+        if header is None:
+            raise ValueError("Python header location is unavailable")
         options.extend(("-isystem", header))
     if sys.platform == "darwin":
         sdk = subprocess.check_output(("xcrun", "--show-sdk-path"), text=True).strip()
@@ -159,6 +136,204 @@ def _portable_warnings(compiler: str) -> list[str]:
     return supported
 
 
+def _tracked_sources() -> tuple[list[Path], list[Path]]:
+    output = subprocess.check_output(("git", "ls-files", "-z", "--cached"))
+    paths = [Path(name.decode()) for name in output.split(b"\0") if name]
+    units = sorted(path for path in paths if path.suffix in _SOURCE_SUFFIXES)
+    headers = sorted(path for path in paths if path.suffix in _HEADER_SUFFIXES)
+    if not units or not headers:
+        raise ValueError("tracked C++ translation units and headers are required")
+    return units, headers
+
+
+def _unit_options(unit: Path, common: list[str]) -> list[str]:
+    options = list(common)
+    if unit.parts[0] == "src":
+        options.append("-DNDEBUG")
+    if unit.parts[0] == "tests":
+        options = [
+            flag for flag in options if flag not in {"-fPIC", "-DPY_SSIZE_T_CLEAN"}
+        ]
+        options.extend(("-I", str(_REVERSE_HEADERS.resolve())))
+    options.extend(f"-D{flag}" for flag in _PROBE_DEFINES.get(unit, ()))
+    return options
+
+
+def _verify_format_coverage(formatter: str, sources: list[Path]) -> None:
+    ignored = subprocess.run(
+        (formatter, "--list-ignored", *map(str, sources)),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    if ignored.stdout.strip():
+        raise ValueError(
+            f"clang-format ignored tracked inputs: {ignored.stdout.strip()}"
+        )
+    for source in sources:
+        if _FORMAT_OFF.search(source.read_text(encoding="utf-8")):
+            raise ValueError(f"clang-format is disabled in {source}")
+        config = subprocess.run(
+            (formatter, "--dump-config", f"--assume-filename={source}"),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        if not re.search(r"(?m)^DisableFormat:\s+false\s*$", config.stdout):
+            raise ValueError(
+                f"clang-format configuration disables or omits formatting for {source}"
+            )
+
+
+def _contexts(
+    units: list[Path], common: list[str]
+) -> list[tuple[Path, tuple[str, ...]]]:
+    contexts = [(unit, tuple(_unit_options(unit, common))) for unit in units]
+    rev10 = _REVERSE_HEADERS / "rev10.cpp"
+    if rev10 in units:
+        for probe in ("native_rev10_dispatch.cpp", "native_rev10_lowered_cap.cpp"):
+            path = Path("tests/validation/reversal") / probe
+            if path in units:
+                contexts.append((rev10, tuple(_unit_options(path, common))))
+    return contexts
+
+
+def _header_owners(
+    compiler: str,
+    contexts: list[tuple[Path, tuple[str, ...]]],
+    headers: list[Path],
+) -> dict[Path, list[tuple[Path, tuple[str, ...]]]]:
+    root = Path.cwd()
+    known = {header.resolve(): header for header in headers}
+    owners: dict[Path, list[tuple[Path, tuple[str, ...]]]] = {
+        header: [] for header in headers
+    }
+    for unit, options in contexts:
+        result = subprocess.check_output(
+            (
+                compiler,
+                *options,
+                "-MM",
+                "-MT",
+                "quality",
+                str(unit),
+            ),
+            text=True,
+        )
+        _, separator, dependencies = result.partition(":")
+        if not separator:
+            raise ValueError(f"compiler did not report dependencies for {unit}")
+        for name in shlex.split(dependencies.replace("\\\n", " ")):
+            header = known.get((root / name).resolve())
+            owner = (unit, options)
+            if header is not None and owner not in owners[header]:
+                owners[header].append(owner)
+    missing = [str(header) for header, found in owners.items() if not found]
+    if missing:
+        raise ValueError(
+            "C++ headers without an owning translation unit: " + ", ".join(missing)
+        )
+    return owners
+
+
+def _write_compile_commands(
+    contexts: list[tuple[Path, tuple[str, ...]]], compiler: str
+) -> None:
+    root = Path.cwd()
+    commands = [
+        {
+            "directory": str(root),
+            "file": str(unit.resolve()),
+            "arguments": [
+                compiler,
+                *options,
+                "-c",
+                str(unit.resolve()),
+            ],
+        }
+        for unit, options in contexts
+    ]
+    destination = root / "compile_commands.json"
+    destination.write_text(json.dumps(commands, indent=2) + "\n")
+    print(f"Wrote {len(commands)} C++ compile commands to {destination}", flush=True)
+
+
+def _verify_include_cleaner(tidy: str, common: list[str], directory: Path) -> None:
+    # A header filter alone does not make include-cleaner inspect headers.
+    # Exercise the installed check on both kinds of main input.
+    body = (
+        "#include <vector>\n#include <string>\n"
+        "int count(const std::vector<int>& values) { return int(values.size()); }\n"
+    )
+    for suffix in (".cpp", ".hpp"):
+        source = directory / ("include_cleaner_control" + suffix)
+        source.write_text(body)
+        arguments = [
+            tidy,
+            f"--config-file={Path('.clang-tidy').resolve()}",
+            "--warnings-as-errors=*",
+        ]
+        extra: tuple[str, ...]
+        if suffix == ".hpp":
+            extra = ("-x", "c++-header")
+        else:
+            extra = ()
+        result = subprocess.run(
+            (*arguments, str(source), "--", *common, *extra),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        diagnostics = result.stdout + result.stderr
+        if (
+            result.returncode == 0
+            or "misc-include-cleaner" not in diagnostics
+            or "string" not in diagnostics
+            or "not used directly" not in diagnostics
+        ):
+            raise ValueError(
+                f"include-cleaner did not reject the unused include in {suffix}"
+            )
+
+
+def _check_headers(
+    clang: str,
+    tidy: str,
+    contexts: list[tuple[Path, tuple[str, ...]]],
+    headers: list[Path],
+) -> bool:
+    owners = _header_owners(clang, contexts, headers)
+    passed = True
+    for header, sources in owners.items():
+        print(
+            f"Header {header}: " + ", ".join(str(owner) for owner, _ in sources),
+            flush=True,
+        )
+        checked: set[tuple[str, ...]] = set()
+        for _owner, options in sources:
+            if options in checked:
+                continue
+            checked.add(options)
+            # The header is the main input so include-cleaner examines
+            # its own includes. Its owner's flags retain platform and probe
+            # definitions. A header lacking a valid context fails the check.
+            target = str(header)
+            extra = ("-x", "c++-header")
+            result = subprocess.run(
+                (
+                    tidy,
+                    "--config-file=" + str(Path(".clang-tidy").resolve()),
+                    target,
+                    "--",
+                    *options,
+                    *extra,
+                ),
+                check=False,
+            )
+            passed = result.returncode == 0 and passed
+    return passed
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     compiler_options = parser.add_mutually_exclusive_group()
@@ -167,77 +342,86 @@ def main() -> int:
         "--linux-compiler",
         help="Check a Linux C++ compiler with its supported warnings",
     )
-    parser.add_argument("--format-only", action="store_true")
+    parser.add_argument(
+        "--write-compilation-database",
+        action="store_true",
+        help="Write local C++ editor commands using the active Python headers",
+    )
+    parser.add_argument(
+        "--format-only",
+        action="store_true",
+        help="Check formatting and coverage without compiling or running clang-tidy",
+    )
     options = parser.parse_args()
+    if options.format_only and options.write_compilation_database:
+        parser.error("--format-only cannot write a compilation database")
     if options.linux_compiler and sys.platform != "linux":
         parser.error("--linux-compiler requires Linux")
-    tools = options.llvm_bin or Path(".")
-    clang = str(tools / "clang++")
+    tools = options.llvm_bin
+    clang = str(tools / "clang++") if tools else shutil.which("clang++")
     clang_format = (
-        str(tools / "clang-format")
-        if options.llvm_bin
-        else shutil.which("clang-format")
+        str(tools / "clang-format") if tools else shutil.which("clang-format")
     )
-    clang_tidy = str(tools / "clang-tidy")
-    units = sorted(str(source) for root in _NATIVE for source in root.glob("[!.]*.cpp"))
-    headers = sorted(
-        str(source) for root in _NATIVE for source in root.glob("[!.]*.hpp")
-    )
-    if not units or not headers:
-        parser.error("run from the repository root with the native sources present")
-    compile_options = _compile_options()
+    clang_tidy = str(tools / "clang-tidy") if tools else shutil.which("clang-tidy")
     try:
-        if not clang_format:
-            raise ValueError("clang-format is required")
-        _check_format(clang_format, _format_sources())
+        units, headers = _tracked_sources()
         if options.format_only:
+            if not clang_format:
+                raise ValueError("clang-format is required")
+            _verify_format_coverage(clang_format, units + headers)
+            return subprocess.run(
+                (clang_format, "--dry-run", "--Werror", *map(str, units + headers)),
+                check=False,
+            ).returncode
+        if not clang:
+            raise ValueError("clang++ is required for C++ and clang-tidy checks")
+        compile_options = _compile_options()
+        contexts = _contexts(units, compile_options)
+        if options.write_compilation_database:
+            _write_compile_commands(contexts, clang)
             return 0
-        if options.linux_compiler:
-            supported = _portable_warnings(options.linux_compiler)
-            # GCC's overflow and range diagnostics need an optimizing compile.
-            with tempfile.TemporaryDirectory() as objects:
-                for unit in units:
-                    subprocess.run(
+        if not clang_format or not clang_tidy:
+            raise ValueError("clang-format and clang-tidy are required")
+        _verify_format_coverage(clang_format, units + headers)
+        formatting = subprocess.run(
+            (clang_format, "--dry-run", "--Werror", *map(str, units + headers)),
+            check=False,
+        )
+        compilers = [clang]
+        if options.linux_compiler and options.linux_compiler != clang:
+            compilers.append(options.linux_compiler)
+        warnings = {compiler: _portable_warnings(compiler) for compiler in compilers}
+        subprocess.run((clang_tidy, "--verify-config"), check=True)
+        passed = formatting.returncode == 0
+        with tempfile.TemporaryDirectory() as scratch:
+            directory = Path(scratch)
+            _verify_include_cleaner(clang_tidy, compile_options, directory)
+            for number, (unit, compile_unit_options) in enumerate(contexts):
+                for compiler in compilers:
+                    result = subprocess.run(
                         (
-                            options.linux_compiler,
-                            *compile_options,
-                            *supported,
+                            compiler,
+                            *compile_unit_options,
+                            *warnings[compiler],
                             "-Werror",
                             "-O2",
                             "-c",
-                            unit,
+                            str(unit),
                             "-o",
-                            str(Path(objects) / (Path(unit).name + ".o")),
+                            str(directory / f"{number}.o"),
                         ),
-                        check=True,
+                        check=False,
                     )
-            return 0
-        clang_warnings = (
-            (*_COMMON_WARNINGS, *_CLANG_WARNINGS)
-            if sys.platform == "darwin"
-            else _portable_warnings(clang)
-        )
-        subprocess.run(
-            (
-                clang,
-                *compile_options,
-                *clang_warnings,
-                "-Werror",
-                "-Werror=unknown-warning-option",
-                "-fsyntax-only",
-                *units,
-            ),
-            check=True,
-        )
-        subprocess.run((clang_tidy, "--verify-config"), check=True)
-        subprocess.run(
-            (clang_tidy, *units, "--", *compile_options),
-            check=True,
-        )
+                    passed = result.returncode == 0 and passed
+                result = subprocess.run(
+                    (clang_tidy, str(unit), "--", *compile_unit_options), check=False
+                )
+                passed = result.returncode == 0 and passed
+            passed = _check_headers(clang, clang_tidy, contexts, headers) and passed
+        return 0 if passed else 1
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(f"Native kernel quality checks failed: {error}", file=sys.stderr)
         return 1
-    return 0
 
 
 if __name__ == "__main__":

@@ -11,7 +11,7 @@ Checks: >
   -readability-function-cognitive-complexity,
   -readability-isolate-declaration,
   -readability-magic-numbers
-HeaderFilterRegex: '(^|/)kernels/(native_reverse|native_cf)/'
+HeaderFilterRegex: '.*'
 SystemHeaders: false
 WarningsAsErrors: '*'
 CheckOptions:

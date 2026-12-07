@@ -5,6 +5,8 @@ import sys
 import sysconfig
 from typing import Final
 
+CXX_STANDARD: Final = "-std=c++20"
+
 EXTENSION_FLAGS: Final = {
     "_reverse_quotients": "NUMBER_COMPILER_BUILD_NATIVE_REVERSE",
     "_reflected_multiply": "NUMBER_COMPILER_BUILD_REFLECTED_MULTIPLY",
