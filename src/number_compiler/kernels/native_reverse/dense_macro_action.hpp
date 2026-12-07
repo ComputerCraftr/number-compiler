@@ -16,7 +16,7 @@ namespace rev10::dense {
 struct MacroWork {
     std::uint64_t hits = 0, joins = 0, leaves = 0, skipped = 0, nodes = 0,
                   actions = 0, bands = 0, refusals = 0, bytes = 0, reclaims = 0,
-                  hit_words = 0;
+                  hit_words = 0, continuation_bands = 0;
     std::uint64_t cartier_states = 0, cartier_cells = 0, cartier_regions = 0,
                   cartier_digits = 0, cartier_port_builds = 0,
                   cartier_band_words = 0;
@@ -426,8 +426,11 @@ inline bool promising_macro_source(std::string_view seed, std::size_t ticks) {
 // the triangular scheduler to a rectangle with zero high lanes does not
 // change any active ports or digits. The fixed-height bands can be composed
 // in temporal order, each consuming the preceding band output DAG.
-// If the bounded distinct-action arena refuses, no partial result is issued;
-// the caller may use its exact old kernel. All attempted native work counts.
+// A refusal may resume only from the last complete root on the same fixed
+// rectangle. All attempted native work, including rejected work, counts.
+#ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
+inline std::optional<std::size_t> macro_refuse_after_bands;
+#endif
 template <int M>
 std::optional<std::string>
 macro_rectangle(std::string_view source, std::size_t blocks,
@@ -436,8 +439,10 @@ macro_rectangle(std::string_view source, std::size_t blocks,
     using Bank = macro_detail::Bank<M>;
     const bool pmull = has_pmull();
     auto bank = std::make_unique<Bank>(width, pmull, work, updates);
+    macro_detail::Id root = 0;
+    std::size_t completed = 0;
     try {
-        auto root = bank->source(source);
+        root = bank->source(source);
         for (std::size_t b = 0; b < blocks; b += 64) {
             const auto lanes =
                 static_cast<int>(std::min<std::size_t>(64, blocks - b));
@@ -453,11 +458,26 @@ macro_rectangle(std::string_view source, std::size_t blocks,
             if (b && bank->pressure())
                 reclaim();
             try {
-                root = bank->apply(root, macro_detail::Port{}, lanes).output;
+                const auto next =
+                    bank->apply(root, macro_detail::Port{}, lanes);
+#ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
+                if (macro_refuse_after_bands &&
+                    completed >= *macro_refuse_after_bands)
+                    throw macro_detail::Refused{};
+#endif
+                root = next.output;
             } catch (const macro_detail::Refused &) {
                 reclaim();
-                root = bank->apply(root, macro_detail::Port{}, lanes).output;
+                const auto next =
+                    bank->apply(root, macro_detail::Port{}, lanes);
+#ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
+                if (macro_refuse_after_bands &&
+                    completed >= *macro_refuse_after_bands)
+                    throw macro_detail::Refused{};
+#endif
+                root = next.output;
             }
+            completed += static_cast<std::size_t>(lanes);
             ++work.bands;
         }
         std::string out;
@@ -465,7 +485,28 @@ macro_rectangle(std::string_view source, std::size_t blocks,
         bank->append(root, out);
         return out;
     } catch (const macro_detail::Refused &) {
-        return std::nullopt;
+        if (!completed)
+            return std::nullopt;
+        // The bank and materialized word coexist during publication.
+        work.bytes += width + 1;
+        std::string out;
+        out.reserve(width);
+        bank->append(root, out);
+        bank.reset();
+        for (auto b = completed; b < blocks; b += 64) {
+            const auto lanes =
+                static_cast<int>(std::min<std::size_t>(64, blocks - b));
+            auto state = macro_detail::decode<M>(macro_detail::Port{});
+            for (auto &digit : out) {
+                digit =
+                    static_cast<char>('0' + digitplanes<M>(state, digit - '0',
+                                                           lanes, true, pmull));
+                ++updates;
+            }
+            ++work.bands;
+            ++work.continuation_bands;
+        }
+        return out;
     }
 }
 
