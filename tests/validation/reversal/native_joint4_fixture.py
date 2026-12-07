@@ -298,7 +298,7 @@ def native_folded_width_matches_physical_birth_clocks() -> None:
                 value += int(str(value)[::-1])
             for name in ("add_folded_width", "add_folded_joint4_width"):
                 pairs, result_center, actual = getattr(native, name)(
-                    half, center, ticks, 4 << 20
+                    half, center, ticks, 300_000
                 )
                 assert actual == visits, (seed, ticks, name)
                 _assert_physical_fold((pairs, result_center, ()), value)
