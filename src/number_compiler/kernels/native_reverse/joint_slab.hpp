@@ -2,6 +2,7 @@
 #define NUMBER_COMPILER_NATIVE_JOINT_SLAB_HPP
 
 #include "pair_half_kick.hpp"
+#include "q19_four_tile.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -27,26 +28,62 @@ constexpr bool admitted(std::uint32_t sum) {
 // One authenticated physical four-tick action over a folded pair field.
 // The fast formula applies only to a protected non-EQ core. Both physical
 // collars and the two carry inlets are checked before the endpoint is issued.
-inline bool apply(std::vector<std::uint32_t> &state, int &center, Work &work) {
+inline std::size_t count(const std::vector<std::uint32_t> &state) {
+    return state.size();
+}
+inline std::size_t count(const q19_tile::Field &state) {
+    return state.width / 2U;
+}
+inline std::uint32_t read(const std::vector<std::uint32_t> &state,
+                          std::size_t i) {
+    return state[i];
+}
+inline std::uint32_t read(const q19_tile::Field &state, std::size_t i) {
+    return state.get(i);
+}
+inline std::vector<std::uint32_t> make_next(const std::vector<std::uint32_t> &,
+                                            std::size_t pairs, std::size_t) {
+    return std::vector<std::uint32_t>(pairs);
+}
+inline q19_tile::Field make_next(const q19_tile::Field &, std::size_t,
+                                 std::size_t width) {
+    return q19_tile::Field(width);
+}
+inline void write(std::vector<std::uint32_t> &state, std::size_t i,
+                  std::uint32_t value) {
+    state[i] = value;
+}
+inline void write(q19_tile::Field &state, std::size_t i, std::uint32_t value) {
+    state.put(i, value);
+}
+inline void set_center(std::vector<std::uint32_t> &, std::size_t, int) {}
+inline void set_center(q19_tile::Field &state, std::size_t i, int center) {
+    if (center >= 0) {
+        state.put(i, unsigned(2 * center));
+    }
+}
+
+template <typename State>
+inline bool apply(State &state, int &center, Work &work) {
     constexpr std::size_t collar = 128, margin = 8, minimum = 48;
     constexpr std::size_t span = minimum + (2 * margin);
-    const auto count = state.size();
-    if (count < span || state[0] < 9U) {
+    const auto size = count(state);
+    if (size < span || read(state, 0) < 9U) {
         return false;
     }
     std::size_t left = 1, right = 1;
     for (;;) {
         // A later start has even less room for the protected core.
-        if (left >= collar || left > count - span) {
+        if (left >= collar || left > size - span) {
             return false;
         }
         ++work.probes;
-        if (!admitted(state[left])) {
+        if (!admitted(read(state, left))) {
             ++left;
             continue;
         }
         right = left + 1;
-        while (right < count && admitted(state[right])) {
+        while (right < size && admitted(read(state, right))) {
             ++right;
             ++work.probes;
         }
@@ -55,18 +92,18 @@ inline bool apply(std::vector<std::uint32_t> &state, int &center, Work &work) {
         }
         left = right;
     }
-    if (count - right > collar) {
+    if (size - right > collar) {
         return false;
     }
     const std::size_t cut = left + margin, inner = right - margin;
     std::vector<int> outer(cut), low(cut), high(cut);
     for (std::size_t i = 0; i < cut; ++i) {
-        outer[i] = static_cast<int>(state[i]);
+        outer[i] = static_cast<int>(read(state, i));
     }
     unsigned clock = 0, births = 0;
     for (unsigned tick = 0; tick < 4; ++tick) {
         int forward = 0;
-        int backward = tick != 0U ? 1 : static_cast<int>(state[cut] > 9U);
+        int backward = tick != 0U ? 1 : static_cast<int>(read(state, cut) > 9U);
         for (std::size_t i = 0; i < cut; ++i) {
             low[i] = phase::digit(outer[i], forward);
             forward = phase::carry(outer[i], forward);
@@ -87,7 +124,7 @@ inline bool apply(std::vector<std::uint32_t> &state, int &center, Work &work) {
         work.collar_cells += cut;
     }
     // 13 encodes 1011 in chronological order, 7 encodes 1110.
-    if ((clock == 13U || clock == 7U) && state[0] != 18U) {
+    if ((clock == 13U || clock == 7U) && read(state, 0) != 18U) {
         return false;
     }
     if (clock != 13U && clock != 7U && clock != 5U && clock != 3U &&
@@ -97,12 +134,12 @@ inline bool apply(std::vector<std::uint32_t> &state, int &center, Work &work) {
     // Start four pairs inside the protected core. Each physical tick
     // consumes one pair of that collar, leaving exactly the requested
     // center interval after four ticks without importing a remote digit.
-    const auto kept = count - (inner - 4);
+    const auto kept = size - (inner - 4);
     std::vector<int> middle((2 * kept) + static_cast<unsigned>(center >= 0));
     std::vector<int> middle_digits;
     for (std::size_t i = 0; i < kept; ++i) {
         middle[i] = middle[middle.size() - 1 - i] =
-            static_cast<int>(state[inner - 4 + i]);
+            static_cast<int>(read(state, inner - 4 + i));
     }
     if (center >= 0) {
         middle[kept] = 2 * center;
@@ -131,16 +168,18 @@ inline bool apply(std::vector<std::uint32_t> &state, int &center, Work &work) {
             middle[i] = middle_digits[i] + middle_digits[middle.size() - 1 - i];
         }
     }
-    std::vector<std::uint32_t> next(inner + (middle.size() / 2));
+    const auto next_count = inner + (middle.size() / 2);
+    auto next = make_next(state, next_count,
+                          (2U * size) + unsigned(center >= 0) + births);
     for (std::size_t i = 0; i < cut; ++i) {
-        next[i] = static_cast<std::uint32_t>(outer[i]);
+        write(next, i, static_cast<std::uint32_t>(outer[i]));
     }
     unsigned mask = 0;
     for (std::size_t i = cut - births; i < cut; ++i) {
-        mask = (mask << 1U) | static_cast<unsigned>(state[i] != 18U);
+        mask = (mask << 1U) | static_cast<unsigned>(read(state, i) != 18U);
     }
     for (std::size_t i = cut; i < inner; ++i) {
-        mask = ((mask << 1U) | static_cast<unsigned>(state[i] != 18U)) &
+        mask = ((mask << 1U) | static_cast<unsigned>(read(state, i) != 18U)) &
                ((1U << (births + 1U)) - 1U);
         unsigned weighted = (mask & 1U) + ((mask >> 1U) & 1U);
         if (births == 2U) {
@@ -149,16 +188,16 @@ inline bool apply(std::vector<std::uint32_t> &state, int &center, Work &work) {
             weighted += (2U * ((mask >> 1U) & 1U)) +
                         (3U * ((mask >> 2U) & 1U)) + ((mask >> 3U) & 1U);
         }
-        next[i] = 18U - ((1U << (4U - births)) * weighted);
+        write(next, i, 18U - ((1U << (4U - births)) * weighted));
     }
     for (std::size_t i = 0; i < middle.size() / 2; ++i) {
-        next[inner + i] = static_cast<std::uint32_t>(middle[i]);
+        write(next, inner + i, static_cast<std::uint32_t>(middle[i]));
     }
     const int next_center =
         (middle.size() % 2U) != 0U ? middle_digits[middle.size() / 2] : -1;
-    if ((2 * next.size()) + static_cast<unsigned>(next_center >= 0) !=
-            (2 * count) + static_cast<unsigned>(center >= 0) + births ||
-        next.empty() || next.front() == 0U) {
+    if ((2 * next_count) + static_cast<unsigned>(next_center >= 0) !=
+            (2 * size) + static_cast<unsigned>(center >= 0) + births ||
+        next_count == 0U || read(next, 0U) == 0U) {
         return false;
     }
     work.columns += inner - cut;
@@ -173,7 +212,8 @@ inline bool apply(std::vector<std::uint32_t> &state, int &center, Work &work) {
     } else {
         ++work.clock_one_birth;
     }
-    state.swap(next);
+    set_center(next, next_count, next_center);
+    state = std::move(next);
     center = next_center;
     return true;
 }

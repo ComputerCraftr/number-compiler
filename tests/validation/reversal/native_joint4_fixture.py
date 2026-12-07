@@ -82,6 +82,31 @@ def joint_native_both_clocks_and_rejected_eq_core() -> None:
         assert result[2][7:9] == ((1, 48) if padding < 127 else (0, 0))
 
 
+def packed_joint_continuation_matches_physical_rows() -> None:
+    import random
+
+    native: Any = import_module("number_compiler.kernels._reverse_quotients")
+    random_source = random.Random(8391)
+    admitted = 0
+    for case in range(30):
+        half = bytes(
+            [18]
+            + [random_source.choice((8, 17, 18)) for _ in range(90 + case)]
+            + [random_source.randrange(19) for _ in range(case % 9)]
+        )
+        center = -1 if case % 2 == 0 else case % 10
+        source = literal_source(half, center, high_first=bool(case % 2))
+        for ticks in (8, 16, 33):
+            result = native.add_folded_joint4(half, center, ticks, 4 << 20)
+            baseline = native.add_folded(half, center, ticks, 4 << 20)
+            assert result[:2] == baseline[:2]
+            expected, _, births = _literal_steps(source, ticks)
+            _assert_physical_fold(result, expected, (case, ticks))
+            assert result[2][4] == births
+            admitted += result[2][7]
+    assert admitted > 0
+
+
 def joint_action_warm_publication_reuses_completed_result() -> None:
     import os
 
@@ -259,6 +284,7 @@ def four_tick_failed_publication_releases_native_reservation() -> None:
 def run_task(task: str) -> None:
     tasks = {
         "joint_native_both_clocks_and_rejected_eq_core": joint_native_both_clocks_and_rejected_eq_core,
+        "packed_joint_continuation_matches_physical_rows": packed_joint_continuation_matches_physical_rows,
         "joint_action_warm_publication_reuses_completed_result": joint_action_warm_publication_reuses_completed_result,
         "two_birth_slabs_match_physical_rows_and_mixed_receipts": two_birth_slabs_match_physical_rows_and_mixed_receipts,
         "one_birth_slab_uses_physical_collars_and_center": one_birth_slab_uses_physical_collars_and_center,

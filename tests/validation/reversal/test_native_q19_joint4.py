@@ -144,6 +144,23 @@ def test_joint_native_both_clocks_and_rejected_eq_core() -> None:
     )
 
 
+def test_packed_joint_continuation_matches_physical_rows() -> None:
+    interpreter = find_installed_interpreter("native")
+    if not interpreter:
+        pytest.skip("set NUMBER_COMPILER_INSTALLED_PYTHON to the native wheel")
+    fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
+    subprocess.run(
+        fixture_command(
+            interpreter,
+            fixture,
+            "joint-task",
+            "packed_joint_continuation_matches_physical_rows",
+        ),
+        check=True,
+        env=installed_environment(),
+    )
+
+
 def test_joint_refuses_finite_ledger_before_opening_source(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

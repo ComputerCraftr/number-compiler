@@ -801,13 +801,63 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
     std::size_t width = (2 * count) + unsigned(center >= 0);
     U done = 0;
     joint::Work joint_work;
-    if (joint_enabled) {
-        while ((steps - done) >= 4U &&
-               joint::apply(state, center, joint_work)) {
-            done += 4U;
-            count = state.size();
-            width = (2 * count) + unsigned(center >= 0);
+    q19_tile::Work tile_work;
+    bool skip_packed_once = false;
+    if (joint_enabled && steps >= 4U &&
+        joint::apply(state, center, joint_work)) {
+        done = 4U;
+        count = state.size();
+        width = (2U * count) + unsigned(center >= 0);
+        q19_tile::Field packed(width);
+        for (std::size_t i = 0; i < count; ++i) {
+            packed.put(i, state[i]);
         }
+        if (center >= 0) {
+            packed.put(count, unsigned(2 * center));
+        }
+        tile_work.converted_pairs += count;
+        while (steps - done >= 4U) {
+            // A four-tick joint band adds at most four physical digits.
+            // Charge the live input and the largest possible packed output.
+            const U output_words = U((packed.width + 5U) / 2U + 63U) / 64U;
+            tile_work.peak_bytes =
+                std::max(tile_work.peak_bytes,
+                         (U(packed.words.capacity()) + output_words) *
+                             sizeof(q19_tile::Planes));
+            if (!joint::apply(packed, center, joint_work)) {
+                break;
+            }
+            done += 4U;
+        }
+        while (steps - done >= 4U) {
+            q19_tile::Field next(0);
+            const bool valid = q19_tile::four(packed, next, tile_work);
+            const U bytes = U(packed.words.capacity() + next.words.capacity()) *
+                            sizeof(q19_tile::Planes);
+            tile_work.peak_bytes = std::max(tile_work.peak_bytes, bytes);
+            if (!valid) {
+                skip_packed_once = true;
+                break;
+            }
+            result.work.births += next.width - packed.width;
+            ++result.work.bands;
+            done += 4U;
+            packed = std::move(next);
+        }
+        width = packed.width;
+        count = width / 2U;
+        state.resize(count);
+        for (std::size_t i = 0; i < count; ++i) {
+            state[i] = packed.get(i);
+        }
+        center = -1;
+        if ((width & 1U) != 0U) {
+            const unsigned middle = packed.get(count);
+            require(middle <= 18U && (middle & 1U) == 0U,
+                    "invalid packed center");
+            center = int(middle / 2U);
+        }
+        tile_work.converted_pairs += count;
     }
     result.work.joint_bands = joint_work.bands;
     result.work.joint_columns = joint_work.columns;
@@ -817,8 +867,8 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
     result.work.joint_clock_7 = joint_work.clock_7;
     result.work.joint_clock_two_births = joint_work.clock_two_births;
     result.work.joint_clock_one_birth = joint_work.clock_one_birth;
-    result.work.births = joint_work.births;
-    result.work.bands = joint_work.bands;
+    result.work.births += joint_work.births;
+    result.work.bands += joint_work.bands;
     if (done < steps) {
         const int height = int(std::min<U>(2, steps - done));
         Budget budget{cap};
@@ -826,12 +876,13 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
         std::vector<Cells> cells;
         std::vector<Hinges> hinges;
         PairJoinBank bank;
-        q19_tile::Work tile_work;
         result.work.peak_table_bytes = budget.peak;
         std::vector<U> addresses;
         std::vector<I> empty_joins;
         for (; done < steps;) {
-            const bool enough = width >= 64U && steps - done >= 4U;
+            const bool enough =
+                !skip_packed_once && width >= 64U && steps - done >= 4U;
+            skip_packed_once = false;
             int issued_clock =
                 enough ? q19_tile::issue_clock(
                              [&state](std::size_t i) { return state[i]; },
@@ -927,14 +978,14 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
                     "invalid moving center endpoint");
             done += U(action_height);
         }
-        result.work.tile_attempts = tile_work.attempts;
-        result.work.tile_actions = tile_work.actions;
-        result.work.tile_cores = tile_work.tiles;
-        result.work.tile_refusals = tile_work.refused;
-        result.work.tile_converted_pairs = tile_work.converted_pairs;
-        result.work.tile_peak_bytes = tile_work.peak_bytes;
-        result.work.tile_edge_clocks = tile_work.edge_clocks;
     }
+    result.work.tile_attempts = tile_work.attempts;
+    result.work.tile_actions = tile_work.actions;
+    result.work.tile_cores = tile_work.tiles;
+    result.work.tile_refusals = tile_work.refused;
+    result.work.tile_converted_pairs = tile_work.converted_pairs;
+    result.work.tile_peak_bytes = tile_work.peak_bytes;
+    result.work.tile_edge_clocks = tile_work.edge_clocks;
     result.pairs.assign(state.begin(), state.end());
     result.center = center;
     require(result.pairs.empty() ? center >= 0 : result.pairs.front() > 0,
