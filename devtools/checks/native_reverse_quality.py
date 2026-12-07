@@ -14,10 +14,12 @@ from itertools import zip_longest
 from pathlib import Path
 
 from devtools.runs import report_run, run_reported
-from number_compiler.kernels._native_build import CXX_STANDARD
+from number_compiler.kernels._native_build import (
+    CXX_STANDARD,
+    NATIVE_HEADER_SUFFIXES,
+    NATIVE_SOURCE_SUFFIXES,
+)
 
-_SOURCE_SUFFIXES = {".c", ".cc", ".cpp", ".cxx"}
-_HEADER_SUFFIXES = {".h", ".hh", ".hpp", ".hxx"}
 _FORMAT_OFF = re.compile(r"(?:/\*|//)\s*clang-format\s+off\b")
 _REVERSE_HEADERS = Path("src/number_compiler/kernels/native_reverse")
 _COMMON_HEADERS = Path("src/number_compiler/kernels/native_common")
@@ -144,8 +146,8 @@ def _portable_warnings(compiler: str, language: str = "c++") -> list[str]:
 def _tracked_sources() -> tuple[list[Path], list[Path]]:
     output = subprocess.check_output(("git", "ls-files", "-z", "--cached"))
     paths = [Path(name.decode()) for name in output.split(b"\0") if name]
-    units = sorted(path for path in paths if path.suffix in _SOURCE_SUFFIXES)
-    headers = sorted(path for path in paths if path.suffix in _HEADER_SUFFIXES)
+    units = sorted(path for path in paths if path.suffix in NATIVE_SOURCE_SUFFIXES)
+    headers = sorted(path for path in paths if path.suffix in NATIVE_HEADER_SUFFIXES)
     if not units or not headers:
         raise ValueError("tracked C++ translation units and headers are required")
     return units, headers

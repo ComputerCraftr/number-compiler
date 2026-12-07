@@ -28,7 +28,11 @@ from devtools.checks.test_run_evidence import file_sha256
 from number_compiler.api.family_registry import family_spec
 from number_compiler.arithmetic.contracts.family_identity import family_id
 from number_compiler.arithmetic.contracts.input_validation import string_keyed_mapping
-from number_compiler.kernels._native_build import EXTENSION_FLAGS
+from number_compiler.kernels._native_build import (
+    EXTENSION_FLAGS,
+    NATIVE_HEADER_SUFFIXES,
+    NATIVE_SOURCE_SUFFIXES,
+)
 from number_compiler.kernels._native_build import (
     requested_extensions as requested_extensions,
 )
@@ -122,6 +126,7 @@ def validate_wheel_contents(
             "native_power_quotient",
         )
     }
+    native_suffixes = NATIVE_SOURCE_SUFFIXES | NATIVE_HEADER_SUFFIXES
     expected = {
         path.relative_to(source).as_posix(): path
         for path in (source / "number_compiler").rglob("*")
@@ -130,7 +135,7 @@ def validate_wheel_contents(
         and path.name != ".DS_Store"
         and not path.name.startswith("._")
         and path.suffix not in (".so", ".pyd")
-        and not (path.parent in native_sources and path.suffix in (".cpp", ".hpp"))
+        and not (path.parent in native_sources and path.suffix in native_suffixes)
     }
     expected_names = set(expected) | binaries
     with zipfile.ZipFile(wheel) as archive:

@@ -169,7 +169,12 @@ def test_mac_arm64_default_wheel_and_pure_override(
 @pytest.mark.parametrize("leak", [False, True])
 @pytest.mark.parametrize(
     ("directory", "filename"),
-    [("native_cf", "continuant.cpp"), ("native_common", "hash_mix.hpp")],
+    [
+        ("native_cf", "continuant.cpp"),
+        ("native_common", "hash_mix.hpp"),
+        ("native_prime", "prime_init.c"),
+        ("native_prime", "prime_init_bridge.h"),
+    ],
 )
 def test_native_build_sources_are_excluded_from_wheel(
     tmp_path: Path, leak: bool, directory: str, filename: str
