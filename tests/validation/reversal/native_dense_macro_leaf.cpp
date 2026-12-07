@@ -118,6 +118,68 @@ template <int M> void continuation_controls() {
         macro_refuse_after_bands.reset();
     }
 }
+template <int M> void cartier_continuation_controls() {
+    std::string seed = "9";
+    while (seed.size() < 2400)
+        seed += "1";
+    seed += "807231";
+    while (seed.size() < 5000)
+        seed += "1";
+    seed += "3";
+    constexpr std::size_t ticks = 1024;
+    MacroWork expected_work;
+    std::uint64_t expected_updates = 0;
+    macro_detail::cartier_fault = 0;
+    const auto expected =
+        try_cartier_wave<M>(seed, ticks, expected_updates, expected_work);
+    assert(expected && expected_work.cartier_regions > 0);
+    std::uint64_t u = 0, a = 0, b = 0, c = 0, d = 0, e = 0, f = 0;
+    double setup = 0;
+    const auto baseline =
+        four_tick_wave<M>(seed, ticks, u, a, b, c, d, e, f, setup, false);
+    assert(*expected == baseline);
+    auto physical = seed;
+    for (std::size_t i = 0; i < ticks; ++i)
+        physical = literal_step(physical, M);
+    auto materialized = baseline;
+    std::reverse(materialized.begin(), materialized.end());
+    const auto first = materialized.find_first_not_of('0');
+    const auto last = materialized.find_last_not_of('0');
+    materialized = first == std::string::npos
+                       ? "0"
+                       : materialized.substr(first, last - first + 1);
+    if ((materialized.back() - '0') % M != 0)
+        materialized.push_back('0');
+    assert(materialized == physical);
+    for (int kind : {1, 2, 3}) {
+        macro_detail::cartier_fault = kind;
+        macro_detail::cartier_fault_start = 64;
+        MacroWork work;
+        std::uint64_t updates = 0;
+        const auto actual = try_cartier_wave<M>(seed, ticks, updates, work);
+        assert(actual && *actual == baseline);
+        assert(work.refusals == 1 && work.continuation_bands == 3);
+        assert(work.cartier_regions > 0 && work.cartier_digits > 0);
+        assert(work.bands == 4 && updates >= 3 * actual->size());
+    }
+    macro_detail::cartier_fault = 2;
+    macro_detail::cartier_fault_start = 0;
+    MacroWork early;
+    std::uint64_t updates = 0;
+    assert(!try_cartier_wave<M>(seed, ticks, updates, early));
+    assert(!early.continuation_bands);
+    macro_detail::cartier_fault = 2;
+    macro_detail::cartier_fault_start = 64;
+    MacroWork zero;
+    updates = 0;
+    const auto zero_result =
+        try_cartier_wave<M>(std::string(5000, '0'), ticks, updates, zero);
+    assert(zero_result && zero_result->size() == 5000 + ticks);
+    assert(zero_result->find_first_not_of('0') == std::string::npos);
+    assert(zero.refusals == 1 && zero.continuation_bands == 3);
+    macro_detail::cartier_fault = 0;
+    macro_detail::cartier_fault_start = 64;
+}
 #endif
 
 int main() {
@@ -136,5 +198,7 @@ int main() {
 #ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
     continuation_controls<2>();
     continuation_controls<5>();
+    cartier_continuation_controls<2>();
+    cartier_continuation_controls<5>();
 #endif
 }
