@@ -1,14 +1,19 @@
 """Independent ordered digit and carry checks for octal block actions."""
 
 import random
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass
 
 import pytest
 
 import number_compiler.arithmetic.carry.octal_spatial_action as octal_actions
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.automata.slp_walks import symbol_at
-from number_compiler.arithmetic.carry.octal_spatial_action import OctalSpatialAction
+from number_compiler.arithmetic.carry.octal_spatial_action import (
+    OctalBlockResult,
+    OctalSpatialAction,
+)
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.ledger import OwnedMemo, ResourceLedger
 
@@ -33,71 +38,88 @@ def literal(
     return result, tuple(carries), extent
 
 
-@pytest.mark.parametrize("mode", (2, 3, 93))
-def test_retained_children_join_before_scheduling_and_keep_ordered_carries(
-    mode: int, monkeypatch: pytest.MonkeyPatch
-) -> None:
+_JOIN_PAIRS = (11, 29, 53, 4, 7, 35, 2)
+
+
+@dataclass(frozen=True)
+class RetainedJoin:
+    ledger: ResourceLedger
+    arena: LedgerSLPArena
+    action: OctalSpatialAction
+    root: int
+    children: tuple[int, int]
+    child_results: tuple[OctalBlockResult, OctalBlockResult]
+
+
+@contextmanager
+def retained_join(mode: int = 3) -> Iterator[RetainedJoin]:
     ledger = ResourceLedger()
-    arena = LedgerSLPArena(ledger, "oct-retained-join", "oct-retained-join")
+    arena = LedgerSLPArena(ledger, "octal-retained-join", "test")
     action = OctalSpatialAction(arena, mode)
-    pairs = (11, 29, 53, 4, 7, 35, 2)
     try:
-        lower = arena.word(pairs[:3])
-        upper = arena.word(pairs[3:])
-        root = arena.concat(lower, upper)
+        left = arena.word(_JOIN_PAIRS[:3])
+        right = arena.word(_JOIN_PAIRS[3:])
+        root = arena.concat(left, right)
         inlet = (0, 0) if mode == 93 else (0,)
-        action.apply(lower, inlet)
-        action.apply(upper, inlet)
-        leaf_work = ledger.counters["xor_rev8_spatial_leaf_actions"]
-
-        def forbidden(*args: object, **kwargs: object) -> None:
-            pytest.fail("a complete retained child action was scheduled again")
-
-        monkeypatch.setattr(octal_actions, "_schedule_children", forbidden)
-        inlets = (
-            ((a, b) for a in range(9) for b in range(3))
-            if mode == 93
-            else ((a,) for a in range(mode))
-        )
-        for carry in inlets:
-            digits, outgoing, extent = literal(pairs, mode, carry)
-            result = action.apply(root, carry)
-            assert list(arena.materialize(result.root)) == digits
-            assert (result.carry, result.extent) == (outgoing, extent)
-        assert ledger.counters["xor_rev8_spatial_retained_child_joins"] == 1
-        assert ledger.counters["xor_rev8_spatial_leaf_actions"] == leaf_work
-        with pytest.raises(ValueError, match="carr"):
-            action.apply(root, (3,))
-        action.multiplier = 2 if mode == 3 else 3
-        with pytest.raises(RuntimeError, match="source binding"):
-            action.apply(root, inlet)
+        children = action.apply(left, inlet), action.apply(right, inlet)
+        yield RetainedJoin(ledger, arena, action, root, (left, right), children)
     finally:
         action.dispose()
         arena.dispose()
     assert ledger.nodes == ledger.entries == 0
 
 
+def assert_literal_join(
+    arena: LedgerSLPArena, result: OctalBlockResult, mode: int, inlet: tuple[int, ...]
+) -> None:
+    digits, carry, extent = literal(_JOIN_PAIRS, mode, inlet)
+    assert list(arena.materialize(result.root)) == digits
+    assert (result.carry, result.extent) == (carry, extent)
+
+
+def octal_inlets(mode: int) -> Iterator[tuple[int, ...]]:
+    if mode == 93:
+        return ((a, b) for a in range(9) for b in range(3))
+    return ((a,) for a in range(mode))
+
+
+@pytest.mark.parametrize("mode", (2, 3, 93))
+def test_retained_children_join_before_scheduling_and_keep_ordered_carries(
+    mode: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with retained_join(mode) as join:
+        leaf_work = join.ledger.counters["xor_rev8_spatial_leaf_actions"]
+
+        def forbidden(*args: object, **kwargs: object) -> None:
+            pytest.fail("a complete retained child action was scheduled again")
+
+        monkeypatch.setattr(octal_actions, "_schedule_children", forbidden)
+        for inlet in octal_inlets(mode):
+            result = join.action.apply(join.root, inlet)
+            assert_literal_join(join.arena, result, mode, inlet)
+        assert join.ledger.counters["xor_rev8_spatial_retained_child_joins"] == 1
+        assert join.ledger.counters["xor_rev8_spatial_leaf_actions"] == leaf_work
+        with pytest.raises(ValueError, match="carr"):
+            join.action.apply(join.root, (3,))
+        join.action.multiplier = 2 if mode == 3 else 3
+        with pytest.raises(RuntimeError, match="source binding"):
+            join.action.apply(join.root, (0, 0) if mode == 93 else (0,))
+
+
 def test_retained_child_join_retries_after_refused_parent_publication(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    ledger = ResourceLedger()
-    arena = LedgerSLPArena(ledger, "oct-join-refusal", "oct-join-refusal")
-    action = OctalSpatialAction(arena, 3)
-    pairs = (11, 29, 53, 4, 7, 35, 2)
-    lower, upper = arena.word(pairs[:3]), arena.word(pairs[3:])
-    root = arena.concat(lower, upper)
-    original = OwnedMemo.__setitem__
+    with retained_join() as join:
+        ledger, arena, action, root = join.ledger, join.arena, join.action, join.root
+        original = OwnedMemo.__setitem__
 
-    def refuse_parent(
-        memo: OwnedMemo[object, object], key: object, value: object
-    ) -> None:
-        if memo is action._memo and key == root:
-            raise BlockContextBudgetExceeded("injected parent publication refusal")
-        original(memo, key, value)
+        def refuse_parent(
+            memo: OwnedMemo[object, object], key: object, value: object
+        ) -> None:
+            if memo is action._memo and key == root:
+                raise BlockContextBudgetExceeded("injected parent publication refusal")
+            original(memo, key, value)
 
-    try:
-        action.apply(lower)
-        action.apply(upper)
         before = ledger.counters["xor_rev8_spatial_leaf_actions"]
         generation = arena.node_id_generation
         before_nodes = len(arena.nodes)
@@ -113,19 +135,16 @@ def test_retained_child_join_retries_after_refused_parent_publication(
         # The concat interner may retain complete, independently usable nodes.
         # Each has one arena entry and one interner entry.
         assert ledger.entries - before_entries == 2 * (len(arena.nodes) - before_nodes)
-        assert action.apply(lower).root != action.apply(upper).root
+        assert (
+            tuple(action.apply(child) for child in join.children) == join.child_results
+        )
+        assert join.child_results[0].root != join.child_results[1].root
         retained_nodes = len(arena.nodes)
         result = action.apply(root)
         assert len(arena.nodes) == retained_nodes
-        digits, carry, extent = literal(pairs, 3, (0,))
-        assert list(arena.materialize(result.root)) == digits
-        assert (result.carry, result.extent) == (carry, extent)
+        assert_literal_join(arena, result, 3, (0,))
         assert ledger.counters["xor_rev8_spatial_leaf_actions"] == before
         assert ledger.counters["xor_rev8_spatial_retained_child_joins"] == 1
-    finally:
-        action.dispose()
-        arena.dispose()
-    assert ledger.nodes == ledger.entries == 0
 
 
 @pytest.mark.parametrize("limit", ("entries", "nodes"))
@@ -134,15 +153,8 @@ def test_retained_child_join_refuses_before_partial_interning(
     limit: str,
     available: int,
 ) -> None:
-    ledger = ResourceLedger()
-    arena = LedgerSLPArena(ledger, "oct-join-cap", "oct-join-cap")
-    action = OctalSpatialAction(arena, 3)
-    lower = arena.word((11, 29, 53))
-    upper = arena.word((4, 7, 35, 2))
-    root = arena.concat(lower, upper)
-    try:
-        first = action.apply(lower)
-        second = action.apply(upper)
+    with retained_join() as join:
+        ledger, arena, action, root = join.ledger, join.arena, join.action, join.root
         before = (ledger.entries, ledger.nodes, len(arena.nodes))
         generation = arena.node_id_generation
         if limit == "entries":
@@ -154,42 +166,23 @@ def test_retained_child_join_refuses_before_partial_interning(
         assert (ledger.entries, ledger.nodes, len(arena.nodes)) == before
         assert arena.node_id_generation == generation
         assert root not in action._memo
-        assert action.apply(lower) == first
-        assert action.apply(upper) == second
+        assert (
+            tuple(action.apply(child) for child in join.children) == join.child_results
+        )
         ledger.max_cache_entries = None
         ledger.max_nodes = None
-        result = action.apply(root)
-        digits, carry, extent = literal((11, 29, 53, 4, 7, 35, 2), 3, (0,))
-        assert list(arena.materialize(result.root)) == digits
-        assert (result.carry, result.extent) == (carry, extent)
-    finally:
-        action.dispose()
-        arena.dispose()
-    assert ledger.nodes == ledger.entries == 0
+        assert_literal_join(arena, action.apply(root), 3, (0,))
 
 
 def test_retained_child_join_accepts_the_exact_publication_capacity() -> None:
-    ledger = ResourceLedger()
-    arena = LedgerSLPArena(ledger, "oct-join-exact-cap", "oct-join-exact-cap")
-    action = OctalSpatialAction(arena, 3)
-    lower = arena.word((11, 29, 53))
-    upper = arena.word((4, 7, 35, 2))
-    root = arena.concat(lower, upper)
-    try:
-        action.apply(lower)
-        action.apply(upper)
+    with retained_join() as join:
+        ledger = join.ledger
         # Three new interned concat nodes and the complete three-inlet memo.
         ledger.max_cache_entries = ledger.entries + 7
         ledger.max_nodes = ledger.nodes + 5 * 3 + 3 + 9
-        result = action.apply(root)
-        digits, carry, extent = literal((11, 29, 53, 4, 7, 35, 2), 3, (0,))
-        assert list(arena.materialize(result.root)) == digits
-        assert (result.carry, result.extent) == (carry, extent)
+        result = join.action.apply(join.root)
+        assert_literal_join(join.arena, result, 3, (0,))
         assert ledger.entries == ledger.max_cache_entries
-    finally:
-        action.dispose()
-        arena.dispose()
-    assert ledger.nodes == ledger.entries == 0
 
 
 @pytest.mark.parametrize("mode", (2, 3, 93))
@@ -207,12 +200,7 @@ def test_ordered_blocks_match_literal_and_all_inlets(mode: int) -> None:
             lower = arena.concat_many(arena.terminal(x) for x in symbols[:cut])
             upper = arena.concat_many(arena.terminal(x) for x in symbols[cut:])
             root = arena.concat(lower, upper)
-            inlets = (
-                ((a, b) for a in range(9) for b in range(3))
-                if mode == 93
-                else ((a,) for a in range(mode))
-            )
-            for carry in inlets:
+            for carry in octal_inlets(mode):
                 expected, outgoing, extent = literal(symbols, mode, carry)
                 result = action.apply(root, carry)
                 assert result.carry == outgoing and result.extent == extent
