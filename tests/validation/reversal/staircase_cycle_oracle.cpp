@@ -22,10 +22,8 @@ Word sheet(Word value) {
     return reversed(value >= modulus ? value - modulus : value);
 }
 
-Word symmetry(Word value) {
-    return (10 * (modulus - sheet(value))) % modulus;
-}
-}  // namespace
+Word symmetry(Word value) { return (10 * (modulus - sheet(value))) % modulus; }
+} // namespace
 
 int main() {
     Word current = anchor;
