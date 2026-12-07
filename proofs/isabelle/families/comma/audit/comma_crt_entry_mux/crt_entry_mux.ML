@@ -133,7 +133,8 @@ struct
       fun number id = (case Inttab.lookup (!known) id of
           SOME root => Arena.action_index arena root
         | NONE => error "The named reader is outside the frozen Entry mux")
-      val {prove,respond,stats=binding_count} = Comma_CRT_Entry_Reader_Binding.make binder_context graph number
+      val {prove,respond,stats=binding_count,reuse_stats=binding_reuse} =
+        Comma_CRT_Entry_Reader_Binding.make binder_context graph number
         {table=table,radices=radices,lookup=lookup,bound=bound,selected_edge=selected_edge}
         (!control_labels)
       val prepared = Comma_CRT_Entry_Guard.prepare ctxt
@@ -262,7 +263,7 @@ struct
             Syntax.string_of_term ctxt (chart_term position) ^ " ports=" ^
             Int.toString (length typed) ^ " issued=" ^ Int.toString (binding_count ()) ^
             " authorized_receivers=" ^ Int.toString (length receiving_equalities) ^
-            " selector_issued=" ^ Int.toString (!selector_issued) ^
+            binding_reuse () ^ " selector_issued=" ^ Int.toString (!selector_issued) ^
             " selector_reused=" ^ Int.toString (!selector_reused) ^
             " receiving_guard_issued=" ^ Int.toString (!guard_issued) ^
             " receiving_guard_reused=" ^ Int.toString (!guard_reused) ^ " " ^

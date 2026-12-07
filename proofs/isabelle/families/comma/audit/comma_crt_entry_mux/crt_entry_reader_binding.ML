@@ -6,6 +6,12 @@ struct
   structure Cofactor = Comma_CRT_Guarded_Cofactor
   val full = Comma_CRT_Full_Selector.full
 
+  structure Boxes = Table
+  (
+    type key = int list
+    val ord = list_ord int_ord
+  )
+
   fun make ctxt graph number {table,radices,lookup,bound,selected_edge}
       control_labels =
     let
@@ -32,6 +38,27 @@ struct
       val membership = lambda clock (HOLogic.mk_mem (clock,@{term comma_crt_box} $ Cofactor.guard full))
       val membership_full = Compare.prove_here ctxt full membership
         (fn {context,prems,...} => resolve_tac context prems 1)
+      (* The context, membership theorem, full box and clock are fixed for
+         this binder. Publish a lane theorem only after its proof succeeds. *)
+      val inside_proofs = Unsynchronized.ref (Boxes.empty: thm Boxes.table)
+      val clock_proofs = Unsynchronized.ref (Inttab.empty: thm Inttab.table)
+      val inside_hits = Unsynchronized.ref 0
+      val clock_hits = Unsynchronized.ref 0
+      fun inside lane =
+        (case Boxes.lookup (!inside_proofs) lane of
+          SOME checked => (inside_hits := !inside_hits + 1; checked)
+        | NONE =>
+            let
+              val checked = Drule.infer_instantiate ctxt
+                [(("crt_clock",0),Thm.cterm_of ctxt clock)]
+                (widen lane full membership membership_full)
+              val _ = inside_proofs := Boxes.update_new (lane,checked) (!inside_proofs)
+            in checked end)
+      fun reuse_stats () =
+        " inside_issued=" ^ Int.toString (Boxes.size (!inside_proofs)) ^
+        " inside_reused=" ^ Int.toString (!inside_hits) ^
+        " clock_issued=" ^ Int.toString (Inttab.size (!clock_proofs)) ^
+        " clock_reused=" ^ Int.toString (!clock_hits)
       val number_context = Comma_Entry_Arithmetic.natural_context ctxt |>
         Simplifier.add_simps @{thms option.map option.case map_of.simps fun_upd_apply id_apply}
       fun observe id c =
@@ -75,12 +102,12 @@ struct
                   fun child (mask,target) =
                     let
                       val lane = Compare.select full axis mask
-                      val exact = at_clock (proof target)
-                      val inside = at_clock (widen lane full membership membership_full)
+                      val exact = proof_at target
+                      val within_full = inside lane
                       val original = at_clock (#selected edges lane id target)
                       val compact = selected_edge clock lane axis root (number target)
                       val result = Compare.prove_here ctxt lane property (fn {context,prems,...} =>
-                        let val rewrites = [original OF prems,compact OF prems,exact OF [inside OF prems]]
+                        let val rewrites = [original OF prems,compact OF prems,exact OF [within_full OF prems]]
                         in SOLVED' (simp_tac (put_simpset HOL_basic_ss context |>
                             Simplifier.add_simps rewrites)) 1 end)
                     in (mask,result) end
@@ -88,19 +115,27 @@ struct
               val _ = known := Inttab.update_new (id,checked) (!known)
               val size = Inttab.size (!known)
               val _ = if size mod 32 = 0 then Comma_Proof_Profile.report
-                    ("CRT typed mux bindings=" ^ Int.toString size)
+                    ("CRT typed mux bindings=" ^ Int.toString size ^ reuse_stats ())
                 else ()
+            in checked end)
+      and proof_at id =
+        (case Inttab.lookup (!clock_proofs) id of
+          SOME checked => (clock_hits := !clock_hits + 1; checked)
+        | NONE =>
+            let
+              val checked = at_clock (proof id)
+              val _ = clock_proofs := Inttab.update_new (id,checked) (!clock_proofs)
             in checked end)
       fun respond {mux,selector,origin,receiver,clock_selector,selector_value,box,residue} =
         let
           val origin_read = Thm.term_of (#read (get graph origin)) $ clock
           val receiver_read = Thm.term_of (#read (get graph receiver)) $ clock
-          val outer = at_clock (widen box full membership membership_full)
-          val reader_selector = at_clock (proof selector)
+          val outer = inside box
+          val reader_selector = proof_at selector
           val arithmetic = at_clock clock_selector
           val guard_residue = at_clock selector_value
-          val origin_exact = at_clock (proof origin)
-          val receiver_exact = at_clock (proof receiver)
+          val origin_exact = proof_at origin
+          val receiver_exact = proof_at receiver
           val specialization =
             [("coordinate",coordinate),("decode",decode),("parent",origin_read),
              ("output",receiver_read),("key",nat (2*(residue+1))),("child",nat (number receiver))]
@@ -118,5 +153,6 @@ struct
              resolve_tac context [origin_exact OF [full_guard]] 1 THEN
              resolve_tac context [receiver_exact OF [full_guard]] 1 end)
         end
-    in {prove=proof,respond=respond,stats=fn () => Inttab.size (!known)} end
+    in {prove=proof,respond=respond,stats=fn () => Inttab.size (!known),
+      reuse_stats=reuse_stats} end
 end
