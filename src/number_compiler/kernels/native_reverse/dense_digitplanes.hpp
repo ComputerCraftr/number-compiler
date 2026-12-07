@@ -11,7 +11,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <optional>
-#include <stdexcept>
+#include <ratio>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -576,8 +576,9 @@ std::string four_tick_wave(const std::string &seed, std::size_t ticks,
         enable_front);
     std::string text;
     text.reserve(digits.size());
-    for (const auto digit : digits)
+    for (const auto digit : digits) {
         text.push_back(static_cast<char>('0' + digit));
+    }
     return text;
 }
 } // namespace rev10::dense
