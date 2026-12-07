@@ -10,6 +10,24 @@ struct
       val ctxt = Local_Theory.target_of lthy
       val api = Comma_CRT_Indexed_Future_Payloads.require (Proof_Context.theory_of ctxt)
       val scope = Comma_Future_Indexed_Graph.make ctxt api 32 32
+      fun class_receipt_term key = @{term "comma_future_local_receipt ::
+        nat set \<Rightarrow> (nat \<Rightarrow> bool) \<Rightarrow>
+          (nat \<Rightarrow> nat option \<times> nat option) \<Rightarrow> nat \<Rightarrow> bool"} $
+        (#states scope) $ (#live scope) $ (#children scope) $ nat key
+      fun specialize_interval_receipt ticket key =
+        let
+          fun discharge (premise,index) =
+            let
+              val member = Goal.prove ctxt [] [] premise
+                (fn {context,...} =>
+                  resolve_tac context [@{thm atLeastLessThan_iff[THEN iffD2]}] 1 THEN
+                  resolve_tac context [@{thm conjI}] 1 THEN
+                  ALLGOALS (Arith_Data.arith_tac context))
+            in resolve_tac ctxt [member] index end
+          val expected = HOLogic.mk_Trueprop (class_receipt_term key)
+        in Goal.prove ctxt [] [] expected
+          (fn {context,...} => resolve_tac context [#interval_receipt scope ticket] 1 THEN
+            SUBGOAL discharge 1) end
       val _ = map (#issue scope) [7,8,39,1727]
       val keys = #keys scope ()
       val _ = if length keys = 11 andalso keys = sort int_ord keys then ()
@@ -67,6 +85,43 @@ struct
         [states_exact,left_bound,right_bound,group_coverage]
       val complete = @{thm comma_future_indexed_group_receipts_merge} OF
         [group_coverage,left_receipts,right_receipts]
+      val zero_class_interval = #issue_interval scope 0 1
+      val zero_interval_receipt = #interval_receipt scope zero_class_interval
+      val zero_payload_bound = #interval_upper_bound scope zero_class_interval
+      val zero_interval_bound =
+        @{thm comma_future_indexed_interval_payload_bound} OF [zero_payload_bound]
+      val zero_state_bound = @{thm comma_future_indexed_interval_state_bound} OF
+        [states_exact,zero_interval_bound]
+      val zero_class_receipt = specialize_interval_receipt zero_class_interval 0
+      val zero_class_bounds = #interval_bounds scope zero_class_interval
+      val zero_row = #row scope 0
+      val _ = if zero_class_bounds = (0,1) andalso #key (#row zero_row) = 0 andalso
+          #height (#row zero_row) = 0 andalso
+          #terminal (#row zero_row) = 0 andalso not (#live (#row zero_row)) andalso
+          Graph.slots (#children (#row zero_row)) = [] then ()
+        else error "Zero-based indexed interval lost its checked terminal row"
+      val seven_class_interval = #issue_interval scope 7 8
+      val eight_class_interval = #issue_interval scope 8 9
+      val indexed_pair = #merge_intervals scope seven_class_interval eight_class_interval
+      val pair_receipt = #interval_receipt scope indexed_pair
+      val pair_payload_bound = #interval_upper_bound scope indexed_pair
+      val pair_interval_bound =
+        @{thm comma_future_indexed_interval_payload_bound} OF [pair_payload_bound]
+      val pair_state_bound = @{thm comma_future_indexed_interval_state_bound} OF
+        [states_exact,pair_interval_bound]
+      val ordered_pair_class_receipt = specialize_interval_receipt indexed_pair 8
+      val pair_bounds = #interval_bounds scope indexed_pair
+      val eight = #row scope 8
+      val _ = if pair_bounds = (7,9) andalso #key (#row eight) = 8 andalso
+          #height (#row eight) = 0 andalso #terminal (#row eight) = 5 andalso
+          not (#live (#row eight)) andalso
+          Graph.slots (#children (#row eight)) = [0,3645] then ()
+        else error "Adjacent indexed interval changed its ordered fork row"
+      val row_reads_before_repeat = #reads scope ()
+      val zero_class_again = #issue_interval scope 0 1
+      val _ = if zero_class_again = zero_class_interval andalso
+          #reads scope () = row_reads_before_repeat then ()
+        else error "Indexed Future interval cache repeated source-row work"
       val _ = if #keys scope () = keys then () else error "Dead component omitted a successor"
       val _ = if List.all (fn key => List.all (fn child => member (op =) keys child)
           (#targets scope key)) keys then () else error "Dead component is not closed"
@@ -82,6 +137,13 @@ struct
       val _ = rejects "an empty class group" (fn () => #issue_group scope [])
       val _ = rejects "a duplicate class group" (fn () => #issue_group scope [7,7])
       val _ = rejects "a group missing its ordered successors" (fn () => #close_group scope [7])
+      val _ = rejects "an empty interval" (fn () => #issue_interval scope 4 4)
+      val _ = rejects "an interval beyond the exact payload length"
+        (fn () => #issue_interval scope (#count api) (#count api + 1))
+      val _ = rejects "interval composition with a gap"
+        (fn () => #merge_intervals scope zero_class_interval seven_class_interval)
+      val _ = rejects "overlapping interval composition"
+        (fn () => #merge_intervals scope indexed_pair eight_class_interval)
       val seven = #row scope 7
       val changed = HOLogic.mk_prod (Graph.nat_option (SOME 2427),Graph.nat_option (SOME 0))
       val bad = HOLogic.mk_Trueprop (HOLogic.mk_eq (#children scope $ nat 7,changed))
@@ -89,15 +151,21 @@ struct
         (fn {context,...} => SOLVED' (simp_tac (context |> Simplifier.add_simps [#children seven])) 1))
       val _ = writeln ("Indexed Future dead component roots=7,8,39,1727 classes=" ^ Int.toString (length keys) ^
         " adjacent_groups=" ^ Int.toString (length left_keys) ^ "+" ^ Int.toString (length right_keys) ^
+        " bounded_intervals=[0,1),[7,9)" ^
         " issued=" ^ Int.toString accepted_issued ^ " dead=" ^ Int.toString accepted_dead ^
         " row_lookups=" ^ Int.toString accepted_reads ^
         " refused_row_lookups=" ^ Int.toString (#reads scope () - accepted_reads))
       val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
         "indexed Future adjacent class-group coverage"
         [#size api,states_exact,left_receipts,right_receipts,left_bound,right_bound,
-          group_partition,group_coverage,covered_bound,complete,closed]
+          group_partition,group_coverage,covered_bound,complete,closed,zero_interval_receipt,
+          zero_payload_bound,zero_interval_bound,zero_state_bound,zero_class_receipt,pair_receipt,
+          ordered_pair_class_receipt,pair_payload_bound,pair_interval_bound,pair_state_bound]
       val checked = [#size api,states_exact,left_receipts,right_receipts,left_bound,right_bound,
-        group_partition,group_coverage,covered_bound,complete,closed]
+        group_partition,group_coverage,covered_bound,complete,closed,zero_interval_receipt,
+        zero_payload_bound,zero_interval_bound,zero_state_bound,zero_class_receipt,pair_receipt,
+        ordered_pair_class_receipt,
+        pair_payload_bound,pair_interval_bound,pair_state_bound]
       val _ = if null (Thm_Deps.all_oracles checked) andalso
           not (Thm_Deps.has_skip_proof checked) then ()
         else error "Indexed Future class-group coverage has an oracle or skip"

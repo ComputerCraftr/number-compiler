@@ -66,6 +66,57 @@ lemma comma_future_indexed_group_receipts_merge:
     comma_future_local_receipt states live children q"
   using covered left_receipts right_receipts by blast
 
+lemma comma_future_indexed_interval_payload_bound:
+  fixes payloads :: "'a list"
+    and lower upper :: nat
+  assumes upper: "upper \<le> length payloads"
+  shows "{lower..<upper} \<subseteq> {..<length payloads}"
+  using upper by auto
+
+lemma comma_future_indexed_interval_state_bound:
+  fixes payloads :: "comma_future_indexed_action_payload list"
+    and states :: "nat set"
+    and lower upper :: nat
+  assumes states_exact: "states = {..<length payloads}"
+    and payload_bound: "{lower..<upper} \<subseteq> {..<length payloads}"
+  shows "{lower..<upper} \<subseteq> states"
+  using states_exact payload_bound by blast
+
+lemma comma_future_indexed_interval_receipts_merge:
+  fixes lower middle upper :: nat
+    and receipt :: "nat \<Rightarrow> bool"
+  assumes left_endpoint: "lower \<le> middle"
+    and right_endpoint: "middle \<le> upper"
+    and left_receipts: "\<And>q. q \<in> {lower..<middle} \<Longrightarrow> receipt q"
+    and right_receipts: "\<And>q. q \<in> {middle..<upper} \<Longrightarrow> receipt q"
+  shows "\<And>q. q \<in> {lower..<upper} \<Longrightarrow> receipt q"
+proof -
+  fix q
+  assume in_range: "q \<in> {lower..<upper}"
+  show "receipt q"
+  proof (cases "q < middle")
+    case True
+    have "q \<in> {lower..<middle}"
+      using in_range left_endpoint True by auto
+    then show ?thesis by (rule left_receipts)
+  next
+    case False
+    have middle_le: "middle \<le> q"
+      using False by simp
+    have "q \<in> {middle..<upper}"
+      using in_range right_endpoint middle_le by auto
+    then show ?thesis by (rule right_receipts)
+  qed
+qed
+
+lemma comma_future_indexed_receipts_set_transport:
+  fixes left right :: "'a set"
+    and receipt :: "'a \<Rightarrow> bool"
+  assumes sets: "left = right"
+    and right_receipts: "\<And>q. q \<in> right \<Longrightarrow> receipt q"
+  shows "\<And>q. q \<in> left \<Longrightarrow> receipt q"
+  using sets right_receipts by blast
+
 ML_file "crt_future_indexed_graph.ML"
 ML_file "crt_future_indexed_graph_smoke.ML"
 local_setup \<open>Comma_Future_Indexed_Graph_Smoke.issue\<close>
@@ -74,7 +125,11 @@ ML \<open>
   val checked = @{thms comma_future_indexed_dead_component
     comma_future_indexed_graph_states comma_future_indexed_graph_live_in_range
     comma_future_group_edges_closed comma_future_indexed_group_scope_bound
-    comma_future_indexed_group_receipts_merge};
+    comma_future_indexed_group_receipts_merge
+    comma_future_indexed_interval_payload_bound
+    comma_future_indexed_interval_state_bound
+    comma_future_indexed_interval_receipts_merge
+    comma_future_indexed_receipts_set_transport};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "indexed Future dead component" checked;
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
