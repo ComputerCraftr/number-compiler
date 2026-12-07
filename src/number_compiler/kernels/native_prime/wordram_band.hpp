@@ -186,33 +186,36 @@ PyObject *wheel_band_packet(PyObject * /*unused*/, PyObject *args) {
     V products{}, signs{};
     products[0] = 1;
     signs[0] = 1;
-    std::size_t n = 1;
-    for (Py_ssize_t j = 0; j < PyTuple_GET_SIZE(factors); ++j) {
-        U f = PyLong_AsUnsignedLongLong(PyTuple_GET_ITEM(factors, j));
+    std::size_t product_count = 1;
+    for (Py_ssize_t position = 0; position < PyTuple_GET_SIZE(factors);
+         ++position) {
+        U factor =
+            PyLong_AsUnsignedLongLong(PyTuple_GET_ITEM(factors, position));
         if (PyErr_Occurred() != nullptr) {
             return nullptr;
         }
-        if (f < 2 || f > 1000000) {
+        if (factor < 2 || factor > 1000000) {
             PyErr_SetString(PyExc_ValueError, "invalid suffix factor");
             return nullptr;
         }
-        for (std::size_t i = 0; i < n; ++i) {
-            if (products[i] > UINT64_MAX / f) {
+        for (std::size_t index = 0; index < product_count; ++index) {
+            if (products[index] > UINT64_MAX / factor) {
                 PyErr_SetString(PyExc_OverflowError, "suffix product overflow");
                 return nullptr;
             }
-            products[n + i] = products[i] * f;
-            signs[n + i] = 0 - signs[i];
+            products[product_count + index] = products[index] * factor;
+            signs[product_count + index] = 0 - signs[index];
         }
-        n *= 2;
+        product_count *= 2;
     }
     int isa = wordram_isa(portable != 0);
     auto *result = PyTuple_New(PyTuple_GET_SIZE(cuts));
     if (result == nullptr) {
         return nullptr;
     }
-    for (Py_ssize_t j = 0; j < PyTuple_GET_SIZE(cuts); ++j) {
-        auto *pair = PyTuple_GET_ITEM(cuts, j);
+    for (Py_ssize_t position = 0; position < PyTuple_GET_SIZE(cuts);
+         ++position) {
+        auto *pair = PyTuple_GET_ITEM(cuts, position);
         U lo, hi;
         if (PyArg_ParseTuple(pair, "KK", &lo, &hi) == 0) {
             Py_DECREF(result);
@@ -224,23 +227,25 @@ PyObject *wheel_band_packet(PyObject * /*unused*/, PyObject *args) {
             return nullptr;
         }
         V values{};
-        for (std::size_t i = 0; i < n; ++i) {
-            U x = lo / products[i], y = hi / products[i];
-            values[i] = (wheel.rank(y) - wheel.rank(y / 11)) -
-                        (wheel.rank(x) - wheel.rank(x / 11));
+        for (std::size_t index = 0; index < product_count; ++index) {
+            U lower_quotient = lo / products[index],
+              upper_quotient = hi / products[index];
+            values[index] =
+                (wheel.rank(upper_quotient) - wheel.rank(upper_quotient / 11)) -
+                (wheel.rank(lower_quotient) - wheel.rank(lower_quotient / 11));
         }
-        U z = dot16(values, signs, isa);
-        if (z > hi - lo) {
+        U response = dot16(values, signs, isa);
+        if (response > hi - lo) {
             Py_DECREF(result);
             PyErr_SetString(PyExc_RuntimeError, "band response outside extent");
             return nullptr;
         }
-        auto *v = PyLong_FromUnsignedLongLong(z);
-        if (v == nullptr) {
+        auto *item = PyLong_FromUnsignedLongLong(response);
+        if (item == nullptr) {
             Py_DECREF(result);
             return nullptr;
         }
-        PyTuple_SET_ITEM(result, j, v);
+        PyTuple_SET_ITEM(result, position, item);
     }
     return Py_BuildValue("(Ni)", result, isa);
 }
@@ -251,26 +256,31 @@ struct BinStep {
     uint16_t w;
 };
 BinStep bin_step(unsigned jd, unsigned jp, unsigned br, unsigned qp,
-                 unsigned up, unsigned t, bool first, int sigma) {
-    unsigned u = 0, w = 1;
-    for (unsigned k = 0; k < 4; ++k) {
-        int z = int((t >> k) & 1U) - int((jd >> k) & 1U) - int(br);
-        u |= (static_cast<unsigned>(z) & 1U) << k;
-        br = static_cast<unsigned int>(z < 0);
+                 unsigned up, unsigned digit, bool first, int sigma) {
+    unsigned difference = 0, weight = 1;
+    for (unsigned bit_index = 0; bit_index < 4; ++bit_index) {
+        int difference_bit = int((digit >> bit_index) & 1U) -
+                             int((jd >> bit_index) & 1U) - int(br);
+        difference |= (static_cast<unsigned>(difference_bit) & 1U) << bit_index;
+        br = static_cast<unsigned int>(difference_bit < 0);
         if (br != 0U) {
-            w = (2 * w) & 7U;
+            weight = (2 * weight) & 7U;
         }
     }
-    unsigned a = qp + (t << 2U), b = jp + (jd << 2U), c = up + (u << 2U);
-    for (unsigned k = first ? 2 : 0; k < 4; ++k) {
-        w = (w * odd_unit[(a >> k) & 7U] * odd_unit[(b >> k) & 7U] *
-             odd_unit[(c >> k) & 7U]) &
-            7U;
+    unsigned quotient_digits = qp + (digit << 2U),
+             input_digits = jp + (jd << 2U),
+             difference_digits = up + (difference << 2U);
+    for (unsigned bit_index = first ? 2 : 0; bit_index < 4; ++bit_index) {
+        weight = (weight * odd_unit[(quotient_digits >> bit_index) & 7U] *
+                  odd_unit[(input_digits >> bit_index) & 7U] *
+                  odd_unit[(difference_digits >> bit_index) & 7U]) &
+                 7U;
     }
-    if (first && sigma == -1 && ((u & 1U) != 0U)) {
-        w = (8 - w) & 7U;
+    if (first && sigma == -1 && ((difference & 1U) != 0U)) {
+        weight = (8 - weight) & 7U;
     }
-    return {uint8_t(br), uint8_t(t >> 2U), uint8_t(u >> 2U), uint16_t(w)};
+    return {uint8_t(br), uint8_t(digit >> 2U), uint8_t(difference >> 2U),
+            uint16_t(weight)};
 }
 unsigned bin_flush(unsigned qp, unsigned jp, unsigned up) {
     return (static_cast<unsigned>(odd_unit[qp]) * odd_unit[jp] * odd_unit[up] *
@@ -280,10 +290,10 @@ unsigned bin_flush(unsigned qp, unsigned jp, unsigned up) {
 // Product automaton key: carry class (6 bits), lower-bound subtraction
 // borrow, previous two q/u bits, upper-bound borrow, and fixed wheel phase.
 // It contains no rank, fuel, index history or physical occurrence list.
-U state_key(unsigned c, unsigned br, unsigned qp, unsigned up, unsigned ub,
-            unsigned phase) {
-    return c | (U(br) << 6U) | (U(qp) << 7U) | (U(up) << 9U) | (U(ub) << 11U) |
-           (U(phase) << 12U);
+U state_key(unsigned carry_class, unsigned br, unsigned qp, unsigned up,
+            unsigned ub, unsigned phase) {
+    return carry_class | (U(br) << 6U) | (U(qp) << 7U) | (U(up) << 9U) |
+           (U(ub) << 11U) | (U(phase) << 12U);
 }
 using HMap = std::unordered_map<U, uint16_t>;
 
