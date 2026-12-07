@@ -209,15 +209,30 @@ def test_live_source_promotes_before_physical_dispatch(
             _source_integer(source, "_value"), _source_integer(source, "_width"), 4
         )
         before = private_test_attribute(source, "_block")
+        trace = _source_trace(source)
+        probe = trace.has_ordered_hit
+        probe_calls = 0
+
+        def tracked_probe(
+            source24: int,
+            width: int,
+            span: int,
+            previous: bands.OrderedSpatialBand | None,
+        ) -> bool:
+            nonlocal probe_calls
+            probe_calls += 1
+            return probe(source24, width, span, previous)
 
         def forbidden(*_args: object, **_kwargs: object) -> None:
             pytest.fail("live source dispatched an already completed physical tile")
 
         with monkeypatch.context() as guard:
+            guard.setattr(trace, "has_ordered_hit", tracked_probe)
             guard.setattr(traces, "trace_leaf", forbidden)
             guard.setattr(traces.Pow5SpatialTrace, "issue", forbidden)
             guard.setattr(Pow5OrderedBlockSource, "_geometric_rows", forbidden)
             block = source.next_block(4, 100)
+            assert probe_calls == 1
             word = "".join(str(5**t) for t in range(9, 13))
             assert block.product == _literal(word)
             assert (
@@ -543,6 +558,11 @@ def test_cold_settled_source_enters_wide_macro_without_preissued_response(
         while _source_integer(source, "_width") < 26:
             source.next_block(1, 200)
         assert _macro(source) is None
+
+        def forbidden(*_args: object, **_kwargs: object) -> None:
+            pytest.fail("admitted macro rediscovered an optional prior hit")
+
+        monkeypatch.setattr(traces.Pow5SpatialTrace, "has_ordered_hit", forbidden)
         for width_threshold in (26, 33):
             while _source_integer(source, "_width") < width_threshold:
                 source.next_block(4, 1000)
@@ -558,4 +578,19 @@ def test_cold_settled_source_enters_wide_macro_without_preissued_response(
         assert _source_integer(source, "_value") == _packed(
             5 ** _source_integer(source, "_exponent")
         )
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_cold_macro_rejects_a_closed_trace_before_budget_fallback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_SPATIAL_MACRO", "1")
+    ledger = ResourceLedger(max_nodes=1_000_000)
+    with Pow5OrderedBlockSource(ledger, spatial=True) as source:
+        while _source_integer(source, "_width") < 26:
+            source.next_block(1, 200)
+        _source_trace(source).close()
+        ledger.max_nodes = ledger.nodes
+        with pytest.raises(RuntimeError, match="spatial trace is closed"):
+            source.next_block(4, 1000)
     assert ledger.nodes == ledger.entries == 0

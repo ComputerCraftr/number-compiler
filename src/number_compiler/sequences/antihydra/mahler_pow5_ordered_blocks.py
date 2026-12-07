@@ -725,12 +725,18 @@ class Pow5OrderedBlockSource(Pow5DigitReceiver):
                 if max_coefficients < span * (width + span):
                     span = max(1, min(span, max_coefficients // (width + span)))
                 complete_rows = max_coefficients >= span * (width + span)
-                reusable = complete_rows and self._spatial_trace.has_ordered_hit(
-                    self._value, width, span, self._macro
-                )
                 # Only a previous macro owns a complete packed wide inlet.
                 wide_successor = width > _MAX_SPATIAL_WIDTH and self._macro is not None
                 cold_entry = 26 <= width <= _MAX_SPATIAL_WIDTH and span >= 2
+                if complete_rows and (wide_successor or cold_entry):
+                    self._spatial_trace.require_open()
+                reusable = (
+                    complete_rows
+                    and not (wide_successor or cold_entry)
+                    and self._spatial_trace.has_ordered_hit(
+                        self._value, width, span, self._macro
+                    )
+                )
                 if complete_rows and (reusable or wide_successor or cold_entry):
                     from number_compiler.arithmetic.automata.ordered_spatial_band import (
                         candidate_words,

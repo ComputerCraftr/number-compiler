@@ -94,9 +94,13 @@ class Pow5SpatialTrace:
         self._raw_binding: tuple[object, ...] | None = None
 
     def __enter__(self) -> Self:
+        self.require_open()
+        return self
+
+    def require_open(self) -> None:
+        """Validate the issuer before selecting an ordered action route."""
         if self._closed:
             raise RuntimeError("spatial trace is closed")
-        return self
 
     def __exit__(
         self,
@@ -153,8 +157,7 @@ class Pow5SpatialTrace:
         previous: OrderedSpatialBand | None,
     ) -> bool:
         """Only promote a completed macro; do not compile a cold tree."""
-        if self._closed:
-            raise RuntimeError("spatial trace is closed")
+        self.require_open()
         if not self._shared_cache or not self._ordered_cache:
             return False
         if self._key == (source24, width, span):
