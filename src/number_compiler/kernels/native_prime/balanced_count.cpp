@@ -64,21 +64,22 @@ struct Profile {
             ++d;
         }
         for (int j = 2; j <= d; ++j) {
+            const auto component = static_cast<std::size_t>(j);
             U last = wheel.rank(next / 11);
             b.tick(last);
             for (U i = 2; i <= last; ++i) {
-                U m = out[i][j - 1] - out[i - 1][j - 1];
+                U m = out[i][component - 1] - out[i - 1][component - 1];
                 if (!m)
                     continue;
                 U a = wheel.unit(i), end = wheel.rank(next / a);
                 b.tick(end - 1);
                 b.s.products += end - 1;
                 for (U t = 2; t <= end; ++t)
-                    out[wheel.rank(a * wheel.unit(t))][j] += m;
+                    out[wheel.rank(a * wheel.unit(t))][component] += m;
             }
             b.tick(k);
             for (U i = 1; i <= k; ++i)
-                out[i][j] += out[i - 1][j];
+                out[i][component] += out[i - 1][component];
         }
         pref.swap(out);
         cap = next;
@@ -222,11 +223,12 @@ U balanced(Session &session, U A, U B, Budget &b) {
     U scale = 1;
     V minprod{};
     minprod[0] = 1;
-    while (minprod[degree] <= B / 11) {
+    while (minprod[static_cast<std::size_t>(degree)] <= B / 11) {
         if (degree + 1 >= N)
             throw Refusal{INVALID};
         ++degree;
-        minprod[degree] = minprod[degree - 1] * 11;
+        minprod[static_cast<std::size_t>(degree)] =
+            minprod[static_cast<std::size_t>(degree - 1)] * 11;
         scale = std::lcm(scale, U(degree));
     }
     if (scale > UINT64_MAX / B)
@@ -241,8 +243,10 @@ U balanced(Session &session, U A, U B, Budget &b) {
         V live{};
         bool any = false;
         for (int j = 1; j <= maxj; ++j)
-            if (c[j] && v >= minprod[j]) {
-                live[j] = c[j];
+            if (c[static_cast<std::size_t>(j)] &&
+                v >= minprod[static_cast<std::size_t>(j)]) {
+                live[static_cast<std::size_t>(j)] =
+                    c[static_cast<std::size_t>(j)];
                 any = true;
             }
         if (!any)
@@ -254,7 +258,8 @@ U balanced(Session &session, U A, U B, Budget &b) {
             ++b.s.inserted;
         } else {
             for (int j = 1; j <= maxj; ++j)
-                it->second[j] += live[j];
+                it->second[static_cast<std::size_t>(j)] +=
+                    live[static_cast<std::size_t>(j)];
             if (zero(it->second)) {
                 frontier.erase(it);
                 b.release(1);
@@ -267,21 +272,26 @@ U balanced(Session &session, U A, U B, Budget &b) {
     for (int e = 1; e <= degree; ++e)
         for (int j = 2 * e; j <= degree; j += e) {
             b.tick();
-            mu[j] -= mu[e];
+            mu[static_cast<std::size_t>(j)] -= mu[static_cast<std::size_t>(e)];
         }
     for (int e = 1; e <= degree; ++e)
-        if (mu[e])
+        if (mu[static_cast<std::size_t>(e)])
             for (int side = 0; side < 2; ++side) {
                 // Bounded exact integer root search; charge its worst-case
                 // comparison count (at most 40 bisections, each at most e
                 // multiplications).
-                b.tick(e == 1 ? 1 : 40 * e);
+                b.tick(e == 1 ? 1U : 40U * static_cast<U>(e));
                 U v = wheel.canon(root(side ? A : B, e));
                 V c{};
-                for (int k = 1; e * k <= degree && v >= minprod[k]; ++k) {
+                for (int k = 1; e * k <= degree &&
+                                v >= minprod[static_cast<std::size_t>(k)];
+                     ++k) {
                     b.tick();
-                    int sign = (side ? -1 : 1) * mu[e] * (k % 2 ? 1 : -1);
-                    c[k] = U(sign) * (scale / U(e * k));
+                    int sign = (side ? -1 : 1) *
+                               mu[static_cast<std::size_t>(e)] *
+                               (k % 2 ? 1 : -1);
+                    c[static_cast<std::size_t>(k)] =
+                        U(sign) * (scale / U(e * k));
                 }
                 add(v, c, degree / e);
             }
@@ -294,15 +304,16 @@ U balanced(Session &session, U A, U B, Budget &b) {
         b.release(1);
         ++b.s.expanded;
         int kmax = degree;
-        while (kmax && !c[kmax])
+        while (kmax && !c[static_cast<std::size_t>(kmax)])
             --kmax;
         if (v <= cap) {
             const V &p = pref[wheel.rank(v)];
-            b.tick(kmax);
+            b.tick(static_cast<U>(kmax));
             // Small active-degree responses do not justify a full SIMD packet.
             if (kmax < 8) {
                 for (int k = 1; k <= kmax; ++k)
-                    acc += c[k] * p[k];
+                    acc += c[static_cast<std::size_t>(k)] *
+                           p[static_cast<std::size_t>(k)];
             } else
                 acc += dot16(c, p, wordram_isa(false));
             continue;
@@ -424,29 +435,42 @@ U balanced(Session &session, U A, U B, Budget &b) {
         std::array<int, N> active{};
         int nactive = 0, minj = N;
         for (int k = 2; k <= kmax; ++k)
-            if (c[k]) {
+            if (c[static_cast<std::size_t>(k)]) {
                 b.tick();
                 int l = k / 2, h = k - l;
-                acc -= c[k] * p[l] * p[h];
-                active[nactive++] = k;
+                acc -= c[static_cast<std::size_t>(k)] *
+                       p[static_cast<std::size_t>(l)] *
+                       p[static_cast<std::size_t>(h)];
+                active[static_cast<std::size_t>(nactive++)] = k;
                 minj = std::min(minj, l);
             }
-        U start = std::max<U>(2, wheel.rank(minprod[minj] - 1) + 1);
+        U start = std::max<U>(
+            2, wheel.rank(minprod[static_cast<std::size_t>(minj)] - 1) + 1);
         for (U i = start; i <= kr; ++i) {
-            b.tick(1 + nactive);
+            b.tick(1U + static_cast<U>(nactive));
             ++b.s.visits;
-            b.s.contractions += nactive;
+            b.s.contractions += static_cast<U>(nactive);
             V t{};
             const V &hi = pref[i];
             const V &lo = pref[i - 1];
             // Three-diagonal contraction: all live degrees share this walk.
             for (int z = 0; z < nactive; ++z) {
-                int k = active[z], l = k / 2, h = k - l;
+                int k = active[static_cast<std::size_t>(z)], l = k / 2,
+                    h = k - l;
                 if (l == h)
-                    t[l] += 2 * c[k] * (hi[l] - lo[l]);
+                    t[static_cast<std::size_t>(l)] +=
+                        2 * c[static_cast<std::size_t>(k)] *
+                        (hi[static_cast<std::size_t>(l)] -
+                         lo[static_cast<std::size_t>(l)]);
                 else {
-                    t[h] += c[k] * (hi[l] - lo[l]);
-                    t[l] += c[k] * (hi[h] - lo[h]);
+                    t[static_cast<std::size_t>(h)] +=
+                        c[static_cast<std::size_t>(k)] *
+                        (hi[static_cast<std::size_t>(l)] -
+                         lo[static_cast<std::size_t>(l)]);
+                    t[static_cast<std::size_t>(l)] +=
+                        c[static_cast<std::size_t>(k)] *
+                        (hi[static_cast<std::size_t>(h)] -
+                         lo[static_cast<std::size_t>(h)]);
                 }
             }
             if (zero(t))
@@ -456,9 +480,10 @@ U balanced(Session &session, U A, U B, Budget &b) {
                 acc += t[1] * wheel.base(u);
             if (u <= cap) {
                 const V &q = pref[wheel.rank(u)];
-                b.tick(childmax - 1);
+                b.tick(static_cast<U>(childmax - 1));
                 for (int j = 2; j <= childmax; ++j)
-                    acc += t[j] * q[j];
+                    acc += t[static_cast<std::size_t>(j)] *
+                           q[static_cast<std::size_t>(j)];
             } else {
                 U z = wheel.canon(u);
                 if (z != last) {
@@ -466,8 +491,9 @@ U balanced(Session &session, U A, U B, Budget &b) {
                     last = z;
                 }
                 for (int j = 2; j <= childmax; ++j)
-                    if (z >= minprod[j])
-                        pending[j] += t[j];
+                    if (z >= minprod[static_cast<std::size_t>(j)])
+                        pending[static_cast<std::size_t>(j)] +=
+                            t[static_cast<std::size_t>(j)];
             }
         }
         flush();
@@ -709,7 +735,15 @@ PyMethodDef methods[] = {
     {"hex_window", hex_window::packet, METH_VARARGS,
      "Finite guarded hexadecimal carry window."},
     {nullptr, nullptr, 0, nullptr}};
-PyModuleDef module = {PyModuleDef_HEAD_INIT, "_prime_count", nullptr, -1,
-                      methods};
+PyModuleDef module = {PyModuleDef_HEAD_INIT,
+                      "_prime_count",
+                      nullptr,
+                      -1,
+                      methods,
+                      nullptr,
+                      nullptr,
+                      nullptr,
+                      nullptr};
 } // namespace
+PyMODINIT_FUNC PyInit__prime_count();
 PyMODINIT_FUNC PyInit__prime_count() { return PyModule_Create(&module); }
