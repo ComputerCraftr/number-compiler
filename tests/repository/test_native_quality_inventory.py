@@ -66,6 +66,15 @@ def test_probe_contexts_keep_distinct_rev10_definitions() -> None:
     assert "-DNDEBUG" not in dict(contexts)[dispatch]
 
 
+def test_shared_swar_probe_uses_its_real_include_search_order() -> None:
+    unit = Path("tests/validation/reversal/native_shared_swar.cpp")
+    options = quality._unit_options(unit, ["-std=c++20"])
+    first = options.index("-I")
+    assert Path(options[first + 1]).name == "native_common"
+    assert options[first + 2] == "-I"
+    assert Path(options[first + 3]).name == "native_reverse"
+
+
 def test_linux_compiler_still_checks_translation_units_and_headers(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
