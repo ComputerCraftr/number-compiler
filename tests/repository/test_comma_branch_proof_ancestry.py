@@ -57,6 +57,26 @@ def test_local_induction_does_not_require_global_rank_or_summary_instances(
 
 
 @pytest.mark.validation
+def test_retired_rank_certificate_is_not_in_cylinder(
+    repository_proof_graph: RepositoryProofGraph,
+) -> None:
+    cylinder = repository_proof_graph.sessions["Comma_Cylinder"]
+    assert "Comma_Finite_Transition" in cylinder.theories
+    assert "Comma_Future_Graph" not in cylinder.dependencies
+    retired = "Comma_Checked_Ranks"
+    assert all(
+        theory.rsplit(".", 1)[-1] != retired
+        for session in repository_proof_graph.sessions.values()
+        for theory in session.theories
+    )
+    assert all(
+        theory.rsplit(".", 1)[-1] != retired
+        and all(name.rsplit(".", 1)[-1] != retired for name in imports)
+        for theory, imports in repository_proof_graph.theory_imports.items()
+    )
+
+
+@pytest.mark.validation
 def test_complete_crt_summary_uses_checked_source_and_receiving_guards(
     repository_proof_graph: RepositoryProofGraph,
 ) -> None:
