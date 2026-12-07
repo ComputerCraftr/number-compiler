@@ -701,6 +701,7 @@ def test_release_quality_retains_failures_and_attempts_later_checks(
         "policy",
         "docs",
         "proof-index",
+        *(f"native-quality-{index}" for index in range(8)),
         "package",
     ]
 

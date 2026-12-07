@@ -1,6 +1,7 @@
 """Check the optional C++20 kernels with compiler-specific diagnostics."""
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -361,7 +362,11 @@ def _quality_commands(
 
 
 def _execute_quality_commands(
-    commands: list[tuple[str, tuple[str, ...]]], scratch: Path
+    commands: list[tuple[str, tuple[str, ...]]],
+    scratch: Path,
+    shard_index: int = 0,
+    shard_count: int = 1,
+    formatter: str | None = None,
 ) -> bool:
     from dataclasses import asdict
 
@@ -369,12 +374,50 @@ def _execute_quality_commands(
 
     directory = report_run().path / "native-quality-workers"
     directory.mkdir(parents=True, exist_ok=False)
-    expected = [name for name, _ in commands]
-    if not expected or len(set(expected)) != len(expected):
+    all_names = [name for name, _ in commands]
+    if not all_names or len(set(all_names)) != len(all_names):
         raise ValueError("native quality commands must have unique names")
-    (directory / "plan.json").write_text(json.dumps(commands, indent=2) + "\n")
+    normalized = []
+    for name, command in commands:
+        parts = list(command)
+        if "-o" in parts:
+            parts[parts.index("-o") + 1] = "<object-output>"
+        normalized.append((name, parts))
+    fingerprint = hashlib.sha256(json.dumps(normalized).encode()).hexdigest()
+    selected = [
+        item for i, item in enumerate(commands) if i % shard_count == shard_index
+    ]
+    expected = [name for name, _ in selected]
+    if not expected:
+        raise ValueError("native quality shard is empty")
+    (directory / "plan.json").write_text(json.dumps(normalized, indent=2) + "\n")
+    tool_digests = {}
+    if shard_count > 1:
+        if formatter is None:
+            raise ValueError("native quality shard requires its formatter")
+        tools = {command[0] for _, command in commands} | {formatter}
+        for tool in sorted(tools):
+            resolved = shutil.which(tool)
+            if resolved is None:
+                raise ValueError(f"native quality tool is unavailable: {tool}")
+            with Path(resolved).open("rb") as stream:
+                tool_digests[tool] = hashlib.file_digest(stream, "sha256").hexdigest()
+    (directory / "shard.json").write_text(
+        json.dumps(
+            {
+                "index": shard_index,
+                "count": shard_count,
+                "plan_sha256": fingerprint,
+                "jobs": expected,
+                "tool_sha256": tool_digests,
+                "formatter": formatter,
+            },
+            indent=2,
+        )
+        + "\n"
+    )
     jobs = [
-        Job(directory / name, command, dict(os.environ)) for name, command in commands
+        Job(directory / name, command, dict(os.environ)) for name, command in selected
     ]
     completed: list[dict[str, object]] = []
 
@@ -408,7 +451,23 @@ def main() -> int:
         action="store_true",
         help="Check formatting and coverage without compiling or running clang-tidy",
     )
+    parser.add_argument("--shard-index", type=int, help=argparse.SUPPRESS)
+    parser.add_argument("--shard-count", type=int, help=argparse.SUPPRESS)
     options = parser.parse_args()
+    if (options.shard_index is None) != (options.shard_count is None):
+        parser.error("both native quality shard arguments are required")
+    shard_index = options.shard_index if options.shard_index is not None else 0
+    shard_count = options.shard_count if options.shard_count is not None else 1
+    if not 1 <= shard_count <= 16 or not 0 <= shard_index < shard_count:
+        parser.error("invalid native quality shard")
+    if shard_count != 1 and (options.format_only or options.write_compilation_database):
+        parser.error("native quality shards cannot select another mode")
+    if shard_count != 1:
+        print(
+            f"Native quality shard {shard_index + 1}/{shard_count}; "
+            "this is partial evidence until all shards are joined.",
+            flush=True,
+        )
     if options.format_only and options.write_compilation_database:
         parser.error("--format-only cannot write a compilation database")
     if options.linux_compiler and sys.platform != "linux":
@@ -457,7 +516,12 @@ def main() -> int:
             commands = _quality_commands(
                 clang, clang_tidy, contexts, headers, compilers, warnings, directory
             )
-            passed = _execute_quality_commands(commands, directory) and passed
+            passed = (
+                _execute_quality_commands(
+                    commands, directory, shard_index, shard_count, clang_format
+                )
+                and passed
+            )
         return 0 if passed else 1
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(f"Native kernel quality checks failed: {error}", file=sys.stderr)

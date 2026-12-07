@@ -258,6 +258,8 @@ def execute(
 def quality(
     run: EvidenceRun, *, acceptance: bool = False, workers: int | None = None
 ) -> bool:
+    from devtools.checks.native_quality_stages import native_quality_stages
+
     violations = python_toolchain_violations(run.root)
     run.record(
         {
@@ -336,6 +338,7 @@ def quality(
                     run_pyright_quality(run, execute=execute, acceptance=acceptance)
                     and passed
                 )
+    passed = native_quality_stages(run, execute, acceptance=acceptance) and passed
     package = (
         sys.executable,
         "-m",

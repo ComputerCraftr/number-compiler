@@ -104,7 +104,9 @@ def test_linux_compiler_still_checks_translation_units_and_headers(
     )
     monkeypatch.setattr(subprocess, "run", run)
 
-    def execute(plan: list[tuple[str, tuple[str, ...]]], scratch: Path) -> bool:
+    def execute(
+        plan: list[tuple[str, tuple[str, ...]]], scratch: Path, *args: object
+    ) -> bool:
         commands.extend(command for _, command in plan)
         return True
 
@@ -170,7 +172,9 @@ def test_unformatted_tracked_inputs_fail_quality_on_linux(
         quality, "_header_owners", lambda *args: {header: [(unit, ("-std=c++20",))]}
     )
 
-    def execute(plan: list[tuple[str, tuple[str, ...]]], scratch: Path) -> bool:
+    def execute(
+        plan: list[tuple[str, tuple[str, ...]]], scratch: Path, *args: object
+    ) -> bool:
         commands.extend(command for _, command in plan)
         return True
 
@@ -339,3 +343,52 @@ def test_quality_receipt_retains_completed_jobs_after_interruption(
         (tmp_path / "native-quality-workers" / "outcomes.json").read_text()
     )
     assert records == [{"name": "unit-0000", "returncode": 1, "wall_seconds": 0.25}]
+
+
+def test_deterministic_shards_preserve_complete_disjoint_plan(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import json
+    from types import SimpleNamespace
+
+    from devtools.checks import release_workers
+
+    class CompletePool:
+        def __init__(self, scratch: Path) -> None:
+            pass
+
+        def run(
+            self, jobs: object, limit: int, *, on_result: object
+        ) -> tuple[object, ...]:
+            assert isinstance(jobs, list) and callable(on_result)
+            results = tuple(
+                release_workers.JobResult(job.directory.name, 0, 0.1) for job in jobs
+            )
+            for result in results:
+                on_result(result)
+            return results
+
+    monkeypatch.setattr(release_workers, "WorkerPool", CompletePool)
+    monkeypatch.setattr(release_workers, "worker_limit", lambda requested: 1)
+    receipts = []
+    for index in range(2):
+        run = tmp_path / str(index)
+        run.mkdir()
+        monkeypatch.setattr(
+            quality, "report_run", lambda run=run: SimpleNamespace(path=run)
+        )
+        scratch = tmp_path / f"scratch-{index}"
+        commands: list[tuple[str, tuple[str, ...]]] = [
+            (f"compile-{n}", ("/usr/bin/true", "-o", str(scratch / f"{n}.o")))
+            for n in range(4)
+        ]
+        assert quality._execute_quality_commands(
+            commands, scratch, index, 2, "/usr/bin/true"
+        )
+        receipts.append(
+            json.loads((run / "native-quality-workers" / "shard.json").read_text())
+        )
+    assert receipts[0]["plan_sha256"] == receipts[1]["plan_sha256"]
+    assert receipts[0]["jobs"] == ["compile-0", "compile-2"]
+    assert receipts[1]["jobs"] == ["compile-1", "compile-3"]
+    assert receipts[0]["tool_sha256"] == receipts[1]["tool_sha256"]
