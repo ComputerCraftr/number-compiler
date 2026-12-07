@@ -1,5 +1,5 @@
 theory Comma_Decade_Summary_Kernel
-  imports Comma_Decade_Orbit.Comma_Decade_Orbit_Quotient
+  imports Comma_Decade_Legacy_Summary.Comma_Decade_Legacy_Summary
     Comma_Semantic_Boundary.Comma_Semantic_Boundary
     Comma_Decade_Terminal_Data.Comma_Decade_Terminal_Data
 begin

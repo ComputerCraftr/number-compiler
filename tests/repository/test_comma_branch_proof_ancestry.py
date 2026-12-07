@@ -83,6 +83,31 @@ def test_decade_helix_uses_direct_physical_control(
 
 
 @pytest.mark.validation
+@pytest.mark.parametrize(
+    "target",
+    ("Comma_Decade_Residual_Core", "Comma_Decade_Orbit", "Comma_Semantic_Boundary"),
+)
+def test_canonical_decade_owners_exclude_fuel_and_legacy_rectangle(
+    target: str, repository_proof_graph: RepositoryProofGraph
+) -> None:
+    ancestors = session_ancestors(repository_proof_graph.sessions, target)
+    assert "Comma_Decade_Totality" in ancestors
+    assert ancestors.isdisjoint({"Comma_Fast_Control", "Comma_Decade_Legacy_Summary"})
+
+
+@pytest.mark.validation
+def test_legacy_rectangle_remains_registered_as_an_independent_audit(
+    repository_proof_graph: RepositoryProofGraph,
+) -> None:
+    sessions = repository_proof_graph.sessions
+    for target in ("Comma_Decade_Summary_Kernel", "Comma_Decade_Summary_Semantic"):
+        ancestors = session_ancestors(sessions, target)
+        assert {"Comma_Decade_Legacy_Summary", "Comma_Fast_Control"} <= ancestors
+    assert sessions["Comma_Decade_Summary_Checked"].parent == "Comma_Decade_Summary_Part11"
+    assert sessions["Comma_Future_Structural_Instance"].parent == "Comma_Decade_Summary_Checked"
+
+
+@pytest.mark.validation
 def test_retired_rank_certificate_is_not_in_cylinder(
     repository_proof_graph: RepositoryProofGraph,
 ) -> None:

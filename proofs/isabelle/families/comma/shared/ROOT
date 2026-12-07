@@ -95,6 +95,7 @@ session Comma_Decade_Helix in "path_laws/comma_decade_helix" = Comma_Decade_Tota
     Comma_Decade_Helix
 session Comma_Decade_Orbit in "path_laws/comma_decade_orbit" = Comma_Decade_Blocks +
   options [document = false, quick_and_dirty = false]
+  sessions Comma_Fast_Sector
   theories
     Comma_Decade_Orbit_Arithmetic
     Comma_Decade_Orbit_Quotient
@@ -102,9 +103,8 @@ session Comma_Decade_Orbit in "path_laws/comma_decade_orbit" = Comma_Decade_Bloc
     Comma_Decade_Masks
     Comma_Phase_Mask_Arithmetic
     Comma_Endpoint_Orbit_Interface
-session Comma_Decade_Residual_Core in "path_laws/comma_decade_residual_core" = Comma_Fast_Control +
+session Comma_Decade_Residual_Core in "path_laws/comma_decade_residual_core" = Comma_Decade_Helix +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Decade_Helix
   theories
     Comma_Decade_Residual_Core
 session Comma_Decade_Blocks in "path_laws/comma_decade_blocks" = Comma_Decade_Residual_Core +

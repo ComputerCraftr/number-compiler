@@ -1,6 +1,7 @@
 theory Comma_Semantic_Boundary
   imports Comma_Boundary_Summary_Semantics.Comma_Boundary_Summary_Semantics
     Comma_Round_Weights.Comma_Round_Weights
+    Comma_Entry_Arithmetic.Comma_Entry_Arithmetic
 begin
 
 text \<open>
@@ -109,20 +110,6 @@ definition comma_semantic_summary_checked ::
   "comma_semantic_summary_checked height terminal =
     (\<forall>s. comma_decade_admitted s \<longrightarrow>
       comma_decade_summary_step height terminal s)"
-
-text \<open>This compatibility conversion concerns an independently checked
-legacy rectangle.  Its fast-control refinement is not native source authority.\<close>
-
-lemma comma_checked_summary_to_semantic:
-  assumes checked: "comma_decade_summary_checked height terminal"
-  shows "comma_semantic_summary_checked height terminal"
-proof (unfold comma_semantic_summary_checked_def, intro allI impI)
-  fix s assume admitted: "comma_decade_admitted s"
-  have fast: "comma_fast_decade_summary_step height terminal s"
-    by (rule comma_decade_summary_row[OF checked admitted])
-  show "comma_decade_summary_step height terminal s"
-    by (rule comma_fast_decade_summary_step_to_canonical[OF admitted fast])
-qed
 
 definition comma_semantic_total_boundary ::
   "(comma_decade_state \<Rightarrow> nat) \<Rightarrow>
@@ -502,11 +489,6 @@ ML \<open>
       comma_decade_exact_summary_weighted comma_semantic_macro_has_weight};
 \<close>
 
-ML \<open>
-  val checked = @{thms comma_checked_summary_to_semantic};
-  val _ = if null (Thm_Deps.all_oracles checked) andalso
-      not (Thm_Deps.has_skip_proof checked) then ()
-    else error "Checked-summary compatibility uses an untrusted proof";
-\<close>
+
 
 end

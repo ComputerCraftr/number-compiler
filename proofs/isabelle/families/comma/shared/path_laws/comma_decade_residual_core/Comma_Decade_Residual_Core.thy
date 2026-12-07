@@ -1,6 +1,5 @@
 theory Comma_Decade_Residual_Core
-  imports Comma_Fast_Control.Comma_Fast_Control
-    Comma_Decade_Helix.Comma_Decade_Helix
+  imports Comma_Decade_Helix.Comma_Decade_Helix
 begin
 
 text \<open>Canonical terminal and residual semantics depend only on the
@@ -47,65 +46,12 @@ definition comma_decade_summary_step_for ::
          d=0 \<and> height s=0 \<and> terminal s=Comma_Terminal_Landmine
      | Comma_Decade_Invalid \<Rightarrow> False)"
 
-definition comma_fast_decade_summary_step ::
-  "(comma_decade_state \<Rightarrow> nat) \<Rightarrow>
-   (comma_decade_state \<Rightarrow> comma_decade_terminal) \<Rightarrow>
-   comma_decade_state \<Rightarrow> bool" where
-  "comma_fast_decade_summary_step height terminal s =
-    comma_decade_summary_step_for comma_fast_decade_control height terminal s"
-
 definition comma_decade_summary_step ::
   "(comma_decade_state \<Rightarrow> nat) \<Rightarrow>
    (comma_decade_state \<Rightarrow> comma_decade_terminal) \<Rightarrow>
    comma_decade_state \<Rightarrow> bool" where
   "comma_decade_summary_step height terminal s =
     comma_decade_summary_step_for comma_decade_control height terminal s"
-
-lemma comma_fast_decade_summary_step_correct:
-  assumes admitted: "comma_decade_admitted s"
-  shows "comma_fast_decade_summary_step height terminal s =
-    comma_decade_summary_step height terminal s"
-  using comma_fast_decade_control_correct[OF admitted]
-  by (simp add: comma_fast_decade_summary_step_def comma_decade_summary_step_def
-      comma_decade_summary_step_for_def)
-
-lemma comma_fast_decade_summary_step_to_canonical:
-  assumes admitted: "comma_decade_admitted s"
-    and fast: "comma_fast_decade_summary_step height terminal s"
-  shows "comma_decade_summary_step height terminal s"
-  using comma_fast_decade_summary_step_correct[OF admitted] fast by simp
-
-definition comma_decade_summary_checked ::
-  "(comma_decade_state \<Rightarrow> nat) \<Rightarrow>
-   (comma_decade_state \<Rightarrow> comma_decade_terminal) \<Rightarrow> bool" where
-  "comma_decade_summary_checked height terminal =
-    list_all (\<lambda>r. list_all
-      (\<lambda>x. comma_fast_decade_summary_step height terminal (Comma_Decade r x))
-      [0..<91]) [0..<924]"
-
-definition comma_fast_decade_summary_range ::
-  "(comma_decade_state \<Rightarrow> nat) \<Rightarrow>
-   (comma_decade_state \<Rightarrow> comma_decade_terminal) \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> bool" where
-  "comma_fast_decade_summary_range height terminal lo hi =
-    list_all (\<lambda>r. list_all
-      (\<lambda>x. comma_fast_decade_summary_step height terminal (Comma_Decade r x))
-      [0..<91]) [lo..<hi]"
-
-lemma comma_fast_decade_summary_range_join:
-  assumes "lo\<le>mid" "mid\<le>hi"
-  shows "comma_fast_decade_summary_range height terminal lo hi =
-    (comma_fast_decade_summary_range height terminal lo mid \<and>
-     comma_fast_decade_summary_range height terminal mid hi)"
-  using assms by (auto simp: comma_fast_decade_summary_range_def list_all_iff)
-
-lemma comma_fast_decade_summary_range_full:
-  "comma_fast_decade_summary_range height terminal 0 924=comma_decade_summary_checked height terminal"
-  by (simp only: comma_fast_decade_summary_range_def comma_decade_summary_checked_def)
-
-lemma comma_decade_summary_row:
-  assumes "comma_decade_summary_checked height terminal" "comma_decade_admitted s"
-  shows "comma_fast_decade_summary_step height terminal s"
-  using assms unfolding comma_decade_summary_checked_def comma_decade_rectangle by blast
 
 text \<open>Height counts decade crossings. Terminal inspection is a further
 round, so the existing finishes relation has count Suc height. The terminal
@@ -257,35 +203,6 @@ proof -
       [where region=comma_decade_admitted, OF _ source_closed recurrence_region valid]) simp
 qed
 
-theorem comma_fast_decade_summary_recurrence_sound:
-  assumes recurrence: "\<And>s. comma_decade_admitted s \<Longrightarrow>
-      comma_fast_decade_summary_step height terminal s"
-    and valid: "comma_decade_admitted s"
-  shows "comma_decade_exact_summary s (height s) (terminal s)"
-proof -
-  have canonical: "\<And>q. comma_decade_admitted q \<Longrightarrow>
-      comma_decade_summary_step height terminal q"
-  proof -
-    fix q assume q_valid: "comma_decade_admitted q"
-    have fast: "comma_fast_decade_summary_step height terminal q"
-      by (rule recurrence[OF q_valid])
-    show "comma_decade_summary_step height terminal q"
-      by (rule comma_fast_decade_summary_step_to_canonical[OF q_valid fast])
-  qed
-  show ?thesis by (rule comma_decade_summary_recurrence_sound[OF canonical valid])
-qed
-
-theorem comma_decade_summary_checked_sound:
-  assumes "comma_decade_summary_checked height terminal" "comma_decade_admitted s"
-  shows "comma_decade_exact_summary s (height s) (terminal s)"
-proof (rule comma_decade_summary_recurrence_sound)
-  fix q assume q_valid: "comma_decade_admitted q"
-  have fast: "comma_fast_decade_summary_step height terminal q"
-    by (rule comma_decade_summary_row[OF assms(1) q_valid])
-  show "comma_decade_summary_step height terminal q"
-    by (rule comma_fast_decade_summary_step_to_canonical[OF q_valid fast])
-qed (rule assms(2))
-
 lemma comma_decade_exact_summary_finishes:
   "comma_decade_exact_summary s n terminal \<Longrightarrow> comma_decade_finishes s (Suc n)"
 proof (induction rule: comma_decade_exact_summary.induct)
@@ -304,10 +221,6 @@ next
     by (rule comma_decade_finishes.crossing[OF crossing.hyps(1) crossing.IH])
 qed
 
-corollary comma_decade_summary_checked_exact_height:
-  assumes "comma_decade_summary_checked height terminal" "comma_decade_admitted s"
-  shows "comma_decade_finishes s (Suc (height s))"
-  by (rule comma_decade_exact_summary_finishes[OF comma_decade_summary_checked_sound[OF assms]])
 
 text \<open>Live states retain the transported occurrence phase. Stops retain
 exact crossing count and terminal kind. Invalid admission and nonzero terminal
@@ -728,7 +641,6 @@ qed
 ML \<open>
   val checked = @{thms comma_decade_rectangle
       comma_decade_summary_recurrence_sound_on_region comma_decade_summary_recurrence_sound
-      comma_decade_summary_checked_sound comma_decade_summary_checked_exact_height
       comma_decade_block_then_associative comma_decade_block_run_add
       comma_decade_block_square_refines comma_decade_block_power_stop
       comma_decade_block_B5_totality comma_decade_block_power_live_helix

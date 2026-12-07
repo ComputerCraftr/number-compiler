@@ -189,7 +189,11 @@ session Comma_Decade_Terminal_Data in "audit/comma_decade_terminal_data" = Comma
   sessions Comma_Decade_Rank_Data
   theories
     Comma_Decade_Terminal_Data
-session Comma_Decade_Summary_Kernel in "audit/comma_decade_summary_kernel" = Comma_Decade_Orbit +
+session Comma_Decade_Legacy_Summary in "audit/comma_decade_legacy_summary" = Comma_Decade_Orbit +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Fast_Control Comma_Semantic_Boundary
+  theories Comma_Decade_Legacy_Summary
+session Comma_Decade_Summary_Kernel in "audit/comma_decade_summary_kernel" = Comma_Decade_Legacy_Summary +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Semantic_Boundary Comma_Decade_Terminal_Data
   theories
@@ -297,6 +301,7 @@ session Comma_Run_Moore in "audit/comma_run_moore" = Comma_Ordered_Future_Litera
     Comma_Run_Moore
 session Comma_Decade_Summary_Semantic in "audit/comma_summary_semantic" = Comma_Boundary_Summary_Semantics +
   options [document = false, quick_and_dirty = false]
+  sessions Comma_Decade_Legacy_Summary
   theories
     Comma_Decade_Summary_Semantic
 session Comma_Sparse_Audit in "audit/comma_sparse_audit" = Comma_Sparse_Power_Algebra +
@@ -317,7 +322,7 @@ session Comma_Response_Rows in "audit/comma_response_base" = Comma_Sparse_Core +
 
 session Comma_Semantic_Boundary in "shared/path_laws/comma_semantic_boundary" = Comma_Boundary_Summary_Semantics +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Round_Weights
+  sessions Comma_Round_Weights Comma_Entry_Arithmetic
   theories
     Comma_Semantic_Boundary
 

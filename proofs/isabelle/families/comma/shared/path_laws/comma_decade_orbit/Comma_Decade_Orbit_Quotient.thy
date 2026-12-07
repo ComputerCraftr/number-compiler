@@ -1,5 +1,5 @@
 theory Comma_Decade_Orbit_Quotient
-  imports Comma_Fast_Control.Comma_Fast_Kernel
+  imports Comma_Fast_Sector.Comma_Sector_Alphabet
     Comma_Decade_Residual_Core.Comma_Decade_Residual_Core
     Comma_Decade_Orbit_Arithmetic
 begin
@@ -789,30 +789,6 @@ proof -
       simp)
 qed
 
-lemma comma_fast_decade_control_orbit_congruent:
-  assumes "x\<le>90" "y\<le>90" "comma_offset_orbit x=comma_offset_orbit y"
-  shows "comma_fast_decade_control (Comma_Decade r x)=
-    comma_fast_decade_control (Comma_Decade r y)"
-proof -
-  have sectors: "comma_fast_sector_target r (Comma_Entry 1 0 x)=
-    comma_fast_sector_target r (Comma_Entry 1 0 y)"
-    by (rule comma_sector_one_orbit_congruent[OF assms])
-  have rounds: "comma_fast_round_aux 9 r (Comma_Entry 1 0 x)=
-    comma_fast_round_aux 9 r (Comma_Entry 1 0 y)"
-    using comma_fast_round_aux_eval[of 9 r "Comma_Entry 1 0 x"]
-      comma_fast_round_aux_eval[of 9 r "Comma_Entry 1 0 y"]
-    by (simp only: sectors)
-  show ?thesis by (simp only: comma_fast_decade_control.simps rounds)
-qed
-
-lemma comma_fast_decade_control_orbit_representative:
-  assumes "x\<le>90"
-  shows "comma_fast_decade_control (Comma_Decade r x)=
-    comma_fast_decade_control (Comma_Decade r (comma_offset_representative x))"
-  by (rule comma_fast_decade_control_orbit_congruent[OF assms
-    comma_offset_representative_admitted(1)])
-    (simp only: comma_offset_representative_admitted(2))
-
 text \<open>The canonical round event observes only the selected sector endpoint.
 Its internal prefix length may differ between orbit representatives; after
 that endpoint, both control germs follow the same deterministic continuation.\<close>
@@ -916,27 +892,14 @@ lemma comma_decade_control_orbit_representative:
     comma_offset_representative_admitted(1)])
     (simp only: comma_offset_representative_admitted(2))
 
-text \<open>Candidate summaries may be transported only when both labels agree.
-Control equality alone never authenticates a supplied height or terminal table.\<close>
-lemma comma_decade_summary_step_orbit_transport:
-  assumes offset: "x\<le>90"
-    and height: "h (Comma_Decade r x)=h (Comma_Decade r (comma_offset_representative x))"
-    and terminal: "t (Comma_Decade r x)=t (Comma_Decade r (comma_offset_representative x))"
-  shows "comma_fast_decade_summary_step h t (Comma_Decade r x)=
-    comma_fast_decade_summary_step h t (Comma_Decade r (comma_offset_representative x))"
-  by (simp only: comma_fast_decade_summary_step_def
-    comma_decade_summary_step_for_def
-    comma_fast_decade_control_orbit_representative[OF offset] height terminal)
-
 ML \<open>
   val _ = Comma_Decade_Orbit_Quotient_Profile.report
     "final-oracle-audit entered"
   val _ = if null (Thm_Deps.all_oracles
     @{thms comma_decade_control_orbit_representative
-      comma_decade_summary_step_orbit_transport comma_offset_orbit_bound comma_offset_orbit_step
+      comma_offset_orbit_bound comma_offset_orbit_step
       comma_offset_representatives_checked comma_offset_endpoint_checked
-      comma_decade_control_orbit_congruent comma_fast_decade_control_orbit_congruent
-      comma_fast_decade_control_orbit_representative})
+      comma_decade_control_orbit_congruent})
     then () else error "Decade orbit quotient depends on an oracle";
   val _ = Comma_Decade_Orbit_Quotient_Profile.report
     "final-oracle-audit checked"

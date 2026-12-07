@@ -1,5 +1,6 @@
 theory Comma_Decade_Summary_Semantic
   imports Comma_Boundary_Summary_Semantics.Comma_Boundary_Summary_Semantics
+    Comma_Decade_Legacy_Summary.Comma_Decade_Legacy_Summary
 begin
 
 text \<open>The decade summary is the semantic owner of a boundary result.  A
