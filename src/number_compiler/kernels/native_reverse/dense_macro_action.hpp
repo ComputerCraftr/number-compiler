@@ -3,14 +3,25 @@
 
 // Exact spatial composition of one
 // full packed temporal band. No physical position or elapsed time is a key.
+#include "../native_common/bitplane_word.hpp"
 #include "../native_common/hash_mix.hpp"
 #include "cartier_lie_ring.hpp"
 #include "dense_digitplanes.hpp"
+#include <algorithm>
+#include <array>
 #include <bit>
+#include <cstddef>
+#include <cstdint>
 #include <map>
 #include <memory>
+#include <numeric>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 namespace rev10::dense {
 using RawDigits = std::vector<std::uint8_t>;
@@ -60,7 +71,7 @@ template <int M> Port encode(const State &s, int count) {
     std::size_t k = 0;
     auto take = [&](const Planes &p, int radix) {
         for (int d = 1; d < radix; ++d)
-            out[k++] = p[d] & mask;
+            out[k++] = p[static_cast<std::size_t>(d)] & mask;
     };
     take(s.r, 10 / M);
     take(s.c, M);
@@ -74,8 +85,8 @@ template <int M> State decode(const Port &p) {
     auto put = [&](Planes &v, int radix) {
         Word used = 0;
         for (int d = 1; d < radix; ++d) {
-            v[d] = p[k++];
-            used |= v[d];
+            v[static_cast<std::size_t>(d)] = p[k++];
+            used |= v[static_cast<std::size_t>(d)];
         }
         v[0] = ~used;
     };
@@ -156,10 +167,12 @@ struct BandRegion {
             const int y = cycle->digit(t + 1, a),
                       before = cycle->digit(t + 1, b);
             const Word bit = Word{1} << k;
-            state.r[d % Q] |= bit;
-            state.c[(M * (prev % Q) + d / Q) / Q] |= bit;
-            state.s[y % Q] |= bit;
-            state.t[(M * (before % Q) + y / Q) / Q] |= bit;
+            state.r[static_cast<std::size_t>(d % Q)] |= bit;
+            state.c[static_cast<std::size_t>((M * (prev % Q) + d / Q) / Q)] |=
+                bit;
+            state.s[static_cast<std::size_t>(y % Q)] |= bit;
+            state.t[static_cast<std::size_t>((M * (before % Q) + y / Q) / Q)] |=
+                bit;
         }
         // Lift the finite two-pair phase word to the machine's live lanes.
         // Only a bounded packed port is constructed, never a temporal row
