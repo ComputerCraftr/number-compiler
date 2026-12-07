@@ -803,11 +803,10 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
     joint::Work joint_work;
     q19_tile::Work tile_work;
     bool skip_packed_once = false;
-    if (joint_enabled && steps >= 4U &&
-        joint::apply(state, center, joint_work)) {
-        done = 4U;
-        count = state.size();
-        width = (2U * count) + unsigned(center >= 0);
+    // The opt-in joint source enters one packed scheduler only when the
+    // protected slab could be admitted. Its source-bound hit is evaluated
+    // before opening the independent tile action on the same field.
+    if (joint_enabled && steps >= 4U && count >= 64U && state.front() >= 9U) {
         q19_tile::Field packed(width);
         for (std::size_t i = 0; i < count; ++i) {
             packed.put(i, state[i]);
@@ -818,18 +817,15 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
         tile_work.converted_pairs += count;
         while (steps - done >= 4U) {
             // A four-tick joint band adds at most four physical digits.
-            // Charge the live input and the largest possible packed output.
             const U output_words = U((packed.width + 5U) / 2U + 63U) / 64U;
             tile_work.peak_bytes =
                 std::max(tile_work.peak_bytes,
                          (U(packed.words.capacity()) + output_words) *
                              sizeof(q19_tile::Planes));
-            if (!joint::apply(packed, center, joint_work)) {
-                break;
+            if (joint::apply(packed, center, joint_work)) {
+                done += 4U;
+                continue;
             }
-            done += 4U;
-        }
-        while (steps - done >= 4U) {
             q19_tile::Field next(0);
             const bool valid = q19_tile::four(packed, next, tile_work);
             const U bytes = U(packed.words.capacity() + next.words.capacity()) *
@@ -843,6 +839,13 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
             ++result.work.bands;
             done += 4U;
             packed = std::move(next);
+            center = -1;
+            if ((packed.width & 1U) != 0U) {
+                const unsigned middle = packed.get(packed.width / 2U);
+                require(middle <= 18U && (middle & 1U) == 0U,
+                        "invalid packed center");
+                center = int(middle / 2U);
+            }
         }
         width = packed.width;
         count = width / 2U;

@@ -63,6 +63,8 @@ def joint_native_both_clocks_and_rejected_eq_core() -> None:
             assert result[2][7] == 1 and result[2][8] >= 48
             if ticks == 4:
                 assert result[2][0] == result[2][2] == result[2][3] == 0
+                # A complete guarded joint action must not open tile children.
+                assert result[2][19:22] == (0, 0, 0)
             assert result[2][11] + result[2][12] == 1
             value, clock, _ = _literal_steps(source, ticks)
             _assert_physical_fold(result, value)
