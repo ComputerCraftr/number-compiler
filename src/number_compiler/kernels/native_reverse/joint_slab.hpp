@@ -64,7 +64,8 @@ inline void set_center(q19_tile::Field &state, std::size_t i, int center) {
 }
 
 template <typename State>
-inline bool apply(State &state, int &center, Work &work) {
+inline bool apply(State &state, int &center, Work &work,
+                  unsigned *completed_clock = nullptr) {
     constexpr std::size_t collar = 128, margin = 8, minimum = 48;
     constexpr std::size_t span = minimum + (2 * margin);
     const auto size = count(state);
@@ -215,6 +216,9 @@ inline bool apply(State &state, int &center, Work &work) {
     set_center(next, next_count, next_center);
     state = std::move(next);
     center = next_center;
+    if (completed_clock != nullptr) {
+        *completed_clock = clock;
+    }
     return true;
 }
 } // namespace causal_add::joint

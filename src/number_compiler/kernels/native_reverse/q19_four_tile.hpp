@@ -160,7 +160,7 @@ inline Planes advance(Planes x, bool birth, bool outer, int &lo, int &hi) {
 
 // The receiving source remains untouched until every tile has valid halos.
 inline bool four(const Field &input, Field &output, Work &work,
-                 int issued_clock = -1) {
+                 int issued_clock = -1, int *completed_clock = nullptr) {
     ++work.attempts;
     if (input.width < 64U) {
         ++work.refused;
@@ -205,6 +205,9 @@ inline bool four(const Field &input, Field &output, Work &work,
         }
     }
     ++work.actions;
+    if (completed_clock != nullptr) {
+        *completed_clock = clock;
+    }
     return true;
 }
 

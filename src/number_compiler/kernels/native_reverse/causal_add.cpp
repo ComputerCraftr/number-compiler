@@ -433,7 +433,8 @@ constexpr PairJoinResponse unpack_pair_join(I value) {
 Hinge run_folded(const Level &level, const Cells &cells, unsigned height,
                  std::vector<I> &state, int center, const Hinges &hinges,
                  std::vector<U> &addresses, Work &work, std::vector<I> &joins,
-                 const std::vector<I> &row_ids) {
+                 const std::vector<I> &row_ids,
+                 unsigned *width_clock = nullptr) {
     addresses.resize(state.size());
     I q = 0;
     std::size_t i = 0;
@@ -476,6 +477,11 @@ Hinge run_folded(const Level &level, const Cells &cells, unsigned height,
     }
     require(unsigned(std::popcount(r)) == result.births,
             "outer birth port mismatch");
+    // compile_cells places the first chronological carry in bit zero. At the
+    // physical outer boundary those carry bits are the ordered width births.
+    if (width_clock != nullptr) {
+        *width_clock = unsigned(r);
+    }
     work.pulls += state.size();
     ++work.bands;
     work.births += result.births;
@@ -782,7 +788,7 @@ Result advance(const Word &source, U steps, int height, int block_width, U cap,
     return result;
 }
 FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
-                            bool joint_enabled) {
+                            bool joint_enabled, bool track_width) {
     require(center >= -1 && center <= 9 && (!half.empty() || center >= 0) &&
                 half.size() <= 50000000 && steps <= 65536,
             "invalid folded causal extent");
@@ -794,6 +800,7 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
     result.pairs = half;
     result.center = center;
     if (steps == 0 || (half.empty() && center == 0)) {
+        result.work.width_visits = track_width ? steps : 0;
         return result;
     }
     std::vector<I> state(half.begin(), half.end());
@@ -803,6 +810,17 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
     joint::Work joint_work;
     q19_tile::Work tile_work;
     bool skip_packed_once = false;
+    const auto charge_width = [&result, track_width](U width, unsigned clock,
+                                                     unsigned height) {
+        if (!track_width) {
+            return;
+        }
+        U visits = U(height) * width;
+        for (unsigned tick = 0; tick < height; ++tick) {
+            visits += U((clock >> tick) & 1U) * U(height - tick - 1U);
+        }
+        result.work.width_visits += visits;
+    };
     // The opt-in joint source enters one packed scheduler only when the
     // protected slab could be admitted. Its source-bound hit is evaluated
     // before opening the independent tile action on the same field.
@@ -815,16 +833,22 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
                 std::max(tile_work.peak_bytes,
                          (U(packed.words.capacity()) + output_words) *
                              sizeof(q19_tile::Planes));
-            if (!joint::apply(packed, center, joint_work)) {
+            const U previous_width = packed.width;
+            unsigned clock = 0;
+            if (!joint::apply(packed, center, joint_work,
+                              track_width ? &clock : nullptr)) {
                 break;
             }
+            charge_width(previous_width, clock, 4);
             done += 4U;
         }
         // The first joint refusal ends this source's joint run. The exact
         // tile receiver can continue from its retained complete packed field.
         while (steps - done >= 4U) {
             q19_tile::Field next(0);
-            const bool valid = q19_tile::four(packed, next, tile_work);
+            int clock = 0;
+            const bool valid = q19_tile::four(packed, next, tile_work, -1,
+                                              track_width ? &clock : nullptr);
             const U bytes = U(packed.words.capacity() + next.words.capacity()) *
                             sizeof(q19_tile::Planes);
             tile_work.peak_bytes = std::max(tile_work.peak_bytes, bytes);
@@ -832,6 +856,7 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
                 skip_packed_once = true;
                 break;
             }
+            charge_width(packed.width, unsigned(clock), 4);
             result.work.births += next.width - packed.width;
             ++result.work.bands;
             done += 4U;
@@ -890,8 +915,10 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
                 bool admitted = false;
                 while (steps - done >= 4U) {
                     q19_tile::Field next(0);
+                    int clock = 0;
                     const bool valid =
-                        q19_tile::four(packed, next, tile_work, issued_clock);
+                        q19_tile::four(packed, next, tile_work, issued_clock,
+                                       track_width ? &clock : nullptr);
                     issued_clock = -1;
                     const U bytes =
                         U(packed.words.capacity() + next.words.capacity()) *
@@ -901,6 +928,7 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
                     if (!valid) {
                         break;
                     }
+                    charge_width(packed.width, unsigned(clock), 4);
                     admitted = true;
                     result.work.births += next.width - packed.width;
                     ++result.work.bands;
@@ -941,12 +969,14 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
                 bank.admit(levels[std::size_t(height)], budget, result.work);
             }
             const auto &hinge = hinges[std::size_t(action_height)];
+            unsigned clock = 0;
             const Hinge close = run_folded(
                 levels[std::size_t(action_height)],
                 cells[std::size_t(action_height)], unsigned(action_height),
                 state, center, hinge, addresses, result.work,
                 action_height == height ? bank.joins : empty_joins,
-                bank.row_ids);
+                bank.row_ids, track_width ? &clock : nullptr);
+            charge_width(width, clock, unsigned(action_height));
             const unsigned inner = unsigned(center >= 0) + close.births;
             U digits = close.digits;
             width += close.births;

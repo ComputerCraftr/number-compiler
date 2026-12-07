@@ -7,6 +7,9 @@ from typing import TYPE_CHECKING, Protocol
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.automata.periodic_slp import periodic_word
 from number_compiler.arithmetic.automata.slp import BimachineSLPProjector
+from number_compiler.arithmetic.carry.native_reverse_actions import (
+    native_folded_width_action,
+)
 from number_compiler.arithmetic.fields.run_pairing import append_run
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.lifecycle import cleanup_on_error
@@ -160,6 +163,15 @@ class PuncturedPairProducer:
                             odd=bool(occurrence.pair_width & 1),
                             steps=steps,
                             work=work,
+                            native_action=lambda width, source, duration: (
+                                native_folded_width_action(
+                                    owner.ledger,
+                                    owner.scratch_owner,
+                                    width,
+                                    source,
+                                    duration,
+                                )
+                            ),
                         )
                         target_root = self._run_word(output_runs, output_width, work)
                     issue_key = (
@@ -235,6 +247,22 @@ class PuncturedPairProducer:
         ledger.bump(
             _reverse_add_keys.REVERSE_Q19_PUNCTURED_NATIVE_DECIMAL_DIGIT_VISITS,
             work.native_decimal_digit_visits,
+        )
+        ledger.bump(
+            _reverse_add_keys.REVERSE_Q19_PUNCTURED_NATIVE_FOLDED_TICKS,
+            work.native_folded_ticks,
+        )
+        ledger.bump(
+            _reverse_add_keys.REVERSE_Q19_PUNCTURED_NATIVE_FOLDED_WIDTH_VISITS,
+            work.native_folded_width_visits,
+        )
+        ledger.bump(
+            _reverse_add_keys.REVERSE_Q19_PUNCTURED_NATIVE_FOLDED_SOURCE_PAIRS,
+            work.native_folded_source_pairs,
+        )
+        ledger.bump(
+            _reverse_add_keys.REVERSE_Q19_PUNCTURED_NATIVE_FOLDED_OUTPUT_PAIRS,
+            work.native_folded_output_pairs,
         )
         ledger.bump(
             _reverse_add_keys.REVERSE_Q19_PUNCTURED_SPATIAL_PROJECTOR_STEPS,

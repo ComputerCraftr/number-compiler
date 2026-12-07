@@ -184,7 +184,8 @@ PyObject *add(PyObject * /*unused*/, PyObject *args) {
     }
 }
 
-PyObject *add_folded_impl(PyObject *args, bool joint_enabled) {
+PyObject *add_folded_impl(PyObject *args, bool joint_enabled,
+                          bool track_width = false) {
     const char *source = nullptr;
     Py_ssize_t size = 0;
     PyObject *center_obj = nullptr, *steps_obj = nullptr, *cap_obj = nullptr;
@@ -219,12 +220,22 @@ PyObject *add_folded_impl(PyObject *args, bool joint_enabled) {
         return nullptr;
     }
     try {
-        const auto result = causal_add::advance_folded(
-            symbols(source, size), int(center), steps, cap, joint_enabled);
+        const auto result =
+            causal_add::advance_folded(symbols(source, size), int(center),
+                                       steps, cap, joint_enabled, track_width);
         if (PyErr_CheckSignals() < 0) {
             return nullptr;
         }
         const auto &work = result.work;
+        if (track_width) {
+            return Py_BuildValue(
+                "y#iK",
+                result.pairs.empty()
+                    ? ""
+                    : reinterpret_cast<const char *>(result.pairs.data()),
+                static_cast<Py_ssize_t>(result.pairs.size()), result.center,
+                static_cast<unsigned long long>(work.width_visits));
+        }
         return Py_BuildValue(
             "y#i(KKKKKKKKKKKKKKKKKKKKKKKKKK)",
             result.pairs.empty()
@@ -269,6 +280,14 @@ PyObject *add_folded(PyObject * /*unused*/, PyObject *args) {
 
 PyObject *add_folded_joint4(PyObject * /*unused*/, PyObject *args) {
     return add_folded_impl(args, true);
+}
+
+PyObject *add_folded_width(PyObject * /*unused*/, PyObject *args) {
+    return add_folded_impl(args, false, true);
+}
+
+PyObject *add_folded_joint4_width(PyObject * /*unused*/, PyObject *args) {
+    return add_folded_impl(args, true, true);
 }
 
 PyObject *guard98(PyObject * /*unused*/, PyObject *args) {
@@ -384,6 +403,18 @@ PyMethodDef methods[] = {
         METH_VARARGS,
         "Compute a folded causal field using an admitted joint four-tick "
         "action.",
+    },
+    {
+        "add_folded_width",
+        add_folded_width,
+        METH_VARARGS,
+        "Compute a folded causal field and exact input-width work.",
+    },
+    {
+        "add_folded_joint4_width",
+        add_folded_joint4_width,
+        METH_VARARGS,
+        "Compute an admitted joint field and exact input-width work.",
     },
     {
         "guard98",

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import MutableMapping
+from collections.abc import Callable, MutableMapping
 from dataclasses import replace
 from decimal import Decimal
 from itertools import groupby
@@ -150,6 +150,76 @@ def test_t2_half_tape_matches_retained_event_grid_oracle() -> None:
         oracle_half, oracle_width = one_two_step_pair(_runs(pair), work)
         assert actual_half == oracle_half
         assert actual_width == oracle_width
+
+
+def test_numeric_punctured_action_preserves_source_and_ordered_width_work() -> None:
+    seed, steps = 196, 16
+    state = _port_for_seed(seed)
+    work = PuncturedTemporalWork()
+    observed: list[int] = []
+
+    def native(
+        width: int, source: Callable[[], tuple[bytes, int | None]], duration: int
+    ) -> tuple[bytes, int | None, int]:
+        half, center = source()
+        assert width == 2 * len(half) + (center is not None)
+        low = [min(pair, 9) for pair in half]
+        high = [pair - digit for pair, digit in zip(half, low, strict=True)]
+        digits = low + ([] if center is None else [center]) + high[::-1]
+        value = sum(digit * (10**index) for index, digit in enumerate(digits))
+        visits = 0
+        for _ in range(duration):
+            visits += len(str(value))
+            value = literal_reverse_add(value, 1)
+        observed.append(visits)
+        final = tuple(map(int, str(value)[::-1]))
+        paired = _pair_word(final)
+        size = len(final) // 2
+        return bytes(paired[:size]), final[size] if len(final) & 1 else None, visits
+
+    actual, width = punctured_pair_runs(
+        state.half_runs,
+        odd=bool(state.width & 1),
+        steps=steps,
+        work=work,
+        native_action=native,
+    )
+    expected = _pair_word(digits_lsd(literal_reverse_add(seed, steps), 10))
+    assert width == len(expected)
+    assert actual == _runs(expected[: (len(expected) + 1) // 2])
+    assert observed == [work.native_folded_width_visits]
+    assert work.native_folded_ticks == steps - 1
+    assert work.native_folded_source_pairs > 0
+    assert work.native_folded_output_pairs == (width + 1) // 2
+    assert work.native_decimal_ticks == work.native_decimal_digit_visits == 0
+
+
+def test_punctured_numeric_refusal_keeps_exact_decimal_fallback() -> None:
+    seed, steps = 196, 16
+    state = _port_for_seed(seed)
+    work = PuncturedTemporalWork()
+
+    def refused(
+        width: int, source: Callable[[], tuple[bytes, int | None]], duration: int
+    ) -> None:
+        half, center = source()
+        assert 2 * len(half) + (center is not None) == width
+        assert duration == steps - 1
+        return None
+
+    actual, width = punctured_pair_runs(
+        state.half_runs,
+        odd=bool(state.width & 1),
+        steps=steps,
+        work=work,
+        native_action=refused,
+    )
+    expected = _pair_word(digits_lsd(literal_reverse_add(seed, steps), 10))
+    assert width == len(expected)
+    assert actual == _runs(expected[: (len(expected) + 1) // 2])
+    assert work.native_folded_source_pairs > 0
+    assert work.native_folded_ticks == work.native_folded_width_visits == 0
+    assert work.native_decimal_ticks == steps - 1
 
 
 @pytest.mark.parametrize("steps", (17, 33, 65, 129, 258, 513, 516, 1023))

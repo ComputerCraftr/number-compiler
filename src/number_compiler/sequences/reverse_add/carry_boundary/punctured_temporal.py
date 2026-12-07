@@ -11,7 +11,7 @@ memo and makes no all-depth right-congruence or logarithmic future-power claim.
 from __future__ import annotations
 
 from bisect import bisect_left
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 
@@ -24,6 +24,7 @@ from number_compiler.arithmetic.carry.carry_monoid import (
 from number_compiler.arithmetic.fields.run_pairing import (
     append_run,
     pair_mirror_digit_runs,
+    pair_normalized_mirror_digit_runs,
 )
 from number_compiler.sequences.reverse_add.carry_boundary.reverse_group_ring import (
     ReverseAddGroupRingCarry,
@@ -49,6 +50,10 @@ class PuncturedTemporalWork:
     half_tape_tick_transitions: int = 0
     native_decimal_ticks: int = 0
     native_decimal_digit_visits: int = 0
+    native_folded_ticks: int = 0
+    native_folded_width_visits: int = 0
+    native_folded_source_pairs: int = 0
+    native_folded_output_pairs: int = 0
     spatial_projector_steps: int = 0
     spatial_projector_sections: int = 0
 
@@ -272,6 +277,11 @@ def _bounded_native_group_ring_block(
     state: SymmetricCoefficientPort,
     steps: int,
     work: PuncturedTemporalWork,
+    native_action: Callable[
+        [int, Callable[[], tuple[bytes, int | None]], int],
+        tuple[bytes, int | None, int] | None,
+    ]
+    | None = None,
 ) -> SymmetricCoefficientPort:
     """Run a bounded exact decimal block from one symmetric pair source.
 
@@ -283,6 +293,51 @@ def _bounded_native_group_ring_block(
     normalized, carry, visits = state.normalize_with_carry()
     work.run_records_visited += visits + len(normalized)
     work.half_tape_tick_transitions += 1
+    pair_visits = 0
+    source_pairs = 0
+
+    def source() -> tuple[bytes, int | None]:
+        nonlocal pair_visits, source_pairs
+        pairs, odd, pair_visits = pair_normalized_mirror_digit_runs(
+            normalized, width=carry.target_width, half_only=True
+        )
+        half = bytearray()
+        for digit, count in pairs:
+            half.extend(bytes((digit,)) * count)
+        source_pairs = len(half)
+        center = None
+        if odd:
+            center_pair = half.pop()
+            if center_pair & 1:
+                raise AssertionError("normalized center is not a doubled digit")
+            center = center_pair // 2
+        return bytes(half), center
+
+    if native_action is not None:
+        try:
+            result = native_action(carry.target_width, source, steps - 1)
+        except BaseException:
+            work.run_records_visited += pair_visits
+            work.native_folded_source_pairs += source_pairs
+            raise
+        if result is not None:
+            pairs, center, width_visits = result
+            width = 2 * len(pairs) + (center is not None)
+            half: list[tuple[int, int]] = []
+            for digit in pairs:
+                append_run(half, digit, 1)
+            if center is not None:
+                append_run(half, 2 * center, 1)
+            work.run_records_visited += pair_visits + 2 * len(half)
+            work.output_runs += len(half)
+            work.native_folded_ticks += steps - 1
+            work.native_folded_width_visits += width_visits
+            work.native_folded_source_pairs += source_pairs
+            work.native_folded_output_pairs += len(pairs) + (center is not None)
+            work.two_step_actions += steps // 2
+            return SymmetricCoefficientPort(width, tuple(half))
+        work.run_records_visited += pair_visits
+        work.native_folded_source_pairs += source_pairs
     text = "".join(str(digit) * length for digit, length in reversed(normalized))
     if len(text) != carry.target_width or (len(text) > 1 and text[0] == "0"):
         raise AssertionError("group-ring normalization lost its exact decimal seam")
@@ -320,6 +375,11 @@ def punctured_pair_runs(
     odd: bool,
     steps: int,
     work: PuncturedTemporalWork,
+    native_action: Callable[
+        [int, Callable[[], tuple[bytes, int | None]], int],
+        tuple[bytes, int | None, int] | None,
+    ]
+    | None = None,
 ) -> tuple[tuple[tuple[int, int], ...], int]:
     """Compose one bounded exact source action and return its endpoint tape.
 
@@ -337,7 +397,7 @@ def punctured_pair_runs(
     state = SymmetricCoefficientPort.from_half_runs(half_runs, odd=odd)
     work.run_records_visited += 3 * len(state.half_runs)
     if steps >= 16 and state.width + steps <= MAX_EXACT_DECIMAL_BLOCK_WIDTH:
-        target = _bounded_native_group_ring_block(state, steps, work)
+        target = _bounded_native_group_ring_block(state, steps, work, native_action)
         return target.half_runs, target.width
     for tick in range(steps):
         transition = state.successor_with_carry()

@@ -368,6 +368,61 @@ def _pair_admission(
     return None if native is None else (native, slots)
 
 
+def native_folded_width_action(
+    ledger: ResourceLedger,
+    scratch_owner: int,
+    source_width: int,
+    source: Callable[[], tuple[bytes, int | None]],
+    steps: int,
+) -> tuple[bytes, int | None, int] | None:
+    """Receive an exact folded endpoint and its chronological width work."""
+    if os.environ.get("NUMBER_COMPILER_ENABLE_NATIVE_REVERSE") != "1":
+        return None
+    admitted = _pair_admission(ledger, source_width, steps)
+    if admitted is None:
+        return None
+    native, slots = admitted
+    name = (
+        "add_folded_joint4_width"
+        if os.environ.get("NUMBER_COMPILER_ENABLE_Q19_JOINT4") == "1"
+        else "add_folded_width"
+    )
+    method = getattr(native, name, None)
+    if not callable(method):
+        return None
+    receive = cast(Callable[[bytes, int, int, int], tuple[bytes, int, int]], method)
+    with ExitStack() as stack:
+        if not _reserve(stack, ledger, scratch_owner, slots):
+            return None
+        half, center = source()
+        if 2 * len(half) + (center is not None) != source_width:
+            raise ValueError("native folded source width changed during admission")
+        try:
+            pairs, raw_center, visits = receive(
+                half, -1 if center is None else center, steps, _TABLE_CAP
+            )
+        except ValueError as error:
+            if str(error) == "causal quotient table budget exceeded":
+                return None
+            raise
+        if (
+            type(pairs) is not bytes
+            or type(raw_center) is not int
+            or type(visits) is not int
+        ):
+            raise RuntimeError("invalid native folded width receipt")
+        width = 2 * len(pairs) + (raw_center >= 0)
+        if (
+            not -1 <= raw_center <= 9
+            or not source_width <= width <= source_width + steps
+            or not steps * source_width <= visits <= steps * (source_width + steps - 1)
+            or (pairs and (pairs[0] == 0 or max(pairs) > 18))
+            or (not pairs and raw_center < 0)
+        ):
+            raise RuntimeError("invalid native folded width receipt")
+        return pairs, None if raw_center < 0 else raw_center, visits
+
+
 def _record_pair_work(ledger: ResourceLedger, work: PairWork) -> None:
     ledger.bump(_keys.NATIVE_PAIR_STATES, work.states)
     ledger.bump(_keys.NATIVE_PAIR_BIRTHS, work.births)

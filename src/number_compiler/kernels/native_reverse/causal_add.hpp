@@ -16,6 +16,7 @@ struct Work {
     std::uint64_t tile_attempts = 0, tile_actions = 0, tile_cores = 0,
                   tile_refusals = 0, tile_converted_pairs = 0,
                   tile_peak_bytes = 0, tile_edge_clocks = 0;
+    std::uint64_t width_visits = 0;
 };
 struct LaurentWork {
     std::uint64_t bands = 0;
@@ -47,7 +48,8 @@ struct FoldedResult {
 // center is an ordinary decimal digit, or -1 for an even-width source.
 FoldedResult advance_folded(const std::vector<std::uint8_t> &half, int center,
                             std::uint64_t steps, std::uint64_t byte_cap,
-                            bool joint_enabled = false);
+                            bool joint_enabled = false,
+                            bool track_width = false);
 struct GuardResult {
     std::uint32_t
         mask; // bit 0 failure, bit q+1 successful first-interior endpoint

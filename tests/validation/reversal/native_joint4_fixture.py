@@ -283,8 +283,68 @@ def four_tick_failed_publication_releases_native_reservation() -> None:
         ledger.mark_disposed(owner)
 
 
+def native_folded_width_matches_physical_birth_clocks() -> None:
+    native: Any = import_module("number_compiler.kernels._reverse_quotients")
+    witnesses: dict[int, int] = {}
+    for seed in (0, 1, 2, 79, 196, 10089, int("1" + "89" * 40 + "9")):
+        digits = tuple(map(int, str(seed)[::-1]))
+        half = bytes(digits[i] + digits[-i - 1] for i in range(len(digits) // 2))
+        center = digits[len(digits) // 2] if len(digits) & 1 else -1
+        for ticks in (0, 1, 2, 15, 16, 32, 513):
+            value = seed
+            visits = 0
+            for _ in range(ticks):
+                visits += len(str(value))
+                value += int(str(value)[::-1])
+            for name in ("add_folded_width", "add_folded_joint4_width"):
+                pairs, result_center, actual = getattr(native, name)(
+                    half, center, ticks, 4 << 20
+                )
+                assert actual == visits, (seed, ticks, name)
+                _assert_physical_fold((pairs, result_center, ()), value)
+            if seed in (1, 2) and ticks == 16:
+                witnesses[seed] = visits
+    assert witnesses == {1: 52, 2: 58}
+
+
+def native_punctured_owner_consumes_folded_width_action() -> None:
+    import os
+
+    from number_compiler.resources.ledger import ResourceLedger
+    from number_compiler.sequences.reverse_add.carry_boundary import punctured_temporal
+    from number_compiler.sequences.reverse_add.execution.q19_output import (
+        ReversePairQ19OutputOwner,
+    )
+
+    os.environ["NUMBER_COMPILER_ENABLE_NATIVE_REVERSE"] = "1"
+    os.environ["NUMBER_COMPILER_ENABLE_Q19_JOINT4"] = "1"
+    ledger = ResourceLedger()
+    owner = ReversePairQ19OutputOwner(ledger, (6, 9, 1), base=10)
+    original = punctured_temporal.native_decimal_string_transport
+
+    def forbidden(*_args: object, **_kwargs: object) -> Never:
+        raise AssertionError("numeric punctured owner reopened decimal rows")
+
+    punctured_temporal.native_decimal_string_transport = forbidden
+    try:
+        result = owner.apply_punctured_pair_block(owner.initial, steps=513)
+        value = 196
+        for _ in range(514):
+            value += int(str(value)[::-1])
+        assert tuple(owner.iter_digits(result)) == tuple(map(int, str(value)[::-1]))
+        assert ledger.counters["reverse_q19_punctured_native_folded_ticks"] == 512
+        assert ledger.counters["reverse_q19_punctured_native_folded_width_visits"] > 0
+        assert ledger.counters["reverse_q19_punctured_native_decimal_ticks"] == 0
+    finally:
+        punctured_temporal.native_decimal_string_transport = original
+        owner.dispose()
+    assert ledger.nodes == ledger.entries == 0
+
+
 def run_task(task: str) -> None:
     tasks = {
+        "native_folded_width_matches_physical_birth_clocks": native_folded_width_matches_physical_birth_clocks,
+        "native_punctured_owner_consumes_folded_width_action": native_punctured_owner_consumes_folded_width_action,
         "joint_native_both_clocks_and_rejected_eq_core": joint_native_both_clocks_and_rejected_eq_core,
         "packed_joint_continuation_matches_physical_rows": packed_joint_continuation_matches_physical_rows,
         "joint_action_warm_publication_reuses_completed_result": joint_action_warm_publication_reuses_completed_result,

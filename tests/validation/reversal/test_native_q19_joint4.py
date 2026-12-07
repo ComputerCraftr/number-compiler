@@ -45,6 +45,25 @@ def _literal(seed: int, ticks: int) -> int:
     return seed
 
 
+@pytest.mark.parametrize(
+    "task",
+    (
+        "native_folded_width_matches_physical_birth_clocks",
+        "native_punctured_owner_consumes_folded_width_action",
+    ),
+)
+def test_installed_folded_width_action_and_punctured_owner(task: str) -> None:
+    interpreter = find_installed_interpreter("native")
+    if not interpreter:
+        pytest.skip("requires installed native reverse wheel")
+    fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
+    subprocess.run(
+        fixture_command(interpreter, fixture, "joint-task", task),
+        check=True,
+        env=installed_environment(),
+    )
+
+
 def test_installed_cli_enters_joint_action_and_preserves_fallback() -> None:
     interpreter = find_installed_interpreter("native")
     if not interpreter:

@@ -247,6 +247,18 @@ REVERSE_Q19_PUNCTURED_NATIVE_DECIMAL_TICKS: Final = (
 REVERSE_Q19_PUNCTURED_NATIVE_DECIMAL_DIGIT_VISITS: Final = (
     "reverse_q19_punctured_native_decimal_digit_visits"
 )
+REVERSE_Q19_PUNCTURED_NATIVE_FOLDED_TICKS: Final = (
+    "reverse_q19_punctured_native_folded_ticks"
+)
+REVERSE_Q19_PUNCTURED_NATIVE_FOLDED_WIDTH_VISITS: Final = (
+    "reverse_q19_punctured_native_folded_width_visits"
+)
+REVERSE_Q19_PUNCTURED_NATIVE_FOLDED_SOURCE_PAIRS: Final = (
+    "reverse_q19_punctured_native_folded_source_pairs"
+)
+REVERSE_Q19_PUNCTURED_NATIVE_FOLDED_OUTPUT_PAIRS: Final = (
+    "reverse_q19_punctured_native_folded_output_pairs"
+)
 REVERSE_Q19_PUNCTURED_SPATIAL_PROJECTOR_STEPS: Final = (
     "reverse_q19_punctured_spatial_projector_steps"
 )
