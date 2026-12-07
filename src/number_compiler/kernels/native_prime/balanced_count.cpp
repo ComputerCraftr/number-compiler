@@ -37,53 +37,56 @@ struct Profile {
         std::vector<V>().swap(pref);
         cap = 0;
     }
-    void ensure(U upper, Budget &b) {
+    void ensure(U upper, Budget &budget) {
         U need = std::max<U>(16, 4 * root2(upper));
         if (cap >= need) {
-            ++b.s.hits;
+            ++budget.s.hits;
             return;
         }
         U next = 16;
         while (next < need)
             next *= 2;
-        U k = wheel.rank(next), size = k + 1;
+        U rank_count = wheel.rank(next), size = rank_count + 1;
         // Old profile is invalidated before growth. A rejected build never
         // publishes a partial coefficient table.
-        b.release(rows());
+        budget.release(rows());
         clear();
-        b.reserve(size);
-        b.tick(size);
+        budget.reserve(size);
+        budget.tick(size);
         std::vector<V> out(size);
-        b.tick(k);
-        for (U i = 2; i <= k; ++i)
-            out[i][1] = i - 1;
-        int d = 1;
-        U min = 11;
-        while (min <= next / 11) {
-            min *= 11;
-            ++d;
+        budget.tick(rank_count);
+        for (U rank_index = 2; rank_index <= rank_count; ++rank_index)
+            out[rank_index][1] = rank_index - 1;
+        int max_degree = 1;
+        U minimum_product = 11;
+        while (minimum_product <= next / 11) {
+            minimum_product *= 11;
+            ++max_degree;
         }
-        for (int j = 2; j <= d; ++j) {
-            const auto component = static_cast<std::size_t>(j);
+        for (int degree_index = 2; degree_index <= max_degree; ++degree_index) {
+            const auto component = static_cast<std::size_t>(degree_index);
             U last = wheel.rank(next / 11);
-            b.tick(last);
-            for (U i = 2; i <= last; ++i) {
-                U m = out[i][component - 1] - out[i - 1][component - 1];
-                if (!m)
+            budget.tick(last);
+            for (U rank_index = 2; rank_index <= last; ++rank_index) {
+                U multiplicity = out[rank_index][component - 1] -
+                                 out[rank_index - 1][component - 1];
+                if (!multiplicity)
                     continue;
-                U a = wheel.unit(i), end = wheel.rank(next / a);
-                b.tick(end - 1);
-                b.s.products += end - 1;
-                for (U t = 2; t <= end; ++t)
-                    out[wheel.rank(a * wheel.unit(t))][component] += m;
+                U factor = wheel.unit(rank_index),
+                  end = wheel.rank(next / factor);
+                budget.tick(end - 1);
+                budget.s.products += end - 1;
+                for (U factor_index = 2; factor_index <= end; ++factor_index)
+                    out[wheel.rank(factor * wheel.unit(factor_index))]
+                       [component] += multiplicity;
             }
-            b.tick(k);
-            for (U i = 1; i <= k; ++i)
-                out[i][component] += out[i - 1][component];
+            budget.tick(rank_count);
+            for (U rank_index = 1; rank_index <= rank_count; ++rank_index)
+                out[rank_index][component] += out[rank_index - 1][component];
         }
         pref.swap(out);
         cap = next;
-        ++b.s.builds;
+        ++budget.s.builds;
     }
 };
 // Request-local, bounded two-way table. Both terminal degrees share an
@@ -99,81 +102,82 @@ struct TerminalCache {
     U capacity = 0;
     std::vector<Entry> slots;
     U rows() const { return slots.size(); }
-    bool admit(Budget &b) {
-        if (!mode || b.cache_blocked)
+    bool admit(Budget &budget) {
+        if (!mode || budget.cache_blocked)
             return false;
         if (!slots.empty())
             return true;
         // Allocate only upon a live terminal demand, leaving room for the
         // current frontier. Work and state limits precede the allocation.
-        if (capacity > (b.state_limit - b.live) / 2 ||
-            capacity > b.work_limit - b.s.work) {
-            b.cache_blocked = true;
+        if (capacity > (budget.state_limit - budget.live) / 2 ||
+            capacity > budget.work_limit - budget.s.work) {
+            budget.cache_blocked = true;
             return false;
         }
-        b.reserve(capacity);
-        b.tick(capacity);
+        budget.reserve(capacity);
+        budget.tick(capacity);
         slots.resize(capacity);
         return true;
     }
-    static void discard(void *owner, Budget &b) {
+    static void discard(void *owner, Budget &budget) {
         auto &self = *static_cast<TerminalCache *>(owner);
-        U n = self.rows();
-        if (!n)
+        U row_count = self.rows();
+        if (!row_count)
             return;
         std::vector<Entry>().swap(self.slots);
-        b.release(n);
-        b.cache_blocked = true;
-        ++b.s.cache_discards;
+        budget.release(row_count);
+        budget.cache_blocked = true;
+        ++budget.s.cache_discards;
     }
-    Entry &slot(U v, Budget &b) {
+    Entry &slot(U cut, Budget &budget) {
         // Constant two-entry bucket probe, metered as one bounded operation.
-        b.tick();
-        U h = number_compiler::native::mix64(v);
-        Entry *x = &slots[2 * (h & ((capacity / 2) - 1))];
-        Entry *y = x + 1;
-        if (x->cut == v)
-            return *x;
-        if (y->cut == v)
-            return *y;
+        budget.tick();
+        U hash = number_compiler::native::mix64(cut);
+        Entry *first_entry = &slots[2 * (hash & ((capacity / 2) - 1))];
+        Entry *second_entry = first_entry + 1;
+        if (first_entry->cut == cut)
+            return *first_entry;
+        if (second_entry->cut == cut)
+            return *second_entry;
         // Larger cuts have more expensive pair terminals. Protect them
         // against a scan of smaller reciprocal cuts; no correctness depends
         // on the replacement policy.
-        return x->cut <= y->cut ? *x : *y;
+        return first_entry->cut <= second_entry->cut ? *first_entry
+                                                     : *second_entry;
     }
-    bool get(U v, int degree, U &result, Budget &b, U *tail = nullptr) {
-        if ((degree == 3 && mode != JOINT) || !admit(b))
+    bool get(U cut, int degree, U &result, Budget &budget, U *tail = nullptr) {
+        if ((degree == 3 && mode != JOINT) || !admit(budget))
             return false;
-        auto &e = slot(v, b);
-        if (e.cut == v && (e.mask & (U(1) << degree))) {
-            result = degree == 3 ? e.triple_local : e.pair;
+        auto &entry = slot(cut, budget);
+        if (entry.cut == cut && (entry.mask & (U(1) << degree))) {
+            result = degree == 3 ? entry.triple_local : entry.pair;
             if (tail)
-                *tail = e.tail;
-            (degree == 2 ? b.s.pair_hits : b.s.triple_hits)++;
+                *tail = entry.tail;
+            (degree == 2 ? budget.s.pair_hits : budget.s.triple_hits)++;
             return true;
         }
-        (degree == 2 ? b.s.pair_misses : b.s.triple_misses)++;
+        (degree == 2 ? budget.s.pair_misses : budget.s.triple_misses)++;
         return false;
     }
-    void put(U v, int degree, U result, Budget &b, U tail = 0) {
+    void put(U cut, int degree, U result, Budget &budget, U tail = 0) {
         if (slots.empty() || (degree == 3 && mode != JOINT))
             return;
-        auto &e = slot(v, b);
-        if (e.cut > v)
+        auto &entry = slot(cut, budget);
+        if (entry.cut > cut)
             return;
-        if (e.cut != v) {
-            if (e.cut)
-                ++b.s.cache_replacements;
-            e = {};
-            e.cut = v;
+        if (entry.cut != cut) {
+            if (entry.cut)
+                ++budget.s.cache_replacements;
+            entry = {};
+            entry.cut = cut;
         }
         if (degree == 3) {
-            e.triple_local = result;
-            e.tail = tail;
+            entry.triple_local = result;
+            entry.tail = tail;
         } else
-            e.pair = result;
-        e.mask |= U(1) << degree;
-        ++b.s.cache_writes;
+            entry.pair = result;
+        entry.mask |= U(1) << degree;
+        ++budget.s.cache_writes;
     }
 };
 struct Session {
