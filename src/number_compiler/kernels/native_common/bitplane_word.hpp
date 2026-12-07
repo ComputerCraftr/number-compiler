@@ -3,8 +3,8 @@
 #include <cstdint>
 namespace bitplane_word {
 using Word = std::uint64_t;
-constexpr Word ones(unsigned n) {
-    return n == 64U ? ~Word{0} : (Word{1} << n) - 1U;
+constexpr Word ones(unsigned width) {
+    return width == 64U ? ~Word{0} : (Word{1} << width) - 1U;
 }
 
 // All width arguments are bounded by the physical word size.
