@@ -1,0 +1,66 @@
+#include "dense_macro_action.hpp"
+#include <cassert>
+#include <limits>
+
+using namespace rev10::dense;
+
+std::string literal_step(std::string value, int multiplier) {
+    std::reverse(value.begin(), value.end());
+    int carry = 0;
+    std::string result;
+    for (auto it = value.rbegin(); it != value.rend(); ++it) {
+        const int product = multiplier * (*it - '0') + carry;
+        result.push_back(static_cast<char>('0' + product % 10));
+        carry = product / 10;
+    }
+    while (carry) {
+        result.push_back(static_cast<char>('0' + carry % 10));
+        carry /= 10;
+    }
+    while (result.size() > 1 && result.back() == '0')
+        result.pop_back();
+    std::reverse(result.begin(), result.end());
+    return result;
+}
+
+template <int M> void controls(const std::string &seed) {
+    constexpr std::size_t ticks = 1027;
+    MacroWork work;
+    std::uint64_t updates = 0;
+    const auto output = try_cartier_wave<M>(seed, ticks, updates, work);
+    assert(output && work.cartier_regions == 2 && work.refusals == 1);
+    assert(work.committed_blocks == 64 && work.resumed_blocks == 192);
+    assert(work.bands == 4 && completed_raw_blocks(work, ticks));
+    auto wrong = work;
+    ++wrong.committed_blocks;
+    assert(!completed_raw_blocks(wrong, ticks));
+    wrong.committed_blocks = std::numeric_limits<std::uint64_t>::max();
+    assert(!completed_raw_blocks(wrong, ticks));
+    std::uint64_t u = 0, a = 0, b = 0, c = 0, d = 0, e = 0, f = 0;
+    double setup = 0;
+    assert(*output ==
+           four_tick_wave<M>(seed, 1024, u, a, b, c, d, e, f, setup, false));
+    auto physical = seed;
+    for (int i = 0; i < 1024; ++i)
+        physical = literal_step(physical, M);
+    auto word = *output;
+    std::reverse(word.begin(), word.end());
+    const auto first = word.find_first_not_of('0');
+    const auto last = word.find_last_not_of('0');
+    word =
+        first == std::string::npos ? "0" : word.substr(first, last - first + 1);
+    if ((word.back() - '0') % M != 0)
+        word.push_back('0');
+    assert(word == physical);
+}
+
+int main() {
+    std::string seed;
+    for (int i = 0; i < 512; ++i)
+        seed += "4158";
+    seed += '7';
+    for (int i = 0; i < 512; ++i)
+        seed += "5148";
+    controls<2>(seed);
+    controls<5>(seed);
+}

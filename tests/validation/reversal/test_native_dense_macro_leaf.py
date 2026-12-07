@@ -10,7 +10,14 @@ import pytest
 pytestmark = pytest.mark.validation
 
 
-def test_packed_leaf_and_periodic_words(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("source", "flag"),
+    [
+        ("native_dense_macro_leaf.cpp", "-DNUMBER_COMPILER_TEST_MACRO_REFUSAL"),
+        ("native_cartier_cap.cpp", "-DNUMBER_COMPILER_TEST_ACTION_CAP"),
+    ],
+)
+def test_packed_leaf_and_periodic_words(tmp_path: Path, source: str, flag: str) -> None:
     compiler = shutil.which(os.environ.get("CXX", "c++"))
     if compiler is None:
         pytest.skip("requires a C++20 compiler")
@@ -21,10 +28,10 @@ def test_packed_leaf_and_periodic_words(tmp_path: Path) -> None:
             compiler,
             "-std=c++20",
             "-O2",
-            "-DNUMBER_COMPILER_TEST_MACRO_REFUSAL",
+            flag,
             "-I",
             str(root / "src/number_compiler/kernels/native_reverse"),
-            str(Path(__file__).with_name("native_dense_macro_leaf.cpp")),
+            str(Path(__file__).with_name(source)),
             "-o",
             str(executable),
         ],

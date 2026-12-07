@@ -16,11 +16,18 @@ namespace rev10::dense {
 struct MacroWork {
     std::uint64_t hits = 0, joins = 0, leaves = 0, skipped = 0, nodes = 0,
                   actions = 0, bands = 0, refusals = 0, bytes = 0, reclaims = 0,
-                  hit_words = 0, continuation_bands = 0;
+                  hit_words = 0, continuation_bands = 0, committed_blocks = 0,
+                  resumed_blocks = 0;
     std::uint64_t cartier_states = 0, cartier_cells = 0, cartier_regions = 0,
                   cartier_digits = 0, cartier_port_builds = 0,
                   cartier_band_words = 0;
 };
+
+inline bool completed_raw_blocks(const MacroWork &work, std::size_t ticks) {
+    const auto total = ticks / 4;
+    return work.committed_blocks <= total &&
+           work.resumed_blocks == total - work.committed_blocks;
+}
 
 namespace macro_detail {
 struct Refused {};
@@ -229,6 +236,9 @@ template <int M> class Bank {
         : node_cap_(std::min<std::size_t>(16384, width / 4 + 64)),
           action_cap_(std::min<std::size_t>(8192, width / 8 + 32)),
           pmull_(pmull), work_(work), updates_(updates) {
+#ifdef NUMBER_COMPILER_TEST_ACTION_CAP
+        action_cap_ = std::min<std::size_t>(action_cap_, 128);
+#endif
         // Conservative owned scratch bound including vectors, map buckets,
         // allocation overhead and recursive frames. Existing receiving
         // reservation is >= 256*width + 128 KiB. No global cache.
@@ -485,6 +495,7 @@ void resume_raw_rectangle(std::string &out, std::size_t completed,
         }
         ++work.bands;
         ++work.continuation_bands;
+        work.resumed_blocks += static_cast<std::size_t>(lanes);
     }
 }
 
@@ -492,6 +503,8 @@ template <int M>
 std::optional<std::string>
 macro_rectangle(std::string_view source, std::size_t blocks,
                 std::uint64_t &updates, MacroWork &work) {
+    work.committed_blocks = 0;
+    work.resumed_blocks = 0;
     const auto width = source.size();
     using Bank = macro_detail::Bank<M>;
     const bool pmull = has_pmull();
@@ -535,6 +548,7 @@ macro_rectangle(std::string_view source, std::size_t blocks,
                 root = next.output;
             }
             completed += static_cast<std::size_t>(lanes);
+            work.committed_blocks = completed;
             ++work.bands;
         }
         std::string out;
@@ -711,6 +725,8 @@ std::optional<std::string>
 try_cartier_wave(const std::string &seed, std::size_t ticks,
                  std::uint64_t &updates, MacroWork &work,
                  std::optional<bool> source_promising = std::nullopt) {
+    work.committed_blocks = 0;
+    work.resumed_blocks = 0;
     ticks = (ticks / 4) * 4;
     // The older exact macro bank remains faster for long, narrow x5
     // requests; no eager dense cutover is forced on those sources. This
@@ -819,6 +835,7 @@ try_cartier_wave(const std::string &seed, std::size_t ticks,
                 evaluate();
             }
             completed += static_cast<std::size_t>(lanes);
+            work.committed_blocks = completed;
 #ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
             macro_detail::cartier_completed = completed;
 #endif
