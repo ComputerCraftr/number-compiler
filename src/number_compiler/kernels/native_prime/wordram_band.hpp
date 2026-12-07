@@ -318,14 +318,14 @@ PyObject *hermite_band_packet(PyObject * /*unused*/, PyObject *args) {
         PyErr_SetString(PyExc_ValueError, "invalid Hermite band packet");
         return nullptr;
     }
-    for (Py_ssize_t i = 0; i < nt; ++i) {
-        if (tr[i] >= nt / 16 || em[i] > 7) {
+    for (Py_ssize_t index = 0; index < nt; ++index) {
+        if (tr[index] >= nt / 16 || em[index] > 7) {
             PyErr_SetString(PyExc_ValueError, "invalid carry transfer");
             return nullptr;
         }
     }
-    for (Py_ssize_t i = 0; i < nb; ++i) {
-        if (bd[i] > 15 || jd[i] > 15) {
+    for (Py_ssize_t index = 0; index < nb; ++index) {
+        if (bd[index] > 15 || jd[index] > 15) {
             PyErr_SetString(PyExc_ValueError, "invalid radix digit");
             return nullptr;
         }
@@ -345,7 +345,7 @@ PyObject *hermite_band_packet(PyObject * /*unused*/, PyObject *args) {
         }
         cur.emplace(0, initial);
         unsigned jp = 0, power = 1 % unsigned(np);
-        for (Py_ssize_t k = 0; k < nb; ++k) {
+        for (Py_ssize_t digit_index = 0; digit_index < nb; ++digit_index) {
             // Build the bounded arithmetic digit transfer once per demand
             // digit, not once per carry/phase state.
             budget.tick(512);
@@ -353,10 +353,11 @@ PyObject *hermite_band_packet(PyObject * /*unused*/, PyObject *args) {
             for (unsigned br = 0; br < 2; ++br) {
                 for (unsigned qp = 0; qp < 4; ++qp) {
                     for (unsigned up = 0; up < 4; ++up) {
-                        for (unsigned t = 0; t < 16; ++t) {
-                            table[((((((br * 4) + qp) * 4) + up) * 16) + t)] =
-                                bin_step(jd[k], jp, br, qp, up, t, k == 0,
-                                         sigma);
+                        for (unsigned digit = 0; digit < 16; ++digit) {
+                            table[((((((br * 4) + qp) * 4) + up) * 16) +
+                                   digit)] =
+                                bin_step(jd[digit_index], jp, br, qp, up, digit,
+                                         digit_index == 0, sigma);
                         }
                     }
                 }
@@ -365,19 +366,19 @@ PyObject *hermite_band_packet(PyObject * /*unused*/, PyObject *args) {
                 budget.tick(16);
                 transitions += 16;
                 // Every issued phase is reduced modulo the checked np <= 2310.
-                unsigned c = key & 63U, br = (key >> 6U) & 1U,
+                unsigned carry_class = key & 63U, br = (key >> 6U) & 1U,
                          qp = (key >> 7U) & 3U, up = (key >> 9U) & 3U,
                          ub = (key >> 11U) & 1U,
                          phase = static_cast<unsigned>(key >> 12U);
                 unsigned offset = ((((br * 4) + qp) * 4) + up) * 16;
                 uint16_t weights[16], emission[16], mass[16], val[16];
-                for (unsigned t = 0; t < 16; ++t) {
-                    unsigned e = em[(c * 16) + t];
-                    weights[t] = table[offset + t].w;
-                    emission[t] = static_cast<uint16_t>(e);
-                    if ((signed_mode != 0) && ((e & 1U) != 0U)) {
-                        weights[t] =
-                            (8U - static_cast<unsigned>(weights[t])) & 7U;
+                for (unsigned digit = 0; digit < 16; ++digit) {
+                    unsigned emitted = em[(carry_class * 16) + digit];
+                    weights[digit] = table[offset + digit].w;
+                    emission[digit] = static_cast<uint16_t>(emitted);
+                    if ((signed_mode != 0) && ((emitted & 1U) != 0U)) {
+                        weights[digit] =
+                            (8U - static_cast<unsigned>(weights[digit])) & 7U;
                     }
                 }
                 hermite_lanes(weights, emission,
@@ -387,25 +388,31 @@ PyObject *hermite_band_packet(PyObject * /*unused*/, PyObject *args) {
                                   static_cast<unsigned>(packed_response) >> 3U),
                               mass, val, isa);
                 ++vector_groups;
-                for (unsigned t = 0; t < 16; ++t) {
-                    unsigned m = mass[t], a = (signed_mode != 0) ? 0 : val[t];
-                    if ((m == 0U) && (a == 0U)) {
+                for (unsigned digit = 0; digit < 16; ++digit) {
+                    unsigned mass_value = mass[digit],
+                             value_term = (signed_mode != 0) ? 0 : val[digit];
+                    if ((mass_value == 0U) && (value_term == 0U)) {
                         continue;
                     }
-                    auto b = table[offset + t];
-                    U id = state_key(tr[(c * 16) + t], b.br, b.qp, b.up,
-                                     static_cast<unsigned int>(
-                                         int(bd[k]) - int(t) - int(ub) < 0),
-                                     (phase + (power * t)) % unsigned(np));
+                    auto step = table[offset + digit];
+                    U id = state_key(
+                        tr[(carry_class * 16) + digit], step.br, step.qp,
+                        step.up,
+                        static_cast<unsigned int>(
+                            int(bd[digit_index]) - int(digit) - int(ub) < 0),
+                        (phase + (power * digit)) % unsigned(np));
                     auto it = next.find(id);
                     if (it == next.end()) {
                         budget.reserve(1);
-                        next.emplace(id, uint16_t(m | (a << 3U)));
+                        next.emplace(id,
+                                     uint16_t(mass_value | (value_term << 3U)));
                     } else {
                         it->second = uint16_t(
-                            (((static_cast<unsigned>(it->second) & 7U) + m) &
+                            (((static_cast<unsigned>(it->second) & 7U) +
+                              mass_value) &
                              7U) |
-                            ((((static_cast<unsigned>(it->second) >> 3U) + a) &
+                            ((((static_cast<unsigned>(it->second) >> 3U) +
+                               value_term) &
                               7U)
                              << 3U));
                     }
@@ -422,7 +429,7 @@ PyObject *hermite_band_packet(PyObject * /*unused*/, PyObject *args) {
                 }
             }
             cur.swap(next);
-            jp = jd[k] >> 2U;
+            jp = jd[digit_index] >> 2U;
             power = power * 16 % unsigned(np);
             ++layers;
             if (cur.empty()) {
@@ -443,8 +450,8 @@ PyObject *hermite_band_packet(PyObject * /*unused*/, PyObject *args) {
                   bin_flush((key >> 7U) & 3U, jp, (key >> 9U) & 3U))) &
                 7U;
         }
-    } catch (const Refusal &e) {
-        status = e.status;
+    } catch (const Refusal &error) {
+        status = error.status;
         result = 0;
     } catch (const std::bad_alloc &) {
         status = STATES;
