@@ -33,6 +33,9 @@ void dispatch_test_event(int event);
 bool dispatch_test_bad_coverage = false;
 std::uint64_t dispatch_test_committed = 0;
 std::uint64_t dispatch_test_resumed = 0;
+std::uint64_t dispatch_test_text_decodes = 0;
+std::uint64_t dispatch_test_fringe_buffers = 0;
+std::uint64_t dispatch_test_final_encodes = 0;
 #define REV10_DISPATCH_EVENT(event) dispatch_test_event(event)
 #else
 #define REV10_DISPATCH_EVENT(event) ((void)0)
@@ -154,6 +157,30 @@ static string physical_readout(string s, int m, I n) {
         s.push_back('0');
     }
     return s;
+}
+
+static string physical_readout_digits(const vector<uint8_t> &digits, int m,
+                                      I n) {
+    const auto first = find_if(digits.begin(), digits.end(),
+                               [](uint8_t digit) { return digit != 0; });
+    if (first == digits.end())
+        return "0";
+    const auto last =
+        find_if(digits.rbegin(), digits.rend(), [](uint8_t digit) {
+            return digit != 0;
+        }).base();
+    string result;
+    result.reserve(static_cast<size_t>(last - first) + 1);
+    if (phase_at(n) != 0) {
+        for (auto i = last; i != first;)
+            result.push_back(static_cast<char>('0' + *--i));
+    } else {
+        for (auto i = first; i != last; ++i)
+            result.push_back(static_cast<char>('0' + *i));
+    }
+    if ((result.back() - '0') % m != 0)
+        result.push_back('0');
+    return result;
 }
 
 // Small rectangular children allow a four-way join at odd square sizes.
@@ -629,7 +656,7 @@ static string dense_wave(const string &seed, int multiplier, I ticks,
         front_option != nullptr && string_view(front_option) == "1";
     u64 front_table_bytes = 0;
     dense::MacroWork macro;
-    optional<string> powered;
+    optional<dense::RawDigits> powered;
     const char *macro_option = std::getenv("NUMBER_COMPILER_REV10_MACRO");
     const char *cartier_option = std::getenv("NUMBER_COMPILER_REV10_CARTIER");
     if (!enable_front && macro_option != nullptr &&
@@ -643,23 +670,25 @@ static string dense_wave(const string &seed, int multiplier, I ticks,
         if (promising && cartier_option != nullptr &&
             string_view(cartier_option) == "1") {
             REV10_DISPATCH_EVENT(2);
-            powered = multiplier == 2
-                          ? dense::try_cartier_wave<2>(seed, physical_ticks,
-                                                       st.word_updates, macro,
-                                                       promising)
-                          : dense::try_cartier_wave<5>(seed, physical_ticks,
-                                                       st.word_updates, macro,
-                                                       promising);
+            powered =
+                multiplier == 2
+                    ? dense::try_cartier_wave_numeric<2>(seed, physical_ticks,
+                                                         st.word_updates, macro,
+                                                         promising)
+                    : dense::try_cartier_wave_numeric<5>(seed, physical_ticks,
+                                                         st.word_updates, macro,
+                                                         promising);
         }
         if (promising && !powered) {
             REV10_DISPATCH_EVENT(3);
-            powered = multiplier == 2
-                          ? dense::try_macro_wave<2>(seed, physical_ticks,
-                                                     st.word_updates, macro,
-                                                     promising)
-                          : dense::try_macro_wave<5>(seed, physical_ticks,
-                                                     st.word_updates, macro,
-                                                     promising);
+            powered =
+                multiplier == 2
+                    ? dense::try_macro_wave_numeric<2>(seed, physical_ticks,
+                                                       st.word_updates, macro,
+                                                       promising)
+                    : dense::try_macro_wave_numeric<5>(seed, physical_ticks,
+                                                       st.word_updates, macro,
+                                                       promising);
         }
     }
 #ifdef NUMBER_COMPILER_REV10_DISPATCH_TEST
@@ -687,49 +716,99 @@ static string dense_wave(const string &seed, int multiplier, I ticks,
     st.cartier_digits = macro.cartier_digits;
     st.cartier_port_builds = macro.cartier_port_builds;
     st.cartier_band_words = macro.cartier_band_words;
-    string raw = powered ? std::move(*powered)
-                 : multiplier == 2
-                     ? dense::four_tick_wave<2>(
-                           seed, physical_ticks, st.word_updates,
-                           st.front_columns, st.front_probes, st.train_columns,
-                           st.train_words_skipped, st.train_ready_lookups,
-                           front_table_bytes, st.setup_ms, enable_front)
-                     : dense::four_tick_wave<5>(
-                           seed, physical_ticks, st.word_updates,
-                           st.front_columns, st.front_probes, st.train_columns,
-                           st.train_words_skipped, st.train_ready_lookups,
-                           front_table_bytes, st.setup_ms, enable_front);
+    dense::RawDigits raw;
+    u64 peak_digit_bytes = 0;
+#ifdef NUMBER_COMPILER_REV10_DISPATCH_TEST
+    dispatch_test_text_decodes = 0;
+    dispatch_test_fringe_buffers = 0;
+    dispatch_test_final_encodes = 0;
+#endif
+    if (powered) {
+        raw = std::move(*powered);
+    } else {
+        const string fallback =
+            multiplier == 2
+                ? dense::four_tick_wave<2>(
+                      seed, physical_ticks, st.word_updates, st.front_columns,
+                      st.front_probes, st.train_columns, st.train_words_skipped,
+                      st.train_ready_lookups, front_table_bytes, st.setup_ms,
+                      enable_front)
+                : dense::four_tick_wave<5>(
+                      seed, physical_ticks, st.word_updates, st.front_columns,
+                      st.front_probes, st.train_columns, st.train_words_skipped,
+                      st.train_ready_lookups, front_table_bytes, st.setup_ms,
+                      enable_front);
+        raw.reserve(fallback.size());
+        for (char digit : fallback)
+            raw.push_back(static_cast<uint8_t>(digit - '0'));
+        peak_digit_bytes =
+            static_cast<u64>(fallback.capacity()) + raw.capacity();
+#ifdef NUMBER_COMPILER_REV10_DISPATCH_TEST
+        dispatch_test_text_decodes = fallback.size();
+#endif
+    }
     reverse(raw.begin(), raw.end());
-    raw.resize(seed.size() + physical_ticks, '0');
+    const auto prior_capacity = raw.capacity();
+    raw.reserve(seed.size() + physical_ticks);
+    if (raw.capacity() != prior_capacity)
+        peak_digit_bytes =
+            max(peak_digit_bytes,
+                static_cast<u64>(prior_capacity) + raw.capacity());
+    raw.resize(seed.size() + physical_ticks, 0);
+    peak_digit_bytes = max(peak_digit_bytes, static_cast<u64>(raw.capacity()));
     const int base = 10 / multiplier;
     if ((ticks % 4) >= 2) {
-        string next(raw.size(), '0');
+        dense::RawDigits next(raw.size(), 0);
+        peak_digit_bytes =
+            max(peak_digit_bytes,
+                static_cast<u64>(raw.capacity()) + next.capacity());
+#ifdef NUMBER_COMPILER_REV10_DISPATCH_TEST
+        ++dispatch_test_fringe_buffers;
+#endif
+        int previous = 0;
         for (size_t i = 0; i < raw.size(); ++i) {
-            const int a = i >= 2 ? raw[i - 2] - '0' : 0;
-            const int d = i >= 1 ? raw[i - 1] - '0' : 0;
-            const int c = raw[i] - '0';
-            next[i] = static_cast<char>(
-                '0' + relative_cell(multiplier, base, a, d, c));
+            const int a = i >= 2 ? raw[i - 2] : 0;
+            const int d = i >= 1 ? raw[i - 1] : 0;
+            const int c = raw[i];
+            const int value = relative_cell(multiplier, base, a, d, c);
+            next[i] = static_cast<uint8_t>((ticks % 2) != 0
+                                               ? (multiplier * (value % base)) +
+                                                     (previous / base)
+                                               : value);
+            previous = value;
         }
         st.fringe_gates += static_cast<u64>(raw.size()) * 2;
+        if ((ticks % 2) != 0)
+            st.fringe_gates += static_cast<u64>(raw.size());
         raw.swap(next);
-    }
-    if ((ticks % 2) != 0) {
-        string next(raw.size(), '0');
+    } else if ((ticks % 2) != 0) {
+        dense::RawDigits next(raw.size(), 0);
+        peak_digit_bytes =
+            max(peak_digit_bytes,
+                static_cast<u64>(raw.capacity()) + next.capacity());
+#ifdef NUMBER_COMPILER_REV10_DISPATCH_TEST
+        ++dispatch_test_fringe_buffers;
+#endif
         for (size_t i = 0; i < raw.size(); ++i) {
-            const int digit = raw[i] - '0';
-            const int previous = i >= 1 ? raw[i - 1] - '0' : 0;
-            next[i] = static_cast<char>('0' + (multiplier * (digit % base)) +
-                                        (previous / base));
+            const int digit = raw[i];
+            const int previous = i >= 1 ? raw[i - 1] : 0;
+            next[i] = static_cast<uint8_t>((multiplier * (digit % base)) +
+                                           (previous / base));
         }
         st.fringe_gates += static_cast<u64>(raw.size());
         raw.swap(next);
     }
+#ifdef NUMBER_COMPILER_REV10_DISPATCH_TEST
+    dispatch_test_final_encodes = 1;
+#endif
+    auto result = physical_readout_digits(raw, multiplier, ticks);
+    peak_digit_bytes = max(peak_digit_bytes, static_cast<u64>(raw.capacity()) +
+                                                 result.capacity());
     st.table_bytes = (static_cast<u64>(((physical_ticks / 4) + 63) / 64) *
                       sizeof(dense::State)) +
-                     front_table_bytes + macro.bytes;
+                     front_table_bytes + macro.bytes + peak_digit_bytes;
     st.eval_ms = max(0.0, ms(begin, Clock::now()) - st.setup_ms);
-    return physical_readout(std::move(raw), multiplier, ticks);
+    return result;
 }
 
 static string diagonal(string seed, int m, I n, int side, Stats &st) {

@@ -109,6 +109,21 @@ def test_installed_macro_route_matches_physical_and_portable(
         assert work
 
 
+@pytest.mark.parametrize("family,multiplier", (("2rev10", 2), ("5rev10", 5)))
+@pytest.mark.parametrize("remainder", (1, 2, 3))
+def test_installed_macro_fringe_remainders(
+    family: str, multiplier: int, remainder: int
+) -> None:
+    python = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
+    if python is None:
+        pytest.skip("requires installed native reverse wheel")
+    ticks = 1024 + remainder
+    packet, _ = _installed_cli(
+        python, family, 73, ticks, dense=True, portable=True, macro=True
+    )
+    assert packet["value"] == _literal(73, multiplier, ticks)
+
+
 @pytest.mark.parametrize("center", ("7", "8"))
 @pytest.mark.parametrize("family,multiplier", (("2rev10", 2), ("5rev10", 5)))
 def test_installed_cartier_exact_seam_and_receipt(

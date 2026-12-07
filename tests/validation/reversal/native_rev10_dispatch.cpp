@@ -10,6 +10,9 @@
 
 namespace rev10 {
 extern bool dispatch_test_bad_coverage;
+extern std::uint64_t dispatch_test_committed, dispatch_test_resumed;
+extern std::uint64_t dispatch_test_text_decodes, dispatch_test_fringe_buffers,
+    dispatch_test_final_encodes;
 std::array<int, 4> events{};
 void dispatch_test_event(int event) {
     ++events[static_cast<std::size_t>(event)];
@@ -66,17 +69,32 @@ int main() {
     // committed 256-tick band and checks the physical successor and trim.
     setenv("NUMBER_COMPILER_REV10_CARTIER", "0", 1);
     for (int multiplier : {2, 5}) {
-        for (const std::string seed : {"73", "1001"}) {
-            rev10::dense::macro_refuse_after_bands = 64;
-            const auto resumed =
-                rev10::nth(seed, multiplier, 1024, "diagonal", 3);
-            rev10::dense::macro_refuse_after_bands.reset();
-            if (resumed.digits != literal(seed, multiplier, 1024) ||
-                resumed.stats.macro_refusals != 1 ||
-                resumed.stats.macro_bands != 4 || resumed.stats.tiles != 0 ||
-                resumed.stats.macro_leaves == 0)
-                throw std::runtime_error(
-                    "forced committed-band continuation failed");
+        for (int remainder = 0; remainder < 4; ++remainder) {
+            const int ticks = 1024 + remainder;
+            for (std::size_t completed : {0, 64, 128, 192}) {
+                rev10::dense::macro_refuse_after_bands = completed;
+                const auto resumed =
+                    rev10::nth("1001", multiplier, ticks, "diagonal", 3);
+                rev10::dense::macro_refuse_after_bands.reset();
+                if (resumed.digits != literal("1001", multiplier, ticks) ||
+                    resumed.stats.macro_refusals != 1 ||
+                    resumed.stats.tiles != 0 ||
+                    (completed > 0 && resumed.stats.macro_bands != 4) ||
+                    (completed > 0 &&
+                     rev10::dispatch_test_committed != completed) ||
+                    (completed > 0 &&
+                     rev10::dispatch_test_resumed != 256 - completed) ||
+                    (completed > 0 && rev10::dispatch_test_text_decodes != 0) ||
+                    (completed == 0 &&
+                     rev10::dispatch_test_text_decodes == 0) ||
+                    rev10::dispatch_test_fringe_buffers !=
+                        (remainder == 0 ? 0 : 1) ||
+                    rev10::dispatch_test_final_encodes != 1 ||
+                    resumed.stats.fringe_gates !=
+                        static_cast<std::uint64_t>((4 + ticks) * remainder))
+                    throw std::runtime_error(
+                        "numeric fringe continuation failed");
+            }
         }
     }
     setenv("NUMBER_COMPILER_REV10_CARTIER", "1", 1);
