@@ -70,7 +70,7 @@ session Comma_CRT_Entry_Mux in "comma_crt_entry_mux" = Comma_CRT_Future_All_Head
   sessions Comma_CRT_MDD_Mux
   theories Comma_CRT_Entry_Mux
 
-session Comma_CRT_Physical_Entry_Mux in "comma_crt_physical_entry_mux" = Comma_CRT_Physical_Upper_Heads +
+session Comma_CRT_Physical_Entry_Mux in "comma_crt_physical_entry_mux" = Comma_CRT_Future_Head_Zero_Two_Three +
   options [document = false, quick_and_dirty = false]
   sessions Comma_CRT_Entry_Mux
   theories Comma_CRT_Physical_Entry_Mux
@@ -99,7 +99,11 @@ session Comma_CRT_Physical_Lower_Heads in "comma_crt_physical_lower_heads" = Com
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Physical_Lower_Heads
 
-session Comma_CRT_Physical_Final_Head_Receivers in "comma_crt_physical_final_head_receivers" = Comma_CRT_Physical_Lower_Heads +
+session Comma_CRT_Physical_Final_Head_Receivers_Low in "comma_crt_physical_final_head_receivers_low" = Comma_CRT_Physical_Lower_Heads +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Physical_Final_Head_Receivers_Low
+
+session Comma_CRT_Physical_Final_Head_Receivers in "comma_crt_physical_final_head_receivers" = Comma_CRT_Physical_Final_Head_Receivers_Low +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Physical_Final_Head_Receivers
 
@@ -107,9 +111,13 @@ session Comma_CRT_Physical_All_Heads in "comma_crt_physical_all_heads" = Comma_C
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Physical_All_Heads
 
+session Comma_CRT_Head_Reader in "comma_crt_head_reader" = Comma_CRT_Future_All_Heads +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Head_Reader
+
 session Comma_CRT_Source_Head_Projection in "comma_crt_source_head_projection" = Comma_CRT_Physical_All_Heads +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Future_Class_Receiver
+  sessions Comma_Future_Class_Receiver Comma_CRT_Head_Reader
   theories Comma_CRT_Source_Head_Projection
 
 session Comma_Future_Termination_Bridge in "comma_future_termination_bridge" = Comma_Future_Class_Transport +
@@ -215,17 +223,21 @@ session Comma_CRT_Source_Output_Transport in "comma_crt_source_output_transport"
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Source_Output_Transport
 
+session Comma_CRT_Full_Head_Compiler in "comma_crt_full_head_compiler" = Comma_CRT_Guarded_Row_Binding +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Future_All_Heads
+  theories Comma_CRT_Full_Head_Compiler
+
 session Comma_CRT_N3_Alias_Guard in "comma_crt_n3_alias_guard" = Comma_CRT_N3_Guarded_Row +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_CRT_Source_Output_Transport Comma_CRT_Guarded_Row_Binding
+  sessions Comma_CRT_Source_Output_Transport Comma_CRT_Full_Head_Compiler
   theories Comma_CRT_N3_Alias_Guard
 
-session Comma_CRT_Complete_Source_Outputs in "comma_crt_complete_source_outputs" = Comma_CRT_Future_Head_Zero_Two_Three +
+session Comma_CRT_Complete_Source_Outputs in "comma_crt_complete_source_outputs" = Comma_CRT_Source_Output_Transport +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_CRT_Source_Output_Transport
   theories Comma_CRT_Complete_Source_Outputs
 
-session Comma_CRT_Class_Readers in "comma_crt_class_readers" = Comma_CRT_Source_Head_Projection +
+session Comma_CRT_Class_Readers in "comma_crt_class_readers" = Comma_CRT_Head_Reader +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Class_Readers
 
@@ -241,9 +253,44 @@ session Comma_Future_Indexed_Graph in "comma_future_indexed_graph" = Comma_CRT_I
   sessions Comma_Future_Graph_Assembly
   theories Comma_Future_Indexed_Graph
 
+session Comma_CRT_Guarded_Head_Issuer in "comma_crt_guarded_head_issuer" = Comma_CRT_Complete_Source_Outputs +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_CRT_Class_Readers Comma_CRT_Indexed_Future_Payloads
+    Comma_CRT_Full_Head_Compiler Comma_CRT_Ordered_Future_Ports
+  theories Comma_CRT_Guarded_Head_Issuer
+
+session Comma_CRT_Z8_Guarded_Lane in "comma_crt_z8_guarded_lane" = Comma_CRT_Guarded_Head_Issuer +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Z8_Guarded_Lane
+
+session Comma_CRT_Z8_Guarded_Lane1 in "comma_crt_z8_guarded_lane1" = Comma_CRT_Z8_Guarded_Lane +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Z8_Guarded_Lane1
+
+session Comma_CRT_Z8_Guarded_Lane2 in "comma_crt_z8_guarded_lane2" = Comma_CRT_Z8_Guarded_Lane1 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Z8_Guarded_Lane2
+
+session Comma_CRT_Z8_Guarded_Lane3 in "comma_crt_z8_guarded_lane3" = Comma_CRT_Z8_Guarded_Lane2 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Z8_Guarded_Lane3
+
+session Comma_CRT_Z8_Guarded_Join in "comma_crt_z8_guarded_join" = Comma_CRT_Z8_Guarded_Lane3 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Z8_Guarded_Join
+
+session Comma_CRT_Z8_Output_Transport in "comma_crt_z8_output_transport" = Comma_CRT_Z8_Guarded_Join +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Z8_Output_Transport
+
+session Comma_CRT_Z8_Authority_Bridge in "comma_crt_z8_authority_bridge" = Comma_CRT_Z8_Output_Transport +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Z8_Authority_Bridge
+
 session Comma_CRT_N7_Full_Head in "comma_crt_n7_full_head" = Comma_CRT_Complete_Source_Outputs +
   options [document = false, quick_and_dirty = false]
   sessions Comma_CRT_Class_Readers Comma_CRT_Indexed_Future_Payloads Comma_CRT_N3_Alias_Guard
+    Comma_CRT_Guarded_Head_Issuer
   theories Comma_CRT_N7_Full_Head
 
 session Comma_CRT_Z7_Full_Head in "comma_crt_z7_full_head" = Comma_CRT_N7_Full_Head +

@@ -3,6 +3,7 @@ theory Comma_CRT_N7_Full_Head
     Comma_CRT_Class_Readers.Comma_CRT_Class_Readers
     Comma_CRT_Indexed_Future_Payloads.Comma_CRT_Indexed_Future_Payloads
     Comma_CRT_N3_Alias_Guard.Comma_CRT_N3_Alias_Guard
+    Comma_CRT_Guarded_Head_Issuer.Comma_CRT_Guarded_Head_Issuer
 begin
 
 text \<open>The full head uses the registered source outputs, one class payload

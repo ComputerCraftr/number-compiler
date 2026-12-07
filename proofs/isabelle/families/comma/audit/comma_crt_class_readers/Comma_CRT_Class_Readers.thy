@@ -1,5 +1,5 @@
 theory Comma_CRT_Class_Readers
-  imports Comma_CRT_Source_Head_Projection.Comma_CRT_Source_Head_Projection
+  imports Comma_CRT_Head_Reader.Comma_CRT_Head_Reader
 begin
 
 text \<open>

@@ -1,6 +1,7 @@
 theory Comma_CRT_Source_Head_Projection
   imports Comma_CRT_Physical_All_Heads.Comma_CRT_Physical_All_Heads
     Comma_Future_Class_Receiver.Comma_Future_Class_Receiver
+    Comma_CRT_Head_Reader.Comma_CRT_Head_Reader
 begin
 
 text \<open>
@@ -8,17 +9,6 @@ A boundary head has one checked typed control reader. Its summary output
 is derived from that reader and the chosen decade summary. A class row
 must still authenticate its complete output and ordered successor slots.
 \<close>
-
-definition comma_crt_registered_head_reader ::
-  "((comma_boundary_kind \<times> nat) \<times> (comma_summary_clock \<Rightarrow> 'a option)) list
-    \<Rightarrow> comma_boundary_kind \<Rightarrow> nat \<Rightarrow> comma_summary_clock \<Rightarrow> 'a option" where
-  "comma_crt_registered_head_reader rows kind digit clock =
-    (case map_of rows (kind,digit) of None \<Rightarrow> None | Some read \<Rightarrow> read clock)"
-
-lemma comma_crt_registered_head_reader_on_row:
-  assumes "map_of rows (kind,digit) = Some read"
-  shows "comma_crt_registered_head_reader rows kind digit c = read c"
-  using assms by (simp add: comma_crt_registered_head_reader_def)
 
 type_synonym comma_crt_head_controls =
   "((comma_boundary_kind \<times> nat) \<times> (comma_summary_clock \<Rightarrow> comma_summary_control option)) list"

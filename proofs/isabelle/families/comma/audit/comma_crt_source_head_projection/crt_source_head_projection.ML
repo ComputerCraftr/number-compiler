@@ -6,7 +6,7 @@ struct
   structure Head = Comma_CRT_Boundary_Head_Adapter
   structure Source = Comma_CRT_Source_Partition
 
-  fun kind_term Source.North = @{term Comma_N} | kind_term Source.Zero = @{term Comma_Z}
+  val kind_term = Comma_CRT_Head_Reader.kind_term
 
   fun issue lthy =
     let

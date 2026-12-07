@@ -5,7 +5,7 @@ struct
   open Comma_CRT_Proposals
   structure Head = Comma_CRT_Boundary_Head_Adapter
   structure Source = Comma_CRT_Source_Partition
-  structure Physical = Comma_CRT_Source_Head_Projection
+  structure Head_Reader = Comma_CRT_Head_Reader
 
   type head = {side: Source.boundary_side, digit: int, root: int, lookup: thm}
   type readers = {graph: node Inttab.table, read: term, heads: head list}
@@ -58,7 +58,7 @@ struct
       val qualified = map (fn (head,declaration) =>
         (head,selector graph (head,declaration))) (heads ~~ declarations)
       fun term ({side,digit,...}: Head.head,root) =
-        HOLogic.mk_prod (HOLogic.mk_prod (Physical.kind_term side,nat digit),
+        HOLogic.mk_prod (HOLogic.mk_prod (Head_Reader.kind_term side,nat digit),
           Thm.term_of (#read (get graph root)))
       val row_type = (case @{typ comma_crt_head_classes} of
         Type (@{type_name list},[element]) => element
@@ -84,7 +84,7 @@ struct
             in SOLVED' (simp_tac exact) 1 end)
       fun checked ({side,digit,...}: Head.head,root) =
         let
-          val head_term = Physical.kind_term side
+          val head_term = Head_Reader.kind_term side
           val d = nat digit
           val selected = Thm.term_of (#read (get graph root))
           val bound = membership (HOLogic.mk_prod (head_term,d)) (some $ selected)
