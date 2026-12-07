@@ -9,7 +9,7 @@ import pytest
 from number_compiler import NumberCompiler, Xor2Rev8TermQuery, Xor3Rev8TermQuery
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.carry.octal_spatial_action import OctalSpatialAction
-from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.resources.ledger import OwnedMemo, ResourceLedger
 from number_compiler.sequences.xor_rev8.spatial_rows import (
     SpatialOctalWord,
     advance_spatial_word,
@@ -209,6 +209,79 @@ def test_physical_action_eviction_and_stale_source() -> None:
         arena.rollback_unpublished_suffix(boundary)
         with pytest.raises(RuntimeError, match="lost its source binding"):
             advance_spatial_word(arena, action, roots[0], scratch)
+    finally:
+        action.dispose()
+        arena.dispose()
+    assert ledger.nodes == ledger.entries == 0
+
+
+@pytest.mark.parametrize("after_deletion", (False, True))
+def test_physical_action_eviction_recovers_after_store_failure(
+    after_deletion: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ledger = ResourceLedger()
+    scratch = ledger.register("octal-physical-fault-scratch", "temporary_work")
+    arena = LedgerSLPArena(ledger, "octal-physical-fault", "test")
+    action = OctalSpatialAction(arena, 3)
+    roots = [
+        arena.word(tuple(map(int, text[::-1]))) for text in ("1060", "1270", "1370")
+    ]
+    original = OwnedMemo.__delitem__
+
+    def broken_delete(self: OwnedMemo[object, object], key: object) -> None:
+        if after_deletion:
+            original(self, key)
+        raise RuntimeError("injected deletion failure")
+
+    try:
+        for root in roots[:2]:
+            advance_spatial_word(arena, action, root, scratch)
+        with monkeypatch.context() as fault:
+            fault.setattr(OwnedMemo, "__delitem__", broken_delete)
+            with pytest.raises(RuntimeError, match="injected deletion failure"):
+                advance_spatial_word(arena, action, roots[2], scratch)
+        result = advance_spatial_word(arena, action, roots[2], scratch)
+        assert "".join(map(str, arena.materialize(result)))[::-1] == format(
+            xor_oct_step(int("1370", 8), 3), "o"
+        )
+        assert advance_spatial_word(arena, action, roots[2], scratch) == result
+    finally:
+        action.dispose()
+        arena.dispose()
+    assert ledger.nodes == ledger.entries == 0
+
+
+@pytest.mark.parametrize("after_publication", (False, True))
+def test_physical_action_publication_recovers_after_store_failure(
+    after_publication: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ledger = ResourceLedger()
+    scratch = ledger.register("octal-physical-publish-scratch", "temporary_work")
+    arena = LedgerSLPArena(ledger, "octal-physical-publish", "test")
+    action = OctalSpatialAction(arena, 3)
+    root = arena.word(tuple(map(int, "1060"[::-1])))
+    original = OwnedMemo.__setitem__
+
+    def broken_publication(
+        self: OwnedMemo[object, object], key: object, value: object
+    ) -> None:
+        if not isinstance(key, tuple) or len(key) != 1:
+            original(self, key, value)
+            return
+        if after_publication:
+            original(self, key, value)
+        raise RuntimeError("injected publication failure")
+
+    try:
+        with monkeypatch.context() as fault:
+            fault.setattr(OwnedMemo, "__setitem__", broken_publication)
+            with pytest.raises(RuntimeError, match="injected publication failure"):
+                advance_spatial_word(arena, action, root, scratch)
+        result = advance_spatial_word(arena, action, root, scratch)
+        assert "".join(map(str, arena.materialize(result)))[::-1] == format(
+            xor_oct_step(int("1060", 8), 3), "o"
+        )
+        assert advance_spatial_word(arena, action, root, scratch) == result
     finally:
         action.dispose()
         arena.dispose()

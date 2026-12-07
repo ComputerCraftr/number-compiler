@@ -36,7 +36,7 @@ def advance_spatial_word(
     """Advance one actual row, including high carry and physical normalization."""
     if action.arena is not arena:
         raise ValueError("octal row action belongs to another arena")
-    cached = action._physical_successor(root)
+    cached = action.physical_successor(root)
     if cached is not None:
         return cached
     node = arena.nodes[root]
@@ -65,7 +65,7 @@ def advance_spatial_word(
         result = arena.terminal(0)
     else:
         result = keep_low_columns(arena, output.root, output.extent, scratch)
-    action._remember_physical_successor(root, result, output)
+    action.remember_physical_successor(root, result, output)
     return result
 
 

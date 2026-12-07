@@ -108,8 +108,8 @@ class OctalSpatialAction:
         if type(root) is not int or not 0 <= root < len(self.arena.nodes):
             raise ValueError("invalid paired source root")
 
-    def _physical_successor(self, root: int) -> int | None:
-        """Return an already issued physical row before opening its paired SLP."""
+    def physical_successor(self, root: int) -> int | None:
+        """Return a physical row already issued by this source action owner."""
         self._check_source(root)
         receipt = self._memo.get((root,))
         if isinstance(receipt, _PhysicalReceipt) and receipt.source == root:
@@ -117,7 +117,7 @@ class OctalSpatialAction:
             return receipt.successor
         return None
 
-    def _remember_physical_successor(
+    def remember_physical_successor(
         self, root: int, successor: int, untrimmed: OctalBlockResult
     ) -> None:
         """Retain two complete source-to-successor actions in the existing memo."""
@@ -134,10 +134,17 @@ class OctalSpatialAction:
         key = (root,)
         if key not in self._physical_keys:
             if len(self._physical_keys) == 2:
-                del self._memo[self._physical_keys[0]]
-                self._physical_keys = self._physical_keys[1:]
-            self._memo[key] = _PhysicalReceipt(root, successor, untrimmed)
-            self._physical_keys = (*self._physical_keys, key)
+                oldest = self._physical_keys[0]
+                try:
+                    del self._memo[oldest]
+                finally:
+                    if oldest not in self._memo:
+                        self._physical_keys = self._physical_keys[1:]
+            try:
+                self._memo[key] = _PhysicalReceipt(root, successor, untrimmed)
+            finally:
+                if key in self._memo:
+                    self._physical_keys = (*self._physical_keys, key)
 
     def _carry(self, state: int) -> tuple[int, ...]:
         return divmod(state, 3) if self.multiplier == 93 else (state,)
@@ -285,8 +292,7 @@ class OctalSpatialAction:
             while tasks:
                 node_id, ready = tasks.pop()
                 reservation.release(nodes=1)
-                key = node_id
-                if key in self._memo:
+                if node_id in self._memo:
                     self.ledger.bump(_SUMMARY_HITS)
                     continue
                 node = self.arena.nodes[node_id]
@@ -298,7 +304,7 @@ class OctalSpatialAction:
                     summary = self._constant_run(
                         self.arena.nodes[node.child].symbol, node.count
                     )
-                    self._memo[key] = summary
+                    self._memo[node_id] = summary
                     self.ledger.bump(_SUMMARY_BUILDS)
                     continue
                 if not ready and node.kind in ("CONCAT", "REPEAT"):
@@ -320,7 +326,7 @@ class OctalSpatialAction:
                     )
                 else:
                     raise ValueError("unknown paired SLP node kind")
-                self._memo[key] = summary
+                self._memo[node_id] = summary
                 self.ledger.bump(_SUMMARY_BUILDS)
         return cast(_Summary, self._memo[root])[state]
 
