@@ -188,8 +188,9 @@ PyObject *spatial_ordered_tile(PyObject * /*unused*/, PyObject *args) {
     }
     std::array<unsigned, 20> digits{};
     for (int i = 0; i < length; ++i) {
-        digits[i] = static_cast<unsigned char>(source[i]);
-        if (digits[i] > 9) {
+        digits[static_cast<std::size_t>(i)] =
+            static_cast<unsigned char>(source[i]);
+        if (digits[static_cast<std::size_t>(i)] > 9) {
             PyErr_SetString(PyExc_ValueError, "invalid decimal spatial inlet");
             return nullptr;
         }
@@ -201,18 +202,19 @@ PyObject *spatial_ordered_tile(PyObject * /*unused*/, PyObject *args) {
     for (int tick = 0; tick < span; ++tick) {
         unsigned carry = 0;
         for (int i = 0; i < length; ++i) {
-            const unsigned v = 5 * digits[i] + carry;
-            digits[i] = v % 10;
+            const unsigned v = 5 * digits[static_cast<std::size_t>(i)] + carry;
+            digits[static_cast<std::size_t>(i)] = v % 10;
             carry = v / 10;
         }
         std::array<char, 48> packed{};
         for (int i = 0; i < width; ++i) {
-            packed[3 * i] = static_cast<char>(digits[below + i]);
+            packed[static_cast<std::size_t>(3 * i)] =
+                static_cast<char>(digits[static_cast<std::size_t>(below + i)]);
         }
         std::uint64_t a = 1, b = 0, c = 0, d = 1;
         int i = width - 1;
         if (width & 1) {
-            a = digits[below + i] + 1;
+            a = digits[static_cast<std::size_t>(below + i)] + 1;
             b = c = 1;
             d = 0;
             --i;
@@ -220,7 +222,8 @@ PyObject *spatial_ordered_tile(PyObject * /*unused*/, PyObject *args) {
         for (; i >= 1; i -= 2) {
             append_word(
                 a, b, c, d,
-                alphabet[10 * digits[below + i] + digits[below + i - 1]]);
+                alphabet[10 * digits[static_cast<std::size_t>(below + i)] +
+                         digits[static_cast<std::size_t>(below + i - 1)]]);
         }
         PyObject *row = Py_BuildValue("(y#(KKKK))", packed.data(),
                                       static_cast<Py_ssize_t>(3 * width),
@@ -576,15 +579,16 @@ PyObject *settled_mod25_period(PyObject * /*unused*/, PyObject *args) {
         PyErr_SetString(PyExc_ValueError, "invalid settled temporal tile");
         return nullptr;
     }
-    std::array<std::uint64_t, 19> places{};
-    places[0] = 1;
-    std::uint64_t five = 1;
+    std::array<std::uint64_t, 19> local_places{};
+    local_places[0] = 1;
+    std::uint64_t five_power = 1;
     for (unsigned i = 1; i <= cut; ++i) {
-        places[i] = 10 * places[i - 1];
-        five *= 5;
+        local_places[i] = 10 * local_places[i - 1];
+        five_power *= 5;
     }
-    const auto radix = places[cut];
-    if (residue >= radix || residue % five != 0 || (residue / five) % 4 != 1) {
+    const auto radix = local_places[cut];
+    if (residue >= radix || residue % five_power != 0 ||
+        (residue / five_power) % 4 != 1) {
         PyErr_SetString(PyExc_ValueError, "unsettled temporal residue");
         return nullptr;
     }
@@ -598,25 +602,25 @@ PyObject *settled_mod25_period(PyObject * /*unused*/, PyObject *args) {
             prefix = full;
             prefix_jet = jet;
         }
-        const int sign = residue / places[cut - 1] < 5 ? 1 : -1;
+        const int sign = residue / local_places[cut - 1] < 5 ? 1 : -1;
         const int a = static_cast<int>(full[0]), c = static_cast<int>(full[2]);
         const int weight = sign * determinant;
         jet = {residue5(jet[0] - weight * a * c),
                residue5(jet[1] + weight * a * a),
                residue5(jet[2] - weight * c * c)};
-        auto value = residue / places[cut - width];
+        auto value = residue / local_places[cut - width];
         auto remaining = width;
         if (remaining % 2) {
             const auto digit =
-                static_cast<unsigned>(value / places[remaining - 1]);
-            value %= places[remaining - 1];
+                static_cast<unsigned>(value / local_places[remaining - 1]);
+            value %= local_places[remaining - 1];
             full = temporal_join(full, {digit + 1, 1, 1, 0});
             --remaining;
         }
         while (remaining) {
             remaining -= 2;
-            const auto word = alphabet[value / places[remaining]];
-            value %= places[remaining];
+            const auto word = alphabet[value / local_places[remaining]];
+            value %= local_places[remaining];
             full = temporal_join(full, {word.a, word.b, word.c, word.d});
         }
         if (width % 2 != 0U) {
