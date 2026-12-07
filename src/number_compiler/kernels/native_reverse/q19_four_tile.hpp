@@ -84,8 +84,8 @@ struct Work {
 inline Field pack(std::size_t width, std::span<const std::uint32_t> half,
                   int center, Work &work) {
     Field field(width);
-    for (std::size_t i = 0; i < half.size(); ++i) {
-        field.put(i, half[i]);
+    for (std::size_t index = 0; index < half.size(); ++index) {
+        field.put(index, half[index]);
     }
     if (center >= 0) {
         field.put(half.size(), unsigned(2 * center));
@@ -104,8 +104,8 @@ template <typename Read> inline int issue_clock(Read read, Work &work) {
         ++work.edge_clocks;
         return 5;
     }
-    for (std::size_t i = 1; i < prefix.size(); ++i) {
-        prefix[i] = read(i);
+    for (std::size_t index = 1; index < prefix.size(); ++index) {
+        prefix[index] = read(index);
     }
     return guarded_clock::four(prefix);
 }
@@ -113,8 +113,8 @@ template <typename Read> inline int issue_clock(Read read, Work &work) {
 // One stage over bitplanes. A valid output interval starts after the first
 // exact carry reset and ends before the final reset, with a birth extending
 // the latter by one. The outer boundary has a known zero carry inlet.
-inline Planes advance(Planes x, bool birth, bool outer, int &lo, int &hi) {
-    const auto [bit_zero, bit_one, bit_two, bit_three, bit_four] = x;
+inline Planes advance(Planes planes, bool birth, bool outer, int &lo, int &hi) {
+    const auto [bit_zero, bit_one, bit_two, bit_three, bit_four] = planes;
     const Word greater = bit_four | (bit_three & (bit_one | bit_two));
     const Word equal = bit_zero & ~bit_one & ~bit_two & bit_three & ~bit_four;
     const Word definite = (~equal) & ones(unsigned(hi)) & ~ones(unsigned(lo));
@@ -168,8 +168,8 @@ inline bool four(const Field &input, Field &output, Work &work,
     }
     int clock = issued_clock;
     if (clock < 0) {
-        clock =
-            issue_clock([&input](std::size_t i) { return input.get(i); }, work);
+        clock = issue_clock(
+            [&input](std::size_t index) { return input.get(index); }, work);
     }
     if (clock < 0) {
         ++work.refused;

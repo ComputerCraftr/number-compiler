@@ -34,11 +34,11 @@ inline std::size_t count(const q19_tile::Field &state) {
     return state.width / 2U;
 }
 inline std::uint32_t read(const std::vector<std::uint32_t> &state,
-                          std::size_t i) {
-    return state[i];
+                          std::size_t index) {
+    return state[index];
 }
-inline std::uint32_t read(const q19_tile::Field &state, std::size_t i) {
-    return state.get(i);
+inline std::uint32_t read(const q19_tile::Field &state, std::size_t index) {
+    return state.get(index);
 }
 inline std::vector<std::uint32_t>
 make_next(const std::vector<std::uint32_t> & /*unused*/, std::size_t pairs,
@@ -49,18 +49,19 @@ inline q19_tile::Field make_next(const q19_tile::Field & /*unused*/,
                                  std::size_t /*unused*/, std::size_t width) {
     return q19_tile::Field(width);
 }
-inline void write(std::vector<std::uint32_t> &state, std::size_t i,
+inline void write(std::vector<std::uint32_t> &state, std::size_t index,
                   std::uint32_t value) {
-    state[i] = value;
+    state[index] = value;
 }
-inline void write(q19_tile::Field &state, std::size_t i, std::uint32_t value) {
-    state.put(i, value);
+inline void write(q19_tile::Field &state, std::size_t index,
+                  std::uint32_t value) {
+    state.put(index, value);
 }
 inline void set_center(std::vector<std::uint32_t> & /*unused*/,
                        std::size_t /*unused*/, int /*unused*/) {}
-inline void set_center(q19_tile::Field &state, std::size_t i, int center) {
+inline void set_center(q19_tile::Field &state, std::size_t index, int center) {
     if (center >= 0) {
-        state.put(i, unsigned(2 * center));
+        state.put(index, unsigned(2 * center));
     }
 }
 
@@ -99,29 +100,29 @@ inline bool apply(State &state, int &center, Work &work,
     }
     const std::size_t cut = left + margin, inner = right - margin;
     std::vector<int> outer(cut), low(cut), high(cut);
-    for (std::size_t i = 0; i < cut; ++i) {
-        outer[i] = static_cast<int>(read(state, i));
+    for (std::size_t index = 0; index < cut; ++index) {
+        outer[index] = static_cast<int>(read(state, index));
     }
     unsigned clock = 0, births = 0;
     for (unsigned tick = 0; tick < 4; ++tick) {
         int forward = 0;
         int backward = tick != 0U ? 1 : static_cast<int>(read(state, cut) > 9U);
-        for (std::size_t i = 0; i < cut; ++i) {
-            low[i] = phase::digit(outer[i], forward);
-            forward = phase::carry(outer[i], forward);
+        for (std::size_t index = 0; index < cut; ++index) {
+            low[index] = phase::digit(outer[index], forward);
+            forward = phase::carry(outer[index], forward);
         }
-        for (std::size_t i = cut; i-- > 0;) {
-            high[i] = phase::digit(outer[i], backward);
-            backward = phase::carry(outer[i], backward);
+        for (std::size_t index = cut; index-- > 0;) {
+            high[index] = phase::digit(outer[index], backward);
+            backward = phase::carry(outer[index], backward);
         }
         clock |= static_cast<unsigned>(backward) << tick;
         births += static_cast<unsigned>(backward);
-        for (std::size_t i = 0; i < cut; ++i) {
-            int upper = high[i];
+        for (std::size_t index = 0; index < cut; ++index) {
+            int upper = high[index];
             if (backward != 0) {
-                upper = i != 0 ? high[i - 1] : 1;
+                upper = index != 0 ? high[index - 1] : 1;
             }
-            outer[i] = low[i] + upper;
+            outer[index] = low[index] + upper;
         }
         work.collar_cells += cut;
     }
@@ -139,9 +140,9 @@ inline bool apply(State &state, int &center, Work &work,
     const auto kept = size - (inner - 4);
     std::vector<int> middle((2 * kept) + static_cast<unsigned>(center >= 0));
     std::vector<int> middle_digits;
-    for (std::size_t i = 0; i < kept; ++i) {
-        middle[i] = middle[middle.size() - 1 - i] =
-            static_cast<int>(read(state, inner - 4 + i));
+    for (std::size_t index = 0; index < kept; ++index) {
+        middle[index] = middle[middle.size() - 1 - index] =
+            static_cast<int>(read(state, inner - 4 + index));
     }
     if (center >= 0) {
         middle[kept] = 2 * center;
@@ -154,9 +155,9 @@ inline bool apply(State &state, int &center, Work &work,
         }
         int carry = static_cast<int>(boundary > 9);
         middle_digits.resize(middle.size() - 1);
-        for (std::size_t i = 1; i < middle.size(); ++i) {
-            middle_digits[i - 1] = phase::digit(middle[i], carry);
-            carry = phase::carry(middle[i], carry);
+        for (std::size_t index = 1; index < middle.size(); ++index) {
+            middle_digits[index - 1] = phase::digit(middle[index], carry);
+            carry = phase::carry(middle[index], carry);
         }
         if (carry != static_cast<int>(boundary > 9)) {
             return false;
@@ -166,23 +167,25 @@ inline bool apply(State &state, int &center, Work &work,
             middle_digits.pop_back();
         }
         middle.resize(middle_digits.size());
-        for (std::size_t i = 0; i < middle.size(); ++i) {
-            middle[i] = middle_digits[i] + middle_digits[middle.size() - 1 - i];
+        for (std::size_t index = 0; index < middle.size(); ++index) {
+            middle[index] =
+                middle_digits[index] + middle_digits[middle.size() - 1 - index];
         }
     }
     const auto next_count = inner + (middle.size() / 2);
     auto next = make_next(state, next_count,
                           (2U * size) + unsigned(center >= 0) + births);
-    for (std::size_t i = 0; i < cut; ++i) {
-        write(next, i, static_cast<std::uint32_t>(outer[i]));
+    for (std::size_t index = 0; index < cut; ++index) {
+        write(next, index, static_cast<std::uint32_t>(outer[index]));
     }
     unsigned mask = 0;
-    for (std::size_t i = cut - births; i < cut; ++i) {
-        mask = (mask << 1U) | static_cast<unsigned>(read(state, i) != 18U);
+    for (std::size_t index = cut - births; index < cut; ++index) {
+        mask = (mask << 1U) | static_cast<unsigned>(read(state, index) != 18U);
     }
-    for (std::size_t i = cut; i < inner; ++i) {
-        mask = ((mask << 1U) | static_cast<unsigned>(read(state, i) != 18U)) &
-               ((1U << (births + 1U)) - 1U);
+    for (std::size_t index = cut; index < inner; ++index) {
+        mask =
+            ((mask << 1U) | static_cast<unsigned>(read(state, index) != 18U)) &
+            ((1U << (births + 1U)) - 1U);
         unsigned weighted = (mask & 1U) + ((mask >> 1U) & 1U);
         if (births == 2U) {
             weighted += ((mask >> 1U) & 1U) + ((mask >> 2U) & 1U);
@@ -190,10 +193,10 @@ inline bool apply(State &state, int &center, Work &work,
             weighted += (2U * ((mask >> 1U) & 1U)) +
                         (3U * ((mask >> 2U) & 1U)) + ((mask >> 3U) & 1U);
         }
-        write(next, i, 18U - ((1U << (4U - births)) * weighted));
+        write(next, index, 18U - ((1U << (4U - births)) * weighted));
     }
-    for (std::size_t i = 0; i < middle.size() / 2; ++i) {
-        write(next, inner + i, static_cast<std::uint32_t>(middle[i]));
+    for (std::size_t index = 0; index < middle.size() / 2; ++index) {
+        write(next, inner + index, static_cast<std::uint32_t>(middle[index]));
     }
     const int next_center =
         (middle.size() % 2U) != 0U ? middle_digits[middle.size() / 2] : -1;
