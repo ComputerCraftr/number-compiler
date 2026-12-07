@@ -112,16 +112,15 @@ def test_spatial_width_exit_preserves_the_next_physical_row(
 def test_wide_spatial_fallback_keeps_partial_row_and_ordered_action(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from number_compiler.sequences.antihydra import (
-        mahler_pow5_ordered_blocks as ordered,
+    from number_compiler.sequences.antihydra.mahler_cf_row_planning import (
+        geometric_rows,
     )
 
-    geometric = ordered._geometric_rows
     admissions: list[tuple[int, int, int]] = []
 
     def observe(value: int, rows: int, width: int) -> Iterator[tuple[int, int]]:
         admissions.append((value, rows, width))
-        return geometric(value, rows, width)
+        return geometric_rows(value, rows, width)
 
     monkeypatch.setattr(
         Pow5OrderedBlockSource, "_geometric_rows", staticmethod(observe)
