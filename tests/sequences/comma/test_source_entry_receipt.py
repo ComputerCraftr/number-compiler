@@ -123,3 +123,29 @@ def test_native_export_and_package_must_match(tmp_path: Path) -> None:
     package.write_bytes(_receipt().replace(b'"exponent":929', b'"exponent":928'))
     with pytest.raises(ValueError, match="differs"):
         verify_entry_native_export(tmp_path / "native", package)
+
+
+def test_live_scoped_entry_uses_checked_receipt_without_absolute_clock(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The physical Entry band is admitted independently of its absolute clock."""
+    monkeypatch.delenv("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX", raising=False)
+    with patch(
+        "number_compiler.sequences.comma.source_clock_cache._fold",
+        side_effect=AssertionError("Entry band acquired the absolute clock"),
+    ):
+        owner = RankFreeCommaTerm.from_cycle_entry(
+            0, ScaledEntryOffset(0, 0, 23), shared_cache=False
+        )
+        assert owner is not None
+        try:
+            expected = 10**929 + 3 + 2 * 460 + 31 + 41 + 51
+            assert owner.read_digit_band(0, 16) == tuple(
+                map(int, str(expected)[-16:][::-1])
+            )
+            counters = owner.ledger.counters
+            assert counters["comma_source_entry_receipt_admissions"] == 1
+            assert counters.get("comma_index_round_decodes", 0) <= 5
+            assert counters.get("comma_writer_completions", 0) == 0
+        finally:
+            owner.close()
