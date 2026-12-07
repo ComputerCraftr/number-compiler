@@ -1,3 +1,19 @@
+#ifndef NUMBER_COMPILER_NATIVE_PRIME_HEX_WINDOW_HPP
+#define NUMBER_COMPILER_NATIVE_PRIME_HEX_WINDOW_HPP
+
+#include "prime_context.hpp"
+#include <Python.h> // IWYU pragma: keep
+#include <patchlevel.h>
+#include <tupleobject.h>
+#if PY_VERSION_HEX >= 0x030e0000
+#include <refcount.h>
+#endif
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <numeric>
+
+namespace {
 // A bounded finite source window. The box acts on 15 nonzero bins; physical
 // zero counts are carried separately because zeros disappear at the next sort.
 namespace hex_window {
@@ -173,3 +189,6 @@ PyObject *packet(PyObject *, PyObject *args) {
     return Py_BuildValue("(NKK)", result, work, bits);
 }
 } // namespace hex_window
+
+} // namespace
+#endif

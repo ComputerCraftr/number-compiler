@@ -118,6 +118,7 @@ if "_prime_count" in requested:
             sources=["src/number_compiler/kernels/native_prime/balanced_count.cpp"],
             depends=[
                 "src/number_compiler/kernels/native_prime/wordram_band.hpp",
+                "src/number_compiler/kernels/native_prime/prime_context.hpp",
                 "src/number_compiler/kernels/native_prime/hex_window.hpp",
                 shared_hash,
             ],

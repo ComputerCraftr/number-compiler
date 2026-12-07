@@ -3,133 +3,30 @@
 #ifndef PY_SSIZE_T_CLEAN
 #define PY_SSIZE_T_CLEAN
 #endif
+#include <Python.h> // IWYU pragma: keep
+#include <patchlevel.h>
+#include <pycapsule.h>
+#include <tupleobject.h>
+#if PY_VERSION_HEX >= 0x030e0000
+#include <refcount.h>
+#endif
 #include "../native_common/hash_mix.hpp"
-#include <Python.h>
 #include <algorithm>
 #include <array>
-#include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
+#include <new>
 #include <numeric>
-#include <stdexcept>
-#include <unordered_map>
 #include <vector>
-#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
-#include <immintrin.h>
-#endif
-#if defined(__aarch64__) && (defined(__GNUC__) || defined(__clang__))
-#include <arm_neon.h>
-#endif
+
+#include "hex_window.hpp"
+#include "prime_context.hpp"
+#include "wordram_band.hpp"
 
 namespace {
-using U = unsigned long long;
-static_assert(sizeof(U) == 8);
-constexpr int N = 16;
-constexpr U LIMIT = 1000000000000ULL;
-using V = std::array<U, N>;
-constexpr const char *CAPSULE = "number_compiler.prime.balanced.v1";
-// The unsigned ring is intentional: all signed intermediate coefficients
-// are reduced modulo 2^64. scale*upper is checked before lifting the answer.
-enum Status { OK, WORK, STATES, STAGES, INVALID };
-struct Refusal {
-    Status status;
-};
-struct Stats {
-    U work = 0, peak = 0, builds = 0, hits = 0, products = 0, visits = 0,
-      contractions = 0, expanded = 0, inserted = 0, canceled = 0, pairs = 0,
-      triples = 0, candidates = 0, basis_slots = 0, basis_primes = 0, marks = 0,
-      pair_probes = 0, triple_probes = 0, pair_hits = 0, triple_hits = 0,
-      pair_misses = 0, triple_misses = 0, cache_writes = 0,
-      cache_replacements = 0, shared_pair_probes = 0, residual_probes = 0,
-      partial_hits = 0, cache_discards = 0;
-};
-struct Budget {
-    U work_limit, state_limit, stage_limit, live;
-    Stats s;
-    void *optional_owner = nullptr;
-    void (*reclaim)(void *, Budget &) = nullptr;
-    bool cache_blocked = false;
-    Budget(U w, U n, U t, U held)
-        : work_limit(w), state_limit(n), stage_limit(t), live(held) {
-        s.peak = held;
-    }
-    void tick(U n = 1) {
-        if (n > work_limit - s.work)
-            throw Refusal{WORK};
-        s.work += n;
-    }
-    void reserve(U n) {
-        if ((live > state_limit || n > state_limit - live) && reclaim)
-            reclaim(optional_owner, *this);
-        if (live > state_limit || n > state_limit - live)
-            throw Refusal{STATES};
-        live += n;
-        s.peak = std::max(s.peak, live);
-    }
-    void release(U n) { live -= n; }
-};
-U root2(U n) {
-    U r = static_cast<U>(std::sqrt(static_cast<long double>(n)));
-    while (r + 1 <= n / (r + 1))
-        ++r;
-    while (r && r > n / r)
-        --r;
-    return r;
-}
-bool power_le(U a, int k, U n) {
-    U p = 1;
-    for (int j = 0; j < k; ++j) {
-        if (a && p > n / a)
-            return false;
-        p *= a;
-    }
-    return p <= n;
-}
-U root(U n, int k) {
-    if (k == 1 || n <= 1)
-        return n;
-    if (k == 2)
-        return root2(n);
-    U lo = 1, hi = root2(n) + 1;
-    while (lo + 1 < hi) {
-        U m = (lo + hi) / 2;
-        if (power_le(m, k, n))
-            lo = m;
-        else
-            hi = m;
-    }
-    return lo;
-}
-struct Wheel {
-    std::array<U, 210> pref{}, back{};
-    std::array<U, 48> units{};
-    Wheel() {
-        U i = 0;
-        int last = -1;
-        for (int r = 0; r < 210; ++r) {
-            if (std::gcd(r, 210) == 1) {
-                units[i++] = r;
-                last = r;
-            }
-            pref[r] = i;
-            back[r] = r - last;
-        }
-    }
-    U rank(U x) const { return (x / 210) * 48 + pref[x % 210]; }
-    U unit(U i) const { return ((i - 1) / 48) * 210 + units[(i - 1) % 48]; }
-    U canon(U x) const {
-        U d = back[x % 210];
-        return x < d ? 0 : x - d;
-    }
-    U base(U x) const {
-        U k = rank(x);
-        return k ? k - 1 : 0;
-    }
-    static U fixed(U x) { return (x >= 2) + (x >= 3) + (x >= 5) + (x >= 7); }
-};
-const Wheel wheel;
-#include "wordram_band.hpp"
 struct Profile {
     U cap = 0;
     // Degree-major convolution is written directly into the transposed
@@ -726,7 +623,6 @@ PyObject *count(PyObject *, PyObject *args) {
         m.shared_pair_probes, m.residual_probes, m.partial_hits,
         m.cache_discards, s->terminals.rows(), int(segment));
 }
-#include "hex_window.hpp"
 // One already-authenticated physical multiplier and its current histogram.
 // The caller charges the complete row before this bounded stack-only action.
 PyObject *hex_histogram(PyObject *, PyObject *args) {

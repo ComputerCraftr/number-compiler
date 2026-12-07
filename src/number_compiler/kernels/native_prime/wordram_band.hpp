@@ -1,3 +1,25 @@
+#ifndef NUMBER_COMPILER_NATIVE_PRIME_WORDRAM_BAND_HPP
+#define NUMBER_COMPILER_NATIVE_PRIME_WORDRAM_BAND_HPP
+
+#include "prime_context.hpp"
+#include <Python.h> // IWYU pragma: keep
+#include <patchlevel.h>
+#include <tupleobject.h>
+#if PY_VERSION_HEX >= 0x030e0000
+#include <refcount.h>
+#endif
+#include <array>
+#include <cstdint>
+#include <new>
+#include <unordered_map>
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+#include <immintrin.h>
+#endif
+#if defined(__aarch64__) && (defined(__GNUC__) || defined(__clang__))
+#include <arm_neon.h>
+#endif
+
+namespace {
 // Included by balanced_count.cpp. SIMD is a terminal of the signed band action,
 // not a scheduler over physical wheel positions. All arithmetic is in Z/2^64
 // for rank packets and Z/8 for selected Hermite coefficients.
@@ -356,3 +378,6 @@ PyObject *hermite_band_packet(PyObject *, PyObject *args) {
                          budget.s.peak, transitions, layers, vector_groups,
                          isa);
 }
+
+} // namespace
+#endif
