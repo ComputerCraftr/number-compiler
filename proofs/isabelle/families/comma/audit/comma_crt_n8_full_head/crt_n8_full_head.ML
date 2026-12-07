@@ -23,6 +23,13 @@ struct
       val lanes = map at_clock @{thms comma_crt_n8_lane0_guarded_receipt
         comma_crt_n8_lane1_guarded_receipt comma_crt_n8_lane2_guarded_receipt
         comma_crt_n8_lane3_guarded_receipt}
+      fun exact_lane (mask,lane) =
+        let
+          val expected = HOLogic.mk_Trueprop (HOLogic.mk_mem
+            (clock,@{term comma_crt_box} $ Cofactor.guard [mask,7,127,2047]))
+        in (case Thm.prems_of lane of [premise] => premise aconv expected | _ => false) end
+      val _ = if forall exact_lane ([1,2,4,8] ~~ lanes) then ()
+        else error "N8 lane does not carry its exact source cofactor"
       val first = HOLogic.dest_Trueprop (Thm.concl_of (hd lanes))
       val (head,args) = Term.strip_comb first
       val output = (case (head,args) of
@@ -38,27 +45,7 @@ struct
       val property = lambda clock first
       val full = [15,7,127,2047]
       val joined = Cofactor.join ctxt full 0 ([1,2,4,8] ~~ lanes) property
-      val phase = Free ("phase",@{typ nat})
-      val physical_clock = @{term comma_summary_clock_of} $ phase
-      val joined_at = instantiate [("crt_clock",physical_clock)] joined
-      val admitted = instantiate [("p",phase)] @{thm comma_summary_clock_of_admitted}
-      val in_full = @{thm comma_crt_full_box_admitted[THEN iffD2]} OF [admitted]
-      val receipt = joined_at OF [in_full]
-      val binding = instantiate [("rows",rows),("selector",selector),("receiving",receiving),
-        ("output",output),("kind",@{term Comma_N}),("digit",nat 8),("phase",phase)]
-        @{thm comma_crt_guarded_row_binding}
-      val current_at = instantiate [("c",physical_clock)] (#lookup current)
-      val bound = binding OF [@{thm sym} OF [current_at],receipt]
-      val result = Goal.prove ctxt ["phase"] [] (Thm.concl_of bound)
-        (fn {context,...} => SOLVED' (resolve_tac context [bound]) 1)
-      val physical_q = HOLogic.mk_prod (@{term Comma_N},HOLogic.mk_prod (nat 8,phase))
-      val projection_rule = instantiate [("q",physical_q)] @{thm comma_crt_complete_source_output_projection}
-      val projection = Goal.prove ctxt ["phase"] (Thm.prems_of projection_rule)
-        (Thm.concl_of projection_rule)
-        (fn {context,prems,...} => resolve_tac context [projection_rule OF prems] 1)
-      val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt "N8 guarded source join"
-        (result :: projection :: lanes)
-      val (_,next) = Local_Theory.note ((Binding.name "comma_crt_n8_source_output_projection",[]),
-        [projection]) lthy
-    in #2 (Local_Theory.note ((Binding.name "comma_crt_n8_full_head_binding",[]),[result]) next) end
+      val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt "N8 guarded source join" (joined :: lanes)
+    in Comma_CRT_N7_Full_Head.publish_full Source.North 8 "n8"
+      rows receiving output selector current joined lthy end
 end
