@@ -259,3 +259,25 @@ def test_complete_crt_outputs_consume_all_physical_head_families(
         "Comma_Future_Rank_Data",
         "Comma_Total_Macro",
     }.isdisjoint(ancestors)
+
+
+@pytest.mark.validation
+def test_north_seven_future_binds_the_checked_source_and_class_readers(
+    repository_proof_graph: RepositoryProofGraph,
+) -> None:
+    ancestors = session_ancestors(
+        repository_proof_graph.sessions, "Comma_CRT_N7_Full_Head"
+    )
+    assert {
+        "Comma_CRT_Complete_Source_Outputs",
+        "Comma_CRT_Class_Readers",
+        "Comma_CRT_Indexed_Future_Payloads",
+        "Comma_CRT_Ordered_Future_Ports",
+    } <= ancestors
+    assert {
+        "Comma_Decade_Summary_Checked",
+        "Comma_Future_Rank_Data",
+        "Comma_Future_Structural_Check",
+        "Comma_Future_Structural_Instance",
+        "Comma_Total_Macro",
+    }.isdisjoint(ancestors)

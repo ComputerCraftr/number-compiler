@@ -70,7 +70,9 @@ struct
             | _ => error "N3 cofactor selects a class outside the authorized alias scope")
           val parsed = Comma_CRT_Future_Class_Graph_Verifier.parse_row key (nth classes key)
           val slots = @{thm comma_crt_n3_checked_slots} OF [nth checked 1]
-        in {row=parsed,label=hd checked,slots=slots}: Comma_CRT_Full_Head_Compiler.checked_row end
+        in {key= #key parsed,height= #height parsed,terminal= #terminal parsed,
+          children=Comma_CRT_Future_Class_Graph_Verifier.slots (#children parsed),
+          label=hd checked,slots=slots}: Comma_CRT_Full_Head_Compiler.checked_row end
       fun output_fact box height terminal =
         if (height,terminal) = (0,5) then guard_proof box mask output_equals checked_output
         else error "N3 guarded compiler rejected a changed output"

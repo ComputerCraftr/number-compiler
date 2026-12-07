@@ -3,10 +3,9 @@
 structure Comma_CRT_Full_Head_Compiler =
 struct
   open Comma_CRT_Proposals
-  structure Graph = Comma_CRT_Future_Class_Graph_Verifier
   structure Compare = Comma_CRT_Summary_Compare
 
-  type checked_row = {row: Graph.row, label: thm, slots: thm}
+  type checked_row = {key: int, height: int, terminal: int, children: int list, label: thm, slots: thm}
   type checked_ports = {north: thm, zero: thm}
 
   fun make ctxt graph rows receiving output kind digit root limit
@@ -32,11 +31,9 @@ struct
         then () else error "Full head requires closed checked class receipts"
       fun leaf box key (node: node) =
         let
-          val {row,label,slots} = get_row key
-          val _ = if #key row = key then () else error "Full head class owner returned foreign key"
+          val {key=row_key,height,terminal,children,label,slots} = get_row key
+          val _ = if row_key = key then () else error "Full head class owner returned foreign key"
           val _ = (closed label; closed slots)
-          val height = #height row
-          val terminal = #terminal row
           val selected = Thm.term_of (#read node)
           val base = [("rows",rows),("selector",selected),("receiving",receiving),
             ("output",output),("kind",kind),("digit",nat digit),("c",clock),
@@ -44,10 +41,10 @@ struct
           val output_fact = get_output box height terminal
           val _ = if Thm.nprems_of output_fact = 1 then ()
             else error "Full head output receipt needs exactly its source guard"
-          val (rule,ports) = (case (#children row,terminal) of
-              (Graph.No_Children,0) =>
+          val (rule,ports) = (case (children,terminal) of
+              ([],0) =>
                 (instantiate base @{thm comma_crt_guarded_row_landmine},NONE)
-            | (Graph.Ordered_Children (north,zero),a) =>
+            | ([north,zero],a) =>
                 if a < 2 orelse a > 9 then error "Full head fork digit outside boundary"
                 else
                   let
@@ -55,8 +52,19 @@ struct
                         (filter (fn (name,_) => name <> "height") base,
                           @{thm comma_crt_guarded_row_immediate_fork})
                       else (base,@{thm comma_crt_guarded_row_fork})
-                  in (instantiate (inputs @ [("a",nat a),("n",nat north),("z",nat zero)]) theorem,
-                    SOME (get_ports box height a north zero)) end
+                    val raw = instantiate
+                      (inputs @ [("a",nat a),("n",nat north),("z",nat zero)]) theorem
+                    val cast_only = put_simpset HOL_basic_ss ctxt |> Simplifier.add_simps
+                      @{thms of_nat_0 of_nat_1 of_nat_numeral}
+                    val exact = Conv.fconv_rule
+                      (Conv.prems_conv (Thm.nprems_of raw) (Simplifier.rewrite cast_only)) raw
+                    val shifted = @{term comma_crt_shifted_clock} $
+                      HOLogic.mk_number @{typ int} height $ clock
+                    val _ = if height = 0 orelse
+                        exists (Term.exists_subterm (fn term => term aconv shifted)) (Thm.prems_of exact)
+                      then () else error ("Full head leaf " ^ Int.toString key ^
+                        " lacks the exact normalized shifted clock for height " ^ Int.toString height)
+                  in (exact,SOME (get_ports box height a north zero)) end
             | _ => error "Full head label and ordered slots disagree")
         in Compare.prove_here ctxt box (property selected) (fn {context,prems} =>
           let
