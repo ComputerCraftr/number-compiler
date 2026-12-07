@@ -68,6 +68,7 @@ if "_reverse_quotients" in requested:
                     "joint_slab.hpp",
                     "guarded_q19_clock.hpp",
                     "q19_four_tile.hpp",
+                    "q19_guard98.hpp",
                     "wide_laurent.hpp",
                     "wide_moore.hpp",
                 )
