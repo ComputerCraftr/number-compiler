@@ -1,5 +1,6 @@
 theory Comma_Phase_Mask_Arithmetic
   imports Comma_Decade_Masks
+    Comma_Entry_Arithmetic.Comma_Entry_Arithmetic
 begin
 
 text \<open>Checked packed clock arithmetic is owned beside the phase-mask laws.
