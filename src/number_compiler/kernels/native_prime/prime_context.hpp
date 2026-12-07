@@ -100,8 +100,8 @@ struct Wheel {
             back[r] = r - last;
         }
     }
-    U rank(U x) const { return (x / 210) * 48 + pref[x % 210]; }
-    U unit(U i) const { return ((i - 1) / 48) * 210 + units[(i - 1) % 48]; }
+    U rank(U x) const { return ((x / 210) * 48) + pref[x % 210]; }
+    U unit(U i) const { return (((i - 1) / 48) * 210) + units[(i - 1) % 48]; }
     U canon(U x) const {
         U d = back[x % 210];
         return x < d ? 0 : x - d;
