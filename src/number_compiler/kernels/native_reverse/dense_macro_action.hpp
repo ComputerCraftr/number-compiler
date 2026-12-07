@@ -4,15 +4,14 @@
 // Exact spatial composition of one
 // full packed temporal band. No physical position or elapsed time is a key.
 #include "../native_common/bitplane_word.hpp"
-#include "../native_common/hash_mix.hpp"
 #include "cartier_lie_ring.hpp"
 #include "dense_digitplanes.hpp"
+#include "rev10_periodic_memo.hpp"
 #include <algorithm>
 #include <array>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
-#include <map>
 #include <memory>
 #include <numeric>
 #include <optional>
@@ -43,7 +42,6 @@ inline bool completed_raw_blocks(const MacroWork &work, std::size_t ticks) {
 }
 
 namespace macro_detail {
-struct Refused {};
 #ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
 inline int cartier_fault = 0;
 inline std::size_t cartier_completed = 0;
@@ -53,13 +51,6 @@ inline void cartier_test_fault(int kind) {
         throw Refused{};
 }
 #endif
-using Id = std::uint32_t;
-inline std::size_t mix(std::size_t hash, Word value) {
-    const auto mixed = number_compiler::native::mix64(value);
-    return hash ^ (static_cast<std::size_t>(mixed) + 0x9e3779b9U + (hash << 6) +
-                   (hash >> 2));
-}
-
 // Only nonzero symbols in each live one-hot plane are necessary. The zero
 // plane is their complement, unused planes are zero, high lanes are dead.
 // Low lanes never depend on high lanes in digitplanes (left shifts and
@@ -143,7 +134,7 @@ struct BandRegion {
         Port value;
     };
     std::array<std::optional<CachedPort>, cartier::max_period> ports{};
-    std::map<std::pair<std::size_t, std::size_t>, Id> words;
+    RegionWordMemo words;
 
     template <int M> Port outlet(std::size_t cut, int lanes, MacroWork &work) {
         constexpr int base = 10 / M;
@@ -359,16 +350,15 @@ template <int M> class Bank {
         std::size_t &count) {
         phase %= region.pointed.size();
         const auto key = std::pair{width, phase};
-        if (const auto found = region.words.find(key);
-            found != region.words.end()) {
-            if (!found->second)
+        if (const auto *found = region.words.find(width, phase)) {
+            if (!*found)
                 throw Refused{};
-            return found->second;
+            return *found;
         }
         if (region.words.size() >= 256)
             throw Refused{};
         // Reserve before recursing; zero is never an issued word ID.
-        region.words.emplace(key, 0);
+        region.words.emplace(width, phase, 0);
         inserted[count++] = key;
         Id id;
         if (width <= leaf_width) {
@@ -391,7 +381,7 @@ template <int M> class Bank {
                                    phase + left_width, inserted, count);
             id = join(left, right);
         }
-        region.words.find(key)->second = id;
+        *region.words.find(width, phase) = id;
 #ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
         cartier_test_fault(3);
 #endif
@@ -399,16 +389,18 @@ template <int M> class Bank {
     }
     Id periodic_word(BandRegion &region, std::size_t width, std::size_t phase) {
         phase %= region.pointed.size();
-        if (const auto found = region.words.find({width, phase});
-            found != region.words.end() && found->second)
-            return found->second;
+        if (const auto *found = region.words.find(width, phase);
+            found && *found)
+            return *found;
         std::array<std::pair<std::size_t, std::size_t>, 256> inserted{};
         std::size_t count = 0;
         try {
             return periodic_word_impl(region, width, phase, inserted, count);
         } catch (...) {
-            while (count)
-                region.words.erase(inserted[--count]);
+            while (count) {
+                const auto [width, phase] = inserted[--count];
+                region.words.erase(width, phase);
+            }
             throw;
         }
     }
@@ -823,8 +815,14 @@ try_cartier_wave_numeric(const std::string &seed, std::size_t ticks,
     const auto width = seed.size() + ticks;
     std::string padded_source(seed.rbegin(), seed.rend());
     auto plan = cartier_detail::plan<M>(padded_source, ticks, work);
-    // At most eight 64-state graphs, eight per-band 256-entry word maps,
-    // eight small phase-port caches, plus source/publication scratch.
+    // At most eight 64-state graphs and eight fixed 512-slot word tables,
+    // including phase ports and a temporary region during vector insertion.
+    // The pre-existing structural allowance covers even empty tables.
+    static_assert((cartier_detail::max_regions + 1) *
+                          sizeof(macro_detail::BandRegion) +
+                      cartier_detail::max_regions * cartier::max_states *
+                          (sizeof(cartier::Point) + 64) <=
+                  196608);
     // Include simultaneous committed/imported root vectors explicitly.
     const std::uint64_t overhead =
         196608 + 8 * width +

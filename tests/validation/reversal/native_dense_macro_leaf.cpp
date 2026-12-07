@@ -148,7 +148,7 @@ static void periodic_transaction_controls() {
     macro_detail::Bank<2> bank(128, false, work, updates);
     macro_detail::BandRegion region{0, 0, 0, 0, 0, nullptr, "7", {}, {}};
     for (std::size_t i = 0; i < 255; ++i)
-        region.words.emplace(std::pair{1000 + i, std::size_t{0}}, 1);
+        region.words.emplace(1000 + i, 0, 1);
     bool refused = false;
     try {
         bank.periodic_word(region, 32, 0);
@@ -156,14 +156,20 @@ static void periodic_transaction_controls() {
         refused = true;
     }
     assert(refused && region.words.size() == 255);
-    assert(!region.words.contains({16, 0}) && !region.words.contains({32, 0}));
+    assert(!region.words.find(16, 0) && !region.words.find(32, 0));
     for (std::size_t i = 0; i < 255; ++i)
-        assert(region.words.at({1000 + i, 0}) == 1);
+        assert(*region.words.find(1000 + i, 0) == 1);
     const auto hit = bank.periodic_word(region, 16, 0);
     assert(region.words.size() == 256);
     assert(bank.periodic_word(region, 16, 42) == hit);
     macro_detail::BandRegion interrupted{0, 0, 0, 0, 0, nullptr, "7", {}, {}};
-    interrupted.words.emplace(std::pair{std::size_t{99}, std::size_t{0}}, 1);
+    std::size_t collision = 33;
+    const auto bucket = [](std::size_t width) {
+        return macro_detail::mix(macro_detail::mix(0, width), 0) % 512;
+    };
+    while (bucket(collision) != bucket(32))
+        ++collision;
+    interrupted.words.emplace(collision, 0, 1);
     macro_detail::cartier_fault = 3;
     macro_detail::cartier_fault_start = 0;
     macro_detail::cartier_completed = 0;
@@ -174,9 +180,34 @@ static void periodic_transaction_controls() {
         refused = true;
     }
     assert(refused && interrupted.words.size() == 1);
-    assert(interrupted.words.at({99, 0}) == 1);
+    assert(*interrupted.words.find(collision, 0) == 1);
     macro_detail::cartier_fault = 0;
     macro_detail::cartier_fault_start = 64;
+}
+
+static void periodic_collision_controls() {
+    macro_detail::RegionWordMemo memo;
+    std::size_t first = 0, second = 1;
+    const auto bucket = [](std::size_t width) {
+        return macro_detail::mix(macro_detail::mix(0, width), 7) % 512;
+    };
+    while (bucket(first) != bucket(second))
+        ++second;
+    memo.emplace(first, 7, 11);
+    memo.emplace(second, 7, 12);
+    memo.erase(first, 7);
+    assert(!memo.find(first, 7));
+    assert(*memo.find(second, 7) == 12);
+    memo.emplace(first, 7, 13);
+    assert(*memo.find(first, 7) == 13 && *memo.find(second, 7) == 12);
+    assert(!memo.find(first, 8));
+    for (std::size_t i = 0; i < 1024; ++i) {
+        memo.emplace(i + 10'000, 3, 14);
+        assert(*memo.find(i + 10'000, 3) == 14);
+        memo.erase(i + 10'000, 3);
+    }
+    assert(memo.size() == 2 && *memo.find(first, 7) == 13 &&
+           *memo.find(second, 7) == 12);
 }
 
 template <int M> void cartier_continuation_controls() {
@@ -281,6 +312,7 @@ int main() {
     assert(work.hits && work.joins == joins && work.leaves == leaves &&
            updates == before);
 #ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
+    periodic_collision_controls();
     periodic_transaction_controls();
     continuation_controls<2>();
     continuation_controls<5>();
