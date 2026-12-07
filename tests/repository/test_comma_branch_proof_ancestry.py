@@ -103,15 +103,17 @@ def test_canonical_decade_owners_exclude_fuel_and_legacy_rectangle(
 
 
 @pytest.mark.validation
-def test_legacy_rectangle_remains_registered_as_an_independent_audit(
+def test_legacy_summary_remains_isolated_from_retired_structure(
     repository_proof_graph: RepositoryProofGraph,
 ) -> None:
     sessions = repository_proof_graph.sessions
     for target in ("Comma_Decade_Summary_Kernel", "Comma_Decade_Summary_Semantic"):
         ancestors = session_ancestors(sessions, target)
         assert {"Comma_Decade_Legacy_Summary", "Comma_Fast_Control"} <= ancestors
-    assert sessions["Comma_Decade_Summary_Checked"].parent == "Comma_Decade_Summary_Part11"
-    assert sessions["Comma_Future_Structural_Instance"].parent == "Comma_Decade_Summary_Checked"
+    assert (
+        sessions["Comma_Decade_Summary_Checked"].parent == "Comma_Decade_Summary_Part11"
+    )
+    assert "Comma_Future_Structural_Instance" not in sessions
 
 
 @pytest.mark.validation
