@@ -39,10 +39,10 @@ int main() {
     setenv("NUMBER_COMPILER_REV10_CARTIER", "1", 1);
     unsetenv("NUMBER_COMPILER_ENABLE_REV10_FRONT");
     std::string source;
-    for (int i = 0; i < 512; ++i)
+    for (int repeat = 0; repeat < 512; ++repeat)
         source += "4158";
     source += '7';
-    for (int i = 0; i < 512; ++i)
+    for (int repeat = 0; repeat < 512; ++repeat)
         source += "5148";
     for (const int multiplier : {2, 5}) {
         const auto result = rev10::nth(source, multiplier, 1027, "diagonal", 3);
