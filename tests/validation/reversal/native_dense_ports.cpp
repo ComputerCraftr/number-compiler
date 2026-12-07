@@ -13,94 +13,96 @@ using Word = std::uint64_t;
 using Digits = std::array<Word, 10>;
 using State = rev10::dense::State;
 
-template <int M, int K> Digits direct_gate(const State &s) {
-    constexpr int B = 10 / M;
-    std::array<Word, 5> input{}, a{}, q{}, b{};
+template <int M, int K> Digits direct_gate(const State &state) {
+    constexpr int radix = 10 / M;
+    std::array<Word, 5> input{}, first_split{}, middle_carries{},
+        second_split{};
     Digits middle{}, output{};
     input[K] = ~Word{0};
-    for (int i = 0; i < 10; ++i) {
-        const auto j = static_cast<std::size_t>(i);
-        const Word z = s.r[j / M] & input[j % M];
-        a[j % B] |= z;
+    for (int digit_index = 0; digit_index < 10; ++digit_index) {
+        const auto slot = static_cast<std::size_t>(digit_index);
+        const Word selected = state.r[slot / M] & input[slot % M];
+        first_split[slot % radix] |= selected;
     }
-    for (int i = 0; i < 10; ++i) {
-        const auto j = static_cast<std::size_t>(i);
-        middle[j] = a[j / M] & s.c[j % M];
-        q[j / B] |= middle[j];
+    for (int digit_index = 0; digit_index < 10; ++digit_index) {
+        const auto slot = static_cast<std::size_t>(digit_index);
+        middle[slot] = first_split[slot / M] & state.c[slot % M];
+        middle_carries[slot / radix] |= middle[slot];
     }
-    for (int i = 0; i < 10; ++i) {
-        const auto j = static_cast<std::size_t>(i);
-        const Word z = s.s[j / M] & q[j % M];
-        b[j % B] |= z;
+    for (int digit_index = 0; digit_index < 10; ++digit_index) {
+        const auto slot = static_cast<std::size_t>(digit_index);
+        const Word selected = state.s[slot / M] & middle_carries[slot % M];
+        second_split[slot % radix] |= selected;
     }
-    for (int i = 0; i < 10; ++i) {
-        const auto j = static_cast<std::size_t>(i);
-        output[j] = b[j / M] & s.t[j % M];
+    for (int digit_index = 0; digit_index < 10; ++digit_index) {
+        const auto slot = static_cast<std::size_t>(digit_index);
+        output[slot] = second_split[slot / M] & state.t[slot % M];
     }
     return output;
 }
 
-template <int M> int direct_port(State &s, int value, int count, bool emit) {
-    constexpr int B = 10 / M;
-    const auto low = direct_gate<M, 0>(s);
-    const auto high = direct_gate<M, 1>(s);
-    auto port = [](const Digits &p) {
+template <int M>
+int direct_port(State &state, int value, int count, bool emit) {
+    constexpr int radix = 10 / M;
+    const auto low = direct_gate<M, 0>(state);
+    const auto high = direct_gate<M, 1>(state);
+    auto port = [](const Digits &ports) {
         if constexpr (M == 2)
-            return p[5] | p[6] | p[7] | p[8] | p[9];
+            return ports[5] | ports[6] | ports[7] | ports[8] | ports[9];
         else
-            return p[2] | p[3] | p[6] | p[7];
+            return ports[2] | ports[3] | ports[6] | ports[7];
     };
     Word bias = port(low);
     Word linear = bias ^ port(high);
     const int inlet = M == 2 ? value / 5 : (value / 2) % 2;
-    for (int k = 1; k < count; k *= 2) {
-        bias ^= linear & (bias << k);
-        linear &= (linear << k) | ((Word{1} << k) - 1);
+    for (int shift = 1; shift < count; shift *= 2) {
+        bias ^= linear & (bias << shift);
+        linear &= (linear << shift) | ((Word{1} << shift) - 1);
     }
     const Word choice =
         ((bias ^ (inlet != 0 ? linear : 0)) << 1) | static_cast<Word>(inlet);
     Digits source{};
     int output = 0;
-    for (int i = 0; i < 10; ++i) {
-        const auto j = static_cast<std::size_t>(i);
-        const Word digit = (low[j] & ~choice) | (high[j] & choice);
+    for (int digit_index = 0; digit_index < 10; ++digit_index) {
+        const auto slot = static_cast<std::size_t>(digit_index);
+        const Word digit = (low[slot] & ~choice) | (high[slot] & choice);
         if (((digit >> (count - 1)) & 1) != 0)
-            output = i;
-        source[j] = (digit << 1) | static_cast<Word>(i == value);
+            output = digit_index;
+        source[slot] = (digit << 1) | static_cast<Word>(digit_index == value);
     }
     if (!emit)
         return output;
 
-    std::array<Word, 5> q0{}, a{}, q1{}, b{}, q2{}, q3{};
+    std::array<Word, 5> q0{}, first_split{}, q1{}, second_split{}, q2{}, q3{};
     Digits middle{};
-    for (int i = 0; i < 10; ++i)
-        q0[static_cast<std::size_t>(i / B)] |=
-            source[static_cast<std::size_t>(i)];
-    for (int i = 0; i < 10; ++i) {
-        const auto j = static_cast<std::size_t>(i);
-        const Word z = s.r[j / M] & q0[j % M];
-        a[j % B] |= z;
-        q1[j / B] |= z;
+    for (int digit_index = 0; digit_index < 10; ++digit_index)
+        q0[static_cast<std::size_t>(digit_index / radix)] |=
+            source[static_cast<std::size_t>(digit_index)];
+    for (int digit_index = 0; digit_index < 10; ++digit_index) {
+        const auto slot = static_cast<std::size_t>(digit_index);
+        const Word selected = state.r[slot / M] & q0[slot % M];
+        first_split[slot % radix] |= selected;
+        q1[slot / radix] |= selected;
     }
-    for (int i = 0; i < 10; ++i) {
-        const auto j = static_cast<std::size_t>(i);
-        middle[j] = a[j / M] & s.c[j % M];
-        q2[j / B] |= middle[j];
+    for (int digit_index = 0; digit_index < 10; ++digit_index) {
+        const auto slot = static_cast<std::size_t>(digit_index);
+        middle[slot] = first_split[slot / M] & state.c[slot % M];
+        q2[slot / radix] |= middle[slot];
     }
-    for (int i = 0; i < 10; ++i) {
-        const auto j = static_cast<std::size_t>(i);
-        const Word z = s.s[j / M] & q2[j % M];
-        b[j % B] |= z;
-        q3[j / B] |= z;
+    for (int digit_index = 0; digit_index < 10; ++digit_index) {
+        const auto slot = static_cast<std::size_t>(digit_index);
+        const Word selected = state.s[slot / M] & q2[slot % M];
+        second_split[slot % radix] |= selected;
+        q3[slot / radix] |= selected;
     }
-    s.c = q1;
-    s.t = q3;
-    s.r = {};
-    s.s = {};
-    for (int i = 0; i < 10; ++i) {
-        const auto j = static_cast<std::size_t>(i);
-        s.r[j % B] |= source[j];
-        s.s[j % B] |= middle[j];
+    state.c = q1;
+    state.t = q3;
+    state.r = {};
+    state.s = {};
+    for (int digit_index = 0; digit_index < 10; ++digit_index) {
+        const auto slot = static_cast<std::size_t>(digit_index);
+        state.r[slot % radix] |= source[slot];
+        state.s[slot % radix] |= middle[slot];
     }
     return output;
 }
