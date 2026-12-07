@@ -208,6 +208,8 @@ clang-tidy on each translation unit and each header in an owning compile
 context. Missing tools and headers without an owner fail the check.
 For a separate formatting and tracked-input coverage check, pass `--format-only`;
 the full check still requires the compiler and clang-tidy passes.
+Release quality runs the native compiler and lint plan in bounded stages and
+requires complete, matching clean-source and tool evidence from every stage.
 
 Generate the editor compilation database for the active Python environment
 with `python -m devtools.checks.native_reverse_quality --write-compilation-database`.
