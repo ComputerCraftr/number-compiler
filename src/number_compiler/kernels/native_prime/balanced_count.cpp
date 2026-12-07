@@ -213,22 +213,22 @@ bool zero(const V &coefficients) {
                        [](U coefficient) { return !coefficient; });
 }
 
-U balanced(Session &session, U A, U B, Budget &b) {
-    // A,B are closed-right cuts, i.e. count (A,B].
-    if (A == B)
+U balanced(Session &session, U lower_cut, U upper_cut, Budget &budget) {
+    // The closed-right interval counts (lower_cut, upper_cut].
+    if (lower_cut == upper_cut)
         return 0;
-    if (b.stage_limit < 4)
+    if (budget.stage_limit < 4)
         throw Refusal{STAGES};
-    b.tick();
-    if (B < 11)
-        return Wheel::fixed(B) - Wheel::fixed(A);
-    if (wheel.canon(A) == wheel.canon(B))
-        return Wheel::fixed(B) - Wheel::fixed(A);
+    budget.tick();
+    if (upper_cut < 11)
+        return Wheel::fixed(upper_cut) - Wheel::fixed(lower_cut);
+    if (wheel.canon(lower_cut) == wheel.canon(upper_cut))
+        return Wheel::fixed(upper_cut) - Wheel::fixed(lower_cut);
     int degree = 0;
     U scale = 1;
     V minprod{};
     minprod[0] = 1;
-    while (minprod[static_cast<std::size_t>(degree)] <= B / 11) {
+    while (minprod[static_cast<std::size_t>(degree)] <= upper_cut / 11) {
         if (degree + 1 >= coefficient_slots)
             throw Refusal{INVALID};
         ++degree;
@@ -236,101 +236,109 @@ U balanced(Session &session, U A, U B, Budget &b) {
             minprod[static_cast<std::size_t>(degree - 1)] * 11;
         scale = std::lcm(scale, U(degree));
     }
-    if (scale > UINT64_MAX / B)
+    if (scale > UINT64_MAX / upper_cut)
         throw Refusal{INVALID};
-    session.profile.ensure(B, b);
+    session.profile.ensure(upper_cut, budget);
     const auto &pref = session.profile.pref;
     U cap = session.profile.cap;
     std::map<U, V, std::greater<U>> frontier;
     U acc = 0;
-    auto add = [&](U v, const V &c, int maxj) {
-        b.tick(); // one bounded vector contraction/merge attempt
+    auto add = [&](U cut, const V &coefficients, int maxj) {
+        budget.tick(); // one bounded vector contraction/merge attempt
         V live{};
         bool any = false;
-        for (int j = 1; j <= maxj; ++j)
-            if (c[static_cast<std::size_t>(j)] &&
-                v >= minprod[static_cast<std::size_t>(j)]) {
-                live[static_cast<std::size_t>(j)] =
-                    c[static_cast<std::size_t>(j)];
+        for (int component_index = 1; component_index <= maxj;
+             ++component_index)
+            if (coefficients[static_cast<std::size_t>(component_index)] &&
+                cut >= minprod[static_cast<std::size_t>(component_index)]) {
+                live[static_cast<std::size_t>(component_index)] =
+                    coefficients[static_cast<std::size_t>(component_index)];
                 any = true;
             }
         if (!any)
             return;
-        auto it = frontier.find(v);
+        auto it = frontier.find(cut);
         if (it == frontier.end()) {
-            b.reserve(1);
-            frontier.emplace(v, live);
-            ++b.s.inserted;
+            budget.reserve(1);
+            frontier.emplace(cut, live);
+            ++budget.s.inserted;
         } else {
-            for (int j = 1; j <= maxj; ++j)
-                it->second[static_cast<std::size_t>(j)] +=
-                    live[static_cast<std::size_t>(j)];
+            for (int component_index = 1; component_index <= maxj;
+                 ++component_index)
+                it->second[static_cast<std::size_t>(component_index)] +=
+                    live[static_cast<std::size_t>(component_index)];
             if (zero(it->second)) {
                 frontier.erase(it);
-                b.release(1);
-                ++b.s.canceled;
+                budget.release(1);
+                ++budget.s.canceled;
             }
         }
     };
     std::array<int, coefficient_slots> mu{};
     mu[1] = 1;
-    for (int e = 1; e <= degree; ++e)
-        for (int j = 2 * e; j <= degree; j += e) {
-            b.tick();
-            mu[static_cast<std::size_t>(j)] -= mu[static_cast<std::size_t>(e)];
+    for (int exponent = 1; exponent <= degree; ++exponent)
+        for (int component_index = 2 * exponent; component_index <= degree;
+             component_index += exponent) {
+            budget.tick();
+            mu[static_cast<std::size_t>(component_index)] -=
+                mu[static_cast<std::size_t>(exponent)];
         }
-    for (int e = 1; e <= degree; ++e)
-        if (mu[static_cast<std::size_t>(e)])
+    for (int exponent = 1; exponent <= degree; ++exponent)
+        if (mu[static_cast<std::size_t>(exponent)])
             for (int side = 0; side < 2; ++side) {
                 // Bounded exact integer root search; charge its worst-case
-                // comparison count (at most 40 bisections, each at most e
-                // multiplications).
-                b.tick(e == 1 ? 1U : 40U * static_cast<U>(e));
-                U v = wheel.canon(root(side ? A : B, e));
-                V c{};
-                for (int k = 1; e * k <= degree &&
-                                v >= minprod[static_cast<std::size_t>(k)];
-                     ++k) {
-                    b.tick();
+                // comparison count (at most 40 bisections, each at most
+                // exponent multiplications).
+                budget.tick(exponent == 1 ? 1U
+                                          : 40U * static_cast<U>(exponent));
+                U cut =
+                    wheel.canon(root(side ? lower_cut : upper_cut, exponent));
+                V coefficients{};
+                for (int degree_index = 1;
+                     exponent * degree_index <= degree &&
+                     cut >= minprod[static_cast<std::size_t>(degree_index)];
+                     ++degree_index) {
+                    budget.tick();
                     int sign = (side ? -1 : 1) *
-                               mu[static_cast<std::size_t>(e)] *
-                               (k % 2 ? 1 : -1);
-                    c[static_cast<std::size_t>(k)] =
-                        U(sign) * (scale / U(e * k));
+                               mu[static_cast<std::size_t>(exponent)] *
+                               (degree_index % 2 ? 1 : -1);
+                    coefficients[static_cast<std::size_t>(degree_index)] =
+                        U(sign) * (scale / U(exponent * degree_index));
                 }
-                add(v, c, degree / e);
+                add(cut, coefficients, degree / exponent);
             }
     while (!frontier.empty()) {
-        b.tick();
+        budget.tick();
         auto it = frontier.begin();
-        U v = it->first;
-        V c = it->second;
+        U cut = it->first;
+        V coefficients = it->second;
         frontier.erase(it);
-        b.release(1);
-        ++b.s.expanded;
+        budget.release(1);
+        ++budget.s.expanded;
         int kmax = degree;
-        while (kmax && !c[static_cast<std::size_t>(kmax)])
+        while (kmax && !coefficients[static_cast<std::size_t>(kmax)])
             --kmax;
-        if (v <= cap) {
-            const V &p = pref[wheel.rank(v)];
-            b.tick(static_cast<U>(kmax));
+        if (cut <= cap) {
+            const V &prefix = pref[wheel.rank(cut)];
+            budget.tick(static_cast<U>(kmax));
             // Small active-degree responses do not justify a full SIMD packet.
             if (kmax < 8) {
-                for (int k = 1; k <= kmax; ++k)
-                    acc += c[static_cast<std::size_t>(k)] *
-                           p[static_cast<std::size_t>(k)];
+                for (int degree_index = 1; degree_index <= kmax; ++degree_index)
+                    acc +=
+                        coefficients[static_cast<std::size_t>(degree_index)] *
+                        prefix[static_cast<std::size_t>(degree_index)];
             } else
-                acc += dot16(c, p, wordram_isa(false));
+                acc += dot16(coefficients, prefix, wordram_isa(false));
             continue;
         }
-        if (c[1])
-            acc += c[1] * wheel.base(v);
+        if (coefficients[1])
+            acc += coefficients[1] * wheel.base(cut);
         if (kmax < 2)
             continue;
-        U kr = wheel.rank(root2(v));
-        const V &p = pref[kr];
+        U kr = wheel.rank(root2(cut));
+        const V &prefix = pref[kr];
         if (kmax == 2) {
-            acc += c[2] * pair_count(session, v, b);
+            acc += coefficients[2] * pair_count(session, cut, budget);
             continue;
         }
         U last = 0;
@@ -342,96 +350,105 @@ U balanced(Session &session, U A, U B, Budget &b) {
         };
         if (kmax == 3) {
             if (session.terminals.mode == TerminalCache::JOINT &&
-                session.terminals.admit(b)) {
+                session.terminals.admit(budget)) {
                 U a3 = 0, a2 = 0, tail = 0;
-                if (session.terminals.get(v, 3, a3, b, &tail)) {
-                    acc += c[3] * a3;
-                    if (c[2])
-                        acc += c[2] * pair_count(session, v, b);
+                if (session.terminals.get(cut, 3, a3, budget, &tail)) {
+                    acc += coefficients[3] * a3;
+                    if (coefficients[2])
+                        acc +=
+                            coefficients[2] * pair_count(session, cut, budget);
                     if (tail >= 2) {
-                        ++b.s.partial_hits;
-                        for (U i = 2; i <= tail; ++i) {
-                            b.tick();
-                            ++b.s.residual_probes;
-                            U u = v / wheel.unit(i);
-                            if (u <= cap)
-                                acc += c[3] * pref[wheel.rank(u)][2];
+                        ++budget.s.partial_hits;
+                        for (U rank_index = 2; rank_index <= tail;
+                             ++rank_index) {
+                            budget.tick();
+                            ++budget.s.residual_probes;
+                            U quotient = cut / wheel.unit(rank_index);
+                            if (quotient <= cap)
+                                acc += coefficients[3] *
+                                       pref[wheel.rank(quotient)][2];
                             else {
-                                U z = wheel.canon(u);
-                                if (z != last) {
+                                U canonical_cut = wheel.canon(quotient);
+                                if (canonical_cut != last) {
                                     flush();
-                                    last = z;
+                                    last = canonical_cut;
                                 }
-                                pending[2] += c[3];
+                                pending[2] += coefficients[3];
                             }
                         }
                         flush();
                     }
                     continue;
                 }
-                bool need2 = c[2] && !session.terminals.get(v, 2, a2, b);
-                ++b.s.triples;
-                b.tick(2);
+                bool need2 = coefficients[2] &&
+                             !session.terminals.get(cut, 2, a2, budget);
+                ++budget.s.triples;
+                budget.tick(2);
                 U local = 0, sum2 = 0;
                 if (need2)
-                    b.s.shared_pair_probes += kr - 1;
-                for (U i = 2; i <= kr; ++i) {
-                    b.tick(2);
-                    ++b.s.visits;
-                    ++b.s.triple_probes;
-                    b.s.contractions += 2;
-                    U u = v / wheel.unit(i), base = wheel.base(u),
-                      a = pref[i][2] - pref[i - 1][2];
-                    local += a * base;
+                    budget.s.shared_pair_probes += kr - 1;
+                for (U rank_index = 2; rank_index <= kr; ++rank_index) {
+                    budget.tick(2);
+                    ++budget.s.visits;
+                    ++budget.s.triple_probes;
+                    budget.s.contractions += 2;
+                    U quotient = cut / wheel.unit(rank_index),
+                      base = wheel.base(quotient),
+                      local_coefficient =
+                          pref[rank_index][2] - pref[rank_index - 1][2];
+                    local += local_coefficient * base;
                     if (need2)
                         sum2 += base;
-                    if (u <= cap)
-                        local += pref[wheel.rank(u)][2];
+                    if (quotient <= cap)
+                        local += pref[wheel.rank(quotient)][2];
                     else {
-                        U z = wheel.canon(u);
-                        if (z != last) {
+                        U canonical_cut = wheel.canon(quotient);
+                        if (canonical_cut != last) {
                             flush();
-                            last = z;
+                            last = canonical_cut;
                         }
-                        pending[2] += c[3];
+                        pending[2] += coefficients[3];
                     }
                 }
                 flush();
                 if (need2) {
-                    a2 = 2 * sum2 - p[1] * p[1];
-                    session.terminals.put(v, 2, a2, b);
+                    a2 = 2 * sum2 - prefix[1] * prefix[1];
+                    session.terminals.put(cut, 2, a2, budget);
                 }
-                local -= p[1] * p[2];
-                acc += c[2] * a2 + c[3] * local;
+                local -= prefix[1] * prefix[2];
+                acc += coefficients[2] * a2 + coefficients[3] * local;
                 // A3 = local + sum of A2 at the high reciprocal cuts.
                 // The tail is a geometric cut, not a survival/occurrence
                 // count. Its formula remains valid after profile growth.
-                U end =
-                    last ? wheel.rank(std::min(root2(v), v / (cap + 1))) : 0;
-                session.terminals.put(v, 3, local, b, end);
+                U end = last ? wheel.rank(std::min(root2(cut), cut / (cap + 1)))
+                             : 0;
+                session.terminals.put(cut, 3, local, budget, end);
                 continue;
             }
-            ++b.s.triples;
-            b.tick(2);
-            acc -= c[2] * p[1] * p[1] + c[3] * p[1] * p[2];
-            if (c[2])
-                b.s.shared_pair_probes += kr - 1;
-            for (U i = 2; i <= kr; ++i) {
-                b.tick(2);
-                ++b.s.visits;
-                ++b.s.triple_probes;
-                b.s.contractions += 2;
-                U u = v / wheel.unit(i), a2 = pref[i][2] - pref[i - 1][2];
-                acc += (2 * c[2] + c[3] * a2) * wheel.base(u);
-                if (u <= cap)
-                    acc += c[3] * pref[wheel.rank(u)][2];
+            ++budget.s.triples;
+            budget.tick(2);
+            acc -= coefficients[2] * prefix[1] * prefix[1] +
+                   coefficients[3] * prefix[1] * prefix[2];
+            if (coefficients[2])
+                budget.s.shared_pair_probes += kr - 1;
+            for (U rank_index = 2; rank_index <= kr; ++rank_index) {
+                budget.tick(2);
+                ++budget.s.visits;
+                ++budget.s.triple_probes;
+                budget.s.contractions += 2;
+                U quotient = cut / wheel.unit(rank_index),
+                  a2 = pref[rank_index][2] - pref[rank_index - 1][2];
+                acc += (2 * coefficients[2] + coefficients[3] * a2) *
+                       wheel.base(quotient);
+                if (quotient <= cap)
+                    acc += coefficients[3] * pref[wheel.rank(quotient)][2];
                 else {
-                    U z = wheel.canon(u);
-                    if (z != last) {
+                    U canonical_cut = wheel.canon(quotient);
+                    if (canonical_cut != last) {
                         flush();
-                        last = z;
+                        last = canonical_cut;
                     }
-                    pending[2] += c[3];
+                    pending[2] += coefficients[3];
                 }
             }
             flush();
@@ -439,74 +456,82 @@ U balanced(Session &session, U A, U B, Budget &b) {
         }
         std::array<int, coefficient_slots> active{};
         int nactive = 0, minj = coefficient_slots;
-        for (int k = 2; k <= kmax; ++k)
-            if (c[static_cast<std::size_t>(k)]) {
-                b.tick();
-                int l = k / 2, h = k - l;
-                acc -= c[static_cast<std::size_t>(k)] *
-                       p[static_cast<std::size_t>(l)] *
-                       p[static_cast<std::size_t>(h)];
-                active[static_cast<std::size_t>(nactive++)] = k;
-                minj = std::min(minj, l);
+        for (int degree_index = 2; degree_index <= kmax; ++degree_index)
+            if (coefficients[static_cast<std::size_t>(degree_index)]) {
+                budget.tick();
+                int lower_degree = degree_index / 2,
+                    upper_degree = degree_index - lower_degree;
+                acc -= coefficients[static_cast<std::size_t>(degree_index)] *
+                       prefix[static_cast<std::size_t>(lower_degree)] *
+                       prefix[static_cast<std::size_t>(upper_degree)];
+                active[static_cast<std::size_t>(nactive++)] = degree_index;
+                minj = std::min(minj, lower_degree);
             }
         U start = std::max<U>(
             2, wheel.rank(minprod[static_cast<std::size_t>(minj)] - 1) + 1);
-        for (U i = start; i <= kr; ++i) {
-            b.tick(1U + static_cast<U>(nactive));
-            ++b.s.visits;
-            b.s.contractions += static_cast<U>(nactive);
-            V t{};
-            const V &hi = pref[i];
-            const V &lo = pref[i - 1];
+        for (U rank_index = start; rank_index <= kr; ++rank_index) {
+            budget.tick(1U + static_cast<U>(nactive));
+            ++budget.s.visits;
+            budget.s.contractions += static_cast<U>(nactive);
+            V transfer{};
+            const V &hi = pref[rank_index];
+            const V &lo = pref[rank_index - 1];
             // Three-diagonal contraction: all live degrees share this walk.
-            for (int z = 0; z < nactive; ++z) {
-                int k = active[static_cast<std::size_t>(z)], l = k / 2,
-                    h = k - l;
-                if (l == h)
-                    t[static_cast<std::size_t>(l)] +=
-                        2 * c[static_cast<std::size_t>(k)] *
-                        (hi[static_cast<std::size_t>(l)] -
-                         lo[static_cast<std::size_t>(l)]);
+            for (int active_index = 0; active_index < nactive; ++active_index) {
+                int degree_index =
+                        active[static_cast<std::size_t>(active_index)],
+                    lower_degree = degree_index / 2,
+                    upper_degree = degree_index - lower_degree;
+                if (lower_degree == upper_degree)
+                    transfer[static_cast<std::size_t>(lower_degree)] +=
+                        2 *
+                        coefficients[static_cast<std::size_t>(degree_index)] *
+                        (hi[static_cast<std::size_t>(lower_degree)] -
+                         lo[static_cast<std::size_t>(lower_degree)]);
                 else {
-                    t[static_cast<std::size_t>(h)] +=
-                        c[static_cast<std::size_t>(k)] *
-                        (hi[static_cast<std::size_t>(l)] -
-                         lo[static_cast<std::size_t>(l)]);
-                    t[static_cast<std::size_t>(l)] +=
-                        c[static_cast<std::size_t>(k)] *
-                        (hi[static_cast<std::size_t>(h)] -
-                         lo[static_cast<std::size_t>(h)]);
+                    transfer[static_cast<std::size_t>(upper_degree)] +=
+                        coefficients[static_cast<std::size_t>(degree_index)] *
+                        (hi[static_cast<std::size_t>(lower_degree)] -
+                         lo[static_cast<std::size_t>(lower_degree)]);
+                    transfer[static_cast<std::size_t>(lower_degree)] +=
+                        coefficients[static_cast<std::size_t>(degree_index)] *
+                        (hi[static_cast<std::size_t>(upper_degree)] -
+                         lo[static_cast<std::size_t>(upper_degree)]);
                 }
             }
-            if (zero(t))
+            if (zero(transfer))
                 continue;
-            U u = v / wheel.unit(i);
-            if (t[1])
-                acc += t[1] * wheel.base(u);
-            if (u <= cap) {
-                const V &q = pref[wheel.rank(u)];
-                b.tick(static_cast<U>(childmax - 1));
-                for (int j = 2; j <= childmax; ++j)
-                    acc += t[static_cast<std::size_t>(j)] *
-                           q[static_cast<std::size_t>(j)];
+            U quotient = cut / wheel.unit(rank_index);
+            if (transfer[1])
+                acc += transfer[1] * wheel.base(quotient);
+            if (quotient <= cap) {
+                const V &child_prefix = pref[wheel.rank(quotient)];
+                budget.tick(static_cast<U>(childmax - 1));
+                for (int component_index = 2; component_index <= childmax;
+                     ++component_index)
+                    acc +=
+                        transfer[static_cast<std::size_t>(component_index)] *
+                        child_prefix[static_cast<std::size_t>(component_index)];
             } else {
-                U z = wheel.canon(u);
-                if (z != last) {
+                U canonical_cut = wheel.canon(quotient);
+                if (canonical_cut != last) {
                     flush();
-                    last = z;
+                    last = canonical_cut;
                 }
-                for (int j = 2; j <= childmax; ++j)
-                    if (z >= minprod[static_cast<std::size_t>(j)])
-                        pending[static_cast<std::size_t>(j)] +=
-                            t[static_cast<std::size_t>(j)];
+                for (int component_index = 2; component_index <= childmax;
+                     ++component_index)
+                    if (canonical_cut >=
+                        minprod[static_cast<std::size_t>(component_index)])
+                        pending[static_cast<std::size_t>(component_index)] +=
+                            transfer[static_cast<std::size_t>(component_index)];
             }
         }
         flush();
     }
-    if (acc % scale || acc > scale * (B - A))
+    if (acc % scale || acc > scale * (upper_cut - lower_cut))
         throw Refusal{INVALID};
-    U result = acc / scale + Wheel::fixed(B) - Wheel::fixed(A);
-    if (result > B - A)
+    U result = acc / scale + Wheel::fixed(upper_cut) - Wheel::fixed(lower_cut);
+    if (result > upper_cut - lower_cut)
         throw Refusal{INVALID};
     return result;
 }
@@ -609,54 +634,63 @@ PyObject *create(PyObject *, PyObject *args) {
         return nullptr;
     }
     try {
-        auto *s = new Session;
-        s->terminals.mode = mode;
-        s->terminals.capacity = capacity;
-        auto *c = PyCapsule_New(s, CAPSULE, destroy);
-        if (!c)
-            delete s;
-        return c;
+        auto *session = new Session;
+        session->terminals.mode = mode;
+        session->terminals.capacity = capacity;
+        auto *capsule = PyCapsule_New(session, CAPSULE, destroy);
+        if (!capsule)
+            delete session;
+        return capsule;
     } catch (const std::bad_alloc &) {
         return PyErr_NoMemory();
     }
 }
 PyObject *count(PyObject *, PyObject *args) {
     PyObject *capsule;
-    unsigned long long A, B, w, n, t;
+    unsigned long long lower_cut, upper_cut, work_limit, state_limit,
+        stage_limit;
     int hybrid;
-    if (!PyArg_ParseTuple(args, "OKKKKKp", &capsule, &A, &B, &w, &n, &t,
-                          &hybrid))
+    if (!PyArg_ParseTuple(args, "OKKKKKp", &capsule, &lower_cut, &upper_cut,
+                          &work_limit, &state_limit, &stage_limit, &hybrid))
         return nullptr;
-    auto *s = static_cast<Session *>(PyCapsule_GetPointer(capsule, CAPSULE));
-    if (!s)
+    auto *session =
+        static_cast<Session *>(PyCapsule_GetPointer(capsule, CAPSULE));
+    if (!session)
         return nullptr;
-    Budget b(w, n, t, s->rows());
-    b.optional_owner = &s->terminals;
-    b.reclaim = TerminalCache::discard;
+    Budget budget(work_limit, state_limit, stage_limit, session->rows());
+    budget.optional_owner = &session->terminals;
+    budget.reclaim = TerminalCache::discard;
     Status status = OK;
     U result = 0;
-    bool segment = hybrid && B >= A && B - A <= 32 * std::max<U>(1, root2(B));
+    bool segment =
+        hybrid && upper_cut >= lower_cut &&
+        upper_cut - lower_cut <= 32 * std::max<U>(1, root2(upper_cut));
     try {
-        if (A > B || B > LIMIT || n > 1000000 || b.live > n)
+        if (lower_cut > upper_cut || upper_cut > LIMIT ||
+            state_limit > 1000000 || budget.live > state_limit)
             throw Refusal{INVALID};
-        result = segment ? narrow(A, B, b) : balanced(*s, A, B, b);
-    } catch (const Refusal &e) {
-        status = e.status;
+        result = segment ? narrow(lower_cut, upper_cut, budget)
+                         : balanced(*session, lower_cut, upper_cut, budget);
+    } catch (const Refusal &error) {
+        status = error.status;
     } catch (const std::bad_alloc &) {
         status = STATES;
     } catch (...) {
         status = INVALID;
     }
-    const auto &m = b.s;
+    const auto &metrics = budget.s;
     return Py_BuildValue(
-        "(iKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKi)", int(status), result, m.work,
-        s->rows(), m.peak, m.builds, m.hits, m.products, m.visits,
-        m.contractions, m.expanded, m.inserted, m.canceled, m.pairs, m.triples,
-        m.candidates, m.basis_slots, m.basis_primes, m.marks, m.pair_probes,
-        m.triple_probes, m.pair_hits, m.triple_hits, m.pair_misses,
-        m.triple_misses, m.cache_writes, m.cache_replacements,
-        m.shared_pair_probes, m.residual_probes, m.partial_hits,
-        m.cache_discards, s->terminals.rows(), int(segment));
+        "(iKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKi)", int(status), result,
+        metrics.work, session->rows(), metrics.peak, metrics.builds,
+        metrics.hits, metrics.products, metrics.visits, metrics.contractions,
+        metrics.expanded, metrics.inserted, metrics.canceled, metrics.pairs,
+        metrics.triples, metrics.candidates, metrics.basis_slots,
+        metrics.basis_primes, metrics.marks, metrics.pair_probes,
+        metrics.triple_probes, metrics.pair_hits, metrics.triple_hits,
+        metrics.pair_misses, metrics.triple_misses, metrics.cache_writes,
+        metrics.cache_replacements, metrics.shared_pair_probes,
+        metrics.residual_probes, metrics.partial_hits, metrics.cache_discards,
+        session->terminals.rows(), int(segment));
 }
 // One already-authenticated physical multiplier and its current histogram.
 // The caller charges the complete row before this bounded stack-only action.
@@ -670,36 +704,36 @@ PyObject *hex_histogram(PyObject *, PyObject *args) {
                         "invalid hexadecimal histogram packet");
         return nullptr;
     }
-    U p = PyLong_AsUnsignedLongLong(factor);
+    U multiplier = PyLong_AsUnsignedLongLong(factor);
     if (PyErr_Occurred())
         return nullptr;
-    if (p < 1 || p > 0x7fffffffULL) {
+    if (multiplier < 1 || multiplier > 0x7fffffffULL) {
         PyErr_SetString(PyExc_ValueError, "unsupported hexadecimal multiplier");
         return nullptr;
     }
     V input{}, output{};
     U total = 0;
-    for (Py_ssize_t i = 0; i < 16; ++i) {
-        PyObject *item = PyTuple_GET_ITEM(hist, i);
+    for (Py_ssize_t index = 0; index < 16; ++index) {
+        PyObject *item = PyTuple_GET_ITEM(hist, index);
         if (!PyLong_CheckExact(item)) {
             PyErr_SetString(PyExc_ValueError, "invalid hexadecimal histogram");
             return nullptr;
         }
-        U n = PyLong_AsUnsignedLongLong(item);
+        U count = PyLong_AsUnsignedLongLong(item);
         if (PyErr_Occurred())
             return nullptr;
-        if (n > (1ULL << 55) - total) {
+        if (count > (1ULL << 55) - total) {
             PyErr_SetString(PyExc_ValueError, "unsupported hexadecimal width");
             return nullptr;
         }
-        input[static_cast<std::size_t>(i)] = n;
-        total += n;
+        input[static_cast<std::size_t>(index)] = count;
+        total += count;
     }
     U carry = 0;
-    for (int i = 15; i >= 1; --i) {
-        U remaining = input[static_cast<std::size_t>(i)];
-        int d = i == 1 ? 11 : i == 11 ? 1 : i;
-        U weighted = p * static_cast<U>(d);
+    for (int index = 15; index >= 1; --index) {
+        U remaining = input[static_cast<std::size_t>(index)];
+        int digit = index == 1 ? 11 : index == 11 ? 1 : index;
+        U weighted = multiplier * static_cast<U>(digit);
         while (remaining) {
             U value = weighted + carry;
             U next = value / 16;
@@ -720,14 +754,14 @@ PyObject *hex_histogram(PyObject *, PyObject *args) {
     PyObject *result = PyTuple_New(16);
     if (!result)
         return nullptr;
-    for (Py_ssize_t i = 0; i < 16; ++i) {
-        PyObject *item =
-            PyLong_FromUnsignedLongLong(output[static_cast<std::size_t>(i)]);
+    for (Py_ssize_t index = 0; index < 16; ++index) {
+        PyObject *item = PyLong_FromUnsignedLongLong(
+            output[static_cast<std::size_t>(index)]);
         if (!item) {
             Py_DECREF(result);
             return nullptr;
         }
-        PyTuple_SET_ITEM(result, i, item);
+        PyTuple_SET_ITEM(result, index, item);
     }
     return result;
 }
