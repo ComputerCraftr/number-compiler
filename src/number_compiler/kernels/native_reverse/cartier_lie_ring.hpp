@@ -26,18 +26,20 @@ struct Sections {
     std::array<std::array<int, max_period>, 2> lane{};
     std::size_t extent = 0; // length of each Cartier section
     static Sections split(std::string_view word) {
-        Sections s;
-        s.extent = (word.size() % 2 != 0 ? word.size() : word.size() / 2);
-        for (std::size_t i = 0; i < s.extent; ++i) {
-            s.lane[0][i] = word[(2 * i) % word.size()] - '0';
-            s.lane[1][i] = word[((2 * i) + 1) % word.size()] - '0';
+        Sections sections;
+        sections.extent =
+            (word.size() % 2 != 0 ? word.size() : word.size() / 2);
+        for (std::size_t index = 0; index < sections.extent; ++index) {
+            sections.lane[0][index] = word[(2 * index) % word.size()] - '0';
+            sections.lane[1][index] =
+                word[((2 * index) + 1) % word.size()] - '0';
         }
-        return s;
+        return sections;
     }
     std::string join(std::size_t period) const {
         std::string out(period, '0');
-        for (std::size_t i = 0; i < period; ++i) {
-            out[i] = static_cast<char>('0' + lane[i % 2][i / 2]);
+        for (std::size_t index = 0; index < period; ++index) {
+            out[index] = static_cast<char>('0' + lane[index % 2][index / 2]);
         }
         return out;
     }
@@ -45,9 +47,9 @@ struct Sections {
     Sections reflect() const {
         Sections out;
         out.extent = extent;
-        for (std::size_t i = 0; i < extent; ++i) {
-            out.lane[0][i] = lane[1][extent - 1 - i];
-            out.lane[1][i] = lane[0][extent - 1 - i];
+        for (std::size_t index = 0; index < extent; ++index) {
+            out.lane[0][index] = lane[1][extent - 1 - index];
+            out.lane[1][index] = lane[0][extent - 1 - index];
         }
         return out;
     }
@@ -58,12 +60,12 @@ struct Sections {
         constexpr int quotient = 10 / M;
         Sections out;
         out.extent = extent;
-        for (std::size_t i = 0; i < extent; ++i) {
-            const auto prev = (i + extent - 1) % extent;
-            out.lane[0][i] =
-                (M * (lane[0][i] % quotient)) + (lane[1][prev] / quotient);
-            out.lane[1][i] =
-                (M * (lane[1][i] % quotient)) + (lane[0][i] / quotient);
+        for (std::size_t index = 0; index < extent; ++index) {
+            const auto prev = (index + extent - 1) % extent;
+            out.lane[0][index] =
+                (M * (lane[0][index] % quotient)) + (lane[1][prev] / quotient);
+            out.lane[1][index] =
+                (M * (lane[1][index] % quotient)) + (lane[0][index] / quotient);
         }
         return out;
     }
@@ -74,9 +76,9 @@ struct Sections {
     Sections shift() const {
         Sections out;
         out.extent = extent;
-        for (std::size_t i = 0; i < extent; ++i) {
-            out.lane[0][i] = lane[1][(i + extent - 1) % extent];
-            out.lane[1][i] = lane[0][i];
+        for (std::size_t index = 0; index < extent; ++index) {
+            out.lane[0][index] = lane[1][(index + extent - 1) % extent];
+            out.lane[1][index] = lane[0][index];
         }
         return out;
     }
@@ -92,9 +94,9 @@ template <int M> std::string pair_action(std::string_view motif) {
         motif.size());
 }
 
-inline std::string rotate(std::string_view w, std::size_t phase) {
-    phase %= w.size();
-    return std::string(w.substr(phase)) + std::string(w.substr(0, phase));
+inline std::string rotate(std::string_view word, std::size_t phase) {
+    phase %= word.size();
+    return std::string(word.substr(phase)) + std::string(word.substr(0, phase));
 }
 struct Point {
     std::string word;
@@ -103,31 +105,31 @@ struct Point {
 inline Point canonical(std::string_view raw) {
     // Exact primitive period, then least rotation. Offset is a group
     // coordinate outside the semantic ID, not the physical spatial index.
-    auto p = raw.size();
-    for (std::size_t d = 1; d < p; ++d) {
-        if (p % d != 0) {
+    auto period = raw.size();
+    for (std::size_t divisor = 1; divisor < period; ++divisor) {
+        if (period % divisor != 0) {
             continue;
         }
         bool good = true;
-        for (std::size_t i = d; i < p && good; ++i) {
-            good = raw[i] == raw[i % d];
+        for (std::size_t index = divisor; index < period && good; ++index) {
+            good = raw[index] == raw[index % divisor];
         }
         if (good) {
-            p = d;
+            period = divisor;
             break;
         }
     }
-    raw = raw.substr(0, p);
+    raw = raw.substr(0, period);
     std::string best(raw);
-    std::size_t k = 0;
-    for (std::size_t i = 1; i < p; ++i) {
-        auto v = rotate(raw, i);
-        if (v < best) {
-            best = std::move(v);
-            k = i;
+    std::size_t rotation = 0;
+    for (std::size_t index = 1; index < period; ++index) {
+        auto candidate = rotate(raw, index);
+        if (candidate < best) {
+            best = std::move(candidate);
+            rotation = index;
         }
     }
-    return {std::move(best), (p - k) % p};
+    return {std::move(best), (period - rotation) % period};
 }
 
 // Closed quotient of the alternating operator by cyclic translations.
@@ -140,34 +142,39 @@ struct Cycle {
     std::vector<Point> states; // canonical state and rotation from entry
     std::size_t delta = 0;
     std::size_t order() const {
-        const auto p = states.front().word.size();
-        return states.size() * (p / std::gcd(p, delta));
+        const auto period = states.front().word.size();
+        return states.size() * (period / std::gcd(period, delta));
     }
     Point power(std::size_t pairs, std::size_t phase) const {
-        const auto p = states.front().word.size();
-        const auto c = states.size();
-        const auto &s = states[pairs % c];
-        return {s.word, (phase + s.phase + (((pairs / c) % p) * delta)) % p};
+        const auto period = states.front().word.size();
+        const auto cycle_size = states.size();
+        const auto &point = states[pairs % cycle_size];
+        return {point.word, (phase + point.phase +
+                             (((pairs / cycle_size) % period) * delta)) %
+                                period};
     }
     int digit(std::size_t pairs, std::size_t phase) const {
-        const auto p = states.front().word.size(), c = states.size();
-        const auto &s = states[pairs % c];
-        return s.word[(phase + s.phase + (((pairs / c) % p) * delta)) % p] -
+        const auto period = states.front().word.size(),
+                   cycle_size = states.size();
+        const auto &point = states[pairs % cycle_size];
+        return point.word[(phase + point.phase +
+                           (((pairs / cycle_size) % period) * delta)) %
+                          period] -
                '0';
     }
     // Only for a caller with a symbolic dyadic exponent. No materialized
     // exponent, occurrence rank or fuel is placed in a semantic identity.
     Point dyadic(std::size_t depth, std::size_t phase) const {
         const auto mod = states.size() * states.front().word.size();
-        std::size_t x = 2 % mod, r = 1 % mod;
+        std::size_t base_power = 2 % mod, residue = 1 % mod;
         while (depth != 0) {
             if ((depth & 1U) != 0) {
-                r = r * x % mod;
+                residue = residue * base_power % mod;
             }
-            x = x * x % mod;
+            base_power = base_power * base_power % mod;
             depth >>= 1U;
         }
-        return power(r, phase);
+        return power(residue, phase);
     }
 };
 
@@ -187,22 +194,22 @@ std::optional<Cycle> close(std::string_view word, std::uint64_t &states,
         if (result.states.size() == max_states) {
             return std::nullopt;
         }
-        const auto p = current.word.size();
+        const auto period = current.word.size();
         auto target = canonical(pair_action<M>(current.word));
         ++states;
-        cells += p;
+        cells += period;
         // Verify the period invariant as a guard on the executable law.
-        if (target.word.size() != p) {
+        if (target.word.size() != period) {
             return std::nullopt;
         }
-        const auto phase = (current.phase + target.phase) % p;
+        const auto phase = (current.phase + target.phase) % period;
         result.states.push_back(std::move(current));
         if (target.word == word) {
             result.delta = phase;
             return result;
         }
-        for (const auto &q : result.states) {
-            if (q.word == target.word) {
+        for (const auto &visited : result.states) {
+            if (visited.word == target.word) {
                 return std::nullopt;
             }
         }
