@@ -89,6 +89,7 @@ def test_public_cut_reuses_spatial_rows_without_an_integer_endpoint(
     work = dict(metrics.construction.xor_rev8_work or ())
     assert work["spatial_physical_rows"] == 8
     assert work["spatial_paired_columns"] < len(reference)
+    assert work["spatial_retained_child_joins"] > 0
     assert work["spatial_band_digits"] == 39
 
 
@@ -146,6 +147,46 @@ def test_physical_action_hit_skips_reflection_and_keeps_successor(
         action.multiplier = 5 - multiplier
         with pytest.raises(RuntimeError, match="lost its source binding"):
             advance_spatial_word(arena, action, roots[0], scratch)
+    finally:
+        action.dispose()
+        arena.dispose()
+    assert ledger.nodes == ledger.entries == 0
+
+
+@pytest.mark.parametrize("multiplier", (2, 3))
+def test_physical_parent_joins_retained_ordered_child_actions(
+    multiplier: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import number_compiler.arithmetic.carry.octal_spatial_action as octal_actions
+    from number_compiler.sequences.xor_rev8.reflected_grammar import pair_reflected_word
+
+    ledger = ResourceLedger()
+    scratch = ledger.register("octal-parent-join-scratch", "temporary_work")
+    arena = LedgerSLPArena(ledger, "octal-parent-join", "test")
+    action = OctalSpatialAction(arena, multiplier)
+    source = "1060"
+    root = arena.word(tuple(map(int, source[::-1])))
+    try:
+        pairs = pair_reflected_word(arena, root, scratch)
+        parent = arena.nodes[pairs]
+        assert parent.kind == "CONCAT"
+        action.apply(parent.left)
+        action.apply(parent.right)
+        leaf_work = ledger.counters["xor_rev8_spatial_leaf_actions"]
+
+        def forbidden(*args: object, **kwargs: object) -> Never:
+            pytest.fail("retained child actions were scheduled again")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(octal_actions, "_schedule_children", forbidden)
+            successor = advance_spatial_word(arena, action, root, scratch)
+        assert "".join(map(str, arena.materialize(successor)))[::-1] == format(
+            xor_oct_step(int(source, 8), multiplier), "o"
+        )
+        assert ledger.counters["xor_rev8_spatial_retained_child_joins"] == 1
+        assert ledger.counters["xor_rev8_spatial_leaf_actions"] == leaf_work
+        assert advance_spatial_word(arena, action, root, scratch) == successor
+        assert ledger.counters["xor_rev8_spatial_physical_action_hits"] == 1
     finally:
         action.dispose()
         arena.dispose()

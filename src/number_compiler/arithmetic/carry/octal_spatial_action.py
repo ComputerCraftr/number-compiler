@@ -22,6 +22,7 @@ _REFLECTION_HITS = "xor_rev8_spatial_reflection_hits"
 _CONSTANT_RUNS = "xor_rev8_spatial_constant_run_actions"
 _CONSTANT_CARRY_EVALUATIONS = "xor_rev8_spatial_constant_run_carry_evaluations"
 _PHYSICAL_HITS = "xor_rev8_spatial_physical_action_hits"
+_RETAINED_JOINS = "xor_rev8_spatial_retained_child_joins"
 
 
 @dataclass(frozen=True, slots=True)
@@ -307,6 +308,15 @@ class OctalSpatialAction:
                     self._memo[node_id] = summary
                     self.ledger.bump(_SUMMARY_BUILDS)
                     continue
+                if not ready and node.kind == "CONCAT":
+                    lower = self._memo.get(node.left)
+                    upper = self._memo.get(node.right)
+                    if isinstance(lower, tuple) and isinstance(upper, tuple):
+                        summary = self._join(lower, upper)
+                        self._memo[node_id] = summary
+                        self.ledger.bump(_SUMMARY_BUILDS)
+                        self.ledger.bump(_RETAINED_JOINS)
+                        continue
                 if not ready and node.kind in ("CONCAT", "REPEAT"):
                     schedule(node_id, True)
                     _schedule_children(node, schedule)

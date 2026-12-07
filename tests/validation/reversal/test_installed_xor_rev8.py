@@ -177,6 +177,7 @@ def test_installed_xor_spatial_bands(
         )
         assert work["spatial_physical_rows"] == 8
         assert work["spatial_paired_columns"] < 786
+        assert work["spatial_retained_child_joins"] > 0
         assert "literal_steps" not in work and "spatial_endpoint_builds" not in work
 
 

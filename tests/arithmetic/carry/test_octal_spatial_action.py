@@ -5,11 +5,12 @@ from collections.abc import Sequence
 
 import pytest
 
+import number_compiler.arithmetic.carry.octal_spatial_action as octal_actions
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.automata.slp_walks import symbol_at
 from number_compiler.arithmetic.carry.octal_spatial_action import OctalSpatialAction
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
-from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.resources.ledger import OwnedMemo, ResourceLedger
 
 
 def literal(
@@ -30,6 +31,89 @@ def literal(
             result.append(x ^ digit)
     extent = next((i + 1 for i in reversed(range(len(result))) if result[i]), 0)
     return result, tuple(carries), extent
+
+
+@pytest.mark.parametrize("mode", (2, 3, 93))
+def test_retained_children_join_before_scheduling_and_keep_ordered_carries(
+    mode: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ledger = ResourceLedger()
+    arena = LedgerSLPArena(ledger, "oct-retained-join", "oct-retained-join")
+    action = OctalSpatialAction(arena, mode)
+    pairs = (11, 29, 53, 4, 7, 35, 2)
+    try:
+        lower = arena.word(pairs[:3])
+        upper = arena.word(pairs[3:])
+        root = arena.concat(lower, upper)
+        inlet = (0, 0) if mode == 93 else (0,)
+        action.apply(lower, inlet)
+        action.apply(upper, inlet)
+        leaf_work = ledger.counters["xor_rev8_spatial_leaf_actions"]
+
+        def forbidden(*args: object, **kwargs: object) -> None:
+            pytest.fail("a complete retained child action was scheduled again")
+
+        monkeypatch.setattr(octal_actions, "_schedule_children", forbidden)
+        inlets = (
+            ((a, b) for a in range(9) for b in range(3))
+            if mode == 93
+            else ((a,) for a in range(mode))
+        )
+        for carry in inlets:
+            digits, outgoing, extent = literal(pairs, mode, carry)
+            result = action.apply(root, carry)
+            assert list(arena.materialize(result.root)) == digits
+            assert (result.carry, result.extent) == (outgoing, extent)
+        assert ledger.counters["xor_rev8_spatial_retained_child_joins"] == 1
+        assert ledger.counters["xor_rev8_spatial_leaf_actions"] == leaf_work
+        with pytest.raises(ValueError, match="carr"):
+            action.apply(root, (3,))
+        action.multiplier = 2 if mode == 3 else 3
+        with pytest.raises(RuntimeError, match="source binding"):
+            action.apply(root, inlet)
+    finally:
+        action.dispose()
+        arena.dispose()
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_retained_child_join_retries_after_refused_parent_publication(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ledger = ResourceLedger()
+    arena = LedgerSLPArena(ledger, "oct-join-refusal", "oct-join-refusal")
+    action = OctalSpatialAction(arena, 3)
+    pairs = (11, 29, 53, 4, 7, 35, 2)
+    lower, upper = arena.word(pairs[:3]), arena.word(pairs[3:])
+    root = arena.concat(lower, upper)
+    original = OwnedMemo.__setitem__
+
+    def refuse_parent(
+        memo: OwnedMemo[object, object], key: object, value: object
+    ) -> None:
+        if memo is action._memo and key == root:
+            raise BlockContextBudgetExceeded("injected parent publication refusal")
+        original(memo, key, value)
+
+    try:
+        action.apply(lower)
+        action.apply(upper)
+        before = ledger.counters["xor_rev8_spatial_leaf_actions"]
+        with monkeypatch.context() as fault:
+            fault.setattr(OwnedMemo, "__setitem__", refuse_parent)
+            with pytest.raises(BlockContextBudgetExceeded, match="publication"):
+                action.apply(root)
+        assert root not in action._memo
+        result = action.apply(root)
+        digits, carry, extent = literal(pairs, 3, (0,))
+        assert list(arena.materialize(result.root)) == digits
+        assert (result.carry, result.extent) == (carry, extent)
+        assert ledger.counters["xor_rev8_spatial_leaf_actions"] == before
+        assert ledger.counters["xor_rev8_spatial_retained_child_joins"] == 1
+    finally:
+        action.dispose()
+        arena.dispose()
+    assert ledger.nodes == ledger.entries == 0
 
 
 @pytest.mark.parametrize("mode", (2, 3, 93))
